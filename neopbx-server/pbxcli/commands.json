@@ -12622,6 +12622,13 @@
           "type": "list",
           "help": "extension ids that are moderators without a PIN",
           "field": "moderator_extension_ids"
+        },
+        {
+          "name": "call-list",
+          "in": "body",
+          "type": "json",
+          "help": "who the room calls when it opens, as JSON: extension_id or number, name and role; [] calls nobody",
+          "field": "call_list"
         }
       ],
       "examples": [
@@ -12748,11 +12755,19 @@
           "type": "list",
           "help": "extension ids that are moderators without a PIN",
           "field": "moderator_extension_ids"
+        },
+        {
+          "name": "call-list",
+          "in": "body",
+          "type": "json",
+          "help": "who the room calls when it opens, as JSON: extension_id or number, name and role; [] calls nobody",
+          "field": "call_list"
         }
       ],
       "examples": [
         "neopbx conferences update 1 --mute-on-join",
-        "neopbx conferences update 1 --participant-pin \"\""
+        "neopbx conferences update 1 --participant-pin \"\"",
+        "neopbx conferences update 1 --opens-at 2027-01-11T09:00:00Z --call-list '[{\"extension_id\":\"7\"},{\"number\":\"+493023125990\",\"name\":\"Dana\"}]'"
       ]
     },
     {
@@ -12796,7 +12811,7 @@
     },
     {
       "name": "conferences invite",
-      "summary": "Call an extension into a room.",
+      "summary": "Call an extension or a number into a room.",
       "route": "POST /api/conference-rooms/{id}/participants",
       "args": [
         {
@@ -12810,8 +12825,19 @@
           "in": "body",
           "type": "string",
           "help": "the extension to call",
-          "field": "extension_id",
-          "required": true
+          "field": "extension_id"
+        },
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "a number to call instead, with your own extension's rules, caller ID and limits"
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "help": "what the room shows for the number"
         },
         {
           "name": "role",
@@ -12826,7 +12852,8 @@
       ],
       "exec": true,
       "examples": [
-        "neopbx conferences invite 1 --extension 7"
+        "neopbx conferences invite 1 --extension 7",
+        "neopbx conferences invite 1 --number +493023125990 --name Dana"
       ]
     },
     {
@@ -12858,7 +12885,7 @@
     },
     {
       "name": "conferences remove",
-      "summary": "Remove a person from a room.",
+      "summary": "Remove a person from a room, or stop calling one in.",
       "route": "DELETE /api/conference-rooms/{id}/participants/{call_id}",
       "args": [
         {
@@ -12920,6 +12947,67 @@
       ],
       "examples": [
         "neopbx conferences mute-all 1 --muted"
+      ]
+    },
+    {
+      "name": "conferences record",
+      "summary": "Start or stop recording a room, as its recording rule allows.",
+      "route": "POST /api/conference-rooms/{id}/recording",
+      "args": [
+        {
+          "name": "id",
+          "help": "the room's id, from neopbx conferences list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "action",
+          "in": "body",
+          "type": "string",
+          "help": "start or stop",
+          "enum": [
+            "start",
+            "stop"
+          ],
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx conferences record 1 --action start"
+      ]
+    },
+    {
+      "name": "conferences settings",
+      "summary": "Show the limits of the conference rooms.",
+      "route": "GET /api/conference-rooms/settings",
+      "permission": "conference.view",
+      "examples": [
+        "neopbx conferences settings"
+      ]
+    },
+    {
+      "name": "conferences update-settings",
+      "summary": "Change the limits of the conference rooms. Give only what changes.",
+      "route": "PATCH /api/conference-rooms/settings",
+      "permission": "server.config",
+      "flags": [
+        {
+          "name": "max-participants",
+          "in": "body",
+          "type": "int",
+          "help": "the most people in any room, 2 to 200",
+          "field": "max_participants"
+        },
+        {
+          "name": "max-scheduled-calls",
+          "in": "body",
+          "type": "int",
+          "help": "how many people schedules may call in 24 hours; 0 for none",
+          "field": "max_scheduled_calls_per_day"
+        }
+      ],
+      "examples": [
+        "neopbx conferences update-settings --max-scheduled-calls 50"
       ]
     },
     {
@@ -14617,7 +14705,8 @@
             "department",
             "trunk",
             "queue",
-            "extension"
+            "extension",
+            "conference_room"
           ],
           "required": true
         },
@@ -14746,7 +14835,8 @@
             "department",
             "trunk",
             "queue",
-            "extension"
+            "extension",
+            "conference_room"
           ]
         },
         {
@@ -17936,6 +18026,13 @@
           "field": "outside_calls"
         },
         {
+          "name": "share-presence",
+          "in": "body",
+          "type": "bool",
+          "help": "true shows the other side whether the extensions it reaches are free, ringing or busy",
+          "field": "share_presence"
+        },
+        {
           "name": "host",
           "in": "body",
           "type": "string",
@@ -18066,6 +18163,13 @@
           "type": "bool",
           "help": "true lets the other side place outside calls over this server's lines",
           "field": "outside_calls"
+        },
+        {
+          "name": "share-presence",
+          "in": "body",
+          "type": "bool",
+          "help": "true shows the other side whether the extensions it reaches are free, ringing or busy",
+          "field": "share_presence"
         }
       ],
       "examples": [
@@ -18171,6 +18275,13 @@
           "type": "bool",
           "help": "true lets the other side place outside calls over this server's lines",
           "field": "outside_calls"
+        },
+        {
+          "name": "share-presence",
+          "in": "body",
+          "type": "bool",
+          "help": "true shows the other side whether the extensions it reaches are free, ringing or busy",
+          "field": "share_presence"
         },
         {
           "name": "host",

@@ -334,6 +334,7 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 				{Kind: presence.KeyStatus, Value: "dnd", Label: "Do not disturb"},
 				{Kind: presence.KeyStatus, Value: "custom_1", Label: "Lunch"},
 				{Kind: presence.KeyStatus, Value: "unheard_of", Label: "Unknown"},
+				{Kind: presence.KeyBridge, Value: "95201", Label: "Hanna"},
 			}, func(int64) bool { return true })
 			if err != nil {
 				return err
@@ -366,6 +367,8 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 			{Index: 7, Kind: prov.KeySpeedDial, Value: "*35", Label: "Do not disturb"},
 			{Index: 8, Kind: prov.KeyNone},
 			{Index: 9, Kind: prov.KeyNone},
+			// The number of another server's extension as dialled here (#445)
+			{Index: 10, Kind: prov.KeyBLF, Value: "95201", Label: "Hanna"},
 		}
 		if len(d.Keys) != len(want) {
 			t.Fatalf("keys: %+v", d.Keys)

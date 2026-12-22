@@ -30,7 +30,14 @@ const t = (key: string, vars: Record<string, string | number> = {}) =>
 describe('kinds', () => {
 	test('blf and intercom point at an extension, the kinds with a value take one, the rest neither', () => {
 		expect(KEY_KINDS.filter(needsTarget)).toEqual(['blf', 'intercom']);
-		expect(KEY_KINDS.filter(needsValue)).toEqual(['speed_dial', 'park', 'queue_login', 'status', 'dtmf']);
+		expect(KEY_KINDS.filter(needsValue)).toEqual([
+			'bridge',
+			'speed_dial',
+			'park',
+			'queue_login',
+			'status',
+			'dtmf'
+		]);
 	});
 
 	test('every kind has a name and every value kind a hint in English', () => {
@@ -57,6 +64,8 @@ describe('keyProblem', () => {
 		);
 		expect(keyProblem({ ...base, kind: 'speed_dial', value: '' })).toBe('api_errors.key_value_invalid');
 		expect(keyProblem({ ...base, kind: 'queue_login', value: '' })).toBeNull();
+		expect(keyProblem({ ...base, kind: 'bridge', value: '9201' })).toBeNull();
+		expect(keyProblem({ ...base, kind: 'bridge', value: '0301' })).toBe('api_errors.key_value_invalid');
 		expect(keyProblem({ ...base, kind: 'status', value: 'Do not disturb' })).toBe(
 			'api_errors.key_value_invalid'
 		);

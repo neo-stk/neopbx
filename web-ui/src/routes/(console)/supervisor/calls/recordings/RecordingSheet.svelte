@@ -17,6 +17,7 @@
 		STATE_KEY,
 		fileName,
 		partyText,
+		toText,
 		playable,
 		stateTone
 	} from '#lib/recordings/recordings.ts';
@@ -44,7 +45,12 @@
 	let status = $state('');
 
 	const r = $derived(recording);
-	const title = $derived(t('recordings.sheet_title', { from: partyText(r.from), to: partyText(r.to) }));
+	const title = $derived(
+		t('recordings.sheet_title', {
+			from: partyText(r.from),
+			to: toText(r, t('callrules.kind_conference_room'))
+		})
+	);
 
 	const facts = $derived<Fact[]>([
 		{ label: t('recordings.fact_state'), value: stateCell },

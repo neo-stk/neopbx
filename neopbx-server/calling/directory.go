@@ -765,6 +765,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if plan != nil {
 		snap.model.blocks.CountryCode = plan.CountryCode
 		snap.model.blocks.NationalPrefix = plan.NationalPrefix
+		if plan.NationalPrefixOptional {
+			snap.model.blocks.NationalWithoutPrefix = plan.NationalMax
+		}
 		snap.model.blocks.InternationalPrefix = plan.InternationalPrefix
 	}
 	ranges, _, err := ListRefusedRanges(ctx, q, 100000, 0)

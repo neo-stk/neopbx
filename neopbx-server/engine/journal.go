@@ -187,6 +187,13 @@ type LegRecord struct {
 	EndedAt     time.Time
 	Result      LegResult
 	Cause       asterisk.Cause
+	// OutsideFor is set for an outside leg that counts by itself in the
+	// call limits, beside the call's own OutsideFor: one a party added or
+	// merged into the call (#2669). OutsideNumber is its number (E.164)
+	// and OutsideTime how long it was in the call, zero until it left.
+	OutsideFor    string
+	OutsideNumber string
+	OutsideTime   time.Duration
 }
 
 // Segment is one stretch of a call: ringing an extension, talking to a device,

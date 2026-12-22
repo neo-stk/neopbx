@@ -1,0 +1,207 @@
+//go:build calls
+
+package calls_test
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neodeskapp/neopbx/neopbx-server/presence"
+)
+
+// lampServer is what a server runs beside its engine for the lamps of a
+// bridge: the presence service on a store of its own, and the sharing.
+type lampServer struct {
+	bridge atomic.Pointer[bridges.Bridge]
+	pres   *presence.Service
+	share  *bridges.Presence
+	pbx    atomic.Pointer[calls.PBX]
+
+	mu     sync.Mutex
+	online map[string]bool
+}
+
+func newLampServer(t *testing.T, b bridges.Bridge, exts []calls.Extension) *lampServer {
+	t.Helper()
+	ctx := context.Background()
+	db := storetest.SQLite(t)
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(q string, args ...any) {
+		t.Helper()
+		now := store.TimeValue(time.Now())
+		_, err := db.Exec(ctx, q, append(args, now, now)...)
+		must(t, err)
+	}
+	insert(`INSERT INTO departments (id, name, created_at, updated_at) VALUES (2, 'Sales', ?, ?)`)
+	for _, x := range exts {
+		insert(`INSERT INTO extensions (id, number, department_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`, x.ID, x.Number, x.DepartmentID, x.Name)
+		for _, d := range x.Devices {
+			insert(`INSERT INTO devices (id, extension_id, name, kind, sip_password, created_at, updated_at) VALUES (?, ?, 'Desk', 'softphone', 'x', ?, ?)`, d.ID, x.ID)
+		}
+	}
+	l := &lampServer{online: map[string]bool{}, pres: presence.New(presence.Options{DB: db})}
+	l.bridge.Store(&b)
+	l.share = bridges.NewPresence(func(context.Context) ([]bridges.Bridge, bool, error) {
+		return []bridges.Bridge{*l.bridge.Load()}, false, nil
+	}, l.Port)
+	l.pres.OnEntries(l.share.SetEntries)
+	return l
+}
+
+func (l *lampServer) Port() asterisk.Port {
+	if p := l.pbx.Load(); p != nil {
+		return p.ARI()
+	}
+	return nil
+}
+
+func (l *lampServer) OnlineDevices() map[string]bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return maps.Clone(l.online)
+}
+
+func (l *lampServer) Changed() {}
+
+// both hands a call event to the harness and to the presence service.
+type both struct{ a, b engine.Sink }
+
+func (s both) Publish(ev engine.LiveEvent) { s.a.Publish(ev); s.b.Publish(ev) }
+
+func (l *lampServer) setup(exts []calls.Extension) func(*calls.Setup) {
+	return func(s *calls.Setup) {
+		s.Presence, s.Extensions = true, exts
+		configure := s.Configure
+		s.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+			h, _ := bridges.Hint(*l.bridge.Load(), false)
+			cfg.BridgeHints = append(cfg.BridgeHints, h)
+			return configure(p, cfg)
+		}
+		s.Observe = func(ev asterisk.Event) {
+			if e, ok := ev.(asterisk.EndpointStateChange); ok {
+				l.mu.Lock()
+				l.online[e.Endpoint.Resource] = e.Endpoint.State == asterisk.EndpointOnline
+				l.mu.Unlock()
+			}
+			l.pres.Observe(ev)
+			l.share.Observe(ev)
+		}
+		s.Engine = func(_ *calls.PBX, cfg *engine.Config) { cfg.Sink = both{cfg.Sink, l.pres} }
+	}
+}
+
+func (l *lampServer) run(ctx context.Context, p *calls.PBX) {
+	l.pbx.Store(p)
+	l.pres.Attach(l)
+	go func() { _ = l.pres.Run(ctx) }()
+	go l.share.Run(ctx)
+}
+
+// shares turns the switch of the server's bridge.
+func (l *lampServer) shares(on bool) {
+	b := *l.bridge.Load()
+	b.SharePresence = on
+	l.bridge.Store(&b)
+	l.share.Reload()
+}
+
+// A key on Bernd's phone in Berlin shows whether Hanna in Hamburg is free,
+// ringing or on a call: two servers, each with its engine, presence
+// service and Asterisk (#445). Berlin shares nothing until its own switch
+// is on, a number Hamburg does not expose never goes across, and nobody
+// reaches another department's phone through a bridge's hint.
+func TestAKeyShowsTheOtherServersExtension(t *testing.T) {
+	t.Parallel()
+	inHamburg := []calls.Extension{
+		{ID: "1", Number: "201", Name: "Hanna Hamburg", DepartmentID: "1", Devices: []calls.Device{{ID: "1"}}},
+		{ID: "2", Number: "202", Name: "Otto Hamburg", DepartmentID: "1", Devices: []calls.Device{{ID: "2"}}},
+	}
+	inBerlin := []calls.Extension{
+		{ID: "1", Number: "301", Name: "Bernd Berlin", DepartmentID: "1", Devices: []calls.Device{{ID: "1"}}},
+		{ID: "2", Number: "302", Name: "Sven Sales", DepartmentID: "2", Devices: []calls.Device{{ID: "2"}}},
+	}
+	toBerlin := newLampServer(t, bridges.Bridge{ID: 1, Mode: bridges.ModeAccept, Prefix: "8", Enabled: true, Inbound: true, Outbound: true,
+		SharePresence: true, Exposed: "201"}, inHamburg)
+	toHamburg := newLampServer(t, bridges.Bridge{ID: 1, Mode: bridges.ModeRegister, Username: "trk-b1", Prefix: "9", Enabled: true,
+		Inbound: true, Outbound: true}, inBerlin)
+	hamburg, berlin := startBridgedAs(t, nil, toBerlin.setup(inHamburg), toHamburg.setup(inBerlin))
+	run, stop := context.WithCancel(context.Background())
+	t.Cleanup(stop)
+	toBerlin.run(run, hamburg)
+	toHamburg.run(run, berlin)
+	ctx, cancel := context.WithTimeout(run, 45*time.Second)
+	defer cancel()
+
+	bernd, hanna := berlin.Phone("1"), hamburg.Phone("1")
+	is := func(basic string) func(phonefarm.Presence) bool {
+		return func(p phonefarm.Presence) bool { return p.Basic == basic }
+	}
+	there := subscribe(t, func() (*phonefarm.Subscription, error) { return bernd.SubscribePresence(ctx, "9201") })
+	there.presence(ctx, "Hanna is free, not unknown", is("open"))
+	key := subscribe(t, func() (*phonefarm.Subscription, error) { return bernd.SubscribeDialog(ctx, "9201") })
+	key.dialog(ctx, "Hanna is free", dialogIs("terminated", "", false))
+
+	out, err := bernd.Dial(ctx, "9201")
+	must(t, err)
+	in, err := hanna.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Ring(ctx))
+	shows := func(what, want string) {
+		t.Helper()
+		key.next(ctx, what, func(n phonefarm.Notification) bool { return n.DialogState() == want })
+	}
+	shows("Hanna's phone rings", "early")
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	shows("Hanna is on the call", "confirmed")
+	must(t, out.Hangup(ctx))
+	shows("the call ended", "terminated")
+
+	// What nobody shares is never known on the other side.
+	unknown := func(p *calls.PBX, number string) {
+		t.Helper()
+		states, err := p.ARI().DeviceStates(ctx)
+		must(t, err)
+		for _, s := range states {
+			if s == astconf.BridgeStateName("b1", number) {
+				t.Errorf("%s came across", number)
+			}
+		}
+	}
+	unknown(berlin, "202")
+	unknown(hamburg, "301")
+
+	// Berlin's switch: Hanna's key follows it on and off.
+	back := subscribe(t, func() (*phonefarm.Subscription, error) { return hanna.SubscribePresence(ctx, "8301") })
+	back.presence(ctx, "Berlin shares nothing", is("closed"))
+	toHamburg.shares(true)
+	back.presence(ctx, "Berlin shares Bernd", is("open"))
+	toHamburg.shares(false)
+	back.presence(ctx, "Berlin took it back", is("closed"))
+
+	// The number a phone subscribes to is part of the hint, so only digits
+	// reach it: Sven's phone is another department's.
+	for _, target := range []string{"302", "9000&PJSIP/dev-2", "9000%26PJSIP/dev-2", "9000,CustomPresence:302"} {
+		var se *phonefarm.StatusError
+		if _, err := bernd.SubscribeDialog(ctx, target); !errors.As(err, &se) || se.Code != 404 {
+			t.Errorf("a phone of department 1 subscribed to %s: %v", target, err)
+		}
+	}
+	hamburg.AssertIdle(ctx)
+	berlin.AssertIdle(ctx)
+}

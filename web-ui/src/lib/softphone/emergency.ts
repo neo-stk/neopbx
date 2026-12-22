@@ -101,9 +101,14 @@ export function emergencyKey(dialled: string): string | null {
  */
 function codesFor(list: EmergencyList | null): string[] {
 	// *67 on every server, as the server reads it (#1916)
-	const own = list ? (HIDE_CODES[list.country] ?? []) : Object.values(HIDE_CODES).flat();
+	const own = [HIDE_CODES, EMERGENCY_CODES].flatMap((codes) =>
+		list ? (codes[list.country] ?? []) : Object.values(codes).flat()
+	);
 	return ['#31#', '*31#', '*67', ...own];
 }
+
+/** Codes that count before an emergency number only (the plans' emergency codes, #2687) */
+const EMERGENCY_CODES: Record<string, readonly string[]> = { NL: ['*31*'] };
 
 /** The anonymous prefixes of the server's number plans, by country */
 const HIDE_CODES: Record<string, readonly string[]> = {

@@ -134,7 +134,9 @@ func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
 	cfg := astconf.Config{
 		System: astconf.System{UDP: astconf.Listener{Enabled: true, Port: 5060}, TCP: astconf.Listener{Enabled: true, Port: 5060},
 			TLS: astconf.Listener{Enabled: true, Port: 5061}, ExternalAddress: "203.0.113.250"},
-		Trunks: []astconf.Trunk{{Host: "198.51.100.10"}, {Host: "sip.provider.example", Match: []string{"203.0.113.64/29"}}},
+		Trunks: []astconf.Trunk{{Host: "198.51.100.10"}, {Host: "sip.provider.example", Match: []string{"203.0.113.64/29"}},
+			{Host: "domain.provider.example", OutboundProxy: "198.51.100.20",
+				Second: &astconf.TrunkServer{Host: "198.51.100.21", OutboundProxy: "198.51.100.22"}}},
 	}
 	lastSIP.Store(sipModelOf(cfg, nil))
 	t.Cleanup(func() { lastSIP.Store(nil) })
@@ -157,7 +159,8 @@ func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
 	}
 	for _, kept := range []string{
 		"198.51.100.200", "198.51.100.203", // allowed network
-		"198.51.100.10",                // trunk by address
+		"198.51.100.10",                                   // trunk by address
+		"198.51.100.20", "198.51.100.21", "198.51.100.22", // outbound proxy, second server and its proxy
 		"203.0.113.20",                 // trunk by host name
 		"203.0.113.64", "203.0.113.71", // trunk match network
 		"198.51.100.77", "192.0.2.66", // registered phones

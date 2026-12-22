@@ -1,6 +1,7 @@
 package numbering
 
 import (
+	"slices"
 	"sort"
 	"strings"
 )
@@ -53,6 +54,17 @@ func (p *Plan) EmergencyVia(dialled string, lines []OutsideLine) (string, bool) 
 // one code only (StripPresentation).
 func (p *Plan) EmergencyReading(lines []OutsideLine) func(dialled string) (string, bool) {
 	return emergencyReading(p.EmergencyForms(), p.presentationCodes(), lines)
+}
+
+// HelpLineVia is HelpLine that also reads a help line behind an outside
+// line or a code that hides or shows the caller's number, as EmergencyVia
+// does: "9116123" with a rule that takes an outside-line 9 off. For what
+// refuses or hides a help line before anything is dialled.
+func (p *Plan) HelpLineVia(dialled string, lines []OutsideLine) (string, bool) {
+	if len(p.HelpLines) == 0 {
+		return "", false
+	}
+	return emergencyReading(p.HelpLineForms(), p.presentationCodes(), lines)(dialled)
 }
 
 // EmergencyReadingOf reads dialled strings as the failsafe of a server
@@ -137,10 +149,11 @@ func emergencyReading(forms map[string]string, codes []string, lines []OutsideLi
 // for one call: 3GPP's, North America's *67 and the plan's own. *67 is
 // read before an emergency number on every server, as the phone app reads
 // it (P158c (4), #1916); an ordinary number takes only the plan's codes
-// (StripPresentation). *82 is not one: elsewhere it is NeoPBX's barge
+// (StripPresentation). So do the plan's codes for emergency numbers alone
+// (EmergencyPlan.Codes). *82 is not one: elsewhere it is NeoPBX's barge
 // code.
 func (p *Plan) presentationCodes() []string {
-	return append(append(append([]string(nil), clirCodes...), northAmericanHide), p.AnonymousPrefixes...)
+	return slices.Concat(clirCodes, []string{northAmericanHide}, p.AnonymousPrefixes, p.EmergencyPlan.Codes)
 }
 
 // northAmericanHide is North America's code that hides the caller's

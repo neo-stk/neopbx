@@ -11,6 +11,7 @@
   "emergency": {
     "numbers": ["112"],
     "dialled_prefixes": ["0"],
+    "codes": ["*31*"],
     "basis": {
       "112": "Nummerplan telefoon- en ISDN-diensten, bijlage 1: the European emergency number"
     }

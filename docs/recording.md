@@ -172,9 +172,9 @@ start again, and on-demand recording answers `call_is_fax`
 
 | Field | Values |
 |---|---|
-| `applies_to` | `extension`, `queue`, `trunk`, `department`, `server` |
-| `target_id` | the extension, trunk or queue; empty for department and server rules |
-| `department_id` | the department of a department rule, the queue's for a queue rule, the extension's for an extension rule, empty for server and trunk rules |
+| `applies_to` | `extension`, `queue`, `trunk`, `department`, `server`, `conference_room` |
+| `target_id` | the extension, trunk, queue or conference room; empty for department and server rules |
+| `department_id` | the department of a department rule, the queue's for a queue rule, the room's for a conference room's, the extension's for an extension rule, empty for server and trunk rules |
 | `direction` | `all`, `external` (inbound and outbound), `inbound`, `outbound`, `internal`, `emergency` |
 | `mode` | `always`, `on_demand`, `never` |
 | `announcement` | `none`, `notice`, `notice_key` with `objection_key` (5 when empty), and for queue rules `notice_optin` with the key the caller agrees with in `objection_key` (1 when empty) |
@@ -224,6 +224,10 @@ start again, and on-demand recording answers `call_is_fax`
   not through the API with `call.control` either. Only the people on an emergency call pause, resume
   or stop its recording.
 
+- A conference room is recorded only by a rule of its own (`conference_room`, direction `all`), which
+  covers no call; [conferences.md](conferences.md#recording-a-room) says how the rules of the people
+  in it count.
+
 Rules of the whole server (`server`, `trunk`) change only with `recording.edit` from a system role;
 department, queue and extension rules with `recording.edit` in their department.
 
@@ -236,6 +240,8 @@ department, queue and extension rules with `recording.edit` in their department.
   Each change of person starts the count again (see calling.md).
 - `recording.view` adds the recordings of the departments it reaches (a recording belongs to its
   call's department). Managers and the owner hold it; system admins do not by default, as in 3CX.
+- The recording of a conference room lists no parties: only `recording.view` in the room's department
+  reaches it.
 - `recording.delete` deletes them in those departments.
 - A recording the person may not see answers 404.
 

@@ -457,6 +457,9 @@ func Validate(cfg Config) error {
 		if !reBlockPrefix.MatchString(bl.NationalPrefix) {
 			c.add("inbound_fallback.blocks.national_prefix", "%q must be up to 4 digits", bl.NationalPrefix)
 		}
+		if bl.NationalWithoutPrefix < 0 || bl.NationalWithoutPrefix > 15 {
+			c.add("inbound_fallback.blocks.national_without_prefix", "must be 0 to 15 digits")
+		}
 	}
 	for i, id := range bl.TrunksWithoutPlus {
 		if !slices.ContainsFunc(cfg.Trunks, func(t Trunk) bool { return t.ID == id }) {
@@ -540,6 +543,19 @@ func Validate(cfg Config) error {
 				c.add(fmt.Sprintf("%s.device_ids[%d]", f, j), "%q is listed twice", id)
 			}
 			seen[id] = true
+		}
+	}
+
+	for i, b := range cfg.BridgeHints {
+		f := fmt.Sprintf("bridge_hints[%d]", i)
+		if !reID.MatchString(b.TrunkID) || b.Department != "" && !reID.MatchString(b.Department) {
+			c.add(f, "the trunk and the department must be 1 to 40 lowercase letters and digits")
+		}
+		if !reBlockPrefix.MatchString(b.Prefix) || b.Prefix == "" {
+			c.add(f+".prefix", "must be 1 to 4 digits")
+		}
+		if len(b.Prepend) > 20 || strings.Trim(b.Prepend, "0123456789") != "" {
+			c.add(f+".prepend", "must be at most 20 digits")
 		}
 	}
 

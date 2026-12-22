@@ -25,10 +25,14 @@
 	import { initials } from '#lib/util/display.ts';
 
 	interface Props {
+		/** The extensions whose status the person may set */
+		settable: ReadonlySet<string>;
+		compact: boolean;
+		onset: (extensionId: string) => void;
 		onclose: () => void;
 	}
 
-	let { onclose }: Props = $props();
+	let { settable, compact, onset, onclose }: Props = $props();
 
 	const LIMIT = 500;
 	const opens = mayOpenOthers(can);
@@ -152,7 +156,7 @@
 				</p>
 			{/if}
 			{#if shown.length > 0}
-				<ul class="people-list" aria-label={t('supervisor.live_people')}>
+				<ul class={['people-list', compact && 'compact']} aria-label={t('supervisor.live_people')}>
 					{#each shown as r (r.extension_id)}
 						<li class="people-row">
 							<span class="rail-avatar" aria-hidden="true">
@@ -172,6 +176,11 @@
 								</span>
 								<span class="people-state">{line(r)}</span>
 							</div>
+							{#if settable.has(r.extension_id)}
+								<Button size="sm" onclick={() => onset(r.extension_id)}>
+									{t('forwarding.set_status')}
+								</Button>
+							{/if}
 						</li>
 					{/each}
 				</ul>
@@ -231,7 +240,7 @@
 	}
 	.people-row {
 		display: grid;
-		grid-template-columns: 32px minmax(0, 1fr);
+		grid-template-columns: 32px minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 12px;
 		min-height: 56px;
@@ -242,6 +251,20 @@
 		display: grid;
 		gap: 2px;
 		min-width: 0;
+	}
+	.compact .people-row {
+		min-height: 40px;
+		padding: 4px 0;
+	}
+	.compact .people-info {
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: baseline;
+		gap: 12px;
+	}
+	.compact .people-state {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.people-name {
 		display: flex;

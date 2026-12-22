@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -312,8 +313,8 @@ func TestAddPartyFromOutside(t *testing.T) {
 	if !h.a1.TalksTo(h.b1) || !h.a1.TalksTo(h.carrierB) || !h.b1.TalksTo(h.carrierB) {
 		t.Fatal("not all three talk")
 	}
-	if rec := h.call("c1"); rec.OutsideFor != "bob" || rec.OutsideNumber != "+493023125099" {
-		t.Errorf("the call counts for %q to %q", rec.OutsideFor, rec.OutsideNumber)
+	if rec := h.call("c1"); rec.OutsideFor != "" || !slices.Equal(legsFor(rec), []string{"bob"}) || rec.Legs[len(rec.Legs)-1].OutsideNumber != "+493023125099" {
+		t.Errorf("the call counts for %q, its legs for %v: %+v", rec.OutsideFor, legsFor(rec), rec.Legs)
 	}
 	// Bob's longest outside call ends it for all
 	h.advance(time.Hour)
@@ -394,6 +395,57 @@ func TestAnEmergencyCallBelongsToItsParties(t *testing.T) {
 	h.assertClean()
 }
 
+// Carol acts for bob and may not listen in on his call: she cannot put
+// herself on it, by her extension, her mobile or direct number however it is written,
+// or a call of her own she merges with it. Others she adds (#2671).
+func TestWhoMayNotListenInCannotJoinAColleaguesCall(t *testing.T) {
+	ctx := context.Background()
+	s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: time.Second})
+	s.talking()
+	carol := []ControlOption{ForAnother(), NotListening("carol", "")}
+	if err := s.eng.AddParty(ctx, "c1", "bob", "203", carol...); !errors.Is(err, ErrMayNotListen) {
+		t.Errorf("carol adds herself: %v", err)
+	}
+	s.b1.Hold()
+	s.c1.Dial("202")
+	s.advance(2 * time.Second)
+	for _, calls := range [][2]string{{"c1", "c2"}, {"c2", "c1"}} {
+		if err := s.eng.Merge(ctx, calls[0], calls[1], "bob", carol...); !errors.Is(err, ErrMayNotListen) {
+			t.Errorf("carol merges %s with %s: %v", calls[0], calls[1], err)
+		}
+	}
+	if s.c1.TalksTo(s.a1) {
+		t.Error("carol is on alice's call")
+	}
+	if err := s.eng.Merge(ctx, "c1", "c2", "bob"); err != nil {
+		t.Errorf("bob merges them himself: %v", err)
+	}
+	s.a1.HangUp()
+	s.b1.HangUp()
+	s.settle()
+	s.assertClean()
+
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.DIDs["+493023125003"] = DID{Number: "+493023125003", TrunkID: "1", Destination: Ref{Kind: DestinationExtension, ID: "carol"}}
+	})
+	h.b1.SetBehaviour(fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("202")
+	h.advance(time.Second)
+	if err := h.eng.AddParty(ctx, "c1", "bob", "030 23125003", ForAnother(), NotListening("carol", "")); !errors.Is(err, ErrMayNotListen) {
+		t.Errorf("carol adds her direct number: %v", err)
+	}
+	mobile := []ControlOption{ForAnother(), NotListening("carol", "030 23125-099")}
+	if err := h.eng.AddParty(ctx, "c1", "bob", "+493023125099", mobile...); !errors.Is(err, ErrMayNotListen) || len(h.carrierA.Dials()) != 0 {
+		t.Errorf("carol adds her mobile: %v", err)
+	}
+	if err := h.eng.AddParty(ctx, "c1", "bob", "03023125098", mobile...); err != nil {
+		t.Errorf("carol adds someone else: %v", err)
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
 // Whoever may act for bob puts nobody on his call to a help line, and
 // themselves neither (decision P86). Ending it stays possible.
 func TestNobodyIsPutOnACallToAHelpLineBySomeoneElse(t *testing.T) {
@@ -410,6 +462,7 @@ func TestNobodyIsPutOnACallToAHelpLineBySomeoneElse(t *testing.T) {
 		"transfer": func(o ...ControlOption) error { return s.eng.Transfer(ctx, "c2", "bob", "201", o...) },
 		"join":     func(o ...ControlOption) error { return s.eng.JoinCalls(ctx, "c1", "c2", "bob", o...) },
 		"merge":    func(o ...ControlOption) error { return s.eng.Merge(ctx, "c1", "c2", "bob", o...) },
+		"park":     func(o ...ControlOption) error { _, err := s.eng.Park(ctx, "c2", "bob", "", o...); return err },
 	} {
 		if err := do(ForAnother()); !errors.Is(err, ErrNotPossibleForThisCall) {
 			t.Errorf("%s for bob by someone else: %v", name, err)

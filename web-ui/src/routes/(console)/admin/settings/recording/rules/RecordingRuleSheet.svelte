@@ -1,6 +1,7 @@
 <!--
   Add a recording rule or change one (recording.edit): what it applies to
-  (the whole server, a department, a trunk, a queue or an extension), the
+  (the whole server, a department, a trunk, a queue, an extension or a
+  conference room), the
   calls (direction), what happens (always, on demand, never), the
   announcement before a recording, whether the parties may control it,
   protection of an extension and how long its recordings are kept. Rules
@@ -58,13 +59,16 @@
 		/** The queues the person may see; a queue rule picks one of its department's */
 		queues: readonly QueueChoice[];
 		departments: readonly Department[];
+		/** The conference rooms the person may see */
+		rooms: readonly QueueChoice[];
 		/** Whether the person may make rules of the whole server (a system role) */
 		systemWide: boolean;
 		onclose: () => void;
 		onsaved: (r: RecordingRule) => void;
 	}
 
-	let { rule, extensions, trunks, queues, departments, systemWide, onclose, onsaved }: Props = $props();
+	let { rule, extensions, trunks, queues, rooms, departments, systemWide, onclose, onsaved }: Props =
+		$props();
 
 	const adding = untrack(() => rule === null);
 
@@ -82,6 +86,10 @@
 	const extensionOptions = $derived([
 		{ value: '', label: t('recording_rules.pick_extension') },
 		...extensions.map((x) => ({ value: x.id, label: `${x.number} ${x.name}`.trim() }))
+	]);
+	const roomOptions = $derived([
+		{ value: '', label: t('recording_rules.pick_room') },
+		...rooms.map((x) => ({ value: x.id, label: `${x.number} ${x.name}`.trim() }))
 	]);
 	const trunkOptions = $derived([
 		{ value: '', label: t('recording_rules.pick_trunk') },
@@ -209,19 +217,30 @@
 							bind:value={form.values.target_id}
 						/>{/snippet}
 				</Field>
+			{:else if applies === 'conference_room'}
+				<Field label={t('callrules.kind_conference_room')} error={form.errors.target_id} width="medium">
+					{#snippet children(f)}<Select
+							{...f}
+							class="rule-room"
+							options={roomOptions}
+							bind:value={form.values.target_id}
+						/>{/snippet}
+				</Field>
 			{/if}
-			<Field
-				label={t('recording_rules.field_direction')}
-				hint={t('recording_rules.field_direction_hint')}
-				width="medium"
-			>
-				{#snippet children(f)}<Select
-						{...f}
-						class="rule-direction"
-						options={directionOptions}
-						bind:value={form.values.direction}
-					/>{/snippet}
-			</Field>
+			{#if applies !== 'conference_room'}
+				<Field
+					label={t('recording_rules.field_direction')}
+					hint={t('recording_rules.field_direction_hint')}
+					width="medium"
+				>
+					{#snippet children(f)}<Select
+							{...f}
+							class="rule-direction"
+							options={directionOptions}
+							bind:value={form.values.direction}
+						/>{/snippet}
+				</Field>
+			{/if}
 		</FormSection>
 		<FormSection title={t('recording_rules.field_mode')}>
 			<ChoiceList

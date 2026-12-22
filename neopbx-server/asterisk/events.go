@@ -250,6 +250,15 @@ type DeviceStateChanged struct {
 	State DeviceState
 }
 
+// TextMessage says a SIP MESSAGE arrived from an endpoint.
+type TextMessage struct {
+	At
+	// Endpoint is the PJSIP endpoint that sent it, as Asterisk identified
+	// and authenticated it.
+	Endpoint string
+	Body     string
+}
+
 // ApplicationReplaced says another client registered the application, so
 // this connection gets no more events.
 type ApplicationReplaced struct{ At }
@@ -293,6 +302,7 @@ func (EndpointStateChange) Kind() string    { return "EndpointStateChange" }
 func (ContactStatusChange) Kind() string    { return "ContactStatusChange" }
 func (Dial) Kind() string                   { return "Dial" }
 func (DeviceStateChanged) Kind() string     { return "DeviceStateChanged" }
+func (TextMessage) Kind() string            { return "TextMessageReceived" }
 func (ApplicationReplaced) Kind() string    { return "ApplicationReplaced" }
 func (ConnectionLost) Kind() string         { return "ConnectionLost" }
 func (ConnectionRestored) Kind() string     { return "ConnectionRestored" }

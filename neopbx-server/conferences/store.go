@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,6 +42,14 @@ type Room struct {
 	OpensAt               *httpx.Time `json:"opens_at"`
 	ClosesAt              *httpx.Time `json:"closes_at"`
 	ModeratorExtensionIDs []string    `json:"moderator_extension_ids"`
+	// CallList are the people the room calls when it opens, with the rights
+	// of CallOutExtensionID's person ("" without a list or an extension).
+	CallList           []CallListEntry `json:"call_list"`
+	CallOutExtensionID string          `json:"call_out_extension_id"`
+	// CallOutProblem is why the list, or a part of it, was not called when
+	// the room opened: too_late, account, permission, extension or limit;
+	// "" when it was called or the opening is still to come.
+	CallOutProblem string `json:"call_out_problem"`
 	// Participants is how many people are in the room now; Locked says a
 	// moderator locked it.
 	Participants int        `json:"participants"`
@@ -49,26 +58,30 @@ type Room struct {
 	UpdatedAt    httpx.Time `json:"updated_at"`
 
 	participantPIN, moderatorPIN string
+	callOutAccount               int64
+	// calledOutFor is the opening time the list was called for last.
+	calledOutFor *httpx.Time
 }
 
 // Input is what a create or update may set; nil keeps what the room has.
 // An empty PIN removes it.
 type Input struct {
-	DepartmentID          *string   `json:"department_id"`
-	Number                *string   `json:"number"`
-	Name                  *string   `json:"name"`
-	ParticipantPIN        *string   `json:"participant_pin"`
-	ModeratorPIN          *string   `json:"moderator_pin"`
-	MaxParticipants       *int      `json:"max_participants"`
-	WaitForModerator      *bool     `json:"wait_for_moderator"`
-	EndWithModerator      *bool     `json:"end_with_moderator"`
-	MuteOnJoin            *bool     `json:"mute_on_join"`
-	Announce              *string   `json:"announce"`
-	MusicWhenAlone        *bool     `json:"music_when_alone"`
-	DTMFPassthrough       *bool     `json:"dtmf_passthrough"`
-	OpensAt               *string   `json:"opens_at"`
-	ClosesAt              *string   `json:"closes_at"`
-	ModeratorExtensionIDs *[]string `json:"moderator_extension_ids"`
+	DepartmentID          *string          `json:"department_id"`
+	Number                *string          `json:"number"`
+	Name                  *string          `json:"name"`
+	ParticipantPIN        *string          `json:"participant_pin"`
+	ModeratorPIN          *string          `json:"moderator_pin"`
+	MaxParticipants       *int             `json:"max_participants"`
+	WaitForModerator      *bool            `json:"wait_for_moderator"`
+	EndWithModerator      *bool            `json:"end_with_moderator"`
+	MuteOnJoin            *bool            `json:"mute_on_join"`
+	Announce              *string          `json:"announce"`
+	MusicWhenAlone        *bool            `json:"music_when_alone"`
+	DTMFPassthrough       *bool            `json:"dtmf_passthrough"`
+	OpensAt               *string          `json:"opens_at"`
+	ClosesAt              *string          `json:"closes_at"`
+	ModeratorExtensionIDs *[]string        `json:"moderator_extension_ids"`
+	CallList              *[]CallListEntry `json:"call_list"`
 }
 
 // Limits.
@@ -110,7 +123,9 @@ type Store struct {
 	mu     sync.Mutex
 	hasher *pinhash.Hasher
 	dirty  bool
-	rooms  map[string]Room
+	// maxSize is the server's limit of people in any room, as last loaded.
+	maxSize int
+	rooms   map[string]Room
 }
 
 // storeKey is the key of this part's store in calling.Store.Shared.
@@ -174,15 +189,26 @@ func pinScope(roomID string, moderator bool) string {
 
 const roomColumns = `r.id, r.department_id, r.number, r.name, r.participant_pin, r.moderator_pin, r.max_participants,
 	r.wait_for_moderator, r.end_with_moderator, r.mute_on_join, r.announce, r.music_when_alone, r.dtmf_passthrough,
-	r.opens_at, r.closes_at, r.created_at, r.updated_at`
+	r.opens_at, r.closes_at, r.created_at, r.updated_at, r.call_out_account_id, r.call_out_extension_id, r.called_out_for,
+	r.call_out_problem`
 
 func scanRoom(row interface{ Scan(...any) error }) (Room, error) {
 	var x Room
 	var id, dept int64
 	var wait, end, mute, music, dtmf int
 	var opens, closes *httpx.Time
+	var account, ext sql.NullInt64
 	err := row.Scan(&id, &dept, &x.Number, &x.Name, &x.participantPIN, &x.moderatorPIN, &x.MaxParticipants,
-		&wait, &end, &mute, &x.Announce, &music, &dtmf, &opens, &closes, &x.CreatedAt, &x.UpdatedAt)
+		&wait, &end, &mute, &x.Announce, &music, &dtmf, &opens, &closes, &x.CreatedAt, &x.UpdatedAt, &account, &ext, &x.calledOutFor,
+		&x.CallOutProblem)
+	if x.calledOutFor == nil || !sameTime(x.calledOutFor, opens) {
+		// Of an opening before
+		x.CallOutProblem = ""
+	}
+	x.CallList, x.callOutAccount = []CallListEntry{}, account.Int64
+	if ext.Valid {
+		x.CallOutExtensionID = idText(ext.Int64)
+	}
 	x.ID, x.DepartmentID = idText(id), idText(dept)
 	x.WaitForModerator, x.EndWithModerator, x.MuteOnJoin = wait == 1, end == 1, mute == 1
 	x.MusicWhenAlone, x.DTMFPassthrough = music == 1, dtmf == 1
@@ -192,7 +218,7 @@ func scanRoom(row interface{ Scan(...any) error }) (Room, error) {
 	return x, err
 }
 
-// moderators fills the rooms' moderator lists.
+// moderators fills the rooms' moderator and call lists.
 func moderators(ctx context.Context, q store.Querier, rooms []Room) error {
 	if len(rooms) == 0 {
 		return nil
@@ -215,7 +241,11 @@ func moderators(ctx context.Context, q store.Querier, rooms []Room) error {
 			r.ModeratorExtensionIDs = append(r.ModeratorExtensionIDs, idText(ext))
 		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	return callLists(ctx, q, index)
 }
 
 // List lists the rooms in scope by number.
@@ -262,7 +292,7 @@ func Get(ctx context.Context, q store.Querier, id int64) (Room, error) {
 
 // NewRoom is a room with the defaults, for a create.
 func NewRoom() Room {
-	return Room{MaxParticipants: engine.DefaultConferenceSize, Announce: engine.AnnounceTones, MusicWhenAlone: true, ModeratorExtensionIDs: []string{}}
+	return Room{MaxParticipants: engine.DefaultConferenceSize, Announce: engine.AnnounceTones, MusicWhenAlone: true, ModeratorExtensionIDs: []string{}, CallList: []CallListEntry{}}
 }
 
 // pinChange is a PIN a write sets: nil keeps it, "" removes it.
@@ -321,6 +351,20 @@ func Apply(x *Room, in Input) (pinChange, error) {
 	}
 	if in.ModeratorExtensionIDs != nil {
 		x.ModeratorExtensionIDs = append([]string{}, *in.ModeratorExtensionIDs...)
+	}
+	if in.CallList != nil {
+		x.CallList = append([]CallListEntry{}, *in.CallList...)
+		for i := range x.CallList {
+			// As it is stored, so Plan sees whether the list changed
+			e := &x.CallList[i]
+			e.Number, e.Name = strings.TrimSpace(e.Number), strings.TrimSpace(e.Name)
+			if e.ExtensionID != "" {
+				e.Name = ""
+			}
+			if e.Role == "" {
+				e.Role = string(engine.ConferenceParticipant)
+			}
+		}
 	}
 	for _, p := range []*string{in.ParticipantPIN, in.ModeratorPIN} {
 		if p == nil || *p == "" {
@@ -388,6 +432,20 @@ func check(ctx context.Context, q store.Querier, x Room, dept int64) error {
 			return ErrModeratorInvalid
 		}
 	}
+	return checkCallList(ctx, q, x, dept, multi)
+}
+
+// checkSize refuses a room larger than the server allows. One that was
+// that large before the limit was set may keep its size: the engine lets
+// no more people in than the limit.
+func checkSize(ctx context.Context, q store.Querier, size, before int) error {
+	set, err := GetSettings(ctx, q)
+	if err != nil {
+		return err
+	}
+	if size > set.MaxParticipants && size > before {
+		return ErrSizeLimited
+	}
 	return nil
 }
 
@@ -396,6 +454,13 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+func accountArg(id int64) any {
+	if id <= 0 {
+		return nil
+	}
+	return id
 }
 
 func timeArg(t *httpx.Time) any {
@@ -439,6 +504,9 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Room, pc pinChange) 
 	if err := check(ctx, tx, x, dept); err != nil {
 		return 0, err
 	}
+	if err := checkSize(ctx, tx, x.MaxParticipants, 0); err != nil {
+		return 0, err
+	}
 	if _, taken, err := calling.Lookup(ctx, tx, x.Number); err != nil {
 		return 0, err
 	} else if taken {
@@ -446,11 +514,12 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Room, pc pinChange) 
 	}
 	now := s.now()
 	id, err := tx.Insert(ctx, `INSERT INTO conference_rooms (department_id, number, name, max_participants, wait_for_moderator,
-		end_with_moderator, mute_on_join, announce, music_when_alone, dtmf_passthrough, opens_at, closes_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		end_with_moderator, mute_on_join, announce, music_when_alone, dtmf_passthrough, opens_at, closes_at, created_at, updated_at,
+		call_out_account_id, call_out_extension_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		dept, x.Number, x.Name, x.MaxParticipants, boolInt(x.WaitForModerator), boolInt(x.EndWithModerator), boolInt(x.MuteOnJoin),
 		x.Announce, boolInt(x.MusicWhenAlone), boolInt(x.DTMFPassthrough), timeArg(x.OpensAt), timeArg(x.ClosesAt),
-		store.TimeValue(now), store.TimeValue(now))
+		store.TimeValue(now), store.TimeValue(now), accountArg(x.callOutAccount), nullable(x.CallOutExtensionID))
 	if err != nil {
 		return 0, err
 	}
@@ -459,6 +528,9 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Room, pc pinChange) 
 		return 0, err
 	}
 	if err := saveModerators(ctx, tx, id, x.ModeratorExtensionIDs); err != nil {
+		return 0, err
+	}
+	if err := saveCallList(ctx, tx, id, x.CallList); err != nil {
 		return 0, err
 	}
 	if err := calling.Reserve(ctx, tx, x.Number, calling.KindConferenceRoom, id, dept, s.now); err != nil {
@@ -501,20 +573,34 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Room, pc pinChange) 
 	if err := check(ctx, tx, x, dept); err != nil {
 		return err
 	}
+	var size int
+	if err := tx.QueryRow(ctx, `SELECT max_participants FROM conference_rooms WHERE id = ?`, id).Scan(&size); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err := checkSize(ctx, tx, x.MaxParticipants, size); err != nil {
+		return err
+	}
 	if err := calling.Move(ctx, tx, calling.KindConferenceRoom, id, x.Number, dept); err != nil {
 		return err
 	}
 	res, err := tx.Exec(ctx, `UPDATE conference_rooms SET department_id = ?, number = ?, name = ?, max_participants = ?,
 		wait_for_moderator = ?, end_with_moderator = ?, mute_on_join = ?, announce = ?, music_when_alone = ?, dtmf_passthrough = ?,
-		opens_at = ?, closes_at = ?, updated_at = ? WHERE id = ?`,
+		opens_at = ?, closes_at = ?, updated_at = ?, call_out_account_id = ?, call_out_extension_id = ? WHERE id = ?`,
 		dept, x.Number, x.Name, x.MaxParticipants, boolInt(x.WaitForModerator), boolInt(x.EndWithModerator), boolInt(x.MuteOnJoin),
 		x.Announce, boolInt(x.MusicWhenAlone), boolInt(x.DTMFPassthrough), timeArg(x.OpensAt), timeArg(x.ClosesAt),
-		store.TimeValue(s.now()), id)
+		store.TimeValue(s.now()), accountArg(x.callOutAccount), nullable(x.CallOutExtensionID), id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrRoomNotFound
+	}
+	// The room's recording rules belong to its department, as the room does
+	if _, err := tx.Exec(ctx, `UPDATE recording_rules SET department_id = ? WHERE conference_room_id = ?`, dept, id); err != nil {
+		return err
+	}
+	if err := saveCallList(ctx, tx, id, x.CallList); err != nil {
+		return err
 	}
 	if err := s.savePINs(ctx, tx, &x, pc); err != nil {
 		return err
@@ -550,12 +636,27 @@ func (s *Store) load(ctx context.Context) (map[string]Room, error) {
 	if err != nil {
 		return s.rooms, err
 	}
+	set, err := GetSettings(ctx, s.db)
+	if err != nil {
+		return s.rooms, err
+	}
+	s.maxSize = set.MaxParticipants
 	m := make(map[string]Room, len(list))
 	for _, r := range list {
 		m[r.ID] = r
 	}
 	s.rooms, s.dirty = m, false
 	return m, nil
+}
+
+// sizeLimit is the server's limit of people in a room.
+func (s *Store) sizeLimit() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.maxSize <= 0 {
+		return MaxParticipantsLimit
+	}
+	return s.maxSize
 }
 
 // ConferenceRoom gives the engine a room (engine.ConferenceSource).
@@ -569,7 +670,7 @@ func (s *Store) ConferenceRoom(ctx context.Context, id string) (engine.Conferenc
 		return engine.ConferenceRoom{}, false, nil
 	}
 	out := engine.ConferenceRoom{
-		ID: r.ID, Number: r.Number, Name: r.Name, DepartmentID: r.DepartmentID, MaxParticipants: r.MaxParticipants,
+		ID: r.ID, Number: r.Number, Name: r.Name, DepartmentID: r.DepartmentID, MaxParticipants: min(r.MaxParticipants, s.sizeLimit()),
 		AskPIN: r.participantPIN != "" || r.moderatorPIN != "", WaitForModerator: r.WaitForModerator, EndWithModerator: r.EndWithModerator,
 		MuteOnJoin: r.MuteOnJoin, Announce: r.Announce, MusicWhenAlone: r.MusicWhenAlone, DTMFPassthrough: r.DTMFPassthrough,
 		Moderators: slices.Clone(r.ModeratorExtensionIDs),

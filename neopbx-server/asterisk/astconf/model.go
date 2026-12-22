@@ -47,10 +47,19 @@ const (
 	// "Stasis:ext-<extension>"; it adds to the state of the extension's
 	// devices what only the server knows, such as do not disturb.
 	CustomStatePrefix = "ext-"
+	// BridgeStatePrefix starts the name of the device state the server sets
+	// for a number of a bridge's other side (BridgeStateName).
+	BridgeStatePrefix = "bridge-"
+	// BridgeNoState is a device state that is always unavailable: a key
+	// for a number the other side does not share follows it alone.
+	BridgeNoState = "bridge-none"
+	// BridgeHintContext holds the hints of the bridges open to every
+	// department.
+	BridgeHintContext = "neopbx-hints-bridges"
 	// MessageContext is the message_context of every device and trunk
-	// endpoint. It is empty, so Asterisk answers every SIP MESSAGE with 404
-	// and no MESSAGE runs the call dialplan. Chat over SIP MESSAGE routes
-	// here once it is built.
+	// endpoint. It is empty, so no SIP MESSAGE runs the call dialplan. The
+	// server gets them as events and reads those of its bridges (package
+	// bridges).
 	MessageContext = "neopbx-messages"
 	// FailsafeDeviceContext takes calls from devices when Stasis fails.
 	FailsafeDeviceContext = "neopbx-failsafe-devices"
@@ -174,7 +183,9 @@ type Config struct {
 	// SubscribeScopes are the contexts devices subscribe in for BLF and
 	// presence (Device.SubscribeScope).
 	SubscribeScopes []SubscribeScope
-	MusicOnHold     []MusicOnHoldClass
+	// BridgeHints are the hints of the bridges' other sides.
+	BridgeHints []BridgeHint
+	MusicOnHold []MusicOnHoldClass
 	// Fax writes the dialplan helpers for fax (fax.go).
 	Fax Fax
 	// ACL is the address list every SIP request passes before anything
@@ -539,8 +550,12 @@ type Trunk struct {
 	// Asterisk build of level pbx.LevelBulkRegistration.
 	BulkRegistration bool
 	// Match lists more addresses (IP, CIDR network or host name) the
-	// provider's calls come from. Host always counts.
+	// provider's calls come from. Host and OutboundProxy, and those of the
+	// second server, always count, except the ones in NoSource.
 	Match []string
+	// NoSource are host names of the trunk's servers its calls cannot come
+	// from now (WithTrunkSources).
+	NoSource []string
 	// Codecs in order of preference.
 	Codecs []string
 	// SRTP turns on SDES-SRTP. It needs the TLS transport.
@@ -725,6 +740,16 @@ func (t Trunk) ppiDomain() string {
 	return t.Host
 }
 
+// Servers are the hosts the trunk's requests go to and its calls come
+// from: its host and its outbound proxy, and those of its second server.
+func (t Trunk) Servers() []string {
+	out := []string{t.Host, t.OutboundProxy}
+	if t.Second != nil {
+		out = append(out, t.Second.Host, t.Second.OutboundProxy)
+	}
+	return slices.DeleteFunc(out, func(h string) bool { return h == "" })
+}
+
 // IPv6 reports whether the trunk's next hop (its outbound proxy, or else
 // its host) is an IPv6 address. Such a trunk sends on the IPv6 transport
 // and its audio runs over IPv6, so it needs System.IPv6Address. A host
@@ -787,6 +812,10 @@ type CallerBlocks struct {
 	CountryCode         string
 	NationalPrefix      string
 	InternationalPrefix string
+	// NationalWithoutPrefix is how many digits a whole national number
+	// has where the national prefix may be left out (North America's ten,
+	// numbering.Plan.NationalPrefixOptional), 0 where it may not.
+	NationalWithoutPrefix int
 	// TrunksWithoutPlus are the trunks whose provider sends E.164 numbers
 	// without the plus (numbering.FormatE164NoPlus).
 	TrunksWithoutPlus []string
@@ -821,6 +850,25 @@ type Hint struct {
 // CustomStateName returns the name of the device state the server sets
 // for an extension, without Asterisk's "Stasis:" prefix.
 func CustomStateName(extension string) string { return CustomStatePrefix + extension }
+
+// BridgeStateName is the name of the device state of a number of a
+// bridge's other side, without Asterisk's "Stasis:" prefix.
+func BridgeStateName(trunk, number string) string { return BridgeStatePrefix + trunk + "-" + number }
+
+// BridgeHint is the hints of every number of a bridge's other side, as
+// phones here dial it: Prefix and the number. One pattern per length
+// stands for all of them; Asterisk makes a hint when a phone subscribes.
+type BridgeHint struct {
+	// TrunkID is the bridge's trunk.
+	TrunkID string
+	Prefix  string
+	// Prepend goes before the number on its way across, so the other side
+	// shares it with these digits.
+	Prepend string
+	// Department limits the hints to the phones that see that department;
+	// "" is every phone.
+	Department string
+}
 
 // SubscribeScope is a context devices subscribe in: it holds the hints of
 // the listed departments and no others.

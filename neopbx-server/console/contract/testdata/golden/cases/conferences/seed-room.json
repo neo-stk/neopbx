@@ -44,6 +44,9 @@
       "items": [
        {
         "announce": "names",
+        "call_list": [],
+        "call_out_extension_id": "",
+        "call_out_problem": "",
         "closes_at": null,
         "created_at": "<time>",
         "department_id": "{room}",
@@ -68,6 +71,9 @@
        },
        {
         "announce": "tones",
+        "call_list": [],
+        "call_out_extension_id": "",
+        "call_out_problem": "",
         "closes_at": null,
         "created_at": "<time>",
         "department_id": "<id>",
@@ -92,6 +98,9 @@
        },
        {
         "announce": "tones",
+        "call_list": [],
+        "call_out_extension_id": "",
+        "call_out_problem": "",
         "closes_at": "<time>",
         "created_at": "<time>",
         "department_id": "{room}",
