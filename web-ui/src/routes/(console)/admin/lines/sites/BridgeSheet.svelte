@@ -253,7 +253,9 @@
 				/>
 				<Checkbox
 					label={t('bridges.share_presence')}
-					hint={t('bridges.share_presence_hint')}
+					hint={t(
+						bridge && !bridge.has_password ? 'bridges.share_presence_pair' : 'bridges.share_presence_hint'
+					)}
 					bind:checked={form.values.share_presence}
 				/>
 			</FormSection>

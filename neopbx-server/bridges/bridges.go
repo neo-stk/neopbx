@@ -594,8 +594,9 @@ func takesEmergencyOrHelpLine(p *numbering.Plan, prefix string) bool {
 	return false
 }
 
-// Create stores a new bridge. An accept bridge gets a password of its own;
-// a register bridge takes the password of the pairing code.
+// Create stores a new bridge. An accept bridge gets a password of its own,
+// and an address bridge one that signs the lamps' states (Presence); a
+// bridge made from a pairing code takes the code's.
 func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password string) (int64, error) {
 	b.ID = 0
 	b.Normalize()
@@ -605,11 +606,8 @@ func Create(ctx context.Context, tx *store.Tx, s Sealer, b Bridge, password stri
 	if err := checkStore(ctx, tx, b, true); err != nil {
 		return 0, err
 	}
-	if b.Mode == ModeAccept && password == "" {
+	if password == "" && (b.Mode == ModeAccept || b.Mode == ModeAddress && b.PeerServerID == "") {
 		password = newPassword()
-	}
-	if b.Mode == ModeAddress {
-		password = ""
 	}
 	if b.Mode == ModeRegister && password == "" {
 		return 0, ErrCode
@@ -787,7 +785,9 @@ func DecodeCode(s string) (Code, error) {
 		c.Transport != "udp" && c.Transport != "tcp" && c.Transport != "tls",
 		!reServerID.MatchString(c.ServerID),
 		len(c.Name) > maxNameLen || strings.ContainsAny(c.Name, "\r\n\t"),
-		c.Mode == ModeRegister && (!reUser.MatchString(c.Username) || len(c.Password) < 12 || len(c.Password) > 128 ||
+		c.Mode == ModeRegister && !reUser.MatchString(c.Username),
+		// The code of an address bridge from before has no password
+		(c.Mode == ModeRegister || c.Password != "") && (len(c.Password) < 12 || len(c.Password) > 128 ||
 			strings.ContainsAny(c.Password, "\r\n\t ;")):
 		return c, ErrCode
 	}
@@ -813,12 +813,12 @@ func MakeCode(s Sealer, b Bridge, at Address, serverID string) (string, error) {
 	if b.Transport == "tls" {
 		c.Port = at.TLSPort
 	}
+	var err error
+	if c.Password, err = Password(s, b); err != nil {
+		return "", err
+	}
 	if b.Mode == ModeAccept {
-		password, err := Password(s, b)
-		if err != nil {
-			return "", err
-		}
-		c.Mode, c.Username, c.Password = ModeRegister, astconf.TrunkEndpoint(b.TrunkID()), password
+		c.Mode, c.Username = ModeRegister, astconf.TrunkEndpoint(b.TrunkID())
 	} else {
 		c.Mode = ModeAddress
 	}

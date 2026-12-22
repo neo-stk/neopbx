@@ -356,6 +356,7 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 		MusicClass          *string `json:"music_on_hold_class"`
 		TransferRingSeconds *int    `json:"transfer_ring_seconds"`
 		TransferRingBack    *bool   `json:"transfer_ring_back"`
+		DialByNamePerDay    *int    `json:"dial_by_name_per_day"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -375,6 +376,9 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 	if in.TransferRingBack != nil {
 		c.TransferRingBack = *in.TransferRingBack
 	}
+	if in.DialByNamePerDay != nil {
+		c.DialByNamePerDay = *in.DialByNamePerDay
+	}
 	if !h.write(w, r, "call handling", func(tx *store.Tx) error {
 		if c.MusicClass != old {
 			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, c.MusicClass); err != nil {
@@ -386,7 +390,7 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 		}
 		return audit(r, tx, auditlog.Entry{Action: "calling.call_handling_updated", TargetType: "settings", TargetID: "call_handling",
 			Details: map[string]any{"music_on_hold_class": c.MusicClass, "transfer_ring_seconds": c.TransferRingSeconds,
-				"transfer_ring_back": c.TransferRingBack}})
+				"transfer_ring_back": c.TransferRingBack, "dial_by_name_per_day": c.DialByNamePerDay}})
 	}) {
 		return
 	}

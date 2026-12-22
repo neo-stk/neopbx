@@ -788,6 +788,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'calling',
+		'calling-names-per-day',
+		'settings.calling.names_per_day',
+		'ivr.action_dial_by_name',
+		['settings.calling.names_per_day_help'],
+		'server.config'
+	],
+	[
+		'calling',
 		'calling-fallback',
 		'settings.calling.fallback',
 		'settings.calling.failsafe_title',

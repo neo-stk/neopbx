@@ -28,7 +28,7 @@ func TestCallHandlingReachesTheEngine(t *testing.T) {
 			t.Errorf("a bad class: %v", err)
 		}
 		f.tx(func(tx *store.Tx) error {
-			return f.s.SetCallHandling(f.ctx, tx, CallHandling{MusicClass: "office", TransferRingSeconds: 45, TransferRingBack: false})
+			return f.s.SetCallHandling(f.ctx, tx, CallHandling{MusicClass: "office", TransferRingSeconds: 45, TransferRingBack: false, DialByNamePerDay: 7})
 		})
 		if got, _ := feat.Features(f.ctx); got != engine.DefaultFeatures() {
 			t.Errorf("the settings arrived before Changed: %+v", got)
@@ -37,6 +37,9 @@ func TestCallHandlingReachesTheEngine(t *testing.T) {
 		want := engine.Features{MusicClass: "office", TransferRingTimeout: 45 * time.Second, TransferRingBack: false}
 		if got, _ := feat.Features(f.ctx); got != want {
 			t.Errorf("after Changed %+v, want %+v", got, want)
+		}
+		if n := feat.DialByNamePerDay(); n != 7 {
+			t.Errorf("%d names a day, want 7", n)
 		}
 	})
 }
