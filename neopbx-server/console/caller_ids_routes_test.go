@@ -101,3 +101,52 @@ func TestACallMayNotShowAnotherDepartmentsOrCompanysNumber(t *testing.T) {
 		check("two companies")
 	})
 }
+
+// The dial pad learns before a call which number it will show: the rule's
+// number wins over the person's choice (#346, #402). An emergency number
+// and an internal one say nothing, and a number the person may not show is
+// never answered.
+func TestTheDialPadLearnsWhichNumberACallWillShow(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		ben := s.addUser(owner, "ben", main, "user")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "extension")
+		trunk := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"main_number": "+493023125000", "settings": map[string]any{"mode": "address", "host": "198.51.100.7"}}).want(t, 201, "trunk").data()["id"].(string)
+		for _, n := range []string{"+493023125030", "+493023125040"} {
+			owner.do("POST", "/api/dids", map[string]any{"number": n, "trunk_id": trunk}).want(t, 201, "did")
+		}
+		rule := func(name, prefix, shows, number string) {
+			owner.do("POST", "/api/outbound-rules", map[string]any{"name": name, "prefix": prefix, "trunk_ids": []string{trunk}, "shows": shows, "caller_id": number}).
+				want(t, 201, name)
+		}
+		rule("Hamburg", "040", "number", "+493023125040")
+		rule("Everything", "", "extension", "")
+		b := s.login("ben", "ben-password", "192.0.2.75")
+		for _, c := range []struct {
+			name, number, chosen, shown string
+			byRule                      bool
+		}{
+			{"no choice", "030 23125123", "", "+493023125000", false},
+			{"the choice", "030 23125123", "+493023125030", "+493023125030", false},
+			{"a number not on the list", "030 23125123", "+491713920067", "+493023125000", false},
+			{"the rule's number over the choice", "040 66969123", "+493023125030", "+493023125040", true},
+			{"an emergency number", "112", "+493023125030", "", false},
+			{"an internal number", "201", "", "", false},
+			{"a hidden call", "#31#04066969123", "", "", false},
+		} {
+			got := b.do("POST", "/api/me/caller-ids/shown", map[string]any{"number": c.number, "caller_id": c.chosen}).want(t, 200, c.name).data()
+			if got["number"] != c.shown || got["set_by_rule"] != c.byRule {
+				t.Errorf("%s: %v, want %q by the rule %v", c.name, got, c.shown, c.byRule)
+			}
+		}
+		if a := b.do("POST", "/api/me/caller-ids/shown", map[string]any{"number": ""}); a.status != 400 || a.code() != "number_invalid" {
+			t.Errorf("no number: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", "/api/me/caller-ids/shown", map[string]any{"number": "040 66969123"}); a.status != 404 {
+			t.Errorf("without an extension: %d %s", a.status, a.raw)
+		}
+	})
+}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
@@ -664,10 +663,7 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	// An outside call shows the number the person chose, when it is one
 	// they may show (#402); an emergency call never does
 	if err == nil && d.Kind == DecideOutbound {
-		if chosen := c.chosenCallerID(dev); chosen != "" && chosen != from.OutboundCallerID &&
-			slices.Contains(routing.CallerIDs(from), chosen) {
-			own := from
-			own.OutboundCallerID = chosen
+		if own, ok := routing.ShowingChosen(from, c.chosenCallerID(dev)); ok {
 			d, err = decideFn(ctx, e.cfg.Directory, routing, own, dev, number, anonymous)
 		}
 	}
@@ -1794,6 +1790,7 @@ func (c *Call) snapshot() CallSnapshot {
 		s.AnsweredBy = &p
 	}
 	if c.state == CallRinging {
+		s.CallBack = c.mayBeCallBack()
 		for _, l := range c.legs {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)

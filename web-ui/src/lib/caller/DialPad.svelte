@@ -190,7 +190,7 @@
 		/>
 		<div class="assist">
 			<!-- Call from and Number shown take the room of a match: the pad keeps its height, so the Call button stays above the tab bars -->
-			<CallFrom />
+			<CallFrom to={target?.number ?? ''} />
 			{#if emergencyDown}
 				<p class="failed" role="alert">{t('softphone.error.emergency_unavailable')}</p>
 			{/if}

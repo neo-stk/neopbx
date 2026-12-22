@@ -44,6 +44,9 @@ func init() {
 		contract.Case{Name: "calls", Path: "/api/me/calls", Query: url.Values{"limit": {"10"}}},
 		// The numbers an outside call of the role may show (#402)
 		contract.Case{Name: "caller-ids", Path: "/api/me/caller-ids"},
+		contract.Case{Name: "shown-number", Method: "POST", Path: "/api/me/caller-ids/shown", Body: map[string]any{"number": "030 23125123"}},
+		contract.Case{Name: "shown-number-none", Method: "POST", Path: "/api/me/caller-ids/shown",
+			Body: map[string]any{"number": ""}, Roles: contract.Roles("owner")},
 		contract.Case{
 			Name: "move-unknown-call", Method: "POST", Path: "/api/me/calls/0000000000000000/move",
 			Body: map[string]any{"device_id": "{own_device}"},
