@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -35,12 +36,16 @@ func ListDIDsBy(ctx context.Context, q store.Querier, scope access.Scope, f DIDF
 		args = append(args, f.DepartmentID)
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
-		digits := strings.Map(func(r rune) rune {
-			if r >= '0' && r <= '9' {
-				return r
-			}
-			return -1
-		}, s)
+		digits := ""
+		// The digits of a name are no number
+		if !strings.ContainsFunc(s, unicode.IsLetter) {
+			digits = strings.Map(func(r rune) rune {
+				if r >= '0' && r <= '9' {
+					return r
+				}
+				return -1
+			}, s)
+		}
 		like := "%" + store.EscapeLike(strings.ToLower(s)) + "%"
 		if digits != "" {
 			cond += ` AND (d.number LIKE ? ESCAPE '\' OR lower(d.name) LIKE ? ESCAPE '\')`

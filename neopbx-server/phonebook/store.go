@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -107,8 +108,12 @@ func scanEntry(s interface{ Scan(...any) error }) (Entry, error) {
 }
 
 // searchDigits turns what a person types into the digits to look for in
-// E.164 numbers: "030 2312" looks for "302312", "0049 30" for "4930".
+// E.164 numbers: "030 2312" looks for "302312", "0049 30" for "4930". Text
+// with letters is a name or an address, whose digits are no number: "" then.
 func searchDigits(s string) string {
+	if strings.ContainsFunc(s, unicode.IsLetter) {
+		return ""
+	}
 	var b strings.Builder
 	for _, r := range s {
 		if r >= '0' && r <= '9' {

@@ -360,6 +360,13 @@ func TestTrunksDIDsAndRules(t *testing.T) {
 				Destination: &Destination{Kind: KindExtension, ID: idText(x)}})
 			return err
 		})
+		// By the digits of the number as people type them; the digits of a
+		// name are no number
+		for search, want := range map[string]int{"231 25": 1, "a2b3c": 0} {
+			if _, n, err := ListDIDsBy(f.ctx, db, access.Scope{All: true}, DIDFilter{Search: search}, 50, 0); err != nil || n != want {
+				t.Errorf("search for %q finds %d numbers, %v", search, n, err)
+			}
+		}
 		wantProblem(t, f.try(func(tx *store.Tx) error {
 			_, err := f.s.CreateDID(f.ctx, tx, DID{Number: "+493023125000", TrunkID: plus, DepartmentID: f.main})
 			return err

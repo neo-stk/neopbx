@@ -126,6 +126,10 @@ describe('search as you type', () => {
 		expect(searchResults('20', people, books).map((r) => r.number)).toEqual(['201', '202']);
 		expect(searchResults('', people, books)).toEqual([]);
 	});
+
+	test('the digits of a name find no number', () => {
+		expect(searchResults('a2b0c', people, books)).toEqual([]);
+	});
 });
 
 const call = (over: Partial<Call>): Call => ({
