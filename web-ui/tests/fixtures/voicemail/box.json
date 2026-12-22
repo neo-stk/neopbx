@@ -24,6 +24,7 @@
 			"id": ""
 		},
 		"max_messages": 0,
+		"dial_out": false,
 		"members": [],
 		"new_messages": 2,
 		"total_messages": 4,

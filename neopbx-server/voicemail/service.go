@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 )
@@ -111,6 +112,8 @@ const Folder = "voicemail"
 type Service struct {
 	o    Options
 	pins *PINs
+	// tries counts the wrong PINs of each caller.
+	tries callerTries
 
 	mu   sync.Mutex
 	snap *snapshot
@@ -133,6 +136,8 @@ type Service struct {
 	pushed       map[int64][2]int
 	greetings    map[string]greetingRequest
 	calls        CallPlacer
+	statuses     Statuses
+	archive      *Archive
 
 	kick    chan struct{}
 	jobs    sync.WaitGroup
@@ -143,6 +148,27 @@ type Service struct {
 // the call control API does: *pbx.Service has it.
 type CallPlacer interface {
 	MakeCall(ctx context.Context, req engine.CallRequest) (string, error)
+}
+
+// Statuses reads and changes the status of an extension for the dial-in
+// menu: *forwarding.Store has it.
+type Statuses interface {
+	GetStatus(ctx context.Context, q store.Querier, extensionID int64) (forwarding.StatusInfo, error)
+	SetStatusByMenu(ctx context.Context, extensionID int64, st forwarding.Status, callID string) error
+}
+
+// SetStatuses lets the dial-in menu change the status of the extension that
+// dialled it.
+func (s *Service) SetStatuses(st Statuses) {
+	s.mu.Lock()
+	s.statuses = st
+	s.mu.Unlock()
+}
+
+func (s *Service) statusStore() Statuses {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.statuses
 }
 
 // greetingRequest is a greeting someone asked to record by phone.

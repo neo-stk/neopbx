@@ -23,6 +23,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -49,6 +52,8 @@ type handlers struct {
 	d *kit.Deps
 	a *authn.Service
 	s *vm.Service
+	// backups keeps the targets of the archive.
+	backups *backup.Service
 }
 
 // Register adds the group's routes and gives the service what it needs of
@@ -69,6 +74,8 @@ func Register(d *kit.Deps, a *authn.Service) {
 		h.s.SetMailer(&vm.MailSender{Mail: d.Mail, I18n: d.I18n, DefaultLanguage: d.DefaultLanguage, BaseURL: h.publicURL})
 		d.Mail.SetAttachmentSource(vm.MailSource, h.s.MailAttachment)
 	}
+	h.backups = backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})
+	h.s.SetArchive(vm.Archive{Target: h.archiveTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }})
 	if d.Jobs != nil {
 		d.Job("voicemail housekeeping", h.housekeeping)
 	}
@@ -94,6 +101,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/voicemail/messages/{id}/audio", h.messageAudio, auth)
 	d.Router.Post("/api/voicemail/messages/{id}/move", h.moveMessage, auth)
 	d.Router.Post("/api/voicemail/messages/{id}/forward", h.forwardMessage, auth)
+	d.Router.Post("/api/voicemail/purge", h.purge, d.RequirePermission(PermEdit), a.RequireStepUp)
 	d.Router.Get("/api/voicemail/settings", h.getSettings, d.RequirePermission("server.config"))
 	d.Router.Patch("/api/voicemail/settings", h.updateSettings, d.RequirePermission("server.config"), a.StepUpForSessions)
 	d.Router.Get("/api/voicemail/usage", h.usage, d.RequirePermission("server.config"))
@@ -515,11 +523,12 @@ type boxInput struct {
 	Number      *string              `json:"number"`
 	Operator    *calling.Destination `json:"operator"`
 	MaxMessages *int                 `json:"max_messages"`
+	DialOut     *bool                `json:"dial_out"`
 	Members     *[]string            `json:"members"`
 }
 
 func (in boxInput) adminOnly() bool {
-	return in.Name != nil || in.Number != nil || in.Operator != nil || in.MaxMessages != nil || in.Members != nil
+	return in.Name != nil || in.Number != nil || in.Operator != nil || in.MaxMessages != nil || in.DialOut != nil || in.Members != nil
 }
 
 func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
@@ -540,7 +549,7 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 	}
 	p := vm.Patch{Enabled: in.Enabled, TakeUnanswered: in.TakeUnanswered, SkipPINOwnDevice: in.SkipPINOwnDevice, PlayCallerID: in.PlayCallerID,
 		PlayReceivedAt: in.PlayReceivedAt, Language: in.Language, TemporaryGreeting: in.TemporaryGreeting, TemporaryUntil: in.TemporaryUntil,
-		Delivery: in.Delivery, MailAddress: in.MailAddress, Name: in.Name, Number: in.Number, Operator: in.Operator, MaxMessages: in.MaxMessages}
+		Delivery: in.Delivery, MailAddress: in.MailAddress, Name: in.Name, Number: in.Number, Operator: in.Operator, MaxMessages: in.MaxMessages, DialOut: in.DialOut}
 	if in.ClearTemporary {
 		p.TemporaryUntil = &httpx.Time{}
 	}
@@ -594,6 +603,7 @@ func changes(in boxInput) map[string]any {
 	add("number", in.Number != nil, in.Number)
 	add("operator", in.Operator != nil, in.Operator)
 	add("max_messages", in.MaxMessages != nil, in.MaxMessages)
+	add("dial_out", in.DialOut != nil, in.DialOut)
 	add("members", in.Members != nil, in.Members)
 	return out
 }
@@ -1151,13 +1161,87 @@ func (h *handlers) recordGreeting(w http.ResponseWriter, r *http.Request) {
 
 // ---- Settings ----
 
+// settingsOut are the settings with how the archive's last run went.
+type settingsOut struct {
+	vm.Settings
+	Archive vm.ArchiveStatus `json:"archive"`
+}
+
+// archiveFailed stands for the archive's error for a reader without
+// backup.view from a system role: the error may name the target's path,
+// host or bucket, which only backup.view shows.
+const archiveFailed = "The last archive run failed."
+
+func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set vm.Settings) {
+	st, err := vm.ReadArchiveStatus(r.Context(), h.d.Store, h.s.Now())
+	if err != nil {
+		routeutil.Internal(w, r, "the archive's state", err)
+		return
+	}
+	if st.Failed && !authn.Grants(r).HasSystem("backup.view") {
+		st.LastError = archiveFailed
+	}
+	kit.OK(w, r, settingsOut{Settings: set, Archive: st})
+}
+
+// archiveTarget reads the settings of the archive's backup target: one
+// that is gone, off or whose secrets do not open is an error.
+func (h *handlers) archiveTarget(ctx context.Context, id int64) (target.Settings, error) {
+	t, err := h.backups.Target(ctx, id)
+	if err != nil {
+		return target.Settings{}, err
+	}
+	if !t.Enabled {
+		return target.Settings{}, errors.New("the archive's backup target is switched off")
+	}
+	if t.LastError == "secrets_unreadable" {
+		return target.Settings{}, errors.New("the secrets of the archive's backup target do not open with this server's secret")
+	}
+	return t.Settings, nil
+}
+
 func (h *handlers) getSettings(w http.ResponseWriter, r *http.Request) {
 	set, err := vm.LoadSettings(r.Context(), h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "settings", err)
 		return
 	}
-	kit.OK(w, r, set)
+	h.answerSettings(w, r, set)
+}
+
+// purge deletes every message of the boxes voicemail.edit reaches, or of
+// those of one department. confirm must be true: a request sent by mistake
+// deletes nothing. Only a signed-in person who confirmed their password
+// does it, never an API token.
+func (h *handlers) purge(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Confirm      bool   `json:"confirm"`
+		DepartmentID string `json:"department_id"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	if !in.Confirm {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.voicemail_purge_unconfirmed", "voicemail_purge_unconfirmed")
+		return
+	}
+	scope := authn.Grants(r).Scope(PermEdit)
+	if in.DepartmentID != "" {
+		id, ok := routeutil.ParseID(in.DepartmentID)
+		if !ok || !scope.Contains(id) {
+			fail(w, r, "", calling.ErrDepartmentInvalid)
+			return
+		}
+		scope = access.Scope{IDs: []int64{id}}
+	}
+	res, err := h.s.Purge(r.Context(), scope, func(tx *store.Tx, b vm.Box, count int) error {
+		return audit(r, tx, "voicemail.messages_purged", b, map[string]any{"count": count})
+	})
+	if err != nil {
+		fail(w, r, "delete the messages", err)
+		return
+	}
+	kit.OK(w, r, res)
 }
 
 func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
@@ -1174,6 +1258,21 @@ func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", err)
 		return
 	}
+	if set.ArchiveTargetID != before.ArchiveTargetID {
+		// The archive sends every message to a backup target, so choosing
+		// one takes the right to see them
+		if !authn.Grants(r).HasSystem("backup.view") {
+			routeutil.Forbidden(w, r, "backup.view")
+			return
+		}
+		if set.ArchiveTargetID != "" {
+			id, _ := routeutil.ParseID(set.ArchiveTargetID)
+			if _, err := h.archiveTarget(r.Context(), id); err != nil {
+				fail(w, r, "", vm.ErrArchiveTarget)
+				return
+			}
+		}
+	}
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		if err := vm.SaveSettings(r.Context(), tx, set, h.s.Now()); err != nil {
 			return err
@@ -1186,7 +1285,7 @@ func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.s.Changed()
-	kit.OK(w, r, set)
+	h.answerSettings(w, r, set)
 }
 
 // settingsChanges names the settings that changed with their new values.
@@ -1203,6 +1302,8 @@ func settingsChanges(a, b vm.Settings) map[string]any {
 		{"quota_bytes", a.QuotaBytes, b.QuotaBytes}, {"warn_percent", a.WarnPercent, b.WarnPercent}, {"callback", a.Callback, b.Callback},
 		{"callback_outside", a.CallbackOutside, b.CallbackOutside},
 		{"attach_max_bytes", a.AttachMaxBytes, b.AttachMaxBytes}, {"default_delivery", a.DefaultDelivery, b.DefaultDelivery},
+		{"archive_target_id", a.ArchiveTargetID, b.ArchiveTargetID}, {"archive_after_days", a.ArchiveAfterDays, b.ArchiveAfterDays},
+		{"archive_keep", a.ArchiveKeep, b.ArchiveKeep},
 	}
 	for _, p := range pairs {
 		if p.x != p.y {

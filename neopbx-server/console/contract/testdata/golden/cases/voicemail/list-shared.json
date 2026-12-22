@@ -99,6 +99,7 @@
         "created_at": "<time>",
         "delivery": "notify",
         "department_id": "<id>",
+        "dial_out": false,
         "enabled": true,
         "extension_id": null,
         "greetings": [],

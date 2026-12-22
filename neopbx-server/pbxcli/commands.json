@@ -5837,6 +5837,13 @@
           "field": "hide_in_phonebook"
         },
         {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -5958,6 +5965,13 @@
           "type": "bool",
           "help": "leave them out of the lists people pick colleagues from",
           "field": "hide_in_phonebook"
+        },
+        {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
         },
         {
           "name": "show-number",
@@ -6140,6 +6154,13 @@
           "type": "bool",
           "help": "leave it out of the lists people pick colleagues from",
           "field": "hide_in_phonebook"
+        },
+        {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
         },
         {
           "name": "show-number",
@@ -15475,6 +15496,13 @@
           "help": "messages the box keeps; 0 for the server's setting"
         },
         {
+          "name": "dial-out",
+          "in": "body",
+          "type": "bool",
+          "field": "dial_out",
+          "help": "the dial-in menu calls any number as the box's extension"
+        },
+        {
           "name": "members",
           "in": "body",
           "type": "list",
@@ -15894,6 +15922,27 @@
             "attach_delete"
           ],
           "help": "the delivery of new boxes"
+        },
+        {
+          "name": "archive-target-id",
+          "in": "body",
+          "type": "string",
+          "field": "archive_target_id",
+          "help": "the backup target messages are copied to; empty for none"
+        },
+        {
+          "name": "archive-after-days",
+          "in": "body",
+          "type": "int",
+          "field": "archive_after_days",
+          "help": "copy messages this old; 0 at the next hourly run"
+        },
+        {
+          "name": "archive-keep",
+          "in": "body",
+          "type": "bool",
+          "field": "archive_keep",
+          "help": "keep the copies when the messages get too old for the server"
         }
       ],
       "examples": [
@@ -24155,6 +24204,10 @@
     {
       "route": "PUT /api/system/standby",
       "reason": "A standby with automatic takeover restores the newest backup by itself, so an API token cannot change the standby's settings: change them in the console (Settings, Backup)."
+    },
+    {
+      "route": "POST /api/voicemail/purge",
+      "reason": "Deleting every message needs a step-up in the browser, so an API token cannot do it: delete them in the console (Admin, Incoming calls, Shared voicemail, Settings)."
     },
     {
       "route": "POST /api/system/standby/take-over",

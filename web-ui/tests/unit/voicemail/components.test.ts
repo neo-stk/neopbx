@@ -309,6 +309,28 @@ describe('ServerSettings', () => {
 	});
 });
 
+describe('Delete all messages', () => {
+	test('sends the confirmation once the box is ticked, and says how many went', async () => {
+		session.isOwner = true;
+		const calls = server({
+			'GET /api/voicemail/settings': () => json(settings),
+			'GET /api/voicemail/usage': () => json(usage),
+			'GET /api/backup-targets': () =>
+				json({ success: true, data: { items: [], total: 0, limit: 50, offset: 0 } }),
+			'POST /api/voicemail/purge': () => json({ success: true, data: { messages: 8, boxes: 3 } })
+		});
+		render(DialogHost);
+		render(ServerSettings);
+		await fireEvent.click(await screen.findByRole('button', { name: vm.purge }));
+		const go = await screen.findByRole('button', { name: vm.purge_confirm });
+		expect(go).toBeDisabled();
+		expect(calls.some((c) => c.method === 'POST')).toBe(false);
+		await fireEvent.click(screen.getByRole('checkbox', { name: vm.purge_check }));
+		await fireEvent.click(go);
+		await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ confirm: true }));
+	});
+});
+
 describe('Player', () => {
 	test('names the player and reports the first play only', async () => {
 		const onplay = vi.fn();

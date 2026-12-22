@@ -79,6 +79,7 @@
 			show_number: (extension?.show_number ?? 'department') as ShowNumber,
 			ring_seconds: String(extension?.ring_seconds ?? 0),
 			hide_in_phonebook: extension?.hide_in_phonebook ?? false,
+			recording_mail: extension?.recording_mail ?? false,
 			enabled: extension?.enabled ?? true,
 			dids: [] as string[]
 		})),
@@ -106,6 +107,7 @@
 				show_number: v.show_number,
 				ring_seconds: Number(v.ring_seconds),
 				hide_in_phonebook: v.hide_in_phonebook,
+				recording_mail: v.recording_mail,
 				enabled: v.enabled
 			};
 			let saved: Extension;
@@ -442,6 +444,11 @@
 				label={t('extensions.hide_in_phonebook')}
 				hint={t('extensions.hide_in_phonebook_hint')}
 				bind:checked={form.values.hide_in_phonebook}
+			/>
+			<Switch
+				label={t('extensions.recording_mail')}
+				hint={t('extensions.recording_mail_hint')}
+				bind:checked={form.values.recording_mail}
 			/>
 			<Switch
 				label={t('extensions.enabled')}

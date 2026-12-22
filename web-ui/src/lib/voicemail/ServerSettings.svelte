@@ -8,18 +8,24 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { listBackupTargets, type BackupTarget } from '#lib/api/backups.ts';
 	import {
 		DELIVERIES,
 		getSettings,
 		getUsage,
+		purgeMessages,
 		saveSettings,
+		type Settings,
 		type Delivery,
 		type Usage
 	} from '#lib/api/voicemail.ts';
 	import { formatBytes, formatPercent } from '#lib/i18n/format.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { withStepUp } from '#lib/people/step-up.svelte.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
+	import Button from '#lib/ui/Button.svelte';
+	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
@@ -27,7 +33,10 @@
 	import SettingRow from '#lib/ui/settings/SettingRow.svelte';
 	import SettingsBody from '#lib/ui/settings/SettingsBody.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
+	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { ICONS } from '#lib/util/display.ts';
 	import { DELIVERY_KEY, serverChange, serverProblem, serverValues, type ServerValues } from './voicemail.ts';
 
 	const draft = new SettingsDraft<ServerValues>(serverValues(null), {
@@ -44,17 +53,29 @@
 		quota_mib: { label: t('voicemail.srv_quota') },
 		warn_percent: { label: t('voicemail.srv_warn') },
 		callback: { label: t('voicemail.srv_callback') },
-		callback_outside: { label: t('voicemail.srv_callback_outside') }
+		callback_outside: { label: t('voicemail.srv_callback_outside') },
+		archive_target_id: {
+			label: t('voicemail.srv_archive_target'),
+			format: (v) => targetOptions.find((o) => o.value === v)?.label ?? String(v)
+		},
+		archive_after_days: { label: t('voicemail.srv_archive_after') },
+		archive_keep: { label: t('voicemail.srv_archive_keep') }
 	});
 	$effect(() => draft.track());
 
 	let loaded = $state(false);
 	let error = $state<string | null>(null);
 	let usage = $state.raw<Usage | null>(null);
+	let archive = $state.raw<Settings['archive'] | null>(null);
+	let targets = $state.raw<BackupTarget[]>([]);
+	/** The archive sends messages to a backup target: choosing it takes the right to see them */
+	const canArchive = can('backup.view');
 
 	async function load() {
 		try {
-			draft.load(serverValues(await getSettings()));
+			const s = await getSettings();
+			draft.load(serverValues(s));
+			archive = s.archive;
 			loaded = true;
 			error = null;
 		} catch (err) {
@@ -64,6 +85,39 @@
 			usage = await getUsage();
 		} catch {
 			usage = null;
+		}
+		if (canArchive) {
+			try {
+				targets = (await listBackupTargets()).items;
+			} catch {
+				targets = [];
+			}
+		}
+	}
+
+	let purging = $state(false);
+
+	async function purge() {
+		const ok = await confirm({
+			title: t('voicemail.purge_title'),
+			message: t('voicemail.purge_text'),
+			check: { label: t('voicemail.purge_check'), required: true },
+			confirmLabel: t('voicemail.purge_confirm'),
+			confirmIcon: ICONS.delete,
+			danger: true
+		});
+		if (!ok) return;
+		purging = true;
+		try {
+			const { messages } = await withStepUp(() => purgeMessages());
+			toast.success(
+				t(pluralKey('voicemail.purge_done_one', 'voicemail.purge_done_other', messages), { count: messages })
+			);
+			usage = await getUsage();
+		} catch (err) {
+			toast.error(err instanceof Error && err.message ? err.message : t('voicemail.action_failed'));
+		} finally {
+			purging = false;
 		}
 	}
 
@@ -82,6 +136,7 @@
 				)
 			);
 			draft.load(serverValues(saved));
+			archive = saved.archive;
 		});
 	}
 
@@ -90,6 +145,10 @@
 		return key ? t(key) : '';
 	};
 	const deliveryOptions = $derived(DELIVERIES.map((d) => ({ value: d, label: t(DELIVERY_KEY[d]) })));
+	const targetOptions = $derived([
+		{ value: '', label: t('voicemail.srv_archive_none') },
+		...targets.map((x) => ({ value: x.id, label: x.name }))
+	]);
 	const usageText = $derived(
 		usage
 			? usage.quota_bytes
@@ -283,8 +342,70 @@
 			>
 				{#snippet control(f)}{@render number('warn_percent', f, 1, 100)}{/snippet}
 			</SettingRow>
+			{#if canWrite('voicemail.edit')}
+				<div class="purge">
+					<Button class="vm-purge" icon={ICONS.delete} busy={purging} onclick={() => void purge()}
+						>{t('voicemail.purge')}</Button
+					>
+				</div>
+			{/if}
 		</SettingsGroup>
+
+		{#if canArchive}
+			<SettingsGroup
+				id="vm-srv-archive"
+				title={t('voicemail.srv_archive_title')}
+				consequence={t('voicemail.srv_hourly')}
+			>
+				{#if archive?.failed}
+					<FormStatus
+						tone="error"
+						message={t('voicemail.srv_archive_failed', { error: archive.last_error })}
+					/>
+				{/if}
+				<SettingRow
+					id="vm-srv-archive-target"
+					label={t('voicemail.srv_archive_target')}
+					help={targets.length ? undefined : t('voicemail.srv_archive_no_targets')}
+					changed={draft.isChanged('archive_target_id')}
+				>
+					{#snippet control(f)}<Select
+							id={f.id}
+							describedby={f.describedby}
+							width="medium"
+							options={targetOptions}
+							value={draft.values.archive_target_id}
+							onchange={(e) => draft.set('archive_target_id', e.currentTarget.value)}
+						/>{/snippet}
+				</SettingRow>
+				{#if draft.values.archive_target_id}
+					<SettingRow
+						id="vm-srv-archive-after"
+						label={t('voicemail.srv_archive_after')}
+						help={t('voicemail.srv_archive_after_help')}
+						changed={draft.isChanged('archive_after_days')}
+						error={problem('archive_after_days')}
+					>
+						{#snippet control(f)}{@render number('archive_after_days', f, 0, 3650)}{/snippet}
+					</SettingRow>
+					<SettingRow
+						id="vm-srv-archive-keep"
+						label={t('voicemail.srv_archive_keep')}
+						help={t('voicemail.srv_archive_keep_help')}
+						checked={draft.values.archive_keep}
+						changed={draft.isChanged('archive_keep')}
+						onchange={(on) => draft.set('archive_keep', on)}
+					/>
+				{/if}
+			</SettingsGroup>
+		{/if}
 	</SettingsBody>
 	<ChangesBar {draft} onsave={save} />
 {/if}
 <StepUpHost />
+
+<style>
+	.purge {
+		margin-block-start: var(--space-4);
+	}
+</style>

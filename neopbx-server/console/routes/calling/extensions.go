@@ -88,6 +88,7 @@ type extensionFields struct {
 	ShowNumber        *string `json:"show_number"`
 	RingSeconds       *int    `json:"ring_seconds"`
 	HideInPhonebook   *bool   `json:"hide_in_phonebook"`
+	RecordingMail     *bool   `json:"recording_mail"`
 }
 
 // apply puts the sent fields onto x. An empty account_id removes the link.
@@ -136,6 +137,9 @@ func (f extensionFields) apply(x *calling.Extension) error {
 	}
 	if f.HideInPhonebook != nil {
 		x.HideInPhonebook = *f.HideInPhonebook
+	}
+	if f.RecordingMail != nil {
+		x.RecordingMail = *f.RecordingMail
 	}
 	return nil
 }

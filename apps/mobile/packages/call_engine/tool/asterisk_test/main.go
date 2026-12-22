@@ -61,6 +61,9 @@ func run() error {
 	if err := api.signInAndStepUp("e2e_owner", password); err != nil {
 		return fmt.Errorf("admin sign-in: %w", err)
 	}
+	if err := api.keepStatus("200"); err != nil {
+		return fmt.Errorf("status schedule of 200: %w", err)
+	}
 	// The emulator reaches this machine as 10.0.2.2; the desktop app runs on
 	// it and needs no help.
 	desktop := os.Getenv("CALL_ENGINE_DESKTOP") == "1"
@@ -396,25 +399,7 @@ func (c *controlServer) callFromB(w http.ResponseWriter, r *http.Request) {
 		in.Target = "200"
 	}
 
-	done := make(chan error, 1)
-	c.mu.Lock()
-	c.activeCallB = nil
-	c.pendingDialDone = done
-	c.mu.Unlock()
-
-	go func() {
-		dialCtx, cancel := context.WithTimeout(c.runCtx, stepTimeout)
-		defer cancel()
-		call, err := c.phoneB.Dial(dialCtx, in.Target)
-		if err == nil {
-			c.mu.Lock()
-			c.activeCallB = call
-			c.mu.Unlock()
-		}
-		done <- err
-		close(done)
-	}()
-
+	c.dialFromB(in.Target)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -755,13 +740,56 @@ func (a *adminClient) extensionID(number string) (string, error) {
 }
 
 // setRingSeconds sets how long an extension rings before its no-answer rule
-// takes the call.
+// takes the call, in every status: a status with a time of its own, such as
+// the seeded 20 s of 200, comes before the extension's (#1930).
 func (a *adminClient) setRingSeconds(number string, seconds int) error {
 	id, err := a.extensionID(number)
 	if err != nil {
 		return err
 	}
-	return a.doJSON(http.MethodPatch, "/api/extensions/"+id, map[string]any{"ring_seconds": seconds}, nil)
+	if err := a.doJSON(http.MethodPatch, "/api/extensions/"+id, map[string]any{"ring_seconds": seconds}, nil); err != nil {
+		return err
+	}
+	var fw struct {
+		Data struct {
+			Profiles []map[string]any `json:"profiles"`
+		} `json:"data"`
+	}
+	path := "/api/extensions/" + id + "/forwarding"
+	if err := a.getJSON(path, &fw); err != nil {
+		return err
+	}
+	for _, p := range fw.Data.Profiles {
+		p["no_answer_seconds"] = 0 // the extension's ring time
+	}
+	return a.doJSON(http.MethodPatch, path, map[string]any{"profiles": fw.Data.Profiles}, nil)
+}
+
+// keepStatus removes an extension's status schedule: the seeded one of 200
+// changes to lunch at noon and to do not disturb at six, and a call in a
+// test that runs just then does not ring.
+func (a *adminClient) keepStatus(number string) error {
+	id, err := a.extensionID(number)
+	if err != nil {
+		return err
+	}
+	var list struct {
+		Data struct {
+			Items []struct {
+				ID string `json:"id"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	path := "/api/extensions/" + id + "/status-schedule"
+	if err := a.getJSON(path, &list); err != nil {
+		return err
+	}
+	for _, e := range list.Data.Items {
+		if err := a.doJSON(http.MethodDelete, path+"/"+e.ID, nil, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *adminClient) revealDeskPhone(extNumber string) (revealedDevice, error) {

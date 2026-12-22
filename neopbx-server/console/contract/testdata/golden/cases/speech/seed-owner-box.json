@@ -44,6 +44,7 @@
         "created_at": "<time>",
         "delivery": "notify",
         "department_id": "{ownerbox}",
+        "dial_out": false,
         "enabled": true,
         "extension_id": "{ownerbox}",
         "greetings": [

@@ -144,7 +144,7 @@ const boxColumns = `b.id, b.kind, b.department_id, COALESCE(b.account_id, 0), b.
 	COALESCE(e.number, n.number, ''), ` + boxName + `,
 	b.enabled, b.take_unanswered, b.pin_hash, b.pin_failures, b.locked_until, b.skip_pin_own_device, b.play_caller_id, b.play_received_at,
 	b.language, b.temporary_greeting, b.temporary_until, b.delivery, b.mail_address,
-	b.operator_kind, b.operator_id, b.max_messages, b.created_at, b.updated_at,
+	b.operator_kind, b.operator_id, b.max_messages, b.dial_out, b.created_at, b.updated_at,
 	(SELECT COUNT(*) FROM voicemail_messages m WHERE m.box_id = b.id AND m.heard_at IS NULL),
 	(SELECT COUNT(*) FROM voicemail_messages m WHERE m.box_id = b.id),
 	(SELECT COALESCE(SUM(m.size_bytes), 0) FROM voicemail_messages m WHERE m.box_id = b.id)`
@@ -156,14 +156,14 @@ const boxFrom = ` FROM voicemail_boxes b
 func scanBox(s interface{ Scan(...any) error }) (Box, error) {
 	var b Box
 	var ext *int64
-	var enabled, take, skip, playCaller, playAt, temp int
+	var enabled, take, skip, playCaller, playAt, temp, dialOut int
 	var locked, until httpx.Time
 	err := s.Scan(&b.ID, &b.Kind, &b.DepartmentID, &b.AccountID, &ext, &b.Number, &b.Name, &enabled, &take, &b.pinHash, &b.failures, &locked,
 		&skip, &playCaller, &playAt, &b.Language, &temp, &until, &b.Delivery, &b.MailAddress,
-		&b.Operator.Kind, &b.Operator.ID, &b.MaxMessages, &b.CreatedAt, &b.UpdatedAt,
+		&b.Operator.Kind, &b.Operator.ID, &b.MaxMessages, &dialOut, &b.CreatedAt, &b.UpdatedAt,
 		&b.NewMessages, &b.TotalMessages, &b.SizeBytes)
 	b.ExtensionID = ext
-	b.TakeUnanswered = take == 1
+	b.TakeUnanswered, b.DialOut = take == 1, dialOut == 1
 	b.Enabled, b.SkipPINOwnDevice, b.PlayCallerID, b.PlayReceivedAt, b.TemporaryGreeting = enabled == 1, skip == 1, playCaller == 1, playAt == 1, temp == 1
 	b.LockedUntil, b.TemporaryUntil = timePtr(locked), timePtr(until)
 	b.PINSet = b.pinHash != ""
@@ -460,6 +460,7 @@ type Patch struct {
 	MailAddress    *string
 	Operator       *calling.Destination
 	MaxMessages    *int
+	DialOut        *bool
 	Members        *[]int64
 }
 
@@ -467,7 +468,7 @@ type Patch struct {
 func (p Patch) Empty() bool {
 	return p.Name == nil && p.Number == nil && p.Enabled == nil && p.TakeUnanswered == nil && p.SkipPINOwnDevice == nil && p.PlayCallerID == nil &&
 		p.PlayReceivedAt == nil && p.Language == nil && p.TemporaryGreeting == nil && p.TemporaryUntil == nil &&
-		p.Delivery == nil && p.MailAddress == nil && p.Operator == nil && p.MaxMessages == nil && p.Members == nil
+		p.Delivery == nil && p.MailAddress == nil && p.Operator == nil && p.MaxMessages == nil && p.DialOut == nil && p.Members == nil
 }
 
 // UpdateBox applies a patch. languages lists the language codes a box may
@@ -477,6 +478,9 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, p Patch, languages []st
 		if b.Kind != BoxShared {
 			return invalid("voicemail_shared_only")
 		}
+	}
+	if p.DialOut != nil && *p.DialOut && b.Kind != BoxExtension {
+		return ErrDialOutShared
 	}
 	if p.Name != nil {
 		n, err := cleanName(*p.Name)
@@ -504,6 +508,7 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, p Patch, languages []st
 	set(&b.PlayCallerID, p.PlayCallerID)
 	set(&b.PlayReceivedAt, p.PlayReceivedAt)
 	set(&b.TemporaryGreeting, p.TemporaryGreeting)
+	set(&b.DialOut, p.DialOut)
 	if p.Language != nil {
 		if *p.Language != "" && !contains(languages, *p.Language) {
 			return ErrLanguage
@@ -557,10 +562,10 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, p Patch, languages []st
 	}
 	_, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET name = ?, enabled = ?, take_unanswered = ?, skip_pin_own_device = ?, play_caller_id = ?, play_received_at = ?,
 		language = ?, temporary_greeting = ?, temporary_until = ?, delivery = ?, mail_address = ?, operator_kind = ?,
-		operator_id = ?, max_messages = ?, updated_at = ? WHERE id = ?`,
+		operator_id = ?, max_messages = ?, dial_out = ?, updated_at = ? WHERE id = ?`,
 		b.Name, boolInt(b.Enabled), boolInt(b.TakeUnanswered), boolInt(b.SkipPINOwnDevice), boolInt(b.PlayCallerID), boolInt(b.PlayReceivedAt), b.Language,
 		boolInt(b.TemporaryGreeting), nullTime(b.TemporaryUntil), b.Delivery, b.MailAddress, b.Operator.Kind, b.Operator.ID,
-		b.MaxMessages, store.TimeValue(now), b.ID)
+		b.MaxMessages, boolInt(b.DialOut), store.TimeValue(now), b.ID)
 	return err
 }
 
@@ -630,6 +635,9 @@ func setMembers(ctx context.Context, tx *store.Tx, b Box, ids []int64) error {
 func deleteBox(ctx context.Context, tx *store.Tx, id int64) ([]string, calling.Released, error) {
 	rel, err := calling.ReleaseDestination(ctx, tx, calling.Destination{Kind: KindVoicemail, ID: idText(id)})
 	if err != nil {
+		return nil, rel, err
+	}
+	if err := dropCopies(ctx, tx, `m.box_id = ?`, id); err != nil {
 		return nil, rel, err
 	}
 	var files []string
@@ -746,7 +754,7 @@ func orphanBoxes(ctx context.Context, q store.Querier) ([]int64, error) {
 
 // setPIN stores a PIN hash and clears the lockout.
 func setPIN(ctx context.Context, q store.Querier, boxID int64, hash string, now time.Time) error {
-	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_hash = ?, pin_failures = 0, locked_until = NULL WHERE id = ?`,
+	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_hash = ?, pin_failures = 0, pin_lockouts = 0, locked_until = NULL WHERE id = ?`,
 		hash, boxID)
 	return err
 }
@@ -769,15 +777,13 @@ func readPIN(ctx context.Context, q store.Querier, boxID int64) (pinState, error
 	return p, err
 }
 
-// pinFailed counts a wrong PIN and locks the box after max of them. The
-// count goes up in the database, so wrong PINs of calls at the same time
-// all count, and only the one that reaches max locks the box.
-func pinFailed(ctx context.Context, q store.Querier, boxID int64, max int, lockout time.Duration, now time.Time) (bool, error) {
-	if _, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = pin_failures + 1 WHERE id = ?`, boxID); err != nil {
-		return false, err
-	}
-	res, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, locked_until = ? WHERE id = ? AND pin_failures >= ?`,
-		store.TimeValue(now.Add(lockout)), boxID, max)
+// takeTry counts a try before the PIN is compared, and reports false when
+// the box has none left. The database counts, so calls that try at the same
+// moment share the max tries and none is compared beyond them. A right PIN
+// gives the tries back (pinPassed).
+func takeTry(ctx context.Context, q store.Querier, boxID int64, max int, now time.Time) (bool, error) {
+	res, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = pin_failures + 1
+		WHERE id = ? AND pin_failures < ? AND (locked_until IS NULL OR locked_until <= ?)`, boxID, max, store.TimeValue(now))
 	if err != nil {
 		return false, err
 	}
@@ -785,14 +791,79 @@ func pinFailed(ctx context.Context, q store.Querier, boxID int64, max int, locko
 	return n > 0, err
 }
 
+// maxLockout is the longest a box stays locked after wrong PINs, unless
+// the setting is longer.
+const maxLockout = 24 * time.Hour
+
+// lockoutAfter is how long a box is locked that was locked before times
+// since its PIN was last entered right: twice as long each time. Whoever
+// tries PINs day and night then gets one lockout a day, some thousand tries
+// a year, instead of hundreds of tries a day.
+func lockoutAfter(first time.Duration, before int) time.Duration {
+	d := first
+	for ; before > 0 && d < maxLockout; before-- {
+		d *= 2
+	}
+	return max(first, min(d, maxLockout))
+}
+
+// lockSpent locks a box whose tries are used up, and reports whether this
+// call locked it.
+func lockSpent(ctx context.Context, q store.Querier, boxID int64, max int, lockout time.Duration, now time.Time) (bool, error) {
+	var before int
+	if err := q.QueryRow(ctx, `SELECT pin_lockouts FROM voicemail_boxes WHERE id = ?`, boxID).Scan(&before); err != nil {
+		return false, err
+	}
+	res, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, pin_lockouts = pin_lockouts + 1, locked_until = ? WHERE id = ? AND pin_failures >= ?`,
+		store.TimeValue(now.Add(lockoutAfter(lockout, before))), boxID, max)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// alarmLockouts is how many lockouts in a row, without the right PIN in
+// between, are more than a person who forgot theirs.
+const alarmLockouts = 3
+
+// WrongPINs names the boxes in scope that are locked now after several
+// lockouts in a row, as "name (number)".
+func WrongPINs(ctx context.Context, q store.Querier, scope access.Scope, now time.Time) ([]string, error) {
+	cond, args := scope.SQL("b.department_id")
+	rows, err := q.Query(ctx, `SELECT COALESCE(e.number, n.number, ''), `+boxName+boxFrom+`
+		WHERE b.pin_lockouts >= ? AND b.locked_until > ? AND `+cond+` ORDER BY b.id`,
+		append([]any{alarmLockouts, store.TimeValue(now)}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var number, name string
+		if err := rows.Scan(&number, &name); err != nil {
+			return nil, err
+		}
+		switch {
+		case name == "":
+			name = number
+		case number != "":
+			name += " (" + number + ")"
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
 func pinPassed(ctx context.Context, q store.Querier, boxID int64) error {
-	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, locked_until = NULL WHERE id = ? AND (pin_failures <> 0 OR locked_until IS NOT NULL)`, boxID)
+	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, pin_lockouts = 0, locked_until = NULL
+		WHERE id = ? AND (pin_failures <> 0 OR pin_lockouts <> 0 OR locked_until IS NOT NULL)`, boxID)
 	return err
 }
 
 // Unlock ends a box's lockout.
 func Unlock(ctx context.Context, q store.Querier, boxID int64, now time.Time) error {
-	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, locked_until = NULL WHERE id = ?`, boxID)
+	_, err := q.Exec(ctx, `UPDATE voicemail_boxes SET pin_failures = 0, pin_lockouts = 0, locked_until = NULL WHERE id = ?`, boxID)
 	return err
 }
 
@@ -893,6 +964,14 @@ func setHeard(ctx context.Context, q store.Querier, id int64, heard bool, by int
 
 // deleteMessage removes a message's row and returns its file.
 func deleteMessage(ctx context.Context, q store.Querier, id int64) (string, error) {
+	if err := dropCopies(ctx, q, `m.id = ?`, id); err != nil {
+		return "", err
+	}
+	return deleteRow(ctx, q, id)
+}
+
+// deleteRow deletes a message and leaves its copy in the archive.
+func deleteRow(ctx context.Context, q store.Querier, id int64) (string, error) {
 	var file string
 	err := q.QueryRow(ctx, `SELECT file FROM voicemail_messages WHERE id = ?`, id).Scan(&file)
 	if isNoRows(err) {
