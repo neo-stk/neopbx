@@ -40,6 +40,7 @@ func TestTheDefaultSetsRecordingsPlayWhileTheServerIsOneCompany(t *testing.T) {
 		if !plays() {
 			t.Error("a queue does not play the default set's recording")
 		}
+		owner.stepUp(ownerPassword)
 		for _, on := range []bool{true, false} {
 			owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": on}).want(t, 200, "multi-company mode")
 			if plays() == on {
