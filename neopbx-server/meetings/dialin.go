@@ -195,7 +195,7 @@ func (a *dialInApp) say(c *engine.Call, prompts ...string) bool {
 	}
 	items := make([]ivr.Item, 0, len(prompts))
 	for _, p := range prompts {
-		items = append(items, ivr.Item{Prompt: p})
+		items = append(items, ivr.Item{Prompt: p, Department: strconv.FormatInt(a.department, 10)})
 	}
 	media, err := a.d.Speaker.Media(a.languages, items)
 	if err != nil || len(media) == 0 {
