@@ -627,9 +627,19 @@ abstract interface class SessionRefreshLock {
 
 /// In-isolate + cross-isolate exclusive lock per phone system.
 ///
-/// Within one isolate, calls queue in FIFO order. Across isolates (or separate
-/// processes), an atomic `O_CREAT | O_EXCL` lock file under [directoryProvider]
-/// serializes refreshes and recovers from crashed holders after [leaseDuration].
+/// Within one isolate, calls queue in FIFO order. Across isolates and
+/// processes, numbered files under the directory order them: whoever creates
+/// `refresh_<system>.<n>.lock` with `O_CREAT | O_EXCL` holds the lock, and
+/// ends it by renaming that file to `.free`. The next holder, also one that
+/// takes over from a holder that died, creates number n + 1 and removes the
+/// lower ones. The file with the highest number is never removed, so a
+/// number that was used is never good again: a waiter that comes late with it
+/// sees a higher one and starts over. A holder touches only its own file.
+///
+/// A holder renews its file's time while it runs. A waiter takes over when
+/// it saw no renewal for [leaseDuration], or for a fifth of it when the time
+/// is older than [leaseDuration] already. It measures that itself, so a clock
+/// that jumps ends no live lease.
 class FileSessionRefreshLock implements SessionRefreshLock {
   FileSessionRefreshLock(
     this._directoryProvider, {
@@ -645,7 +655,6 @@ class FileSessionRefreshLock implements SessionRefreshLock {
   final Duration pollInterval;
   final DateTime Function() _clock;
   final _localQueues = <String, Future<void>>{};
-  final _ownerId = randomDpopJti(Random.secure());
 
   @override
   Future<T> runExclusive<T>(String systemId, Future<T> Function() action) {
@@ -671,131 +680,132 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     if (dirPath == null || dirPath.isEmpty) {
       return action();
     }
-    final dir = Directory(dirPath);
-    if (!dir.existsSync()) {
-      await dir.create(recursive: true);
-    }
     final hash = sha256.convert(utf8.encode(systemId)).toString().substring(0, 24);
-    final lockFile = File('${dir.path}${Platform.pathSeparator}refresh_$hash.lock');
-    final deadline = _clock().toUtc().add(acquireTimeout);
-    var acquired = false;
-
-    while (!acquired) {
-      try {
-        await lockFile.create(exclusive: true);
-        acquired = true;
-      } on PathExistsException {
-        if (await _isStale(lockFile)) {
-          try {
-            await lockFile.delete();
-          } on FileSystemException {
-            // Another isolate deleted it first; retry.
-          }
-          continue;
-        }
-        if (!_clock().toUtc().isBefore(deadline)) {
-          throw const ApiException(ApiFailure.network, message: 'timed out waiting for session refresh lock');
-        }
-        await Future<void>.delayed(pollInterval);
-      } on FileSystemException {
-        // Lock directory unavailable (for example read-only test environment):
-        // fall back to in-isolate lock only.
-        return action();
-      }
-    }
+    final File held;
     try {
-      await _writeLease(lockFile);
+      final dir = Directory(dirPath);
+      if (!dir.existsSync()) await dir.create(recursive: true);
+      held = await _acquire(dir, 'refresh_$hash');
     } on FileSystemException {
-      // The disk is full: the empty file holds the lock without a lease for
-      // up to [leaseDuration], and goes below when the refresh ends.
+      // Lock directory unavailable (for example read-only test environment):
+      // fall back to in-isolate lock only.
+      return action();
     }
 
     // Keep the lease alive while this isolate runs awake (for example waiting
     // on an interactive biometric prompt). OS suspension pauses Dart timers so
-    // a suspended holder's lease still expires after [leaseDuration].
-    final renewEvery = Duration(milliseconds: max(50, leaseDuration.inMilliseconds ~/ 3));
-    Future<void>? renewal;
-    final heartbeat = Timer.periodic(renewEvery, (_) {
-      renewal ??= _renewLeaseIfOwned(lockFile).whenComplete(() => renewal = null);
-    });
-
+    // a suspended holder's lease still ends.
+    final renewEvery = Duration(milliseconds: max(10, leaseDuration.inMilliseconds ~/ 10));
+    final heartbeat = Timer.periodic(renewEvery, (_) => _renew(held));
     try {
       return await action();
     } finally {
       heartbeat.cancel();
-      // A renewal still writing would bring the deleted file back, and the
-      // next refresh would wait for a lease nobody holds.
-      await renewal;
       try {
-        if (lockFile.existsSync() && await _ownedBySelfOrEmpty(lockFile)) {
-          await lockFile.delete();
-        }
+        held.renameSync('${held.path.substring(0, held.path.length - '.lock'.length)}.free');
       } on FileSystemException {
-        // Best-effort cleanup.
+        // Another one took over meanwhile and removed the file.
       }
     }
   }
 
-  Future<void> _writeLease(File lockFile) async {
-    final expiresAtMs = _clock().toUtc().add(leaseDuration).millisecondsSinceEpoch;
-    await lockFile.writeAsString(jsonEncode({'owner': _ownerId, 'expires_ms': expiresAtMs}), flush: true);
-  }
-
-  Future<void> _renewLeaseIfOwned(File lockFile) async {
-    try {
-      if (!lockFile.existsSync()) return;
-      if (await _ownedBySelf(lockFile)) {
-        await _writeLease(lockFile);
-      }
-    } on Object {
-      // Best-effort renewal.
-    }
-  }
-
-  Future<bool> _ownedBySelf(File lockFile) async {
-    try {
-      final content = await lockFile.readAsString();
-      if (content.isEmpty) return false;
-      final decoded = jsonDecode(content);
-      return decoded is Map<String, Object?> && decoded['owner'] == _ownerId;
-    } on Object {
-      return false;
-    }
-  }
-
-  Future<bool> _ownedBySelfOrEmpty(File lockFile) async {
-    try {
-      final content = await lockFile.readAsString();
-      if (content.isEmpty) return true;
-      final decoded = jsonDecode(content);
-      return decoded is Map<String, Object?> && decoded['owner'] == _ownerId;
-    } on FormatException {
-      return false;
-    } on Object {
-      return false;
-    }
-  }
-
-  Future<bool> _isStale(File lockFile) async {
-    final nowMs = _clock().toUtc().millisecondsSinceEpoch;
-    try {
-      final stat = lockFile.statSync();
-      if (stat.type == FileSystemEntityType.notFound) return false;
-      final content = await lockFile.readAsString();
-      if (content.isNotEmpty) {
-        try {
-          final decoded = jsonDecode(content);
-          if (decoded is Map<String, Object?> && decoded['expires_ms'] is int) {
-            return nowMs > (decoded['expires_ms']! as int);
-          }
-        } on FormatException {
-          // Truncated or corrupt lock payload after a crash: fall back to mtime.
+  /// Waits for the lock and returns the file that holds it.
+  Future<File> _acquire(Directory dir, String name) async {
+    final waited = Stopwatch()..start();
+    // The holder's file as last seen, and how long it has stayed so
+    (int, DateTime)? seen;
+    var unchanged = Duration.zero;
+    var lastLook = Duration.zero;
+    while (true) {
+      final top = _highest(dir, name);
+      var takeOver = top.free;
+      if (!takeOver) {
+        final modified = File('${dir.path}${Platform.pathSeparator}$name.${top.number}.lock').statSync();
+        final now = waited.elapsed;
+        if (seen != (top.number, modified.modified)) {
+          seen = (top.number, modified.modified);
+          unchanged = Duration.zero;
+        } else {
+          // A device that slept counts as one short look: the holder slept too
+          final step = now - lastLook;
+          unchanged += step < pollInterval * 8 ? step : pollInterval * 8;
         }
+        lastLook = now;
+        final old = _clock().difference(modified.modified) > leaseDuration;
+        takeOver = modified.type != FileSystemEntityType.notFound && unchanged > (old ? leaseDuration ~/ 5 : leaseDuration);
       }
-      // File created without valid payload: stale after full lease duration.
-      return nowMs - stat.modified.toUtc().millisecondsSinceEpoch > leaseDuration.inMilliseconds;
-    } on Object {
-      return false;
+      if (takeOver) {
+        final file = await _take(dir, name, top.number + 1);
+        if (file != null) return file;
+        continue;
+      }
+      if (waited.elapsed > acquireTimeout) {
+        throw const ApiException(ApiFailure.network, message: 'timed out waiting for session refresh lock');
+      }
+      await Future<void>.delayed(pollInterval);
+    }
+  }
+
+  /// Creates the file with [number] and returns it when that makes this one
+  /// the holder, null when another one was first.
+  Future<File?> _take(Directory dir, String name, int number) async {
+    final file = File('${dir.path}${Platform.pathSeparator}$name.$number.lock');
+    try {
+      await file.create(exclusive: true);
+    } on PathExistsException {
+      return null;
+    }
+    final top = _highest(dir, name);
+    if (top.number != number || top.free) {
+      // The number was used before, and is gone for good
+      _remove(file);
+      return null;
+    }
+    _renew(file);
+    for (final (path, n, _) in _files(dir, name)) {
+      if (n < number) _remove(File(path));
+    }
+    return file;
+  }
+
+  /// The highest number of [name] and whether its holder ended; (0, free)
+  /// before the first.
+  ({int number, bool free}) _highest(Directory dir, String name) {
+    var number = 0;
+    var free = true;
+    for (final (_, n, ended) in _files(dir, name)) {
+      if (n > number) {
+        number = n;
+        free = ended;
+      } else if (n == number) {
+        free = free || ended;
+      }
+    }
+    return (number: number, free: free);
+  }
+
+  /// The files of [name]: path, number and whether the holder ended.
+  Iterable<(String, int, bool)> _files(Directory dir, String name) sync* {
+    final pattern = RegExp('^${RegExp.escape(name)}\\.(\\d{1,15})\\.(lock|free)\$');
+    for (final entry in dir.listSync(followLinks: false)) {
+      final m = pattern.firstMatch(entry.path.split(RegExp(r'[/\\]')).last);
+      if (m != null) yield (entry.path, int.parse(m[1]!), m[2] == 'free');
+    }
+  }
+
+  void _renew(File file) {
+    try {
+      file.setLastModifiedSync(_clock());
+    } on FileSystemException {
+      // Another one took over and removed the file, or it can't be renewed.
+    }
+  }
+
+  void _remove(File file) {
+    try {
+      file.deleteSync();
+    } on FileSystemException {
+      // Another one removed it first; a lower number means nothing anyway.
     }
   }
 }

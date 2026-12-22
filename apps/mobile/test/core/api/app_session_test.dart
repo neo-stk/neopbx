@@ -274,45 +274,6 @@ class _AppSessionServer {
   }
 }
 
-/// A disk that still creates files but has no room for their content.
-final class _FullDisk extends IOOverrides {
-  @override
-  File createFile(String path) => _FullDiskFile(super.createFile(path));
-}
-
-class _FullDiskFile implements File {
-  _FullDiskFile(this._file);
-
-  final File _file;
-
-  @override
-  Future<File> create({bool recursive = false, bool exclusive = false}) =>
-      _file.create(recursive: recursive, exclusive: exclusive);
-
-  @override
-  Future<FileSystemEntity> delete({bool recursive = false}) => _file.delete(recursive: recursive);
-
-  @override
-  bool existsSync() => _file.existsSync();
-
-  @override
-  FileStat statSync() => _file.statSync();
-
-  @override
-  Future<String> readAsString({Encoding encoding = utf8}) => _file.readAsString(encoding: encoding);
-
-  @override
-  Future<File> writeAsString(
-    String contents, {
-    FileMode mode = FileMode.write,
-    Encoding encoding = utf8,
-    bool flush = false,
-  }) => throw const FileSystemException('No space left on device');
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 /// Worker entry point for the real cross-isolate [FileSessionRefreshLock] test.
 Future<void> _isolateLockWorker(Map<String, Object?> args) async {
   final sendPort = args['port']! as SendPort;
@@ -1210,29 +1171,73 @@ void main() {
         }(),
     ]);
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(tempDir.listSync(recursive: true).whereType<File>(), isEmpty);
+    // Only the mark that the last holder ended
+    expect(tempDir.listSync(recursive: true).whereType<File>().map((f) => f.path), everyElement(endsWith('.1.free')));
   });
 
-  test('a full disk still keeps the other isolates out, and leaves no lock behind (#2349)', () async {
-    final tempDir = await Directory.systemTemp.createTemp('neopbx_full_disk_lock_');
-    addTearDown(() => tempDir.delete(recursive: true));
-    // Two locks with an owner each, as two isolates have them
-    final first = FileSessionRefreshLock(() async => tempDir.path);
-    final second = FileSessionRefreshLock(() async => tempDir.path);
+  group('two processes never hold the refresh lock at once (#2634)', () {
+    late Directory dir;
+    setUp(() async => dir = await Directory.systemTemp.createTemp('neopbx_two_holders_'));
+    tearDown(() => dir.delete(recursive: true));
+
     var running = 0;
     var most = 0;
-    Future<void> refresh() async {
+    setUp(() => running = most = 0);
+    Future<void> hold(Duration time) async {
       most = max(most, ++running);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await Future<void>.delayed(time);
       running--;
     }
 
-    await IOOverrides.runWithIOOverrides(
-      () => Future.wait([first.runExclusive('sys-1', refresh), second.runExclusive('sys-1', refresh)]),
-      _FullDisk(),
-    );
-    expect(most, 1);
-    expect(tempDir.listSync(), isEmpty);
+    // Each lock is an owner of its own, as each process has one
+    FileSessionRefreshLock owner({Duration lease = const Duration(milliseconds: 500), Duration ahead = Duration.zero}) =>
+        FileSessionRefreshLock(
+          () async => dir.path,
+          leaseDuration: lease,
+          pollInterval: const Duration(milliseconds: 1),
+          clock: () => DateTime.now().add(ahead),
+        );
+
+    test('when several take over from one that died', () async {
+      for (var round = 0; round < 10; round++) {
+        final system = 'sys-$round';
+        final hash = sha256.convert(utf8.encode(system)).toString().substring(0, 24);
+        File('${dir.path}${Platform.pathSeparator}refresh_$hash.1.lock')
+          ..createSync()
+          ..setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 5)));
+        await Future.wait([
+          for (var i = 0; i < 6; i++)
+            owner(lease: const Duration(milliseconds: 200)).runExclusive(system, () => hold(const Duration(milliseconds: 10))),
+        ]);
+      }
+      expect(most, 1);
+    });
+
+    test('when one that was suspended wakes up after another took over', () async {
+      // Its next renewal is minutes away, as that of a suspended one
+      final wake = Completer<void>();
+      final suspended = owner(lease: const Duration(hours: 1)).runExclusive('sys-1', () => wake.future);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final entered = Completer<void>();
+      final next = owner(ahead: const Duration(minutes: 5)).runExclusive('sys-1', () {
+        entered.complete();
+        return hold(const Duration(milliseconds: 400));
+      });
+      await entered.future;
+      wake.complete();
+      await suspended;
+      await owner().runExclusive('sys-1', () => hold(Duration.zero));
+      await next;
+      expect(most, 1);
+    });
+
+    test('when the clock jumps ahead', () async {
+      final first = owner().runExclusive('sys-1', () => hold(const Duration(seconds: 1)));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await owner(ahead: const Duration(hours: 1)).runExclusive('sys-1', () => hold(Duration.zero));
+      await first;
+      expect(most, 1);
+    });
   });
 
   test('FileSessionRefreshLock recovers from corrupt lock file and suspended lease expiry adopts rotated tokens without deleting new lock or replaying spent token', () async {
@@ -1243,14 +1248,14 @@ void main() {
 
     var now = DateTime.utc(2026, 12, 7, 15, 0);
     final hash = sha256.convert(utf8.encode('sys-corrupt')).toString().substring(0, 24);
-    final corruptFile = File('${tempDir.path}${Platform.pathSeparator}refresh_$hash.lock');
+    final corruptFile = File('${tempDir.path}${Platform.pathSeparator}refresh_$hash.1.lock');
     corruptFile.writeAsStringSync('{"owner":"crashed-mid-write', flush: true);
 
     // Advance clock past the 30s lease so the corrupt file's mtime is stale.
     now = corruptFile.statSync().modified.toUtc().add(const Duration(seconds: 35));
     final lock = FileSessionRefreshLock(
       () async => tempDir.path,
-      leaseDuration: const Duration(seconds: 30),
+      leaseDuration: const Duration(milliseconds: 500),
       acquireTimeout: const Duration(seconds: 2),
       pollInterval: const Duration(milliseconds: 5),
       clock: () => now,
@@ -1281,7 +1286,7 @@ void main() {
     );
     final lockB = FileSessionRefreshLock(
       () async => tempDir.path,
-      leaseDuration: const Duration(seconds: 30),
+      leaseDuration: const Duration(milliseconds: 500),
       acquireTimeout: const Duration(seconds: 5),
       pollInterval: const Duration(milliseconds: 5),
       clock: () => now,
