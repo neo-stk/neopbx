@@ -7793,6 +7793,7 @@
     "follow_stopped": "{name} no longer follows these office hours.",
     "follow_text": "While the office hours are open, calls go where they go anyway. Otherwise they go to the destinations below.",
     "follow_title": "Send a number by these hours",
+    "holiday_announcement": "Announcement",
     "holiday_announcement_hint": "Menus play it before the call goes on.",
     "holiday_closed": "Closed",
     "holiday_closed_yearly": "Closed every year",

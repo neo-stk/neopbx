@@ -7793,6 +7793,7 @@
     "follow_stopped": "{name} không còn theo giờ làm việc này.",
     "follow_text": "Trong giờ làm việc, cuộc gọi đi theo đích thông thường. Ngoài giờ đó, cuộc gọi chuyển tới các đích bên dưới.",
     "follow_title": "Áp dụng giờ này cho một số",
+    "holiday_announcement": "Thông báo",
     "holiday_announcement_hint": "Menu phát thông báo này trước khi cuộc gọi đi tiếp.",
     "holiday_closed": "Đóng cửa",
     "holiday_closed_yearly": "Đóng cửa hằng năm",
