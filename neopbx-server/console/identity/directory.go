@@ -63,13 +63,19 @@ type Directory struct {
 	HoldBackPercent int `json:"hold_back_percent"`
 	// UncheckedAlertHours: the admins hear of accounts whose entry the job
 	// could not check for longer than this.
-	UncheckedAlertHours int      `json:"unchecked_alert_hours"`
-	TimeoutSeconds      int      `json:"timeout_seconds"`
-	AllowedNetworks     []string `json:"allowed_networks"`
-	AutoCreate          bool     `json:"auto_create"`
-	DefaultDepartment   int64    `json:"default_department_id"`
-	DefaultRole         string   `json:"default_role"`
-	GroupMap            []struct {
+	UncheckedAlertHours int `json:"unchecked_alert_hours"`
+	// SyncHours: names, addresses and roles of the directory accounts
+	// follow the directory this often without a sign-in (0: never;
+	// sync.go). SyncCreate also makes the accounts of people who never
+	// signed in.
+	SyncHours         int      `json:"sync_hours"`
+	SyncCreate        bool     `json:"sync_create"`
+	TimeoutSeconds    int      `json:"timeout_seconds"`
+	AllowedNetworks   []string `json:"allowed_networks"`
+	AutoCreate        bool     `json:"auto_create"`
+	DefaultDepartment int64    `json:"default_department_id"`
+	DefaultRole       string   `json:"default_role"`
+	GroupMap          []struct {
 		Group        string `json:"group"`
 		Role         string `json:"role"`
 		DepartmentID int64  `json:"department_id,omitempty"`
@@ -209,6 +215,9 @@ func checkDirectory(ctx context.Context, q store.Querier, d Directory, c Checker
 	if d.HoldBackPercent < 1 || d.HoldBackPercent > 100 || d.UncheckedAlertHours < 1 || d.UncheckedAlertHours > 720 {
 		return d, ErrDirectory
 	}
+	if err := checkSync(d); err != nil {
+		return d, err
+	}
 	nets, err := checkNetworks(d.AllowedNetworks)
 	if err != nil {
 		return d, err
@@ -314,9 +323,7 @@ func (d directory) SignIn(ctx context.Context, username, password, ip string) (a
 		d.s.log("directory sign-in: %v", err)
 		return authn.Account{}, authn.ErrDirectoryDown
 	}
-	p := Person{Source: authn.SourceLDAP, ExternalID: person.DN, EntryID: person.EntryID, Username: person.Username, Email: person.Email,
-		EmailVerified: true, DisplayName: person.DisplayName, Photo: person.Photo,
-		Matches: func(group string) bool { return ldap.GroupMatches(group, person) }}
+	p := personOfEntry(person)
 	var a authn.Account
 	var out Outcome
 	actor := auditlog.Actor{Via: auditlog.ViaSession, IP: ip}

@@ -132,6 +132,10 @@ func init() {
 			Body: map[string]any{"timeout_seconds": 10}, Roles: owner, Headers: bearer, NoCookies: true, Volatile: []string{"data.port"},
 		},
 		contract.Case{
+			Name: "directory-sync-dry", Method: "POST", Path: "/api/settings/ldap/sync", Body: map[string]any{"dry_run": true},
+			Roles: owner, Headers: bearer, NoCookies: true, Volatile: []string{"data.at"},
+		},
+		contract.Case{
 			Name: "directory-test-blocked", Method: "POST", Path: "/api/settings/ldap/test",
 			Body: map[string]any{"host": "169.254.169.254", "port": 389, "security": "none", "bind_password": "test-only-bind"}, Roles: owner,
 			Headers: bearer, NoCookies: true,

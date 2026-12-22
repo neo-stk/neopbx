@@ -15841,6 +15841,16 @@
                     "type": "integer",
                     "description": "1 to 720, default 24: accounts whose entry the directory check could not check for longer are shown to admins."
                   },
+                  "sync_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 168,
+                    "description": "0 (default): never. Else names, mail addresses and roles of the directory accounts follow the directory this often, in hours up to 168, without a sign-in. It needs a base DN and no direct bind (400 `directory_sync_needs_search`)."
+                  },
+                  "sync_create": {
+                    "type": "boolean",
+                    "description": "The sync also makes accounts for the people the user filter finds who never signed in. Off by default."
+                  },
                   "timeout_seconds": { "type": "integer", "description": "1 to 60." },
                   "allowed_networks": {
                     "type": "array",
@@ -15887,6 +15897,61 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/settings/ldap/sync": {
+      "post": {
+        "operationId": "syncLDAP",
+        "tags": ["identity"],
+        "summary": "Sync the accounts with the directory now",
+        "description": "Brings names, mail addresses and roles of the directory's accounts up to date as a sign-in of each would, and with sync_create makes the accounts of people who never signed in. It works with the saved settings, never disables or deletes an account and never touches one that is not linked to the directory. It changes nothing when the directory does not answer (503 `directory_unavailable`) or the answer looks incomplete (`held`). 409 `directory_sync_off` while the directory is off or cannot be searched.",
+        "x-permission": "integration.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "dry_run": { "type": "boolean", "description": "Only say what a sync would do." },
+                  "accept_role_changes": {
+                    "type": "boolean",
+                    "description": "Change the roles also when that many accounts' roles change that the sync would hold back."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/LDAPSync" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -15961,6 +16026,16 @@
                   "unchecked_alert_hours": {
                     "type": "integer",
                     "description": "1 to 720, default 24: accounts whose entry the directory check could not check for longer are shown to admins."
+                  },
+                  "sync_hours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 168,
+                    "description": "0 (default): never. Else names, mail addresses and roles of the directory accounts follow the directory this often, in hours up to 168, without a sign-in. It needs a base DN and no direct bind (400 `directory_sync_needs_search`)."
+                  },
+                  "sync_create": {
+                    "type": "boolean",
+                    "description": "The sync also makes accounts for the people the user filter finds who never signed in. Off by default."
                   },
                   "timeout_seconds": { "type": "integer", "description": "1 to 60." },
                   "allowed_networks": {
@@ -71668,6 +71743,8 @@
           "attr_entry_id",
           "hold_back_percent",
           "unchecked_alert_hours",
+          "sync_hours",
+          "sync_create",
           "timeout_seconds",
           "allowed_networks",
           "auto_create",
@@ -71675,7 +71752,7 @@
           "default_role",
           "group_map",
           "bind_password_set",
-          "linked_accounts", "released_accounts"
+          "linked_accounts", "released_accounts", "last_sync"
         ],
         "properties": {
           "enabled": { "type": "boolean" },
@@ -71727,6 +71804,14 @@
             "type": "integer",
             "description": "Accounts whose entry the directory check could not check for longer are shown on the Admin home and in the notifications."
           },
+          "sync_hours": {
+            "type": "integer",
+            "description": "0 (default): never. Else names, mail addresses and roles of the directory accounts follow the directory this often, in hours up to 168, without a sign-in. It needs a base DN and no direct bind (400 `directory_sync_needs_search`)."
+          },
+          "sync_create": {
+            "type": "boolean",
+            "description": "The sync also makes accounts for the people the user filter finds who never signed in. Off by default."
+          },
           "timeout_seconds": { "type": "integer", "description": "1 to 60." },
           "allowed_networks": {
             "type": "array",
@@ -71747,8 +71832,37 @@
             "type": "boolean",
             "description": "Whether a bind password is stored. The password itself is never answered."
           },
+          "last_sync": {
+            "description": "What the last directory sync did; null before the first.",
+            "oneOf": [{ "$ref": "#/components/schemas/LDAPSync" }, { "type": "null" }]
+          },
           "released_accounts": { "type": "array", "description": "The accounts whose directory entry the server let go last, newest first: reason shared_dn when an older account held the same DN, admin when an administrator let a disabled account's entry go.", "items": { "type": "object", "required": ["username", "dn", "reason", "at"], "additionalProperties": false, "properties": { "username": { "type": "string" }, "dn": { "type": "string" }, "reason": { "type": "string", "enum": ["shared_dn", "admin"] }, "at": { "type": "string", "format": "date-time" } } } },
           "linked_accounts": { "type": "integer", "description": "Accounts that sign in through the directory." }
+        }
+      },
+      "LDAPSync": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "failed", "held", "people", "accounts", "missing", "updated", "roles", "created", "skipped"],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the last sync that got an answer ran. RFC 3339 in UTC with milliseconds."
+          },
+          "failed": { "type": "boolean", "description": "The directory did not answer the last try, which changed nothing." },
+          "held": {
+            "type": "string",
+            "enum": ["", "empty", "missing", "roles"],
+            "description": "Why the sync changed nothing: the directory answered nobody, left out hold_back_percent of the linked accounts or more, or the roles of that many accounts would change at once. Empty when it did not hold back."
+          },
+          "people": { "type": "integer", "description": "Entries with a username the user filter finds." },
+          "accounts": { "type": "integer", "description": "Active accounts linked to the directory." },
+          "missing": { "type": "integer", "description": "Those not among the people." },
+          "updated": { "type": "integer", "description": "Accounts whose name, address or entry changed." },
+          "roles": { "type": "integer", "description": "Accounts whose roles changed, or with held roles would change." },
+          "created": { "type": "integer", "description": "New accounts (sync_create)." },
+          "skipped": { "type": "integer", "description": "People the sync could not make an account for: the username is taken, unusable or found twice." }
         }
       },
       "LDAPTest": {

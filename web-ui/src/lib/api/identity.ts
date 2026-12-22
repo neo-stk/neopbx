@@ -193,6 +193,25 @@ export function discoverOidc(body: DiscoverInput): Promise<OidcDiscovery> {
 	return api(wrapped(OidcDiscovery), '/api/settings/oidc/discover', { method: 'POST', body });
 }
 
+/** What a directory sync did, or with dry_run would do */
+export const LdapSync = v.object({
+	/** The last sync that got an answer */
+	at: v.string(),
+	/** The directory did not answer the last try */
+	failed: v.boolean(),
+	/** Why it changed nothing; '' when it did not hold back */
+	held: v.picklist(['', 'empty', 'missing', 'roles']),
+	people: v.number(),
+	accounts: v.number(),
+	missing: v.number(),
+	updated: v.number(),
+	roles: v.number(),
+	created: v.number(),
+	/** People without an account the sync could not make one for */
+	skipped: v.number()
+});
+export type LdapSync = v.InferOutput<typeof LdapSync>;
+
 export const LdapSettings = v.object({
 	enabled: v.boolean(),
 	host: v.string(),
@@ -214,6 +233,9 @@ export const LdapSettings = v.object({
 	attr_entry_id: v.string(),
 	hold_back_percent: v.number(),
 	unchecked_alert_hours: v.number(),
+	/** Names, addresses and roles follow the directory this often without a sign-in; 0: never */
+	sync_hours: v.number(),
+	sync_create: v.boolean(),
 	timeout_seconds: v.number(),
 	allowed_networks: v.array(v.string()),
 	auto_create: v.boolean(),
@@ -229,13 +251,14 @@ export const LdapSettings = v.object({
 			reason: v.picklist(['shared_dn', 'admin']),
 			at: v.string()
 		})
-	)
+	),
+	last_sync: v.nullable(LdapSync)
 });
 export type LdapSettings = v.InferOutput<typeof LdapSettings>;
 
 /** What a change or a test sends; bind_password left out keeps it, '' removes it */
 export type LdapInput = Partial<
-	Omit<LdapSettings, 'bind_password_set' | 'linked_accounts' | 'released_accounts'>
+	Omit<LdapSettings, 'bind_password_set' | 'linked_accounts' | 'released_accounts' | 'last_sync'>
 > & {
 	bind_password?: string;
 };
@@ -246,6 +269,11 @@ export function getLdapSettings(signal?: AbortSignal): Promise<LdapSettings> {
 
 export function saveLdapSettings(body: LdapInput): Promise<LdapSettings> {
 	return api(wrapped(LdapSettings), '/api/settings/ldap', { method: 'PATCH', body });
+}
+
+/** Runs a sync with the saved settings now; dry_run only says what it would do. Needs a step-up */
+export function syncLdap(body: { dry_run?: boolean; accept_role_changes?: boolean }): Promise<LdapSync> {
+	return api(wrapped(LdapSync), '/api/settings/ldap/sync', { method: 'POST', body });
 }
 
 export const LdapTest = v.object({

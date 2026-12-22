@@ -58,7 +58,10 @@ type Rules struct {
 	// LinkByEmail links a local account whose confirmed e-mail address
 	// is the person's verified address (providers only).
 	LinkByEmail bool
-	Mapping     Mapping
+	// Sync: the directory sync asks, not the person (sync.go). What it
+	// changes is in the audit log, with the sync as the actor.
+	Sync    bool
+	Mapping Mapping
 	// Linked runs in the transaction of a link, after the account's
 	// earlier credentials ended: the notice to the account's address.
 	// provider is the provider's name.
@@ -369,6 +372,8 @@ type Outcome struct {
 	// Promoted says the group mapping gave the account its first system
 	// role, which ended its app sign-ins (lifecycle.FirstSystemRole)
 	Promoted bool
+	// Changed names what followed the source: name, email or dn.
+	Changed []string
 }
 
 // Account finds, links or makes the account of a person, under the
@@ -512,6 +517,15 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			if p.Source == authn.SourceLDAP {
 				ext = p.ExternalID
 			}
+			if first != a.FirstName || last != a.LastName {
+				out.Changed = append(out.Changed, "name")
+			}
+			if email != a.Email || confirmed != a.EmailConfirmed {
+				out.Changed = append(out.Changed, "email")
+			}
+			if !ldap.SameDN(ext, a.ExternalID) && p.Source == authn.SourceLDAP {
+				out.Changed = append(out.Changed, "dn")
+			}
 			if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
 				return authn.Account{}, out, err
 			}
@@ -526,6 +540,12 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			}
 			if email != a.Email || confirmed != a.EmailConfirmed {
 				if err := authn.SetEmail(ctx, tx, proof, a.ID, email, confirmed, now); err != nil {
+					return authn.Account{}, out, err
+				}
+			}
+			if rules.Sync && len(out.Changed) > 0 {
+				if err := auditlog.WriteForAccount(ctx, tx, actor, a.ID, auditlog.Entry{Action: "account.directory_synced", TargetType: "account",
+					TargetID: itoa(a.ID), Details: map[string]any{"username": a.Username, "changed": out.Changed}}); err != nil {
 					return authn.Account{}, out, err
 				}
 			}
@@ -616,12 +636,16 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 		}
 	}
 	out.Created = true
-	actor.ID, actor.Name = a.ID, a.Username
+	created := "account.created_by_directory_sync"
+	if !rules.Sync {
+		created = "account.created_at_sign_in"
+		actor.ID, actor.Name = a.ID, a.Username
+	}
 	var dept int64
 	for id := range desired.Departments {
 		dept = id
 	}
-	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.created_at_sign_in", TargetType: "account", TargetID: itoa(a.ID),
+	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: created, TargetType: "account", TargetID: itoa(a.ID),
 		DepartmentID: dept, Details: map[string]any{"identity_source": p.Source, "provider_id": itoa(p.ProviderID),
 			"system_role": desired.SystemRole, "departments": departmentRoles(desired)}}); err != nil {
 		return authn.Account{}, out, err

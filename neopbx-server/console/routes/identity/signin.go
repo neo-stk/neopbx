@@ -52,6 +52,7 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	if d.Jobs != nil {
 		d.Job("directory entries", id.RunEntryChecks)
 		d.Job("provider people", id.RunPeopleChecks)
+		d.Job("directory sync", id.RunSyncs)
 	}
 	h := &handlers{d: d, a: a, id: id, appComplete: appComplete}
 	a.SetProviderSignOut(h.signOutURL)
@@ -101,6 +102,7 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	d.Router.Delete("/api/settings/oidc/providers/{id}/icon", h.removeIcon, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn))
 	d.Router.Get("/api/settings/ldap", h.getDirectory, view)
 	d.Router.Patch("/api/settings/ldap", h.saveDirectory, edit, signinsettings.Changes(d, a, signinsettings.AreaDirectory))
+	d.Router.Post("/api/settings/ldap/sync", h.syncDirectory, edit, signinsettings.Changes(d, a, signinsettings.AreaDirectory))
 	d.Router.Post("/api/settings/ldap/test", h.testDirectory, edit, signinsettings.Tests(signinsettings.AreaDirectory))
 }
 

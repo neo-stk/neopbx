@@ -484,6 +484,37 @@ is asked for as for a local one.
 Connections are StartTLS by default, LDAPS or plain on request. Certificates are verified against
 the system's authorities and an optional CA certificate unless **Skip certificate check** is on.
 
+**The directory sync** (`identity.SyncDirectory`). Without it an account's names, address and roles
+follow the directory only when the person signs in. With **Update accounts from the directory every
+(hours)** set (`sync_hours`, 0 to 168, 0 by default: off), the job "directory sync" does for every
+active directory account what a sign-in does for one: names, the mail address and, with a group map,
+the roles. With **Create accounts ahead of the first sign-in** on (`sync_create`, off by default) it
+also makes an account for every person the user filter finds, under the same rules as a first
+sign-in. **Sync now** in the directory settings (`POST /api/settings/ldap/sync`, `neopbx ldap sync`)
+first shows what a sync would do (`dry_run`) and runs it once that is confirmed.
+
+- It lists the people with the service account (`ldap.People`, the user filter with any name, in pages
+  of 500), so it needs a base DN and no direct bind. The service account has to see the groups
+  (`memberOf`, or what the group filter finds).
+- It never disables or deletes an account: entries that are gone or disabled are the job "directory
+  entries". It leaves accounts that are not the directory's alone, also one that has an entry's
+  username, never gives or takes the owner role, and takes no account by its name.
+- For new accounts an entry has to be a person by its object classes (a group or a computer in Active
+  Directory has a `sAMAccountName` too), not disabled, and the only one with its username.
+- A search that fails, on any page, changes nothing. The settings then say that the directory did not
+  answer, and the job tries again five minutes later.
+- It holds back and changes nothing when the directory answers nobody while accounts are linked to it
+  (`empty`), when all or **Hold back from (%)** of the linked accounts are not among the people found
+  (`missing`), and when it would change the roles of that many at once (`roles`), as when the service
+  account no longer sees the groups. As for the directory check, a share counts from three accounts
+  on, or when it is all of two or more. The directory settings say why, and the event log says
+  `accounts.directory_sync_held` once (mailed with the topic `accounts`). An admin who changed the
+  group map on purpose confirms the numbers with **Sync now** (`accept_role_changes`).
+- Each account changes in a transaction of its own with its audit entry: `account.directory_synced`
+  (which of name, email and dn), `account.roles_synced`, `account.created_by_directory_sync`; the actor
+  is the directory. An admin's start is `settings.ldap_sync_started`. A first system role that a group
+  gives tells the owners, as at a sign-in.
+
 The entry's `thumbnailPhoto`, else its `jpegPhoto`, becomes the person's profile picture at each
 directory sign-in unless they set their own (see "Profile pictures" in [accounts.md](accounts.md)).
 
@@ -518,8 +549,9 @@ fields that changed, never their values.
 | `GET /api/settings/oidc/providers/{id}/icon` | integration.view |
 | `PUT` and `DELETE /api/settings/oidc/providers/{id}/icon` | integration.edit |
 | `POST /api/settings/oidc/discover` | integration.edit |
+| `PUT /api/users/{id}/sign-in-source` | account.edit in every department |
 | `GET /api/settings/ldap` | integration.view |
-| `PATCH /api/settings/ldap`, `POST /api/settings/ldap/test` | integration.edit |
+| `PATCH /api/settings/ldap`, `POST /api/settings/ldap/test`, `POST /api/settings/ldap/sync` | integration.edit |
 
 A test of the directory connection (`POST /api/settings/ldap/test`) lays the settings in the request
 over the saved ones and connects. When it names another host, port, connection type, certificate

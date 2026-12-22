@@ -33,6 +33,17 @@ func logoutAtProvider(t *testing.T, s *server, providerID, token, ip string) ans
 	return out
 }
 
+// identityService is a second identity service on the test's database, to run
+// what the server's jobs run.
+func identityService(t *testing.T, s *server) *identity.Service {
+	t.Helper()
+	signIn, err := authn.New(authn.Options{Store: s.db, Secret: "a-test-secret-of-length", Now: s.clock.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return identity.New(signIn)
+}
+
 func works(t *testing.T, c *client) bool {
 	t.Helper()
 	return c.do("GET", "/api/me", nil).status == http.StatusOK
@@ -299,11 +310,7 @@ func TestTheServerAsksTheProviderWhetherAPersonMaySignIn(t *testing.T) {
 		if rows() != 2 {
 			t.Fatalf("%d refresh tokens kept", rows())
 		}
-		signIn, err := authn.New(authn.Options{Store: db, Secret: "a-test-secret-of-length", Now: s.clock.Now})
-		if err != nil {
-			t.Fatal(err)
-		}
-		svc := identity.New(signIn)
+		svc := identityService(t, s)
 		check := func(what string, asked int, out ...string) {
 			t.Helper()
 			got, err := svc.CheckPeople(t.Context())

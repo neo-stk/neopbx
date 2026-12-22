@@ -972,6 +972,7 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'OidcProviderPage=OIDCProviderPage',
 		'OidcDiscovery=OIDCDiscovery',
 		'LdapSettings=LDAPSettings',
+		'LdapSync=LDAPSync',
 		'LdapTest=LDAPTest'
 	],
 	'incoming.ts': ['IncomingStep', 'IncomingSchedule', 'IncomingPath', 'IncomingPathPage'],

@@ -221,6 +221,8 @@ var (
 	ErrOwnerOnly       = errors.New("only_owner_assigns")
 	ErrDirectory       = errors.New("directory_settings_invalid")
 	ErrCACertificate   = errors.New("ca_certificate_invalid")
+	ErrSyncHours       = errors.New("directory_sync_hours_invalid")
+	ErrSyncNeedsSearch = errors.New("directory_sync_needs_search")
 	ErrProviderInUse   = errors.New("provider_in_use")
 	ErrProviderMissing = errors.New("provider_not_found")
 )

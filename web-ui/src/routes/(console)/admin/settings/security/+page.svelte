@@ -77,6 +77,7 @@
 	import '#lib/settings/settings-pane.css';
 	import ActiveSessionsGroup from './ActiveSessionsGroup.svelte';
 	import AttackProtectionBlock from './AttackProtectionBlock.svelte';
+	import DirectorySync from './DirectorySync.svelte';
 	import SsoProvidersGroup from './SsoProvidersGroup.svelte';
 	import {
 		buildSecurityDraftValues,
@@ -137,6 +138,8 @@
 			ldap_timeout_seconds: { label: t('identity.timeout') },
 			ldap_allowed_networks: { label: t('identity.allowed_networks') },
 			ldap_auto_create: { label: t('identity.auto_create') },
+			ldap_sync_hours: { label: t('identity.sync_hours') },
+			ldap_sync_create: { label: t('identity.sync_create') },
 			ldap_default_department_id: {
 				label: t('identity.default_department'),
 				format: (v) => choices.departmentOptions.find((d) => d.value === v)?.label ?? String(v)
@@ -986,6 +989,39 @@
 											/>
 										{/snippet}
 									</SettingRow>
+									{@render ldapText(
+										'sync_hours',
+										'ldap-sync-hours',
+										t('identity.sync_hours'),
+										t('identity.sync_hours_help'),
+										{ number: true }
+									)}
+									<SettingRow
+										id="ldap-sync-create"
+										label={t('identity.sync_create')}
+										help={t('identity.sync_create_help')}
+										keyName="ldap.sync_create"
+										changed={draft.isChanged('ldap_sync_create')}
+									>
+										{#snippet control(f)}
+											<RailToggle
+												id={f.id}
+												describedby={f.describedby}
+												checked={draft.values.ldap_sync_create}
+												disabled={!canWriteIdentity}
+												onchange={(on) => draft.set('ldap_sync_create', on)}
+											/>
+										{/snippet}
+									</SettingRow>
+									{#if ldap.last_sync || (canWriteIdentity && ldap.enabled)}
+										<DirectorySync
+											last={ldap.last_sync}
+											canSync={canWriteIdentity && ldap.enabled}
+											onsynced={(s) => {
+												if (ldap) ldap = { ...ldap, last_sync: s };
+											}}
+										/>
+									{/if}
 									{@render ldapText(
 										'hold_back_percent',
 										'ldap-hold-back',

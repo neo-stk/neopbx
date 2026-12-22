@@ -3552,6 +3552,20 @@
           "field": "unchecked_alert_hours"
         },
         {
+          "name": "sync-hours",
+          "in": "body",
+          "type": "int",
+          "help": "update names, mail addresses and roles from the directory this often, in hours up to 168; 0 is never",
+          "field": "sync_hours"
+        },
+        {
+          "name": "sync-create",
+          "in": "body",
+          "type": "bool",
+          "help": "whether the sync makes accounts for people who never signed in",
+          "field": "sync_create"
+        },
+        {
           "name": "timeout-seconds",
           "in": "body",
           "type": "int",
@@ -3596,6 +3610,34 @@
       ],
       "examples": [
         "printf '%s' \"$BIND\" | neopbx ldap change --host dc1.fernhill.example --base-dn 'ou=people,dc=fernhill,dc=example' --bind-dn 'cn=neopbx,ou=service,dc=fernhill,dc=example' --bind-password-stdin --enabled true"
+      ]
+    },
+    {
+      "name": "ldap sync",
+      "summary": "Sync the accounts with the directory now, or with --dry-run say what a sync would do.",
+      "description": "Names, mail addresses and roles follow the directory; with sync_create on, people who never signed in get accounts. It changes nothing when the directory does not answer or its answer looks incomplete (held). The server must allow it: Settings, Server, API tokens (off on a new server).",
+      "route": "POST /api/settings/ldap/sync",
+      "permission": "integration.edit",
+      "changes_access": true,
+      "flags": [
+        {
+          "name": "dry-run",
+          "in": "body",
+          "type": "bool",
+          "help": "change nothing and say what a sync would do",
+          "field": "dry_run"
+        },
+        {
+          "name": "accept-role-changes",
+          "in": "body",
+          "type": "bool",
+          "help": "change roles also when so many accounts are affected that the sync would hold back",
+          "field": "accept_role_changes"
+        }
+      ],
+      "examples": [
+        "neopbx ldap sync --dry-run true",
+        "neopbx ldap sync"
       ]
     },
     {
@@ -3746,6 +3788,20 @@
           "type": "int",
           "help": "tell admins of accounts whose entry could not be checked for longer, 1 to 720",
           "field": "unchecked_alert_hours"
+        },
+        {
+          "name": "sync-hours",
+          "in": "body",
+          "type": "int",
+          "help": "update names, mail addresses and roles from the directory this often, in hours up to 168; 0 is never",
+          "field": "sync_hours"
+        },
+        {
+          "name": "sync-create",
+          "in": "body",
+          "type": "bool",
+          "help": "whether the sync makes accounts for people who never signed in",
+          "field": "sync_create"
         },
         {
           "name": "timeout-seconds",

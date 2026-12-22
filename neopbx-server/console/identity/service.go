@@ -45,6 +45,8 @@ type Service struct {
 
 	mu      sync.Mutex
 	clients map[int64]cachedClient
+	// syncing lets one directory sync run at a time
+	syncing sync.Mutex
 
 	// taking is a test hook: it runs in take between reading a sign-in
 	// and removing it
