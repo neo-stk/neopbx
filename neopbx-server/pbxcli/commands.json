@@ -18018,6 +18018,13 @@
           "field": "outside_calls"
         },
         {
+          "name": "share-presence",
+          "in": "body",
+          "type": "bool",
+          "help": "true shows the other side whether the extensions it reaches are free, ringing or busy",
+          "field": "share_presence"
+        },
+        {
           "name": "host",
           "in": "body",
           "type": "string",
@@ -18148,6 +18155,13 @@
           "type": "bool",
           "help": "true lets the other side place outside calls over this server's lines",
           "field": "outside_calls"
+        },
+        {
+          "name": "share-presence",
+          "in": "body",
+          "type": "bool",
+          "help": "true shows the other side whether the extensions it reaches are free, ringing or busy",
+          "field": "share_presence"
         }
       ],
       "examples": [
@@ -18253,6 +18267,13 @@
           "type": "bool",
           "help": "true lets the other side place outside calls over this server's lines",
           "field": "outside_calls"
+        },
+        {
+          "name": "share-presence",
+          "in": "body",
+          "type": "bool",
+          "help": "true shows the other side whether the extensions it reaches are free, ringing or busy",
+          "field": "share_presence"
         },
         {
           "name": "host",

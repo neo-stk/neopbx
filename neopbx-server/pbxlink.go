@@ -234,10 +234,20 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	calls.OnOffer(func(astconf.Offer) { held.Reload() })
 	routing := bridges.NewRouting(ctx, held.Routing(calls.Directory()), db)
 	calls.OnChange(routing.Reload)
+	// The states of extensions the bridges share (#445)
+	var svc *pbx.Service
+	shared := bridges.NewPresence(bridges.PresenceFromStore(db), func() asterisk.Port {
+		if svc == nil {
+			return nil
+		}
+		return svc.Port()
+	})
+	calls.OnChange(shared.Reload)
+	pres.OnEntries(shared.SetEntries)
 	// Callers reach video meetings through a destination kind of their
 	// own, and Asterisk bridges them to LiveKit SIP (docs/meetings.md).
 	dialIn := attachMeetings(mt, source, dests, voice, cfg)
-	svc, err := pbx.New(pbx.Options{
+	svc, err = pbx.New(pbx.Options{
 		Announcements: refusals,
 		Destinations:  dests,
 		DialCodes:     dialCodes,
@@ -261,6 +271,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		Live: hub,
 		Observe: func(ev asterisk.Event) {
 			pres.Observe(ev)
+			shared.Observe(ev)
 			vm.Observe(ev)
 			rec.Observe(ev)
 		},
@@ -339,6 +350,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		}
 	}
 	pres.Attach(svc)
+	registry.Add("bridge presence", shared.Run)
 	if widgets != nil {
 		widgets.SetChanged(svc.Changed)
 		widgets.SetCallsReady(svc.Connected)

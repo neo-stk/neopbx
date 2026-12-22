@@ -142,23 +142,24 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 
 // fields are what a request may set; nil leaves a value as it is.
 type fields struct {
-	Name         *string   `json:"name"`
-	Mode         *string   `json:"mode"`
-	Prefix       *string   `json:"prefix"`
-	SendPrepend  *string   `json:"send_prepend"`
-	Exposed      *string   `json:"exposed"`
-	Host         *string   `json:"host"`
-	Port         *int      `json:"port"`
-	Transport    *string   `json:"transport"`
-	Codecs       *[]string `json:"codecs"`
-	SRTP         *string   `json:"srtp"`
-	CallLimit    *int      `json:"call_limit"`
-	MaxHops      *int      `json:"max_hops"`
-	DepartmentID *string   `json:"department_id"`
-	Enabled      *bool     `json:"enabled"`
-	Inbound      *bool     `json:"inbound"`
-	Outbound     *bool     `json:"outbound"`
-	OutsideCalls *bool     `json:"outside_calls"`
+	Name          *string   `json:"name"`
+	Mode          *string   `json:"mode"`
+	Prefix        *string   `json:"prefix"`
+	SendPrepend   *string   `json:"send_prepend"`
+	Exposed       *string   `json:"exposed"`
+	Host          *string   `json:"host"`
+	Port          *int      `json:"port"`
+	Transport     *string   `json:"transport"`
+	Codecs        *[]string `json:"codecs"`
+	SRTP          *string   `json:"srtp"`
+	CallLimit     *int      `json:"call_limit"`
+	MaxHops       *int      `json:"max_hops"`
+	DepartmentID  *string   `json:"department_id"`
+	Enabled       *bool     `json:"enabled"`
+	Inbound       *bool     `json:"inbound"`
+	Outbound      *bool     `json:"outbound"`
+	OutsideCalls  *bool     `json:"outside_calls"`
+	SharePresence *bool     `json:"share_presence"`
 }
 
 func (f fields) apply(b *bridges.Bridge) error {
@@ -211,6 +212,9 @@ func (f fields) apply(b *bridges.Bridge) error {
 	}
 	if f.OutsideCalls != nil {
 		b.OutsideCalls = *f.OutsideCalls
+	}
+	if f.SharePresence != nil {
+		b.SharePresence = *f.SharePresence
 	}
 	return nil
 }
@@ -287,7 +291,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "bridge.created", TargetType: "bridge", TargetID: idText(id),
-			Details: map[string]any{"name": b.Name, "mode": b.Mode, "prefix": b.Prefix, "outside_calls": b.OutsideCalls}})
+			Details: map[string]any{"name": b.Name, "mode": b.Mode, "prefix": b.Prefix, "outside_calls": b.OutsideCalls, "share_presence": b.SharePresence}})
 	}) {
 		return
 	}
@@ -341,7 +345,7 @@ func (h *handlers) pair(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "bridge.paired", TargetType: "bridge", TargetID: idText(id),
-			Details: map[string]any{"name": b.Name, "mode": b.Mode, "host": b.Host, "peer_server_id": b.PeerServerID, "outside_calls": b.OutsideCalls}})
+			Details: map[string]any{"name": b.Name, "mode": b.Mode, "host": b.Host, "peer_server_id": b.PeerServerID, "outside_calls": b.OutsideCalls, "share_presence": b.SharePresence}})
 	}) {
 		return
 	}
@@ -422,6 +426,7 @@ func changes(a, b bridges.Bridge) map[string]any {
 	add("inbound", a.Inbound, b.Inbound)
 	add("outbound", a.Outbound, b.Outbound)
 	add("outside_calls", a.OutsideCalls, b.OutsideCalls)
+	add("share_presence", a.SharePresence, b.SharePresence)
 	return out
 }
 

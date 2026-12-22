@@ -225,6 +225,14 @@ describe('call presentation helpers', () => {
 		expect(callHandlerLabel(out, NAMES)).toBe('Tobias Lang 400');
 		expect(callBackNumber(out)).toBe('+493023125993');
 
+		// A second outside number someone added or merged into the call
+		const both = { ...out, also_called: ['+493023125994'] };
+		expect(callPrimaryParty(both, 'Anonymous').number).toBe('+49 30 23125 993, +49 30 23125 994');
+		expect(callPrimaryParty({ ...both, to_name: '' }, 'Anonymous')).toEqual({
+			name: '+49 30 23125 993',
+			number: '+49 30 23125 994'
+		});
+
 		const anon = sampleCall({ anonymous: true, from_name: '', from_number: '' });
 		expect(callPrimaryParty(anon, 'Anonymous')).toEqual({ name: 'Anonymous', number: '' });
 		expect(callBackNumber(anon)).toBe('');

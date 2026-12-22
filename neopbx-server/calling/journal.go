@@ -338,9 +338,11 @@ func writeCall(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
 	}
 	for i, l := range r.Legs {
 		if _, err := tx.Exec(ctx, `INSERT INTO call_legs (call_id, position, channel_id, role, extension_id, device_id, trunk_id,
-			number, started_at, ringing_at, answered_at, ended_at, result, cause) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			number, started_at, ringing_at, answered_at, ended_at, result, cause, outside_for, outside_number, outside_ms)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.ID, i, string(l.Channel), string(l.Role), l.ExtensionID, l.DeviceID, l.TrunkID, l.Number, store.TimeValue(l.StartedAt),
-			timeOrNil(l.RingingAt), timeOrNil(l.AnsweredAt), timeOrNil(l.EndedAt), string(l.Result), int(l.Cause)); err != nil {
+			timeOrNil(l.RingingAt), timeOrNil(l.AnsweredAt), timeOrNil(l.EndedAt), string(l.Result), int(l.Cause),
+			l.OutsideFor, l.OutsideNumber, l.OutsideTime.Milliseconds()); err != nil {
 			return err
 		}
 	}
@@ -395,24 +397,27 @@ type Call struct {
 	// MissedAsFax marks a call that fax detection took from ringing
 	// phones and that ended without a received page: a missed call for
 	// them that sounded like a fax machine (docs/fax.md).
-	MissedAsFax     bool          `json:"missed_as_fax"`
-	StartedAt       httpx.Time    `json:"started_at"`
-	AnsweredAt      *httpx.Time   `json:"answered_at"`
-	EndedAt         *httpx.Time   `json:"ended_at"`
-	RingMS          int64         `json:"ring_ms"`
-	TalkMS          int64         `json:"talk_ms"`
-	Outcome         string        `json:"outcome"`
-	EndedBy         string        `json:"ended_by"`
-	Cause           int           `json:"cause"`
-	HasRecording    bool          `json:"has_recording,omitempty"`
-	HasTranscript   bool          `json:"has_transcript,omitempty"`
-	QueueName       string        `json:"queue_name,omitempty"`
-	QueueNumber     string        `json:"queue_number,omitempty"`
-	RingGroupName   string        `json:"ring_group_name,omitempty"`
-	RingGroupNumber string        `json:"ring_group_number,omitempty"`
-	MenuName        string        `json:"menu_name,omitempty"`
-	Legs            []CallLeg     `json:"legs,omitempty"`
-	Segments        []CallSegment `json:"segments,omitempty"`
+	MissedAsFax     bool        `json:"missed_as_fax"`
+	StartedAt       httpx.Time  `json:"started_at"`
+	AnsweredAt      *httpx.Time `json:"answered_at"`
+	EndedAt         *httpx.Time `json:"ended_at"`
+	RingMS          int64       `json:"ring_ms"`
+	TalkMS          int64       `json:"talk_ms"`
+	Outcome         string      `json:"outcome"`
+	EndedBy         string      `json:"ended_by"`
+	Cause           int         `json:"cause"`
+	HasRecording    bool        `json:"has_recording,omitempty"`
+	HasTranscript   bool        `json:"has_transcript,omitempty"`
+	QueueName       string      `json:"queue_name,omitempty"`
+	QueueNumber     string      `json:"queue_number,omitempty"`
+	RingGroupName   string      `json:"ring_group_name,omitempty"`
+	RingGroupNumber string      `json:"ring_group_number,omitempty"`
+	MenuName        string      `json:"menu_name,omitempty"`
+	// AlsoCalled are the outside numbers a party added or merged into the
+	// call, beside the one it was made to.
+	AlsoCalled []string      `json:"also_called,omitempty"`
+	Legs       []CallLeg     `json:"legs,omitempty"`
+	Segments   []CallSegment `json:"segments,omitempty"`
 }
 
 // dialsHelpLine reports whether a record names a help line of the
@@ -430,6 +435,9 @@ func dialsHelpLine(ctx context.Context, q store.Querier, r engine.CallRecord) bo
 	for i, l := range r.Legs {
 		if i > 0 && l.ExtensionID == "" && l.Number != "" {
 			numbers = append(numbers, l.Number)
+		}
+		if l.OutsideNumber != "" {
+			numbers = append(numbers, l.OutsideNumber)
 		}
 	}
 	if len(numbers) == 0 {
@@ -490,7 +498,7 @@ func withoutHelpLineNumber(r engine.CallRecord) engine.CallRecord {
 	copy(legs, r.Legs)
 	for i := range legs {
 		if i > 0 && legs[i].ExtensionID == "" {
-			legs[i].Number = ""
+			legs[i].Number, legs[i].OutsideNumber = "", ""
 		}
 	}
 	r.Legs = legs
@@ -686,10 +694,12 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 		like := "%" + store.EscapeLike(num) + "%"
 		if compact := compactPhoneQuery(num); compact != "" {
 			clike := "%" + store.EscapeLike(compact) + "%"
-			add(`(((c.anonymous = 0 OR c.direction = 'outbound') AND (c.from_number LIKE ? ESCAPE '\' OR c.from_number LIKE ? ESCAPE '\')) OR c.to_number LIKE ? ESCAPE '\' OR c.to_number LIKE ? ESCAPE '\')`,
-				like, clike, like, clike)
+			add(`(((c.anonymous = 0 OR c.direction = 'outbound') AND (c.from_number LIKE ? ESCAPE '\' OR c.from_number LIKE ? ESCAPE '\')) OR c.to_number LIKE ? ESCAPE '\' OR c.to_number LIKE ? ESCAPE '\'
+				OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.outside_number LIKE ? ESCAPE '\'))`,
+				like, clike, like, clike, clike)
 		} else {
-			add(`(((c.anonymous = 0 OR c.direction = 'outbound') AND c.from_number LIKE ? ESCAPE '\') OR c.to_number LIKE ? ESCAPE '\')`, like, like)
+			add(`(((c.anonymous = 0 OR c.direction = 'outbound') AND c.from_number LIKE ? ESCAPE '\') OR c.to_number LIKE ? ESCAPE '\'
+				OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.outside_number LIKE ? ESCAPE '\'))`, like, like, like)
 		}
 	}
 	if qtext := strings.TrimSpace(f.Query); qtext != "" {
@@ -699,12 +709,14 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 			extCond = "(" + extCond + " OR CAST(x.id AS TEXT) = ?)"
 			extArgs = append(extArgs, f.Own)
 		}
-		qCond := `(((c.anonymous = 0 OR c.direction = 'outbound') AND (LOWER(c.from_number) LIKE ? ESCAPE '\' OR LOWER(c.from_name) LIKE ? ESCAPE '\')) OR LOWER(c.to_number) LIKE ? ESCAPE '\' OR LOWER(c.to_name) LIKE ? ESCAPE '\' OR LOWER(c.did) LIKE ? ESCAPE '\'`
-		qArgs := []any{like, like, like, like, like}
+		qCond := `(((c.anonymous = 0 OR c.direction = 'outbound') AND (LOWER(c.from_number) LIKE ? ESCAPE '\' OR LOWER(c.from_name) LIKE ? ESCAPE '\')) OR LOWER(c.to_number) LIKE ? ESCAPE '\' OR LOWER(c.to_name) LIKE ? ESCAPE '\' OR LOWER(c.did) LIKE ? ESCAPE '\'
+			OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.outside_number LIKE ? ESCAPE '\')`
+		qArgs := []any{like, like, like, like, like, like}
 		if compact := compactPhoneQuery(qtext); compact != "" {
 			clike := "%" + store.EscapeLike(strings.ToLower(compact)) + "%"
 			qCond += ` OR ((c.anonymous = 0 OR c.direction = 'outbound') AND LOWER(c.from_number) LIKE ? ESCAPE '\') OR LOWER(c.to_number) LIKE ? ESCAPE '\' OR LOWER(c.did) LIKE ? ESCAPE '\'`
-			qArgs = append(qArgs, clike, clike, clike)
+			qCond += ` OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.outside_number LIKE ? ESCAPE '\')`
+			qArgs = append(qArgs, clike, clike, clike, clike)
 		}
 		qCond += ` OR EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id AND s.kind = 'tag' AND LOWER(s.detail) LIKE ? ESCAPE '\')`
 		qArgs = append(qArgs, like)
@@ -764,7 +776,43 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 		}
 		out = append(out, c)
 	}
-	return out, total, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return out, total, readAlsoCalled(ctx, q, out)
+}
+
+// readAlsoCalled fills in Call.AlsoCalled.
+func readAlsoCalled(ctx context.Context, q store.Querier, calls []Call) error {
+	if len(calls) == 0 {
+		return nil
+	}
+	at := make(map[string]int, len(calls))
+	ids := make([]string, 0, len(calls))
+	for i, c := range calls {
+		at[c.ID] = i
+		ids = append(ids, c.ID)
+	}
+	ph, args := inStringPlaceholders(ids)
+	rows, err := q.Query(ctx, `SELECT call_id, outside_number FROM call_legs WHERE call_id IN (`+ph+`) AND outside_number <> ''
+		ORDER BY call_id, position`, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, number string
+		if err := rows.Scan(&id, &number); err != nil {
+			return err
+		}
+		// The number the call was made to counts by its leg once it left a
+		// call of three (#2699)
+		if c := &calls[at[id]]; number != c.ToNumber && !slices.Contains(c.AlsoCalled, number) {
+			c.AlsoCalled = append(c.AlsoCalled, number)
+		}
+	}
+	return rows.Err()
 }
 
 // RecentCallWith reports whether an extension was a party to a completed
@@ -865,7 +913,15 @@ func getCall(ctx context.Context, q store.Querier, id, cond string, args []any) 
 		s.EndedAt = optional(ended)
 		c.Segments = append(c.Segments, s)
 	}
-	return c, true, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return c, false, err
+	}
+	one := []Call{c}
+	if err := readAlsoCalled(ctx, q, one); err != nil {
+		return c, false, err
+	}
+	return one[0], true, nil
 }
 
 // CallNameAccess controls which display names and summary indicators
@@ -1600,6 +1656,9 @@ func CloseInterrupted(ctx context.Context, db *store.DB, before time.Time) (int,
 				end, string(engine.OutcomeInterrupted), string(engine.EndedBySystem), talk, o.id); err != nil {
 				return err
 			}
+			if err := endOutsideLegs(ctx, tx, o.id, last); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `UPDATE call_legs SET ended_at = ? WHERE call_id = ? AND ended_at IS NULL`, end, o.id); err != nil {
 				return err
 			}
@@ -1637,6 +1696,39 @@ func CloseInterrupted(ctx context.Context, db *store.DB, before time.Time) (int,
 		done++
 	}
 	return done, nil
+}
+
+// endOutsideLegs gives the outside legs that count by themselves and were
+// still up in an interrupted call their talk, from their answer to last:
+// nothing holds when a merge brought one in, so that part counts twice
+// rather than not at all.
+func endOutsideLegs(ctx context.Context, tx *store.Tx, callID string, last time.Time) error {
+	rows, err := tx.Query(ctx, `SELECT position, answered_at FROM call_legs WHERE call_id = ? AND outside_for <> '' AND ended_at IS NULL`, callID)
+	if err != nil {
+		return err
+	}
+	talk := map[int]int64{}
+	for rows.Next() {
+		var pos int
+		var answered httpx.Time
+		if err := rows.Scan(&pos, &answered); err != nil {
+			rows.Close()
+			return err
+		}
+		if !answered.Time.IsZero() {
+			talk[pos] = max(0, last.Sub(answered.Time).Milliseconds())
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for pos, ms := range talk {
+		if _, err := tx.Exec(ctx, `UPDATE call_legs SET outside_ms = ? WHERE call_id = ? AND position = ?`, ms, callID, pos); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // latest is the latest of the times that are set.
@@ -1713,7 +1805,7 @@ func (j *Journal) History(ctx context.Context, id string) ([]engine.LegRecord, [
 	}
 	var legs []engine.LegRecord
 	rows, err := j.db.Query(ctx, `SELECT channel_id, role, extension_id, device_id, trunk_id, number, started_at, ringing_at,
-		answered_at, ended_at, result, cause FROM call_legs WHERE call_id = ? ORDER BY position`, id)
+		answered_at, ended_at, result, cause, outside_for, outside_number, outside_ms FROM call_legs WHERE call_id = ? ORDER BY position`, id)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -1721,14 +1813,16 @@ func (j *Journal) History(ctx context.Context, id string) ([]engine.LegRecord, [
 		var l engine.LegRecord
 		var channel, role, result string
 		var cause int
+		var outside int64
 		var started, ringing, answered, ended httpx.Time
 		if err := rows.Scan(&channel, &role, &l.ExtensionID, &l.DeviceID, &l.TrunkID, &l.Number, &started, &ringing,
-			&answered, &ended, &result, &cause); err != nil {
+			&answered, &ended, &result, &cause, &l.OutsideFor, &l.OutsideNumber, &outside); err != nil {
 			rows.Close()
 			return nil, nil, false, err
 		}
 		l.Channel, l.Role, l.Result, l.Cause = asterisk.ChannelID(channel), engine.LegRole(role), engine.LegResult(result), asterisk.Cause(cause)
 		l.StartedAt, l.RingingAt, l.AnsweredAt, l.EndedAt = started.Time, ringing.Time, answered.Time, ended.Time
+		l.OutsideTime = time.Duration(outside) * time.Millisecond
 		legs = append(legs, l)
 	}
 	if err := rows.Close(); err != nil {

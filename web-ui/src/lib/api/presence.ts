@@ -13,6 +13,7 @@ import { pageOf } from './users.ts';
 
 export const KEY_KINDS = [
 	'blf',
+	'bridge',
 	'speed_dial',
 	'line',
 	'intercom',

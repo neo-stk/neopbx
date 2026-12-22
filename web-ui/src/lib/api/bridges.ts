@@ -43,6 +43,7 @@ export const Bridge = v.object({
 	outbound: v.boolean(),
 	/** Whether the other side may place outside calls over this server's trunks */
 	outside_calls: v.boolean(),
+	share_presence: v.boolean(),
 	created_at: v.string(),
 	updated_at: v.string()
 });
@@ -82,6 +83,7 @@ export interface BridgeFields {
 	inbound?: boolean;
 	outbound?: boolean;
 	outside_calls?: boolean;
+	share_presence?: boolean;
 }
 
 export async function listBridges(signal?: AbortSignal): Promise<Bridge[]> {

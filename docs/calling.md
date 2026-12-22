@@ -300,7 +300,10 @@ Before an emergency number the server also takes off North America's `*67`, on e
 drops the dashes and spaces text carries between the digits (en and em dash, hyphen and
 non-breaking hyphen, minus sign, soft hyphen, the narrow and wide spaces): `*67112`,
 `#31#*67 110`, `1–1–2` and `−112` are emergency calls, as the phone app reads them (#1916). The
-failsafe takes each such character off as the whole character it is. `*82` stays no such code: it
+failsafe takes each such character off as the whole character it is. A plan can name such a code of its
+own (`emergency.codes`): some landlines in the Netherlands hide the number with `*31*`, so on a Dutch
+server `*31*112` is an emergency call, while `*31` stays the Away code and `#31#` the code for ordinary
+numbers (#2687). `*82` stays no such code: it
 is NeoPBX's barge code. An ordinary number other than a help line takes none of these. Help lines
 read the same way, so `116117` with an en space after it is the help line, where it went out as a
 local number before.
@@ -412,7 +415,9 @@ number of the country.
 
 The refused ranges are a table an admin changes (`/api/refused-ranges`); the country's defaults go
 in once, at the first start or when the server changes to that country; a range an admin removed does
-not come back.
+not come back. The audit log names what was added: `refused_range.created` with `country` and
+`prefixes` at a start, `refused_ranges_added` in `calling.settings_updated` for a change of the
+country.
 
 ## How a call is routed
 
@@ -719,8 +724,20 @@ A call from a trunk:
 
 A trunk brings calls only for its own DIDs. A call on one trunk for a DID of another is a number
 this trunk does not know: it goes to the trunk's default destination or is refused, and counts
-against no department's limit. In multi-company mode one company's trunk thus never reaches
-another company's numbers.
+against no department's limit.
+
+In multi-company mode a number of another company's trunk (a DID, a trunk's main number, or the
+account name a provider puts into To when it calls the registered contact) is refused instead, with
+the trunk's refusal cause and outcome `unknown_number`: the default destination would hand that
+company's call to this one (#2666). It happens when two companies have trunks at one provider address
+and the provider does not send back the `line` parameter of the registered contact, so Asterisk finds
+the trunk by the address only. A number of another trunk of the same company, one of a trunk without a
+company, and one nobody has still go to the default destination. On a trunk several companies share, a
+number of one of them, a main number included, never takes a default destination of another.
+
+The emergency service calling back is never refused this way: within an hour of an emergency call that
+can be called back at the number (the rule of #2581), a call for it that arrives on another company's
+trunk goes where the number's own trunk sends it, and the log says so.
 
 ## The call journal and the live calls
 

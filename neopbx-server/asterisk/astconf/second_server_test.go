@@ -2,6 +2,7 @@ package astconf
 
 import (
 	"context"
+	"fmt"
 	"net/netip"
 	"reflect"
 	"strings"
@@ -23,8 +24,8 @@ func TestALinesSecondServerTakesItsCallsAndRegistersOnlyWhenAsked(t *testing.T) 
 		for _, s := range sectionsNamed(t, tr, TrunkEndpoint("t1")) {
 			switch s["type"][0] {
 			case "identify":
-				if !reflect.DeepEqual(s["match"], []string{"203.0.113.20", "sip2.example.net"}) {
-					t.Errorf("registers %v: identify match %v, want the first host then the second", registers, s["match"])
+				if !reflect.DeepEqual(s["match"], []string{"203.0.113.20"}) {
+					t.Errorf("registers %v: identify match %v, want the first host", registers, s["match"])
 				}
 			case "registration":
 				first = s
@@ -32,6 +33,12 @@ func TestALinesSecondServerTakesItsCallsAndRegistersOnlyWhenAsked(t *testing.T) 
 		}
 		if first == nil {
 			t.Fatal("the line's own registration is gone")
+		}
+		for i, host := range []string{"proxy2.example.net", "sip2.example.net"} {
+			from := sectionsNamed(t, tr, fmt.Sprintf("%s-match%d", TrunkEndpoint("t1"), i+2))
+			if len(from) != 1 || !reflect.DeepEqual(from[0]["match"], []string{host}) || !reflect.DeepEqual(from[0]["endpoint"], []string{TrunkEndpoint("t1")}) {
+				t.Errorf("registers %v: calls from %s are not the line's: %v", registers, host, from)
+			}
 		}
 		byType := map[string]map[string][]string{}
 		for _, sec := range sectionsNamed(t, tr, SecondEndpoint("t1")) {

@@ -141,7 +141,12 @@ before; it hears the others once it resumes.
    ringing. So does a transfer, a merge or the end of the call.
 
 An outside number counts against the extension's calls at once and minutes next to an outside party
-the call has already, and brings its longest duration.
+the call has already, and brings its longest duration. The call log names it next to the number the
+call was made to (`also_called`), and a search by either number finds the call.
+
+A call to which someone adds a help line (decision P86) stays what it was until the help line answers
+and joins: when it does not, the call keeps its number, its recording and its place in the log. The
+help line's own number is shown and stored nowhere, also while it rings.
 
 A phone that starts a call of three by itself mixes the two calls on the phone. NeoPBX sees two
 calls, each taken off hold, and needs nothing more.
@@ -205,7 +210,11 @@ calls for a merge or an attended transfer). An emergency call belongs to the peo
 resume, transfer, merge, park, DTMF and the recording for someone else answer `call_is_emergency`,
 and ending it answers `emergency_call_not_yours`, whatever permissions they hold. On a call to a help
 line nobody acts for someone else either, except to end it (`not_possible_for_this_call`): a transfer,
-a merge or an added person would put someone else on the line. The live board's
+a merge or an added person would put someone else on the line. Whoever acts for a colleague puts
+themselves on the colleague's call only with the right to listen in on it (`call.listen` in the
+colleague's department, or as a supervisor of the queue the call came through): adding their own
+extension, their mobile or their direct number, or merging the call with one they are on, answers 403 without it.
+The live board's
 `control_extension_ids` names the extensions a person may act for on each call. A call the person
 cannot see (not their own, no `call.view` in its department) answers 404. Every change writes an audit entry:
 `call.held`, `call.resumed`, `call.transferred`, `call.joined`, `call.merged`,

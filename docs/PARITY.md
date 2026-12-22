@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 361 |
-| done | 119 |
+| planned | 360 |
+| done | 120 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -21,7 +21,7 @@ it names exist and pass.
 | Phase | Name | Rows | Done |
 |---:|---|---:|---:|
 | 0 | Foundation | 20 | 2 |
-| 1 | Core calling | 78 | 32 |
+| 1 | Core calling | 78 | 33 |
 | 2 | Web caller | 22 | 7 |
 | 3 | Groups and call centre | 73 | 32 |
 | 4 | Voicemail, recording, fax | 31 | 2 |
@@ -176,7 +176,7 @@ it names exist and pass.
 | TRK-21 | WhatsApp voice trunk | deferred by owner | none |  | The message channel interface is built so this becomes an adapter later. |
 | TRK-22 | VoIP gateways | planned | 5 |  |  |
 | TRK-23 | Bridges between two servers | planned | 1 | `go:TestPairingTwoServersInTwoSteps`<br>`go:TestBridgePrefixDialsTheOtherServer`<br>`go:TestBridgeRefusesACallThatCameBack`<br>`go:TestBridgeCarriesCallsBothWaysBetweenTwoServers`<br>`go:TestBridgeWithoutExposedNumbersRefusesAPageAndRingsAnExtension`<br>`go:TestABridgeWithoutExposedNumbersReachesOnlyThePeopleKinds`<br>`go:TestBridgePairsTwoServersThroughTheAPI`<br>`e2e:pairs with the code of another server` | Bridges with pairing codes, prefixes, exposed numbers, caller ID, loop protection and limits are built (docs/bridges.md); outbound rules naming a bridge and the dry run are open. |
-| TRK-24 | Presence over bridges | planned | 1 |  | Not built: bridges carry calls, but BLF and presence of the other side are not shared yet (docs/bridges.md). |
+| TRK-24 | Presence over bridges | done | 1 | `go:TestAKeyShowsTheOtherServersExtension`<br>`go:TestABridgeSharesOnlyTheStatesOfWhatItReaches`<br>`go:TestTheOtherSideShowsWhatIsShared`<br>`go:TestAFloodOverABridgeIsDropped`<br>`go:TestAnOutboundRuleNamesABridge` | Free, ringing or busy of the extensions a bridge reaches, off by default per bridge, for the keys of phones on the other server (docs/bridges.md). |
 | TRK-25 | Inbound DID routing | done | 1 | `go:TestInboundCallToADIDRingsTheExtensionsDevices`<br>`go:TestDIDCallFromTheSimulatorRingsTheExtension`<br>`go:TestDIDRangeAddsEveryNumberOrNone`<br>`e2e:a number's page changes where calls go in place, with a preview, and saves it`<br>`e2e:adds a range of numbers in one go, and refuses one the wrong way round`<br>`go:TestTheIncomingPathSaysWhereTheCallGoes`<br>`web:lists what the number space holds and picks a destination as {kind, id}`<br>`go:TestATrunkCannotReachTheDIDOfAnotherTrunk` | DIDs one by one or as a range, each to a destination from the number space, reached only through their own trunk; CSV import is TRK-08. |
 | TRK-26 | Inbound rules with hours | planned | 3 |  |  |
 | TRK-27 | Caller ID rules | done | 1 | `go:TestInboundRulesPickByTheCallersNumber`<br>`e2e:an inbound rule sends callers of a pattern to an extension`<br>`web:caller patterns follow the server: anonymous, *, digits with a * at the start or end` | Inbound rules by caller pattern per DID; office hours are TRK-26. |

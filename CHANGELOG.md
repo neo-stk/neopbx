@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- A phone's key shows whether an extension of a bridged server is free, ringing or busy (key kind
+  `bridge`). The other server allows it per bridge (`share_presence`, off by default) and sends nothing
+  else about the extension (#445).
 - Record conference rooms: a recording rule can apply to one conference room, always or when a moderator
   starts it on the room's page. The room hears the rule's notice before a recording starts, and whoever
   comes later hears it before they enter. Only people with the recording permission of the room's
@@ -29,6 +32,10 @@
   help lines, refused ranges and tones from the regulator's own documents. The country setting says that a
   country missing from the list has no emergency numbers here (#1858).
 - A server that changes its country now also refuses that country's premium numbers, once (#1858).
+- Recordings uploaded into the prompt set Standard now play in every call: queues, voicemail, call flows,
+  refusals and meetings, not only in an IVR menu that names the set (#2679). With several companies on
+  one server the set stays with the menus that name it.
+- The desktop app on a Mac rings without a pause between the rounds of a ring tone (#2702).
 - A phonebook page under Admin › People: the company phonebooks of every department, with search, add,
   change, import, export and deleting several contacts at once (`POST /api/phonebook/delete`). Its
   settings name a caller by the last 5 to 15 digits of the number and set the order of the lists (#401).
@@ -210,6 +217,28 @@
   another is refused.
 
 ### Fixed
+- On a server in the Netherlands `*31*112` is an emergency call, as some landlines there hide the number
+  with `*31*`; with the server down and in the apps too (#2687).
+- With the server down, a blocked caller in the United States is refused also when the line sends ten
+  digits without the 1 (#2673).
+- With several companies on one server, a call for a number of another company's trunk is refused. It
+  went to the default destination of the trunk it arrived on, when two companies have trunks at one
+  provider address and the provider does not say which one a call is for. With one company nothing
+  changes (#2666).
+- A trunk behind an outbound proxy also takes the calls that come from the proxy's address, and a
+  registrar name without DNS records, such as Telekom's `sip-trunk.telekom.de`, no longer costs the
+  trunk its other addresses or writes errors into Asterisk's log (#2656).
+- Whoever acts for a colleague on Supervisor > Live adds themselves to the colleague's call, or merges
+  it with a call of their own, only with the right to listen in on it (`call.listen`) (#2671).
+- An outside number that someone adds or merges into an outside call counts against the calls at once
+  and the minutes of the day of whoever added it, beside the first. The call log names both numbers
+  (`also_called`) and finds the call by either (#2669).
+- The minutes of the day stop counting for an outside number that leaves a call of three while the other
+  two talk on (#2699).
+- The address block list never blocks a trunk's outbound proxy or second server (#2656).
+- A call keeps its number in the call log when a help line someone adds to it does not answer (#2670).
+- A call goes on when the server restarts at the moment it is being connected, and when it had three
+  people on it before and the one who was called left (#2652).
 - A help line is never called into a meeting, and nothing keeps its number (#2712).
 - Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
   message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk

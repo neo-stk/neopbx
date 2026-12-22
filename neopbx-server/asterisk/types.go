@@ -387,6 +387,15 @@ type PresenceSetter interface {
 	SetPresence(ctx context.Context, name string, p Presence) error
 }
 
+// MessageSender is implemented by ports that can send a SIP MESSAGE to an
+// endpoint. It is not part of Port: only bridges use it, to share the
+// state of extensions with the other server (package bridges).
+type MessageSender interface {
+	// SendMessage sends body as text to a PJSIP endpoint. from is a SIP
+	// URI. It returns once Asterisk took the message, not when it arrived.
+	SendMessage(ctx context.Context, endpoint, from, body string) error
+}
+
 // StateLister is implemented by ports that can list the device states set
 // with SetDeviceState and forget a custom presence. Asterisk keeps both in
 // its database, also across its own restart.

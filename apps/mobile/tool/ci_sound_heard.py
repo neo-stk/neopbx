@@ -4,8 +4,8 @@
 
 Each recording is one virtual output heard from its input side (16-bit mono), stopped at the
 given time. Cases played while nothing recorded ("quiet") are the script's to check. For every other case of the timeline it prints the sound level on each output and whether
-that is what the case expects: sound, in every half second of it, or silence. Exit 1 on any
-case that does not hold.
+that is what the case expects: sound, in every tenth of a second of it (a ring has no pause
+between its rounds, #2702), or silence. Exit 1 on any case that does not hold.
 """
 
 import json
@@ -60,10 +60,10 @@ def main():
                 continue
             level = rms(samples[a:b])
             if want:
-                half = rate // 2
-                parts = [rms(samples[i:i + half]) for i in range(a, b - half + 1, half)] or [level]
+                tenth = rate // 10
+                parts = [rms(samples[i:i + tenth]) for i in range(a, b - tenth + 1, tenth)] or [level]
                 ok = min(parts) > SOUND
-                said = f"sound, quietest half second {min(parts):.4f}"
+                said = f"sound, quietest tenth of a second {min(parts):.4f}"
             else:
                 ok = level < SILENCE
                 said = "silence"

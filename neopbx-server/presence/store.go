@@ -19,6 +19,7 @@ var (
 	reDialled = regexp.MustCompile(`^[0-9*#+]{1,32}$`)
 	reDTMF    = regexp.MustCompile(`^[0-9*#A-D]{1,32}$`)
 	reSlot    = regexp.MustCompile(`^[0-9]{1,8}$`)
+	reBridge  = regexp.MustCompile(`^[1-9][0-9]{1,23}$`)
 	reQueue   = regexp.MustCompile(`^[0-9]{0,8}$`)
 	reStatus  = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 )
@@ -78,10 +79,10 @@ func CheckKeys(keys []Key, visible func(extensionID int64) bool) ([]Key, error) 
 				return nil, ErrKeyTargetHidden
 			}
 			k.Value = ""
-		case KeySpeedDial, KeyDTMF, KeyPark, KeyQueueLogin, KeyStatus:
+		case KeyBridge, KeySpeedDial, KeyDTMF, KeyPark, KeyQueueLogin, KeyStatus:
 			k.ExtensionID = nil
 			k.Value = strings.TrimSpace(k.Value)
-			re := map[KeyKind]*regexp.Regexp{KeySpeedDial: reDialled, KeyDTMF: reDTMF, KeyPark: reSlot, KeyQueueLogin: reQueue, KeyStatus: reStatus}[k.Kind]
+			re := map[KeyKind]*regexp.Regexp{KeyBridge: reBridge, KeySpeedDial: reDialled, KeyDTMF: reDTMF, KeyPark: reSlot, KeyQueueLogin: reQueue, KeyStatus: reStatus}[k.Kind]
 			if !re.MatchString(k.Value) {
 				return nil, ErrKeyValueInvalid
 			}

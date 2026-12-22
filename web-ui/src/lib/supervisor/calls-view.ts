@@ -179,7 +179,7 @@ export interface CallPartySummary {
 	number: string;
 }
 
-/** Primary external/other party displayed as the call's headline */
+/** Primary external/other party displayed as the call's headline, with the numbers added to the call */
 export function callPrimaryParty(
 	c: Call,
 	anonymousLabel: string,
@@ -189,19 +189,18 @@ export function callPrimaryParty(
 		// The server keeps no number of a help line (decision P86)
 		return { name: helpLineLabel, number: '' };
 	}
+	const also = (c.also_called ?? []).map((n) => formatPhone(n));
 	if (c.direction === 'outbound' || c.direction === 'emergency') {
 		const fmt = formatPhone(c.to_number.trim());
 		const name = c.to_name.trim() || fmt || anonymousLabel;
-		const number = c.to_name.trim() ? fmt : '';
-		return { name, number };
+		return { name, number: [c.to_name.trim() ? fmt : '', ...also].filter(Boolean).join(', ') };
 	}
 	if (c.anonymous && !c.from_name.trim() && !c.from_number.trim()) {
-		return { name: anonymousLabel, number: '' };
+		return { name: anonymousLabel, number: also.join(', ') };
 	}
 	const fmt = formatPhone(c.from_number.trim());
 	const name = c.from_name.trim() || fmt || anonymousLabel;
-	const number = c.from_name.trim() ? fmt : '';
-	return { name, number };
+	return { name, number: [c.from_name.trim() ? fmt : '', ...also].filter(Boolean).join(', ') };
 }
 
 /** The internal person/extension that handled or placed the call */

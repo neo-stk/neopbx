@@ -129,13 +129,7 @@ func (h *handlers) createDIDRange(w http.ResponseWriter, r *http.Request) {
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
 		if ids, err = h.s.CreateDIDs(r.Context(), tx, numbers, calling.DID{TrunkID: trunk, DepartmentID: dept, Name: in.Name, Destination: in.Destination}); err != nil {
-			// Which numbers are taken is told only to who sees them all:
-			// they may be another department's or company's
-			var p *calling.Problem
-			if errors.As(err, &p) && p.Code == "did_taken" && !authn.Grants(r).Scope("number.view").All {
-				return calling.ErrDIDTaken
-			}
-			return err
+			return takenNumbers(r, err)
 		}
 		return audit(r, tx, auditlog.Entry{Action: "did.range_created", TargetType: "trunk", TargetID: idText(trunk),
 			DepartmentID: dept, Details: map[string]any{"first": numbers[0], "last": numbers[len(numbers)-1], "count": len(numbers)}})
@@ -157,6 +151,17 @@ func (h *handlers) createDIDRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.Created(w, r, didItems{Items: items})
+}
+
+// takenNumbers is the error of adding DIDs as r may read it: which numbers
+// are taken is told only to who sees them all, as they may be another
+// department's or company's.
+func takenNumbers(r *http.Request, err error) error {
+	var p *calling.Problem
+	if errors.As(err, &p) && p.Code == "did_taken" && !authn.Grants(r).Scope("number.view").All {
+		return calling.ErrDIDTaken
+	}
+	return err
 }
 
 type didItems struct {

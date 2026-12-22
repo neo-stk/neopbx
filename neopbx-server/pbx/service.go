@@ -981,7 +981,8 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	// comes back at the first apply that finds the name right again.
 	leftOut := map[string]netip.Addr{}
 	wasOut := s.LeftOut()
-	for _, p := range astconf.TrunkNameProblems(ctx, model.Asterisk, s.o.Lookup) {
+	lookup := astconf.Remember(s.o.Lookup)
+	for _, p := range astconf.TrunkNameProblems(ctx, model.Asterisk, lookup) {
 		if _, seen := leftOut[p.TrunkID]; !seen {
 			leftOut[p.TrunkID] = p.Address
 			if _, was := wasOut[p.TrunkID]; !was {
@@ -1001,6 +1002,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		}
 		model.Asterisk = astconf.WithoutTrunks(model.Asterisk, out)
 	}
+	model.Asterisk = astconf.WithTrunkSources(ctx, model.Asterisk, lookup)
 	// A line on its second server registers there (#213)
 	model.Asterisk.Trunks = s.noteSecondServers(model.Asterisk.Trunks)
 	// and the failsafe tries it there first, as the engine does
