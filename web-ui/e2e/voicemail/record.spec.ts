@@ -28,8 +28,10 @@ test('records a greeting with the microphone, listens to it and saves it', async
 	await d.getByRole('button', { name: 'Start recording' }).click();
 	const clock = d.getByRole('timer', { name: 'Length of the recording' });
 	await expect(clock).toContainText('0:02');
+	// The fake microphone beeps once a second, so looking once a second, as
+	// poll does after a while, can miss every beep
 	await expect
-		.poll(async () => Number(await d.getByRole('meter').getAttribute('aria-valuenow')))
+		.poll(async () => Number(await d.getByRole('meter').getAttribute('aria-valuenow')), { intervals: [50] })
 		.toBeGreaterThan(0);
 	await d.getByRole('button', { name: 'Stop' }).click();
 	// The page may play what the browser holds
