@@ -135,6 +135,7 @@ type Service struct {
 	greetings    map[string]greetingRequest
 	calls        CallPlacer
 	statuses     Statuses
+	archive      *Archive
 
 	kick    chan struct{}
 	jobs    sync.WaitGroup

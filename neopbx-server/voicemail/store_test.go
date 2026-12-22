@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -59,8 +60,9 @@ func TestBoxesAreMadeInTheOrderOfTheExtensions(t *testing.T) {
 	})
 }
 
-// TestWrongPINsAtTheSameTimeAllCount: wrong PINs entered in several calls
-// at once each count, so parallel calls get no more tries than the limit.
+// TestWrongPINsAtTheSameTimeAllCount: PINs entered in more calls at once
+// than there are tries: exactly the limit is compared, the others find none
+// left, and the box is locked once.
 func TestWrongPINsAtTheSameTimeAllCount(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
@@ -76,14 +78,22 @@ func TestWrongPINsAtTheSameTimeAllCount(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		const max = 8
-		locks := make(chan bool, max)
+		const max, callers = 8, 24
+		locks := make(chan bool, callers)
+		var compared atomic.Int32
 		var wg sync.WaitGroup
-		for i := 0; i < max; i++ {
+		for i := 0; i < callers; i++ {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				locked, err := pinFailed(ctx, db, b.ID, max, 15*time.Minute, start)
+				free, err := takeTry(ctx, db, b.ID, max, start)
+				if err != nil {
+					t.Error(err)
+				}
+				if free {
+					compared.Add(1)
+				}
+				locked, err := lockSpent(ctx, db, b.ID, max, 15*time.Minute, start)
 				if err != nil {
 					t.Error(err)
 				}
@@ -102,8 +112,8 @@ func TestWrongPINsAtTheSameTimeAllCount(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n != 1 || st.locked.IsZero() {
-			t.Fatalf("%d wrong PINs at once locked the box %d times (locked until %v), want once", max, n, st.locked)
+		if compared.Load() != max || n != 1 || st.locked.IsZero() {
+			t.Fatalf("of %d PINs at once %d were compared, want %d; the box was locked %d times (until %v), want once", callers, compared.Load(), max, n, st.locked)
 		}
 	})
 }

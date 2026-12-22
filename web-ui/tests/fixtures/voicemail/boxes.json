@@ -26,11 +26,14 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 2,
 				"total_messages": 4,
 				"size_bytes": 800176,
-				"greetings": ["unavailable"],
+				"greetings": [
+					"unavailable"
+				],
 				"created_at": "2026-12-05T23:24:30.653Z",
 				"updated_at": "2026-12-05T23:24:30.653Z"
 			},
@@ -58,6 +61,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 0,
 				"total_messages": 0,
@@ -90,6 +94,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 0,
 				"total_messages": 0,
@@ -122,6 +127,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 0,
 				"total_messages": 0,
@@ -154,6 +160,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 0,
 				"total_messages": 0,
@@ -186,6 +193,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 1,
 				"total_messages": 2,
@@ -218,6 +226,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 0,
 				"total_messages": 0,
@@ -250,6 +259,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 0,
 				"total_messages": 0,
@@ -282,6 +292,7 @@
 					"id": ""
 				},
 				"max_messages": 0,
+				"dial_out": false,
 				"members": [],
 				"new_messages": 0,
 				"total_messages": 0,
@@ -314,7 +325,11 @@
 					"id": ""
 				},
 				"max_messages": 0,
-				"members": ["5", "6"],
+				"dial_out": false,
+				"members": [
+					"5",
+					"6"
+				],
 				"new_messages": 2,
 				"total_messages": 2,
 				"size_bytes": 464088,

@@ -65,6 +65,25 @@ func (c *Call) DialAs(dev Device, from Extension, number string) {
 	c.e.routeNumber(c, dev, from, number, false)
 }
 
+// NumberReading is what a number is before anyone dials it with DialAs.
+type NumberReading struct {
+	Emergency, HelpLine bool
+}
+
+// ReadNumber reads a number as DialAs would for the extension at dev. It
+// reports false when there is no routing data to read it with; the
+// failsafe would then take the call, emergency numbers included.
+func (c *Call) ReadNumber(dev Device, from Extension, number string) (NumberReading, bool) {
+	ctx, cancel := c.e.command()
+	defer cancel()
+	r, err := c.e.routing(ctx)
+	if err != nil || r == nil || r.Plan == nil {
+		return NumberReading{}, false
+	}
+	_, emergency := r.EmergencyNumber(number, from.DepartmentID, dev)
+	return NumberReading{Emergency: emergency, HelpLine: c.e.isHelpLine(number, dev)}, true
+}
+
 // StartSegment opens a segment of the call record of kind for an
 // extension ("voicemail" for the box of extensionID), closing the one
 // that is open.

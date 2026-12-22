@@ -838,6 +838,24 @@
    }
   },
   {
+   "id": "voicemail.dial_option",
+   "group": "voicemail",
+   "about": "Dial-in: calling any number, when the box allows it.",
+   "vars": {
+    "key": "key"
+   }
+  },
+  {
+   "id": "voicemail.dial_enter_number",
+   "group": "voicemail",
+   "about": "Dial-in: which number to call."
+  },
+  {
+   "id": "voicemail.dial_emergency",
+   "group": "voicemail",
+   "about": "Dial-in: an emergency number entered by a caller from outside."
+  },
+  {
    "id": "status.is",
    "group": "status",
    "about": "Says the current status.",

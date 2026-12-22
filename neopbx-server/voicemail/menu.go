@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -22,6 +23,7 @@ const (
 	keyGreetings = "3"
 	keySettings  = "4"
 	keyStatus    = "5"
+	keyDialOut   = "6"
 	keyBack      = "*"
 
 	keyRepeat   = "1"
@@ -60,7 +62,14 @@ const (
 	maxSilences   = 3
 	greetingLimit = 2 * time.Minute
 	greetingQuiet = 5 * time.Second
+	// maxDialled is the longest number the menu takes.
+	maxDialled = 32
 )
+
+// dialOutPIN is the shortest PIN that lets a caller from outside call out
+// of the menu. The lockout allows some hundred tries a day, enough to find
+// a PIN of four digits and make calls on the company's bill.
+const dialOutPIN = 6
 
 // menu is the dial-in menu: the caller logs in to a box with its number
 // and PIN (or from the extension's own phone without the PIN, when the
@@ -73,9 +82,11 @@ type menu struct {
 	dept int64
 	own  bool
 
-	snap     *snapshot
-	box      Box
-	logins   int
+	snap   *snapshot
+	box    Box
+	logins int
+	// pinLen is the length of the PIN that opened the box, 0 without one.
+	pinLen   int
 	silences int
 	// The caller's own extension, when they call from a device.
 	callerExt  int64
@@ -201,6 +212,7 @@ func (m *menu) askPIN(c *engine.Call) {
 			case res == pinLocked:
 				m.end(c, say("voicemail.locked"))
 			case res == pinOK:
+				m.pinLen = len(pin)
 				m.loggedIn(c)
 			default:
 				m.logins++
@@ -266,6 +278,9 @@ func (m *menu) mainMenu(c *engine.Call, before ...any) {
 	if m.statusAllowed(c) {
 		parts = append(parts, sayWith("voicemail.status_option", map[string]prompts.Value{"key": key(keyStatus)}))
 	}
+	if m.dialOutAllowed(c) {
+		parts = append(parts, sayWith("voicemail.dial_option", map[string]prompts.Value{"key": key(keyDialOut)}))
+	}
 	m.ask(c, 1, false, menuWait, func(c *engine.Call, k string) {
 		switch k {
 		case keyNew:
@@ -287,6 +302,13 @@ func (m *menu) mainMenu(c *engine.Call, before ...any) {
 				return
 			}
 			m.statusMenu(c)
+		case keyDialOut:
+			m.silences = 0
+			if !m.dialOutAllowed(c) {
+				m.dialOutRefused(c, "not_allowed", say("error.no_permission"))
+				return
+			}
+			m.askNumber(c)
 		case "":
 			m.silence(c, func(c *engine.Call) { m.mainMenu(c) })
 		default:
@@ -572,8 +594,18 @@ func (m *menu) callBackRefused(c *engine.Call, msg Message) {
 }
 
 func (m *menu) auditCallBack(c *engine.Call, action string, msg Message, extra map[string]any) {
+	details := map[string]any{"message_id": idText(msg.ID)}
+	for k, v := range extra {
+		details[k] = v
+	}
+	m.auditCall(c, action, details)
+}
+
+// auditCall writes the audit entry of a call out of the menu, or of one it
+// refused, with where the menu was reached from.
+func (m *menu) auditCall(c *engine.Call, action string, extra map[string]any) {
 	box := m.box
-	details := map[string]any{"message_id": idText(msg.ID), "from": m.callBackFrom(), "call_id": c.Record().ID, "by": "phone"}
+	details := map[string]any{"from": m.callBackFrom(), "call_id": c.Record().ID, "by": "phone"}
 	if m.callerExt != 0 {
 		details["caller_extension_id"] = idText(m.callerExt)
 	}
@@ -586,9 +618,87 @@ func (m *menu) auditCallBack(c *engine.Call, action string, msg Message, extra m
 		})
 	}, func(c *engine.Call, err error) {
 		if err != nil {
-			c.Logger().Warn("voicemail could not write the audit entry of a call back", "action", action, "err", err)
+			c.Logger().Warn("voicemail could not write the audit entry of a call", "action", action, "err", err)
 		}
 	})
+}
+
+// dialOutAllowed reports whether the menu calls any number for this
+// caller: the box has it switched on, there is an extension whose rights
+// the call takes, and a caller who is not at a phone of this system opened
+// the box with a PIN that is hard to guess.
+func (m *menu) dialOutAllowed(c *engine.Call) bool {
+	return m.box.DialOut && m.box.Kind == BoxExtension && m.rightsExtension() != 0 && (m.atOwnPhone(c) || m.pinLen >= dialOutPIN)
+}
+
+// atOwnPhone reports whether the caller is at the phone that dialled the
+// menu, on a call nobody passed on since (P147a).
+func (m *menu) atOwnPhone(c *engine.Call) bool {
+	return m.callerExt != 0 && c.DialledBy() == idText(m.callerExt)
+}
+
+func (m *menu) askNumber(c *engine.Call) {
+	m.ask(c, maxDialled, true, entryWait, func(c *engine.Call, number string) {
+		switch {
+		case number == "":
+			m.silence(c, func(c *engine.Call) { m.mainMenu(c) })
+		case strings.Contains(number, "*"):
+			// Back, as everywhere in the menu; no dial code starts here
+			m.mainMenu(c)
+		default:
+			m.dialOut(c, number)
+		}
+	}, say("voicemail.dial_enter_number"))
+}
+
+// dialOut places the call as the extension would dial it: its barring, the
+// block lists, the refused ranges and countries, its outbound rules and its
+// limits. At a phone of this system an emergency number goes out as if the
+// phone had dialled it. From anywhere else neither an emergency number nor
+// a help line is called: the service would see the company's address and
+// number for a person who is somewhere else.
+func (m *menu) dialOut(c *engine.Call, number string) {
+	if !m.dialOutAllowed(c) {
+		m.dialOutRefused(c, "not_allowed", say("error.no_permission"))
+		return
+	}
+	extID, inside := m.rightsExtension(), m.atOwnPhone(c)
+	dev := engine.Device{ExtensionID: idText(extID)}
+	if inside {
+		dev = m.callerDev
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	u, err := c.Directory().Extension(ctx, idText(extID))
+	cancel()
+	if err != nil {
+		u = engine.Extension{ID: idText(extID)}
+	}
+	read, known := c.ReadNumber(dev, u, number)
+	switch {
+	case inside && read.Emergency:
+	case err != nil || !known:
+		m.dialOutRefused(c, "not_reachable", say("error.call_failed"))
+		return
+	case !inside && read.Emergency:
+		m.dialOutRefused(c, "emergency", say("voicemail.dial_emergency"))
+		return
+	case !inside && read.HelpLine:
+		m.dialOutRefused(c, "not_allowed", say("error.no_permission"))
+		return
+	}
+	// The entry holds no number: the call log has it, except a help
+	// line's, which nothing keeps (P86).
+	m.auditCall(c, "voicemail.dial_out", map[string]any{"as_extension_id": idText(extID)})
+	m.stop(c)
+	c.EndSegment("dial_out")
+	c.DialAs(dev, u, number)
+}
+
+func (m *menu) dialOutRefused(c *engine.Call, reason string, why any) {
+	m.auditCall(c, "voicemail.dial_out_refused", map[string]any{"reason": reason})
+	c.EndSegment("dial_out_refused")
+	c.StartSegment(SegmentKind, "")
+	m.mainMenu(c, why)
 }
 
 func (m *menu) greetingsMenu(c *engine.Call, before ...any) {
@@ -886,12 +996,19 @@ func (s *Service) checkPIN(ctx context.Context, boxID int64, pin string) (pinRes
 	if !st.locked.IsZero() && now.Before(st.locked) {
 		return pinLocked, nil
 	}
-	if st.hash != "" && s.pins.Match(st.hash, pin) {
-		return pinOK, pinPassed(ctx, s.o.DB, boxID)
-	}
-	locked, err := pinFailed(ctx, s.o.DB, boxID, set.PINMaxFailures, time.Duration(set.PINLockoutSeconds)*time.Second, now)
+	free, err := takeTry(ctx, s.o.DB, boxID, set.PINMaxFailures, now)
 	if err != nil {
 		return pinWrong, err
+	}
+	if free && st.hash != "" && s.pins.Match(st.hash, pin) {
+		return pinOK, pinPassed(ctx, s.o.DB, boxID)
+	}
+	locked, err := lockSpent(ctx, s.o.DB, boxID, set.PINMaxFailures, time.Duration(set.PINLockoutSeconds)*time.Second, now)
+	if err != nil {
+		return pinWrong, err
+	}
+	if !free && !locked {
+		return pinLocked, nil
 	}
 	if locked {
 		b, err := GetBox(ctx, s.o.DB, boxID)

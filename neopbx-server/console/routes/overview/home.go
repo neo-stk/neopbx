@@ -202,6 +202,9 @@ const (
 	// through (the last day written), failed, and error, the last run's
 	// error, only for backup.view from a system role.
 	AttentionChatArchiveBehind = "chat_archive_behind"
+	// AttentionVoicemailArchiveFailed: the last run of the voicemail
+	// archive did not copy everything.
+	AttentionVoicemailArchiveFailed = "voicemail_archive_failed"
 	// AttentionPhoneRefused: desk phones whose requests are refused
 	// because they identified themselves differently from their last
 	// fetch (provisioning.ReasonIdentity), so they keep working with old
@@ -798,6 +801,24 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, item)
 		}
 	}
+	// The voicemail archive failing (server.config, which reads its settings)
+	if g.HasSystem("server.config") {
+		st, err := voicemail.ReadArchiveStatus(ctx, h.d.Store, now)
+		if err != nil {
+			routeutil.Internal(w, r, "home voicemail archive", err)
+			return
+		}
+		if st.Failed {
+			item := AttentionItem{Kind: AttentionVoicemailArchiveFailed, Severity: SeverityWarning, Count: st.Waiting,
+				Href: "/admin/incoming-calls/voicemail?tab=settings"}
+			// The error can name the target's path, host or bucket
+			if g.HasSystem("backup.view") {
+				item.Details = map[string]string{"error": st.LastError}
+			}
+			attention = append(attention, item)
+		}
+	}
+
 
 	// 8. Live calls figure (call.view)
 	if callScope := g.Scope("call.view"); !callScope.None() {
@@ -879,7 +900,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5

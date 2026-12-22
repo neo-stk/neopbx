@@ -5815,6 +5815,13 @@
           "field": "hide_in_phonebook"
         },
         {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -5936,6 +5943,13 @@
           "type": "bool",
           "help": "leave them out of the lists people pick colleagues from",
           "field": "hide_in_phonebook"
+        },
+        {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
         },
         {
           "name": "show-number",
@@ -6118,6 +6132,13 @@
           "type": "bool",
           "help": "leave it out of the lists people pick colleagues from",
           "field": "hide_in_phonebook"
+        },
+        {
+          "name": "recording-mail",
+          "in": "body",
+          "type": "bool",
+          "help": "mail its person a link to each new recording of their calls",
+          "field": "recording_mail"
         },
         {
           "name": "show-number",
@@ -15355,6 +15376,13 @@
           "help": "messages the box keeps; 0 for the server's setting"
         },
         {
+          "name": "dial-out",
+          "in": "body",
+          "type": "bool",
+          "field": "dial_out",
+          "help": "the dial-in menu calls any number as the box's extension"
+        },
+        {
           "name": "members",
           "in": "body",
           "type": "list",
@@ -15774,10 +15802,58 @@
             "attach_delete"
           ],
           "help": "the delivery of new boxes"
+        },
+        {
+          "name": "archive-target-id",
+          "in": "body",
+          "type": "string",
+          "field": "archive_target_id",
+          "help": "the backup target messages are copied to; empty for none"
+        },
+        {
+          "name": "archive-after-days",
+          "in": "body",
+          "type": "int",
+          "field": "archive_after_days",
+          "help": "copy messages this old; 0 at the next hourly run"
+        },
+        {
+          "name": "archive-keep",
+          "in": "body",
+          "type": "bool",
+          "field": "archive_keep",
+          "help": "keep the copies when the messages get too old for the server"
         }
       ],
       "examples": [
         "neopbx voicemail set-settings --retention-days 90 --callback true"
+      ]
+    },
+    {
+      "name": "voicemail purge",
+      "summary": "Delete every message of every mailbox you manage.",
+      "description": "The copies in the archive go too; greetings and settings stay.",
+      "route": "POST /api/voicemail/purge",
+      "permission": "voicemail.edit",
+      "destructive": true,
+      "flags": [
+        {
+          "name": "delete-all",
+          "in": "body",
+          "type": "bool",
+          "field": "confirm",
+          "help": "without it nothing is deleted"
+        },
+        {
+          "name": "department-id",
+          "in": "body",
+          "type": "string",
+          "field": "department_id",
+          "help": "only this department's mailboxes"
+        }
+      ],
+      "examples": [
+        "neopbx voicemail purge --delete-all"
       ]
     },
     {
