@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.view.View
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -360,6 +361,36 @@ class TelecomInstrumentedTest {
                 Thread.sleep(50)
             }
             assertEquals(Lifecycle.State.DESTROYED, scenario.state)
+        }
+    }
+
+    @Test
+    fun aTapOnAnswerAnswersTheCallAtOnce() {
+        coordinator.simulatePush(
+            WirePushWakePayload(
+                handle = "opaque-inst-10",
+                serverId = "pbx.example.org",
+                kind = WirePushWakeKind.INCOMING_CALL,
+                callId = "inst-answer-1",
+                alreadyEnded = false,
+                hasVideo = false,
+            ),
+        )
+        val activityIntent = Intent(context, IncomingCallActivity::class.java).apply {
+            putExtra(IncomingCallActivity.EXTRA_CALL_ID, "inst-answer-1")
+        }
+        ActivityScenario.launch<IncomingCallActivity>(activityIntent).use { scenario ->
+            scenario.onActivity { activity ->
+                val found = arrayListOf<View>()
+                activity.window.decorView.findViewsWithText(found, "Answer", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                // The call is answered when the tap returns: this block holds the main thread, so
+                // nothing that Android would deliver later can have answered it.
+                assertTrue("No Answer button", found.first { it.isClickable }.performClick())
+                assertTrue(
+                    "The tap did not answer the call; events $events",
+                    events.contains(TelecomEvent.CallAnswered("inst-answer-1")),
+                )
+            }
         }
     }
 

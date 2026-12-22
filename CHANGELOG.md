@@ -223,6 +223,14 @@
   another is refused.
 
 ### Fixed
+- A search in the phonebook, the list of numbers and the web caller takes digits for a phone number only
+  when no letters were typed with them: a name like `ezb2f6` no longer finds a number with 26 in it (#2750).
+- A log server or phone book removed from a phone's settings is switched off on the phone; one typed on the
+  phone itself is gone after its next fetch. Saving the phone's sheet keeps a log level and a phone book
+  interval the form cannot show exactly, and a new phone is listed under **Found on the network** also
+  while made-up ones fill the list (#2744).
+- Android: Answer and Decline on the incoming call screen act at once instead of waiting for Android to
+  deliver a message, which could take seconds (#2735).
 - While somebody is on an emergency call, every call to them takes their busy rule instead of ringing, also
   a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
   else still rings (#2697).
