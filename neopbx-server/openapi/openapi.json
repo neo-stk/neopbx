@@ -84242,6 +84242,7 @@
               "rtp_blocked_port",
               "rtp_too_small",
               "music_unreadable",
+              "call_records_not_written",
               "recordings_behind",
               "call_flow_messages_capped",
               "dial_code_emergency",
@@ -84263,8 +84264,7 @@
               "chat_archive_behind",
               "voicemail_archive_failed",
               "voicemail_wrong_pins",
-              "phone_identity_changed",
-              "call_records_not_written"
+              "phone_identity_changed"
             ]
           },
           "severity": {
