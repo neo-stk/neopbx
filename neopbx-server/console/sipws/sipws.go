@@ -262,10 +262,11 @@ func (l *link) setReason(reason string) {
 	l.once.Do(func() { l.reason = reason })
 }
 
-// DeviceCalls is the part of the call engine that ends a device's calls
+// DeviceCalls is the part of the call engine that ends a device's calls,
+// also the ones whose INVITE just went out, by its Call-ID
 // (engine.HangUpDevice).
 type DeviceCalls interface {
-	HangUpDevice(ctx context.Context, deviceID string) (int, error)
+	HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error)
 }
 
 // EndCallsThrough sets how the calls of a client that is gone for good end.
@@ -355,7 +356,7 @@ func (p *Proxy) hangUp(deviceID string, l *link) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), endCallsTimeout)
 	defer cancel()
-	n, err := calls.HangUpDevice(ctx, deviceID)
+	n, err := calls.HangUpDevice(ctx, deviceID, l.sip.openINVITEs())
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: its client is gone (#%d) and its calls could not be hung up; Asterisk ends them once it hears no audio: %v", deviceID, l.n, err)
 	}

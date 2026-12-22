@@ -8,9 +8,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
-func hangUpDevice(t *testing.T, h *harness, device string) int {
+func hangUpDevice(t *testing.T, h *harness, device string, invites ...string) int {
 	t.Helper()
-	n, err := h.eng.HangUpDevice(context.Background(), device)
+	n, err := h.eng.HangUpDevice(context.Background(), device, invites)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,6 +84,41 @@ func TestHangUpDeviceNeverEndsAnEmergencyCall(t *testing.T) {
 			t.Fatalf("%s: the emergency call ended", when)
 		}
 		h.advance(6 * time.Second)
+	}
+}
+
+// A client that left as it dialled: its INVITE reaches the engine after the
+// client is gone, and the call is cancelled then (#2599). The device's next
+// call, from a page loaded meanwhile, is another INVITE and goes on.
+func TestHangUpDeviceCancelsACallThatComesLate(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	if n := hangUpDevice(t, s.harness, "a1", s.ast.NextSIPCallID()); n != 0 {
+		t.Fatalf("hung up %d legs with no call", n)
+	}
+	s.a1.Dial("202")
+	s.settle()
+	if live := s.liveCalls(); len(live) != 0 || s.b1.Ringing() {
+		t.Fatalf("still rings: %+v", live)
+	}
+	s.a1.Dial("202")
+	s.settle()
+	if !s.b1.Ringing() {
+		t.Fatal("the next call was cancelled too")
+	}
+	s.a1.HangUp()
+	s.assertClean()
+}
+
+// An emergency call that comes late goes on all the same.
+func TestHangUpDeviceNeverCancelsALateEmergencyCall(t *testing.T) {
+	h := newRoutingHarness(t)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: 5 * time.Second})
+	hangUpDevice(t, h.harness, "a1", h.ast.NextSIPCallID())
+	h.a1.Dial("112")
+	h.settle()
+	h.advance(6 * time.Second)
+	if live := h.liveCalls(); len(live) != 1 {
+		t.Fatalf("the emergency call ended: %+v", live)
 	}
 }
 

@@ -610,6 +610,20 @@ func (s *sipState) busy(now time.Time) bool {
 	return false
 }
 
+// openINVITEs are the Call-IDs of the client's INVITEs without a final
+// answer: calls that still ring, or that the engine does not have yet.
+func (s *sipState) openINVITEs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []string
+	for key := range s.fromClient {
+		if id, cseq, _ := strings.Cut(key, " "); strings.HasSuffix(cseq, " INVITE") {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
 // pruneLocked drops requests older than SIP's timer B: their sender gave
 // them up, so one the client never answers (an OPTIONS it ignores) does
 // not keep the device in place for good.

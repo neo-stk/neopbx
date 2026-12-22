@@ -219,6 +219,9 @@ type Engine struct {
 	// wait for it (keepermove.go, #2319)
 	keeperMoves map[string]*timer
 	keeperWaits map[string][]deferredDial
+	// goneINVITEs are the INVITEs of clients that are gone and whose call
+	// is not here yet, by SIP Call-ID (keepermove.go)
+	goneINVITEs map[string]goneINVITE
 	order       []*Call
 	legs        map[asterisk.ChannelID]*Leg
 	bridges     map[asterisk.BridgeID]*Call

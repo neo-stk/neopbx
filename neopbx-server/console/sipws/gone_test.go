@@ -11,14 +11,16 @@ import (
 
 // hangUps records the devices whose calls the proxy ended.
 type hangUps struct {
-	mu  sync.Mutex
-	got []string
+	mu      sync.Mutex
+	got     []string
+	invites []string
 }
 
-func (h *hangUps) HangUpDevice(_ context.Context, id string) (int, error) {
+func (h *hangUps) HangUpDevice(_ context.Context, id string, invites []string) (int, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.got = append(h.got, id)
+	h.invites = append(h.invites, invites...)
 	return 1, nil
 }
 
@@ -130,5 +132,32 @@ func TestHowLongACallWaitsForItsDevice(t *testing.T) {
 		if got := p.awayWait(c.code, c.app); got != c.want {
 			t.Errorf("close %d, app %v: waits %s, want %s", c.code, c.app, got, c.want)
 		}
+	}
+}
+
+// A call that went out just before its client left may not be in the engine
+// yet: the engine gets the Call-ID of each INVITE nobody answered (#2599).
+func TestTheEngineHearsOfTheINVITEsThatWereOnTheirWay(t *testing.T) {
+	r := newRig(t)
+	calls := &hangUps{}
+	r.proxy.EndCallsThrough(calls)
+	r.proxy.leavingWait = time.Millisecond
+	conn, _ := r.dial("account-1", "web1")
+	for _, id := range []string{"refused", "open"} {
+		msg := "INVITE sip:202@pbx.example SIP/2.0\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:202@pbx.example>\r\nCall-ID: " + id + "\r\nCSeq: 1 INVITE\r\n\r\n"
+		send(t, conn, msg)
+		r.waitArrived(msg)
+	}
+	answer := "SIP/2.0 486 Busy Here\r\nCall-ID: refused\r\nCSeq: 1 INVITE\r\n\r\n"
+	if err := r.ast.last().Write(context.Background(), websocket.MessageText, []byte(answer)); err != nil {
+		t.Fatal(err)
+	}
+	if _, got, err := conn.Read(context.Background()); err != nil || string(got) != answer {
+		t.Fatalf("%q, %v", got, err)
+	}
+	_ = conn.Close(CloseLeaving, "")
+	waitFor(t, func() bool { return calls.count() == 1 })
+	if len(calls.invites) != 1 || calls.invites[0] != "open" {
+		t.Fatalf("the engine heard of %v", calls.invites)
 	}
 }

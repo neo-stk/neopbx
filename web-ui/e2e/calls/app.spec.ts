@@ -146,6 +146,38 @@ for (const [what, leave] of [
 		await far.do('wait-ended');
 	});
 
+// The server has the INVITE, the engine may not have the call yet
+for (const [what, leave] of [
+	['a session the server ends', (page: Page) => signOut(page)],
+	['closing the tab', (page: Page) => page.close()]
+] as const)
+	test(`${what} just as a call goes out leaves no phone ringing (#2599)`, async ({ page }) => {
+		const inviteOut = new Promise<void>((resolve) =>
+			page.on('websocket', (ws) =>
+				ws.on('framesent', (f) => {
+					// The second INVITE, which answers Asterisk's challenge
+					if (/^INVITE [^]*\r\n(Proxy-)?Authorization:/i.test(String(f.payload))) resolve();
+				})
+			)
+		);
+		await openApp(page);
+		const pad = page.getByRole('group', { name: 'Keys' });
+		for (const key of '202') await pad.getByRole('button', { name: key, exact: true }).click();
+		await page.locator('.np-call-button').click();
+		await inviteOut;
+		await leave(page);
+		// Ben's phone rings for 20 s when nobody ends the call; the server
+		// gives a page that left 5 s to come back
+		await expect
+			.poll(() => asterisk('core show channels concise'), { timeout: 12_000, message: 'no call is left' })
+			.not.toContain('PJSIP/');
+		// The phone keeps the call it heard ringing for the next waitCall;
+		// one cancelled before it rang left none
+		await phone('b1')
+			.waitCall()
+			.catch(() => undefined);
+	});
+
 // The reloaded page cannot take the call back, but another device of the
 // person can: the server leaves it to Asterisk's 45 s of no audio
 test('a reload during a call does not hang it up (#1834)', async ({ page }) => {
