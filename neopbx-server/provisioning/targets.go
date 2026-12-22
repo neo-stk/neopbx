@@ -2,6 +2,7 @@ package provisioning
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"net/url"
@@ -119,6 +120,9 @@ type Resolver interface {
 	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
+// errSyslogUnresolved: a log server's name has no address just now.
+var errSyslogUnresolved = invalid("syslog.host", "does not resolve")
+
 // SyslogTarget is the host a phone's file names for a log server: the host
 // itself while SyslogOutside is on, for this server and for an address
 // inside the server's networks. Any other name becomes the address it has
@@ -147,7 +151,7 @@ func (set Settings) SyslogTarget(ctx context.Context, host string, dns Resolver)
 	defer cancel()
 	ips, err := dns.LookupNetIP(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
-		return "", invalid("syslog.host", "does not resolve")
+		return "", errSyslogUnresolved
 	}
 	for i, ip := range ips {
 		if ips[i] = ip.Unmap().WithZone(""); !set.insideNetwork(ip) {
@@ -213,7 +217,7 @@ func (s *Service) targets(ctx context.Context, set Settings, m *Model, p *Profil
 		host, err := set.SyslogTarget(ctx, p.Syslog.Host, &s.names)
 		if err != nil {
 			p.LeftOut = append(p.LeftOut, LeftOut{WarnSyslogOutside, p.Syslog.Host})
-			p.Syslog = nil
+			p.Syslog, p.SyslogUnresolved = nil, errors.Is(err, errSyslogUnresolved)
 			return
 		}
 		p.Syslog.Host = host

@@ -110,6 +110,7 @@ type mitelData struct {
 	AdminPassword, TimeServer string
 	TimeZone, LogServer       string
 	VLAN, LogPort             int
+	SyslogOff                 bool
 	DailyResync               bool
 }
 
@@ -242,6 +243,7 @@ func mitelView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 	if p.Network.VLANID != 0 {
 		d.VLAN = p.Network.VLANID
 	}
+	d.SyslogOff = p.SyslogOff()
 	if p.Syslog != nil {
 		d.LogServer, d.LogPort = p.Syslog.Host, p.Syslog.Port
 		if d.LogPort == 0 {

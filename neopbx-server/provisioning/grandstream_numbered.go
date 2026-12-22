@@ -407,15 +407,22 @@ func (c *grandstreamConfig) numberedSystem(v *Vendor, m *Model, p *Profile, warn
 	}
 	c.integer(1684, gsBit(p.Network.LLDP))
 	c.integer(51, p.Network.VLANID)
+	off := p.SyslogOff()
 	if sl := p.Syslog; sl != nil {
 		if sl.Transport == TransportTCP || sl.Port != 514 {
 			warn("Grandstream %s syslog uses a documented UDP or TLS server with the default port", m.Family)
+			off = true
 		} else {
 			levels := []int{4, 4, 4, 4, 3, 3, 2, 1}
 			c.integer(8402, gsBit(sl.Transport == TransportTLS))
 			c.number(207, sl.Host)
 			c.integer(208, levels[sl.Level])
 		}
+	}
+	if off {
+		// Syslog Level 0: None
+		c.number(207, "")
+		c.integer(208, 0)
 	}
 	mode, minimum := 194, 60
 	if isATA {
