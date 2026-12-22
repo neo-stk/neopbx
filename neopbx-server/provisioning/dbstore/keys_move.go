@@ -43,9 +43,12 @@ func emptyKeysAcross(ctx context.Context, tx *store.Tx, ext, dept int64, version
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// FOR UPDATE holds the rows on PostgreSQL until the write below, so keys
+	// somebody saves meanwhile are not overwritten; SQLite has one writer
 	rows, err = tx.Query(ctx, `SELECT p.id, p.keys, CASE WHEN x.id = ? THEN ? ELSE x.department_id END
 		FROM phones p JOIN devices d ON d.id = p.device_id JOIN extensions x ON x.id = d.extension_id
-		WHERE x.id = ? OR p.keys LIKE '%"value":"' || (SELECT number FROM extensions WHERE id = ?) || '"%' ORDER BY p.id`, ext, dept, ext, ext)
+		WHERE x.id = ? OR p.keys LIKE '%"value":"' || (SELECT number FROM extensions WHERE id = ?) || '"%' ORDER BY p.id`+
+		tx.Pick("", " FOR UPDATE OF p"), ext, dept, ext, ext)
 	if err != nil {
 		return nil, fmt.Errorf("phone keys across companies: %w", err)
 	}
