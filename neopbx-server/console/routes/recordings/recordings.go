@@ -169,6 +169,15 @@ func accountID(r *http.Request) int64 {
 
 // mayEditRule reports whether the person may change a rule of a
 // department, or of the server (dept "").
+// forbiddenRule answers a change of a rule mayEditRule refuses.
+func forbiddenRule(w http.ResponseWriter, r *http.Request, dept string) {
+	if dept == "" {
+		routeutil.ForbiddenServer(w, r, "recording.edit")
+		return
+	}
+	routeutil.Forbidden(w, r, "recording.edit")
+}
+
 func mayEditRule(r *http.Request, dept string) bool {
 	g := authn.Grants(r)
 	if dept == "" {
@@ -274,11 +283,13 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 	row := recording.RuleRow{Enabled: true, Direction: recording.DirectionAll, Announcement: recording.AnnounceNone}
 	in.apply(&row)
 	var out recording.RuleRow
+	dept := "" // of the rule the account may not change
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		if err := recording.CheckRule(r.Context(), tx, &row); err != nil {
 			return err
 		}
 		if !mayEditRule(r, row.DepartmentID) {
+			dept = row.DepartmentID
 			return errForbidden
 		}
 		var err error
@@ -289,7 +300,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 			DepartmentID: deptOf(out.DepartmentID), Details: ruleDetails(out)})
 	})
 	if errors.Is(err, errForbidden) {
-		routeutil.Forbidden(w, r, "recording.edit")
+		forbiddenRule(w, r, dept)
 		return
 	}
 	if err != nil {
@@ -308,6 +319,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var out recording.RuleRow
+	dept := "" // of the rule the account may not change
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		row, err := recording.GetRule(r.Context(), tx, r.PathValue("id"))
 		if err != nil {
@@ -317,6 +329,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			return recording.ErrRuleNotFound
 		}
 		if !mayEditRule(r, row.DepartmentID) {
+			dept = row.DepartmentID
 			return errForbidden
 		}
 		in.apply(&row)
@@ -324,6 +337,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if !mayEditRule(r, row.DepartmentID) {
+			dept = row.DepartmentID
 			return errForbidden
 		}
 		if out, err = recording.UpdateRule(r.Context(), tx, row, h.now()); err != nil {
@@ -333,7 +347,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			DepartmentID: deptOf(out.DepartmentID), Details: ruleDetails(out)})
 	})
 	if errors.Is(err, errForbidden) {
-		routeutil.Forbidden(w, r, "recording.edit")
+		forbiddenRule(w, r, dept)
 		return
 	}
 	if err != nil {
@@ -345,6 +359,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
+	dept := "" // of the rule the account may not change
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		row, err := recording.GetRule(r.Context(), tx, r.PathValue("id"))
 		if err != nil {
@@ -354,6 +369,7 @@ func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
 			return recording.ErrRuleNotFound
 		}
 		if !mayEditRule(r, row.DepartmentID) {
+			dept = row.DepartmentID
 			return errForbidden
 		}
 		if err := recording.DeleteRule(r.Context(), tx, row.ID); err != nil {
@@ -363,7 +379,7 @@ func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
 			DepartmentID: deptOf(row.DepartmentID), Details: map[string]any{"name": row.Name}})
 	})
 	if errors.Is(err, errForbidden) {
-		routeutil.Forbidden(w, r, "recording.edit")
+		forbiddenRule(w, r, dept)
 		return
 	}
 	if err != nil {
@@ -509,8 +525,11 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g := authn.Grants(r)
-	if n, ok := routeutil.ParseID(row.DepartmentID); (ok && !g.HasIn("recording.delete", n)) || (!ok && !g.Scope("recording.delete").All) {
+	if n, ok := routeutil.ParseID(row.DepartmentID); ok && !g.HasIn("recording.delete", n) {
 		routeutil.Forbidden(w, r, "recording.delete")
+		return
+	} else if !ok && !g.Scope("recording.delete").All {
+		routeutil.ForbiddenServer(w, r, "recording.delete")
 		return
 	}
 	if err := h.svc.Remove(r.Context(), row); err != nil {

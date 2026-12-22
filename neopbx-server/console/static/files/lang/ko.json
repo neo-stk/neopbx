@@ -764,6 +764,7 @@
     "no_token": "API 토큰 없이 전송된 요청입니다.",
     "not_allowed_here": "이 레코드의 부서에서 이 작업을 할 권한이 없습니다. 관리자에게 해당 부서의 권한을 요청하세요.",
     "not_allowed_here_named": "이 레코드의 부서에서 {permission} 권한이 없습니다. 관리자에게 그 부서에서 권한을 달라고 요청하세요.",
+    "not_allowed_server_named": "이 항목은 서버 전체에 속하며 모든 부서에 대한 {permission} 권한이 필요합니다. 서버 관리자에게 요청하세요.",
     "not_directory_account": "이 계정은 디렉터리를 통해 로그인하지 않습니다.",
     "not_emergency_number": "서버 국가의 긴급 번호가 아닙니다.",
     "not_found": "이 주소는 존재하지 않습니다.",

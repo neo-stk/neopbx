@@ -764,6 +764,7 @@
     "no_token": "Cererea a fost trimisă fără un token API.",
     "not_allowed_here": "Îți lipsește permisiunea pentru asta în departamentul înregistrării. Roagă un administrator să ți-o dea acolo.",
     "not_allowed_here_named": "Îți lipsește permisiunea {permission} în departamentul acestei înregistrări. Cere unui administrator să ți-o dea acolo.",
+    "not_allowed_server_named": "Aceasta ține de întregul server și necesită permisiunea {permission} pentru toate departamentele. Cere-i unui administrator al serverului.",
     "not_directory_account": "Acest cont nu se conectează prin director.",
     "not_emergency_number": "Acesta nu este un număr de urgență al țării serverului.",
     "not_found": "Această adresă nu există.",

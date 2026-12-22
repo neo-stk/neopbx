@@ -186,7 +186,11 @@ func (h *handlers) orderOutbound(w http.ResponseWriter, r *http.Request) {
 		if _, moved := moves[x.ID]; !moved {
 			continue
 		}
-		if x.DepartmentID == nil && !g.Scope("route.edit").All || x.DepartmentID != nil && !g.HasIn("route.edit", *x.DepartmentID) {
+		if x.DepartmentID == nil && !g.Scope("route.edit").All {
+			routeutil.ForbiddenServer(w, r, "route.edit")
+			return
+		}
+		if x.DepartmentID != nil && !g.HasIn("route.edit", *x.DepartmentID) {
 			routeutil.Forbidden(w, r, "route.edit")
 			return
 		}

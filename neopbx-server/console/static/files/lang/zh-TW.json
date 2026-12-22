@@ -764,6 +764,7 @@
     "no_token": "此要求未使用 API 權杖。",
     "not_allowed_here": "你在這筆記錄的部門中沒有執行此操作的權限。請管理員在該部門授予你權限。",
     "not_allowed_here_named": "您在此記錄所屬部門缺少權限 {permission}。請管理員在該部門授予您。",
+    "not_allowed_server_named": "這屬於整個伺服器，需要對所有部門的權限 {permission}。請聯絡伺服器管理員。",
     "not_directory_account": "此帳戶不透過目錄登入。",
     "not_emergency_number": "這不是伺服器所在國家的緊急號碼。",
     "not_found": "此位址不存在。",

@@ -764,6 +764,7 @@
     "no_token": "La solicitud no se ha hecho con un token de API.",
     "not_allowed_here": "Te falta el permiso para esto en el departamento del registro. Pide a un administrador que te lo dé allí.",
     "not_allowed_here_named": "Te falta el permiso {permission} en el departamento de este registro. Pide a un administrador que te lo dé allí.",
+    "not_allowed_server_named": "Esto pertenece a todo el servidor y necesita el permiso {permission} para todos los departamentos. Pídeselo a un administrador del servidor.",
     "not_directory_account": "Esta cuenta no inicia sesión a través del directorio.",
     "not_emergency_number": "No es un número de emergencia del país del servidor.",
     "not_found": "Esta dirección no existe.",

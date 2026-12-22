@@ -764,6 +764,7 @@
     "no_token": "Anmodningen blev sendt uden et API-token.",
     "not_allowed_here": "Du mangler tilladelsen til det i postens afdeling. Bed en administrator give dig den der.",
     "not_allowed_here_named": "Du mangler tilladelsen {permission} i postens afdeling. Bed en administrator om at give dig den der.",
+    "not_allowed_server_named": "Dette hører til hele serveren og kræver tilladelsen {permission} for alle afdelinger. Spørg en administrator af serveren.",
     "not_directory_account": "Denne konto logger ikke ind via kataloget.",
     "not_emergency_number": "Dette er ikke et nødnummer i serverens land.",
     "not_found": "Denne adresse findes ikke.",

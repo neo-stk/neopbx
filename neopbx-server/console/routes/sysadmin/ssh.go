@@ -79,7 +79,7 @@ func (h *handlers) switchSSHOn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).HasSystem("server.ssh") {
-		routeutil.Forbidden(w, r, "server.ssh")
+		routeutil.ForbiddenServer(w, r, "server.ssh")
 		return
 	}
 	lines, keys, err := updater.ParseSSHKeys(in.Keys)

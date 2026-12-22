@@ -72,6 +72,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "blocked_missed": 0,
       "items": [],
       "limit": 50,
       "offset": 0,
@@ -88,6 +89,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -99,6 +101,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -110,6 +113,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "blocked_missed": 0,
       "items": [
        {
         "active": false,

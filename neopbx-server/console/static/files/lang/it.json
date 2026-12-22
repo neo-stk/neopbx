@@ -764,6 +764,7 @@
     "no_token": "La richiesta è stata inviata senza un token API.",
     "not_allowed_here": "Ti manca il permesso per questo nel reparto del record. Chiedi a un amministratore di assegnartelo lì.",
     "not_allowed_here_named": "Ti manca il permesso {permission} nel reparto di questo record. Chiedi a un amministratore di dartelo lì.",
+    "not_allowed_server_named": "Questo riguarda l'intero server e richiede il permesso {permission} per tutti i reparti. Chiedi a un amministratore del server.",
     "not_directory_account": "Questo account non accede tramite la directory.",
     "not_emergency_number": "Non è un numero di emergenza del paese del server.",
     "not_found": "Questo indirizzo non esiste.",

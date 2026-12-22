@@ -136,6 +136,12 @@ func Forbidden(w http.ResponseWriter, r *http.Request, permission string) {
 	kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.not_allowed_here_named", kit.Vars{"permission": permission}), "permission_denied")
 }
 
+// ForbiddenServer is Forbidden for what belongs to the whole server: the
+// permission must reach every department.
+func ForbiddenServer(w http.ResponseWriter, r *http.Request, permission string) {
+	kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.not_allowed_server_named", kit.Vars{"permission": permission}), "permission_denied")
+}
+
 // BadFilter answers 400 filter_invalid and names the query parameter whose
 // value does not read.
 func BadFilter(w http.ResponseWriter, r *http.Request, filter string) {

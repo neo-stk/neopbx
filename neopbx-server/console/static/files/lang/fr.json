@@ -764,6 +764,7 @@
     "no_token": "Cette requête a été envoyée sans jeton d’API.",
     "not_allowed_here": "Il vous manque l'autorisation pour cela dans le service de cet enregistrement. Demandez à un administrateur de vous l'accorder.",
     "not_allowed_here_named": "Il vous manque l'autorisation {permission} dans le service de cet enregistrement. Demandez à un administrateur de vous l'accorder.",
+    "not_allowed_server_named": "Ceci concerne tout le serveur et demande l'autorisation {permission} pour tous les services. Adressez-vous à un administrateur du serveur.",
     "not_directory_account": "Ce compte ne se connecte pas par l’annuaire.",
     "not_emergency_number": "Ce n'est pas un numéro d'urgence du pays du serveur.",
     "not_found": "Cette adresse n’existe pas.",

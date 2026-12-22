@@ -62,7 +62,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	account := g.AccountID
 	if all := r.URL.Query().Get("all"); all == "1" || all == "true" {
 		if !g.HasSystem("token.manage") {
-			routeutil.Forbidden(w, r, "token.manage")
+			routeutil.ForbiddenServer(w, r, "token.manage")
 			return
 		}
 		account = 0

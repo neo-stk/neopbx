@@ -243,7 +243,7 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("trunk.edit").All {
-		routeutil.Forbidden(w, r, "trunk.edit")
+		routeutil.ForbiddenServer(w, r, "trunk.edit")
 		return
 	}
 	t := calling.Trunk{TemplateID: calling.GenericTemplate, Enabled: true, Inbound: true, Outbound: true}
@@ -325,7 +325,7 @@ func (h *handlers) trunk(w http.ResponseWriter, r *http.Request, need string) (c
 		return t, false
 	}
 	if need != "trunk.view" && !g.Scope(need).All {
-		routeutil.Forbidden(w, r, need)
+		routeutil.ForbiddenServer(w, r, need)
 		return t, false
 	}
 	return t, true

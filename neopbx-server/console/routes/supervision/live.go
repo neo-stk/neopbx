@@ -832,7 +832,7 @@ func (h *handlers) livePeople(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	g := authn.Grants(r)
 	if !g.Has("presence.view") || !access.HasSupervisorRole(g) {
-		routeutil.Forbidden(w, r, "presence.view")
+		routeutil.Forbidden(w, r, "")
 		return
 	}
 	own, hasOwn, err := h.own(r)

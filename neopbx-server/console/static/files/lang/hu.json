@@ -764,6 +764,7 @@
     "no_token": "A kérést API-token nélkül küldték.",
     "not_allowed_here": "Ehhez hiányzik a jogosultságod a bejegyzés részlegében. Kérj meg egy rendszergazdát, hogy adja meg ott.",
     "not_allowed_here_named": "Hiányzik a(z) {permission} jogosultságod ennek a rekordnak a részlegén. Kérj meg egy adminisztrátort, hogy ott adja meg.",
+    "not_allowed_server_named": "Ez az egész szerverhez tartozik, és minden részlegre szükséges hozzá a(z) {permission} jogosultság. Fordulj a szerver adminisztrátorához.",
     "not_directory_account": "Ez a fiók nem a címtáron keresztül jelentkezik be.",
     "not_emergency_number": "Ez nem a szerver országának segélyhívószáma.",
     "not_found": "Ez a cím nem létezik.",

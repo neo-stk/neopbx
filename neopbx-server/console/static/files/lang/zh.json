@@ -764,6 +764,7 @@
     "no_token": "此请求未使用 API 令牌。",
     "not_allowed_here": "你在这条记录所属的部门中没有执行此操作的权限。请管理员在该部门授予你权限。",
     "not_allowed_here_named": "您在此记录所属部门缺少权限 {permission}。请让管理员在该部门授予您。",
+    "not_allowed_server_named": "这属于整个服务器，需要对所有部门的权限 {permission}。请联系服务器管理员。",
     "not_directory_account": "此账户不通过目录登录。",
     "not_emergency_number": "这不是服务器所在国家的紧急号码。",
     "not_found": "此地址不存在。",

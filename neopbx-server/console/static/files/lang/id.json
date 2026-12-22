@@ -764,6 +764,7 @@
     "no_token": "Permintaan dikirim tanpa token API.",
     "not_allowed_here": "Anda tidak punya izin untuk ini di departemen data tersebut. Minta admin memberikannya di sana.",
     "not_allowed_here_named": "Anda tidak punya izin {permission} di departemen catatan ini. Minta administrator memberikannya di sana.",
+    "not_allowed_server_named": "Ini milik seluruh server dan memerlukan izin {permission} untuk semua departemen. Hubungi administrator server.",
     "not_directory_account": "Akun ini tidak masuk melalui direktori.",
     "not_emergency_number": "Ini bukan nomor darurat negara server.",
     "not_found": "Alamat ini tidak ada.",

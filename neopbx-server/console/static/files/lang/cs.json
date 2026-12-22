@@ -764,6 +764,7 @@
     "no_token": "Požadavek byl odeslán bez tokenu API.",
     "not_allowed_here": "Pro to nemáš oprávnění v oddělení tohoto záznamu. Požádej správce, aby ti ho tam dal.",
     "not_allowed_here_named": "Chybí ti oprávnění {permission} v oddělení tohoto záznamu. Požádej správce, aby ti ho tam dal.",
+    "not_allowed_server_named": "Tohle patří celému serveru a vyžaduje oprávnění {permission} pro všechna oddělení. Požádej správce serveru.",
     "not_directory_account": "Tento účet se nepřihlašuje přes adresář.",
     "not_emergency_number": "Toto není tísňové číslo země serveru.",
     "not_found": "Tato adresa neexistuje.",

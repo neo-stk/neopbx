@@ -764,6 +764,7 @@
     "no_token": "Yêu cầu này được gửi mà không có token API.",
     "not_allowed_here": "Bạn thiếu quyền cho việc này trong phòng ban của bản ghi. Hãy nhờ quản trị viên cấp quyền đó cho bạn ở phòng ban ấy.",
     "not_allowed_here_named": "Bạn thiếu quyền {permission} trong phòng ban của bản ghi này. Hãy nhờ quản trị viên cấp quyền đó cho bạn.",
+    "not_allowed_server_named": "Mục này thuộc về toàn máy chủ và cần quyền {permission} cho mọi phòng ban. Hãy liên hệ quản trị viên máy chủ.",
     "not_directory_account": "Tài khoản này không đăng nhập qua thư mục.",
     "not_emergency_number": "Đây không phải số khẩn cấp của quốc gia máy chủ.",
     "not_found": "Địa chỉ này không tồn tại.",

@@ -577,7 +577,7 @@ func (h *handlers) getIntercom(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) setIntercom(w http.ResponseWriter, r *http.Request) {
 	if !authn.Grants(r).Scope("ringgroup.edit").All {
-		routeutil.Forbidden(w, r, "ringgroup.edit")
+		routeutil.ForbiddenServer(w, r, "ringgroup.edit")
 		return
 	}
 	var in struct {

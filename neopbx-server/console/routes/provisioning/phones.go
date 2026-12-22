@@ -1151,7 +1151,7 @@ func (h *handlers) discovered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("device.view").All {
-		routeutil.Forbidden(w, r, "device.view")
+		routeutil.ForbiddenServer(w, r, "device.view")
 		return
 	}
 	var all []discoveredView

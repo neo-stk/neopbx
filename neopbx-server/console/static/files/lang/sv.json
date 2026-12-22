@@ -764,6 +764,7 @@
     "no_token": "Begäran skickades utan en API-token.",
     "not_allowed_here": "Du saknar behörigheten för detta i postens avdelning. Be en administratör ge dig den där.",
     "not_allowed_here_named": "Du saknar behörigheten {permission} i postens avdelning. Be en administratör ge dig den där.",
+    "not_allowed_server_named": "Det här hör till hela servern och kräver behörigheten {permission} för alla avdelningar. Fråga en administratör för servern.",
     "not_directory_account": "Det här kontot loggar inte in via katalogen.",
     "not_emergency_number": "Det är inget nödnummer i serverns land.",
     "not_found": "Den här adressen finns inte.",

@@ -764,6 +764,7 @@
     "no_token": "Żądanie wysłano bez tokenu API.",
     "not_allowed_here": "Brakuje ci do tego uprawnienia w dziale tego rekordu. Poproś administratora, aby nadał ci je tam.",
     "not_allowed_here_named": "Brakuje ci uprawnienia {permission} w dziale tego rekordu. Poproś administratora, aby nadał ci je tam.",
+    "not_allowed_server_named": "To dotyczy całego serwera i wymaga uprawnienia {permission} dla każdego działu. Poproś administratora serwera.",
     "not_directory_account": "To konto nie loguje się przez katalog.",
     "not_emergency_number": "To nie jest numer alarmowy kraju serwera.",
     "not_found": "Ten adres nie istnieje.",

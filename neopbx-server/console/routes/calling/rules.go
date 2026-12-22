@@ -709,7 +709,7 @@ func (h *handlers) createRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("route.edit").All {
-		routeutil.Forbidden(w, r, "route.edit")
+		routeutil.ForbiddenServer(w, r, "route.edit")
 		return
 	}
 	var id int64
@@ -743,7 +743,7 @@ func (h *handlers) deleteRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("route.edit").All {
-		routeutil.Forbidden(w, r, "route.edit")
+		routeutil.ForbiddenServer(w, r, "route.edit")
 		return
 	}
 	if !h.write(w, r, "delete", func(tx *store.Tx) error {
@@ -1008,7 +1008,7 @@ func (h *handlers) setEmergency(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !authn.Grants(r).Scope("trunk.edit").All {
-		routeutil.Forbidden(w, r, "trunk.edit")
+		routeutil.ForbiddenServer(w, r, "trunk.edit")
 		return
 	}
 	e, err := calling.GetEmergency(r.Context(), h.d.Store)

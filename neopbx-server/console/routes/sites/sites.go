@@ -107,7 +107,7 @@ func idText(id int64) string { return strconv.FormatInt(id, 10) }
 
 func system(w http.ResponseWriter, r *http.Request, permission string) bool {
 	if !authn.Grants(r).Scope(permission).All {
-		routeutil.Forbidden(w, r, permission)
+		routeutil.ForbiddenServer(w, r, permission)
 		return false
 	}
 	return true

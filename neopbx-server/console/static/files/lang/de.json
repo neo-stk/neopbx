@@ -764,6 +764,7 @@
     "no_token": "Diese Anfrage kam nicht mit einem API-Token.",
     "not_allowed_here": "Dafür fehlt dir die Berechtigung in der Abteilung dieses Eintrags. Bitte einen Administrator, sie dir dort zu geben.",
     "not_allowed_here_named": "Dir fehlt die Berechtigung {permission} in der Abteilung dieses Eintrags. Bitte einen Administrator, sie dir dort zu geben.",
+    "not_allowed_server_named": "Das gehört zum ganzen Server und braucht die Berechtigung {permission} für jede Abteilung. Bitte einen Administrator des Servers.",
     "not_directory_account": "Dieses Konto meldet sich nicht über das Verzeichnis an.",
     "not_emergency_number": "Das ist keine Notrufnummer des Landes des Servers.",
     "not_found": "Diese Adresse gibt es nicht.",

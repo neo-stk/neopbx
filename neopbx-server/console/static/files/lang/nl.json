@@ -764,6 +764,7 @@
     "no_token": "Dit verzoek is zonder API-token verstuurd.",
     "not_allowed_here": "Je hebt hiervoor geen machtiging in de afdeling van dit item. Vraag een beheerder om je die daar te geven.",
     "not_allowed_here_named": "Je mist het recht {permission} in de afdeling van dit item. Vraag een beheerder om het je daar te geven.",
+    "not_allowed_server_named": "Dit hoort bij de hele server en vereist het recht {permission} voor elke afdeling. Vraag een beheerder van de server.",
     "not_directory_account": "Dit account meldt zich niet aan via de directory.",
     "not_emergency_number": "Dit is geen alarmnummer van het land van de server.",
     "not_found": "Dit adres bestaat niet.",

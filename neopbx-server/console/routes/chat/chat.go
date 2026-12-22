@@ -1190,7 +1190,7 @@ type settingsInput struct {
 
 func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if !authn.Grants(r).HasSystem(chat.PermSupervisor) {
-		routeutil.Forbidden(w, r, chat.PermSupervisor)
+		routeutil.ForbiddenServer(w, r, chat.PermSupervisor)
 		return
 	}
 	var in settingsInput
@@ -1379,7 +1379,7 @@ func (h *handlers) smsSettings(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) saveSMSSettings(w http.ResponseWriter, r *http.Request) {
 	if !authn.Grants(r).HasSystem(chat.PermSupervisor) {
-		routeutil.Forbidden(w, r, chat.PermSupervisor)
+		routeutil.ForbiddenServer(w, r, chat.PermSupervisor)
 		return
 	}
 	var in sms.Input

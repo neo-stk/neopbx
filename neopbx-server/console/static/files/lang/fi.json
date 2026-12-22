@@ -764,6 +764,7 @@
     "no_token": "Pyynnössä ei käytetty API-tunnusta.",
     "not_allowed_here": "Sinulta puuttuu siihen oikeus tämän tietueen osastossa. Pyydä ylläpitäjää antamaan se sinulle sinne.",
     "not_allowed_here_named": "Sinulta puuttuu oikeus {permission} tämän tietueen osastolla. Pyydä ylläpitäjää antamaan se sinulle siellä.",
+    "not_allowed_server_named": "Tämä koskee koko palvelinta ja vaatii oikeuden {permission} kaikille osastoille. Kysy palvelimen ylläpitäjältä.",
     "not_directory_account": "Tämä tili ei kirjaudu hakemiston kautta.",
     "not_emergency_number": "Tämä ei ole palvelimen maan hätänumero.",
     "not_found": "Tätä osoitetta ei ole.",

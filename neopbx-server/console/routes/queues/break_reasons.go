@@ -69,7 +69,7 @@ func reachBreakReason(w http.ResponseWriter, r *http.Request, dept *int64) bool 
 	g := authn.Grants(r)
 	if dept == nil {
 		if !g.Scope("queue.edit").All {
-			routeutil.Forbidden(w, r, "queue.edit")
+			routeutil.ForbiddenServer(w, r, "queue.edit")
 			return false
 		}
 		return true

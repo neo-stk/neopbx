@@ -764,6 +764,7 @@
     "no_token": "This request was not made with an API token.",
     "not_allowed_here": "You lack the permission for this in the record's department. Ask an administrator to give it to you there.",
     "not_allowed_here_named": "You lack the permission {permission} in the record's department. Ask an administrator to give it to you there.",
+    "not_allowed_server_named": "This belongs to the whole server and needs the permission {permission} for every department. Ask an administrator of the server.",
     "not_directory_account": "This account does not sign in through the directory.",
     "not_emergency_number": "This is no emergency number of the server's country.",
     "not_found": "This address does not exist.",
