@@ -74,7 +74,7 @@ func (s *ariServer) serve(w http.ResponseWriter, r *http.Request) {
 			s.rejectWS--
 		}
 		s.mu.Unlock()
-		if reject || r.URL.Query().Get("app") != "neopbx" {
+		if reject || r.URL.Query().Get("app") != "neopbx,neopbx-holder" {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
@@ -469,6 +469,45 @@ func TestRunReconnectsAfterAnotherClientTookTheApplication(t *testing.T) {
 	conn2.Write(t.Context(), websocket.MessageText, sample(t, "StasisEnd"))
 	if _, ok := next(t, c).(asterisk.StasisEnd); !ok {
 		t.Fatal("events do not flow after the reconnect")
+	}
+}
+
+// A replaced client connects again at once when the client that took the
+// application over is gone, as a dial that a stalled Asterisk answers after
+// its server gave it up (#2520), and not while it is there.
+func TestAReplacedClientIsBackOnceTheOtherIsGone(t *testing.T) {
+	const holder = "/applications/neopbx-holder"
+	s := newARIServer(t)
+	s.answer("GET", holder, http.StatusOK, `{"name":"neopbx-holder"}`)
+	c, err := New(Config{
+		URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
+		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		MinBackoff: 5 * time.Millisecond, MaxBackoff: time.Hour, PingInterval: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, c)
+	conn := accept(t, s)
+	next(t, c) // ConnectionRestored
+	// Only the holder was replaced: the client still has its application
+	conn.Write(t.Context(), websocket.MessageText, []byte(`{"type":"ApplicationReplaced","application":"neopbx-holder"}`))
+	conn.Write(t.Context(), websocket.MessageText, sample(t, "ApplicationReplaced"))
+	if ev := next(t, c); ev.Kind() != "ApplicationReplaced" {
+		t.Fatalf("got %s", ev.Kind())
+	}
+	if ev := next(t, c); ev.Kind() != "ConnectionLost" {
+		t.Fatalf("got %s after one takeover", ev.Kind())
+	}
+	select {
+	case <-s.conns:
+		t.Fatal("took the application from a client that is there")
+	case <-time.After(200 * time.Millisecond):
+	}
+	s.answer("GET", holder, http.StatusNotFound, `{"message":"Application not found"}`)
+	accept(t, s)
+	if ev := next(t, c); ev.Kind() != "ConnectionRestored" {
+		t.Fatalf("got %s", ev.Kind())
 	}
 }
 

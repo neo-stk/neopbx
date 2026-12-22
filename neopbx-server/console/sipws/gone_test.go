@@ -80,6 +80,9 @@ func TestAReplacedSocketLeavesTheCalls(t *testing.T) {
 	calls := &hangUps{}
 	r.proxy.EndCallsThrough(calls)
 	first, _ := r.dial("account-1", "web1")
+	// The dial returns before the server holds the socket; without the
+	// wait the second could be held first and the first replace it
+	waitFor(t, func() bool { return r.proxy.Open() == 1 })
 	_, _ = r.dial("account-1", "web1")
 	if code := closeCode(t, first); code != CloseReplaced {
 		t.Fatalf("close %d", code)
@@ -101,6 +104,8 @@ func TestADeviceThatComesBackKeepsItsCalls(t *testing.T) {
 		r.proxy.EndCallsThrough(calls)
 		r.proxy.leavingWait, r.proxy.goingAwayWait = 300*time.Millisecond, 300*time.Millisecond
 		first, _ := r.dial("account-1", "web1")
+		// Held by the server, or the wait for its end below is over at once
+		waitFor(t, func() bool { return r.proxy.Open() == 1 })
 		_ = first.Close(code, "")
 		waitFor(t, func() bool { return r.proxy.Open() == 0 })
 		second, _ := r.dial("account-1", "web1")

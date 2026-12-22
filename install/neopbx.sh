@@ -712,14 +712,19 @@ check_sum() {
 # registry_get REPO DIGEST OUT: one blob of the public package REPO, by
 # digest, checked against it. No login: the packages are public.
 registry_get() {
-	local repo=$1 digest=$2 out=$3 token
-	token=$(curl -fsS --max-time 30 "https://$REGISTRY/token?scope=repository:$repo:pull" |
+	local repo=$1 digest=$2 out=$3 token try
+	token=$(curl -fsS --retry 3 --max-time 30 "https://$REGISTRY/token?scope=repository:$repo:pull" |
 		sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
 	[ -n "$token" ] || die "$REGISTRY does not give a download token for $repo." \
 		"Check the machine's connection to $REGISTRY, or install from files with --from DIR."
-	curl -fL --retry 3 --max-time 900 -sS -H "Authorization: Bearer $token" -o "$out" \
-		"https://$REGISTRY/v2/$repo/blobs/$digest" ||
-		die "Could not download $repo@$digest from $REGISTRY."
+	# curl --retry does not repeat a connection the registry resets during
+	# the download, so three tries around it
+	for try in 1 2 3; do
+		curl -fL --retry 3 --max-time 900 -sS -H "Authorization: Bearer $token" -o "$out" \
+			"https://$REGISTRY/v2/$repo/blobs/$digest" && break
+		[ "$try" -lt 3 ] || die "Could not download $repo@$digest from $REGISTRY."
+		sleep $((try * 5))
+	done
 	[ "sha256:$(sha256 "$out")" = "$digest" ] ||
 		die "The file from $REGISTRY does not have the SHA-256 this script names ($digest). Nothing was installed."
 }

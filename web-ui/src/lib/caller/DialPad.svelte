@@ -392,8 +392,11 @@
 	 * Call button stays above the tab bars without scrolling
 	 */
 	@media (max-height: 900px) and (max-width: 719px) {
+		.np-dial {
+			padding-bottom: var(--np-space-2);
+		}
 		.assist {
-			height: 92px;
+			height: calc(2 * var(--np-touch));
 			overflow: hidden;
 		}
 		/* A strip above the screen takes room: one match, and the keys of the desktop's dial pad */
