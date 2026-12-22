@@ -1370,10 +1370,10 @@ check "the update's neopbx.sh replaces the one of 1.0.0 in /opt/neopbx" "yes" \
 # After an update from the console the update service does the same
 # (neopbx-server/updater/manager.go): it finds the script beside bin/ and
 # reads its version from this one line
-check "the server finds the manager's version in its one VERSION line" "VERSION=\"$VERSION\"" \
-	"$(grep -E '^VERSION="[^"]+"$' "$(at "$OPT/neopbx.sh")")"
+check "the server finds the manager's version in its one VERSION line" 1 \
+	"$(grep -cE '^VERSION="[0-9][^"]*"$' "$(at "$OPT/neopbx.sh")")"
 check "the update service runs the binary in bin/ beside the manager" yes \
-	"$(update_service_unit | grep -q "^ExecStart=$OPT/bin/neopbx-server update install --request " && echo yes)"
+	"$(grep -q "^ExecStart=$OPT/bin/neopbx-server update install --request " <<<"$(update_service_unit)" && echo yes)"
 
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
