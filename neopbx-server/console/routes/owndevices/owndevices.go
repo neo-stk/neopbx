@@ -358,7 +358,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		c := oc.Call
 		v := ownCall{ID: c.ID, State: string(c.State), Direction: string(c.Direction), DeviceID: oc.DeviceID,
 			DeviceName: names[oc.DeviceID], SIPCallID: oc.SIPCallID, RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), Called: calledOf(c, ext), OnHold: c.Held,
-			Emergency: c.Emergency, HelpLine: c.HelpLine, MayBeCallback: oc.MayBeCallBack, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
+			Emergency: c.Emergency, HelpLine: c.HelpLine, MayBeCallback: c.CallBack, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
 			Kind: live.KindOf(c.Fax), Fax: live.CallFaxOf(c.Fax)}
 		if c.From.ExtensionID == ext {
 			v.ShownNumber = c.CallerIDPresented

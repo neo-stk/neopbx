@@ -1809,18 +1809,18 @@ func (c *Call) snapshot() CallSnapshot {
 		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
 		Adding: c.addState(),
 	}
-	if len(s.WakeDevices) > 0 {
+	switch {
+	case c.adding != nil:
+		s.WakeCaller = c.shownParty(c.adding.by)
+	case len(s.WakeDevices) > 0:
 		s.WakeCaller = c.shownCaller(Device{})
-		if c.adding != nil {
-			s.WakeCaller = c.shownParty(c.adding.by)
-		}
 	}
 	if c.rec.AnsweredBy != nil {
 		p := *c.rec.AnsweredBy
 		s.AnsweredBy = &p
 	}
+	s.CallBack = !c.ended && c.MayBeCallBack()
 	if c.state == CallRinging {
-		s.CallBack = c.MayBeCallBack()
 		for _, l := range c.legs {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)

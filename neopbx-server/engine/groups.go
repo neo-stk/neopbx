@@ -104,6 +104,11 @@ func (c *Call) MarkAnswered(leg *Leg, segment string) {
 	c.publish(LiveCallAnswered)
 }
 
+// PublishChanged tells the sink the call's state now (LiveCallChanged), for
+// an application that rings devices without the call ringing: a queue
+// offering its caller to an agent.
+func (c *Call) PublishChanged() { c.publish(LiveCallChanged) }
+
 // AppendSegment adds a finished stretch to the journal record, such as
 // one member of a ring group that rang and did not answer. It leaves the
 // open segment alone.

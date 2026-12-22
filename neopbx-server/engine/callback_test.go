@@ -217,7 +217,7 @@ func TestOwnCallsSayWhichMayBeACallBack(t *testing.T) {
 		if err != nil || len(calls) != 1 {
 			t.Fatalf("Bob's calls %+v %v", calls, err)
 		}
-		return calls[0].MayBeCallBack
+		return calls[0].Call.CallBack
 	}
 	fromOutside := func() {
 		h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)

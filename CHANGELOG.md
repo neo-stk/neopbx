@@ -190,6 +190,10 @@
 - While somebody is on an emergency call, an outside call to them takes their busy rule instead of ringing
   as a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
   else still rings (#2697).
+- In the web caller and the phone app, Transfer and Add person let you pick a colleague in do not disturb while
+  the emergency service may be calling back; the phone system then rings them (#2690).
+- An agent a queue offers a call to, and a person added to a call, get a push in browsers without an open web
+  caller, by the same rules as for a direct call (#2677).
 - Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
   message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
   while SIP over IPv6 is off.
