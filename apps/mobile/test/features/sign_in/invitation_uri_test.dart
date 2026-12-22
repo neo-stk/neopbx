@@ -9,6 +9,8 @@ void main() {
       'https://pbx.fernhill.example/invite#secret=$secret&v=1',
       'https://pbx.fernhill.example/invite#v=1&secret=$secret',
       '  https://PBX.fernhill.example/invite#v=1&secret=$secret\n',
+      // A console built for a base path
+      'https://pbx.fernhill.example/pbx/invite#v=1&secret=$secret',
     ]) {
       final (link, problem) = parseSetupUri(raw);
       expect(problem, isNull, reason: raw);

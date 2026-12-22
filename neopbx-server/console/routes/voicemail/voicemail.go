@@ -107,7 +107,7 @@ func (h *handlers) publicURL(ctx context.Context) string {
 	if err != nil {
 		return ""
 	}
-	return set.PublicURL
+	return h.d.ConsoleURL(set.PublicURL, "")
 }
 
 func fail(w http.ResponseWriter, r *http.Request, where string, err error) {

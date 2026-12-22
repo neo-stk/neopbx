@@ -47,7 +47,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 				if err != nil {
 					return ""
 				}
-				return set.PublicURL
+				return d.ConsoleURL(set.PublicURL, "")
 			}})
 	}
 	d.Router.Get("/api/queues", h.list, d.RequirePermission("queue.view"))

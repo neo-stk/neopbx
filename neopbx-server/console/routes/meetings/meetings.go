@@ -128,7 +128,7 @@ func (h *handlers) meeting(w http.ResponseWriter, r *http.Request) (*meetings.Me
 
 // fill puts the meeting's address into an answer.
 func (h *handlers) fill(r *http.Request, m *meetings.Meeting) {
-	m.URL = h.base(r) + "/meet/" + m.Link
+	m.URL = h.d.ConsoleURL(h.base(r), "/meet/"+m.Link)
 }
 
 // publicURL is the console address an admin set (server.public_url, or

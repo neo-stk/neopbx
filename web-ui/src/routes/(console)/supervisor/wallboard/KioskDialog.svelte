@@ -11,7 +11,6 @@
 	import { formatDateTime } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { kioskURL } from '#lib/supervisor/board.ts';
-	import { base } from '#lib/nav.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
@@ -40,7 +39,7 @@
 		status = { state: 'idle', message: '' };
 		try {
 			const link = await withStepUp(() => createKioskLink(board.id));
-			url = kioskURL(window.location.origin, base, link.path);
+			url = kioskURL(window.location.origin, link.path);
 			hasLink = true;
 			onchanged();
 		} catch (err) {

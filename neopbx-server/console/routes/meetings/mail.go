@@ -25,7 +25,7 @@ const mailKind = "meeting_invitation"
 // it out.
 func (h *handlers) invitation(ctx context.Context, base string, m *meetings.Meeting, lang string, withPasscode bool) meetings.Invitation {
 	t := func(key string, vars i18n.Vars) string { return h.d.I18n.T(lang, key, vars) }
-	url := base + "/meet/" + m.Link
+	url := h.d.ConsoleURL(base, "/meet/"+m.Link)
 	lines := []string{t("server.meetings.invite.join", i18n.Vars{"url": url}), t("server.meetings.invite.number", i18n.Vars{"number": m.Number})}
 	passcode := ""
 	if withPasscode {
@@ -180,7 +180,7 @@ func (h *handlers) inviteMail(r *http.Request, base string, m *meetings.Meeting,
 	if m.Organiser != nil {
 		organiser = m.Organiser.Name
 	}
-	url := base + "/meet/" + m.Link
+	url := h.d.ConsoleURL(base, "/meet/"+m.Link)
 	greeting := t("server.meetings.invite.greeting_anonymous", nil)
 	if i.Name != "" {
 		greeting = t("server.mail.greeting", i18n.Vars{"name": i.Name})
@@ -192,7 +192,7 @@ func (h *handlers) inviteMail(r *http.Request, base string, m *meetings.Meeting,
 			{Label: t("server.meetings.invite.meeting_number", nil), Value: m.Number},
 		},
 		Button: t("server.meetings.invite.action", nil), URL: url, LinkHint: t("server.meetings.invite.link_hint", nil),
-		Note:   []string{t("server.meetings.invite.calendar", i18n.Vars{"url": url + "/invitation.ics"})},
+		Note:   []string{t("server.meetings.invite.calendar", i18n.Vars{"url": base + "/api/meet/" + m.Link + "/invitation.ics"})},
 		Footer: []string{t("server.mail.footer_auto", nil)},
 	}
 	if pass := h.svc.PasscodeOf(m); pass != "" {

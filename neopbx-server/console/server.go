@@ -516,7 +516,7 @@ func New(o Options) (*Server, error) {
 	if o.Security != nil && mailer != nil {
 		o.Security.SetNotifier(&security.MailNotifier{DB: o.Store, Mail: mailer, I18n: o.I18n,
 			Language: func() string { return cfg.DefaultLanguage },
-			BaseURL:  func() string { return cfg.PublicURL },
+			BaseURL:  func() string { return d.ConsoleURL(cfg.PublicURL, "") },
 			Zone:     func() *time.Location { return cfg.TimeZone }})
 	}
 	if o.Widgets == nil && o.Store != nil {

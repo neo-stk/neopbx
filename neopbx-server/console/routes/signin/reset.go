@@ -105,7 +105,7 @@ func (h *handlers) requestReset(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			queued, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindPasswordReset, Account: a, BaseURL: base,
-				Link: base + passwordlinks.Path + "#" + token, LinkExpires: end})
+				Link: h.d.ConsoleURL(base, passwordlinks.Path+"#"+token), LinkExpires: end})
 			if err != nil {
 				return err
 			}

@@ -77,9 +77,9 @@ type invitationAnswer struct {
 	MailQueued bool   `json:"mail_queued"`
 }
 
-// InvitationLink is the link of an invitation on the server at origin.
-func InvitationLink(origin, secret string) string {
-	return origin + InvitePath + "#" + url.Values{"v": {"1"}, "secret": {secret}}.Encode()
+// invitationLink is the link of an invitation on the server at origin.
+func (h *handlers) invitationLink(origin, secret string) string {
+	return h.d.ConsoleURL(origin, InvitePath+"#"+url.Values{"v": {"1"}, "secret": {secret}}.Encode())
 }
 
 func (h *handlers) createInvitation(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +133,7 @@ func (h *handlers) createInvitation(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		out = invitationAnswer{Invitation: inv, Link: InvitationLink(origin, secret), Server: origin}
+		out = invitationAnswer{Invitation: inv, Link: h.invitationLink(origin, secret), Server: origin}
 		if in.SendMail {
 			if out.MailQueued, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindAppInvitation, Account: a,
 				BaseURL: origin, Link: out.Link, LinkExpires: inv.ExpiresAt.Time, By: by}); err != nil {

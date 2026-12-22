@@ -223,10 +223,7 @@ func SafeReturn(raw, base string) string {
 // UIBase is the base path the console is served under, "" at the root
 // (kit.Deps.UIBase).
 func UIBase(d *kit.Deps) string {
-	if d == nil || d.UIBase == nil {
-		return ""
-	}
-	return d.UIBase()
+	return d.ConsolePath("")
 }
 
 // ConsolePath is the console's page p ("/login?error=...") as the browser

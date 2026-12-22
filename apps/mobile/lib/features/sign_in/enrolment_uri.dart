@@ -95,6 +95,10 @@ enum EnrolmentParseProblem { invalidFormat, unsupportedVersion, plainHttp }
 
 final _invitationSecret = RegExp(r'^[0-9a-f]{64}$');
 
+/// The page of an invitation, under the base path of a console that has one
+/// (`/pbx/invite`).
+final _invitationPath = RegExp(r'^(/[A-Za-z0-9._~-]+)*/invite$');
+
 /// Parses any setup code the start screen takes: an enrolment link, or an
 /// invitation as `https://<server>/invite#v=1&secret=...` (the QR code and
 /// link an admin hands out, which a browser opens too) or
@@ -112,7 +116,7 @@ final _invitationSecret = RegExp(r'^[0-9a-f]{64}$');
 
 /// Strictly parses an invitation: `https://<server>/invite#v=1&secret=<64 hex>`
 /// or `neopbx://invite#v=1&server=<origin>&secret=<64 hex>`. Rejects any other
-/// path, a query, user info, duplicate or missing fields, other versions, and
+/// page, a query, user info, duplicate or missing fields, other versions, and
 /// plain HTTP unless [allowPlainHttp] is true for a loopback test server.
 (EnrolmentLink?, EnrolmentParseProblem?) parseInvitationUri(String raw, {bool allowPlainHttp = false}) {
   final trimmed = raw.trim();
@@ -135,7 +139,7 @@ final _invitationSecret = RegExp(r'^[0-9a-f]{64}$');
       if (params.length != 3 || params['server'] == null) return (null, EnrolmentParseProblem.invalidFormat);
       rawServer = params['server']!;
     case 'https' || 'http':
-      if (uri.path != '/invite' || params.length != 2 || uri.host.isEmpty) {
+      if (!_invitationPath.hasMatch(uri.path) || params.length != 2 || uri.host.isEmpty) {
         return (null, EnrolmentParseProblem.invalidFormat);
       }
       rawServer = uri.origin;

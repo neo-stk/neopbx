@@ -281,7 +281,7 @@ func (h *handlers) newKioskLink(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "kiosk", err)
 		return
 	}
-	kit.OK(w, r, kioskLink{Token: token, Path: "/kiosk#" + token})
+	kit.OK(w, r, kioskLink{Token: token, Path: h.d.ConsolePath("/kiosk#" + token)})
 }
 
 func (h *handlers) revokeKioskLink(w http.ResponseWriter, r *http.Request) {
