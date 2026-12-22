@@ -2768,6 +2768,15 @@
           "help": "the provider's id, from neopbx oidc list"
         }
       ],
+      "flags": [
+        {
+          "name": "if-fresh-sign-in-days",
+          "in": "query",
+          "type": "int",
+          "help": "also count the accounts that would stop at once with this value (accounts_stopping)",
+          "field": "if_fresh_sign_in_days"
+        }
+      ],
       "examples": [
         "neopbx oidc get 1",
         "neopbx oidc get 1 --value redirect_url"

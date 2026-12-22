@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} cont",
     "accounts_other": "Conturi: {count}",
+    "accounts_stopping_failed": "Conturile care s-ar opri nu au putut fi numărate.",
+    "accounts_stopping_one": "Salvarea oprește imediat {count} cont, până când persoana se autentifică din nou la furnizor.",
+    "accounts_stopping_other": "Salvarea oprește imediat conturi ({count}), până când persoanele se autentifică din nou la furnizor.",
     "actions_for": "Acțiuni pentru {name}",
     "add": "Adaugă furnizorul",
     "add_provider": "Adaugă furnizor",

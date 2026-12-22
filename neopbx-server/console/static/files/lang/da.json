@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} konto",
     "accounts_other": "{count} konti",
+    "accounts_stopping_failed": "Kunne ikke tælle de konti, der ville stoppe.",
+    "accounts_stopping_one": "Når du gemmer, stopper {count} konto med det samme, indtil personen logger ind hos udbyderen igen.",
+    "accounts_stopping_other": "Når du gemmer, stopper {count} konti med det samme, indtil personerne logger ind hos udbyderen igen.",
     "actions_for": "Handlinger for {name}",
     "add": "Tilføj udbyder",
     "add_provider": "Tilføj udbyder",

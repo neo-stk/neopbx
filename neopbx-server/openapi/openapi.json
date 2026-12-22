@@ -15101,7 +15101,7 @@
         "operationId": "getOIDCProvider",
         "tags": ["identity"],
         "summary": "One OpenID Connect provider",
-        "description": "",
+        "description": "400 fresh_sign_in_invalid for a value of if_fresh_sign_in_days the provider does not take.",
         "x-permission": "integration.view",
         "security": [
           { "session": [] },
@@ -15114,6 +15114,13 @@
             "required": true,
             "schema": { "type": "string" },
             "description": "The provider's id."
+          },
+          {
+            "name": "if_fresh_sign_in_days",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 0, "maximum": 3650 },
+            "description": "A value for fresh_sign_in_days that is not saved yet: the answer then has accounts_stopping."
           }
         ],
         "responses": {
@@ -15133,6 +15140,7 @@
               }
             }
           },
+          "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
@@ -71171,6 +71179,11 @@
             "type": "boolean",
             "description": "Whether a client secret is stored. The secret itself is never answered."
           },
+          "accounts_stopping": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Only when the request asks with if_fresh_sign_in_days: how many active accounts would stop at once if that value were saved, until they sign in at the provider again."
+          },
           "linked_accounts": { "type": "integer", "description": "Accounts that sign in through the provider." },
           "redirect_url": {
             "type": "string",
@@ -91863,14 +91876,11 @@
           }
         ],
         "type": "object",
-        "required": [
-          "blocked_missed"
-        ],
         "properties": {
           "blocked_missed": {
             "type": "integer",
             "minimum": 0,
-            "description": "How many chats nobody answered from addresses blocked now fit the other filters, in the list or not."
+            "description": "How many chats nobody answered from addresses blocked now fit the other filters, in the list or not. Servers before 1.0.1 leave it out."
           },
           "items": {
             "items": {

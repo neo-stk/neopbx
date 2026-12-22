@@ -65,10 +65,27 @@ func TestAProviderAccountMustSignInAtItsProviderWithinTheSetDays(t *testing.T) {
 		script.do("GET", "/api/me", nil).want(t, 200, "the token with the setting off")
 		passkeySignIn(t, secureClient(s, "192.0.2.232"), key, "").want(t, 200, "the passkey with the setting off")
 
+		// The sheet can say before the save how many a value stops
+		stopping := func(n string) any {
+			return owner.do("GET", "/api/settings/oidc/providers/"+pid+"?if_fresh_sign_in_days="+n, nil).want(t, 200, "count").data()["accounts_stopping"]
+		}
+		if got := []any{stopping("0"), stopping("30"), stopping("41")}; got[0] != 0.0 || got[1] != 1.0 || got[2] != 0.0 {
+			t.Errorf("0, 30 and 41 days would stop %v accounts, want 0, 1 and 0", got)
+		}
+		if v, there := provider()["accounts_stopping"]; there {
+			t.Errorf("a plain read counts: %v", v)
+		}
+		if a := owner.do("GET", "/api/settings/oidc/providers/"+pid+"?if_fresh_sign_in_days=soon", nil); a.status != 400 || a.code() != "fresh_sign_in_invalid" {
+			t.Errorf("no number: %d %s", a.status, a.raw)
+		}
+
 		// On at thirty days, she must sign in there again
 		days(30).want(t, 200, "thirty days")
 		if v := provider(); v["fresh_sign_in_days"] != float64(30) {
 			t.Fatalf("saved: %v", v["fresh_sign_in_days"])
+		}
+		if got := stopping("20"); got != 0.0 {
+			t.Errorf("20 days would stop %v accounts that are not stopped yet, want 0", got)
 		}
 		if a := passkeySignIn(t, secureClient(s, "192.0.2.233"), key, ""); a.status != 403 || a.code() != "provider_sign_in_needed" {
 			t.Errorf("the passkey of a stale provider account: %d %s", a.status, a.raw)

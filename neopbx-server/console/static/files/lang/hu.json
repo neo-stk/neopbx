@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} fiók",
     "accounts_other": "{count} fiók",
+    "accounts_stopping_failed": "Nem sikerült megszámolni a leálló fiókokat.",
+    "accounts_stopping_one": "A mentés azonnal leállít {count} fiókot, amíg a személy újra be nem jelentkezik a szolgáltatónál.",
+    "accounts_stopping_other": "A mentés azonnal leállít {count} fiókot, amíg a személyek újra be nem jelentkeznek a szolgáltatónál.",
     "actions_for": "Műveletek: {name}",
     "add": "Szolgáltató hozzáadása",
     "add_provider": "Szolgáltató hozzáadása",

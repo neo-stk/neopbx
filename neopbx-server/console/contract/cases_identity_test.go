@@ -61,6 +61,7 @@ func init() {
 			Roles: owner, Headers: bearer, NoCookies: true, Capture: map[string]string{"provider": "data.id"},
 		},
 		contract.Case{Name: "read", Path: "/api/settings/oidc/providers/{provider}"},
+		contract.Case{Name: "read-accounts-stopping", Path: "/api/settings/oidc/providers/{provider}?if_fresh_sign_in_days=30"},
 		contract.Case{
 			Name: "change", Method: "PATCH", Path: "/api/settings/oidc/providers/{provider}",
 			Body: map[string]any{"name": "Contract SSO", "client_secret": ""}, Roles: owner, Headers: bearer, NoCookies: true,

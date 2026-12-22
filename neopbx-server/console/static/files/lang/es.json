@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} cuenta",
     "accounts_other": "{count} cuentas",
+    "accounts_stopping_failed": "No se pudieron contar las cuentas que se detendrían.",
+    "accounts_stopping_one": "Al guardar se detiene {count} cuenta de inmediato, hasta que su persona vuelva a iniciar sesión en el proveedor.",
+    "accounts_stopping_other": "Al guardar se detienen {count} cuentas de inmediato, hasta que sus personas vuelvan a iniciar sesión en el proveedor.",
     "actions_for": "Acciones para {name}",
     "add": "Añadir proveedor",
     "add_provider": "Añadir proveedor",

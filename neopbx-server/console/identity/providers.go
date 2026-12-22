@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
@@ -491,6 +492,29 @@ func LinkedAccounts(ctx context.Context, q store.Querier, id int64) (int, error)
 	var n int
 	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'oidc' AND identity_provider_id = ?`, id).Scan(&n)
 	return n, err
+}
+
+// AccountsStopping counts the provider's active accounts that would stop
+// at once if FreshSignInDays became days (#1109): the ones whose last
+// sign-in there is too old for it, but not for the value p has now.
+func AccountsStopping(ctx context.Context, q store.Querier, p Provider, days int, now time.Time) (int, error) {
+	rows, err := q.Query(ctx, `SELECT provider_signed_in_at FROM accounts WHERE identity_source = 'oidc' AND identity_provider_id = ?
+		AND status = ?`, p.ID, access.StatusActive)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var at httpx.Time
+		if err := rows.Scan(&at); err != nil {
+			return 0, err
+		}
+		if auth.ProviderSignInStale(at.Time, now, days) && !auth.ProviderSignInStale(at.Time, now, p.FreshSignInDays) {
+			n++
+		}
+	}
+	return n, rows.Err()
 }
 
 // DeleteProvider removes a provider no account signs in through.

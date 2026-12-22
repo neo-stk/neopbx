@@ -152,7 +152,9 @@ until an admin sets it. With it set, a provider account whose last sign-in at it
 loses its passkey sign-in, sessions, app sessions and API tokens until it signs in there again
 ([identity.md](identity.md#the-provider-sign-in)). The update takes each provider account's last
 sign-in of any kind as its last one at the provider, so turning the setting on can end the sessions
-and tokens of people who signed in by passkey only for longer than that.
+and tokens of people who signed in by passkey only for longer than that. The provider's sheet says how
+many accounts stop at once before you save (`GET /api/settings/oidc/providers/{id}` with
+`if_fresh_sign_in_days`).
 
 ## Call flow recordings need the caller to be heard
 

@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} tài khoản",
     "accounts_other": "{count} tài khoản",
+    "accounts_stopping_failed": "Không đếm được các tài khoản sẽ dừng.",
+    "accounts_stopping_one": "Khi lưu, {count} tài khoản dừng ngay cho đến khi người đó đăng nhập lại ở nhà cung cấp.",
+    "accounts_stopping_other": "Khi lưu, {count} tài khoản dừng ngay cho đến khi mọi người đăng nhập lại ở nhà cung cấp.",
     "actions_for": "Thao tác cho {name}",
     "add": "Thêm nhà cung cấp",
     "add_provider": "Thêm nhà cung cấp",

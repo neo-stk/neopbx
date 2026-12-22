@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} hesap",
     "accounts_other": "{count} hesap",
+    "accounts_stopping_failed": "Duracak hesaplar sayılamadı.",
+    "accounts_stopping_one": "Kaydetmek {count} hesabı hemen durdurur; kişi sağlayıcıda yeniden oturum açana kadar.",
+    "accounts_stopping_other": "Kaydetmek {count} hesabı hemen durdurur; kişiler sağlayıcıda yeniden oturum açana kadar.",
     "actions_for": "{name} için işlemler",
     "add": "Sağlayıcı ekle",
     "add_provider": "Sağlayıcı ekle",

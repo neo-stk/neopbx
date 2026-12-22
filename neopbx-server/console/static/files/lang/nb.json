@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} konto",
     "accounts_other": "{count} kontoer",
+    "accounts_stopping_failed": "Kunne ikke telle kontoene som ville stoppe.",
+    "accounts_stopping_one": "Når du lagrer, stopper {count} konto med en gang, til personen logger på hos leverandøren igjen.",
+    "accounts_stopping_other": "Når du lagrer, stopper {count} kontoer med en gang, til personene logger på hos leverandøren igjen.",
     "actions_for": "Handlinger for {name}",
     "add": "Legg til leverandør",
     "add_provider": "Legg til leverandør",

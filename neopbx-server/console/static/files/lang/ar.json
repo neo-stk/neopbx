@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "حساب واحد",
     "accounts_other": "الحسابات: {count}",
+    "accounts_stopping_failed": "تعذر عدّ الحسابات التي ستتوقف.",
+    "accounts_stopping_one": "يوقف الحفظ {count} حسابًا فورًا إلى أن يسجل صاحبه الدخول لدى المزود مجددًا.",
+    "accounts_stopping_other": "يوقف الحفظ {count} من الحسابات فورًا إلى أن يسجل أصحابها الدخول لدى المزود مجددًا.",
     "actions_for": "إجراءات {name}",
     "add": "إضافة المزوّد",
     "add_provider": "إضافة مزوّد",

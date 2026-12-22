@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} account",
     "accounts_other": "{count} accounts",
+    "accounts_stopping_failed": "Kon de accounts die zouden stoppen niet tellen.",
+    "accounts_stopping_one": "Opslaan stopt meteen {count} account, tot de persoon weer bij de provider inlogt.",
+    "accounts_stopping_other": "Opslaan stopt meteen {count} accounts, tot de mensen weer bij de provider inloggen.",
     "actions_for": "Acties voor {name}",
     "add": "Provider toevoegen",
     "add_provider": "Provider toevoegen",

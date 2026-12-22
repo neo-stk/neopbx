@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} akun",
     "accounts_other": "{count} akun",
+    "accounts_stopping_failed": "Tidak dapat menghitung akun yang akan berhenti.",
+    "accounts_stopping_one": "Menyimpan langsung menghentikan {count} akun sampai orangnya masuk lagi di penyedia.",
+    "accounts_stopping_other": "Menyimpan langsung menghentikan {count} akun sampai orang-orangnya masuk lagi di penyedia.",
     "actions_for": "Tindakan untuk {name}",
     "add": "Tambah penyedia",
     "add_provider": "Tambah penyedia",

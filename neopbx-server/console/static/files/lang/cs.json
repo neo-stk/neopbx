@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "1 účet",
     "accounts_other": "Účty: {count}",
+    "accounts_stopping_failed": "Účty, které by se zastavily, nelze spočítat.",
+    "accounts_stopping_one": "Uložení ihned zastaví {count} účet, dokud se jeho člověk znovu nepřihlásí u poskytovatele.",
+    "accounts_stopping_other": "Uložení ihned zastaví účty ({count}), dokud se jejich lidé znovu nepřihlásí u poskytovatele.",
     "actions_for": "Akce pro {name}",
     "add": "Přidat poskytovatele",
     "add_provider": "Přidat poskytovatele",

@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} account",
     "accounts_other": "{count} account",
+    "accounts_stopping_failed": "Impossibile contare gli account che si fermerebbero.",
+    "accounts_stopping_one": "Salvando si ferma subito {count} account, finché la persona non accede di nuovo dal provider.",
+    "accounts_stopping_other": "Salvando si fermano subito {count} account, finché le persone non accedono di nuovo dal provider.",
     "actions_for": "Azioni per {name}",
     "add": "Aggiungi provider",
     "add_provider": "Aggiungi provider",

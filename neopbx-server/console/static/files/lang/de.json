@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} Konto",
     "accounts_other": "{count} Konten",
+    "accounts_stopping_failed": "Die Konten, die stoppen würden, ließen sich nicht zählen.",
+    "accounts_stopping_one": "Beim Speichern stoppt {count} Konto sofort, bis sich die Person wieder beim Anbieter anmeldet.",
+    "accounts_stopping_other": "Beim Speichern stoppen {count} Konten sofort, bis sich die Leute wieder beim Anbieter anmelden.",
     "actions_for": "Aktionen für {name}",
     "add": "Anbieter hinzufügen",
     "add_provider": "Anbieter hinzufügen",

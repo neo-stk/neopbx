@@ -505,7 +505,9 @@
 					onchange={(e) => show({ active: e.currentTarget.checked })}
 				/>
 				{#if blockedOnly}
-					<Button size="sm" onclick={() => show({ blocked: false })}>{t('live_chat.blocked_missed_back')}</Button>
+					<Button size="sm" onclick={() => show({ blocked: false })}
+						>{t('live_chat.blocked_missed_back')}</Button
+					>
 				{:else if blockedMissed > 0}
 					<RowList label={t('live_chat.blocked_missed')}>
 						<ListRow

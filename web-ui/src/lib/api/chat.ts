@@ -179,7 +179,7 @@ export type ChatConversation = v.InferOutput<typeof ChatConversation>;
 export const ChatConversationPage = v.object({
 	...pageOf(ChatConversation).entries,
 	/** How many missed live chats of addresses blocked now fit the filter, in the list or not (#1069) */
-	blocked_missed: v.number()
+	blocked_missed: v.optional(v.number())
 });
 export type ChatConversationPage = v.InferOutput<typeof ChatConversationPage>;
 export const ChatConversationClosed = v.object({ ...conversationEntries, transcript_queued: v.boolean() });

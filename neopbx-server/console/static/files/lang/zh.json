@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} 个账户",
     "accounts_other": "{count} 个账户",
+    "accounts_stopping_failed": "无法统计将停用的账户。",
+    "accounts_stopping_one": "保存后 {count} 个账户会立即停用，直到本人在提供方重新登录。",
+    "accounts_stopping_other": "保存后 {count} 个账户会立即停用，直到本人在提供方重新登录。",
     "actions_for": "{name} 的操作",
     "add": "添加提供商",
     "add_provider": "添加提供商",

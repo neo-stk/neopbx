@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} conta",
     "accounts_other": "{count} contas",
+    "accounts_stopping_failed": "Não foi possível contar as contas que parariam.",
+    "accounts_stopping_one": "Salvar para {count} conta na hora, até a pessoa entrar de novo no provedor.",
+    "accounts_stopping_other": "Salvar para {count} contas na hora, até as pessoas entrarem de novo no provedor.",
     "actions_for": "Ações para {name}",
     "add": "Adicionar fornecedor",
     "add_provider": "Adicionar fornecedor",

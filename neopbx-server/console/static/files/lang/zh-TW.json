@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} 個帳戶",
     "accounts_other": "{count} 個帳戶",
+    "accounts_stopping_failed": "無法統計將停用的帳戶。",
+    "accounts_stopping_one": "儲存後 {count} 個帳戶會立即停用，直到本人在提供者重新登入。",
+    "accounts_stopping_other": "儲存後 {count} 個帳戶會立即停用，直到本人在提供者重新登入。",
     "actions_for": "{name} 的動作",
     "add": "新增提供者",
     "add_provider": "新增提供者",

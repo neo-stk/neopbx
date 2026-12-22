@@ -88,7 +88,7 @@ export class ChatState {
 			if (gen !== this.listGen) return;
 			this.conversations = page.items;
 			this.total = page.total;
-			this.blockedMissed = page.blocked_missed;
+			this.blockedMissed = page.blocked_missed ?? 0;
 			this.listError = null;
 		} catch (err) {
 			if (gen !== this.listGen) return;

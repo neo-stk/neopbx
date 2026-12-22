@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} tili",
     "accounts_other": "{count} tiliä",
+    "accounts_stopping_failed": "Pysähtyviä tilejä ei voitu laskea.",
+    "accounts_stopping_one": "Tallennus pysäyttää heti {count} tilin, kunnes sen käyttäjä kirjautuu taas palveluntarjoajalla.",
+    "accounts_stopping_other": "Tallennus pysäyttää heti {count} tiliä, kunnes niiden käyttäjät kirjautuvat taas palveluntarjoajalla.",
     "actions_for": "Toiminnot: {name}",
     "add": "Lisää palveluntarjoaja",
     "add_provider": "Lisää palveluntarjoaja",

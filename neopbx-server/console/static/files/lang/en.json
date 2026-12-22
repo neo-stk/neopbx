@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} account",
     "accounts_other": "{count} accounts",
+    "accounts_stopping_failed": "Could not count the accounts that would stop.",
+    "accounts_stopping_one": "Saving stops {count} account at once, until its person signs in at the provider again.",
+    "accounts_stopping_other": "Saving stops {count} accounts at once, until their people sign in at the provider again.",
     "actions_for": "Actions for {name}",
     "add": "Add provider",
     "add_provider": "Add provider",

@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} 件のアカウント",
     "accounts_other": "{count} 件のアカウント",
+    "accounts_stopping_failed": "停止するアカウントを数えられませんでした。",
+    "accounts_stopping_one": "保存すると {count} 件のアカウントが、本人がプロバイダーで再びサインインするまで直ちに停止します。",
+    "accounts_stopping_other": "保存すると {count} 件のアカウントが、本人がプロバイダーで再びサインインするまで直ちに停止します。",
     "actions_for": "{name} の操作",
     "add": "プロバイダーを追加",
     "add_provider": "プロバイダーを追加",

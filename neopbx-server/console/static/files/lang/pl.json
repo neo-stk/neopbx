@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} konto",
     "accounts_other": "Konta: {count}",
+    "accounts_stopping_failed": "Nie udało się policzyć kont, które by się zatrzymały.",
+    "accounts_stopping_one": "Zapisanie od razu zatrzyma {count} konto, dopóki ta osoba nie zaloguje się ponownie u dostawcy.",
+    "accounts_stopping_other": "Zapisanie od razu zatrzyma konta ({count}), dopóki te osoby nie zalogują się ponownie u dostawcy.",
     "actions_for": "Działania dla {name}",
     "add": "Dodaj dostawcę",
     "add_provider": "Dodaj dostawcę",

@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} compte",
     "accounts_other": "{count} comptes",
+    "accounts_stopping_failed": "Impossible de compter les comptes qui s'arrêteraient.",
+    "accounts_stopping_one": "L'enregistrement arrête aussitôt {count} compte, jusqu'à ce que la personne se reconnecte chez le fournisseur.",
+    "accounts_stopping_other": "L'enregistrement arrête aussitôt {count} comptes, jusqu'à ce que les personnes se reconnectent chez le fournisseur.",
     "actions_for": "Actions pour {name}",
     "add": "Ajouter le fournisseur",
     "add_provider": "Ajouter un fournisseur",

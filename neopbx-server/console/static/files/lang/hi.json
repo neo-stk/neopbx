@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} खाता",
     "accounts_other": "{count} खाते",
+    "accounts_stopping_failed": "रुकने वाले खातों की गिनती नहीं हो सकी।",
+    "accounts_stopping_one": "सेव करते ही {count} खाता रुक जाएगा, जब तक वह व्यक्ति प्रदाता पर फिर से साइन इन न करे।",
+    "accounts_stopping_other": "सेव करते ही {count} खाते रुक जाएंगे, जब तक वे लोग प्रदाता पर फिर से साइन इन न करें।",
     "actions_for": "{name} के लिए क्रियाएँ",
     "add": "प्रदाता जोड़ें",
     "add_provider": "प्रदाता जोड़ें",

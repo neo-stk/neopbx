@@ -5307,6 +5307,9 @@
   "identity": {
     "accounts_one": "{count} konto",
     "accounts_other": "{count} konton",
+    "accounts_stopping_failed": "Det gick inte att räkna kontona som skulle stoppas.",
+    "accounts_stopping_one": "När du sparar stoppas {count} konto direkt, tills personen loggar in hos leverantören igen.",
+    "accounts_stopping_other": "När du sparar stoppas {count} konton direkt, tills personerna loggar in hos leverantören igen.",
     "actions_for": "Åtgärder för {name}",
     "add": "Lägg till leverantör",
     "add_provider": "Lägg till leverantör",
