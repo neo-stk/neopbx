@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +48,8 @@ const (
 	DTMFRFC4733 DTMFMode = iota
 	// DTMFInband sends DTMF as dual tones in the audio.
 	DTMFInband
+	// DTMFInfo sends DTMF as SIP INFO requests (application/dtmf-relay).
+	DTMFInfo
 )
 
 // DTMF timing: a key sounds for 100 ms and is followed by a 60 ms gap.
@@ -87,9 +90,12 @@ type mediaSession struct {
 	mu        sync.Mutex
 	changed   chan struct{}
 	remote    *net.UDPAddr
+	sdpRemote *net.UDPAddr // the address in the far side's SDP
+	symmetric bool         // send to where the far side's RTP comes from
 	send      audioCodec
 	sendPT    uint8 // payload type of the chosen codec toward the far side
 	eventPT   int   // payload type of telephone-event toward the far side, -1 if none
+	eventRate int   // its clock rate
 	recv      map[uint8]audioCodec
 	recvEvent map[uint8]bool
 	sending   bool // the negotiated direction lets this side send
@@ -117,11 +123,16 @@ type mediaSession struct {
 	enc, dec  *srtp.Context
 	authFails int
 
+	// dtls is set for a phone with DTLSSRTP: enc and dec then come from
+	// the handshake, which starts with the first agreed SDP.
+	dtls        *dtlsMedia
+	dtlsStarted bool
+
 	stop chan struct{}
 	wg   sync.WaitGroup
 }
 
-func newMediaSession(ip net.IP, tone float64, window int, sec MediaSecurity, logf func(string, ...any)) (*mediaSession, error) {
+func newMediaSession(ip net.IP, tone float64, window int, sec MediaSecurity, stack DTLSStack, logf func(string, ...any)) (*mediaSession, error) {
 	conn, err := net.ListenUDP("udp", &net.UDPAddr{IP: ip})
 	if err != nil {
 		return nil, fmt.Errorf("phonefarm: open RTP socket: %w", err)
@@ -146,9 +157,12 @@ func newMediaSession(ip net.IP, tone float64, window int, sec MediaSecurity, log
 		stop:      make(chan struct{}),
 		cryptoTag: 1,
 	}
-	if sec == SDESSRTP {
+	switch sec {
+	case SDESSRTP:
 		m.sdes = true
 		m.localKey = newSDESKey()
+	case DTLSSRTP:
+		m.dtls = newDTLSMedia(stack)
 	}
 	m.wg.Add(2)
 	go m.receiveLoop()
@@ -172,8 +186,14 @@ func (m *mediaSession) close() {
 	m.jobs = nil
 	m.mu.Unlock()
 	_ = m.conn.Close()
+	if m.dtls != nil {
+		_ = m.dtls.in.Close()
+	}
 	m.wg.Wait()
 }
+
+// secured tells whether audio goes only as SRTP.
+func (m *mediaSession) secured() bool { return m.sdes || m.dtls != nil }
 
 func (m *mediaSession) notifyLocked() {
 	close(m.changed)
@@ -187,12 +207,21 @@ func (m *mediaSession) localSDP(codecs []audioCodec, dir Direction, id, version 
 		s.formats = append(s.formats, sdpFormat{pt: c.payloadType(), name: string(c.codec()), clock: c.clockRate()})
 	}
 	s.formats = append(s.formats, sdpFormat{pt: telephoneEventPT, name: "telephone-event", clock: 8000})
-	m.secure(s)
+	if _, ok := s.find(string(Opus)); ok {
+		s.formats = append(s.formats, sdpFormat{pt: telephoneEventPT48, name: "telephone-event", clock: 48000})
+	}
+	m.secure(s, true)
 	return s
 }
 
-// secure adds this side's SDES key to an SDP it sends.
-func (m *mediaSession) secure(s *sdpAudio) {
+// secure adds this side's SDES key, or its DTLS and ICE part, to an offer
+// or answer it sends.
+func (m *mediaSession) secure(s *sdpAudio, offer bool) {
+	m.mu.Lock()
+	if m.dtls != nil {
+		m.dtls.describe(s, offer)
+	}
+	m.mu.Unlock()
 	if !m.sdes {
 		return
 	}
@@ -201,6 +230,19 @@ func (m *mediaSession) secure(s *sdpAudio) {
 	m.mu.Unlock()
 	s.profile = "RTP/SAVP"
 	s.crypto = []sdpCrypto{{tag: tag, suite: sdesSuite, key: m.localKey}}
+}
+
+// answerDTLS takes what an answer repeats or decides from a DTLS offer: the
+// stream's name and, the first time, the DTLS roles.
+func (m *mediaSession) answerDTLS(offer *sdpAudio) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if offer.mid != "" {
+		m.dtls.mid = offer.mid
+	}
+	if m.dtls.role == "" {
+		m.dtls.role = answerSetup(offer.setup)
+	}
 }
 
 // useCryptoTag answers an offer's a=crypto line with its tag.
@@ -212,6 +254,9 @@ func (m *mediaSession) useCryptoTag(tag int) {
 
 // applyKeysLocked sets up SRTP from the far side's SDP.
 func (m *mediaSession) applyKeysLocked(remote *sdpAudio) error {
+	if m.dtls != nil {
+		return m.startDTLSLocked(remote)
+	}
 	if !m.sdes {
 		if remote.srtp() {
 			return errors.New("phonefarm: the far side uses SRTP and this phone does not")
@@ -253,7 +298,12 @@ func (m *mediaSession) apply(remote *sdpAudio, local *sdpAudio, send bool) error
 		if _, ok := remote.find(f.name); !ok {
 			continue
 		}
-		c, err := newAudioCodec(Codec(strings.ToUpper(f.name)))
+		if m.send != nil && strings.EqualFold(string(m.send.codec()), f.name) {
+			// A codec with state goes on where it was
+			chosen = m.send
+			break
+		}
+		c, err := newAudioCodec(Codec(f.name))
 		if err != nil {
 			continue
 		}
@@ -270,21 +320,30 @@ func (m *mediaSession) apply(remote *sdpAudio, local *sdpAudio, send bool) error
 	m.send = chosen
 	m.sendPT = rf.pt
 	m.eventPT = -1
-	if ev, ok := remote.find("telephone-event"); ok {
-		m.eventPT = int(ev.pt)
+	if ev, ok := remote.findEvent(chosen.clockRate()); ok {
+		m.eventPT, m.eventRate = int(ev.pt), ev.clock
 	}
 	for _, f := range append(append([]sdpFormat{}, remote.formats...), local.formats...) {
 		if strings.EqualFold(f.name, "telephone-event") {
 			m.recvEvent[f.pt] = true
 			continue
 		}
-		if c, err := newAudioCodec(Codec(strings.ToUpper(f.name))); err == nil {
+		if c := m.recv[f.pt]; c != nil && strings.EqualFold(string(c.codec()), f.name) {
+			continue
+		}
+		if c, err := newAudioCodec(Codec(f.name)); err == nil {
 			m.recv[f.pt] = c
 		}
 	}
-	m.remote = &net.UDPAddr{IP: remote.addr, Port: remote.port}
+	if m.dtls == nil { // with ICE the far side's nomination says where to send
+		addr := &net.UDPAddr{IP: remote.addr, Port: remote.port}
+		if !m.symmetric || m.sdpRemote == nil || m.sdpRemote.String() != addr.String() {
+			m.remote = addr
+		}
+		m.sdpRemote = addr
+	}
 	m.sending = send
-	m.logf("media: %s/%d with %s, far side %s, sending %v", chosen.codec(), rf.pt, m.remote, remote.direction, send)
+	m.logf("media: %s/%d with %s, far side %s, sending %v", chosen.codec(), rf.pt, net.JoinHostPort(remote.addr.String(), strconv.Itoa(remote.port)), remote.direction, send)
 	m.notifyLocked()
 	return nil
 }
@@ -342,7 +401,7 @@ func (m *mediaSession) sendLoop() {
 				}
 				pkts[i] = sp
 			}
-		} else if m.sdes {
+		} else if m.secured() {
 			pkts = nil // no keys yet: nothing goes out in the clear
 		}
 		m.mu.Unlock()
@@ -360,7 +419,11 @@ func (m *mediaSession) sendLoop() {
 // nextPacketsLocked builds the packets of one 20 ms tick.
 func (m *mediaSession) nextPacketsLocked(pcm []int16, buf []byte) [][]byte {
 	ts := m.ts
-	m.ts += 160
+	if m.send != nil {
+		m.ts += uint32(m.send.clockRate() / 50)
+	} else {
+		m.ts += 160
+	}
 	if m.remote == nil || m.send == nil || !m.sending || m.paused {
 		return nil
 	}
@@ -425,12 +488,13 @@ func (m *mediaSession) eventPacketsLocked(j *dtmfJob, ts uint32) [][]byte {
 		j.ts = ts
 	}
 	var out [][]byte
+	perTick := m.eventRate / 50
 	switch {
 	case j.tick < dtmfOnTicks:
-		out = append(out, m.eventPacketLocked(j, uint16((j.tick+1)*160), false, j.tick == 0))
+		out = append(out, m.eventPacketLocked(j, uint16((j.tick+1)*perTick), false, j.tick == 0))
 	case j.tick == dtmfOnTicks:
 		for range 3 {
-			out = append(out, m.eventPacketLocked(j, uint16(dtmfOnTicks*160), true, false))
+			out = append(out, m.eventPacketLocked(j, uint16(dtmfOnTicks*perTick), true, false))
 		}
 	default:
 		pcm := make([]int16, 160)
@@ -507,10 +571,13 @@ func (m *mediaSession) receiveLoop() {
 		}
 		now := time.Now()
 		pkt := buf[:n]
+		if m.dtls != nil && n > 1 && m.receiveMuxed(pkt, from) {
+			continue
+		}
 		if n < 12 || pkt[0]>>6 != 2 {
 			continue
 		}
-		if m.sdes {
+		if m.secured() {
 			m.mu.Lock()
 			dec := m.dec
 			var err error
@@ -540,6 +607,10 @@ func (m *mediaSession) receiveLoop() {
 		}
 		m.mu.Lock()
 		m.countLocked(from.String(), ssrc, seq)
+		if m.symmetric && m.dtls == nil && m.remote != nil && m.remote.String() != from.String() {
+			m.logf("media: sending to %s, where the far side's audio comes from", from)
+			m.remote = from
+		}
 		var codec audioCodec
 		if m.recvEvent[pt] {
 			m.eventLocked(ssrc, ts, payload)

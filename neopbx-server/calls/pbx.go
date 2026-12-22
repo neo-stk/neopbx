@@ -43,6 +43,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm/farmdtls"
 )
 
 // Extension is an extension of the test's phone system.
@@ -88,9 +89,14 @@ type Device struct {
 	// store's.
 	Password string
 	// WebRTC makes the device a web caller: the ws transport with
-	// webrtc on and Opus first. No phone of the farm registers there; a
+	// webrtc on and Opus first. Unless FarmPhone is set, no phone of the
+	// farm registers there; a
 	// browser does (the browser call tests in calls/browsercalls).
 	WebRTC bool
+	// FarmPhone, with WebRTC, puts a phone of the farm in the browser's
+	// place: SIP over Asterisk's WebSocket, DTLS-SRTP with ICE, and Opus
+	// first (Codecs changes what the phone offers).
+	FarmPhone bool
 	// Video lets a WebRTC device carry video, as a web device of a
 	// department with video calls between colleagues on (#396): its
 	// endpoint offers VP8 and H.264, and the engine marks a call between
@@ -103,6 +109,9 @@ type Device struct {
 	// its endpoint and its phone speak only TLS and RTP/SAVP. Asterisk
 	// then gets a TLS listener on 5061 with a certificate for the test.
 	SRTP bool
+	// Configure changes the device's farm phone last, for abilities no
+	// field here names.
+	Configure func(*phonefarm.Config)
 	// SubscribeDepartments, with Setup.Presence, are the departments whose
 	// hints the device may subscribe to (its subscribe scope). Empty
 	// means the extension's own department.
@@ -503,7 +512,7 @@ func Start(t *testing.T, s Setup) *PBX {
 		phonefarm.WithTimeout(s.PhoneTimeout))
 	for _, u := range s.Extensions {
 		for _, d := range u.Devices {
-			if d.WebRTC {
+			if d.WebRTC && !d.FarmPhone {
 				continue
 			}
 			ph := p.phone(u, d)
@@ -662,6 +671,19 @@ func (p *PBX) phone(u Extension, d Device) *phonefarm.Phone {
 	if len(d.Codecs) > 0 {
 		opts = append(opts, phonefarm.Codecs(d.Codecs...))
 	}
+	if d.WebRTC {
+		stack, err := farmdtls.New()
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		opts = append(opts, phonefarm.Configure(func(c *phonefarm.Config) {
+			c.Transport, c.Registrar, c.WebSocketPath = phonefarm.WS, p.Asterisk.IP+":8088", "/ws"
+			c.Media, c.DTLS = phonefarm.DTLSSRTP, stack
+			if len(d.Codecs) == 0 {
+				c.Codecs = []phonefarm.Codec{phonefarm.Opus, phonefarm.PCMU, phonefarm.PCMA}
+			}
+		}))
+	}
 	if d.SRTP {
 		opts = append(opts, phonefarm.Configure(func(c *phonefarm.Config) {
 			c.Transport = phonefarm.TLS
@@ -669,6 +691,9 @@ func (p *PBX) phone(u Extension, d Device) *phonefarm.Phone {
 			c.Registrar = p.Asterisk.IP + ":5061"
 			c.Media = phonefarm.SDESSRTP
 		}))
+	}
+	if d.Configure != nil {
+		opts = append(opts, phonefarm.Configure(d.Configure))
 	}
 	return p.Farm.Phone(astconf.DeviceEndpoint(d.ID), opts...)
 }

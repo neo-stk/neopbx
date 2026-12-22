@@ -109,6 +109,12 @@ type Call struct {
 	sdpVersion uint64
 	offer      *sdpAudio // the remote offer of an incoming call
 
+	// Provisional responses: prack is what the reliable ones need, and
+	// early is this phone's SDP once Progress sent it.
+	prack prackState
+	early *sdpAudio
+	timer sessionTimer
+
 	mu           sync.Mutex
 	changed      chan struct{}
 	state        CallState
@@ -204,7 +210,7 @@ func (p *Phone) dial(ctx context.Context, target string, headers ...sip.Header) 
 	if err != nil {
 		return nil, err
 	}
-	media, err := newMediaSession(p.ip, p.cfg.Tone, p.window(), p.cfg.Media, p.logf)
+	media, err := p.newMedia()
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +230,11 @@ func (p *Phone) dial(ctx context.Context, target string, headers ...sip.Header) 
 	req.AppendHeader(&contact)
 	req.AppendHeader(sip.NewHeader("Allow", "INVITE, ACK, CANCEL, BYE, REFER, NOTIFY, INFO, OPTIONS"))
 	req.AppendHeader(sip.NewHeader("Supported", "replaces"))
+	if p.cfg.PRACK {
+		req.AppendHeader(sip.NewHeader("Require", "100rel"))
+	}
 	req.AppendHeader(sip.NewHeader("Content-Type", "application/sdp"))
+	headers = append(headers, c.timerRequest()...)
 	for _, h := range headers {
 		req.AppendHeader(h)
 	}
@@ -305,6 +315,18 @@ func sipgoCancelPanic(r any) bool {
 	}
 }
 
+// newMedia opens the media of a call as the phone is configured.
+func (p *Phone) newMedia() (*mediaSession, error) {
+	m, err := newMediaSession(p.ip, p.cfg.Tone, p.window(), p.cfg.Media, p.cfg.DTLS, p.logf)
+	if err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	m.symmetric = p.cfg.SymmetricRTP
+	m.mu.Unlock()
+	return m, nil
+}
+
 func (p *Phone) window() int {
 	return int(p.cfg.StableWindow / (20 * time.Millisecond))
 }
@@ -323,6 +345,7 @@ func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 			}
 			c.notifyLocked()
 			c.mu.Unlock()
+			c.provisional(res, offer)
 			return nil
 		},
 	})
@@ -343,6 +366,11 @@ func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 	}
 	res := c.cs.InviteResponse
 	remote, perr := parseSDP(res.Body())
+	c.mu.Lock()
+	if len(res.Body()) == 0 && c.prack.answer != nil {
+		remote, perr = c.prack.answer, nil
+	}
+	c.mu.Unlock()
 	if perr == nil && c.p.mediaProblem(remote) != "" {
 		perr = fmt.Errorf("phonefarm: answer uses %s", c.p.mediaProblem(remote))
 	}
@@ -354,6 +382,7 @@ func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 	if err := c.cs.Ack(ackCtx); err != nil {
 		c.logf("ACK failed: %v", err)
 	}
+	c.skipPrackCSeqs()
 	c.mu.Lock()
 	c.response = res
 	c.remoteSDP = remote
@@ -368,6 +397,9 @@ func (c *Call) waitAnswer(ctx context.Context, offer *sdpAudio) {
 	c.notifyLocked()
 	c.mu.Unlock()
 	c.logf("answered")
+	if perr == nil {
+		c.timerAgreed(res)
+	}
 	if perr != nil {
 		c.logf("media: %v", perr)
 		byeCtx, cancel := context.WithTimeout(c.p.ctx, 2*time.Second)
@@ -493,16 +525,22 @@ func (p *Phone) handleInvite(req *sip.Request, tx sip.ServerTransaction) {
 		c.answerOnce.Do(func() { close(c.inviteDone) })
 		c.logf("caller cancelled")
 		c.endWith(487, "Request Terminated", true)
+		c.closeMedia()
 	case <-p.ctx.Done():
 	}
 }
 
-// supportsAny tells whether the phone has a codec of the offer.
 // mediaProblem says why the phone cannot take an SDP, or "".
 func (p *Phone) mediaProblem(s *sdpAudio) string {
 	switch {
 	case s.unsupported != "":
 		return s.unsupported
+	case p.cfg.Media == DTLSSRTP && !s.dtls():
+		return s.profile + " (the phone asks for DTLS-SRTP)"
+	case p.cfg.Media == DTLSSRTP:
+		return s.dtlsProblem()
+	case s.dtls():
+		return "DTLS-SRTP"
 	case p.cfg.Media == SDESSRTP && !s.srtp():
 		return "plain RTP (the phone asks for SRTP)"
 	case p.cfg.Media != SDESSRTP && s.srtp():
@@ -515,6 +553,7 @@ func (p *Phone) mediaProblem(s *sdpAudio) string {
 	return ""
 }
 
+// supportsAny tells whether the phone has a codec of the offer.
 func (p *Phone) supportsAny(offer *sdpAudio) bool {
 	for _, ac := range p.codecs {
 		if _, ok := offer.find(string(ac.codec())); ok {
@@ -568,11 +607,64 @@ func (c *Call) Ring(ctx context.Context) error {
 	if !c.incoming {
 		return errors.New("phonefarm: Ring is for incoming calls")
 	}
-	if err := c.ss.Respond(sip.StatusRinging, "Ringing", nil); err != nil {
+	if err := c.respondProvisional(ctx, sip.StatusRinging, "Ringing", nil); err != nil {
 		return fmt.Errorf("phonefarm: ringing: %w", err)
 	}
 	c.logf("ringing")
 	return nil
+}
+
+// Progress sends 183 Session Progress with the phone's SDP for an incoming
+// call that is not answered yet. From then on the phone plays its tone and
+// hears the caller, as a gateway or a door phone does (early media).
+// Answer goes on with the same media.
+func (c *Call) Progress(ctx context.Context) error {
+	if !c.incoming {
+		return errors.New("phonefarm: Progress is for incoming calls")
+	}
+	c.mu.Lock()
+	state, responding := c.state, c.responding
+	c.mu.Unlock()
+	if state != Incoming || responding {
+		return fmt.Errorf("phonefarm: no early media in a call that is %s", state)
+	}
+	sdp, err := c.openMedia()
+	if err != nil {
+		return err
+	}
+	if err := c.respondProvisional(ctx, 183, "Session Progress", sdp.marshal()); err != nil {
+		return fmt.Errorf("phonefarm: progress: %w", err)
+	}
+	c.logf("early media")
+	return nil
+}
+
+// openMedia opens the media of an incoming call and returns this phone's
+// answer to the offer, once: what Progress opened, Answer goes on with.
+func (c *Call) openMedia() (*sdpAudio, error) {
+	c.mu.Lock()
+	early := c.early
+	c.mu.Unlock()
+	if early != nil {
+		return early, nil
+	}
+	media, err := c.p.newMedia()
+	if err != nil {
+		return nil, err
+	}
+	answer, err := c.answerSDP(media, c.offer)
+	if err == nil {
+		err = media.apply(c.offer, answer, c.canSend(c.offer))
+	}
+	if err != nil {
+		media.close()
+		return nil, err
+	}
+	c.mu.Lock()
+	c.media, c.early = media, answer
+	c.notifyLocked()
+	c.mu.Unlock()
+	return answer, nil
 }
 
 // Answer answers an incoming call and returns once the caller confirmed
@@ -589,32 +681,19 @@ func (c *Call) Answer(ctx context.Context) error {
 	}
 	c.responding = true
 	c.mu.Unlock()
-	media, err := newMediaSession(c.p.ip, c.p.cfg.Tone, c.p.window(), c.p.cfg.Media, c.p.logf)
+	answer, err := c.openMedia()
 	if err != nil {
-		return err
-	}
-	answer, err := c.answerSDP(media, c.offer)
-	if err != nil {
-		media.close()
 		c.refuse(ctx, 488)
 		return err
 	}
-	if err := media.apply(c.offer, answer, c.canSend(c.offer)); err != nil {
-		media.close()
-		c.refuse(ctx, 488)
-		return err
-	}
-	c.mu.Lock()
-	c.media = media
-	c.notifyLocked()
-	c.mu.Unlock()
 
 	// The 200 OK goes out from a goroutine so that Answer can give up when
 	// ctx ends; sipgo keeps sending it until the ACK comes. The phone waits
 	// for the goroutine when it closes (shutdown ends the transaction, so
 	// it returns at sipgo's next retransmission at the latest).
 	errc := make(chan error, 1)
-	if !c.p.goTracked(func() { errc <- c.ss.RespondSDP(answer.marshal()) }) {
+	headers := append([]sip.Header{sip.NewHeader("Content-Type", "application/sdp")}, c.timerAnswer(c.invite)...)
+	if !c.p.goTracked(func() { errc <- c.ss.Respond(200, "OK", answer.marshal(), headers...) }) {
 		errc <- errors.New("phonefarm: phone is closed")
 	}
 	select {
@@ -680,10 +759,13 @@ func (c *Call) answerSDP(media *mediaSession, offer *sdpAudio) (*sdpAudio, error
 		media.useCryptoTag(cr.tag)
 	}
 	s := &sdpAudio{sessionID: c.sdpID, version: c.sdpVersion, addr: media.laddr.IP, port: media.laddr.Port, direction: dir, ptime: 20}
-	media.secure(s)
+	if media.dtls != nil {
+		media.answerDTLS(offer)
+	}
+	media.secure(s, false)
 	s.formats = append(s.formats, sdpFormat{pt: pt, name: string(chosen.codec()), clock: chosen.clockRate()})
-	if ev, ok := offer.find("telephone-event"); ok {
-		s.formats = append(s.formats, sdpFormat{pt: ev.pt, name: "telephone-event", clock: 8000})
+	if ev, ok := offer.findEvent(chosen.clockRate()); ok {
+		s.formats = append(s.formats, ev)
 	}
 	return s, nil
 }
@@ -737,6 +819,7 @@ func (c *Call) reject(ctx context.Context, code int, headers ...sip.Header) erro
 	c.answerOnce.Do(func() { close(c.inviteDone) })
 	c.logf("rejected with %d", code)
 	c.endWith(code, reason, false)
+	c.closeMedia()
 	if err != nil {
 		return fmt.Errorf("phonefarm: reject: %w", err)
 	}
@@ -768,12 +851,14 @@ func (c *Call) Hangup(ctx context.Context) error {
 		target = c.invite.Recipient
 	}
 	bye := sip.NewRequest(sip.BYE, target)
-	c.p.bind(bye)
-	var err error
-	if c.cs != nil {
-		err = c.cs.WriteBye(ctx, bye)
-	} else {
-		err = c.ss.WriteBye(ctx, bye)
+	err := c.writeBye(ctx, bye)
+	var refused sipgo.ErrDialogResponse
+	if errors.As(err, &refused) {
+		if auth := c.p.credentials(bye, refused.Res); auth != nil {
+			bye = sip.NewRequest(sip.BYE, target)
+			bye.AppendHeader(auth)
+			err = c.writeBye(ctx, bye)
+		}
 	}
 	c.logf("hung up")
 	c.endWith(0, "hung up", false)
@@ -782,6 +867,14 @@ func (c *Call) Hangup(ctx context.Context) error {
 		return fmt.Errorf("phonefarm: BYE: %w", err)
 	}
 	return nil
+}
+
+func (c *Call) writeBye(ctx context.Context, bye *sip.Request) error {
+	c.p.bind(bye)
+	if c.cs != nil {
+		return c.cs.WriteBye(ctx, bye)
+	}
+	return c.ss.WriteBye(ctx, bye)
 }
 
 // endWith marks the call ended, once. code is the final status of a call
@@ -798,6 +891,9 @@ func (c *Call) endWith(code int, reason string, remote bool) {
 	}
 	c.state = Ended
 	c.endedRemote = remote
+	if c.timer.cancel != nil {
+		c.timer.cancel()
+	}
 	c.notifyLocked()
 	c.mu.Unlock()
 }
@@ -1025,9 +1121,18 @@ func (c *Call) reinviteOnce(ctx context.Context, dir Direction) error {
 		return fmt.Errorf("phonefarm: re-INVITE: %w", err)
 	}
 	c.mu.Lock()
-	if c.reinviting {
+	for c.reinviting {
+		// The session timer's re-INVITE, or a test's, goes first.
 		c.mu.Unlock()
-		return errors.New("phonefarm: a re-INVITE is already running")
+		if err := c.waitFor(ctx, "still has a re-INVITE under way", func() (bool, error) { return !c.reinviting, nil }); err != nil {
+			return err
+		}
+		c.mu.Lock()
+	}
+	if c.state != Established {
+		state := c.state
+		c.mu.Unlock()
+		return fmt.Errorf("phonefarm: call is %s, not established", state)
 	}
 	c.reinviting = true
 	prevHold := c.localHold
@@ -1040,6 +1145,7 @@ func (c *Call) reinviteOnce(ctx context.Context, dir Direction) error {
 	defer func() {
 		c.mu.Lock()
 		c.reinviting = false
+		c.notifyLocked()
 		c.mu.Unlock()
 	}()
 	wasSending := media.setSending(false)
@@ -1052,10 +1158,6 @@ func (c *Call) reinviteOnce(ctx context.Context, dir Direction) error {
 		media.setSending(wasSending)
 	}
 	offer := media.localSDP(c.p.codecs, dir, c.sdpID, version)
-	req := sip.NewRequest(sip.INVITE, target)
-	req.AppendHeader(sip.NewHeader("Content-Type", "application/sdp"))
-	req.SetBody(offer.marshal())
-	c.p.bind(req)
 	c.logf("re-INVITE %s", dir)
 	// A context that has ended fails the request before it leaves: on a
 	// fast link the answer could otherwise beat sipgo's look at ctx.
@@ -1063,7 +1165,15 @@ func (c *Call) reinviteOnce(ctx context.Context, dir Direction) error {
 		restore()
 		return fmt.Errorf("phonefarm: re-INVITE: %w", err)
 	}
-	res, err := c.dialog().Do(ctx, req)
+	res, auth, err := c.request(ctx, func() *sip.Request {
+		req := sip.NewRequest(sip.INVITE, target)
+		req.AppendHeader(sip.NewHeader("Content-Type", "application/sdp"))
+		for _, h := range c.timerRequest() {
+			req.AppendHeader(h)
+		}
+		req.SetBody(offer.marshal())
+		return req
+	})
 	if err != nil {
 		restore()
 		return fmt.Errorf("phonefarm: re-INVITE: %w", err)
@@ -1073,10 +1183,14 @@ func (c *Call) reinviteOnce(ctx context.Context, dir Direction) error {
 		return &StatusError{Method: "re-INVITE", Code: res.StatusCode, Reason: res.Reason}
 	}
 	ack := sip.NewRequest(sip.ACK, target)
+	if auth != nil { // RFC 3261 section 22.1
+		ack.AppendHeader(auth)
+	}
 	c.p.bind(ack)
 	if err := c.dialog().WriteRequest(ack); err != nil {
 		c.logf("ACK failed: %v", err)
 	}
+	c.timerAgreed(res)
 	remote, err := parseSDP(res.Body())
 	if err != nil {
 		return err
@@ -1170,6 +1284,14 @@ func (p *Phone) handleReInvite(req *sip.Request, tx sip.ServerTransaction) {
 	res := sip.NewSDPResponseFromRequest(req, body)
 	contact := p.contact
 	res.AppendHeader(&contact)
+	if h := req.GetHeader("Session-Expires"); h != nil && p.cfg.SessionExpires > 0 {
+		c.mu.Lock()
+		c.timer.received++
+		c.mu.Unlock()
+		for _, h := range c.timerAnswer(req) {
+			res.AppendHeader(h)
+		}
+	}
 	_ = tx.Respond(res)
 }
 
@@ -1363,7 +1485,35 @@ func (c *Call) sendDTMF(ctx context.Context, keys string, mode DTMFMode) error {
 		return err
 	}
 	c.logf("sending DTMF %q", keys)
+	if mode == DTMFInfo {
+		return c.sendInfo(ctx, keys)
+	}
 	return c.currentMedia().queueDTMF(ctx, keys, mode)
+}
+
+// sendInfo sends each key as a SIP INFO request.
+func (c *Call) sendInfo(ctx context.Context, keys string) error {
+	c.mu.Lock()
+	target := c.target
+	c.mu.Unlock()
+	for _, k := range keys {
+		if _, err := dtmfEventCode(k); err != nil {
+			return err
+		}
+		res, _, err := c.request(ctx, func() *sip.Request {
+			req := sip.NewRequest(sip.INFO, target)
+			req.AppendHeader(sip.NewHeader("Content-Type", "application/dtmf-relay"))
+			req.SetBody([]byte("Signal=" + string(k) + "\r\nDuration=160\r\n"))
+			return req
+		})
+		if err != nil {
+			return fmt.Errorf("phonefarm: INFO: %w", err)
+		}
+		if !res.IsSuccess() {
+			return &StatusError{Method: "INFO", Code: res.StatusCode, Reason: res.Reason}
+		}
+	}
+	return nil
 }
 
 // DTMF returns the keys received so far, in order: RFC 4733 events,

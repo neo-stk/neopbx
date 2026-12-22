@@ -485,9 +485,7 @@ func (s *Sandbox) ExtraNetwork(ctx context.Context, role string) (string, string
 	if len(n.IPAM.Config) == 0 || n.IPAM.Config[0].Subnet == "" {
 		return "", "", fmt.Errorf("sandbox: network %s has no subnet", name)
 	}
-	s.mu.Lock()
-	s.Docker = s.Docker.AlsoNetwork(name)
-	s.mu.Unlock()
+	s.Docker.AllowNetwork(name)
 	return name, n.IPAM.Config[0].Subnet, nil
 }
 
@@ -539,9 +537,7 @@ func (s *Sandbox) IPv6Network(ctx context.Context, role string) (string, string,
 			_ = s.Docker.RemoveNetwork(ctx, name)
 			return "", "", fmt.Errorf("sandbox: network %s is not internal", name)
 		}
-		s.mu.Lock()
-		s.Docker = s.Docker.AlsoNetwork(name)
-		s.mu.Unlock()
+		s.Docker.AllowNetwork(name)
 		return name, subnet4, nil
 	}
 	return "", "", err
