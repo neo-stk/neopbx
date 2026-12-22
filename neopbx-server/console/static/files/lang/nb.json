@@ -4951,7 +4951,7 @@
     "did": "Oppringt nummer",
     "did_hint": "Bare samtaler til dette nummeret. Tomt for alle samtaler.",
     "did_line": "Til {number}",
-    "dnd_note": "Ikke forstyrr lar ingen enheter ringe. Samtaler går dit reglene nedenfor sier, eller avsluttes.",
+    "dnd_note": "Ikke forstyrr lar ingen enheter ringe. Samtaler går dit reglene nedenfor sier, eller avsluttes. I en time etter et nødanrop ringer samtaler utenfra likevel, fordi nødsentralen kan ringe tilbake.",
     "duration": "Hvor lenge",
     "duration_hint": "Etterpå går statusen tilbake til den forrige.",
     "duration_none": "Til jeg endrer den",

@@ -4951,7 +4951,7 @@
     "did": "Number called",
     "did_hint": "Only calls to this number. Empty for every call.",
     "did_line": "To {number}",
-    "dnd_note": "Do not disturb rings no device. Calls go where the rules below say, or end.",
+    "dnd_note": "Do not disturb rings no device. Calls go where the rules below say, or end. For an hour after an emergency call, calls from outside still ring, because it may be the emergency service calling back.",
     "duration": "For how long",
     "duration_hint": "After this time the status goes back to the one before.",
     "duration_none": "Until I change it",

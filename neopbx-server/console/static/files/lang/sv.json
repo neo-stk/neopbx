@@ -4951,7 +4951,7 @@
     "did": "Uppringt nummer",
     "did_hint": "Bara samtal till det här numret. Tomt för alla samtal.",
     "did_line": "Till {number}",
-    "dnd_note": "Stör ej låter ingen enhet ringa. Samtal går dit reglerna nedan säger, eller avslutas.",
+    "dnd_note": "Stör ej låter ingen enhet ringa. Samtal går dit reglerna nedan säger, eller avslutas. I en timme efter ett nödsamtal ringer samtal utifrån ändå, eftersom larmcentralen kan ringa tillbaka.",
     "duration": "Hur länge",
     "duration_hint": "Efter den tiden går statusen tillbaka till den förra.",
     "duration_none": "Tills jag ändrar den",

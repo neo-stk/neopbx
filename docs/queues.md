@@ -136,8 +136,19 @@ number are not offered a callback.
   none of it; without the key the mobile leg goes (a mailbox that answers takes nothing) and the
   devices ring on. With the key the devices stop and the call counts as answered by the agent:
   the live board shows them busy, wrap-up and the queue's recording rules apply. The mobile leg
-  stops when a device answers or the offer ends, and rings only while a device of the agent rings.
-  A queue never follows an agent's forward rules (busy, always, no answer).
+  stops when a device answers or the offer ends, and rings only while a device of the agent rings,
+  with one exception: an agent whose only reachable device is a sleeping phone app that their
+  status keeps out of calls (push off, [forwarding.md](forwarding.md#what-a-status-does)). Their
+  mobile rings alone, for the offer's ring time. It is an outside call that may cost money, so it
+  is dialled once per offer: when it is busy, declines or nobody presses 1, the offer ends, the next
+  agent gets the caller, and this agent gets no other offer before that ring time is over. An
+  offer nobody answered counts as missed. An agent with no device at all online, and no app to
+  wake, gets no outside call.
+- A call that may be the emergency service calling back
+  ([forwarding.md](forwarding.md#a-call-back-after-an-emergency-call)) wakes the apps of the agents
+  who are logged in. It rings no agent who is logged out, and do not disturb logs out by default, so
+  a number people give as the emergency caller ID should not lead to a queue alone.
+- A queue never follows an agent's forward rules (busy, always, no answer).
 - Agent states: `available`, `ringing`, `busy` (on any call, or talking on their mobile),
   `wrap_up`, `on_break`, `logged_out`.
 - After a queue call ends, the agent stays in `wrap_up` for the queue's `wrap_up_seconds`.

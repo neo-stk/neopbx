@@ -4951,7 +4951,7 @@
     "did": "Aranan numara",
     "did_hint": "Yalnızca bu numaraya gelen aramalar. Tüm aramalar için boş bırakın.",
     "did_line": "{number} numarasına",
-    "dnd_note": "Rahatsız etmeyin hiçbir cihazı çaldırmaz. Aramalar aşağıdaki kuralların söylediği yere gider ya da sona erer.",
+    "dnd_note": "Rahatsız etmeyin hiçbir cihazı çaldırmaz. Aramalar aşağıdaki kuralların söylediği yere gider ya da sona erer. Acil aramadan sonraki bir saat boyunca dışarıdan gelen aramalar yine de çalar, çünkü acil servis geri arıyor olabilir.",
     "duration": "Ne kadar süreyle",
     "duration_hint": "Bu sürenin sonunda durum öncekine döner.",
     "duration_none": "Ben değiştirene kadar",

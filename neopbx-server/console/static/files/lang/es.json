@@ -4951,7 +4951,7 @@
     "did": "Número llamado",
     "did_hint": "Solo llamadas a este número. Vacío para todas las llamadas.",
     "did_line": "A {number}",
-    "dnd_note": "No molestar no hace sonar ningún dispositivo. Las llamadas van adonde dicen las reglas de abajo, o terminan.",
+    "dnd_note": "No molestar no hace sonar ningún dispositivo. Las llamadas van adonde dicen las reglas de abajo, o terminan. Durante una hora después de una llamada de emergencia, las llamadas de fuera suenan igualmente, porque podrían devolver la llamada los servicios de emergencia.",
     "duration": "Durante cuánto tiempo",
     "duration_hint": "Después, el estado vuelve al anterior.",
     "duration_none": "Hasta que lo cambie",

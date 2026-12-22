@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"sort"
 )
 
@@ -12,7 +13,7 @@ func (c *Call) OfferWake(device Device) bool {
 	if c.e.cfg.Wakeable == nil || device.ExtensionID == c.rec.From.ExtensionID || !c.e.cfg.Wakeable(device.ID) {
 		return false
 	}
-	if c.e.cfg.PushOff != nil && c.e.cfg.PushOff(device.ExtensionID) && !c.mayBeCallBack() {
+	if c.pushOff(device.ExtensionID) {
 		return false
 	}
 	if c.wakeDevices == nil {
@@ -21,6 +22,25 @@ func (c *Call) OfferWake(device Device) bool {
 	delete(c.declinedWake, device.ID)
 	c.wakeDevices[device.ID] = device
 	return true
+}
+
+// pushOff reports whether the status of an extension keeps this call from
+// its sleeping apps.
+func (c *Call) pushOff(extensionID string) bool {
+	return c.e.cfg.PushOff != nil && c.e.cfg.PushOff(extensionID) && !c.MayBeCallBack()
+}
+
+// KeptAsleep reports whether the extension has a sleeping phone app that
+// the call would wake if its status had push on. A queue asks it for an
+// agent none of whose devices rings: their mobile rings all the same.
+func (c *Call) KeptAsleep(extensionID string) bool {
+	if c.e.cfg.Wakeable == nil || extensionID == c.rec.From.ExtensionID || !c.pushOff(extensionID) {
+		return false
+	}
+	ctx, cancel := c.e.command()
+	devices, err := c.Directory().Devices(ctx, extensionID)
+	cancel()
+	return err == nil && slices.ContainsFunc(devices, func(d Device) bool { return c.e.cfg.Wakeable(d.ID) })
 }
 
 // OfferSilentWake offers a wake to a device that rings over SIP but has not

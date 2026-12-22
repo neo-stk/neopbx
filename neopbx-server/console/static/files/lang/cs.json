@@ -4951,7 +4951,7 @@
     "did": "Volané číslo",
     "did_hint": "Jen hovory na toto číslo. Prázdné pro každý hovor.",
     "did_line": "Na {number}",
-    "dnd_note": "Nerušit nenechá vyzvánět žádné zařízení. Hovory jdou tam, kam říkají pravidla níže, nebo skončí.",
+    "dnd_note": "Nerušit nenechá vyzvánět žádné zařízení. Hovory jdou tam, kam říkají pravidla níže, nebo skončí. Hodinu po tísňovém volání hovory zvenčí přesto zvoní, protože může volat zpět tísňová linka.",
     "duration": "Na jak dlouho",
     "duration_hint": "Potom se stav vrátí na předchozí.",
     "duration_none": "Dokud ho nezměním",

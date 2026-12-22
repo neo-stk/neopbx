@@ -144,10 +144,12 @@ func (e *Engine) loadEmergencies(ctx context.Context) {
 	}
 }
 
-// mayBeCallBack reports whether the call may be the emergency service
+// MayBeCallBack reports whether the call may be the emergency service
 // calling back: it came in within the window (routeTrunkCall), however long
 // it waits or whoever it is handed to, or an emergency call went out since.
-func (c *Call) mayBeCallBack() bool { return c.calledBack || c.emergencyCallBack() }
+// Such a call rings every device of whom it is for, whatever their status
+// says (package forwarding, ring groups).
+func (c *Call) MayBeCallBack() bool { return c.calledBack || c.emergencyCallBack() }
 
 // emergencyCallBack reports whether the call is an incoming outside call
 // that may be the emergency service calling back: one to a department

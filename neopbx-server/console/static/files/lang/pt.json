@@ -4951,7 +4951,7 @@
     "did": "Número chamado",
     "did_hint": "Só chamadas para este número. Vazio para todas as chamadas.",
     "did_line": "Para {number}",
-    "dnd_note": "Não incomodar não faz tocar nenhum dispositivo. As chamadas vão para onde as regras abaixo dizem, ou terminam.",
+    "dnd_note": "Não incomodar não faz tocar nenhum dispositivo. As chamadas vão para onde as regras abaixo dizem, ou terminam. Durante uma hora após uma chamada de emergência, as chamadas do exterior tocam na mesma, porque os serviços de emergência podem ligar de volta.",
     "duration": "Durante quanto tempo",
     "duration_hint": "Depois deste tempo o status volta ao anterior.",
     "duration_none": "Até eu o mudar",

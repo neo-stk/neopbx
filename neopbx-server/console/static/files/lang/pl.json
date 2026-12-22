@@ -4951,7 +4951,7 @@
     "did": "Wybrany numer",
     "did_hint": "Tylko połączenia na ten numer. Puste dla wszystkich połączeń.",
     "did_line": "Na {number}",
-    "dnd_note": "Nie przeszkadzać nie uruchamia dzwonienia żadnego urządzenia. Połączenia trafiają tam, gdzie mówią reguły poniżej, albo się kończą.",
+    "dnd_note": "Nie przeszkadzać nie uruchamia dzwonienia żadnego urządzenia. Połączenia trafiają tam, gdzie mówią reguły poniżej, albo się kończą. Przez godzinę po połączeniu alarmowym połączenia z zewnątrz dzwonią mimo to, bo mogą oddzwaniać służby ratunkowe.",
     "duration": "Na jak długo",
     "duration_hint": "Po tym czasie status wraca do poprzedniego.",
     "duration_none": "Dopóki go nie zmienię",

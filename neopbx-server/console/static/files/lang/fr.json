@@ -4951,7 +4951,7 @@
     "did": "Numéro appelé",
     "did_hint": "Seulement les appels vers ce numéro. Vide pour tous les appels.",
     "did_line": "Vers {number}",
-    "dnd_note": "Ne pas déranger ne fait sonner aucun appareil. Les appels vont là où les règles ci-dessous l'indiquent, ou se terminent.",
+    "dnd_note": "Ne pas déranger ne fait sonner aucun appareil. Les appels vont là où les règles ci-dessous l'indiquent, ou se terminent. Pendant une heure après un appel d'urgence, les appels de l'extérieur sonnent quand même, car les secours pourraient rappeler.",
     "duration": "Pendant combien de temps",
     "duration_hint": "Ensuite, le statut revient au précédent.",
     "duration_none": "Jusqu'à ce que je le change",
