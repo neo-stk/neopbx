@@ -187,7 +187,7 @@ func TestABridgeOfADepartmentReachesWhatItMayOnTheRealDirectory(t *testing.T) {
 		settle()
 		r, _ := journal.Get("c" + strconv.Itoa(ids))
 		switch {
-		case x.reaches == "" && (len(reached) != 0 || r.Outcome != engine.OutcomeUnknownNumber):
+		case x.reaches == "" && (len(reached) != 0 || r.Outcome != engine.OutcomeBridgeRefused):
 			t.Errorf("%s over %s reached %v (%s), want it refused", x.number, x.from.Endpoint(), reached, r.Outcome)
 		case x.reaches != "" && (len(reached) != 1 || reached[0].Kind != x.reaches):
 			t.Errorf("%s over %s reached %v (%s), want the %s", x.number, x.from.Endpoint(), reached, r.Outcome, x.reaches)
