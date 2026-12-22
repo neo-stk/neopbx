@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -27,10 +28,12 @@ import (
 const keySameHosts = "calling.same_hosts"
 
 // sameHostsBudget bounds the lookups of one check, and sameHostsEvery is how
-// often the pairs are looked up again without a change.
+// often the pairs are looked up again without a change. sameHostsAtOnce is
+// how many names are looked up at a time.
 const (
 	sameHostsBudget = 3 * time.Second
 	sameHostsEvery  = time.Minute
+	sameHostsAtOnce = 32
 )
 
 // hostPair are two host names in lower case, the first in order first.
@@ -80,29 +83,47 @@ func addressesOf(ctx context.Context, lookup astconf.Lookup, host string) map[ne
 	return out
 }
 
-// agreeing are the pairs whose two hosts lead to exactly the same addresses.
-func agreeing(ctx context.Context, lookup astconf.Lookup, pairs []hostPair) map[hostPair]bool {
-	out := map[hostPair]bool{}
+// agreeing are the pairs whose two hosts lead to exactly the same addresses,
+// and unknown those with a host nothing answers for now. The hosts are looked
+// up side by side, so one that hangs takes no time from the others.
+func agreeing(ctx context.Context, lookup astconf.Lookup, pairs []hostPair) (agreed map[hostPair]bool, unknown []hostPair) {
+	agreed = map[hostPair]bool{}
 	if lookup == nil || len(pairs) == 0 {
-		return out
+		return agreed, pairs
 	}
 	ctx, cancel := context.WithTimeout(ctx, sameHostsBudget)
 	defer cancel()
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, sameHostsAtOnce)
 	known := map[string]map[netip.Addr]bool{}
-	of := func(host string) map[netip.Addr]bool {
-		a, ok := known[host]
-		if !ok {
-			a = addressesOf(ctx, lookup, host)
-			known[host] = a
-		}
-		return a
-	}
+	asked := map[string]bool{}
 	for _, p := range pairs {
-		if a := of(p[0]); a != nil && maps.Equal(a, of(p[1])) {
-			out[p] = true
+		for _, host := range p {
+			if asked[host] {
+				continue
+			}
+			asked[host] = true
+			wg.Go(func() {
+				slots <- struct{}{}
+				defer func() { <-slots }()
+				a := addressesOf(ctx, lookup, host)
+				mu.Lock()
+				defer mu.Unlock()
+				known[host] = a
+			})
 		}
 	}
-	return out
+	wg.Wait()
+	for _, p := range pairs {
+		switch a, b := known[p[0]], known[p[1]]; {
+		case a == nil || b == nil:
+			unknown = append(unknown, p)
+		case maps.Equal(a, b):
+			agreed[p] = true
+		}
+	}
+	return agreed, unknown
 }
 
 // SameHosts says which host names of a trunk that is about to be saved lead
@@ -129,7 +150,7 @@ func (s *Store) SameHosts(ctx context.Context, t Trunk) (SameHosts, error) {
 			}
 		}
 	}
-	out.agreed = agreeing(ctx, s.lookup, pairs)
+	out.agreed, out.unknown = agreeing(ctx, s.lookup, pairs)
 	return out, nil
 }
 
@@ -138,16 +159,23 @@ type SameHosts struct {
 	own    []string
 	others []string // the names of the other trunks
 	agreed map[hostPair]bool
+	// unknown are the pairs with a name nothing answers for now
+	unknown []hostPair
 }
 
 // SaveSameHosts keeps it: the pairs of the trunk's names are the ones that
-// agree now, those of other trunks' names stay.
+// agree now, those of other trunks' names stay. One that agreed at a former
+// save stays too while a name of it does not resolve: a line saved without
+// DNS is not taken for one at another provider.
 func (s *Store) SaveSameHosts(ctx context.Context, tx *store.Tx, found SameHosts) error {
 	had, err := sameHosts(ctx, tx)
 	if err != nil {
 		return err
 	}
 	pairs := slices.DeleteFunc(slices.Clone(had), func(p hostPair) bool {
+		if slices.Contains(found.unknown, p) {
+			return false
+		}
 		return !slices.Contains(found.others, p[0]) || !slices.Contains(found.others, p[1]) ||
 			slices.Contains(found.own, p[0]) || slices.Contains(found.own, p[1])
 	})
@@ -190,7 +218,7 @@ func (s *Store) joinSameHosts(ctx context.Context, snap *snapshot) {
 		}
 	}
 	snap.sameHosts = slices.DeleteFunc(snap.sameHosts, func(p hostPair) bool { return !inUse[p[0]] || !inUse[p[1]] })
-	snap.agreed = agreeing(ctx, s.lookup, snap.sameHosts)
+	snap.agreed, _ = agreeing(ctx, s.lookup, snap.sameHosts)
 	for id, t := range trunks {
 		mine := hostNames(t.Servers)
 		for other, o := range trunks {
@@ -255,7 +283,7 @@ func (d *Directory) checkSameHosts(ctx context.Context) {
 	if snap == nil || len(snap.sameHosts) == 0 {
 		return
 	}
-	if !maps.Equal(agreeing(ctx, d.s.lookup, snap.sameHosts), snap.agreed) && ctx.Err() == nil {
+	if agreed, _ := agreeing(ctx, d.s.lookup, snap.sameHosts); !maps.Equal(agreed, snap.agreed) && ctx.Err() == nil {
 		d.Invalidate()
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -112,6 +113,15 @@ func TestTwoNamesOfOneServerAreOneProvider(t *testing.T) {
 			t.Error("the tables are read again without a change")
 		}
 
+		// A save while nothing answers forgets nothing: the lines count as
+		// one provider's again once the names agree again
+		dns["voip.carrier.example"], dns["sip.carrier.example"] = nil, []string{"203.0.113.9"}
+		save(b, "voip.carrier.example")
+		expect("saved while a name does not resolve", "", B)
+		dns["voip.carrier.example"] = dns["sip.carrier.example"]
+		expect("the name resolves again", B, "")
+		dns["voip.carrier.example"] = []string{"198.51.100.7"}
+
 		save(b, "voip.carrier.example")
 		expect("saved while the addresses differ", "", "")
 
@@ -120,4 +130,25 @@ func TestTwoNamesOfOneServerAreOneProvider(t *testing.T) {
 		save(b, "voip.carrier.example")
 		expect("one company", "", "")
 	})
+}
+
+// A name whose lookup hangs takes no time from the others.
+func TestASlowNameDoesNotPartTheOthers(t *testing.T) {
+	lookup := func(ctx context.Context, name string) ([]netip.Addr, error) {
+		if name == "a.slow.example" {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return []netip.Addr{netip.MustParseAddr("203.0.113.1")}, nil
+	}
+	slow, good := pairOf("a.slow.example", "sip.carrier.example"), pairOf("sip.carrier.example", "voip.carrier.example")
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	agreed, unknown := agreeing(ctx, lookup, []hostPair{slow, good})
+	if !agreed[good] || agreed[slow] || !slices.Equal(unknown, []hostPair{slow}) {
+		t.Errorf("agreed %v, unknown %v", agreed, unknown)
+	}
 }
