@@ -104,6 +104,27 @@ func TestAResyncOpensAShortWindowForThePhonesAddressOnly(t *testing.T) {
 	}
 }
 
+// A phone that got another device is told through the one it had, whose
+// password others may know: whoever is registered with it gets no window
+// for the new files (#2628).
+func TestAPhoneWithAnotherDeviceIsToldWithoutAWindow(t *testing.T) {
+	e := newTestEnv(t)
+	n := &fakeNotifier{}
+	e.svc.Notifier = n
+	e.svc.Contacts = fakeContacts{"dev-17": {"203.0.113.50"}}
+	ph := e.phone("001565aabb01", "yealink-t54w", "17")
+	e.clock.Add(2 * 24 * time.Hour)
+	ph = e.reload(ph.ID)
+	if err := e.svc.ResyncMoved(context.Background(), ph, "17"); err != nil || len(n.sent) != 1 || n.sent[0] != "neopbx-check-sync dev-17" {
+		t.Fatalf("notify: %v %v", n.sent, err)
+	}
+	stranger := e.own(e.reload(ph.ID), "001565aabb01.cfg", yealinkUAStr)
+	stranger.Address = "203.0.113.50"
+	if r := e.get(stranger); r.status != 404 || e.lastFetch().Reason != ReasonFirstContact {
+		t.Fatalf("the address the old device is registered from: %d %s", r.status, e.lastFetch().Reason)
+	}
+}
+
 func TestAResyncThatFailsLeavesNoWindowAndAFullWindowStays(t *testing.T) {
 	e := newTestEnv(t)
 	n := &fakeNotifier{fail: errors.New("asterisk is away")}

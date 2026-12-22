@@ -82,8 +82,9 @@ func learnEntryID(ctx context.Context, tx *store.Tx, proof signinproof.Proof, ac
 	if err := lockEntryID(ctx, tx, entryID); err != nil {
 		return err
 	}
+	// <> '' lets SQLite use the partial index, as in dnTaken
 	_, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ? WHERE id = ? AND directory_entry_id = ?
-		AND NOT EXISTS (SELECT 1 FROM accounts WHERE identity_source = 'ldap' AND directory_entry_id = ? AND id <> ?)`,
+		AND NOT EXISTS (SELECT 1 FROM accounts WHERE identity_source = 'ldap' AND directory_entry_id = ? AND directory_entry_id <> '' AND id <> ?)`,
 		entryID, accountID, previous, entryID, accountID)
 	return err
 }

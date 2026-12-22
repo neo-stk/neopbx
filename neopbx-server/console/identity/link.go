@@ -133,6 +133,9 @@ func LinkAccount(ctx context.Context, db *store.DB, proof signinproof.Proof, sea
 			if err := keepLocalOwner(ctx, tx, id); err != nil {
 				return err
 			}
+		} else if err := lifecycle.GuardOwner(ctx, tx, id); err != nil {
+			// It has no password here until a link sets one
+			return err
 		}
 		switch to.Source {
 		case authn.SourceOIDC:

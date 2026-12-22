@@ -516,6 +516,9 @@
         "login_per_number": {
           "type": "boolean"
         },
+        "login_per_block": {
+          "type": "boolean"
+        },
         "registrar": {
           "$ref": "#/$defs/server"
         },

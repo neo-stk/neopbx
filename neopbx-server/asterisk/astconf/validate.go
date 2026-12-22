@@ -268,6 +268,12 @@ func Validate(cfg Config) error {
 			// does on hangup or timeout, and dashes alone are no name.
 			c.add(f+".contact_user", "must not start with _, be only dashes, or be one of a e h i o t T")
 		}
+		if t.BulkRegistration && t.Mode != TrunkRegister {
+			c.add(f+".bulk_registration", "only a registration trunk registers")
+		}
+		if t.BulkRegistration && t.ContactUser != "" {
+			c.add(f+".contact_user", "must be empty: a registration for a block of numbers has no user in its contact")
+		}
 		for j, m := range t.Match {
 			field := fmt.Sprintf("%s.match[%d]", f, j)
 			if _, err := netip.ParsePrefix(m); err != nil {

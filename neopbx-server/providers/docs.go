@@ -103,6 +103,9 @@ func variantsCell(variants []Variant) string {
 		if v.LoginPerNumber {
 			s += ", one login per number"
 		}
+		if v.LoginPerBlock {
+			s += ", one login per block of numbers"
+		}
 		parts = append(parts, s)
 	}
 	return strings.Join(parts, "; ")

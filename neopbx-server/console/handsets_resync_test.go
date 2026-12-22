@@ -86,3 +86,31 @@ func TestAHandsetChangeWithoutAsteriskWaitsForTheNextFetch(t *testing.T) {
 		}
 	})
 }
+
+// A base that gets another device is told to fetch its file at once, since
+// its handsets' devices are on the new transport already (#2628). It is
+// told through the device it is still registered as; a base that cannot be
+// told says so.
+func TestABaseWithAnotherDeviceIsToldToFetch(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		n := &notified{}
+		phones := provisioning.NewMemoryStore()
+		s := newServerWith(t, db, nil, func(o *Options) { o.PhoneStore = phones; o.PhoneNotifier = n })
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		for _, id := range []string{"1", "2", "3"} {
+			phones.AddDevice(provisioning.Device{ID: id, DepartmentID: deptID(t, sales), Username: "dev-" + id, Password: "p", Extension: "20" + id, Enabled: true, Kind: "desk_phone"})
+		}
+		owner.stepUp(ownerPassword)
+		base := owner.do("POST", "/api/phones", map[string]any{"mac": "00005e005302", "model": "grandstream-dp752", "device_id": "1"}).want(t, 201, "base").data()["id"].(string)
+		owner.do("PUT", "/api/phones/"+base+"/handsets/2", map[string]any{"device_id": "2"}).want(t, 200, "handset 2")
+		n.take()
+		moved := owner.do("PATCH", "/api/phones/"+base, map[string]any{"device_id": "3"}).want(t, 200, "another device")
+		if got := n.take(); len(got) != 1 || got[0] != provisioning.NotifyCheckSync+" dev-1" {
+			t.Errorf("NOTIFYs after the base got another device: %v", got)
+		}
+		if _, ok := moved.data()["resync_error"]; ok {
+			t.Errorf("a told base answers resync_error: %s", moved.raw)
+		}
+	})
+}

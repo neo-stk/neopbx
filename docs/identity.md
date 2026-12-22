@@ -390,6 +390,8 @@ ahead, `exp` not past (without `exp`, `iat` at most ten minutes ago), the back-c
 would be refused by its age), and a `sid` or a `sub`.
 
 - With a `sid`, the browser sessions and app sign-ins that came from that session of the provider end.
+  With a `sub` next to it, so do the person's sign-ins from before the server kept the provider's session
+  (migration 0107), since any of them may have come from it.
   The server keeps the SHA-256 of the ID token's `sid` with each (`provider_sid_hash`). A `sub` next to
   it must be the account's. A sign-in from that session that is still on its way is refused.
 - With a `sub` alone, every browser session and app sign-in of the account ends, whatever way it came,
@@ -417,7 +419,9 @@ sealed with its secret (`oidc_refresh_tokens`). It uses each one that often. Whe
 `invalid_grant`, the account's sign-ins end as with a `sub` alone, audited with the reason
 `refresh_refused`. The account is not disabled: a provider also ends refresh tokens after times of its
 own (Keycloak an offline session after 30 idle days), and the person then only signs in again. Any
-other answer, and a provider that is down, change nothing. The tokens go when the setting is switched
+other answer, and a provider that is down, change nothing. When an answer is lost on the way, the
+provider may have replaced the token: if it refuses the old one then, the server forgets the token and
+the person stays signed in until their sign-ins end by themselves (an app's after a year at most), and is asked about again after their next sign-in. The tokens go when the setting is switched
 off, when the issuer, the client ID or the token address changes, and with everything else that ends
 when an account changes hands. `refresh_token_sent` says whether the last sign-in brought one; the
 provider's settings warn when it did not.

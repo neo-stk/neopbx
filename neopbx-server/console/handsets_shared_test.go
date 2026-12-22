@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/overview"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -64,6 +65,34 @@ func TestHandsetsFollowABaseWithOneSetting(t *testing.T) {
 		phones := owner.do("GET", "/api/media/settings", nil).want(t, 200, "media").data()["kinds"].(map[string]any)["desk_phone"].(map[string]any)
 		phones["srtp"], phones["tls"] = "required", "required"
 		owner.do("PATCH", "/api/media/settings", map[string]any{"kinds": map[string]any{"desk_phone": phones}}).want(t, 200, "every desk phone")
+	})
+}
+
+// A handset that differs from its base since before such changes were
+// refused is named under Needs attention until it is changed (#2628).
+func TestAHandsetUnlikeItsBaseNeedsAttention(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, nil, nil)
+		owner := s.setup()
+		dept := defaultDepartment(t, owner)
+		own, _ := storeDevice(t, owner, dept, "201")
+		hand, _ := storeDevice(t, owner, dept, "202")
+		base := owner.do("POST", "/api/phones", map[string]any{"mac": "00005e005302", "model": "grandstream-dp752", "device_id": own}).want(t, 201, "base").data()["id"].(string)
+		owner.do("PUT", "/api/phones/"+base+"/handsets/2", map[string]any{"device_id": hand}).want(t, 200, "handset 2")
+		item := func() map[string]any {
+			return homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())[overview.AttentionHandsetsDiffer]
+		}
+		if got := item(); got != nil {
+			t.Errorf("a handset like its base: %v", got)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE devices SET transport = CASE transport WHEN 'tcp' THEN 'udp' ELSE 'tcp' END WHERE id = ?`, hand); err != nil {
+			t.Fatal(err)
+		}
+		got := item()
+		if got == nil || got["count"] != float64(1) || got["href"] != "/admin/devices/phones/"+base ||
+			!strings.HasPrefix(got["details"].(map[string]any)["names"].(string), "202") {
+			t.Errorf("a handset on another transport: %v", got)
+		}
 	})
 }
 

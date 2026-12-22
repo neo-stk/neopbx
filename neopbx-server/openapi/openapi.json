@@ -13098,7 +13098,7 @@
         "operationId": "setUserSignInSource",
         "tags": ["users"],
         "summary": "Change where an account signs in",
-        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, or `last_local_owner` (one active owner keeps a password here); 503 `directory_unavailable`.",
+        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, `last_local_owner` (one active owner keeps a password here), or `last_owner` (back to a password, while no other active owner can sign in); 503 `directory_unavailable`.",
         "x-permission": "account.edit",
         "security": [
           { "session": [] },
@@ -13589,6 +13589,7 @@
                   "sip_tls_port": { "type": "integer" },
                   "rtp_port_start": { "type": "integer" },
                   "rtp_port_end": { "type": "integer" },
+                  "sip_ipv6": { "type": "string", "enum": ["off", "auto", "on"] },
                   "external_address": { "type": "string" },
                   "local_networks": {
                     "type": "array",
@@ -15928,7 +15929,7 @@
         "operationId": "updateOIDCProvider",
         "tags": ["identity"],
         "summary": "Change an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -16245,7 +16246,7 @@
         "operationId": "saveLDAPSettings",
         "tags": ["identity"],
         "summary": "Change the directory's settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148). Switching it off is refused with 409 `last_owner` while no other active owner can sign in.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -71676,7 +71677,7 @@
       },
       "NetworkSettings": {
         "type": "object",
-        "required": ["sip_port", "sip_tls_port", "rtp_port_start", "rtp_port_end", "external_address", "local_networks", "automatic_local_networks"],
+        "required": ["sip_port", "sip_tls_port", "rtp_port_start", "rtp_port_end", "sip_ipv6", "external_address", "local_networks", "automatic_local_networks"],
         "additionalProperties": false,
         "properties": {
           "sip_port": { "type": "integer", "description": "SIP over UDP and TCP. Needs a restart of Asterisk." },
@@ -71688,6 +71689,11 @@
           "rtp_port_end": {
             "type": "integer",
             "description": "Last UDP port for audio and video. Applies to new calls."
+          },
+          "sip_ipv6": {
+            "type": "string",
+            "enum": ["off", "auto", "on"],
+            "description": "SIP and audio over IPv6 next to IPv4: off, on, or auto, which is on when the machine has a public IPv6 address. Not with one fixed listening address (NEOPBX_SIP_BIND). Needs a restart of Asterisk."
           },
           "external_address": {
             "type": "string",
@@ -71704,7 +71710,7 @@
             "description": "Networks in CIDR form that reach the server without NAT. Need a restart of Asterisk."
           }
         },
-        "description": "Settings › Network: the saved keys sip.port, sip.tls_port, rtp.port_start, rtp.port_end, nat.external_address and nat.local_networks (docs/pbx-link.md), each over its NEOPBX_ variable."
+        "description": "Settings › Network: the saved keys sip.port, sip.tls_port, rtp.port_start, rtp.port_end, sip.ipv6, nat.external_address and nat.local_networks (docs/pbx-link.md), each over its NEOPBX_ variable."
       },
       "NetworkSaved": {
         "type": "object",
@@ -74058,7 +74064,7 @@
           "resync_error": {
             "type": "string",
             "enum": ["asterisk_off", "asterisk_not_running", "phone_unreachable", "resync_failed"],
-            "description": "Only on a handset change of a DECT base that could not be told to fetch its file again: why. The change stands and the base takes it at its next fetch. Absent when the base was told."
+            "description": "Only on a handset change of a DECT base, or another device of one with handsets, that could not be told to fetch its file again: why. The change stands and the base takes it at its next fetch. Absent when the base was told."
           },
           "handsets_over_sets": {
             "type": "array",
@@ -75869,13 +75875,13 @@
           "required": { "type": "boolean" },
           "per_number": {
             "type": "boolean",
-            "description": "The provider hands this value out for each number (each number's own password); only in a variant with login_per_number."
+            "description": "The provider hands this value out for each number (each number's own password) or each block of numbers (its own login); only in a variant with login_per_number or login_per_block."
           }
         }
       },
       "ProviderVariant": {
         "type": "object",
-        "required": ["id", "label_key", "mode", "login_per_number", "transports", "srtp_transports", "recommended_transport", "fields"],
+        "required": ["id", "label_key", "mode", "login_per_number", "login_per_block", "transports", "srtp_transports", "recommended_transport", "fields"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string" },
@@ -75887,6 +75893,10 @@
           "login_per_number": {
             "type": "boolean",
             "description": "Every number of the account signs in by itself: a line carries one number, and the console adds one line per number."
+          },
+          "login_per_block": {
+            "type": "boolean",
+            "description": "Every block of numbers of the account signs in by itself with a login of its own: a line carries one block, and the console adds one line per block."
           },
           "transports": {
             "type": "array",
@@ -75959,6 +75969,10 @@
             "type": "string",
             "readOnly": true,
             "description": "Only on an easybell SIP-Trunk line with a separate sign-in name saved by 1.0.0: the user it registers as. The line keeps it until its variant changes; a request does not set it."
+          },
+          "bulk_registration": {
+            "type": "boolean",
+            "description": "Only on a line whose variant signs in for its whole block of numbers (RFC 6140): whether it does. false on a line saved before Asterisk could, which signs in for its one number until this is set."
           }
         },
         "description": "The values an admin types for a template's fields, without the password. An account without trunk.edit from a system role gets them empty: the provider login is half of the credentials."
@@ -75984,6 +75998,7 @@
           "outbound_proxy_port",
           "inbound_source",
           "inbound_header",
+          "bulk_registration",
           "second_server"
         ],
         "additionalProperties": false,
@@ -76012,6 +76027,7 @@
           "outbound_proxy_port": { "type": "integer", "description": "The proxy's port; 0 leaves it to DNS." },
           "inbound_source": { "type": "string", "description": "Where the provider puts the dialled number: request_uri (also when empty), to, or header." },
           "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." },
+          "bulk_registration": { "type": "boolean", "description": "Sign in once for the whole block of numbers behind the line (RFC 6140), for a provider that asks for it. A line that does not sign in ignores it." },
           "second_server": { "anyOf": [{ "$ref": "#/components/schemas/SecondServer" }, { "type": "null" }], "description": "The line's second server; null for none." }
         },
         "description": "The fields of a trunk made by hand."
@@ -76044,6 +76060,7 @@
           "outbound_proxy_port": { "type": "integer", "description": "The proxy's port; 0 leaves it to DNS." },
           "inbound_source": { "type": "string", "description": "Where the provider puts the dialled number: request_uri (also when empty), to, or header." },
           "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." },
+          "bulk_registration": { "type": "boolean", "description": "Sign in once for the whole block of numbers behind the line (RFC 6140), for a provider that asks for it. A line that does not sign in ignores it." },
           "second_server": { "anyOf": [{ "$ref": "#/components/schemas/SecondServerIn" }, { "type": "null" }], "description": "The line's second server; null or missing for none." }
         }
       },
@@ -76080,7 +76097,11 @@
           "auth_login": { "type": "string" },
           "domain": { "type": "string" },
           "host": { "type": "string" },
-          "proxy": { "type": "string" }
+          "proxy": { "type": "string" },
+          "bulk_registration": {
+            "type": "boolean",
+            "description": "Only for a variant that signs in for its whole block of numbers (RFC 6140): true, the default of a new line, signs in for the block, false for the one number. Left out of a change, it stays."
+          }
         }
       },
       "TrunkDepartment": {
@@ -81738,6 +81759,7 @@
               "emergency_line_caller_id",
               "plain_http_open",
               "devices_without_tls",
+              "handsets_differ",
               "appliance_security_updates",
               "appliance_restart_waiting",
               "appliance_clock_not_synced",

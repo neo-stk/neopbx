@@ -187,6 +187,8 @@
 			}
 			if (saved.redirect_error) toast.error(t('phones.redirect_out_of_step'));
 			else toast.success(t('phones.saved_done', { mac: saved.mac }));
+			if (saved.device_id !== phone.device_id && saved.handsets?.length)
+				toast.info(t('phones.base_device_changed'));
 			onsaved(saved);
 			onclose();
 		}

@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/firstowner"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
@@ -34,6 +35,7 @@ var linkRefusals = []struct {
 	{identity.ErrEntryOfAnotherName, http.StatusConflict, "api_errors.directory_entry_other_name", "directory_entry_other_name"},
 	{identity.ErrEntryTaken, http.StatusConflict, "api_errors.directory_entry_taken", "directory_entry_taken"},
 	{identity.ErrLastLocalOwner, http.StatusConflict, "api_errors.last_local_owner", "last_local_owner"},
+	{lifecycle.ErrLastOwner, http.StatusConflict, "api_errors.last_owner", "last_owner"},
 	{identity.ErrAccountChanged, http.StatusConflict, "api_errors.changed_meanwhile", "changed_meanwhile"},
 }
 
