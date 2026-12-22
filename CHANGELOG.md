@@ -251,10 +251,13 @@
   with `*31*`; with the server down and in the apps too (#2687).
 - With the server down, a blocked caller in the United States is refused also when the line sends ten
   digits without the 1 (#2673).
-- With several companies on one server, a call for a number of another company's trunk is refused. It
-  went to the default destination of the trunk it arrived on, when two companies have trunks at one
-  provider address and the provider does not say which one a call is for. With one company nothing
-  changes (#2666).
+- With several companies on one server, a call for a number of another company's trunk goes to that
+  number's own trunk. It went to the default destination of the trunk it arrived on, when two companies
+  have trunks at one provider address and the provider does not say which one a call is for. A call that
+  names no trunk's number or account is refused there, and on a trunk several companies share. With one
+  company nothing changes (#2666, #2708).
+- After a blind transfer to an outside number only the minutes from its answer on count for that number,
+  and the minutes before for the number that was on the call (#2709).
 - A trunk behind an outbound proxy also takes the calls that come from the proxy's address, and a
   registrar name without DNS records, such as Telekom's `sip-trunk.telekom.de`, no longer costs the
   trunk its other addresses or writes errors into Asterisk's log (#2656).

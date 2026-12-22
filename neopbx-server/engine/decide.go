@@ -90,7 +90,10 @@ type TrunkChoice struct {
 	// added marks the leg of a party being added to a call: it counts in
 	// the call limits by itself (legOutside), and helpLine keeps its number
 	// out of everything while the call is not one to a help line yet.
-	added, helpLine bool
+	// transferred marks the leg of a blind transfer's target: it counts by
+	// itself too, from its answer on, so the talk before the transfer stays
+	// what it was (#2709).
+	added, transferred, helpLine bool
 }
 
 // Decision is what happens to a number one extension dials.
