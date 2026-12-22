@@ -613,6 +613,18 @@ describe('a server restart the SIP keeper holds (4012, #2356)', () => {
 		expect(s.referred).toEqual({ target: '203', replaces: s2 });
 	});
 
+	test('a hold made while a transfer waits takes its place and says so (#2580)', async () => {
+		const { s } = await inCall();
+		r.ua().emit('disconnected', 4012);
+		phone.blindTransfer(call().id, '203');
+		phone.hold(call().id);
+		expect(call().transferring).toBe(false);
+		expect(notices()).toBe('action_not_sent');
+		r.ua().up();
+		expect(s.referred).toBeNull();
+		expect(s.did).toContain('hold');
+	});
+
 	test('a transfer that cannot go out in 30 seconds leaves the call with the person and says so', async () => {
 		const { s, pc } = await inCall();
 		r.ua().emit('disconnected', 4012);

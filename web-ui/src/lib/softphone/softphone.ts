@@ -190,6 +190,13 @@ interface Call {
 	emergency: boolean;
 	/** The far end took the call's REFER (202): a hang-up from there now is the transfer's (#2492). */
 	referAccepted: boolean;
+	/**
+	 * The call it was to be connected with ended before the transfer's
+	 * result came: until then a hang-up from the far end is the
+	 * transfer's (the server hangs this call up itself once it connected
+	 * the two); null otherwise.
+	 */
+	handedOverUntil: number | null;
 	/** The quality summary went out already, as the page went away (#651). */
 	summarySent: boolean;
 }
@@ -245,6 +252,9 @@ export function endReason(
 		return 'remote';
 	return 'failed';
 }
+
+/** How long a hang-up of the consultation call still counts as the transfer's (Call.handedOverUntil) */
+const HANDED_OVER_MS = 5_000;
 
 /** How long an emergency call waits for the microphone before it goes out silent (P84a) */
 export const MIC_WAIT_MS = 1_000;
@@ -805,18 +815,18 @@ export class Softphone {
 	 */
 	private micOpening: Promise<MediaStream> | null = null;
 
-	private openMicrophone(): Promise<MediaStream> {
+	private openMicrophone(again = false): Promise<MediaStream> {
 		if (this.micStream && this.micStream.getAudioTracks().some((t) => t.readyState === 'live'))
 			return Promise.resolve(this.micStream);
-		this.micOpening ??= this.openMicrophoneOnce().finally(() => (this.micOpening = null));
+		this.micOpening ??= this.openMicrophoneOnce(again).finally(() => (this.micOpening = null));
 		return this.micOpening;
 	}
 
-	private async openMicrophoneOnce(): Promise<MediaStream> {
+	private async openMicrophoneOnce(again: boolean): Promise<MediaStream> {
 		this.microphone = 'asking';
 		this.emit();
 		try {
-			const stream = await this.deps.media.microphone(this.micId, this.noise);
+			const stream = await this.deps.media.microphone(this.micId, this.noise, again);
 			this.micStream = stream;
 			this.microphone = 'granted';
 			for (const t of stream.getAudioTracks()) t.enabled = !this.muted;
@@ -887,7 +897,7 @@ export class Softphone {
 		this.micStream = null;
 		let stream: MediaStream;
 		try {
-			stream = await this.openMicrophone();
+			stream = await this.openMicrophone(true);
 		} catch (err) {
 			// The calls still send the old microphone: keep it, so mute reaches it.
 			if (old) {
@@ -1015,6 +1025,7 @@ export class Softphone {
 			moving: false,
 			emergency: false,
 			referAccepted: false,
+			handedOverUntil: null,
 			summarySent: false
 		};
 		this.calls.set(c.id, c);
@@ -1055,7 +1066,11 @@ export class Softphone {
 			// from the far end once it took the REFER is the transfer's
 			if (e.by === 'remote' && c.transferring && c.referAccepted) {
 				this.log('transfer_ended_by_far_end', { call: c.id });
-				this.transferred(c);
+				this.transferEnded(c);
+				return;
+			}
+			if (e.by === 'remote' && c.handedOverUntil !== null && this.now() < c.handedOverUntil) {
+				this.finish(c, 'transferred');
 				return;
 			}
 			this.finish(c, endReason(e, c));
@@ -1078,9 +1093,7 @@ export class Softphone {
 		session.on('transferResult', (ok) => {
 			c.referAccepted = false;
 			if (!ok) {
-				c.transferring = false;
-				c.transferredOk = false;
-				this.emit();
+				this.transferRefused(c);
 				return;
 			}
 			this.transferred(c);
@@ -1101,6 +1114,33 @@ export class Softphone {
 			this.finish(leg, 'transferred');
 			leg.session.hangup();
 		}
+		this.emit();
+	}
+
+	/**
+	 * The far end hung up after it took the REFER, and the result is not
+	 * here: the transfer connected the two, or the far side hung up just
+	 * before a refusal (#2580). The consultation call stays with the
+	 * person: the server hangs it up itself when the transfer went
+	 * through (replacedLegGrace, 2 seconds).
+	 */
+	private transferEnded(c: Call) {
+		const consult = c.partner ? this.calls.get(c.partner) : undefined;
+		if (consult && consult.state !== 'ended') consult.handedOverUntil = this.now() + HANDED_OVER_MS;
+		c.transferring = false;
+		c.referAccepted = false;
+		this.finish(c, 'transferred');
+	}
+
+	/** The far end refused the transfer: both calls stay with the person. */
+	private transferRefused(c: Call) {
+		const consult = c.partner ? this.calls.get(c.partner) : undefined;
+		if (consult) consult.handedOverUntil = null;
+		c.partner = null;
+		c.transferring = false;
+		c.transferredOk = false;
+		// Shown as transferred when it ended before this answer
+		if (c.state === 'ended' && c.end === 'transferred') c.end = 'remote';
 		this.emit();
 	}
 
@@ -1539,6 +1579,12 @@ export class Softphone {
 				this.syncMic(c);
 				return;
 			}
+			if (before.kind === 'transfer' && kind !== 'transfer') {
+				// The transfer is given up: the call stays with the person
+				c.transferring = false;
+				c.partner = null;
+				this.say('action_not_sent');
+			}
 		}
 		const timer = setTimeout(() => this.notSent(c), this.deps.actionWaitMs ?? 30_000);
 		this.pending.set(c.id, { kind, timer, stream, ...transfer });
@@ -1658,6 +1704,7 @@ export class Softphone {
 		if (!target) throw new Error('softphone: not a number');
 		const c = this.get(id);
 		c.transferring = true;
+		c.partner = null;
 		// While the socket is down the transfer waits for it, as a hold does (#2381)
 		if (!this.canSignal(c)) this.wait(c, 'transfer', null, { target });
 		else c.session.refer(target);
