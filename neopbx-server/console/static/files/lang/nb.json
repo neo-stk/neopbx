@@ -1900,6 +1900,8 @@
     "time_invalid": "Skriv inn et klokkeslett som 02:30.",
     "unnamed": "Uten navn",
     "unsigned": "Ingen signatur",
+    "unsigned_confirm": "Skriv {name} for å gjenopprette den",
+    "unsigned_newest": "På målet ligger det også en signert sikkerhetskopi fra {date}. Gjenopprett heller den hvis du kan.",
     "unsigned_note": "Denne sikkerhetskopien har ingen signatur, så den kan være endret på målet. Gjenopprett den bare hvis du stoler på alle som kan skrive der.",
     "upload": "Last opp sikkerhetskopi…",
     "upload_failed": "Filen kunne ikke lastes opp.",

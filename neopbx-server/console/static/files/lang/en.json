@@ -1900,6 +1900,8 @@
     "time_invalid": "Enter a time such as 02:30.",
     "unnamed": "No name",
     "unsigned": "No signature",
+    "unsigned_confirm": "Type {name} to restore it",
+    "unsigned_newest": "The target also holds a signed backup from {date}. Restore that one instead if you can.",
     "unsigned_note": "This backup has no signature, so it may have been changed on the target. Restore it only if you trust everyone who can write there.",
     "upload": "Upload backup…",
     "upload_failed": "The file could not be uploaded.",

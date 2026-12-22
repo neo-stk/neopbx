@@ -17805,7 +17805,7 @@
         "operationId": "restoreTargetBackup",
         "tags": ["backups"],
         "summary": "Restore a backup from a target",
-        "description": "Checks the backup on the target first: its manifest and version (422 `backup_newer`, `backup_database_kind`), its signature, its passphrase (422 `backup_passphrase_wrong`) and the free disk space (422 `backup_no_space`). Then the server fetches it into its backup folder in the background and restores it as `POST /api/backups/{id}/restore` does, with a safety backup first. A backup without a signature may have been changed on the target: 422 `backup_unsigned` unless `accept_unsigned` is true. Five wrong passphrases end the tries for 15 minutes (429 `backup_passphrase_limited`); each is audited without the passphrase. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`. Needs `backup.restore`.",
+        "description": "Checks the backup on the target first: its manifest and version (422 `backup_newer`, `backup_database_kind`), its signature, its passphrase (422 `backup_passphrase_wrong`) and the free disk space (422 `backup_no_space`). Then the server fetches it into its backup folder in the background and restores it as `POST /api/backups/{id}/restore` does, with a safety backup first. A backup without a signature may have been changed on the target: 422 `backup_unsigned` unless `confirm` is its name, or its id when it has none. Five wrong passphrases end the tries for 15 minutes (429 `backup_passphrase_limited`); each is audited without the passphrase. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`. Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -17834,7 +17834,10 @@
                 "additionalProperties": false,
                 "properties": {
                   "passphrase": { "type": "string" },
-                  "accept_unsigned": { "type": "boolean" }
+                  "confirm": {
+                    "type": "string",
+                    "description": "The backup's name, or its id when it has none, for a backup without a signature."
+                  }
                 }
               }
             }
@@ -75375,7 +75378,7 @@
       "RemoteBackupPage": {
         "allOf": [{ "$ref": "#/components/schemas/Page" }],
         "type": "object",
-        "required": ["left_out"],
+        "required": ["left_out", "newest_signed_at"],
         "properties": {
           "items": {
             "items": { "$ref": "#/components/schemas/RemoteBackup" }
@@ -75383,6 +75386,11 @@
           "left_out": {
             "type": "integer",
             "description": "Files of this page this server cannot open: it has no key for them, or they are damaged."
+          },
+          "newest_signed_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the newest backup with this server's signature on the target was made. null for none, and when every item of this page is signed."
           }
         },
         "unevaluatedProperties": false

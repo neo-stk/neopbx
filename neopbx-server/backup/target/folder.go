@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"syscall"
 )
 
 // folder is a target folder on the server, such as a mounted network
@@ -80,11 +81,18 @@ func (f *folder) Get(ctx context.Context, name string, w io.Writer) error {
 	if !validName(f.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
-	in, err := os.Open(filepath.Join(f.dir, name))
+	// Whoever writes to the folder may have put a link or a pipe there after
+	// List: neither is read, and opening a pipe does not wait for a writer
+	in, err := os.OpenFile(filepath.Join(f.dir, name), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
+	if info, err := in.Stat(); err != nil {
+		return err
+	} else if !info.Mode().IsRegular() {
+		return fmt.Errorf("target: %q is not a file", name)
+	}
 	_, err = io.Copy(w, contextReader{ctx, in})
 	return err
 }

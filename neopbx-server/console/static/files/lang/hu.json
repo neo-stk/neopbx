@@ -1900,6 +1900,8 @@
     "time_invalid": "Adj meg egy időpontot, például 02:30.",
     "unnamed": "Névtelen",
     "unsigned": "Nincs aláírás",
+    "unsigned_confirm": "A visszaállításhoz írd be: {name}",
+    "unsigned_newest": "A célhelyen van egy aláírt mentés is, ideje: {date}. Ha tudod, inkább azt állítsd vissza.",
     "unsigned_note": "Ennek a mentésnek nincs aláírása, így a célhelyen módosíthatták. Csak akkor állítsd vissza, ha mindenkiben megbízol, aki oda írhat.",
     "upload": "Mentés feltöltése…",
     "upload_failed": "A fájlt nem sikerült feltölteni.",

@@ -1900,6 +1900,8 @@
     "time_invalid": "Inserisci un orario come 02:30.",
     "unnamed": "Senza nome",
     "unsigned": "Nessuna firma",
+    "unsigned_confirm": "Scrivi {name} per ripristinarlo",
+    "unsigned_newest": "Sulla destinazione c'è anche un backup firmato del {date}. Se puoi, ripristina quello.",
     "unsigned_note": "Questo backup non ha una firma, quindi potrebbe essere stato modificato sulla destinazione. Ripristinalo solo se ti fidi di tutti quelli che possono scriverci.",
     "upload": "Carica backup…",
     "upload_failed": "Impossibile caricare il file.",

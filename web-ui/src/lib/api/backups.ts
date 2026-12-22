@@ -170,7 +170,10 @@ export const RemoteBackup = v.object({
 });
 export type RemoteBackup = v.InferOutput<typeof RemoteBackup>;
 
-export const RemoteBackupPage = v.object({ ...pageOf(RemoteBackup).entries, left_out: v.number() });
+export const RemoteBackupPage = v.object({ ...pageOf(RemoteBackup).entries, left_out: v.number(),
+	/** When the newest signed backup on the target was made; null for none, or when every item is signed */
+	newest_signed_at: TimeOrNull
+});
 export type RemoteBackupPage = v.InferOutput<typeof RemoteBackupPage>;
 
 /** limit, offset and total count the target's files, also those left_out counts */
@@ -186,7 +189,8 @@ export function listRemoteBackups(
 export function restoreRemoteBackup(
 	target: string,
 	id: string,
-	body: { passphrase?: string; accept_unsigned?: boolean }
+	/** confirm: the name, or the id without one, typed for a backup without a signature */
+	body: { passphrase?: string; confirm?: string }
 ): Promise<BackupOperation> {
 	return api(
 		wrapped(BackupOperation),

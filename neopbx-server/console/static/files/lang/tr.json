@@ -1900,6 +1900,8 @@
     "time_invalid": "02:30 gibi bir saat gir.",
     "unnamed": "Adsız",
     "unsigned": "İmza yok",
+    "unsigned_confirm": "Geri yüklemek için {name} yaz",
+    "unsigned_newest": "Hedefte {date} tarihli imzalı bir yedek de var. Mümkünse onu geri yükle.",
     "unsigned_note": "Bu yedeğin imzası yok, bu yüzden hedefte değiştirilmiş olabilir. Yalnızca oraya yazabilen herkese güveniyorsan geri yükle.",
     "upload": "Yedek yükle…",
     "upload_failed": "Dosya yüklenemedi.",

@@ -1900,6 +1900,8 @@
     "time_invalid": "Podaj godzinę w formacie np. 02:30.",
     "unnamed": "Bez nazwy",
     "unsigned": "Bez podpisu",
+    "unsigned_confirm": "Wpisz {name}, aby ją przywrócić",
+    "unsigned_newest": "W miejscu docelowym jest też podpisana kopia z {date}. Jeśli możesz, przywróć raczej tamtą.",
     "unsigned_note": "Ta kopia nie ma podpisu, więc mogła zostać zmieniona w miejscu docelowym. Przywróć ją tylko wtedy, gdy ufasz wszystkim, którzy mogą tam zapisywać.",
     "upload": "Prześlij kopię zapasową…",
     "upload_failed": "Nie udało się przesłać pliku.",

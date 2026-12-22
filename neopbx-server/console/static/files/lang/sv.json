@@ -1900,6 +1900,8 @@
     "time_invalid": "Ange en tid som 02:30.",
     "unnamed": "Inget namn",
     "unsigned": "Ingen signatur",
+    "unsigned_confirm": "Skriv {name} för att återställa den",
+    "unsigned_newest": "På målet finns också en signerad säkerhetskopia från {date}. Återställ hellre den om du kan.",
     "unsigned_note": "Den här säkerhetskopian har ingen signatur, så den kan ha ändrats på målet. Återställ den bara om du litar på alla som kan skriva där.",
     "upload": "Ladda upp säkerhetskopia…",
     "upload_failed": "Filen kunde inte laddas upp.",

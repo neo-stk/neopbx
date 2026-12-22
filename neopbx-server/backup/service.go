@@ -55,6 +55,9 @@ type Operation struct {
 	// from, zero for a backup that is on the server.
 	TargetID   int64  `json:"target_id,omitempty"`
 	TargetName string `json:"target_name,omitempty"`
+	// Unsigned says nothing vouched for the backup of a restore from a
+	// target and the person confirmed it.
+	Unsigned bool `json:"unsigned,omitempty"`
 	// Speech is how far the conversion of recording transcripts got that
 	// the backup waits for before it copies the database (step "speech"),
 	// nil when it did not wait.
@@ -541,7 +544,7 @@ func (s *Service) runRestore(ctx context.Context, op *Operation, info *Info, req
 	}
 	plan.RequestedBy = op.actor.Name
 	plan.RequestedByID = op.actor.ID
-	plan.FromTarget = op.TargetName
+	plan.FromTarget, plan.Unsigned = op.TargetName, op.Unsigned
 	if err := writePlan(s.env.Config.DataDir, plan); err != nil {
 		return err
 	}

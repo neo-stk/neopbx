@@ -27,7 +27,7 @@
 	interface Props {
 		target: BackupTarget;
 		onclose: () => void;
-		onpick: (b: RemoteBackup) => void;
+		onpick: (b: RemoteBackup, newestSigned: string | null) => void;
 	}
 
 	let { target, onclose, onpick }: Props = $props();
@@ -65,7 +65,7 @@
 	{:else if list}
 		<RowList label={title}>
 			{#each list.items as r (r.backup.id)}
-				<ListRow title={formatDateTime(r.backup.created_at)} onclick={() => onpick(r)}>
+				<ListRow title={formatDateTime(r.backup.created_at)} onclick={() => onpick(r, list?.newest_signed_at ?? null)}>
 					{#snippet sub()}{r.backup.name || t('backups.unnamed')}, {t(KIND_KEY[r.backup.kind])}, {formatBytes(
 							r.backup.size_bytes
 						)}{/snippet}

@@ -352,6 +352,12 @@ func extract(path, passphrase, dir string) (*Manifest, []FileEntry, error) {
 		if len(got)+len(dirs) > maxPayloadFiles {
 			return nil, nil, fmt.Errorf("%w: too many files", ErrCorrupt)
 		}
+		// Every entry carries the backup's time, which a passphrase protects
+		// and the manifest beside the payload does not: an old backup cannot
+		// pass for a newer one
+		if !hdr.ModTime.Equal(m.CreatedAt) {
+			return nil, nil, fmt.Errorf("%w: the payload was not made at the manifest's time", ErrCorrupt)
+		}
 		name := strings.TrimSuffix(hdr.Name, "/")
 		if name == filesFile {
 			raw, err := io.ReadAll(io.LimitReader(tr, 256<<20))

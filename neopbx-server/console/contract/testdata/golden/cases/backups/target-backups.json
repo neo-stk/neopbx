@@ -73,6 +73,7 @@
       "items": [],
       "left_out": 0,
       "limit": 20,
+      "newest_signed_at": null,
       "offset": 0,
       "total": 0
      },

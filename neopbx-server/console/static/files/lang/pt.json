@@ -1900,6 +1900,8 @@
     "time_invalid": "Introduza uma hora como 02:30.",
     "unnamed": "Sem nome",
     "unsigned": "Sem assinatura",
+    "unsigned_confirm": "Escreva {name} para a restaurar",
+    "unsigned_newest": "O destino também tem uma cópia de segurança assinada de {date}. Restaure essa, se puder.",
     "unsigned_note": "Esta cópia de segurança não tem assinatura, por isso pode ter sido alterada no destino. Restaure-a apenas se confiar em todos os que podem escrever lá.",
     "upload": "Carregar cópia de segurança…",
     "upload_failed": "Não foi possível carregar o ficheiro.",

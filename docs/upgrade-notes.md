@@ -6,8 +6,8 @@ release notes of each version repeat its paragraph.
 ## Backups on a target are signed
 
 Backups made from this version on carry a signature of the server, and **Restore from here…** in a
-target's menu restores one without a download. Backups made before have no signature; the page says
-so before it restores one.
+target's menu restores one without a download. Backups made before have no signature: without a
+passphrase, the page warns before it restores one and asks for its name.
 
 ## Several companies at one provider: enter every number
 

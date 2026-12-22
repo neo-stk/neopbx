@@ -617,6 +617,9 @@ type remotePage struct {
 	Offset int            `json:"offset"`
 	// LeftOut counts the files of this page that this server cannot open.
 	LeftOut int `json:"left_out"`
+	// NewestSignedAt is when the newest signed backup on the target was
+	// made, null for none or when every item is signed.
+	NewestSignedAt *httpx.Time `json:"newest_signed_at"`
 }
 
 // remoteTimeout ends a list of a target, and the checks before a restore
@@ -642,7 +645,8 @@ func (h *handlers) remoteBackups(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	out := remotePage{Items: []RemoteBackup{}, Total: list.Total, Limit: limit, Offset: offset, LeftOut: list.LeftOut}
+	out := remotePage{Items: []RemoteBackup{}, Total: list.Total, Limit: limit, Offset: offset, LeftOut: list.LeftOut,
+		NewestSignedAt: routeutil.TimeOrNil(list.NewestSigned)}
 	for _, b := range list.Items {
 		out.Items = append(out.Items, RemoteBackup{Backup: h.backupOf(backup.Info{Manifest: b.Manifest, SizeBytes: b.SizeBytes}),
 			OpensWith: b.Opens, Signed: b.Signed})
@@ -660,8 +664,9 @@ func (h *handlers) remoteRestore(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Passphrase string `json:"passphrase"`
-		// AcceptUnsigned restores a backup without a signature.
-		AcceptUnsigned bool `json:"accept_unsigned"`
+		// Confirm is the backup's name, or its id when it has none, typed
+		// to restore a backup without a signature.
+		Confirm string `json:"confirm"`
 	}
 	if len(middleware.Body(r)) > 0 && !kit.Bind(w, r, &in) {
 		return
@@ -680,7 +685,7 @@ func (h *handlers) remoteRestore(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), remoteTimeout)
 	defer cancel()
 	op, err := h.svc.StartRemoteRestore(ctx, backup.RemoteRestoreRequest{TargetID: id, ID: backupID, Passphrase: in.Passphrase,
-		AcceptUnsigned: in.AcceptUnsigned}, authn.Actor(r))
+		Confirm: in.Confirm}, authn.Actor(r))
 	details := map[string]any{"target_id": routeutil.IDText(id), "target": t.Name}
 	if in.Passphrase != "" {
 		if errors.Is(err, backup.ErrPassphrase) {
@@ -693,8 +698,8 @@ func (h *handlers) remoteRestore(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	if in.AcceptUnsigned {
-		details["accept_unsigned"] = true
+	if op.Unsigned {
+		details["unsigned"] = true
 	}
 	h.audit(r, "backup.restore_started", "backup", backupID, details)
 	accepted(w, r, operationOf(r, op))

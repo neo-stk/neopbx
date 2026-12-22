@@ -41,9 +41,9 @@ apart from the backup.
 
 A restore runs in three steps:
 
-1. **Check.** The manifest is read, the version compared, the payload's checksum checked, the
-   payload decrypted and unpacked into `DATA_DIR/restore/staged`, every file's checksum and the
-   SQLite database's integrity checked. Nothing of the install changes.
+1. **Check.** The manifest is read, the version compared, the signature and the payload's checksum
+   checked, the payload decrypted and unpacked into `DATA_DIR/restore/staged`, every file's checksum
+   and the SQLite database's integrity checked. Nothing of the install changes.
 2. **Prepare.** Each part is copied next to its place on disk (`<path>.neopbx-restore`) and the plan
    is written to `DATA_DIR/restore/plan.json`.
 3. **Swap.** With no server running, each part is swapped in with two renames (the old one becomes
@@ -120,14 +120,20 @@ A target is not trusted (`backup/remote.go`):
 - Five wrong passphrases of one person end the tries for 15 minutes. Each writes
   `backup.passphrase_wrong` into the audit log. The passphrase is never stored or logged.
 
-**Signature.** Every backup carries a signature made with the server secret (`signature.go`): the
-checksums find damage, but whoever writes to the target could write a matching manifest too. A
-backup with a wrong signature is refused everywhere. One without a signature, made before backups
-were signed or changed on the target, restores from a target only after the page said so
-(`accept_unsigned`). An encrypted backup needs none, since its passphrase vouches for it.
+**Signature.** Every backup carries a signature over its whole manifest, made with a key derived
+from the server secret (`signature.go`): the checksums find damage, but whoever writes to the target
+could write a matching manifest too. A backup with a wrong signature is refused everywhere; one of
+another server is checked once its passphrase opened the secret in it.
 
-The audit log names who, which target and which backup in `backup.restore_started`, and in
-`backup.restored` in the restored database.
+A backup without a signature was made before backups were signed, or was changed on the target.
+Without a passphrase, nothing says it is this server's: the page warns, names the newest signed
+backup on the target (`newest_signed_at`), and the restore asks for the backup's name, or its id when
+it has none (`confirm`). An encrypted backup needs no signature, since its passphrase protects the
+payload; the payload holds the time it was made, and one whose manifest says another time, or does
+not name a part that is in it, is refused.
+
+The audit log names who, which target, which backup and `unsigned` in `backup.restore_started`, and
+in `backup.restored` in the restored database.
 
 ## In the console
 

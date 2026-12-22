@@ -176,7 +176,7 @@ func TestATargetCannotPassOffAnotherBackup(t *testing.T) {
 	here := newRemoteInstall(t)
 	own := here.made("")
 	name := filepath.Base(own.Path)
-	try := func(path string, accept bool) error {
+	try := func(path, confirm string) error {
 		t.Helper()
 		dir := t.TempDir()
 		b, err := os.ReadFile(path)
@@ -188,23 +188,27 @@ func TestATargetCannotPassOffAnotherBackup(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = here.s.StartRemoteRestore(ctx, RemoteRestoreRequest{TargetID: row.ID, ID: own.Manifest.ID, AcceptUnsigned: accept}, auditlog.Actor{})
+		_, err = here.s.StartRemoteRestore(ctx, RemoteRestoreRequest{TargetID: row.ID, ID: own.Manifest.ID, Confirm: confirm}, auditlog.Actor{})
 		return err
 	}
 	changed := rewritePayload(t, own.Path, func(string) {})
+	id := own.Manifest.ID
 	for what, c := range map[string]struct {
-		path   string
-		accept bool
-		want   error
+		path    string
+		confirm string
+		want    error
 	}{
-		"another payload under the old signature":  {changed, true, ErrCorrupt},
-		"another payload without a signature":      {rewriteManifest(t, changed, func(m *Manifest) { m.Signature = "" }), false, ErrUnsigned},
-		"a backup under another backup's name":     {here.made("").Path, true, ErrCorrupt},
-		"a newer version":                          {rewriteManifest(t, own.Path, func(m *Manifest) { m.ProductVersion, m.Signature = "9.0.0", "" }), true, ErrNewer},
-		"a payload over the largest size":          {rewriteManifest(t, own.Path, func(m *Manifest) { m.FilesBytes, m.Signature = 1<<62, "" }), true, ErrNoSpace},
-		"files that take less than nothing at all": {rewriteManifest(t, own.Path, func(m *Manifest) { m.FilesBytes, m.Signature = -1, "" }), true, ErrNotBackup},
+		"another payload under the old signature":     {changed, id, ErrCorrupt},
+		"another payload without a signature":         {rewriteManifest(t, changed, func(m *Manifest) { m.Signature = "" }), "", ErrUnsigned},
+		"one without a signature, another name typed": {rewriteManifest(t, own.Path, func(m *Manifest) { m.Signature = "" }), "Offsite", ErrUnsigned},
+		"one with a name, its id typed":               {rewriteManifest(t, own.Path, func(m *Manifest) { m.Name, m.Signature = "Before the update", "" }), id, ErrUnsigned},
+		"a manifest of any size":                      {rewriteManifest(t, own.Path, func(m *Manifest) { m.Name, m.Signature = strings.Repeat("x", 100<<10), "" }), id, ErrNotBackup},
+		"a backup under another backup's name":        {here.made("").Path, id, ErrCorrupt},
+		"a newer version":                             {rewriteManifest(t, own.Path, func(m *Manifest) { m.ProductVersion, m.Signature = "9.0.0", "" }), id, ErrNewer},
+		"a payload over the largest size":             {rewriteManifest(t, own.Path, func(m *Manifest) { m.FilesBytes, m.Signature = 1<<62, "" }), id, ErrNoSpace},
+		"files that take less than nothing at all":    {rewriteManifest(t, own.Path, func(m *Manifest) { m.FilesBytes, m.Signature = -1, "" }), id, ErrNotBackup},
 	} {
-		if err := try(c.path, c.accept); !errors.Is(err, c.want) {
+		if err := try(c.path, c.confirm); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", what, err, c.want)
 		}
 	}
@@ -215,7 +219,7 @@ func TestATargetCannotPassOffAnotherBackup(t *testing.T) {
 	}
 	// A payload that unpacks to more than its manifest says is stopped
 	// while it unpacks, and the fetched file goes again
-	if err := try(rewriteManifest(t, own.Path, func(m *Manifest) { m.FilesBytes, m.Signature = 10, "" }), true); err != nil {
+	if err := try(rewriteManifest(t, own.Path, func(m *Manifest) { m.FilesBytes, m.Signature = 10, "" }), id); err != nil {
 		t.Fatal(err)
 	}
 	if op := here.ended(); op.State != "failed" || op.ErrorCode != "backup_corrupt" {

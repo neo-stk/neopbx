@@ -1900,6 +1900,8 @@
     "time_invalid": "02:30 같은 시각을 입력하세요.",
     "unnamed": "이름 없음",
     "unsigned": "서명 없음",
+    "unsigned_confirm": "복원하려면 {name} 입력",
+    "unsigned_newest": "대상에는 {date}에 만든 서명된 백업도 있습니다. 가능하면 그 백업을 복원하세요.",
     "unsigned_note": "이 백업에는 서명이 없어 대상에서 변경되었을 수 있습니다. 그곳에 쓸 수 있는 모든 사람을 신뢰할 때만 복원하세요.",
     "upload": "백업 업로드…",
     "upload_failed": "파일을 업로드하지 못했습니다.",

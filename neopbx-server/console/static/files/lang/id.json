@@ -1900,6 +1900,8 @@
     "time_invalid": "Masukkan waktu seperti 02:30.",
     "unnamed": "Tanpa nama",
     "unsigned": "Tanpa tanda tangan",
+    "unsigned_confirm": "Ketik {name} untuk memulihkannya",
+    "unsigned_newest": "Di tujuan juga ada cadangan bertanda tangan dari {date}. Pulihkan yang itu jika bisa.",
     "unsigned_note": "Cadangan ini tidak punya tanda tangan, jadi mungkin sudah diubah di tujuan. Pulihkan hanya jika Anda memercayai semua orang yang dapat menulis di sana.",
     "upload": "Unggah cadangan…",
     "upload_failed": "File tidak dapat diunggah.",

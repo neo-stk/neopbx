@@ -1900,6 +1900,8 @@
     "time_invalid": "Voer een tijd in zoals 02:30.",
     "unnamed": "Zonder naam",
     "unsigned": "Geen handtekening",
+    "unsigned_confirm": "Typ {name} om hem te herstellen",
+    "unsigned_newest": "Op het doel staat ook een ondertekende back-up van {date}. Herstel liever die als dat kan.",
     "unsigned_note": "Deze back-up heeft geen handtekening en kan dus op het doel zijn gewijzigd. Herstel hem alleen als je iedereen vertrouwt die daar kan schrijven.",
     "upload": "Back-up uploaden…",
     "upload_failed": "Het bestand kon niet worden geüpload.",

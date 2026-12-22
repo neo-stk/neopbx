@@ -6,7 +6,7 @@
   Restore sends POST /api/backups/{id}/restore; the check runs on the
   server and the page follows it. With `remote` the backup is only on that
   target: the server checks it there first, so a wrong passphrase shows
-  here, and a backup without a signature says so.
+  here, and a backup without a signature says so and takes its name typed.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -24,7 +24,7 @@
 
 	interface Props {
 		backup: Backup;
-		remote?: { target: string; signed: boolean };
+		remote?: { target: string; signed: boolean; newestSigned: string | null };
 		onclose: () => void;
 		onstarted: (op: BackupOperation) => void;
 	}
@@ -36,6 +36,9 @@
 
 	let passphrase = $state('');
 	let secret = $state('');
+	/** What has to be typed to restore a backup without a signature */
+	const confirmName = b.name.trim() || b.id;
+	let confirm = $state('');
 	let busy = $state(false);
 	let message = $state('');
 
@@ -48,6 +51,10 @@
 			message = t('backups.secret_needed');
 			return;
 		}
+		if (from && !from.signed && confirm.trim() !== confirmName) {
+			message = t('backups.unsigned_confirm', { name: confirmName });
+			return;
+		}
 		busy = true;
 		message = '';
 		try {
@@ -55,7 +62,7 @@
 				from
 					? restoreRemoteBackup(from.target, b.id, {
 							...(b.encrypted ? { passphrase } : {}),
-							...(from.signed ? {} : { accept_unsigned: true })
+							...(from.signed ? {} : { confirm: confirm.trim() })
 						})
 					: restoreBackup(b.id, {
 							...(b.encrypted ? { passphrase } : {}),
@@ -79,6 +86,9 @@
 	<p class="text">{t('backups.restore_consequences')}</p>
 	{#if from && !from.signed}
 		<Notice tone="warning" message={t('backups.unsigned_note')} />
+		{#if from.newestSigned}
+			<p class="text">{t('backups.unsigned_newest', { date: formatDateTime(from.newestSigned) })}</p>
+		{/if}
 	{/if}
 	{#if b.encrypted}
 		<Field label={t('backups.passphrase')}>
@@ -101,6 +111,11 @@
 					autocomplete="off"
 					bind:value={secret}
 				/>{/snippet}
+		</Field>
+	{/if}
+	{#if from && !from.signed}
+		<Field label={t('backups.unsigned_confirm', { name: confirmName })}>
+			{#snippet children(f)}<Input {...f} autocomplete="off" bind:value={confirm} />{/snippet}
 		</Field>
 	{/if}
 	<FormStatus {message} tone="error" />

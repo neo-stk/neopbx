@@ -1900,6 +1900,8 @@
     "time_invalid": "Nhập giờ như 02:30.",
     "unnamed": "Chưa đặt tên",
     "unsigned": "Không có chữ ký",
+    "unsigned_confirm": "Nhập {name} để khôi phục",
+    "unsigned_newest": "Trên đích còn có một bản sao lưu đã ký từ {date}. Nếu được, hãy khôi phục bản đó.",
     "unsigned_note": "Bản sao lưu này không có chữ ký nên có thể đã bị thay đổi trên đích. Chỉ khôi phục nếu bạn tin tất cả những người có thể ghi vào đó.",
     "upload": "Tải bản sao lưu lên…",
     "upload_failed": "Không thể tải tệp lên.",

@@ -1900,6 +1900,8 @@
     "time_invalid": "Introdu o oră precum 02:30.",
     "unnamed": "Fără nume",
     "unsigned": "Fără semnătură",
+    "unsigned_confirm": "Scrie {name} ca să o restaurezi",
+    "unsigned_newest": "La destinație există și o copie de siguranță semnată din {date}. Restaureaz-o pe aceea dacă poți.",
     "unsigned_note": "Această copie de siguranță nu are semnătură, deci este posibil să fi fost modificată la destinație. Restaureaz-o doar dacă ai încredere în toți cei care pot scrie acolo.",
     "upload": "Încarcă o copie de siguranță…",
     "upload_failed": "Fișierul nu a putut fi încărcat.",

@@ -77,7 +77,7 @@
 
 	/** The target whose backups are listed, and the one picked there */
 	let listing = $state.raw<BackupTarget | null>(null);
-	let picked = $state.raw<{ target: string; from: RemoteBackup } | null>(null);
+	let picked = $state.raw<{ target: string; from: RemoteBackup; newestSigned: string | null } | null>(null);
 
 	async function test(tg: BackupTarget) {
 		try {
@@ -189,8 +189,8 @@
 	<RemoteBackupsDialog
 		target={tg}
 		onclose={() => (listing = null)}
-		onpick={(from) => {
-			picked = { target: tg.id, from };
+		onpick={(from, newestSigned) => {
+			picked = { target: tg.id, from, newestSigned };
 			listing = null;
 		}}
 	/>
@@ -198,7 +198,7 @@
 {#if picked}
 	<RestoreDialog
 		backup={picked.from.backup}
-		remote={{ target: picked.target, signed: picked.from.signed }}
+		remote={{ target: picked.target, signed: picked.from.signed, newestSigned: picked.newestSigned }}
 		onclose={() => (picked = null)}
 		onstarted={(op) => onstarted?.(op)}
 	/>

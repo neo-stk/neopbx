@@ -552,6 +552,9 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 	if res.FromTarget != "" {
 		details["target"] = res.FromTarget
 	}
+	if res.Unsigned {
+		details["unsigned"] = true
+	}
 	if skipped := res.Backup.SkippedPostgresLines; len(skipped) > 0 {
 		details["skipped_postgres_lines"] = skipped
 	}

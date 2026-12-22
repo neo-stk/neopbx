@@ -1900,6 +1900,8 @@
     "time_invalid": "Zadejte čas, například 02:30.",
     "unnamed": "Bez názvu",
     "unsigned": "Bez podpisu",
+    "unsigned_confirm": "Pro obnovení napište {name}",
+    "unsigned_newest": "V cíli je také podepsaná záloha z {date}. Pokud můžete, obnovte raději tu.",
     "unsigned_note": "Tato záloha nemá podpis, takže mohla být v cíli změněna. Obnovte ji jen tehdy, když věříte všem, kdo tam mohou zapisovat.",
     "upload": "Nahrát zálohu…",
     "upload_failed": "Soubor se nepodařilo nahrát.",

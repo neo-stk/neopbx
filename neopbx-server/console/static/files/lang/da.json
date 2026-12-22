@@ -1900,6 +1900,8 @@
     "time_invalid": "Indtast et tidspunkt, fx 02:30.",
     "unnamed": "Intet navn",
     "unsigned": "Ingen signatur",
+    "unsigned_confirm": "Skriv {name} for at gendanne den",
+    "unsigned_newest": "På destinationen ligger også en signeret sikkerhedskopi fra {date}. Gendan den i stedet, hvis du kan.",
     "unsigned_note": "Denne sikkerhedskopi har ingen signatur, så den kan være ændret på destinationen. Gendan den kun, hvis du stoler på alle, der kan skrive der.",
     "upload": "Upload sikkerhedskopi…",
     "upload_failed": "Filen kunne ikke uploades.",

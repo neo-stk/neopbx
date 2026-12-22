@@ -60,6 +60,7 @@
 		"total": 3,
 		"limit": 20,
 		"offset": 0,
-		"left_out": 1
+		"left_out": 1,
+		"newest_signed_at": "2026-12-05T16:10:00.000Z"
 	}
 }

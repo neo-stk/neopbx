@@ -1900,6 +1900,8 @@
     "time_invalid": "请输入类似 02:30 的时间。",
     "unnamed": "未命名",
     "unsigned": "无签名",
+    "unsigned_confirm": "输入 {name} 以恢复",
+    "unsigned_newest": "目标上还有一份 {date} 的已签名备份。可以的话，请改为恢复那一份。",
     "unsigned_note": "此备份没有签名，可能已在目标上被更改。只有在信任所有能写入该处的人时才恢复它。",
     "upload": "上传备份…",
     "upload_failed": "文件上传失败。",

@@ -1900,6 +1900,8 @@
     "time_invalid": "Anna aika, esimerkiksi 02:30.",
     "unnamed": "Ei nimeä",
     "unsigned": "Ei allekirjoitusta",
+    "unsigned_confirm": "Palauta kirjoittamalla {name}",
+    "unsigned_newest": "Kohteessa on myös allekirjoitettu varmuuskopio ajalta {date}. Palauta mieluummin se, jos voit.",
     "unsigned_note": "Tällä varmuuskopiolla ei ole allekirjoitusta, joten sitä on voitu muuttaa kohteessa. Palauta se vain, jos luotat kaikkiin, jotka voivat kirjoittaa sinne.",
     "upload": "Lähetä varmuuskopio…",
     "upload_failed": "Tiedostoa ei voitu lähettää.",

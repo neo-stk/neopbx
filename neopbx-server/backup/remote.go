@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -46,12 +47,24 @@ type RemoteBackup struct {
 	// Signed says the signature is there and right, or the backup is
 	// encrypted, so its passphrase vouches for it.
 	Signed bool
+	// checked says the signature is there and right, which needs the secret
+	// the backup was made with.
+	checked bool
+}
+
+// ConfirmName is what somebody types to restore a backup without a
+// signature: its name, or its id when it has none.
+func (m *Manifest) ConfirmName() string {
+	if name := strings.TrimSpace(m.Name); name != "" {
+		return name
+	}
+	return m.ID
 }
 
 // Errors of a restore from a target.
 var (
 	// ErrUnsigned: nothing says that the backup is one of this server's,
-	// and the caller did not accept that.
+	// and the caller did not confirm it by its name.
 	ErrUnsigned = errors.New("the backup has no signature")
 	// ErrNoSpace: the disk has no room for the backup and its contents.
 	ErrNoSpace = errors.New("there is not enough free disk space for this backup")
@@ -76,6 +89,12 @@ const (
 	// maxHead is how much of a file is read for its manifest and the start
 	// of its payload.
 	maxHead = 4 << 20
+	// maxRemoteManifest is the largest manifest taken from a target; one of
+	// a server has a few kilobytes.
+	maxRemoteManifest = 64 << 10
+	// signedSearch is how many of a target's newest files are read to find
+	// a signed one.
+	signedSearch = 20
 	// archiveOverhead is more than the archive needs besides the payload:
 	// the manifest and the entries' headers.
 	archiveOverhead = 4 << 20
@@ -133,12 +152,15 @@ func (s *Service) remoteHead(ctx context.Context, tg target.Target, name string,
 		}
 		return n, err
 	}), maxHead))
-	m, _, err := readManifest(tr)
+	m, raw, err := readManifest(tr)
 	if readErr != nil {
 		return nil, &TargetError{readErr}
 	}
 	if err != nil {
 		return nil, err
+	}
+	if len(raw) > maxRemoteManifest {
+		return nil, fmt.Errorf("%w: the manifest is too large", ErrNotBackup)
 	}
 	if FileName(m.ID) != name {
 		return nil, fmt.Errorf("%w: it is not the backup its name says", ErrCorrupt)
@@ -147,7 +169,8 @@ func (s *Service) remoteHead(ctx context.Context, tg target.Target, name string,
 	if err := checkSignature(secret, m); err != nil {
 		return nil, err
 	}
-	b := &RemoteBackup{Manifest: m, Opens: OpensServerKey, Signed: m.Encrypted || m.Signature != ""}
+	b := &RemoteBackup{Manifest: m, Opens: OpensServerKey, Signed: m.Encrypted || m.Signature != "",
+		checked: secret != "" && m.Signature != ""}
 	if !m.Encrypted {
 		if secret == "" {
 			return nil, ErrForeign
@@ -219,6 +242,9 @@ type RemoteList struct {
 	LeftOut int
 	// Total counts the target's backup files.
 	Total int
+	// NewestSigned is when the newest backup with a right signature was
+	// made, zero for none. It is looked for only when an item is unsigned.
+	NewestSigned time.Time
 }
 
 // RemoteBackups lists the backups on a target that this server can open,
@@ -235,8 +261,43 @@ func (s *Service) RemoteBackups(ctx context.Context, id int64, limit, offset int
 		return out, &TargetError{err}
 	}
 	out.Total = len(objs)
-	objs = objs[min(offset, len(objs)):]
-	objs = objs[:min(limit, len(objs))]
+	part := objs[min(offset, len(objs)):]
+	part = part[:min(limit, len(part))]
+	unsigned := false
+	for _, b := range s.remoteHeads(ctx, tg, part) {
+		if b == nil {
+			out.LeftOut++
+			continue
+		}
+		out.Items = append(out.Items, *b)
+		unsigned = unsigned || !b.Signed
+	}
+	if unsigned {
+		newest := out.Items
+		if offset > 0 {
+			newest = nil
+			for _, b := range s.remoteHeads(ctx, tg, objs[:min(signedSearch, offset)]) {
+				if b != nil {
+					newest = append(newest, *b)
+				}
+			}
+			newest = append(newest, out.Items...)
+		}
+		for _, b := range newest {
+			if b.checked && b.Manifest.CreatedAt.After(out.NewestSigned) {
+				out.NewestSigned = b.Manifest.CreatedAt
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return out, &TargetError{context.Cause(ctx)}
+	}
+	return out, nil
+}
+
+// remoteHeads reads the manifests of files on a target, nil for one that
+// this server cannot open.
+func (s *Service) remoteHeads(ctx context.Context, tg target.Target, objs []target.Object) []*RemoteBackup {
 	found := make([]*RemoteBackup, len(objs))
 	var wg sync.WaitGroup
 	free := make(chan struct{}, listReaders)
@@ -258,21 +319,11 @@ func (s *Service) RemoteBackups(ctx context.Context, id int64, limit, offset int
 		})
 	}
 	wg.Wait()
-	if ctx.Err() != nil {
-		return out, &TargetError{context.Cause(ctx)}
-	}
-	for _, b := range found {
-		if b == nil {
-			out.LeftOut++
-			continue
-		}
-		out.Items = append(out.Items, *b)
-	}
-	return out, nil
+	return found
 }
 
-// listRemote lists a target and comes back with ctx also when the target
-// does not.
+// listRemote lists a target, each name once, and comes back with ctx also
+// when the target does not.
 func listRemote(ctx context.Context, tg target.Target) ([]target.Object, error) {
 	type answer struct {
 		objs []target.Object
@@ -285,7 +336,7 @@ func listRemote(ctx context.Context, tg target.Target) ([]target.Object, error) 
 	}()
 	select {
 	case a := <-got:
-		return a.objs, a.err
+		return slices.CompactFunc(a.objs, func(x, y target.Object) bool { return x.Name == y.Name }), a.err
 	case <-ctx.Done():
 		return nil, context.Cause(ctx)
 	}
@@ -297,8 +348,9 @@ type RemoteRestoreRequest struct {
 	// ID is the backup's id on the target.
 	ID         string
 	Passphrase string
-	// AcceptUnsigned restores a backup that has no signature.
-	AcceptUnsigned bool
+	// Confirm restores a backup that has no signature: it is the backup's
+	// ConfirmName, typed by the person.
+	Confirm string
 }
 
 // StartRemoteRestore checks a backup on a target, then fetches and
@@ -335,7 +387,7 @@ func (s *Service) StartRemoteRestore(ctx context.Context, req RemoteRestoreReque
 	if err := checkVersion(s.env, b.Manifest); err != nil {
 		return nil, err
 	}
-	if !b.Signed && !req.AcceptUnsigned {
+	if !b.Signed && strings.TrimSpace(req.Confirm) != b.Manifest.ConfirmName() {
 		return nil, ErrUnsigned
 	}
 	if err := s.roomFor(b.Manifest); err != nil {
@@ -346,7 +398,7 @@ func (s *Service) StartRemoteRestore(ctx context.Context, req RemoteRestoreReque
 		return nil, err
 	}
 	s.mu.Lock()
-	op.BackupID, op.TargetID, op.TargetName = req.ID, row.ID, row.Name
+	op.BackupID, op.TargetID, op.TargetName, op.Unsigned = req.ID, row.ID, row.Name, !b.Signed
 	snapshot := *op
 	s.mu.Unlock()
 	s.wg.Add(1)

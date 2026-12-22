@@ -1900,6 +1900,8 @@
     "time_invalid": "Saisissez une heure telle que 02:30.",
     "unnamed": "Sans nom",
     "unsigned": "Sans signature",
+    "unsigned_confirm": "Saisissez {name} pour la restaurer",
+    "unsigned_newest": "La cible contient aussi une sauvegarde signée du {date}. Restaurez plutôt celle-ci si vous le pouvez.",
     "unsigned_note": "Cette sauvegarde n'a pas de signature, elle a donc pu être modifiée sur la cible. Ne la restaurez que si vous faites confiance à tous ceux qui peuvent y écrire.",
     "upload": "Téléverser une sauvegarde…",
     "upload_failed": "Le fichier n'a pas pu être téléversé.",

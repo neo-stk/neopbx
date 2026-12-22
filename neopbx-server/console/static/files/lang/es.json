@@ -1900,6 +1900,8 @@
     "time_invalid": "Introduce una hora como 02:30.",
     "unnamed": "Sin nombre",
     "unsigned": "Sin firma",
+    "unsigned_confirm": "Escribe {name} para restaurarla",
+    "unsigned_newest": "El destino también tiene una copia firmada del {date}. Restaura esa si puedes.",
     "unsigned_note": "Esta copia no tiene firma, así que pudo cambiarse en el destino. Restáurala solo si confías en todos los que pueden escribir allí.",
     "upload": "Subir copia…",
     "upload_failed": "No se pudo subir el archivo.",

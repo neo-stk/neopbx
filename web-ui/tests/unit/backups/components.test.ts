@@ -180,9 +180,15 @@ describe('TargetsGroup', () => {
 
 		await open(/Opens with this server's key/);
 		expect(await screen.findByText(/This backup has no signature/)).toBeInTheDocument();
+		expect(screen.getByText(/also holds a signed backup from/)).toBeInTheDocument();
+		// Nothing is sent before its name, here its id, is typed
+		const id = unsigned!.backup.id;
+		await user.click(screen.getByRole('button', { name: 'Restore' }));
+		expect(server.posted(`POST ${list}/${id}/restore`)).toEqual([]);
+		await user.type(screen.getByLabelText(`Type ${id} to restore it`), id);
 		await user.click(screen.getByRole('button', { name: 'Restore' }));
 		await waitFor(() => expect(onstarted).toHaveBeenCalled());
-		expect(server.posted(`POST ${list}/${unsigned!.backup.id}/restore`)).toEqual([{ accept_unsigned: true }]);
+		expect(server.posted(`POST ${list}/${id}/restore`)).toEqual([{ confirm: id }]);
 	});
 
 	test('a test that meets an unknown host key asks to trust it and saves it', async () => {

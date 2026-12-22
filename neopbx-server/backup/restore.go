@@ -228,7 +228,16 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 		}
 	}
 
+	// The group of everything in the payload is in the manifest, or a restore
+	// would leave parts of the backup out without a word
+	for _, it := range Items() {
+		if present(filepath.Join(dir, filepath.FromSlash(it.payloadPath()))) && !m.Has(it.Group) {
+			return nil, fmt.Errorf("%w: the manifest does not name %s", ErrCorrupt, it.Group)
+		}
+	}
 	have := installSecret(env)
+	// used is the secret the backup was made with
+	used := have
 	stagedSecret := filepath.Join(dir, "keys", "secret")
 	if b, err := os.ReadFile(stagedSecret); err == nil {
 		secret := strings.TrimSpace(string(b))
@@ -238,6 +247,7 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 		if cfg.Secret != "" && cfg.Secret != secret {
 			return nil, ErrSecretEnv
 		}
+		used = secret
 	} else {
 		kept := keptSecret(cfg.DataDir, m.SecretFingerprint)
 		switch {
@@ -257,6 +267,13 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 		default:
 			return nil, ErrSecret
 		}
+		if s.secret != "" {
+			used = s.secret
+		}
+	}
+	// Now also for a backup whose secret this server did not have before
+	if err := checkSignature(used, m); err != nil {
+		return nil, err
 	}
 	return s, nil
 }
@@ -295,6 +312,9 @@ type Plan struct {
 	// FromTarget is the name of the target the backup was fetched from, ""
 	// for one that was on the server.
 	FromTarget string `json:"from_target,omitempty"`
+	// Unsigned says nothing vouched for the backup and the person restored
+	// it all the same.
+	Unsigned bool `json:"unsigned,omitempty"`
 	// TakeOver is the standby's takeover this restore carries out, nil
 	// for a plain restore.
 	TakeOver *TakeOverNote `json:"take_over,omitempty"`
@@ -477,6 +497,7 @@ type Result struct {
 	RequestedBy   string         `json:"requested_by"`
 	RequestedByID int64          `json:"requested_by_id"`
 	FromTarget    string         `json:"from_target,omitempty"`
+	Unsigned      bool           `json:"unsigned,omitempty"`
 	TakeOver      *TakeOverNote  `json:"take_over,omitempty"`
 }
 
@@ -652,7 +673,7 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 		return nil, err
 	}
 	res := &Result{Backup: p.Backup, SafetyBackup: p.SafetyBackup, RestoredAt: env.now().UTC(),
-		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID, FromTarget: p.FromTarget, TakeOver: p.TakeOver}
+		RequestedBy: p.RequestedBy, RequestedByID: p.RequestedByID, FromTarget: p.FromTarget, Unsigned: p.Unsigned, TakeOver: p.TakeOver}
 	if raw, err := json.Marshal(res); err == nil {
 		_ = writeFileAtomic(filepath.Join(restoreDir(cfg.DataDir), lastFile+".pending"), raw)
 	}

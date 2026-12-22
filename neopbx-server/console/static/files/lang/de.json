@@ -1900,6 +1900,8 @@
     "time_invalid": "Gib eine Uhrzeit wie 02:30 ein.",
     "unnamed": "Ohne Namen",
     "unsigned": "Keine Signatur",
+    "unsigned_confirm": "Tippe {name}, um sie wiederherzustellen",
+    "unsigned_newest": "Auf dem Ziel liegt auch eine signierte Sicherung vom {date}. Stelle lieber diese wieder her, wenn du kannst.",
     "unsigned_note": "Diese Sicherung hat keine Signatur, sie kann also auf dem Ziel verändert worden sein. Stelle sie nur wieder her, wenn du allen vertraust, die dort schreiben können.",
     "upload": "Sicherung hochladen…",
     "upload_failed": "Die Datei ließ sich nicht hochladen.",

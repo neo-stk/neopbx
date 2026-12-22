@@ -1900,6 +1900,8 @@
     "time_invalid": "請輸入如 02:30 的時間。",
     "unnamed": "未命名",
     "unsigned": "無簽章",
+    "unsigned_confirm": "輸入 {name} 以還原",
+    "unsigned_newest": "目標上還有一份 {date} 的已簽章備份。可以的話，請改為還原那一份。",
     "unsigned_note": "此備份沒有簽章，可能已在目標上被更改。只有在信任所有能寫入該處的人時才還原它。",
     "upload": "上傳備份…",
     "upload_failed": "無法上傳檔案。",
