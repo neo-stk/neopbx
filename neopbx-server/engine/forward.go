@@ -178,11 +178,6 @@ func (c *Call) CloseSegment(result string) { c.closeSegment(result) }
 // as a dialled call would. It never makes an emergency call.
 func NewForwardDial(d Decision) Application { return newOutboundDial(d, false) }
 
-// Failover reports whether a trunk leg that failed this way may try the
-// next trunk: the provider could not take it, as opposed to the person
-// being busy or refusing.
-func Failover(cause asterisk.Cause, status asterisk.DialStatus) bool { return failover(cause, status) }
-
 // Screen says whether u may call an outside number (E.164): "" when it
 // may, else DecideBarred, DecideBlocked or DecideRefused.
 func (r *Routing) Screen(e164 string, u Extension) DecisionKind { return r.screen(e164, u) }

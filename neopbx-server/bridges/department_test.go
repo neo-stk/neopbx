@@ -196,3 +196,45 @@ func TestABridgeOfADepartmentReachesWhatItMayOnTheRealDirectory(t *testing.T) {
 		settle()
 	}
 }
+
+// Deleting a department deletes its bridges, and an outbound rule of the
+// whole server that names one goes on without it: it can still be saved
+// (#443).
+func TestADeletedDepartmentsBridgeLeavesTheOutboundRules(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		calls, err := calling.New(db, "test-only-server-secret-of-some-length")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stays string
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			sales, err := access.CreateDepartment(ctx, tx, access.Department{Name: "Sales", Language: "de", TimeZone: "Europe/Berlin",
+				NumberRangeStart: "300", NumberRangeEnd: "399"})
+			if err != nil {
+				return err
+			}
+			theirs := bridges.Bridge{Name: "Sales link", Mode: bridges.ModeAccept, DepartmentID: &sales}
+			open := bridges.Bridge{Name: "Hamburg office", Mode: bridges.ModeAccept}
+			gone, err := bridges.Create(ctx, tx, calls, theirs, "")
+			if err != nil {
+				return err
+			}
+			left, err := bridges.Create(ctx, tx, calls, open, "")
+			if err != nil {
+				return err
+			}
+			stays = bridges.TrunkID(left)
+			if _, err := calls.CreateOutboundRule(ctx, tx, calling.OutboundRule{Name: "Out", TrunkIDs: []string{bridges.TrunkID(gone), stays}}); err != nil {
+				return err
+			}
+			return access.DeleteDepartment(ctx, tx, sales)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rules, _, err := calling.ListOutboundRules(ctx, db, access.Scope{All: true}, 10, 0)
+		if err != nil || len(rules) != 1 || len(rules[0].TrunkIDs) != 1 || rules[0].TrunkIDs[0] != stays {
+			t.Fatalf("rules %+v, %v; want only %s", rules, err, stays)
+		}
+	})
+}

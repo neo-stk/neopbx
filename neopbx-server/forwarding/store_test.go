@@ -323,9 +323,9 @@ func TestFeatureCodesAreDataAndStayUnique(t *testing.T) {
 		codes, err := f.s.FeatureCodes(f.ctx)
 		// The status codes, call pickup's (presence.md), parking's and hot
 		// desking's (parking.md, hot-desking.md), voicemail's (voicemail.md),
-		// listen-in's (supervisor.md), office hours' and intercom's, by
-		// code. A fresh installation has no code that starts another (#395).
-		if err != nil || len(codes) != 19 || codes[2].Code != "*20*" || codes[2].Feature != engine.FeaturePickup ||
+		// listen-in's (supervisor.md), office hours', intercom's and the take
+		// code's (own-devices.md), by code. A fresh installation has no code that starts another (#395).
+		if err != nil || len(codes) != 20 || codes[2].Code != "*20*" || codes[2].Feature != engine.FeaturePickup ||
 			codes[3].Code != "*30" || codes[3].Feature != forwarding.FeatureAvailable {
 			t.Fatalf("codes %+v %v", codes, err)
 		}

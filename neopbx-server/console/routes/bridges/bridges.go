@@ -158,6 +158,7 @@ type fields struct {
 	Enabled      *bool     `json:"enabled"`
 	Inbound      *bool     `json:"inbound"`
 	Outbound     *bool     `json:"outbound"`
+	OutsideCalls *bool     `json:"outside_calls"`
 }
 
 func (f fields) apply(b *bridges.Bridge) error {
@@ -207,6 +208,9 @@ func (f fields) apply(b *bridges.Bridge) error {
 	}
 	if f.Outbound != nil {
 		b.Outbound = *f.Outbound
+	}
+	if f.OutsideCalls != nil {
+		b.OutsideCalls = *f.OutsideCalls
 	}
 	return nil
 }
@@ -283,7 +287,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "bridge.created", TargetType: "bridge", TargetID: idText(id),
-			Details: map[string]any{"name": b.Name, "mode": b.Mode, "prefix": b.Prefix}})
+			Details: map[string]any{"name": b.Name, "mode": b.Mode, "prefix": b.Prefix, "outside_calls": b.OutsideCalls}})
 	}) {
 		return
 	}
@@ -337,7 +341,7 @@ func (h *handlers) pair(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "bridge.paired", TargetType: "bridge", TargetID: idText(id),
-			Details: map[string]any{"name": b.Name, "mode": b.Mode, "host": b.Host, "peer_server_id": b.PeerServerID}})
+			Details: map[string]any{"name": b.Name, "mode": b.Mode, "host": b.Host, "peer_server_id": b.PeerServerID, "outside_calls": b.OutsideCalls}})
 	}) {
 		return
 	}
@@ -417,6 +421,7 @@ func changes(a, b bridges.Bridge) map[string]any {
 	add("enabled", a.Enabled, b.Enabled)
 	add("inbound", a.Inbound, b.Inbound)
 	add("outbound", a.Outbound, b.Outbound)
+	add("outside_calls", a.OutsideCalls, b.OutsideCalls)
 	return out
 }
 

@@ -139,6 +139,15 @@ func failover(cause asterisk.Cause, status asterisk.DialStatus) bool {
 	return false
 }
 
+// Failover reports whether the leg failed in a way that lets its call try
+// the next trunk (failover). For an outside call over a bridge, the other
+// server saying that it has no route or does not take the number is one
+// too: its lines are not ours (#443).
+func (l *Leg) Failover() bool {
+	return failover(l.Cause, l.DialStatus) ||
+		l.outsideOverBridge && (l.Cause == asterisk.CauseUnallocated || l.Cause == asterisk.CauseNoRoute || l.Cause == causeRoutingError)
+}
+
 // heldRefusal reports a trunk's leg the provider refused while a
 // connection test held the trunk: the test sends the trunk's sign-in
 // again, and for a few seconds the provider may refuse calls as it does
@@ -436,7 +445,7 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	// An emergency call tries every trunk it has, whatever the last one
 	// answered; an outside call tries the next after a refusal on a trunk
 	// a connection test holds.
-	if o.emergency || failover(leg.Cause, leg.DialStatus) || c.e.heldRefusal(leg) {
+	if o.emergency || leg.Failover() || c.e.heldRefusal(leg) {
 		c.e.noteTrunkFailure(leg.Trunk, fmt.Sprintf("cause_%d", leg.Cause))
 		o.tryNext(c)
 		return
@@ -572,6 +581,7 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	if routing != nil {
 		trunk = routing.Trunks[choice.TrunkID]
 	}
+	l.outsideOverBridge = trunk.Bridge != nil && strings.HasPrefix(choice.E164, "+")
 	shown := asterisk.Party{Number: choice.CallerID}
 	vars := map[string]string{"CONNECTEDLINE(num)": choice.CallerID, "CONNECTEDLINE(name)": ""}
 	if choice.Emergency || c.rec.Emergency {

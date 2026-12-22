@@ -47,6 +47,7 @@
       "rule_id": "",
       "trunks": [
        {
+        "bridge": true,
         "caller_id": "<id>",
         "caller_id_e164": "200",
         "carries_caller_id": true,

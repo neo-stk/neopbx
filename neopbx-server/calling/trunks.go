@@ -468,18 +468,8 @@ func (s *Store) DeleteTrunk(ctx context.Context, tx *store.Tx, id int64) error {
 	} else if v == idText(id) {
 		return ErrTrunkInUse
 	}
-	rules, err := listOutboundRules(ctx, tx, access.Scope{All: true})
-	if err != nil {
+	if err := ForgetRoute(ctx, tx, idText(id)); err != nil {
 		return err
-	}
-	for _, r := range rules {
-		if i := slices.Index(r.TrunkIDs, idText(id)); i >= 0 {
-			r.TrunkIDs = slices.Delete(r.TrunkIDs, i, i+1)
-			ids, _ := json.Marshal(r.TrunkIDs)
-			if _, err := tx.Exec(ctx, `UPDATE outbound_rules SET trunk_ids = ? WHERE id = ?`, string(ids), r.ID); err != nil {
-				return err
-			}
-		}
 	}
 	res, err := tx.Exec(ctx, `DELETE FROM trunks WHERE id = ?`, id)
 	if err != nil {
@@ -487,6 +477,25 @@ func (s *Store) DeleteTrunk(ctx context.Context, tx *store.Tx, id int64) error {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrTrunkNotFound
+	}
+	return nil
+}
+
+// ForgetRoute takes a trunk or a bridge ("b<id>") that goes out of every
+// outbound rule.
+func ForgetRoute(ctx context.Context, tx *store.Tx, route string) error {
+	rules, err := listOutboundRules(ctx, tx, access.Scope{All: true})
+	if err != nil {
+		return err
+	}
+	for _, r := range rules {
+		if i := slices.Index(r.TrunkIDs, route); i >= 0 {
+			r.TrunkIDs = slices.Delete(r.TrunkIDs, i, i+1)
+			ids, _ := json.Marshal(r.TrunkIDs)
+			if _, err := tx.Exec(ctx, `UPDATE outbound_rules SET trunk_ids = ? WHERE id = ?`, string(ids), r.ID); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

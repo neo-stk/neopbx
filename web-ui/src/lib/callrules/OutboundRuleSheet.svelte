@@ -15,9 +15,11 @@
 		type OutboundRule
 	} from '#lib/api/callrules.ts';
 	import type { Department } from '#lib/api/departments.ts';
-	import type { Trunk } from '#lib/api/trunks.ts';
+	import { allDIDs, type DID, type Trunk } from '#lib/api/trunks.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
@@ -28,11 +30,13 @@
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
-	import { extensionsOk, moved } from './callrules.ts';
+	import { extensionsOk, moved, shownNumbers, type Route } from './callrules.ts';
 
 	interface Props {
 		rule: OutboundRule | null;
 		trunks: Trunk[];
+		/** The lines and bridges the rule may name */
+		routes: Route[];
 		departments: Department[];
 		/** May make rules of the whole server */
 		serverWide: boolean;
@@ -42,7 +46,7 @@
 		onsaved: () => void;
 	}
 
-	let { rule, trunks, departments, serverWide, nextPosition, onclose, onsaved }: Props = $props();
+	let { rule, trunks, routes, departments, serverWide, nextPosition, onclose, onsaved }: Props = $props();
 
 	const adding = untrack(() => rule === null);
 
@@ -56,6 +60,8 @@
 		strip_digits: string;
 		prepend: string;
 		trunk_ids: string[];
+		/** extension, main, or the number itself */
+		shows: string;
 	}
 
 	const num = (s: string) => (s.trim() === '' ? 0 : Number(s));
@@ -74,7 +80,8 @@
 			extensions: rule?.extensions ?? '',
 			strip_digits: rule?.strip_digits ? String(rule.strip_digits) : '',
 			prepend: rule?.prepend ?? '',
-			trunk_ids: rule ? [...rule.trunk_ids] : trunks[0] ? [trunks[0].id] : []
+			trunk_ids: rule ? [...rule.trunk_ids] : routes[0] ? [routes[0].id] : [],
+			shows: rule?.shows === 'number' ? rule.caller_id : (rule?.shows ?? 'extension')
 		})),
 		validate: (v) => ({
 			name: v.name.trim() ? undefined : t('callrules.name_required'),
@@ -100,7 +107,9 @@
 				extensions: v.extensions.replace(/\s/g, ''),
 				strip_digits: num(v.strip_digits),
 				prepend: v.prepend.trim(),
-				trunk_ids: v.trunk_ids
+				trunk_ids: v.trunk_ids,
+				shows: v.shows === 'extension' || v.shows === 'main' ? v.shows : 'number',
+				caller_id: v.shows === 'extension' || v.shows === 'main' ? '' : v.shows
 			};
 			if (rule) await updateOutboundRule(rule.id, body);
 			else await createOutboundRule({ ...body, position: nextPosition });
@@ -110,8 +119,8 @@
 		}
 	});
 
-	const trunkName = (id: string) => trunks.find((x) => x.id === id)?.name ?? id;
-	const free = $derived(trunks.filter((x) => !form.values.trunk_ids.includes(x.id)));
+	const trunkName = (id: string) => routes.find((x) => x.id === id)?.name ?? id;
+	const free = $derived(routes.filter((x) => !form.values.trunk_ids.includes(x.id)));
 	let adding_trunk = $state('');
 
 	function addTrunk() {
@@ -120,6 +129,32 @@
 		form.values.trunk_ids = [...form.values.trunk_ids, id];
 		adding_trunk = '';
 	}
+
+	let dids = $state.raw<DID[]>([]);
+	$effect(() => {
+		if (!can('number.view')) return;
+		const ctrl = new AbortController();
+		allDIDs(ctrl.signal).then(
+			(list) => (dids = list),
+			() => (dids = [])
+		);
+		return () => ctrl.abort();
+	});
+	/* A saved number stays in the list when its line is taken out: the save then says what is wrong */
+	const shownOptions = $derived.by(() => {
+		const numbers = shownNumbers(form.values.trunk_ids, form.values.department_id, trunks, dids);
+		const now = form.values.shows;
+		if (now !== 'extension' && now !== 'main' && !numbers.some((n) => n.number === now))
+			numbers.push({ number: now, line: '' });
+		return [
+			{ value: 'extension', label: t('callrules.shows_extension') },
+			{ value: 'main', label: t('callrules.shows_main') },
+			...numbers.map((n) => ({
+				value: n.number,
+				label: n.line ? `${phoneText(n.number)} ${n.line}` : phoneText(n.number)
+			}))
+		];
+	});
 
 	const departmentOptions = $derived([
 		...(serverWide ? [{ value: '', label: t('callrules.whole_server') }] : []),
@@ -241,6 +276,13 @@
 					<Button size="sm" icon={ICONS.add} onclick={addTrunk}>{t('callrules.trunk_add')}</Button>
 				</div>
 			{/if}
+			<Field label={t('callrules.shows')} width="host">
+				{#snippet children(f)}<Select
+						{...f}
+						options={shownOptions}
+						bind:value={form.values.shows}
+					/>{/snippet}
+			</Field>
 		</FormSection>
 	</form>
 	{#snippet footer()}
