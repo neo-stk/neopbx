@@ -11,6 +11,7 @@
 	import { tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { listBridges, type Bridge } from '#lib/api/bridges.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { listTrunks, type Trunk } from '#lib/api/trunks.ts';
 	import BlockedTab from '#lib/callrules/BlockedTab.svelte';
@@ -26,15 +27,21 @@
 	const allowed = can('route.view');
 
 	let trunks = $state.raw<Trunk[]>([]);
+	let bridges = $state.raw<Bridge[]>([]);
 	let departments = $state.raw<Department[]>([]);
 	$effect(() => {
 		if (!allowed) return;
 		const ctrl = new AbortController();
-		if (can('trunk.view'))
+		if (can('trunk.view')) {
 			listTrunks(ctrl.signal).then(
 				(list) => (trunks = list),
 				() => (trunks = [])
 			);
+			listBridges(ctrl.signal).then(
+				(list) => (bridges = list),
+				() => (bridges = [])
+			);
+		}
 		if (can('department.view'))
 			allDepartments(ctrl.signal).then(
 				(list) => (departments = list),
@@ -62,7 +69,7 @@
 		</div>
 		<EntryTabs area="admin" entry="lines" />
 		<ReadOnlyHint writes={['route.edit']} />
-		<OutboundTab {trunks} {departments} />
+		<OutboundTab {trunks} {bridges} {departments} />
 		<div id="rules-inbound" class="part">
 			<InboundTab />
 		</div>

@@ -6,9 +6,11 @@
  * (GET /api/emergency, gap). Unit tested in tests/unit/callrules.
  */
 
+import type { Bridge } from '#lib/api/bridges.ts';
 import type { OutboundRule } from '#lib/api/callrules.ts';
 import type { DID, DestinationOption, Trunk } from '#lib/api/trunks.ts';
 import { formatNumber } from '#lib/i18n/format.ts';
+import { t } from '#lib/i18n/i18n.svelte.ts';
 import { ltr } from '#lib/i18n/phone.ts';
 import type { Tone } from '#lib/util/display.ts';
 
@@ -62,6 +64,7 @@ export const SKIPPED: Readonly<Record<string, string>> = {
 	outbound_off: 'callrules.skipped_outbound_off',
 	not_assigned: 'callrules.skipped_not_assigned',
 	cannot_hide: 'callrules.skipped_cannot_hide',
+	help_line: 'callrules.skipped_help_line',
 	unknown_trunk: 'callrules.skipped_unknown'
 };
 
@@ -124,6 +127,28 @@ export function ruleChanges(r: OutboundRule): { key: string; values: Record<stri
 	if (r.shows === 'number')
 		out.push({ key: 'callrules.change_shows_number', values: { number: ltr(r.caller_id) } });
 	return out;
+}
+
+/** A way out an outbound rule may name: a line, or a bridge as b and its id */
+export interface Route {
+	id: string;
+	name: string;
+	enabled: boolean;
+}
+
+/** The lines and bridges an outbound rule may name, the lines first */
+export function ruleRoutes(
+	trunks: readonly Pick<Trunk, 'id' | 'name' | 'enabled'>[],
+	bridges: readonly Pick<Bridge, 'id' | 'name' | 'enabled'>[]
+): Route[] {
+	return [
+		...trunks.map(({ id, name, enabled }) => ({ id, name, enabled })),
+		...bridges.map((b) => ({
+			id: `b${b.id}`,
+			name: t('callrules.bridge_name', { name: b.name }),
+			enabled: b.enabled
+		}))
+	];
 }
 
 /**

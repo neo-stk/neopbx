@@ -388,11 +388,20 @@ func checkOutbound(ctx context.Context, q store.Querier, r OutboundRule) error {
 		return err
 	}
 	for _, id := range r.TrunkIDs {
-		n, ok := parseID(id)
-		if !ok || seen[id] {
+		if seen[id] {
 			return ErrRuleInvalid
 		}
 		seen[id] = true
+		if bridge, is := strings.CutPrefix(id, "b"); is {
+			if err := checkBridgeRoute(ctx, q, bridge, r.DepartmentID, multi); err != nil {
+				return err
+			}
+			continue
+		}
+		n, ok := parseID(id)
+		if !ok {
+			return ErrRuleInvalid
+		}
 		t, err := GetTrunk(ctx, q, n)
 		if err != nil {
 			return err
@@ -408,6 +417,28 @@ func checkOutbound(ctx context.Context, q store.Querier, r OutboundRule) error {
 	}
 	if r.DepartmentID != nil {
 		return checkDepartment(ctx, q, *r.DepartmentID)
+	}
+	return nil
+}
+
+// checkBridgeRoute checks a bridge an outbound rule names as "b<id>"
+// (#443): it exists, and a department's rule names only one its people may
+// call across.
+func checkBridgeRoute(ctx context.Context, q store.Querier, id string, dept *int64, multi bool) error {
+	n, ok := parseID(id)
+	if !ok {
+		return ErrRuleInvalid
+	}
+	var own *int64
+	err := q.QueryRow(ctx, `SELECT department_id FROM bridges WHERE id = ?`, n).Scan(&own)
+	if isNoRows(err) {
+		return ErrTrunkNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if dept != nil && (own == nil && multi || own != nil && *own != *dept) {
+		return ErrTrunkNotAssigned
 	}
 	return nil
 }

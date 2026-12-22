@@ -60,7 +60,8 @@
 			codecs: [...(initial?.codecs ?? DEFAULT_BRIDGE_CODECS)],
 			enabled: initial?.enabled ?? true,
 			inbound: initial?.inbound ?? true,
-			outbound: initial?.outbound ?? true
+			outbound: initial?.outbound ?? true,
+			outside_calls: initial?.outside_calls ?? false
 		},
 		validate: (v) => ({
 			name: v.name.trim() ? undefined : t('bridges.name_required'),
@@ -84,7 +85,8 @@
 				codecs: v.codecs,
 				enabled: v.enabled,
 				inbound: v.inbound,
-				outbound: v.outbound
+				outbound: v.outbound,
+				outside_calls: v.outside_calls
 			};
 			const mode = initial?.mode ?? v.mode;
 			if (mode !== 'register') fields.transport = v.transport;
@@ -242,6 +244,11 @@
 				/>
 				<Checkbox label={t('bridges.inbound')} bind:checked={form.values.inbound} />
 				<Checkbox label={t('bridges.outbound')} bind:checked={form.values.outbound} />
+				<Checkbox
+					label={t('bridges.outside_calls')}
+					hint={t('bridges.outside_calls_hint')}
+					bind:checked={form.values.outside_calls}
+				/>
 			</FormSection>
 		{/if}
 	</form>

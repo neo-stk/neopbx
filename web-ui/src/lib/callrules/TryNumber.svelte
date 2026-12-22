@@ -202,11 +202,13 @@
 							{:else if tr.trunk_id}
 								<span>{t('callrules.try_dials', { number: ltr(tr.number) })}</span>
 								<span
-									>{tr.carries_caller_id
-										? t('callrules.try_caller_id', {
-												number: ltr(tr.caller_id) || t('callrules.try_no_caller_id')
-											})
-										: t('callrules.try_caller_id_own_line')}</span
+									>{tr.bridge && result.rule_id
+										? t('callrules.try_bridge_shows')
+										: tr.carries_caller_id
+											? t('callrules.try_caller_id', {
+													number: ltr(tr.caller_id) || t('callrules.try_no_caller_id')
+												})
+											: t('callrules.try_caller_id_own_line')}</span
 								>
 							{/if}
 							{#if tr.last_resort}<span class="muted">{t('callrules.try_last_resort')}</span>{/if}

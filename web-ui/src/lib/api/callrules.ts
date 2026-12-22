@@ -136,7 +136,9 @@ export const DryRunTrunk = v.object({
 	/** An emergency call's line with outgoing calls off, tried after every line with them on */
 	outgoing_off: v.optional(v.boolean()),
 	/** after: the line's second server right after it; first: first while the line runs on it */
-	second_server: v.optional(v.picklist(['after', 'first']))
+	second_server: v.optional(v.picklist(['after', 'first'])),
+	/** A bridge: the other phone system places the call and shows a number of its own */
+	bridge: v.optional(v.boolean())
 });
 export type DryRunTrunk = v.InferOutput<typeof DryRunTrunk>;
 

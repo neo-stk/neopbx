@@ -34,6 +34,9 @@ type BridgeLink struct {
 	// the servers it passed (BridgePathHeader), so a call that comes back
 	// is refused.
 	LocalID string
+	// Outside lets the other side place calls to outside numbers over this
+	// server's lines (#443): off unless an administrator turned it on.
+	Outside bool
 	// MaxHops is how many servers a call may have passed before it is
 	// refused; 0 means DefaultBridgeHops.
 	MaxHops int
@@ -57,6 +60,11 @@ const BridgePathHeader = "X-NeoPBX-Path"
 
 // DefaultBridgeHops is how many servers a call may pass by default.
 const DefaultBridgeHops = 4
+
+// BridgeCallerPrefix starts the key the outside calls from the other side
+// of a bridge count under for the limits against toll fraud,
+// "bridge:<trunk id>": the bridge counts as one caller of its department.
+const BridgeCallerPrefix = "bridge:"
 
 // causeRoutingError is Q.850 cause 25 (exchange routing error), which
 // Asterisk sends as 483 Too Many Hops: the answer to a call that went in
@@ -196,6 +204,19 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		c.End(OutcomeNoRoute, EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}
+	// The other side asks for an outside number in E.164. Every refusal of
+	// this server then says "no route", which the other server answers with
+	// its next line (Leg.Failover).
+	outside := strings.HasPrefix(called, "+")
+	if outside && routing.staysOffBridges(called) {
+		// It must leave from where the caller is, over a line there: never
+		// from here, also not when outside calls are on
+		c.helpLineFor(Decision{HelpLine: true})
+		c.rec.To = Party{}
+		c.Logger().Error("call over a bridge refused: an emergency number or a help line never comes in over a bridge", "trunk", t.ID)
+		c.End(OutcomeBridgeRefused, EndedBySystem, asterisk.CauseNoRoute)
+		return
+	}
 	max := b.MaxHops
 	if max <= 0 {
 		max = DefaultBridgeHops
@@ -203,12 +224,25 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	if slices.Contains(c.bridgePath, b.LocalID) || len(c.bridgePath) >= max {
 		e.log.Warn("call over a bridge refused: it went in a circle or passed too many servers", "call", c.ID, "trunk", t.ID, "path", raw)
 		e.noteTrunkFailure(t.ID, "loop")
-		c.End(OutcomeNoRoute, EndedBySystem, causeRoutingError)
+		cause := causeRoutingError
+		if outside {
+			cause = asterisk.CauseNoRoute
+		}
+		c.End(OutcomeNoRoute, EndedBySystem, cause)
 		return
 	}
 	if t.CallLimit > 0 && e.trunkCalls(t.ID, "") >= t.CallLimit {
 		e.noteTrunkFailure(t.ID, "call_limit")
-		c.End(OutcomeBusy, EndedBySystem, asterisk.CauseBusy)
+		cause := asterisk.CauseBusy
+		if outside {
+			// Busy would say the outside number is
+			cause = asterisk.CauseCongestion
+		}
+		c.End(OutcomeBusy, EndedBySystem, cause)
+		return
+	}
+	if outside && b.Outside {
+		e.placeForBridge(c, t, routing, caller, called)
 		return
 	}
 	ctx, cancel := e.command()
@@ -239,19 +273,99 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	}
 	c.rec.DepartmentID = dept
 	c.caller.countOnTrunk(dept)
-	// An outside caller the other side passed on (+...) is read as a
-	// number, with anything after it dropped; an internal number of the
-	// other server is matched as it came, never read as a national number
-	// ("115" is no short number here) (#1944)
-	blocked := routing.blocked(caller, "inbound", dept)
-	if strings.HasPrefix(caller, "+") {
-		blocked = routing.callerBlocked(caller, caller, numbering.FormatE164, dept)
-	}
-	if blocked {
+	if routing.bridgeCallerBlocked(caller, dept) {
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
 	}
 	c.sendTo(Ref{Kind: dest.Kind, ID: dest.ID})
+}
+
+// bridgeCallerBlocked reports whether a caller of the other side is
+// blocked for a department. An outside caller the other side passed on
+// (+...) is read as a number, with anything after it dropped; an internal
+// number of the other server is matched as it came, never read as a
+// national number ("115" is no short number here) (#1944).
+func (r *Routing) bridgeCallerBlocked(caller, dept string) bool {
+	if strings.HasPrefix(caller, "+") {
+		return r.callerBlocked(caller, caller, numbering.FormatE164, dept)
+	}
+	return r.blocked(caller, "inbound", dept)
+}
+
+// staysOffBridges reports whether an outside number never crosses a
+// bridge, in either direction: an emergency number or a help line of the
+// server's country or of a site's own. The other side would send it to the
+// service of its own place.
+func (r *Routing) staysOffBridges(e164 string) bool {
+	if r == nil || r.Plan == nil {
+		return false
+	}
+	for _, p := range r.plansInUse() {
+		if _, ok := p.Emergency(e164); ok {
+			return true
+		}
+		if _, ok := p.HelpLine(e164); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// placeForBridge places an outside call the other side of the bridge t asks
+// for, over this server's lines (#443), as a call of the bridge's
+// department: the outbound rules, block lists, refused ranges, allowed
+// countries and the limits against toll fraud apply here, whatever the
+// other server allowed, and the call shows a number of this server's line.
+// The bridge counts as one caller for the limits.
+func (e *Engine) placeForBridge(c *Call, t Trunk, routing *Routing, caller, called string) {
+	u := Extension{ID: BridgeCallerPrefix + t.ID}
+	for dept := range t.Departments {
+		u.DepartmentID = dept
+	}
+	c.rec.DepartmentID = u.DepartmentID
+	c.caller.countOnTrunk(u.DepartmentID)
+	if routing.bridgeCallerBlocked(caller, u.DepartmentID) {
+		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseNoRoute)
+		return
+	}
+	ctx, cancel := e.command()
+	d, err := Decide(ctx, e.cfg.Directory, routing, u, Device{}, called, c.rec.Anonymous)
+	cancel()
+	if err != nil {
+		e.log.Error("directory failed", "call", c.ID, "number", e.loggable(called), "err", err)
+		c.End(OutcomeNoRoute, EndedBySystem, asterisk.CauseNoRoute)
+		return
+	}
+	outcome := OutcomeNoRoute
+	switch d.Kind {
+	case DecideOutbound:
+		if d.HelpLine {
+			c.helpLineFor(d)
+			c.rec.To = Party{}
+			c.End(OutcomeBridgeRefused, EndedBySystem, asterisk.CauseNoRoute)
+			return
+		}
+		c.rec.OutboundRuleID, c.rec.To = d.RuleID, Party{Number: d.Number}
+		if reason := c.AdmitOutside(u, d.Number); reason != "" {
+			c.Logger().Warn("outside call over a bridge refused by a call limit", "trunk", t.ID, "reason", reason)
+			c.End(OutcomeLimited, EndedBySystem, asterisk.CauseNoRoute)
+			return
+		}
+		c.save()
+		c.Enter(newOutboundDial(d, false))
+		return
+	case DecideBlocked, DecideRefused, DecideCountry:
+		outcome = OutcomeBlocked
+	case DecideBarred:
+		outcome = OutcomeBarred
+	case DecideCannotHide:
+		outcome = OutcomeCannotHide
+	case DecideEmergency, DecideInternal:
+		outcome = OutcomeBridgeRefused
+	}
+	c.rec.OutboundRuleID = d.RuleID
+	c.Logger().Warn("outside call over a bridge refused", "trunk", t.ID, "number", e.loggable(called), "why", string(d.Kind))
+	c.End(outcome, EndedBySystem, asterisk.CauseNoRoute)
 }
 
 // reaches reports whether a call over the bridge t may reach the number

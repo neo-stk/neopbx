@@ -30,11 +30,13 @@
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
-	import { extensionsOk, moved, shownNumbers } from './callrules.ts';
+	import { extensionsOk, moved, shownNumbers, type Route } from './callrules.ts';
 
 	interface Props {
 		rule: OutboundRule | null;
 		trunks: Trunk[];
+		/** The lines and bridges the rule may name */
+		routes: Route[];
 		departments: Department[];
 		/** May make rules of the whole server */
 		serverWide: boolean;
@@ -44,7 +46,7 @@
 		onsaved: () => void;
 	}
 
-	let { rule, trunks, departments, serverWide, nextPosition, onclose, onsaved }: Props = $props();
+	let { rule, trunks, routes, departments, serverWide, nextPosition, onclose, onsaved }: Props = $props();
 
 	const adding = untrack(() => rule === null);
 
@@ -78,7 +80,7 @@
 			extensions: rule?.extensions ?? '',
 			strip_digits: rule?.strip_digits ? String(rule.strip_digits) : '',
 			prepend: rule?.prepend ?? '',
-			trunk_ids: rule ? [...rule.trunk_ids] : trunks[0] ? [trunks[0].id] : [],
+			trunk_ids: rule ? [...rule.trunk_ids] : routes[0] ? [routes[0].id] : [],
 			shows: rule?.shows === 'number' ? rule.caller_id : (rule?.shows ?? 'extension')
 		})),
 		validate: (v) => ({
@@ -117,8 +119,8 @@
 		}
 	});
 
-	const trunkName = (id: string) => trunks.find((x) => x.id === id)?.name ?? id;
-	const free = $derived(trunks.filter((x) => !form.values.trunk_ids.includes(x.id)));
+	const trunkName = (id: string) => routes.find((x) => x.id === id)?.name ?? id;
+	const free = $derived(routes.filter((x) => !form.values.trunk_ids.includes(x.id)));
 	let adding_trunk = $state('');
 
 	function addTrunk() {
@@ -275,7 +277,11 @@
 				</div>
 			{/if}
 			<Field label={t('callrules.shows')} width="host">
-				{#snippet children(f)}<Select {...f} options={shownOptions} bind:value={form.values.shows} />{/snippet}
+				{#snippet children(f)}<Select
+						{...f}
+						options={shownOptions}
+						bind:value={form.values.shows}
+					/>{/snippet}
 			</Field>
 		</FormSection>
 	</form>

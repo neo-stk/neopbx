@@ -47,6 +47,9 @@ const (
 	// SkipCannotHide: the call is hidden and the line's provider has no
 	// way to hide a number (HideNone).
 	SkipCannotHide = "cannot_hide"
+	// SkipHelpLine: the number is a help line or an emergency number, and
+	// the route is a bridge, which takes neither (#1827, #443).
+	SkipHelpLine = "help_line"
 )
 
 // TrunkChoice is one trunk a call would try, in order.
@@ -317,6 +320,16 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 				c.Skipped = SkipOutboundOff
 			case !r.usable(t, u.DepartmentID):
 				c.Skipped = SkipNotAssigned
+			case t.Bridge != nil && (try.HelpLine || r.staysOffBridges(number)):
+				c.Skipped = SkipHelpLine
+			case t.Bridge != nil:
+				// The other side places the call over its own lines, with
+				// one of its numbers: it gets the number in E.164, which
+				// reads the same in every country, and the extension's
+				// number, as on any call across (#443)
+				usable++
+				c.For, c.E164, c.Number = u, number, number
+				c.CallerID, c.CallerIDE164 = u.Number, u.Number
 			case try.Anonymous && t.HideMode == HideNone:
 				c.Skipped = SkipCannotHide
 			default:

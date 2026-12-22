@@ -6972,7 +6972,7 @@
           "name": "trunks",
           "in": "body",
           "type": "list",
-          "help": "the trunks' ids, tried in order",
+          "help": "the trunks' ids, tried in order; a bridge as b and its id",
           "field": "trunk_ids",
           "required": true
         },
@@ -7154,7 +7154,7 @@
           "name": "trunks",
           "in": "body",
           "type": "list",
-          "help": "the trunks' ids, tried in order",
+          "help": "the trunks' ids, tried in order; a bridge as b and its id",
           "field": "trunk_ids"
         },
         {
@@ -17008,6 +17008,13 @@
           "help": "false sends no calls to the other side"
         },
         {
+          "name": "outside-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "true lets the other side place outside calls over this server's lines",
+          "field": "outside_calls"
+        },
+        {
           "name": "host",
           "in": "body",
           "type": "string",
@@ -17131,6 +17138,13 @@
           "in": "body",
           "type": "bool",
           "help": "false sends no calls to the other side"
+        },
+        {
+          "name": "outside-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "true lets the other side place outside calls over this server's lines",
+          "field": "outside_calls"
         }
       ],
       "examples": [
@@ -17229,6 +17243,13 @@
           "in": "body",
           "type": "bool",
           "help": "false sends no calls to the other side"
+        },
+        {
+          "name": "outside-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "true lets the other side place outside calls over this server's lines",
+          "field": "outside_calls"
         },
         {
           "name": "host",
