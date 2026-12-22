@@ -585,7 +585,7 @@
 					{#if r.kind === 'step' && editor.selected === r.node.id}
 						<StepEditor
 							node={r.node}
-							reason={stepReason(restricted, r.node)}
+							reason={stepReason(restricted, editor.doc, r.node)}
 							{editor}
 							{catalogue}
 							{findings}

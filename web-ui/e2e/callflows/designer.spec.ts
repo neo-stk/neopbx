@@ -466,7 +466,9 @@ test.describe('call flows as the owner', () => {
 		const to = page.getByRole('textbox', { name: 'To', exact: true });
 		await to.fill('{{caller.number}}@fernhill.example');
 		await saveDraft(page);
-		const refused = page.getByText('A mail with a recording goes to one address typed out here, without variables.');
+		const refused = page.getByText(
+			'A mail with a recording goes to one address typed out here, without variables.'
+		);
 		await expect(refused.first()).toBeVisible();
 		await expectNoAxeViolations(page);
 		await to.fill('office@fernhill.example');

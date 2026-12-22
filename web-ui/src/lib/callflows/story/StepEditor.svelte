@@ -23,7 +23,7 @@
 	import type { FlowEditor } from '../editor.svelte.ts';
 	import FieldEditor from '../FieldEditor.svelte';
 	import { componentOf, findingsOfField, pruneEdges, updateNode } from '../model.ts';
-	import { isAttachment, messageVariables } from '../restricted.ts';
+	import { isAttachment, messageVariables, offersAttachment } from '../restricted.ts';
 	import { ensureVariable } from '../story.ts';
 	import { greetingOf, menuOptions, withGreeting } from '../menu.ts';
 	import MenuOptions from './MenuOptions.svelte';
@@ -107,7 +107,7 @@
 		log: ['message'],
 		http_request: ['method', 'url', 'extract'],
 		lookup: ['provider', 'number', 'name_variable'],
-		email: ['to', 'subject', 'body'],
+		email: ['to', 'subject', 'body', 'recording'],
 		make_call: ['extension_id', 'number', 'when'],
 		extension_status: ['extension_id', 'variable'],
 		set_language: ['language'],
@@ -125,7 +125,8 @@
 	const comp = $derived(componentOf(catalogue, node.type));
 	const shown = (f: CatalogueField) =>
 		!(node.type === 'transfer' && f.name === 'destination' && node.config.target !== 'destination') &&
-		!(node.type === 'transfer' && f.name === 'number' && node.config.target !== 'number');
+		!(node.type === 'transfer' && f.name === 'number' && node.config.target !== 'number') &&
+		(!isAttachment(node, f.name) || offersAttachment(editor.doc, node));
 	const needed = $derived(
 		(comp?.fields ?? []).filter((f) => (NEEDED[node.type] ?? []).includes(f.name) && shown(f))
 	);

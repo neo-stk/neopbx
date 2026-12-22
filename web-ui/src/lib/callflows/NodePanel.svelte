@@ -19,7 +19,7 @@
 	import MenuOptions from './story/MenuOptions.svelte';
 	import { componentOf, connect, portsOf, pruneEdges, targetOf, updateNode } from './model.ts';
 	import { portLabel, textOf, TYPE_ABOUT_KEY, typeName } from './labels.ts';
-	import { isAttachment, messageVariables } from './restricted.ts';
+	import { isAttachment, messageVariables, offersAttachment } from './restricted.ts';
 
 	interface Option {
 		value: string;
@@ -172,7 +172,7 @@
 							`cfg:${node.id}:prompts`
 						)}
 				/>
-			{:else if !(node.type === 'transfer' && field.name === 'destination' && node.config.target !== 'destination') && !(node.type === 'transfer' && field.name === 'number' && node.config.target !== 'number')}
+			{:else if (!isAttachment(node, field.name) || offersAttachment(editor.doc, node)) && !(node.type === 'transfer' && field.name === 'destination' && node.config.target !== 'destination') && !(node.type === 'transfer' && field.name === 'number' && node.config.target !== 'number')}
 				<FieldEditor
 					{node}
 					{field}

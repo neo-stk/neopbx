@@ -63,9 +63,13 @@ export function refusal(r: Restricted, node: FlowNode | undefined, publishing = 
 export const typeReason = (r: Restricted, type: string): string =>
 	type === 'send_sms' && r.texts ? t('callflows.sms_permission', { department: r.texts }) : '';
 
+/** Whether a mail step offers the attachment: once the flow records something, or while one is set */
+export const offersAttachment = (doc: FlowDocument, node: FlowNode): boolean =>
+	!!node.config.recording || messageVariables(doc).length > 0;
+
 /** What the open step says: also a mail without a recording, which the person may not attach */
-export const stepReason = (r: Restricted, node: FlowNode): string =>
-	node.type === 'email' && r.recordings
+export const stepReason = (r: Restricted, doc: FlowDocument, node: FlowNode): string =>
+	node.type === 'email' && r.recordings && offersAttachment(doc, node)
 		? t('callflows.recording_permission', { department: r.recordings })
 		: refusal(r, node);
 

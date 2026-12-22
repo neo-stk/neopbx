@@ -814,7 +814,7 @@
 				<aside class="page-side">
 					<NodePanel
 						{editor}
-						reason={selectedNode ? stepReason(restricted, selectedNode) : ''}
+						reason={selectedNode ? stepReason(restricted, editor.doc, selectedNode) : ''}
 						{catalogue}
 						{findings}
 						{extensions}
