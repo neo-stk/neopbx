@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Motor telefónico desativado",
     "att_fax_archive_action": "Abrir as definições de fax",
     "att_fax_archive_title": "Os faxes não estão a ser arquivados",
-    "att_files_detail": "A pasta {folder} na pasta de multimédia não tem os ficheiros que o servidor espera. Verifique se a unidade está montada. Até os ficheiros voltarem, nada nela é eliminado pela idade.",
+    "att_files_detail": "A pasta {folder} na pasta de multimédia não tem os ficheiros que o servidor espera. Verifique se a unidade está montada. Até os ficheiros voltarem, nada nela é eliminado pela idade. Se os ficheiros se perderam de vez, crie nessa pasta um ficheiro vazio com o nome {file}.",
     "att_files_fax_title": "Faltam os documentos dos faxes",
     "att_files_voicemail_title": "Faltam as gravações do correio de voz",
     "att_flow_messages_action": "Abrir fluxos",

@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Bộ xử lý thoại đang tắt",
     "att_fax_archive_action": "Mở cài đặt fax",
     "att_fax_archive_title": "Fax không được lưu trữ",
-    "att_files_detail": "Thư mục {folder} trong thư mục phương tiện không có các tệp mà máy chủ cần. Hãy kiểm tra xem ổ đĩa của nó đã được gắn chưa. Cho đến khi các tệp trở lại, không có gì ở đó bị xóa vì quá cũ.",
+    "att_files_detail": "Thư mục {folder} trong thư mục phương tiện không có các tệp mà máy chủ cần. Hãy kiểm tra xem ổ đĩa của nó đã được gắn chưa. Cho đến khi các tệp trở lại, không có gì ở đó bị xóa vì quá cũ. Nếu các tệp đã mất hẳn, hãy tạo một tệp trống tên {file} trong thư mục đó.",
     "att_files_fax_title": "Thiếu tài liệu của các bản fax",
     "att_files_voicemail_title": "Thiếu bản ghi âm của thư thoại",
     "att_flow_messages_action": "Mở luồng",

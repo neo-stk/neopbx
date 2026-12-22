@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Motore telefonico spento",
     "att_fax_archive_action": "Apri le impostazioni del fax",
     "att_fax_archive_title": "I fax non vengono archiviati",
-    "att_files_detail": "La cartella {folder} nella cartella dei file multimediali non contiene i file che il server si aspetta. Controlla che la sua unità sia montata. Finché i file non tornano, lì non viene eliminato nulla per la sua età.",
+    "att_files_detail": "La cartella {folder} nella cartella dei file multimediali non contiene i file che il server si aspetta. Controlla che la sua unità sia montata. Finché i file non tornano, lì non viene eliminato nulla per la sua età. Se i file sono persi per sempre, crea in quella cartella un file vuoto con il nome {file}.",
     "att_files_fax_title": "Mancano i documenti dei fax",
     "att_files_voicemail_title": "Mancano le registrazioni della segreteria",
     "att_flow_messages_action": "Apri i flussi",

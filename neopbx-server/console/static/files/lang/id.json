@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Mesin telepon dimatikan",
     "att_fax_archive_action": "Buka pengaturan faks",
     "att_fax_archive_title": "Faks tidak diarsipkan",
-    "att_files_detail": "Folder {folder} di folder media tidak berisi file yang diharapkan server. Periksa apakah drive-nya terpasang. Sampai file kembali, tidak ada yang dihapus di sana karena usianya.",
+    "att_files_detail": "Folder {folder} di folder media tidak berisi file yang diharapkan server. Periksa apakah drive-nya terpasang. Sampai file kembali, tidak ada yang dihapus di sana karena usianya. Jika file hilang untuk selamanya, buat file kosong bernama {file} di folder itu.",
     "att_files_fax_title": "Dokumen faks tidak ada",
     "att_files_voicemail_title": "Rekaman pesan suara tidak ada",
     "att_flow_messages_action": "Buka alur",

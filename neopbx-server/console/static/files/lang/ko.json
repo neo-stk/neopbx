@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "전화 엔진이 꺼져 있습니다",
     "att_fax_archive_action": "팩스 설정 열기",
     "att_fax_archive_title": "팩스가 보관되지 않고 있습니다",
-    "att_files_detail": "미디어 폴더의 {folder} 폴더에 서버가 찾는 파일이 없습니다. 드라이브가 마운트되어 있는지 확인하세요. 파일이 돌아올 때까지 오래된 항목도 삭제하지 않습니다.",
+    "att_files_detail": "미디어 폴더의 {folder} 폴더에 서버가 찾는 파일이 없습니다. 드라이브가 마운트되어 있는지 확인하세요. 파일이 돌아올 때까지 오래된 항목도 삭제하지 않습니다. 파일을 완전히 잃어버렸다면 그 폴더에 {file}(이)라는 이름의 빈 파일을 만드세요.",
     "att_files_fax_title": "팩스 문서가 없습니다",
     "att_files_voicemail_title": "음성 사서함 녹음이 없습니다",
     "att_flow_messages_action": "플로 열기",

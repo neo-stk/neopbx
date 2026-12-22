@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Silnik połączeń jest wyłączony",
     "att_fax_archive_action": "Otwórz ustawienia faksu",
     "att_fax_archive_title": "Faksy nie są archiwizowane",
-    "att_files_detail": "Folder {folder} w folderze multimediów nie zawiera plików, których oczekuje serwer. Sprawdź, czy jego dysk jest zamontowany. Dopóki pliki nie wrócą, nic nie jest tam usuwane ze względu na wiek.",
+    "att_files_detail": "Folder {folder} w folderze multimediów nie zawiera plików, których oczekuje serwer. Sprawdź, czy jego dysk jest zamontowany. Dopóki pliki nie wrócą, nic nie jest tam usuwane ze względu na wiek. Jeśli pliki przepadły na dobre, utwórz w tym folderze pusty plik o nazwie {file}.",
     "att_files_fax_title": "Brakuje dokumentów faksów",
     "att_files_voicemail_title": "Brakuje nagrań poczty głosowej",
     "att_flow_messages_action": "Otwórz przepływy",

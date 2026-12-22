@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Telefonmotoren er slått av",
     "att_fax_archive_action": "Åpne faksinnstillingene",
     "att_fax_archive_title": "Fakser arkiveres ikke",
-    "att_files_detail": "Mappen {folder} i mediemappen inneholder ikke filene serveren forventer. Kontroller at stasjonen er montert. Til filene er tilbake, slettes ingenting der på grunn av alder.",
+    "att_files_detail": "Mappen {folder} i mediemappen inneholder ikke filene serveren forventer. Kontroller at stasjonen er montert. Til filene er tilbake, slettes ingenting der på grunn av alder. Er filene tapt for godt, oppretter du en tom fil med navnet {file} i mappen.",
     "att_files_fax_title": "Dokumentene til faksene mangler",
     "att_files_voicemail_title": "Opptakene i talepostkassen mangler",
     "att_flow_messages_action": "Åpne flyter",

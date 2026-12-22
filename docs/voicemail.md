@@ -261,12 +261,14 @@ stays on the server.
   copies stay on the target, and a message waits past its time until it has its copy.
   One whose recording is missing on the server never gets one: it goes at its time.
 - Nothing goes for its age while the drive with the files is away. The server writes the file
-  `.neopbx-files` into the folder `voicemail` once and looks for it before the retention runs. In a folder
-  without it, most of the 100 oldest recordings the database names have to be there, and all of them once
-  the server has written the file before: then it is written, which is also how an install from before
-  gets it. Else the drive counts as away, also when
-  something new has made the folder again on the empty mount point, and Admin home says so. When the
-  files are lost for good, delete their entries by hand or put the file there yourself.
+  `.neopbx-files` into the folder `voicemail/messages` once and looks for it before the retention runs. In a
+  folder without it, the oldest of the recordings the database names and most of the 100 oldest have to be
+  there, and all 100 once the server has written the file before: then it is written, which is also how
+  an install from before gets it. Else the drive counts as away, also when something new has made the
+  folder again on the empty mount point, and Admin home says so. When the files are lost for good, or a
+  backup without them was restored, create an empty file `.neopbx-files` in that folder: then what is
+  past its age goes again. Before you mount a drive over a folder that has the file, empty the folder,
+  or the server cannot tell when the drive is away.
 - The archive's target cannot be deleted (409 `backup_target_used_by_voicemail_archive`).
 
 A run writes `voicemail.messages_archived` with the count for each box.

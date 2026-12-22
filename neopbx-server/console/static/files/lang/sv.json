@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Telefonmotorn är avstängd",
     "att_fax_archive_action": "Öppna faxinställningarna",
     "att_fax_archive_title": "Fax arkiveras inte",
-    "att_files_detail": "Mappen {folder} i mediemappen innehåller inte de filer som servern väntar sig. Kontrollera att enheten är monterad. Tills filerna är tillbaka raderas inget där på grund av ålder.",
+    "att_files_detail": "Mappen {folder} i mediemappen innehåller inte de filer som servern väntar sig. Kontrollera att enheten är monterad. Tills filerna är tillbaka raderas inget där på grund av ålder. Om filerna är borta för gott skapar du en tom fil med namnet {file} i mappen.",
     "att_files_fax_title": "Faxens dokument saknas",
     "att_files_voicemail_title": "Röstbrevlådans inspelningar saknas",
     "att_flow_messages_action": "Öppna flöden",

@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Moteur téléphonique désactivé",
     "att_fax_archive_action": "Ouvrir les réglages du fax",
     "att_fax_archive_title": "Les fax ne sont pas archivés",
-    "att_files_detail": "Le dossier {folder} du dossier des médias ne contient pas les fichiers que le serveur attend. Vérifiez que son disque est monté. Tant que les fichiers ne sont pas revenus, rien n'y est supprimé en raison de son âge.",
+    "att_files_detail": "Le dossier {folder} du dossier des médias ne contient pas les fichiers que le serveur attend. Vérifiez que son disque est monté. Tant que les fichiers ne sont pas revenus, rien n'y est supprimé en raison de son âge. Si les fichiers sont perdus définitivement, créez dans ce dossier un fichier vide nommé {file}.",
     "att_files_fax_title": "Les documents des fax manquent",
     "att_files_voicemail_title": "Les enregistrements de la messagerie vocale manquent",
     "att_flow_messages_action": "Ouvrir les flux",

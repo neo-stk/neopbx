@@ -65,7 +65,7 @@ func TestTheHomePageSaysWhenTheVoicemailFilesAreAway(t *testing.T) {
 			t.Fatal(err)
 		}
 		item := away()
-		if item == nil || item["severity"] != "critical" || item["details"].(map[string]any)["folder"] != "voicemail" {
+		if item == nil || item["severity"] != "critical" || item["details"].(map[string]any)["folder"] != "voicemail/messages" {
 			t.Errorf("without the file: %v", item)
 		}
 	})

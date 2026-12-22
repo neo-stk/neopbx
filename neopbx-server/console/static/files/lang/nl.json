@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Telefooncentrale is uitgeschakeld",
     "att_fax_archive_action": "Faxinstellingen openen",
     "att_fax_archive_title": "Faxen worden niet gearchiveerd",
-    "att_files_detail": "De map {folder} in de mediamap bevat niet de bestanden die de server verwacht. Controleer of de schijf gekoppeld is. Tot de bestanden terug zijn, wordt daar niets vanwege de leeftijd verwijderd.",
+    "att_files_detail": "De map {folder} in de mediamap bevat niet de bestanden die de server verwacht. Controleer of de schijf gekoppeld is. Tot de bestanden terug zijn, wordt daar niets vanwege de leeftijd verwijderd. Zijn de bestanden voorgoed verloren, maak dan in die map een leeg bestand met de naam {file}.",
     "att_files_fax_title": "De documenten van faxen ontbreken",
     "att_files_voicemail_title": "De opnamen van voicemail ontbreken",
     "att_flow_messages_action": "Belstromen openen",

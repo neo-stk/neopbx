@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Phone engine is switched off",
     "att_fax_archive_action": "Open fax settings",
     "att_fax_archive_title": "Faxes are not being archived",
-    "att_files_detail": "The folder {folder} in the media folder does not hold the files the server expects. Check whether its drive is mounted. Until the files are back, nothing in it is deleted for its age.",
+    "att_files_detail": "The folder {folder} in the media folder does not hold the files the server expects. Check whether its drive is mounted. Until the files are back, nothing in it is deleted for its age. If the files are lost for good, create an empty file named {file} in that folder.",
     "att_files_fax_title": "The documents of faxes are missing",
     "att_files_voicemail_title": "The recordings of voicemail are missing",
     "att_flow_messages_action": "Open call flows",

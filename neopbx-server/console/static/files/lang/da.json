@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Telefonmotoren er slået fra",
     "att_fax_archive_action": "Åbn faxindstillingerne",
     "att_fax_archive_title": "Faxer arkiveres ikke",
-    "att_files_detail": "Mappen {folder} i mediemappen indeholder ikke de filer, serveren forventer. Kontrollér, om drevet er monteret. Indtil filerne er tilbage, slettes intet i den på grund af alder.",
+    "att_files_detail": "Mappen {folder} i mediemappen indeholder ikke de filer, serveren forventer. Kontrollér, om drevet er monteret. Indtil filerne er tilbage, slettes intet i den på grund af alder. Er filerne gået tabt for altid, så opret en tom fil med navnet {file} i mappen.",
     "att_files_fax_title": "Faxernes dokumenter mangler",
     "att_files_voicemail_title": "Telefonsvarerens optagelser mangler",
     "att_flow_messages_action": "Åbn flows",

@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Motorul telefonic este oprit",
     "att_fax_archive_action": "Deschide setările de fax",
     "att_fax_archive_title": "Faxurile nu se arhivează",
-    "att_files_detail": "Dosarul {folder} din dosarul media nu conține fișierele pe care le așteaptă serverul. Verifică dacă unitatea lui este montată. Până revin fișierele, nimic de acolo nu este șters din cauza vechimii.",
+    "att_files_detail": "Dosarul {folder} din dosarul media nu conține fișierele pe care le așteaptă serverul. Verifică dacă unitatea lui este montată. Până revin fișierele, nimic de acolo nu este șters din cauza vechimii. Dacă fișierele sunt pierdute definitiv, creează în acel dosar un fișier gol cu numele {file}.",
     "att_files_fax_title": "Lipsesc documentele faxurilor",
     "att_files_voicemail_title": "Lipsesc înregistrările mesageriei vocale",
     "att_flow_messages_action": "Deschide fluxurile",

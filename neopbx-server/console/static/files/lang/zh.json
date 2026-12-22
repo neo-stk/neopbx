@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "电话引擎已关闭",
     "att_fax_archive_action": "打开传真设置",
     "att_fax_archive_title": "传真未能存档",
-    "att_files_detail": "媒体文件夹中的 {folder} 文件夹里没有服务器需要的文件。请检查其驱动器是否已挂载。在文件恢复之前，不会因过期而删除其中的任何内容。",
+    "att_files_detail": "媒体文件夹中的 {folder} 文件夹里没有服务器需要的文件。请检查其驱动器是否已挂载。在文件恢复之前，不会因过期而删除其中的任何内容。如果文件已永久丢失，请在该文件夹中创建一个名为 {file} 的空文件。",
     "att_files_fax_title": "传真文档缺失",
     "att_files_voicemail_title": "语音信箱录音缺失",
     "att_flow_messages_action": "打开流程",

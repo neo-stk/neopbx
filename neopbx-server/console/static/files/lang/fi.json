@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Puhelinmoottori on pois päältä",
     "att_fax_archive_action": "Avaa faksiasetukset",
     "att_fax_archive_title": "Fakseja ei arkistoida",
-    "att_files_detail": "Mediakansion kansiossa {folder} ei ole tiedostoja, joita palvelin odottaa. Tarkista, onko sen levy liitetty. Ennen kuin tiedostot ovat palanneet, sieltä ei poisteta mitään iän vuoksi.",
+    "att_files_detail": "Mediakansion kansiossa {folder} ei ole tiedostoja, joita palvelin odottaa. Tarkista, onko sen levy liitetty. Ennen kuin tiedostot ovat palanneet, sieltä ei poisteta mitään iän vuoksi. Jos tiedostot on menetetty lopullisesti, luo kansioon tyhjä tiedosto nimeltä {file}.",
     "att_files_fax_title": "Faksien asiakirjat puuttuvat",
     "att_files_voicemail_title": "Vastaajan tallenteet puuttuvat",
     "att_flow_messages_action": "Avaa kulut",

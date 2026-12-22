@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "Telefonní ústředna je vypnutá",
     "att_fax_archive_action": "Otevřít nastavení faxu",
     "att_fax_archive_title": "Faxy se nearchivují",
-    "att_files_detail": "Složka {folder} ve složce médií neobsahuje soubory, které server očekává. Zkontrolujte, zda je její disk připojený. Dokud se soubory nevrátí, nic se v ní kvůli stáří nemaže.",
+    "att_files_detail": "Složka {folder} ve složce médií neobsahuje soubory, které server očekává. Zkontrolujte, zda je její disk připojený. Dokud se soubory nevrátí, nic se v ní kvůli stáří nemaže. Pokud jsou soubory ztracené nadobro, vytvořte v této složce prázdný soubor s názvem {file}.",
     "att_files_fax_title": "Chybí dokumenty faxů",
     "att_files_voicemail_title": "Chybí nahrávky hlasové schránky",
     "att_flow_messages_action": "Otevřít toky",

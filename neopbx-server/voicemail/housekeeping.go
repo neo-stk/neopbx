@@ -60,7 +60,7 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	if err != nil {
 		logging.Logf("voicemail", "WARN: looking for the recordings: %v", err)
 	} else if !here {
-		logging.Logf("voicemail", "WARN: the folder %s does not hold the recordings the server expects, is its drive away? No message is deleted for its age", filepath.Join(s.o.MediaDir, Folder))
+		logging.Logf("voicemail", "WARN: the folder %s does not hold the recordings the server expects, is its drive away? No message is deleted for its age", filepath.Join(s.o.MediaDir, MessagesFolder))
 	}
 	var files []string
 	if here && set.RetentionDays > 0 {
@@ -137,7 +137,7 @@ func (s *Service) FilesAway(ctx context.Context) (bool, error) {
 }
 
 func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
-	return copies.Here(ctx, s.o.DB, filesMarkedKey, filepath.Join(s.o.MediaDir, Folder), mark, s.o.Now(), func() ([]string, error) {
+	return copies.Here(ctx, s.o.DB, filesMarkedKey, filepath.Join(s.o.MediaDir, MessagesFolder), mark, s.o.Now(), func() ([]string, error) {
 		rows, err := s.o.DB.Query(ctx, `SELECT file FROM voicemail_messages WHERE file <> '' ORDER BY id LIMIT ?`, copies.HereSample)
 		if err != nil {
 			return nil, err

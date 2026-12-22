@@ -514,7 +514,7 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 		case 'files_away':
 			return {
 				title: t(d.folder === 'fax' ? 'home.att_files_fax_title' : 'home.att_files_voicemail_title'),
-				detail: t('home.att_files_detail', { folder: d.folder ?? '' }),
+				detail: t('home.att_files_detail', { folder: d.folder ?? '', file: d.file ?? '' }),
 				actionLabel: t('home.att_disk_action')
 			};
 		case 'rtp_too_small':

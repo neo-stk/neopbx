@@ -5337,7 +5337,7 @@
     "att_engine_off_title": "A telefonmotor ki van kapcsolva",
     "att_fax_archive_action": "Faxbeállítások megnyitása",
     "att_fax_archive_title": "A faxok nem archiválódnak",
-    "att_files_detail": "A médiamappa {folder} mappájában nincsenek ott a fájlok, amelyeket a szerver vár. Ellenőrizd, hogy a meghajtója fel van-e csatolva. Amíg a fájlok vissza nem térnek, ott semmi sem törlődik a kora miatt.",
+    "att_files_detail": "A médiamappa {folder} mappájában nincsenek ott a fájlok, amelyeket a szerver vár. Ellenőrizd, hogy a meghajtója fel van-e csatolva. Amíg a fájlok vissza nem térnek, ott semmi sem törlődik a kora miatt. Ha a fájlok végleg elvesztek, hozz létre a mappában egy {file} nevű üres fájlt.",
     "att_files_fax_title": "Hiányoznak a faxok dokumentumai",
     "att_files_voicemail_title": "Hiányoznak a hangposta felvételei",
     "att_flow_messages_action": "Folyamok megnyitása",

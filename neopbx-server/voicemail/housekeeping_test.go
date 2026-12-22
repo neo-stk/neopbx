@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -98,4 +99,32 @@ func TestNoMessageExpiresWhileItsDriveIsAway(t *testing.T) {
 	move(root, root+"-drive")
 	move(root+"-point", root)
 	run(0, true)
+}
+
+// However many new messages come while the drive is away, they do not make the
+// mount point the folder with the recordings: the oldest one is missing.
+func TestNewMessagesDoNotMakeTheMountPointTheirFolder(t *testing.T) {
+	h := newHarness(t)
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	for range 3 {
+		h.putMessage(h.box(bob), "+493023125017", start.Add(-40*24*time.Hour), true)
+	}
+	h.setSettings(func(s *Settings) { s.RetentionDays = 30 })
+	root := filepath.Join(h.svc.o.MediaDir, MessagesFolder)
+	if err := os.Rename(root, root+"-drive"); err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		h.putMessage(h.box(bob), "+493023125018", start.Add(-time.Hour), false)
+	}
+	if res, err := h.svc.Housekeeping(h.ctx, nil); err != nil || res.Expired != 0 {
+		t.Errorf("%d expired while the drive is away, %v", res.Expired, err)
+	}
+	// The way out when the files are lost for good
+	if err := os.WriteFile(filepath.Join(root, copies.Marker), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := h.svc.Housekeeping(h.ctx, nil); err != nil || res.Expired != 3 {
+		t.Errorf("%d expired with the marker put there by hand, %v, want 3", res.Expired, err)
+	}
 }

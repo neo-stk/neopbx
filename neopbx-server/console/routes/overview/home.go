@@ -19,6 +19,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
@@ -1112,12 +1113,12 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		is, err := away(ctx)
 		if is {
 			out = append(out, AttentionItem{Kind: AttentionFilesAway, Severity: SeverityCritical, Count: 1,
-				Href: "/admin/settings/backup#system-storage", Details: map[string]string{"folder": folder}})
+				Href: "/admin/settings/backup#system-storage", Details: map[string]string{"folder": folder, "file": copies.Marker}})
 		}
 		return err
 	}
 	if h.d.Voicemail != nil {
-		if err := check(voicemail.Folder, h.d.Voicemail.FilesAway); err != nil {
+		if err := check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway); err != nil {
 			return nil, err
 		}
 	}
