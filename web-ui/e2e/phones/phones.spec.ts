@@ -517,6 +517,15 @@ test.describe('the handsets of a multi-cell DECT manager', () => {
 			await sheet.getByRole('button', { name: 'Save' }).click();
 			await expect(first).toContainText('0328D3C919');
 			await expectNoAxeViolations(page);
+
+			// A manager that takes handsets in by their IPUI drops one taken off
+			await second.getByRole('button', { name: 'Remove' }).click();
+			const removing = dialog(page, 'Take handset 2 off 272?');
+			await expect(removing).toContainText(
+				'The base drops the handset the next time it fetches its settings.'
+			);
+			await removing.getByRole('button', { name: 'Remove' }).click();
+			await expect(second).toContainText('No extension');
 		} finally {
 			await s.ctx.delete(`/api/phones/${made.data.id}`, auth);
 			await write(s, 'DELETE', `/api/tokens/${token.item.id}`);

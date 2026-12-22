@@ -10,7 +10,8 @@
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, stepUp } from '../people/actions.ts';
 import { e2ePassword } from '../roles.ts';
-import { deleteNumbers, makeExtension, sheet, toast } from './actions.ts';
+import { write } from '../stack.ts';
+import { deleteNumbers, makeExtension, ownerApi, sheet, toast } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 // A browser session proves the password before a door changes
@@ -74,4 +75,35 @@ test('an extension becomes a door station, changes, and becomes an ordinary one 
 	} finally {
 		await deleteNumbers(baseURL!, ['268']);
 	}
+});
+
+test.describe("as the department's admin", () => {
+	test.use({ role: 'group_admin' });
+
+	test('sees the door, and nothing to change it with', async ({ page, baseURL }) => {
+		await deleteNumbers(baseURL!, ['468']);
+		const id = await makeExtension(baseURL!, '468', 'Sales gate', 'Sales');
+		const s = await ownerApi(baseURL!);
+		const token = await write<{ item: { id: string }; token: string }>(s, 'POST', '/api/tokens', {
+			name: 'e2e door',
+			permissions: ['extension.view', 'door.edit']
+		});
+		try {
+			const made = await s.ctx.put(`/api/doors/${id}`, {
+				headers: { Authorization: `Bearer ${token.token}` },
+				data: { code: '4711', open_key: '5' }
+			});
+			expect(made.ok(), 'the door is set up').toBe(true);
+			await page.goto(`/admin/devices/rooms/${id}`);
+			const section = page.getByRole('region', { name: 'Door', exact: true });
+			await expect(section).toContainText('Key to press in the call');
+			await expect(section.getByRole('button')).toHaveCount(0);
+			// The extension itself they may change
+			await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+		} finally {
+			await write(s, 'DELETE', `/api/tokens/${token.item.id}`);
+			await s.ctx.dispose();
+			await deleteNumbers(baseURL!, ['468']);
+		}
+	});
 });
