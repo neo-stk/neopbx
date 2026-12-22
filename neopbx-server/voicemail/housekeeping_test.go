@@ -98,7 +98,21 @@ func TestNoMessageExpiresWhileItsDriveIsAway(t *testing.T) {
 	h.putMessage(h.box(bob), "+493023125017", start.Add(-40*24*time.Hour), true)
 	move(root, root+"-drive")
 	move(root+"-point", root)
+	// A file no row names may be one of another drive's: it stays too
+	stray := filepath.Join(h.svc.o.MediaDir, MessagesFolder, "9", "stray.wav")
+	if err := os.MkdirAll(filepath.Dir(stray), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stray, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(stray, start.Add(-48*time.Hour), start.Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 	run(0, true)
+	if _, err := os.Stat(stray); err != nil {
+		t.Errorf("a file without a row went while the drive is away: %v", err)
+	}
 }
 
 // However many new messages come while the drive is away, they do not make the
