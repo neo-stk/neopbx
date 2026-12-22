@@ -10,6 +10,9 @@ const en = JSON.parse(
 		'utf8'
 	)
 );
+const openapi = JSON.parse(
+	fs.readFileSync(path.resolve(__dirname, '../../../../neopbx-server/openapi/openapi.json'), 'utf8')
+);
 const t = (key: string) => {
 	const text = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], en);
 	if (typeof text !== 'string') throw new Error(`no text ${key}`);
@@ -80,10 +83,8 @@ describe('why a call went where it went', () => {
 		]);
 	});
 
-	// engine/trace.go writes these; one without a text would show its word
-	test('every kind of step the engine writes has a text', () => {
-		const go = fs.readFileSync(path.resolve(__dirname, '../../../../neopbx-server/engine/trace.go'), 'utf8');
-		const kinds = [...go.matchAll(/^\tTrace\w+ +TraceKind = "(\w+)"/gm)].map((m) => m[1] ?? '');
+	test('every kind of step the API names has a text', () => {
+		const kinds: string[] = openapi.components.schemas.CallTraceStep.properties.kind.enum;
 		expect(kinds.length).toBeGreaterThan(9);
 		for (const kind of kinds) expect(say(step({ kind }))[0]).not.toContain(` | ${kind}`);
 	});
