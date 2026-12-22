@@ -98522,6 +98522,7 @@
           "devices_online",
           "calls",
           "may_open_status",
+          "may_set_status",
           "free",
           "queues",
           "call_id"
@@ -98565,6 +98566,10 @@
           },
           "may_open_status": {
             "type": "boolean"
+          },
+          "may_set_status": {
+            "type": "boolean",
+            "description": "The caller may set this extension's status: their own, or one status.edit or extension.edit reaches."
           },
           "free": {
             "type": "boolean",
@@ -98615,7 +98620,8 @@
           "line",
           "devices_online",
           "calls",
-          "may_open_status"
+          "may_open_status",
+          "may_set_status"
         ],
         "additionalProperties": false,
         "properties": {
@@ -98656,6 +98662,10 @@
           },
           "may_open_status": {
             "type": "boolean"
+          },
+          "may_set_status": {
+            "type": "boolean",
+            "description": "The caller may set this extension's status: their own, or one status.edit or extension.edit reaches."
           }
         },
         "description": "One extension on the supervisor live board, agent or not."

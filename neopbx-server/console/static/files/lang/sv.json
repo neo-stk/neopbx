@@ -11651,6 +11651,7 @@
     "live_call_with": "{from} med {to}",
     "live_clear": "Ledigt",
     "live_comes_back": "Kommer tillbaka om {duration}",
+    "live_compact": "Kompakt",
     "live_edit_status": "Status och vidarekoppling",
     "live_end": "Avsluta",
     "live_everyone": "Alla",

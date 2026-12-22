@@ -11651,6 +11651,7 @@
     "live_call_with": "{from} ja {to}",
     "live_clear": "Vapaa",
     "live_comes_back": "Palaa {duration} kuluttua",
+    "live_compact": "Tiivis",
     "live_edit_status": "Tila ja soitonsiirto",
     "live_end": "Lopeta",
     "live_everyone": "Kaikki",

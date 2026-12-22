@@ -125,6 +125,7 @@ type liveBoardPerson struct {
 	DevicesOnline  int         `json:"devices_online"`
 	Calls          []boardCall `json:"calls"`
 	MayOpenStatus  bool        `json:"may_open_status"`
+	MaySetStatus   bool        `json:"may_set_status"`
 }
 
 // liveBoardAgent is one agent on the board: an extension that is a member
@@ -348,9 +349,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 		extDeptCache[extID] = dept
 		return dept
 	}
-	mayOpenStatusOf := func(extID string, deptID int64) bool {
-		return mayOpenStatus(g, ownID, extID, deptID)
-	}
+	reach := statusReach{g, ownID}
 
 	// 2. Queues (queue.view scope + queues the person's extension supervises)
 	// and callers currently waiting in those queues.
@@ -699,7 +698,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	// an extension that is a member of a queue the person may watch, the
 	// same set the queue cards count, never a room or a door phone.
 	personOf := func(e presence.Entry) liveBoardPerson {
-		return boardPersonOf(e, byExt, mayOpenStatusOf)
+		return boardPersonOf(e, byExt, reach)
 	}
 	for _, e := range entries {
 		if calls := byExt[idText(e.ExtensionID)]; len(calls) > 0 {
@@ -746,7 +745,8 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 					Status:        "available",
 					Line:          line,
 					Calls:         []boardCall{},
-					MayOpenStatus: mayOpenStatusOf(ma.ExtensionID, agentDept),
+					MayOpenStatus: reach.mayOpen(ma.ExtensionID, agentDept),
+					MaySetStatus:  reach.maySet(ma.ExtensionID, agentDept),
 				}
 			}
 			qs := agentQueuesByExt[ma.ExtensionID]
@@ -816,21 +816,29 @@ func controlFor(g *access.Grants, c engine.CallSnapshot, ownID string, deptOf fu
 	return out
 }
 
-// mayOpenStatus says whether the person may open an extension's status
-// and forwarding from the board: their own, or one where they may set
-// statuses or see or edit extensions.
-func mayOpenStatus(g *access.Grants, ownID, extID string, deptID int64) bool {
-	if ownID != "" && extID == ownID {
+// statusReach says what the person may do from the board with an
+// extension's status, as the status routes decide it.
+type statusReach struct {
+	g     *access.Grants
+	ownID string
+}
+
+// mayOpen: they may open its status and forwarding: their own, or one
+// where they may set statuses or see or edit extensions.
+func (s statusReach) mayOpen(extID string, deptID int64) bool {
+	return s.maySet(extID, deptID) || deptID != 0 && s.g.HasIn("extension.view", deptID)
+}
+
+// maySet: they may set its status.
+func (s statusReach) maySet(extID string, deptID int64) bool {
+	if s.ownID != "" && extID == s.ownID {
 		return true
 	}
-	if deptID == 0 {
-		return false
-	}
-	return g.HasIn("status.edit", deptID) || g.HasIn("extension.view", deptID) || g.HasIn("extension.edit", deptID)
+	return deptID != 0 && (s.g.HasIn("status.edit", deptID) || s.g.HasIn("extension.edit", deptID))
 }
 
 // boardPersonOf is the board's row of an extension presence shows.
-func boardPersonOf(e presence.Entry, byExt map[string][]boardCall, mayOpen func(extID string, deptID int64) bool) liveBoardPerson {
+func boardPersonOf(e presence.Entry, byExt map[string][]boardCall, reach statusReach) liveBoardPerson {
 	id := idText(e.ExtensionID)
 	calls := byExt[id]
 	if calls == nil {
@@ -847,7 +855,8 @@ func boardPersonOf(e presence.Entry, byExt map[string][]boardCall, mayOpen func(
 		Line:           e.Line,
 		DevicesOnline:  e.DevicesOnline,
 		Calls:          calls,
-		MayOpenStatus:  mayOpen(id, e.DepartmentID),
+		MayOpenStatus:  reach.mayOpen(id, e.DepartmentID),
+		MaySetStatus:   reach.maySet(id, e.DepartmentID),
 	}
 }
 
@@ -902,9 +911,9 @@ func (h *handlers) livePeople(w http.ResponseWriter, r *http.Request) {
 			byExt = callsByExtension(g, ownID, calls)
 		}
 	}
-	mayOpen := func(extID string, deptID int64) bool { return mayOpenStatus(g, ownID, extID, deptID) }
+	reach := statusReach{g, ownID}
 	for _, e := range matched[offset:min(offset+limit, len(matched))] {
-		page.Items = append(page.Items, boardPersonOf(e, byExt, mayOpen))
+		page.Items = append(page.Items, boardPersonOf(e, byExt, reach))
 	}
 	kit.OK(w, r, page)
 }

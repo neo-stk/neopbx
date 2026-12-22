@@ -112,6 +112,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Clara Fernhill",
         "number": "200",
         "queues": [
@@ -141,6 +142,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Jonas Weber",
         "number": "201",
         "queues": [
@@ -170,6 +172,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Lea Brandt",
         "number": "202",
         "queues": [
@@ -199,6 +202,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Lukas Meyer",
         "number": "203",
         "queues": [
@@ -354,6 +358,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": false,
+        "may_set_status": false,
         "name": "Mira Novak",
         "number": "300",
         "queues": [
@@ -383,6 +388,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": false,
+        "may_set_status": false,
         "name": "Ben Schulz",
         "number": "301",
         "queues": [
@@ -412,6 +418,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Tobias Lang",
         "number": "400",
         "queues": [
@@ -548,6 +555,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": false,
+        "may_set_status": false,
         "name": "Clara Fernhill",
         "number": "200",
         "queues": [
@@ -577,6 +585,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": false,
+        "may_set_status": false,
         "name": "Jonas Weber",
         "number": "201",
         "queues": [
@@ -606,6 +615,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": false,
+        "may_set_status": false,
         "name": "Lea Brandt",
         "number": "202",
         "queues": [
@@ -635,6 +645,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": false,
+        "may_set_status": false,
         "name": "Lukas Meyer",
         "number": "203",
         "queues": [
@@ -664,6 +675,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Mira Novak",
         "number": "300",
         "queues": [
@@ -693,6 +705,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Ben Schulz",
         "number": "301",
         "queues": [
@@ -722,6 +735,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": false,
+        "may_set_status": false,
         "name": "Tobias Lang",
         "number": "400",
         "queues": [
@@ -907,6 +921,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Clara Fernhill",
         "number": "200",
         "queues": [
@@ -936,6 +951,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Jonas Weber",
         "number": "201",
         "queues": [
@@ -965,6 +981,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Lea Brandt",
         "number": "202",
         "queues": [
@@ -994,6 +1011,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Lukas Meyer",
         "number": "203",
         "queues": [
@@ -1023,6 +1041,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Mira Novak",
         "number": "300",
         "queues": [
@@ -1052,6 +1071,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Ben Schulz",
         "number": "301",
         "queues": [
@@ -1093,6 +1113,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Tobias Lang",
         "number": "400",
         "queues": [
@@ -1122,6 +1143,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Nora Wagner",
         "number": "500",
         "queues": [
@@ -1363,6 +1385,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Clara Fernhill",
         "number": "200",
         "queues": [
@@ -1392,6 +1415,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Jonas Weber",
         "number": "201",
         "queues": [
@@ -1421,6 +1445,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Lea Brandt",
         "number": "202",
         "queues": [
@@ -1450,6 +1475,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Lukas Meyer",
         "number": "203",
         "queues": [
@@ -1479,6 +1505,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Mira Novak",
         "number": "300",
         "queues": [
@@ -1508,6 +1535,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Ben Schulz",
         "number": "301",
         "queues": [
@@ -1549,6 +1577,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Tobias Lang",
         "number": "400",
         "queues": [
@@ -1578,6 +1607,7 @@
         "free": false,
         "line": "offline",
         "may_open_status": true,
+        "may_set_status": true,
         "name": "Nora Wagner",
         "number": "500",
         "queues": [

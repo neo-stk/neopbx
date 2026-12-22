@@ -11651,6 +11651,7 @@
     "live_call_with": "{from} 与 {to}",
     "live_clear": "畅通",
     "live_comes_back": "{duration} 后返回",
+    "live_compact": "紧凑",
     "live_edit_status": "状态与转移",
     "live_end": "挂断",
     "live_everyone": "全部",

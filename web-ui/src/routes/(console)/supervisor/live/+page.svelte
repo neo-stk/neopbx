@@ -59,6 +59,7 @@
 	import { MODE_KEY } from '#lib/supervisor/forms.ts';
 	import { listenIn } from '#lib/supervisor/listen.ts';
 	import PeopleSheet from '#lib/supervisor/PeopleSheet.svelte';
+	import StatusSheet from '#lib/supervisor/StatusSheet.svelte';
 	import { AGENT_STATE_KEY, hasChats, ownQueueStateKey } from '#lib/queues/queues.ts';
 	import type { AgentState } from '#lib/api/queues.ts';
 	import {
@@ -155,6 +156,28 @@
 	let activeCallsEl = $state<HTMLElement | null>(null);
 	let supervisorsFor = $state<{ id: string; name: string } | null>(null);
 	let peopleOpen = $state(false);
+	/** The extension whose status is being set */
+	let statusFor = $state('');
+	const COMPACT_KEY = 'neopbx.live-compact';
+	/** One line per person in the lists, remembered in this browser */
+	let compact = $state(readCompact());
+
+	function readCompact(): boolean {
+		try {
+			return localStorage.getItem(COMPACT_KEY) === '1';
+		} catch {
+			return false;
+		}
+	}
+
+	function toggleCompact() {
+		compact = !compact;
+		try {
+			localStorage.setItem(COMPACT_KEY, compact ? '1' : '0');
+		} catch {
+			// Only this visit then
+		}
+	}
 	let transferState = $state<
 		| { kind: 'waiting'; call: SupervisorLiveWaiting }
 		| { kind: 'active' | 'add'; call: SupervisorLiveCall; actingExtensionId: string }
@@ -244,6 +267,7 @@
 
 	// Everyone with the calls of the latest snapshot
 	const boardPeople = $derived(board ? withPeopleCalls(people, board.people_calls) : []);
+	const settable = $derived(new Set(people.filter((p) => p.may_set_status).map((p) => p.extension_id)));
 
 	async function loadAll(): Promise<void> {
 		await Promise.all([
@@ -1555,6 +1579,14 @@
 											{t('supervisor.live_people')}
 										</button>
 									{/if}
+									<button
+										type="button"
+										class="head-link head-btn"
+										aria-pressed={compact}
+										onclick={toggleCompact}
+									>
+										{t('supervisor.live_compact')}
+									</button>
 									{#if board.queues.length > 0}
 										<div class="agent-chips" role="group" aria-label={t('supervisor.live_queues_title')}>
 											{#each board.queues as q (q.id)}
@@ -1659,7 +1691,11 @@
 										</p>
 									{/if}
 									{#if visiblePeople.length > 0}
-										<div class="rail-list agents-list" role="region" aria-label={t('supervisor.live_people')}>
+										<div
+											class={['rail-list agents-list', compact && 'compact']}
+											role="region"
+											aria-label={t('supervisor.live_people')}
+										>
 											{#each visiblePeople as p (p.extension_id)}
 												<div class="rail-row agent-row" data-extension={p.number}>
 													<span class="rail-avatar" aria-hidden="true">
@@ -1682,6 +1718,11 @@
 														</span>
 														<span class="row-sub">{personSubline(p)}</span>
 													</div>
+													{#if p.may_set_status}
+														<Button size="sm" onclick={() => (statusFor = p.extension_id)}>
+															{t('forwarding.set_status')}
+														</Button>
+													{/if}
 												</div>
 											{/each}
 										</div>
@@ -1690,7 +1731,7 @@
 									{/if}
 								{:else if visibleAgents.length > 0}
 									<div
-										class="rail-list agents-list"
+										class={['rail-list agents-list', compact && 'compact']}
 										role="region"
 										aria-label={t('supervisor.live_agents_title')}
 									>
@@ -1724,7 +1765,7 @@
 													<span class="row-sub">{agentSubline(a)}</span>
 												</div>
 												<div class="agent-actions">
-													{#if managed.length > 0 || supCallId}
+													{#if managed.length > 0 || supCallId || a.may_set_status}
 														{#if action}
 															<Button
 																size="sm"
@@ -1774,6 +1815,11 @@
 																			: t('supervisor.live_log_in_to', { name: qn })}
 																</MenuItem>
 															{/each}
+															{#if a.may_set_status}
+																<MenuItem onselect={() => (statusFor = a.extension_id)}>
+																	{t('forwarding.set_status')}
+																</MenuItem>
+															{/if}
 															{#if a.may_open_status}
 																<MenuItem href={link(`/supervisor/live/statuses/${a.extension_id}`)}>
 																	{t('supervisor.live_edit_status')}
@@ -1812,7 +1858,16 @@
 	{/if}
 
 	{#if peopleOpen}
-		<PeopleSheet onclose={() => (peopleOpen = false)} />
+		<PeopleSheet
+			{settable}
+			{compact}
+			onset={(id) => (statusFor = id)}
+			onclose={() => (peopleOpen = false)}
+		/>
+	{/if}
+
+	{#if statusFor}
+		<StatusSheet extensionId={statusFor} onclose={() => (statusFor = '')} />
 	{/if}
 
 	{#if transferState && board}
@@ -1957,6 +2012,10 @@
 		font-size: 13px;
 		font-weight: 500;
 		cursor: pointer;
+	}
+	.head-btn[aria-pressed='true'] {
+		color: var(--np-ink);
+		text-decoration: underline;
 	}
 	.head-search {
 		width: 210px;
@@ -2171,6 +2230,26 @@
 		gap: 2px;
 		min-width: 0;
 		text-align: start;
+	}
+	/* One line per person: the mark, the name, what they do now */
+	.compact .agent-row {
+		grid-template-columns: 14px minmax(0, 1fr) auto;
+		min-height: 40px;
+		padding: 4px 0;
+	}
+	.compact .rail-avatar {
+		width: 14px;
+		height: 14px;
+		border: 0;
+		font-size: 0;
+	}
+	.compact .rail-avatar :global(img) {
+		display: none;
+	}
+	.compact .row-main {
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: baseline;
+		gap: 12px;
 	}
 	.row-pick {
 		border: 0;

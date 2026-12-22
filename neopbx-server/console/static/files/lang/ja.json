@@ -11651,6 +11651,7 @@
     "live_call_with": "{from} と {to}",
     "live_clear": "待機なし",
     "live_comes_back": "{duration} 後に戻る",
+    "live_compact": "コンパクト",
     "live_edit_status": "ステータスと転送",
     "live_end": "終了",
     "live_everyone": "全員",

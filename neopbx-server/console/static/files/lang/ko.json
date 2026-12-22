@@ -11651,6 +11651,7 @@
     "live_call_with": "{from}님과 {to}님",
     "live_clear": "원활",
     "live_comes_back": "{duration} 후 돌아옴",
+    "live_compact": "간단히",
     "live_edit_status": "상태 및 착신 전환",
     "live_end": "종료",
     "live_everyone": "전체",

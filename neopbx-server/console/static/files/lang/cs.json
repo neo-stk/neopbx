@@ -11653,6 +11653,7 @@
     "live_call_with": "{from} s {to}",
     "live_clear": "Volno",
     "live_comes_back": "Vrátí se za {duration}",
+    "live_compact": "Kompaktní",
     "live_edit_status": "Stav a přesměrování",
     "live_end": "Ukončit",
     "live_everyone": "Všichni",

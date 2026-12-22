@@ -11651,6 +11651,7 @@
     "live_call_with": "{from} con {to}",
     "live_clear": "Libre",
     "live_comes_back": "Vuelve en {duration}",
+    "live_compact": "Compacto",
     "live_edit_status": "Estado y desvíos",
     "live_end": "Finalizar",
     "live_everyone": "Todos",

@@ -11651,6 +11651,7 @@
     "live_call_with": "{from} met {to}",
     "live_clear": "Vrij",
     "live_comes_back": "Komt terug over {duration}",
+    "live_compact": "Compact",
     "live_edit_status": "Status en doorschakeling",
     "live_end": "Beëindigen",
     "live_everyone": "Iedereen",

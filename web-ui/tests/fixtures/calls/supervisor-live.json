@@ -87,6 +87,7 @@
 				"devices_online": 1,
 				"calls": [],
 				"may_open_status": true,
+				"may_set_status": true,
 				"free": true,
 				"queues": [
 					{
@@ -116,6 +117,7 @@
 				"devices_online": 1,
 				"calls": [],
 				"may_open_status": true,
+				"may_set_status": true,
 				"free": true,
 				"queues": [
 					{
