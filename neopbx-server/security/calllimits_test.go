@@ -39,9 +39,9 @@ func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
 			start           time.Time
 			talk            time.Duration
 		}{
-			{"c1", "lena", "+4915123125000", now.Add(-time.Hour), 6 * time.Minute},
-			{"c2", "max", "+43123125000", now.Add(-2 * time.Hour), 11 * time.Minute},
-			{"c3", "max", "+43123125001", now.Add(-24 * time.Hour), time.Hour},
+			{"c1", "lena", "+491713920000", now.Add(-time.Hour), 6 * time.Minute},
+			{"c2", "max", "+43103125000", now.Add(-2 * time.Hour), 11 * time.Minute},
+			{"c3", "max", "+43103125001", now.Add(-24 * time.Hour), time.Hour},
 		} {
 			// The journal names whom an outside call counts for (#461).
 			if _, err := db.Exec(ctx, `INSERT INTO calls (id, department_id, direction, from_extension_id, to_number, started_at, talk_ms,
@@ -63,10 +63,10 @@ func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
 			want   bool
 		}{
 			{lena, "+493023125000", true}, // the own country always
-			{lena, "+442071231250", true},
-			{lena, "+43123125000", false}, // the department's list replaces the server's
-			{max, "+43123125000", true},
-			{max, "+33123125000", false},
+			{lena, "+442079460125", true},
+			{lena, "+43103125000", false}, // the department's list replaces the server's
+			{max, "+43103125000", true},
+			{max, "+33199005000", false},
 		} {
 			if got := g.CountryAllowed(c.u, c.number); got != c.want {
 				t.Errorf("%s calls %s: %v, want %v", c.u.ID, c.number, got, c.want)
@@ -80,11 +80,11 @@ func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
 		}{
 			{lena, "+493023125000", 1, engine.GuardTooManyCalls},
 			{lena, "+493023125000", 0, ""},
-			{lena, "+4915123125001", 0, engine.GuardDailyMinutes},
-			{max, "+43123125000", 0, engine.GuardDailyMinutes},
+			{lena, "+491713920001", 0, engine.GuardDailyMinutes},
+			{max, "+43103125000", 0, engine.GuardDailyMinutes},
 			{max, "+493023125000", 1, ""},
 			{max, "+493023125000", 2, engine.GuardTooManyCalls},
-			{nora, "+43123125000", 0, ""},
+			{nora, "+43103125000", 0, ""},
 		} {
 			if got := g.Admit(c.u, c.number, make([]engine.LiveOutside, c.live)); got != c.want {
 				t.Errorf("%s calls %s with %d up: %q, want %q", c.u.ID, c.number, c.live, got, c.want)
@@ -99,7 +99,7 @@ func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
 		}
 		// The next day the minutes start again.
 		clk.Add(24 * time.Hour)
-		if got := g.Admit(max, "+43123125000", nil); got != "" {
+		if got := g.Admit(max, "+43103125000", nil); got != "" {
 			t.Errorf("a new day: %q", got)
 		}
 		// A department whose values are all nil loses its own limits.

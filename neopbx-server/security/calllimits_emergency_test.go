@@ -32,8 +32,8 @@ func TestTheTalkWithTheEmergencyServiceCountsTowardNoDailyMinutes(t *testing.T) 
 				StartedAt: start, AnsweredAt: start.Add(time.Second), EndedAt: start.Add(time.Second + talk),
 				Outcome: engine.OutcomeAnswered, EndedBy: engine.EndedByCaller, Cause: asterisk.CauseNormal,
 				From:       engine.Party{ExtensionID: "lena", Extension: "201", Name: "Lena"},
-				To:         engine.Party{Number: "+4915123125000", TrunkID: "1"},
-				OutsideFor: "lena", OutsideNumber: "+4915123125000", EmergencyTime: emergency}
+				To:         engine.Party{Number: "+491713920000", TrunkID: "1"},
+				OutsideFor: "lena", OutsideNumber: "+491713920000", EmergencyTime: emergency}
 		}
 		write := func(recs ...engine.CallRecord) {
 			if err := db.InTx(ctx, func(tx *store.Tx) error { return calling.WriteCalls(ctx, tx, recs) }); err != nil {
@@ -49,7 +49,7 @@ func TestTheTalkWithTheEmergencyServiceCountsTowardNoDailyMinutes(t *testing.T) 
 		if got := g.Used("lena")[ClassMobile]; got != 2 {
 			t.Errorf("used %d minutes, want 2", got)
 		}
-		if got := g.Admit(lena, "+4915123125001", nil); got != "" {
+		if got := g.Admit(lena, "+491713920001", nil); got != "" {
 			t.Errorf("2 of 5 minutes used: %q", got)
 		}
 		// Three more ordinary minutes make five.
@@ -57,7 +57,7 @@ func TestTheTalkWithTheEmergencyServiceCountsTowardNoDailyMinutes(t *testing.T) 
 		if err := g.Refresh(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if got := g.Admit(lena, "+4915123125001", nil); got != engine.GuardDailyMinutes {
+		if got := g.Admit(lena, "+491713920001", nil); got != engine.GuardDailyMinutes {
 			t.Errorf("5 of 5 minutes used: %q", got)
 		}
 	})
@@ -81,8 +81,8 @@ func TestLiveCallsCountAgainstTheDailyMinutes(t *testing.T) {
 				StartedAt: start, AnsweredAt: start.Add(time.Second), EndedAt: start.Add(time.Second + 2*time.Minute),
 				Outcome: engine.OutcomeAnswered, EndedBy: engine.EndedByCaller, Cause: asterisk.CauseNormal,
 				From:       engine.Party{ExtensionID: "lena", Extension: "201", Name: "Lena"},
-				To:         engine.Party{Number: "+4915123125000", TrunkID: "1"},
-				OutsideFor: "lena", OutsideNumber: "+4915123125000"}})
+				To:         engine.Party{Number: "+491713920000", TrunkID: "1"},
+				OutsideFor: "lena", OutsideNumber: "+491713920000"}})
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -97,13 +97,13 @@ func TestLiveCallsCountAgainstTheDailyMinutes(t *testing.T) {
 			live engine.LiveOutside
 			want string
 		}{
-			{"a mobile call up for 3 minutes", engine.LiveOutside{Number: "+4915123125002", StartedAt: today, Talk: 3 * time.Minute}, engine.GuardDailyMinutes},
-			{"a mobile call up for 2 minutes", engine.LiveOutside{Number: "+4915123125002", StartedAt: today, Talk: 2 * time.Minute}, ""},
+			{"a mobile call up for 3 minutes", engine.LiveOutside{Number: "+491713920002", StartedAt: today, Talk: 3 * time.Minute}, engine.GuardDailyMinutes},
+			{"a mobile call up for 2 minutes", engine.LiveOutside{Number: "+491713920002", StartedAt: today, Talk: 2 * time.Minute}, ""},
 			{"a national call", engine.LiveOutside{Number: "+493023125002", StartedAt: today, Talk: 3 * time.Minute}, ""},
-			{"a ringing mobile call", engine.LiveOutside{Number: "+4915123125002", StartedAt: today}, ""},
-			{"a mobile call from yesterday", engine.LiveOutside{Number: "+4915123125002", StartedAt: now.Add(-25 * time.Hour), Talk: 3 * time.Minute}, ""},
+			{"a ringing mobile call", engine.LiveOutside{Number: "+491713920002", StartedAt: today}, ""},
+			{"a mobile call from yesterday", engine.LiveOutside{Number: "+491713920002", StartedAt: now.Add(-25 * time.Hour), Talk: 3 * time.Minute}, ""},
 		} {
-			if got := g.Admit(lena, "+4915123125001", []engine.LiveOutside{c.live}); got != c.want {
+			if got := g.Admit(lena, "+491713920001", []engine.LiveOutside{c.live}); got != c.want {
 				t.Errorf("%s: %q, want %q", c.name, got, c.want)
 			}
 		}

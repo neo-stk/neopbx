@@ -57,7 +57,7 @@ test('templates read as words', () => {
 
 test('messages read as words too', () => {
 	const sms = sentence(
-		node('send_sms', { to: '+4930123456', text: 'Call back {{caller.number}}' }),
+		node('send_sms', { to: '+493023125456', text: 'Call back {{caller.number}}' }),
 		names,
 		t
 	);

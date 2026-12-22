@@ -50,7 +50,7 @@ describe('what stays text', () => {
 		['digits without a separator', 'Call 03023125000'],
 		['an order number', 'Order no. 030 23125000'],
 		['an IBAN', 'IBAN DE89 3704 0044 0532 0130 00'],
-		['an invoice number with 00', 'Invoice 0012 3456 7890'],
+		['an invoice number with 00', 'Invoice 0010 3456 7890'],
 		['a decimal number', 'Pi is 3.14159 and e is 2.71828'],
 		['part of a longer token', 'Item A-030 23125000'],
 		['a percentage', '0 30 15 %'],

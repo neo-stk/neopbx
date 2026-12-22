@@ -105,13 +105,13 @@ class CarVoiceAndPluginTest {
     fun rejectsArbitraryNumberInjectionInDeepLink() {
         val injectedOnlyNumber = Intent(
             Intent.ACTION_VIEW,
-            Uri.parse("neopbx://call?number=%2B49900666666"),
+            Uri.parse("neopbx://call?number=%2B49900066666"),
         )
         assertNull(CarVoiceIntentParser.parse(injectedOnlyNumber, contacts))
 
         val injectedWithUnknownName = Intent(
             Intent.ACTION_VIEW,
-            Uri.parse("neopbx://call?name=Attacker&number=%2B49900666666"),
+            Uri.parse("neopbx://call?name=Attacker&number=%2B49900066666"),
         )
         val parsed = CarVoiceIntentParser.parse(injectedWithUnknownName, contacts)
         assertNotNull(parsed)

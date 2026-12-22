@@ -110,7 +110,7 @@ func TestRingingBusyAndFailingNumbers(t *testing.T) {
 		carriersim.FailingNumber(480): 480,
 		carriersim.FailingNumber(503): 503,
 		carriersim.FailingNumber(603): 603,
-		"+49305559999":                404, // no such number
+		"+493023125998":               404, // no such number
 	} {
 		call, err := p.Dial(ctx, number)
 		must(t, err)

@@ -249,7 +249,7 @@ func TestRealAsterisk(t *testing.T) {
 	cfg.Trunks = append(cfg.Trunks, Trunk{ID: "t6", Mode: TrunkAddress, Host: "2001:db8:100:657::1",
 		Transport: TransportUDP, Codecs: []string{"alaw"}, QualifySeconds: -1})
 	// t6 after t2, so t2 rings for the emergency ring time (#2264).
-	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t2", CallerID: "+49305550100"}, {TrunkID: "t6"}}
+	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t2", CallerID: "+493023125100"}, {TrunkID: "t6"}}
 	cfg.InboundFallback.TrunkID = "t2"
 	// A queue login key's hint: a name of digits and stars that follows a
 	// state of its own (#308)
@@ -428,7 +428,7 @@ func TestRealAsterisk(t *testing.T) {
 	mustContain(t, "endpoint dev-w9c8", c.cli("pjsip show endpoint dev-w9c8"),
 		"webrtc", "media_encryption", "dtls", "neopbx-devices", "vp8", "h264")
 	mustContain(t, "endpoint dev-d1a2", c.cli("pjsip show endpoint dev-d1a2"),
-		"Anna Example", "NPBX_EMERGENCY_CALLERID", "+49305550101")
+		"Anna Example", "NPBX_EMERGENCY_CALLERID", "+493023125101")
 	mustContain(t, "auth dev-d1a2", c.cli("pjsip show auth dev-d1a2"), "dev-d1a2")
 	mustContain(t, "ARI users", c.cli("ari show users"), ARIUser)
 	if code := ariCall(t, "GET", ari+"/asterisk/info", cfg.System.ARIPassword); code != 200 {
@@ -517,7 +517,7 @@ func TestRealAsterisk(t *testing.T) {
 	// The failsafe: Stasis fails (no application is connected), so 110 from
 	// a device goes out through the emergency trunk with the emergency
 	// caller ID, and an inbound call rings the fallback.
-	for _, endpoint := range []string{"Local/110@neopbx-devices", "Local/0112@neopbx-devices", "Local/4930555@neopbx-trunks", "Local/inbound-calls@neopbx-trunks"} {
+	for _, endpoint := range []string{"Local/110@neopbx-devices", "Local/0112@neopbx-devices", "Local/493023125@neopbx-trunks", "Local/inbound-calls@neopbx-trunks"} {
 		q := url.Values{"endpoint": {endpoint}, "context": {"test-answer"}, "extension": {"s"}, "priority": {"1"}}
 		if code := ariCall(t, "POST", ari+"/channels?"+q.Encode(), cfg.System.ARIPassword); code != 200 {
 			t.Fatalf("originate %s: HTTP %d", endpoint, code)
@@ -527,7 +527,7 @@ func TestRealAsterisk(t *testing.T) {
 	full := c.file("/var/log/asterisk/full.log")
 	for _, want := range []*regexp.Regexp{
 		regexp.MustCompile(`Executing \[110@neopbx-devices:\d+\] Stasis\(.*"neopbx,device"\)`),
-		regexp.MustCompile(`Executing \[110@neopbx-failsafe-emergency:\d+\] Set\(.*"CALLERID\(num\)=\+49305550100"\)`),
+		regexp.MustCompile(`Executing \[110@neopbx-failsafe-emergency:\d+\] Set\(.*"CALLERID\(num\)=\+493023125100"\)`),
 		// A hop with another after it rings for the emergency ring time
 		// (#2264).
 		regexp.MustCompile(`Executing \[110@neopbx-failsafe-emergency:\d+\] Dial\(.*"PJSIP/110@trk-t2,30,i[^"]*"\)`),
@@ -540,17 +540,17 @@ func TestRealAsterisk(t *testing.T) {
 		// An outside-line 0 before 112 goes out as 112.
 		regexp.MustCompile(`Executing \[0112@neopbx-failsafe-devices:1\] Goto\(.*"neopbx-failsafe-emergency,112,1"\)`),
 		regexp.MustCompile(`Executing \[112@neopbx-failsafe-emergency:\d+\] Dial\(.*"PJSIP/112@trk-t2,30,i[^"]*"\)`),
-		regexp.MustCompile(`Executing \[4930555@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
+		regexp.MustCompile(`Executing \[493023125@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] GotoIf\(.*\?neopbx-failsafe-inbound,s,1"\)`),
-		regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8&PJSIP/\+491705550123@trk-t2,45,i"\)`),
+		regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8&PJSIP/\+491713920023@trk-t2,45,i"\)`),
 	} {
 		if !want.MatchString(full) {
 			t.Errorf("failsafe: no line matching %s", want)
 		}
 	}
 	// Both calls reach the provider on the emergency trunk's address.
-	wantInvites := []string{"REQ INVITE sip:110@" + provB.String() + ":5099", "REQ INVITE sip:112@" + provB.String() + ":5099", "REQ INVITE sip:+491705550123@" + provB.String() + ":5099"}
+	wantInvites := []string{"REQ INVITE sip:110@" + provB.String() + ":5099", "REQ INVITE sip:112@" + provB.String() + ":5099", "REQ INVITE sip:+491713920023@" + provB.String() + ":5099"}
 	got := strings.Join(providerB.lines("REQ INVITE"), "\n")
 	for _, w := range wantInvites {
 		if !strings.Contains(got, w) {
@@ -578,7 +578,7 @@ func TestRealAsterisk(t *testing.T) {
 	if got := phone.exec("message", sipAt(astC), "sip:110@"+astC.String(), "dev-d1a2", devPassword); got != "STATUS 404" {
 		t.Errorf("MESSAGE to 110 from a device: %s, want STATUS 404", got)
 	}
-	if got := providerB.exec("message", sipAt(astB), "sip:4930555@"+astB.String()); got != "STATUS 404" {
+	if got := providerB.exec("message", sipAt(astB), "sip:493023125@"+astB.String()); got != "STATUS 404" {
 		t.Errorf("MESSAGE from the trunk's address: %s, want STATUS 404", got)
 	}
 	// A request that names a device in From is that device's and gets a

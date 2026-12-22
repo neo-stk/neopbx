@@ -13,6 +13,11 @@ request needs, and the notes in [docs/](docs/) describe how the parts work.
   (`git clone --recurse-submodules`, or `git submodule update --init web-ui/kit` in a clone).
   Change them there first, then move the submodule here in a pull request of its own
   ([web-ui/README.md](web-ui/README.md#the-shared-ui-kit) says how to try a kit branch here).
+- Example phone numbers in tests, seed data, docs and screenshots are ones nobody can have:
+  `+49 30 23125 000` to `999`, or for another kind of number one from
+  [examplenumbers/numbers.json](neopbx-server/examplenumbers/numbers.json), which names the
+  regulator's page for each range. CI checks it with `go run ./cmd/repotool numbers-check`
+  (in `neopbx-server`).
 - `openapi.json`, the CLI's `commands.json` and the language files grow with
   every part. Run `sh .github/merge/setup.sh` once in your clone: a merge of
   `main` then merges them by name (a route, a command, a string) instead of

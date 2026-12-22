@@ -234,7 +234,7 @@ func (r resolver) ResolveNumber(ctx context.Context, number string) (engine.Dest
 
 // DefaultEmergencyCallerID is the server's emergency caller ID when the
 // setup names none.
-const DefaultEmergencyCallerID = "+49305550199"
+const DefaultEmergencyCallerID = "+493023125199"
 
 // The trunk ids of the carrier simulator's trunks.
 const (
@@ -1408,7 +1408,7 @@ func SimRouting(p *PBX, dids map[string]string) *engine.Routing {
 	}
 	for number, user := range dids {
 		trunkID := TrunkAddress
-		if strings.HasPrefix(number, carriersim.RegistrationDID(0)[:len(carriersim.RegistrationDID(0))-2]) {
+		if carriersim.IsRegistrationDID(number) {
 			trunkID = TrunkRegistration
 		}
 		r.DIDs[number] = engine.DID{Number: number, TrunkID: trunkID, DepartmentID: "d1",

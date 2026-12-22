@@ -1065,8 +1065,8 @@ func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
 		y := f.extension("202", f.main)
 		v := f.extension("301", f.sales)
 		devs := map[string]int64{}
-		const site = "+494023125900"
-		const vienna = "+43123125900"
+		const site = "+494066969900"
+		const vienna = "+43103125900"
 		if err := f.try(func(tx *store.Tx) error {
 			for name, ext := range map[string]int64{"hamburg": x, "office": x, "own": y, "vienna": v} {
 				id, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: ext, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
@@ -1082,7 +1082,7 @@ func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
 				return err
 			}
 			// Sales calls from Austria over its own line, with a number of its own
-			if err := f.s.SetDepartmentEmergency(f.ctx, tx, DepartmentEmergency{DepartmentID: f.sales, TrunkID: idText(at), CallerID: "+43123125000"}); err != nil {
+			if err := f.s.SetDepartmentEmergency(f.ctx, tx, DepartmentEmergency{DepartmentID: f.sales, TrunkID: idText(at), CallerID: "+43103125000"}); err != nil {
 				return err
 			}
 			now := store.TimeValue(time.Now())

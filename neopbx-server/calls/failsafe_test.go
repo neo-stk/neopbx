@@ -27,8 +27,8 @@ import (
 // is the carrier simulator.
 
 const (
-	serverEmergencyCallerID = "+49305550100"
-	aliceEmergencyCallerID  = "+49305550101"
+	serverEmergencyCallerID = "+493023125100"
+	aliceEmergencyCallerID  = "+493023125101"
 )
 
 func failsafeUsers() []calls.Extension {
@@ -114,7 +114,7 @@ func TestFailsafeEmergencyCallCarriesTheServersCallerID(t *testing.T) {
 
 	// Any other number is refused while the engine is down, and nothing
 	// reaches the trunk.
-	other, err := pbx.Phone("b1").Dial(ctx, "+493055511900")
+	other, err := pbx.Phone("b1").Dial(ctx, "+493023125932")
 	must(t, err)
 	code, err := other.WaitFailed(ctx)
 	must(t, err)

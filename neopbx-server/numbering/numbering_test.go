@@ -36,7 +36,7 @@ func TestGermanDialledNumbersBecomeE164(t *testing.T) {
 		{"0171 3920042", "", "+491713920042"},
 		{"0176 04069077", "", "+4917604069077"},
 		{"+49 171 3920099", "", "+491713920099"},
-		{"0043 1 2345678", "", "+4312345678"},
+		{"0043 1 0345678", "", "+4310345678"},
 		{"+44 20 7946 0000", "", "+442079460000"},
 		{"23125006", "30", "+493023125006"},
 		{"66969007", "40", "+494066969007"},
@@ -218,7 +218,7 @@ func TestGermanAnonymousPrefixAndKinds(t *testing.T) {
 	if _, ok := p.StripAnonymous("#31#"); ok {
 		t.Error("the prefix alone is not an anonymous call")
 	}
-	if !p.Mobile("+491713920042") || !p.Mobile("+4917604069077") || p.Mobile("+493023125000") || p.Mobile("+4417100000000") {
+	if !p.Mobile("+491713920042") || !p.Mobile("+4917604069077") || p.Mobile("+493023125000") || p.Mobile("+4417100") {
 		t.Error("mobile ranges are wrong")
 	}
 	if !p.Domestic("+493023125000") || p.Domestic("+442079460000") {
@@ -242,7 +242,7 @@ func TestGermanRefusedRangesByDefault(t *testing.T) {
 		t.Errorf("missing premium ranges: %v", want)
 	}
 	// 0900 numbers fall into the range in every way they can be dialled.
-	for _, in := range []string{"0900 1234567", "0049 900 1234567", "+49 900 1234567"} {
+	for _, in := range []string{"0900 0234567", "0049 900 0234567", "+49 900 0234567"} {
 		e, err := p.Dialled(in, "")
 		if err != nil || e[:6] != "+49900" {
 			t.Errorf("Dialled(%q) = %q, %v", in, e, err)

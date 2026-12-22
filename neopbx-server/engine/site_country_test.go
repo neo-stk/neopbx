@@ -27,7 +27,7 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 		Trunks: map[string]Trunk{
 			"1": {ID: "1", Name: "Carrier A", Enabled: true, Outbound: true, MainNumber: "+493023125000",
 				CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational},
-			"2": {ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, MainNumber: "+43123456000",
+			"2": {ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, MainNumber: "+43103456000",
 				CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational},
 		},
 		Outbound:            []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}, {ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{"2"}}},
@@ -57,13 +57,13 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 		for _, x := range d.Trunks {
 			ids, cids = append(ids, x.TrunkID), append(cids, x.CallerIDE164)
 		}
-		if !slices.Equal(ids, []string{"2", "1"}) || !slices.Equal(cids, []string{"+43123456000", "+493023125000"}) {
+		if !slices.Equal(ids, []string{"2", "1"}) || !slices.Equal(cids, []string{"+43103456000", "+493023125000"}) {
 			t.Fatalf("%s from the site goes out over %v showing %v, want the department's line first, each with its own number", c.dialled, ids, cids)
 		}
 	}
 	// The department's own caller ID wins over the lines' numbers.
-	r.DepartmentEmergency["d1"] = EmergencyRoute{TrunkID: "2", CallerID: "+43123456789"}
-	if d := decide(vienna, "133"); d.Trunks[0].CallerIDE164 != "+43123456789" || d.Trunks[1].CallerIDE164 != "+43123456789" {
+	r.DepartmentEmergency["d1"] = EmergencyRoute{TrunkID: "2", CallerID: "+43103456789"}
+	if d := decide(vienna, "133"); d.Trunks[0].CallerIDE164 != "+43103456789" || d.Trunks[1].CallerIDE164 != "+43103456789" {
 		t.Fatalf("with the department's caller ID: %+v", d.Trunks)
 	}
 	// The head office's devices do not read Austria's numbers; 112 and
@@ -89,15 +89,15 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 	} {
 		for _, n := range []string{"133", "144", "112"} {
 			d, err := Decide(context.Background(), NewMemoryDirectory(), r, visitor, vienna, n, false)
-			if err != nil || d.Kind != DecideEmergency || d.Trunks[0].TrunkID != "2" || d.Trunks[0].CallerIDE164 != "+43123456789" ||
-				d.Trunks[1].CallerIDE164 != "+43123456789" {
+			if err != nil || d.Kind != DecideEmergency || d.Trunks[0].TrunkID != "2" || d.Trunks[0].CallerIDE164 != "+43103456789" ||
+				d.Trunks[1].CallerIDE164 != "+43103456789" {
 				t.Fatalf("%s from the Vienna phone with %s on it: %+v %v", n, visitor.ID, d.Trunks, err)
 			}
 		}
 	}
 	// An extension of d1 with its own number keeps it on the Vienna phone.
-	own := Extension{ID: "w", Number: "204", DepartmentID: "d1", OutboundCalls: OutboundInternal, EmergencyCallerID: "+43123456204"}
-	if d, _ := Decide(context.Background(), NewMemoryDirectory(), r, own, vienna, "133", false); d.Trunks[0].CallerIDE164 != "+43123456204" {
+	own := Extension{ID: "w", Number: "204", DepartmentID: "d1", OutboundCalls: OutboundInternal, EmergencyCallerID: "+43103456204"}
+	if d, _ := Decide(context.Background(), NewMemoryDirectory(), r, own, vienna, "133", false); d.Trunks[0].CallerIDE164 != "+43103456204" {
 		t.Fatalf("the department's own extension number: %+v", d.Trunks)
 	}
 	// A phone app of a d1 person, at no site, takes d1's country and line
@@ -105,7 +105,7 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 	r.DepartmentCountry = map[string]string{"d1": "AT"}
 	app := r.DepartmentDevice("d1")
 	app.ID, app.ExtensionID = "app1", "x"
-	if d := decide(app, "133"); d.Kind != DecideEmergency || d.Trunks[0].TrunkID != "2" || d.Trunks[0].CallerIDE164 != "+43123456789" {
+	if d := decide(app, "133"); d.Kind != DecideEmergency || d.Trunks[0].TrunkID != "2" || d.Trunks[0].CallerIDE164 != "+43103456789" {
 		t.Fatalf("133 from the phone app of a d1 person: %+v", d)
 	}
 	if d := decide(app, "112"); d.Trunks[0].TrunkID != "2" || d.Trunks[0].CallerIDE164 == "+493023125000" {
@@ -118,7 +118,7 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 }
 
 // Where the phone is decides for every site (P156b): a German server, a
-// Vienna department V (Austria, Carrier AT, caller ID +43123456100), a
+// Vienna department V (Austria, Carrier AT, caller ID +43103456100), a
 // head office department HQ with no line of its own and the Berlin site
 // of no department, and a Hamburg site of department H with its own
 // caller ID. A desk phone or hot desk at Berlin with a V extension or a V
@@ -137,22 +137,22 @@ func TestWhereThePhoneIsDecidesForEverySite(t *testing.T) {
 		Trunks: map[string]Trunk{
 			"1": {ID: "1", Name: "Carrier DE", Enabled: true, Outbound: true, MainNumber: "+493023125000",
 				CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational},
-			"2": {ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, MainNumber: "+43123456000",
+			"2": {ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, MainNumber: "+43103456000",
 				CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational},
-			"3": {ID: "3", Name: "Carrier HH", Enabled: true, Outbound: true, MainNumber: "+494012345000",
+			"3": {ID: "3", Name: "Carrier HH", Enabled: true, Outbound: true, MainNumber: "+494066969010",
 				CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational},
 		},
 		Outbound:  []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}},
 		Emergency: EmergencyRoute{TrunkID: "1", CallerID: "+493023125000"},
 		DepartmentEmergency: map[string]EmergencyRoute{
-			"V": {TrunkID: "2", CallerID: "+43123456100"},
-			"H": {TrunkID: "3", CallerID: "+494012345100"},
+			"V": {TrunkID: "2", CallerID: "+43103456100"},
+			"H": {TrunkID: "3", CallerID: "+494066969110"},
 		},
 		DepartmentCountry: map[string]string{"V": "AT"},
 	}
-	vExt := Extension{ID: "v", Number: "301", DepartmentID: "V", EmergencyCallerID: "+43123456201", OutboundCalls: OutboundInternal}
+	vExt := Extension{ID: "v", Number: "301", DepartmentID: "V", EmergencyCallerID: "+43103456201", OutboundCalls: OutboundInternal}
 	hqExt := Extension{ID: "q", Number: "201", DepartmentID: "HQ", EmergencyCallerID: "+493023125201", OutboundCalls: OutboundInternal}
-	hExt := Extension{ID: "h", Number: "401", DepartmentID: "H", EmergencyCallerID: "+494012345201", OutboundCalls: OutboundInternal}
+	hExt := Extension{ID: "h", Number: "401", DepartmentID: "H", EmergencyCallerID: "+494066969210", OutboundCalls: OutboundInternal}
 	berlin := Device{ID: "b1", AtSite: true}
 	hamburg := Device{ID: "h1", AtSite: true, EmergencyDepartment: "H"}
 	app := r.DepartmentDevice("V")
@@ -169,11 +169,11 @@ func TestWhereThePhoneIsDecidesForEverySite(t *testing.T) {
 		{"Berlin desk, V extension, 110", vExt, berlin, "110", true, []string{"1", "2", "3"}, "+493023125000"},
 		{"Berlin desk, V extension, 133", vExt, berlin, "133", false, nil, ""},
 		{"Berlin desk, HQ extension, 112", hqExt, berlin, "112", true, []string{"1", "2", "3"}, "+493023125201"},
-		{"Hamburg desk, V extension, 112", vExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494012345100"},
-		{"Hamburg desk, HQ extension, 112", hqExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494012345100"},
-		{"Hamburg desk, H extension, 112", hExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494012345201"},
-		{"V app at no site, 133", vExt, app, "133", true, []string{"2", "1", "3"}, "+43123456201"},
-		{"V desk at no site, 112", vExt, Device{ID: "n1"}, "112", true, []string{"2", "1", "3"}, "+43123456201"},
+		{"Hamburg desk, V extension, 112", vExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494066969110"},
+		{"Hamburg desk, HQ extension, 112", hqExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494066969110"},
+		{"Hamburg desk, H extension, 112", hExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494066969210"},
+		{"V app at no site, 133", vExt, app, "133", true, []string{"2", "1", "3"}, "+43103456201"},
+		{"V desk at no site, 112", vExt, Device{ID: "n1"}, "112", true, []string{"2", "1", "3"}, "+43103456201"},
 	} {
 		d, err := Decide(context.Background(), NewMemoryDirectory(), r, c.u, c.dev, c.dialled, false)
 		if err != nil {
