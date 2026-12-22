@@ -432,7 +432,11 @@ func (h *handlers) park(w http.ResponseWriter, r *http.Request) {
 		in.SlotID = s.ID
 	}
 	callID := r.PathValue("id")
-	pc, err := eng.Park(r.Context(), callID, idText(x.ID), in.SlotID)
+	var opts []engine.ControlOption
+	if own, isOwn := h.ownExtension(r); !isOwn || own.ID != x.ID {
+		opts = append(opts, engine.ForAnother())
+	}
+	pc, err := eng.Park(r.Context(), callID, idText(x.ID), in.SlotID, opts...)
 	if err != nil {
 		engineFailed(w, r, err)
 		return

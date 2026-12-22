@@ -25918,7 +25918,7 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   }
                 }
               }
@@ -26013,7 +26013,7 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   }
                 }
               }
@@ -26108,7 +26108,7 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   },
                   "number": {
                     "type": "string",
@@ -26302,11 +26302,207 @@
                 "properties": {
                   "extension_id": {
                     "type": "string",
-                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department."
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   },
                   "call_id": {
                     "type": "string",
                     "description": "The extension's other call."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/calls/{id}/add": {
+      "post": {
+        "operationId": "addToCall",
+        "tags": [
+          "calls"
+        ],
+        "summary": "Add a person or an outside number to a call",
+        "description": "Rings the number and joins it to the answered call of two once it answers; the two go on talking meanwhile. The number is dialled with the extension's rights and call limits. A person's devices ring as their status says and for the transfer ring time; their forwarding and voicemail take no part. The call's `adding` says who rings, and for ten seconds why nobody joined. 409 `call_has_three_parties`, `party_being_added`, `number_not_addable` (a menu, a queue, someone in the call), `emergency_not_addable`, `person_not_reachable`, `transfer_refused`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The call's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "number"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "extension_id": {
+                    "type": "string",
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
+                  },
+                  "number": {
+                    "type": "string",
+                    "description": "An extension or an outside number, as the extension would dial it."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/calls/{id}/add/cancel": {
+      "post": {
+        "operationId": "cancelAddToCall",
+        "tags": [
+          "calls"
+        ],
+        "summary": "Stop adding someone to a call",
+        "description": "The phone of the person being added stops ringing and the call goes on as it was. 409 `nobody_being_added`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The call's id."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "extension_id": {
+                    "type": "string",
+                    "description": "The extension whose part of the call acts; your own when left out. Another extension needs call.control in its department and in the call's, and never acts on an emergency call (409 `call_is_emergency`)."
                   }
                 }
               }
@@ -41922,7 +42118,7 @@
           "extensions"
         ],
         "summary": "Change several extensions at once",
-        "description": "Changes the department, whether they are on, the outside calls, whether they show their number and the ring time of up to 500 extensions, as PATCH /api/extensions/{id} does for one. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited as `extension.updated`. 400 `bulk_no_change`, `bulk_size`.",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`.",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -41980,6 +42176,44 @@
                   "ring_seconds": {
                     "type": "integer",
                     "description": "0 to 600; 0 for the server's default."
+                  },
+                  "forwarding": {
+                    "type": "object",
+                    "required": ["status"],
+                    "additionalProperties": false,
+                    "description": "What one status does with calls. Members left out stay as each extension has them.",
+                    "properties": {
+                      "status": { "type": "string", "enum": ["available", "away", "dnd", "custom_1", "custom_2"] },
+                      "no_answer_seconds": { "type": "integer", "description": "5 to 600; 0 takes the extension's ring time." },
+                      "ring_devices": { "type": "boolean" },
+                      "ring_mobile": { "type": "boolean" },
+                      "accept_multiple_calls": { "type": "boolean" },
+                      "push": { "type": "boolean" },
+                      "ignore_ring_group_calls": { "type": "boolean" },
+                      "queues": { "type": "string", "enum": ["keep", "log_in", "log_out"] },
+                      "forward": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "no_answer": { "$ref": "#/components/schemas/BulkForwardRule" },
+                          "busy": { "$ref": "#/components/schemas/BulkForwardRule" },
+                          "unregistered": { "$ref": "#/components/schemas/BulkForwardRule" }
+                        }
+                      }
+                    }
+                  },
+                  "greeting": {
+                    "type": "object",
+                    "required": ["kind"],
+                    "additionalProperties": false,
+                    "description": "The voicemail greeting every extension gets.",
+                    "properties": {
+                      "kind": { "type": "string", "enum": ["unavailable", "busy"] },
+                      "from_extension_id": {
+                        "type": "string",
+                        "description": "The extension whose greeting is copied; empty for the default prompt. It needs voicemail.view in that extension's department."
+                      }
+                    }
                   }
                 }
               }
@@ -78414,6 +78648,17 @@
             "type": "string",
             "description": "caller, callee or system once the call ended, empty while it is up."
           },
+          "adding": {
+            "description": "Who rings to join the call (POST /api/calls/{id}/add), or for ten seconds why nobody joined; null otherwise.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallAdding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -78432,6 +78677,20 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "CallAdding": {
+        "type": "object",
+        "required": ["party", "state", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "party": { "$ref": "#/components/schemas/LiveParty" },
+          "state": { "type": "string", "enum": ["ringing", "failed"] },
+          "reason": {
+            "type": "string",
+            "enum": ["", "no_answer", "busy", "declined", "unavailable", "failed"],
+            "description": "Why nobody joined, once state is failed; empty while it rings."
           }
         }
       },
@@ -78504,6 +78763,15 @@
           }
         },
         "description": "Where one condition sends internal and external callers."
+      },
+      "BulkForwardRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "internal": { "oneOf": [{ "$ref": "#/components/schemas/ForwardTarget" }, { "type": "null" }] },
+          "external": { "oneOf": [{ "$ref": "#/components/schemas/ForwardTarget" }, { "type": "null" }] }
+        },
+        "description": "Where one condition sends internal and external callers; null forwards nowhere, a member left out stays. voicemail with an empty id is each extension's own mailbox."
       },
       "ForwardRules": {
         "type": "object",
@@ -98605,7 +98873,8 @@
           "recording",
           "may_control",
           "may_listen",
-          "may_park"
+          "may_park",
+          "control_extension_ids"
         ],
         "additionalProperties": false,
         "properties": {
@@ -98724,6 +98993,24 @@
           },
           "may_park": {
             "type": "boolean"
+          },
+          "control_extension_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The extensions on the answered call you may hold, resume, transfer, merge and add for (extension_id of those routes), your own first."
+          },
+          "adding": {
+            "description": "Who rings to join the call (POST /api/calls/{id}/add), or for ten seconds why nobody joined; null otherwise.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallAdding"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "type": "string",

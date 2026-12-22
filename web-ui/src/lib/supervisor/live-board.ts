@@ -80,6 +80,43 @@ export function callTargetExtension(c: SupervisorLiveCall, ownExtensionId = ''):
 	return c.parties.find((p) => p.extension_id)?.extension_id ?? c.to.extension_id ?? c.from.extension_id;
 }
 
+/**
+ * The extension whose part of the call the person acts for (hold,
+ * transfer, merge, add, park): the one that holds it when they may, else
+ * their own, else the one that answered; '' when they may act for none
+ */
+export function callActor(c: SupervisorLiveCall): string {
+	const holder = c.held_by?.extension_id ?? '';
+	if (holder && c.control_extension_ids.includes(holder)) return holder;
+	return c.control_extension_ids[0] ?? '';
+}
+
+/** The first party of the call that is not the acting extension */
+export function otherParty(c: SupervisorLiveCall, actor: string): LiveParty {
+	return c.parties.find((p) => p.extension_id !== actor) ?? c.from;
+}
+
+export interface JoinableCall {
+	call: SupervisorLiveCall;
+	/** The extension that is on both calls */
+	actor: string;
+}
+
+/**
+ * The answered calls of two this one can be merged or connected with: the
+ * other calls of an extension the person may act for on both
+ */
+export function joinableCalls(calls: readonly SupervisorLiveCall[], c: SupervisorLiveCall): JoinableCall[] {
+	const two = (x: SupervisorLiveCall) => x.state === 'talking' && x.parties.length === 2 && x.kind !== 'fax';
+	if (!two(c)) return [];
+	return calls
+		.filter((x) => x.id !== c.id && two(x))
+		.flatMap((call) => {
+			const actor = c.control_extension_ids.find((id) => call.control_extension_ids.includes(id));
+			return actor ? [{ call, actor }] : [];
+		});
+}
+
 /** Whether a console event concerns the live board */
 export function isLiveBoardEvent(e: ConsoleEvent): boolean {
 	return (
@@ -318,7 +355,15 @@ export function applyBoardEvent(
 			c.parties.some((p) => p.extension_id === ownId));
 
 	const targetExt = callTargetExtension(
-		{ ...c, queue: matchedQueue, recording: false, may_control: false, may_listen: false, may_park: false },
+		{
+			...c,
+			queue: matchedQueue,
+			recording: false,
+			may_control: false,
+			may_listen: false,
+			may_park: false,
+			control_extension_ids: []
+		},
 		ownId
 	);
 	const wasTalking = prev?.state === 'talking';
@@ -338,7 +383,16 @@ export function applyBoardEvent(
 				? wasTalking
 					? (prev?.may_park ?? false)
 					: permissions.canControl && board.park_slots.length > 0
-				: false
+				: false,
+		// The reload that follows says for whom else the person may act
+		control_extension_ids:
+			c.state !== 'talking' || c.kind === 'fax'
+				? []
+				: wasTalking && prev
+					? prev.control_extension_ids.filter((id) => c.parties.some((p) => p.extension_id === id))
+					: c.parties.some((p) => p.extension_id === ownId && !!ownId)
+						? [ownId]
+						: []
 	};
 
 	const calls = prev

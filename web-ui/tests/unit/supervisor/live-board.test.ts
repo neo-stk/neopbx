@@ -33,7 +33,9 @@ import {
 	waitingKey,
 	waitingMarks,
 	withPeopleCalls,
-	wrapUpSecondsLeft
+	wrapUpSecondsLeft,
+	callActor,
+	joinableCalls
 } from '#lib/supervisor/live-board.ts';
 
 function member(over: Partial<SupervisorLiveAgentQueue> = {}): SupervisorLiveAgentQueue {
@@ -260,6 +262,7 @@ function sampleCall(overrides: Partial<SupervisorLiveCall> = {}): SupervisorLive
 		may_control: true,
 		may_listen: false,
 		may_park: false,
+		control_extension_ids: [],
 		...overrides
 	};
 }
@@ -673,5 +676,46 @@ describe('the people of the board load once and follow the events (#850)', () =>
 		);
 		expect(b.people_calls).toEqual({});
 		expect(withPeopleCalls(shown, b.people_calls)[0]!.calls).toEqual([]);
+	});
+
+	test('a call is controlled for whoever holds it and joined through the person on both', () => {
+		const party = (id: string) => ({
+			extension_id: id,
+			extension: id,
+			name: id,
+			device_id: '',
+			number: id,
+			trunk_id: ''
+		});
+		const talking = (id: string, a: string, b: string, may = [b, a]) =>
+			sampleCall({ id, state: 'talking', parties: [party(a), party(b)], control_extension_ids: may });
+		const one = talking('c1', '201', '203');
+		expect(callActor(one)).toBe('203');
+		expect(callActor({ ...one, on_hold: true, held_by: party('201') })).toBe('201');
+		expect(callActor({ ...one, control_extension_ids: [] })).toBe('');
+
+		const others = [
+			one,
+			talking('c2', '201', '204'),
+			talking('c3', '205', '206'),
+			talking('c4', '201', '207', ['207']),
+			{ ...talking('c5', '201', '208'), parties: [party('201'), party('208'), party('209')] }
+		];
+		expect(joinableCalls(others, one).map((x) => [x.call.id, x.actor])).toEqual([['c2', '201']]);
+		expect(joinableCalls(others, { ...one, parties: others[4]!.parties })).toEqual([]);
+	});
+
+	test('an event keeps only the rights over who is still on the call', () => {
+		const b = {
+			...emptyBoard(),
+			calls: [sampleCall({ state: 'talking', control_extension_ids: ['11', '12'] })]
+		};
+		const party = { ...sampleCall().from, extension_id: '12', trunk_id: '' };
+		const after = applyBoardEvent(
+			b,
+			{ type: 'call.changed', call: sampleCall({ state: 'talking', parties: [sampleCall().from, party] }) },
+			{ canControl: true, canListen: true }
+		);
+		expect(after.calls[0]!.control_extension_ids).toEqual(['12']);
 	});
 });

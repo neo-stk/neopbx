@@ -5773,6 +5773,18 @@
           "field": "ring_seconds"
         },
         {
+          "name": "forwarding",
+          "in": "body",
+          "type": "json",
+          "help": "what one status does with calls: status and the parts of its profile that change"
+        },
+        {
+          "name": "greeting",
+          "in": "body",
+          "type": "json",
+          "help": "the voicemail greeting: kind (unavailable or busy) and from_extension_id, whose greeting is copied; empty for the default prompt"
+        },
+        {
           "name": "check",
           "in": "body",
           "type": "bool",
@@ -5781,7 +5793,9 @@
       ],
       "examples": [
         "neopbx extensions update-many --ids 5,6,7 --outbound-calls national",
-        "neopbx extensions update-many --ids 5,6,7 --department 2 --check"
+        "neopbx extensions update-many --ids 5,6,7 --department 2 --check",
+        "neopbx extensions update-many --ids 5,6,7 --forwarding '{\"status\":\"away\",\"forward\":{\"no_answer\":{\"internal\":{\"kind\":\"voicemail\",\"id\":\"\"},\"external\":{\"kind\":\"voicemail\",\"id\":\"\"}}}}'",
+        "neopbx extensions update-many --ids 5,6,7 --greeting '{\"kind\":\"unavailable\",\"from_extension_id\":\"5\"}'"
       ]
     },
     {
@@ -10273,7 +10287,7 @@
     {
       "name": "calls hold",
       "summary": "Put a call on hold: the other party hears music on hold.",
-      "description": "The extension's device hears nothing until neopbx calls resume. In a call of three the extension steps out and the other two go on talking without music. Acting for another extension needs call.control in its department.",
+      "description": "The extension's device hears nothing until neopbx calls resume. In a call of three the extension steps out and the other two go on talking without music. Acting for another extension needs call.control in its department and in the call's; an emergency call only its own people hold.",
       "route": "POST /api/calls/{id}/hold",
       "args": [
         {
@@ -10406,6 +10420,62 @@
       "exec": true,
       "examples": [
         "neopbx calls merge 3f2a9c1e0b7d4a55 --call 9b1d0e7c2a4f6e81"
+      ]
+    },
+    {
+      "name": "calls add",
+      "summary": "Add a person or an outside number to a call of two.",
+      "description": "Rings the number and joins it to the call once it answers; the two go on talking meanwhile. neopbx calls live says who rings and why nobody joined. An emergency number is called on its own.",
+      "route": "POST /api/calls/{id}/add",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls live"
+        }
+      ],
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the extension or outside number to add",
+          "required": true
+        },
+        {
+          "name": "extension",
+          "in": "body",
+          "type": "string",
+          "help": "the extension whose part of the call acts; your own when left out",
+          "field": "extension_id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx calls add 3f2a9c1e0b7d4a55 --number 203"
+      ]
+    },
+    {
+      "name": "calls cancel-add",
+      "summary": "Stop ringing the person being added to a call.",
+      "route": "POST /api/calls/{id}/add/cancel",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls live"
+        }
+      ],
+      "flags": [
+        {
+          "name": "extension",
+          "in": "body",
+          "type": "string",
+          "help": "the extension whose part of the call acts; your own when left out",
+          "field": "extension_id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx calls cancel-add 3f2a9c1e0b7d4a55"
       ]
     },
     {

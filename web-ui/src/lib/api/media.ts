@@ -283,11 +283,12 @@ export function getCallHandling(signal?: AbortSignal): Promise<CallHandling> {
 	return api(wrapped(CallHandling), '/api/calling/call-handling', { signal });
 }
 
+export function saveCallHandling(change: Partial<CallHandling>): Promise<CallHandling> {
+	return api(wrapped(CallHandling), '/api/calling/call-handling', { method: 'PATCH', body: change });
+}
+
 export function setDefaultMusicClass(cls: string): Promise<CallHandling> {
-	return api(wrapped(CallHandling), '/api/calling/call-handling', {
-		method: 'PATCH',
-		body: { music_on_hold_class: cls }
-	});
+	return saveCallHandling({ music_on_hold_class: cls });
 }
 
 // The devices and trunks an override can be for, as far as the sheet reads them.

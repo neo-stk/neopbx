@@ -1,7 +1,9 @@
 <!--
   Slide-over drawer for blind-transferring an active call or diverting a
   waiting call on Supervisor > Live: free people first, search, or any
-  typed number. A whole row sends the call. `listedOf` says how many people
+  typed number. A whole row sends the call. `others` are the same person's
+  other calls, to connect this one with (an attended transfer). With `add`
+  the chosen person joins the call instead. `listedOf` says how many people
   there are when not all of them loaded (#889).
 -->
 <script lang="ts">
@@ -25,6 +27,9 @@
 		busy?: boolean;
 		/** How many people there are, when the list was cut before all of them loaded */
 		listedOf?: number;
+		add?: boolean;
+		others?: readonly { id: string; label: string }[];
+		onconnect?: (id: string, label: string) => void | Promise<void>;
 		onselect: (number: string, label: string) => void | Promise<void>;
 		onclose: () => void;
 	}
@@ -37,6 +42,9 @@
 		excludeExtensionIds = [],
 		busy = false,
 		listedOf = 0,
+		add = false,
+		others = [],
+		onconnect,
 		onselect,
 		onclose
 	}: Props = $props();
@@ -64,7 +72,7 @@
 
 <Sheet
 	{open}
-	title={t('supervisor.transfer_title')}
+	title={add ? t('caller.add.title') : t('supervisor.transfer_title')}
 	subtitle={callerSub ? `${callerLabel}, ${callerSub}` : callerLabel}
 	beforeclose={() => !busy}
 	{onclose}
@@ -83,7 +91,9 @@
 			</div>
 			{#if dialable && !exactMatch}
 				<Button type="submit" variant="primary" disabled={busy}>
-					{t('supervisor.transfer_send_number', { number: phoneText(trimmed) })}
+					{t(add ? 'supervisor.add_number' : 'supervisor.transfer_send_number', {
+						number: phoneText(trimmed)
+					})}
 				</Button>
 			{/if}
 		</form>
@@ -92,6 +102,24 @@
 				{t('supervisor.people_cut', { shown: formatNumber(people.length), total: formatNumber(listedOf) })}
 				{t('supervisor.transfer_others')}
 			</p>
+		{/if}
+
+		{#if others.length > 0 && !trimmed}
+			<ul class="transfer-list">
+				{#each others as o (o.id)}
+					<li>
+						<button
+							type="button"
+							class="transfer-row connect"
+							disabled={busy}
+							onclick={() => void onconnect?.(o.id, o.label)}
+						>
+							<Icon name="call_merge" />
+							<span class="transfer-name">{t('supervisor.transfer_connect', { name: o.label })}</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
 		{/if}
 
 		{#if targets.length > 0}
@@ -120,8 +148,8 @@
 								</span>
 							</span>
 							<span class="transfer-send">
-								<Icon name="phone_forwarded" />
-								{t('supervisor.transfer_send')}
+								<Icon name={add ? 'add' : 'phone_forwarded'} />
+								{add ? t('caller.add.add') : t('supervisor.transfer_send')}
 							</span>
 						</button>
 					</li>
@@ -188,6 +216,10 @@
 		font: inherit;
 		text-align: start;
 		cursor: pointer;
+	}
+	.transfer-row.connect {
+		grid-template-columns: 32px minmax(0, 1fr);
+		justify-items: start;
 	}
 	.transfer-row:hover:not(:disabled) {
 		background: var(--np-hover);
