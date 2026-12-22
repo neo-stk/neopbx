@@ -86,15 +86,30 @@ func TestPhonesMoveWithSIPOverTLSAndHomeSaysWhileItIsOff(t *testing.T) {
 				}
 			}
 		}
+		// The audit entries of the phones told, which are written after
+		// each NOTIFY
+		entries := 0
+		audited := func() (n int) {
+			t.Helper()
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.resynced' AND target_id = ? AND details LIKE '%endpoint_changed%'`,
+				onTLS).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
 		told := func(step string, want ...string) {
 			t.Helper()
 			var got []string
+			entries += len(want)
 			for deadline := time.Now().Add(5 * time.Second); len(got) < len(want) && time.Now().Before(deadline); {
 				got = append(got, n.take()...)
 				time.Sleep(20 * time.Millisecond)
 			}
 			time.Sleep(200 * time.Millisecond)
 			got = append(got, n.take()...)
+			for deadline := time.Now().Add(5 * time.Second); audited() < entries && time.Now().Before(deadline); {
+				time.Sleep(20 * time.Millisecond)
+			}
 			for i := range want {
 				want[i] = provisioning.NotifyCheckSync + " " + astconf.DeviceEndpoint(want[i])
 			}
@@ -163,10 +178,8 @@ func TestPhonesMoveWithSIPOverTLSAndHomeSaysWhileItIsOff(t *testing.T) {
 		if item := home(); item != nil {
 			t.Errorf("TLS back on: %v", item)
 		}
-		var audited int
-		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.resynced' AND target_id = ? AND details LIKE '%endpoint_changed%'`,
-			onTLS).Scan(&audited); err != nil || audited != 2 {
-			t.Errorf("audited resyncs of the TLS phone: %d (%v), want 2", audited, err)
+		if n := audited(); n != 2 {
+			t.Errorf("audited resyncs of the TLS phone: %d, want 2", n)
 		}
 	})
 }
