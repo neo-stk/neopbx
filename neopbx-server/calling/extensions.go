@@ -450,7 +450,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 			}
 		}
 	}
-	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed, Left: left, LeftKeys: leftKeys, LeftKeyDevices: leftKeyDevices}
+	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed, Left: left, LeftKeys: leftKeys, LeftKeyDevices: leftKeyDevices, PhoneKeys: moved.PhoneKeys}
 	if reassigned {
 		effect.PreviousAccount, effect.Reassigned = prevAccount, true
 	}

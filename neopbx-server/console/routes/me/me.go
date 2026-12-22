@@ -50,7 +50,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Patch("/api/me", h.update, own...)
 	d.Router.Post("/api/me/email-confirmation", h.sendConfirmation, own...)
 	d.Router.Delete("/api/me/email-confirmation", h.cancelConfirmation, own...)
-	d.Router.Put("/api/me/avatar", h.setPicture, d.RequireAuth, a.SessionOnly, kit.TakesUpload("*/*"))
+	d.Router.Put("/api/me/avatar", h.setPicture, d.RequireAuth, a.SessionOnly, d.Limits.Picture.Middleware, kit.TakesUpload("*/*"))
 	d.Router.Delete("/api/me/avatar", h.removePicture, d.RequireAuth, a.SessionOnly)
 	d.Router.Put("/api/me/password", h.password, d.RequireAuth, a.SessionOnly, d.Limits.PasswordChange.Middleware)
 	d.Router.Get("/api/me/sessions", h.sessions, d.RequireAuth, a.OwnSignIns)
@@ -490,8 +490,7 @@ func (h *handlers) sessions(w http.ResponseWriter, r *http.Request) {
 	if p.Session != nil {
 		current = p.Session.ID
 	}
-	views := users.Sessions(list, current)
-	kit.OK(w, r, kit.Page[users.SessionView]{Items: views, Total: len(views), Limit: len(views)})
+	kit.WholePage(w, r, users.Sessions(list, current))
 }
 
 func (h *handlers) endSession(w http.ResponseWriter, r *http.Request) {

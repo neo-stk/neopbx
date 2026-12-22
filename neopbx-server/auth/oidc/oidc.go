@@ -327,6 +327,9 @@ type Identity struct {
 	// Claims are the ID token's claims, with the userinfo endpoint's on
 	// top when it answered.
 	Claims map[string]any
+	// Userinfo is set when the userinfo endpoint answered: a claim that is
+	// in neither answer is then one the provider does not give.
+	Userinfo bool
 	// AuthTime is the ID token's auth_time, zero when it has none.
 	AuthTime time.Time
 }
@@ -417,6 +420,7 @@ func (c *Client) Exchange(ctx context.Context, x ExchangeRequest) (Identity, err
 			}
 			id.Claims[k] = v
 		}
+		id.Userinfo = true
 	}
 	return id, nil
 }

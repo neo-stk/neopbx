@@ -31,7 +31,7 @@ func (c *grandstreamConfig) gdsDoor(m *Model, p *Profile, codecs []string, warn 
 	}
 	q := *p
 	q.Lines = lines
-	c.numberedAccounts(&q, codecs, grandstreamGDSAccounts[:m.Lines], warn)
+	c.numberedAccounts(m, &q, codecs, grandstreamGDSAccounts[:m.Lines], warn)
 	if len(p.Lines) > 0 {
 		c.integer(gdsNoAutoAnswer, gsBit(!p.Lines[0].AutoAnswer))
 	}

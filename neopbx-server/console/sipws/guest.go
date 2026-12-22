@@ -215,7 +215,7 @@ func (g *Guests) socket(u *ws.Upgrade) {
 	defer conn.Wait()
 	logging.Logf("sipws", "guest %s: socket open", call.SIPUser())
 	reason := g.run(conn, ast, call)
-	logging.Logf("sipws", "guest %s: socket closed (%s)", call.SIPUser(), reason)
+	logging.Logf("sipws", "guest %s: socket closed (%s)%s", call.SIPUser(), reason, endDetail(reason))
 }
 
 func (g *Guests) run(conn *ws.Conn, ast *websocket.Conn, call GuestCall) string {
@@ -285,7 +285,11 @@ func (g *Guests) run(conn *ws.Conn, ast *websocket.Conn, call GuestCall) string 
 	for {
 		binary, data, err := conn.Read()
 		if err != nil {
-			end("browser", int(websocket.StatusNormalClosure), "")
+			why := "browser"
+			if conn.HeartbeatLost() {
+				why = "heartbeat"
+			}
+			end(why, int(websocket.StatusNormalClosure), "")
 			break
 		}
 		if !bucket.take(g.now()) {

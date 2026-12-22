@@ -19,6 +19,9 @@
 //	Invitation
 //	        uses of an app invitation, 10 per account per 15 minutes, on
 //	        top of Login per address (ForAccount names the account)
+//	Picture profile picture uploads, 10 per person per minute, their own and
+//	        those an admin sets together: decoding one can take seconds of a
+//	        core, and only two are decoded at once
 //	ConfirmMailTo, ConfirmMailFrom
 //	        mails that confirm an address, 3 per recipient address
 //	        (ForRecipient names it) and 10 per address of the asker, per
@@ -103,6 +106,7 @@ type Set struct {
 	Setup                        *Limiter
 	SecondFactor, PasswordChange *Limiter
 	Invitation                   *Limiter
+	Picture                      *Limiter
 	ConfirmMailTo                *Limiter
 	ConfirmMailFrom              *Limiter
 	userKey                      func(r *http.Request) string
@@ -166,6 +170,10 @@ func NewSet(o Options) *Set {
 				return "account:"
 			},
 			MessageFor: loginRefusal}),
+		Picture: New(Config{Name: "picture", WindowMs: minute, Max: 10, Key: userKey, Now: o.Now, KeyKind: "person", OnRefused: o.OnRefused,
+			MessageFor: func(r *http.Request) any {
+				return newRefusal(r, "avatar_rate_limited", "Too many pictures. Wait a minute and try again.")
+			}}),
 		ConfirmMailTo: New(Config{Name: "confirm_mail_to", WindowMs: time.Hour.Milliseconds(), Max: 3, Now: o.Now, OnRefused: o.OnRefused,
 			Key: func(r *http.Request) string {
 				a, _ := r.Context().Value(recipientKey{}).(string)

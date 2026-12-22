@@ -60,7 +60,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
 	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
 	d.Router.Put("/api/users/{id}/avatar", h.setPicture, d.RequirePermission("account.edit"),
-		kit.TakesUpload("*/*"))
+		d.Limits.Picture.Middleware, kit.TakesUpload("*/*"))
 	d.Router.Delete("/api/users/{id}/avatar", h.removePicture, d.RequirePermission("account.edit"))
 	d.Router.Get("/api/sessions", h.allSessions, d.RequirePermission("account.sessions"))
 	d.Router.Get("/api/users/{id}/sessions", h.sessions, d.RequirePermission("account.sessions"))
@@ -1041,8 +1041,7 @@ func (h *handlers) sessions(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "sessions", err)
 		return
 	}
-	views := Sessions(list, 0)
-	kit.OK(w, r, kit.Page[SessionView]{Items: views, Total: len(views), Limit: len(views)})
+	kit.WholePage(w, r, Sessions(list, 0))
 }
 
 func (h *handlers) endSessions(w http.ResponseWriter, r *http.Request) {

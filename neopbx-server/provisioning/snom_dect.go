@@ -2,6 +2,7 @@ package provisioning
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -9,8 +10,9 @@ import (
 // higher) fetch the same file names as Snom's desk phones, but their
 // settings file has a global, a server and an extension part (Snom,
 // Provisioning Guide M900, M700, M300 v1.06; the M400 shares the M900's
-// architecture). NeoPBX writes one SIP server and one account per handset:
-// account n on handset n, so a handset keeps its slot when another one is
+// architecture). NeoPBX writes one account per handset, and one SIP server,
+// or one more for each other set of transport, SRTP and codecs a handset's
+// device has: account n on handset n, so a handset keeps its slot when another one is
 // removed. Every other account of the base is switched off and its login
 // emptied, so a removed handset's login does not stay on the base: the
 // base keeps any setting a file leaves out ("DECT M-Series Provisioning").
@@ -23,18 +25,31 @@ func snomDECT(m *Model) bool { return m.Vars["format"] == "dect" }
 type snomDECTAccount struct {
 	Line
 	Slot int
+	// Server is the number of the account's SIP server
+	Server int
 	// Bit is the M300's handset mask for the account (subscr_sip_ua_
 	// subscribed_hs: 1 for handset 1, 2 for handset 2, 4 for handset 3)
 	Bit int
 }
 
+// snomDECTServers is how many SIP servers a base takes (Server Settings:
+// "Up to 10 servers with idx 1 to 10").
+const snomDECTServers = 10
+
+// snomDECTServer is one SIP server of the base: the same host with one
+// set of transport, SRTP and codecs.
+type snomDECTServer struct {
+	N                                 int
+	Outbound, Transport, SRTP, Codecs string
+}
+
 type snomDECTData struct {
 	snomData
-	Outbound, Transport, SRTP, Codecs string
-	SyslogPort, SyslogTLS             int
-	SubscribedHS                      bool
-	Accounts                          []snomDECTAccount
-	Unused                            []int
+	Servers               []snomDECTServer
+	SyslogPort, SyslogTLS int
+	SubscribedHS          bool
+	Accounts              []snomDECTAccount
+	Unused                []int
 }
 
 func snomDECTView(v *Vendor, base snomData, in RenderInput, warn func(string, ...any)) (any, error) {
@@ -44,31 +59,7 @@ func snomDECTView(v *Vendor, base snomData, in RenderInput, warn func(string, ..
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s holds %d accounts", m.Name, m.Lines)
 	}
-	codecs := codecsFor(p, m, warn)
-	if len(codecs) == 0 {
-		return nil, invalid("codecs", "the %s has none of the codecs", m.Name)
-	}
-	// codec_priority_list takes at most five
-	var names []string
-	for _, c := range codecs[:min(len(codecs), 5)] {
-		names = append(names, v.Maps["codecs"][c])
-	}
-	d.Codecs = strings.Join(names, ",")
-	d.Transport = p.Server.Transport
-	// user_outbound takes addr:port (Server Settings, user_outbound)
-	d.Outbound = fmt.Sprintf("%s:%d", hostForURI(p.Server.Host), p.Server.Port)
-	d.SRTP = "off"
-	switch {
-	case p.Server.SRTP != SRTPOff && !m.SRTP:
-		warn("the %s does not encrypt audio", m.Name)
-	case p.Server.SRTP == SRTPRequired:
-		// user_srtp and srv_srtp_auth go on together; the guide has no
-		// setting that refuses a call without SRTP
-		d.SRTP = "on"
-		warn("the %s offers SRTP but has no setting to refuse a call without it", m.Name)
-	case p.Server.SRTP == SRTPOptional:
-		d.SRTP = "on"
-	}
+	d.Servers = []snomDECTServer{snomDECTServerOf(v, m, p, 1, warn)}
 	if p.Server.TLSMinVersion == "1.3" {
 		warn("Snom documents no setting for the lowest TLS version on the %s; the base negotiates", m.Name)
 	}
@@ -87,7 +78,23 @@ func snomDECTView(v *Vendor, base snomData, in RenderInput, warn func(string, ..
 		if l.AutoAnswer {
 			warn("the %s cannot answer calls by itself on handset %d", m.Name, slot)
 		}
-		a := snomDECTAccount{Line: l, Slot: slot}
+		a := snomDECTAccount{Line: l, Slot: slot, Server: 1}
+		if l.Media != nil {
+			own := snomDECTServerOf(v, m, p.ForLine(l), len(d.Servers)+1, warn)
+			at := slices.IndexFunc(d.Servers, func(s snomDECTServer) bool {
+				s.N = own.N
+				return s == own
+			})
+			switch {
+			case at >= 0:
+				a.Server = at + 1
+			case len(d.Servers) < snomDECTServers:
+				d.Servers = append(d.Servers, own)
+				a.Server = own.N
+			default:
+				warn("the %s takes %d sets of transport, SRTP and codecs; handset %d gets the base's", m.Name, snomDECTServers, slot)
+			}
+		}
 		if d.SubscribedHS {
 			a.Bit = 1 << (slot - 1)
 		}
@@ -141,4 +148,30 @@ func snomDECTView(v *Vendor, base snomData, in RenderInput, warn func(string, ..
 		warn("the %s's handsets take no keys from the base's file", m.Name)
 	}
 	return d, nil
+}
+
+// snomDECTServerOf is SIP server n of the base with the profile's
+// transport, SRTP and codecs.
+func snomDECTServerOf(v *Vendor, m *Model, p *Profile, n int, warn func(string, ...any)) snomDECTServer {
+	// codec_priority_list takes at most five
+	var names []string
+	codecs := codecsFor(p, m, warn)
+	for _, c := range codecs[:min(len(codecs), 5)] {
+		names = append(names, v.Maps["codecs"][c])
+	}
+	// user_outbound takes addr:port (Server Settings, user_outbound)
+	out := snomDECTServer{N: n, Outbound: fmt.Sprintf("%s:%d", hostForURI(p.Server.Host), p.Server.Port),
+		Transport: p.Server.Transport, SRTP: "off", Codecs: strings.Join(names, ",")}
+	switch {
+	case p.Server.SRTP != SRTPOff && !m.SRTP:
+		warn("the %s does not encrypt audio", m.Name)
+	case p.Server.SRTP == SRTPRequired:
+		// user_srtp and srv_srtp_auth go on together; the guide has no
+		// setting that refuses a call without SRTP
+		out.SRTP = "on"
+		warn("the %s offers SRTP but has no setting to refuse a call without it", m.Name)
+	case p.Server.SRTP == SRTPOptional:
+		out.SRTP = "on"
+	}
+	return out
 }

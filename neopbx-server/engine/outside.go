@@ -114,6 +114,18 @@ func (c *Call) outsideRefusal(u Extension, e164 string, except *Call) string {
 	return r.Guard.Admit(who, e164, live)
 }
 
+// outsideEnded hands the guard the talk of an outside call that ended, as
+// the journal will hold it: without the talk with an emergency service.
+func (c *Call) outsideEnded() {
+	talk := c.rec.TalkDuration() - c.rec.EmergencyTime
+	if c.rec.OutsideFor == "" || talk <= 0 {
+		return
+	}
+	if r, _ := c.Routing(); r != nil && r.Guard != nil {
+		r.Guard.OutsideEnded(c.ID, c.rec.OutsideFor, LiveOutside{Number: c.rec.OutsideNumber, StartedAt: c.rec.StartedAt, Talk: talk})
+	}
+}
+
 // dropOutside takes back the admission of AdmitOutside when a phone of
 // the phone system answered and no leg the call dialled out through a
 // trunk is up: "my mobile" rang next to the desk phones and the desk

@@ -85,6 +85,28 @@ type Line struct {
 	// Handset is the DECT handset the line rings on, from 1; 0 on a
 	// phone that is no DECT base.
 	Handset int
+	// Media is what the endpoint of a handset's own device does where it
+	// differs from the base's Server and Codecs; nil takes those.
+	Media *LineMedia
+}
+
+// LineMedia are the SIP and media settings of one line.
+type LineMedia struct {
+	Port            int
+	Transport, SRTP string
+	Codecs          []string
+}
+
+// ForLine is the profile with the line's own media settings in Server and
+// Codecs, for a driver that writes them per account.
+func (p *Profile) ForLine(l Line) *Profile {
+	if l.Media == nil {
+		return p
+	}
+	q := *p
+	q.Server.Port, q.Server.Transport, q.Server.SRTP = l.Media.Port, l.Media.Transport, l.Media.SRTP
+	q.Codecs = l.Media.Codecs
+	return &q
 }
 
 // Transports a line can use.
@@ -374,6 +396,16 @@ func (p *Profile) Validate() error {
 		}
 	default:
 		return invalid("server.srtp", "is not off, optional or required")
+	}
+	for _, l := range p.Lines {
+		if l.Media != nil {
+			own := *p.ForLine(l)
+			own.Lines = []Line{l}
+			own.Lines[0].Media = nil
+			if err := own.Validate(); err != nil {
+				return err
+			}
+		}
 	}
 	if s.TLSMinVersion != "1.2" && s.TLSMinVersion != "1.3" {
 		return invalid("server.tls_min_version", "is not 1.2 or 1.3")

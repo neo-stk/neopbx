@@ -58,7 +58,7 @@ func (h *handlers) avatars(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list", err)
 		return
 	}
-	kit.OK(w, r, kit.Page[avatar]{Items: items, Total: len(items), Limit: len(items), Offset: 0})
+	kit.WholePage(w, r, items)
 }
 
 // avatar serves an account's picture to a caller who sees the person's

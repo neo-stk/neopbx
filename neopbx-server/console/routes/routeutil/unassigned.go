@@ -165,6 +165,9 @@ func (p *PhoneKeys) Emptied(ctx context.Context, q store.Querier, devices []int6
 	return nil
 }
 
+// Told adds a phone whose own keys the change emptied (#2576).
+func (p *PhoneKeys) Told(phone string) { p.also = append(p.also, phone) }
+
 // Changed lists the phones whose keys the change turned on or off.
 func (p *PhoneKeys) Changed() []string {
 	out := slices.Clone(p.also)

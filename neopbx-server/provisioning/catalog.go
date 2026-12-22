@@ -175,6 +175,11 @@ func compareVersions(a, b string) int {
 	return 0
 }
 
+// SharesSIPSettings reports a DECT base with one transport, SRTP setting
+// and codec list for all its handsets (Grandstream DP750 and DP752); the
+// others take them per account.
+func (m *Model) SharesSIPSettings() bool { return m.Family == "DP75x" }
+
 // Supports reports whether the model has the codec.
 func (m *Model) Supports(codec string) bool { return contains(m.Codecs, codec) }
 

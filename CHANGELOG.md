@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Added
+- Try a number and Try an emergency call warn when an emergency call goes out without its caller ID
+  (#381).
+- `GET /api/roles`, `/api/me/sessions`, `/api/users/{id}/sessions` and `/api/users/avatars` take
+  `limit` and `offset`; without a limit they answer everything, as before (#165).
 - A longest internal or incoming call (Settings › Security, **More call limits**;
   `max_internal_call_seconds` in the call limits, for the server and each department): an answered
   internal call, a call over a bridge or a call that came in from a trunk ends after it. It is off
@@ -9,6 +13,26 @@
   department or with the server's emergency number, which may be the call-back (#406, #2581).
 
 ### Changed
+- Each handset of a DECT base registers and calls with the transport, SRTP and codecs of its own
+  device in the media settings. Until now the base's file gave every handset those of the base's own
+  device, and a handset whose device differed could get 488 on its calls. The Grandstream DP750 and
+  DP752 have one SIP setting for all handsets: the file lists every handset's codecs, a device given
+  to a handset moves to the base's transport, and the file's preview names a handset whose transport
+  or SRTP differs. A base whose file changes takes it at its next fetch (#2574, #2602).
+- When a phone gets another device, or an extension moves to another department, the phone's own blf
+  and intercom keys to an extension of another company go empty in their place. The audit entry
+  `phone.updated` names their positions (`positions_emptied`), and the phone is told to fetch its
+  files again (#2576).
+- A call counts toward the daily minutes of the call limits from the moment it ends, not up to 30
+  seconds later (#2582).
+- One person can upload ten profile pictures a minute, their own and those they set for others
+  together (429 `avatar_rate_limited`, #1148).
+- The provider's picture of a person goes at the next sign-in when the provider has none any more,
+  and the directory's photos are read every six hours without a sign-in (#1147, #1100).
+- A line's "since" is "since at least" the start when the server was away for more than two minutes
+  or crashed: nobody watched the line meanwhile (#924).
+- `neopbx_asterisk_ws_closed_total` and the server's log count a web caller's socket that went quiet
+  as `heartbeat`, no longer as `browser` (#2467).
 - A provisioned phone's files take the transport and SRTP of its device's endpoint in Asterisk, so a
   phone set to require SRTP no longer gets 488. Provisioning's own SRTP setting is gone: encrypted
   audio is set in the media settings only, per device kind and device, and a saved provisioning

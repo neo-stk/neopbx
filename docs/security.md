@@ -360,7 +360,8 @@ its `outside_for` in the journal but stops counting for the calls at once and lo
 duration while the emergency service is on it. Once the service has left and two people stay, it
 counts again and its longest duration runs from that moment, whichever of the two calls was merged
 into the other. The talk with the emergency service counts toward no daily minutes: the journal
-keeps it as `emergency_ms`, and the minutes of the day sum `talk_ms` without it.
+keeps it as `emergency_ms`, and the minutes of the day sum `talk_ms` without it. A call counts from
+the moment it is answered: while it is up, right after it ends, and then from the journal.
 
 An attended transfer or a merge that moves an outside party into another call carries the
 admission with it: the call counts for whom the outside leg went out, and its longest duration runs

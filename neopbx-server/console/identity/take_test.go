@@ -8,9 +8,22 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/auth/oidc"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
+
+// Only a provider whose userinfo endpoint answered says that a person has no
+// picture: some send the claim there and not in the ID token (#1147).
+func TestNoPictureNeedsTheUserinfoAnswer(t *testing.T) {
+	claims := map[string]any{"preferred_username": "mira"}
+	for _, userinfo := range []bool{false, true} {
+		p, err := personOf(Provider{ClaimUsername: "preferred_username"}, oidc.Identity{Subject: "1", Claims: claims, Userinfo: userinfo})
+		if err != nil || p.NoPicture != userinfo {
+			t.Errorf("userinfo answered %v: NoPicture %v, %v", userinfo, p.NoPicture, err)
+		}
+	}
+}
 
 // Two callbacks with one state that both read the sign-in before either
 // removed it: only the one whose removal took the row goes on.

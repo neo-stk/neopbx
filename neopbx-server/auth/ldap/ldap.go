@@ -300,14 +300,19 @@ func (c Config) personAttrs() []string {
 	return append(append([]string{c.AttrUsername, c.AttrEmail, c.AttrName, "memberOf"}, c.idAttrs()...), photoAttributes...)
 }
 
-func fill(p *Person, e *ldapv3.Entry, c Config, typed string) {
-	p.EntryID = c.EntryID(e)
+// photoOf is the entry's photo, nil for none.
+func photoOf(e *ldapv3.Entry) []byte {
 	for _, a := range photoAttributes {
 		if v := e.GetEqualFoldRawAttributeValue(a); len(v) > 0 {
-			p.Photo = v
-			break
+			return v
 		}
 	}
+	return nil
+}
+
+func fill(p *Person, e *ldapv3.Entry, c Config, typed string) {
+	p.EntryID = c.EntryID(e)
+	p.Photo = photoOf(e)
 	p.Username = accountName(e.GetEqualFoldAttributeValue(c.AttrUsername), typed)
 	p.Email = strings.TrimSpace(e.GetEqualFoldAttributeValue(c.AttrEmail))
 	p.DisplayName = strings.TrimSpace(e.GetEqualFoldAttributeValue(c.AttrName))

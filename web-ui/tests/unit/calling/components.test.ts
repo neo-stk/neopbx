@@ -182,6 +182,32 @@ describe('TryNumber', () => {
 		expect(rows[2]).not.toHaveTextContent(en.callrules.try_second_first);
 	});
 
+	test('warns only when an emergency call goes out without its caller ID (#381)', async () => {
+		let warning = true;
+		serve(
+			at('GET', '/api/destinations', () => destinations),
+			at('POST', '/api/emergency/dry-run', () => ({
+				success: true,
+				data: {
+					...dryRun.data,
+					kind: 'emergency',
+					emergency: true,
+					number: '112',
+					caller_id_warning: warning
+				}
+			}))
+		);
+		render(TryNumber, { emergency: true, number: '112' });
+		await screen.findByRole('option', { name: /200/ });
+		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+		expect(await screen.findByText(en.callrules.try_caller_id_warning)).toBeInTheDocument();
+		warning = false;
+		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+		await vi.waitFor(() =>
+			expect(screen.queryByText(en.callrules.try_caller_id_warning)).not.toBeInTheDocument()
+		);
+	});
+
 	test('says a line that cannot send the caller ID shows its own number (P42a)', async () => {
 		const visible = dryRun.data.trunks[0]!;
 		const hiding = { ...visible, skipped: '', carries_caller_id: false, caller_id: '+493023125099' };

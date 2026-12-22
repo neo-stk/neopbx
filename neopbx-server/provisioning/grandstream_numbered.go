@@ -117,6 +117,9 @@ func (c *grandstreamConfig) configServer(m *Model, url string) {
 }
 
 func (c *grandstreamConfig) numbered(v *Vendor, m *Model, p *Profile, warn func(string, ...any)) error {
+	if m.SharesSIPSettings() {
+		p = sharedHandsets(m, p, warn)
+	}
 	codecs := codecsFor(p, m, warn)
 	if len(codecs) == 0 {
 		return invalid("codecs", "none of the requested codecs are available on the %s", m.Name)
@@ -134,9 +137,9 @@ func (c *grandstreamConfig) numbered(v *Vendor, m *Model, p *Profile, warn func(
 	case "DP755":
 		c.dp755(m, p, codecs, warn)
 	case "HT80x V2":
-		c.numberedAccounts(p, codecs, grandstreamFXS[:m.Lines], warn)
+		c.numberedAccounts(m, p, codecs, grandstreamFXS[:m.Lines], warn)
 	case "GDS372x":
-		c.numberedAccounts(p, codecs, grandstreamDoorAccounts[:m.Lines], warn)
+		c.numberedAccounts(m, p, codecs, grandstreamDoorAccounts[:m.Lines], warn)
 	case "GDS37xx":
 		if err := c.gdsDoor(m, p, codecs, warn); err != nil {
 			return err
@@ -149,7 +152,7 @@ func (c *grandstreamConfig) numbered(v *Vendor, m *Model, p *Profile, warn func(
 				accounts[i].codec = accounts[i].codec[:7]
 			}
 		}
-		c.numberedAccounts(p, codecs, accounts, warn)
+		c.numberedAccounts(m, p, codecs, accounts, warn)
 		if err := c.numberedKeys(m, p, warn); err != nil {
 			return err
 		}
@@ -160,7 +163,7 @@ func (c *grandstreamConfig) numbered(v *Vendor, m *Model, p *Profile, warn func(
 	return nil
 }
 
-func (c *grandstreamConfig) numberedAccounts(p *Profile, codecs []string, accounts []grandstreamAccount, warn func(string, ...any)) {
+func (c *grandstreamConfig) numberedAccounts(m *Model, p *Profile, codecs []string, accounts []grandstreamAccount, warn func(string, ...any)) {
 	for i, a := range accounts {
 		c.integer(a.active, gsBit(i < len(p.Lines)))
 		if i >= len(p.Lines) {
@@ -168,7 +171,11 @@ func (c *grandstreamConfig) numberedAccounts(p *Profile, codecs []string, accoun
 			continue
 		}
 		line := p.Lines[i]
-		c.number(a.server, net.JoinHostPort(p.Server.Host, strconv.Itoa(p.Server.Port)))
+		own, codecs := p.ForLine(line), codecs
+		if line.Media != nil {
+			codecs = codecsFor(own, m, warn)
+		}
+		c.number(a.server, net.JoinHostPort(own.Server.Host, strconv.Itoa(own.Server.Port)))
 		c.number(a.user, line.User)
 		c.number(a.auth, line.User)
 		c.number(a.password, line.Password)
@@ -189,7 +196,7 @@ func (c *grandstreamConfig) numberedAccounts(p *Profile, codecs []string, accoun
 		} else if line.VoicemailNumber != "" {
 			warn("line %d has no provisioned voicemail key", i+1)
 		}
-		c.numberedSIP(p.Server, a, false)
+		c.numberedSIP(own.Server, a, false)
 		opus := a.opus
 		if opus == 0 {
 			opus = 123
@@ -224,6 +231,30 @@ func (c *grandstreamConfig) numberedCodecs(codecs []string, params []int, opus i
 		}
 		c.integer(param, value)
 	}
+}
+
+// sharedHandsets is the profile of a base whose handsets share one SIP
+// profile: it offers the codecs of every handset's device, the base's own
+// first, so each finds one its endpoint takes (#2602). Transport and SRTP
+// are the base's; a handset whose device does something else is named.
+func sharedHandsets(m *Model, p *Profile, warn func(string, ...any)) *Profile {
+	q := *p
+	q.Codecs = slices.Clone(p.Codecs)
+	for _, l := range p.Lines {
+		if l.Media == nil {
+			continue
+		}
+		for _, codec := range l.Media.Codecs {
+			if !slices.Contains(q.Codecs, codec) {
+				q.Codecs = append(q.Codecs, codec)
+			}
+		}
+		if l.Media.Transport != p.Server.Transport || l.Media.SRTP != p.Server.SRTP {
+			warn("the %s has one transport and SRTP setting for all its handsets: handset %d's device uses %s with SRTP %s, the base's %s with SRTP %s; give both devices the same",
+				m.Name, l.Handset, l.Media.Transport, l.Media.SRTP, p.Server.Transport, p.Server.SRTP)
+		}
+	}
+	return &q
 }
 
 func (c *grandstreamConfig) sharedAccounts(m *Model, p *Profile, codecs []string, warn func(string, ...any)) {

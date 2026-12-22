@@ -73,7 +73,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "roles", err)
 		return
 	}
-	kit.OK(w, r, kit.Page[access.RoleView]{Items: list, Total: len(list), Limit: len(list)})
+	kit.WholePage(w, r, list)
 }
 
 func notFound(w http.ResponseWriter, r *http.Request) {

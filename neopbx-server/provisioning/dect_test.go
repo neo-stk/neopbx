@@ -88,6 +88,79 @@ func TestADP752GivesEachHandsetItsAccount(t *testing.T) {
 	}
 }
 
+// A handset's part of the base's file says what the handset's own device
+// does in Asterisk, not what the base's does (#2574, #2602). A base with
+// one SIP setting for all offers every handset's codecs and names the
+// handset it cannot serve.
+func TestAHandsetGetsItsOwnTransportSRTPAndCodecs(t *testing.T) {
+	render := func(t *testing.T, model string) (string, string) {
+		t.Helper()
+		e := newTestEnv(t)
+		for _, d := range []Device{
+			{ID: "40", DepartmentID: 1, Username: "dev-40", Password: "sip-pass-40", Extension: "240", Enabled: true,
+				Transport: TransportTLS, SRTP: SRTPRequired, Codecs: []string{CodecPCMA}},
+			{ID: "41", DepartmentID: 1, Username: "dev-41", Password: "sip-pass-41", Extension: "241", Enabled: true,
+				Transport: TransportUDP, SRTP: SRTPOff, Codecs: []string{CodecG722}},
+			{ID: "42", DepartmentID: 1, Username: "dev-42", Password: "sip-pass-42", Extension: "242", Enabled: true,
+				Transport: TransportTLS, SRTP: SRTPRequired, Codecs: []string{CodecPCMA}},
+		} {
+			e.store.AddDevice(d)
+		}
+		ph := e.phone("00005e005340", model, "40")
+		ph.Handsets = []Handset{{Slot: 2, DeviceID: "41"}, {Slot: 3, DeviceID: "42"}}
+		if err := e.store.UpdatePhone(context.Background(), ph); err != nil {
+			t.Fatal(err)
+		}
+		files, err := e.svc.Preview(context.Background(), e.set, e.reload(ph.ID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var body, warnings string
+		for _, f := range files {
+			body += f.Content
+			warnings += strings.Join(f.Warnings, "\n")
+		}
+		return body, warnings
+	}
+	for model, want := range map[string][]string{
+		"yealink-w70b": {
+			"account.1.sip_server.1.transport_type = 2", "account.1.sip_server.1.port = 5061", "account.1.srtp_encryption = 2",
+			"account.1.codec.pcma.enable = 1", "account.1.codec.g722.enable = 0",
+			"account.2.sip_server.1.transport_type = 0", "account.2.sip_server.1.port = 5060", "account.2.srtp_encryption = 0",
+			"account.2.codec.pcma.enable = 0", "account.2.codec.g722.enable = 1",
+			"account.3.sip_server.1.transport_type = 2", "account.3.codec.pcma.enable = 1", "account.3.codec.g722.enable = 0",
+		},
+		"snom-m900": {
+			`<srv_sip_transport idx="1">tls<`, `<user_srtp idx="1">on<`, `<codec_priority_list idx="1">pcma<`,
+			`<srv_sip_transport idx="2">udp<`, `<user_srtp idx="2">off<`, `<srv_srtp_auth idx="2">off<`, `<codec_priority_list idx="2">g722<`,
+			`<user_outbound idx="2">pbx.example.com:5060<`,
+			`<subscr_sip_ua_data_server_id idx="1">1<`, `<subscr_sip_ua_data_server_id idx="2">2<`, `<subscr_sip_ua_data_server_id idx="3">1<`,
+		},
+		"grandstream-dp755": {
+			"<P130>2<", "<P183>2<", "<P57>8<", "<P448>0<", "<P443>0<", "<P451>9<", "<P548>2<", "<P543>2<", "<P551>8<",
+		},
+		"grandstream-dp752": {"<P130>2<", "<P183>2<", "<P57>8<", "<P58>9<"},
+	} {
+		t.Run(model, func(t *testing.T) {
+			body, warnings := render(t, model)
+			for _, w := range want {
+				if !strings.Contains(body, w) {
+					t.Errorf("the file lacks %q", w)
+				}
+			}
+			if strings.Contains(body, `idx="3">udp`) || strings.Contains(body, `srv_sip_transport idx="3"`) {
+				t.Error("two handsets that do the same got a server each")
+			}
+			if shared := strings.Contains(warnings, "handset 2's device uses udp"); shared != (model == "grandstream-dp752") {
+				t.Errorf("warnings: %s", warnings)
+			}
+			if t.Failed() {
+				t.Log(body)
+			}
+		})
+	}
+}
+
 // TestADeviceIsOnOnePhoneOrHandset: a device on a base's handset cannot
 // be another phone's device, another base's handset, or a second handset
 // of the same base; a handset slot outside the model is refused.

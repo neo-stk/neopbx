@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
@@ -147,6 +149,46 @@ func TestProviderPictureIsFetchedReencodedAndServedByTheServer(t *testing.T) {
 	})
 }
 
+// A person who removed their picture at the provider loses the copy here at
+// the next sign-in (#1147); a picture they set here stays.
+func TestAProvidersPictureGoesWithItsClaim(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, nil)
+		person := mira
+		person.Picture = "data:image/png;base64," + base64.StdEncoding.EncodeToString(colourField(t, color.NRGBA{G: 200, A: 255}, 64))
+		c := s.client("192.0.2.44")
+		providerSignIn(t, c, p, id, person)
+		first := avatarVersion(t, c)
+		if first == "" {
+			t.Fatal("no picture after the sign-in")
+		}
+		person.Picture = ""
+		c = s.client("192.0.2.45")
+		providerSignIn(t, c, p, id, person)
+		if v := c.do("GET", "/api/me", nil).data()["avatar_version"]; v != nil {
+			t.Errorf("the picture stayed: %v", v)
+		}
+		// The same picture named again is taken again
+		person.Picture = "data:image/png;base64," + base64.StdEncoding.EncodeToString(colourField(t, color.NRGBA{G: 200, A: 255}, 64))
+		c = s.client("192.0.2.46")
+		providerSignIn(t, c, p, id, person)
+		if v := avatarVersion(t, c); v != first {
+			t.Errorf("the picture did not come back: %q, want %q", v, first)
+		}
+		upload(c, "/api/me/avatar", colourField(t, color.NRGBA{R: 200, A: 255}, 40)).want(t, 200, "own picture")
+		person.Picture = ""
+		c = s.client("192.0.2.47")
+		providerSignIn(t, c, p, id, person)
+		if src := c.do("GET", "/api/me", nil).data()["avatar_source"]; src != "upload" {
+			t.Errorf("the own picture is %v", src)
+		}
+	})
+}
+
 func TestProviderSignInDoesNotWaitForASlowPictureHost(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		t.Cleanup(func() { pictures.SetTestTLS(nil) })
@@ -212,6 +254,48 @@ func TestDirectoryPhotoBecomesThePicture(t *testing.T) {
 			t.Errorf("source %v", src)
 		}
 
+		// The job takes a photo changed in the directory without a sign-in,
+		// and removes one that is gone there (#1100)
+		sealer, err := auth.NewSealer("a-test-secret-of-length")
+		if err != nil {
+			t.Fatal(err)
+		}
+		job := func() {
+			t.Helper()
+			got, err := identity.CheckEntries(t.Context(), db, sealer, s.clock.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := identity.RefreshPhotos(t.Context(), db, sealer, pictures.New(db, s.clock.Now), got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		entry := func(attrs map[string][]string) {
+			attrs["uid"], attrs["displayName"], attrs["objectClass"] = []string{"lea"}, []string{"Lea Brandt"}, []string{"person"}
+			d.Put(fakeldap.Entry{DN: "uid=lea,ou=people,dc=fernhill,dc=test", Password: "lea-directory-pass", Attrs: attrs})
+		}
+		version := func() any { return lea.do("GET", "/api/me", nil).data()["avatar_version"] }
+		first := version()
+		job()
+		if v := version(); v != first {
+			t.Errorf("an unchanged photo changed the picture: %v", v)
+		}
+		entry(map[string][]string{"jpegPhoto": {string(colourField(t, color.NRGBA{R: 200, G: 90, B: 20, A: 255}, 80))}})
+		job()
+		if v := version(); v == first || v == nil {
+			t.Errorf("the changed photo was not taken: %v", v)
+		}
+		entry(map[string][]string{})
+		job()
+		if v := version(); v != nil {
+			t.Errorf("the removed photo stayed: %v", v)
+		}
+		entry(map[string][]string{"jpegPhoto": {string(photo)}})
+		job()
+		if v := version(); v != first {
+			t.Errorf("the photo did not come back: %v", v)
+		}
+
 		// Switched off, the taken pictures go
 		owner.stepUp(ownerPassword)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"pictures_from_sign_in": false}).want(t, 200, "switch off")
@@ -221,6 +305,31 @@ func TestDirectoryPhotoBecomesThePicture(t *testing.T) {
 		if v := lea.do("GET", "/api/me", nil).data()["avatar_version"]; v != nil {
 			t.Errorf("after the switch: %v", v)
 		}
+	})
+}
+
+// One person's uploads, for themselves and for others together, stop at ten
+// a minute, so that nobody keeps both decoding places busy (#1148).
+func TestOnePersonsPictureUploadsAreLimited(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		benID := s.addUser(owner, "ben", main, "user")
+		pic := colourField(t, color.NRGBA{R: 200, A: 255}, 40)
+		for i := range 10 {
+			path := "/api/me/avatar"
+			if i%2 == 1 {
+				path = "/api/users/" + benID + "/avatar"
+			}
+			upload(owner, path, pic).want(t, 200, "picture")
+		}
+		for _, path := range []string{"/api/me/avatar", "/api/users/" + benID + "/avatar"} {
+			if a := upload(owner, path, pic); a.status != 429 || a.code() != "avatar_rate_limited" || a.header.Get("Retry-After") == "" {
+				t.Errorf("%s: %d %s", path, a.status, a.raw)
+			}
+		}
+		upload(s.login("ben", "ben-password", "192.0.2.72"), "/api/me/avatar", pic).want(t, 200, "another person's picture")
 	})
 }
 
