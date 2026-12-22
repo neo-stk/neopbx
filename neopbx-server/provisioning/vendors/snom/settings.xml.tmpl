@@ -50,6 +50,10 @@
 {{- if .Syslog}}
     <syslog_server perm="R">{{x .Syslog}}</syslog_server>
 {{- end}}
+{{- if .QuickTransfer}}
+    <!-- An extension key pressed during a call transfers it (quick_transfer: blind, attended) -->
+    <quick_transfer perm="RW">{{x .QuickTransfer}}</quick_transfer>
+{{- end}}
 {{- range .Accounts}}
     <!-- Identity {{.N}}: user_outbound carries the transport, codecs in order of preference -->
     <user_active idx="{{.N}}" perm="R">on</user_active>

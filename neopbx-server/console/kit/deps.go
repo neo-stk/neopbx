@@ -115,6 +115,12 @@ type Deps struct {
 	// reason; set by the provisioning routes, nil without them.
 	ResyncPhones func(r *http.Request, phones []string, reason string)
 
+	// KeysChanged tells the phone of a device to fetch its files after its
+	// keys changed (#293). Unlike ResyncPhones it opens no provisioning
+	// window, as a device's own person may change its keys; set by the
+	// provisioning routes, nil without them.
+	KeysChanged func(r *http.Request, device int64)
+
 	// SharedBases are the models of DECT bases with one SIP setting for
 	// all their handsets (provisioning.Model.SharesSIPSettings), whose
 	// handsets' devices do what the base's does (#2616); set by the

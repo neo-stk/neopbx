@@ -1,0 +1,6 @@
+Grandstream WP856 firmware needs a server folder with the documented image name
+Grandstream call-progress tones need individual tone definitions
+the Grandstream WP856 has no Ethernet VLAN; set its Wi-Fi network on the phone
+the Grandstream WP856 takes one time server
+the Grandstream WP856 template has no codec settings; order the codecs on the phone
+turn on Validate Server Certificates on the WP856 itself: firmware 1.0.3.16 may not take it from its file

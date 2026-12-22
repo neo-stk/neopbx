@@ -120,6 +120,15 @@
       "lines": 16,
       "min_firmware": null,
       "name": "T54W",
+      "settings": [
+       "phonebook",
+       "firmware",
+       "syslog",
+       "vlan",
+       "lldp",
+       "paging",
+       "key_transfer"
+      ],
       "srtp": true,
       "tested_firmware": "",
       "tls_versions": [

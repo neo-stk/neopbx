@@ -1,5 +1,5 @@
 <!--
-  Desk phones (/phones, device.view): four tabs in the address (?tab=).
+  Desk phones (/phones, device.view): tabs in the address (?tab=).
   Phones lists every desk phone the permission reaches, set up
   automatically (NeoPBX provisions it by its MAC address) or by hand (a
   desk phone device of an extension no provisioned phone uses): the phone,
@@ -7,6 +7,8 @@
   (GET /api/desk-phones). The search finds a MAC in any form, a number or
   a name; one filter narrows to a way of setting up or a vendor. A click
   opens the phone's page, or the by-hand values of a phone set up by hand.
+  Found on the network lists the phones that asked over SIP PnP, for a
+  system role alone, and adds one with its model and MAC filled in.
   Add phone (device.edit) opens the sheet, which adds any phone.
   Supported phones is the catalogue with each model's capabilities and
   what each vendor leaves unconfirmed. Fetch log is every request of a
@@ -26,6 +28,7 @@
 		listModels,
 		listVendors,
 		type DeskPhone,
+		type DiscoveredPhone,
 		type Phone,
 		type PhoneModel,
 		type PhoneVendor
@@ -34,6 +37,7 @@
 	import { link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import FetchLog from '#lib/phones/FetchLog.svelte';
+	import FoundPhones from '#lib/phones/FoundPhones.svelte';
 	import ModelCatalogue from '#lib/phones/ModelCatalogue.svelte';
 	import PhoneSheet from '#lib/phones/PhoneSheet.svelte';
 	import ProvisioningSettingsForm from '#lib/phones/ProvisioningSettingsForm.svelte';
@@ -68,6 +72,8 @@
 	const allowed = can('device.view');
 	const canEdit = canWrite('device.edit');
 	const canSettings = can('server.config');
+	/** Phones found on the network belong to no department: a system role alone sees them */
+	const canFind = session.isOwner || session.grants.everywhere.includes('device.view');
 
 	const view = $derived(phonesViewFromParams(page.url.searchParams));
 	let searchInput = $state(untrack(() => view.search));
@@ -92,6 +98,7 @@
 
 	const tabs = $derived([
 		{ id: 'phones', label: t('phones.tab_phones') },
+		...(canFind ? [{ id: 'found', label: t('phones.tab_found') }] : []),
 		{ id: 'models', label: t('phones.tab_models') },
 		{ id: 'log', label: t('phones.tab_log') },
 		...(canSettings ? [{ id: 'settings', label: t('phones.tab_settings') }] : [])
@@ -178,6 +185,8 @@
 	}
 
 	let adding = $state(false);
+	/** The found phone the add sheet starts from, null for an empty one */
+	let found = $state.raw<DiscoveredPhone | null>(null);
 
 	function go(path: string | null) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -309,6 +318,16 @@
 					/>
 				{/if}
 			</section>
+		{:else if view.tab === 'found' && canFind}
+			<FoundPhones
+				{models}
+				page={view.page}
+				onpage={(p) => show({ ...view, page: p })}
+				onadd={(p) => {
+					found = p;
+					adding = true;
+				}}
+			/>
 		{:else if view.tab === 'models'}
 			<ModelCatalogue {vendors} {models} />
 		{:else if view.tab === 'log'}
@@ -321,9 +340,13 @@
 	{#if adding}
 		<PhoneSheet
 			phone={null}
+			{found}
 			{models}
 			{vendors}
-			onclose={() => (adding = false)}
+			onclose={() => {
+				adding = false;
+				found = null;
+			}}
 			onsaved={(p) => openPhone(p)}
 			onbyhand={(secret) => openByHand(secret)}
 		/>

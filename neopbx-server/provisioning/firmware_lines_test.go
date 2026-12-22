@@ -34,6 +34,7 @@ type xmlNode struct {
 // module, and every optional setting.
 func richProfile(m *Model, mac string) Profile {
 	p := sampleProfile(m.ID, mac, 2)
+	p.KeyTransfer = KeyTransferAttended
 	p.Lines = p.Lines[:min(len(p.Lines), m.Lines)]
 	var keys []Key
 	for _, k := range p.Keys {

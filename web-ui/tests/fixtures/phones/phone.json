@@ -26,7 +26,8 @@
 			"paging": [],
 			"resync_minutes": null,
 			"auto_answer": false,
-			"voicemail_number": ""
+			"voicemail_number": "",
+			"key_transfer": ""
 		},
 		"redirect": "",
 		"window_until": null,
