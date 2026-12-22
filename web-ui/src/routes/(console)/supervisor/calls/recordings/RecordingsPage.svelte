@@ -33,6 +33,7 @@
 		fileName,
 		filtered,
 		partyText,
+		toText,
 		playable,
 		stateTone,
 		viewFromParams,
@@ -204,12 +205,18 @@
 
 {#snippet startedCell(r: Recording)}<Time value={r.started_at} kind="dateTime" />{/snippet}
 {#snippet fromCell(r: Recording)}{partyText(r.from)}{/snippet}
-{#snippet toCell(r: Recording)}{partyText(r.to)}{/snippet}
+{#snippet toCell(r: Recording)}{toText(r, t('callrules.kind_conference_room'))}{/snippet}
 {#snippet directionCell(r: Recording)}{t(directionKey(r.direction))}{/snippet}
 {#snippet durationCell(r: Recording)}{formatClock(r.duration_ms / 1000)}{/snippet}
 {#snippet stateCell(r: Recording)}<Status tone={stateTone(r.state)} label={t(STATE_KEY[r.state])} />{/snippet}
 {#snippet actionsCell(r: Recording)}
-	<MenuButton kebab label={t('recordings.actions_for', { from: partyText(r.from), to: partyText(r.to) })}>
+	<MenuButton
+		kebab
+		label={t('recordings.actions_for', {
+			from: partyText(r.from),
+			to: toText(r, t('callrules.kind_conference_room'))
+		})}
+	>
 		<MenuItem class="act-open" icon={ICONS.start} onselect={() => (opened = r)}
 			>{t('recordings.open_menu')}</MenuItem
 		>

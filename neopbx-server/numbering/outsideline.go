@@ -56,6 +56,17 @@ func (p *Plan) EmergencyReading(lines []OutsideLine) func(dialled string) (strin
 	return emergencyReading(p.EmergencyForms(), p.presentationCodes(), lines)
 }
 
+// HelpLineVia is HelpLine that also reads a help line behind an outside
+// line or a code that hides or shows the caller's number, as EmergencyVia
+// does: "9116123" with a rule that takes an outside-line 9 off. For what
+// refuses or hides a help line before anything is dialled.
+func (p *Plan) HelpLineVia(dialled string, lines []OutsideLine) (string, bool) {
+	if len(p.HelpLines) == 0 {
+		return "", false
+	}
+	return emergencyReading(p.HelpLineForms(), p.presentationCodes(), lines)(dialled)
+}
+
 // EmergencyReadingOf reads dialled strings as the failsafe of a server
 // with these plans does (asterisk/astconf): every plan's forms, the first
 // plan's on a form two share, and the codes of every plan before them

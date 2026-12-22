@@ -203,6 +203,7 @@
  "discord.ended": "This call was ended by an administrator. Goodbye.",
  "discord.reconnecting": "One moment, please. The connection to the Discord channel is being restored.",
  "conference.not_open": "This conference is not open at this time.",
+ "conference.called_in": "You are being called into a conference. To join, press {key}.",
  "recording.notice": "This call will be recorded for quality and training purposes. If you do not agree, please tell the person you are speaking to, and the recording will be stopped.",
  "recording.notice_key": "This call will be recorded for quality and training purposes. If you do not agree, press {key} now, and the call will not be recorded.",
  "recording.ask_key": "We only record this call for quality and training purposes if you agree. To agree, press {key}.",

@@ -2,7 +2,10 @@
   A conference room (/conference-rooms/<id>): its settings and the people
   in it now, live, with who speaks. Moderators (conference.moderate, or
   one of the room's moderator extensions) mute and remove people, mute
-  everyone, lock the room, call someone in and end the conference. People
+  everyone, lock the room, call someone in (and again when they did not
+  come in), record it where its rule allows that, and end the conference.
+  Those who were called and are not in the room stand below the others with
+  the state of their call. People
   with conference.edit change and delete the room.
 -->
 <script lang="ts">
@@ -15,18 +18,27 @@
 		endRoom,
 		getLive,
 		getRoom,
+		inviteToRoom,
 		lockRoom,
 		muteParticipant,
 		muteRoom,
+		recordRoom,
 		removeParticipant,
+		type Callee,
 		type ConferenceLive,
 		type ConferenceRoom,
 		type Participant
 	} from '#lib/api/conferences.ts';
 	import { listDepartments } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
-	import { participantState, sortParticipants } from '#lib/callfeatures/conferences.ts';
-	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
+	import {
+		CALLEE_STATE,
+		CALL_OUT_PROBLEM,
+		participantState,
+		sortParticipants
+	} from '#lib/callfeatures/conferences.ts';
+	import { formatDateTime, formatNumber, formatWords } from '#lib/i18n/format.ts';
+	import { phoneText } from '#lib/i18n/phone.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
@@ -111,6 +123,13 @@
 
 	const moderate = $derived(live?.can_moderate ?? false);
 	const people = $derived(sortParticipants(live?.participants ?? []));
+	/** Who is in the room, then who was called and is not */
+	type Row = { key: string; in: Participant; out?: undefined } | { key: string; in?: undefined; out: Callee };
+	const rows = $derived<Row[]>([
+		...people.map((p) => ({ key: p.call_id, in: p })),
+		...(live?.calling ?? []).map((c) => ({ key: c.call_id, out: c }))
+	]);
+	const rec = $derived(live?.recording);
 
 	/** Runs a moderator's action and says near the list that it worked or why not */
 	async function act(run: () => Promise<ConferenceLive | unknown>, done: string, failed: string) {
@@ -140,6 +159,22 @@
 				t('conferences.removed_done', { name: p.name || p.number }),
 				t('conferences.action_failed')
 			);
+	}
+
+	function callAgain(c: Callee) {
+		const name = c.name || c.number;
+		return act(
+			async () => {
+				await inviteToRoom(
+					id,
+					c.extension_id ? { extension_id: c.extension_id } : { number: c.number, name: c.name },
+					c.role
+				);
+				await loadLive();
+			},
+			t('conferences.invited_done', { name }),
+			t('conferences.action_failed')
+		);
 	}
 
 	async function end() {
@@ -178,7 +213,7 @@
 	let departments = $state.raw<{ value: string; label: string }[]>([]);
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	$effect(() => {
-		if ((!editing && !inviting) || extensions.length) return;
+		if ((!editing && !inviting && !room?.call_list.length) || extensions.length) return;
 		const ctrl = new AbortController();
 		extensionChoices(ctrl.signal).then(
 			(list) => (extensions = list),
@@ -224,12 +259,28 @@
 									})
 								: '',
 						empty: t('conferences.always_open')
-					}
+					},
+					...(room.call_list.length
+						? [
+								{
+									label: t('conferences.call_list_title'),
+									value: formatWords(
+										room.call_list.map(
+											(e) =>
+												e.name ||
+												phoneText(e.number) ||
+												extensions.find((x) => x.id === e.extension_id)?.name ||
+												t('callrules.kind_extension')
+										)
+									)
+								}
+							]
+						: [])
 				]
 			: []
 	);
 
-	const columns = $derived<Column<Participant>[]>([
+	const columns = $derived<Column<Row>[]>([
 		{ id: 'name', label: t('conferences.col_person'), cell: personCell, primary: true, minWidth: '12rem' },
 		{ id: 'role', label: t('conferences.role'), cell: roleCell, class: 'col-nowrap' },
 		{ id: 'state', label: t('conferences.col_state'), cell: stateCell, class: 'col-nowrap' },
@@ -248,18 +299,37 @@
 	]);
 </script>
 
-{#snippet personCell(p: Participant)}{p.name || p.number}{#if p.name && p.number}<span class="cell-sub"
-			>{p.number}</span
+{#snippet personCell(r: Row)}{@const p = r.in ?? r.out}{p.name ||
+		phoneText(p.number)}{#if p.name && p.number}<span class="cell-sub">{phoneText(p.number)}</span
 		>{/if}{/snippet}
-{#snippet roleCell(p: Participant)}{p.role === 'moderator'
+{#snippet roleCell(r: Row)}{(r.in ?? r.out).role === 'moderator'
 		? t('conferences.role_moderator')
 		: t('conferences.role_participant')}{/snippet}
-{#snippet stateCell(p: Participant)}{@const s = participantState(p)}<Status
+{#snippet stateCell(r: Row)}{@const s = r.in ? participantState(r.in) : CALLEE_STATE[r.out.state]}<Status
 		tone={s.tone}
 		label={t(s.key)}
 	/>{/snippet}
-{#snippet joinedCell(p: Participant)}<Time value={p.joined_at} />{/snippet}
-{#snippet actionsCell(p: Participant)}
+{#snippet joinedCell(r: Row)}{#if r.in}<Time value={r.in.joined_at} />{/if}{/snippet}
+{#snippet actionsCell(r: Row)}
+	{#if r.in}{@render personActions(r.in)}{:else}{@render calleeActions(r.out)}{/if}
+{/snippet}
+{#snippet calleeActions(c: Callee)}
+	{#if c.state === 'ringing'}
+		<Button
+			size="sm"
+			disabled={busy}
+			onclick={() =>
+				void act(
+					() => removeParticipant(id, c.call_id),
+					t('conferences.stopped_done', { name: c.name || c.number }),
+					t('conferences.action_failed')
+				)}>{t('conferences.stop_calling')}</Button
+		>
+	{:else}
+		<Button size="sm" disabled={busy} onclick={() => void callAgain(c)}>{t('conferences.call_again')}</Button>
+	{/if}
+{/snippet}
+{#snippet personActions(p: Participant)}
 	<MenuButton kebab label={t('conferences.person_actions', { name: p.name || p.number })}>
 		{#if p.muted}
 			<MenuItem
@@ -331,6 +401,8 @@
 						values={{ count: people.length }}
 					/>
 					{#if live.locked}<Status tone="warning" label={t('conferences.locked_status')} />{/if}
+					{#if rec?.recording}<Status tone="danger" label={t('meet.recording_on')} />
+					{:else if rec?.announcing}<Status tone="warning" label={t('conferences.announcing_status')} />{/if}
 				</div>
 			{/if}
 			{#if moderate && people.length}
@@ -368,6 +440,29 @@
 								t('conferences.action_failed')
 							)}>{live?.locked ? t('conferences.unlock') : t('conferences.lock')}</Button
 					>
+					{#if rec?.may_stop}
+						<Button
+							size="sm"
+							disabled={busy}
+							onclick={() =>
+								void act(
+									() => recordRoom(id, 'stop'),
+									t('conferences.recording_stopped_done'),
+									t('conferences.action_failed')
+								)}>{t('meet.record_stop')}</Button
+						>
+					{:else if rec?.may_start}
+						<Button
+							size="sm"
+							disabled={busy || people.length < 2}
+							onclick={() =>
+								void act(
+									() => recordRoom(id, 'start'),
+									t('conferences.recording_started_done'),
+									t('conferences.action_failed')
+								)}>{t('caller.call.record')}</Button
+						>
+					{/if}
 					<Button
 						size="sm"
 						variant="danger-quiet"
@@ -378,9 +473,9 @@
 				</div>
 			{/if}
 			<Table
-				rows={people}
+				{rows}
 				{columns}
-				key={(p) => p.call_id}
+				key={(r) => r.key}
 				label={t('conferences.people_title')}
 				loading={!live && !liveError}
 				loadingText={t('conferences.live_loading')}
@@ -388,6 +483,9 @@
 				onretry={() => void loadLive().catch(() => {})}
 				emptyText={t('conferences.people_empty', { number: room.number })}
 			/>
+			{#if room.call_out_problem}
+				<FormStatus message={t(CALL_OUT_PROBLEM[room.call_out_problem])} tone="error" />
+			{/if}
 			<FormStatus message={line.message} tone={line.tone} />
 		</section>
 

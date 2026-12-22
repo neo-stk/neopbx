@@ -94,9 +94,16 @@
     "kind": "json",
     "json": {
      "data": {
+      "calling": [],
       "can_moderate": true,
       "locked": false,
       "participants": [],
+      "recording": {
+       "announcing": false,
+       "may_start": false,
+       "may_stop": false,
+       "recording": false
+      },
       "room_id": "{ext200}",
       "started_at": null
      },

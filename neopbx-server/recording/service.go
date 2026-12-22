@@ -138,6 +138,7 @@ type Service struct {
 	alerted time.Time
 
 	transcriber atomic.Pointer[transcriberBox]
+	rooms       atomic.Pointer[func()]
 	alert       atomic.Pointer[alertBox]
 	ready       atomic.Pointer[func(ctx context.Context, id string)]
 	// recovered is set once the spans a stopped server left are handled.
@@ -191,6 +192,9 @@ type started struct {
 	// flow covers a recording the flow started (#1770).
 	ConsentNumbers []string
 	RetentionDays  int
+	// RoomID is the conference room a recording of a room holds; it has no
+	// call and no parties of its own.
+	RoomID string
 	// saved: the row was written when the span started (saveStart).
 	saved bool
 }
@@ -355,6 +359,7 @@ func (s *Service) Reload(ctx context.Context) error {
 	}
 	s.rulesV.Store(&rules)
 	s.settingsV.Store(&set)
+	s.roomsChanged()
 	return nil
 }
 

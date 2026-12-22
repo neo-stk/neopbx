@@ -52,14 +52,16 @@ export const Recording = v.object({
 	archived_at: v.nullable(v.string()),
 	keep_until: v.nullable(v.string()),
 	transcript_state: v.string(),
-	extension_ids: v.array(v.string())
+	extension_ids: v.array(v.string()),
+	/** The conference room a recording of a room holds; "" for a call */
+	conference_room_id: v.string()
 });
 export type Recording = v.InferOutput<typeof Recording>;
 
 export const RecordingPage = pageOf(Recording);
 export type RecordingPage = v.InferOutput<typeof RecordingPage>;
 
-export const APPLIES = ['server', 'department', 'trunk', 'queue', 'extension'] as const;
+export const APPLIES = ['server', 'department', 'trunk', 'queue', 'extension', 'conference_room'] as const;
 export type AppliesTo = (typeof APPLIES)[number];
 export const DIRECTIONS = ['all', 'external', 'inbound', 'outbound', 'internal', 'emergency'] as const;
 export type RuleDirection = (typeof DIRECTIONS)[number];
@@ -77,7 +79,7 @@ export const RecordingRule = v.object({
 	position: v.number(),
 	enabled: v.boolean(),
 	applies_to: v.picklist(APPLIES),
-	/** The extension, trunk or queue; "" for server and department rules */
+	/** The extension, trunk, queue or conference room; "" for server and department rules */
 	target_id: v.string(),
 	direction: v.picklist(DIRECTIONS),
 	mode: v.picklist(MODES),
