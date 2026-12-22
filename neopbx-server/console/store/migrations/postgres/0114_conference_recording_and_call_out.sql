@@ -15,12 +15,15 @@ CREATE INDEX recordings_conference_room ON recordings (conference_room_id);
 -- Whose rights a scheduled room calls its people with: the person who last
 -- changed the list or the opening time, and their extension. called_out_for
 -- is the opening time the list was called for last, so each opening calls
--- it once, also across a restart.
+-- it once, also across a restart; call_out_problem says why it was not
+-- called then, '' when it was.
 ALTER TABLE conference_rooms ADD COLUMN call_out_account_id BIGINT REFERENCES accounts (id) ON DELETE SET NULL;
 
 ALTER TABLE conference_rooms ADD COLUMN call_out_extension_id BIGINT REFERENCES extensions (id) ON DELETE SET NULL;
 
 ALTER TABLE conference_rooms ADD COLUMN called_out_for TEXT;
+
+ALTER TABLE conference_rooms ADD COLUMN call_out_problem TEXT NOT NULL DEFAULT '';
 
 -- The people a scheduled room calls when it opens: an extension, or a
 -- number as it was typed.

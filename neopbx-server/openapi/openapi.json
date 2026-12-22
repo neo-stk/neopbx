@@ -5567,7 +5567,7 @@
           "conferences"
         ],
         "summary": "Call someone into a room",
-        "description": "Rings an extension's devices with the room's name and number; the first to answer joins without a PIN. Or calls a number as a call of your own extension: its outbound rules, caller ID and call limits apply and it counts for you. Whoever answers there presses 1 to join. Needs conference.moderate or one of the room's moderator extensions. 400 conference_number_not_callable for an emergency number or a help line. 409 conference_full, conference_no_device, conference_call_extension without an extension of your own, conference_number_refused, conference_call_limited. 409 asterisk_off while the server runs without Asterisk.",
+        "description": "Rings an extension's devices with the room's name and number; the first to answer joins without a PIN. Or calls a number as a call of your own extension: its outbound rules, caller ID and call limits apply and it counts for you. Whoever answers there presses 1 to join. Needs conference.moderate or one of the room's moderator extensions. 400 conference_number_not_callable for an emergency number or a help line. 409 conference_full, conference_not_open, conference_no_device, conference_call_extension without an extension of your own, conference_number_refused, conference_call_limited. 409 asterisk_off while the server runs without Asterisk.",
         "security": [
           {
             "session": []
@@ -70402,6 +70402,7 @@
           "moderator_extension_ids",
           "call_list",
           "call_out_extension_id",
+          "call_out_problem",
           "participants",
           "locked",
           "created_at",
@@ -70499,6 +70500,18 @@
           "call_out_extension_id": {
             "type": "string",
             "description": "The extension the numbers of the list are called with, of whoever last changed the list or the opening time; empty without a list."
+          },
+          "call_out_problem": {
+            "type": "string",
+            "enum": [
+              "",
+              "too_late",
+              "account",
+              "permission",
+              "extension",
+              "limit"
+            ],
+            "description": "Why the list was not called when the room opened: too_late (the server was not running then), account or permission (whoever set it up has no account any more or may no longer change the room), extension (they no longer have the extension the numbers are called with), or limit (the limit of scheduled calls in 24 hours left some or all of them out). Empty when everyone was called or the opening is still to come."
           },
           "participants": {
             "type": "integer",

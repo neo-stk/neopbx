@@ -182,6 +182,15 @@ export const CALLEE_STATE: Record<Callee['state'], { tone: 'warning' | 'neutral'
 		limited: { tone: 'danger', key: 'trunks.fact_call_limit' }
 	};
 
+/** Why a room did not call its list, or a part of it, when it opened */
+export const CALL_OUT_PROBLEM: Record<Exclude<ConferenceRoom['call_out_problem'], ''>, string> = {
+	too_late: 'conferences.call_out_too_late',
+	account: 'conferences.call_out_rights',
+	permission: 'conferences.call_out_rights',
+	extension: 'conferences.call_out_extension',
+	limit: 'conferences.call_out_limit'
+};
+
 /** How a person in a room shows: speaking, muted or listening */
 export function participantState(p: Participant): { tone: 'good' | 'warning' | 'neutral'; key: string } {
 	if (p.muted) return { tone: 'warning', key: 'conferences.state_muted' };

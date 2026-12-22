@@ -43,6 +43,8 @@ export const ConferenceRoom = v.object({
 	/** Who the room calls when it opens, with the rights of call_out_extension_id's person */
 	call_list: v.array(CallListEntry),
 	call_out_extension_id: v.string(),
+	/** Why the list, or a part of it, was not called when the room opened */
+	call_out_problem: v.picklist(['', 'too_late', 'account', 'permission', 'extension', 'limit']),
 	participants: v.number(),
 	locked: v.boolean(),
 	created_at: v.string(),

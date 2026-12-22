@@ -206,7 +206,7 @@ func (h *handlers) createRoom(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "conference.edit")
 		return
 	}
-	if err := conferences.Plan(nil, &x, h.planner(r)); err != nil {
+	if err := h.plan(r, nil, &x); err != nil {
 		fail(w, r, "", err)
 		return
 	}
@@ -253,7 +253,7 @@ func (h *handlers) updateRoom(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "conference.edit")
 		return
 	}
-	if err := conferences.Plan(&before, &x, h.planner(r)); err != nil {
+	if err := h.plan(r, &before, &x); err != nil {
 		fail(w, r, "", err)
 		return
 	}
@@ -475,6 +475,23 @@ func (h *handlers) planner(r *http.Request) conferences.Planner {
 		p.ExtensionID = idText(own.ID)
 	}
 	return p
+}
+
+// plan makes the person responsible for the room's calls when they change
+// who is called or when. In multi-company mode an extension of another
+// company calls nobody for the room, as for inviteNumber.
+func (h *handlers) plan(r *http.Request, before, x *conferences.Room) error {
+	by := h.planner(r)
+	if own, ok := h.ownExtension(r); ok && idText(own.DepartmentID) != x.DepartmentID {
+		multi, err := access.MultiCompany(r.Context(), h.d.Store)
+		if err != nil {
+			return err
+		}
+		if multi {
+			by.ExtensionID = ""
+		}
+	}
+	return conferences.Plan(before, x, by)
 }
 
 func (h *handlers) getConferenceSettings(w http.ResponseWriter, r *http.Request) {

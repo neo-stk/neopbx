@@ -373,6 +373,7 @@ void main() {
           'moderator_extension_ids': ['11'],
           'call_list': <Object>[],
           'call_out_extension_id': '',
+          'call_out_problem': '',
           'participants': 2,
           'locked': locked,
           'created_at': '2026-12-01T08:00:00.000Z',

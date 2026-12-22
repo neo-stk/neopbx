@@ -204,6 +204,9 @@ func engineFailed(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, engine.ErrConferenceFull):
 		fail(w, r, "", conferences.ErrRoomFull)
 		return
+	case errors.Is(err, engine.ErrConferenceNotOpen):
+		fail(w, r, "", conferences.ErrNotOpen)
+		return
 	case errors.Is(err, engine.ErrConferenceNumber):
 		fail(w, r, "", conferences.ErrNumberNotCallable)
 		return

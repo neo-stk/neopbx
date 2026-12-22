@@ -201,6 +201,7 @@ describe('the room sheet', () => {
 		moderator_extension_ids: ['7'],
 		call_list: [],
 		call_out_extension_id: '',
+		call_out_problem: '',
 		participants: 0,
 		locked: false,
 		created_at: '2026-12-06T08:00:00.000Z',

@@ -219,6 +219,19 @@ test('shows who was called and is not there, calls them again and calls a number
 	expect(bodyOf(await number)).toEqual({ number: '030 23125991', name: 'Frida', role: 'participant' });
 });
 
+test('says why nobody was called when the room opened', async ({ page, baseURL }) => {
+	const id = await roomId(baseURL!, '850');
+	await page.route(new RegExp(`/api/conference-rooms/${id}$`), async (route) => {
+		const answer = await route.fetch();
+		const body = await answer.json();
+		body.data.call_out_problem = 'permission';
+		await route.fulfill({ response: answer, json: body });
+	});
+	await open(page, `/conference-rooms/${id}`, 'Weekly team call');
+	await expect(page.getByText(/^Nobody was called when the room opened/)).toBeVisible();
+	await expectNoAxeViolations(page);
+});
+
 test('starts and stops a recording where the rule allows it', async ({ page, baseURL }) => {
 	const id = await roomId(baseURL!, '850');
 	await cannedPeople(page, id, people(id, { recording: { may_start: true } }));

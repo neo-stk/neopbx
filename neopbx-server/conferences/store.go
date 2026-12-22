@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -45,6 +46,10 @@ type Room struct {
 	// of CallOutExtensionID's person ("" without a list or an extension).
 	CallList           []CallListEntry `json:"call_list"`
 	CallOutExtensionID string          `json:"call_out_extension_id"`
+	// CallOutProblem is why the list, or a part of it, was not called when
+	// the room opened: too_late, account, permission, extension or limit;
+	// "" when it was called or the opening is still to come.
+	CallOutProblem string `json:"call_out_problem"`
 	// Participants is how many people are in the room now; Locked says a
 	// moderator locked it.
 	Participants int        `json:"participants"`
@@ -184,7 +189,8 @@ func pinScope(roomID string, moderator bool) string {
 
 const roomColumns = `r.id, r.department_id, r.number, r.name, r.participant_pin, r.moderator_pin, r.max_participants,
 	r.wait_for_moderator, r.end_with_moderator, r.mute_on_join, r.announce, r.music_when_alone, r.dtmf_passthrough,
-	r.opens_at, r.closes_at, r.created_at, r.updated_at, r.call_out_account_id, r.call_out_extension_id, r.called_out_for`
+	r.opens_at, r.closes_at, r.created_at, r.updated_at, r.call_out_account_id, r.call_out_extension_id, r.called_out_for,
+	r.call_out_problem`
 
 func scanRoom(row interface{ Scan(...any) error }) (Room, error) {
 	var x Room
@@ -193,7 +199,12 @@ func scanRoom(row interface{ Scan(...any) error }) (Room, error) {
 	var opens, closes *httpx.Time
 	var account, ext sql.NullInt64
 	err := row.Scan(&id, &dept, &x.Number, &x.Name, &x.participantPIN, &x.moderatorPIN, &x.MaxParticipants,
-		&wait, &end, &mute, &x.Announce, &music, &dtmf, &opens, &closes, &x.CreatedAt, &x.UpdatedAt, &account, &ext, &x.calledOutFor)
+		&wait, &end, &mute, &x.Announce, &music, &dtmf, &opens, &closes, &x.CreatedAt, &x.UpdatedAt, &account, &ext, &x.calledOutFor,
+		&x.CallOutProblem)
+	if x.calledOutFor == nil || !sameTime(x.calledOutFor, opens) {
+		// Of an opening before
+		x.CallOutProblem = ""
+	}
 	x.CallList, x.callOutAccount = []CallListEntry{}, account.Int64
 	if ext.Valid {
 		x.CallOutExtensionID = idText(ext.Int64)
@@ -343,6 +354,17 @@ func Apply(x *Room, in Input) (pinChange, error) {
 	}
 	if in.CallList != nil {
 		x.CallList = append([]CallListEntry{}, *in.CallList...)
+		for i := range x.CallList {
+			// As it is stored, so Plan sees whether the list changed
+			e := &x.CallList[i]
+			e.Number, e.Name = strings.TrimSpace(e.Number), strings.TrimSpace(e.Name)
+			if e.ExtensionID != "" {
+				e.Name = ""
+			}
+			if e.Role == "" {
+				e.Role = string(engine.ConferenceParticipant)
+			}
+		}
 	}
 	for _, p := range []*string{in.ParticipantPIN, in.ModeratorPIN} {
 		if p == nil || *p == "" {

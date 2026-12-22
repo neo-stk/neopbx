@@ -52,7 +52,8 @@ the API answers `has_participant_pin` and `has_moderator_pin`.
 
 Each caller is a call of its own whose application is the room:
 
-1. The engine answers. A room outside its times, a locked or a full room says so and hangs up.
+1. The engine answers. A room outside its times, a locked or a full room says so and hangs up. A
+   locked room still takes whom a moderator calls in.
 2. A caller whose extension is a moderator extension is a moderator. A room without PINs takes
    everyone else as a participant. Otherwise the caller hears `conference.enter_pin` and dials the
    PIN and #; after 15 seconds without a key the digits so far count. Three wrong PINs end the call
@@ -105,9 +106,13 @@ participant, remove a person, lock and unlock the room, end the conference for e
   it as that person's call. Whoever answers hears `conference.called_in` and presses 1 to join, so a
   mailbox that takes the call never talks to the room; after three prompts without a key it is hung up.
 
+Nobody is called while the room is not open (`conference_not_open`).
+
 An emergency number and a help line are never called into a room, whatever country the person's
-phones stand in, and nothing keeps the number of a help line. Neither can a call to the emergency
-service or a help line be transferred into a room: the call stays as it is.
+phones stand in and also behind an outside line, and nothing keeps the number of a help line. It is
+checked when a list is saved, when the room opens and when the call is placed. Neither can a call to
+the emergency service or a help line be transferred into a room: the call stays as it is. One that
+reaches a room by a detour, such as a call flow, stops the room's recording before it comes in.
 
 The live answer lists the people who were called and are not in the room (`calling`) with the state
 of their call: `ringing`, `no_answer`, `busy`, `declined`, `unavailable`, or `left` for one who was in
@@ -125,9 +130,11 @@ ID and limits, as above. A change of anything else leaves them responsible.
 Before anyone is called, the job (`conferences.CallOut`, every five seconds while Asterisk is
 connected) checks in one transaction that the person still holds conference.edit in the room's
 department with an active account and, for numbers, that the extension is still theirs and switched
-on. Otherwise nobody is called and the audit log gets `conference.call_out_refused` with the reason
-(`permission`, `account`, `extension`, or `too_late` more than ten minutes after the opening time,
-after the server was down). The same transaction marks the opening as handled and counts the calls
+on, and in multi-company mode that it is an extension of the room's company. Otherwise nobody is
+called, the audit log gets `conference.call_out_refused` with the reason (`permission`, `account`,
+`extension`, or `too_late` more than ten minutes after the opening time, after the server was down),
+and the room's page says it (`call_out_problem`, also `limit` when the limit per day left someone
+out) until the next opening time. The same transaction marks the opening as handled and counts the calls
 against the limit per day, so a restart calls nobody twice. `conference.called_out` names who was
 called. Someone the engine could not call shows on the page as `refused` (the rules do not allow the
 number) or `limited` (a call limit, or the room is full). With the default call limits an extension
@@ -152,7 +159,11 @@ they are in the room. Someone who keeps the room from being recorded comes in on
 stopped the recording; when it cannot be stopped they hear `recording.not_stopped` and do not come
 in (decision P138). The recording also stops when its rule is changed so that it no longer applies,
 switched off or deleted, and when fewer than two people are left or a room that waits for its
-moderator plays music. A rule that begins to ask for a notice makes the room hear it first.
+moderator plays music. A rule that begins to ask for a notice makes the room hear it first. Someone
+who waits at the door is judged again when their announcement ends: when the room needs a stricter one
+by then, they hear that too. When a person in the room moves their call to their mobile, the recording
+stops before that phone can be heard and goes on after a new announcement; when it does not stop, the
+move is refused.
 
 A moderator starts and stops a recording (`POST /api/conference-rooms/{id}/recording`) where the rule
 is on demand or allows control. The recorder records the room's bridge, mixed, into one file per

@@ -221,6 +221,17 @@ func TestAConferenceRoomsRecordingAndCallsStayInItsDepartment(t *testing.T) {
 		if a := mgra.do("PATCH", path, map[string]any{"opens_at": opens, "call_list": []map[string]any{{"extension_id": exts["mgrb"]}}}); a.code() != "conference_call_list_invalid" {
 			t.Errorf("another company's extension on the list: %d %s", a.status, a.raw)
 		}
+		// Someone who may change rooms of both companies, with an extension
+		// in the other one, calls no numbers for this room
+		owners := owner.do("GET", "/api/me", nil).want(t, 200, "me").data()
+		owner.do("POST", "/api/extensions", map[string]any{"number": "302", "name": "Owner", "department_id": deptB,
+			"account_id": owners["id"]}).want(t, 201, "the owner's extension")
+		if a := owner.do("PATCH", path, map[string]any{"opens_at": opens, "call_list": list}); a.code() != "conference_call_extension" {
+			t.Errorf("a call list with another company's extension: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", path+"/participants", map[string]any{"number": "+493023125990"}); a.code() != "conference_call_extension" {
+			t.Errorf("a number called with another company's extension: %d %s", a.status, a.raw)
+		}
 		got := mgra.do("PATCH", path, map[string]any{"opens_at": opens, "call_list": list}).want(t, 200, "list").data()
 		if got["call_out_extension_id"] != exts["mgra"] || len(got["call_list"].([]any)) != 2 {
 			t.Errorf("the planned room %v", got)

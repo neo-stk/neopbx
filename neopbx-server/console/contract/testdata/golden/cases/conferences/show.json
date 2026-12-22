@@ -95,6 +95,7 @@
       "announce": "names",
       "call_list": [],
       "call_out_extension_id": "",
+      "call_out_problem": "",
       "closes_at": null,
       "created_at": "<time>",
       "department_id": "{ext200}",

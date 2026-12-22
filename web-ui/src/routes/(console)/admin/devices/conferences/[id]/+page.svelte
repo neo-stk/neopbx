@@ -31,7 +31,12 @@
 	} from '#lib/api/conferences.ts';
 	import { listDepartments } from '#lib/api/departments.ts';
 	import { extensionChoices, type ExtensionChoice } from '#lib/api/hotdesk.ts';
-	import { CALLEE_STATE, participantState, sortParticipants } from '#lib/callfeatures/conferences.ts';
+	import {
+		CALLEE_STATE,
+		CALL_OUT_PROBLEM,
+		participantState,
+		sortParticipants
+	} from '#lib/callfeatures/conferences.ts';
 	import { formatDateTime, formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
@@ -478,6 +483,9 @@
 				onretry={() => void loadLive().catch(() => {})}
 				emptyText={t('conferences.people_empty', { number: room.number })}
 			/>
+			{#if room.call_out_problem}
+				<FormStatus message={t(CALL_OUT_PROBLEM[room.call_out_problem])} tone="error" />
+			{/if}
 			<FormStatus message={line.message} tone={line.tone} />
 		</section>
 

@@ -70,11 +70,12 @@ var (
 	ErrNumberNotCallable = ErrCallListNumber
 	ErrNumberRefused     = problem(409, "conference_number_refused")
 	ErrCallLimited       = problem(409, "conference_call_limited")
+	ErrNotOpen           = problem(409, "conference_not_open")
 )
 
 func init() {
 	Refusals = append(Refusals, ErrCallListInvalid, ErrCallListNumber, ErrCallListStart, ErrCallOutExtension, ErrSettingsInvalid,
-		ErrSizeLimited, ErrNumberRefused, ErrCallLimited)
+		ErrSizeLimited, ErrNumberRefused, ErrCallLimited, ErrNotOpen)
 }
 
 // GetSettings reads the settings.
@@ -122,10 +123,38 @@ func CheckNumber(ctx context.Context, q store.Querier, number string, dept int64
 	if err != nil {
 		return err
 	}
-	if emergency || calling.IsHelpLine(ctx, q, number) {
+	if emergency {
+		return ErrCallListNumber
+	}
+	help, err := calling.HelpLineFor(ctx, q, number, dept)
+	if err != nil {
+		return err
+	}
+	if help {
 		return ErrCallListNumber
 	}
 	return nil
+}
+
+// checkListNumber is CheckNumber for a number of a room's list: as people
+// of the room's department dial it, and as the person whose rights it goes
+// out with does.
+func checkListNumber(ctx context.Context, q store.Querier, x Room, number string, dept int64) error {
+	if err := CheckNumber(ctx, q, number, dept); err != nil {
+		return err
+	}
+	id, ok := parseID(x.CallOutExtensionID)
+	if !ok {
+		return nil
+	}
+	ext, err := calling.GetExtension(ctx, q, id)
+	if errors.Is(err, calling.ErrExtensionNotFound) || err == nil && ext.DepartmentID == dept {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return CheckNumber(ctx, q, number, ext.DepartmentID)
 }
 
 func checkCallList(ctx context.Context, q store.Querier, x Room, dept int64, multi bool) error {
@@ -141,22 +170,17 @@ func checkCallList(ctx context.Context, q store.Querier, x Room, dept int64, mul
 	seen := map[string]bool{}
 	for i := range x.CallList {
 		e := &x.CallList[i]
-		e.Number, e.Name = strings.TrimSpace(e.Number), strings.TrimSpace(e.Name)
-		if e.Role == "" {
-			e.Role = string(engine.ConferenceParticipant)
-		}
 		if (e.ExtensionID == "") == (e.Number == "") || len([]rune(e.Name)) > 100 || seen[e.ExtensionID+"|"+e.Number] ||
 			e.Role != string(engine.ConferenceParticipant) && e.Role != string(engine.ConferenceModerator) {
 			return ErrCallListInvalid
 		}
 		seen[e.ExtensionID+"|"+e.Number] = true
 		if e.Number != "" {
-			if err := CheckNumber(ctx, q, e.Number, dept); err != nil {
+			if err := checkListNumber(ctx, q, x, e.Number, dept); err != nil {
 				return err
 			}
 			continue
 		}
-		e.Name = ""
 		id, ok := parseID(e.ExtensionID)
 		if !ok {
 			return ErrCallListInvalid
@@ -334,17 +358,48 @@ func (s *Store) callOutRoom(ctx context.Context, c Caller, roomID string, now ti
 		dept, _ := parseID(x.DepartmentID)
 		entry := auditlog.Entry{TargetType: "conference_room", TargetID: x.ID, DepartmentID: dept,
 			Details: map[string]any{"room": x.Number, "people": len(x.CallList), "account_id": idText(x.callOutAccount)}}
+		problem := func(why string) error {
+			_, err := tx.Exec(ctx, `UPDATE conference_rooms SET call_out_problem = ? WHERE id = ?`, why, id)
+			return err
+		}
 		if why, err := s.mayCallOut(ctx, tx, x, now); err != nil {
 			return err
 		} else if why != "" {
+			if err := problem(why); err != nil {
+				return err
+			}
 			entry.Action, entry.Details["reason"] = "conference.call_out_refused", why
 			return auditlog.Write(ctx, tx, callOutActor, entry)
+		}
+		// The rules and the countries may have changed since the list was
+		// saved: an emergency number or a help line is never called, and
+		// nothing says it was on the list
+		callable := make([]CallListEntry, 0, len(x.CallList))
+		for _, e := range x.CallList {
+			if e.Number != "" {
+				err := checkListNumber(ctx, tx, x, e.Number, dept)
+				if errors.Is(err, ErrCallListNumber) {
+					continue
+				}
+				if err != nil {
+					return err
+				}
+			}
+			callable = append(callable, e)
 		}
 		left, err := callsLeft(ctx, tx, dept, now)
 		if err != nil {
 			return err
 		}
-		list = x.CallList[:min(left, len(x.CallList))]
+		list = callable[:min(left, len(callable))]
+		why := ""
+		if len(list) < len(callable) {
+			why = "limit"
+			entry.Details["reason"] = why
+		}
+		if err := problem(why); err != nil {
+			return err
+		}
 		entry.Action = "conference.called_out"
 		if err := auditPeople(ctx, tx, entry.Details, list); err != nil {
 			return err
@@ -424,6 +479,12 @@ func (s *Store) mayCallOut(ctx context.Context, q store.Querier, x Room, now tim
 			return "", err
 		}
 		if err != nil || !ext.Enabled || ext.AccountID == nil || *ext.AccountID != x.callOutAccount {
+			return "extension", nil
+		}
+		// A company's calls never go out with another company's lines
+		if multi, err := access.MultiCompany(ctx, q); err != nil {
+			return "", err
+		} else if multi && ext.DepartmentID != dept {
 			return "extension", nil
 		}
 		break
