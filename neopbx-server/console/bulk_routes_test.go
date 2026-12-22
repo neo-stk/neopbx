@@ -96,6 +96,7 @@ func sameAsUnknown(t *testing.T, what, code string, foreign, unknown answer) {
 func TestBulkExtensionChangeStaysInTheCallersDepartment(t *testing.T) {
 	eachBulkWorld(t, func(t *testing.T, w *bulkWorld) {
 		a, b, other := w.extension("301", w.sales), w.extension("302", w.sales), w.extension("401", w.support)
+		hidden := w.extension("501", w.department(w.owner, "Depot"))
 		// Mia sees Support's extensions through a role that changes none
 		if !w.multi {
 			w.owner.do("POST", "/api/roles", map[string]any{"key": "viewer", "name": "Viewer", "base_role": "group_admin",
@@ -112,9 +113,12 @@ func TestBulkExtensionChangeStaysInTheCallersDepartment(t *testing.T) {
 		off := map[string]any{"enabled": false, "outbound_calls": "internal", "ring_seconds": 40}
 		for _, check := range []bool{false, true} {
 			off["check"] = check
-			sameAsUnknown(t, "another department's extension", "extension_not_found", change([]string{a, other}, off), change([]string{a, "999999"}, off))
+			sameAsUnknown(t, "another department's extension", "extension_not_found", change([]string{a, hidden}, off), change([]string{a, "999999"}, off))
 		}
 		delete(off, "check")
+		if r := change([]string{a, other}, off); !w.multi && (r.status != 403 || !strings.Contains(string(r.raw), "401: ")) || w.multi && r.status != 404 {
+			t.Errorf("an extension she sees but may not change: %d %s", r.status, r.raw)
+		}
 		if n := w.count(`SELECT COUNT(*) FROM extensions WHERE enabled = 0 OR ring_seconds = 40`); n != 0 {
 			t.Fatalf("a refused request changed %d extensions", n)
 		}
@@ -343,9 +347,13 @@ func TestBulkAccountChangeStaysInTheCallersDepartment(t *testing.T) {
 		}
 		off := map[string]any{"enabled": false}
 		role := map[string]any{"department_id": w.sales, "role": "receptionist"}
-		for what, id := range map[string]string{"another department's account": sam, "an equal": boss, "their own account": w.miaID} {
-			for _, body := range []map[string]any{off, role} {
-				sameAsUnknown(t, what, "account_not_found", change(w.mia, []string{ana, id}, body), change(w.mia, []string{ana, "999999"}, body))
+		for _, body := range []map[string]any{off, role} {
+			sameAsUnknown(t, "another department's account", "account_not_found", change(w.mia, []string{ana, sam}, body), change(w.mia, []string{ana, "999999"}, body))
+			// Ones she sees: refused as the routes that change one refuse them
+			for what, id := range map[string]string{"an equal": boss, "their own account": w.miaID} {
+				if r := change(w.mia, []string{ana, id}, body); r.status != 403 || r.code() != "permission_denied" {
+					t.Errorf("%s: %d %s", what, r.status, r.raw)
+				}
 			}
 		}
 		if n := w.count(`SELECT COUNT(*) FROM accounts WHERE status = 'disabled'`) + w.count(`SELECT COUNT(*) FROM memberships WHERE role = 'receptionist'`); n != 0 {

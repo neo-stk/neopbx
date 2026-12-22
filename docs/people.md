@@ -34,8 +34,9 @@ Select people and **Change…** switches their sign-in off or on, or puts them i
 role, with Take them out of their other departments as a move (`POST /api/users/bulk/update`,
 `neopbx users update-many`). It is all or nothing, under the rules of the routes that change one:
 account.edit and a rank above each person for the sign-in; department.members, role.assign and a rank
-above theirs in each department they join or leave. A person the caller may not change that way,
-themselves included, answers 404 as one that does not exist, and the answer does not say which. An
+above theirs in each department they join or leave. A person the caller cannot see answers 404 as one
+that does not exist, and the answer does not say which; one they may not change that way, themselves
+included, answers 403. An
 account with a system role has no checkbox and is refused (409 `bulk_system_role`): its own page proves
 the change and tells the owners. Each change is audited as for one person, with `bulk`.
 

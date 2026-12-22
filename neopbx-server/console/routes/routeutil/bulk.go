@@ -15,16 +15,22 @@ import (
 // transaction. With check it answers what would happen to each record and
 // changes nothing.
 //
-// A record the caller may not change answers exactly as one that does not
-// exist, whether they may see it or not, and the answer does not say
-// which one it was. Every other refusal names its record.
+// A record the caller may not see answers exactly as one that does not
+// exist, and the answer does not say which one it was. Every other refusal
+// names its record, also the 403 of one the caller sees but may not change,
+// as the route that changes one record answers it.
 
 // MaxBulk is how many records one request changes.
 const MaxBulk = 500
 
 // ErrNotThere is returned by a change for a record that does not exist or
-// that the caller may not change.
+// that the caller may not see.
 var ErrNotThere = errors.New("no such record for the caller")
+
+// NotAllowed is Forbidden for a record of a bulk change.
+func NotAllowed(permission string) *Refusal {
+	return &Refusal{Status: http.StatusForbidden, Key: "api_errors.not_allowed_here_named", Code: "permission_denied", Vars: kit.Vars{"permission": permission}}
+}
 
 // Refusal is why a record or a cell is refused: a code and its text.
 type Refusal struct {

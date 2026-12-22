@@ -116,8 +116,8 @@ fields to change; `check` answers what would happen to each and changes nothing.
 in one transaction: when one extension cannot take the change, such as a move away from its person's
 department, the error names it and none is changed. Each extension is saved and audited as a change of
 one is (`extension.updated` with `bulk`), with everything a move to another department or company takes
-with it. An extension the caller may not change answers 404 as one that does not exist, whether they
-can see it or not, and the answer does not say which one it was. The command line has
+with it. An extension the caller cannot see answers 404 as one that does not exist, and the answer
+does not say which one it was; one they see but may not change answers 403. The command line has
 `neopbx extensions update-many`.
 
 Changing several people at once works the same way ([people.md](people.md#several-people-at-once)).

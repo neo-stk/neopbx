@@ -29,8 +29,8 @@ func refusal(err error, field string) error {
 // the department, whether they are on, the outside calls, whether they
 // show their number and the ring time. All or nothing in one transaction,
 // each extension saved and audited as PATCH /api/extensions/{id} does.
-// An extension the caller may not change refuses the request as one that
-// does not exist, and so does a department they may not use.
+// An extension the caller may not see refuses the request as one that does
+// not exist, one they see but may not change with 403.
 func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		IDs           []string `json:"ids"`
@@ -74,11 +74,14 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 				}
 			}
 			x, err := calling.GetExtension(ctx, tx, id)
-			if err == calling.ErrExtensionNotFound || err == nil && !g.HasIn("extension.edit", x.DepartmentID) {
+			if err == calling.ErrExtensionNotFound || err == nil && !g.HasIn("extension.view", x.DepartmentID) && !g.HasIn("extension.edit", x.DepartmentID) {
 				return "", routeutil.ErrNotThere
 			}
 			if err != nil {
 				return "", err
+			}
+			if !g.HasIn("extension.edit", x.DepartmentID) {
+				return x.Number, routeutil.NotAllowed("extension.edit")
 			}
 			name, from := x.Number, x.DepartmentID
 			if err := change.apply(&x); err != nil {

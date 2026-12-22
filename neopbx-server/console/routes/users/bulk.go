@@ -40,8 +40,9 @@ func assignable(ctx context.Context, q store.Querier, g *access.Grants, role str
 // account under the rules of the route that changes one: account.edit and
 // a rank above the account to disable it, department.members and
 // role.assign and a rank above theirs in each department it joins or
-// leaves. An account the caller may not change that way, their own
-// included, refuses the request as one that does not exist. An account
+// leaves. An account the caller may not see refuses the request as one
+// that does not exist, one they may not change that way, their own
+// included, with 403. An account
 // with a system role is changed on its own page, where the change is
 // proven and the owners are told.
 func (h *handlers) bulkUpdate(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +73,10 @@ func (h *handlers) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 	var dept int64
 	if in.DepartmentID != "" {
 		dept, ok = routeutil.ParseID(in.DepartmentID)
+		if ok && !g.HasIn("department.members", dept) && g.HasIn("department.view", dept) {
+			routeutil.Forbidden(w, r, "department.members")
+			return
+		}
 		if ok && g.HasIn("department.members", dept) {
 			_, found, err := access.GetDepartment(ctx, h.d.Store, dept)
 			if err != nil {
@@ -99,8 +104,16 @@ func (h *handlers) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return "", err
 			}
-			if !found || id == g.AccountID {
+			if !found {
 				return "", routeutil.ErrNotThere
+			}
+			name := a.DisplayName()
+			cannot := &routeutil.Refusal{Status: http.StatusForbidden, Key: "api_errors.cannot_manage_account", Code: "permission_denied"}
+			if id == g.AccountID {
+				if in.Enabled == nil {
+					cannot.Key = "api_errors.own_membership"
+				}
+				return name, cannot
 			}
 			see, err := routeutil.Reaches(ctx, tx, g, "account.view", id)
 			if err != nil {
@@ -111,19 +124,21 @@ func (h *handlers) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 				return "", err
 			}
 			places := target.Memberships()
-			if !see || in.Enabled != nil && !g.CanManage(target, "account.edit") {
+			if !see {
 				return "", routeutil.ErrNotThere
+			}
+			if in.Enabled != nil && !g.CanManage(target, "account.edit") {
+				return name, cannot
 			}
 			// The department joined, and with move the ones left
 			for d := range places {
 				if in.Move && d != dept && (!g.HasIn("department.members", d) || !outranks(g, target, d)) {
-					return "", routeutil.ErrNotThere
+					return name, cannot
 				}
 			}
 			if dept != 0 && !outranks(g, target, dept) {
-				return "", routeutil.ErrNotThere
+				return name, cannot
 			}
-			name := a.DisplayName()
 			if a.SystemRole != "" {
 				return name, &routeutil.Refusal{Status: http.StatusConflict, Code: "bulk_system_role"}
 			}

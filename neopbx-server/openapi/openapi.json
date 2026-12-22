@@ -11724,7 +11724,7 @@
           "users"
         ],
         "summary": "Change several accounts at once",
-        "description": "Disables or enables up to 500 accounts (account.edit, ranked above each) and puts them into a department with a role (department.members and role.assign there), with `move` out of their other departments (department.members in each). All or nothing: the first account that cannot take the change refuses the request and is named in the error. An account the caller may not change that way, their own included, answers 404 `account_not_found` as one that does not exist, without saying which. An account with a system role is changed with its own routes (409 `bulk_system_role`). 400 `bulk_no_change`, `bulk_role_department`, `bulk_size`.",
+        "description": "Disables or enables up to 500 accounts (account.edit, ranked above each) and puts them into a department with a role (department.members and role.assign there), with `move` out of their other departments (department.members in each). All or nothing: the first account that cannot take the change refuses the request and is named in the error. An account the caller cannot see answers 404 `account_not_found` as one that does not exist, without saying which; one they may not change that way, their own included, 403. An account with a system role is changed with its own routes (409 `bulk_system_role`). 400 `bulk_no_change`, `bulk_role_department`, `bulk_size`.",
         "security": [
           {
             "session": []
@@ -41600,7 +41600,7 @@
           "extensions"
         ],
         "summary": "Change several extensions at once",
-        "description": "Changes the department, whether they are on, the outside calls, whether they show their number and the ring time of up to 500 extensions, as PATCH /api/extensions/{id} does for one. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller may not change answers 404 `extension_not_found` as one that does not exist, without saying which. Each is audited as `extension.updated`. 400 `bulk_no_change`, `bulk_size`.",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number and the ring time of up to 500 extensions, as PATCH /api/extensions/{id} does for one. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited as `extension.updated`. 400 `bulk_no_change`, `bulk_size`.",
         "x-permission": "extension.edit",
         "security": [
           {
