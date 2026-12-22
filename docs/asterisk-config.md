@@ -133,7 +133,7 @@ The names the call engine relies on (decision P8):
 | What | Name |
 |---|---|
 | A device's endpoint, aor and auth | `dev-<device id>`; this is also the SIP user name the device registers with |
-| A trunk's endpoint, aor, auth, registration and identify | `trk-<trunk id>` |
+| A trunk's endpoint, aor, auth, registration and identify | `trk-<trunk id>` (more identify sections: `trk-<trunk id>-match2` and so on) |
 | Transports | `transport-udp`, `transport-tcp`, `transport-tls`, `transport-ws` |
 | Context of device endpoints | `neopbx-devices`, which runs `Stasis(neopbx,device)` |
 | Context of trunk endpoints | `neopbx-trunks`, which runs `Stasis(neopbx,trunk)` |
@@ -184,10 +184,15 @@ The names the call engine relies on (decision P8):
   `System.TLSCAFile`, else the system's `/etc/ssl/certs/ca-certificates.crt`. This covers every
   connection Asterisk opens on the TLS transport, also one to a device; a TLS phone keeps its own
   connection open with its registration, so Asterisk reaches it without opening a new one.
-- Trunks are found only by address (`identify_by = ip`, with an identify section for the host and
-  any extra addresses) or, for registration trunks, by the line parameter in the contact. A From
+- Trunks are found only by address (`identify_by = ip`, with identify sections for the host, the
+  outbound proxy, those of the second server and any extra addresses) or, for registration trunks, by the line parameter in the contact. A From
   header that names a trunk is not enough, so nobody can call in as a trunk. Registration trunks
-  keep retrying for good, also after the provider refused the login.
+  keep retrying for good, also after the provider refused the login. Every host name has an identify
+  section of its own (`trk-<id>`, `trk-<id>-match2` and so on), because Asterisk drops a whole section
+  when one name in it has no DNS records. Before every apply the server looks the names up: the
+  registrar of a trunk behind an outbound proxy is left out while it has no address and no SRV record
+  (a SIP domain such as `sip-trunk.telekom.de`), and a proxy that is this server itself is never a
+  source of calls (#2656).
 - A trunk can also have an outbound proxy (on the endpoint, the AoR and the registration, as a
   loose-routing URI), a registration identity of its own (`ClientDomain`, `ClientPort`,
   `ServerUser`), a digest realm, T.38 over UDPTL, a DTMF mode, optional SRTP, session timers, a

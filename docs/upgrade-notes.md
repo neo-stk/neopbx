@@ -3,6 +3,15 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Calls for another company's number are refused
+
+Only with several companies on one server: a call that arrives on one company's line for a number of
+another company's line is refused now. Until now it went to the default destination of the line it
+arrived on. If callers of one company report "number not in service" after the update, its provider
+sends calls without saying which line they are for: look at **Incoming calls** for the line, and ask
+the provider to call the registered contact as it was registered. Servers with one company change
+nothing.
+
 ## Lines at Telekom, Placetel, fonial and Vodafone
 
 - A Telekom DeutschlandLAN line with **All numbers in one registration** can now sign in that way (RFC

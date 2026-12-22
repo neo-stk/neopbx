@@ -709,8 +709,16 @@ A call from a trunk:
 
 A trunk brings calls only for its own DIDs. A call on one trunk for a DID of another is a number
 this trunk does not know: it goes to the trunk's default destination or is refused, and counts
-against no department's limit. In multi-company mode one company's trunk thus never reaches
-another company's numbers.
+against no department's limit.
+
+In multi-company mode a number of another company's trunk (a DID, a trunk's main number, or the
+account name a provider puts into To when it calls the registered contact) is refused instead, with
+the trunk's refusal cause and outcome `unknown_number`: the default destination would hand that
+company's call to this one (#2666). It happens when two companies have trunks at one provider address
+and the provider does not send back the `line` parameter of the registered contact, so Asterisk finds
+the trunk by the address only. A number of another trunk of the same company, one of a trunk without a
+company, and one nobody has still go to the default destination. On a trunk several companies share, a
+number of one of them never takes a default destination of another.
 
 ## The call journal and the live calls
 

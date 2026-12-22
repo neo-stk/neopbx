@@ -166,6 +166,21 @@
   another is refused.
 
 ### Fixed
+- With several companies on one server, a call for a number of another company's trunk is refused. It
+  went to the default destination of the trunk it arrived on, when two companies have trunks at one
+  provider address and the provider does not say which one a call is for. With one company nothing
+  changes (#2666).
+- A trunk behind an outbound proxy also takes the calls that come from the proxy's address, and a
+  registrar name without DNS records, such as Telekom's `sip-trunk.telekom.de`, no longer costs the
+  trunk its other addresses or writes errors into Asterisk's log (#2656).
+- Whoever acts for a colleague on Supervisor > Live adds themselves to the colleague's call, or merges
+  it with a call of their own, only with the right to listen in on it (`call.listen`) (#2671).
+- An outside number that someone adds or merges into an outside call counts against the calls at once
+  and the minutes of the day of whoever added it, beside the first. The call log names both numbers
+  (`also_called`) and finds the call by either (#2669).
+- A call keeps its number in the call log when a help line someone adds to it does not answer (#2670).
+- A call goes on when the server restarts at the moment it is being connected, and when it had three
+  people on it before and the one who was called left (#2652).
 - New SIP passwords on Rooms and doors asks for the password when it has to; until now the button did
   nothing then (#331).
 - After Asterisk stalled, the server could take a connection attempt that it or its former process
