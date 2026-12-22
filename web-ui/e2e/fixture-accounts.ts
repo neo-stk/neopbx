@@ -47,6 +47,7 @@ const ROUTES: Route[] = [
 	['DELETE', /^\/api\/users\/\d+$/, null],
 	['POST', /^\/api\/users\/\d+\/(disable|enable)$/, 'user'],
 	['PUT', /^\/api\/users\/\d+\/system-role$/, 'user'],
+	['PUT', /^\/api\/users\/\d+\/sign-in-source$/, 'user'],
 	['POST', /^\/api\/users\/\d+\/password-link$/, 'password-link', 201],
 	['GET', /^\/api\/users\/\d+\/app-invitations$/, 'app-invitations'],
 	['POST', /^\/api\/users\/\d+\/app-invitations$/, 'app-invitation-created', 201],

@@ -357,9 +357,15 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 	held := takeState(w, r, state)
 	ctx := r.Context()
 	actor := auditlog.Actor{Via: auditlog.ViaSession, IP: kit.ClientIP(r)}
+	var f identity.Finished
 	refuse := func(code string, providerID int64) {
+		details := map[string]any{"reason": code}
+		if f.Subject != "" {
+			// Who it was at the provider, so an admin can link their account
+			details["subject"], details["username"] = f.Subject, f.Username
+		}
 		_ = auditlog.Write(ctx, h.d.Store, actor, auditlog.Entry{Action: "auth.provider_sign_in_failed", TargetType: "oidc_provider",
-			TargetID: idOrEmpty(providerID), Details: map[string]any{"reason": code}})
+			TargetID: idOrEmpty(providerID), Details: details})
 		h.failPage(w, r, code)
 	}
 	if !held {
@@ -382,7 +388,8 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 		refuse(identity.ErrRefused.Error(), 0)
 		return
 	}
-	f, err := h.id.Finish(ctx, state, q.Get("code"), kit.ClientIP(r))
+	var err error
+	f, err = h.id.Finish(ctx, state, q.Get("code"), kit.ClientIP(r))
 	if f.Outcome.Linked {
 		if h.d.Calling != nil {
 			h.d.Calling.Changed()

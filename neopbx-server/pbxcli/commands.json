@@ -2563,6 +2563,53 @@
       ]
     },
     {
+      "name": "users sign-in-source",
+      "summary": "Change where an account signs in: a password here, the directory or an identity provider.",
+      "description": "Every way into the account from before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. With local, make a password link afterwards. It takes account.edit in every department.",
+      "route": "PUT /api/users/{id}/sign-in-source",
+      "permission": "account.edit",
+      "destructive": true,
+      "changes_access": true,
+      "args": [
+        {
+          "name": "id",
+          "help": "the account's id, from neopbx users list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "source",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "help": "local, ldap (the directory) or oidc (a provider)"
+        },
+        {
+          "name": "provider-id",
+          "in": "body",
+          "type": "string",
+          "help": "the provider's id, for oidc, from neopbx oidc list"
+        },
+        {
+          "name": "subject",
+          "in": "body",
+          "type": "string",
+          "help": "the provider's ID of the person (sub), for oidc"
+        },
+        {
+          "name": "dn",
+          "in": "body",
+          "type": "string",
+          "help": "the directory entry, for ldap; left out finds it by the username"
+        }
+      ],
+      "examples": [
+        "neopbx users sign-in-source 15 --source oidc --provider-id 1 --subject 8f2c1b7e --yes",
+        "neopbx users sign-in-source 15 --source ldap --yes",
+        "neopbx users sign-in-source 15 --source local --yes"
+      ]
+    },
+    {
       "name": "users app-invite",
       "summary": "Invite a person to set up the phone app.",
       "description": "Only for an account that never signed in and has no password or passkey. The link works once, in the phone app's scanner or in a browser to choose the password, for 24 hours or the --hours you choose (1, 24, 72 or 168); the account's open invitation ends. On a terminal the command also draws the QR code. With --send-mail the link also goes to the account's address.",

@@ -153,8 +153,8 @@ type May struct {
 	EditAccount bool `json:"edit_account"`
 	// DeleteAccount: DELETE /api/users/{id} (account.delete, the same way).
 	DeleteAccount bool `json:"delete_account"`
-	// ReleaseDirectoryEntry: POST /api/users/{id}/directory-entry/release,
-	// which takes account.edit in every department (P151, #1826).
+	// ReleaseDirectoryEntry: POST /api/users/{id}/directory-entry/release
+	// and PUT /api/users/{id}/sign-in-source, which take account.edit in every department (P151, #1826).
 	ReleaseDirectoryEntry bool `json:"release_directory_entry"`
 	// EditExtension and DeleteExtension: the extension's routes
 	// (extension.edit, extension.delete in its department).

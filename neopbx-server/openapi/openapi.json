@@ -12623,6 +12623,84 @@
         }
       }
     },
+    "/api/users/{id}/sign-in-source": {
+      "put": {
+        "operationId": "setUserSignInSource",
+        "tags": ["users"],
+        "summary": "Change where an account signs in",
+        "description": "Links the account to a person of an identity provider (source oidc: the provider and its ID of the person, the sub claim), to an entry of the directory (ldap: the entry's DN, or without one the only entry that signs in with the account's username), or lets it sign in with a password here again (local; it has none until a password link sets one). Every way into the account that existed before ends: sessions, app sign-ins, API tokens, passkeys, the second factor and the password. The person gets a mail, and the audit log has account.identity_linked or account.identity_unlinked with who linked what. It takes account.edit in every department and a step-up in a browser session. The same link again changes nothing. 409: `provider_subject_taken`, `directory_entry_taken` (another account's), `directory_entry_missing`, `directory_entries_several`, `directory_entry_other_name`, `provider_not_enabled`, `directory_off`, or `last_local_owner` (one active owner keeps a password here); 503 `directory_unavailable`.",
+        "x-permission": "account.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The account's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source"],
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": ["local", "ldap", "oidc"]
+                  },
+                  "provider_id": {
+                    "type": "string",
+                    "description": "The provider, for oidc."
+                  },
+                  "subject": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "The provider's ID of the person (sub), for oidc. A refused sign-in of the person leaves it in the audit log (auth.provider_sign_in_failed)."
+                  },
+                  "dn": {
+                    "type": "string",
+                    "description": "The directory entry, for ldap; empty finds it by the account's username."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/User" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/users/{id}/system-role": {
       "put": {
         "operationId": "setSystemRole",
@@ -68750,7 +68828,7 @@
             "properties": {
               "edit_account": { "type": "boolean", "description": "PATCH /api/users/{id} and the account's actions: account.edit in every department of the person and a rank above theirs. Never for oneself." },
               "delete_account": { "type": "boolean", "description": "DELETE /api/users/{id}, decided the same way with account.delete." },
-              "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release: edit_account, and account.edit in every department." },
+              "release_directory_entry": { "type": "boolean", "description": "POST /api/users/{id}/directory-entry/release and PUT /api/users/{id}/sign-in-source: edit_account, and account.edit in every department." },
               "edit_extension": { "type": "boolean", "description": "PATCH /api/extensions/{id}: extension.edit in the extension's department." },
               "delete_extension": { "type": "boolean", "description": "DELETE /api/extensions/{id}: extension.delete in the extension's department." },
               "edit_forwarding": { "type": "boolean", "description": "The extension's status and forwarding: one's own, or status.edit or extension.edit in its department." },

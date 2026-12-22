@@ -222,6 +222,17 @@ export function enableUser(id: string): Promise<User> {
 	return api(wrapped(User), `/api/users/${encodeURIComponent(id)}/enable`, { method: 'POST' });
 }
 
+/** Where an account signs in: a password here, the directory's entry (found by the username without a DN), or a person of a provider */
+export type SignInSource =
+	| { source: 'local' }
+	| { source: 'ldap'; dn?: string }
+	| { source: 'oidc'; provider_id: string; subject: string };
+
+/** Changes where the account signs in; every way into it from before ends. Needs a step-up and account.edit in every department */
+export function setSignInSource(id: string, body: SignInSource): Promise<User> {
+	return api(wrapped(User), `/api/users/${encodeURIComponent(id)}/sign-in-source`, { method: 'PUT', body });
+}
+
 /** '' takes the system role away */
 export function setSystemRole(id: string, role: string): Promise<User> {
 	return api(wrapped(User), `/api/users/${encodeURIComponent(id)}/system-role`, {

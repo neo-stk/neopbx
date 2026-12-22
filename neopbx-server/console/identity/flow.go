@@ -179,6 +179,10 @@ type Finished struct {
 	Provider  Provider
 	Account   authn.Account
 	Outcome   Outcome
+	// Subject and Username are the provider's id and name of the person,
+	// for the audit entry of a refused sign-in: an admin links an account
+	// by hand with them (LinkAccount).
+	Subject, Username string
 }
 
 // pending is a stored sign-in.
@@ -286,6 +290,7 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 	if err != nil {
 		return f, err
 	}
+	f.Subject, f.Username = person.ExternalID, person.Username
 	if st.purpose == PurposeAppStepUp {
 		// The person's account, if they have one: the app checks it is the
 		// app session's own before it counts

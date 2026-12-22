@@ -229,6 +229,31 @@ set. The check runs when the setting is switched on and when the issuer changes.
 document lists no claims, or cannot be read at that moment, passes; each sign-in still links only
 a verified address.
 
+**Linking an account by hand.** On a person's page, **Change sign-in method…** (or
+`PUT /api/users/{id}/sign-in-source`, `neopbx users sign-in-source`) decides where the account signs
+in (`identity.LinkAccount`):
+
+- at a provider, as the person with that `sub`. An account is the provider's from then on, as if the
+  person had signed in for the first time; the audit entry of a refused sign-in
+  (`auth.provider_sign_in_failed`) has the `subject` and the username the provider gave, so an admin
+  can copy it from there when the provider does not show it;
+- at the directory, as the entry with that DN, or without a DN as the only entry that signs in with
+  the account's username. The user filter must find the entry, and its name must be the account's;
+- with a password here again. The account has none until somebody makes a password link.
+
+Whoever signs in afterwards may be another person, so every way in from before ends
+(`lifecycle.EndCredentials`, as for a link by address), phones with a password of their own keep
+working and are named, and the person gets the mail `identity_linked` (not when the account becomes a
+local one: the password link tells them). The audit log says `account.identity_linked` or
+`account.identity_unlinked` with who did it, the source before and after, and the provider's `sub` or
+the DN (a department's manager does not see DNs). A person of a provider or an entry has one account:
+`provider_subject_taken` and `directory_entry_taken` refuse a second one.
+
+It takes `account.edit` in every department and a step-up in a browser session; an account with a
+system role follows the rules of the sign-in settings (below). One active owner has to keep a
+password here (`last_local_owner`), so that a provider or a directory that is down or set up wrongly
+never locks everybody out.
+
 ## Roles from groups
 
 Each provider and the directory have a default department, a default department role and a

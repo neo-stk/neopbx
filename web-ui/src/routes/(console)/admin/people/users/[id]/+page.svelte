@@ -18,6 +18,7 @@
   - Sign-in and access (AccessSection): departments and roles, system role,
     panel access, sessions.
   - Passkeys (PasskeysSection): remove one.
+  - The menu's Change sign-in method (SignInSourceSheet).
   - App invitations (InvitationsSection): Invite to the app for an account
     that never signed in, the invitations with where each stands, withdraw.
   - The menu: change or remove the profile picture (account.edit), a password link, Invite to the app, removing the second factor, Sign in as, the
@@ -95,6 +96,7 @@
 	import DevicesSection from './DevicesSection.svelte';
 	import InvitationsSection from './InvitationsSection.svelte';
 	import PasskeysSection from './PasskeysSection.svelte';
+	import SignInSourceSheet from './SignInSourceSheet.svelte';
 	import SignInAsDialog from './SignInAsDialog.svelte';
 
 	const allowed = can('account.view');
@@ -489,6 +491,8 @@
 	/** Bumped by the menu's Invite to the app; the invitations section opens its dialog */
 	let inviteRequest = $state(0);
 	let signInAs = $state(false);
+	/** The sheet that says where the person signs in */
+	let sourceOpen = $state(false);
 	let extensionSheet = $state(false);
 	let actionBusy = $state('');
 
@@ -822,6 +826,14 @@
 				{#if canEditAccount && may.release_directory_entry && p.user.identity_source === 'ldap' && p.user.status === 'disabled'}
 					<MenuItem class="act-release" icon={ICONS.unlink} onselect={() => void releaseEntry()}
 						>{t('users.release_entry_menu')}</MenuItem
+					>
+				{/if}
+				{#if canEditAccount && may.release_directory_entry}
+					<MenuItem
+						class="act-source"
+						icon={ICONS.link}
+						haspopup="dialog"
+						onselect={() => (sourceOpen = true)}>{t('users.source_menu')}</MenuItem
 					>
 				{/if}
 				{#if canEditAccount && p.user.second_factor}
@@ -1216,6 +1228,10 @@
 			onsaved={() => void load()}
 		/>
 	{/if}
+	{#if sourceOpen}
+		<SignInSourceSheet user={p.user} onclose={() => (sourceOpen = false)} onsaved={() => void load()} />
+	{/if}
+
 	{#if signInAs}
 		<SignInAsDialog user={p.user} onclose={() => (signInAs = false)} />
 	{/if}
