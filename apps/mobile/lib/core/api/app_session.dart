@@ -706,10 +706,8 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     try {
       await _writeLease(lockFile);
     } on FileSystemException {
-      // The disk is full: the empty file would hold every other isolate up
-      // for a whole lease, so it goes, and the in-isolate lock has to do.
-      await _deleteQuietly(lockFile);
-      return action();
+      // The disk is full: the empty file holds the lock without a lease for
+      // up to [leaseDuration], and goes below when the refresh ends.
     }
 
     // Keep the lease alive while this isolate runs awake (for example waiting
@@ -735,14 +733,6 @@ class FileSessionRefreshLock implements SessionRefreshLock {
       } on FileSystemException {
         // Best-effort cleanup.
       }
-    }
-  }
-
-  Future<void> _deleteQuietly(File lockFile) async {
-    try {
-      await lockFile.delete();
-    } on FileSystemException {
-      // Best-effort cleanup.
     }
   }
 

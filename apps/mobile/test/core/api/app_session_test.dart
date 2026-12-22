@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -290,6 +291,15 @@ class _FullDiskFile implements File {
 
   @override
   Future<FileSystemEntity> delete({bool recursive = false}) => _file.delete(recursive: recursive);
+
+  @override
+  bool existsSync() => _file.existsSync();
+
+  @override
+  FileStat statSync() => _file.statSync();
+
+  @override
+  Future<String> readAsString({Encoding encoding = utf8}) => _file.readAsString(encoding: encoding);
 
   @override
   Future<File> writeAsString(
@@ -1203,15 +1213,26 @@ void main() {
     expect(tempDir.listSync(recursive: true).whereType<File>(), isEmpty);
   });
 
-  test('a full disk leaves no empty lock behind for the other isolates (#2349)', () async {
+  test('a full disk still keeps the other isolates out, and leaves no lock behind (#2349)', () async {
     final tempDir = await Directory.systemTemp.createTemp('neopbx_full_disk_lock_');
     addTearDown(() => tempDir.delete(recursive: true));
-    final lock = FileSessionRefreshLock(() async => tempDir.path);
-    final left = await IOOverrides.runWithIOOverrides(
-      () => lock.runExclusive('sys-1', () async => tempDir.listSync().length),
+    // Two locks with an owner each, as two isolates have them
+    final first = FileSessionRefreshLock(() async => tempDir.path);
+    final second = FileSessionRefreshLock(() async => tempDir.path);
+    var running = 0;
+    var most = 0;
+    Future<void> refresh() async {
+      most = max(most, ++running);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      running--;
+    }
+
+    await IOOverrides.runWithIOOverrides(
+      () => Future.wait([first.runExclusive('sys-1', refresh), second.runExclusive('sys-1', refresh)]),
       _FullDisk(),
     );
-    expect(left, 0);
+    expect(most, 1);
+    expect(tempDir.listSync(), isEmpty);
   });
 
   test('FileSessionRefreshLock recovers from corrupt lock file and suspended lease expiry adopts rotated tokens without deleting new lock or replaying spent token', () async {
