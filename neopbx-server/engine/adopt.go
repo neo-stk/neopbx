@@ -399,6 +399,14 @@ func (c *Call) keepForAdoption() {
 			s.Holder = string(l.Channel)
 		}
 	}
+	if state == adoptTalking && s.Callee == "" {
+		// Whoever the call was connected to left a call of three
+		callee := legs[1]
+		if callee == c.caller {
+			callee = legs[0]
+		}
+		s.Callee = string(callee.Channel)
+	}
 	b, err := json.Marshal(s)
 	if err != nil {
 		c.Logger().Warn("could not make the adoption snapshot", "err", err)
@@ -1155,11 +1163,11 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 // bridge with a leg that answered. That engine stopped the ringing tone
 // before it bridged them, and another stop would end the music a phone's
 // hold plays to the caller since. The call takes that bridge and its legs
-// over, so Connect does not make a second one.
+// over, also one that only the answered leg or nobody had entered: Asterisk refuses a
+// second bridge of that id, and the refusal would end the call.
 //
 // An emergency call takes its bridge in any case, also one that cannot be
-// read or that only one side had entered (#2625): Asterisk refuses a second
-// bridge of that id, and the refusal would end the call.
+// read (#2625).
 func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 	id := asterisk.BridgeID(c.ID)
 	if c.bridgeAlive {
@@ -1175,7 +1183,7 @@ func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 	ctx, cancel := e.command()
 	br, err := e.port.Bridge(ctx, id)
 	cancel()
-	if err != nil || !slices.Contains(br.Channels, c.caller.Channel) {
+	if err != nil {
 		return false
 	}
 	var in []*Leg
@@ -1184,15 +1192,18 @@ func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 			in = append(in, l)
 		}
 	}
-	if len(in) == 0 {
-		return false
-	}
 	c.bridge, c.bridgeAlive = id, true
 	e.bridges[id] = c
-	for _, l := range append(in, c.caller) {
+	for _, l := range in {
 		l.bridge = id
 	}
-	return true
+	if !slices.Contains(br.Channels, c.caller.Channel) {
+		// The former engine stopped before the caller entered: Connect
+		// puts them in (#2652)
+		return false
+	}
+	c.caller.bridge = id
+	return len(in) > 0
 }
 
 // takeBridge makes a bridge the former engine left the emergency call's,
