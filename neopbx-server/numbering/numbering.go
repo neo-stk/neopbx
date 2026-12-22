@@ -1008,7 +1008,8 @@ func WithoutSeparators(s string) string {
 // starts with "*", "anonymous", a form that is only a prefix ("0*", "00*"
 // where 0 is the national prefix), and a number the plan cannot read come
 // back unchanged. Where the plan has no national prefix (Italy,
-// Luxembourg) a leading 0 is part of the number: "0*" gives "+390*".
+// Luxembourg) a leading 0 is part of the number: "0*" gives "+390*". Where
+// the national prefix may be left out (North America) "312*" gives "+1312*".
 func (p *Plan) PatternE164(pattern string) string {
 	if pattern == Anonymous || strings.HasPrefix(pattern, "*") || strings.HasPrefix(pattern, "+") {
 		return pattern
@@ -1034,7 +1035,8 @@ func (p *Plan) PatternE164(pattern string) string {
 			return pattern
 		}
 		e = "+" + p.CountryCode + nsn
-	case p.NationalPrefix == "":
+	case p.NationalPrefix == "",
+		p.NationalPrefixOptional && digits != "" && digits[0] != '0' && len(digits) <= p.NationalMax:
 		e = "+" + p.CountryCode + digits
 	default:
 		return pattern

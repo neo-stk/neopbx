@@ -75,6 +75,23 @@ func TestABlockPatternInAnyFormIsReadInE164(t *testing.T) {
 	}
 }
 
+// Where the national prefix may be left out (North America), so may it in
+// front of a pattern with a star (#2701).
+func TestAPatternWithoutTheOptionalPrefixIsReadInE164(t *testing.T) {
+	us := plan(t, "US")
+	for in, want := range map[string]string{
+		"3125550*": "+13125550*", "312*": "+1312*", "13125550*": "+13125550*", "3125550188": "+13125550188",
+		"01144*": "+44*", "1*": "1*", "0*": "0*", "31255501880*": "31255501880*",
+	} {
+		if got := us.PatternE164(in); got != want {
+			t.Errorf("US PatternE164(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if !us.MatchAnyForm("3125550*", "+13125550188") {
+		t.Error("3125550* does not match +13125550188")
+	}
+}
+
 // DropSeparators takes out every separator byte, tabs and line breaks too.
 func TestDropSeparatorsLeavesTheDigits(t *testing.T) {
 	for in, want := range map[string]string{
