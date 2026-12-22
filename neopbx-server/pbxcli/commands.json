@@ -4687,7 +4687,7 @@
           "name": "settings",
           "in": "body",
           "type": "json",
-          "help": "the phone's own settings as a JSON object (language, time_zone, firmware, syslog, ...)"
+          "help": "the phone's own settings as a JSON object (language, time_zone, phonebook, firmware, syslog, key_transfer, ...)"
         }
       ],
       "examples": [
@@ -4750,7 +4750,7 @@
           "name": "settings",
           "in": "body",
           "type": "json",
-          "help": "the phone's own settings as a JSON object (language, time_zone, firmware, syslog, ...)"
+          "help": "the phone's own settings as a JSON object (language, time_zone, phonebook, firmware, syslog, key_transfer, ...)"
         }
       ],
       "examples": [
@@ -5037,6 +5037,7 @@
         "model",
         "firmware",
         "address",
+        "model_id",
         "phone_id"
       ]
     },
@@ -5203,6 +5204,27 @@
           "type": "string",
           "help": "the network interface for SIP PnP; empty for the system's choice",
           "field": "pnp_interface"
+        },
+        {
+          "name": "key-transfer",
+          "in": "body",
+          "type": "string",
+          "help": "what an extension key does during a call: blind, attended, or empty to leave it to the phones",
+          "field": "key_transfer"
+        },
+        {
+          "name": "syslog-outside",
+          "in": "body",
+          "type": "bool",
+          "help": "let phones send their log to a server outside the server's networks",
+          "field": "syslog_outside"
+        },
+        {
+          "name": "firmware-hosts",
+          "in": "body",
+          "type": "list",
+          "help": "hosts phones may load firmware from over https, comma-separated, besides this server and the phone's maker",
+          "field": "firmware_hosts"
         },
         {
           "name": "yealink-rps",

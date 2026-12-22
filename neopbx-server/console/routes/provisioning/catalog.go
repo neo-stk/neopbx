@@ -56,12 +56,17 @@ type modelView struct {
 	// SharedSIPSettings marks a DECT base with one transport and
 	// encryption setting for all its handsets: their devices follow it.
 	SharedSIPSettings bool `json:"shared_sip_settings,omitempty"`
+	// Settings are those of a phone's own settings the model's files
+	// carry (prov.Service.Carries).
+	Settings []string `json:"settings"`
 }
 
-func modelViewOf(m *prov.Model, d prov.Driver) modelView {
+func (h *handlers) modelViewOf(m *prov.Model) modelView {
+	d := h.svc.Drivers[m.VendorID]
 	v := modelView{ID: m.ID, Vendor: m.VendorID, Name: m.Name, Family: m.Family, Lines: m.Lines, LineKeys: m.LineKeys,
 		Expansion: m.Expansion, KeyCapacity: m.KeyCapacity(), Codecs: m.Codecs, TLSVersions: m.TLSVersions, SRTP: m.SRTP,
-		Files: []string{}, TestedFirmware: m.TestedFirmware, DECTHandsets: m.DECTHandsets, SharedSIPSettings: m.SharesSIPSettings()}
+		Files: []string{}, TestedFirmware: m.TestedFirmware, DECTHandsets: m.DECTHandsets, SharedSIPSettings: m.SharesSIPSettings(),
+		Settings: h.svc.Carries(m)}
 	if m.MinFirmware != "" {
 		fw := m.MinFirmware
 		v.MinFirmware = &fw
@@ -105,7 +110,7 @@ func (h *handlers) models(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, m := range v.Models {
-			all = append(all, modelViewOf(m, h.svc.Drivers[v.ID]))
+			all = append(all, h.modelViewOf(m))
 		}
 	}
 	kit.OK(w, r, kit.Page[modelView]{Items: pageOf(all, limit, offset), Total: len(all), Limit: limit, Offset: offset})
@@ -117,7 +122,7 @@ func (h *handlers) model(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusNotFound, "api_errors.model_not_found", "model_not_found", nil)
 		return
 	}
-	kit.OK(w, r, modelViewOf(m, h.svc.Drivers[m.VendorID]))
+	kit.OK(w, r, h.modelViewOf(m))
 }
 
 func pageOf[T any](all []T, limit, offset int) []T {

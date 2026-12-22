@@ -107,13 +107,9 @@ func (c *grandstreamConfig) configServer(m *Model, url string) {
 	c.set("provisioning.config.serverPath", url)
 	c.set("provisioning.override.dhcp.allowCommonOptions", "No")
 	c.set("provisioning.config.processAll.enable", "No")
-	if m.Family == "GAC2570" {
-		// GAC2570 1.0.3.38: one switch, Validate Certification Chain
-		c.set("provisioning.validateCertificationChain.enable", "Yes")
-		return
+	for _, name := range grandstreamDialectOf(m).certificates {
+		c.set(name, "Yes")
 	}
-	c.set("provisioning.validateHostnameInCertificate", "Yes")
-	c.set("security.validate.serverCertificate", "Yes")
 }
 
 func (c *grandstreamConfig) numbered(v *Vendor, m *Model, p *Profile, warn func(string, ...any)) error {
@@ -442,6 +438,10 @@ func (c *grandstreamConfig) numberedSystem(v *Vendor, m *Model, p *Profile, warn
 		}
 		c.integer(mode, periodicMode)
 		c.integer(193, p.ResyncMinutes)
+	}
+	if writesKeyTransfer(m) && p.KeyTransfer != "" {
+		// GXP16xx 1.0.9.1 and GXP17xx 1.0.1.133, Transfer Mode via VPK: 0 blind, 1 attended
+		c.integer(8390, gsBit(p.KeyTransfer == KeyTransferAttended))
 	}
 	if p.Language != "" || p.Country != "" {
 		warn("Grandstream %s display language and tones are left to the device", m.Family)

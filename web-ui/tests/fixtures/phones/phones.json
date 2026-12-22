@@ -28,7 +28,8 @@
 					"paging": [],
 					"resync_minutes": null,
 					"auto_answer": false,
-					"voicemail_number": ""
+					"voicemail_number": "",
+					"key_transfer": ""
 				},
 				"redirect": "",
 				"window_until": null,
@@ -73,7 +74,8 @@
 					"paging": [],
 					"resync_minutes": null,
 					"auto_answer": false,
-					"voicemail_number": ""
+					"voicemail_number": "",
+					"key_transfer": ""
 				},
 				"redirect": "",
 				"window_until": "2026-12-06T18:42:07.796Z",
@@ -112,7 +114,8 @@
 					"paging": [],
 					"resync_minutes": null,
 					"auto_answer": false,
-					"voicemail_number": ""
+					"voicemail_number": "",
+					"key_transfer": ""
 				},
 				"redirect": "",
 				"window_until": null,
@@ -156,7 +159,8 @@
 					"paging": [],
 					"resync_minutes": null,
 					"auto_answer": false,
-					"voicemail_number": ""
+					"voicemail_number": "",
+					"key_transfer": ""
 				},
 				"redirect": "",
 				"window_until": null,

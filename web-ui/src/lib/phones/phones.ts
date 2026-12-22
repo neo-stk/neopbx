@@ -118,7 +118,7 @@ export function modelName(id: string, models: readonly PhoneModel[]): string {
 	return models.find((m) => m.id === id)?.name ?? id;
 }
 
-export const TABS = ['phones', 'models', 'log', 'settings'] as const;
+export const TABS = ['phones', 'found', 'models', 'log', 'settings'] as const;
 export type PhonesTab = (typeof TABS)[number];
 
 export interface PhonesView {

@@ -306,6 +306,110 @@ test.describe('a phone of its own', () => {
 	});
 });
 
+test.describe('phones found on the network', () => {
+	/** The step-up asks with a 403 (#579) */
+	test.use({ allowProblems: /http 403: POST .*\/api\/phones$|status of 403/ });
+
+	test('adds a found phone with its model and MAC address filled in', async ({ page }) => {
+		// No phone announces itself on the test network: the list is the
+		// answer of a server that heard two
+		const found = (mac: string, over: object) => ({
+			mac,
+			vendor: 'Yealink',
+			model: 'SIP-T54W',
+			firmware: '96.86.0.100',
+			address: '192.168.1.20',
+			at: new Date().toISOString().replace(/\d{3}Z$/, '000Z'),
+			model_id: 'yealink-t54w',
+			phone_id: null,
+			...over
+		});
+		await page.route(/\/api\/provisioning\/discovered/, (route) =>
+			route.fulfill({
+				json: {
+					success: true,
+					data: {
+						items: [
+							found('00:15:65:aa:bb:50', {}),
+							found('00:15:65:aa:bb:51', {
+								vendor: 'OEM',
+								model: '<b>Desk</b>',
+								model_id: null,
+								firmware: ''
+							})
+						],
+						total: 2,
+						limit: 50,
+						offset: 0
+					}
+				}
+			})
+		);
+		await open(page, '/admin/devices', /^(Devices|Desk phones)$/);
+		await page.getByRole('tab', { name: 'Found on the network' }).click();
+		await expect(page).toHaveURL(/tab=found/);
+		// What a phone says about itself is shown as text
+		await expect(page.getByText('OEM <b>Desk</b>')).toBeVisible();
+		await expectNoAxeViolations(page);
+		await page
+			.getByRole('row', { name: /00:15:65:aa:bb:50/ })
+			.getByRole('button', { name: 'Add phone' })
+			.click();
+		const sheet = dialog(page, 'Add a desk phone');
+		await expect(sheet.getByRole('textbox', { name: /MAC address/ })).toHaveValue('00:15:65:aa:bb:50');
+		await expect(sheet.getByRole('combobox', { name: /^Model/ })).toHaveValue('yealink-t54w');
+		await sheet.getByRole('combobox', { name: /Extension/ }).selectOption({ label: '302 Ada Kim' });
+		await sheet.getByRole('radio', { name: /Make a new desk phone device/ }).check();
+		await sheet.getByRole('button', { name: 'Add phone' }).click();
+		const asked = dialog(page, 'Confirm it is you');
+		const heading = page.getByRole('heading', { level: 1, name: 'Phone 00:15:65:aa:bb:50' });
+		await expect(asked.or(heading)).toBeVisible();
+		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await expect(heading).toBeVisible();
+	});
+});
+
+test.describe("a phone's own settings", () => {
+	/** A refused log server, and the clean-up's delete */
+	test.use({ allowProblems: /http 400: PATCH .*\/api\/phones\/\d+$|status of 400/ });
+
+	test('sets the firmware and the log server under More settings, and a log server outside is refused', async ({
+		page
+	}) => {
+		await open(page, '/admin/devices?q=00:15:65:aa:bb:50', /^(Devices|Desk phones)$/);
+		await page
+			.getByRole('row', { name: /00:15:65:aa:bb:50/ })
+			.getByText('T54W')
+			.click();
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		const sheet = dialog(page, 'Edit phone 00:15:65:aa:bb:50');
+		await sheet.getByText('More settings').click();
+		await sheet.getByLabel('Firmware address').fill('https://pbx.fernhill.example/t54w.rom');
+		await sheet.getByLabel('Log server').fill('198.51.100.7');
+		await expectNoAxeViolations(page);
+		await sheet.getByRole('button', { name: 'Save' }).click();
+		await expect(sheet.getByText(/This log server is outside the server's networks/)).toBeVisible();
+		await sheet.getByLabel('Log server').fill('192.168.1.9');
+		const saved = nextRequest(page, 'PATCH', /^\/api\/phones\/\d+$/);
+		await sheet.getByRole('button', { name: 'Save' }).click();
+		expect(bodyOf(await saved)).toMatchObject({
+			settings: {
+				firmware: { url: 'https://pbx.fernhill.example/t54w.rom' },
+				syslog: { host: '192.168.1.9', port: 514, transport: 'udp', level: 6 },
+				phonebook: null
+			}
+		});
+		await expect(sheet).toHaveCount(0);
+		await page.getByText('Files the phone gets next').click();
+		await expect(page.getByText(/static\.syslog\.server = 192\.168\.1\.9/)).toBeVisible();
+
+		await page.getByRole('button', { name: 'Delete phone…' }).click();
+		const removed = nextRequest(page, 'DELETE', /^\/api\/phones\/\d+$/);
+		await confirm(page, 'Delete the phone?', 'Delete');
+		await removed;
+	});
+});
+
 test('lists the supported phones with their capabilities and what each vendor leaves unconfirmed', async ({
 	page
 }) => {
@@ -339,13 +443,17 @@ test.describe('the provisioning settings', () => {
 	test('saves a provisioning setting after the password again', async ({ page }) => {
 		await open(page, '/admin/devices?tab=settings', /^(Devices|Desk phones)$/);
 		await page.getByRole('textbox', { name: /Resync every/ }).fill('120');
+		await page.getByRole('textbox', { name: 'Firmware hosts' }).fill('firmware.fernhill.example\n');
 		const saved = nextRequest(page, 'PATCH', /^\/api\/provisioning\/settings$/);
 		await page.getByRole('button', { name: 'Save settings' }).click();
 		const asked = dialog(page, 'Confirm it is you');
 		const done = page.getByText('The provisioning settings are saved.');
 		await expect(asked.or(done)).toBeVisible();
 		if (await asked.isVisible()) await stepUp(page, e2ePassword());
-		expect(bodyOf(await saved)).toMatchObject({ resync_minutes: 120 });
+		expect(bodyOf(await saved)).toMatchObject({
+			resync_minutes: 120,
+			firmware_hosts: ['firmware.fernhill.example']
+		});
 		await expect(done).toBeVisible();
 		await expect(page.getByText('https://pbx.fernhill.example/provisioning/mac/')).toBeVisible();
 	});

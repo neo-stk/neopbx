@@ -154,7 +154,8 @@ A deleted extension leaves its keys in place without a target. The kinds are the
 profile's, plus `bridge`, `queue_login` and `status`. Provisioning writes a `bridge` key as a BLF key on
 its number, a `queue_login` key as a BLF key on
 `*64<queue>*<own number>` ([queues.md](queues.md)) and a `status` key as a speed dial key on the
-status's dial code ([provisioning.md](provisioning.md)).
+status's dial code ([provisioning.md](provisioning.md)). A phone NeoPBX provisions is told to fetch
+its files when the keys change.
 
 When someone other than the device's person lists the targets or saves the keys, a new target must
 be an extension both of them may see. A key the list already holds may stay. Reading the keys

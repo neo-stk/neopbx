@@ -74,6 +74,16 @@ func init() {
 			Name: "update-key-unknown-target", Method: "PATCH", Path: "/api/phones/{phone}",
 			Body: map[string]any{"keys": []map[string]any{{"index": 3, "kind": "blf", "value": "299"}}}, Roles: admin,
 		},
+		// A phone loads its firmware over https or from this server, and
+		// sends its log inside the server's networks (#431)
+		contract.Case{
+			Name: "update-firmware-over-http", Method: "PATCH", Path: "/api/phones/{phone}",
+			Body: map[string]any{"settings": map[string]any{"firmware": map[string]any{"url": "http://firmware.example.com/t54w.rom"}}}, Roles: admin,
+		},
+		contract.Case{
+			Name: "update-syslog-outside", Method: "PATCH", Path: "/api/phones/{phone}",
+			Body: map[string]any{"settings": map[string]any{"syslog": map[string]any{"host": "198.51.100.7"}}}, Roles: admin,
+		},
 		contract.Case{Name: "provisioning-without-step-up", Path: "/api/phones/{phone}/provisioning", Roles: admin},
 		contract.Case{
 			Name: "token", Method: "POST", Path: "/api/tokens",

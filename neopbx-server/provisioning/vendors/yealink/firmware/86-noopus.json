@@ -95,6 +95,7 @@
     "static.syslog.server",
     "static.syslog.server_port",
     "static.syslog.transport_type",
+    "transfer.dsskey_deal_type",
     "voice.tone.country",
     "voice_mail.number.X"
   ]

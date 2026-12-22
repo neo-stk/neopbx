@@ -185,6 +185,8 @@ type PhoneSettings struct {
 	ResyncMinutes   *int          `json:"resync_minutes"`
 	AutoAnswer      bool          `json:"auto_answer"`
 	VoicemailNumber string        `json:"voicemail_number"`
+	// KeyTransfer changes Settings.KeyTransfer for this phone
+	KeyTransfer string `json:"key_transfer"`
 }
 
 // PhonebookSet is the API form of Phonebook.
