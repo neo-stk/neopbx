@@ -84,7 +84,7 @@ func (h *handlers) keyHider(r *http.Request) (func(number string) bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	seen := world.SeenBy(authn.Grants(r))
+	seen := world.DirectoryOf(authn.Grants(r))
 	return func(number string) bool {
 		id, ok := world.ByNumber[number]
 		return ok && !seen.Contains(world.Extensions[id].DepartmentID)
@@ -414,7 +414,7 @@ func (h *handlers) keyTargetsReach(r *http.Request, keys []prov.Key, kept map[in
 	if err != nil {
 		return false, err
 	}
-	seen := world.SeenBy(authn.Grants(r))
+	seen := world.DirectoryOf(authn.Grants(r))
 	for _, n := range numbers {
 		id, ok := world.ByNumber[n]
 		if !ok || !seen.Contains(world.Extensions[id].DepartmentID) {

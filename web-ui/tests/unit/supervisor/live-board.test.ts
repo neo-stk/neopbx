@@ -568,6 +568,7 @@ describe('live-board helpers', () => {
 		expect(agentPresenceKind(b.agents[0]!, '7')).toBe('available');
 		expect(agentPresenceKind(b.agents[1]!, '7')).toBe('away');
 		expect(agentPresenceKind({ ...b.agents[0]!, line: 'on_call' }, 'all')).toBe('on-call');
+		expect(agentPresenceKind({ ...b.agents[0]!, line: 'in_call' }, 'all')).toBe('on-call');
 
 		expect(agentAvailability(b.agents, b.queues, '7')).toEqual({ free: 1, total: 2 });
 

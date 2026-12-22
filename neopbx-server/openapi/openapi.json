@@ -20158,7 +20158,7 @@
           "presence"
         ],
         "summary": "List the presence of extensions",
-        "description": "By number: the extensions of one's departments, of those presence.view reaches, and outside multi-company mode of the published departments and those shared with one's departments.",
+        "description": "By number: the extensions of one's departments, of those presence.view reaches, and outside multi-company mode of the published departments and those shared with one's departments. A scoped token without presence.view sees none.",
         "security": [
           {
             "session": []
@@ -25777,7 +25777,7 @@
           "statuses"
         ],
         "summary": "List the statuses of extensions",
-        "description": "By number, of the extensions in the departments presence.view reaches; empty without it.",
+        "description": "By number, of the extensions GET /api/presence shows. A scoped token without presence.view sees none.",
         "security": [
           {
             "session": []
@@ -41900,7 +41900,7 @@
         "operationId": "callControlState",
         "tags": ["call_control"],
         "summary": "Show the live state",
-        "description": "The calls, devices and extensions the person or token may see, as /ws/api-events sends them: calls with call.view in their department or one's own, devices with device.view or one's own, extensions with presence.view or one's own.",
+        "description": "The calls, devices and extensions the person or token may see, as /ws/api-events sends them: calls with call.view in their department or one's own, devices with device.view or one's own, the extensions GET /api/presence shows, or one's own.",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "responses": {
           "200": {
@@ -86969,7 +86969,8 @@
       },
       "LivePresence": {
         "type": "object",
-        "required": ["id", "extension", "department_id", "state", "registered_devices", "calls"],
+        "description": "What an extension does and its status, as extension.presence sends it.",
+        "required": ["id", "extension", "department_id", "state", "ringing", "status", "status_message", "registered_devices", "calls"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
@@ -86979,6 +86980,9 @@
             "type": "string",
             "enum": ["offline", "idle", "ringing", "on_call", "on_hold"]
           },
+          "ringing": { "type": "boolean", "description": "A call rings at the extension now, also during another call." },
+          "status": { "type": "string", "description": "available, away, dnd, or the name of another status the person set." },
+          "status_message": { "type": "string" },
           "registered_devices": { "type": "integer", "minimum": 0 },
           "calls": { "type": "integer", "minimum": 0 }
         }

@@ -219,6 +219,13 @@ func (g *Grants) Scope(p string) Scope {
 	return Scope{IDs: ids}
 }
 
+// SeesPresence reports whether the request may see the presence and the
+// statuses of the account's directory: a person and a full token may, a
+// scoped token only with presence.view among its permissions.
+func (g *Grants) SeesPresence() bool {
+	return g.ActsForSelfWith("presence.view") && !g.Restricted
+}
+
 // Directory is the departments whose members the account sees in
 // directories and presence (presence.view): its own departments, the ones
 // presence.view reaches, and in single-company mode the published ones.

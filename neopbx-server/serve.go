@@ -377,6 +377,10 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	// Their dial codes are rows of the feature code table, which the
 	// forwarding store keeps.
 	statuses.OnChange(feats.codesChanged)
+	// A shared phone counts for the person logged in at it. The second
+	// step comes after the desks read who that is.
+	pres.SetLoggedIn(feats.desks.LoggedIn)
+	calls.OnChange(pres.Invalidate)
 	// The attack protection and the limits of outside calls: core calling
 	// asks the limits, Asterisk gets the address list as its SIP ACL.
 	sec, callLimits := newSecurity(ctx, cfg, db, bus, calls)
@@ -450,7 +454,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	// (docs/live-chat.md).
 	widgets := newWidgets(db, calls)
 	// Call flows run in the engine as the destination kind call_flow.
-	flowRuntime, flows, err := newFlowRuntime(db, secret, mediaFolder.Library(), hub)
+	flowRuntime, flows, err := newFlowRuntime(db, secret, mediaFolder.Library(), pres.LiveState)
 	if err != nil {
 		log.Printf("FATAL: call flows: %v", err)
 		return exitFailed

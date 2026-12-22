@@ -15,15 +15,16 @@ the message lamp comes from. The code is in `neopbx-server/presence` (the model,
 | `department_name` | the display name of the extension's department (only for departments in the caller's presence directory) |
 | `numbers` | extra dialable numbers the caller may already see elsewhere: direct DIDs (`did`) pointing to the extension in visible departments, the extension's forwarding `mobile_number` (`mobile`) only for the caller's own extension or callers with `status.edit`, `extension.view` or `extension.edit` in its department, and matching entries from the caller's personal phonebook and company phonebooks reachable via `phonebook.view` (respecting published departments and multi-company mode) |
 | `status`, `status_message` | the statuses people set, through the interface `presence.Statuses` (`forwarding.PresenceStatuses`): `available`, `away`, `dnd`, `custom_1` or `custom_2` |
-| `line` | the call engine's live events and the registrations: `offline` (no device registered), `idle`, `ringing` (a call rings there), `calling` (its own call rings elsewhere), `in_call`, `on_hold` (its phone holds the call) |
+| `line` | the call engine's live events (who is on a call now and whom it rings for, decision P144) and the registrations (a shared phone counts for the person logged in at it): `offline` (no device registered), `idle`, `ringing` (a call rings there), `calling` (its own call rings elsewhere), `in_call`, `on_hold` (its phone holds the call) |
 | `ringing` | a call rings at the extension now, also while it is in another call |
 | `devices_online` | the devices whose PJSIP endpoint is registered |
 | `changed_at` | when the line or the status last changed, or when the server started |
 
 The service follows the engine as its `engine.Sink` (call started, ringing, answered, held, resumed,
 ended) and Asterisk's events through `pbx.Options.Observe` (registrations, a new connection). Every
-change goes onto the event bus as `presence_changed` with `extension_id`, `department_id`,
-`number`, `status`, `line` and `ringing`, for the web caller's push. The status part calls
+change goes out as `extension.presence` ([live-events.md](live-events.md#extension)) to the console,
+the web caller, the apps and the webhooks, so they show what the lamps show. A call flow that asks
+what an extension does reads the same (`Service.LiveState`). The status part calls
 `Service.StatusChanged` after a change.
 
 ## Who may see whom
@@ -39,10 +40,18 @@ Presence is a directory view, as `access.Grants.Directory` describes it in
   department; an extension without an account sees its department, the published ones and those
   shared with it;
 - in multi-company mode a company sees only itself: published departments and shares do not count
-  there, and a share is refused (`presence_share_multi_company`).
+  there, and a share is refused (`presence_share_multi_company`);
+- a scoped API token sees presence only when `presence.view` is among its permissions. One with
+  `extension.view`, `status.edit` or `extension.edit` still reads the status of an extension in that
+  permission's departments ([forwarding.md](forwarding.md)).
 
-The same rule decides the presence list, the targets of BLF keys and the SIP subscriptions of the
-phones.
+The same rule (`presence.World.SeenBy`) decides the presence list, the list of statuses,
+`GET /api/call-control/state`, the SIP subscriptions of the phones, and who gets
+`extension.presence` on an open socket: the server asks it for each socket with the rights its account has now. A change of a
+membership, a role a person holds, multi-company mode or an extension's person reaches the open
+sockets at once, any other change of rights within 10 seconds. The targets of BLF keys follow the
+same departments; a token that manages phones knows them without `presence.view`
+(`presence.World.DirectoryOf`), but not what they do.
 
 ## BLF lamps on desk phones
 
@@ -63,7 +72,9 @@ Asterisk takes the busiest state of the devices in a hint. The server adds its o
 otherwise, which leaves the devices' states to speak and makes an extension without a registered
 device offline. The person's status also goes to `CustomPresence:<number>` through the dialplan
 function `PRESENCE_STATE` (`dnd`, `away` with the status name as subtype and the message, or
-`available`).
+`available`). Asterisk keeps both in its database. When an extension is deleted, switched off or gets
+another number, the server removes the old number's two states, after each new connection to
+Asterisk also those of numbers that went while the server was down.
 
 What a phone sees, as the call tests check it through Asterisk 24:
 
@@ -134,13 +145,14 @@ phone, then its expansion modules). A key has a kind, a label and a target:
 | `dtmf` | tones sent during a call: digits, `*`, `#`, `A` to `D` |
 | `park` | a shared parking slot |
 | `queue_login` | a queue's number, or empty for every queue |
-| `status` | a status name |
+| `status` | a status: `available`, `away`, `dnd`, `custom_1` or `custom_2` |
 | `line` | the line (1 to 16) |
 | `voicemail`, `none` | nothing |
 
 A deleted extension leaves its keys in place without a target. The kinds are the provisioning
 profile's, plus `queue_login` and `status`. Provisioning writes a `queue_login` key as a BLF key on
-`*64<queue>*<own number>` ([queues.md](queues.md)); it leaves `status` keys empty.
+`*64<queue>*<own number>` ([queues.md](queues.md)) and a `status` key as a speed dial key on the
+status's dial code ([provisioning.md](provisioning.md)).
 
 When someone other than the device's person lists the targets or saves the keys, a new target must
 be an extension both of them may see. A key the list already holds may stay. Reading the keys
