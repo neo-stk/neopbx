@@ -344,40 +344,60 @@ func (w *discordWorld) fakeSpeakers() []*discordfake.Speaker {
 	return w.fake.Speakers(discordfake.GuildID)
 }
 
-// windowHears reports whether the blocks a phone received from start to
-// end carry hz as a clear part of the audio.
-func windowHears(c *phonefarm.Call, start, end time.Time, hz float64) (bool, int) {
-	blocks, rate := c.Received()
-	var pcm []int16
-	for _, b := range blocks {
-		if !b.At.Before(start) && b.At.Before(end) {
-			pcm = append(pcm, b.Samples...)
-		}
-	}
-	if rate == 0 || len(pcm) < int(end.Sub(start).Seconds()*float64(rate))/2 {
-		return false, len(pcm)
-	}
-	return discordfake.Level(pcm, rate, hz) > 0.1, len(pcm)
-}
+// roomWindow is the audio one check of a room looks at, and roomStuck how
+// long both sides may take to get that much of it.
+const (
+	roomWindow = 300 * time.Millisecond
+	roomStuck  = 10 * time.Second
+)
 
-// roomCarriesAudio watches a caller's room for its life: in every window
-// the phone hears the person in the channel and the person hears the
-// phone, measured on what arrived in that window only.
+// roomCarriesAudio watches a caller's room for its life: in window after
+// window the phone hears the person in the channel and the person hears
+// the phone. A window is roomWindow of audio on both sides, not of the
+// clock: an Asterisk that gets no processor for a moment passes nothing
+// on, and that says how busy the machine is, not whether the bridge
+// carries the audio (#2618, as #1136 in the bridge's own tests). What the
+// bridge loses is silence in the audio that does arrive, or nothing at all
+// until roomStuck.
 func roomCarriesAudio(c *phonefarm.Call, phoneHz float64, s *discordfake.Speaker, life time.Duration) error {
-	const window = 300 * time.Millisecond
-	end := time.Now().Add(life)
-	for time.Now().Before(end) {
+	began := time.Now()
+	for time.Since(began) < life {
 		s.Clear()
 		start := time.Now()
-		time.Sleep(window)
-		phone, samples := windowHears(c, start, time.Now(), aliceSpeakerTone)
-		channel := discordfake.Level(s.Heard(window), discordfake.SampleRate, phoneHz) > 0.15 && len(s.Heard(window)) >= int(window.Seconds()*discordfake.SampleRate)/2
-		if !phone || !channel {
-			return fmt.Errorf("at %v of %v: the phone hears the channel %v (%d samples), the channel hears the phone %v",
-				life-time.Until(end).Round(10*time.Millisecond), life, phone, samples, channel)
+		var phone, person []int16
+		rate := 0
+		for {
+			phone, rate = receivedSince(c, start)
+			person = s.Heard(time.Second)
+			whole := rate > 0 && len(phone) >= int(roomWindow.Seconds()*float64(rate)) &&
+				len(person) >= int(roomWindow.Seconds()*discordfake.SampleRate)
+			if whole || time.Since(start) > roomStuck {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		toPhone, toPerson := 0.0, discordfake.Level(person, discordfake.SampleRate, phoneHz)
+		if rate > 0 {
+			toPhone = discordfake.Level(phone, rate, aliceSpeakerTone)
+		}
+		if time.Since(start) > roomStuck || toPhone <= 0.1 || toPerson <= 0.15 {
+			return fmt.Errorf("%v into the room, in a window of %v: the phone got %d samples with the channel's tone at %.3f, the channel got %d with the phone's at %.3f",
+				start.Sub(began).Round(10*time.Millisecond), time.Since(start).Round(10*time.Millisecond), len(phone), toPhone, len(person), toPerson)
 		}
 	}
 	return nil
+}
+
+// receivedSince is the audio the phone received from start on.
+func receivedSince(c *phonefarm.Call, start time.Time) ([]int16, int) {
+	blocks, rate := c.Received()
+	var pcm []int16
+	for _, b := range blocks {
+		if !b.At.Before(start) {
+			pcm = append(pcm, b.Samples...)
+		}
+	}
+	return pcm, rate
 }
 
 // The next caller dials the moment the last one hung up, so the bot leaves
