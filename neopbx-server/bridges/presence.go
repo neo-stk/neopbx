@@ -55,6 +55,11 @@ type Presence struct {
 	warned map[string]time.Time
 	reload bool
 	resync bool
+	// reading is set while the bridges are read; held are the texts that
+	// came meanwhile or before the first reading. The other server thinks
+	// they arrived and says the same only a minute later.
+	reading bool
+	held    []asterisk.TextMessage
 	// back is set when a bridge's line came or went: everything goes out
 	// again, but not more often than presencePause.
 	back bool
@@ -136,6 +141,8 @@ const (
 	presenceHeader  = "neopbx-presence 2 "
 	// maxPresenceHead is the longest first line of a text.
 	maxPresenceHead = 110
+	// maxHeld is how many texts wait for the bridges to be read.
+	maxHeld = 256
 	// presenceSkew is how far the clocks of two servers may differ.
 	presenceSkew = 5 * time.Minute
 	// presenceLate is how much older than the newest a text may be: longer
@@ -353,6 +360,15 @@ func (p *Presence) admit(m asterisk.TextMessage) (told, bool) {
 	id := trunkOf(m.Endpoint)
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.reload || p.reading {
+		if len(p.held) == 0 {
+			p.poke()
+		}
+		if len(p.held) < maxHeld {
+			p.held = append(p.held, m)
+		}
+		return told{}, false
+	}
 	bridge, ok := p.bridges[id]
 	if !ok || !bridge.Enabled || astconf.TrunkEndpoint(id) != m.Endpoint {
 		return told{}, false
@@ -414,12 +430,12 @@ func (p *Presence) round(ctx context.Context) {
 	now := p.now()
 	p.mu.Lock()
 	reload := p.reload || now.Sub(p.full) >= presenceEvery
-	p.reload = false
+	p.reload, p.reading = false, reload
 	p.mu.Unlock()
 	read := !reload || p.read(ctx)
 	sender, ok := port.(asterisk.MessageSender)
 	p.mu.Lock()
-	p.reload = p.reload || !read
+	p.reload, p.reading = p.reload || !read, false
 	if port == nil || !ok {
 		p.mu.Unlock()
 		return
@@ -440,6 +456,7 @@ func (p *Presence) round(ctx context.Context) {
 		p.mu.Unlock()
 	}
 	p.expire(ctx, port, bridges, down, now)
+	p.takeHeld(ctx)
 	if !known || !read {
 		return
 	}
@@ -596,6 +613,31 @@ func (p *Presence) takeAll(ctx context.Context, first told) {
 		}
 		break
 	}
+	p.takeTexts(ctx, texts)
+}
+
+// takeHeld takes the texts that waited for the bridges.
+func (p *Presence) takeHeld(ctx context.Context) {
+	p.mu.Lock()
+	if p.reload {
+		p.mu.Unlock()
+		return // changed again, or not read: the next round
+	}
+	held := p.held
+	p.held = nil
+	p.mu.Unlock()
+	var texts []told
+	for _, m := range held {
+		if text, ok := p.admit(m); ok {
+			texts = append(texts, text)
+		}
+	}
+	if len(texts) > 0 {
+		p.takeTexts(ctx, texts)
+	}
+}
+
+func (p *Presence) takeTexts(ctx context.Context, texts []told) {
 	if !p.keep(ctx, texts) {
 		return
 	}

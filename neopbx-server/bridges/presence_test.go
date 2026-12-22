@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -419,5 +420,87 @@ func TestStatesCountAgainAfterTheClocksWereSetBack(t *testing.T) {
 	s = start()
 	if s.hear("trk-b1", text); busy(s) {
 		t.Error("the text counts again after the restart")
+	}
+}
+
+// A text that comes before the bridges were read, at the start or after a
+// change, counts once they are: the other server thinks it arrived and says
+// the same only a minute later.
+func TestATextThatComesBeforeTheBridgesAreReadCounts(t *testing.T) {
+	ctx := context.Background()
+	state := func(s *side, id string) asterisk.DeviceState { return s.ast.DeviceState("bridge-" + id + "-201") }
+	s := newSide(t, Bridge{ID: 1, Enabled: true})
+	s.hear("trk-b1", s.from("trk-b1", "201 free"))
+	s.hear("trk-b1", s.from("trk-b1", "201 ringing"))
+	s.p.round(ctx)
+	if got := state(s, "b1"); got != asterisk.DeviceRinging {
+		t.Errorf("after the start the lamp says %q, want ringing", got)
+	}
+
+	// A bridge added since the last reading; the old one goes on meanwhile
+	source := s.p.source
+	s.p.source = func(ctx context.Context) (Sharing, error) {
+		out, err := source(ctx)
+		b := Bridge{ID: 2, Enabled: true}
+		out.Bridges, out.Passwords["b2"] = append(out.Bridges, b), "password of b2"
+		return out, err
+	}
+	s.p.Reload()
+	text := s.from("trk-b2", "201 busy")
+	s.hear("trk-b2", text)
+	s.p.round(ctx)
+	if got := state(s, "b2"); got != asterisk.DeviceInUse {
+		t.Errorf("the lamp of a new bridge says %q, want busy", got)
+	}
+	s.hear("trk-b1", s.from("trk-b1", "201 busy"))
+	if got := state(s, "b1"); got != asterisk.DeviceInUse {
+		t.Errorf("a text after the reading: %q", got)
+	}
+
+	// What waits is bounded, and one of no bridge does not count
+	s.p.Reload()
+	for range 3 * maxHeld {
+		s.hear("trk-b9", s.from("trk-b9", "201 busy"))
+	}
+	if len(s.p.held) > maxHeld {
+		t.Errorf("%d texts wait", len(s.p.held))
+	}
+	s.p.round(ctx)
+	if got := state(s, "b9"); len(s.p.held) != 0 || got == asterisk.DeviceInUse {
+		t.Errorf("%d texts wait after the reading, the unknown bridge says %q", len(s.p.held), got)
+	}
+}
+
+// Two states of one extension that follow at once both arrive, in their
+// order: each text has a time of its own, also within a millisecond.
+func TestTwoStatesInOneMomentBothCount(t *testing.T) {
+	ctx := context.Background()
+	b := Bridge{ID: 1, Enabled: true, Inbound: true, SharePresence: true}
+	sender, taker := newSide(t, b), newSide(t, b)
+	sharing := taker.p.source
+	taker.p.source = func(ctx context.Context) (Sharing, error) {
+		out, err := sharing(ctx)
+		out.ServerID = "there"
+		return out, err
+	}
+	taker.p.round(ctx)
+	entry := presence.Entry{Number: "201", DepartmentID: 1, Status: presence.StatusAvailable, Line: presence.LineIdle}
+	for _, step := range []struct {
+		line string
+		want asterisk.DeviceState
+	}{{presence.LineIdle, asterisk.DeviceNotInUse}, {presence.LineRinging, asterisk.DeviceRinging}, {presence.LineInCall, asterisk.DeviceInUse}} {
+		entry.Line = step.line
+		sender.p.SetEntries([]presence.Entry{entry})
+		sender.p.round(ctx)
+		log := sender.ast.Actions()
+		_, quoted, _ := strings.Cut(log[len(log)-1], `.invalid `)
+		sent, err := strconv.Unquote(quoted)
+		if err != nil {
+			t.Fatalf("no text went out: %v", log)
+		}
+		taker.hear("trk-b1", sent)
+		if got := taker.ast.DeviceState("bridge-b1-201"); got != step.want {
+			t.Errorf("the lamp says %q, want %q", got, step.want)
+		}
 	}
 }
