@@ -83369,6 +83369,7 @@
               "rtp_blocked_port",
               "rtp_too_small",
               "music_unreadable",
+              "recordings_behind",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",
@@ -83390,8 +83391,7 @@
               "voicemail_archive_failed",
               "fax_archive_failed",
               "voicemail_wrong_pins",
-              "phone_identity_changed",
-              "recordings_behind"
+              "phone_identity_changed"
             ]
           },
           "severity": {
