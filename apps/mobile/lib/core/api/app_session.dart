@@ -684,7 +684,6 @@ class FileSessionRefreshLock implements SessionRefreshLock {
       try {
         await lockFile.create(exclusive: true);
         acquired = true;
-        await _writeLease(lockFile);
       } on PathExistsException {
         if (await _isStale(lockFile)) {
           try {
@@ -704,26 +703,31 @@ class FileSessionRefreshLock implements SessionRefreshLock {
         return action();
       }
     }
+    try {
+      await _writeLease(lockFile);
+    } on FileSystemException {
+      // The disk is full: the empty file would hold every other isolate up
+      // for a whole lease, so it goes, and the in-isolate lock has to do.
+      await _deleteQuietly(lockFile);
+      return action();
+    }
 
     // Keep the lease alive while this isolate runs awake (for example waiting
     // on an interactive biometric prompt). OS suspension pauses Dart timers so
     // a suspended holder's lease still expires after [leaseDuration].
     final renewEvery = Duration(milliseconds: max(50, leaseDuration.inMilliseconds ~/ 3));
-    var renewing = false;
+    Future<void>? renewal;
     final heartbeat = Timer.periodic(renewEvery, (_) {
-      if (renewing) return;
-      renewing = true;
-      unawaited(
-        _renewLeaseIfOwned(lockFile).whenComplete(() {
-          renewing = false;
-        }),
-      );
+      renewal ??= _renewLeaseIfOwned(lockFile).whenComplete(() => renewal = null);
     });
 
     try {
       return await action();
     } finally {
       heartbeat.cancel();
+      // A renewal still writing would bring the deleted file back, and the
+      // next refresh would wait for a lease nobody holds.
+      await renewal;
       try {
         if (lockFile.existsSync() && await _ownedBySelfOrEmpty(lockFile)) {
           await lockFile.delete();
@@ -731,6 +735,14 @@ class FileSessionRefreshLock implements SessionRefreshLock {
       } on FileSystemException {
         // Best-effort cleanup.
       }
+    }
+  }
+
+  Future<void> _deleteQuietly(File lockFile) async {
+    try {
+      await lockFile.delete();
+    } on FileSystemException {
+      // Best-effort cleanup.
     }
   }
 
