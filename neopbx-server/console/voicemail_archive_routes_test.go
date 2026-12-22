@@ -182,52 +182,60 @@ func TestTheVoicemailArchiveNeedsTheRightToSeeBackupTargets(t *testing.T) {
 // others, in one department or company; without the confirmation nothing
 // goes.
 func TestDeletingAllVoicemailKeepsToTheDepartments(t *testing.T) {
-	eachDB(t, func(t *testing.T, db *store.DB) {
-		s := newServer(t, db, nil)
-		owner := s.setup()
-		main := defaultDepartment(t, owner)
-		sales := s.department(owner, "Sales")
-		s.addUser(owner, "mara", sales, "manager")
-		benID := s.addUser(owner, "ben", main, "user")
-		_, benBox := vmExtension(t, s, owner, "201", "Ben", main, benID)
-		_, salesBox := vmExtension(t, s, owner, "301", "Sales desk", sales, "")
-		mara := s.login("mara", "mara-password", "192.0.2.182")
-		ben := s.login("ben", "ben-password", "192.0.2.183")
-		count := func(box string) int {
-			t.Helper()
-			return len(owner.do("GET", "/api/voicemail/boxes/"+box+"/messages", nil).want(t, 200, "messages").items())
-		}
-		leaveMessage(t, s, benBox, "+493023125017")
-		leaveMessage(t, s, salesBox, "+493023125018")
-		leaveMessage(t, s, salesBox, "+493023125019")
+	for _, companies := range []bool{false, true} {
+		t.Run(map[bool]string{false: "departments", true: "companies"}[companies], func(t *testing.T) {
+			eachDB(t, func(t *testing.T, db *store.DB) { deleteAllVoicemail(t, db, companies) })
+		})
+	}
+}
 
-		ben.stepUp("ben-password")
-		if a := ben.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}); a.status != 403 {
-			t.Errorf("a user deleted all voicemail: %d %s", a.status, a.raw)
-		}
-		if a := mara.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}); a.status != 403 || count(salesBox) != 2 {
-			t.Errorf("deleted without the step-up: %d %s", a.status, a.raw)
-		}
-		mara.stepUp("mara-password")
-		if a := mara.do("POST", "/api/voicemail/purge", map[string]any{}); a.code() != "voicemail_purge_unconfirmed" || count(salesBox) != 2 {
-			t.Errorf("without the confirmation: %d %s", a.status, a.raw)
-		}
-		if a := mara.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true, "department_id": main}); a.status == 200 || count(benBox) != 1 {
-			t.Errorf("another department's messages: %d %s", a.status, a.raw)
-		}
-		got := mara.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}).want(t, 200, "purge").data()
-		if got["messages"].(float64) != 2 || got["boxes"].(float64) != 1 || count(salesBox) != 0 || count(benBox) != 1 {
-			t.Fatalf("deleted %v; Sales has %d, Ben %d", got, count(salesBox), count(benBox))
-		}
-		if log := owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit"); strings.Count(string(log.raw), `"voicemail.messages_purged"`) != 1 {
-			t.Error("the audit log does not name the box once")
-		}
-		owner.stepUp(ownerPassword)
-		owner.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}).want(t, 200, "purge all")
-		if count(benBox) != 0 {
-			t.Error("the owner's purge left a message")
-		}
-	})
+func deleteAllVoicemail(t *testing.T, db *store.DB, companies bool) {
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	owner.stepUp(ownerPassword)
+	owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": companies}).want(t, 200, "mode")
+	main := defaultDepartment(t, owner)
+	sales := s.department(owner, "Sales")
+	s.addUser(owner, "mara", sales, "manager")
+	benID := s.addUser(owner, "ben", main, "user")
+	_, benBox := vmExtension(t, s, owner, "201", "Ben", main, benID)
+	_, salesBox := vmExtension(t, s, owner, "301", "Sales desk", sales, "")
+	mara := s.login("mara", "mara-password", "192.0.2.182")
+	ben := s.login("ben", "ben-password", "192.0.2.183")
+	count := func(box string) int {
+		t.Helper()
+		return len(owner.do("GET", "/api/voicemail/boxes/"+box+"/messages", nil).want(t, 200, "messages").items())
+	}
+	leaveMessage(t, s, benBox, "+493023125017")
+	leaveMessage(t, s, salesBox, "+493023125018")
+	leaveMessage(t, s, salesBox, "+493023125019")
+
+	ben.stepUp("ben-password")
+	if a := ben.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}); a.status != 403 {
+		t.Errorf("a user deleted all voicemail: %d %s", a.status, a.raw)
+	}
+	if a := mara.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}); a.status != 403 || count(salesBox) != 2 {
+		t.Errorf("deleted without the step-up: %d %s", a.status, a.raw)
+	}
+	mara.stepUp("mara-password")
+	if a := mara.do("POST", "/api/voicemail/purge", map[string]any{}); a.code() != "voicemail_purge_unconfirmed" || count(salesBox) != 2 {
+		t.Errorf("without the confirmation: %d %s", a.status, a.raw)
+	}
+	if a := mara.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true, "department_id": main}); a.status == 200 || count(benBox) != 1 {
+		t.Errorf("another department's messages: %d %s", a.status, a.raw)
+	}
+	got := mara.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}).want(t, 200, "purge").data()
+	if got["messages"].(float64) != 2 || got["boxes"].(float64) != 1 || count(salesBox) != 0 || count(benBox) != 1 {
+		t.Fatalf("deleted %v; Sales has %d, Ben %d", got, count(salesBox), count(benBox))
+	}
+	if log := owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit"); strings.Count(string(log.raw), `"voicemail.messages_purged"`) != 1 {
+		t.Error("the audit log does not name the box once")
+	}
+	owner.stepUp(ownerPassword)
+	owner.do("POST", "/api/voicemail/purge", map[string]any{"confirm": true}).want(t, 200, "purge all")
+	if count(benBox) != 0 {
+		t.Error("the owner's purge left a message")
+	}
 }
 
 // Calling out from the menu is an administrator's switch: the person whose

@@ -819,7 +819,6 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-
 	// 8. Live calls figure (call.view)
 	if callScope := g.Scope("call.view"); !callScope.None() {
 		liveCount := 0

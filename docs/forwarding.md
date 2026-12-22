@@ -276,7 +276,7 @@ An extension the account may not see answers 404; one it sees but may not change
 change writes an audit entry: `extension.status_changed`, `extension.forwarding_updated`,
 `extension.forward_exception_created`, `_updated`, `_deleted`,
 `extension.status_schedule_created`, `_deleted`, `settings.feature_code_updated`,
-`settings.status_names_updated`. A change by dial code, schedule, office hours or expiry is written by the system
+`settings.status_names_updated`. A change by dial code, in the voicemail menu, by schedule, office hours or expiry is written by the system
 with `by` in its details.
 
 The command line has the groups `statuses`, `forwarding` and `dial-codes`:
