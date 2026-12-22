@@ -115,8 +115,8 @@ test('a call says why it went where it went', async ({ page }) => {
 		/^0:00\s+Called number\s+Outbound$/,
 		/^0:00\s+Outbound rule\s+\S.*used$/,
 		/^0:00\s+Trunk\s+\S.*tried$/,
-		/^0:00\s+Trunk\s+\S.*not reachable$/,
-		/^0:00\s+Trunk\s+\S.*tried$/
+		/^0:01\s+Trunk\s+\S.*not reachable$/,
+		/^0:01\s+Trunk\s+\S.*tried$/
 	]);
 	await expectNoAxeViolations(page);
 });
