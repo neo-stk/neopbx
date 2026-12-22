@@ -1,0 +1,243 @@
+package forwarding_test
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+)
+
+// A call that may be the emergency service calling back rings Alice's desk
+// phone and wakes her app whatever her status or her exceptions say, and
+// takes her no-answer rule after the ring time. The same call an hour
+// later, and a colleague's call, follow the status as ever.
+func TestAnEmergencyCallBackRingsEveryDeviceWhateverTheStatusSays(t *testing.T) {
+	bob := to("extension", "bob")
+	for name, set := range map[string]func(*forwarding.State){
+		"do not disturb": func(st *forwarding.State) {
+			st.Status = forwarding.DND
+			profile(st, forwarding.DND, func(p *forwarding.Profile) { p.Forward.NoAnswer.External = bob })
+		},
+		"a status that rings no device": func(st *forwarding.State) {
+			st.Status = forwarding.Custom1
+			profile(st, forwarding.Custom1, func(p *forwarding.Profile) {
+				p.RingDevices, p.Push = false, false
+				p.Forward.NoAnswer.External = bob
+			})
+		},
+		"an exception for every caller": func(st *forwarding.State) {
+			st.Exceptions = []forwarding.Exception{{ID: 1, Destination: *bob}}
+			profile(st, forwarding.Available, func(p *forwarding.Profile) { p.Forward.NoAnswer.External = bob })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			app := h.device(h.alice, "a-app", fake.Behaviour{})
+			app.SetOnline(false)
+			h.wakeable["a-app"] = true
+			h.state("alice", set)
+			callIn := func() {
+				h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+				h.settle()
+			}
+			woken := func() int {
+				t.Helper()
+				live, err := h.eng.Calls(t.Context())
+				if err != nil || len(live) != 1 {
+					t.Fatalf("live %+v %v", live, err)
+				}
+				return len(live[0].WakeDevices)
+			}
+			// Without an emergency call the status decides
+			callIn()
+			if h.a1.Ringing() || woken() != 0 || !h.b1.Ringing() {
+				t.Fatalf("before any emergency call: alice rings %v, bob %v", h.a1.Ringing(), h.b1.Ringing())
+			}
+			h.b1.HangUp()
+			h.settle()
+
+			h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+			h.d1.Dial("112")
+			h.advance(5 * time.Second)
+			h.d1.HangUp()
+			h.advance(10 * time.Minute)
+
+			callIn()
+			if !h.a1.Ringing() || woken() != 1 || h.b1.Ringing() {
+				t.Fatalf("the call-back: alice rings %v, %d woken, bob rings %v", h.a1.Ringing(), woken(), h.b1.Ringing())
+			}
+			h.advance(29 * time.Second)
+			if !h.a1.Ringing() {
+				t.Error("alice's phone stopped before her ring time")
+			}
+			h.advance(2 * time.Second)
+			if h.a1.Ringing() || !h.b1.Ringing() {
+				t.Errorf("after the ring time: alice rings %v, bob %v, want the no-answer rule", h.a1.Ringing(), h.b1.Ringing())
+			}
+			h.b1.HangUp()
+			h.settle()
+
+			// None of her devices can ring: a status that rings none takes
+			// its no-answer rule, any other the rule for that (none here)
+			h.a1.SetOnline(false)
+			h.wakeable["a-app"] = false
+			callIn()
+			if name != "an exception for every caller" && !h.b1.Ringing() {
+				t.Error("with no device to ring the call-back did not take the no-answer rule")
+			}
+			h.b1.HangUp()
+			h.carrier.HangUp()
+			h.settle()
+			h.a1.SetOnline(true)
+			h.wakeable["a-app"] = true
+
+			h.advance(51 * time.Minute)
+			callIn()
+			if h.a1.Ringing() || !h.b1.Ringing() {
+				t.Errorf("61 minutes later: alice rings %v, bob %v", h.a1.Ringing(), h.b1.Ringing())
+			}
+			h.b1.HangUp()
+			h.assertClean()
+		})
+	}
+}
+
+// Within the hour a colleague's call still follows do not disturb: only an
+// outside call may be the emergency service.
+func TestWithinTheHourAColleagueStillMeetsDoNotDisturb(t *testing.T) {
+	h := newHarness(t)
+	h.state("alice", func(st *forwarding.State) { st.Status = forwarding.DND })
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.d1.Dial("112")
+	h.advance(5 * time.Second)
+	h.d1.HangUp()
+	h.advance(time.Minute)
+	h.c1.Dial("201")
+	h.settle()
+	if h.a1.Ringing() {
+		t.Error("a colleague rings through do not disturb")
+	}
+	h.c1.HangUp()
+	h.assertClean()
+}
+
+// Alice is on a call and her status takes no second one: the call-back
+// rings her phone all the same.
+func TestAnEmergencyCallBackIsCallWaitingWhateverTheStatusSays(t *testing.T) {
+	h := newHarness(t)
+	h.state("alice", func(st *forwarding.State) {
+		profile(st, forwarding.Available, func(p *forwarding.Profile) { p.AcceptMultipleCalls = false })
+	})
+	h.device(h.alice, "a2", fake.Behaviour{})
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.d1.Dial("112")
+	h.advance(5 * time.Second)
+	h.d1.HangUp()
+	h.settle()
+	h.a1.Dial("202")
+	h.settle()
+	h.b1.Answer()
+	h.settle()
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	live, _ := h.eng.Calls(t.Context())
+	rings := false
+	for _, c := range live {
+		rings = rings || c.Direction == engine.DirectionInbound && len(c.Ringing) > 0
+	}
+	if !rings {
+		t.Errorf("the call-back does not ring Alice during a call: %+v", live)
+	}
+	h.carrier.HangUp()
+	h.settle()
+	h.b1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
+// Alice is in do not disturb and somebody adds her to a call. To a call
+// that may be the emergency service calling back she is rung like for a
+// call straight to her, desk phone and app; to the same call before the
+// emergency call, and to a colleague's call within the hour, she is not.
+func TestAPersonAddedToAnEmergencyCallBackRingsWhateverTheStatusSays(t *testing.T) {
+	h := newHarness(t)
+	h.device(h.alice, "a-app", fake.Behaviour{}).SetOnline(false)
+	h.wakeable["a-app"] = true
+	h.state("alice", func(st *forwarding.State) { st.Status = forwarding.DND })
+	h.routing.DIDs["+493023125000"] = engine.DID{Number: "+493023125000", TrunkID: "1", DepartmentID: "d1",
+		Destination: engine.Ref{Kind: engine.DestinationExtension, ID: "bob"}}
+	n := 0
+	add := func(begin func(), want bool, when string) {
+		t.Helper()
+		n++
+		begin()
+		h.settle()
+		h.b1.Answer()
+		h.settle()
+		id := fmt.Sprintf("c%d", n)
+		err := h.eng.AddParty(t.Context(), id, "bob", "201")
+		h.settle()
+		live, _ := h.eng.Calls(t.Context())
+		woken := len(live) == 1 && len(live[0].WakeDevices) == 1
+		if (err == nil) != want || h.a1.Ringing() != want || woken != want || !want && !errors.Is(err, engine.ErrPartyAway) {
+			t.Errorf("%s: %v, alice's desk phone rings %v, app woken %v, want %v", when, err, h.a1.Ringing(), woken, want)
+		}
+		h.b1.HangUp()
+		h.carrier.HangUp()
+		h.c1.HangUp()
+		h.settle()
+	}
+	fromOutside := func() { h.carrier.CallIn("03023125000", asterisk.Party{Number: "04066969123"}, nil) }
+	add(fromOutside, false, "before any emergency call")
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	n++
+	h.d1.Dial("112")
+	h.advance(5 * time.Second)
+	h.d1.HangUp()
+	h.advance(time.Minute)
+	add(fromOutside, true, "the call-back")
+	add(func() { h.c1.Dial("202") }, false, "a colleague's call within the hour")
+	h.assertClean()
+}
+
+// Bob adds Carol to the call-back and the outside caller hangs up. Bob and
+// Carol go on with an ordinary call: Alice, in do not disturb, is not rung
+// to join it, while the caller was on it she was.
+func TestACallBackWhoseCallerLeftRingsNobodyInDoNotDisturb(t *testing.T) {
+	h := newHarness(t)
+	h.state("alice", func(st *forwarding.State) { st.Status = forwarding.DND })
+	h.routing.DIDs["+493023125000"] = engine.DID{Number: "+493023125000", TrunkID: "1", DepartmentID: "d1",
+		Destination: engine.Ref{Kind: engine.DestinationExtension, ID: "bob"}}
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.d1.Dial("112")
+	h.advance(5 * time.Second)
+	h.d1.HangUp()
+	h.advance(time.Minute)
+	h.carrier.CallIn("03023125000", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	h.b1.Answer()
+	h.settle()
+	if err := h.eng.AddParty(t.Context(), "c2", "bob", "203"); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	h.c1.Answer()
+	h.settle()
+	h.carrier.HangUp()
+	h.settle()
+	if h.b1.Calls() != 1 || h.c1.Calls() != 1 {
+		t.Fatal("Bob and Carol did not go on")
+	}
+	if err := h.eng.AddParty(t.Context(), "c2", "bob", "201"); !errors.Is(err, engine.ErrPartyAway) || h.a1.Ringing() {
+		t.Errorf("adding Alice to an ordinary call: %v, her phone rings %v", err, h.a1.Ringing())
+	}
+	h.b1.HangUp()
+	h.c1.HangUp()
+	h.settle()
+	h.assertClean()
+}

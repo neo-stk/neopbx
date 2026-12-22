@@ -321,9 +321,10 @@ func (h *handlers) targets(w http.ResponseWriter, r *http.Request) {
 	}
 	reach := h.keyReach(r, world, dev)
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("search")))
+	g := authn.Grants(r)
 	var all []target
 	for _, x := range world.Extensions {
-		if !x.Enabled || !reach(x.DepartmentID) {
+		if !x.Enabled || !reach(x.DepartmentID) || x.Hidden && !g.HasIn("extension.view", x.DepartmentID) {
 			continue
 		}
 		if q != "" && !strings.Contains(x.Number, q) && !strings.Contains(strings.ToLower(x.Name), q) {

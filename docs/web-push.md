@@ -67,6 +67,8 @@ The browser queue holds 1024 events; a full queue drops an event rather than hol
 | A new voicemail message (`voicemail.Service.SetPush`, `notifications.Notifier.Voicemail`) | `{"type":"voicemail","message_id":"...","at":"..."}`, never with the caller; the notification "New voicemail" opens the Voicemail tab | the box's people (`mobilepush.VoicemailAccounts`: the person of a personal box, the people of the extensions a shared box has as members), the same as the phone app's voicemail push |
 | `POST /api/webcaller/push/test` | `{"type":"test","at":"..."}`, at most 3 a minute per person (429 `push_test_rate_limited`, #465) | the signed-in account |
 
+- No push goes to an extension whose current status has `push` off, unless the emergency service may
+  be calling back ([forwarding.md](forwarding.md#a-call-back-after-an-emergency-call)).
 - No push goes to the caller's own extension, to an extension without an account or switched off,
   or to an account whose web device holds an open SIP socket: that tab rings by itself.
 - Without the setting "Show the caller in push notifications" (`webcaller.push_show_caller`, off by

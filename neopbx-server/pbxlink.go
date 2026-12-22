@@ -204,6 +204,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	qs.Manager.Register(dests)
 	// A queue that rings agents' mobiles asks their status (#313)
 	qs.Manager.SetMobile(forwarding.QueueMobile(statuses))
+	// A status with push off reaches neither phone apps nor browsers (EXT-14)
+	pushOff := forwarding.PushOff(statuses, time.Now)
+	push.SetPushOff(pushOff)
 	// Voicemail adds its destinations (a box, the dial-in menu) and dial
 	// codes (the menu, leaving a message directly), and takes the calls
 	// nobody answered and no forwarding rule took.
@@ -277,6 +280,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			feats.tune(c)
 			c.Wakeable = push.Wakeable
 			c.Silent = push.Silent
+			c.PushOff = pushOff
 			if widgets != nil {
 				widgets.Tune(c)
 			}

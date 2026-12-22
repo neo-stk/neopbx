@@ -2766,7 +2766,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get forwardingDndNote => 'عدم الإزعاج لا يرن أي جهاز. تذهب المكالمات إلى حيث تقول القواعد أدناه أو تنتهي.';
+  String get forwardingDndNote =>
+      'عدم الإزعاج لا يرن أي جهاز. تذهب المكالمات إلى حيث تقول القواعد أدناه أو تنتهي. لمدة ساعة بعد مكالمة طوارئ ترن المكالمات الواردة من الخارج رغم ذلك، لأن خدمة الطوارئ قد تعاود الاتصال.';
 
   @override
   String get forwardingDuration => 'إلى متى';

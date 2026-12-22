@@ -2744,7 +2744,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get forwardingDndNote => '免打扰不会让任何设备振铃。来电会转到下方规则指定的位置，或结束。';
+  String get forwardingDndNote => '免打扰不会让任何设备振铃。来电会转到下方规则指定的位置，或结束。紧急呼叫后的一小时内，外线来电仍会响铃，因为可能是应急部门回拨。';
 
   @override
   String get forwardingDuration => '持续多久';
@@ -7301,7 +7301,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get forwardingDndNote => '勿擾不會讓任何裝置響鈴。來電會轉到下方規則指定的位置，或結束。';
+  String get forwardingDndNote => '勿擾不會讓任何裝置響鈴。來電會轉到下方規則指定的位置，或結束。緊急通話後的一小時內，外線來電仍會響鈴，因為可能是緊急單位回撥。';
 
   @override
   String get forwardingDuration => '持續多久';

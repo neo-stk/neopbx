@@ -818,7 +818,7 @@
   "forwardingDid": "Număr apelat",
   "forwardingDidHint": "Doar apelurile către acest număr. Gol pentru orice apel.",
   "forwardingDidLine": "Către {number}",
-  "forwardingDndNote": "Nu deranja nu face să sune niciun dispozitiv. Apelurile merg unde spun regulile de mai jos sau se încheie.",
+  "forwardingDndNote": "Nu deranja nu face să sune niciun dispozitiv. Apelurile merg unde spun regulile de mai jos sau se încheie. Timp de o oră după un apel de urgență, apelurile din exterior sună totuși, pentru că serviciile de urgență pot suna înapoi.",
   "forwardingDuration": "Pentru cât timp",
   "forwardingDurationHint": "După acest timp starea revine la cea de dinainte.",
   "forwardingDurationNone": "Până o schimb eu",

@@ -55,6 +55,10 @@ type ringer struct {
 	// declined is set when one device declined the call: the others and
 	// the mobile stop as declined elsewhere.
 	declined bool
+	// forced is set when the status rings no device and they ring all the
+	// same, because the emergency service may be calling back: what then
+	// follows is the no-answer rule the status would have taken at once.
+	forced bool
 	// ends is when the ring time runs out, for the adoption snapshot.
 	ends time.Time
 }
@@ -75,8 +79,9 @@ func (r *ringer) RingingLegs() ([]*engine.Leg, time.Time, bool) {
 // answer, as if this ringer had dialled them.
 func (r *ringer) TakeOver(c *engine.Call, legs []*engine.Leg, ends time.Time) {
 	r.caller = callerClass(c)
-	r.prof = r.st.Profile(r.st.Current(c.Now()))
-	r.devices = true
+	status := r.st.Current(c.Now())
+	r.prof = r.st.Profile(status)
+	r.devices, r.forced = true, c.MayBeCallBack() && (!r.prof.RingDevices || status == DND)
 	r.legs, r.ends = append([]*engine.Leg(nil), legs...), ends
 	for _, l := range legs {
 		if l.State == engine.LegUp && !l.Gone {
@@ -122,24 +127,31 @@ func (r *ringer) Enter(c *engine.Call) {
 	if r.caller == Internal && rec.From.Extension != "" {
 		number = rec.From.Extension
 	}
+	// The emergency service may be calling back: nothing the person set
+	// takes the call away before their devices rang
+	callBack := c.MayBeCallBack()
 	local := r.st.local(now)
 	var plan *numbering.Plan
 	if routing, err := c.Routing(); err == nil && routing != nil {
 		plan = routing.Plan
 	}
 	for _, x := range r.st.Exceptions {
-		if x.matches(plan, number, rec.DID, local) {
+		if !callBack && x.matches(plan, number, rec.DID, local) {
 			r.forward(c, x.Destination, "exception", "", engine.OutcomeNoRoute)
 			return
 		}
 	}
 	status := r.st.Current(now)
 	r.prof = r.st.Profile(status)
-	if !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
+	if !callBack && !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
 		r.apply(c, Busy, "")
 		return
 	}
 	r.devices = r.prof.RingDevices && status != DND
+	if callBack && !r.devices {
+		r.devices, r.forced = true, true
+		c.Logger().Info("the emergency service may be calling back: the devices ring whatever the status says", "extension", r.ext.ID)
+	}
 	if r.prof.RingMobile && status != DND && r.st.MobileNumber != "" {
 		if d, why := decideOutside(c, r.ext, r.st.MobileNumber); why == "" {
 			r.mobile = &d
@@ -156,12 +168,15 @@ func (r *ringer) Enter(c *engine.Call) {
 
 // DirectRing says how the devices ring for a call that joins the person to
 // others (engine.DirectRing): by their status, without the mobile, the
-// exceptions and the rules that follow no answer.
+// exceptions and the rules that follow no answer. Added to a call that may
+// be the emergency service calling back, the devices ring whatever the
+// status says, as for a call straight to the person.
 func (r *ringer) DirectRing(c *engine.Call) (ring, wake bool, timeout time.Duration) {
 	status := r.st.Current(c.Now())
 	p := r.st.Profile(status)
-	ring = !r.mobileOnly && p.RingDevices && status != DND && (p.AcceptMultipleCalls || !c.ExtensionOnCall(r.ext.ID))
-	return ring, p.Push, r.o.ringTime(p, r.ext)
+	callBack := c.MayBeCallBack()
+	ring = !r.mobileOnly && (callBack || p.RingDevices && status != DND && (p.AcceptMultipleCalls || !c.ExtensionOnCall(r.ext.ID)))
+	return ring, p.Push || callBack, r.o.ringTime(p, r.ext)
 }
 
 var _ engine.DirectRing = (*ringer)(nil)
@@ -185,16 +200,12 @@ func (r *ringer) ring(c *engine.Call) {
 				// Not registered: Asterisk has no contact to dial, and
 				// the device never rang.
 				c.DropLeg(leg)
-				if r.prof.Push {
-					r.wake = c.OfferWake(dev) || r.wake
-				}
+				r.wake = c.OfferWake(dev) || r.wake
 				continue
 			}
 			r.legs = append(r.legs, leg)
-			if r.prof.Push {
-				// A registered phone app that has been silent may be frozen (#868).
-				r.wake = c.OfferSilentWake(dev) || r.wake
-			}
+			// A registered phone app that has been silent may be frozen (#868).
+			r.wake = c.OfferSilentWake(dev) || r.wake
 		}
 		r.unregistered = len(r.legs) == 0 && !r.wake
 	}
@@ -453,6 +464,9 @@ func (r *ringer) apply(c *engine.Call, cond Condition, closing string) {
 	if cond == NoAnswer && c.AwaitPendingAnswer("", func() { r.apply(c, cond, closing) }) {
 		// A woken phone whose person pressed Answer still connects.
 		return
+	}
+	if r.forced && cond == Unregistered {
+		cond = NoAnswer
 	}
 	outcome, cause := outcomeOf(cond)
 	if r.mobileOnly {

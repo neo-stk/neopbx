@@ -818,7 +818,7 @@
   "forwardingDid": "걸려 온 번호",
   "forwardingDidHint": "이 번호로 온 전화만 해당합니다. 비우면 모든 전화입니다.",
   "forwardingDidLine": "{number}(으)로 온 전화",
-  "forwardingDndNote": "방해 금지는 어떤 기기도 울리지 않습니다. 전화는 아래 규칙이 정한 곳으로 가거나 끝납니다.",
+  "forwardingDndNote": "방해 금지는 어떤 기기도 울리지 않습니다. 전화는 아래 규칙이 정한 곳으로 가거나 끝납니다. 긴급 통화 후 한 시간 동안은 긴급 기관이 다시 전화할 수 있으므로 외부 전화가 울립니다.",
   "forwardingDuration": "기간",
   "forwardingDurationHint": "이 시간이 지나면 이전 상태로 돌아갑니다.",
   "forwardingDurationNone": "직접 바꿀 때까지",

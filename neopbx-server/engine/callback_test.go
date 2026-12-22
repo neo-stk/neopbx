@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
 // The tests of #2581: the longest internal or incoming call leaves an
@@ -137,5 +139,69 @@ func TestACallBackStaysExemptWhenTransferredAfterTheWindow(t *testing.T) {
 	h.advance(3 * time.Minute)
 	if h.a1.Calls() != 1 {
 		t.Fatal("the call-back ended at the limit after its transfer past the window")
+	}
+}
+
+// A call-back that comes in within the window stays one however long it
+// waits: Bob answers it after the hour and it has no longest duration, and
+// handed on it still wakes a phone app whose status has push off.
+func TestACallBackThatCameInWithinTheWindowStaysOneAfterIt(t *testing.T) {
+	h := callBackHarness(t)
+	h.restart(func() {
+		h.cfg.Wakeable = func(id string) bool { return id == "a-app" }
+		h.cfg.PushOff = func(id string) bool { return id == "alice" }
+	})
+	h.device(h.alice, "a-app", fake.Behaviour{}).SetOnline(false)
+	emergencyCall(t, h)
+	h.advance(59*time.Minute + 50*time.Second)
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(20 * time.Second)
+	if !h.b1.Answer() {
+		t.Fatal("the call-back no longer rings Bob")
+	}
+	h.advance(3 * time.Minute)
+	if h.b1.Calls() != 1 {
+		t.Fatal("a call-back answered after the window ended at the limit")
+	}
+	if !h.b1.Transfer("201") {
+		t.Fatal("Bob could not transfer the call")
+	}
+	h.settle()
+	live, err := h.eng.Calls(t.Context())
+	if err != nil || len(live) != 1 || !slices.Contains(live[0].WakeDevices, "a-app") {
+		t.Errorf("handed on after the window the call-back does not wake Alice's app: %+v %v", live, err)
+	}
+}
+
+// Bob takes a call-back while he talks to Alice and joins it into that
+// call. The emergency service may be on it now: the longest internal call
+// no longer ends it, and handed on past the window, over a restart, it is
+// still one.
+func TestACallBackJoinedIntoAnotherCallStaysOne(t *testing.T) {
+	h := callBackHarness(t)
+	emergencyCall(t, h)
+	h.b1.Dial("201")
+	h.settle()
+	h.a1.Answer()
+	h.settle()
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	h.b1.Answer()
+	h.settle()
+	if err := h.eng.JoinCalls(t.Context(), "c2", "c3", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(61 * time.Minute)
+	if h.a1.Calls() != 1 || h.carrierA.Calls() != 1 {
+		t.Fatal("the longest internal call ended a call the emergency service may be on")
+	}
+	h.restart(nil)
+	if !h.a1.Transfer("202") {
+		t.Fatal("Alice could not transfer the call")
+	}
+	h.settle()
+	live, err := h.eng.Calls(t.Context())
+	if err != nil || len(live) != 1 || !live[0].CallBack || !h.b1.Ringing() {
+		t.Errorf("handed on after the window it is no call-back any more: %+v %v", live, err)
 	}
 }

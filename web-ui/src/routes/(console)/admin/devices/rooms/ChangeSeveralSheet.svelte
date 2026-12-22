@@ -91,6 +91,7 @@
 			enabled: '',
 			outbound_calls: '',
 			show_number: '',
+			hide_in_phonebook: '',
 			ring_seconds: '',
 			status: '',
 			no_answer: keepRule(),
@@ -118,6 +119,7 @@
 			if (v.enabled) change.enabled = v.enabled === 'on';
 			if (v.outbound_calls) change.outbound_calls = v.outbound_calls as OutboundCalls;
 			if (v.show_number) change.show_number = v.show_number as ShowNumber;
+			if (v.hide_in_phonebook) change.hide_in_phonebook = v.hide_in_phonebook === 'yes';
 			if (v.ring_seconds.trim()) change.ring_seconds = Number(v.ring_seconds);
 			const forward = rulesOf(v);
 			if (v.status && Object.keys(forward).length > 0)
@@ -190,6 +192,13 @@
 						{ value: 'never', label: t('extensions.show_number_never') }
 					]}
 					bind:value={form.values.show_number}
+				/>{/snippet}
+		</Field>
+		<Field label={t('extensions.hide_in_phonebook')}>
+			{#snippet children(f)}<Select
+					{...f}
+					options={[keep, { value: 'yes', label: t('phones.yes') }, { value: 'no', label: t('phones.no') }]}
+					bind:value={form.values.hide_in_phonebook}
 				/>{/snippet}
 		</Field>
 		<Field

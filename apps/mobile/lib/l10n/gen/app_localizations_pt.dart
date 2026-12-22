@@ -2795,7 +2795,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get forwardingDndNote =>
-      'Não incomodar não faz tocar nenhum dispositivo. As chamadas vão para onde as regras abaixo dizem, ou terminam.';
+      'Não incomodar não faz tocar nenhum dispositivo. As chamadas vão para onde as regras abaixo dizem, ou terminam. Durante uma hora após uma chamada de emergência, as chamadas do exterior tocam na mesma, porque os serviços de emergência podem ligar de volta.';
 
   @override
   String get forwardingDuration => 'Durante quanto tempo';

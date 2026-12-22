@@ -17,6 +17,7 @@ import {
 	MyCallerIDs,
 	OwnCall,
 	OwnCallPage,
+	ShownCallerID,
 	OwnDevice,
 	OwnDevicePage
 } from '../../src/lib/api/owndevices.ts';
@@ -309,6 +310,7 @@ import {
 	PhonebookEntry,
 	PhonebookEntryPage,
 	PhonebookImport,
+	PhonebookSettings,
 	PhonebookLookup
 } from '../../src/lib/api/phonebook.ts';
 import {
@@ -639,6 +641,7 @@ const PAIRS: [string, unknown, string][] = [
 	['PhonebookEntryPage', PhonebookEntryPage, 'PhonebookEntryPage'],
 	['PhonebookLookup', PhonebookLookup, 'PhonebookLookup'],
 	['PhonebookImport', PhonebookImport, 'PhonebookImport'],
+	['PhonebookSettings', PhonebookSettings, 'PhonebookSettings'],
 	['LookupRequest', LookupRequest, 'LookupRequest'],
 	['LookupMapping', LookupMapping, 'LookupMapping'],
 	['LookupTemplate', LookupTemplate, 'LookupTemplate'],
@@ -725,6 +728,7 @@ const PAIRS: [string, unknown, string][] = [
 	['WebCallerCredentials', WebCallerCredentials, 'WebCallerCredentials'],
 	['OwnDevice', OwnDevice, 'OwnDevice'],
 	['MyCallerIDs', MyCallerIDs, 'MyCallerIDs'],
+	['ShownCallerID', ShownCallerID, 'ShownCallerID'],
 	['OwnDevicePage', OwnDevicePage, 'OwnDevicePage'],
 	['OwnCall', OwnCall, 'OwnCall'],
 	['OwnCallPage', OwnCallPage, 'OwnCallPage'],

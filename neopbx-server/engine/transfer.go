@@ -525,6 +525,12 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		c1.becomeEmergency()
 		c1.Logger().Warn("emergency call by transfer", "from", c2.ID)
 	}
+	if r2.calledBack && c1.rec.OutsideFor == "" {
+		// The emergency service may have moved in: the longest internal
+		// call does not end the call any more (#2581)
+		c1.stopDurationLimit()
+		c1.limitFor = 0
+	}
 	if c2.helpLine {
 		// The help line joins the first call: it keeps no number, ends its
 		// recording and the calls that listen to it (decision P86).

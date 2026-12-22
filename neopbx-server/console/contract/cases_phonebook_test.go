@@ -41,10 +41,23 @@ func init() {
 		contract.Case{Name: "search", Path: "/api/phonebook", Query: url.Values{"search": {"030 231252"}}},
 		contract.Case{Name: "lookup", Path: "/api/phonebook/lookup", Query: url.Values{"number": {"+493023125501"}}},
 		contract.Case{Name: "lookup-unknown", Path: "/api/phonebook/lookup", Query: url.Values{"number": {"030 23125990"}}, Roles: contract.Roles("receptionist")},
+		// The settings are the server's (#401); the group leaves them as they were
+		contract.Case{Name: "settings", Path: "/api/phonebook/settings"},
+		contract.Case{Name: "settings-change", Method: "PATCH", Path: "/api/phonebook/settings", Body: map[string]any{"match_digits": 8, "sort": "company"}},
+		contract.Case{Name: "settings-bad-digits", Method: "PATCH", Path: "/api/phonebook/settings", Body: map[string]any{"match_digits": 3}, Roles: contract.Roles("owner")},
+		contract.Case{Name: "settings-back", Method: "PATCH", Path: "/api/phonebook/settings", Body: map[string]any{"match_digits": 0, "sort": "last_name"}},
 		contract.Case{Name: "read", Path: "/api/phonebook/{own}"},
 		contract.Case{Name: "update", Method: "PATCH", Path: "/api/phonebook/{own}", Body: map[string]any{"company": "Vogt Consulting"}},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/phonebook/{own}"},
 		contract.Case{Name: "delete-company", Method: "DELETE", Path: "/api/phonebook/{company}"},
+		contract.Case{
+			Name: "add-to-delete", Method: "POST", Path: "/api/phonebook",
+			Body: map[string]any{"scope": "personal", "first_name": "Ben", "last_name": "Kohl",
+				"numbers": []any{map[string]any{"kind": "work", "number": "030 23125503"}}},
+			Capture: map[string]string{"several": "data.id"},
+		},
+		contract.Case{Name: "delete-several", Method: "POST", Path: "/api/phonebook/delete", Body: map[string]any{"ids": []any{"{several}"}}},
+		contract.Case{Name: "delete-none", Method: "POST", Path: "/api/phonebook/delete", Body: map[string]any{"ids": []any{}}, Roles: contract.Roles("owner")},
 		contract.Case{
 			Name: "import", Method: "POST", Path: "/api/phonebook/import",
 			Multipart: []contract.Part{{Field: "file", FileName: "contacts.csv", ContentType: "text/csv", Content: csv}},

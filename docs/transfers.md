@@ -129,7 +129,10 @@ before; it hears the others once it resumes.
    shows the person who adds. The devices ring by the person's status: do not disturb, a status that
    rings nothing, or no device online answers `person_not_reachable` at once. Forwarding rules, the
    mobile that rings along and voicemail take no part, since they would join the call themselves.
-   A sleeping phone app is woken as for any call.
+   A sleeping phone app is woken as for any call. On a call that may be the emergency service calling
+   back the devices ring and the app is woken whatever the status says
+   ([forwarding.md](forwarding.md#a-call-back-after-an-emergency-call)); when nobody answers, the two
+   keep their call, and no rule of the person follows.
 3. The first device to answer joins the bridge and the three talk, as after a merge: a hold ends, the
    talk segment closes with `merged` and a `conference` segment opens. A recording ends before the
    third person hears anything, by the same rules as for a merge.

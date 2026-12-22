@@ -324,10 +324,10 @@ test('exports the filtered list as CSV in 3CX layout', async ({ page }) => {
 	const text = fs.readFileSync((await file.path())!, 'utf8');
 	const lines = text.trim().split('\r\n');
 	expect(lines[0]).toBe(
-		'Number,FirstName,LastName,EmailAddress,OutboundCallerID,DID,Department,Disabled,OutboundCalls,EmergencyCallerID,RingSeconds,ShowNumber'
+		'Number,FirstName,LastName,EmailAddress,OutboundCallerID,DID,Department,Disabled,OutboundCalls,EmergencyCallerID,RingSeconds,ShowNumber,HideInPhonebook'
 	);
-	expect(lines).toContain('210,Meeting,room,,,,Fernhill IT,0,national,,0,department');
-	expect(lines).toContain('211,Door,phone,,,,Fernhill IT,1,internal,,0,department');
+	expect(lines).toContain('210,Meeting,room,,,,Fernhill IT,0,national,,0,department,0');
+	expect(lines).toContain('211,Door,phone,,,,Fernhill IT,1,internal,,0,department,0');
 	expect(text).not.toContain('Clara');
 });
 

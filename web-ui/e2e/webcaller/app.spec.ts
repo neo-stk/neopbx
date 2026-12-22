@@ -522,6 +522,45 @@ test.describe('on a desktop', () => {
 		await expectNoAxeViolations(page);
 	});
 
+	// The stack's lines are off, so no call would leave: the answer is given
+	// here, and what the server answers is TestTheDialPadLearnsWhichNumberACallWillShow's
+	test('the dial pad shows the number an outbound rule sets, in place of the choice (#402)', async ({
+		page
+	}) => {
+		await page.route('**/api/me/caller-ids', (r) =>
+			r.fulfill({
+				json: {
+					success: true,
+					data: {
+						items: [
+							{ number: '+493023125000', line: 'Main line' },
+							{ number: '+493023125001', line: 'Main line' }
+						],
+						default: '+493023125000'
+					}
+				}
+			})
+		);
+		await page.route('**/api/me/caller-ids/shown', (r) => {
+			const { number } = r.request().postDataJSON() as { number: string };
+			const byRule = number.startsWith('040');
+			return r.fulfill({
+				json: {
+					success: true,
+					data: { number: byRule ? '+493023125002' : '+493023125000', set_by_rule: byRule }
+				}
+			});
+		});
+		await openCaller(page, '/phone');
+		const choice = page.getByRole('combobox', { name: 'Number shown' });
+		await expect(choice).toBeVisible();
+		await page.locator('body').click({ position: { x: 150, y: 700 } });
+		await page.keyboard.type('04066969123');
+		await expect(page.locator('.np-call-from').getByRole('status')).toContainText('Shown: +49 30 23125 002');
+		await expect(choice).toHaveCount(0);
+		await expectNoAxeViolations(page);
+	});
+
 	test('the phonebook: add a contact, find it, delete it', async ({ page }) => {
 		const tail = String(900 + Math.floor(Math.random() * 100));
 		const row = () => page.getByRole('listitem').filter({ hasText: '+49 30 23125 ' + tail });

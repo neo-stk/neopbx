@@ -818,7 +818,7 @@
   "forwardingDid": "Hívott szám",
   "forwardingDidHint": "Csak az erre a számra érkező hívások. Üresen minden hívás.",
   "forwardingDidLine": "Ide: {number}",
-  "forwardingDndNote": "A Ne zavarj egyik eszközt sem csengeti. A hívások oda mennek, ahová az alábbi szabályok mondják, vagy véget érnek.",
+  "forwardingDndNote": "A Ne zavarj egyik eszközt sem csengeti. A hívások oda mennek, ahová az alábbi szabályok mondják, vagy véget érnek. Segélyhívás után egy órán át a külső hívások mégis csengenek, mert a segélyszolgálat visszahívhat.",
   "forwardingDuration": "Meddig",
   "forwardingDurationHint": "Utána az állapot visszaáll az előzőre.",
   "forwardingDurationNone": "Amíg meg nem változtatom",

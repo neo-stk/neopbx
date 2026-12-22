@@ -19,10 +19,11 @@ import {
 	parseChoice
 } from '../../../src/lib/webcaller/callfrom.ts';
 
-const api = vi.hoisted(() => ({ callFrom: vi.fn() }));
+const api = vi.hoisted(() => ({ callFrom: vi.fn(), shown: vi.fn() }));
 vi.mock('../../../src/lib/api/owndevices.ts', async (orig) => ({
 	...(await orig<object>()),
-	callFromDevice: api.callFrom
+	callFromDevice: api.callFrom,
+	getShownCallerID: api.shown
 }));
 
 const { caller } = await import('../../../src/lib/webcaller/caller.svelte.ts');
@@ -73,6 +74,7 @@ function fakePhone() {
 beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
 	api.callFrom.mockReset().mockResolvedValue({ id: 'c-1' });
+	api.shown.mockReset().mockResolvedValue({ number: '', set_by_rule: false });
 	caller.profile = { web_device_id: '25', extension: { id: '7' } } as never;
 	caller.myDevices = [device('25', 'Chrome', { kind: 'web', client_kind: 'web', own: true }), DESK];
 	caller.callerIds = IDS;
@@ -160,6 +162,28 @@ describe('the dial pad', () => {
 		await fireEvent.change(from, { target: { value: '31' } });
 		await fireEvent.change(shown, { target: { value: '+493023125000' } });
 		expect(caller.choice).toEqual({ device: '31', number: '+493023125000' });
+	});
+
+	test('a number whose rule sets what is shown stands there instead of the choice', async () => {
+		caller.phone = fakePhone() as never;
+		api.shown.mockImplementation((n: string) =>
+			Promise.resolve(
+				n.startsWith('040')
+					? { number: '+493023125040', set_by_rule: true }
+					: { number: '+493023125000', set_by_rule: false }
+			)
+		);
+		const view = render(CallFrom, { to: '030 23125123' });
+		await vi.waitFor(() => expect(api.shown).toHaveBeenCalledOnce());
+		expect(screen.getByRole('combobox', { name: 'Number shown' })).toBeTruthy();
+		await view.rerender({ to: '040 66969123' });
+		expect((await screen.findByRole('status')).textContent).toContain('+49 30 23125 040');
+		expect(screen.queryByRole('combobox', { name: 'Number shown' })).toBeNull();
+		// Another number, and an emergency number, which is asked of nobody
+		await view.rerender({ to: '112' });
+		expect(screen.getByRole('combobox', { name: 'Number shown' })).toBeTruthy();
+		await new Promise((r) => setTimeout(r, 300));
+		expect(api.shown).toHaveBeenCalledTimes(2);
 	});
 
 	test('shows nothing without a choice', () => {

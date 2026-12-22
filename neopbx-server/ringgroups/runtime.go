@@ -27,7 +27,9 @@ type Source interface {
 // that builds statuses and forwarding (EXT-06 to EXT-15) implements it: a
 // member whose status refuses ring group calls (do not disturb, or
 // "ignore ring group calls") is left out, as 3CX does. A ring group never
-// follows a member's own forwarding. Nil lets every member take them.
+// follows a member's own forwarding. A call that may be the emergency
+// service calling back rings every member (engine.Call.MayBeCallBack). Nil
+// lets every member take them.
 type Availability interface {
 	TakesGroupCalls(extensionID string) bool
 }
