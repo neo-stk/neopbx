@@ -163,10 +163,28 @@ func (s *Service) dueFaxes(ctx context.Context, set Settings) ([]Fax, error) {
 	return list, rows.Err()
 }
 
+// expireBatch is the most faxes one transaction of expire deletes, so
+// SQLite's single writer is free again soon.
+const expireBatch = 200
+
 // expire deletes the faxes older than the retention with their files. With
 // the copies kept, a fax that gets a copy waits for it, so a target that
 // does not answer costs no fax; else the copies go with their faxes.
 func (s *Service) expire(ctx context.Context, set Settings, now time.Time) (int, error) {
+	n := 0
+	for {
+		files, err := s.expireSome(ctx, set, now)
+		if err != nil {
+			return n, err
+		}
+		s.RemoveFolders(files)
+		if n += len(files); len(files) < expireBatch {
+			return n, nil
+		}
+	}
+}
+
+func (s *Service) expireSome(ctx context.Context, set Settings, now time.Time) ([]string, error) {
 	old := `x.created_at < ? AND x.status IN ('received', 'sent', 'failed', 'cancelled')`
 	cut := store.TimeValue(now.Add(-time.Duration(set.RetentionDays) * 24 * time.Hour))
 	keep := set.ArchiveTargetID != "" && set.ArchiveKeep
@@ -174,27 +192,27 @@ func (s *Service) expire(ctx context.Context, set Settings, now time.Time) (int,
 		old += ` AND (x.archived_at IS NOT NULL OR NOT (` + copiedSQL + `))`
 	}
 	var files []string
-	n := 0
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT x.id, x.file FROM faxes x WHERE `+old+` ORDER BY x.id`, cut)
+		// Locked, so one somebody sends again meanwhile is not deleted
+		rows, err := tx.Query(ctx, `SELECT x.id, x.file FROM faxes x WHERE `+old+` ORDER BY x.id LIMIT ?`+tx.Pick("", " FOR UPDATE"), cut, expireBatch)
 		if err != nil {
 			return err
 		}
+		defer rows.Close()
 		var ids []int64
-		files, n = nil, 0
+		files = nil
 		for rows.Next() {
 			var id int64
 			var file string
 			if err := rows.Scan(&id, &file); err != nil {
-				rows.Close()
 				return err
 			}
 			ids, files = append(ids, id), append(files, file)
 		}
-		rows.Close()
 		if err := rows.Err(); err != nil {
 			return err
 		}
+		rows.Close()
 		for _, id := range ids {
 			if !keep {
 				if err := archive.Drop(ctx, tx, now, `x.id = ?`, id); err != nil {
@@ -204,13 +222,8 @@ func (s *Service) expire(ctx context.Context, set Settings, now time.Time) (int,
 			if _, err := tx.Exec(ctx, `DELETE FROM faxes WHERE id = ?`, id); err != nil {
 				return err
 			}
-			n++
 		}
 		return nil
 	})
-	if err != nil {
-		return 0, err
-	}
-	s.RemoveFolders(files)
-	return n, nil
+	return files, err
 }

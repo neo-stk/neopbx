@@ -138,10 +138,30 @@ func (k Kind) Note(ctx context.Context, db *store.DB, now time.Time, err error) 
 }
 
 // Put copies the file local of row id to the target under name and notes
-// where the copy is. A row deleted while it was copied takes the copy with
-// it: then Put returns false.
+// where the copy is. The row names the copy before it is written, so one
+// whose end nobody saw (the server stopped, the target answered too late)
+// still goes with its row; archived_at says that it is complete. A row
+// deleted while it was copied takes the copy with it: then Put returns
+// false.
 func (k Kind) Put(ctx context.Context, db *store.DB, t target.Target, targetID, id int64, name, local string, now time.Time) (bool, error) {
-	err := t.Put(ctx, name, local)
+	there := false
+	err := db.InTx(ctx, func(tx *store.Tx) error {
+		// What an earlier try may have left somewhere else
+		if err := k.Drop(ctx, tx, now, `x.id = ? AND (x.archive_target_id <> ? OR x.archive_name <> ?)`, id, targetID, name); err != nil {
+			return err
+		}
+		res, err := tx.Exec(ctx, `UPDATE `+k.Table+` SET archive_target_id = ?, archive_name = ? WHERE id = ?`, targetID, name, id)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		there = n > 0
+		return err
+	})
+	if err != nil || !there {
+		return false, err
+	}
+	err = t.Put(ctx, name, local)
 	if err != nil {
 		var n int
 		if qerr := db.QueryRow(ctx, `SELECT COUNT(*) FROM `+k.Table+` WHERE id = ?`, id).Scan(&n); qerr == nil && n == 0 {
@@ -152,24 +172,28 @@ func (k Kind) Put(ctx context.Context, db *store.DB, t target.Target, targetID, 
 		}
 		return false, err
 	}
-	res, err := db.Exec(ctx, `UPDATE `+k.Table+` SET archived_at = ?, archive_target_id = ?, archive_name = ? WHERE id = ?`,
-		store.TimeValue(now), targetID, name, id)
+	res, err := db.Exec(ctx, `UPDATE `+k.Table+` SET archived_at = ? WHERE id = ?`, store.TimeValue(now), id)
 	if err != nil {
 		return false, err
 	}
 	if c, err := res.RowsAffected(); err != nil || c > 0 {
 		return err == nil, err
 	}
-	// Noted like the copy of any deleted row, so a target that fails now
-	// loses it later
+	// Noted again: the removal its row left may have run before the copy
+	// was there
 	_, err = db.Exec(ctx, `INSERT INTO `+k.Removals+` (target_id, name, created_at) VALUES (?, ?, ?)`, targetID, name, store.TimeValue(now))
 	return false, err
 }
 
 // Drop notes the copies of the rows cond picks for removal, in the
 // transaction that deletes the rows, so a target that does not answer now
-// loses its copies later all the same. cond names the table x.
+// loses its copies later all the same. cond names the table x. The rows are
+// locked first, so a copy being noted (Put) is either seen here or finds
+// its row gone.
 func (k Kind) Drop(ctx context.Context, q store.Querier, now time.Time, cond string, args ...any) error {
+	if _, err := ids(ctx, q, `SELECT x.id FROM `+k.Table+` x WHERE `+cond+` ORDER BY x.id`+q.Pick("", " FOR UPDATE"), args...); err != nil {
+		return err
+	}
 	_, err := q.Exec(ctx, `INSERT INTO `+k.Removals+` (target_id, name, created_at)
 		SELECT x.archive_target_id, x.archive_name, ? FROM `+k.Table+` x
 		WHERE x.archive_target_id IS NOT NULL AND x.archive_name <> '' AND `+cond, append([]any{store.TimeValue(now)}, args...)...)
@@ -196,8 +220,8 @@ func (k Kind) Remove(ctx context.Context, db *store.DB, a *Targets) error {
 	return failed
 }
 
-func ids(ctx context.Context, db *store.DB, query string) ([]int64, error) {
-	rows, err := db.Query(ctx, query)
+func ids(ctx context.Context, q store.Querier, query string, args ...any) ([]int64, error) {
+	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
