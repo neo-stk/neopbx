@@ -60,8 +60,10 @@ func dnTaken(ctx context.Context, q store.Querier, account int64, dn string) (bo
 	if key == "" {
 		return false, nil
 	}
+	// Without <> '' SQLite cannot use the partial index and reads every
+	// account for each entry (#2646)
 	var n int
-	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'ldap' AND id <> ? AND directory_dn_key = ?`,
+	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'ldap' AND id <> ? AND directory_dn_key = ? AND directory_dn_key <> ''`,
 		account, key).Scan(&n); err != nil {
 		return false, err
 	}

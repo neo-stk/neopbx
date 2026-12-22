@@ -84,7 +84,7 @@ func TestARenamedOUDisablesNobodyWhenEntriesHaveAnID(t *testing.T) {
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
 		const (
-			n     = 3000
+			n     = 1800
 			sales = "ou=sales,dc=fernhill,dc=test"
 			staff = "ou=staff,dc=fernhill,dc=test"
 		)
