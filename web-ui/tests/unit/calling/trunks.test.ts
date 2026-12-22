@@ -13,6 +13,7 @@ import {
 	fieldLabelKey,
 	findProviders,
 	genericBody,
+	blocksThatOverlap,
 	perNumberBodies,
 	pickProviders,
 	transportKey,
@@ -289,6 +290,18 @@ describe('the body of a new trunk', () => {
 		});
 		expect(bodies[1]?.numbers).toHaveLength(100);
 		expect(bodies[1]?.numbers?.at(-1)).toBe('+493023125299');
+	});
+
+	test('a block that shares numbers with one before it is found, wherever it begins', () => {
+		const block = (number: string, last: string) => ({ number, last });
+		expect(
+			blocksThatOverlap([
+				block('+49 30 23125 100', '+49 30 23125 199'),
+				block('+49 30 23125 200', '+49 30 23125 299'),
+				block('+49 30 23125 050', '+49 30 23125 100'),
+				block('+49 30 23125 300', '')
+			])
+		).toEqual([false, false, true, false]);
 	});
 
 	test('a generic trunk sends every setting, lists split', () => {

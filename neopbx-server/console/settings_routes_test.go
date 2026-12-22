@@ -320,6 +320,35 @@ func TestNetworkSettingsRefuseIPv6OnOneAddress(t *testing.T) {
 	owner.do("PATCH", "/api/settings/network", map[string]any{"sip_ipv6": "off"}).want(t, 200, "off stays off")
 }
 
+// Turning IPv6 off is refused while a line or bridge in use has an IPv6
+// address, and names them all; one that is off, or on IPv4, does not count
+// (#2667).
+func TestNetworkSettingsNameTheLinesIPv6OffTakesDown(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		owner := newServer(t, db, nil).setup()
+		owner.stepUp(ownerPassword)
+		line := func(name, host string, on bool) string {
+			return owner.do("POST", "/api/trunks", map[string]any{"name": name, "template_id": "generic", "transport": "udp", "enabled": on,
+				"settings": map[string]any{"mode": "address", "host": host}}).want(t, 201, name).data()["id"].(string)
+		}
+		six := line("Six", "2001:db8::20", true)
+		line("Four", "192.0.2.20", true)
+		line("Resting", "2001:db8::21", false)
+		bridge := owner.do("POST", "/api/bridges", map[string]any{"name": "Branch", "mode": "address", "prefix": "8", "host": "2001:db8::30",
+			"transport": "udp"}).want(t, 201, "bridge").data()["id"].(string)
+		// They are out already while IPv6 is off, so other changes go through
+		owner.do("PATCH", "/api/settings/network", map[string]any{"sip_ipv6": "off", "sip_port": 5070}).want(t, 200, "off stays off")
+		owner.do("PATCH", "/api/settings/network", map[string]any{"sip_ipv6": "on"}).want(t, 200, "on")
+		a := owner.do("PATCH", "/api/settings/network", map[string]any{"sip_ipv6": "off"})
+		if a.status != 409 || a.code() != "sip_ipv6_lines" || !strings.Contains(string(a.raw), "down: Six, Branch.") {
+			t.Fatalf("off with lines over IPv6: %d %s", a.status, a.raw)
+		}
+		owner.do("PATCH", "/api/trunks/"+six, map[string]any{"enabled": false}).want(t, 200, "line off")
+		owner.do("DELETE", "/api/bridges/"+bridge, nil).want(t, 200, "bridge gone")
+		owner.do("PATCH", "/api/settings/network", map[string]any{"sip_ipv6": "off"}).want(t, 200, "off without lines over IPv6")
+	})
+}
+
 func toStrings(v any) []string {
 	var out []string
 	for _, x := range v.([]any) {

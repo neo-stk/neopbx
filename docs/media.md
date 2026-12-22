@@ -45,6 +45,11 @@ a change here tells the phones whose list changed to fetch their files again. A 
 its device's override. The settings answer names each codec with `transcoded`,
 `browsers` and `wideband`.
 
+While Asterisk runs without its Opus module, the server leaves Opus out of every device's and trunk's
+codecs and out of the phones' files, and an endpoint that has only Opus gets G.722 and G.711. It asks
+Asterisk (`core show translation paths opus`) before the first apply, after every connect and after
+every reload. Admin Home shows `opus_missing` until the module is back; the settings stay as they are.
+
 ## SRTP and TLS
 
 Each is `off`, `optional` or `required`. SRTP here is SDES: the keys travel in the signalling, so

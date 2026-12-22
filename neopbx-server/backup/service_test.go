@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
@@ -343,5 +344,39 @@ func TestASchedulePassphraseThatDoesNotOpenIsAnError(t *testing.T) {
 	t.Cleanup(restored.Stop)
 	if got, err := restored.SchedulePassphrase(ctx); err == nil || got != "" {
 		t.Errorf("a passphrase sealed with another secret: %q %v, want an error", got, err)
+	}
+}
+
+// An operation is over only once it is saved: whoever reads that a restore
+// ended and stops the server finds it again at the next start (#2647). The
+// store is slow here because another transaction holds the same setting.
+func TestAnOperationIsOverOnlyOnceItIsSaved(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	in := newInstall(t, "sqlite")
+	s := newService(t, in, clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)), &notes{})
+	op, err := s.begin("restore", "manual", auditlog.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished := make(chan struct{})
+	if err := in.env.Store.InTx(ctx, func(tx *store.Tx) error {
+		go func() { defer close(finished); s.finish(ctx, op, nil) }()
+		for end := time.Now().Add(300 * time.Millisecond); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+			if running, last, _ := s.Status(); running == nil || last != nil {
+				t.Errorf("over before it is saved: running %+v, last %+v", running, last)
+				break
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	<-finished
+	if running, last, _ := s.Status(); running != nil || last == nil || last.State != "succeeded" {
+		t.Errorf("after the save: running %+v, last %+v", running, last)
+	}
+	if raw, ok, err := in.env.Store.GetConfig(ctx, keyLastOperation); err != nil || !ok || !strings.Contains(raw, op.ID) {
+		t.Errorf("saved: %q %v %v", raw, ok, err)
 	}
 }
