@@ -112,6 +112,12 @@
   another is refused.
 
 ### Fixed
+- After Asterisk stalled for longer than ten seconds, the server could take one of its own late
+  connection attempts for another server and stay away for 30 seconds, while calls took the failsafe.
+  It now connects again at once (#2520).
+- The web caller's dial pad on a phone was a few pixels taller than its screen and moved under the
+  finger; it now fits (#1441).
+- The native installer tries a download again when the registry resets the connection (#2605).
 - A PostgreSQL restore holds about half the locks at once (3,290 instead of 6,230), so it fits a
   PostgreSQL server with default settings beside other work: the data it replaces is dropped in a
   transaction of its own, after the restore is committed. A restore that fails still leaves the data
