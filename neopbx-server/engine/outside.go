@@ -90,7 +90,7 @@ func (c *Call) outsideRefusalWith(u Extension, e164 string, except *Call, self b
 		return ""
 	}
 	key := outsideKey(u)
-	if key == "" || (c.rec.OutsideFor == key && c.rec.OutsideNumber == e164) {
+	if key == "" || !self && c.rec.OutsideFor == key && c.rec.OutsideNumber == e164 {
 		return ""
 	}
 	r, err := c.Routing()
