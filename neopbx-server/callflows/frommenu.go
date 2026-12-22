@@ -17,7 +17,7 @@ const (
 	LeftLanguageRule = "language_rule" // the language by the caller's number
 	LeftGreeting     = "greeting"      // a greeting of another language: the flow says the default one
 	LeftByName       = "by_name"       // a key that dials by name: it says goodbye
-	LeftPromptSet    = "prompt_set"    // the menu's prompt set: the flow speaks with the sound packs
+	LeftPromptSet    = "prompt_set"    // the menu's prompt set: the flow speaks with the default set and the sound packs
 	LeftBack         = "back"          // a key that went back to the menu before: it says goodbye
 )
 

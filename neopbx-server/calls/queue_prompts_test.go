@@ -166,3 +166,45 @@ func TestQueuePromptsPlayFromTheSoundPack(t *testing.T) {
 	_, err = pbx.WaitEnded(ctx, "c2")
 	must(t, err)
 }
+
+// A recording in the default prompt set takes the place of the pack's sound
+// in a queue, which names no set (#2679).
+func TestAQueueSpeaksWithTheDefaultPromptSet(t *testing.T) {
+	t.Parallel()
+	const packs, own = 1000.0, 1250.0
+	p := newQueuePack(t)
+	next := p.sounds(queues.Prompt{ID: queues.PromptPositionNext})
+	p.tone[next[0]] = packs
+	p.lib.SetRecordings(map[prompts.CustomKey]string{{Set: 1, Language: "en", Sound: next[0]}: recorded("own")}, 1)
+
+	m := queues.New(queues.Options{Announcer: queues.PromptPlayer{Library: p.lib, Language: "en"}})
+	q := support(func(q *queues.Queue) {
+		q.PositionEvery = 3 * time.Second
+		for i := range q.Agents {
+			q.Agents[i].LoggedIn = false
+		}
+	})
+	pbx := calls.Start(t, calls.Setup{Extensions: queueUsers(), Uploads: p.uploads(),
+		RunInEngine: func(cfg *engine.Config) func(*engine.Engine) {
+			dests := engine.NewDestinations(20 * time.Second)
+			m.Register(dests)
+			cfg.Destinations = dests
+			cfg.Directory = m.Directory(cfg.Directory)
+			return func(eng *engine.Engine) {
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				must(t, m.Attach(ctx, eng))
+				must(t, m.Load(ctx, queues.Snapshot{Queues: []queues.Queue{q}}))
+			}
+		}})
+	putMedia(t, pbx, recordings(map[string]float64{"own": own}))
+	ctx := pbx.Context()
+	out, err := pbx.Phone("a1").Dial(ctx, "801")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.Hears(ctx, own))
+	must(t, out.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	pbx.AssertIdle(ctx)
+}

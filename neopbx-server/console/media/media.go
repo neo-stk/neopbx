@@ -211,7 +211,17 @@ func (s *Service) reloadLocked(ctx context.Context) error {
 		}
 		own[idText(a.ID)] = prompts.Announcement{DepartmentID: idText(a.DepartmentID), Files: files}
 	}
-	s.lib.SetCustom(m)
+	// The default set belongs to one company: with several, it speaks for none
+	// until each has its own (#231)
+	var standard int64
+	if multi, err := access.MultiCompany(ctx, s.db); err != nil {
+		return err
+	} else if !multi {
+		if standard, err = DefaultSet(ctx, s.db); err != nil {
+			return fmt.Errorf("media: read the default prompt set: %w", err)
+		}
+	}
+	s.lib.SetRecordings(m, standard)
 	s.lib.SetAnnouncements(own)
 	return nil
 }

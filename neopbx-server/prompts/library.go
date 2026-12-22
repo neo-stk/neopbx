@@ -59,6 +59,8 @@ type Library struct {
 	packs  map[string]*pack.Installed // prompt pack by language
 	music  []*pack.Installed
 	custom map[CustomKey]string // path without extension
+	// standard is the set of a request that names none, 0 for none.
+	standard int64
 	// announcements are the admins' own, by id.
 	announcements map[string]Announcement
 	// changed are called after the packs or the recordings changed.
@@ -116,13 +118,19 @@ func (l *Library) SetPacks(list []*pack.Installed) {
 }
 
 // SetCustom replaces the custom recordings.
-func (l *Library) SetCustom(m map[CustomKey]string) {
+func (l *Library) SetCustom(m map[CustomKey]string) { l.setCustom(m, 0) }
+
+// SetRecordings replaces the custom recordings and names the default set,
+// whose recordings play in every request that names no set.
+func (l *Library) SetRecordings(m map[CustomKey]string, standard int64) { l.setCustom(m, standard) }
+
+func (l *Library) setCustom(m map[CustomKey]string, standard int64) {
 	c := make(map[CustomKey]string, len(m))
 	for k, v := range m {
 		c[k] = v
 	}
 	l.mu.Lock()
-	l.custom = c
+	l.custom, l.standard = c, standard
 	l.mu.Unlock()
 	l.notify()
 }
@@ -226,7 +234,8 @@ type Request struct {
 	Items []Item
 	// Languages in order of preference (see Languages).
 	Languages []string
-	// Set is the prompt set whose custom recordings win; 0 for none.
+	// Set is the prompt set whose custom recordings win; 0 for the default
+	// set (SetRecordings).
 	Set int64
 	// Company is the department whose announcements may play, set in
 	// multi-company mode; "" plays every department's.
@@ -247,6 +256,11 @@ var ErrNoSound = errors.New("prompts: no language has every sound")
 // that suits the caller best and never keeps the prompts around it from
 // playing.
 func (l *Library) Media(req Request) ([]string, string, error) {
+	if req.Set == 0 {
+		l.mu.RLock()
+		req.Set = l.standard
+		l.mu.RUnlock()
+	}
 	var problems []string
 	for _, lang := range req.Languages {
 		media, missing, err := l.mediaIn(req, lang)
