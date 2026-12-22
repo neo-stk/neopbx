@@ -24,6 +24,8 @@ type Ext struct {
 	DepartmentID int64
 	AccountID    *int64
 	Enabled      bool
+	// Hidden leaves the extension out of the directories (EXT-30).
+	Hidden bool
 }
 
 // Dev is a device as presence needs it.
@@ -91,11 +93,11 @@ func Load(ctx context.Context, q store.Querier) (*World, error) {
 		return nil, fmt.Errorf("read pickup rules: %w", err)
 	}
 	var accounts []int64
-	if err := eachRow(ctx, q, `SELECT id, number, name, department_id, account_id, enabled FROM extensions`, func(s scanner) error {
+	if err := eachRow(ctx, q, `SELECT id, number, name, department_id, account_id, enabled, hide_in_phonebook FROM extensions`, func(s scanner) error {
 		var x Ext
-		var enabled int
-		err := s.Scan(&x.ID, &x.Number, &x.Name, &x.DepartmentID, &x.AccountID, &enabled)
-		x.Enabled = enabled == 1
+		var enabled, hidden int
+		err := s.Scan(&x.ID, &x.Number, &x.Name, &x.DepartmentID, &x.AccountID, &enabled, &hidden)
+		x.Enabled, x.Hidden = enabled == 1, hidden == 1
 		w.Extensions[x.ID] = x
 		w.ByNumber[x.Number] = x.ID
 		if x.AccountID != nil {

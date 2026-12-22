@@ -497,7 +497,7 @@ func (b *builder) follow(ref engine.Ref, hours func(engine.Hours) (engine.HoursS
 					allSeen = false
 					break
 				}
-				if n > 0 || (b.s.Wakeable != nil && b.s.Wakeable(m.ExtensionID)) {
+				if n > 0 || b.wakes(m.ExtensionID) {
 					reachable++
 				}
 			}
@@ -560,6 +560,19 @@ func optionStep(o ivr.Option) Step {
 	return Step{Kind: o.Destination.Kind, ID: o.Destination.ID}
 }
 
+// wakes reports whether a call wakes a sleeping phone app of the extension:
+// it has one, and its status now has push for calls on (EXT-14).
+func (b *builder) wakes(id int64) bool {
+	if b.s.Wakeable == nil || !b.s.Wakeable(id) {
+		return false
+	}
+	if b.s.Statuses == nil {
+		return true
+	}
+	st, err := b.s.Statuses(b.ctx, idText(id))
+	return err != nil || st.Now(b.s.Now).Push
+}
+
 // extension marks an extension offline and answers what happens when
 // nobody answers it: its status rules for outside callers, then its
 // voicemail box.
@@ -574,7 +587,7 @@ func (b *builder) extension(id int64, first *Step) (*Step, error) {
 		n, seen = b.s.Online(x.ID, x.DepartmentID)
 		if seen {
 			online = n > 0
-			wake = !online && b.s.Wakeable != nil && b.s.Wakeable(x.ID)
+			wake = !online && b.wakes(x.ID)
 			first.Offline = !online && !wake
 		}
 	}
@@ -590,7 +603,7 @@ func (b *builder) extension(id int64, first *Step) (*Step, error) {
 	reachable := online
 	if seen && !online {
 		status := st.Current(b.s.Now)
-		reachable = wake && status != forwarding.DND && st.Profile(status).Push
+		reachable = wake && status != forwarding.DND
 		first.Offline = !reachable
 	}
 	u := engine.Extension{ID: idText(x.ID), Number: x.Number, Name: x.Name, RingTimeout: time.Duration(x.RingSeconds) * time.Second}

@@ -94,6 +94,7 @@ of 3CX's user export and bulk import (V20), so a list from 3CX imports as it is
 | `Department` | The department by name; a name that does not exist leaves the row out. Rows without the column take the department chosen in the sheet. |
 | `Disabled` | `1` makes the extension off. |
 | `OutboundCalls`, `EmergencyCallerID`, `RingSeconds`, `ShowNumber` | NeoPBX's own columns, as Export CSV writes them. `ShowNumber` is `department`, `always` or `never`. |
+| `HideInPhonebook` | `1` hides the extension in the phonebook ([phonebook.md](phonebook.md#hiding-an-extension)). |
 
 The matched DIDs point at their new extensions in the same transaction. A DID needs number.edit in
 its department, an address account.view of its account; one that does not match is named and left out,
@@ -102,7 +103,7 @@ line.
 
 **Export CSV** writes the list as it is filtered, in the same columns: the 3CX columns `Number`,
 `FirstName`, `LastName`, `EmailAddress`, `OutboundCallerID`, `DID`, `Department`, `Disabled`,
-then `OutboundCalls`, `EmergencyCallerID`, `RingSeconds` and `ShowNumber`. The name is split at its first space;
+then `OutboundCalls`, `EmergencyCallerID`, `RingSeconds`, `ShowNumber` and 3CX's `HideInPhonebook`. The name is split at its first space;
 the address is the linked account's. A name, address or department that starts with `=`, `+`, `-`
 or `@` gets a single quote in front, so a spreadsheet opens it as text and not as a formula;
 Import CSV takes the quote off again.

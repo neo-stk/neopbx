@@ -48,6 +48,7 @@
         "devices": 1,
         "emergency_caller_id": "",
         "enabled": true,
+        "hide_in_phonebook": false,
         "id": "{ext400}",
         "name": "Tobias Lang",
         "number": "400",

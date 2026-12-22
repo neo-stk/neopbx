@@ -8593,6 +8593,57 @@
         }
       }
     },
+    "/api/me/caller-ids/shown": {
+      "post": {
+        "operationId": "showMyCallerID",
+        "tags": ["me"],
+        "summary": "Say which number my call will show",
+        "description": "Decides as the call would be decided which number an outside call from the signed-in account's own extension to number shows, with caller_id as the chosen number. A choice that is not in GET /api/me/caller-ids counts as none, and the number an outbound rule sets wins over the choice. Changes and keeps nothing. Needs no permission. 400 `number_invalid`; 404 without an extension.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["number"],
+                "additionalProperties": false,
+                "properties": {
+                  "number": { "type": "string", "description": "The number as people dial it." },
+                  "caller_id": { "type": "string", "description": "The number the person chose to show; empty for the usual one." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/ShownCallerID" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/me/missed-calls": {
       "get": {
         "operationId": "getMyMissedCalls",
@@ -20263,7 +20314,8 @@
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
-                  "ring_seconds": { "type": "integer" }
+                  "ring_seconds": { "type": "integer" },
+                  "hide_in_phonebook": { "type": "boolean" }
                 }
               }
             }
@@ -20336,7 +20388,8 @@
                         "emergency_caller_id": { "type": "string" },
                         "outbound_calls": { "type": "string" },
                         "show_number": { "type": "string" },
-                        "ring_seconds": { "type": "integer" }
+                        "ring_seconds": { "type": "integer" },
+                        "hide_in_phonebook": { "type": "boolean" }
                       }
                     }
                   }
@@ -20462,7 +20515,8 @@
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
                   "show_number": { "type": "string" },
-                  "ring_seconds": { "type": "integer" }
+                  "ring_seconds": { "type": "integer" },
+                  "hide_in_phonebook": { "type": "boolean" }
                 }
               }
             }
@@ -21045,7 +21099,7 @@
           "presence"
         ],
         "summary": "List the presence of extensions",
-        "description": "By number: the extensions of one's departments, of those presence.view reaches, and outside multi-company mode of the published departments and those shared with one's departments. A scoped token without presence.view sees none.",
+        "description": "By number: the extensions of one's departments, of those presence.view reaches, and outside multi-company mode of the published departments and those shared with one's departments. A scoped token without presence.view sees none. An extension with hide_in_phonebook is listed for its own person only.",
         "security": [
           {
             "session": []
@@ -40191,7 +40245,7 @@
           "phonebook"
         ],
         "summary": "List phonebook entries",
-        "description": "By name: the signed-in account's own entries and the company entries it sees. A company entry is seen with phonebook.view in its department, and outside multi-company mode by everyone with phonebook.view when its department is published. Needs no permission for the own book.",
+        "description": "In the order of the phonebook settings: the signed-in account's own entries and the company entries it sees. A company entry is seen with phonebook.view in its department, and outside multi-company mode by everyone with phonebook.view when its department is published. Needs no permission for the own book.",
         "security": [
           {
             "session": []
@@ -40222,6 +40276,15 @@
               "type": "string"
             },
             "description": "Part of a name, the company, the mail address, or digits of a number as people type them (030 2312)."
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only the company entries of this department."
           },
           {
             "name": "limit",
@@ -40344,6 +40407,154 @@
         }
       }
     },
+    "/api/phonebook/delete": {
+      "post": {
+        "operationId": "deletePhonebookEntries",
+        "tags": ["phonebook"],
+        "summary": "Delete several phonebook entries",
+        "description": "All or none: each must be an entry of the own book, or a company entry with phonebook.edit in its department. Writes `phonebook.entry_deleted` for each. 400 `phonebook_ids_invalid` for an empty list or more than 500; 404 `phonebook_entry_not_found` when the account does not see one of them.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["ids"],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": { "type": "array", "items": { "type": "string" }, "description": "1 to 500 ids." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["deleted"],
+                      "additionalProperties": false,
+                      "properties": { "deleted": { "type": "integer" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/phonebook/settings": {
+      "get": {
+        "operationId": "getPhonebookSettings",
+        "tags": ["phonebook"],
+        "summary": "Show the phonebook settings",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/PhonebookSettings" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "patch": {
+        "operationId": "updatePhonebookSettings",
+        "tags": ["phonebook"],
+        "summary": "Change the phonebook settings",
+        "description": "Only the members given change. Writes `phonebook.settings_updated`. 400 `phonebook_match_digits_invalid`, `phonebook_sort_invalid`.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "match_digits": { "type": "integer", "description": "0, or 5 to 15." },
+                  "sort": { "type": "string", "enum": ["last_name", "first_name", "company"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/PhonebookSettings" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/phonebook/lookup": {
       "get": {
         "operationId": "lookupPhonebookNumber",
@@ -40351,7 +40562,7 @@
           "phonebook"
         ],
         "summary": "Look up who a number belongs to",
-        "description": "The other party must match one of the account's live calls or a call that ended in the last 24 hours. An unrelated number answers 404 call_not_found. An internal number names its extension when the account sees the extension's department in directories. Any other number is read as people dial it, turned into E.164 and looked up in the account's own book first, then in the company book, then at the lookup providers of the account's extension department (they have four seconds; `providers=off` skips them). Nothing found answers with an empty source. 400 `phonebook_number_invalid`; 403 `token_not_for_self` for a scoped API token, which does not act for the account's own extension (#2558).",
+        "description": "The other party must match one of the account's live calls or a call that ended in the last 24 hours. An unrelated number answers 404 call_not_found. An internal number names its extension when the account sees the extension's department in directories. Any other number is read as people dial it, turned into E.164 and looked up in the account's own book first, then in the company book, then in both by its last digits when the phonebook settings say so, then at the lookup providers of the account's extension department (they have four seconds; `providers=off` skips them). Nothing found answers with an empty source. 400 `phonebook_number_invalid`; 403 `token_not_for_self` for a scoped API token, which does not act for the account's own extension (#2558).",
         "security": [
           {
             "session": []
@@ -42384,6 +42595,9 @@
                         },
                         "ring_seconds": {
                           "type": "integer"
+                        },
+                        "hide_in_phonebook": {
+                          "type": "boolean"
                         }
                       }
                     }
@@ -42497,6 +42711,9 @@
                   "ring_seconds": {
                     "type": "integer",
                     "description": "0 to 600; 0 for the server's default."
+                  },
+                  "hide_in_phonebook": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -59692,7 +59909,7 @@
           "chat"
         ],
         "summary": "List the people one may chat with",
-        "description": "Active accounts in the departments the account reaches (its own, those presence.view reaches, and published ones outside multi-company mode), without itself.",
+        "description": "Active accounts in the departments the account reaches (its own, those presence.view reaches, and published ones outside multi-company mode), without itself and without people whose extension has hide_in_phonebook.",
         "security": [
           {
             "session": []
@@ -75004,6 +75221,7 @@
           "outbound_calls",
           "show_number",
           "ring_seconds",
+          "hide_in_phonebook",
           "devices",
           "created_at",
           "updated_at"
@@ -75068,6 +75286,10 @@
           "ring_seconds": {
             "type": "integer",
             "description": "How long the devices ring; 0 for the server's default."
+          },
+          "hide_in_phonebook": {
+            "type": "boolean",
+            "description": "The extension is left out of the lists people pick colleagues from: presence, new chats, forwarding a voicemail message and, for people without extension.view, the targets of phone keys. It can be called as before."
           },
           "devices": {
             "type": "integer",
@@ -83429,6 +83651,22 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "PhonebookSettings": {
+        "type": "object",
+        "required": ["match_digits", "sort"],
+        "additionalProperties": false,
+        "properties": {
+          "match_digits": {
+            "type": "integer",
+            "description": "How many last digits of a caller's number name an entry when no entry has the whole number; 0 takes the whole number only. Different numbers that end in the same digits name nobody."
+          },
+          "sort": {
+            "type": "string",
+            "enum": ["last_name", "first_name", "company"],
+            "description": "The order of the lists."
           }
         }
       },
@@ -98583,6 +98821,21 @@
           }
         },
         "description": "The standby server's settings and state."
+      },
+      "ShownCallerID": {
+        "type": "object",
+        "required": ["number", "set_by_rule"],
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "E.164. Empty for an internal or emergency number, a help line, a hidden call, one over a bridge and one that is refused."
+          },
+          "set_by_rule": {
+            "type": "boolean",
+            "description": "The outbound rule of the number sets what is shown, so the choice changes nothing."
+          }
+        }
       },
       "MyCallerIDs": {
         "type": "object",

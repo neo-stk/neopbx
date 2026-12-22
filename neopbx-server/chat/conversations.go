@@ -40,10 +40,11 @@ type PersonResult struct {
 }
 
 // People lists the active accounts the viewer may chat with: members of
-// the departments in its reach, never itself.
+// the departments in its reach, never itself and nobody whose extension is
+// hidden in the phonebook.
 func (s *Service) People(ctx context.Context, v Viewer, search string, limit, offset int) ([]PersonResult, int, error) {
 	cond, args := v.Reach().SQL("m.department_id")
-	where := `a.status = 'active' AND a.id <> ? AND EXISTS (SELECT 1 FROM memberships m WHERE m.account_id = a.id AND ` + cond + `)`
+	where := `a.status = 'active' AND a.id <> ? AND EXISTS (SELECT 1 FROM memberships m WHERE m.account_id = a.id AND ` + cond + `) AND COALESCE(x.hide_in_phonebook, 0) = 0`
 	all := append([]any{v.AccountID}, args...)
 	if search = strings.TrimSpace(search); search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"

@@ -501,6 +501,25 @@ func (r *Routing) CallerIDs(u Extension) []string {
 	return out
 }
 
+// ShowingChosen is u as its outside call shows the number the person chose
+// (#402): that number instead of the extension's own. ok is false when
+// there is no choice, it is the extension's own number, or the person may
+// not show it. Whether the call then shows it is up to the outbound rule,
+// whose number wins (#346).
+func (r *Routing) ShowingChosen(u Extension, chosen string) (own Extension, ok bool) {
+	if chosen == "" || chosen == u.OutboundCallerID || !slices.Contains(r.CallerIDs(u), chosen) {
+		return u, false
+	}
+	u.OutboundCallerID = chosen
+	return u, true
+}
+
+// SetsNumber reports whether the outbound rule with the id says which
+// number its calls show, so nobody's choice changes it (#346).
+func (r *Routing) SetsNumber(rule string) bool {
+	return slices.ContainsFunc(r.Outbound, func(o OutboundRule) bool { return o.ID == rule && o.Shown != ShownExtension })
+}
+
 // ownsNumber reports whether number n of line t belongs to the department
 // dept: a DID of that department, or a number of no department (the
 // company's) in the department's company. In single-company mode every

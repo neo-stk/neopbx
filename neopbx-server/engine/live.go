@@ -51,6 +51,9 @@ type CallSnapshot struct {
 	// DeclinedWake lists sleeping devices whose extension declined this call on another device.
 	DeclinedWake []string
 	WakeCaller   asterisk.Party
+	// CallBack is set while the call rings when it may be the emergency
+	// service calling back: a status with push off keeps nobody out of it.
+	CallBack bool
 	// Parties are who talk in the answered call now: two, or three in a
 	// conference of three. A transfer changes them.
 	Parties []Party

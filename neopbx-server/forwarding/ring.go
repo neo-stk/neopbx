@@ -200,16 +200,12 @@ func (r *ringer) ring(c *engine.Call) {
 				// Not registered: Asterisk has no contact to dial, and
 				// the device never rang.
 				c.DropLeg(leg)
-				if r.prof.Push {
-					r.wake = c.OfferWake(dev) || r.wake
-				}
+				r.wake = c.OfferWake(dev) || r.wake
 				continue
 			}
 			r.legs = append(r.legs, leg)
-			if r.prof.Push {
-				// A registered phone app that has been silent may be frozen (#868).
-				r.wake = c.OfferSilentWake(dev) || r.wake
-			}
+			// A registered phone app that has been silent may be frozen (#868).
+			r.wake = c.OfferSilentWake(dev) || r.wake
 		}
 		r.unregistered = len(r.legs) == 0 && !r.wake
 	}

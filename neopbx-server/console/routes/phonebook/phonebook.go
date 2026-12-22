@@ -43,6 +43,9 @@ func Register(d *kit.Deps) {
 	h := &handlers{d: d, now: time.Now}
 	d.Router.Get("/api/phonebook", h.list, d.RequireAuth)
 	d.Router.Post("/api/phonebook", h.create, d.RequireAuth)
+	d.Router.Post("/api/phonebook/delete", h.removeMany, d.RequireAuth)
+	d.Router.Get("/api/phonebook/settings", h.settings, d.RequirePermission("server.config"))
+	d.Router.Patch("/api/phonebook/settings", h.saveSettings, d.RequirePermission("server.config"))
 	d.Router.Get("/api/phonebook/lookup", h.lookup, d.RequireAuth)
 	d.Router.Get("/api/phonebook/export", h.export, d.RequireAuth)
 	d.Router.Post("/api/phonebook/import", h.importFile, d.RequireAuth, kit.Upload(phonebook.MaxImportBytes+64<<10))
@@ -101,7 +104,14 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	items, total, err := phonebook.List(r.Context(), h.d.Store, v, phonebook.Filter{Scope: q.Get("scope"), Search: q.Get("search")}, limit, offset)
+	f := phonebook.Filter{Scope: q.Get("scope"), Search: q.Get("search")}
+	if s := q.Get("department_id"); s != "" {
+		if f.DepartmentID, ok = routeutil.ParseID(s); !ok {
+			routeutil.BadFilter(w, r, "department_id")
+			return
+		}
+	}
+	items, total, err := phonebook.List(r.Context(), h.d.Store, v, f, limit, offset)
 	if err != nil {
 		fail(w, r, "list", err)
 		return
@@ -282,25 +292,125 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
-		old, err := phonebook.Get(r.Context(), tx, v, id)
-		if err != nil {
-			return err
-		}
-		if !old.CanEdit {
-			return forbidden
-		}
-		if err := phonebook.Delete(r.Context(), tx, id); err != nil {
-			return err
-		}
-		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "phonebook.entry_deleted", TargetType: "phonebook_entry",
-			TargetID: routeutil.IDText(id), DepartmentID: auditDepartment(old), Details: map[string]any{"scope": old.Scope, "name": old.DisplayName}})
-	})
+	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error { return h.removeOne(r, tx, v, id, false) })
 	if err != nil {
 		fail(w, r, "delete", err)
 		return
 	}
 	kit.OK(w, r, map[string]any{"deleted": true})
+}
+
+// removeOne deletes an entry the viewer may change and audits it.
+func (h *handlers) removeOne(r *http.Request, tx *store.Tx, v phonebook.Viewer, id int64, bulk bool) error {
+	old, err := phonebook.Get(r.Context(), tx, v, id)
+	if err != nil {
+		return err
+	}
+	if !old.CanEdit {
+		return forbidden
+	}
+	if err := phonebook.Delete(r.Context(), tx, id); err != nil {
+		return err
+	}
+	details := map[string]any{"scope": old.Scope, "name": old.DisplayName}
+	if bulk {
+		details["bulk"] = true
+	}
+	return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "phonebook.entry_deleted", TargetType: "phonebook_entry",
+		TargetID: routeutil.IDText(id), DepartmentID: auditDepartment(old), Details: details})
+}
+
+// maxDelete is how many entries one request deletes.
+const maxDelete = 500
+
+// removeMany deletes several entries (SYS-27): all or none, each audited
+// as DELETE /api/phonebook/{id} does.
+func (h *handlers) removeMany(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	if len(in.IDs) == 0 || len(in.IDs) > maxDelete {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.phonebook_ids_invalid", "phonebook_ids_invalid")
+		return
+	}
+	v, ok := h.viewer(w, r)
+	if !ok {
+		return
+	}
+	seen := map[int64]bool{}
+	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		clear(seen)
+		for _, s := range in.IDs {
+			id, ok := routeutil.ParseID(s)
+			if !ok {
+				return phonebook.ErrNotFound
+			}
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			if err := h.removeOne(r, tx, v, id, true); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		fail(w, r, "delete several", err)
+		return
+	}
+	kit.OK(w, r, map[string]int{"deleted": len(seen)})
+}
+
+func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
+	st, err := phonebook.ReadSettings(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "settings", err)
+		return
+	}
+	kit.OK(w, r, st)
+}
+
+func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		MatchDigits *int    `json:"match_digits"`
+		Sort        *string `json:"sort"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	var st phonebook.Settings
+	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) (err error) {
+		if st, err = phonebook.ReadSettings(r.Context(), tx); err != nil {
+			return err
+		}
+		old := st
+		if in.MatchDigits != nil {
+			st.MatchDigits = *in.MatchDigits
+		}
+		if in.Sort != nil {
+			st.Sort = *in.Sort
+		}
+		if err := st.Check(); err != nil {
+			return err
+		}
+		if st == old {
+			return nil
+		}
+		if err := phonebook.WriteSettings(r.Context(), tx, st, h.now()); err != nil {
+			return err
+		}
+		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "phonebook.settings_updated", TargetType: "settings",
+			TargetID: "phonebook", Details: map[string]any{"match_digits": st.MatchDigits, "sort": st.Sort}})
+	})
+	if err != nil {
+		fail(w, r, "save settings", err)
+		return
+	}
+	kit.OK(w, r, st)
 }
 
 // lookupAnswer is who a number belongs to, as an incoming call shows it.

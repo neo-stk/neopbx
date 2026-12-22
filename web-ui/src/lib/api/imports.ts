@@ -147,6 +147,7 @@ export interface ExtensionsChange {
 	outbound_calls?: OutboundCalls;
 	show_number?: ShowNumber;
 	ring_seconds?: number;
+	hide_in_phonebook?: boolean;
 }
 
 /** All or nothing: the error names the extension that cannot take the change */
