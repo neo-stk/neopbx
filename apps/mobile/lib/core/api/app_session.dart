@@ -732,7 +732,8 @@ class FileSessionRefreshLock implements SessionRefreshLock {
         }
         lastLook = now;
         final old = _clock().difference(modified.modified) > leaseDuration;
-        takeOver = modified.type != FileSystemEntityType.notFound && unchanged > (old ? leaseDuration ~/ 5 : leaseDuration);
+        takeOver =
+            modified.type != FileSystemEntityType.notFound && unchanged > (old ? leaseDuration ~/ 5 : leaseDuration);
       }
       if (takeOver) {
         final file = await _take(dir, name, top.number + 1);

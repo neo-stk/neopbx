@@ -1190,13 +1190,15 @@ void main() {
     }
 
     // Each lock is an owner of its own, as each process has one
-    FileSessionRefreshLock owner({Duration lease = const Duration(milliseconds: 500), Duration ahead = Duration.zero}) =>
-        FileSessionRefreshLock(
-          () async => dir.path,
-          leaseDuration: lease,
-          pollInterval: const Duration(milliseconds: 1),
-          clock: () => DateTime.now().add(ahead),
-        );
+    FileSessionRefreshLock owner({
+      Duration lease = const Duration(milliseconds: 500),
+      Duration ahead = Duration.zero,
+    }) => FileSessionRefreshLock(
+      () async => dir.path,
+      leaseDuration: lease,
+      pollInterval: const Duration(milliseconds: 1),
+      clock: () => DateTime.now().add(ahead),
+    );
 
     test('when several take over from one that died', () async {
       for (var round = 0; round < 10; round++) {
@@ -1207,7 +1209,8 @@ void main() {
           ..setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 5)));
         await Future.wait([
           for (var i = 0; i < 6; i++)
-            owner(lease: const Duration(milliseconds: 200)).runExclusive(system, () => hold(const Duration(milliseconds: 10))),
+            owner(lease: const Duration(milliseconds: 200))
+                .runExclusive(system, () => hold(const Duration(milliseconds: 10))),
         ]);
       }
       expect(most, 1);
