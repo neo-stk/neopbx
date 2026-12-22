@@ -7,7 +7,8 @@
    "call_limit": 2,
    "enabled": false,
    "outside_calls": true,
-   "send_prepend": "0"
+   "send_prepend": "0",
+   "share_presence": true
   }
  },
  "answers": [
@@ -124,6 +125,7 @@
       "port": 0,
       "prefix": "66",
       "send_prepend": "0",
+      "share_presence": true,
       "srtp": "off",
       "transport": "udp",
       "updated_at": "<time>",
@@ -183,6 +185,7 @@
       "port": 0,
       "prefix": "66",
       "send_prepend": "0",
+      "share_presence": true,
       "srtp": "off",
       "transport": "udp",
       "updated_at": "<time>",

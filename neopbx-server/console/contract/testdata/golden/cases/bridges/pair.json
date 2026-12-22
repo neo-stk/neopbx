@@ -124,6 +124,7 @@
       "port": 5060,
       "prefix": "55",
       "send_prepend": "",
+      "share_presence": false,
       "srtp": "off",
       "transport": "udp",
       "updated_at": "<time>",

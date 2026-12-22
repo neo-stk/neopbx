@@ -546,6 +546,19 @@ func Validate(cfg Config) error {
 		}
 	}
 
+	for i, b := range cfg.BridgeHints {
+		f := fmt.Sprintf("bridge_hints[%d]", i)
+		if !reID.MatchString(b.TrunkID) || b.Department != "" && !reID.MatchString(b.Department) {
+			c.add(f, "the trunk and the department must be 1 to 40 lowercase letters and digits")
+		}
+		if !reBlockPrefix.MatchString(b.Prefix) || b.Prefix == "" {
+			c.add(f+".prefix", "must be 1 to 4 digits")
+		}
+		if len(b.Prepend) > 20 || strings.Trim(b.Prepend, "0123456789") != "" {
+			c.add(f+".prepend", "must be at most 20 digits")
+		}
+	}
+
 	modules := map[string]bool{}
 	for i, m := range cfg.Modules {
 		name := strings.TrimSuffix(m, ".so")

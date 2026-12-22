@@ -241,6 +241,19 @@ func (f *Fake) SetPresence(ctx context.Context, name string, p asterisk.Presence
 
 var _ asterisk.PresenceSetter = (*Fake)(nil)
 
+// SendMessage records a text to an endpoint.
+func (f *Fake) SendMessage(ctx context.Context, endpoint, from, body string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.checkLocked(ctx, "send message"); err != nil {
+		return err
+	}
+	f.recordLocked("message %s %s %q", endpoint, from, body)
+	return nil
+}
+
+var _ asterisk.MessageSender = (*Fake)(nil)
+
 // DeviceStates lists the device states.
 func (f *Fake) DeviceStates(ctx context.Context) ([]string, error) {
 	f.mu.Lock()

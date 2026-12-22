@@ -47,10 +47,19 @@ const (
 	// "Stasis:ext-<extension>"; it adds to the state of the extension's
 	// devices what only the server knows, such as do not disturb.
 	CustomStatePrefix = "ext-"
+	// BridgeStatePrefix starts the name of the device state the server sets
+	// for a number of a bridge's other side (BridgeStateName).
+	BridgeStatePrefix = "bridge-"
+	// BridgeNoState is a device state that is always unavailable: a key
+	// for a number the other side does not share follows it alone.
+	BridgeNoState = "bridge-none"
+	// BridgeHintContext holds the hints of the bridges open to every
+	// department.
+	BridgeHintContext = "neopbx-hints-bridges"
 	// MessageContext is the message_context of every device and trunk
-	// endpoint. It is empty, so Asterisk answers every SIP MESSAGE with 404
-	// and no MESSAGE runs the call dialplan. Chat over SIP MESSAGE routes
-	// here once it is built.
+	// endpoint. It is empty, so no SIP MESSAGE runs the call dialplan. The
+	// server gets them as events and reads those of its bridges (package
+	// bridges).
 	MessageContext = "neopbx-messages"
 	// FailsafeDeviceContext takes calls from devices when Stasis fails.
 	FailsafeDeviceContext = "neopbx-failsafe-devices"
@@ -174,7 +183,9 @@ type Config struct {
 	// SubscribeScopes are the contexts devices subscribe in for BLF and
 	// presence (Device.SubscribeScope).
 	SubscribeScopes []SubscribeScope
-	MusicOnHold     []MusicOnHoldClass
+	// BridgeHints are the hints of the bridges' other sides.
+	BridgeHints []BridgeHint
+	MusicOnHold []MusicOnHoldClass
 	// Fax writes the dialplan helpers for fax (fax.go).
 	Fax Fax
 	// ACL is the address list every SIP request passes before anything
@@ -839,6 +850,25 @@ type Hint struct {
 // CustomStateName returns the name of the device state the server sets
 // for an extension, without Asterisk's "Stasis:" prefix.
 func CustomStateName(extension string) string { return CustomStatePrefix + extension }
+
+// BridgeStateName is the name of the device state of a number of a
+// bridge's other side, without Asterisk's "Stasis:" prefix.
+func BridgeStateName(trunk, number string) string { return BridgeStatePrefix + trunk + "-" + number }
+
+// BridgeHint is the hints of every number of a bridge's other side, as
+// phones here dial it: Prefix and the number. One pattern per length
+// stands for all of them; Asterisk makes a hint when a phone subscribes.
+type BridgeHint struct {
+	// TrunkID is the bridge's trunk.
+	TrunkID string
+	Prefix  string
+	// Prepend goes before the number on its way across, so the other side
+	// shares it with these digits.
+	Prepend string
+	// Department limits the hints to the phones that see that department;
+	// "" is every phone.
+	Department string
+}
 
 // SubscribeScope is a context devices subscribe in: it holds the hints of
 // the listed departments and no others.

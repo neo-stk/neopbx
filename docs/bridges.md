@@ -65,6 +65,7 @@ answered by the API.
 | `exposed` | The internal numbers calls from the other side may reach: numbers and ranges such as `200-299,301`. Empty is the extensions, ring groups, queues, menus and call flows; every other kind (paging groups, intercom, voicemail boxes and the voicemail menu, conference rooms, meeting dial-in, park slots and codes, fax numbers, Discord channels, route points, queue and hot desk codes, office hours codes) is reached only when its number is in the list. A number in the list is reached whatever its kind. A menu or call flow the call reaches passes it on as it is built. |
 | `department_id` | A bridge limited to a department: only its people may call across, and calls from there reach only its numbers, by the same rule as `exposed`. Null is every department. Deleting the department deletes the bridge. |
 | `outside_calls` | Whether the other side may place outside calls over this server's trunks (below). Off by default. |
+| `share_presence` | Whether the other side sees if an extension it reaches is free, ringing or busy ([below](#lamps-for-the-other-sides-extensions)). Off by default. |
 | `call_limit` | Calls at once in both directions; 0 for no limit. A call over the limit is refused with a busy cause. |
 | `max_hops` | How many servers a call may have passed before it is refused; 0 for the default of 4. |
 | `inbound`, `outbound`, `enabled` | Take calls from the other side, send calls there, and the bridge as a whole. |
@@ -145,6 +146,43 @@ never an outside number. Otherwise the call goes to the flow's fallback, or the 
 service is not available. A number the admin wrote into the step, and the step's fixed destination,
 are not limited. A call taken over after a restart knows its bridge by its caller's trunk.
 
+## Lamps for the other side's extensions
+
+A key on a phone here can show whether an extension of the other server is free, ringing or busy
+(TRK-24). The other server decides: `share_presence` is off for every bridge until a system role turns
+it on there, and the audit log names the change. Each side decides for its own extensions.
+
+**What goes across.** For each extension a call over the bridge reaches (`exposed`, the bridge's
+department), its number and one of three states: `free`, `ringing`, `busy`. Do not disturb is busy. An
+extension without a registered phone is free, so nobody over there learns when a phone is off. No name,
+status, number called or detail of a call is sent. In multi-company mode a bridge without a department
+shares nothing. A bridge that does not take calls shares nothing.
+An extension hidden in the phonebook ([phonebook.md](phonebook.md#hiding-an-extension)) is shared only
+when `exposed` names its number by itself, as in `200-299,250`; a range that holds it is not enough.
+Calls reach it as before.
+
+**How.** The sharing server sends the states as text in SIP MESSAGEs over the bridge's own connection,
+which Asterisk authenticates as it does calls: what changed at once, everything again each minute and
+when the link comes back. The first line is `neopbx-presence 1`, each further line a number and a state,
+`-` for a number that is no longer shared. There is no request: the other side cannot subscribe or ask, so
+nothing it sends makes this server work. It works between two NeoPBX servers only.
+
+**What the other side takes** (`bridges/presence.go`): texts of a bridge that is on, in this form, at
+most 500 numbers a bridge, and at most 50 states a second after a first 1,500. More is dropped before it
+is read, with one line in the log a minute. A state nobody repeats for three minutes goes away, and all
+of a bridge's states go as soon as Asterisk sees its line down.
+
+**On the phones.** The receiving server sets the device state `Stasis:bridge-<trunk>-<number>`, and one
+hint pattern per bridge and length of number (`exten => _95XXX,hint,...`, `astconf.BridgeHint`) follows
+it, in the hint context of the bridge's department, or for every phone when it has none. The patterns take
+digits only: what a phone subscribes to becomes part of the hint. In multi-company mode a bridge without
+a department gets no hint. A key for a number the other side does not share shows as not available, which in the
+dialog events most BLF lamps follow looks the same as free ([presence.md](presence.md)), as for an
+extension here whose phone is off. The
+key's kind is `bridge` with the number as dialled here, such as `95201`; a line key or a softphone that
+subscribes to that number shows the same. Pressing it calls the extension. It cannot pick up a call that
+rings there.
+
 ## Loop protection
 
 Two servers that route to each other could send a call back and forth until both run out of
@@ -205,6 +243,11 @@ makes a new password and deletes.
 - `bridges/bridges_test.go`: the checks, the code round trip, the own code, the number space check.
 - `asterisk/astconf`: the `peer` trunk in the sample configuration, checked against Asterisk 24.
 - `console/bridges_routes_test.go`: permissions, step-up, the audit entries, the answers.
+- `bridges/presence_test.go`: what a bridge shares, what the texts hold, what the other side takes,
+  a line that goes down and a flood that is dropped.
+- `calls/bridge_presence_test.go`: a phone in Berlin subscribes to 9201 and shows Hanna in Hamburg
+  free, ringing and on a call, through two servers, each with its engine, presence service and
+  Asterisk; Berlin's switch on and off; a subscription that is no number is refused.
 - `calls/bridge_test.go`: two sandboxed NeoPBX servers, each with its own Asterisk, paired
   through the API; a phone on each side calls the other across the bridge and both hear the other's
   tone; a number the other side does not expose is refused, and so is a paging group when the
@@ -216,6 +259,3 @@ The seed (`cmd/devseed`, step `bridges`) adds "Hamburg office" (registers here, 
 reaches 200-299, 8 calls at once) and "Munich branch" (by address 198.51.100.40, prefix 76, off,
 Sales only).
 
-## What is not there yet
-
-- BLF and presence across a bridge (#445).

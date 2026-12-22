@@ -13,6 +13,7 @@ export const TARGET_KINDS: readonly KeyKind[] = ['blf', 'intercom'];
 
 /** Kinds that take a value, with the pattern the server checks it against */
 export const VALUE_PATTERNS: Partial<Record<KeyKind, RegExp>> = {
+	bridge: /^[1-9][0-9]{1,23}$/,
 	speed_dial: /^[0-9*#+]{1,32}$/,
 	dtmf: /^[0-9*#A-D]{1,32}$/,
 	park: /^[0-9]{1,8}$/,
@@ -33,6 +34,7 @@ export function needsValue(kind: KeyKind): boolean {
 /** The language key of a kind's name */
 export const KIND_KEY: Record<KeyKind, string> = {
 	blf: 'presence.kind_blf',
+	bridge: 'presence.kind_bridge',
 	speed_dial: 'presence.kind_speed_dial',
 	line: 'presence.kind_line',
 	intercom: 'presence.kind_intercom',
@@ -46,6 +48,7 @@ export const KIND_KEY: Record<KeyKind, string> = {
 
 /** The language key of the hint under a kind's value field */
 export const VALUE_HINT_KEY: Partial<Record<KeyKind, string>> = {
+	bridge: 'presence.value_hint_bridge',
 	speed_dial: 'presence.value_hint_speed_dial',
 	dtmf: 'presence.value_hint_dtmf',
 	park: 'presence.value_hint_park',

@@ -48,7 +48,7 @@ func init() {
 		contract.Case{Name: "status", Path: "/api/bridges/{bridge}/status"},
 		contract.Case{
 			Name: "update", Method: "PATCH", Path: "/api/bridges/{bridge}",
-			Body: map[string]any{"outside_calls": true, "call_limit": 2, "enabled": false, "send_prepend": "0"},
+			Body: map[string]any{"outside_calls": true, "share_presence": true, "call_limit": 2, "enabled": false, "send_prepend": "0"},
 		},
 		contract.Case{
 			Name: "update-srtp-without-tls", Method: "PATCH", Path: "/api/bridges/{bridge}", Roles: contract.Roles("owner"),

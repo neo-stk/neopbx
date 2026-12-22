@@ -132,6 +132,9 @@ test.describe('Bridges', () => {
 		const outside = s.getByRole('checkbox', { name: /^Let the other side call outside numbers/ });
 		await expect(outside).not.toBeChecked();
 		await outside.check();
+		const share = s.getByRole('checkbox', { name: /^Show the other side/ });
+		await expect(share).not.toBeChecked();
+		await share.check();
 		await expectNoAxeViolations(page);
 		await s.locator('summary', { hasText: 'Codecs' }).click();
 		await s.getByRole('checkbox', { name: 'Opus (wideband)' }).uncheck();
@@ -141,6 +144,7 @@ test.describe('Bridges', () => {
 			call_limit: 3,
 			enabled: false,
 			outside_calls: true,
+			share_presence: true,
 			codecs: ['g722', 'alaw', 'ulaw']
 		});
 		await expect(links(page).getByRole('row', { name: /Leipzig office/ })).toContainText('Off');
