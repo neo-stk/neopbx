@@ -201,7 +201,7 @@ type trunkFields struct {
 func (f trunkFields) apply(t *calling.Trunk) {
 	// Only migration 0106 sets the registration user of a saved line. It
 	// stays while the line keeps its variant, and no request sets it.
-	variant, registers := t.Variant, t.Inputs.RegistrationUser
+	variant, registers, block := t.Variant, t.Inputs.RegistrationUser, t.Inputs.BulkRegistration
 	if f.Name != nil {
 		t.Name = *f.Name
 	}
@@ -211,8 +211,17 @@ func (f trunkFields) apply(t *calling.Trunk) {
 	if f.Transport != nil {
 		t.Transport = *f.Transport
 	}
+	// Whether the line signs in for its whole block stays too, unless the
+	// request says it; another variant starts with its own default.
+	if t.Variant != variant {
+		block = nil
+	}
+	t.Inputs.BulkRegistration = block
 	if f.Inputs != nil {
 		t.Inputs = *f.Inputs
+		if t.Inputs.BulkRegistration == nil {
+			t.Inputs.BulkRegistration = block
+		}
 	}
 	if t.Inputs.RegistrationUser = registers; t.Variant != variant {
 		t.Inputs.RegistrationUser = ""

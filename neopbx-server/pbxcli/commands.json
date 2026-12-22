@@ -6507,7 +6507,7 @@
           "name": "inputs",
           "in": "body",
           "type": "json",
-          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy",
+          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy; bulk_registration (true or false) where the variant signs in for all numbers at once",
           "secret": true
         },
         {
@@ -6619,7 +6619,7 @@
           "name": "inputs",
           "in": "body",
           "type": "json",
-          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy",
+          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy; bulk_registration (true or false) where the variant signs in for all numbers at once",
           "secret": true
         },
         {

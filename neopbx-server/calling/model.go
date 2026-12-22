@@ -311,6 +311,12 @@ type TrunkInputs struct {
 	// registration user from the main number registers as (migration 0106,
 	// providers.Inputs). Only the migration sets it; a save keeps it.
 	RegistrationUser string `json:"registration_user,omitempty"`
+	// BulkRegistration says whether a line whose variant signs in for its
+	// whole block of numbers (RFC 6140) does so; nil on every other line.
+	// A new line does. One saved before Asterisk could keeps signing in
+	// for its one number until someone switches it over (#211): the
+	// provider may refuse the other form, and the line would be down.
+	BulkRegistration *bool `json:"bulk_registration,omitempty"`
 }
 
 // GenericSettings describe a trunk made by hand. They are ignored for a

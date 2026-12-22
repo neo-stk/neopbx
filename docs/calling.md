@@ -880,6 +880,9 @@ variant, `bulk_registration` on a generic trunk) sends one REGISTER whose Contac
 the `bnc` parameter. The provider then puts the number called into the Request-URI, which the engine
 reads like any other. It needs NeoPBX's Asterisk from level 2 ([asterisk-build.md](asterisk-build.md));
 on an older one the trunk signs in for its one number, with a warning in the log.
+A trunk of Telekom's variant saved before that keeps signing in for its one number until an admin
+turns on **Register all numbers at once** on its page (`bulk_registration` in its inputs); a new one
+signs in for the block.
 
 ## Tests
 

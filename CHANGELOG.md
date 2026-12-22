@@ -3,7 +3,8 @@
 ### Added
 - A trunk can sign in once for its whole block of numbers (RFC 6140): Telekom DeutschlandLAN's **All
   numbers in one registration**, and **Register all numbers at once** (`bulk_registration`) on a trunk
-  made by hand (#211).
+  made by hand. Telekom trunks from before keep signing in for one number until you turn it on on the
+  trunk's page (#211).
 - **Add provider** takes Plusnet IPfonie Extended block by block, each with its own login, and adds one
   trunk per block (#104).
 - SIP and audio over IPv6 can be switched on in Settings, Network and certificates (`sip_ipv6`,

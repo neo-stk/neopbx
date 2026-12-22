@@ -374,6 +374,10 @@ lines is enough.
 
 A provider that registers every block with one single REGISTER is the other case: see
 `registration.method` `rfc6140` and the generic line's `bulk_registration`.
+A line whose template registers that way has the same switch in its inputs,
+`bulk_registration`: on for a new line, off for one saved before Asterisk could
+send it, until an admin turns on **Register all numbers at once** on the line's
+page.
 
 ## Setting up a provider that has no template
 
@@ -452,14 +456,13 @@ What is left, reported as unsupported:
 
 | Setting | Why |
 |---|---|
-| `/registration/method` rfc6140 | Bulk number registration needs a `bnc` parameter in the Contact URI; Asterisk 24's registration has no option for it. Telekom's DeutschlandLAN `bulk-registration` variant. |
 | `/media/codecs` | AMR, AMR-WB, EVS, clear channel, G.726 AAL2 and G.728 are not in the Asterisk build. |
 | `/transports/<n>/srtp` | SRTP without SDES, or over another transport than TLS. |
 | `/transports/<n>/scheme` | The `sips` URI scheme. |
 | `/keep_alive` stun | STUN keep-alives. |
 
-Every Plusnet and Telekom variant converts with nothing left over, except the
-bulk registration (`TestPlusnetAndTelekomTemplatesHaveNoGaps`).
+Every Plusnet and Telekom variant converts with nothing left over
+(`TestPlusnetAndTelekomTemplatesHaveNoGaps`).
 
 For the corresponding PJSIP options, see Asterisk 24's
 [endpoint and AoR settings](https://docs.asterisk.org/Asterisk_24_Documentation/API_Documentation/Module_Configuration/res_pjsip/)

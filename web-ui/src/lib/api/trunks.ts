@@ -124,7 +124,9 @@ export const TrunkInputs = v.object({
 	host: v.string(),
 	proxy: v.string(),
 	/** What an easybell line saved by 1.0.0 registers as (#105); the server ignores it in a request */
-	registration_user: v.optional(v.string())
+	registration_user: v.optional(v.string()),
+	/** Only on a line whose variant signs in for its whole block of numbers: whether it does (#211) */
+	bulk_registration: v.optional(v.boolean())
 });
 export type TrunkInputs = v.InferOutput<typeof TrunkInputs>;
 

@@ -112,6 +112,7 @@
 		domain: string;
 		host: string;
 		proxy: string;
+		bulk_registration: boolean;
 		g_host: string;
 		g_port: string;
 		g_username: string;
@@ -151,6 +152,7 @@
 			domain: tr.inputs.domain,
 			host: tr.inputs.host,
 			proxy: tr.inputs.proxy,
+			bulk_registration: !!tr.inputs.bulk_registration,
 			g_host: tr.settings.host,
 			g_port: tr.settings.port ? String(tr.settings.port) : '',
 			g_username: tr.settings.username,
@@ -281,6 +283,10 @@
 						inputs[k] = v[k].trim();
 						changed = true;
 					}
+				}
+				if (v.bulk_registration !== before.bulk_registration) {
+					inputs.bulk_registration = v.bulk_registration;
+					changed = true;
 				}
 				if (changed) body.inputs = inputs;
 			}
@@ -817,6 +823,16 @@
 						{@render field('domain')}
 						{@render field('host')}
 						{@render field('proxy')}
+						{#if tr.inputs.bulk_registration !== undefined}
+							<div class="row">
+								<span class="label">{t('trunks.numbers_title')}</span>
+								<Checkbox
+									label={t('trunks.bulk_registration')}
+									disabled={!canEdit}
+									bind:checked={form.values.bulk_registration}
+								/>
+							</div>
+						{/if}
 						{#if transports.length > 1}
 							<div class="row">
 								<label for="pr-transport">{t('trunks.transport')}</label>

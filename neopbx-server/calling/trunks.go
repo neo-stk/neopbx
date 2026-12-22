@@ -58,7 +58,22 @@ func scanTrunk(s interface{ Scan(...any) error }) (Trunk, error) {
 		t.DefaultDestination = &Destination{Kind: kind, ID: dest}
 	}
 	t.Departments = []TrunkDepartment{}
+	if t.Inputs.BulkRegistration == nil && providers.RegistersBlock(t.TemplateID, t.Variant) {
+		t.Inputs.BulkRegistration = new(bool)
+	}
 	return t, nil
+}
+
+// settleBulkRegistration fills in TrunkInputs.BulkRegistration of a line
+// that is saved: a line new to a variant for a whole block of numbers signs
+// in for the block unless it says otherwise, and no other line has it.
+func settleBulkRegistration(t *Trunk) {
+	if !providers.RegistersBlock(t.TemplateID, t.Variant) {
+		t.Inputs.BulkRegistration = nil
+	} else if t.Inputs.BulkRegistration == nil {
+		block := true
+		t.Inputs.BulkRegistration = &block
+	}
 }
 
 func loadTrunkDepartments(ctx context.Context, q store.Querier, trunks []Trunk) error {
@@ -260,6 +275,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 		return astconf.Trunk{}, providers.Profile{}, ErrTrunkInvalid
 	}
 	at.DIDs = dids
+	at.BulkRegistration = at.BulkRegistration && t.Inputs.BulkRegistration != nil && *t.Inputs.BulkRegistration
 	profile, err := tpl.Profile(t.Variant)
 	if err != nil {
 		return astconf.Trunk{}, providers.Profile{}, ErrTrunkInvalid
@@ -387,6 +403,7 @@ func (s *Store) writeTrunk(ctx context.Context, tx *store.Tx, t Trunk, sealed st
 
 // CreateTrunk adds a trunk with its password, sealed.
 func (s *Store) CreateTrunk(ctx context.Context, tx *store.Tx, t Trunk, password string) (int64, error) {
+	settleBulkRegistration(&t)
 	if err := checkTrunk(t, password); err != nil {
 		return 0, err
 	}
@@ -405,6 +422,7 @@ func (s *Store) CreateTrunk(ctx context.Context, tx *store.Tx, t Trunk, password
 
 // UpdateTrunk saves a trunk. A nil password keeps the old one.
 func (s *Store) UpdateTrunk(ctx context.Context, tx *store.Tx, t Trunk, password *string) error {
+	settleBulkRegistration(&t)
 	old, err := GetTrunk(ctx, tx, t.ID)
 	if err != nil {
 		return err
