@@ -351,8 +351,11 @@ func (f *Fake) Application(ctx context.Context) (asterisk.Application, error) {
 			app.Channels = append(app.Channels, id)
 		}
 	}
-	for id := range f.bridges {
-		app.Bridges = append(app.Bridges, id)
+	for id, b := range f.bridges {
+		// As Asterisk does: an empty bridge is not the application's
+		if len(b.Channels) > 0 {
+			app.Bridges = append(app.Bridges, id)
+		}
 	}
 	return app, nil
 }

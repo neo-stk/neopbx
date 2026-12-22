@@ -1164,8 +1164,10 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 // bridge with a leg that answered. That engine stopped the ringing tone
 // before it bridged them, and another stop would end the music a phone's
 // hold plays to the caller since. The call takes that bridge and its legs
-// over, also one that only the answered leg or nobody had entered: Asterisk refuses a
-// second bridge of that id, and the refusal would end the call.
+// over, also one that only the answered leg or nobody had entered: Asterisk
+// refuses a second bridge of that id, and the refusal would end the call.
+// Asterisk does not list a bridge nobody is in as the application's, so it is
+// asked for that one once a leg is up.
 //
 // An emergency call takes its bridge in any case, also one that cannot be
 // read (#2625).
@@ -1174,10 +1176,11 @@ func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 	if c.bridgeAlive {
 		id = c.bridge
 	}
-	if !slices.Contains(app.Bridges, id) {
+	listed := slices.Contains(app.Bridges, id)
+	if !listed && c.answeredLeg(c.legs[1:]) == nil {
 		return false
 	}
-	if c.rec.Emergency {
+	if c.rec.Emergency && listed {
 		c.takeBridge(id)
 		return c.caller.bridge == id && slices.ContainsFunc(c.legs, func(l *Leg) bool { return l != c.caller && l.bridge == id })
 	}
@@ -1185,6 +1188,10 @@ func (e *Engine) connectedAlready(c *Call, app asterisk.Application) bool {
 	br, err := e.port.Bridge(ctx, id)
 	cancel()
 	if err != nil {
+		return false
+	}
+	if c.rec.Emergency {
+		c.takeBridge(id)
 		return false
 	}
 	var in []*Leg
