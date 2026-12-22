@@ -58,6 +58,7 @@
       "outside": false,
       "people": [
        {
+        "blocked": "",
         "extension_id": "{ext201}",
         "holder": "Jonas Weber",
         "name": "Jonas Weber",

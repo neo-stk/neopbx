@@ -144,18 +144,21 @@
         "outside": false,
         "people": [
          {
+          "blocked": "",
           "extension_id": "<id>",
           "holder": "Clara Fernhill",
           "name": "Clara Fernhill",
           "number": "200"
          },
          {
+          "blocked": "",
           "extension_id": "<id>",
           "holder": "Jonas Weber",
           "name": "Jonas Weber",
           "number": "201"
          },
          {
+          "blocked": "",
           "extension_id": "<id>",
           "holder": "Mira Novak",
           "name": "Mira Novak",
