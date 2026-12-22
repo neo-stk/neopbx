@@ -1,6 +1,6 @@
 // Package live is the live state of the phone system: the calls that are
-// up, which devices are registered, whether the trunks are up, and the
-// presence of each extension as far as the engine knows it. The Hub
+// up, which devices are registered and whether the trunks are up. The
+// presence of each extension comes from package presence. The Hub
 // takes the call engine's live events and the link's registration and
 // trunk changes, keeps the current state and publishes every change on
 // the event bus as a Message. The console's push service
@@ -305,8 +305,8 @@ type Call struct {
 	Fax  *CallFax `json:"fax"`
 
 	// onCall and ringsFor are who is on the call now and who it rings for
-	// (engine.CallSnapshot.OnCall and RingsFor): the call's audience and
-	// what the presence counts. They are not sent.
+	// (engine.CallSnapshot.OnCall and RingsFor): the call's audience.
+	// They are not sent.
 	onCall, ringsFor []string
 }
 
@@ -365,12 +365,6 @@ func (c *Call) Extensions() []string {
 	return out
 }
 
-// OnCall reports whether the extension is on the call now.
-func (c *Call) OnCall(ext string) bool { return slices.Contains(c.onCall, ext) }
-
-// RingsFor reports whether the call rings for the extension now.
-func (c *Call) RingsFor(ext string) bool { return slices.Contains(c.ringsFor, ext) }
-
 // Department is the call's department as a number, 0 for none.
 func (c *Call) Department() int64 { return parseID(c.DepartmentID) }
 
@@ -428,17 +422,29 @@ const (
 	PresenceOnHold  = "on_hold"
 )
 
-// Presence is what the engine knows of an extension: offline when none of
-// its devices is registered and it has no call, ringing while a call for
-// it rings, on a call (on hold) while it talks, else idle. Statuses such as
-// "away" come with the statuses part.
+// Presence is what an extension does and the status its person set, as the
+// presence service works them out (presence.Entry.Live), the one reckoning
+// behind the console, the apps, the call control API and the lamps of desk
+// phones. State is offline when none of its devices is registered and it
+// has no call, ringing while a call rings there, on_call while it calls out
+// or talks, on_hold while it holds its only call, else idle.
 type Presence struct {
-	ID                string `json:"id"`
-	Extension         string `json:"extension"`
-	DepartmentID      string `json:"department_id"`
-	State             string `json:"state"`
+	ID           string `json:"id"`
+	Extension    string `json:"extension"`
+	DepartmentID string `json:"department_id"`
+	State        string `json:"state"`
+	// Ringing is set while a call rings there, also during another call.
+	Ringing bool `json:"ringing"`
+	// Status is available, away, dnd or another status the person set.
+	Status            string `json:"status"`
+	StatusMessage     string `json:"status_message"`
 	RegisteredDevices int    `json:"registered_devices"`
 	Calls             int    `json:"calls"`
+}
+
+// PublishPresence puts an extension's presence on the bus.
+func PublishPresence(bus *events.Bus, p Presence, to Audience) {
+	publish(bus, &Message{Type: TypePresence, Extension: &p, Audience: to})
 }
 
 // Move is a move of a live call to another device of the person who

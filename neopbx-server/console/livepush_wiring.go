@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 )
 
 // livePushCheckEvery overrides how often an open socket checks its
@@ -115,7 +116,6 @@ func publishExtensionStatusBatch(parent context.Context, d *kit.Deps, items []ma
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	resolved := make([]pending, 0, len(items))
-	deptSet := map[int64]bool{}
 	for _, data := range items {
 		if len(data) == 0 {
 			continue
@@ -132,61 +132,24 @@ func publishExtensionStatusBatch(parent context.Context, d *kit.Deps, items []ma
 				deptID = x.DepartmentID
 			}
 		}
-		if deptID > 0 {
-			deptSet[deptID] = true
-		}
 		resolved = append(resolved, pending{extID: extID, deptID: deptID, extNum: extNum, data: data})
 	}
 	if len(resolved) == 0 {
 		return
 	}
-	var multi bool
-	var published []int64
-	sharesByDept := map[int64][]int64{}
-	if len(deptSet) > 0 {
-		var err error
-		multi, err = access.MultiCompany(ctx, d.Store)
+	// The reading GET /api/presence answers from
+	var sight *presence.Sight
+	if d.Presence != nil {
+		w, err := d.Presence.World(ctx)
 		if err != nil {
-			logging.Logf("livepush", "WARN: status audience multi-company: %v", err)
+			logging.Logf("livepush", "WARN: status audience: %v", err)
 			return
 		}
-		published, err = access.PublishedDepartments(ctx, d.Store)
-		if err != nil {
-			logging.Logf("livepush", "WARN: status audience published departments: %v", err)
-			return
-		}
-		if !multi {
-			deptArgs := make([]any, 0, len(deptSet))
-			for id := range deptSet {
-				deptArgs = append(deptArgs, id)
-			}
-			ph := strings.TrimSuffix(strings.Repeat("?,", len(deptArgs)), ",")
-			rows, err := d.Store.Query(ctx,
-				`SELECT department_id, viewer_department_id FROM presence_shares WHERE department_id IN (`+ph+`) ORDER BY department_id, viewer_department_id`,
-				deptArgs...)
-			if err != nil {
-				logging.Logf("livepush", "WARN: status audience presence shares: %v", err)
-				return
-			}
-			for rows.Next() {
-				var dept, viewer int64
-				if err := rows.Scan(&dept, &viewer); err != nil {
-					rows.Close()
-					logging.Logf("livepush", "WARN: status audience scan share: %v", err)
-					return
-				}
-				sharesByDept[dept] = append(sharesByDept[dept], viewer)
-			}
-			rows.Close()
-			if err := rows.Err(); err != nil {
-				logging.Logf("livepush", "WARN: status audience shares rows: %v", err)
-				return
-			}
-		}
+		sight = w.Sight()
 	}
 	now := httpx.TimeOf(time.Now())
 	for _, item := range resolved {
-		aud := buildStatusAudience(item.extID, item.deptID, multi, published, sharesByDept[item.deptID])
+		aud := statusAudience(sight, item.extID, item.deptID)
 		var until *httpx.Time
 		if raw := item.data["until"]; raw != "" {
 			if t, err := time.Parse(time.RFC3339Nano, raw); err == nil {
@@ -214,53 +177,16 @@ func publishExtensionStatusBatch(parent context.Context, d *kit.Deps, items []ma
 	}
 }
 
-// statusAudience returns the exact set of accounts that may read the
-// extension's status over HTTP (GET /api/me/status, GET /api/presence,
-// GET /api/extensions/{id}/status).
-func statusAudience(ctx context.Context, db *store.DB, extID, deptID int64) (live.Audience, error) {
-	if deptID <= 0 {
-		return buildStatusAudience(extID, deptID, false, nil, nil), nil
+// statusAudience is who may read the extension's status over HTTP: whoever
+// sees its presence (GET /api/presence), its own person, and the readers of
+// GET /api/extensions/{id}/status by a permission in its department.
+func statusAudience(sight *presence.Sight, extID, deptID int64) live.Audience {
+	aud := live.Audience{Extensions: []string{strconv.FormatInt(extID, 10)}}
+	if sight != nil {
+		aud = sight.Audience(extID, deptID)
 	}
-	multi, err := access.MultiCompany(ctx, db)
-	if err != nil {
-		return live.Audience{}, err
-	}
-	published, err := access.PublishedDepartments(ctx, db)
-	if err != nil {
-		return live.Audience{}, err
-	}
-	var shares []int64
-	if !multi {
-		shares, err = queryInt64s(ctx, db, `SELECT viewer_department_id FROM presence_shares WHERE department_id = ? ORDER BY viewer_department_id`, deptID)
-		if err != nil {
-			return live.Audience{}, err
-		}
-	}
-	return buildStatusAudience(extID, deptID, multi, published, shares), nil
-}
-
-func buildStatusAudience(extID, deptID int64, multi bool, published, shares []int64) live.Audience {
-	aud := live.Audience{
-		Permission:  "presence.view",
-		Permissions: []string{"extension.view", "status.edit", "extension.edit"},
-		Department:  deptID,
-		Extensions:  []string{strconv.FormatInt(extID, 10)},
-	}
-	if deptID <= 0 {
-		return aud
-	}
-	members := []int64{deptID}
-	if !multi {
-		if slices.Contains(published, deptID) {
-			aud.PublishedDepartment = true
-		}
-		for _, v := range shares {
-			if !slices.Contains(members, v) {
-				members = append(members, v)
-			}
-		}
-	}
-	aud.MemberDepartments = members
+	aud.Permissions = []string{"extension.view", "status.edit", "extension.edit"}
+	aud.Department = deptID
 	return aud
 }
 

@@ -79,7 +79,7 @@ func SeenBy(ctx context.Context, q store.Querier, p *presence.Service, g *access
 		if err != nil {
 			return s, err
 		}
-		dirs := w.SeenBy(g)
+		dirs := w.DirectoryOf(g)
 		for _, x := range w.Extensions {
 			if x.AccountID != nil && dirs.Contains(x.DepartmentID) {
 				s.Accounts[*x.AccountID] = true

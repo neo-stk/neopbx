@@ -9,9 +9,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
 )
 
 // Ext is an extension as presence needs it.
@@ -201,8 +203,63 @@ func (w *World) seen(g *access.Grants, extra ...int64) Seen {
 }
 
 // SeenBy is what an account with these grants sees in the console and the
-// API.
-func (w *World) SeenBy(g *access.Grants) Seen { return w.seen(g) }
+// API, and what its open sockets hear of (Sight). A scoped token without
+// presence.view, a session that must enrol a second factor first and
+// nobody see nothing.
+func (w *World) SeenBy(g *access.Grants) Seen {
+	if !g.SeesPresence() {
+		return Seen{}
+	}
+	return w.DirectoryOf(g)
+}
+
+// DirectoryOf is the departments whose extensions an account with these
+// grants knows by number and name: as the targets of phone keys and next
+// to a person's picture. It says nothing of what they do, which takes
+// SeenBy. For a person the two are the same; a scoped token that manages
+// phones without presence.view has only this one.
+func (w *World) DirectoryOf(g *access.Grants) Seen {
+	if g == nil || g.Restricted {
+		return Seen{}
+	}
+	return w.seen(g)
+}
+
+// Sight makes the audiences of live messages about extensions from one
+// world: the receivers are those who see the extension in the API
+// (SeenBy), asked for each socket with the grants it holds now. It keeps
+// each answer, because a change of many extensions asks the same of every
+// open socket.
+type Sight struct {
+	w    *World
+	mu   sync.Mutex
+	seen map[*access.Grants]Seen
+}
+
+// Sight returns the audiences of this world.
+func (w *World) Sight() *Sight { return &Sight{w: w, seen: map[*access.Grants]Seen{}} }
+
+// Sees reports whether an account with these grants sees the presence of
+// the department.
+func (s *Sight) Sees(g *access.Grants, department int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	seen, ok := s.seen[g]
+	if !ok {
+		seen = s.w.SeenBy(g)
+		s.seen[g] = seen
+	}
+	return seen.Contains(department)
+}
+
+// Audience is who may learn what an extension of the department does:
+// whoever sees it in the presence list, and the extension's own person.
+func (s *Sight) Audience(extension, department int64) live.Audience {
+	return live.Audience{Extensions: []string{strconv.FormatInt(extension, 10)}, Reach: func(v live.Granter) bool {
+		g, ok := v.(*access.Grants)
+		return ok && s.Sees(g, department)
+	}}
+}
 
 // SeenFrom is what the person of an extension sees: their account's view
 // plus the extension's own department. An extension without an account

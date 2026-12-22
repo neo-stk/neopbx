@@ -26,7 +26,9 @@ cases in order, and a case can capture values for the cases after it.
 
 **The console's websocket** (`TestSockets`). `/ws/console-events` is no route of openapi.json. Every
 role opens it after the cases, on their server: signed out is 401, a page of another origin 403, and
-a change of the person's own status arrives as `extension.status` ([live-events.md](live-events.md)).
+a change of the person's own status arrives as `extension.status`, and of an extension of each
+department exactly those arrive as `extension.presence` that `GET /api/presence` shows the role
+([live-events.md](live-events.md)).
 
 **The rate limits** (`TestLimits`). The test stack raises the limits, so this layer has a server with
 low ones: the 429 of a person and of an address, held against openapi.json, with `Retry-After`.

@@ -196,10 +196,11 @@ describe('console events', () => {
 describe('the state at the end of a row', () => {
 	test('a call wins, then a status other than available, then the reach', () => {
 		const reachable = withStates('online');
-		expect(
-			personState({ ...reachable, presence: { status: 'available', status_message: '', line: 'on_call' } })
-				.key
-		).toBe('people.state_on_call');
+		// The API's words and the event's
+		for (const line of ['in_call', 'calling', 'on_hold', 'on_call'])
+			expect(
+				personState({ ...reachable, presence: { status: 'available', status_message: '', line } }).key
+			).toBe('people.state_on_call');
 		expect(
 			personState({ ...reachable, presence: { status: 'away', status_message: '', line: 'idle' } }).key
 		).toBe('forwarding.status_away');

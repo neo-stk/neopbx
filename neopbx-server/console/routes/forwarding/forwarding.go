@@ -7,8 +7,9 @@
 // A person reads and changes the status and forwarding of their own
 // extension without a permission. Another extension's status needs
 // to be in the account's directory (its own departments, those
-// presence.view reaches, the published ones) to read, and status.edit (or
-// extension.edit) in its department to change; its forwarding needs
+// presence.view reaches, the published and shared ones) to read, and
+// status.edit (or extension.edit) in its department to change; its
+// forwarding needs
 // status.edit or extension.view to read. An extension the permission does
 // not reach answers 404.
 package forwarding
@@ -142,19 +143,19 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 	return x, false
 }
 
-// directory is the departments whose statuses the account sees, as in
-// every directory: its own, those presence.view reaches, and in
-// single-company mode the published ones.
+// directory is the departments whose statuses the account sees: those of the
+// presence list (presence.World.SeenBy), published and shared ones included.
+// A scoped token without presence.view sees none.
 func (h *handlers) directory(r *http.Request) (access.Scope, error) {
-	published, err := access.PublishedDepartments(r.Context(), h.d.Store)
+	if h.d.Presence == nil {
+		return access.Scope{}, nil
+	}
+	w, err := h.d.Presence.World(r.Context())
 	if err != nil {
 		return access.Scope{}, err
 	}
-	multi, err := access.MultiCompany(r.Context(), h.d.Store)
-	if err != nil {
-		return access.Scope{}, err
-	}
-	return authn.Grants(r).Directory(published, multi), nil
+	seen := w.SeenBy(authn.Grants(r))
+	return access.Scope{All: seen.All, IDs: seen.IDs}, nil
 }
 
 // onCall returns the extensions that are on a call now.

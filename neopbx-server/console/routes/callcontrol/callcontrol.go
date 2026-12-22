@@ -523,10 +523,11 @@ func (h *handlers) state(w http.ResponseWriter, r *http.Request) {
 			out.Devices = append(out.Devices, d)
 		}
 	}
-	for _, p := range snap.Presence {
-		dept, _ := strconv.ParseInt(p.DepartmentID, 10, 64)
-		if livepush.Sees(live.Audience{Permission: "presence.view", Department: dept, Extensions: []string{p.ID}}, g, ext) {
-			out.Extensions = append(out.Extensions, p)
+	if h.d.Presence != nil {
+		var err error
+		if out.Extensions, err = h.d.Presence.LiveSeenBy(r.Context(), g, ext); err != nil {
+			routeutil.Internal(w, r, "presence", err)
+			return
 		}
 	}
 	kit.OK(w, r, out)

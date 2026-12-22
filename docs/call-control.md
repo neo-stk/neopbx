@@ -29,7 +29,8 @@ tokens only read ([accounts.md](accounts.md)). The rules are those of every call
 |---|---|---|
 | See a call, live or in the journal | the calls of one's own extension | `call.view` in the call's department |
 | Act on a call (end, hold, transfer, DTMF) | for one's own extension | `call.control` in the extension's department, `extension_id` in the body |
-| See devices and presence in the state and the socket | one's own extension's | `device.view`, `presence.view` in their department |
+| See devices in the state and the socket | one's own extension's | `device.view` in their department |
+| See presence in the state and the socket | one's own extension's | whoever the presence list shows ([presence.md](presence.md#who-may-see-whom)); a scoped token needs `presence.view` |
 | See and manage route points | none | `route.view`, `route.edit` in their department |
 | See the calls that wait at a route point | none | `call.view` in its department |
 | Route or reject a waiting call | none | `call.control` in the route point's department |

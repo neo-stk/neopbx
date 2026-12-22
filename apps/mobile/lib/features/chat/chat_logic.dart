@@ -453,7 +453,7 @@ ChatPeerInfo? peerInfoFor(
 /// Maps a server [PresenceEntry] to a Quiet [PresenceKind].
 PresenceKind presenceKindFromEntry(PresenceEntry entry) {
   switch (entry.line) {
-    case 'on_call' || 'ringing' || 'calling' || 'on_hold':
+    case 'on_call' || 'in_call' || 'ringing' || 'calling' || 'on_hold':
       return PresenceKind.onCall;
     case 'offline':
       if (entry.devicesOnline == 0) return PresenceKind.offline;

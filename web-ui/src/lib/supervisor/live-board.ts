@@ -498,9 +498,14 @@ export function longestWaitSeconds(
 	return longest;
 }
 
+/** Whether a person is on a call or one rings there: a line of the API (in_call, calling) or of an event (on_call) */
+export function lineInUse(p: SupervisorLivePerson): boolean {
+	return p.calls.length > 0 || ['on_call', 'in_call', 'calling', 'on_hold', 'ringing'].includes(p.line);
+}
+
 /** Presence dot kind of anyone on the board, from their line and status */
 export function personPresenceKind(p: SupervisorLivePerson): AgentPresenceKind {
-	if (p.calls.length > 0 || p.line === 'on_call' || p.line === 'on_hold' || p.line === 'ringing') {
+	if (lineInUse(p)) {
 		return 'on-call';
 	}
 	if (p.line === 'offline') return 'offline';

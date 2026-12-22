@@ -11,7 +11,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 )
 
@@ -20,7 +19,7 @@ import (
 // prompts from the sound packs, HTTP requests through the SSRF guard and
 // the company phonebook as the first lookup provider. The mail queue is
 // set once the console's mail service exists (SetMailer).
-func newFlowRuntime(db *store.DB, secret string, voice *prompts.Library, hub *live.Hub) (*callflows.Runtime, *callflows.Store, error) {
+func newFlowRuntime(db *store.DB, secret string, voice *prompts.Library, extensionState func(id string) string) (*callflows.Runtime, *callflows.Store, error) {
 	flows, err := callflows.New(db, secret)
 	if err != nil {
 		return nil, nil, err
@@ -30,15 +29,8 @@ func newFlowRuntime(db *store.DB, secret string, voice *prompts.Library, hub *li
 		Requests: callflows.HTTPRequester{Settings: func(ctx context.Context) (callflows.Settings, error) {
 			return callflows.LoadSettings(ctx, db)
 		}},
-		Lookups: map[string]callflows.LookupProvider{"phonebook": callflows.PhonebookLookup{DB: db}},
-		ExtensionState: func(id string) string {
-			for _, p := range hub.Snapshot().Presence {
-				if p.ID == id {
-					return string(p.State)
-				}
-			}
-			return "offline"
-		},
+		Lookups:        map[string]callflows.LookupProvider{"phonebook": callflows.PhonebookLookup{DB: db}},
+		ExtensionState: extensionState,
 	}
 	// The variables of calls in flows, for a restart (#2016)
 	if rt.Vars, err = callflows.NewDBVars(db, secret); err != nil {

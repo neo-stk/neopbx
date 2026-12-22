@@ -1178,6 +1178,33 @@ func ListFeatureCodes(ctx context.Context, q store.Querier) ([]FeatureCodeRow, e
 	return out, nil
 }
 
+// StatusCodes are the dial codes that set each status, by the status. The
+// one of do not disturb switches it off again when it is on already
+// (FeatureDNDToggle), unless that code is off. A code that is off, or that
+// an emergency number takes, is left out.
+func StatusCodes(ctx context.Context, q store.Querier) (map[string]string, error) {
+	rows, err := ListFeatureCodes(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	codes := map[string]string{}
+	for _, c := range rows {
+		if c.Enabled && !c.EmergencyClash {
+			codes[c.Feature] = c.Code
+		}
+	}
+	out := map[string]string{}
+	for feature, st := range featureStatus {
+		if code := codes[feature]; code != "" {
+			out[string(st)] = code
+		}
+	}
+	if code := codes[FeatureDNDToggle]; code != "" {
+		out[string(DND)] = code
+	}
+	return out, nil
+}
+
 // GetFeatureCode reads one row.
 func GetFeatureCode(ctx context.Context, q store.Querier, id int64) (FeatureCodeRow, error) {
 	all, err := ListFeatureCodes(ctx, q)

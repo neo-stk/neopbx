@@ -508,6 +508,7 @@ func TestExtensionStatusAndChatOnlineLiveEventsAndPeerExtension(t *testing.T) {
 		if err := db.SetConfig(context.Background(), access.MultiCompanyKey, "1"); err != nil {
 			t.Fatal(err)
 		}
+		ls.refreshPresenceWorld(t) // the setting's route does it (AccessChanged)
 		alice.do("PUT", "/api/extensions/"+aliceExt+"/status", map[string]any{"status": "available"}).want(t, 200, "alice available")
 		waitEvent(carolSock, isStatus(aliceExt, "available"), "carol gets alice extension.status=available in multi-company")
 		expectNoEvent(bobSock, isStatus(aliceExt, "available"), "bob gets alice extension.status across companies")

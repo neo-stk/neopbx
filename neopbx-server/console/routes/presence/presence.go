@@ -350,7 +350,7 @@ func (h *handlers) keyReach(r *http.Request, world *presence.World, dev calling.
 	if h.owns(r, dev) {
 		return person.Contains
 	}
-	asker := world.SeenBy(authn.Grants(r))
+	asker := world.DirectoryOf(authn.Grants(r))
 	return func(department int64) bool { return person.Contains(department) && asker.Contains(department) }
 }
 

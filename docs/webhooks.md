@@ -976,6 +976,9 @@ An extension's presence changed.
   "extension": "301",
   "department_id": "2",
   "state": "on_call",
+  "ringing": false,
+  "status": "available",
+  "status_message": "",
   "registered_devices": 1,
   "calls": 1
 }

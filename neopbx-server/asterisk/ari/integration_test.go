@@ -24,6 +24,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -338,7 +339,19 @@ func TestRealDeviceStates(t *testing.T) {
 	if err := c.SetDeviceState(ctx, name, asterisk.DeviceInUse); err != nil {
 		t.Fatal(err)
 	}
+	if err := c.SetPresence(ctx, name, asterisk.Presence{State: asterisk.PresenceDND}); err != nil {
+		t.Fatal(err)
+	}
+	if names, err := c.DeviceStates(ctx); err != nil || !slices.Contains(names, name) {
+		t.Fatalf("the device states are %v, %v", names, err)
+	}
+	if err := c.DeletePresence(ctx, name); err != nil {
+		t.Fatal(err)
+	}
 	if err := c.DeleteDeviceState(ctx, name); err != nil {
 		t.Fatal(err)
+	}
+	if names, err := c.DeviceStates(ctx); err != nil || slices.Contains(names, name) {
+		t.Errorf("after the delete the device states are %v, %v", names, err)
 	}
 }

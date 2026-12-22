@@ -89,8 +89,6 @@ type Service struct {
 	o       Options
 	mu      sync.Mutex
 	clients map[*client]struct{}
-	// recheck asks every socket's watch to check now.
-	recheck chan struct{}
 }
 
 // New makes the service. Register adds the socket, Run reads the bus.
@@ -101,14 +99,16 @@ func New(o Options) *Service {
 	if o.Extension == nil {
 		o.Extension = func(context.Context, int64) (string, error) { return "", nil }
 	}
-	return &Service{o: o, clients: map[*client]struct{}{}, recheck: make(chan struct{})}
+	return &Service{o: o, clients: map[*client]struct{}{}}
 }
 
 type client struct {
 	out chan []byte
-	mu  sync.Mutex
-	g   *access.Grants
-	ext string
+	// recheck asks this socket's watch to check now (recheckAll).
+	recheck chan struct{}
+	mu      sync.Mutex
+	g       *access.Grants
+	ext     string
 	// lost is set when an event did not fit; the client gets resync.
 	lost bool
 }
@@ -181,7 +181,7 @@ func (s *Service) serve(u *ws.Upgrade) {
 		return
 	}
 	defer conn.Wait()
-	c := &client{out: make(chan []byte, QueueSize), g: g, ext: ext}
+	c := &client{out: make(chan []byte, QueueSize), recheck: make(chan struct{}, 1), g: g, ext: ext}
 	s.mu.Lock()
 	s.clients[c] = struct{}{}
 	s.mu.Unlock()
@@ -214,19 +214,15 @@ func (s *Service) write(conn *ws.Conn, c *client) {
 	}
 }
 
-// recheckAll wakes every socket's watch, without waiting for one that is
-// busy checking.
-func (s *Service) recheckAll(ctx context.Context) {
+// recheckAll asks every socket's watch to check its holder now. A watch
+// that is busy checking checks once more after it.
+func (s *Service) recheckAll() {
 	s.mu.Lock()
-	n := len(s.clients)
-	s.mu.Unlock()
-	for range n {
+	defer s.mu.Unlock()
+	for c := range s.clients {
 		select {
-		case s.recheck <- struct{}{}:
-		case <-ctx.Done():
-			return
-		case <-time.After(100 * time.Millisecond):
-			return
+		case c.recheck <- struct{}{}:
+		default: // it is asked already
 		}
 	}
 }
@@ -241,7 +237,7 @@ func (s *Service) watch(conn *ws.Conn, c *client, ts authn.TokenSocket) {
 		case <-conn.Context().Done():
 			return
 		case <-tick.C:
-		case <-s.recheck:
+		case <-c.recheck:
 		}
 		ctx, cancel := context.WithTimeout(conn.Context(), 5*time.Second)
 		now, reason, ok := s.o.Auth.CheckTokenSocket(ctx, ts)
@@ -295,9 +291,9 @@ func (s *Service) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-moved.Ch:
-			s.recheckAll(ctx)
+			s.recheckAll()
 		case <-settings.Ch:
-			s.recheckAll(ctx)
+			s.recheckAll()
 		case ev, ok := <-liveSub.Ch:
 			if !ok {
 				return

@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
@@ -611,6 +612,12 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	if err != nil {
 		return prov.Device{}, err
 	}
+	var statusCodes map[string]string
+	if slices.ContainsFunc(keys, func(k presence.Key) bool { return k.Kind == presence.KeyStatus }) {
+		if statusCodes, err = forwarding.StatusCodes(ctx, s.db); err != nil {
+			return prov.Device{}, fmt.Errorf("device %d: status codes: %w", n, err)
+		}
+	}
 	var country string
 	// The tones of the device's site, or at no site of its department's
 	// sites (P156a)
@@ -625,7 +632,7 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	}
 	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
 		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind,
-		Transport: ep.Transport, SRTP: ep.SRTP, Codecs: codecsOf(ep.Codecs), Keys: keysOf(keys, number)}, nil
+		Transport: ep.Transport, SRTP: ep.SRTP, Codecs: codecsOf(ep.Codecs), Keys: keysOf(keys, number, statusCodes)}, nil
 }
 
 // codecsOf writes Asterisk's codec names as provisioning's generic ones.
@@ -667,19 +674,20 @@ func (s *Store) OtherCompany(ctx context.Context, department int64, numbers []st
 
 // keyKinds maps the presence part's key kinds to the profile's. A queue
 // login key is a BLF key on the toggle code with the extension's number,
-// whose hint shows the login (#308). Status keys need a feature code per
-// vendor and are left out until the vendors' templates have them.
+// whose hint shows the login (#308). A status key dials the code of its
+// status (forwarding.StatusCodes, #294), which every model's speed dial key
+// can.
 var keyKinds = map[presence.KeyKind]prov.KeyKind{
-	presence.KeyQueueLogin: prov.KeyBLF,
-	presence.KeyLine:       prov.KeyLine, presence.KeyBLF: prov.KeyBLF, presence.KeySpeedDial: prov.KeySpeedDial,
+	presence.KeyQueueLogin: prov.KeyBLF, presence.KeyStatus: prov.KeySpeedDial,
+	presence.KeyLine: prov.KeyLine, presence.KeyBLF: prov.KeyBLF, presence.KeySpeedDial: prov.KeySpeedDial,
 	presence.KeyIntercom: prov.KeyIntercom, presence.KeyPark: prov.KeyPark, presence.KeyVoicemail: prov.KeyVoicemail,
 	presence.KeyDTMF: prov.KeyDTMF, presence.KeyNone: prov.KeyNone,
 }
 
 // keysOf turns a device's keys into the profile's. A blf or intercom key
 // whose extension is gone becomes an empty key, so the phone shows no
-// stale target.
-func keysOf(keys []presence.Key, number string) []prov.Key {
+// stale target, and so does a status key without a dial code.
+func keysOf(keys []presence.Key, number string, statusCodes map[string]string) []prov.Key {
 	out := make([]prov.Key, 0, len(keys))
 	for _, k := range keys {
 		kind, ok := keyKinds[k.Kind]
@@ -702,6 +710,11 @@ func keysOf(keys []presence.Key, number string) []prov.Key {
 			}
 		case prov.KeySpeedDial, prov.KeyDTMF, prov.KeyPark:
 			pk.Value = k.Value
+			if k.Kind == presence.KeyStatus {
+				if pk.Value = statusCodes[k.Value]; pk.Value == "" {
+					pk = prov.Key{Index: k.Position, Kind: prov.KeyNone}
+				}
+			}
 		case prov.KeyLine:
 			pk.Line = k.Line
 		case prov.KeyNone:
