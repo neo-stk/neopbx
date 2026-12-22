@@ -42,7 +42,6 @@ export const PhoneSettings = v.object({
 	language: v.string(),
 	time_zone: v.string(),
 	country: v.string(),
-	codecs: v.array(v.picklist(CODECS)),
 	ntp_servers: v.array(v.string()),
 	phonebook: v.nullable(
 		v.object({ name: v.optional(v.string()), url: v.string(), refresh_seconds: v.optional(v.number()) })
@@ -229,7 +228,6 @@ export const ProvisioningSettings = v.object({
 	tls_min_version: v.picklist(['1.2', '1.3']),
 	register_seconds: v.number(),
 	country: v.string(),
-	codecs: v.array(v.picklist(CODECS)),
 	first_contact: v.picklist(['window', 'open']),
 	window_seconds: v.number(),
 	client_certificates: v.picklist(['verify', 'require']),

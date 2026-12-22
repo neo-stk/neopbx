@@ -16970,7 +16970,7 @@
         "operationId": "getProvisioningSettings",
         "tags": ["phones"],
         "summary": "The provisioning settings",
-        "description": "The server's address for phones, transport, SRTP, TLS, codecs, the first-contact rules, the device certificate rule, the resync interval and the Yealink RPS account (without its secret).",
+        "description": "The server's address for phones, transport, TLS, the first-contact rules, the device certificate rule, the resync interval and the Yealink RPS account (without its secret).",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -17031,12 +17031,6 @@
                   "tls_min_version": { "enum": ["1.2", "1.3"] },
                   "register_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
                   "country": { "type": "string" },
-                  "codecs": {
-                    "type": "array",
-                    "items": {
-                      "enum": ["opus", "g722", "pcma", "pcmu", "g729"]
-                    }
-                  },
                   "first_contact": {
                     "enum": ["window", "open"],
                     "description": "window: a phone's files go out while its window is open, then only to the addresses it used; open: to whoever has the URL."
@@ -71943,13 +71937,6 @@
             "type": "string",
             "description": "ISO 3166 code for the call progress tones; empty takes the provisioning settings'."
           },
-          "codecs": {
-            "type": "array",
-            "items": {
-              "enum": ["opus", "g722", "pcma", "pcmu", "g729"]
-            },
-            "description": "In order of preference; empty takes the provisioning settings'."
-          },
           "ntp_servers": {
             "type": "array",
             "items": { "type": "string" }
@@ -72184,7 +72171,6 @@
               "language",
               "time_zone",
               "country",
-              "codecs",
               "ntp_servers",
               "phonebook",
               "firmware",
@@ -72207,13 +72193,6 @@
               "country": {
                 "type": "string",
                 "description": "ISO 3166 code for the call progress tones; empty takes the provisioning settings'."
-              },
-              "codecs": {
-                "type": "array",
-                "items": {
-                  "enum": ["opus", "g722", "pcma", "pcmu", "g729"]
-                },
-                "description": "In order of preference; empty takes the provisioning settings'."
               },
               "ntp_servers": {
                 "type": "array",
@@ -72576,7 +72555,6 @@
           "tls_min_version",
           "register_seconds",
           "country",
-          "codecs",
           "first_contact",
           "window_seconds",
           "client_certificates",
@@ -72605,12 +72583,6 @@
           "tls_min_version": { "enum": ["1.2", "1.3"] },
           "register_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
           "country": { "type": "string" },
-          "codecs": {
-            "type": "array",
-            "items": {
-              "enum": ["opus", "g722", "pcma", "pcmu", "g729"]
-            }
-          },
           "first_contact": {
             "enum": ["window", "open"],
             "description": "window: a phone's files go out while its window is open, then only to the addresses it used; open: to whoever has the URL."
@@ -74227,7 +74199,12 @@
           "auth_login": { "type": "string" },
           "domain": { "type": "string" },
           "host": { "type": "string" },
-          "proxy": { "type": "string" }
+          "proxy": { "type": "string" },
+          "registration_user": {
+            "type": "string",
+            "readOnly": true,
+            "description": "Only on an easybell SIP-Trunk line with a separate sign-in name saved by 1.0.0: the user it registers as. The line keeps it until its variant changes; a request does not set it."
+          }
         },
         "description": "The values an admin types for a template's fields, without the password. An account without trunk.edit from a system role gets them empty: the provider login is half of the credentials."
       },

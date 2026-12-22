@@ -509,7 +509,7 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 
 // OldFiles names the phones whose last fetched file was written for
 // other endpoints than their devices have under the offer: the devices'
-// transport or SRTP moved without the phone being told, at an update
+// transport, SRTP or codecs moved without the phone being told, at an update
 // (migration 0102) or while SIP over TLS came on or went off (#2573). A
 // phone that has not fetched a file yet is not one. A phone that has
 // fetched, but before the server noted what for, is one.
@@ -625,7 +625,22 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	}
 	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
 		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind,
-		Transport: ep.Transport, SRTP: ep.SRTP, Keys: keysOf(keys, number)}, nil
+		Transport: ep.Transport, SRTP: ep.SRTP, Codecs: codecsOf(ep.Codecs), Keys: keysOf(keys, number)}, nil
+}
+
+// codecsOf writes Asterisk's codec names as provisioning's generic ones.
+func codecsOf(names []string) []string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		switch n {
+		case "alaw":
+			n = prov.CodecPCMA
+		case "ulaw":
+			n = prov.CodecPCMU
+		}
+		out[i] = n
+	}
+	return out
 }
 
 // OtherCompany implements provisioning.Companies: the numbers of

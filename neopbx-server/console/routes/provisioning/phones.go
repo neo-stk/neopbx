@@ -135,9 +135,6 @@ func (h *handlers) viewOf(r *http.Request, ph prov.Phone) phoneView {
 		v.Keys = []prov.Key{}
 	}
 	s := &v.Settings
-	if s.Codecs == nil {
-		s.Codecs = []string{}
-	}
 	if s.NTPServers == nil {
 		s.NTPServers = []string{}
 	}

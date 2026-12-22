@@ -128,6 +128,9 @@ func (v Variant) profile() Profile {
 		if p.InboundFormat == "" {
 			p.InboundSource = ""
 		}
+	} else if a := v.Auth; a != nil && a.ContactUser != nil && a.ContactUser.Format == "e164_no_plus" {
+		// A call to the registered contact names it as it was registered
+		p.InboundFormat = numbering.FormatE164NoPlus
 	}
 	if c := v.CLIR; c != nil {
 		p.PrivacyID = c.Privacy == "id"

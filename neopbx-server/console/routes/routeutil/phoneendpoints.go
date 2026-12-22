@@ -11,7 +11,7 @@ import (
 )
 
 // PhoneEndpoints finds the provisioned phones whose files a change of the
-// media settings or of a device changes (their transport or SRTP), and
+// media settings or of a device changes (their transport, SRTP or codecs), and
 // tells them to fetch their files again, so a phone does what its
 // endpoint in Asterisk does (#436). Take Before and After in the change's
 // transaction and Resync after it.

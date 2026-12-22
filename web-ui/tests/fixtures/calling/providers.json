@@ -101,12 +101,6 @@
 								"per_number": false
 							},
 							{
-								"id": "auth_login",
-								"label_key": "providers.fields.separate_sip_auth_user",
-								"required": true,
-								"per_number": false
-							},
-							{
 								"id": "password",
 								"label_key": "providers.fields.sip_password",
 								"required": true,

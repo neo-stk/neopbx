@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -236,7 +237,9 @@ func expansionModules(m *Model) int {
 }
 
 // codecsFor keeps the profile's codecs the model has, in order, and warns
-// about the others.
+// about the others. A model that has none of them gets its own codecs, so
+// the phone still has a file and registers, and a warning says that its
+// calls find no codec.
 func codecsFor(p *Profile, m *Model, warn func(string, ...any)) []string {
 	var out []string
 	for _, c := range p.Codecs {
@@ -245,6 +248,10 @@ func codecsFor(p *Profile, m *Model, warn func(string, ...any)) []string {
 		} else {
 			warn("the %s has no codec %s", m.Name, c)
 		}
+	}
+	if len(out) == 0 {
+		warn("the %s has none of the codecs its device takes, so its calls fail; give the device one of %s in the media settings", m.Name, strings.Join(m.Codecs, ", "))
+		return slices.Clone(m.Codecs)
 	}
 	return out
 }

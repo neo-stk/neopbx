@@ -641,6 +641,9 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 		_ = writeFileAtomic(filepath.Join(restoreDir(cfg.DataDir), lastFile+".pending"), raw)
 	}
 	cleanup(cfg.DataDir, p)
+	if p.Postgres != nil {
+		DropOldSchemas(ctx, cfg)
+	}
 	return res, nil
 }
 

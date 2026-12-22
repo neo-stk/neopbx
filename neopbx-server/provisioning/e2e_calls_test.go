@@ -78,9 +78,11 @@ func startE2E(t *testing.T) *e2e {
 	ca := newTestCA(t, "Vendor stand-in CA")
 	env.svc.Catalog.Vendor("snom").pool = ca.pool
 	env.store.AddDevice(Device{ID: "a1", DepartmentID: 1, Username: "dev-a1", Password: pbx.DevicePassword("a1"),
-		Name: "Alice Example", Extension: "201", Enabled: true})
+		Name: "Alice Example", Extension: "201", Enabled: true,
+		Codecs: []string{CodecPCMU, CodecPCMA}})
 	env.store.AddDevice(Device{ID: "c1", DepartmentID: 1, Username: "dev-c1", Password: pbx.DevicePassword("c1"),
-		Name: "Carol Example", Extension: "203", Enabled: true})
+		Name: "Carol Example", Extension: "203", Enabled: true,
+		Codecs: []string{CodecPCMU, CodecPCMA}})
 
 	mux := http.NewServeMux()
 	serve := func(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +105,6 @@ func startE2E(t *testing.T) *e2e {
 	env.set.BaseURL = srv.URL
 	env.set.SIPHost = pbx.Asterisk.IP
 	env.set.Transport = TransportUDP
-	env.set.Codecs = []string{CodecPCMU, CodecPCMA}
 	return &e2e{t: t, pbx: pbx, env: env, srv: srv, ca: ca, roots: roots}
 }
 

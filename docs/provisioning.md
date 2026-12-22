@@ -42,7 +42,9 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    settings: the phone's own settings first, then the user's language, then the server's. The
    transport and SRTP are the device's: the transport its endpoint in Asterisk uses, and SRTP as
    the media settings make the endpoint ([media.md](media.md), `mediaconf.DeviceEndpoint`), so the
-   phone and its endpoint never disagree (#436). A device the media settings hold to emergency
+   phone and its endpoint never disagree (#436). The codecs are the endpoint's too, in its order
+   (#2572): a codec the model lacks is left out with a warning, and a model that has none of them
+   keeps its own codecs and warns that its calls fail. A device the media settings hold to emergency
    calls does not encrypt, and its phone gets SRTP off. A device set to TLS while the server does
    not offer SIP over TLS runs on UDP, and so does its phone's file (#2573, [media.md](media.md)).
    The provisioning setting **Transport** is only the transport of the device made for a new phone
@@ -1083,7 +1085,7 @@ hand. No new permission names were needed.
 |---|---|
 | `GET /provisioning/{id}/{token}/{file}`, `GET /provisioning/mac/{file}` | What phones fetch; no sign-in |
 | `GET /api/provisioning/vendors`, `/models`, `/models/{id}` | The catalog with capabilities |
-| `GET`, `PATCH /api/provisioning/settings` | Base URL, SIP host, the transport of new phones, TLS, codecs, first contact, window, certificates, resync, PnP, the Yealink RPS account |
+| `GET`, `PATCH /api/provisioning/settings` | Base URL, SIP host, the transport of new phones, TLS, first contact, window, certificates, resync, PnP, the Yealink RPS account |
 | `GET /api/desk-phones` | Every desk phone, provisioned or set up by hand, with its registration |
 | `GET /api/devices/{id}/sip` | What to type into a phone set up by hand, without the password |
 | `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings. `can_edit` says whether the person's `device.edit` permission covers this phone. |

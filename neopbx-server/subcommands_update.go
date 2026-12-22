@@ -60,7 +60,7 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 		if r := updater.LastResult(cfg.DataDir); r != nil {
 			fmt.Fprintf(stdout, "Last install: %s to %s, %s at %s\n", r.From, r.To, r.Outcome, r.At.Format(time.RFC3339))
 		}
-		if req, err := updater.ReadRequest(cfg.DataDir); err == nil {
+		if req, err := updater.ReadRequest(cfg.DataDir); err == nil && req.Action != updater.ActionManager {
 			fmt.Fprintf(stdout, "Requested in the console: %s by %s\n", req.Version, req.By)
 		}
 		if line := audioPortsLine(ctx); line != "" {
@@ -114,7 +114,7 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 		fmt.Fprintln(stderr, "neopbx-server: this installation needs the update service for rollback. Use the console or add --systemd-unit neopbx-server.service.")
 		return exitUsage
 	}
-	want := fs.Arg(0)
+	want, manager := fs.Arg(0), false
 	if *fromRequest {
 		req, err := updater.ReadRequest(cfg.DataDir)
 		if errors.Is(err, fsNotExist) {
@@ -127,11 +127,23 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 			fmt.Fprintf(stderr, "neopbx-server: the request: %v\n", err)
 			return exitFailed
 		}
-		want = req.Version
+		want, manager = req.Version, req.Action == updater.ActionManager
 	}
 	a := updater.Apply{Source: src, DataDir: cfg.DataDir, Binary: exe, Version: version(),
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 		Logf: func(format string, v ...any) { fmt.Fprintf(stdout, format+"\n", v...) }}
+	if manager {
+		// Only a native install has the script (docs/updates.md)
+		if cfg.InstallKind != updater.KindNative {
+			fmt.Fprintln(stderr, "neopbx-server: only a native install has a neopbx.sh to renew")
+			return exitFailed
+		}
+		if err := a.RenewManager(ctx); err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %s of %s: %v\n", updater.ManagerName, version(), err)
+			return exitFailed
+		}
+		return exitOK
+	}
 	if *unit != "" {
 		a.Restart = func(ctx context.Context) error {
 			return exec.CommandContext(ctx, "systemctl", "restart", *unit).Run()

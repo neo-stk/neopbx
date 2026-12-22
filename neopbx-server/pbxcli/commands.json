@@ -4338,7 +4338,7 @@
           "name": "settings",
           "in": "body",
           "type": "json",
-          "help": "the phone's own settings as a JSON object (language, time_zone, codecs, firmware, syslog, ...)"
+          "help": "the phone's own settings as a JSON object (language, time_zone, firmware, syslog, ...)"
         }
       ],
       "examples": [
@@ -4401,7 +4401,7 @@
           "name": "settings",
           "in": "body",
           "type": "json",
-          "help": "the phone's own settings as a JSON object (language, time_zone, codecs, firmware, syslog, ...)"
+          "help": "the phone's own settings as a JSON object (language, time_zone, firmware, syslog, ...)"
         }
       ],
       "examples": [
@@ -4805,12 +4805,6 @@
           "in": "body",
           "type": "string",
           "help": "the country of the call progress tones, such as DE"
-        },
-        {
-          "name": "codecs",
-          "in": "body",
-          "type": "list",
-          "help": "codecs in order: opus, g722, pcma, pcmu, g729"
         },
         {
           "name": "first-contact",

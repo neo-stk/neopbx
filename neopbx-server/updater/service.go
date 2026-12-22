@@ -208,7 +208,7 @@ func (s *Service) Status() Status {
 		st.DockerHelper, _ = DockerHelperStatus(s.o.DataDir)
 	}
 	st.Last = LastResult(s.o.DataDir)
-	if r, err := ReadRequest(s.o.DataDir); err == nil {
+	if r, err := ReadRequest(s.o.DataDir); err == nil && r.Action != ActionManager {
 		st.Requested, st.RequestedAction = r.Version, r.Action
 		if st.State == StateIdle {
 			st.State = StateRequested
@@ -263,6 +263,7 @@ func (s *Service) request(r Request) error {
 	if busy || ReadProgress(s.o.DataDir) != nil {
 		return ErrBusy
 	}
+	dropManagerRequest(s.o.DataDir)
 	return WriteRequest(s.o.DataDir, r)
 }
 
@@ -334,6 +335,7 @@ func (s *Service) Install(ctx context.Context, by string) (*Release, error) {
 }
 
 func (s *Service) install(ctx context.Context, by string, byRoot bool) (*Release, error) {
+	dropManagerRequest(s.o.DataDir)
 	if _, err := ReadRequest(s.o.DataDir); err == nil {
 		return nil, ErrRequestExists
 	}
@@ -391,7 +393,8 @@ type Request struct {
 	Version string    `json:"version"`
 	By      string    `json:"by"`
 	At      time.Time `json:"at"`
-	// Action is install ("" too) or go_back (the VM image only).
+	// Action is install ("" too), go_back (the VM image and Docker) or
+	// manager (a native install, asked by the server itself).
 	Action string `json:"action,omitempty"`
 	// File is the name of an uploaded bundle in UploadDir (the VM image
 	// only); "" downloads the release.
@@ -462,7 +465,7 @@ func ReadRequest(dataDir string) (Request, error) {
 	if err == nil && r.Action == ActionGoBack {
 		return r, nil
 	}
-	if err == nil && r.Action != "" && r.Action != ActionInstall {
+	if err == nil && r.Action != "" && r.Action != ActionInstall && r.Action != ActionManager {
 		return r, fmt.Errorf("%w: action %q", ErrBadManifest, r.Action)
 	}
 	if err == nil && !versionPattern.MatchString(r.Version) {

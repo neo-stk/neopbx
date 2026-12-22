@@ -303,6 +303,10 @@ type TrunkInputs struct {
 	Domain    string `json:"domain"`
 	Host      string `json:"host"`
 	Proxy     string `json:"proxy"`
+	// RegistrationUser is what a line saved before its variant took the
+	// registration user from the main number registers as (migration 0106,
+	// providers.Inputs). Only the migration sets it; a save keeps it.
+	RegistrationUser string `json:"registration_user,omitempty"`
 }
 
 // GenericSettings describe a trunk made by hand. They are ignored for a

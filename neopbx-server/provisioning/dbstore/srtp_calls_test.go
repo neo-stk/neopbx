@@ -86,7 +86,6 @@ func TestAPhoneProvisionedWithRequiredSRTPCallsAPlainPhone(t *testing.T) {
 
 	set := prov.DefaultSettings()
 	set.SIPHost = p.Asterisk.IP
-	set.Codecs = []string{prov.CodecPCMU, prov.CodecPCMA}
 	svc, err := prov.NewService(phones, prov.NewTokens(testSecret), func(context.Context) (prov.Settings, error) { return set, nil })
 	must(t, err)
 	now := time.Now().UTC()
@@ -217,7 +216,6 @@ func TestAPhoneOnTLSWithoutTheServersCertificateCallsTheEmergencyServices(t *tes
 
 	set := prov.DefaultSettings()
 	set.SIPHost = p.Asterisk.IP
-	set.Codecs = []string{prov.CodecPCMU, prov.CodecPCMA}
 	svc, err := prov.NewService(phones, prov.NewTokens(testSecret), func(context.Context) (prov.Settings, error) { return set, nil })
 	must(t, err)
 	now := time.Now().UTC()

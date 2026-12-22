@@ -22,7 +22,8 @@ type Profile struct {
 	// Server is where the lines register.
 	Server Server
 	// Codecs in order of preference, by their generic names (Codec*).
-	// Build drops the ones the model lacks.
+	// They are the device's endpoint's; the driver leaves out the ones the
+	// model lacks, with a warning.
 	Codecs []string
 
 	// TimeZone is an IANA zone ("Europe/Berlin").
@@ -124,10 +125,15 @@ const (
 	CodecPCMA = "pcma"
 	CodecPCMU = "pcmu"
 	CodecG729 = "g729"
+	// CodecGSM is a codec an endpoint may take and no model has.
+	CodecGSM = "gsm"
 )
 
+// DefaultCodecs are the codecs of a phone whose device names none.
+var DefaultCodecs = []string{CodecG722, CodecPCMA, CodecPCMU}
+
 // KnownCodecs are the codec names a profile may use.
-var KnownCodecs = []string{CodecOpus, CodecG722, CodecPCMA, CodecPCMU, CodecG729}
+var KnownCodecs = []string{CodecOpus, CodecG722, CodecPCMA, CodecPCMU, CodecG729, CodecGSM}
 
 // KeyKind is what a programmable key does.
 type KeyKind string

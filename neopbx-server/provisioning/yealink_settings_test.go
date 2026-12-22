@@ -393,3 +393,25 @@ func TestAW70BRefusesTwoLinesOnOneAccount(t *testing.T) {
 		}
 	}
 }
+
+// A codec of the endpoint the model lacks is left out with a warning. A
+// model that has none of them keeps its own codecs, so the phone still
+// gets its file, and the warning says that its calls fail (#2572).
+func TestCodecsTheModelLacksAreLeftOutWithAWarning(t *testing.T) {
+	m := &Model{Name: "Desk 1", Codecs: []string{CodecG722, CodecPCMA}}
+	for _, c := range []struct {
+		endpoint, want []string
+		warns          int
+		says           string
+	}{
+		{[]string{CodecPCMA, CodecG722}, []string{CodecPCMA, CodecG722}, 0, ""},
+		{[]string{CodecOpus, CodecGSM, CodecPCMA}, []string{CodecPCMA}, 2, "has no codec opus"},
+		{[]string{CodecGSM}, []string{CodecG722, CodecPCMA}, 2, "its calls fail"},
+	} {
+		var said []string
+		got := codecsFor(&Profile{Codecs: c.endpoint}, m, func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) })
+		if !slices.Equal(got, c.want) || len(said) != c.warns || !strings.Contains(strings.Join(said, "\n"), c.says) {
+			t.Errorf("endpoint %v: got %v, warnings %q", c.endpoint, got, said)
+		}
+	}
+}

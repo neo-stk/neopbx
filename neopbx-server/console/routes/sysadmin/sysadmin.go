@@ -94,6 +94,7 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 		}
 	}
 	d.Job("update check", h.runUpdateChecks)
+	d.Job("manager script", h.runManagerRenewal)
 	d.Job("ssh results", h.auditSSHResults)
 	d.Job("restarts for updates", h.auditOSRestarts)
 	d.Job("storage", h.storage.Run)

@@ -819,7 +819,9 @@ settings the file lacks, checks the folders and:
    ([#2319](https://github.com/neo-stk/neopbx/issues/2319)).
 
 With PostgreSQL there is no database copy: the update says so, and a rollback works only while
-the new binary added no migration. Take a backup with `pg_dump` first.
+the new binary added no migration. Take a backup with `pg_dump` first. Set
+`max_locks_per_transaction = 256` on a PostgreSQL server that also runs other databases, so a
+restore finds room in its lock table ([backup.md](backup.md#postgresql)).
 
 `rollback` swaps `neopbx-server` and `neopbx-server.prev`, so a second rollback goes forward
 again. The database stays as it is, which works while the newer binary added no migration; the

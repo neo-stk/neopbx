@@ -10,7 +10,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -82,13 +81,9 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 	if err != nil {
 		return err
 	}
-	config, err := pgxpool.ParseConfig(env.Config.Database.DSN)
+	conn, err := connectPostgres(ctx, env.Config.Database.DSN)
 	if err != nil {
-		return errors.New("cannot read the PostgreSQL address; check NEOPBX_DATABASE_URL")
-	}
-	conn, err := pgx.ConnectConfig(ctx, config.ConnConfig)
-	if err != nil {
-		return errors.New("cannot connect to PostgreSQL; check the database server and NEOPBX_DATABASE_URL")
+		return err
 	}
 	defer conn.Close(ctx)
 	committing := false
@@ -101,7 +96,7 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 			return err
 		}
 		current := pgx.Identifier{target}.Sanitize()
-		old := pgx.Identifier{"neopbx_before_restore_" + plan.AttemptID}.Sanitize()
+		old := pgx.Identifier{oldSchemaPrefix + plan.AttemptID}.Sanitize()
 		if _, err := tx.Exec(ctx, `ALTER SCHEMA `+current+` RENAME TO `+old+`; CREATE SCHEMA `+current+`; SET LOCAL search_path TO `+current); err != nil {
 			return err
 		}
@@ -130,7 +125,9 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 		if rows.Err() != nil || index != version {
 			return invalidDump("incomplete migration history")
 		}
-		if _, err := tx.Exec(ctx, `DROP SCHEMA `+old+` CASCADE`); err != nil {
+		// The old schema stays until this transaction is committed
+		// (DropOldSchemas)
+		if _, err := tx.Exec(ctx, `COMMENT ON SCHEMA `+old+` IS $1`, pgx.QueryExecModeSimpleProtocol, oldSchemaMark(target)); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `COMMENT ON SCHEMA `+current+` IS $1`, pgx.QueryExecModeSimpleProtocol, restoreMarker(plan.AttemptID)); err != nil {
@@ -141,9 +138,15 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 		if err := writePlan(env.Config.DataDir, plan); err != nil {
 			return err
 		}
+		if err := hit("before commit"); err != nil {
+			return err
+		}
 		committing = true
 		return nil
 	})
+	if outOfLockMemory(err) {
+		err = &lockMemoryError{cause: err}
+	}
 	if err == nil {
 		err = hit("commit reply")
 	}

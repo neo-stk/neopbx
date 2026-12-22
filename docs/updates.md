@@ -80,6 +80,21 @@ signed-in app or web caller; it waits up to a minute for that, and otherwise the
 a version that is not newer is refused. The request must be a regular file in the updates
 folder. Neither the file nor that folder can be a symbolic link.
 
+**The native install's manager.** An update from the console swaps the server binary alone, so
+`/opt/neopbx/neopbx.sh` stays the one of the release before (1.0.0's downloads from the registry
+path that answers 403 since the organisation's rename). A release therefore looks at the script a
+minute after each start. When its `VERSION` is older than the server's own release, the server
+writes a request with the action `manager`, and the same root unit runs the installed binary, which
+downloads `neopbx.sh` of its own version: the signature of `SHA256SUMS`, the release's manifest in
+those sums, the script's SHA-256 and its `VERSION` have to check, or the old script stays and the
+unit's log (`journalctl -u neopbx-update`) says why. The request only starts this: the version is the
+binary's, the source comes from root's settings file, and nothing of the server's account is read or
+run. The new script is written beside the old one, which only root can do, and renamed over it.
+Nothing restarts. A failed try is repeated a day later. A script that is newer than the server, as
+after a rollback, stays, and a build of main asks for nothing: no release has its script. An install
+an admin asks for takes the place of a waiting request for the script. Asterisk and the units still
+come with `sudo bash /opt/neopbx/neopbx.sh update --download`.
+
 The outcome of the last install is `DATA_DIR/updates/result.json`; the root unit writes it
 through a new file that never follows a link and gives it the data folder's owner, so the
 server can read it. The Updates page shows it, and
@@ -248,6 +263,9 @@ the installer do.
   refused, the swap keeps `.prev`, the fourth start rolls back, `Ready` ends the update, the
   root install puts the old binary back when the new one does not answer. The release source is
   `updater/updatertest`, a fake of GitHub's API with releases signed by a test key.
+- `updater/manager_test.go`: only an older script of a native install is asked for, an admin's
+  request comes first, and a changed script, changed sums and another release's signed sums leave
+  the old script in place.
 - `cmd/releasesign`: the signed folder passes `verify`, a changed file fails it, and openssl
   accepts the `SHA256SUMS` signature (what the installer runs).
 - `console/sysadmin_updates_routes_test.go`: the routes, the request of a native install, the

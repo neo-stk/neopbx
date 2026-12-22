@@ -260,19 +260,18 @@ func loadSettings(ctx context.Context, d *kit.Deps) (prov.Settings, error) {
 // savedSettings are the settings an admin changes, as saved and as the API
 // answers them.
 type savedSettings struct {
-	BaseURL            string   `json:"base_url"`
-	SIPHost            string   `json:"sip_host"`
-	Transport          string   `json:"transport"`
-	TLSMinVersion      string   `json:"tls_min_version"`
-	RegisterSeconds    int      `json:"register_seconds"`
-	Country            string   `json:"country"`
-	Codecs             []string `json:"codecs"`
-	FirstContact       string   `json:"first_contact"`
-	WindowSeconds      int      `json:"window_seconds"`
-	ClientCertificates string   `json:"client_certificates"`
-	ResyncMinutes      int      `json:"resync_minutes"`
-	PnP                bool     `json:"pnp"`
-	PnPInterface       string   `json:"pnp_interface"`
+	BaseURL            string `json:"base_url"`
+	SIPHost            string `json:"sip_host"`
+	Transport          string `json:"transport"`
+	TLSMinVersion      string `json:"tls_min_version"`
+	RegisterSeconds    int    `json:"register_seconds"`
+	Country            string `json:"country"`
+	FirstContact       string `json:"first_contact"`
+	WindowSeconds      int    `json:"window_seconds"`
+	ClientCertificates string `json:"client_certificates"`
+	ResyncMinutes      int    `json:"resync_minutes"`
+	PnP                bool   `json:"pnp"`
+	PnPInterface       string `json:"pnp_interface"`
 }
 
 func (s savedSettings) apply(set *prov.Settings) {
@@ -288,9 +287,6 @@ func (s savedSettings) apply(set *prov.Settings) {
 	}
 	if s.Country != "" {
 		set.Country = s.Country
-	}
-	if len(s.Codecs) > 0 {
-		set.Codecs = s.Codecs
 	}
 	if s.FirstContact != "" {
 		set.FirstContact = s.FirstContact
@@ -308,7 +304,7 @@ func (s savedSettings) apply(set *prov.Settings) {
 func savedOf(set prov.Settings) savedSettings {
 	return savedSettings{BaseURL: set.BaseURL, SIPHost: set.SIPHost, Transport: set.Transport,
 		TLSMinVersion: set.TLSMinVersion, RegisterSeconds: set.RegisterSeconds, Country: set.Country,
-		Codecs: append([]string{}, set.Codecs...), FirstContact: set.FirstContact, WindowSeconds: set.WindowSeconds,
+		FirstContact: set.FirstContact, WindowSeconds: set.WindowSeconds,
 		ClientCertificates: set.ClientCertificates, ResyncMinutes: set.ResyncMinutes, PnP: set.PnP, PnPInterface: set.PnPInterface}
 }
 
@@ -461,19 +457,18 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		BaseURL            *string   `json:"base_url"`
-		SIPHost            *string   `json:"sip_host"`
-		Transport          *string   `json:"transport"`
-		TLSMinVersion      *string   `json:"tls_min_version"`
-		RegisterSeconds    *int      `json:"register_seconds"`
-		Country            *string   `json:"country"`
-		Codecs             *[]string `json:"codecs"`
-		FirstContact       *string   `json:"first_contact"`
-		WindowSeconds      *int      `json:"window_seconds"`
-		ClientCertificates *string   `json:"client_certificates"`
-		ResyncMinutes      *int      `json:"resync_minutes"`
-		PnP                *bool     `json:"pnp"`
-		PnPInterface       *string   `json:"pnp_interface"`
+		BaseURL            *string `json:"base_url"`
+		SIPHost            *string `json:"sip_host"`
+		Transport          *string `json:"transport"`
+		TLSMinVersion      *string `json:"tls_min_version"`
+		RegisterSeconds    *int    `json:"register_seconds"`
+		Country            *string `json:"country"`
+		FirstContact       *string `json:"first_contact"`
+		WindowSeconds      *int    `json:"window_seconds"`
+		ClientCertificates *string `json:"client_certificates"`
+		ResyncMinutes      *int    `json:"resync_minutes"`
+		PnP                *bool   `json:"pnp"`
+		PnPInterface       *string `json:"pnp_interface"`
 		YealinkRPS         *struct {
 			BaseURL     *string `json:"base_url"`
 			AccessKeyID *string `json:"access_key_id"`
@@ -504,9 +499,6 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	setStr(&set.ClientCertificates, in.ClientCertificates)
 	if in.RegisterSeconds != nil {
 		set.RegisterSeconds = *in.RegisterSeconds
-	}
-	if in.Codecs != nil {
-		set.Codecs = *in.Codecs
 	}
 	if in.WindowSeconds != nil {
 		set.WindowSeconds = *in.WindowSeconds

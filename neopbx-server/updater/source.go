@@ -3,6 +3,7 @@ package updater
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,6 +39,8 @@ type Release struct {
 	// source states them (unsigned: good for an estimate only).
 	assets map[string]string
 	sizes  map[string]int64
+	// manifestSum is the SHA-256 of the checked manifest's bytes (Exact).
+	manifestSum string
 }
 
 // Asset is the download address of one of the release's files.
@@ -205,7 +208,8 @@ func (s Source) Exact(ctx context.Context, version string) (*Release, error) {
 	if m.Version != version {
 		return nil, fmt.Errorf("%w: asked for %s, the manifest says %s", ErrBadManifest, version, m.Version)
 	}
-	rel.Manifest = m
+	sum := sha256.Sum256(data)
+	rel.Manifest, rel.manifestSum = m, hexSum(sum[:])
 	return rel, nil
 }
 

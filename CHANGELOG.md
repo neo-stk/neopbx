@@ -18,6 +18,21 @@
   the first start every provisioned phone that fetched its files before is told once to fetch them
   again; a call that is up stays. A phone that is not registered then takes them at its own next
   fetch. With the media defaults (desk phones: SRTP off) a phone's audio stays as it was (#436).
+- A provisioned phone's files take the codecs of its device in the media settings, in that order, so
+  a phone and its endpoint in Asterisk share one (they were set in two places and a phone could get
+  488 on every call). A model that has none of the device's codecs keeps its own, and the phone's
+  preview warns that its calls fail. Provisioning's own codec lists, the server's and a phone's, are gone
+  from the API and the command line (`codecs` in `/api/provisioning/settings` and in a phone's
+  `settings`), and saved ones are ignored: set a phone's own list as its device's media override. At
+  the update a phone keeps its list unless one was saved in provisioning or in the media settings;
+  phones that fetched their files before are told once to fetch them again, and a call that is up
+  stays. A later change of the codecs tells the phones whose list changed. A codec a model lacks is
+  left out with a warning in the phone's preview (#2572).
+- easybell SIP-Trunk with a separate sign-in name follows easybell's Asterisk guide: a new line
+  registers the head number with 00, signs in with the SIP user name and names the head number with 49
+  in its Contact. It asks for one name instead of two. A line saved before registers and signs in
+  exactly as it did: migration 0106 keeps what it registers as, and its sign-in name now stands in
+  the field for the SIP user name. To move such a line to the guide's form, add it again (#105).
 - A device set to TLS is no longer left out of Asterisk, emergency calls included, while the server
   does not offer SIP over TLS (no certificate for Asterisk yet, SIP over TLS off, or a running
   Asterisk without the TLS transport). It runs on UDP, its phone's file says the same, and Admin
@@ -97,6 +112,13 @@
   another is refused.
 
 ### Fixed
+- A PostgreSQL restore holds about half the locks at once (3,290 instead of 6,230), so it fits a
+  PostgreSQL server with default settings beside other work: the data it replaces is dropped in a
+  transaction of its own, after the restore is committed. A restore that fails still leaves the data
+  from before in place. When PostgreSQL's lock table is full all the same, the error says so and names
+  the setting, `max_locks_per_transaction = 256` (#2583).
+- After an update from the Updates page a native install also gets the release's own
+  `/opt/neopbx/neopbx.sh`; it kept the one of the release before (#2596).
 - Images, server builds, sound packs, the speech engine and meeting dial-in download from
   `ghcr.io/neo-stk` again: the organisation is called neo-stk now, and the registry answers the
   old paths with 403 (#2505).
@@ -145,11 +167,13 @@ answers 403 now. GitHub forwards the old release and API addresses, so the updat
   checks the release and hands over to the release's own manager, which puts its `compose.yml` and
   itself into `/opt/neopbx`, pulls the images from `ghcr.io/neo-stk` and fixes `.env`. Only
   `compose.yml.prev` keeps the old path, for the way back with `neopbx-docker.sh rollback`.
-- Native: run the release's `neopbx.sh` once, even after an update from the Updates page, which
-  replaces only the server binary and leaves the 1.0.0 copy of `neopbx.sh` that downloads from the
-  old path (#2596):
+- Native: update from the console's Updates page. It replaces the server; about a minute after its
+  start the new server has the update service replace 1.0.0's copy of `/opt/neopbx/neopbx.sh`, which
+  downloads from the old path, with the release's own, checked against the release's signature
+  (#2596). Nothing restarts for it. For the release's Asterisk build run
+  `sudo bash /opt/neopbx/neopbx.sh update --download` afterwards; it changes Asterisk only while no
+  call is up. Without the Updates page:
   `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/vX.Y.Z/neopbx.sh && sudo bash neopbx.sh update --download`.
-  It puts itself into `/opt/neopbx` and brings Asterisk to the release's build too.
 - Desktop app on Linux: nothing to do. Once the new app replaces the fax printer's program, the
   program knows how the app was installed and goes with a removed deb or rpm.
 

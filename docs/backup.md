@@ -49,7 +49,10 @@ A restore runs in three steps:
 3. **Swap.** With no server running, each part is swapped in with two renames (the old one becomes
    `<path>.neopbx-before-restore`), and PostgreSQL in one transaction: the current
    schema is renamed aside, the new one built, filled with the backup's data and marked with the
-   attempt's own ID, even when you restore the same backup twice. The plan records each step.
+   attempt's own ID, even when you restore the same backup twice. The old schema
+   (`neopbx_before_restore_<ID>`) is dropped in a transaction of its own after that one is committed,
+   so a restore that fails leaves the old data in place, and a drop that fails leaves the restore
+   done; the server's next start then drops it. The plan records each step.
    If the connection drops during commit or the server restarts during the swap, NeoPBX checks
    for that ID in PostgreSQL. It finishes the file swap if the transaction committed and rolls
    the files back otherwise. If it cannot check, it keeps the plan and both sets of files and
@@ -246,6 +249,12 @@ blank lines or `--` comments. When a sequence would reuse a restored ID, NeoPBX 
 to the highest ID in its column and lists its name in `adjusted_postgres_sequences`.
 If the backup lacks required data or has a different migration history, restore stops and keeps
 the previous installation. Use a complete backup from a compatible NeoPBX release.
+A restore locks every table and index it makes: about 3,300 locks with the schema of 1.0.1, and as
+many again when it drops the old schema afterwards. A PostgreSQL server with default settings
+(`max_locks_per_transaction` 64, `max_connections` 100) has room for at least 6,400 across all its
+sessions. When other databases on the server fill that table, the restore stops with "PostgreSQL's
+lock table is full", the server runs on its data from before, and its log names the setting: set
+`max_locks_per_transaction = 256` in `postgresql.conf`, restart PostgreSQL and start the restore again.
 NeoPBX omits row values from its error messages. PostgreSQL can include them in its own error
 log, so restrict access to that log.
 
@@ -296,8 +305,7 @@ NEOPBX_TEST_POSTGRES_DSN=postgres://... NEOPBX_TEST_POSTGRES_BIN_DIR=/path/to/pg
 The PostgreSQL tests need `pg_dump` of the server's version in
 `NEOPBX_TEST_POSTGRES_BIN_DIR`; CI makes a wrapper that runs it from the `postgres:17-alpine`
 image. Start the test server with `-c max_locks_per_transaction=256`: one restore holds over
-6,000 locks, and two restores at once run a server with the default setting out of shared
-memory. `install/test/e2e.sh` makes a backup of one install and restores it on a fresh one.
+3,000 locks, and the tests run two at once beside their migrations. `install/test/e2e.sh` makes a backup of one install and restores it on a fresh one.
 
 ## Not there yet
 
