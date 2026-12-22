@@ -143,13 +143,14 @@ phone, then its expansion modules). A key has a kind, a label and a target:
 | `dtmf` | tones sent during a call: digits, `*`, `#`, `A` to `D` |
 | `park` | a shared parking slot |
 | `queue_login` | a queue's number, or empty for every queue |
-| `status` | a status name |
+| `status` | a status: `available`, `away`, `dnd`, `custom_1` or `custom_2` |
 | `line` | the line (1 to 16) |
 | `voicemail`, `none` | nothing |
 
 A deleted extension leaves its keys in place without a target. The kinds are the provisioning
 profile's, plus `queue_login` and `status`. Provisioning writes a `queue_login` key as a BLF key on
-`*64<queue>*<own number>` ([queues.md](queues.md)); it leaves `status` keys empty.
+`*64<queue>*<own number>` ([queues.md](queues.md)) and a `status` key as a speed dial key on the
+status's dial code ([provisioning.md](provisioning.md)).
 
 When someone other than the device's person lists the targets or saves the keys, a new target must
 be an extension both of them may see. A key the list already holds may stay. Reading the keys

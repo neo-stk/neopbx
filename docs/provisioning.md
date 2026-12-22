@@ -55,9 +55,11 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    told and takes the change at its own next fetch. The
    keys are the device's keys (the presence part's `device_keys`, which the device's own person may
    change) when it has any, else the phone's own; `FitKeys` leaves out keys past the model's
-   capacity and turns a key the profile cannot write (a line the phone does not have, DTMF letters,
-   status keys) into an empty key. A queue login key becomes a BLF key on `*64<queue>*<own number>`
-   on every model with BLF keys. A phone's own BLF or intercom key names an extension the person
+   capacity and turns a key the profile cannot write (a line the phone does not have, DTMF letters)
+   into an empty key. A queue login key becomes a BLF key on `*64<queue>*<own number>`
+   on every model with BLF keys. A status key becomes a speed dial key on the
+   [dial code](forwarding.md#dial-codes) of its status; the one for do not disturb dials
+   `status.dnd_toggle`, so a second press ends it. A status whose code is off gives an empty key. A phone's own BLF or intercom key names an extension the person
    who saves it sees, in the phone's company; any other number is refused with `key_target_hidden`,
    the same answer for a number that is no extension (#2557). A key answered without its number
    comes back empty and keeps it. The audit entry `phone.updated` names the changed key positions,

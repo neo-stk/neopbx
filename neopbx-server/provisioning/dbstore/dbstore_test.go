@@ -331,8 +331,15 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 				{Kind: presence.KeyLine, Line: 1},
 				{Kind: presence.KeyQueueLogin, Value: "801", Label: "Support"},
 				{Kind: presence.KeyQueueLogin, Label: "All queues"},
+				{Kind: presence.KeyStatus, Value: "dnd", Label: "Do not disturb"},
+				{Kind: presence.KeyStatus, Value: "custom_1", Label: "Lunch"},
+				{Kind: presence.KeyStatus, Value: "unheard_of", Label: "Unknown"},
 			}, func(int64) bool { return true })
 			if err != nil {
+				return err
+			}
+			// The code of custom_1 is off: its key stays empty
+			if _, err := tx.Exec(f.ctx, `UPDATE feature_codes SET enabled = 0 WHERE feature = 'status.custom_1'`); err != nil {
 				return err
 			}
 			return presence.SetKeys(f.ctx, tx, n, keys)
@@ -348,12 +355,17 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 		want := []prov.Key{
 			{Index: 1, Kind: prov.KeyBLF, Value: "202", Label: "Jonas"},
 			{Index: 2, Kind: prov.KeySpeedDial, Value: "+493023125001"},
-			{Index: 3, Kind: prov.KeyNone},
+			// A status key dials the code of its status (#294); do not
+			// disturb dials the one that also ends it
+			{Index: 3, Kind: prov.KeySpeedDial, Value: "*31", Label: "Away"},
 			{Index: 4, Kind: prov.KeyLine, Line: 1},
 			// A queue login key watches and dials *64<queue>*<own number>
 			// (#308)
 			{Index: 5, Kind: prov.KeyBLF, Value: "*64801*201", Label: "Support"},
 			{Index: 6, Kind: prov.KeyBLF, Value: "*64*201", Label: "All queues"},
+			{Index: 7, Kind: prov.KeySpeedDial, Value: "*35", Label: "Do not disturb"},
+			{Index: 8, Kind: prov.KeyNone},
+			{Index: 9, Kind: prov.KeyNone},
 		}
 		if len(d.Keys) != len(want) {
 			t.Fatalf("keys: %+v", d.Keys)
