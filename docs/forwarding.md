@@ -121,12 +121,15 @@ are gone later, an exception that follows them takes no call.
 With `rebound` the extension rings when nobody answers where the exception sent the call: by its status
 and rules of then, past the exceptions, and before voicemail. When the one it went to sent it on with a
 rebound too, their extension rings first. A person who answers, a transfer and a parked call
-end it.
+end it; a server restart does not.
 
 A destination is any place of the phone system: `GET /api/extensions/{id}/forwarding/targets` lists the
 queues, ring groups, IVR menus, call flows, fax boxes and other numbers for whoever may change the
 extension's rules. A rule that newly names one the list does not offer is refused
-(`forward_target_invalid`); one the rules had already stays.
+(`forward_target_invalid`); one the rules had already stays. The same holds for a person and a mailbox:
+the account names people of the departments that list covers and its own extension, and besides the
+mailboxes there those it reads (`voicemail.view`, `voicemail.edit`, its own, a shared one it is a member
+of).
 
 ### The status by office hours
 

@@ -29,6 +29,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
 
 type handlers struct {
@@ -466,15 +467,16 @@ func targetScope(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extens
 }
 
 // CheckPlaces refuses a rule of extension x that newly sends calls to a
-// place listTargets does not offer the account, such as a queue of a
-// department it does not see. Targets the rules had stay: whoever saves the
-// form need not see all of them. People and mailboxes have checks and lists
-// of their own.
+// place, a person or a mailbox listTargets does not offer the account, such
+// as a queue or a colleague of a department it does not see. Its own
+// extension and the mailboxes it reads (boxesSeen) are offered in
+// lists of their own. Targets the rules had stay: whoever saves the form
+// need not see all of them.
 func CheckPlaces(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extension, had, want []forwarding.Target) error {
 	var refs []calling.Destination
 	for _, t := range want {
 		switch t.Kind {
-		case calling.KindExtension, "voicemail", forwarding.KindExternal, forwarding.KindMyMobile, forwarding.KindBusy:
+		case forwarding.KindExternal, forwarding.KindMyMobile, forwarding.KindBusy:
 			continue
 		}
 		ref := calling.Destination{Kind: t.Kind, ID: t.ID}
@@ -493,8 +495,46 @@ func CheckPlaces(d *kit.Deps, r *http.Request, q store.Querier, x calling.Extens
 	if err != nil {
 		return err
 	}
+	var boxes []int64
 	for _, ref := range refs {
-		if !slices.ContainsFunc(seen, func(o calling.DestinationOption) bool { return o.Kind == ref.Kind && o.ID == ref.ID }) {
+		if slices.ContainsFunc(seen, func(o calling.DestinationOption) bool { return o.Kind == ref.Kind && o.ID == ref.ID }) {
+			continue
+		}
+		id, ok := routeutil.ParseID(ref.ID)
+		own, isOwn, err := routeutil.OwnExtension(r, q)
+		switch {
+		case err != nil:
+			return err
+		case ok && ref.Kind == calling.KindExtension && isOwn && own.ID == id:
+		case ok && ref.Kind == voicemail.KindVoicemail:
+			boxes = append(boxes, id)
+		default:
+			return forwarding.ErrTargetInvalid
+		}
+	}
+	if len(boxes) == 0 {
+		return nil
+	}
+	return boxesSeen(r, q, boxes)
+}
+
+// boxesSeen refuses mailboxes the account does not read: those of the
+// departments voicemail.view and voicemail.edit reach, its own and the
+// shared ones it is a member of.
+func boxesSeen(r *http.Request, q store.Querier, boxes []int64) error {
+	g := authn.Grants(r)
+	view, edit := g.Scope("voicemail.view"), g.Scope("voicemail.edit")
+	scope := access.Scope{All: view.All || edit.All, IDs: append(slices.Clone(view.IDs), edit.IDs...)}
+	var account int64
+	if p := authn.From(r); p != nil && g.ActsForSelf() {
+		account = p.Account.ID
+	}
+	for _, id := range boxes {
+		seen, err := voicemail.SeesBox(r.Context(), q, scope, account, id)
+		if err != nil {
+			return err
+		}
+		if !seen {
 			return forwarding.ErrTargetInvalid
 		}
 	}
