@@ -116,8 +116,10 @@ func sampleConfig() Config {
 			// A trunk like Telekom's: registration through an outbound
 			// proxy found by NAPTR and SRV, a separate registration
 			// identity, a digest realm, optional SRTP, T.38, session
-			// timers, CRLF keep-alives and no NAT helpers.
+			// timers, CRLF keep-alives and no NAT helpers. It signs in for
+			// a whole block of numbers (#211).
 			ID:                    "t4",
+			BulkRegistration:      true,
 			Mode:                  TrunkRegister,
 			Host:                  "sip-trunk.example.net",
 			Transport:             TransportTLS,

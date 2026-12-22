@@ -70,7 +70,7 @@
 	</Field>
 	<Checkbox label={t('officehours.holiday_yearly_label')} class="holiday-yearly" bind:checked={yearly} />
 	{#if announcements.length}
-		<Field label={t('recording_rules.col_announcement')} hint={t('officehours.holiday_announcement_hint')}>
+		<Field label={t('officehours.holiday_announcement')} hint={t('officehours.holiday_announcement_hint')}>
 			{#snippet children(f)}<Select
 					{...f}
 					class="holiday-announcement"

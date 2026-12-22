@@ -12,6 +12,14 @@
   to the extension when nobody answers. A status can change with the office hours. A possible call-back of
   the emergency service still rings the person (#322).
 - Forwards can go to a queue, a ring group, a menu, a call flow or a fax box (#324).
+- A trunk can sign in once for its whole block of numbers (RFC 6140): Telekom DeutschlandLAN's **All
+  numbers in one registration**, and **Register all numbers at once** (`bulk_registration`) on a trunk
+  made by hand. Telekom trunks from before keep signing in for one number until you turn it on on the
+  trunk's page (#211).
+- **Add provider** takes Plusnet IPfonie Extended block by block, each with its own login, and adds one
+  trunk per block (#104).
+- SIP and audio over IPv6 can be switched on in Settings, Network and certificates (`sip_ipv6`,
+  `neopbx settings network-set --ipv6`). It stays off by default (#154).
 - An outbound rule sets the number its calls show: the extension's, the trunk's main number, or one of
   the trunks' numbers (`shows`, `caller_id`). Emergency calls and help lines never follow it (#346).
 - An outbound rule may name a bridge next to trunks, so calls go out over another server's trunks when
@@ -42,6 +50,10 @@
   department or with the server's emergency number, which may be the call-back (#406, #2581).
 
 ### Changed
+- The templates of 1&1 Versatel, M-net, Placetel, fonial, sipgate and Vodafone Anlagen-Anschluss Plus
+  follow the providers' current guides. Placetel gets the caller's number in P-Preferred-Identity,
+  fonial numbers as E.164 with the called number read from To, Vodafone its domain in From, and M-net an
+  optional proxy for further accounts; see the upgrade notes (#106).
 - Each handset of a DECT base registers and calls with the transport, SRTP and codecs of its own
   device in the media settings. Until now the base's file gave every handset those of the base's own
   device, and a handset whose device differed could get 488 on its calls. The Grandstream DP750 and

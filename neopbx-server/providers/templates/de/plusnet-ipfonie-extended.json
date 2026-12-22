@@ -10,13 +10,14 @@
   "sources": [
     {
       "url": "https://www.plusnet.de/go/ipfoniebasic.extended.installationshinweise",
-      "read_date": "2026-12-05"
+      "read_date": "2026-12-22"
     }
   ],
   "variants": [
     {
       "id": "ipfonie-domain",
       "mode": "register",
+      "login_per_block": true,
       "registrar": {
         "host": "sip.ipfonie.de"
       },
@@ -66,7 +67,7 @@
       "quirks": [
         "Leave the SIP proxy field empty in the standard setup.",
         "Use the assigned number block prefix, including the area code, as the SIP login.",
-        "Each block of 10, 100 or 1000 numbers has its own SIP login and registration."
+        "Each block of 10, 100 or 1000 numbers has its own SIP login and its own line. The logins of one account share the password set in the Plusnet portal."
       ],
       "media": {
         "codecs": [
@@ -82,7 +83,8 @@
         {
           "id": "login",
           "label_key": "providers.fields.sip_login",
-          "required": true
+          "required": true,
+          "per_number": true
         },
         {
           "id": "password",
@@ -109,6 +111,9 @@
           "https://www.plusnet.de/go/ipfoniebasic.extended.installationshinweise"
         ],
         "/media": [
+          "https://www.plusnet.de/go/ipfoniebasic.extended.installationshinweise"
+        ],
+        "/login_per_block": [
           "https://www.plusnet.de/go/ipfoniebasic.extended.installationshinweise"
         ],
         "/mode": [

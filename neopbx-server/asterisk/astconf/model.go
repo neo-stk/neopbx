@@ -529,6 +529,12 @@ type Trunk struct {
 	// ContactUser is the user part of the Contact the trunk registers.
 	// Empty means Asterisk's default "s".
 	ContactUser string
+	// BulkRegistration registers the whole block of numbers behind the
+	// line with one REGISTER (RFC 6140): the Contact has no user and
+	// carries the bnc parameter, so ContactUser stays empty, and the
+	// provider puts the number called into the Request-URI. It needs an
+	// Asterisk build of level pbx.LevelBulkRegistration.
+	BulkRegistration bool
 	// Match lists more addresses (IP, CIDR network or host name) the
 	// provider's calls come from. Host always counts.
 	Match []string
