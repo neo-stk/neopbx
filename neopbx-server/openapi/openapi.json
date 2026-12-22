@@ -75318,13 +75318,17 @@
       },
       "PromptSet": {
         "type": "object",
-        "required": ["id", "name", "department_id", "is_default", "recordings", "created_at", "updated_at"],
+        "required": ["id", "name", "department_id", "is_default", "plays_unnamed", "recordings", "created_at", "updated_at"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
           "name": { "type": "string" },
           "department_id": { "type": "string", "description": "An id: digits as text." },
           "is_default": { "type": "boolean" },
+          "plays_unnamed": {
+            "type": "boolean",
+            "description": "Whether whatever names no prompt set plays this one: the default set, in multi-company mode none."
+          },
           "recordings": { "type": "integer" },
           "created_at": {
             "type": "string",
@@ -82689,6 +82693,7 @@
               "rtp_blocked_port",
               "rtp_too_small",
               "music_unreadable",
+              "recordings_behind",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",

@@ -10,15 +10,19 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // Set is a prompt set as the API answers it.
 type Set struct {
-	ID           int64      `json:"id,string"`
-	Name         string     `json:"name"`
-	DepartmentID int64      `json:"department_id,string"`
-	IsDefault    bool       `json:"is_default"`
+	ID           int64  `json:"id,string"`
+	Name         string `json:"name"`
+	DepartmentID int64  `json:"department_id,string"`
+	IsDefault    bool   `json:"is_default"`
+	// PlaysUnnamed: whatever names no prompt set plays this one. It is the
+	// default set, and in multi-company mode none.
+	PlaysUnnamed bool       `json:"plays_unnamed"`
 	Recordings   int64      `json:"recordings"`
 	CreatedAt    httpx.Time `json:"created_at"`
 	UpdatedAt    httpx.Time `json:"updated_at"`
@@ -47,13 +51,14 @@ func CleanSetName(name string) (string, error) {
 const setColumns = `s.id, s.name, s.department_id, s.is_default, s.created_at, s.updated_at,
 	(SELECT COUNT(*) FROM prompt_recordings r WHERE r.set_id = s.id)`
 
-func scanSet(sc interface{ Scan(...any) error }) (Set, error) {
+func scanSet(sc interface{ Scan(...any) error }, multiCompany bool) (Set, error) {
 	var s Set
 	var def int64
 	if err := sc.Scan(&s.ID, &s.Name, &s.DepartmentID, &def, &s.CreatedAt, &s.UpdatedAt, &s.Recordings); err != nil {
 		return s, err
 	}
 	s.IsDefault = def == 1
+	s.PlaysUnnamed = s.IsDefault && !multiCompany
 	return s, nil
 }
 
@@ -67,6 +72,10 @@ func ListSets(ctx context.Context, q store.Querier, cond string, args []any, lim
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM prompt_sets s WHERE `+cond, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil {
+		return nil, 0, err
+	}
 	rows, err := q.Query(ctx, `SELECT `+setColumns+` FROM prompt_sets s WHERE `+cond+
 		` ORDER BY s.is_default DESC, lower(s.name), s.id LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
@@ -75,7 +84,7 @@ func ListSets(ctx context.Context, q store.Querier, cond string, args []any, lim
 	defer rows.Close()
 	out := []Set{}
 	for rows.Next() {
-		s, err := scanSet(rows)
+		s, err := scanSet(rows, multi)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -86,7 +95,11 @@ func ListSets(ctx context.Context, q store.Querier, cond string, args []any, lim
 
 // GetSet reads a set.
 func GetSet(ctx context.Context, q store.Querier, id int64) (Set, error) {
-	s, err := scanSet(q.QueryRow(ctx, `SELECT `+setColumns+` FROM prompt_sets s WHERE s.id = ?`, id))
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil {
+		return Set{}, err
+	}
+	s, err := scanSet(q.QueryRow(ctx, `SELECT `+setColumns+` FROM prompt_sets s WHERE s.id = ?`, id), multi)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s, ErrSetNotFound
 	}
