@@ -412,7 +412,9 @@ number of the country.
 
 The refused ranges are a table an admin changes (`/api/refused-ranges`); the country's defaults go
 in once, at the first start or when the server changes to that country; a range an admin removed does
-not come back.
+not come back. The audit log names what was added: `refused_range.created` with `country` and
+`prefixes` at a start, `refused_ranges_added` in `calling.settings_updated` for a change of the
+country.
 
 ## How a call is routed
 
