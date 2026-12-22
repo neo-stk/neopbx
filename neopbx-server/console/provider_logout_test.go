@@ -199,6 +199,18 @@ func TestAProviderLogoutEndsSignInsFromBeforeTheUpdate(t *testing.T) {
 			t.Errorf("after the logout: old %v, another person's %v, newer %v", works(t, old), works(t, other), works(t, newer))
 		}
 		app.request("GET", "/api/me", tokens.AccessToken, "", nil).want(t, 401, "the app from before the update")
+
+		// One from after the update stays also when the provider named no
+		// session with it
+		for _, q := range []string{`UPDATE schema_migrations SET applied_at = '2020-01-01T00:00:00.000Z' WHERE version = 107`, `UPDATE sessions SET provider_sid_hash = ''`} {
+			if _, err := db.Exec(t.Context(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		logoutAtProvider(t, s, id, p.LogoutToken(mira.Subject, "one-more-session", nil, ""), "192.0.2.90").want(t, 200, "logout after the update")
+		if !works(t, newer) {
+			t.Error("a sign-in from after the update ended with a session it does not name")
+		}
 	})
 }
 
@@ -521,6 +533,28 @@ func TestALostRefreshAnswerSignsNobodyOut(t *testing.T) {
 		s.clock.Add(4*time.Hour + time.Minute)
 		if got, err := svc.CheckPeople(t.Context()); err != nil || len(got.SignedOut) != 1 || count() != 0 {
 			t.Errorf("a refusal after a new sign-in: %+v %v, %d sessions", got, err, sessions)
+		}
+
+		// The mark goes with the next sign-in, and with the next answer
+		for i, clears := range []func(){
+			func() { providerSignIn(t, s.client("192.0.2.86"), p, id, mira) },
+			func() {
+				s.clock.Add(4*time.Hour + time.Minute)
+				if got, err := svc.CheckPeople(t.Context()); err != nil || got.Asked != 1 || len(got.SignedOut) != 0 {
+					t.Fatalf("a refresh after a lost answer: %+v %v", got, err)
+				}
+			},
+		} {
+			providerSignIn(t, s.client("192.0.2.85"), p, id, mira)
+			if _, err := db.Exec(t.Context(), `UPDATE oidc_refresh_tokens SET answer_lost = 1`); err != nil {
+				t.Fatal(err)
+			}
+			clears()
+			p.EndRefresh(mira.Subject)
+			s.clock.Add(4*time.Hour + time.Minute)
+			if got, err := svc.CheckPeople(t.Context()); err != nil || len(got.SignedOut) != 1 {
+				t.Errorf("a refusal after the mark went, %d: %+v %v", i, got, err)
+			}
 		}
 	})
 }

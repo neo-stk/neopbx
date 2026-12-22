@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
+	"sync/atomic"
 	"time"
 )
 
@@ -114,14 +115,15 @@ var ErrAnswerLost = errors.New("oidc: the answer to the refresh token was lost")
 // when the provider does not rotate it). Only the provider's own
 // invalid_grant is ErrGrantEnded; everything else that is no success is
 // ErrProvider and says nothing of the person, with ErrAnswerLost when the
-// request may have reached the provider: the connection broke after it was
-// made, a gateway answered in the provider's place, or a success does not
+// request may have reached the provider: the connection broke after the
+// request went out, a gateway answered in the provider's place, or a success does not
 // read.
 func (c *Client) Refresh(ctx context.Context, token string) (string, error) {
+	var sent atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{WroteHeaders: func() { sent.Store(true) }})
 	status, body, err := c.askToken(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {token}})
 	if err != nil {
-		var op *net.OpError
-		if errors.As(err, &op) && op.Op == "dial" {
+		if !sent.Load() {
 			return "", err
 		}
 		return "", fmt.Errorf("%w: %w", ErrAnswerLost, err)

@@ -421,7 +421,7 @@ sealed with its secret (`oidc_refresh_tokens`). It uses each one that often. Whe
 own (Keycloak an offline session after 30 idle days), and the person then only signs in again. Any
 other answer, and a provider that is down, change nothing. When an answer is lost on the way, the
 provider may have replaced the token: if it refuses the old one then, the server forgets the token and
-the person stays signed in, and is asked about again after their next sign-in. The tokens go when the setting is switched
+the person stays signed in until their sign-ins end by themselves (an app's after a year at most), and is asked about again after their next sign-in. The tokens go when the setting is switched
 off, when the issuer, the client ID or the token address changes, and with everything else that ends
 when an account changes hands. `refresh_token_sent` says whether the last sign-in brought one; the
 provider's settings warn when it did not.
