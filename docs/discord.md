@@ -245,6 +245,8 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   caller dial the moment the last one hung up and checks every 300 ms of each room that audio
   flows both ways; `NEOPBX_DISCORD_REJOIN_MINUTES` (a test setting, read by no server) runs it for
   that many minutes instead of three rooms.
+- `web-ui/e2e/discord` (browser): connect, test and remove a bot, add, change and delete a channel,
+  against the fake Discord of the [test stack](test-stack.md#the-fake-discord).
 - The contract suite and its goldens hold the routes to openapi.json for every role.
 
 ### Checking with a real bot

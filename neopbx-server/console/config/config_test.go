@@ -165,6 +165,8 @@ func TestEveryVariableInTheCodeIsASetting(t *testing.T) {
 	// The test stack's only, refused on any other server (sipws.CheckMoveCalm, docs/test-stack.md): a
 	// shorter hour of calm before moves off an old SIP keeper, so the update test fits in a run
 	known["NEOPBX_TEST_KEEPER_MOVE_CALM"] = true
+	// The same: the fake Discord the test stack's bots talk to (discord.TestAddress)
+	known["NEOPBX_TEST_DISCORD_URL"] = true
 	// The desktop fax printer program's, not the server's (docs/desktop-fax.md): ask Windows' prompt for the
 	// administrator's step even with the rights (the Windows runner's tests)
 	known["NEOPBX_FAX_PRINTER_ASK_WINDOWS"] = true

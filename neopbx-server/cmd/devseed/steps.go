@@ -99,6 +99,7 @@ var steps = []step{
 	{"live-chat", "a live chat widget for the website and one for the shop, with a visitor on the site, a rated chat and an offline message", seedLiveChat},
 	{"own-devices", "a browser and the desktop app Ben Schulz (301) uses next to his desk phone", seedOwnDevices},
 	{"api-tokens", "API tokens may change sign-in and mail server settings, as on a server set up by script", seedTokensChangeSignIn},
+	{"discord", "a Discord bot and the channel Support voice chat (853), at devseed fake-idp's fake Discord when it runs", seedDiscord},
 }
 
 // seeder is what the steps share.

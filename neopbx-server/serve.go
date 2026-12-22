@@ -204,6 +204,11 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		log.Printf("FATAL: %v", err)
 		return exitFailed
 	}
+	discordAPI, discordGateway, err := discord.TestAddress(os.Getenv, cfg.MailSinkDir)
+	if err != nil {
+		log.Printf("FATAL: %v", err)
+		return exitFailed
+	}
 	if err := checkPorts(startListeners(cfg)); err != nil {
 		log.Printf("FATAL: %v", err)
 		return exitFailed
@@ -456,7 +461,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	// Discord voice channels: a bot runs only once an admin saved its
 	// token; without one nothing talks to Discord (docs/discord.md).
 	discordService, err := discordcalls.New(discordcalls.Options{DB: db, Secret: secret, Version: version(), I18n: bundle,
-		Manager:  discord.NewManager(discord.Options{Version: version(), Log: slog.Default()}),
+		API:      discordAPI,
+		Manager:  discord.NewManager(discord.Options{API: discordAPI, Gateway: discordGateway, Version: version(), Log: slog.Default()}),
 		Language: func() string { return cfg.DefaultLanguage }})
 	if err != nil {
 		log.Printf("FATAL: discord: %v", err)

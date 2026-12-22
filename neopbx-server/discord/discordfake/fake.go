@@ -52,6 +52,9 @@ const (
 type Options struct {
 	// Host is the address the fake listens on; "" is 127.0.0.1.
 	Host string
+	// Addr is the REST API's and gateway's address and port, for a server
+	// that is started with it (cmd/devseed); "" is a free port of Host.
+	Addr string
 	// Modes are the encryption modes the voice servers offer; nil offers
 	// both.
 	Modes []string
@@ -287,7 +290,10 @@ func New(o Options) (*Fake, error) {
 	f := &Fake{o: o, guilds: map[string]*Guild{}, gateways: map[*gwConn]bool{}, voiceOf: map[string]int{}, voiceQ: map[string]chan struct{}{}}
 	f.guilds[GuildID] = &Guild{ID: GuildID, Name: "Fernhill IT", BotPerms: permBot, voice: map[string]string{},
 		Channels: []*Channel{{ID: ChannelSupport, Name: "Support"}, {ID: ChannelLounge, Name: "Lounge"}}}
-	ln, err := net.Listen("tcp", net.JoinHostPort(o.Host, "0"))
+	if o.Addr == "" {
+		o.Addr = net.JoinHostPort(o.Host, "0")
+	}
+	ln, err := net.Listen("tcp", o.Addr)
 	if err != nil {
 		return nil, err
 	}
@@ -305,6 +311,18 @@ func New(o Options) (*Fake, error) {
 	}
 	return f, nil
 }
+
+// AddChannel adds a voice channel to a server, before a bot connects.
+func (f *Fake) AddChannel(guild string, ch Channel) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if g := f.guilds[guild]; g != nil {
+		g.Channels = append(g.Channels, &ch)
+	}
+}
+
+// URL is the fake's address, for NEOPBX_TEST_DISCORD_URL.
+func (f *Fake) URL() string { return f.http.URL }
 
 // The fake's server and channels.
 const (

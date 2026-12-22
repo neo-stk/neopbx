@@ -9,11 +9,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
 )
 
-// Discord voice channels (docs/discord.md). The test stack runs no bot and
-// must never reach Discord, so every case is one the server answers by
-// itself: a token that cannot be one and an account's token are refused
-// before Discord is asked, and a bot or channel that does not exist answers
-// 404. Bot changes need a step-up from a browser session; the owner makes
+// Discord voice channels (docs/discord.md). The test stack's bot talks to
+// the fake Discord devseed runs and never reaches Discord: the lists hold
+// the seeded bot, its server and the channel 853. The other cases are ones
+// the server answers by itself: a token that cannot be one and an account's
+// token are refused before Discord is asked, and a bot or channel that does
+// not exist answers 404. Bot changes need a step-up from a browser session; the owner makes
 // them with an API token instead.
 func init() {
 	owner := contract.Roles("owner")
@@ -64,7 +65,7 @@ func init() {
 		contract.Case{Name: "delete-missing", Method: "DELETE", Path: "/api/discord/channels/" + missing},
 		contract.Case{Name: "calls-missing", Path: "/api/discord/channels/" + missing + "/calls"},
 		contract.Case{Name: "end-missing", Method: "POST", Path: "/api/discord/channels/" + missing + "/end"},
-		// The channels one may call: none on the test stack, for every role.
+		// The channels one may call: 853 for the people of Support.
 		contract.Case{Name: "mine", Path: "/api/me/discord-channels"},
 		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{token_id}", Roles: owner},
 	)
