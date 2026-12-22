@@ -47,7 +47,7 @@ What a box holds:
 | `delivery`, `mail_address` | Mail about a new message (below) and where it goes | the server's default delivery |
 | `operator` | Where * during the greeting sends the caller | none |
 | `max_messages` | How many messages the box keeps; 0 takes the server's setting | 0 |
-| `dial_out` | The dial-in menu calls any number as the box's extension (below); an extension's box only, changed with voicemail.edit | off |
+| `dial_out` | The dial-in menu calls any number as the box's extension (below); an extension's box only, changed with voicemail.edit; off again when the box goes to another extension | off |
 
 ## Leaving a message
 
@@ -112,9 +112,15 @@ is asked for its PIN all the same, so nobody learns which numbers have a box.
   its reverse). It is stored as HMAC-SHA256 under a key made from the server secret with a random
   salt, never in a log or an audit entry. Wrong PINs count across calls; after the server's limit
   (5) the box is locked for the lockout time (15 minutes), the menu says so, and the audit entry
-  `voicemail.box_locked` is written. A try is counted before the PIN is compared, so calls at the same
-  moment share the tries that are left. The owner or voicemail.edit ends it early. Three wrong tries
-  in one call end the call.
+  `voicemail.box_locked` is written. Each further lockout lasts twice as long as the one before, up
+  to a day, until the PIN is entered right, set anew or the box is unlocked. A try is counted before
+  the PIN is compared, so calls at the same moment share the tries that are left. The owner or
+  voicemail.edit ends it early. While a box is locked for the third time in a row or more, Admin home
+  lists **Wrong voicemail PINs, again and again** to whoever has voicemail.view for it.
+- A caller has ten wrong PINs an hour over all boxes, then the call ends (`voicemail/tries.go`). The
+  count is by extension or outside number, and by line for callers who hide their number. It is kept
+  in memory and starts anew with the server; the lockouts of the boxes do not. Three wrong tries in
+  one call end the call.
 - After the login: how many new and saved messages there are, then the main menu.
 
 | Key | Main menu | During or after a message | Greetings | Settings |
@@ -141,13 +147,16 @@ saved before the menu says it, and the audit entry `extension.status_changed` na
 With `dial_out` on, 6 asks for a number, ended by #, and calls it as the box's extension would (the
 caller's own extension on its own phone): its barring, block lists, refused ranges and countries,
 outbound rules, call limits and the number it shows. The call counts for that extension. A
-caller from outside is offered it only after a PIN of at least six digits: the lockout leaves some
-hundred tries a day, enough to find one of four. On a phone of this system an emergency number goes
-out as if the phone had dialled it. From outside, neither an emergency number nor a help line is
-called; the menu says to hang up and dial the emergency number directly. Dial codes do not work
-here: * goes back. The audit entries `voicemail.dial_out` and `voicemail.dial_out_refused` (with the
-reason) name the extension, the call and where the menu was reached from, and no number: the call
-log has it, except a help line's, which nothing keeps. The call's voicemail segment ends with
+caller from outside is offered it only after a PIN of at least six digits: the lockouts leave a few
+thousand tries a year, enough to find one of four. Whoever knows the PIN can then call any number the
+extension may call at the company's cost, and the person called sees the extension's number. On a
+phone of this system an emergency number goes out as if that phone had dialled it, also when the call
+was transferred to it or there is no routing data (the failsafe takes it then). From outside, neither
+an emergency number nor a help line is called, in no form an outbound rule makes of it; the menu says
+to hang up and dial the emergency number directly. Dial codes do not work here: * goes back. The audit
+entries `voicemail.dial_out` and `voicemail.dial_out_refused` (with the reason) name the extension, the
+call, where the menu was reached from and an outside caller's number (`caller_hidden` when they hide
+it), and not the number dialled: the call log has it, except a help line's, which nothing keeps. The call's voicemail segment ends with
 `dial_out` or `dial_out_refused`.
 
 A message counts as heard once it starts playing. The envelope says the message's number, when it
@@ -237,7 +246,8 @@ stays on the server.
   itself only for `backup.view` from a system role) and how many messages wait. The settings page
   shows the error, and Admin home lists **Voicemail is not being archived**.
 - A message somebody deletes takes its copy with it, also when the target does not answer at that
-  moment: the table `voicemail_archive_removals` keeps what is still to remove.
+  moment: the table `voicemail_archive_removals` keeps what is still to remove. So do the messages
+  of a deleted mailbox or account.
 - A message `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the
   copies stay on the target, and a message waits past its time until it has its copy.
 - The archive's target cannot be deleted (409 `backup_target_used_by_voicemail_archive`).
@@ -249,7 +259,7 @@ A run writes `voicemail.messages_archived` with the count for each box.
 `POST /api/voicemail/purge` with `confirm: true` deletes the messages of every box
 `voicemail.edit` reaches, or of one department's (`department_id`), with their copies in the
 archive, all or nothing. Greetings and settings stay. The console asks twice (the button, then a box
-to tick) and for the password. `voicemail.messages_purged` names each box and its count.
+to tick) and for the password. An API token cannot do it, so the command line has no command for it. `voicemail.messages_purged` names each box and its count.
 
 The backup registry holds `voicemail` (the folder `voicemail/` of the media folder) as an optional
 group; the rows are in the database.
@@ -276,7 +286,7 @@ in the message's sheet.
 | `DELETE /api/voicemail/messages/{id}`, `POST .../move` | owner, members, voicemail.edit |
 | `GET .../greetings`, `PUT`, `DELETE .../greetings/{kind}`, `GET .../audio`, `POST .../record` | owner or voicemail.edit change; listeners read |
 | `GET`, `PATCH /api/voicemail/settings`, `GET /api/voicemail/usage` | server.config; `archive_target_id` needs backup.view too |
-| `POST /api/voicemail/purge` | voicemail.edit, with a step-up from a browser session |
+| `POST /api/voicemail/purge` | voicemail.edit, only from a browser session with a step-up |
 
 A box or message the account does not reach answers 404. The audio of a message streams with
 ranges; a request from the start writes `voicemail.message_listened`. Every change writes an
@@ -296,7 +306,6 @@ neopbx voicemail set-pin 3 --pin-stdin
 neopbx voicemail create-box --number 690 --name "Support mailbox" --members 4,7
 neopbx voicemail set-settings --retention-days 90 --callback true
 neopbx voicemail set-settings --archive-target-id 2 --archive-after-days 7
-neopbx voicemail purge --delete-all
 ```
 
 ## The console
