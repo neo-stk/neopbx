@@ -32,6 +32,7 @@
   "anonymous_prefixes": [],
   "refused_by_default": [
     {"prefix": "+1900", "note": "Premium services (900)"},
+    {"prefix": "+1xxx976", "note": "Pay-per-call services (976) in every area code but the toll-free ones"},
     {"prefix": "+1411", "note": "Directory assistance (411)"},
     {"prefix": "+1242", "note": "Bahamas (242), another country at an international price"},
     {"prefix": "+1246", "note": "Barbados (246), another country at an international price"},
@@ -67,6 +68,8 @@
     {"prefix": "+1888", "class": "freephone", "note": "Toll-free (888)"}
   ],
   "sources": [
+    {"url": "https://www.law.cornell.edu/regulations/texas/16-Tex-Admin-Code-SS-26-124", "read_date": "2026-12-22"},
+    {"url": "https://cdn.atis.org/atis.org/2025/04/11142347/ATIS-Comments-in-Response-to-Delete-Delete-Delete-Notice.pdf", "read_date": "2026-12-22"},
     {"url": "https://www.ecfr.gov/current/title-47/section-9.16", "read_date": "2026-12-22"},
     {"url": "https://www.ecfr.gov/current/title-47/section-52.200", "read_date": "2026-12-22"},
     {"url": "https://www.nanpa.com/numbering/abbreviated-codes", "read_date": "2026-12-22"},

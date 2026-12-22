@@ -4,7 +4,8 @@
   number or a pattern, for the server or one department. Refused ranges
   are E.164 prefixes no outbound call reaches (premium rate numbers and
   the like; the country's defaults go in at the first start). Refused
-  ranges belong to the server, so only a system role changes them.
+  ranges belong to the server, so only a system role changes them, and the
+  whole numbers that stay allowed inside them.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -79,6 +80,9 @@
 
 	let addingBlock = $state(false);
 	let addingRange = $state(false);
+	let addingException = $state(false);
+	const refused = $derived(ranges.filter((r) => !r.allowed));
+	const exceptions = $derived(ranges.filter((r) => r.allowed));
 
 	const block = createForm({
 		initial: { pattern: '', direction: 'both', note: '', department_id: '' },
@@ -107,6 +111,24 @@
 			toast.success(t('callrules.range_added', { prefix: ltr(saved.prefix) }));
 			addingRange = false;
 			range.reset();
+			void load();
+		}
+	});
+
+	const exception = createForm({
+		initial: { number: '', note: '' },
+		validate: (v) => ({
+			number: /^\+[1-9][0-9]{4,14}$/.test(v.number.trim()) ? undefined : t('api_errors.phone_number_invalid')
+		}),
+		submit: async (v) => {
+			const saved = await createRefusedRange({
+				prefix: v.number.trim(),
+				allowed: true,
+				note: v.note.trim()
+			});
+			toast.success(t('callrules.exception_added', { number: ltr(saved.prefix) }));
+			addingException = false;
+			exception.reset();
 			void load();
 		}
 	});
@@ -147,6 +169,24 @@
 		}
 	}
 
+	async function removeException(r: RefusedRange) {
+		const ok = await confirm({
+			title: t('callrules.exception_remove'),
+			message: t('callrules.exception_remove_confirm', { number: ltr(r.prefix) }),
+			confirmLabel: t('callrules.exception_remove'),
+			confirmIcon: ICONS.delete,
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			await deleteRefusedRange(r.id);
+			toast.success(t('callrules.exception_removed', { number: ltr(r.prefix) }));
+			void load();
+		} catch (err) {
+			toast.error(err instanceof Error && err.message ? err.message : t('callrules.action_failed'));
+		}
+	}
+
 	const blockColumns = $derived<Column<BlockedNumber>[]>([
 		{ id: 'pattern', label: t('callrules.block_pattern'), cell: patternCell, primary: true },
 		{ id: 'direction', label: t('callrules.direction'), cell: directionCell },
@@ -165,8 +205,8 @@
 				]
 			: [])
 	]);
-	const rangeColumns = $derived<Column<RefusedRange>[]>([
-		{ id: 'prefix', label: t('callrules.range_prefix'), cell: prefixCell, primary: true },
+	const columnsOf = (label: string, actions: Column<RefusedRange>['cell']): Column<RefusedRange>[] => [
+		{ id: 'prefix', label, cell: prefixCell, primary: true },
 		{ id: 'note', label: t('callrules.note'), cell: rangeNoteCell },
 		...(serverWide
 			? [
@@ -174,12 +214,14 @@
 						id: 'actions',
 						label: t('callrules.actions'),
 						labelHidden: true,
-						cell: allowCell,
+						cell: actions,
 						align: 'actions'
 					} as Column<RefusedRange>
 				]
 			: [])
-	]);
+	];
+	const rangeColumns = $derived(columnsOf(t('callrules.range_prefix'), allowCell));
+	const exceptionColumns = $derived(columnsOf(t('callrules.try_number'), exceptionCell));
 </script>
 
 {#snippet patternCell(b: BlockedNumber)}{patternText(b.pattern)}{/snippet}
@@ -200,6 +242,13 @@
 		kebab
 		label={t('callrules.actions_for', { name: ltr(r.prefix) })}
 		><MenuItem icon={ICONS.delete} danger onselect={() => void allow(r)}>{t('callrules.allow_menu')}</MenuItem
+		></MenuButton
+	>{/snippet}
+{#snippet exceptionCell(r: RefusedRange)}<MenuButton
+		kebab
+		label={t('callrules.actions_for', { name: ltr(r.prefix) })}
+		><MenuItem icon={ICONS.delete} danger onselect={() => void removeException(r)}
+			>{t('callrules.exception_remove_menu')}</MenuItem
 		></MenuButton
 	>{/snippet}
 
@@ -240,14 +289,19 @@
 	<div class="section-head">
 		<h2 id="refused-title">{t('callrules.refused_title')}</h2>
 		{#if serverWide}
-			<Button class="add-range" size="sm" icon={ICONS.add} onclick={() => (addingRange = true)}
-				>{t('callrules.range_add')}</Button
-			>
+			<div class="section-actions">
+				<Button size="sm" icon={ICONS.add} onclick={() => (addingException = true)}
+					>{t('callrules.exception_add')}</Button
+				>
+				<Button class="add-range" size="sm" icon={ICONS.add} onclick={() => (addingRange = true)}
+					>{t('callrules.range_add')}</Button
+				>
+			</div>
 		{/if}
 	</div>
 	<p class="note">{t('callrules.refused_note')}</p>
 	<Table
-		rows={ranges}
+		rows={refused}
 		columns={rangeColumns}
 		key={(r) => r.id}
 		label={t('callrules.refused_title')}
@@ -257,6 +311,16 @@
 		onretry={() => void load()}
 		emptyText={t('callrules.refused_empty')}
 	/>
+	{#if exceptions.length}
+		<h3 class="exceptions">{t('callrules.exception_title')}</h3>
+		<p class="note">{t('callrules.exception_note')}</p>
+		<Table
+			rows={exceptions}
+			columns={exceptionColumns}
+			key={(r) => r.id}
+			label={t('callrules.exception_title')}
+		/>
+	{/if}
 </section>
 
 {#if addingBlock}
@@ -338,7 +402,42 @@
 	</Dialog>
 {/if}
 
+{#if addingException}
+	<Dialog title={t('callrules.exception_add')} onclose={() => (addingException = false)}>
+		<form id={exception.id} onsubmit={exception.onsubmit} novalidate>
+			<Field label={t('callrules.try_number')} error={exception.errors.number} required>
+				{#snippet children(f)}<Input
+						{...f}
+						data-autofocus
+						placeholder="+493023125000"
+						bind:value={exception.values.number}
+					/>{/snippet}
+			</Field>
+			<Field label={t('callrules.note')}>
+				{#snippet children(f)}<Input {...f} maxlength={200} bind:value={exception.values.note} />{/snippet}
+			</Field>
+			<p class="status" role="status">
+				{exception.status.state === 'error' ? exception.status.message : ''}
+			</p>
+		</form>
+		{#snippet footer()}
+			<Button onclick={() => (addingException = false)}>{t('common.cancel')}</Button>
+			<Button variant="primary" type="submit" form={exception.id} busy={exception.busy}
+				>{t('callrules.exception_add')}</Button
+			>
+		{/snippet}
+	</Dialog>
+{/if}
+
 <style>
+	.section-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.exceptions {
+		margin-block: var(--space-5) var(--space-1);
+	}
 	/* Space between the last blocked number and the next heading (#881) */
 	.refused {
 		margin-block-start: var(--space-6);

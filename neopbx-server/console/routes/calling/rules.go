@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
@@ -716,8 +717,9 @@ func (h *handlers) listRanges(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) createRange(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Prefix string `json:"prefix"`
-		Note   string `json:"note"`
+		Prefix  string `json:"prefix"`
+		Allowed bool   `json:"allowed"`
+		Note    string `json:"note"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -729,26 +731,20 @@ func (h *handlers) createRange(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
-		if id, err = h.s.CreateRefusedRange(r.Context(), tx, calling.RefusedRange{Prefix: in.Prefix, Note: in.Note}); err != nil {
+		if id, err = h.s.CreateRefusedRange(r.Context(), tx, calling.RefusedRange{Prefix: in.Prefix, Allowed: in.Allowed, Note: in.Note}); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "refused_range.created", TargetType: "refused_range", TargetID: idText(id),
-			Details: map[string]any{"prefix": in.Prefix}})
+			Details: map[string]any{"prefix": strings.ToLower(in.Prefix), "allowed": in.Allowed}})
 	}) {
 		return
 	}
-	list, _, err := calling.ListRefusedRanges(r.Context(), h.d.Store, 100000, 0)
+	rr, err := calling.GetRefusedRange(r.Context(), h.d.Store, id)
 	if err != nil {
-		routeutil.Internal(w, r, "read", err)
+		fail(w, r, "read", err)
 		return
 	}
-	for _, rr := range list {
-		if rr.ID == id {
-			kit.Created(w, r, rr)
-			return
-		}
-	}
-	problem(w, r, calling.ErrRangeNotFound)
+	kit.Created(w, r, rr)
 }
 
 func (h *handlers) deleteRange(w http.ResponseWriter, r *http.Request) {
@@ -761,10 +757,15 @@ func (h *handlers) deleteRange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "delete", func(tx *store.Tx) error {
+		rr, err := calling.GetRefusedRange(r.Context(), tx, id)
+		if err != nil {
+			return err
+		}
 		if err := h.s.DeleteRefusedRange(r.Context(), tx, id); err != nil {
 			return err
 		}
-		return audit(r, tx, auditlog.Entry{Action: "refused_range.deleted", TargetType: "refused_range", TargetID: idText(id)})
+		return audit(r, tx, auditlog.Entry{Action: "refused_range.deleted", TargetType: "refused_range", TargetID: idText(id),
+			Details: map[string]any{"prefix": rr.Prefix, "allowed": rr.Allowed}})
 	}) {
 		return
 	}
@@ -1189,8 +1190,11 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		details := map[string]any{"country": cur.Country, "area_code": cur.AreaCode, "journal_retention_days": cur.JournalRetentionDays}
-		if len(added) > 0 {
-			details["refused_ranges_added"] = added
+		if len(added.Refused) > 0 {
+			details["refused_ranges_added"] = added.Refused
+		}
+		if len(added.Allowed) > 0 {
+			details["always_allowed_added"] = added.Allowed
 		}
 		return audit(r, tx, auditlog.Entry{Action: "calling.settings_updated", TargetType: "settings", TargetID: "calling", Details: details})
 	}) {
