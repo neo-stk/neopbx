@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Deze persoon zit niet in de vergadering.",
     "conference_pins_equal": "De pincode van de gespreksleider moet verschillen van die van de deelnemers.",
     "conference_recording_action": "Kies starten of stoppen.",
+    "conference_recording_failed": "De ruimte wordt niet opgenomen omdat de vereiste melding niet kon worden afgespeeld. Controleer de spraakpakketten in de instellingen.",
     "conference_recording_not_allowed": "De opnameregel van de ruimte staat dit niet toe, of iemand mag niet worden opgenomen.",
     "conference_recording_quiet": "Opnemen kan zodra twee mensen in de ruimte praten.",
     "conference_role_invalid": "De rol is deelnemer of gespreksleider.",

@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 375 |
-| done | 105 |
+| planned | 372 |
+| done | 108 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -23,7 +23,7 @@ it names exist and pass.
 | 0 | Foundation | 20 | 2 |
 | 1 | Core calling | 78 | 32 |
 | 2 | Web caller | 22 | 2 |
-| 3 | Groups and call centre | 73 | 24 |
+| 3 | Groups and call centre | 73 | 27 |
 | 4 | Voicemail, recording, fax | 31 | 1 |
 | 5 | Desk phones | 34 | 1 |
 | 6 | Reports and logs | 29 | 21 |
@@ -216,8 +216,8 @@ it names exist and pass.
 | CALL-14 | Paging group | planned | 3 | `go:TestPagePutsEveryDeviceIntoOneBridgeListenOnly`<br>`go:TestPageNeverReachesAMemberInAnEmergencyCall`<br>`go:TestPageRefusesCallersWhoMayNotPage`<br>`go:TestPageCarriesTheCallersVoiceOneWayToEveryPhone`<br>`e2e:adds a paging group that only listed people may page` | Paging groups: one-way audio to every member device through one bridge, senders everyone, department or listed, busy devices left out unless set, never an emergency call. |
 | CALL-15 | Multicast paging | planned | 3 |  | Multicast paging is configured on the phones by provisioning (PHN-33); the server side pages over SIP (CALL-14). |
 | CALL-16 | Ad hoc conference in call | done | 2 | `go:calls/transfer_test.go > TestMergeMakesAConferenceOfThree`<br>`go:engine/transfer_test.go > TestMergeMakesAConferenceOfThree`<br>`go:TestAPartyAddedToACall`<br>`go:TestAnOutsidePartyAddedToACall`<br>`go:TestAddPartyMakesACallOfThree`<br>`go:TestAPartyWhoDoesNotJoinLeavesTheCall`<br>`e2e:a call is held, gets a third person and merges with another from the live board` | Merge of two calls, or a person or outside number added directly, with hold in the call of three (docs/transfers.md). More than three belong to CALL-17 and CALL-18. |
-| CALL-17 | Conference shortcut | planned | 3 | `e2e:mutes a person and says so`<br>`e2e:shows who is in the room, moderators first, and who speaks`<br>`go:TestAModeratorMutesLocksRemovesAndEnds`<br>`go:TestAnInvitedExtensionJoinsWhenItAnswers`<br>`go:TestThreePhonesMeetInAConferenceRoom`<br>`web:people show as speaking, muted or listening, moderators first` | Rooms with live participants, mute one or all, remove, lock, call an extension in, end; outside numbers cannot be called in yet. |
-| CALL-18 | Scheduled audio conference | planned | 3 | `e2e:lists the seeded rooms, opens one with its settings, and axe finds nothing`<br>`go:TestAConferenceRoomAsksForItsPIN`<br>`go:TestAScheduledRoomTakesNobodyOutsideItsTimes`<br>`go:TestThePINDecidesTheRoleAndThreeWrongPINsEndTheCall`<br>`web:the form refuses what the server would`<br>`web:the opening times go between the local fields and RFC 3339 in the zone` | Dial-in rooms with participant and moderator PINs, opening times and music; calling a list of people at the start is open. |
+| CALL-17 | Conference shortcut | done | 3 | `e2e:mutes a person and says so`<br>`e2e:shows who is in the room, moderators first, and who speaks`<br>`e2e:shows who was called and is not there, calls them again and calls a number in`<br>`e2e:starts and stops a recording where the rule allows it`<br>`go:TestAConferenceIsRecordedAfterEveryoneHeardTheNotice`<br>`go:TestAConferenceRoomsRecordingAndCallsStayInItsDepartment`<br>`go:TestAMailboxDoesNotJoinARoom`<br>`go:TestAModeratorMutesLocksRemovesAndEnds`<br>`go:TestARecordedConferenceCallsAPersonOutside`<br>`go:TestARoomCallsANumberForWhoeverAsked`<br>`go:TestARoomCallsOnlyWhatThePersonMayCall`<br>`go:TestAnInvitedExtensionJoinsWhenItAnswers`<br>`go:TestThreePhonesMeetInAConferenceRoom`<br>`web:people show as speaking, muted or listening, moderators first` | Rooms with live participants and the state of everyone called: call an extension or an outside number in with your own outbound rules, call again, mute one or all, remove, lock, record by the room's rule, end. |
+| CALL-18 | Scheduled audio conference | done | 3 | `e2e:lists the seeded rooms, opens one with its settings, and axe finds nothing`<br>`e2e:sets who a room calls when it opens`<br>`go:TestACallListTakesOnlyPeopleARoomMayCall`<br>`go:TestAConferenceRoomAsksForItsPIN`<br>`go:TestAScheduleCallsNobodyWithoutItsPersonsRights`<br>`go:TestAScheduleKeepsToTheTimeAndTheLimitPerDay`<br>`go:TestAScheduledRoomCallsItsPeopleOnceWhenItOpens`<br>`go:TestAScheduledRoomTakesNobodyOutsideItsTimes`<br>`go:TestThePINDecidesTheRoleAndThreeWrongPINsEndTheCall`<br>`web:the form refuses what the server would`<br>`web:the opening times go between the local fields and RFC 3339 in the zone` | Dial-in rooms with participant and moderator PINs, opening times and music; the room calls its list of extensions and numbers when it opens. |
 | CALL-19 | Conference DTMF relay | done | 3 | `e2e:adds a room with a PIN, refuses a simple one first, and deletes the room`<br>`go:TestKeysMuteOneselfAndLetAModeratorLockTheRoom`<br>`go:TestKeysPassToTheOthersWhenTheRoomSaysSo` | A room passes keys on (dtmf_passthrough) or uses them for its own controls. |
 | CALL-20 | On-demand recording | planned | 4 | `go:TestControlThroughTheEngineLoop`<br>`go:TestPausedSpanHoldsNoAudio`<br>`go:TestPausedSpanOfARecordingHoldsNeitherParty` | Start, stop, pause and resume by dial codes (*1, *2) and POST /api/calls/{id}/recording are built; no record button in the web caller yet. |
 | CALL-21 | Stereo recording | planned | 4 | `go:TestAlwaysRuleRecordsTheCallInStereo`<br>`go:TestMergeLinesTracksUpByTheirOffsets`<br>`go:TestRecordingHoldsEachPartyInItsOwnChannel` | Calls of two are recorded with a channel per party through snoop channels; calls of three are mixed. |
@@ -269,7 +269,7 @@ it names exist and pass.
 | QUE-30 | Abandoned calls follow-up | planned | 3 |  |  |
 | QUE-31 | Queue panel | planned | 3 |  | The queue monitor (callers, agent states, listen-in sessions) is built (docs/supervisor.md); the panel of the web caller is open. |
 | QUE-32 | Wallboard | done | 3 | `go:TestWallboardsAndTheirKioskLink`<br>`go:TestQueueSupervisorRoutesKeepDepartmentsApart`<br>`web:says who waits, the longest wait, the service level and the day in sentences`<br>`e2e:lists the seeded wallboards and opens one full size`<br>`e2e:a wallboard is made, its kiosk link shows only the board, and it is deleted`<br>`e2e:the wallboard follows the queue live` | Wallboards of one or more queues with a read-only kiosk link (docs/supervisor.md). |
-| QUE-33 | Switchboard / receptionist view | planned | 3 |  | Switchboard with presence, calls, waiting calls, divert, transfer and pick up by drag and drop or keyboard (docs/supervisor.md); parking from it and setting the status of others there are open (issue). |
+| QUE-33 | Switchboard / receptionist view | done | 3 | `e2e:sets a colleague’s status from the board and shows the list in one line each`<br>`go:TestNobodyIsPutOnACallToAHelpLineBySomeoneElse`<br>`go:TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessions`<br>`go:TestSwitchboardShowsTheExtensionsAndTheAgentsQueues` | The live board: presence, calls, waiting calls, divert, transfer, pick up, park and take back, set the status of others, a compact view of the team. |
 | QUE-34 | Mobile queue management | planned | 12 |  |  |
 | QUE-35 | SLA alerting | planned | 3 |  | SLA breaches are flagged live and counted; alerts to supervisors are open. |
 | QUE-36 | Queue loop protection | done | 3 | `go:TestQueuesThatWouldLoopAreRefused`<br>`go:TestQueuesThatOverflowIntoEachOtherStop` |  |

@@ -1,6 +1,18 @@
 ## [Unreleased]
 
 ### Added
+- Record conference rooms: a recording rule can apply to one conference room, always or when a moderator
+  starts it on the room's page. The room hears the rule's notice before a recording starts, and whoever
+  comes later hears it before they enter. Only people with the recording permission of the room's
+  department hear it (#452).
+- Call outside numbers into a conference room with your own outbound rules, caller ID and call limits.
+  Whoever answers presses 1 to join. The page shows who was called and did not come in, and calls them
+  again (#453).
+- A conference room with an opening time calls a list of extensions and numbers when it opens, with the
+  rights of whoever set it up. **Limits** on the rooms page caps the people in any room and the people
+  called by schedule in 24 hours (#453).
+- Set the status of a colleague from Supervisor › Live, and show its lists with one line per person
+  (#496).
 - A server or a site can be in ten more countries: Belgium, Czechia, Denmark, Ireland, Liechtenstein, the
   Netherlands, Poland, Spain, the United Kingdom and the United States, each with its emergency numbers,
   help lines, refused ranges and tones from the regulator's own documents. The country setting says that a

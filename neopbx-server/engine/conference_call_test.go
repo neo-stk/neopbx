@@ -106,6 +106,9 @@ func TestARoomCallsANumberForWhoeverAsked(t *testing.T) {
 		rec.CallerIDPresented != "+493023125001" || rec.TrunkID != "1" {
 		t.Errorf("record %+v", rec)
 	}
+	if rec.AnsweredBy == nil || rec.AnsweredBy.Number != outsideNumber || rec.To.Name != "" {
+		t.Errorf("the record says %+v answered and names the called number %q", rec.AnsweredBy, rec.To.Name)
+	}
 	w.b1.HangUp()
 	w.settle()
 	if s = w.state(); len(s.Calling) != 0 {

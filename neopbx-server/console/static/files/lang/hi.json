@@ -437,6 +437,7 @@
     "conference_participant_not_found": "यह व्यक्ति कॉन्फ़्रेंस में नहीं है।",
     "conference_pins_equal": "मॉडरेटर का PIN प्रतिभागियों के PIN से अलग होना चाहिए।",
     "conference_recording_action": "शुरू या रोक चुनें।",
+    "conference_recording_failed": "कमरा रिकॉर्ड नहीं हुआ क्योंकि ज़रूरी घोषणा नहीं चल सकी। सेटिंग में वॉइस पैक जाँचें।",
     "conference_recording_not_allowed": "कमरे का रिकॉर्डिंग नियम इसकी अनुमति नहीं देता, या उसमें कोई है जिसे रिकॉर्ड नहीं किया जा सकता।",
     "conference_recording_quiet": "कमरे में दो लोगों के बात करने पर ही रिकॉर्डिंग हो सकती है।",
     "conference_role_invalid": "भूमिका प्रतिभागी या मॉडरेटर है।",

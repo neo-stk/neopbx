@@ -437,6 +437,7 @@
     "conference_participant_not_found": "此人不在会议中。",
     "conference_pins_equal": "主持人 PIN 必须与参会者 PIN 不同。",
     "conference_recording_action": "请选择开始或停止。",
+    "conference_recording_failed": "由于无法播放所需的提示，会议室未录音。请在设置中检查语音包。",
     "conference_recording_not_allowed": "会议室的录音规则不允许，或有人不可被录音。",
     "conference_recording_quiet": "会议室中有两个人通话时才能录音。",
     "conference_role_invalid": "角色为参会者或主持人。",

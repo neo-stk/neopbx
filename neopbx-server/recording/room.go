@@ -29,6 +29,10 @@ import (
 // people talk in the room.
 var ErrRoomQuiet = errors.New("recording: nobody talks in the conference room yet")
 
+// ErrNoticeFailed: the announcement the rules ask for could not play, so
+// the room is not recorded.
+var ErrNoticeFailed = errors.New("recording: the announcement could not play")
+
 // roomRecorder records one room while people are in it.
 type roomRecorder struct {
 	svc      *Service
@@ -586,6 +590,10 @@ func (r *roomRecorder) control(l *engine.LiveRoom, action, ext string, account i
 			r.pending = &roomPending{reason: ReasonOnDemand, by: ext, account: account}
 			r.announce(l)
 			l.StateChanged()
+			if r.failed {
+				done(ErrNoticeFailed)
+				return
+			}
 			done(nil)
 		}
 	case ActionStop:

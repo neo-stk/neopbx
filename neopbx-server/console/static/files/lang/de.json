@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Diese Person ist nicht in der Konferenz.",
     "conference_pins_equal": "Die Moderatoren-PIN muss sich von der Teilnehmer-PIN unterscheiden.",
     "conference_recording_action": "Wähle Starten oder Beenden.",
+    "conference_recording_failed": "Der Raum wird nicht aufgezeichnet, weil die nötige Ansage nicht abgespielt werden konnte. Prüfe die Sprachpakete in den Einstellungen.",
     "conference_recording_not_allowed": "Die Aufzeichnungsregel des Raums erlaubt das nicht, oder jemand im Raum darf nicht aufgezeichnet werden.",
     "conference_recording_quiet": "Aufzeichnen geht erst, wenn zwei Personen im Raum miteinander sprechen.",
     "conference_role_invalid": "Die Rolle ist Teilnehmer oder Moderator.",

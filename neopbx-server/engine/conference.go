@@ -331,7 +331,7 @@ func (a *confApp) Enter(c *Call) {
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
 		return
 	}
-	if !a.outside {
+	if !a.invited {
 		c.rec.To.Name = a.room.Name
 	}
 	now := e.now()
@@ -703,7 +703,14 @@ func (a *confApp) join(c *Call) {
 	if c.rec.AnsweredAt.IsZero() {
 		c.rec.AnsweredAt = now
 	}
-	if !a.outside {
+	if a.invited {
+		// The room called them: they answered, not the room
+		p := c.partyOf(c.caller)
+		if a.outside {
+			p.Name = c.rec.To.Name
+		}
+		c.rec.AnsweredBy = &p
+	} else {
 		c.rec.AnsweredBy = &Party{Number: a.room.Number, Name: a.room.Name}
 	}
 	e.confJoinedCallee(a.room.ID, c.ID)

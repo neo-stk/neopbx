@@ -437,6 +437,7 @@
     "conference_participant_not_found": "이 사람은 회의에 없습니다.",
     "conference_pins_equal": "진행자 PIN은 참여자 PIN과 달라야 합니다.",
     "conference_recording_action": "시작 또는 중지를 선택하세요.",
+    "conference_recording_failed": "필요한 안내를 재생할 수 없어 회의실이 녹음되지 않습니다. 설정에서 음성 팩을 확인하세요.",
     "conference_recording_not_allowed": "회의실의 녹음 규칙이 허용하지 않거나 녹음할 수 없는 사람이 있습니다.",
     "conference_recording_quiet": "회의실에서 두 사람이 통화할 때부터 녹음할 수 있습니다.",
     "conference_role_invalid": "역할은 참여자 또는 진행자입니다.",

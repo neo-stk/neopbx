@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Bu kişi konferansta değil.",
     "conference_pins_equal": "Yönetici PIN'i katılımcı PIN'inden farklı olmalıdır.",
     "conference_recording_action": "Başlat veya durdur seç.",
+    "conference_recording_failed": "Gerekli duyuru çalınamadığı için oda kaydedilmiyor. Ayarlardaki ses paketlerini kontrol et.",
     "conference_recording_not_allowed": "Odanın kayıt kuralı buna izin vermiyor veya içeride kaydedilemeyecek biri var.",
     "conference_recording_quiet": "Odada iki kişi konuşunca kayıt yapılabilir.",
     "conference_role_invalid": "Rol katılımcı veya yöneticidir.",

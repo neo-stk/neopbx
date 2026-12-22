@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Цієї людини немає в конференції.",
     "conference_pins_equal": "PIN-код модератора має відрізнятися від PIN-коду учасників.",
     "conference_recording_action": "Вибери початок або зупинку.",
+    "conference_recording_failed": "Кімнату не записують, бо не вдалося відтворити потрібне оголошення. Перевір голосові пакети в налаштуваннях.",
     "conference_recording_not_allowed": "Правило запису кімнати цього не дозволяє, або в ній є хтось, кого не можна записувати.",
     "conference_recording_quiet": "Записувати можна, коли в кімнаті розмовляють двоє.",
     "conference_role_invalid": "Роль: учасник або модератор.",

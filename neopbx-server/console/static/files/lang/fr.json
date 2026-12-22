@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Cette personne n'est pas dans la conférence.",
     "conference_pins_equal": "Le code PIN de l'animateur doit différer de celui des participants.",
     "conference_recording_action": "Choisis démarrer ou arrêter.",
+    "conference_recording_failed": "La salle n'est pas enregistrée, car l'annonce requise n'a pas pu être diffusée. Vérifie les packs de voix dans les réglages.",
     "conference_recording_not_allowed": "La règle d'enregistrement de la salle ne le permet pas, ou une personne présente ne peut pas être enregistrée.",
     "conference_recording_quiet": "L'enregistrement est possible dès que deux personnes se parlent dans la salle.",
     "conference_role_invalid": "Le rôle est participant ou animateur.",

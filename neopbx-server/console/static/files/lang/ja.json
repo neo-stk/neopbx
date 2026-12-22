@@ -437,6 +437,7 @@
     "conference_participant_not_found": "この人は会議に参加していません。",
     "conference_pins_equal": "司会者の PIN は参加者の PIN と別にしてください。",
     "conference_recording_action": "開始または停止を選択してください。",
+    "conference_recording_failed": "必要な案内を再生できなかったため、会議室は録音されません。設定で音声パックを確認してください。",
     "conference_recording_not_allowed": "会議室の録音ルールで許可されていないか、録音できない人が参加しています。",
     "conference_recording_quiet": "録音できるのは、会議室で2人が話しているときです。",
     "conference_role_invalid": "役割は参加者または司会者です。",

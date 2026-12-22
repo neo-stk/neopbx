@@ -278,7 +278,7 @@ func TestEveryParkingConferenceAndHotDeskRefusalHasAText(t *testing.T) {
 	refusals = append(refusals, conferences.Refusals...)
 	refusals = append(refusals, hotdesk.Refusals...)
 	codes := []string{"park_full", "park_not_allowed", "parked_call_not_found", "conference_role_invalid", "field_required",
-		"conference_recording_action", "conference_recording_quiet", "conference_recording_not_allowed", "recording_not_running",
+		"conference_recording_action", "conference_recording_quiet", "conference_recording_failed", "conference_recording_not_allowed", "recording_not_running",
 		"recording_already_running", "recording_announcing", "recording_stop_failed", "recording_storage_full"}
 	for _, err := range refusals {
 		p, ok := calling.AsProblem(err)

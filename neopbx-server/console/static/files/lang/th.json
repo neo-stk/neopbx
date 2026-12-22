@@ -437,6 +437,7 @@
     "conference_participant_not_found": "บุคคลนี้ไม่ได้อยู่ในการประชุม",
     "conference_pins_equal": "PIN ของผู้ดูแลต้องต่างจาก PIN ของผู้เข้าร่วม",
     "conference_recording_action": "เลือกเริ่มหรือหยุด",
+    "conference_recording_failed": "ไม่ได้บันทึกเสียงห้อง เพราะเล่นประกาศที่จำเป็นไม่ได้ ตรวจสอบชุดเสียงในการตั้งค่า",
     "conference_recording_not_allowed": "กฎการบันทึกเสียงของห้องไม่อนุญาต หรือมีผู้ที่ห้ามบันทึกเสียงอยู่ในห้อง",
     "conference_recording_quiet": "บันทึกเสียงได้เมื่อมีสองคนคุยกันในห้อง",
     "conference_role_invalid": "บทบาทคือผู้เข้าร่วมหรือผู้ดูแล",

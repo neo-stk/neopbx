@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Această persoană nu este în conferință.",
     "conference_pins_equal": "PIN-ul moderatorului trebuie să difere de PIN-ul participanților.",
     "conference_recording_action": "Alege pornire sau oprire.",
+    "conference_recording_failed": "Camera nu este înregistrată, deoarece anunțul necesar nu a putut fi redat. Verifică pachetele de voce în setări.",
     "conference_recording_not_allowed": "Regula de înregistrare a camerei nu permite acest lucru sau cineva nu poate fi înregistrat.",
     "conference_recording_quiet": "Se poate înregistra când două persoane vorbesc în cameră.",
     "conference_role_invalid": "Rolul este participant sau moderator.",

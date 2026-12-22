@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Người này không ở trong hội nghị.",
     "conference_pins_equal": "Mã PIN của người điều hành phải khác mã PIN của người tham gia.",
     "conference_recording_action": "Chọn bắt đầu hoặc dừng.",
+    "conference_recording_failed": "Phòng không được ghi âm vì không phát được thông báo bắt buộc. Kiểm tra gói giọng nói trong cài đặt.",
     "conference_recording_not_allowed": "Quy tắc ghi âm của phòng không cho phép, hoặc có người không được ghi âm.",
     "conference_recording_quiet": "Chỉ ghi âm được khi có hai người nói chuyện trong phòng.",
     "conference_role_invalid": "Vai trò là người tham gia hoặc người điều hành.",

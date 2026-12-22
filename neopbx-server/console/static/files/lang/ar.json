@@ -437,6 +437,7 @@
     "conference_participant_not_found": "هذا الشخص ليس في المؤتمر.",
     "conference_pins_equal": "يجب أن يختلف الرقم السري للمشرف عن الرقم السري للمشاركين.",
     "conference_recording_action": "اختر البدء أو الإيقاف.",
+    "conference_recording_failed": "لم تُسجَّل الغرفة لأن الإعلان المطلوب لم يُشغَّل. تحقق من حزم الأصوات في الإعدادات.",
     "conference_recording_not_allowed": "قاعدة التسجيل للغرفة لا تسمح بذلك، أو يوجد شخص لا يجوز تسجيله.",
     "conference_recording_quiet": "لا يمكن التسجيل حتى يتحدث شخصان في الغرفة.",
     "conference_role_invalid": "الدور مشارك أو مشرف.",

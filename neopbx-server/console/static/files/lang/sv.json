@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Den här personen är inte med i konferensen.",
     "conference_pins_equal": "Moderatorns pinkod måste skilja sig från deltagarnas.",
     "conference_recording_action": "Välj start eller stopp.",
+    "conference_recording_failed": "Rummet spelas inte in eftersom det nödvändiga meddelandet inte kunde spelas upp. Kontrollera röstpaketen i inställningarna.",
     "conference_recording_not_allowed": "Rummets inspelningsregel tillåter det inte, eller så får någon inte spelas in.",
     "conference_recording_quiet": "Det går att spela in när två personer pratar i rummet.",
     "conference_role_invalid": "Rollen är deltagare eller moderator.",

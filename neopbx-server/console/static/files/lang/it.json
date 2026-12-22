@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Questa persona non è nella conferenza.",
     "conference_pins_equal": "Il PIN del moderatore deve essere diverso dal PIN dei partecipanti.",
     "conference_recording_action": "Scegli avvia o ferma.",
+    "conference_recording_failed": "La stanza non viene registrata perché l'avviso richiesto non si è potuto riprodurre. Controlla i pacchetti vocali nelle impostazioni.",
     "conference_recording_not_allowed": "La regola di registrazione della stanza non lo consente, oppure qualcuno non può essere registrato.",
     "conference_recording_quiet": "Si può registrare quando due persone parlano nella stanza.",
     "conference_role_invalid": "Il ruolo è partecipante o moderatore.",

@@ -353,6 +353,21 @@ func TestARoomsRecordingGoesOnAcrossARestart(t *testing.T) {
 	}
 }
 
+// A room whose notice cannot play is not recorded, and the moderator who
+// started it is told.
+func TestARoomWhoseNoticeCannotPlayIsNotRecorded(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeOnDemand, AnnounceNotice))
+	w.svc.o.Notice = func(string, string) ([]string, error) { return nil, errors.New("no voice pack") }
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(time.Second)
+	if err := w.control(ActionStart); !errors.Is(err, ErrNoticeFailed) {
+		t.Errorf("the start answered %v", err)
+	}
+	w.advance(10 * time.Second)
+	w.wantRecorded(false, "without a notice")
+}
+
 func TestDecideRoomFollowsTheRulesOfThePeopleInIt(t *testing.T) {
 	person := func(ext, dept string) RoomPerson {
 		return RoomPerson{Facts: Facts{Direction: DirectionInternal, DepartmentID: dept, Parties: []Party{{ExtensionID: ext, DepartmentID: dept}}}}

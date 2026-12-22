@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Orang ini tidak ada di konferensi.",
     "conference_pins_equal": "PIN moderator harus berbeda dari PIN peserta.",
     "conference_recording_action": "Pilih mulai atau berhenti.",
+    "conference_recording_failed": "Ruang tidak direkam karena pengumuman yang diperlukan tidak bisa diputar. Periksa paket suara di pengaturan.",
     "conference_recording_not_allowed": "Aturan rekaman ruang tidak mengizinkan ini, atau ada orang yang tidak boleh direkam.",
     "conference_recording_quiet": "Perekaman bisa dilakukan setelah dua orang berbicara di ruang.",
     "conference_role_invalid": "Perannya peserta atau moderator.",

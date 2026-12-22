@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Tato osoba není v konferenci.",
     "conference_pins_equal": "PIN moderátora se musí lišit od PIN účastníků.",
     "conference_recording_action": "Vyber spuštění nebo zastavení.",
+    "conference_recording_failed": "Místnost se nenahrává, protože povinné oznámení nešlo přehrát. Zkontroluj hlasové balíčky v nastavení.",
     "conference_recording_not_allowed": "Pravidlo nahrávání místnosti to nedovoluje, nebo je přítomen někdo, kdo se nahrávat nesmí.",
     "conference_recording_quiet": "Nahrávat jde, až když v místnosti mluví dva lidé.",
     "conference_role_invalid": "Role je účastník nebo moderátor.",

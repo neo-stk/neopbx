@@ -437,6 +437,7 @@
     "conference_participant_not_found": "Esta persona no está en la conferencia.",
     "conference_pins_equal": "El PIN del moderador debe ser distinto del PIN de los participantes.",
     "conference_recording_action": "Elige iniciar o detener.",
+    "conference_recording_failed": "La sala no se graba porque no se pudo reproducir el aviso necesario. Revisa los paquetes de voz en los ajustes.",
     "conference_recording_not_allowed": "La regla de grabación de la sala no lo permite, o hay alguien a quien no se puede grabar.",
     "conference_recording_quiet": "Se puede grabar cuando haya dos personas hablando en la sala.",
     "conference_role_invalid": "El rol es participante o moderador.",

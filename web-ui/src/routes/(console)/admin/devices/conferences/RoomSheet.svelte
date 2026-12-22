@@ -268,6 +268,7 @@
 							{#snippet children(f)}<Select {...f} options={callRoles} bind:value={entry.role} />{/snippet}
 						</Field>
 						<Button
+							class="callee-remove"
 							size="sm"
 							onclick={() => (form.values.call_list = form.values.call_list.filter((e) => e !== entry))}
 							>{t('conferences.remove')}</Button
@@ -308,6 +309,9 @@
 		padding: 0 0 var(--space-4);
 		border: 0;
 		border-bottom: 1px solid var(--np-line);
+	}
+	.callee > :global(.callee-remove) {
+		margin-block-end: var(--space-4);
 	}
 	.range {
 		display: flex;

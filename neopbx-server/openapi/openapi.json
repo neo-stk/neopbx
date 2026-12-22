@@ -6079,7 +6079,7 @@
           "conferences"
         ],
         "summary": "Start or stop recording a room",
-        "description": "For the room's moderators, as the room's recording rule allows (a rule that applies to conference_room, on demand or with control). Everyone hears that the room is recorded before the recording starts, and whoever comes later hears it before they enter. A stop answers once the recording stopped. 403 conference_recording_not_allowed. 409 conference_recording_quiet while fewer than two people talk in the room, recording_already_running, recording_announcing, recording_not_running, recording_stop_failed, recording_storage_full, conference_empty, asterisk_off.",
+        "description": "For the room's moderators, as the room's recording rule allows (a rule that applies to conference_room, on demand or with control). Everyone hears that the room is recorded before the recording starts, and whoever comes later hears it before they enter. A stop answers once the recording stopped. 403 conference_recording_not_allowed. 409 conference_recording_quiet while fewer than two people talk in the room, conference_recording_failed when the announcement the rules ask for cannot play, recording_already_running, recording_announcing, recording_not_running, recording_stop_failed, recording_storage_full, conference_empty, asterisk_off.",
         "security": [
           {
             "session": []
