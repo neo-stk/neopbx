@@ -301,9 +301,10 @@ func (h *handlers) downloadMany(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		return
 	}
-	// Many calls take longer than the server's write timeout allows
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
-	z := zip.NewWriter(w)
+	// Many calls take a while, but a client that stops reading holds nothing
+	out := kit.NewDownload(w)
+	defer out.Done()
+	z := zip.NewWriter(out)
 	for _, row := range rows {
 		if err := h.addToZip(ctx, z, row); err != nil {
 			log.Printf("WARN: recordings: the ZIP file broke off at recording %s: %v", row.ID, err)

@@ -514,9 +514,10 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="`+backup.FileName(in.Manifest.ID)+`"`)
 	w.Header().Set("Content-Length", strconv.FormatInt(in.SizeBytes, 10))
 	w.Header().Set("Cache-Control", "no-store")
-	// A large file takes longer than the server's write timeout allows
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
-	http.ServeContent(w, r, "", in.Manifest.CreatedAt, f)
+	// A large file takes a while, but a client that stops reading holds nothing
+	out := kit.NewDownload(w)
+	defer out.Done()
+	http.ServeContent(out, r, "", in.Manifest.CreatedAt, f)
 }
 
 // upload answers POST /api/backups/upload: the body is a backup file.
