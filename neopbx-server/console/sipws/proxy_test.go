@@ -123,6 +123,12 @@ type rig struct {
 func newRig(t *testing.T) *rig { return newRigWith(t, nil) }
 
 func newRigWith(t *testing.T, now func() time.Time) *rig {
+	return newRigBeating(t, now, 0)
+}
+
+// newRigBeating is newRigWith with the time between two pings, 0 for the
+// server's own.
+func newRigBeating(t *testing.T, now func() time.Time, heartbeat time.Duration) *rig {
 	t.Helper()
 	r := &rig{t: t, ast: newFakeAsterisk(t), devices: NewMemoryDevices(nil), sessions: &fakeSessions{}, metrics: metrics.New(metrics.Settings{Asterisk: true})}
 	r.devices.Add(1, "web1", "201", "Ada Lang", "pw-1")
@@ -132,7 +138,7 @@ func newRigWith(t *testing.T, now func() time.Time) *rig {
 			t.Fatal(err)
 		}
 	}
-	reg := ws.New(ws.Options{Subject: func(*http.Request) string { return "account:1" }})
+	reg := ws.New(ws.Options{Subject: func(*http.Request) string { return "account:1" }, Heartbeat: heartbeat})
 	d := &kit.Deps{Router: kit.NewRouter(), Sockets: reg, Metrics: r.metrics}
 	r.proxy = Register(d, nil, Options{Devices: r.devices, Upstream: r.ast.url(), CheckEvery: 20 * time.Millisecond, Sessions: r.sessions, Now: now,
 		Keeper: filepath.Join(t.TempDir(), "no-keeper")})
@@ -329,6 +335,21 @@ func TestTheSocketLimitsTheRateOfMessages(t *testing.T) {
 	}
 	if n := len(r.ast.received()); n != Burst+1 {
 		t.Fatalf("Asterisk got %d messages, want %d", n, Burst+1)
+	}
+}
+
+// A socket whose client went quiet is told apart from one a client closed
+// (#2467).
+func TestAClientThatAnswersNoPingClosesAsHeartbeat(t *testing.T) {
+	r := newRigBeating(t, nil, 50*time.Millisecond)
+	// This client never reads, so it answers no ping
+	c, status := r.dial("account-1", "web1")
+	if c == nil {
+		t.Fatalf("status %d", status)
+	}
+	waitFor(t, func() bool { return value(r.metrics.SIPSockets().ClosedFor("heartbeat")) == 1 })
+	if v := value(r.metrics.SIPSockets().ClosedFor("browser")); v != 0 {
+		t.Errorf("%v sockets closed as browser, want 0", v)
 	}
 }
 

@@ -33,7 +33,7 @@ func newSIPSocketMetrics(reg prometheus.Registerer) *SIPSocketMetrics {
 		}, []string{"reason"}),
 		closed: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "neopbx_asterisk_ws_closed_total",
-			Help: "SIP sockets that ended after they opened, by reason (browser, asterisk, replaced, signed_out, device, refused_message, rate, too_big, server)",
+			Help: "SIP sockets that ended after they opened, by reason (browser, heartbeat, asterisk, replaced, signed_out, device, refused_message, rate, too_big, server)",
 		}, []string{"reason"}),
 	}
 	reg.MustRegister(m.open, m.messages, m.bytes, m.refused, m.closed)
