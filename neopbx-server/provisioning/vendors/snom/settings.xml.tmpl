@@ -49,6 +49,8 @@
     <lldp_enable perm="R">{{if .Network.LLDP}}on{{else}}off{{end}}</lldp_enable>
 {{- if .Syslog}}
     <syslog_server perm="R">{{x .Syslog}}</syslog_server>
+{{- else if .SyslogOff}}
+    <syslog_server perm="R"></syslog_server>
 {{- end}}
 {{- if .QuickTransfer}}
     <!-- An extension key pressed during a call transfers it (quick_transfer: blind, attended) -->

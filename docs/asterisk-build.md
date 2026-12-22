@@ -36,9 +36,9 @@ docker/asterisk/get.sh          # pull that image, or build it here; tags neopbx
 docker/asterisk/get.sh --build  # always build here
 
 # the tarball for the host's architecture into dist/
-docker build docker/asterisk --target tarball --output type=local,dest=dist
+docker build docker/asterisk --target tarball --build-arg RECIPE_REF="$(docker/asterisk/ref.sh)" --output type=local,dest=dist
 # the source bundle of tarball and image into dist/src/
-docker build docker/asterisk --target sources --output type=local,dest=dist/src
+docker build docker/asterisk --target sources --build-arg RECIPE_REF="$(docker/asterisk/ref.sh)" --output type=local,dest=dist/src
 ```
 
 The recipe ref is the Asterisk version and the first 12 hex digits of a hash over every file in

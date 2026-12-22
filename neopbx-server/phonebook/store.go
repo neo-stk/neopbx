@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -106,9 +107,13 @@ func scanEntry(s interface{ Scan(...any) error }) (Entry, error) {
 	return e, err
 }
 
-// searchDigits turns what a person types into the digits to look for in
-// E.164 numbers: "030 2312" looks for "302312", "0049 30" for "4930".
-func searchDigits(s string) string {
+// SearchDigits turns what a person types into the digits to look for in
+// E.164 numbers: "030 2312" looks for "302312", "0049 30" for "4930". Text
+// with letters is a name or an address, whose digits are no number: "" then.
+func SearchDigits(s string) string {
+	if strings.ContainsFunc(s, unicode.IsLetter) {
+		return ""
+	}
 	var b strings.Builder
 	for _, r := range s {
 		if r >= '0' && r <= '9' {
@@ -143,7 +148,7 @@ func List(ctx context.Context, q store.Querier, v Viewer, f Filter, limit, offse
 		like := "%" + store.EscapeLike(strings.ToLower(s)) + "%"
 		match := `lower(p.first_name || ' ' || p.last_name) LIKE ? ESCAPE '\' OR lower(p.company) LIKE ? ESCAPE '\' OR lower(p.email) LIKE ? ESCAPE '\'`
 		args = append(args, like, like, like)
-		if d := searchDigits(s); len(d) >= 2 {
+		if d := SearchDigits(s); len(d) >= 2 {
 			match += ` OR EXISTS (SELECT 1 FROM phonebook_numbers n WHERE n.entry_id = p.id AND n.number LIKE ?)`
 			args = append(args, "%"+d+"%")
 		}

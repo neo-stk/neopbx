@@ -136,7 +136,7 @@ func snomVtechView(v *Vendor, base snomData, in RenderInput, warn func(string, .
 		d.Syslog, d.SyslogPort = sl.Host, sl.Port
 		if m.Vars["syslog_ipv4"] == "yes" && strings.Contains(sl.Host, ":") {
 			// The C520 takes an IPv4 syslog address
-			warn("the %s sends syslog to an IPv4 address only; it keeps its own", m.Name)
+			warn("the %s sends syslog to an IPv4 address only; it sends none", m.Name)
 			d.Syslog = ""
 		}
 	}

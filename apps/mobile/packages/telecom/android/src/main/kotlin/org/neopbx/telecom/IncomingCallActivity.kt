@@ -198,7 +198,7 @@ class IncomingCallActivity : Activity() {
             labelColor = ink2Color,
             rotateGlyphDegrees = 135f,
         ) {
-            dispatchAction(CallActionReceiver.ACTION_DECLINE)
+            performAction(CallActionReceiver.ACTION_DECLINE)
             finish()
         }
 
@@ -313,10 +313,17 @@ class IncomingCallActivity : Activity() {
         // Ensure CallForegroundService adds FOREGROUND_SERVICE_TYPE_MICROPHONE while this
         // showWhenLocked activity is started and visible, before finishing or dismissing keyguard.
         CallForegroundService.onAppVisible()
-        dispatchAction(CallActionReceiver.ACTION_ANSWER)
         val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        if (keyguard?.isKeyguardLocked == true) {
-            waitingForKeyguardDismiss = true
+        // Set before the answer: the answered call closes this screen at once otherwise, and the
+        // keyguard is not dismissed.
+        waitingForKeyguardDismiss = keyguard?.isKeyguardLocked == true
+        performAction(CallActionReceiver.ACTION_ANSWER)
+        if (callId?.let { TelecomRuntime.getCoordinator(applicationContext).getCall(it) } == null) {
+            // The caller hung up in the same moment: no unlock prompt for a call that is over
+            finishAfterKeyguard()
+            return
+        }
+        if (keyguard != null && waitingForKeyguardDismiss) {
             keyguard.requestDismissKeyguard(
                 this@IncomingCallActivity,
                 object : KeyguardManager.KeyguardDismissCallback() {
@@ -348,13 +355,9 @@ class IncomingCallActivity : Activity() {
         }
     }
 
-    private fun dispatchAction(action: String) {
+    private fun performAction(action: String) {
         val activeCallId = callId ?: return
-        val intent = Intent(this, CallActionReceiver::class.java).apply {
-            this.action = action
-            putExtra(CallActionReceiver.EXTRA_CALL_ID, activeCallId)
-        }
-        sendBroadcast(intent)
+        CallActionReceiver.perform(TelecomRuntime.getCoordinator(applicationContext), action, activeCallId)
     }
 
     companion object {

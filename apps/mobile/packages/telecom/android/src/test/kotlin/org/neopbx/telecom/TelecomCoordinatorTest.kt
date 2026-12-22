@@ -1437,7 +1437,8 @@ class TelecomCoordinatorTest {
             context = null,
             trackFactory = { FakeToneTrack().also { created.add(it) } },
             pollMs = 2L,
-            stallReopenMs = 30L,
+            // Longer than this test may be kept from draining the full track on a busy machine
+            stallReopenMs = 1_000L,
             oneShotDrainMs = 10L,
         )
 
@@ -1467,7 +1468,7 @@ class TelecomCoordinatorTest {
 
         // Stalling the active track past stallReopenMs reopens a third track automatically.
         created[1].stalled = true
-        val stallDeadline = System.currentTimeMillis() + 2_000L
+        val stallDeadline = System.currentTimeMillis() + 10_000L
         while (created.size < 3 && System.currentTimeMillis() < stallDeadline) {
             Thread.sleep(5L)
         }

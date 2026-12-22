@@ -134,6 +134,7 @@ class CallNotificationManager(context: Context) : NotificationPort {
 
         val declineIntent = Intent(appContext, CallActionReceiver::class.java).apply {
             action = CallActionReceiver.ACTION_DECLINE
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             putExtra(CallActionReceiver.EXTRA_CALL_ID, callId)
         }
         val declinePendingIntent = PendingIntent.getBroadcast(
@@ -193,6 +194,7 @@ class CallNotificationManager(context: Context) : NotificationPort {
 
         val hangUpIntent = Intent(appContext, CallActionReceiver::class.java).apply {
             action = CallActionReceiver.ACTION_HANGUP
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             putExtra(CallActionReceiver.EXTRA_CALL_ID, callId)
         }
         val hangUpPendingIntent = PendingIntent.getBroadcast(

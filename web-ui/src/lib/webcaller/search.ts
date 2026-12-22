@@ -50,8 +50,10 @@ export function searchResults(
 	limit = 8
 ): SearchResult[] {
 	const q = query.trim().toLowerCase();
-	const digits = matchDigits(q);
-	const rawDigits = q.replace(/[^0-9]/g, '');
+	// The digits of a name are no number
+	const typed = /\p{L}/u.test(q) ? '' : q;
+	const digits = matchDigits(typed);
+	const rawDigits = typed.replace(/[^0-9]/g, '');
 	if (!q) return [];
 	const out: SearchResult[] = [];
 	for (const c of colleagues) {

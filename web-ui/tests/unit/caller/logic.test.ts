@@ -343,6 +343,7 @@ describe('the search', () => {
 
 	test('a number can be called as typed; names find people and recent calls', () => {
 		expect(searchAll('030 23125', s)[0]).toMatchObject({ group: 'numbers', number: '03023125' });
+		expect(searchAll('030.23125', s)[0]).toMatchObject({ group: 'numbers', number: '03023125' });
 		expect(searchAll('praxis', s).map((h) => h.group)).toEqual(['recent']);
 		expect(searchAll('lea', s).map((h) => h.group)).toEqual(['people']);
 	});

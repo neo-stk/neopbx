@@ -55,6 +55,8 @@ LLDP_ENABLE="Y"
 {{- if .Syslog}}
 SYSLOG_ADDR={{q .Syslog}}
 SYSLOG_PORT={{q .SyslogPort}}
+{{- else if .SyslogOff}}
+SYSLOG_ADDR=""
 {{- end}}
 {{- if .ProvisioningURL}}
 CFG_STANDARD_FILE_PATH={{q .ProvisioningURL}}
