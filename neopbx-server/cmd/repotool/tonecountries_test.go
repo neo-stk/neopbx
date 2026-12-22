@@ -1,4 +1,4 @@
-package provisioning
+package main
 
 import (
 	"maps"
@@ -7,12 +7,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 )
 
 // The console offers the countries a vendor has tones for as a phone's
 // tone country (TONE_COUNTRIES in web-ui/src/lib/phones/phones.ts).
 func TestTheConsoleOffersEveryCountryWithTones(t *testing.T) {
-	c, err := LoadCatalog()
+	c, err := provisioning.LoadCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +24,7 @@ func TestTheConsoleOffersEveryCountryWithTones(t *testing.T) {
 			found[country] = true
 		}
 	}
-	raw, err := os.ReadFile("../../web-ui/src/lib/phones/phones.ts")
+	raw, err := os.ReadFile("../../../web-ui/src/lib/phones/phones.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
