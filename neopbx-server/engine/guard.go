@@ -28,6 +28,11 @@ type CallGuard interface {
 	// once, and their talk so far against the minutes of the day, which
 	// the journal holds only for calls that ended (#407).
 	Admit(u Extension, e164 string, live []LiveOutside) string
+	// OutsideEnded tells the guard of an answered outside call that just
+	// ended, before the journal gets it: from here on it is in no live
+	// list, and its minutes must not go missing until the journal is read
+	// again (#2582). key is who it counted for, as u.ID in Admit.
+	OutsideEnded(callID, key string, call LiveOutside)
 	// MaxDuration is how long an answered outside call of u may last; 0
 	// is no limit.
 	MaxDuration(u Extension) time.Duration
