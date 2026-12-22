@@ -142,8 +142,14 @@ func TestABackupIsRestoredFromEachKindOfTarget(t *testing.T) {
 				t.Fatal(err)
 			}
 			op := here.ended()
-			if op.State != "restarting" || op.SafetyBackupID == "" || op.TargetName != "Offsite" || len(here.restarts) != 1 {
-				t.Fatalf("operation %+v, %d restarts", op, len(here.restarts))
+			if op.State != "restarting" || op.SafetyBackupID == "" || op.TargetName != "Offsite" {
+				t.Fatalf("operation %+v", op)
+			}
+			// It asks for the restart right after the status says so
+			select {
+			case <-here.restarts:
+			case <-time.After(10 * time.Second):
+				t.Fatal("the server was not asked to restart")
 			}
 			if _, err := Get(here.cfg().BackupDir, op.SafetyBackupID); err != nil {
 				t.Errorf("the safety backup: %v", err)
