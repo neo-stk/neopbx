@@ -144,6 +144,8 @@ type wireApplication struct {
 type wireEvent struct {
 	Type      string `json:"type"`
 	Timestamp string `json:"timestamp"`
+	// Application is the application the event was sent to.
+	Application string `json:"application"`
 
 	Channel        *wireChannel `json:"channel"`
 	Args           []string     `json:"args"`
@@ -297,6 +299,10 @@ func decodeEvent(data []byte) (asterisk.Event, error) {
 		}
 		return ev, nil
 	case "ApplicationReplaced":
+		if strings.HasSuffix(w.Application, holderSuffix) {
+			// The client's own application says whether it was replaced
+			return nil, nil
+		}
 		return asterisk.ApplicationReplaced{At: at}, nil
 	case "ChannelTransfer":
 		ev := asterisk.ChannelTransfer{At: at, State: w.State}

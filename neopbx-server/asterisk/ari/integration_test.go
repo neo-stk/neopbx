@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"testing"
 	"time"
@@ -110,6 +111,39 @@ func externalChannel(t *testing.T, c *Client) asterisk.ChannelID {
 	})
 	t.Cleanup(func() { c.Hangup(context.Background(), id, asterisk.CauseNormal) })
 	return id
+}
+
+// Asterisk answers a handshake whose client is gone and gives it the
+// application: the client is back at once. A second client that stays keeps
+// the application (#2520).
+func TestRealReplacedClientTellsAGoneClientFromALiveOne(t *testing.T) {
+	c := realClient(t)
+	kind := func(k string) func(asterisk.Event) bool {
+		return func(ev asterisk.Event) bool { return ev.Kind() == k }
+	}
+	for range 5 {
+		conn, err := net.Dial("tcp", c.base.Host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(conn, "GET /ari/events?app=%[1]s,%[1]s-holder HTTP/1.1\r\nHost: asterisk\r\nAuthorization: %[2]s\r\n"+
+			"Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
+			c.cfg.App, basicAuth(c.cfg.Username, c.cfg.Password))
+		conn.Close()
+		waitFor(t, c, "ApplicationReplaced", kind("ApplicationReplaced"))
+		waitFor(t, c, "ConnectionRestored", kind("ConnectionRestored")) // within 10 s, not MaxBackoff
+	}
+	externalChannel(t, c) // events arrive
+
+	second := realClientFor(t, c.cfg.App)
+	waitFor(t, c, "ApplicationReplaced", kind("ApplicationReplaced"))
+	waitFor(t, c, "ConnectionLost", kind("ConnectionLost"))
+	select {
+	case ev := <-c.Events():
+		t.Fatalf("%s: took the application from a live client", ev.Kind())
+	case <-time.After(5 * time.Second):
+	}
+	externalChannel(t, second)
 }
 
 func TestRealApplicationIsRegistered(t *testing.T) {

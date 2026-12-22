@@ -34,10 +34,8 @@ type ariServer struct {
 	requests []recorded
 	answers  map[string]answer
 	// first answers are given once each, before answers
-	first    map[string][]answer
-	rejectWS int
-	// stallWS is how many event connections get no answer
-	stallWS    int
+	first      map[string][]answer
+	rejectWS   int
 	wsAttempts int
 	conns      chan *websocket.Conn
 }
@@ -75,16 +73,8 @@ func (s *ariServer) serve(w http.ResponseWriter, r *http.Request) {
 		if reject {
 			s.rejectWS--
 		}
-		stall := s.stallWS > 0
-		if stall {
-			s.stallWS--
-		}
 		s.mu.Unlock()
-		if stall {
-			<-r.Context().Done()
-			return
-		}
-		if reject || r.URL.Query().Get("app") != "neopbx" {
+		if reject || r.URL.Query().Get("app") != "neopbx,neopbx-holder" {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
@@ -482,12 +472,13 @@ func TestRunReconnectsAfterAnotherClientTookTheApplication(t *testing.T) {
 	}
 }
 
-// An Asterisk that stalled answers the dials the client gave up as well, and
-// may give each the application: the client is back after MinBackoff, not after
-// MaxBackoff as for another client, which the next takeover is (#2520).
-func TestADialAnsweredLateIsNotAnotherClient(t *testing.T) {
+// A replaced client connects again at once when the client that took the
+// application over is gone, as a dial that a stalled Asterisk answers after
+// its server gave it up (#2520), and not while it is there.
+func TestAReplacedClientIsBackOnceTheOtherIsGone(t *testing.T) {
+	const holder = "/applications/neopbx-holder"
 	s := newARIServer(t)
-	s.stallWS = 2
+	s.answer("GET", holder, http.StatusOK, `{"name":"neopbx-holder"}`)
 	c, err := New(Config{
 		URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -496,20 +487,27 @@ func TestADialAnsweredLateIsNotAnotherClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.dialTimeout = time.Second
 	run(t, c)
-	next(t, c) // ConnectionLost: the dials without an answer
-	for range 3 {
-		conn := accept(t, s)
-		next(t, c) // ConnectionRestored
-		conn.Write(t.Context(), websocket.MessageText, sample(t, "ApplicationReplaced"))
-		next(t, c) // ApplicationReplaced
-		next(t, c) // ConnectionLost
+	conn := accept(t, s)
+	next(t, c) // ConnectionRestored
+	// Only the holder was replaced: the client still has its application
+	conn.Write(t.Context(), websocket.MessageText, []byte(`{"type":"ApplicationReplaced","application":"neopbx-holder"}`))
+	conn.Write(t.Context(), websocket.MessageText, sample(t, "ApplicationReplaced"))
+	if ev := next(t, c); ev.Kind() != "ApplicationReplaced" {
+		t.Fatalf("got %s", ev.Kind())
+	}
+	if ev := next(t, c); ev.Kind() != "ConnectionLost" {
+		t.Fatalf("got %s after one takeover", ev.Kind())
 	}
 	select {
 	case <-s.conns:
-		t.Fatal("took the application from another client at once")
+		t.Fatal("took the application from a client that is there")
 	case <-time.After(200 * time.Millisecond):
+	}
+	s.answer("GET", holder, http.StatusNotFound, `{"message":"Application not found"}`)
+	accept(t, s)
+	if ev := next(t, c); ev.Kind() != "ConnectionRestored" {
+		t.Fatalf("got %s", ev.Kind())
 	}
 }
 
