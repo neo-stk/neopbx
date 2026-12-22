@@ -3,6 +3,7 @@
 package calls_test
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -481,6 +482,45 @@ func TestG722PhoneCallsAG711Phone(t *testing.T) {
 	must(t, out.Hangup(ctx))
 	if _, err := pbx.WaitEnded(ctx, "c1"); err != nil {
 		t.Fatal(err)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// A phone that speaks only Opus and a phone that speaks only G.711 call
+// each other, each way round: Asterisk transcodes with its open-source Opus
+// module, the tones arrive both ways, and keys do too (#7, #29).
+func TestOpusPhoneAndG711PhoneCallEachOther(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{Extensions: []calls.Extension{
+		{ID: "alice", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1", Codecs: []phonefarm.Codec{phonefarm.Opus}}}},
+		{ID: "bob", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1", Codecs: []phonefarm.Codec{phonefarm.PCMA}}}},
+	}})
+	ctx := pbx.Context()
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+	for i, leg := range []struct {
+		from, to *phonefarm.Phone
+		number   string
+	}{{a1, b1, "202"}, {b1, a1, "201"}} {
+		out, err := leg.from.Dial(ctx, leg.number)
+		must(t, err)
+		in, err := leg.to.WaitCall(ctx)
+		must(t, err)
+		must(t, in.Answer(ctx))
+		must(t, out.HearsOnly(ctx, leg.to.Tone()))
+		must(t, in.HearsOnly(ctx, leg.from.Tone()))
+		must(t, out.SendDTMF(ctx, "15#"))
+		must(t, in.WaitDTMF(ctx, "15#"))
+		must(t, in.HearsOnly(ctx, leg.from.Tone()))
+		must(t, out.Hangup(ctx))
+		if _, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", i+1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := strings.Count(a1.Log(), "media: opus/"); n < 2 {
+		t.Errorf("a1 used Opus in %d of 2 calls", n)
+	}
+	if strings.Contains(b1.Log(), "media: opus/") {
+		t.Error("b1 used Opus, so nothing was transcoded")
 	}
 	pbx.AssertIdle(ctx)
 }

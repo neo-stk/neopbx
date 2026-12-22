@@ -682,8 +682,8 @@ func (c *Call) answerSDP(media *mediaSession, offer *sdpAudio) (*sdpAudio, error
 	s := &sdpAudio{sessionID: c.sdpID, version: c.sdpVersion, addr: media.laddr.IP, port: media.laddr.Port, direction: dir, ptime: 20}
 	media.secure(s)
 	s.formats = append(s.formats, sdpFormat{pt: pt, name: string(chosen.codec()), clock: chosen.clockRate()})
-	if ev, ok := offer.find("telephone-event"); ok {
-		s.formats = append(s.formats, sdpFormat{pt: ev.pt, name: "telephone-event", clock: 8000})
+	if ev, ok := offer.findEvent(chosen.clockRate()); ok {
+		s.formats = append(s.formats, ev)
 	}
 	return s, nil
 }

@@ -60,8 +60,12 @@ type sdpAudio struct {
 // srtp tells whether the stream uses SRTP.
 func (s *sdpAudio) srtp() bool { return s.profile == "RTP/SAVP" }
 
-// telephoneEventPT is the payload type the farm offers for RFC 4733 events.
-const telephoneEventPT = 101
+// The payload types the farm offers for RFC 4733 events: at 8 kHz, and at
+// Opus's 48 kHz next to it when it offers Opus, as browsers do.
+const (
+	telephoneEventPT   = 101
+	telephoneEventPT48 = 110
+)
 
 func (s *sdpAudio) marshal() []byte {
 	var b strings.Builder
@@ -88,7 +92,11 @@ func (s *sdpAudio) marshal() []byte {
 		fmt.Fprintf(&b, "a=crypto:%s\r\n", c.marshal())
 	}
 	for _, f := range s.formats {
-		fmt.Fprintf(&b, "a=rtpmap:%d %s/%d\r\n", f.pt, f.name, f.clock)
+		channels := ""
+		if strings.EqualFold(f.name, string(Opus)) {
+			channels = "/2" // always, also for mono (RFC 7587)
+		}
+		fmt.Fprintf(&b, "a=rtpmap:%d %s/%d%s\r\n", f.pt, f.name, f.clock, channels)
 		if strings.EqualFold(f.name, "telephone-event") {
 			fmt.Fprintf(&b, "a=fmtp:%d 0-16\r\n", f.pt)
 		}
@@ -225,6 +233,17 @@ func parseSDP(body []byte) (*sdpAudio, error) {
 		s.direction = Inactive
 	}
 	return s, nil
+}
+
+// findEvent returns the telephone-event format to use with a codec of the
+// given clock rate: the one with that rate, else the first one.
+func (s *sdpAudio) findEvent(clock int) (sdpFormat, bool) {
+	for _, f := range s.formats {
+		if strings.EqualFold(f.name, "telephone-event") && f.clock == clock {
+			return f, true
+		}
+	}
+	return s.find("telephone-event")
 }
 
 // find returns the format with the given encoding name.

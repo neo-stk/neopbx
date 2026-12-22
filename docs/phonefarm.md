@@ -66,7 +66,7 @@ Rules that keep these tests fast and stable:
 | Start a phone | `f.Phone(user, options...)`, or `NewPhone(Config)` without a farm |
 | Options | `Password`, `AuthUser`, `DisplayName`, `Codecs`, `Tone`, `SendsDTMF`, `UsesTransport`, `Configure(func(*Config))` |
 | Transports | UDP (default), TCP, TLS, and SIP over WebSocket (RFC 7118) as WS and WSS; `Config.WebSocketPath` names the registrar's WebSocket path, `/ws` for Asterisk |
-| Codecs | PCMU and PCMA, and G.722 in its 8 kHz mode: the phone codes its 8 kHz audio as G.722's low band and leaves the high band at rest, and hears the low band of what arrives. Every table tone lies in the low band, so a full G.722 peer such as Asterisk hears it. The code is ported from Asterisk's `codecs/g722` (see `phonefarm/UPSTREAM.md`) |
+| Codecs | PCMU and PCMA, and G.722 in its 8 kHz mode: the phone codes its 8 kHz audio as G.722's low band and leaves the high band at rest, and hears the low band of what arrives. Every table tone lies in the low band, so a full G.722 peer such as Asterisk hears it. The code is ported from Asterisk's `codecs/g722` (see `phonefarm/UPSTREAM.md`). Opus in mono with 20 ms packets, offered as `opus/48000/2` with payload type 111: it codes the phone's 8 kHz audio and hears the part below 4 kHz of what arrives |
 | SRTP | `Config.Media = SDESSRTP`: the phone offers and takes only RTP/SAVP with an `AES_CM_128_HMAC_SHA1_80` key in `a=crypto` (RFC 4568), refuses plain RTP with 488, and drops packets that fail the SRTP check. Keys come from [pion/srtp](https://github.com/pion/srtp) (MIT) |
 | Farm defaults | `WithRegistrar`, `WithDomain`, `WithIP`, `WithTransport`, `WithTLSConfig`, `WithStableWindow`, `WithTimeout` |
 | Register | `Register(ctx)`, `Unregister(ctx)`; digest MD5 and SHA-256; a refusal is a `*StatusError` with the code |
@@ -119,7 +119,7 @@ How they were chosen (`TestToneTable` checks all of it):
 - Each is a multiple of 50 Hz, so it fills whole cycles in a 20 ms block and the Goertzel filters
   of two table tones do not see each other.
 - They lie between 1500 and 3000 Hz, well inside the G.711 band, and survive A-law and mu-law
-  with more than 95 % of their energy at the tone (`TestToneSurvivesG711`).
+  with more than 95 % of their energy at the tone (`TestTonesSurviveTheCodecs`).
 - They keep at least 60 Hz from the DTMF frequencies (697 to 1633 Hz), the dial, ring and busy
   tones of Germany and North America (350, 425, 440, 480, 620 Hz), the special information
   tones (950, 1400, 1800 Hz), the 1004 Hz test tone, the fax tones (1100, 2100 Hz) and 2600 Hz.
@@ -128,7 +128,8 @@ How they were chosen (`TestToneTable` checks all of it):
 
 ### DTMF
 
-RFC 4733 events go out with payload type 101 (or what the far side's SDP names): one packet per
+RFC 4733 events go out with payload type 101, or what the far side's SDP names, and on
+Opus's 48 kHz clock when the call uses Opus and the far side takes them there: one packet per
 20 ms for 100 ms with a growing duration, three end packets, then 60 ms of normal audio. In-band
 DTMF plays both frequencies for 100 ms at the same total level, then 60 ms of silence; the
 receiver counts a key after two blocks in a row and again only after a block without it.
@@ -139,6 +140,10 @@ SIP runs on [sipgo](https://github.com/emiago/sipgo) v1.7.4 (BSD-2-Clause): tran
 transaction layer, dialogs and digest authentication. The farm builds its phones on top: SDP
 offer and answer, hold, REFER and NOTIFY, Replaces, SUBSCRIBE, and its own RTP sender and
 receiver with G.711. SRTP packets are protected and checked with pion/srtp v3 (MIT).
+
+Opus is [darui3018823/opus](https://github.com/darui3018823/opus) v1.9.1 (BSD-2-Clause), a port of
+libopus in pure Go that the server already uses for Discord. So the farm adds no module for it, and
+the test binaries build without cgo and without libopus.
 
 sipgo v1.7.4 and v1.7.5 mark a client transaction done before they set its error when it is
 terminated. A phone that closes while a CANCEL of its call waits for an answer ends that
@@ -151,12 +156,12 @@ The plan named [diago](https://github.com/emiago/diago) for media. A spike with 
   (mute, stop RTP, swap the tone), see each packet's source address, count loss per sender and
   hold with sendonly and inactive. diago's readers and writers hide most of that, and its hold
   always offers sendonly.
-- It pulls in Pion WebRTC, DTLS, ICE and an Opus binding that the G.711 farm does not need yet.
+- It pulls in Pion WebRTC, ICE and an Opus binding in cgo that the farm does not need.
 - It is at version 0.x with frequent API changes, and it is MPL-2.0 (compatible, but one more
   licence to track).
 
 A small RTP layer of our own was less code than wrapping diago. diago stays the first candidate
-for SRTP with DTLS and for Opus when the web caller tests need them.
+for SRTP with DTLS when the web caller tests need it.
 
 ## Running against Asterisk
 
@@ -181,7 +186,6 @@ the self-tests five times in a row with the race detector.
 
 - SRTP with DTLS ([#5](https://github.com/neo-stk/neopbx/issues/5)), with ICE, as WebRTC needs it. The option `Media` names it; a
   phone configured with it fails to start.
-- Opus ([#7](https://github.com/neo-stk/neopbx/issues/7)). The `Codec` name exists; a phone configured with it fails to start.
 - Refreshing a registration before it expires ([#8](https://github.com/neo-stk/neopbx/issues/8)). Tests run shorter than the
   300 seconds the phones ask for. Subscriptions refresh by hand (`Subscription.Refresh`).
 - Digest challenges on requests inside a call (re-INVITE, REFER, BYE) ([#8](https://github.com/neo-stk/neopbx/issues/8)). Asterisk does not

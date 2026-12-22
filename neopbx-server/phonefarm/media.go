@@ -90,6 +90,7 @@ type mediaSession struct {
 	send      audioCodec
 	sendPT    uint8 // payload type of the chosen codec toward the far side
 	eventPT   int   // payload type of telephone-event toward the far side, -1 if none
+	eventRate int   // its clock rate
 	recv      map[uint8]audioCodec
 	recvEvent map[uint8]bool
 	sending   bool // the negotiated direction lets this side send
@@ -187,6 +188,9 @@ func (m *mediaSession) localSDP(codecs []audioCodec, dir Direction, id, version 
 		s.formats = append(s.formats, sdpFormat{pt: c.payloadType(), name: string(c.codec()), clock: c.clockRate()})
 	}
 	s.formats = append(s.formats, sdpFormat{pt: telephoneEventPT, name: "telephone-event", clock: 8000})
+	if _, ok := s.find(string(Opus)); ok {
+		s.formats = append(s.formats, sdpFormat{pt: telephoneEventPT48, name: "telephone-event", clock: 48000})
+	}
 	m.secure(s)
 	return s
 }
@@ -253,7 +257,12 @@ func (m *mediaSession) apply(remote *sdpAudio, local *sdpAudio, send bool) error
 		if _, ok := remote.find(f.name); !ok {
 			continue
 		}
-		c, err := newAudioCodec(Codec(strings.ToUpper(f.name)))
+		if m.send != nil && strings.EqualFold(string(m.send.codec()), f.name) {
+			// A codec with state goes on where it was
+			chosen = m.send
+			break
+		}
+		c, err := newAudioCodec(Codec(f.name))
 		if err != nil {
 			continue
 		}
@@ -270,15 +279,18 @@ func (m *mediaSession) apply(remote *sdpAudio, local *sdpAudio, send bool) error
 	m.send = chosen
 	m.sendPT = rf.pt
 	m.eventPT = -1
-	if ev, ok := remote.find("telephone-event"); ok {
-		m.eventPT = int(ev.pt)
+	if ev, ok := remote.findEvent(chosen.clockRate()); ok {
+		m.eventPT, m.eventRate = int(ev.pt), ev.clock
 	}
 	for _, f := range append(append([]sdpFormat{}, remote.formats...), local.formats...) {
 		if strings.EqualFold(f.name, "telephone-event") {
 			m.recvEvent[f.pt] = true
 			continue
 		}
-		if c, err := newAudioCodec(Codec(strings.ToUpper(f.name))); err == nil {
+		if c := m.recv[f.pt]; c != nil && strings.EqualFold(string(c.codec()), f.name) {
+			continue
+		}
+		if c, err := newAudioCodec(Codec(f.name)); err == nil {
 			m.recv[f.pt] = c
 		}
 	}
@@ -360,7 +372,11 @@ func (m *mediaSession) sendLoop() {
 // nextPacketsLocked builds the packets of one 20 ms tick.
 func (m *mediaSession) nextPacketsLocked(pcm []int16, buf []byte) [][]byte {
 	ts := m.ts
-	m.ts += 160
+	if m.send != nil {
+		m.ts += uint32(m.send.clockRate() / 50)
+	} else {
+		m.ts += 160
+	}
 	if m.remote == nil || m.send == nil || !m.sending || m.paused {
 		return nil
 	}
@@ -425,12 +441,13 @@ func (m *mediaSession) eventPacketsLocked(j *dtmfJob, ts uint32) [][]byte {
 		j.ts = ts
 	}
 	var out [][]byte
+	perTick := m.eventRate / 50
 	switch {
 	case j.tick < dtmfOnTicks:
-		out = append(out, m.eventPacketLocked(j, uint16((j.tick+1)*160), false, j.tick == 0))
+		out = append(out, m.eventPacketLocked(j, uint16((j.tick+1)*perTick), false, j.tick == 0))
 	case j.tick == dtmfOnTicks:
 		for range 3 {
-			out = append(out, m.eventPacketLocked(j, uint16(dtmfOnTicks*160), true, false))
+			out = append(out, m.eventPacketLocked(j, uint16(dtmfOnTicks*perTick), true, false))
 		}
 	default:
 		pcm := make([]int16, 160)

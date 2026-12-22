@@ -42,7 +42,7 @@ with its licence, and [NOTICE.md](NOTICE.md#asterisk) says where their source bu
 | github.com/thomas-vilte/dave-go | Apache-2.0 | DAVE, the end-to-end encryption Discord requires in voice channels ([docs/discord.md](docs/discord.md)); carried with a small change in neopbx-server/third_party/dave-go ([NOTICE.md](neopbx-server/third_party/dave-go/NOTICE.md)) |
 | github.com/thomas-vilte/mls-go | MIT | Messaging Layer Security (RFC 9420), part of dave-go |
 | github.com/disgoorg/godave | Apache-2.0 | The DAVE session interface dave-go implements |
-| github.com/darui3018823/opus | BSD-2-Clause; a Go port of libopus (BSD-3-Clause, Xiph.Org Foundation and others) | Opus, the codec of Discord voice channels: decodes the people in a channel and encodes the callers |
+| github.com/darui3018823/opus | BSD-2-Clause; a Go port of libopus (BSD-3-Clause, Xiph.Org Foundation and others) | Opus, the codec of Discord voice channels: decodes the people in a channel and encodes the callers; also the virtual phones of the phone farm |
 
 ## Go modules of the phone farm
 

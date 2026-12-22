@@ -1,13 +1,15 @@
 package phonefarm
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Codec names an audio codec as it appears in SDP (the encoding name of an
 // rtpmap line).
 type Codec string
 
-// Codecs the farm knows. PCMU, PCMA and G722 work; Opus is named so options
-// can already list it, and a phone configured with it fails to start.
+// Codecs the farm knows.
 const (
 	PCMU Codec = "PCMU"
 	PCMA Codec = "PCMA"
@@ -31,15 +33,16 @@ type audioCodec interface {
 }
 
 func newAudioCodec(c Codec) (audioCodec, error) {
-	switch c {
+	// SDP names codecs without regard to case.
+	switch Codec(strings.ToUpper(string(c))) {
 	case PCMU:
 		return g711{name: PCMU, pt: 0, enc: linearToULaw, dec: &ulawTable}, nil
 	case PCMA:
 		return g711{name: PCMA, pt: 8, enc: linearToALaw, dec: &alawTable}, nil
 	case G722:
 		return newG722(), nil
-	case Opus:
-		return nil, fmt.Errorf("phonefarm: codec %s is not built yet", c)
+	case "OPUS":
+		return newOpus()
 	}
 	return nil, fmt.Errorf("phonefarm: unknown codec %q", c)
 }

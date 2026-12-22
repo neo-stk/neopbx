@@ -66,8 +66,8 @@ func TestToneTable(t *testing.T) {
 	}
 }
 
-func TestToneSurvivesG711(t *testing.T) {
-	for _, name := range []Codec{PCMU, PCMA, G722} {
+func TestTonesSurviveTheCodecs(t *testing.T) {
+	for _, name := range []Codec{PCMU, PCMA, G722, Opus} {
 		codec, err := newAudioCodec(name)
 		if err != nil {
 			t.Fatal(err)
@@ -75,9 +75,9 @@ func TestToneSurvivesG711(t *testing.T) {
 		for _, f := range Tones {
 			o := oscillator{rate: 8000}
 			pcm := make([]int16, 160)
-			// G.722's filters and predictors need a few blocks to settle
+			// G.722's predictors and Opus's overlap need a few blocks to settle
 			var got []int16
-			for range 5 {
+			for range 10 {
 				o.fill(pcm, f)
 				got = codec.decode(nil, codec.encode(nil, pcm))
 			}
