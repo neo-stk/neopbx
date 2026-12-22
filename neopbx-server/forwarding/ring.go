@@ -182,12 +182,12 @@ func (r *ringer) Enter(c *engine.Call) {
 	r.ring(c)
 }
 
-// onEmergencyCall reports whether an outside call is for a person who is on
-// an emergency call themselves. It takes their busy rule, whatever their
-// status says about a second call: answered, it would put the emergency
-// call on hold. It rings everyone else.
+// onEmergencyCall reports whether a call is for a person who is on an
+// emergency call themselves. It takes their busy rule, whoever calls and
+// whatever their status says about a second call: answered, it would put
+// the emergency call on hold. It rings everyone else.
 func (r *ringer) onEmergencyCall(c *engine.Call) bool {
-	return callerClass(c) == External && c.ExtensionInEmergencyCall(r.ext.ID)
+	return c.ExtensionInEmergencyCall(r.ext.ID)
 }
 
 // DirectRing says how the devices ring for a call that joins the person to

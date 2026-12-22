@@ -198,8 +198,8 @@
   another is refused.
 
 ### Fixed
-- While somebody is on an emergency call, an outside call to them takes their busy rule instead of ringing
-  as a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
+- While somebody is on an emergency call, every call to them takes their busy rule instead of ringing, also
+  a possible call-back of the emergency service, so it cannot put the emergency call on hold. Everyone
   else still rings (#2697).
 - In the web caller and the phone app, Transfer and Add person let you pick a colleague in do not disturb while
   the emergency service may be calling back; the phone system then rings them (#2690).

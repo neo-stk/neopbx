@@ -242,8 +242,8 @@ func TestACallBackWhoseCallerLeftRingsNobodyInDoNotDisturb(t *testing.T) {
 	h.assertClean()
 }
 
-// Alice is on the emergency call itself. An outside call to her takes her
-// busy rule and rings none of her devices, also when her status takes a
+// Alice is on the emergency call itself. A call to her, from outside or
+// from a colleague, takes her busy rule and rings none of her devices, also when her status takes a
 // second call, so answering it cannot put the emergency call on hold; and
 // nobody can add her to one. Bob, in do not disturb, still rings.
 func TestAPersonOnTheEmergencyCallIsNotRungByAnOutsideCall(t *testing.T) {
@@ -291,9 +291,18 @@ func TestAPersonOnTheEmergencyCallIsNotRungByAnOutsideCall(t *testing.T) {
 			h.c1.HangUp()
 			h.settle()
 
-			// Once the emergency call is over, the call-back rings her again
+			// Nor does a colleague's call ring her
+			h.c1.Dial("201")
+			h.settle()
+			if h.a1.Ringing() || a2.Ringing() {
+				t.Errorf("a colleague's call rings alice's phones: %v and %v", h.a1.Ringing(), a2.Ringing())
+			}
+			h.c1.HangUp()
+			h.settle()
+
+			// The control room calls back two seconds after she hung up
 			h.a1.HangUp()
-			h.advance(time.Minute)
+			h.advance(2 * time.Second)
 			h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
 			h.settle()
 			if !h.a1.Ringing() || !a2.Ringing() {
