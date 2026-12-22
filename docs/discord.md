@@ -218,6 +218,10 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   (`DelayLeaveConfirmations`).
   `Options.Log` takes its account of the group; the tests put it into the same log as the
   bridge's, which a failed test prints.
+  Two things the fake does are not in Discord's documentation, and the bridge relies on both: a
+  voice connection that closes takes only its own session out of the channel, not a newer one of
+  the bot, and voice state requests are answered in the order they were sent. If Discord did the
+  second differently, a leave confirmed after the next join would end that call as "removed".
 - `discord` tests: audio both ways through DAVE in both modes, silence, a moved voice server, a
   resumed gateway, a removed bot, and every refusal (token, View Channel on a hidden channel,
   Connect, Change Nickname, a busy server). `TestDAVEFallsBackIntoStep` bends the voice gateway in
@@ -227,8 +231,8 @@ when it cannot join or the audio does not connect, instead of waiting in silence
   end as lost when the rejoin fails, quick rejoins, people coming and going, a late leave
   confirmation, someone who left and still gets the frames, a slow uplink and late frames in the
   jitter buffer. The audio tests run at most half as many at once as there are CPUs, and their
-  windows stretch under the race detector and on two CPUs or fewer, where the Go Opus library
-  cannot keep up in real time.
+  windows count the 20 ms frames the bridge passed on instead of wall-clock time: on a machine too
+  busy to keep up the bridge drops audio to keep its delay down, which is no silence.
 - `engine` tests: admission, prompts, mute, the time limit, an admin's end and the bot's removal
   on the fake Asterisk, the prompt while the bot rejoins, an audio channel Asterisk makes late
   (`MakeExternalLate`) or after a failed request (`LoseAnswers`), and that nothing is recorded.
