@@ -15,6 +15,7 @@ package astconf
 
 import (
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -163,7 +164,9 @@ type Config struct {
 	System  System
 	Devices []Device
 	// Guests are the guest slots of the live chat widgets (guests.go).
-	Guests          []Guest
+	Guests []Guest
+	// NoOpus leaves Opus out of the guests' codecs (WithoutOpus).
+	NoOpus          bool
 	Trunks          []Trunk
 	Emergency       Emergency
 	InboundFallback InboundFallback
@@ -878,8 +881,34 @@ func Defaults() Config {
 	}
 }
 
-// Offer is which SIP transports the server offers devices.
-type Offer struct{ UDP, TCP, TLS bool }
+// Offer is which SIP transports the server offers devices, and whether it
+// offers them no Opus because Asterisk's module for it did not load.
+type Offer struct{ UDP, TCP, TLS, NoOpus bool }
+
+// CodecsWithoutOpus is a list of codecs for an Asterisk without its Opus
+// module. An endpoint with nothing but Opus takes the codecs every phone
+// has instead, so its calls (emergency calls too) keep their audio.
+func CodecsWithoutOpus(codecs []string) []string {
+	out := slices.DeleteFunc(slices.Clone(codecs), func(c string) bool { return c == "opus" })
+	if len(out) == 0 && len(codecs) > 0 {
+		return []string{"g722", "alaw", "ulaw"}
+	}
+	return out
+}
+
+// WithoutOpus is cfg with CodecsWithoutOpus on every device, trunk and
+// guest.
+func WithoutOpus(cfg Config) Config {
+	cfg.NoOpus = true
+	cfg.Devices, cfg.Trunks = slices.Clone(cfg.Devices), slices.Clone(cfg.Trunks)
+	for i := range cfg.Devices {
+		cfg.Devices[i].Codecs = CodecsWithoutOpus(cfg.Devices[i].Codecs)
+	}
+	for i := range cfg.Trunks {
+		cfg.Trunks[i].Codecs = CodecsWithoutOpus(cfg.Trunks[i].Codecs)
+	}
+	return cfg
+}
 
 // Offers is what the system's listeners offer.
 func (s System) Offers() Offer {

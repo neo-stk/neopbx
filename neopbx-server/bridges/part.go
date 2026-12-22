@@ -78,7 +78,12 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 			logging.Logf("bridges", "WARN: %s is left out: its password does not open with this server's secret", b)
 			continue
 		}
-		m.Asterisk.Trunks = append(m.Asterisk.Trunks, TrunkConfig(b, password))
+		t := TrunkConfig(b, password)
+		if t.IPv6() && !sys.ReachesIPv6(t.Transport) {
+			logging.Logf("bridges", "WARN: %s is left out of Asterisk: it reaches the other server over IPv6, and SIP over IPv6 is off", b)
+			continue
+		}
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks, t)
 	}
 	return nil
 }

@@ -220,6 +220,18 @@ export function blockNumbers(first: string, last: string): string[] {
 	return Array.from({ length: count }, (_, i) => `+${from + BigInt(i)}`);
 }
 
+/** For each block, whether it shares a number with one before it in the list */
+export function blocksThatOverlap(blocks: readonly Pick<NumberLogin, 'number' | 'last'>[]): boolean[] {
+	const ranges = blocks.map((b) => {
+		const first = toE164(b.number);
+		const { count } = rangeSize(b.number, b.last);
+		if (!first || !count) return null;
+		const from = BigInt(first.slice(1));
+		return { from, to: from + BigInt(count - 1) };
+	});
+	return ranges.map((r, i) => !!r && ranges.slice(0, i).some((o) => !!o && o.from <= r.to && r.from <= o.to));
+}
+
 /**
  * The bodies of POST /api/trunks for an account with one login per number
  * (variant.login_per_number) or per block (variant.login_per_block): one

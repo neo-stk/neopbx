@@ -190,6 +190,15 @@
 - A call keeps its number in the call log when a help line someone adds to it does not answer (#2670).
 - A call goes on when the server restarts at the moment it is being connected, and when it had three
   people on it before and the one who was called left (#2652).
+- Turning SIP over IPv6 off is refused while a trunk or bridge in use has an IPv6 address, and the
+  message names them (#2667). A bridge to an IPv6 address no longer holds back every change to Asterisk
+  while SIP over IPv6 is off.
+- `POST /api/trunks` takes at most 1000 numbers, and one answer names every number that is on a trunk
+  already or given twice (#2668). **Add provider** finds blocks that overlap before it adds the first.
+- While Asterisk's Opus module is not loaded, no device, trunk, web caller or live chat visitor is
+  offered Opus, so their calls keep their audio, and Admin Home says so (#2650).
+- The app takes over at once from one of its processes that crashed while it renewed the sign-in, and
+  never from one that is only suspended (#2660).
 - New SIP passwords on Rooms and doors asks for the password when it has to; until now the button did
   nothing then (#331).
 - After Asterisk stalled, the server could take a connection attempt that it or its former process
