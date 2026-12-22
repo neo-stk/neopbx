@@ -388,43 +388,55 @@ export function getSwitchboard(signal?: AbortSignal): Promise<Switchboard> {
  * another extension with call.control.
  */
 export async function transferCall(callId: string, extensionId: string, number: string): Promise<void> {
-	await control(callId, 'transfer', { extension_id: extensionId, number });
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/transfer`, {
+		method: 'POST',
+		body: { extension_id: extensionId, number }
+	});
 }
 
-/** One control route of a live call, for the extension whose part of it acts */
-async function control(
-	callId: string,
-	action: string,
-	body: { extension_id: string; number?: string; call_id?: string }
-): Promise<void> {
-	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/${action}`, { method: 'POST', body });
+export async function holdCall(callId: string, extensionId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/hold`, {
+		method: 'POST',
+		body: { extension_id: extensionId }
+	});
 }
 
-export function holdCall(callId: string, extensionId: string): Promise<void> {
-	return control(callId, 'hold', { extension_id: extensionId });
-}
-
-export function resumeCall(callId: string, extensionId: string): Promise<void> {
-	return control(callId, 'resume', { extension_id: extensionId });
+export async function resumeCall(callId: string, extensionId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/resume`, {
+		method: 'POST',
+		body: { extension_id: extensionId }
+	});
 }
 
 /** Connects the other parties of two calls of the extension with each other */
-export function connectCalls(callId: string, extensionId: string, otherId: string): Promise<void> {
-	return control(callId, 'transfer', { extension_id: extensionId, call_id: otherId });
+export async function connectCalls(callId: string, extensionId: string, otherId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/transfer`, {
+		method: 'POST',
+		body: { extension_id: extensionId, call_id: otherId }
+	});
 }
 
 /** Joins the other party of the extension's call `otherId` into this one */
-export function mergeInto(callId: string, extensionId: string, otherId: string): Promise<void> {
-	return control(callId, 'merge', { extension_id: extensionId, call_id: otherId });
+export async function mergeInto(callId: string, extensionId: string, otherId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/merge`, {
+		method: 'POST',
+		body: { extension_id: extensionId, call_id: otherId }
+	});
 }
 
 /** Rings a number that joins the call once it answers */
-export function addToCall(callId: string, extensionId: string, number: string): Promise<void> {
-	return control(callId, 'add', { extension_id: extensionId, number });
+export async function addToCall(callId: string, extensionId: string, number: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/add`, {
+		method: 'POST',
+		body: { extension_id: extensionId, number }
+	});
 }
 
-export function cancelAdd(callId: string, extensionId: string): Promise<void> {
-	return control(callId, 'add/cancel', { extension_id: extensionId });
+export async function cancelAdd(callId: string, extensionId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/add/cancel`, {
+		method: 'POST',
+		body: { extension_id: extensionId }
+	});
 }
 
 /** Logs the signed-in agent into or out of a queue (PATCH /api/me/queues/{id}) */
