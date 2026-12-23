@@ -1052,6 +1052,15 @@
           "name": "body",
           "options": null,
           "required": true
+         },
+         {
+          "default": null,
+          "kind": "variable",
+          "max": null,
+          "min": null,
+          "name": "recording",
+          "options": null,
+          "required": false
          }
         ],
         "ports": [

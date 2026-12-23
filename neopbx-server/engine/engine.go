@@ -290,6 +290,8 @@ type Engine struct {
 	// endWatchers run when any call ends (OnCallEnd), moveWatchers after
 	// each move (OnMove).
 	endWatchers []func(*Call)
+	// pickups are the calls that ring a picker's own devices, by id (PickUp).
+	pickups map[string]*pickupCall
 	// connectWatchers run after each connect (OnConnect).
 	connectWatchers []func()
 	// busyWatchers run after a step in which an extension became busy or
@@ -306,6 +308,9 @@ type Engine struct {
 	// emergencyCallBackWindow, whose call-backs no longest internal or
 	// incoming call ends (#2581).
 	emergencies []recentEmergency
+	// emergencyDevices are the devices of those calls, by id
+	// (emergencydevices.go)
+	emergencyDevices map[string]emergencyDevice
 
 	// park holds the parked calls (park.go), conf the conference rooms
 	// that have people in them (conference.go). seq numbers playbacks

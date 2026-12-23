@@ -31,7 +31,9 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
-	import { can } from '#lib/state/session.svelte.ts';
+	import type { RecordingTranscripts } from '#lib/api/speech.ts';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
 	interface Props {
@@ -95,6 +97,7 @@
 			show_number: '',
 			hide_in_phonebook: '',
 			recording_mail: '',
+			recording_transcripts: '',
 			ring_seconds: '',
 			status: '',
 			no_answer: keepRule(),
@@ -124,6 +127,8 @@
 			if (v.show_number) change.show_number = v.show_number as ShowNumber;
 			if (v.hide_in_phonebook) change.hide_in_phonebook = v.hide_in_phonebook === 'yes';
 			if (v.recording_mail) change.recording_mail = v.recording_mail === 'yes';
+			if (v.recording_transcripts)
+				change.recording_transcripts = v.recording_transcripts as RecordingTranscripts;
 			if (v.ring_seconds.trim()) change.ring_seconds = Number(v.ring_seconds);
 			const forward = rulesOf(v);
 			if (v.status && Object.keys(forward).length > 0)
@@ -133,7 +138,13 @@
 					kind: 'unavailable',
 					from_extension_id: v.greeting === STANDARD ? '' : v.greeting
 				};
-			const done = await updateExtensions(ids, change);
+			let done;
+			try {
+				done = await withStepUp(() => updateExtensions(ids, change));
+			} catch (err) {
+				if (err instanceof StepUpCancelled) return;
+				throw err;
+			}
 			toast.success(tn('extensions.changed_one', 'extensions.changed_other', done.changed));
 			onsaved();
 			onclose();
@@ -210,6 +221,18 @@
 					{...f}
 					options={[keep, { value: 'yes', label: t('phones.yes') }, { value: 'no', label: t('phones.no') }]}
 					bind:value={form.values.recording_mail}
+				/>{/snippet}
+		</Field>
+		<Field label={t('speech.recording_transcripts')}>
+			{#snippet children(f)}<Select
+					{...f}
+					options={[
+						keep,
+						{ value: 'server', label: t('speech.transcripts_server') },
+						...(canWrite('server.config') ? [{ value: 'on', label: t('common.on') }] : []),
+						{ value: 'off', label: t('common.off') }
+					]}
+					bind:value={form.values.recording_transcripts}
 				/>{/snippet}
 		</Field>
 		<Field

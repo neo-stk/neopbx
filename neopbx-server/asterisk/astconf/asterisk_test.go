@@ -545,7 +545,7 @@ func TestRealAsterisk(t *testing.T) {
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] GotoIf\(.*\?neopbx-failsafe-inbound,s,1"\)`),
 		regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8&PJSIP/\+491713920023@trk-t2,45,ib\(neopbx-failsafe-loop\^mark\^1\)"\)`),
 		// The calls to the fallback carry the failsafe's mark (#111)
-		regexp.MustCompile(`Executing \[mark@neopbx-failsafe-loop:1\] Set\(.*"PJSIP_HEADER\(add,X-NeoPBX-Failsafe\)=1"\)`),
+		regexp.MustCompile(`Executing \[mark@neopbx-failsafe-loop:1\] Set\(.*"PJSIP_HEADER\(add,X-NeoPBX-Failsafe\)=40718263955104827361"\)`),
 	} {
 		if !want.MatchString(full) {
 			t.Errorf("failsafe: no line matching %s", want)

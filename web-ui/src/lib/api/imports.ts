@@ -10,6 +10,7 @@ import { api, wrapped } from './client.ts';
 import type { OutboundCalls, ShowNumber } from './extensions.ts';
 import type { ForwardRule, StatusValue } from './forwarding.ts';
 import { PasswordLink } from './users.ts';
+import { type RecordingTranscripts } from './speech.ts';
 
 export const ImportCell = v.object({
 	/** The line of the file the row starts on, the header being 1 */
@@ -150,6 +151,7 @@ export interface ExtensionsChange {
 	ring_seconds?: number;
 	hide_in_phonebook?: boolean;
 	recording_mail?: boolean;
+	recording_transcripts?: RecordingTranscripts;
 	/** What one status does with calls: only what is named changes. Voicemail without an id is each one's own box */
 	forwarding?: {
 		status: StatusValue;

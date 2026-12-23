@@ -49,6 +49,7 @@ func init() {
 
 		contract.Case{Name: "state", Path: "/api/call-control/state"},
 		contract.Case{Name: "dtmf-no-call", Method: "POST", Path: "/api/calls/c1/dtmf", Body: map[string]any{"digits": "12#"}},
+		contract.Case{Name: "pickup-nothing", Method: "POST", Path: "/api/calls/pickup", Body: map[string]any{"call_id": "c1"}},
 
 		contract.Case{
 			Name: "mcp-session", Method: "POST", Path: "/api/mcp",

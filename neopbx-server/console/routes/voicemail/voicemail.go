@@ -1239,6 +1239,8 @@ func (h *handlers) purge(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	set, err := vm.LoadSettings(r.Context(), h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "settings", err)
@@ -1267,12 +1269,27 @@ func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	keep := []authn.Keep{authn.KeepDays("retention_days", before.RetentionDays, set.RetentionDays),
+		authn.KeepFlag("archive_keep", before.ArchiveKeep, set.ArchiveKeep),
+		authn.KeepArchive("archive_target_id", before.ArchiveTargetID, set.ArchiveTargetID)}
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+		return
+	}
+	details := settingsChanges(before, set)
+	authn.KeepAudit(details, keep...)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		if before.ArchiveTargetID != "" && set.ArchiveTargetID == "" {
+			st, err := vm.ReadArchiveStatus(r.Context(), tx, h.s.Now())
+			if err != nil {
+				return err
+			}
+			details["without_copy"] = st.WithoutCopy
+		}
 		if err := vm.SaveSettings(r.Context(), tx, set, h.s.Now()); err != nil {
 			return err
 		}
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "voicemail.settings_updated", TargetType: "settings",
-			TargetID: vm.SettingsKey, Details: settingsChanges(before, set)})
+			TargetID: vm.SettingsKey, Details: details})
 	})
 	if err != nil {
 		fail(w, r, "save the settings", err)

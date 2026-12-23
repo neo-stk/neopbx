@@ -19,6 +19,7 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1197,11 +1198,14 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		st, err := chat.ReadSettings(r.Context(), tx)
 		if err != nil {
 			return err
 		}
+		days, visitorDays := st.RetentionDays, st.VisitorRetentionDays
 		changed := map[string]any{}
 		set := func(name string, dst *int, src *int) {
 			if src != nil && *src != *dst {
@@ -1230,6 +1234,20 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		if err := chat.CheckSettings(st); err != nil {
 			return err
 		}
+		keep := []authn.Keep{authn.KeepDays("retention_days", days, st.RetentionDays),
+			authn.KeepDays("visitor_retention_days", visitorDays, st.VisitorRetentionDays)}
+		// The entry chat.archive_changed has both values of these
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, append(slices.Clone(keep),
+			authn.KeepArchive("archive_target_id", before.ArchiveTargetID, st.ArchiveTargetID),
+			authn.KeepFlag("archive_team_chats", before.ArchiveTargetID != "" && before.ArchiveTeamChats, st.ArchiveTeamChats))...) {
+			return errAnswered
+		}
+		if before.ArchiveTargetID != "" && st.ArchiveTargetID == "" {
+			if archive["not_archived_days"], err = h.s.NotArchivedDays(r.Context()); err != nil {
+				return err
+			}
+		}
+		authn.KeepAudit(changed, keep...)
 		if len(changed) == 0 && archive == nil {
 			return nil
 		}
@@ -1251,6 +1269,9 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "chat.settings_changed", TargetType: "chat_settings",
 			Details: changed})
 	})
+	if errors.Is(err, errAnswered) {
+		return
+	}
 	if errors.Is(err, errArchiveNeedsBackupView) {
 		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.permission_denied", kit.Vars{"permission": "backup.view"}), "permission_denied")
 		return
@@ -1266,6 +1287,9 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	kit.OK(w, r, ans)
 }
+
+// errAnswered ends the change of settings whose refusal is written.
+var errAnswered = errors.New("the request is answered")
 
 // errArchiveNeedsBackupView refuses a change of the archive without
 // backup.view.

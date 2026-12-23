@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 // The states of a call in a flow.
@@ -75,10 +76,27 @@ type app struct {
 	recorded      int
 	// recordStart is when the running recording started.
 	recordStart time.Time
+	// messageID is the id the running recording gets when it is kept
+	// (Runtime.Recorder), plan what the rules say about it.
+	messageID string
+	// kept is the recording the step that ends now made.
+	kept string
+	plan recording.MessagePlan
+	// announcing is set while the notice before a message plays.
+	announcing bool
+	// pending is set when the message of the step that ends now is not
+	// saved yet.
+	pending bool
+	// agreed goes on after the key a rule asks the caller to agree with.
+	agreed func(c *engine.Call)
 	// segment is the position of the flow's segment in the call's journal
 	// record, for the path of steps that ran after the call ended.
 	segment   int
 	afterCall string
+	// step is the position of the open step's segment in the record, -1
+	// for none; stepAgain is the one a restart left open, which its step
+	// goes on with.
+	step, stepAgain int
 	// outside is set once the flow holds anything the caller entered or
 	// that came from outside (an input, a request, a lookup, speech), or
 	// anything computed from it: such a flow is not handed over a restart
@@ -113,7 +131,7 @@ func (a *app) trace(c *engine.Call, event, port, detail string) {
 }
 
 func (a *app) Enter(c *engine.Call) {
-	a.call = c
+	a.call, a.step, a.stepAgain = c, -1, -1
 	visits, _ := strconv.Atoi(c.StringValue(valueVisits))
 	visits++
 	c.SetValue(valueVisits, strconv.Itoa(visits))
@@ -353,8 +371,10 @@ func (a *app) goTo(c *engine.Call, id string) {
 	}
 	a.node, a.st, a.noInput, a.invalid, a.digits = n, stIdle, 0, 0, ""
 	a.path = append(a.path, id)
+	a.openStep(c)
 	a.trace(c, "entered", "", "")
 	if n.invalidQuestion {
+		a.st = stDone
 		c.SetValue(engine.ValueRecording, "no")
 		a.consent(c, "failed")
 		a.trace(c, "end", "", FindConsentQuestion)
@@ -378,7 +398,7 @@ func (a *app) goTo(c *engine.Call, id string) {
 			// in NeoPBX's image (#1021)
 			prompts = append(slices.Clone(prompts), Item{Prompt: "tone.beep"})
 		}
-		a.prompt(c, prompts)
+		a.recordMessage(c, prompts)
 	case *SpeechInputConfig:
 		if !a.r.canRecognize() {
 			a.leave(c, "error", "no speech engine")
@@ -554,6 +574,15 @@ func (a *app) leave(c *engine.Call, port, detail string) {
 		a.fail(c, fmt.Errorf("node %q has no edge from %q", a.node.ID, port))
 		return
 	}
+	a.closeStep(c, port)
+	if _, ok := a.node.Config.(*RecordConfig); ok {
+		none := ""
+		if port == "empty" || a.pending {
+			none = "1"
+		}
+		c.SetValue(valueNoMessage, none)
+		a.pending = false
+	}
 	a.st = stIdle
 	a.goTo(c, next)
 }
@@ -577,8 +606,8 @@ func (a *app) items(c *engine.Call, list []Item) ([]SayItem, error) {
 				}
 				values[k] = v
 			}
-			out = append(out, SayItem{Prompt: it.Prompt, Values: values,
-				Company: c.CompanyOf(strconv.FormatInt(a.run.Flow.DepartmentID, 10))})
+			dept := a.dept()
+			out = append(out, SayItem{Prompt: it.Prompt, Values: values, Department: dept, Company: c.CompanyOf(dept)})
 		case it.Recording != "":
 			v, err := a.eval(c, it.Recording)
 			if err != nil {
@@ -635,7 +664,7 @@ func (a *app) playItems(c *engine.Call, items []SayItem, st state, then func(c *
 		failed = a.questionFailed
 	}
 	var keep []SayItem
-	for _, it := range items {
+	for _, it := range withoutThanks(c, items) {
 		if it.Prompt != "" || it.Media != "" {
 			keep = append(keep, it)
 		}
@@ -719,6 +748,11 @@ func (a *app) consent(c *engine.Call, outcome string) {
 	if outcome != "asked" {
 		a.question = false
 		c.SetValue(valueConsent, outcome)
+		if outcome == "yes" {
+			c.SetValue(valueRefused, nil)
+		} else {
+			c.SetValue(valueRefused, "1")
+		}
 	}
 }
 
@@ -815,6 +849,13 @@ func (a *app) ownRecording(name string) bool {
 func (a *app) startRecording(c *engine.Call, req asterisk.RecordRequest) {
 	a.recorded++
 	req.Name = fmt.Sprintf("%s%s-%d", a.recordingPrefix(), safeName(c.ID), a.recorded)
+	a.messageID = ""
+	if _, ok := a.node.Config.(*RecordConfig); ok && a.r.Recorder != nil {
+		// The name holds the id of the recording it becomes, so later
+		// steps, also after a restart, know which one it is (messageIn)
+		a.messageID = recording.NewMessageID()
+		req.Name = a.recordingPrefix() + a.messageID
+	}
 	req.IfExists = "overwrite"
 	if err := c.StartRecording(c.Caller(), req); err != nil {
 		c.Logger().Warn("the flow could not record", "flow", a.ref.ID, "err", err)
@@ -858,6 +899,15 @@ func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			}
 			a.questionEnded = ev.Time()
 			a.consent(c, "asked")
+		}
+		if a.announcing {
+			a.announcing = false
+			if ev.Playback.State != asterisk.PlaybackDone {
+				// Nobody heard it to the end: nothing is recorded
+				a.next = nil
+				a.notRecorded(c, recording.MessageNoNotice)
+				return
+			}
 		}
 		if next := a.next; next != nil {
 			a.next = nil
@@ -908,6 +958,8 @@ func (a *app) dtmf(c *engine.Call, digit string) {
 		}
 	case stWaiting:
 		a.key(c, digit)
+	case stNotice:
+		a.noticeKey(c, digit)
 	case stRecording:
 		if cfg, ok := a.node.Config.(*RecordConfig); ok && cfg.StopKey == digit {
 			name := a.recording
@@ -1002,10 +1054,19 @@ func (a *app) inputTimeout(c *engine.Call, cfg *InputConfig) {
 	a.prompt(c, cfg.Prompts)
 }
 
+// dept is the flow's department, whose prompt set speaks; "" for a flow
+// that is not there.
+func (a *app) dept() string {
+	if a.run == nil {
+		return ""
+	}
+	return strconv.FormatInt(a.run.Flow.DepartmentID, 10)
+}
+
 // notice plays one prompt, then runs next.
 func (a *app) notice(c *engine.Call, prompt string, next func(c *engine.Call)) {
 	if a.r.Speaker != nil {
-		if media, err := a.r.Speaker.Media(a.languages, []SayItem{{Prompt: prompt}}, c.Now()); err == nil && len(media) > 0 {
+		if media, err := a.r.Speaker.Media(a.languages, []SayItem{{Prompt: prompt, Department: a.dept()}}, c.Now()); err == nil && len(media) > 0 {
 			if id, err := c.Play(c.Caller(), media...); err == nil {
 				a.playback, a.st, a.next = id, stNotice, next
 				return
@@ -1129,6 +1190,9 @@ func (a *app) Leave(c *engine.Call) {
 func (a *app) gone(c *engine.Call) bool { return c.Ended() && a.afterCall == "" }
 
 func (a *app) closeSegment(c *engine.Call, result string) {
+	if a.st == stDone {
+		a.closeStep(c, result)
+	}
 	detail := strings.Join(a.path, ",")
 	if len(detail) > 1000 {
 		detail = detail[:1000]
@@ -1256,7 +1320,7 @@ func (a *app) notAvailable(c *engine.Call) {
 func (a *app) sayThenEnd(c *engine.Call, prompt string) {
 	a.next = nil
 	if a.r.Speaker != nil {
-		if media, err := a.r.Speaker.Media(a.languagesOr(c), []SayItem{{Prompt: prompt}}, c.Now()); err == nil && len(media) > 0 {
+		if media, err := a.r.Speaker.Media(a.languagesOr(c), []SayItem{{Prompt: prompt, Department: a.dept()}}, c.Now()); err == nil && len(media) > 0 {
 			if id, err := c.Play(c.Caller(), media...); err == nil {
 				a.playback = id
 				a.next = func(c *engine.Call) { c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal) }
@@ -1702,6 +1766,11 @@ func (a *app) email(c *engine.Call, cfg *EmailConfig) {
 	if !a.message(c) {
 		return
 	}
+	attach, err := a.mailRecording(c, cfg)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
 	var parts [3]string
 	for i, src := range []string{cfg.To, cfg.Subject, cfg.Body} {
 		s, err := a.render(c, src)
@@ -1727,7 +1796,8 @@ func (a *app) email(c *engine.Call, cfg *EmailConfig) {
 		if why := a.admit(ctx, MessageMail, to, callID); why != "" {
 			return refusal(why)
 		}
-		return mailer.Send(ctx, to, subject, parts[2])
+		return mailer.Send(ctx, Mail{To: to, Subject: subject, Body: parts[2], Recording: attach, CallID: callID,
+			DepartmentID: a.run.Flow.DepartmentID})
 	}, func(c *engine.Call, res any) {
 		if why, ok := res.(refusal); ok {
 			a.refused(c, MessageMail, string(why))
@@ -2087,17 +2157,28 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 		// Only a recording the caller said something into counts: silence
 		// until the limit, or a caller who waited and hung up, is no message
 		quiet, need := float64(cmp.Or(cfg.QuietLevel, DefaultQuietLevel)), time.Duration(cmp.Or(cfg.HeardMS, DefaultHeardMS))*time.Millisecond
+		keep, wait := a.keeper(c, name, d), 2*time.Minute
+		if a.afterCall == "" {
+			// A caller does not wait longer: the message is saved later, and
+			// nobody tells them that it was or was not (messagePending)
+			wait = 25 * time.Second
+		}
 		a.async2(c, 30*time.Second, func(ctx context.Context) any {
-			return a.heardIn(ctx, c, name, d, quiet)
+			if keep != nil {
+				// A caller who hangs up now left the message all the same
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), wait)
+				defer cancel()
+			}
+			h := a.heardIn(ctx, c, name, d, quiet)
+			if keep != nil && (h.err != nil || h.heard >= need) {
+				h.lost = keep(ctx)
+			}
+			return h
 		}, func(c *engine.Call, res any) {
 			h := res.(heardResult)
 			if h.err == nil && h.heard < need {
-				_ = c.Do("delete recording", func(ctx context.Context, p asterisk.Port) error {
-					if rec, ok := a.r.storedRecordings(p); ok {
-						return rec.DeleteStoredRecording(ctx, name)
-					}
-					return nil
-				})
+				_ = a.deleteRecording(c, name)
 				a.leave(c, "empty", "silence: "+h.heard.String())
 				return
 			}
@@ -2105,9 +2186,21 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 				// The file could not be read: keep the message rather than lose it
 				c.Logger().Warn("call flow recording not checked for silence", "recording", name, "err", h.err)
 			}
+			if errors.Is(h.lost, recording.ErrMessagePending) {
+				now := c.Now()
+				c.AppendSegment(engine.Segment{Kind: segmentRecording, Result: messagePending, StartedAt: now, EndedAt: now})
+				a.pending = true
+			} else if h.lost != nil {
+				c.Logger().Error("call flow message not kept", "recording", name, "err", h.lost)
+				a.notRecorded(c, "not_kept")
+				return
+			}
 			if err := a.set(c, cfg.Variable, expr.Str(name)); err != nil {
 				a.fail(c, err)
 				return
+			}
+			if keep != nil {
+				a.kept = messageIn(name)
 			}
 			a.leave(c, "recorded", d.Round(time.Second).String())
 		})
@@ -2119,6 +2212,10 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 		speech, lang := a.r.speech(), a.languages[0]
 		a.async2(c, 15*time.Second, func(ctx context.Context) any {
 			text, err := speech.Recognize(ctx, lang, name)
+			// The text is what the flow keeps of it, never the audio
+			if derr := a.deleteRecording(c, name); derr != nil {
+				c.Logger().Warn("could not remove what speech input recorded", "recording", name, "err", derr)
+			}
 			if err != nil {
 				return err
 			}
@@ -2238,6 +2335,8 @@ func (a *app) waiting(c *engine.Call) {
 type heardResult struct {
 	heard time.Duration
 	err   error
+	// lost is why the recording part did not keep the message.
+	lost error
 }
 
 // heardIn reads a finished recording from Asterisk and measures how long

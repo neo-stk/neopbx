@@ -227,6 +227,7 @@ type adoptLeg struct {
 	Role      LegRole `json:"role"`
 	Index     int     `json:"index"`
 	DeviceID  string  `json:"device,omitempty"`
+	Extension string  `json:"extension,omitempty"` // whose device it was: a shared phone may be someone else's by now
 	Trunk     string  `json:"trunk,omitempty"`
 	Number    string  `json:"number,omitempty"`
 	E164      string  `json:"e164,omitempty"`
@@ -405,7 +406,7 @@ func (c *Call) keepForAdoption() {
 			s.Bridges = append(s.Bridges, string(l.bridge))
 		}
 		s.Legs = append(s.Legs, adoptLeg{
-			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Trunk: l.Trunk,
+			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: l.State, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
@@ -1341,6 +1342,9 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 			return nil, "a device is no longer known"
 		}
 		l.Device = dev
+		if sl.Extension != "" {
+			l.Device.ExtensionID = sl.Extension
+		}
 	}
 	return l, ""
 }

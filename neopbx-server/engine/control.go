@@ -46,6 +46,9 @@ type CallRequest struct {
 	// queue callback or a call made for someone else is not personal and
 	// shows the number as before.
 	Personal bool
+	// pickup is the ringing call the devices ring for (PickUp): they show
+	// its caller.
+	pickup *Call
 }
 
 // clickToCall rings the extension's devices and, when one answers, places
@@ -154,6 +157,11 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	// The call needs a caller leg before anything rings: the first
 	// device leg stands in until one answers.
 	c.shownNumber = req.Number
+	c.placed = true
+	if req.pickup != nil {
+		shown := req.pickup.shownCaller(Device{})
+		c.shown, c.rec.To = &shown, req.pickup.rec.To
+	}
 	if e.isHelpLine(req.Number, devices...) {
 		// The phone that rings first shows no number either.
 		c.markHelpLine()

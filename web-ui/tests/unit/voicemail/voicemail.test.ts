@@ -109,6 +109,7 @@ describe('the server settings', () => {
 			failed: false,
 			last_error: '',
 			waiting: 0,
+			without_copy: 0,
 			copies_not_removed: 0,
 			removal_error: ''
 		}

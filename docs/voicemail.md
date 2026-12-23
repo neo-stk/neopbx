@@ -249,26 +249,34 @@ the next run) into `voicemail/<server id>/` on the target, as
 stays on the server.
 
 - A message that cannot be copied stays, the others are copied, and the next run tries it again.
+- While the target does not hold the copies the server expects, as with its drive away or after it was
+  pointed at another server, bucket or folder, no copy counts as removed and none is made there. Admin
+  home says so and how to go on ([recording.md](recording.md#retention-archive-encryption-backups)).
   `archive` in the settings' answer says when the last run was, whether it failed, why (the error
-  itself only for `backup.view` from a system role) and how many messages wait. The settings page
+  itself only for `backup.view` from a system role) and how many messages wait. `without_copy` counts
+  every message without a copy, also those that are not due. The settings page
   shows the error, and Admin home lists **Voicemail is not being archived**.
 - A message somebody deletes takes its copy with it, also when the target does not answer at that
   moment: the table `voicemail_archive_removals` keeps what is still to remove. So do the messages
   of a deleted mailbox or account. A copy the last run could not remove shows on the settings page
   with the reason (`copies_not_removed` and `removal_error` in `archive`), also after the archive is
   switched off, and every run tries it again.
-- A message `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the
+- A message `retention_days` deletes takes its copy too, unless `archive_keep` is on. Fewer days, or
+  switching it off, take a signed-in person ([reports.md](reports.md#retention)). Then the
   copies stay on the target, and a message waits past its time until it has its copy.
   One whose recording is missing on the server never gets one: it goes at its time.
 - Nothing goes for its age while the drive with the files is away. The server writes the file
   `.neopbx-files` into the folder `voicemail/messages` once and looks for it before the retention runs. In a
   folder without it, the oldest of the recordings the database names and most of the 100 oldest have to be
-  there, and all 100 once the server has written the file before: then it is written, which is also how
-  an install from before gets it. Else the drive counts as away, also when something new has made the
+  there, and all 100, at least one, once the server has written the file before: then it is written, which
+  is also how an install from before gets it. Else the drive counts as away, also when something new has made the
   folder again on the empty mount point, and Admin home says so. When the files are lost for good, or a
   backup without them was restored, create an empty file `.neopbx-files` in that folder: then what is
   past its age goes again. Before you mount a drive over a folder that has the file, empty the folder,
   or the server cannot tell when the drive is away.
+- Switching the archive off, or moving it to another target, takes a signed-in person after a step-up; an
+  API token gets 403 `retention_token`. Switched off, the messages without a copy never get one: the
+  settings page says how many before, and `voicemail.settings_updated` has the number (`without_copy`).
 - The archive's target cannot be deleted (409 `backup_target_used_by_voicemail_archive`).
 
 A run writes `voicemail.messages_archived` with the count for each box.
@@ -323,7 +331,7 @@ neopbx voicemail listen 41 -o message.wav
 neopbx voicemail upload-greeting 3 unavailable --file greeting.wav
 neopbx voicemail set-pin 3 --pin-stdin
 neopbx voicemail create-box --number 690 --name "Support mailbox" --members 4,7
-neopbx voicemail set-settings --retention-days 90 --callback true
+neopbx voicemail set-settings --retention-days 0 --callback true
 neopbx voicemail set-settings --archive-target-id 2 --archive-after-days 7
 ```
 

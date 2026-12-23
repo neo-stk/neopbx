@@ -215,6 +215,9 @@ type Backup struct {
 	// SecretMatches says this server's secret is the one the backup's
 	// database needs, so a backup without keys restores here.
 	SecretMatches bool `json:"secret_matches"`
+	// Signed: a signature this server can check or the passphrase vouches
+	// for the backup.
+	Signed bool `json:"signed"`
 }
 
 type leftOutGroup struct {
@@ -228,7 +231,7 @@ func (h *handlers) backupOf(in backup.Info) Backup {
 		ID: m.ID, Name: m.Name, Kind: m.Kind, CreatedAt: httpx.TimeOf(m.CreatedAt), ProductVersion: m.ProductVersion,
 		SchemaVersion: m.SchemaVersion, Database: m.Database.Dialect, Encrypted: m.Encrypted,
 		Contents: append([]string{}, m.Contents...), LeftOut: []leftOutGroup{}, SizeBytes: in.SizeBytes,
-		FilesCount: m.FilesCount, FilesBytes: m.FilesBytes,
+		FilesCount: m.FilesCount, FilesBytes: m.FilesBytes, Signed: backup.Signed(backup.Env{Config: h.d.Config}, m),
 	}
 	for _, l := range m.LeftOut {
 		b.LeftOut = append(b.LeftOut, leftOutGroup{Group: l.Group, Reason: l.Reason})
@@ -572,6 +575,9 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 type restoreBody struct {
 	Passphrase string `json:"passphrase"`
 	Secret     string `json:"secret"`
+	// Confirm is the backup's name, or its id when it has none, typed to
+	// restore a backup without a signature.
+	Confirm string `json:"confirm"`
 }
 
 // restore answers POST /api/backups/{id}/restore: the backup is checked
@@ -582,13 +588,36 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 	if len(middleware.Body(r)) > 0 && !kit.Bind(w, r, &in) {
 		return
 	}
-	id := r.PathValue("id")
-	op, err := h.svc.StartRestore(r.Context(), backup.RestoreRequest{ID: id, Passphrase: in.Passphrase, Secret: in.Secret}, authn.Actor(r))
+	h.startRestore(w, r, r.PathValue("id"), in.Passphrase, map[string]any{}, func() (*backup.Operation, error) {
+		return h.svc.StartRestore(r.Context(), backup.RestoreRequest{ID: r.PathValue("id"), Passphrase: in.Passphrase, Secret: in.Secret,
+			Confirm: in.Confirm}, authn.Actor(r))
+	})
+}
+
+// startRestore starts a restore, on the server or from a target, within the
+// limit on wrong passphrases, and writes both down with details.
+func (h *handlers) startRestore(w http.ResponseWriter, r *http.Request, backupID, passphrase string, details map[string]any, start func() (*backup.Operation, error)) {
+	// Every try counts before it runs, so many at once are no way round the
+	// limit; one whose passphrase was not wrong is taken back
+	if passphrase != "" && !h.d.Limits.BackupPassphrase.Allow(w, r) {
+		return
+	}
+	op, err := start()
+	if passphrase != "" {
+		if errors.Is(err, backup.ErrPassphrase) {
+			h.audit(r, "backup.passphrase_wrong", "backup", backupID, details)
+		} else {
+			h.d.Limits.BackupPassphrase.Forgive(r)
+		}
+	}
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	h.audit(r, "backup.restore_started", "backup", id, nil)
+	if op.Unsigned {
+		details["unsigned"] = true
+	}
+	h.audit(r, "backup.restore_started", "backup", backupID, details)
 	accepted(w, r, operationOf(r, op))
 }
 
@@ -677,33 +706,13 @@ func (h *handlers) remoteRestore(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	// Every try counts before it runs, so many at once are no way round the
-	// limit; one whose passphrase was not wrong is taken back
-	if in.Passphrase != "" && !h.d.Limits.BackupPassphrase.Allow(w, r) {
-		return
-	}
 	backupID := r.PathValue("backup")
 	ctx, cancel := context.WithTimeout(r.Context(), remoteTimeout)
 	defer cancel()
-	op, err := h.svc.StartRemoteRestore(ctx, backup.RemoteRestoreRequest{TargetID: id, ID: backupID, Passphrase: in.Passphrase,
-		Confirm: in.Confirm}, authn.Actor(r))
-	details := map[string]any{"target_id": routeutil.IDText(id), "target": t.Name}
-	if in.Passphrase != "" {
-		if errors.Is(err, backup.ErrPassphrase) {
-			h.audit(r, "backup.passphrase_wrong", "backup", backupID, details)
-		} else {
-			h.d.Limits.BackupPassphrase.Forgive(r)
-		}
-	}
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
-	if op.Unsigned {
-		details["unsigned"] = true
-	}
-	h.audit(r, "backup.restore_started", "backup", backupID, details)
-	accepted(w, r, operationOf(r, op))
+	h.startRestore(w, r, backupID, in.Passphrase, map[string]any{"target_id": routeutil.IDText(id), "target": t.Name}, func() (*backup.Operation, error) {
+		return h.svc.StartRemoteRestore(ctx, backup.RemoteRestoreRequest{TargetID: id, ID: backupID, Passphrase: in.Passphrase,
+			Confirm: in.Confirm}, authn.Actor(r))
+	})
 }
 
 // Schedule is the schedule as the API answers it.
@@ -781,23 +790,35 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 	// While a saved passphrase stays, the scheduled backups hold the keys:
 	// where they go then needs backup.restore too. Removing the passphrase
 	// needs nothing more.
-	if in.Passphrase == nil && h.svc.SchedulePassphraseSet(r.Context()) {
-		cur, err := h.svc.Schedule(r.Context())
-		if err != nil {
-			routeutil.Internal(w, r, "read the schedule", err)
-			return
-		}
-		if !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
-			return
-		}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
+	cur, err := h.svc.Schedule(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "read the schedule", err)
+		return
 	}
-	s, err := h.svc.SetSchedule(r.Context(), backup.Schedule{Enabled: in.Enabled, Frequency: in.Frequency, Time: in.Time,
-		Weekday: in.Weekday, KeepCount: in.KeepCount, KeepDays: in.KeepDays, LeaveOut: in.LeaveOut, TargetIDs: ids}, in.Passphrase)
+	if in.Passphrase == nil && h.svc.SchedulePassphraseSet(r.Context()) && !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
+		return
+	}
+	next := backup.Schedule{Enabled: in.Enabled, Frequency: in.Frequency, Time: in.Time,
+		Weekday: in.Weekday, KeepCount: in.KeepCount, KeepDays: in.KeepDays, LeaveOut: in.LeaveOut, TargetIDs: ids}
+	if err := next.Check(); err != nil {
+		fail(w, r, err)
+		return
+	}
+	keep := []authn.Keep{authn.KeepDays("keep_count", cur.KeepCount, next.KeepCount), authn.KeepDays("keep_days", cur.KeepDays, next.KeepDays),
+		// Hourly backups push the daily ones out: as many reach less far back
+		{Name: "frequency", Before: cur.Frequency, After: next.Frequency, Less: next.Reach() < cur.Reach()}}
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+		return
+	}
+	s, err := h.svc.SetSchedule(r.Context(), next, in.Passphrase)
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
 	details := map[string]any{"enabled": s.Enabled, "frequency": s.Frequency, "targets": len(s.TargetIDs)}
+	authn.KeepAudit(details, keep...)
 	switch {
 	case in.Passphrase == nil:
 		h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)

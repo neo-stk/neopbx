@@ -111,6 +111,8 @@
         "priority_callers": [
          "+4930231255*"
         ],
+        "prompt_set_id": "",
+        "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",

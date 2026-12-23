@@ -33,8 +33,10 @@ The active server's backup schedule copies each backup to a target (folder, SFTP
 looks at it every `sync_minutes` (default 15). It takes a backup only when it is newer than the
 one it has and was not made by itself (the manifest's secret fingerprint tells), stages it to
 check the manifest, the version, every checksum, the passphrase and the database, then keeps it
-in its backup folder and deletes the one before. While the server is a standby, its target cannot
-be deleted (409 `backup_target_used_by_standby`).
+in its backup folder and deletes the one before. A download ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`
+(20 GiB), and a larger one is not fetched: the sync fails and its error names the setting. Set it
+higher on the standby when the active server's backups are larger. While the
+server is a standby, its target cannot be deleted (409 `backup_target_used_by_standby`).
 
 So the standby is as current as the active server's newest backup: with an hourly schedule, up to
 an hour behind, plus the sync interval. Calls of that last hour are in the active server's
@@ -130,6 +132,10 @@ it in writes `standby.take_over` with `outcome` `taken_over`, who asked for it (
 automatic one) and `reason`, and `failover.took_over`, into the restored database. The event log has `failover.sync_failed`,
 `failover.active_down`, `failover.active_back` and `failover.took_over`, which the system
 notifications mail ([system.md](system.md)).
+
+While the last sync failed, Admin home of the standby says so with the reason and the date of the newest
+checked backup, and the metric `neopbx_standby_sync_ok` is 0; it is 1 after a sync that worked and NaN on a
+server that is no standby or has not synced yet.
 
 ## Tests
 

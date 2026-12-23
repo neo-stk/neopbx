@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -14,7 +15,7 @@ import (
 // Without it a folder may be the empty mount point of a drive that is away,
 // where a new file made the folder again. An admin whose files are lost for
 // good puts an empty one there.
-const Marker = ".neopbx-files"
+const Marker = target.Marker
 
 // HereSample is how many of the oldest files Here looks for in a folder
 // without the marker.
@@ -27,8 +28,8 @@ const HereSample = 100
 // that came while the drive was away is never the oldest, however many of
 // them there are. Once the server marked the
 // folder, which server_config key remembers, a folder without the marker has
-// to hold all of them, as one restored from a backup does. mark writes the
-// marker and the key. oldest is only asked without a marker and answers the
+// to hold all of them, as one restored from a backup does, and is not that
+// folder when there are none (#2816). mark writes the marker and the key. oldest is only asked without a marker and answers the
 // paths of up to HereSample files.
 func Here(ctx context.Context, db *store.DB, key, dir string, mark bool, now time.Time, oldest func() ([]string, error)) (bool, error) {
 	path := filepath.Join(dir, Marker)
@@ -50,6 +51,9 @@ func Here(ctx context.Context, db *store.DB, key, dir string, mark bool, now tim
 	files, err := oldest()
 	if err != nil {
 		return false, err
+	}
+	if marked && len(files) == 0 {
+		return false, nil
 	}
 	there, oldestThere := 0, false
 	for i, f := range files {

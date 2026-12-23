@@ -11,6 +11,7 @@ package metrics
 import (
 	"io"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -63,6 +64,8 @@ type Collector struct {
 	tls  *TLSMetrics
 
 	clock *ClockMetrics
+	// standby reads how the last sync of a standby server went
+	standby atomic.Pointer[func() (ok, known bool)]
 }
 
 // New returns a Collector with the groups that s switches on.
@@ -84,6 +87,7 @@ func New(s Settings) *Collector {
 	info.Set(1)
 	c.reg.MustRegister(info)
 	c.clock = newClockMetrics(c.reg)
+	c.reg.MustRegister(newStandbyGauge(c))
 	if s.Runtime {
 		c.reg.MustRegister(
 			collectors.NewGoCollector(),

@@ -473,6 +473,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	flowRuntime.AgentLogin = queueService.Manager.AgentLogin
 	// and its lookup step asks the lookup providers too
 	flowRuntime.Lookups[callflows.ProvidersName] = callflows.LookupProviders{Service: lookups}
+	// What callers say at record steps is kept as a recording
+	flowRuntime.Recorder = rec
 	addFlowRecordingsJob(registry, cfg.AsteriskSpoolDir)
 	// Discord voice channels: a bot runs only once an admin saved its
 	// token; without one nothing talks to Discord (docs/discord.md).
@@ -544,7 +546,12 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	flowRuntime.SetOutbox(&callflows.MessageLimits{DB: db, Countries: func(departmentID int64) []string {
 		return callLimits.AllowedCountries(strconv.FormatInt(departmentID, 10))
 	}})
-	flowRuntime.SetMailer(callflows.MailQueue{Service: srv.Deps().Mail, DB: db})
+	deps := srv.Deps()
+	if deps.Mail != nil {
+		deps.Mail.SetAttachmentSource(callflows.RecordingSource, callflows.RecordingAttachment(db, rec))
+	}
+	flowRuntime.SetMailer(callflows.MailQueue{Service: deps.Mail, DB: db,
+		Text: func(key string) string { return deps.I18n.T(deps.DefaultLanguage(), key, nil) }})
 	flowRuntime.SetMessages(callflows.Messages{Chat: srv.Chat(), Webhooks: webhookService})
 	if sp := srv.Deps().Speech; sp != nil {
 		flowRuntime.SetSpeech(&transcripts.FlowSpeech{Service: sp, MediaDir: cfg.MediaDir, SpoolDir: cfg.AsteriskSpoolDir})

@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 // Flows gives the engine a flow's published version by id, from memory.
@@ -26,6 +27,8 @@ type SayItem struct {
 	Prompt string
 	Values map[string]expr.Value
 	Media  string
+	// Department is the flow's, whose prompt set speaks.
+	Department string
 	// Company is the department whose announcements may play
 	// (engine.Call.CompanyOf).
 	Company string
@@ -79,10 +82,31 @@ type LookupProvider interface {
 	Lookup(ctx context.Context, departmentID int64, number string) (LookupResult, bool, error)
 }
 
+// Mail is a mail a flow sends.
+type Mail struct {
+	To, Subject, Body string
+	// Recording is the id of the message the mail carries, "" for none.
+	// The message belongs to the call CallID and the department
+	// DepartmentID, or it is not attached.
+	Recording    string
+	CallID       string
+	DepartmentID int64
+}
+
 // Mailer queues a mail a flow sends. It blocks. The server's one writes
 // into the mail queue.
 type Mailer interface {
-	Send(ctx context.Context, to, subject, body string) error
+	Send(ctx context.Context, m Mail) error
+}
+
+// Recorder keeps what callers say at record steps as recordings of the
+// recording part (#546), with its rules, notices, retention, encryption
+// and permissions. PlanMessage is called in the engine's loop; KeepMessage
+// blocks.
+type Recorder interface {
+	PlanMessage(c *engine.Call, departmentID string) recording.MessagePlan
+	KeepMessage(ctx context.Context, m recording.Message) error
+	DropCopy(track string)
 }
 
 // Text is a text message a flow sends, and the call it comes from.
@@ -146,6 +170,9 @@ type Runtime struct {
 	// Mailer queues mails; nil makes every mail take "failed". It can be
 	// set after the engine started (SetMailer).
 	Mailer Mailer
+	// Recorder keeps the messages callers leave; nil (a try in the
+	// designer) leaves them to Asterisk.
+	Recorder Recorder
 	// Drafts gives a flow's draft for the calls that try it (Draft); nil
 	// runs the published version.
 	Drafts func(ctx context.Context, id int64) (*Running, error)
@@ -335,7 +362,15 @@ const (
 	// SegmentDraft marks a call that tried a flow's draft from one's own
 	// phone; its target is the flow.
 	SegmentDraft = "call_flow_draft"
+	// SegmentNode is one step the call went through (#549): the target is
+	// the flow, the detail the step's type and id ("menu:main"), the
+	// result the output it left by, or how the flow ended there. It holds
+	// nothing the caller typed: an input step's result is valid, invalid
+	// or timeout, a menu's the key of the choice. A record step names the
+	// recording it kept.
+	SegmentNode = "call_flow_node"
 
+	ResultStepsCut     = "steps_cut"
 	ResultTransfer     = "transfer"
 	ResultDisconnect   = "disconnect"
 	ResultError        = "error"
@@ -362,6 +397,13 @@ const MaxVisits = 20
 
 const valueVisits = "callflow.visits"
 
+// maxNodeSegments bounds the steps of one call in the journal, over all its
+// flows: one that goes in circles for hours keeps its first ones, and one
+// more with the result ResultStepsCut says that others followed.
+const maxNodeSegments = 200
+
+const valueNodeSegments = "callflow.node_segments"
+
 // valueUsed and the kind and flow id after it count a flow's requests,
 // messages and placed calls on one call (app.used).
 const valueUsed = "callflow.used."
@@ -378,6 +420,16 @@ const (
 	valueLimitFallback = "callflow.limit_fallback"
 	valueFlowTime      = "callflow.time"
 	valueConsent       = "callflow.consent"
+	// valueRefused is set while the caller's last answer to a flow's
+	// question about recording was no yes, or they objected to the notice
+	// before a message: no message of theirs is recorded or mailed.
+	valueRefused = "callflow.recording_refused"
+	// valueNoticed is set once the caller heard the notice the rules ask
+	// for before a message.
+	valueNoticed = "callflow.recording_noticed"
+	// valueNoMessage is set while the call's last record step kept no
+	// message, or it is not known yet whether it did.
+	valueNoMessage = "callflow.no_message"
 )
 
 // valueResume keeps where a flow goes on after the call it put through

@@ -316,6 +316,73 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'recording_archive_failed',
+				severity: 'warning',
+				count: 3,
+				href: '/admin/settings/recording',
+				details: { error: 'S3 answered 403 AccessDenied' }
+			},
+			title: 'Recordings are not being archived',
+			detail: 'S3 answered 403 AccessDenied',
+			action: 'Open recording settings'
+		},
+		{
+			item: {
+				kind: 'recordings_not_deleted',
+				severity: 'warning',
+				count: 2,
+				href: '/phone/recordings?state=not_deleted',
+				details: { error: 'permission denied' }
+			},
+			title: '2 recordings could not be deleted',
+			detail: 'The server tries again every hour. permission denied',
+			action: 'Open recordings'
+		},
+		{
+			item: {
+				kind: 'backup_target_away',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup',
+				details: { targets: 'NAS', files: '/mnt/nas/recordings/.neopbx-files' }
+			},
+			title: 'A backup target is away',
+			detail:
+				'The folder of NAS does not hold the copies the server expects. No copy is made or removed there until its drive is back. If the place is meant to start empty, create the empty file /mnt/nas/recordings/.neopbx-files.',
+			action: 'Open backups'
+		},
+		{
+			item: {
+				kind: 'backup_target_moved',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup',
+				details: {
+					target: 'NAS',
+					was: '/mnt/old',
+					place: '/mnt/new',
+					files: '/mnt/new/recordings/.neopbx-files'
+				}
+			},
+			title: 'NAS points to a place without its copies',
+			detail:
+				'The earlier copies are in /mnt/old, not in /mnt/new. No copy is made or removed until you move them there or point the target back. If the place is meant to start empty, create the empty file /mnt/new/recordings/.neopbx-files.',
+			action: 'Open backups'
+		},
+		{
+			item: {
+				kind: 'standby_sync_failed',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-standby',
+				details: { error: 'the file is too large', backup_created_at: '2026-12-22T01:30:00.000Z' }
+			},
+			title: "The standby server cannot get the active server's backup",
+			detail: 'The newest checked backup is from December 22, 2026. the file is too large',
+			action: 'Open standby settings'
+		},
+		{
+			item: {
 				kind: 'voicemail_wrong_pins',
 				severity: 'warning',
 				count: 1,
@@ -615,6 +682,19 @@ describe('attentionCopy describes each condition', () => {
 			detail:
 				'Asterisk cannot read sounds/music-default-2/music in the media folder, so callers on hold and in queues hear nothing. The server puts its own files right when it starts; give anything else in the media folder the server as owner.',
 			action: 'Open music on hold'
+		},
+		{
+			item: {
+				kind: 'recordings_without_call',
+				severity: 'warning',
+				count: 2,
+				href: '/supervisor/calls/recordings',
+				details: {}
+			},
+			title: 'Call recordings were found without their call',
+			detail:
+				'The server stopped before it could save who talked. Listen to them and delete what you do not need.',
+			action: 'Open recordings'
 		},
 		{
 			item: {

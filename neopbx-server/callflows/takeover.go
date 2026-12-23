@@ -123,7 +123,7 @@ func (a *app) TakeoverSnapshot() (engine.Ref, []byte, []*engine.Leg, bool) {
 // Resume goes on with a call that was in this flow when the server
 // restarted: the step it was at starts again.
 func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
-	a.call = c
+	a.call, a.step, a.stepAgain = c, -1, -1
 	var st takeoverState
 	if json.Unmarshal(state, &st) != nil {
 		c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal)
@@ -233,6 +233,7 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 	if total, err := strconv.Atoi(st.CallSteps); err == nil && total > 0 {
 		c.SetValue(valueCallSteps, strconv.Itoa(total-1))
 	}
+	a.stepAgain = a.openStepOf(c, st.Node)
 	a.trace(c, "entered", "restart", "")
 	a.goTo(c, st.Node)
 }

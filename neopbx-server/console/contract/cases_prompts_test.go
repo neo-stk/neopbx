@@ -86,6 +86,10 @@ func init() {
 		contract.Case{Name: "delete-default", Method: "DELETE", Path: "/api/prompts/sets/{default_set}", Roles: contract.Roles("owner")},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/prompts/sets/{set}"},
 		contract.Case{Name: "read-deleted", Path: "/api/prompts/sets/{set}", Roles: contract.Roles("owner")},
+		// The test stack runs without Asterisk, so no phone rings
+		contract.Case{Name: "phone-recording", Method: "POST", Path: "/api/prompts/phone-recording"},
+		contract.Case{Name: "phone-recording-none", Path: "/api/prompts/phone-recording"},
+		contract.Case{Name: "phone-recording-audio-none", Path: "/api/prompts/phone-recording/audio"},
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/prompts/sets/{set}", As: "owner"},
 	)
 }

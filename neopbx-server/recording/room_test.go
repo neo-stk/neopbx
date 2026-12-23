@@ -349,6 +349,40 @@ func TestARoomsRecordingFollowsAChangedRule(t *testing.T) {
 	}
 }
 
+// A room's recording whose entry was never written is not taken over: it ends
+// at the restart instead of going on without a notice for whoever comes in
+// (#2836).
+func TestARoomsRecordingWithoutItsEntryEndsAtTheRestart(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeOnDemand, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(2 * time.Second)
+	accept := w.rejectRows()
+	if err := w.control(ActionStart); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(8 * time.Second)
+	w.wantRecorded(true, "before the restart")
+	accept()
+	if _, err := w.db.Exec(t.Context(), `DELETE FROM recordings`); err != nil {
+		t.Fatal(err)
+	}
+	w.svc.mu.Lock()
+	w.svc.queue = nil
+	w.svc.mu.Unlock()
+	w.restart()
+	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
+	w.advance(5 * time.Second)
+	w.wantRecorded(false, "after the restart")
+	names, err := w.ast.StoredRecordings(t.Context())
+	if err != nil || len(names) != 1 {
+		t.Fatalf("stored %v, %v", names, err)
+	}
+	if live, err := w.ast.LiveRecording(t.Context(), names[0]); err != nil || live {
+		t.Errorf("Asterisk still records the room: %v, %v", live, err)
+	}
+}
+
 // The recording goes on in one file across a server restart, and what the
 // people said and did about it holds.
 func TestARoomsRecordingGoesOnAcrossARestart(t *testing.T) {

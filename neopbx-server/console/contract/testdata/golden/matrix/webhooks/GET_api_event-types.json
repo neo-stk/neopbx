@@ -842,6 +842,33 @@
         "type": "voicemail.received"
        },
        {
+        "description": "A recording is ready to play.",
+        "example": {
+         "call_id": "<id>",
+         "conference_room_id": "",
+         "direction": "inbound",
+         "duration_ms": 83000,
+         "ended_at": "<time>",
+         "from": {
+          "extension_id": "",
+          "name": "Jana Weber",
+          "number": "+493023125017"
+         },
+         "help_line": false,
+         "reason": "rule",
+         "recording_id": "<id>",
+         "started_at": "<time>",
+         "to": {
+          "extension_id": "<id>",
+          "name": "Ben Schulz",
+          "number": "+493023125000"
+         }
+        },
+        "group": "recordings",
+        "subscribable": true,
+        "type": "recording.ready"
+       },
+       {
         "description": "A fax arrived.",
         "example": {
          "attempts": 0,
@@ -1381,9 +1408,9 @@
         "type": "webhook.test"
        }
       ],
-      "limit": 39,
+      "limit": 40,
       "offset": 0,
-      "total": 39
+      "total": 40
      },
      "success": true
     }

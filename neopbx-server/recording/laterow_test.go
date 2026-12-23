@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,6 +56,12 @@ func TestARecordingWithoutARowWaitsForIt(t *testing.T) {
 	if files := h.wavFiles(); len(files) != 0 || len(ready) != 0 {
 		t.Fatalf("files %v, ready %v without a row", files, ready)
 	}
+	// Nobody can delete it before it has a row, and trying stops nothing
+	for id := range h.svc.pend {
+		if err := h.svc.Remove(t.Context(), Row{ID: id}); !errors.Is(err, ErrRecordingNotFound) {
+			t.Errorf("deleted without a row: %v", err)
+		}
+	}
 	accept()
 	h.advance(5 * time.Second)
 	rows := h.recordings()
@@ -62,6 +69,9 @@ func TestARecordingWithoutARowWaitsForIt(t *testing.T) {
 		t.Fatalf("rows %+v, ready %v, files %v", rows, ready, h.wavFiles())
 	}
 	h.assertClean()
+	if err := h.svc.Remove(t.Context(), rows[0]); err != nil || len(h.wavFiles()) != 0 || len(h.recordings()) != 0 {
+		t.Errorf("deleted once it had one: %v, files %v", err, h.wavFiles())
+	}
 }
 
 // The end of a recording whose row came only from the queue reaches the row,
@@ -96,8 +106,10 @@ func TestADeletedRecordingGetsNoFile(t *testing.T) {
 	h.settle()
 	b.Answer()
 	h.advance(5 * time.Second)
-	if _, err := h.db.Exec(t.Context(), `DELETE FROM recordings`); err != nil {
-		t.Fatal(err)
+	for _, r := range h.recordings() {
+		if err := h.svc.Remove(t.Context(), r); err != nil {
+			t.Fatal(err)
+		}
 	}
 	a.HangUp()
 	h.advance(5 * time.Second)

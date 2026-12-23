@@ -8189,6 +8189,7 @@
                   "number_range_start": { "type": "string" },
                   "number_range_end": { "type": "string" },
                   "hide_number": { "type": "boolean" },
+                  "prompt_set_id": { "type": "string", "description": "The prompt set the department's calls speak with; \"\" takes the default set, in multi-company mode the sound packs. In multi-company mode only a set of its own." },
                   "video_calls": { "type": "boolean", "description": "Video calls between colleagues in the web caller; on when left out of a new department." }
                 }
               }
@@ -8300,6 +8301,7 @@
                   "number_range_start": { "type": "string" },
                   "number_range_end": { "type": "string" },
                   "hide_number": { "type": "boolean" },
+                  "prompt_set_id": { "type": "string", "description": "The prompt set the department's calls speak with; \"\" takes the default set, in multi-company mode the sound packs. In multi-company mode only a set of its own." },
                   "video_calls": { "type": "boolean", "description": "Video calls between colleagues in the web caller; on when left out of a new department." }
                 }
               }
@@ -17416,7 +17418,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. So does a `frequency` with which the kept backups reach less far back.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -17611,7 +17613,7 @@
         "operationId": "restoreBackup",
         "tags": ["backups"],
         "summary": "Restore a backup",
-        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX, of another database kind or with a wrong passphrase fails the operation and changes nothing. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
+        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX or of another database kind fails the operation and changes nothing. A wrong passphrase is refused at once (422 `backup_passphrase_wrong`); five end the tries for 15 minutes, together with those of backups on a target (429 `backup_passphrase_limited`), and each is audited without the passphrase. A backup without a passphrase or a signature this server can check, such as one of another server that was uploaded, may come from anywhere: 422 `backup_unsigned` unless `confirm` is its name, or its id when it has none. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -17634,7 +17636,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "passphrase": { "type": "string" },
-                  "secret": { "type": "string" }
+                  "secret": { "type": "string" },
+                  "confirm": { "type": "string", "description": "The backup's name, or its id when it has none, for a backup whose `signed` is false." }
                 }
               }
             }
@@ -17865,7 +17868,7 @@
         "operationId": "updateBackupTarget",
         "tags": ["backups"],
         "summary": "Change a backup target",
-        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Needs `backup.restore`.",
+        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Copies of recordings, voicemail, faxes and chats made before stay where they are: when the target then points to another server, account, folder, bucket or prefix without them, no copy is made or counts as removed until they are there or it points back, and Admin home says so (`backup_target_moved`). Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -20438,6 +20441,99 @@
         }
       }
     },
+    "/api/prompts/phone-recording": {
+      "get": {
+        "operationId": "getPhoneRecording",
+        "tags": ["prompts"],
+        "summary": "The recording you make by phone",
+        "description": "The account's own recording made by phone, which the server keeps for 15 minutes. 404 `phone_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/PhoneRecording" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "post": {
+        "operationId": "startPhoneRecording",
+        "tags": ["prompts"],
+        "summary": "Record by phone",
+        "description": "Rings the account's own extension. When the person answers they speak after the tone, up to 5 minutes, and press # or hang up. The recording is theirs alone and changes no prompt: read it from /api/prompts/phone-recording/audio and upload it like a file. It takes the place of an earlier one. Writes `prompt.phone_recording_requested`. 409 `no_extension`, `no_device_online`, `voicemail_no_phone`, `asterisk_off`, `phone_recordings_busy`; a scoped API token has no extension of its own and gets 403 `token_not_for_self`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "202": {
+            "description": "The phone rings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/PhoneRecording" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/prompts/phone-recording/audio": {
+      "get": {
+        "operationId": "getPhoneRecordingAudio",
+        "tags": ["prompts"],
+        "summary": "Listen to the recording you made by phone",
+        "description": "The account's own recording as a WAV file, once its state is ready. 404 `phone_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recording.",
+            "content": {
+              "audio/wav": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/prompts/sets": {
       "get": {
         "operationId": "listPromptSets",
@@ -21030,7 +21126,9 @@
                   "show_number": { "type": "string" },
                   "ring_seconds": { "type": "integer" },
                   "hide_in_phonebook": { "type": "boolean" },
-                  "recording_mail": { "type": "boolean" }
+                  "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
+                  "recording_mail": { "type": "boolean" },
+                  "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
                 }
               }
             }
@@ -21105,7 +21203,9 @@
                         "show_number": { "type": "string" },
                         "ring_seconds": { "type": "integer" },
                         "hide_in_phonebook": { "type": "boolean" },
-                        "recording_mail": { "type": "boolean" }
+                        "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
+                        "recording_mail": { "type": "boolean" },
+                        "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
                       }
                     }
                   }
@@ -21233,7 +21333,9 @@
                   "show_number": { "type": "string" },
                   "ring_seconds": { "type": "integer" },
                   "hide_in_phonebook": { "type": "boolean" },
-                  "recording_mail": { "type": "boolean" }
+                  "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
+                  "recording_mail": { "type": "boolean" },
+                  "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
                 }
               }
             }
@@ -26401,7 +26503,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it.",
+        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -34324,6 +34426,10 @@
                     "type": "string",
                     "description": "The music on hold class; empty is the default class."
                   },
+                  "prompt_set_id": {
+                    "type": "string",
+                    "description": "The prompt set the queue speaks with; \"\" takes its department's."
+                  },
                   "language": {
                     "type": "string",
                     "description": "The prompts' language; empty is the server's."
@@ -34400,6 +34506,11 @@
                   "chat_during_calls": {
                     "type": "boolean",
                     "description": "Offer the queue's chats to agents on a call or in wrap-up too. Off by default: such an agent is skipped, and while every agent is busy the chat waits for the first one who is free."
+                  },
+                  "recording_transcripts": {
+                    "type": "string",
+                    "enum": ["server", "on", "off"],
+                    "description": "Whether the recordings of the queue's calls get a transcript: server follows the server's setting, on and off override it. One off among the queues and extensions of a call wins over every on. on needs server.config and, from a browser, a step-up. Emergency calls and calls to help lines never get one."
                   },
                   "schedule_id": {
                     "type": "string",
@@ -34715,6 +34826,10 @@
                     "type": "string",
                     "description": "The music on hold class; empty is the default class."
                   },
+                  "prompt_set_id": {
+                    "type": "string",
+                    "description": "The prompt set the queue speaks with; \"\" takes its department's."
+                  },
                   "language": {
                     "type": "string",
                     "description": "The prompts' language; empty is the server's."
@@ -34791,6 +34906,11 @@
                   "chat_during_calls": {
                     "type": "boolean",
                     "description": "Offer the queue's chats to agents on a call or in wrap-up too. Off by default: such an agent is skipped, and while every agent is busy the chat waits for the first one who is free."
+                  },
+                  "recording_transcripts": {
+                    "type": "string",
+                    "enum": ["server", "on", "off"],
+                    "description": "Whether the recordings of the queue's calls get a transcript: server follows the server's setting, on and off override it. One off among the queues and extensions of a call wins over every on. on needs server.config and, from a browser, a step-up. Emergency calls and calls to help lines never get one."
                   },
                   "schedule_id": {
                     "type": "string",
@@ -38186,7 +38306,7 @@
           "voicemail"
         ],
         "summary": "Change the voicemail settings",
-        "description": "Fields left out keep their value. A browser session needs a step-up; an API token with the permission does not. Writes voicemail.settings_updated. 400 with the code of the setting out of range.",
+        "description": "Fields left out keep their value. A browser session needs a step-up; an API token with the permission does not. Writes voicemail.settings_updated. 400 with the code of the setting out of range. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too, and so does another or no `archive_target_id` once one is set; switched off, the audit entry has the number that gets no copy (`without_copy`).",
         "x-permission": "server.config",
         "security": [
           {
@@ -38500,12 +38620,16 @@
                   "summarize_recordings": {
                     "type": "boolean"
                   },
+                  "score_sentiment": {
+                    "type": "boolean",
+                    "description": "Score the mood of recorded calls from their transcript with the text generation engine, in the departments of summary_department_ids."
+                  },
                   "summary_department_ids": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     },
-                    "description": "The departments that get summaries; none by default."
+                    "description": "The departments that get summaries and sentiment scores; none by default."
                   },
                   "summary_prompt": {
                     "type": "string",
@@ -43892,6 +44016,11 @@
                   "recording_mail": {
                     "type": "boolean"
                   },
+                  "recording_transcripts": {
+                    "type": "string",
+                    "enum": ["server", "on", "off"],
+                    "description": "Whether the recordings of its calls get a transcript: server follows the server's setting, on and off override it. One off among the queues and extensions of a call wins over every on. on needs server.config and, from a browser, a step-up. Emergency calls and calls to help lines never get one."
+                  },
                   "forwarding": {
                     "type": "object",
                     "required": ["status"],
@@ -44710,6 +44839,72 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/calls/pickup": {
+      "post": {
+        "operationId": "pickUpCall",
+        "tags": ["calls"],
+        "summary": "Pick up a call that rings at a colleague",
+        "description": "Your own devices ring and show the caller; the one that answers takes the call, and the colleague's devices stop. Names the call by its id, or an extension: the call that has rung longest there. With neither it is the call that has rung longest anywhere you may pick up. Who may pick up what is the rule of the pickup code (GET /api/departments/{id}/presence), and an API token picks up as its account does, on its account's own devices only. When someone else answers first or the caller gives up, your devices stop. 403 pickup_refused, token_not_for_self; 409 nothing_to_pick_up, no_device_online; 503 asterisk_unavailable.",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "call_id": { "type": "string", "description": "The ringing call, from GET /api/calls/live." },
+                  "ringing_extension_id": {
+                    "type": "string",
+                    "description": "The extension the call rings at, when you do not name the call."
+                  },
+                  "device_id": { "type": "string", "description": "Only this device of yours rings; all of them when left out." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Your devices ring.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["id", "call_id"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "The call that rings your devices; end it to give the pickup up."
+                        },
+                        "call_id": { "type": "string", "description": "The ringing call the device that answers takes." }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" },
           "503": { "$ref": "#/components/responses/Error" }
         }
@@ -45784,7 +45979,7 @@
           "recordings"
         ],
         "summary": "Add a recording rule",
-        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid.",
+        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46002,7 +46197,7 @@
           "recordings"
         ],
         "summary": "Change a recording rule",
-        "description": "Give only what changes. 400 as for a new rule.",
+        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46261,7 +46456,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "recording, processing, ready or failed."
+            "description": "recording, processing, ready or failed; not_deleted for those whose deletion failed, whatever their state."
           },
           {
             "name": "number",
@@ -46415,7 +46610,7 @@
           "recordings"
         ],
         "summary": "Change the recording settings",
-        "description": "Give only what changes. A browser session needs a step-up; an API token with the permission does not. 400 recording_setting_invalid names the field.",
+        "description": "Give only what changes. A browser session needs a step-up; an API token with the permission does not. 400 recording_setting_invalid names the field. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -46534,7 +46729,7 @@
           "recordings"
         ],
         "summary": "Delete several recordings",
-        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
+        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`; the server tries it again every hour. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0, send it again. Those that failed come behind the ones no request tried yet, so stop when nothing was deleted and only the same ones fail.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46578,7 +46773,8 @@
                     "type": "string",
                     "enum": [
                       "ready",
-                      "failed"
+                      "failed",
+                      "not_deleted"
                     ]
                   },
                   "extension_id": {
@@ -46777,7 +46973,7 @@
           "recordings"
         ],
         "summary": "Delete a recording",
-        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 recording_archive_copy_failed. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department.",
+        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 `recording_archive_copy_failed`, or `recording_archive_copy_stays`, which names the backup target and the file, for who may leave the copy there (`leave_copy`). The recording then says so in `delete_failed_at`, and the server tries again every hour until it is gone. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department, and from a system role with `leave_copy`.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46796,6 +46992,13 @@
               "type": "string"
             },
             "description": "The recording's id."
+          },
+          {
+            "name": "leave_copy",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "The copy to leave, as `leave_copy` of the 502 names it: the backup target's name, a slash and the file, such as `NAS/recordings/3f2a9c1e0b7d4a55.wav`. Deletes the recording also when that copy cannot be removed; with another one the answer is the 502 again. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role and a signed-in person: an API token gets 403 `recording_leave_copy_token`."
           }
         ],
         "responses": {
@@ -46812,6 +47015,15 @@
                   "properties": {
                     "success": {
                       "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": ["copy_left"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "copy_left": { "$ref": "#/components/schemas/RecordingCopyLeft" }
+                      },
+                      "description": "Only when the copy was left on its target."
                     }
                   }
                 }
@@ -46831,7 +47043,10 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "502": {
-            "$ref": "#/components/responses/Error"
+            "description": "The copy in the archive could not be removed, so the recording stays.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RecordingCopyStays" } }
+            }
           }
         }
       }
@@ -52645,7 +52860,7 @@
           "logs"
         ],
         "summary": "Purge the event log",
-        "description": "Deletes every event. A browser session needs a step-up first; an API token with `server.config` does not. Written to the audit log with the number of events.",
+        "description": "Deletes every event. Only a signed-in person does, after a step-up; an API token gets 403 `retention_token`. Written to the audit log with the number of events.",
         "x-permission": "server.config",
         "security": [
           {
@@ -53241,7 +53456,7 @@
           "logs"
         ],
         "summary": "Change the retention of the logs",
-        "description": "Each value is 1 to 3650 days; members left out keep their value. A browser session needs a step-up first; an API token with `server.config` does not. Applies at the next hourly clean-up.",
+        "description": "Each value is 1 to 3650 days; members left out keep their value. A browser session needs a step-up first; an API token with `server.config` does not. Applies at the next hourly clean-up. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -56096,7 +56311,7 @@
           "fax"
         ],
         "summary": "Change the fax settings",
-        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target.",
+        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too, and so does another or no `archive_target_id` once one is set; switched off, the audit entry has the number that gets no copy (`without_copy`).",
         "x-permission": "server.config",
         "security": [
           {
@@ -56724,7 +56939,7 @@
           "meetings"
         ],
         "summary": "Save the meeting settings",
-        "description": "A browser session needs a step-up; an API token with server.config does not. Writes `meeting.settings_updated`. 400 `meeting_settings_invalid`.",
+        "description": "A browser session needs a step-up; an API token with server.config does not. Writes `meeting.settings_updated`. 400 `meeting_settings_invalid`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "security": [
           {
             "session": []
@@ -62874,7 +63089,7 @@
           "chat"
         ],
         "summary": "Change the chat's settings",
-        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. Switching the archive off (archive_target_id empty) needs no confirm: chat retention then deletes the messages the archive had not written yet (archive.not_archived_days counts their days) on time again, and they are never archived. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`.",
+        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. With the archive switched off (archive_target_id empty) chat retention deletes the messages the archive had not written yet on time again, and they are never archived; archive.not_archived_days counts their days, and so does the audit entry. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Switching the archive or its team chats off, or moving the archive to another target, counts too.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -73557,6 +73772,7 @@
           "number_range_start",
           "number_range_end",
           "hide_number",
+          "prompt_set_id",
           "video_calls",
           "members",
           "created_at",
@@ -73579,6 +73795,10 @@
           "hide_number": {
             "type": "boolean",
             "description": "Its extensions whose show_number is department hide their number on outside calls."
+          },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the department's calls speak with; \"\" takes the default set, in multi-company mode the sound packs. In multi-company mode only a set of its own."
           },
           "video_calls": {
             "type": "boolean",
@@ -76199,7 +76419,8 @@
           "size_bytes",
           "files_count",
           "files_bytes",
-          "secret_matches"
+          "secret_matches",
+          "signed"
         ],
         "additionalProperties": false,
         "properties": {
@@ -76240,6 +76461,10 @@
           "secret_matches": {
             "type": "boolean",
             "description": "This server has the secret the backup's database needs, so a backup without keys restores here."
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "Its passphrase, or a signature this server can check, vouches for the backup; false for one from before backups were signed, or without a passphrase from another server."
           }
         }
       },
@@ -77755,7 +77980,7 @@
       },
       "PromptSet": {
         "type": "object",
-        "required": ["id", "name", "department_id", "is_default", "plays_unnamed", "recordings", "created_at", "updated_at"],
+        "required": ["id", "name", "department_id", "is_default", "plays_unnamed", "recordings", "uses", "created_at", "updated_at"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
@@ -77767,6 +77992,11 @@
             "description": "Whether whatever names no prompt set plays this one: the default set, in multi-company mode none."
           },
           "recordings": { "type": "integer" },
+          "uses": {
+            "type": "array",
+            "description": "What names the set. A deleted set gives each of them back to the next one up: its department's set, then the default set.",
+            "items": { "$ref": "#/components/schemas/PromptSetUse" }
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -77776,6 +78006,32 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          }
+        }
+      },
+      "PromptSetUse": {
+        "type": "object",
+        "required": ["kind", "id", "name", "department_id"],
+        "additionalProperties": false,
+        "description": "A record that speaks with the prompt set. One of a department the account does not see has no id and no name.",
+        "properties": {
+          "kind": { "type": "string", "enum": ["department", "queue", "ivr_menu", "extension"] },
+          "id": { "type": "string" },
+          "name": { "type": "string", "description": "The name; an extension's number." },
+          "department_id": { "type": "string" }
+        }
+      },
+      "PhoneRecording": {
+        "type": "object",
+        "required": ["id", "call_id", "state"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "description": "Tells this recording from an earlier one of the account." },
+          "call_id": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": ["ringing", "recording", "ready", "failed"],
+            "description": "ringing until the person answers, ready once the audio can be read, failed when nobody answered or the recording did not work."
           }
         }
       },
@@ -77915,9 +78171,11 @@
           "ring_seconds",
           "hide_in_phonebook",
           "recording_mail",
+          "recording_transcripts",
           "devices",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "prompt_set_id"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77984,9 +78242,18 @@
             "type": "boolean",
             "description": "The extension is left out of the lists people pick colleagues from: presence, new chats, forwarding a voicemail message and, for people without extension.view, the targets of phone keys. It can be called as before."
           },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's."
+          },
           "recording_mail": {
             "type": "boolean",
             "description": "The extension's person gets a mail about each new recording of their calls, with the parties, the time, the length and a link to the recording in the console. The mail never carries the audio."
+          },
+          "recording_transcripts": {
+            "type": "string",
+            "enum": ["server", "on", "off"],
+            "description": "Whether the recordings of its calls get a transcript: server follows the server's setting, on and off override it. One off among the queues and extensions of a call wins over every on. on needs server.config and, from a browser, a step-up. Emergency calls and calls to help lines never get one."
           },
           "devices": {
             "type": "integer",
@@ -81842,8 +82109,8 @@
           "at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." },
           "kind": {
             "type": "string",
-            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "forward"],
-            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, a forward."
+            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "forward", "cut"],
+            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, a forward. cut says that more steps followed than a trace holds."
           },
           "target_kind": { "type": "string", "description": "What the step names: trunk, inbound_rule, outbound_rule, schedule, or the kind of a destination; empty for none." },
           "target_id": { "type": "string", "description": "Its id; empty when it is hidden or has none, such as an outside number." },
@@ -83887,6 +84154,7 @@
           "ring_mobiles",
           "chat_limit",
           "chat_during_calls",
+          "recording_transcripts",
           "schedule_id",
           "callback_prefix",
           "priority_callers",
@@ -83897,7 +84165,8 @@
           "agents",
           "created_at",
           "updated_at",
-          "supervisor_mails"
+          "supervisor_mails",
+          "prompt_set_id"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83980,6 +84249,10 @@
             "type": "string",
             "description": "The music on hold class; empty is the default class."
           },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the queue speaks with; \"\" takes its department's."
+          },
           "language": {
             "type": "string",
             "description": "The prompts' language; empty is the server's."
@@ -84056,6 +84329,11 @@
           "chat_during_calls": {
             "type": "boolean",
             "description": "Offer the queue's chats to agents on a call or in wrap-up too. Off by default: such an agent is skipped, and while every agent is busy the chat waits for the first one who is free."
+          },
+          "recording_transcripts": {
+            "type": "string",
+            "enum": ["server", "on", "off"],
+            "description": "Whether the recordings of the queue's calls get a transcript: server follows the server's setting, on and off override it. One off among the queues and extensions of a call wins over every on. on needs server.config and, from a browser, a step-up. Emergency calls and calls to help lines never get one."
           },
           "schedule_id": {
             "type": "string",
@@ -84278,6 +84556,7 @@
           "ring_mobiles",
           "chat_limit",
           "chat_during_calls",
+          "recording_transcripts",
           "schedule_id",
           "callback_prefix",
           "priority_callers",
@@ -84289,7 +84568,8 @@
           "created_at",
           "updated_at",
           "live",
-          "supervisor_mails"
+          "supervisor_mails",
+          "prompt_set_id"
         ],
         "additionalProperties": false,
         "properties": {
@@ -84372,6 +84652,10 @@
             "type": "string",
             "description": "The music on hold class; empty is the default class."
           },
+          "prompt_set_id": {
+            "type": "string",
+            "description": "The prompt set the queue speaks with; \"\" takes its department's."
+          },
           "language": {
             "type": "string",
             "description": "The prompts' language; empty is the server's."
@@ -84448,6 +84732,11 @@
           "chat_during_calls": {
             "type": "boolean",
             "description": "Offer the queue's chats to agents on a call or in wrap-up too. Off by default: such an agent is skipped, and while every agent is busy the chat waits for the first one who is free."
+          },
+          "recording_transcripts": {
+            "type": "string",
+            "enum": ["server", "on", "off"],
+            "description": "Whether the recordings of the queue's calls get a transcript: server follows the server's setting, on and off override it. One off among the queues and extensions of a call wins over every on. on needs server.config and, from a browser, a step-up. Emergency calls and calls to help lines never get one."
           },
           "schedule_id": {
             "type": "string",
@@ -85258,7 +85547,13 @@
               "fax_archive_failed",
               "voicemail_wrong_pins",
               "phone_identity_changed",
-              "files_away"
+              "files_away",
+              "recordings_without_call",
+              "recording_archive_failed",
+              "recordings_not_deleted",
+              "backup_target_away",
+              "backup_target_moved",
+              "standby_sync_failed"
             ]
           },
           "severity": {
@@ -87783,6 +88078,10 @@
             "type": "string",
             "description": "The department where the editor needs permission to send texts to import this document or move the saved draft and published flow. Absent when allowed."
           },
+          "recording_permission_required_in": {
+            "type": "string",
+            "description": "The department where the editor needs permission to listen to recordings to import this document, or move the saved draft and published flow, with a mail step that sends a recording along. Absent when allowed."
+          },
           "findings": {
             "type": "array",
             "items": {
@@ -87937,6 +88236,9 @@
         "description": "The settings of an email component.",
         "properties": {
           "body": {
+            "type": "string"
+          },
+          "recording": {
             "type": "string"
           },
           "subject": {
@@ -88590,6 +88892,10 @@
           "sms_permission_required_in": {
             "type": "string",
             "description": "The department where this editor lacks permission to send texts. Omitted when allowed."
+          },
+          "recording_permission_required_in": {
+            "type": "string",
+            "description": "The department where this editor lacks permission to listen to recordings, so no mail step of the flow may be set to send one along. Omitted when allowed."
           },
           "secret_names": {
             "type": "array",
@@ -89683,7 +89989,7 @@
           },
           "sms_unavailable": {
             "type": "string",
-            "description": "Why this editor cannot publish this version's text step. Omitted when allowed."
+            "description": "Why this editor cannot publish this version: its text step, or its mail step that sends a recording along. Omitted when allowed."
           }
         }
       },
@@ -89716,7 +90022,7 @@
           },
           "sms_unavailable": {
             "type": "string",
-            "description": "Why this editor cannot publish this version's text step. Omitted when allowed."
+            "description": "Why this editor cannot publish this version: its text step, or its mail step that sends a recording along. Omitted when allowed."
           },
           "document": {
             "$ref": "#/components/schemas/CallFlowDocument"
@@ -91060,6 +91366,7 @@
           "location",
           "archived_at",
           "keep_until",
+          "delete_failed_at",
           "transcript_state",
           "extension_ids",
           "conference_room_id"
@@ -91096,8 +91403,11 @@
             "enum": [
               "rule",
               "on_demand",
-              "call_flow"
-            ]
+              "call_flow",
+              "recovered",
+              "call_flow_message"
+            ],
+            "description": "Why it was recorded; recovered: the server stopped before it saved the entry and found the audio again, so this is not known."
           },
           "rule_id": {
             "type": "string"
@@ -91188,6 +91498,14 @@
             ],
             "format": "date-time",
             "description": "When retention deletes it; null keeps it."
+          },
+          "delete_failed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When deleting it last failed, because its copy in the archive or its file could not be removed; null when no deletion waits. The server tries again every hour."
           },
           "transcript_state": {
             "type": "string",
@@ -91978,6 +92296,7 @@
               "failed",
               "last_error",
               "waiting",
+              "without_copy",
               "copies_not_removed",
               "removal_error"
             ],
@@ -92001,6 +92320,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "The messages that are due and have no copy yet. They stay on the server, and every hourly run tries them again."
+              },
+              "without_copy": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "All messages without a copy, also those that are not due yet: the ones that never get one when the archive is switched off. 0 while it is off."
               },
               "copies_not_removed": {
                 "type": "integer",
@@ -92481,6 +92805,7 @@
               "supervision",
               "route_points",
               "voicemail",
+              "recordings",
               "fax",
               "chat",
               "reports",
@@ -94393,6 +94718,39 @@
         },
         "description": "The call record output: its settings and how it does."
       },
+      "RecordingCopyStays": {
+        "type": "object",
+        "required": ["success", "error"],
+        "additionalProperties": false,
+        "properties": {
+          "success": { "const": false },
+          "error": { "type": "string", "description": "What went wrong, for people, in the request language." },
+          "code": { "type": "string", "description": "`recording_archive_copy_failed`, or `recording_archive_copy_stays` with `data`." },
+          "data": { "$ref": "#/components/schemas/RecordingCopyToLeave" }
+        },
+        "description": "A recording that stays, as its copy could not be removed. `data` is only for who may leave the copy."
+      },
+      "RecordingCopyToLeave": {
+        "type": "object",
+        "required": ["copy", "leave_copy"],
+        "additionalProperties": false,
+        "properties": {
+          "copy": { "$ref": "#/components/schemas/RecordingCopyLeft" },
+          "leave_copy": { "type": "string", "description": "What the parameter `leave_copy` takes to leave this copy." }
+        },
+        "description": "The copy that could not be removed."
+      },
+      "RecordingCopyLeft": {
+        "type": "object",
+        "required": ["target_id", "target", "file"],
+        "additionalProperties": false,
+        "properties": {
+          "target_id": { "type": "string" },
+          "target": { "type": "string", "description": "The backup target's name." },
+          "file": { "type": "string", "description": "The copy below the target's folder or prefix." }
+        },
+        "description": "The copy of a recording on its backup target."
+      },
       "RecordingsDeleted": {
         "type": "object",
         "required": [
@@ -95366,6 +95724,7 @@
               "failed",
               "last_error",
               "waiting",
+              "without_copy",
               "copies_not_removed",
               "removal_error"
             ],
@@ -95389,6 +95748,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "The faxes that are due and have no copy yet. They stay on the server, and every hourly run tries them again."
+              },
+              "without_copy": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "All faxes without a copy, also those that are not due yet: the ones that never get one when the archive is switched off. 0 while it is off."
               },
               "copies_not_removed": {
                 "type": "integer",
@@ -100267,12 +100631,16 @@
           "summarize_recordings": {
             "type": "boolean"
           },
+          "score_sentiment": {
+            "type": "boolean",
+            "description": "Score the mood of recorded calls from their transcript with the text generation engine, in the departments of summary_department_ids."
+          },
           "summary_department_ids": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The departments that get summaries; none by default."
+            "description": "The departments that get summaries and sentiment scores; none by default."
           },
           "summary_prompt": {
             "type": "string",
@@ -100297,6 +100665,10 @@
             "type": "boolean",
             "description": "Whether a key for the service is stored."
           },
+          "recording_transcripts_differ": {
+            "type": "boolean",
+            "description": "Whether a queue or an extension has a setting of its own for the transcripts of its recordings."
+          },
           "leaving": {
             "type": "array",
             "items": {
@@ -100318,12 +100690,14 @@
           "text_generation",
           "summarize_voicemail",
           "summarize_recordings",
+          "score_sentiment",
           "summary_department_ids",
           "summary_prompt",
           "text_to_speech",
           "local",
           "service",
           "api_key_set",
+          "recording_transcripts_differ",
           "leaving"
         ]
       },
@@ -100486,7 +100860,8 @@
             "type": "string",
             "enum": [
               "transcript",
-              "summary"
+              "summary",
+              "sentiment"
             ]
           },
           "source": {
@@ -100532,7 +100907,8 @@
             "type": "string",
             "enum": [
               "transcript",
-              "summary"
+              "summary",
+              "sentiment"
             ]
           },
           "source": {
@@ -100829,6 +101205,20 @@
           "summary_available": {
             "type": "boolean",
             "description": "Whether a summary can be asked for: text generation is on and the department gets summaries."
+          },
+          "sentiment_score": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 5,
+            "description": "The mood of the recorded call, from 1 (very negative) to 5 (very positive); null without a score."
+          },
+          "sentiment_state": {
+            "type": "string",
+            "enum": ["none", "pending", "done", "failed"]
+          },
+          "sentiment_error": {
+            "type": "string",
+            "description": "Why no score was made, as a stable word; no_score when the engine answered something else."
           }
         },
         "required": [
@@ -100852,7 +101242,10 @@
           "summary_error",
           "summarized_at",
           "department_id",
-          "summary_available"
+          "summary_available",
+          "sentiment_score",
+          "sentiment_state",
+          "sentiment_error"
         ]
       },
       "SpeechHit": {

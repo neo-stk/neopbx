@@ -4,8 +4,7 @@
   "method": "PATCH",
   "path": "/api/fax/settings",
   "body": {
-   "archive_after_days": 14,
-   "archive_keep": true
+   "archive_after_days": 14
   },
   "notes": [
    "header Authorization: Bearer {secret:fax_token}",
@@ -45,10 +44,11 @@
        "last_error": "",
        "last_run_at": null,
        "removal_error": "",
-       "waiting": 0
+       "waiting": 0,
+       "without_copy": 0
       },
       "archive_after_days": 14,
-      "archive_keep": true,
+      "archive_keep": false,
       "archive_target_id": "",
       "attempts": 3,
       "cover_template": "Fax\n999999999",

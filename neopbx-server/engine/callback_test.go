@@ -213,7 +213,7 @@ func TestOwnCallsSayWhichMayBeACallBack(t *testing.T) {
 	h := callBackHarness(t)
 	may := func() bool {
 		t.Helper()
-		calls, err := h.eng.OwnCalls(t.Context(), "bob")
+		calls, err := h.eng.OwnCalls(t.Context(), Person{{ExtensionID: "bob"}})
 		if err != nil || len(calls) != 1 {
 			t.Fatalf("Bob's calls %+v %v", calls, err)
 		}

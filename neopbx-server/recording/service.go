@@ -7,10 +7,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,7 +19,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -147,6 +145,9 @@ type Service struct {
 	ready       atomic.Pointer[func(ctx context.Context, id string)]
 	// recovered is set once the spans a stopped server left are handled.
 	recovered bool
+
+	holdMu sync.Mutex
+	holds  map[string]*holding
 	// lateWrites counts the writes of writeInStep that still run.
 	lateWrites atomic.Int32
 }
@@ -198,6 +199,10 @@ type started struct {
 	// flow covers a recording the flow started (#1770).
 	ConsentNumbers []string
 	RetentionDays  int
+	// QueueIDs are the queues the call went through before the span.
+	QueueIDs []string
+	// NoTranscript: an emergency call or a call to a help line.
+	NoTranscript bool
 	// RoomID is the conference room a recording of a room holds; it has no
 	// call and no parties of its own.
 	RoomID string
@@ -224,6 +229,9 @@ type ended struct {
 	// ends where it stopped, also when Asterisk stopped the tracks late
 	// or never. The row keeps it (limit_ms) for recover.
 	LimitMS int64
+	// NoTranscript: the call is an emergency call or a call to a help line
+	// by now.
+	NoTranscript bool
 	// saved: the row got the end when the stop was asked for (saveEnd).
 	saved bool
 }
@@ -242,6 +250,19 @@ type pending struct {
 	// late: the queue wrote the row, not the engine's step. noRow: it could
 	// not either (lateRow).
 	late, noRow bool
+	// message is set for a message of a call flow (KeepMessage): it hears
+	// how the file came out. keepCopy leaves Asterisk's copy until the call
+	// is over (DropCopy).
+	message  chan error
+	keepCopy bool
+}
+
+// answer tells KeepMessage how a message came out.
+func (p *pending) answer(err error) {
+	if p.message != nil {
+		p.message <- err
+		p.message = nil
+	}
 }
 
 // New makes the service. It does nothing in the background until Run.
@@ -372,8 +393,9 @@ func (s *Service) Reload(ctx context.Context) error {
 	return nil
 }
 
-// notice resolves a prompt of the recording group to media.
-func (s *Service) notice(key, objectionKey string) ([]string, error) {
+// notice resolves a prompt of the recording group to media, as the
+// department (a call's or a room's) says it.
+func (s *Service) notice(department, key, objectionKey string) ([]string, error) {
 	if s.o.Notice != nil {
 		return s.o.Notice(key, objectionKey)
 	}
@@ -388,7 +410,7 @@ func (s *Service) notice(key, objectionKey string) ([]string, error) {
 	if key == "recording.notice_key" || key == "recording.ask_key" {
 		vars = map[string]prompts.Value{"key": prompts.Key(objectionKey)}
 	}
-	p := prompts.Player{Library: s.o.Library, Languages: prompts.Languages("", "", "", lang)}
+	p := prompts.Player{Library: s.o.Library, Languages: prompts.Languages("", "", "", lang), Department: department}
 	return p.Media(prompts.Say(key, vars))
 }
 
@@ -482,6 +504,7 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
+			s.saveWaiting()
 			return
 		case <-s.wake:
 		case <-tick.C:
@@ -540,8 +563,13 @@ func (s *Service) handle(ctx context.Context, m any) {
 			}
 		}
 	case adopted:
-		// A span a former server started: its row is there
+		// A span a former server started: its row is there, unless that
+		// server stopped before the database took it (#2836)
 		p := s.pendingFor(m.ID)
+		if err := s.ensureRow(ctx, m.started); err != nil {
+			s.log.Error("could not look after the entry of a recording that goes on", "recording", m.ID, "err", err)
+			p.noRow = true
+		}
 		p.start = &m.started
 		for _, t := range m.done {
 			p.done[t] = true
@@ -568,6 +596,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 			}
 		}
 		s.maybeFinish(ctx, m.ID, p)
+	case keepMessage:
+		s.keepMessage(ctx, m)
+	case dropTrack:
+		s.dropMessageCopy(ctx, m.track)
 	case trackDone:
 		id := spanOf(m.Name)
 		p, ok := s.pend[id]
@@ -607,7 +639,9 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		if err := s.lateRow(ctx, p); err != nil {
 			if s.o.Now().Sub(p.endedAt) > rowGiveUp {
 				delete(s.pend, id)
-				s.log.Error("a recording has no entry in the database; its audio stays with Asterisk", "recording", id, "err", err)
+				s.recovered = false
+				s.log.Error("a recording has no entry in the database; it is looked for in Asterisk's folder until the database takes one", "recording", id, "err", err)
+				p.answer(err)
 			}
 			return
 		}
@@ -618,11 +652,13 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	if p.start != nil {
 		retention, start = p.start.RetentionDays, p.start.At
 	}
-	if err := s.makeFile(ctx, id, p.end.Tracks, retention, start, p.end.At, p.end.LimitMS); err != nil {
+	err := s.makeFile(ctx, id, p.end.Tracks, retention, start, p.end.At, p.end.LimitMS, p.keepCopy)
+	if err != nil {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
 	}
 	s.CheckStorage(ctx)
+	p.answer(err)
 }
 
 // rowGiveUp is how long after its end a recording without a row waits for
@@ -656,8 +692,9 @@ func errorCode(err error) string {
 // makeFile fetches a span's tracks from Asterisk, joins them into one
 // file in the media folder (encrypted when the setting says so) and marks
 // the recording ready. retention -1 keeps what the row has; limitMS > 0
-// cuts the file at that length.
-func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, retention int, start, end time.Time, limitMS int64) error {
+// cuts the file at that length; keepCopy leaves Asterisk's
+// recordings, unless the row is gone.
+func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, retention int, start, end time.Time, limitMS int64, keepCopy bool) error {
 	port := s.recordings()
 	if port == nil {
 		return errors.New("recording: no link to Asterisk")
@@ -758,7 +795,9 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, r
 		s.dropTracks(ctx, port, fetched)
 		return nil
 	}
-	s.dropTracks(ctx, port, fetched)
+	if !keepCopy {
+		s.dropTracks(ctx, port, fetched)
+	}
 	if s.o.Bus != nil {
 		s.o.Bus.Publish(events.Event{Type: EventReady, Data: map[string]string{"recording_id": id}})
 	}
@@ -832,7 +871,9 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 // the states recording or processing are made from the tracks Asterisk
 // kept, cut where their stop was asked for (limit_ms), or marked failed.
 func (s *Service) recover(ctx context.Context) bool {
-	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
+	done := s.adoptOrphans(ctx)
+	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id,
+		COALESCE((SELECT u.retention_days FROM recording_rules u WHERE u.id = recordings.rule_id), 0) FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
 	}
@@ -843,20 +884,22 @@ func (s *Service) recover(ctx context.Context) bool {
 		limit  int64
 		state  string
 		dept   sql.NullString
+		// retention is the days of the rule that started it, 0 for the
+		// setting
+		retention int
 	}
 	var list []left
 	for rows.Next() {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept) == nil {
+		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.retention) == nil {
 			_ = json.Unmarshal([]byte(tracks), &l.tracks)
 			l.at = at.Time
 			list = append(list, l)
 		}
 	}
 	rows.Close()
-	done := true
 	for _, l := range list {
 		if _, waiting := s.pend[l.id]; waiting {
 			// A span of this process: it finishes the usual way.
@@ -877,7 +920,7 @@ func (s *Service) recover(ctx context.Context) bool {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
 		// A span that ended while the call went on keeps its cut
-		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{}, l.limit)
+		err := s.makeFile(ctx, l.id, tracks, l.retention, l.at, time.Time{}, l.limit, false)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false
@@ -1091,7 +1134,12 @@ func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, 
 			return nil, 0, err
 		}
 	} else {
-		t, err := s.openArchive(ctx, row.ArchiveTargetID)
+		// Also where other copies are missing: reading takes nothing away
+		set, _, err := s.archiveTarget(ctx, row.ArchiveTargetID)
+		if err != nil {
+			return nil, 0, err
+		}
+		t, err := target.OpenFiles(ctx, set, s.o.TargetOptions, Dir, fileName)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -1150,74 +1198,41 @@ type readSeekCloser struct {
 
 func (r readSeekCloser) Close() error { return r.close() }
 
-func (s *Service) openArchive(ctx context.Context, id string) (target.Target, error) {
+func (s *Service) archiveTarget(ctx context.Context, id string) (target.Settings, int64, error) {
 	n, ok := parseID(id)
 	if !ok || s.o.Target == nil {
-		return nil, errors.New("recording: no archive target")
+		return target.Settings{}, 0, errors.New("recording: no archive target")
 	}
 	set, err := s.o.Target(ctx, n)
+	return set, n, err
+}
+
+func (s *Service) openArchive(ctx context.Context, id string) (target.Target, error) {
+	set, n, err := s.archiveTarget(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	return target.OpenFiles(ctx, set, s.o.TargetOptions, Dir, fileName)
+	p := copies.Place{TargetID: n, Sub: Dir, Names: fileName, Expected: func() ([]string, error) { return s.copiesOn(ctx, n) }}
+	return p.Open(ctx, s.o.Store, set, s.o.TargetOptions, s.o.Now())
 }
 
-// Remove deletes a recording: its copy in the archive, its file on the
-// server, its row. The copy goes first: when it cannot, the recording
-// stays as it is and the error is ErrArchiveCopy, so nothing lives on that
-// nobody sees.
-func (s *Service) Remove(ctx context.Context, row Row) error {
-	for {
-		if err := s.removeCopy(ctx, row); err != nil {
-			return err
-		}
-		if row.File != "" {
-			// Also of a recording moved to the archive: a server that
-			// stopped at that moment left the file here
-			if err := os.Remove(filepath.Join(s.o.MediaDir, filepath.Clean("/"+row.File))); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
-		}
-		if gone, err := Delete(ctx, s.o.Store, row); err != nil {
-			return err
-		} else if gone {
-			break
-		}
-		// Archived since the row was read: that copy goes too
-		var err error
-		if row, err = Get(ctx, s.o.Store, row.ID); err != nil {
-			return err
-		}
-	}
-	s.CheckStorage(ctx)
-	return nil
-}
-
-// removeCopy removes a recording's copy from the archive. One that is not
-// there is gone, and so are, for the server, the copies on a target
-// somebody deleted, which keeps its files.
-func (s *Service) removeCopy(ctx context.Context, row Row) error {
-	if row.ArchiveName == "" {
-		return nil
-	}
-	t, err := s.openArchive(ctx, row.ArchiveTargetID)
-	if errors.Is(err, backup.ErrTargetNotFound) {
-		return nil
-	}
+// copiesOn names the oldest copies on the target.
+func (s *Service) copiesOn(ctx context.Context, targetID int64) ([]string, error) {
+	rows, err := s.o.Store.Query(ctx, `SELECT archive_name FROM recordings WHERE archive_target_id = ? AND archive_name <> '' AND location <> ?
+		ORDER BY archived_at, id LIMIT ?`, targetID, LocationLocal, copies.HereSample)
 	if err != nil {
-		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
+		return nil, err
 	}
-	defer t.Close()
-	err = t.Delete(ctx, row.ArchiveName)
-	if err == nil || errors.Is(err, os.ErrNotExist) {
-		return nil
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
 	}
-	if ue := (*url.Error)(nil); errors.As(err, &ue) {
-		// An S3 target opens without a connection: no answer shows here.
-		// A refusal is one file's and says nothing about the others.
-		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
-	}
-	return fmt.Errorf("%w: %w", ErrArchiveCopy, err)
+	return out, rows.Err()
 }
 
 // transcribe tells the transcriber about a ready recording, when there
@@ -1230,7 +1245,9 @@ func (s *Service) transcribe(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	row, err := Get(ctx, s.o.Store, id)
-	if err != nil {
+	if err != nil || row.Reason == ReasonRecovered && row.CallID == "" && row.ConferenceRoomID == "" {
+		// Nobody can say who talked in one found without its call, nor
+		// whether it may be transcribed
 		return
 	}
 	b.t.Queue(row)
@@ -1315,7 +1332,8 @@ func writeEnd(ctx context.Context, q store.Querier, m ended) error {
 	for _, ps := range m.Pauses {
 		paused += ps.ToMS - ps.FromMS
 	}
-	_, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ? WHERE id = ?`,
-		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS, m.ID)
+	_, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ?,
+		no_transcript = CASE WHEN ? = 1 THEN 1 ELSE no_transcript END WHERE id = ?`,
+		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS, boolInt(m.NoTranscript), m.ID)
 	return err
 }

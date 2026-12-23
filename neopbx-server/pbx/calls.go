@@ -31,6 +31,15 @@ func (s *Service) MakeCall(ctx context.Context, req engine.CallRequest) (string,
 	return s.eng.MakeCall(ctx, req)
 }
 
+// PickUp picks up a ringing call from an extension's own devices
+// (engine.PickUp).
+func (s *Service) PickUp(ctx context.Context, req engine.PickupRequest) (engine.PickedCall, error) {
+	if s == nil {
+		return engine.PickedCall{}, ErrOff
+	}
+	return s.eng.PickUp(ctx, req)
+}
+
 // HangUp ends a live call (engine.HangUp).
 func (s *Service) HangUp(ctx context.Context, id string, opts ...engine.ControlOption) error {
 	if s == nil {
@@ -363,6 +372,15 @@ func (s *Service) DeviceInCall(ctx context.Context, deviceID string) (bool, erro
 		return false, ErrOff
 	}
 	return s.eng.DeviceInCall(ctx, deviceID)
+}
+
+// EmergencyDevices lists the devices that stay for an emergency call
+// (engine.EmergencyDevices, #2840).
+func (s *Service) EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error) {
+	if s == nil {
+		return nil, ErrOff
+	}
+	return s.eng.EmergencyDevices(ctx)
 }
 
 // HangUpDevice ends the device's part in the calls it placed or answered

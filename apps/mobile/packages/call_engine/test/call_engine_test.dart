@@ -219,6 +219,87 @@ void main() {
       }
     });
 
+    // #2840: whoever takes the device or the session away does not end the
+    // person's side of an emergency call
+    test('an emergency call goes on over a fatal close; the engine starts again after it', () {
+      for (final code in <int>[4401, 4403, 4404]) {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          h.server.outgoingInviteStatus = 200;
+          h.server.outgoingInviteReason = 'OK';
+          late String ordinary;
+          unawaited(h.engine.dial('202').then((v) => ordinary = v));
+          async.flushMicrotasks();
+          late String emergency;
+          unawaited(h.engine
+              .dial('112', microphoneOptional: true)
+              .then((v) => emergency = v));
+          async.flushMicrotasks();
+
+          final connectsBefore = h.server.connectCount;
+          h.server.activeSocket!.closeFromServer(code, 'fatal');
+          async.elapse(const Duration(seconds: 60));
+          expect(h.engine.state.registration, RegistrationState.failed);
+          expect(h.engine.state.callById(emergency)!.isLive, isTrue);
+          expect(h.engine.state.callById(ordinary)?.isLive ?? false, isFalse);
+
+          // Starting again waits for the call's end
+          unawaited(h.engine.start());
+          async.elapse(const Duration(seconds: 5));
+          expect(h.engine.state.callById(emergency)!.isLive, isTrue);
+          expect(h.server.connectCount, connectsBefore);
+          unawaited(h.engine.hangup(emergency));
+          async.elapse(const Duration(seconds: 5));
+          expect(h.engine.state.registration, RegistrationState.registered);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      }
+    });
+
+    // The credentials are asked for again while the call is up: the server
+    // has another device for the person by then, or none
+    test('an emergency call goes on over credentials of another device or none', () {
+      for (final other in <bool>[true, false]) {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          h.server.outgoingInviteStatus = 200;
+          h.server.outgoingInviteReason = 'OK';
+          late String emergency;
+          unawaited(h.engine
+              .dial('112', microphoneOptional: true)
+              .then((v) => emergency = v));
+          async.flushMicrotasks();
+          if (other) {
+            h.credentials
+              ..deviceId = 'dev-web-2'
+              ..username = 'dev-web-2'
+              ..password = 'secret-2';
+          } else {
+            h.credentials.nextError = const CallEngineException(
+              CallEngineErrorCode.deviceRemoved,
+              'no device',
+            );
+          }
+          async.elapse(const Duration(hours: 7, minutes: 15));
+          expect(h.credentials.fetchCount, 2);
+          expect(h.engine.state.callById(emergency)!.isLive, isTrue);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      }
+    });
+
     test('reconnects with exponential backoff and refetches credentials after 2 failures',
         () {
       fakeAsync((async) {

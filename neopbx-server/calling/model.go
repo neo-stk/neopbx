@@ -54,10 +54,13 @@ func AsProblem(err error) (*Problem, bool) {
 // The refusals the package gives, by code. Each code has the text
 // api_errors.<code> in every language file.
 var (
-	ErrNumberInvalid        = invalid("number_invalid")
-	ErrNumberTaken          = conflict("number_taken")
-	ErrNumberOutsideRange   = invalid("number_outside_range")
-	ErrNameInvalid          = invalid("name_invalid")
+	ErrNumberInvalid      = invalid("number_invalid")
+	ErrNumberTaken        = conflict("number_taken")
+	ErrNumberOutsideRange = invalid("number_outside_range")
+	ErrNameInvalid        = invalid("name_invalid")
+	// ErrPromptSetInvalid refuses a prompt set that does not exist, is
+	// another company's or is one the account may not see.
+	ErrPromptSetInvalid     = &Problem{Status: http.StatusBadRequest, Code: "prompt_set_invalid"}
 	ErrExtensionNotFound    = notFound("extension_not_found")
 	ErrAccountHasExtension  = conflict("account_has_extension")
 	ErrAccountNotInDept     = invalid("account_not_in_department")
@@ -69,12 +72,18 @@ var (
 	ErrOutboundCallsInvalid = invalid("outbound_calls_invalid")
 	ErrShowNumberInvalid    = invalid("show_number_invalid")
 	ErrExtensionRingInvalid = invalid("extension_ring_seconds_invalid")
-	ErrTrunkNotFound        = notFound("trunk_not_found")
-	ErrTrunkNameTaken       = conflict("trunk_name_taken")
-	ErrTrunkInvalid         = invalid("trunk_invalid")
-	ErrTrunkHostIsLocal     = invalid("trunk_host_is_local")
-	ErrTemplateNotFound     = notFound("template_not_found")
-	ErrTrunkInUse           = conflict("trunk_in_use")
+	// ErrRecordingTranscriptsInvalid: not one of TranscriptChoices (#602)
+	ErrRecordingTranscriptsInvalid = invalid("recording_transcripts_invalid")
+	// ErrRecordingTranscriptsOn: turning them on needs server.config, as
+	// the server's own switch does; ErrStepUp a password proved lately.
+	ErrRecordingTranscriptsOn error = &Problem{Status: http.StatusForbidden, Code: "recording_transcripts_on_denied"}
+	ErrStepUp                 error = &Problem{Status: http.StatusForbidden, Code: "step_up_required"}
+	ErrTrunkNotFound                = notFound("trunk_not_found")
+	ErrTrunkNameTaken               = conflict("trunk_name_taken")
+	ErrTrunkInvalid                 = invalid("trunk_invalid")
+	ErrTrunkHostIsLocal             = invalid("trunk_host_is_local")
+	ErrTemplateNotFound             = notFound("template_not_found")
+	ErrTrunkInUse                   = conflict("trunk_in_use")
 	// ErrEmergencyLineHidesCallerID: a line that sets the user in From
 	// without P-Asserted-Identity cannot carry the emergency caller ID,
 	// so it cannot be an emergency line (#921).
@@ -141,6 +150,9 @@ var Refusals = []error{
 	ErrOutboundCallsInvalid,
 	ErrShowNumberInvalid,
 	ErrExtensionRingInvalid,
+	ErrRecordingTranscriptsInvalid,
+	ErrRecordingTranscriptsOn,
+	ErrStepUp,
 	ErrTrunkNotFound,
 	ErrTrunkNameTaken,
 	ErrTrunkInvalid,
@@ -169,6 +181,7 @@ var Refusals = []error{
 	ErrOrderStale,
 	ErrScheduleInvalid,
 	ErrUsedByAnotherCompany,
+	ErrPromptSetInvalid,
 }
 
 // Extension is a row of extensions.
@@ -193,10 +206,16 @@ type Extension struct {
 	HideInPhonebook bool `json:"hide_in_phonebook"`
 	// RecordingMail sends the extension's person a mail about each new
 	// recording of their calls (EXT-26).
-	RecordingMail bool       `json:"recording_mail"`
-	Devices       int        `json:"devices"`
-	CreatedAt     httpx.Time `json:"created_at"`
-	UpdatedAt     httpx.Time `json:"updated_at"`
+	RecordingMail bool `json:"recording_mail"`
+	// RecordingTranscripts is whether the recordings of its calls get a
+	// transcript, one of TranscriptChoices (EXT-28, #602).
+	RecordingTranscripts string `json:"recording_transcripts"`
+	// PromptSetID is the prompt set the extension hears and its voicemail
+	// box speaks with; "" takes its department's (#231, EXT-24).
+	PromptSetID string     `json:"prompt_set_id"`
+	Devices     int        `json:"devices"`
+	CreatedAt   httpx.Time `json:"created_at"`
+	UpdatedAt   httpx.Time `json:"updated_at"`
 	// AccountSince is when the person got the extension, nil before it was
 	// kept (and without a person). A person's own calls and recordings by
 	// extension are those started since then.

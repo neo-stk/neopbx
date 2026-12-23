@@ -98,6 +98,7 @@
       "call_id": "<id>",
       "channels": 2,
       "conference_room_id": "",
+      "delete_failed_at": null,
       "department_id": "<id>",
       "direction": "inbound",
       "duration_ms": 32000,

@@ -162,7 +162,7 @@ func (h *handlers) myRooms(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	x, ok := h.actor(w, r, "")
+	_, x, _, ok := h.actor(w, r, "")
 	if !ok {
 		return
 	}

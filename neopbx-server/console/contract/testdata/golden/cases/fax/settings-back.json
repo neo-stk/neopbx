@@ -5,7 +5,6 @@
   "path": "/api/fax/settings",
   "body": {
    "archive_after_days": 0,
-   "archive_keep": false,
    "cover_template": "",
    "detect_new_numbers": "all",
    "retry_minutes": 5
@@ -48,7 +47,8 @@
        "last_error": "",
        "last_run_at": null,
        "removal_error": "",
-       "waiting": 0
+       "waiting": 0,
+       "without_copy": 0
       },
       "archive_after_days": 0,
       "archive_keep": false,

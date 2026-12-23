@@ -61,6 +61,8 @@ func TestValidateRefuses(t *testing.T) {
 		{"unknown country", "emergency.countries[0]", func(c *Config) { c.Emergency.Countries = []string{"XX"} }},
 		{"fallback to an unknown device", "inbound_fallback.device_ids[0]", func(c *Config) { c.InboundFallback.DeviceIDs[0] = "nope" }},
 		{"fallback number without trunk", "inbound_fallback", func(c *Config) { c.InboundFallback.TrunkID = "" }},
+		{"fallback number without a mark", "inbound_fallback.mark", func(c *Config) { c.InboundFallback.Mark = "" }},
+		{"a mark that is not digits", "inbound_fallback.mark", func(c *Config) { c.InboundFallback.Mark = `1234567890" | "1` }},
 		{"fallback rings too long", "inbound_fallback.ring_seconds", func(c *Config) { c.InboundFallback.RingSeconds = 601 }},
 		{"two hints for one extension", "hints[1].extension", func(c *Config) { c.Hints[1].Extension = c.Hints[0].Extension }},
 		{"hint without devices", "hints[0].device_ids", func(c *Config) { c.Hints[0].DeviceIDs = nil }},

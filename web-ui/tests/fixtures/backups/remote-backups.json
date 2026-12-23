@@ -22,7 +22,8 @@
 					"size_bytes": 19456,
 					"files_count": 2,
 					"files_bytes": 282689,
-					"secret_matches": true
+					"secret_matches": true,
+					"signed": true
 				},
 				"opens_with": "passphrase",
 				"signed": true
@@ -51,7 +52,8 @@
 					"size_bytes": 18944,
 					"files_count": 1,
 					"files_bytes": 282624,
-					"secret_matches": true
+					"secret_matches": true,
+					"signed": true
 				},
 				"opens_with": "server_key",
 				"signed": false

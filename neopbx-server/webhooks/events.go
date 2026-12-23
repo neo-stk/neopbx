@@ -2,14 +2,15 @@ package webhooks
 
 import (
 	"encoding/json"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 // The event types. The names are part of the payload and stay as they
@@ -54,6 +55,9 @@ const (
 	// TypeVoicemailReceived is a new voicemail message: the audit entry
 	// voicemail.message_received with the box and the call.
 	TypeVoicemailReceived = "voicemail.received"
+	// TypeRecordingReady is a recording whose file is ready to play: its
+	// id and its call as the call log names it, never the audio or a link.
+	TypeRecordingReady = string(recording.EventReady)
 	// The fax events (docs/fax.md): each carries the fax as GET
 	// /api/faxes/{id} answers it. Received, sent, failed and cancelled are
 	// its end; progress is each change of its stage (dialling, connected,
@@ -92,6 +96,7 @@ const (
 	groupSupervision = "supervision"
 	groupRoutePoints = "route_points"
 	groupVoicemail   = "voicemail"
+	groupRecordings  = "recordings"
 	groupFax         = "fax"
 	groupChat        = "chat"
 	groupReports     = "reports"
@@ -113,7 +118,7 @@ const PayloadVersion = 1
 type EventType struct {
 	Type string
 	// Group sorts the catalogue: calls, devices, trunks, presence,
-	// system, queues, supervision, route_points, voicemail, fax, chat,
+	// system, queues, supervision, route_points, voicemail, recordings, fax, chat,
 	// reports, accounts, security, audit, webhooks.
 	Group string
 	// Subscribable is false for the events a webhook gets without
@@ -163,6 +168,13 @@ var Catalogue = []EventType{
 	{TypeSupervisionStarted, groupSupervision, true, func() any { return exampleSupervision() }},
 	{TypeRoutePointOffered, groupRoutePoints, true, func() any { return exampleOffer() }},
 	{TypeVoicemailReceived, groupVoicemail, true, func() any { return exampleAudit("voicemail.message_received", "voicemail_box", "6") }},
+	{TypeRecordingReady, groupRecordings, true, func() any {
+		ended := httpx.TimeOf(exampleTime.Add(83 * time.Second))
+		return RecordingReady{RecordingID: "5be0cd19137e2179", CallID: exampleCallID, Direction: "inbound",
+			From: recording.CallParty{Number: exampleOutside, Name: "Jana Weber"},
+			To:   recording.CallParty{Number: exampleDID, Name: "Ben Schulz", ExtensionID: "6"}, Reason: recording.ReasonRule,
+			StartedAt: httpx.TimeOf(exampleTime), EndedAt: &ended, DurationMS: 83000}
+	}},
 	{TypeFaxReceived, groupFax, true, func() any { return exampleFax(fax.DirectionIn, fax.StatusReceived, fax.StageDone, 0) }},
 	{TypeFaxSent, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusSent, fax.StageDone, 0) }},
 	{TypeFaxFailed, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusFailed, fax.StageFailed, 0) }},
@@ -218,7 +230,8 @@ func Subscribable(name string) bool {
 var groupPermission = map[string]string{
 	groupCalls: "call.view", groupDevices: "device.view", groupTrunks: "trunk.view", groupPresence: "presence.view",
 	groupQueues: "queue.view", groupSupervision: "call.listen", groupRoutePoints: "call.view", groupVoicemail: "voicemail.view",
-	groupFax: "fax.view", groupChat: "chat.edit", groupReports: "report.schedule", groupAccounts: "account.view", groupSecurity: "audit.view",
+	groupRecordings: "recording.view",
+	groupFax:        "fax.view", groupChat: "chat.edit", groupReports: "report.schedule", groupAccounts: "account.view", groupSecurity: "audit.view",
 	groupAudit: "audit.view",
 }
 
@@ -292,6 +305,29 @@ type QueueState struct {
 	LongestWaitingSince *httpx.Time `json:"longest_waiting_since"`
 	// Agents counts the queue's agents by state.
 	Agents map[string]int `json:"agents"`
+}
+
+// RecordingReady is a recording that is ready to play (recording.ready).
+// GET /api/recordings/{id} has the rest of it; the audio is behind the
+// sign-in there.
+type RecordingReady struct {
+	RecordingID string `json:"recording_id"`
+	// CallID is the recorded call, "" for the recording of a conference
+	// room, which ConferenceRoomID names.
+	CallID           string `json:"call_id"`
+	ConferenceRoomID string `json:"conference_room_id"`
+	// Direction is the call's: inbound, outbound, internal or emergency.
+	Direction string `json:"direction"`
+	// HelpLine marks a call to a help line, as in the call log (decision
+	// P86): the event then holds no outside number and no outside name.
+	HelpLine bool                `json:"help_line"`
+	From     recording.CallParty `json:"from"`
+	To       recording.CallParty `json:"to"`
+	// Reason is rule, on_demand, call_flow, call_flow_message or recovered.
+	Reason     string      `json:"reason"`
+	StartedAt  httpx.Time  `json:"started_at"`
+	EndedAt    *httpx.Time `json:"ended_at"`
+	DurationMS int64       `json:"duration_ms"`
 }
 
 // RoutePointCall is a call that waits at a route point

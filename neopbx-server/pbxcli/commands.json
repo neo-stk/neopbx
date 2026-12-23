@@ -873,6 +873,13 @@
           "field": "hide_number"
         },
         {
+          "name": "prompt-set",
+          "in": "body",
+          "type": "string",
+          "help": "id of the prompt set its calls speak with; empty for the default set",
+          "field": "prompt_set_id"
+        },
+        {
           "name": "video-calls",
           "in": "body",
           "type": "bool",
@@ -943,6 +950,13 @@
           "type": "bool",
           "help": "true hides the number on outside calls of its extensions that take its default",
           "field": "hide_number"
+        },
+        {
+          "name": "prompt-set",
+          "in": "body",
+          "type": "string",
+          "help": "id of the prompt set its calls speak with; empty for the default set",
+          "field": "prompt_set_id"
         },
         {
           "name": "video-calls",
@@ -4196,7 +4210,7 @@
           "name": "frequency",
           "in": "body",
           "type": "string",
-          "help": "how often",
+          "help": "how often; more often only in the browser when the kept backups then reach less far back",
           "enum": [
             "hourly",
             "daily",
@@ -4219,14 +4233,14 @@
           "name": "keep-count",
           "in": "body",
           "type": "int",
-          "help": "how many scheduled backups to keep (0: any number)",
+          "help": "how many scheduled backups to keep (0: any number); less only in the browser",
           "field": "keep_count"
         },
         {
           "name": "keep-days",
           "in": "body",
           "type": "int",
-          "help": "remove scheduled backups older than this many days (0: never)",
+          "help": "remove scheduled backups older than this many days (0: never); less only in the browser",
           "field": "keep_days"
         },
         {
@@ -5703,6 +5717,35 @@
       ]
     },
     {
+      "name": "prompts record",
+      "summary": "Record by phone: your own extension rings, and you speak after the tone.",
+      "description": "Press # or hang up when you are done. The recording is yours alone and changes no prompt: save it with neopbx prompts recording-audio and upload it with neopbx prompts upload.",
+      "route": "POST /api/prompts/phone-recording",
+      "permission": "prompt.edit",
+      "examples": [
+        "neopbx prompts record"
+      ]
+    },
+    {
+      "name": "prompts recording",
+      "summary": "Show how the recording you make by phone is going.",
+      "route": "GET /api/prompts/phone-recording",
+      "permission": "prompt.edit",
+      "examples": [
+        "neopbx prompts recording"
+      ]
+    },
+    {
+      "name": "prompts recording-audio",
+      "summary": "Save the recording you made by phone as a WAV file.",
+      "description": "The server keeps it for 15 minutes. Write it to a file with -o.",
+      "route": "GET /api/prompts/phone-recording/audio",
+      "permission": "prompt.edit",
+      "examples": [
+        "neopbx prompts recording-audio -o welcome.wav"
+      ]
+    },
+    {
       "name": "prompts revert",
       "summary": "Remove a prompt set's recording of a sound, so the pack's plays again.",
       "route": "DELETE /api/prompts/sets/{id}/sounds/{sound}",
@@ -5886,11 +5929,30 @@
           "field": "hide_in_phonebook"
         },
         {
+          "name": "prompt-set",
+          "in": "body",
+          "type": "string",
+          "help": "id of the prompt set it hears and its voicemail speaks with; empty for its department's",
+          "field": "prompt_set_id"
+        },
+        {
           "name": "recording-mail",
           "in": "body",
           "type": "bool",
           "help": "mail its person a link to each new recording of their calls",
           "field": "recording_mail"
+        },
+        {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "show-number",
@@ -6021,6 +6083,18 @@
           "type": "bool",
           "help": "mail its person a link to each new recording of their calls",
           "field": "recording_mail"
+        },
+        {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "show-number",
@@ -6205,11 +6279,30 @@
           "field": "hide_in_phonebook"
         },
         {
+          "name": "prompt-set",
+          "in": "body",
+          "type": "string",
+          "help": "id of the prompt set it hears and its voicemail speaks with; empty for its department's",
+          "field": "prompt_set_id"
+        },
+        {
           "name": "recording-mail",
           "in": "body",
           "type": "bool",
           "help": "mail its person a link to each new recording of their calls",
           "field": "recording_mail"
+        },
+        {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "show-number",
@@ -8361,7 +8454,7 @@
           "name": "journal-retention-days",
           "in": "body",
           "type": "int",
-          "help": "how long calls stay in the journal; 0 keeps them",
+          "help": "how long calls stay in the journal; 0 keeps them; fewer days only in the browser",
           "field": "journal_retention_days"
         },
         {
@@ -8373,7 +8466,7 @@
         }
       ],
       "examples": [
-        "neopbx emergency update-settings --area-code 30 --journal-retention-days 180"
+        "neopbx emergency update-settings --area-code 30 --journal-retention-days 730"
       ]
     },
     {
@@ -8978,11 +9071,30 @@
           "field": "chat_limit"
         },
         {
+          "name": "prompt-set",
+          "in": "body",
+          "type": "string",
+          "help": "id of the prompt set the queue speaks with; empty for its department's",
+          "field": "prompt_set_id"
+        },
+        {
           "name": "chat-during-calls",
           "in": "body",
           "type": "bool",
           "help": "offer chats to agents on a call or in wrap-up too",
           "field": "chat_during_calls"
+        },
+        {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "schedule",
@@ -9297,11 +9409,30 @@
           "field": "chat_limit"
         },
         {
+          "name": "prompt-set",
+          "in": "body",
+          "type": "string",
+          "help": "id of the prompt set the queue speaks with; empty for its department's",
+          "field": "prompt_set_id"
+        },
+        {
           "name": "chat-during-calls",
           "in": "body",
           "type": "bool",
           "help": "offer chats to agents on a call or in wrap-up too",
           "field": "chat_during_calls"
+        },
+        {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "schedule",
@@ -15150,7 +15281,7 @@
           "name": "retention-days",
           "in": "body",
           "type": "int",
-          "help": "days its recordings are kept; 0 for the server's setting",
+          "help": "days its recordings are kept; 0 for the server's setting; less only in the browser",
           "field": "retention_days"
         },
         {
@@ -15278,7 +15409,7 @@
           "name": "retention-days",
           "in": "body",
           "type": "int",
-          "help": "days its recordings are kept; 0 for the server's setting",
+          "help": "days its recordings are kept; 0 for the server's setting; less only in the browser",
           "field": "retention_days"
         },
         {
@@ -15345,7 +15476,7 @@
           "name": "state",
           "in": "query",
           "type": "string",
-          "help": "recording, processing, ready or failed"
+          "help": "recording, processing, ready or failed; not_deleted for those whose deletion failed"
         },
         {
           "name": "number",
@@ -15423,6 +15554,7 @@
     {
       "name": "recordings delete",
       "summary": "Delete a recording, on the server and in the archive.",
+      "description": "A recording whose copy in the archive cannot be removed stays, and the server tries again every hour. Only a signed-in person can delete it in the console and leave the copy there.",
       "route": "DELETE /api/recordings/{id}",
       "permission": "recording.delete",
       "args": [
@@ -15439,7 +15571,7 @@
     {
       "name": "recordings delete-many",
       "summary": "Delete several recordings, by their ids or by filters.",
-      "description": "Give --ids, or filters with --to, the time up to which recordings go. The answer says what became of each. Start with --dry-run: it counts and deletes nothing. While remaining is more than 0, run it again.",
+      "description": "Give --ids, or filters with --to, the time up to which recordings go. The answer says what became of each. Start with --dry-run: it counts and deletes nothing. While remaining is more than 0, run it again; stop when nothing was deleted and only the same ones fail.",
       "route": "POST /api/recordings/delete",
       "permission": "recording.delete",
       "flags": [
@@ -15471,10 +15603,11 @@
           "name": "state",
           "in": "body",
           "type": "string",
-          "help": "ready or failed",
+          "help": "ready, failed, or not_deleted for those whose deletion failed",
           "enum": [
             "ready",
-            "failed"
+            "failed",
+            "not_deleted"
           ]
         },
         {
@@ -15553,7 +15686,7 @@
           "name": "retention-days",
           "in": "body",
           "type": "int",
-          "help": "days a recording is kept when its rule says nothing; 0 keeps it",
+          "help": "days a recording is kept when its rule says nothing; 0 keeps it; less only in the browser",
           "field": "retention_days"
         },
         {
@@ -15618,7 +15751,7 @@
       ],
       "merge": "data",
       "examples": [
-        "neopbx recordings update-settings --retention-days 30 --encrypt"
+        "neopbx recordings update-settings --retention-days 365 --encrypt"
       ]
     },
     {
@@ -16295,7 +16428,7 @@
           "in": "body",
           "type": "int",
           "field": "retention_days",
-          "help": "delete older messages; 0 keeps them"
+          "help": "delete older messages; 0 keeps them; less only in the browser"
         },
         {
           "name": "quota-bytes",
@@ -16349,7 +16482,7 @@
           "in": "body",
           "type": "string",
           "field": "archive_target_id",
-          "help": "the backup target messages are copied to; empty for none"
+          "help": "the backup target messages are copied to; empty for none. Once set, only changed in the browser"
         },
         {
           "name": "archive-after-days",
@@ -16363,11 +16496,11 @@
           "in": "body",
           "type": "bool",
           "field": "archive_keep",
-          "help": "keep the copies when the messages get too old for the server"
+          "help": "keep the copies when the messages get too old for the server; off only in the browser"
         }
       ],
       "examples": [
-        "neopbx voicemail set-settings --retention-days 90 --callback true"
+        "neopbx voicemail set-settings --retention-days 0 --callback true"
       ]
     },
     {
@@ -16449,10 +16582,17 @@
           "field": "summarize_recordings"
         },
         {
+          "name": "score-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "score the mood of recorded calls, in the departments that get summaries",
+          "field": "score_sentiment"
+        },
+        {
           "name": "summary-departments",
           "in": "body",
           "type": "list",
-          "help": "department ids that get summaries",
+          "help": "department ids that get summaries and sentiment scores",
           "field": "summary_department_ids"
         },
         {
@@ -16942,7 +17082,7 @@
           "name": "recording-retention-days",
           "in": "body",
           "type": "int",
-          "help": "how long recordings are kept, 0 for ever",
+          "help": "how long recordings are kept, 0 for ever; less only in the browser",
           "field": "recording_retention_days"
         },
         {
@@ -17826,6 +17966,38 @@
       "exec": true,
       "examples": [
         "neopbx route-points reject 1 8b77f6ec61610162 --yes"
+      ]
+    },
+    {
+      "name": "calls pickup",
+      "summary": "Pick up a call that rings at a colleague: your own devices ring, and the one that answers takes it.",
+      "route": "POST /api/calls/pickup",
+      "flags": [
+        {
+          "name": "call",
+          "in": "body",
+          "type": "string",
+          "help": "the ringing call, from neopbx calls live",
+          "field": "call_id"
+        },
+        {
+          "name": "ringing-extension",
+          "in": "body",
+          "type": "string",
+          "help": "the extension it rings at, from neopbx extensions list; without a call or an extension, the call that has rung longest",
+          "field": "ringing_extension_id"
+        },
+        {
+          "name": "device",
+          "in": "body",
+          "type": "string",
+          "help": "only this device of yours rings",
+          "field": "device_id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx calls pickup --ringing-extension 6"
       ]
     },
     {
@@ -20511,7 +20683,7 @@
           "name": "retention-days",
           "in": "body",
           "type": "int",
-          "help": "delete faxes older than this, 0 keeps them",
+          "help": "delete faxes older than this, 0 keeps them; less only in the browser",
           "field": "retention_days"
         },
         {
@@ -20610,7 +20782,7 @@
           "name": "archive-target-id",
           "in": "body",
           "type": "string",
-          "help": "the backup target faxes are copied to; empty for none (needs backup.view)",
+          "help": "the backup target faxes are copied to; empty for none (needs backup.view). Once set, only changed in the browser",
           "field": "archive_target_id"
         },
         {
@@ -20624,7 +20796,7 @@
           "name": "archive-keep",
           "in": "body",
           "type": "bool",
-          "help": "keep the copies when the faxes get too old for the server",
+          "help": "keep the copies when the faxes get too old for the server; off only in the browser",
           "field": "archive_keep"
         }
       ],
@@ -21530,16 +21702,6 @@
       ]
     },
     {
-      "name": "event-log purge",
-      "summary": "Delete every event of the event log.",
-      "route": "DELETE /api/event-log",
-      "permission": "server.config",
-      "destructive": true,
-      "examples": [
-        "neopbx event-log purge --yes"
-      ]
-    },
-    {
       "name": "event-log retention",
       "summary": "Show how many days the event log, the agents' states and the report runs are kept.",
       "route": "GET /api/settings/logs",
@@ -21558,26 +21720,26 @@
           "name": "events",
           "in": "body",
           "type": "int",
-          "help": "days the event log keeps an event, 1 to 3650",
+          "help": "days the event log keeps an event, 1 to 3650; less only in the browser",
           "field": "event_retention_days"
         },
         {
           "name": "agent-states",
           "in": "body",
           "type": "int",
-          "help": "days the agents' states are kept",
+          "help": "days the agents' states are kept; less only in the browser",
           "field": "agent_state_retention_days"
         },
         {
           "name": "report-runs",
           "in": "body",
           "type": "int",
-          "help": "days the runs of scheduled reports are kept",
+          "help": "days the runs of scheduled reports are kept; less only in the browser",
           "field": "report_run_retention_days"
         }
       ],
       "examples": [
-        "neopbx event-log set-retention --events 30"
+        "neopbx event-log set-retention --events 365"
       ]
     },
     {
@@ -22650,7 +22812,7 @@
           "name": "retention-days",
           "in": "body",
           "type": "int",
-          "help": "delete messages older than this; 0 keeps them",
+          "help": "delete messages older than this; 0 keeps them; less only in the browser",
           "field": "retention_days"
         },
         {
@@ -22692,14 +22854,14 @@
           "name": "visitor-retention-days",
           "in": "body",
           "type": "int",
-          "help": "delete website visitors and their chats this long after they were last seen",
+          "help": "delete website visitors and their chats this long after they were last seen; less only in the browser",
           "field": "visitor_retention_days"
         },
         {
           "name": "archive-target",
           "in": "body",
           "type": "string",
-          "help": "the backup target the chat is archived to every day; empty for none (needs backup.view). Written unencrypted when the backup schedule has no passphrase. Empty turns it off without asking: retention then deletes the days not archived yet on time (chat settings shows them as archive.not_archived_days)",
+          "help": "the backup target the chat is archived to every day; empty for none (needs backup.view). Written unencrypted when the backup schedule has no passphrase. Once set, only changed in the browser",
           "field": "archive_target_id"
         },
         {
@@ -22718,7 +22880,7 @@
         }
       ],
       "examples": [
-        "neopbx chat settings-set --retention-days 365 --digest-minutes 60",
+        "neopbx chat settings-set --retention-days 0 --digest-minutes 60",
         "neopbx chat settings-set --archive-target 3"
       ]
     },
@@ -25364,6 +25526,10 @@
     {
       "route": "GET /provisioning/mac/{file}",
       "reason": "What desk phones fetch through DHCP option 66 and SIP PnP; neopbx phones provisioning shows the address."
+    },
+    {
+      "route": "DELETE /api/event-log",
+      "reason": "Only a signed-in person empties the event log, in the console."
     },
     {
       "route": "PUT /api/me/devices/{id}/push",

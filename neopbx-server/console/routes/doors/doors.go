@@ -311,38 +311,43 @@ func (h *handlers) tellStation(r *http.Request, extension int64) {
 
 // on finds the signed-in person's own live call of the path with a door
 // they are listed for. Anything else is a call that is not there.
-func (h *handlers) on(w http.ResponseWriter, r *http.Request) (calling.Extension, engine.OwnCall, bool) {
+func (h *handlers) on(w http.ResponseWriter, r *http.Request) (engine.Person, engine.OwnCall, bool) {
 	missing := func() { routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found") }
 	// A door is opened by a person, not by a token an integration holds
 	// for a department
 	if routeutil.RefuseTokenNotForSelf(w, r) {
-		return calling.Extension{}, engine.OwnCall{}, false
+		return nil, engine.OwnCall{}, false
 	}
-	x, found, err := routeutil.OwnExtension(r, h.d.Store)
+	_, found, err := routeutil.OwnExtension(r, h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
-		return x, engine.OwnCall{}, false
+		return nil, engine.OwnCall{}, false
 	}
 	if !found || h.d.Moves == nil {
 		missing()
-		return x, engine.OwnCall{}, false
+		return nil, engine.OwnCall{}, false
 	}
-	list, err := h.d.Moves.OwnCalls(r.Context(), idText(x.ID))
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return nil, engine.OwnCall{}, false
+	}
+	list, err := h.d.Moves.OwnCalls(r.Context(), person)
 	if err != nil && !errors.Is(err, engine.ErrStopped) && !errors.Is(err, pbx.ErrOff) {
 		routeutil.Internal(w, r, "own calls", err)
-		return x, engine.OwnCall{}, false
+		return nil, engine.OwnCall{}, false
 	}
 	for _, c := range list {
 		if c.Call.ID == r.PathValue("id") && c.DoorID != "" {
-			return x, c, true
+			return person, c, true
 		}
 	}
 	missing()
-	return x, engine.OwnCall{}, false
+	return nil, engine.OwnCall{}, false
 }
 
 func (h *handlers) open(w http.ResponseWriter, r *http.Request) {
-	x, call, ok := h.on(w, r)
+	who, call, ok := h.on(w, r)
 	if !ok {
 		return
 	}
@@ -350,8 +355,8 @@ func (h *handlers) open(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.asterisk_off", "asterisk_off")
 		return
 	}
-	person := idText(x.ID)
-	door, err := h.d.PBX.Engine().OpenDoor(r.Context(), call.Call.ID, person)
+	person := call.ExtensionID
+	door, err := h.d.PBX.Engine().OpenDoor(r.Context(), call.Call.ID, person, engine.As(who))
 	switch {
 	case errors.Is(err, engine.ErrDoorNotAllowed), errors.Is(err, engine.ErrNoDoor), errors.Is(err, engine.ErrNotParty), errors.Is(err, engine.ErrCallNotFound):
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
@@ -385,11 +390,11 @@ func (h *handlers) open(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) picture(w http.ResponseWriter, r *http.Request) {
-	x, call, ok := h.on(w, r)
+	_, call, ok := h.on(w, r)
 	if !ok {
 		return
 	}
-	pic, err := h.s.Picture(r.Context(), call.DoorID, idText(x.ID))
+	pic, err := h.s.Picture(r.Context(), call.DoorID, call.ExtensionID)
 	if err != nil {
 		fail(w, r, "picture", err)
 		return

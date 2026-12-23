@@ -127,13 +127,6 @@ export function textOf(table: Readonly<Record<string, string>>, word: string, fa
 
 export const typeName = (type: string) => textOf(TYPE_KEY, type);
 
-export function smsPermissionReason(department?: string, node?: FlowNode, publishing = false): string {
-	if (!department) return '';
-	if (!publishing) return t('callflows.sms_permission', { department });
-	const step = node?.label?.trim() || node?.id || typeName('send_sms');
-	return t('api_errors.call_flow_sms_publish_permission', { step, department });
-}
-
 /** The categories of the palette */
 export const CATEGORY_KEY: Readonly<Record<string, string>> = {
 	call: 'callflows.category.call',
@@ -196,6 +189,7 @@ export const FIELD_KEY: Readonly<Record<string, string>> = {
 	waiting_variable: 'callflows.field.waiting_variable',
 	longest_variable: 'callflows.field.longest_variable',
 	record: 'callflows.field.record',
+	recording: 'callflows.field.recording',
 	text: 'callflows.field.text',
 	event: 'callflows.field.event',
 	variables: 'callflows.field.variables',
@@ -211,6 +205,7 @@ export const FIELD_HINT_KEY: Readonly<Record<string, string>> = {
 	valid: 'callflows.hint.valid',
 	url: 'callflows.hint.url',
 	body: 'callflows.hint.body',
+	recording: 'callflows.hint.recording',
 	number: 'callflows.hint.number',
 	message: 'callflows.hint.message',
 	interruptible: 'callflows.hint.interruptible',

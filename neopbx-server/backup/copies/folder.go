@@ -1,0 +1,317 @@
+package copies
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+)
+
+// ErrAway: the place a target names does not hold the copies the server
+// expects there, as when its drive is away or the target was pointed at
+// another server, bucket or folder. A copy that is not found then is not
+// gone, and a new one would land beside the others.
+var ErrAway = errors.New("does not hold the copies the server expects")
+
+// Place is where a feature keeps copies on a target.
+type Place struct {
+	TargetID int64
+	// Sub is the folder on the target; its first part names the feature.
+	Sub   string
+	Names *regexp.Regexp
+	// Expected answers the names of up to HereSample copies that have to be
+	// there, the oldest.
+	Expected func() ([]string, error)
+}
+
+// key is a key of the place in server_config: backup_target.<id>.<feature>.<what>.
+func (p Place) key(what string) string {
+	feature, _, _ := strings.Cut(p.Sub, "/")
+	return awayPrefix + strconv.FormatInt(p.TargetID, 10) + "." + feature + "." + what
+}
+
+const (
+	awayPrefix, awaySuffix = "backup_target.", "away"
+	// placeKey holds where the copies are: the target's place
+	// (target.Settings.Place) when they were last found there. markedKey
+	// holds the same once the folder there has its marker.
+	placeKey, markedKey = "place", "marked"
+)
+
+// Open opens the place on the target with the settings set. It has to be the
+// one with the copies (here), else the error is ErrAway, which Admin home
+// names until the place opens again (AwayPlaces).
+func (p Place) Open(ctx context.Context, db *store.DB, set target.Settings, o target.Options, now time.Time) (target.Target, error) {
+	t, err := target.OpenFiles(ctx, set, o, p.Sub, p.Names)
+	if err != nil {
+		return nil, err
+	}
+	f := &placed{Files: t, p: p, db: db, now: now, at: set.Place(), kind: set.Kind}
+	here, was, err := f.here(ctx)
+	if err == nil {
+		err = p.note(ctx, db, here, f.at, was, now)
+	}
+	if err == nil && !here {
+		err = f.away(was)
+	}
+	if err != nil {
+		t.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// placed is a target opened at the place with its copies. A folder gets its
+// marker with the first copy in it, which makes the folder. A run may take
+// long, so the marker is looked for with each copy: the drive may go away in
+// between.
+type placed struct {
+	target.Files
+	p    Place
+	db   *store.DB
+	now  time.Time
+	at   string // the target's place now
+	kind string
+	// known: the server remembers that its copies are here. marked: the
+	// marker was there, so it has to be.
+	known, marked bool
+}
+
+// here reports whether the place is the one with the copies, else where they
+// were last found when that is another place.
+//
+// Without copies the server expects, any place is, except a folder that had
+// the marker and lacks it: its drive is away also when nothing was in it. An
+// empty marker is an admin's word that the place is meant to be as it is.
+// The server's own marker says so only where the copies were last found: it
+// may be left from before the target moved away and back.
+//
+// Without a word from a marker the copies themselves say it. Where nobody
+// looked before, the oldest and most of the next oldest have to be there: a
+// copy that came while the drive was away is never the oldest. Where the
+// marker is gone or the target was moved, all of them have to be, as when
+// somebody restored or moved the folder.
+//
+// An object storage has no drive that goes away, and rules for old objects
+// may take a marker, so there anything below the prefix will do while the
+// target was not moved.
+func (f *placed) here(ctx context.Context) (is bool, was string, err error) {
+	last, _, err := f.db.GetConfig(ctx, f.p.key(placeKey))
+	if err != nil {
+		return false, "", err
+	}
+	marked, _, err := f.db.GetConfig(ctx, f.p.key(markedKey))
+	if err != nil {
+		return false, "", err
+	}
+	f.known, f.marked = last == f.at, f.mounts() && marked == f.at
+	moved := last != "" && last != f.at
+	if moved {
+		was = last
+	}
+	size, marker, err := f.Has(ctx, Marker)
+	if err != nil {
+		if f.kind == target.KindFolder {
+			return false, was, nil // a drive that does not answer
+		}
+		return false, "", err
+	}
+	if marker && (size == 0 || !moved) {
+		if size == 0 {
+			// Its word counts once; a folder that takes no marker keeps it
+			if f.Mark(ctx) == nil || !f.known || f.mounts() && !f.marked {
+				if err := f.audit(ctx, was); err != nil {
+					return false, "", err
+				}
+			}
+		}
+		return true, "", f.remember(ctx, f.mounts())
+	}
+	if f.known && !f.mounts() {
+		if holds, err := f.Holds(ctx); err != nil || holds {
+			return holds, "", err
+		}
+	}
+	names, err := f.p.Expected()
+	if err != nil {
+		return false, "", err
+	}
+	if len(names) == 0 {
+		return !f.marked, was, nil
+	}
+	there := 0
+	for i, name := range names {
+		_, ok, err := f.Has(ctx, name)
+		if err != nil {
+			return false, "", err
+		}
+		if ok {
+			there++
+		} else if i == 0 || f.marked || moved {
+			return false, was, nil
+		}
+	}
+	if 2*there <= len(names) {
+		return false, was, nil
+	}
+	return true, "", f.settle(ctx)
+}
+
+// audit notes that an empty marker was found. Nobody signs in to make one, and
+// from then on copies that are not there count as removed.
+func (f *placed) audit(ctx context.Context, was string) error {
+	details := map[string]any{"place": f.at, "folder": f.p.Sub}
+	if was != "" {
+		details["previous_place"] = was
+	}
+	return auditlog.Write(ctx, f.db, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "backup.target_starts_empty",
+		TargetType: "backup_target", TargetID: strconv.FormatInt(f.p.TargetID, 10), Details: details})
+}
+
+// mounts: the place is a folder, whose drive may go away.
+func (f *placed) mounts() bool { return f.kind != target.KindS3 }
+
+// settle marks the folder that is there and remembers the place.
+func (f *placed) settle(ctx context.Context) error {
+	// A folder that takes no marker is there all the same
+	return f.remember(ctx, f.mounts() && f.Mark(ctx) == nil)
+}
+
+func (f *placed) remember(ctx context.Context, marked bool) error {
+	if f.known && f.marked == marked {
+		return nil
+	}
+	err := f.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := store.PutConfig(ctx, tx, f.p.key(placeKey), f.at, f.now); err != nil || !marked {
+			return err
+		}
+		return store.PutConfig(ctx, tx, f.p.key(markedKey), f.at, f.now)
+	})
+	if err == nil {
+		f.known, f.marked = true, marked
+	}
+	return err
+}
+
+// gone reports whether the drive went away since the place was opened.
+func (f *placed) gone(ctx context.Context) (bool, error) {
+	if !f.marked {
+		return false, nil
+	}
+	_, there, err := f.Has(ctx, Marker)
+	return !there && err == nil, err
+}
+
+func (f *placed) away(was string) error {
+	at := f.at + "/" + f.p.Sub
+	if was != "" {
+		return fmt.Errorf("the place %s of the backup target %w; they were last in %s", at, ErrAway, was+"/"+f.p.Sub)
+	}
+	return fmt.Errorf("the place %s of the backup target %w, is its drive away?", at, ErrAway)
+}
+
+func (f *placed) Put(ctx context.Context, name, path string) error {
+	if gone, err := f.gone(ctx); err != nil {
+		return err
+	} else if gone {
+		return f.away("")
+	}
+	if err := f.Files.Put(ctx, name, path); err != nil {
+		return err
+	}
+	if gone, err := f.gone(ctx); err != nil {
+		return err
+	} else if gone {
+		// It landed beside the drive
+		_ = f.Files.Delete(ctx, name)
+		return f.away("")
+	}
+	if !f.known || f.mounts() && !f.marked {
+		return f.settle(ctx)
+	}
+	return nil
+}
+
+func (f *placed) Delete(ctx context.Context, name string) error {
+	err := f.Files.Delete(ctx, name)
+	if errors.Is(err, os.ErrNotExist) {
+		if gone, gerr := f.gone(ctx); gerr != nil {
+			return gerr
+		} else if gone {
+			return f.away("")
+		}
+	}
+	return err
+}
+
+// awayNote is what server_config keeps of a place without its copies.
+type awayNote struct {
+	Place string `json:"place"`
+	Was   string `json:"was,omitempty"`
+	Sub   string `json:"sub"`
+}
+
+func (p Place) note(ctx context.Context, db *store.DB, here bool, at, was string, now time.Time) error {
+	key := p.key(awaySuffix)
+	have, there, err := db.GetConfig(ctx, key)
+	if err != nil || here && !there {
+		return err
+	}
+	if here {
+		return db.DeleteConfig(ctx, key)
+	}
+	raw, err := json.Marshal(awayNote{Place: at, Was: was, Sub: p.Sub})
+	if err != nil || string(raw) == have {
+		return err
+	}
+	return store.PutConfig(ctx, db, key, string(raw), now)
+}
+
+// AwayPlace is a feature's folder on a target that did not hold its copies
+// when it was last opened.
+type AwayPlace struct {
+	TargetID int64
+	// Target is the target's name, Feature the folder's: recordings,
+	// voicemail, fax or chat-archive.
+	Target, Feature string
+	// Place is where the target points, Was where its copies were last
+	// found when that is another place, and Folder the feature's folder in
+	// both.
+	Place, Was, Folder string
+}
+
+// AwayPlaces lists them by target. One somebody turned off is not used.
+func AwayPlaces(ctx context.Context, q store.Querier) ([]AwayPlace, error) {
+	rows, err := q.Query(ctx, `SELECT t.id, t.name, c.key, c.value FROM server_config c
+		JOIN backup_targets t ON c.key LIKE '`+awayPrefix+`' || t.id || '.%.`+awaySuffix+`'
+		WHERE t.enabled = 1
+		ORDER BY t.name, c.key`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []AwayPlace
+	for rows.Next() {
+		var a AwayPlace
+		var key, value string
+		if err := rows.Scan(&a.TargetID, &a.Target, &key, &value); err != nil {
+			return nil, err
+		}
+		var n awayNote
+		if err := json.Unmarshal([]byte(value), &n); err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
+		}
+		a.Feature, a.Place, a.Was, a.Folder = strings.Split(key, ".")[2], n.Place, n.Was, n.Sub
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}

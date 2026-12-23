@@ -3,6 +3,41 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Recordings of emergency calls get no transcript
+
+Only if a recording rule records emergency calls and recordings are transcribed. From this version on such a
+recording gets no transcript, also not on request. Transcripts made before stay until their recordings are deleted.
+
+## Transcripts are made once the call is over
+
+Only if recordings are transcribed. A call that is transferred has several recordings; the transcript of an earlier
+one now waits for the end of the call. A call on which someone objected to being recorded gets no transcript, not
+even of a part recorded before.
+
+## A standby needs room for the largest backup
+
+A standby stops the download of a backup larger than `NEOPBX_BACKUP_UPLOAD_MAX_BYTES` (20 GiB). If the
+active server's backups are larger, set it higher on the standby before the update.
+
+## Scripts no longer make the server keep less
+
+An API token gets 403 `retention_token` when it lowers how long calls, recordings, voicemail, faxes, chats,
+meeting recordings, logs or scheduled backups are kept. Set less in the console, where a person confirms
+their password; keeping more works from a script as before. The same goes for emptying the event log
+(`neopbx event-log purge` is gone), for more frequent backups that then reach less far back, and for switching
+off or moving the archive of voicemail, faxes or chats.
+
+## The server looks for the earlier copies on an archive's target
+
+Before it copies recordings, voicemail or faxes to a backup target or removes a copy there, the server now
+looks whether the target holds the earlier copies.
+
+- The access key of an S3 target needs `s3:ListBucket` besides the rights on the objects, as backups and
+  the chat archive already do. Without it nothing is archived, and Admin home shows the storage's answer.
+- When something else deletes old copies, such as a lifecycle rule of the bucket or a script on the NAS, the
+  oldest ones are missing and Admin home may say that the target is away. Nothing is lost, but nothing more is
+  archived there until you create the empty file Admin home names.
+
 ## Extensions that open a door need the right to set up doors
 
 Only once you set up a door station. Nobody needs to do anything at the update: there are no doors yet. After that,

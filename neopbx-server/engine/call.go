@@ -339,6 +339,7 @@ type Call struct {
 	e              *Engine
 	state          CallState
 	wakeDevices    map[string]Device
+	wokenAt        time.Time // when a sleeping device was last offered the call
 	declinedWake   map[string]bool
 	pendingAnswers map[*Leg]*pendingAnswer
 	noAnswerWaits  []*noAnswerWait // steps at no answer that wait for a woken phone (pending.go)
@@ -369,6 +370,9 @@ type Call struct {
 	// precall is set while a call the API made rings the extension's own
 	// devices; the caller leg is then the first of them.
 	precall bool
+	// placed is set for a call the API made: it is published and in the
+	// journal before its caller's device answered (joinCall).
+	placed bool
 	// handedOn is set once someone else put the call where it is: a
 	// transfer (also into a park slot), a join, a divert, a pick-up by
 	// another extension, or a call the server placed for the extension
@@ -581,6 +585,12 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	dir := e.cfg.Directory
 	resource := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
 	dev, err := dir.DeviceByResource(ctx, resource)
+	caller := dev.ExtensionID
+	if errors.Is(err, ErrUnknown) {
+		if kept, extension, ok := e.emergencyOnly(resource); ok {
+			dev, caller, err = kept, extension, nil
+		}
+	}
 	if err != nil {
 		cancel()
 		if !errors.Is(err, ErrUnknown) {
@@ -593,10 +603,15 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseRejected)
 		return
 	}
-	from, ferr := dir.Extension(ctx, dev.ExtensionID)
+	from, ferr := dir.Extension(ctx, caller)
 	cancel()
 	if ferr != nil {
-		from = Extension{ID: dev.ExtensionID}
+		from = Extension{ID: caller}
+	}
+	if dev.ExtensionID == "" {
+		// The extension's name is somebody else's now; the endpoint still
+		// carries the name of the person who calls
+		from.Name = ""
 	}
 	c.setCaller(dev, from)
 	e.readSIPCallID(c.caller)
@@ -1965,7 +1980,7 @@ func (c *Call) snapshot() CallSnapshot {
 		StartedAt: c.rec.StartedAt, AnsweredAt: c.rec.AnsweredAt, EndedAt: c.rec.EndedAt, Outcome: c.rec.Outcome,
 		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
 		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
-		Adding: c.addState(),
+		Adding: c.addState(), joined: c.joinedParts(),
 	}
 	switch {
 	case c.adding != nil:

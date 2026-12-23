@@ -385,12 +385,18 @@ test.describe('fax as the owner', () => {
 			await target.selectOption({ index: 1 });
 			await archive.getByLabel('Archive after (days)').fill('7');
 			await archive.getByRole('checkbox', { name: 'Keep the copies when faxes get too old' }).check();
-			const save = async () => {
+			const save = async (off = false) => {
 				const sent = nextRequest(page, 'PATCH', /^\/api\/fax\/settings$/);
 				const saved = page.waitForResponse(
 					(r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/fax/settings') && r.ok()
 				);
 				await page.getByRole('button', { name: /^Save/ }).click();
+				if (off) {
+					// None is 7 days old, so the seeded faxes have no copy
+					const question = dialog(page, 'Turn off the fax archive?');
+					await expect(question).toContainText('no copy yet');
+					await question.getByRole('button', { name: 'Turn off' }).click();
+				}
 				const ask = dialog(page, 'Confirm it is you');
 				await Promise.race([saved, ask.waitFor()]);
 				if (await ask.isVisible()) await stepUp(page, e2ePassword());
@@ -408,7 +414,7 @@ test.describe('fax as the owner', () => {
 			await expectNoAxeViolations(page);
 			// Back to no archive, as the other tests expect
 			await target.selectOption('');
-			expect(await save()).toEqual({ archive_target_id: '' });
+			expect(await save(true)).toEqual({ archive_target_id: '' });
 			await expect(archive.getByLabel('Archive after (days)')).toBeHidden();
 		});
 

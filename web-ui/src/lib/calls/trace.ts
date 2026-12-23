@@ -32,7 +32,8 @@ const WHAT_KEY: Readonly<Record<string, string>> = {
 	outbound_rule: 'audit.target_outbound_rule',
 	line: 'calls.col_trunk',
 	call_limit: 'calls.trace_limit',
-	forward: 'calls.trace_forwarded_to'
+	forward: 'calls.trace_forwarded_to',
+	cut: 'calls.trace_cut'
 };
 
 const HOURS_KEY: Readonly<Record<string, string>> = {

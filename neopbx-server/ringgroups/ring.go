@@ -15,9 +15,11 @@ import (
 // devicesOf lists a user's devices that Asterisk knows and which of them are
 // registered. An endpoint Asterisk does not know is omitted; any other error
 // counts as online, so the dial decides (as the engine's RingExtension does).
-func devicesOf(c *engine.Call, userID string) (known, online []engine.Device, err error) {
+// list is Directory().Devices, or Call.DevicesToRing for a call that rings:
+// a page never reaches a device kept for the emergency service's call back.
+func devicesOf(c *engine.Call, userID string, list func(context.Context, string) ([]engine.Device, error)) (known, online []engine.Device, err error) {
 	ctx, cancel := quick()
-	all, err := c.Directory().Devices(ctx, userID)
+	all, err := list(ctx, userID)
 	cancel()
 	if err != nil {
 		return nil, nil, err
@@ -228,7 +230,7 @@ func (a *ringGroupApp) skip(c *engine.Call, id, result string) {
 // ring dials the registered devices of a member. It reports false, after
 // writing the member's segment, when none could be dialled.
 func (a *ringGroupApp) ring(c *engine.Call, id string, timeout time.Duration) bool {
-	all, online, err := devicesOf(c, id)
+	all, online, err := devicesOf(c, id, c.DevicesToRing)
 	if err != nil {
 		c.Logger().Error("could not list a member's devices", "extension", id, "err", err)
 		a.skip(c, id, resultUnavailable)

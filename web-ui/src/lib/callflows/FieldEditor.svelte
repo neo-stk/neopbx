@@ -23,6 +23,7 @@
 	import { ICONS } from '#lib/util/display.ts';
 	import { choiceLabel, DAYS, EXAMPLE, fieldHint, fieldLabel } from './labels.ts';
 	import { findingsOfField, KEYS } from './model.ts';
+	import { isAttachment } from './restricted.ts';
 	import { itemsFromRows, varsText, type ItemRow } from './rows.ts';
 
 	interface Option {
@@ -78,8 +79,10 @@
 	const str = (v: unknown) => (typeof v === 'string' ? v : '');
 	const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
+	/** The message a mail attaches: one of the variables given, none made here */
+	const attachment = $derived(isAttachment(node, field.name));
 	const variableOptions = $derived([
-		{ value: '', label: t('callflows.no_variable') },
+		{ value: '', label: attachment ? t('recordings.no') : t('callflows.no_variable') },
 		...variables.map((v) => ({ value: v.name, label: v.name }))
 	]);
 	const keyOptions = $derived([
@@ -159,7 +162,7 @@
 				oninput={(e) => onchange(Number(e.currentTarget.value) || 0)}
 			/>{/snippet}
 	</Field>
-{:else if field.kind === 'variable' && newVariables}
+{:else if field.kind === 'variable' && newVariables && !attachment}
 	<Field {label} hint={fieldHint(field.name)} error={errorText} width="medium" required={field.required}>
 		{#snippet children(f)}<Input
 				{...f}

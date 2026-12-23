@@ -76,7 +76,17 @@ export const REASON_KEY: Readonly<Record<string, string>> = {
 	service_refused: 'speech.reason_service_refused',
 	timeout: 'speech.reason_timeout',
 	engine_failed: 'speech.reason_engine_failed',
-	no_transcript: 'speech.reason_engine_failed'
+	no_transcript: 'speech.reason_engine_failed',
+	no_score: 'speech.reason_no_score'
+};
+
+/** The words of a sentiment score from 1 to 5, as language keys */
+export const MOOD_KEY: Readonly<Record<number, string>> = {
+	1: 'speech.mood_1',
+	2: 'speech.mood_2',
+	3: 'speech.mood_3',
+	4: 'speech.mood_4',
+	5: 'speech.mood_5'
 };
 
 export function reasonKey(reason: string): string {
@@ -119,7 +129,11 @@ export const SPEED_KEY: Readonly<Record<SpeechModel['speed'], string>> = {
 };
 
 /** The key that names a job: what it makes of what */
-export function jobKey(kind: 'transcript' | 'summary', source: 'voicemail' | 'recording'): string {
+export function jobKey(
+	kind: 'transcript' | 'summary' | 'sentiment',
+	source: 'voicemail' | 'recording'
+): string {
+	if (kind === 'sentiment') return 'speech.job_sentiment_recording';
 	if (kind === 'summary')
 		return source === 'voicemail' ? 'speech.job_summary_voicemail' : 'speech.job_summary_recording';
 	return source === 'voicemail' ? 'speech.job_transcript_voicemail' : 'speech.job_transcript_recording';
@@ -147,6 +161,7 @@ export interface FormValues extends Record<string, unknown> {
 	text_generation: string;
 	summarize_voicemail: boolean;
 	summarize_recordings: boolean;
+	score_sentiment: boolean;
 	summary_department_ids: string[];
 	summary_prompt: string;
 	text_to_speech: string;
@@ -234,6 +249,7 @@ export function settingsChange(v: FormValues, fields: readonly string[]): Speech
 			case 'transcribe_recordings':
 			case 'summarize_voicemail':
 			case 'summarize_recordings':
+			case 'score_sentiment':
 				out[f] = v[f];
 				break;
 			case 'language':

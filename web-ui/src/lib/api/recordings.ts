@@ -30,7 +30,7 @@ export const Recording = v.object({
 	from: RecordingParty,
 	to: RecordingParty,
 	trunk_id: v.string(),
-	reason: v.picklist(['rule', 'on_demand', 'call_flow']),
+	reason: v.picklist(['rule', 'on_demand', 'call_flow', 'call_flow_message', 'recovered']),
 	rule_id: v.string(),
 	started_by_extension_id: v.string(),
 	/** Whose yes in a call flow the recording rests on (reason call_flow) */
@@ -51,6 +51,8 @@ export const Recording = v.object({
 	location: v.picklist(['local', 'archive', 'both']),
 	archived_at: v.nullable(v.string()),
 	keep_until: v.nullable(v.string()),
+	/** When deleting it last failed; the server tries again every hour */
+	delete_failed_at: v.nullable(v.string()),
 	transcript_state: v.string(),
 	extension_ids: v.array(v.string()),
 	/** The conference room a recording of a room holds; "" for a call */
@@ -168,8 +170,25 @@ export function getRecording(id: string, signal?: AbortSignal): Promise<Recordin
 	return api(wrapped(Recording), `/api/recordings/${encodeURIComponent(id)}`, { signal });
 }
 
-export function deleteRecording(id: string): Promise<unknown> {
-	return api(Ok, `/api/recordings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+const RecordingDeleted = v.object({
+	success: v.literal(true),
+	/** Only when the copy in the archive was left on its target */
+	data: v.optional(
+		v.object({ copy_left: v.object({ target_id: v.string(), target: v.string(), file: v.string() }) })
+	)
+});
+export type CopyLeft = { target_id: string; target: string; file: string };
+
+/** The data of the error recording_archive_copy_stays: what leaves that copy */
+export const CopyStays = v.object({ leave_copy: v.string() });
+
+/** Deletes a recording; with leaveCopy (CopyStays) also when that copy cannot be removed, which it answers then */
+export async function deleteRecording(id: string, leaveCopy = ''): Promise<CopyLeft | null> {
+	const answer = await api(RecordingDeleted, `/api/recordings/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		...(leaveCopy && { query: { leave_copy: leaveCopy } })
+	});
+	return answer.data?.copy_left ?? null;
 }
 
 export const RecordingsDeleted = v.object({

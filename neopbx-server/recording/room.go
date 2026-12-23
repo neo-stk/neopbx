@@ -257,7 +257,7 @@ func (r *roomRecorder) sayStopped(l *engine.LiveRoom, done func(ok bool)) {
 		if !ok {
 			key = "recording.not_stopped"
 		}
-		if media, err := r.svc.notice(key, ""); err == nil && len(media) > 0 && len(l.Calls()) > 0 {
+		if media, err := r.svc.notice(l.Room().DepartmentID, key, ""); err == nil && len(media) > 0 && len(l.Calls()) > 0 {
 			_, _ = l.Play(nil, media...)
 		}
 		done(ok)
@@ -434,7 +434,7 @@ func (r *roomRecorder) announce(l *engine.LiveRoom) {
 		r.startSpan(l)
 		return
 	}
-	media, err := r.svc.notice(key, d.ObjectionKey)
+	media, err := r.svc.notice(l.Room().DepartmentID, key, d.ObjectionKey)
 	var id asterisk.PlaybackID
 	if err == nil && len(media) > 0 {
 		id, err = l.Play(nil, media...)
@@ -655,7 +655,7 @@ func (r *roomRecorder) admit(l *engine.LiveRoom, x *roomEntrant) {
 		return
 	}
 	x.playback, x.objection, x.level = "", "", announceLevel(d.Announcement)
-	media, err := r.svc.notice(key, d.ObjectionKey)
+	media, err := r.svc.notice(l.Room().DepartmentID, key, d.ObjectionKey)
 	if err == nil && len(media) > 0 {
 		x.playback, err = l.Play(c, media...)
 	}
@@ -755,7 +755,7 @@ func (r *roomRecorder) Key(l *engine.LiveRoom, c *engine.Call, digit string) boo
 	}
 	r.object(c)
 	r.drop(l, "objected")
-	if media, err := r.svc.notice("recording.objected", ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(l.Room().DepartmentID, "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = l.Play(nil, media...)
 	}
 	l.StateChanged()
@@ -1014,6 +1014,11 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	limit, ok := r.svc.spanOfRoom(ts.ID, l.Room().ID)
 	if !ok {
 		l.Logger().Warn("the recording in the room's snapshot is not the room's; it is not taken over")
+		if validSpanID(ts.ID) {
+			// Else it would go on without a notice to whoever comes in, and
+			// nobody could stop it
+			r.stop(l, NamePrefix+ts.ID+"-m")
+		}
 		return
 	}
 	sp := &roomSpan{id: ts.ID, track: NamePrefix + ts.ID + "-m", start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,

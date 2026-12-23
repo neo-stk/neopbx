@@ -23,6 +23,8 @@ type controlRule struct {
 	// asker is the extension of whoever asks and askerMobile their mobile
 	// number, set when they may not listen in on the call (NotListening).
 	asker, askerMobile string
+	// person, when set, is who asks for themselves (As).
+	person *Person
 }
 
 // ErrMayNotListen refuses to put someone on a colleague's call who may not
@@ -110,7 +112,7 @@ func (e *Engine) JoinCalls(ctx context.Context, callID, otherID, extensionID str
 		if err := controlRuleOf(opts).refuse(e.calls[otherID]); err != nil {
 			return err
 		}
-		y, err := e.partyLeg(otherID, extensionID)
+		y, err := e.partyLeg(otherID, extensionID, controlRuleOf(opts))
 		if err != nil {
 			return err
 		}
@@ -126,7 +128,7 @@ func (e *Engine) Merge(ctx context.Context, callID, otherID, extensionID string,
 		if err := controlRuleOf(opts).refuse(e.calls[otherID]); err != nil {
 			return err
 		}
-		y, err := e.partyLeg(otherID, extensionID)
+		y, err := e.partyLeg(otherID, extensionID, controlRuleOf(opts))
 		if err != nil {
 			return err
 		}
@@ -141,18 +143,19 @@ func (e *Engine) Merge(ctx context.Context, callID, otherID, extensionID string,
 }
 
 // partyLeg finds the extension's leg among a call's parties, or its leg
-// that placed a call that still rings.
-func (e *Engine) partyLeg(callID, extensionID string) (*Leg, error) {
+// that placed a call that still rings, as far as rule lets the request act
+// on it.
+func (e *Engine) partyLeg(callID, extensionID string, rule controlRule) (*Leg, error) {
 	c, ok := e.calls[callID]
 	if !ok || c.ended {
 		return nil, ErrCallNotFound
 	}
 	for _, l := range c.parties {
-		if !l.Gone && extensionID != "" && l.Device.ExtensionID == extensionID {
+		if !l.Gone && extensionID != "" && l.Device.ExtensionID == extensionID && rule.mine(l) {
 			return l, nil
 		}
 	}
-	if c.state != CallTalking && c.caller != nil && !c.caller.Gone && extensionID != "" && c.caller.Device.ExtensionID == extensionID {
+	if c.state != CallTalking && c.caller != nil && !c.caller.Gone && extensionID != "" && c.caller.Device.ExtensionID == extensionID && rule.mine(c.caller) {
 		return c.caller, nil
 	}
 	if c.state != CallTalking {
@@ -177,7 +180,7 @@ func (e *Engine) control(ctx context.Context, callID, extensionID string, fn fun
 			if err := rule.refuse(e.calls[callID]); err != nil {
 				return err
 			}
-			l, err := e.partyLeg(callID, extensionID)
+			l, err := e.partyLeg(callID, extensionID, rule)
 			if err != nil {
 				return err
 			}

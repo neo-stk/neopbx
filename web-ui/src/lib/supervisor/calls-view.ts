@@ -369,7 +369,9 @@ export function buildCallPath(
 	t: (key: string, vars?: Record<string, string>) => string
 ): CallPathStep[] {
 	const steps: CallPathStep[] = [];
-	const segs = (c.segments ?? []).filter((s) => s.kind !== 'recording' && s.kind !== 'recording_paused');
+	const segs = (c.segments ?? []).filter(
+		(s) => !['recording', 'recording_paused', 'call_flow_node'].includes(s.kind)
+	);
 	// A step without a name of its own is named as on the call sheet (SEGMENT_KEY)
 	const kind = (k: string) => word(SEGMENT_KEY, k, t);
 

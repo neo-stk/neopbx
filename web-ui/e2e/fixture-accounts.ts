@@ -68,6 +68,8 @@ const ROUTES: Route[] = [
 	['PATCH', /^\/api\/departments\/\d+$/, 'department'],
 	['DELETE', /^\/api\/departments\/\d+$/, null],
 	['GET', /^\/api\/departments\/\d+\/members$/, 'members'],
+	// The prompt sets a department's, a person's and an extension's sheet offers
+	['GET', /^\/api\/prompts\/sets$/, 'prompt-sets'],
 	['PUT', /^\/api\/departments\/\d+\/members\/\d+$/, 'member-set'],
 	['DELETE', /^\/api\/departments\/\d+\/members\/\d+$/, 'member-removed'],
 	// The presence rules on a department's page (tests/fixtures/presence)

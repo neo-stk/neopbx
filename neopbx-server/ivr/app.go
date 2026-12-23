@@ -344,7 +344,7 @@ func (a *menuApp) say(c *engine.Call, items []Item) bool {
 	set, _ := strconv.ParseInt(a.m.PromptSetID, 10, 64)
 	items = slices.Clone(items)
 	for i := range items {
-		items[i].Set, items[i].Company = set, c.CompanyOf(a.dept())
+		items[i].Set, items[i].Department, items[i].Company = set, a.dept(), c.CompanyOf(a.dept())
 	}
 	media, err := a.r.Speaker.Media(a.languages, items)
 	if err != nil {

@@ -427,6 +427,14 @@ func TestTheInboundFailsafeGuardsItsOutsideNumber(t *testing.T) {
 				t.Errorf("%s: the inbound failsafe lacks %q:\n%s", c.name, w, inbound)
 			}
 		}
+		// Its own mark alone is a call of its own (#2778)
+		loop := contextOf(t, got, FailsafeLoopContext)
+		for _, w := range []string{`["m${FILTER(0-9,${PJSIP_HEADER(read,X-NeoPBX-Failsafe)})}" = "m` + cfg.InboundFallback.Mark + `"]?loop)`,
+			"Set(PJSIP_HEADER(add,X-NeoPBX-Failsafe)=" + cfg.InboundFallback.Mark + ")"} {
+			if !strings.Contains(loop, w) {
+				t.Errorf("%s: the guard lacks %q:\n%s", c.name, w, loop)
+			}
+		}
 		for _, name := range []string{FailsafeDeviceContext, FailsafeEmergencyContext, FailsafeEmergencyNextContext, ServerWaitContext} {
 			if x := contextOf(t, got, name); strings.Contains(x, FailsafeLoopContext) || strings.Contains(x, "DB(") {
 				t.Errorf("%s: %s goes through the guard", c.name, name)

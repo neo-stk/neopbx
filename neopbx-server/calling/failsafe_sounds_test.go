@@ -2,6 +2,7 @@ package calling
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -9,6 +10,23 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
+
+// The mark on the failsafe's calls to an outside number is made once and is
+// each server's own (#2778).
+func TestEachServerMakesItsOwnFailsafeMark(t *testing.T) {
+	seen := map[string]bool{}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		mark, err := f.s.failsafeMark(f.ctx)
+		if err != nil || len(mark) != 20 || strings.Trim(mark, "0123456789") != "" || seen[mark] {
+			t.Fatalf("mark %q %v", mark, err)
+		}
+		seen[mark] = true
+		if again, err := f.s.failsafeMark(f.ctx); err != nil || again != mark {
+			t.Errorf("the next configuration has the mark %q (%v), want %q", again, err, mark)
+		}
+	})
+}
 
 // The failsafe's sounds, which the prompts' part fills (#232), stay when
 // this part fills the rest of the emergency settings after it: the order

@@ -71,6 +71,10 @@ changes is the mapping from device to extension:
 - **In the live state.** The live hub ([live-events.md](live-events.md)) reads devices through the
   same directory, so the live calls and presence count the phone for the person logged in. A
   device's registration is read again at its next registration event.
+- **For a call that is up.** It stays with the extension that was logged in when it began, also after a
+  logout, the next login or a restart of the server: that person sees and controls it from the console and
+  their apps, and whoever logs in next does not ([calling.md](calling.md)). The handset itself still talks,
+  holds, transfers and hangs up.
 - **In Asterisk.** `hotdesk.Part` (after core calling's and presence's parts) gives the phone's
   endpoint the person's caller ID name and number, message lamp and BLF scope, and moves the device
   from its home extension's hint into the person's.

@@ -23,6 +23,7 @@
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { loadPrompts, type Prompt } from '#lib/callflows/names.ts';
 	import PromptOrder from '#lib/media/PromptOrder.svelte';
 	import { queuePromptChoices } from '#lib/media/prompts.ts';
@@ -40,6 +41,8 @@
 		splitList,
 		usesSkills
 	} from '#lib/queues/queues.ts';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import RecordingTranscriptsField from '#lib/speech/RecordingTranscriptsField.svelte';
 	import { can, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -95,9 +98,15 @@
 			return out;
 		},
 		submit: async (v) => {
-			const saved = queue
-				? await updateQueue(queue.id, changesFrom(queue, v))
-				: await createQueue(bodyFrom(v));
+			let saved: Queue;
+			try {
+				saved = await withStepUp(() =>
+					queue ? updateQueue(queue.id, changesFrom(queue, v)) : createQueue(bodyFrom(v))
+				);
+			} catch (err) {
+				if (err instanceof StepUpCancelled) return;
+				throw err;
+			}
 			toast.success(t(adding ? 'queues.added_done' : 'queues.saved_done', { name: saved.name }));
 			onsaved(saved);
 			onclose();
@@ -111,7 +120,7 @@
 				id ? getQueue(id) : Promise.resolve(null),
 				searchExtensions('').catch(() => ({ items: [] as ExtensionChoice[] })),
 				allQueues(),
-				allSchedules().catch(() => [] as Schedule[])
+				can('officehours.view') ? allSchedules().catch(() => [] as Schedule[]) : []
 			]);
 			queue = q;
 			schedules = sc;
@@ -430,6 +439,10 @@
 				<Field label={t('queues.priority_callers')} hint={t('queues.priority_callers_hint')}>
 					{#snippet children(f)}<Input {...f} bind:value={form.values.priority_callers} />{/snippet}
 				</Field>
+				<RecordingTranscriptsField
+					bind:value={form.values.recording_transcripts}
+					saved={queue?.recording_transcripts ?? null}
+				/>
 			</FormSection>
 
 			<FormSection title={t('queues.section_announcements')}>
@@ -444,6 +457,11 @@
 								bind:value={form.values.language}
 							/>{/snippet}
 					</Field>
+					<PromptSetField
+						inherits
+						department={queue?.department_id ?? ''}
+						bind:value={form.values.prompt_set_id}
+					/>
 				</div>
 				<Field
 					label={t('queues.intro_prompt')}

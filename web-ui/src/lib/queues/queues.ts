@@ -14,6 +14,7 @@ import type {
 	QueueLiveSummary,
 	Strategy
 } from '#lib/api/queues.ts';
+import { type RecordingTranscripts } from '#lib/api/speech.ts';
 
 /** Literal keys, so the language test finds them */
 export const STRATEGY_KEY: Record<Strategy, string> = {
@@ -187,6 +188,7 @@ export interface QueueForm {
 	stats_reset: 'never' | 'daily' | 'weekly' | 'monthly';
 	music_class: string;
 	language: string;
+	prompt_set_id: string;
 	intro_prompt: string;
 	intro_full: boolean;
 	position_interval_seconds: number;
@@ -204,6 +206,7 @@ export interface QueueForm {
 	ring_mobiles: boolean;
 	chat_limit: number;
 	chat_during_calls: boolean;
+	recording_transcripts: RecordingTranscripts;
 	schedule_id: string;
 	supervisor_mails: string[];
 	priority_callers: string;
@@ -249,6 +252,7 @@ export function formFrom(q: Queue | null): QueueForm {
 		stats_reset: q?.stats_reset ?? 'daily',
 		music_class: q?.music_class ?? '',
 		language: q?.language ?? '',
+		prompt_set_id: q?.prompt_set_id ?? '',
 		intro_prompt: q?.intro_prompt ?? '',
 		intro_full: q?.intro_full ?? false,
 		position_interval_seconds: q?.position_interval_seconds ?? 0,
@@ -266,6 +270,7 @@ export function formFrom(q: Queue | null): QueueForm {
 		ring_mobiles: q?.ring_mobiles ?? false,
 		chat_limit: q?.chat_limit ?? 3,
 		chat_during_calls: q?.chat_during_calls ?? false,
+		recording_transcripts: q?.recording_transcripts ?? 'server',
 		schedule_id: q?.schedule_id ?? '',
 		supervisor_mails: [...(q?.supervisor_mails ?? ['callback_failed', 'agent_logged_out'])],
 		priority_callers: (q?.priority_callers ?? []).join(', '),
@@ -321,6 +326,7 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		stats_reset: f.stats_reset,
 		music_class: f.music_class.trim(),
 		language: f.language,
+		prompt_set_id: f.prompt_set_id,
 		intro_prompt: f.intro_prompt.trim(),
 		intro_full: f.intro_full,
 		position_interval_seconds: f.position_interval_seconds,
@@ -338,6 +344,7 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		ring_mobiles: f.ring_mobiles,
 		chat_limit: f.chat_limit,
 		chat_during_calls: f.chat_during_calls,
+		recording_transcripts: f.recording_transcripts,
 		schedule_id: f.schedule_id,
 		supervisor_mails: SUPERVISOR_MAILS.filter((k) => f.supervisor_mails.includes(k)),
 		priority_callers: splitList(f.priority_callers),

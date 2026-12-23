@@ -51,6 +51,8 @@
        "threads": 2,
        "time_budget_seconds": 600
       },
+      "recording_transcripts_differ": false,
+      "score_sentiment": true,
       "service": {
        "allow_private": false,
        "base_url": "",

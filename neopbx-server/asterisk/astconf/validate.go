@@ -54,6 +54,7 @@ var (
 	reHintExtension   = regexp.MustCompile(`^[0-9*]{1,32}$`)
 	reHintState       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	reNumber          = regexp.MustCompile(`^\+?[0-9]{1,20}$`)
+	reFailsafeMark    = regexp.MustCompile(`^[0-9]{10,32}$`)
 	reEmergencyNumber = regexp.MustCompile(`^[0-9]{1,15}$`)
 	reEmergencyAlias  = regexp.MustCompile(`^\+?[0-9]{1,15}$`)
 	reCountry         = regexp.MustCompile(`^[A-Z]{2}$`)
@@ -479,6 +480,9 @@ func Validate(cfg Config) error {
 	}
 	if (fb.Number == "") != (fb.TrunkID == "") {
 		c.add("inbound_fallback", "number and trunk_id go together")
+	}
+	if fb.Number != "" && !reFailsafeMark.MatchString(fb.Mark) {
+		c.add("inbound_fallback.mark", "must be 10 to 32 digits")
 	}
 	if fb.Number != "" && !reNumber.MatchString(fb.Number) {
 		c.add("inbound_fallback.number", "must be digits with an optional leading +")

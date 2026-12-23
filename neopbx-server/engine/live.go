@@ -97,6 +97,9 @@ type CallSnapshot struct {
 	// An emergency call, a fax, a monitor, a third party or a party on a
 	// line or a desk phone clears it, and the web caller drops to audio.
 	Video bool
+	// joined are the parts extensions have in the call, with when each
+	// began (person.go).
+	joined []joined
 }
 
 // OnCall lists the extensions that are in the call now: its caller until
@@ -121,18 +124,6 @@ func (c CallSnapshot) RingsFor() []string {
 		return compact([]string{c.To.ExtensionID}, c.RingingForIDs...)
 	}
 	return compact(c.RingingForIDs)
-}
-
-// PresentExtensions lists the extensions that may end the call as their
-// own (POST /api/calls/{id}/hangup): its two sides until it is answered,
-// then those on it now. Whoever else the call rings for declines only
-// their part (Engine.HangUpRinging); every other view and control route
-// finds the call by Audience.
-func (c CallSnapshot) PresentExtensions() []string {
-	if c.AnsweredBy == nil {
-		return compact([]string{c.From.ExtensionID, c.To.ExtensionID}, c.OnCallIDs...)
-	}
-	return c.OnCall()
 }
 
 // Audience lists the extensions that see the call as their own, in every

@@ -84,6 +84,9 @@ type piece struct {
 
 // span is one recorded stretch of a call: one file.
 type span struct {
+	// unsaved: the row was not written when the span started; the queue
+	// writes it, or the server that takes the call over (#2836).
+	unsaved  bool
 	id       string
 	segment  int
 	pauseSeg int
@@ -519,7 +522,7 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 		r.startSpan(c)
 		return
 	}
-	media, err := r.svc.notice(key, r.decision.ObjectionKey)
+	media, err := r.svc.notice(c.DepartmentID(), key, r.decision.ObjectionKey)
 	if err != nil || len(media) == 0 {
 		if key == "recording.started" {
 			r.startSpan(c)
@@ -599,10 +602,20 @@ func (r *recorder) startSpan(c *engine.Call) {
 		sp.tracks = []*trackState{t}
 	}
 	r.span = sp
+	m := r.startedSpan(c, sp, parties)
+	r.svc.saveStart(&m)
+	sp.unsaved = !m.saved
+	r.svc.enqueue(m)
+	r.svc.publish(c, "recording.started", sp.id)
+}
+
+// startedSpan is what the recording's row says of a span and its call.
+func (r *recorder) startedSpan(c *engine.Call, sp *span, parties []*engine.Leg) started {
 	rec := c.Record()
 	m := started{ID: sp.id, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
 		Emergency: rec.Emergency, TrunkID: rec.TrunkID, Reason: r.reason, RuleID: r.ruleID, StartedBy: r.by,
-		AccountID: r.account, At: now, Stereo: sp.stereo, RetentionDays: sp.retention,
+		AccountID: r.account, At: sp.start, Stereo: sp.stereo, RetentionDays: sp.retention,
+		QueueIDs: r.svc.queuesOf(rec), NoTranscript: rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine(),
 		From: CallParty{Number: rec.From.Number, Name: rec.From.Name, ExtensionID: rec.From.ExtensionID},
 		To:   CallParty{Number: rec.To.Number, Name: rec.To.Name, ExtensionID: rec.To.ExtensionID}}
 	if rec.AnsweredBy != nil && rec.AnsweredBy.ExtensionID != "" && m.To.ExtensionID == "" {
@@ -619,9 +632,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 	if r.reason == ReasonFlow {
 		m.ConsentNumbers = consentNumbers(c, parties)
 	}
-	r.svc.saveStart(&m)
-	r.svc.enqueue(m)
-	r.svc.publish(c, "recording.started", sp.id)
+	return m
 }
 
 // retention is the days the recording is kept, 0 for the setting.
@@ -821,7 +832,7 @@ func (r *recorder) object(c *engine.Call, leg *engine.Leg) {
 	_ = c.StopPlaybackFor(p.playback)
 	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: leg.Device.ExtensionID,
 		TrunkID: leg.Trunk, EndedAt: c.Now()})
-	if media, err := r.svc.notice("recording.objected", ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(c.DepartmentID(), "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
 	r.svc.publish(c, "recording.objected", "")
@@ -967,7 +978,7 @@ func (r *recorder) play(c *engine.Call, key string) {
 	if c.Bridge() == "" {
 		return
 	}
-	if media, err := r.svc.notice(key, ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(c.DepartmentID(), key, ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
 }
@@ -1005,7 +1016,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 			early(p.started)
 		}
 	}
-	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result}
+	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result, NoTranscript: c.Record().Emergency || c.HelpLine()}
 	for i, t := range sp.tracks {
 		if t.asked && !t.done {
 			r.stopLater(c, t.name)
