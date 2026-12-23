@@ -817,7 +817,8 @@ calls of their own extensions without a permission, and `call.view` adds the cal
 departments it reaches. `own=true` leaves only one's own, which the web caller and the phone app list.
 
 A call is a person's own when it was made from, to or answered by an extension that was theirs when
-the extension joined the call, or, when none of its devices rang, when the call started (#2098, #2777). `extension_holders` keeps who had which extension from when to when, written
+the extension joined the call: when it placed the call, when one of its devices answered, or, when none did,
+when they began to ring or the call started (#2098, #2777). `extension_holders` keeps who had which extension from when to when, written
 in the transaction that changes the person; `calling.Own` makes the condition of it. So when an
 extension goes to someone else, the previous person keeps their calls, also with another extension,
 without one, or once the extension is deleted, and the new person sees none of them: in the list, one by
@@ -838,11 +839,15 @@ without any extension. The next person has no part in it, by the API or by a dia
 up), and an emergency call stays with its parties. Three things go with the extension at once: the person
 before cannot move the call to another device, since the devices are the next person's, opens no door with it
 in the console or the apps, since a door's list means whoever has the extension, and their app and web caller
-devices are removed as at every change of person. A call that still rings then counts as one of the person
-before; the next one is the new person's. What a desk phone in the call can do itself does not change: whoever
+devices are removed as at every change of person, which ends a call they talk in there, but no emergency
+call. A call that rings at the change rings for the person before until somebody answers; answered at a phone
+of the extension, it is of the person who has it now. What a desk phone in the call can do itself does not change: whoever
 holds the handset talks, and its keys hold, transfer and hang up. `call.view`, `call.control` and
 `call.listen` reach the call as before. Logging in or out at a shared desk phone gives its calls to nobody
 else either: a call belongs to the extension that was logged in when it began.
+
+A person who gets another extension while they are on an emergency call stays busy for every call to the new
+one until it ends (#2838), and so does the extension the emergency call is on, whoever has it by then.
 
 `GET /api/calls/live` answers from the engine's state, and the console
 follows it over its events socket ([live-events.md](live-events.md)). The console's pages are in

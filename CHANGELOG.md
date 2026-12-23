@@ -250,7 +250,9 @@
   in the web caller and the apps and with every control, until it ends. The same goes for whoever logs out of
   a shared desk phone during a call (#2777).
 - A call that came to an extension after it changed hands is in the call list of the person who took it, also
-  when it began before (#2777).
+  when it began or rang before (#2777).
+- A person who gets another extension during an emergency call stays busy for calls to the new one until the
+  emergency call ends (#2838).
 - When two NeoPBX servers are down at once, each takes only its own calls for ones its fallback number sent
   back (#2778).
 - The steps in a call's technical details say when more followed than are kept (#2778).

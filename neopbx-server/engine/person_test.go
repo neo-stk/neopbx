@@ -145,3 +145,41 @@ func TestASharedPhonesCallStaysWithWhoWasLoggedIn(t *testing.T) {
 		t.Errorf("answered by %+v", rec.AnsweredBy)
 	}
 }
+
+// A phone that rang at the change and is answered after it: whoever has the
+// extension now talks there, so the call is theirs from the answer on, and
+// the person before, for whom it rang, has no part in it any more. A call
+// the person before placed stays theirs, whenever it is answered.
+func TestACallAnsweredAfterTheHandOverIsOfWhoAnswered(t *testing.T) {
+	h := newHarness(t)
+	alice, bob := h.user("alice", "201", "Alice Example"), h.user("bob", "202", "Bob Example")
+	a1, b1 := h.device(alice, "a1", fake.Behaviour{}), h.device(bob, "b1", fake.Behaviour{})
+	ctx := context.Background()
+	a1.Dial("202")
+	h.settle()
+	bobBefore, bobNext := h.handOver(bob)
+	aliceBefore, aliceNext := h.handOver(alice)
+	b1.Answer()
+	h.settle()
+	c := h.liveCalls()[0]
+	if c.PartOf(bobNext) != "bob" || c.PresentAs(bobNext) != "bob" || c.PartOf(bobBefore) != "" || c.PresentAs(bobBefore) != "" {
+		t.Errorf("the answered call is of who has the extension %q, of who had it %q", c.PartOf(bobNext), c.PartOf(bobBefore))
+	}
+	if c.PartOf(aliceBefore) != "alice" || c.PartOf(aliceNext) != "" {
+		t.Errorf("the placed call is of who placed it %q, of who has the extension %q", c.PartOf(aliceBefore), c.PartOf(aliceNext))
+	}
+	if err := h.eng.Hold(ctx, "c1", "bob", As(bobBefore)); !errors.Is(err, ErrNotParty) {
+		t.Errorf("who had the extension holds: %v", err)
+	}
+	if err := h.eng.Hold(ctx, "c1", "bob", As(bobNext)); err != nil {
+		t.Errorf("who answered holds: %v", err)
+	}
+	if list, _ := h.eng.OwnCalls(ctx, bobBefore); len(list) != 0 {
+		t.Errorf("own calls of who had the extension %+v", list)
+	}
+	if list, _ := h.eng.OwnCalls(ctx, bobNext); len(list) != 1 || list[0].DeviceID != "b1" {
+		t.Errorf("own calls of who answered %+v", list)
+	}
+	a1.HangUp()
+	h.settle()
+}

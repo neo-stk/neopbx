@@ -7,8 +7,8 @@ import (
 
 // Whose a call is when its extension changes hands while it runs (#2777):
 // an extension's part of a call belongs to whoever had the extension when
-// that part began, to the end of the call. The call log decides about the
-// finished call by the same rule (package calling, Own).
+// that part began (Leg.began), to the end of the call. The call log decides
+// about the finished call by the same rule (package calling, Own).
 
 // Held is an extension while it was one person's: from Since until before
 // Until. A zero time leaves that side open.
@@ -41,7 +41,7 @@ func (c *Call) joinedParts() []joined {
 	var out []joined
 	for _, l := range c.legs {
 		if l.Device.ExtensionID != "" {
-			out = append(out, joined{ExtensionID: l.Device.ExtensionID, At: l.StartedAt, On: l.State == LegUp || l == c.caller, Gone: l.Gone})
+			out = append(out, joined{ExtensionID: l.Device.ExtensionID, At: l.began(), On: l.State == LegUp || l == c.caller, Gone: l.Gone})
 		}
 	}
 	for _, d := range c.wakeDevices {
@@ -102,7 +102,9 @@ func (c CallSnapshot) PartOf(p Person) string {
 }
 
 // PresentAs is the extension with which the person may end the call as
-// their own (PresentExtensions), "" when they may not.
+// their own (POST /api/calls/{id}/hangup), "" when they may not: one on it
+// now, and until it is answered the one it is for. Whoever else it rings for
+// declines only their part (Engine.HangUpRinging).
 func (c CallSnapshot) PresentAs(p Person) string {
 	if id := c.OnCallAs(p); id != "" || c.AnsweredBy != nil {
 		return id
@@ -118,6 +120,17 @@ func (c CallSnapshot) OwnPart(p Person, current, extensionID string) bool {
 		return true
 	}
 	return extensionID != "" && extensionID == current && !slices.Contains(c.Audience(), extensionID)
+}
+
+// began is when a leg's part of the call began: when its person placed or
+// joined it, and for a device the call rang, when somebody answered there.
+// Until then it rings for whoever had the extension when it began to ring;
+// answered, it is of the person who has it now.
+func (l *Leg) began() time.Time {
+	if l.Role != RoleCaller && !l.AnsweredAt.IsZero() {
+		return l.AnsweredAt
+	}
+	return l.StartedAt
 }
 
 // EachPart calls fn for the extensions of the call's Audience, each with
@@ -138,7 +151,7 @@ func As(p Person) ControlOption { return func(r *controlRule) { r.person = &p } 
 
 // mine reports whether the request may act on the leg.
 func (r controlRule) mine(l *Leg) bool {
-	return r.person == nil || r.person.Had(l.Device.ExtensionID, l.StartedAt)
+	return r.person == nil || r.person.Had(l.Device.ExtensionID, l.began())
 }
 
 // theirsNow reports whether the leg belongs to whoever has its extension
@@ -147,7 +160,7 @@ func (e *Engine) theirsNow(l *Leg) bool {
 	ctx, cancel := e.command()
 	defer cancel()
 	x, err := e.cfg.Directory.Extension(ctx, l.Device.ExtensionID)
-	return err == nil && !l.StartedAt.Before(x.HandedAt)
+	return err == nil && !l.began().Before(x.HandedAt)
 }
 
 // rangFor reports whether the extension has a part in the call that is the

@@ -76,7 +76,7 @@ func (e *Engine) takeable(from Extension, dev string) (*Call, *Leg) {
 	}
 	for _, t := range e.order {
 		x, err := t.moverLeg(from.ID)
-		if err != nil || x.Device.ID == dev || t.move != nil || t.holder == x || x.StartedAt.Before(from.HandedAt) {
+		if err != nil || x.Device.ID == dev || t.move != nil || t.holder == x || x.began().Before(from.HandedAt) {
 			continue
 		}
 		if best == nil || leg.held && !x.held || leg.held == x.held && t.rec.AnsweredAt.After(best.rec.AnsweredAt) {

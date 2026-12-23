@@ -142,7 +142,20 @@ func TestAFinishedCallIsOfWhoHadTheExtensionWhenItJoined(t *testing.T) {
 		save("came-later", 30*time.Second)
 		save("both", -30*time.Second, 30*time.Second)
 		save("never-rang")
-		for who, want := range map[int64][]string{ada: {"both", "never-rang", "spans"}, ben: {"both", "came-later"}} {
+		// It rang at the change: whoever answered after it talked there, and
+		// a call the person before placed stays theirs whenever it was answered
+		f.tx(func(tx *store.Tx) error {
+			placed := engine.CallRecord{ID: "placed", Direction: engine.DirectionOutbound, StartedAt: now.Add(-10 * time.Second), EndedAt: now.Add(time.Hour),
+				AnsweredAt: now.Add(10 * time.Second), Outcome: engine.OutcomeAnswered, EndedBy: engine.EndedByCaller,
+				From: engine.Party{ExtensionID: own, Extension: "201"}, To: engine.Party{Number: "+493023125011"},
+				Legs: []engine.LegRecord{{Role: engine.RoleCaller, ExtensionID: own, StartedAt: now.Add(-10 * time.Second), AnsweredAt: now.Add(10 * time.Second)}}}
+			answered := placed
+			answered.ID, answered.Direction = "answered", engine.DirectionInbound
+			answered.From, answered.To, answered.AnsweredBy = placed.To, placed.From, &engine.Party{ExtensionID: own, Extension: "201"}
+			answered.Legs = []engine.LegRecord{{Role: engine.RoleCallee, ExtensionID: own, StartedAt: now.Add(-10 * time.Second), AnsweredAt: now.Add(10 * time.Second)}}
+			return WriteCalls(f.ctx, tx, []engine.CallRecord{placed, answered})
+		})
+		for who, want := range map[int64][]string{ada: {"both", "never-rang", "placed", "spans"}, ben: {"answered", "both", "came-later"}} {
 			mine, err := OwnOf(f.ctx, db, who)
 			if err != nil {
 				t.Fatal(err)
@@ -175,6 +188,19 @@ func TestAFinishedCallIsOfWhoHadTheExtensionWhenItJoined(t *testing.T) {
 		x, err := f.s.Directory().Extension(f.ctx, own)
 		if err != nil || !x.HandedAt.Equal(now) {
 			t.Errorf("handed over at %v (%v), want %v", x.HandedAt, err, now)
+		}
+		// The engine knows the person by every extension they have and had
+		aid := f.extension("202", f.main)
+		a, err := GetExtension(f.ctx, db, aid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.AccountID = &ada
+		f.tx(func(tx *store.Tx) error { _, err := f.s.UpdateExtension(f.ctx, tx, a); return err })
+		f.s.Changed()
+		x, err = f.s.Directory().Extension(f.ctx, idText(aid))
+		if err != nil || !x.Person.Had(own, now.Add(-time.Second)) || x.Person.Had(own, now.Add(time.Second)) || !x.Person.Had(idText(aid), now.Add(time.Second)) {
+			t.Errorf("Ada by her extensions: %+v (%v)", x.Person, err)
 		}
 	})
 }

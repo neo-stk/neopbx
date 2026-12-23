@@ -104,16 +104,31 @@ func handedAt(list []holder) time.Time {
 func (o Own) Person() engine.Person {
 	p := engine.Person{}
 	for _, h := range o.Held {
-		x := engine.Held{ExtensionID: idText(h.ExtensionID)}
-		if h.Since != nil {
-			x.Since = *h.Since
-		}
-		if h.Until != nil {
-			x.Until = *h.Until
-		}
-		p = append(p, x)
+		p = append(p, h.engine())
 	}
 	return p
+}
+
+func (h Held) engine() engine.Held {
+	x := engine.Held{ExtensionID: idText(h.ExtensionID)}
+	if h.Since != nil {
+		x.Since = *h.Since
+	}
+	if h.Until != nil {
+		x.Until = *h.Until
+	}
+	return x
+}
+
+// peopleOf are the people of the table by account, as Own.Person has one.
+func peopleOf(holders map[int64][]holder) map[int64]engine.Person {
+	out := map[int64]engine.Person{}
+	for _, list := range holders {
+		for _, h := range list {
+			out[h.account] = append(out[h.account], Held{ExtensionID: h.extension, Since: h.since, Until: h.until}.engine())
+		}
+	}
+	return out
 }
 
 // None reports whether nothing is the person's own.
@@ -166,6 +181,12 @@ func (h Held) has(at time.Time) bool {
 	return (h.Since == nil || !at.Before(*h.Since)) && (h.Until == nil || at.Before(*h.Until))
 }
 
+// legBegan is SQL for when the part of a leg of call_legs began, as
+// engine.Leg has it: a device the call rang joined when somebody answered it.
+func legBegan(leg string) string {
+	return `(CASE WHEN ` + leg + `.role <> 'caller' THEN COALESCE(` + leg + `.answered_at, ` + leg + `.started_at) ELSE ` + leg + `.started_at END)`
+}
+
 // callBegan is that the extension joined call c while it was the person's
 // (#2777), as the call engine decides about the running call
 // (engine.Person): a call that began before the extension changed hands and
@@ -173,7 +194,7 @@ func (h Held) has(at time.Time) bool {
 // devices rang counts from the start of the call.
 func callBegan(h Held) (string, []any) {
 	x := idText(h.ExtensionID)
-	leg, a := h.during("hl.started_at")
+	leg, a := h.during(legBegan("hl"))
 	start, b := h.during("c.started_at")
 	const legs = `(SELECT 1 FROM call_legs hl WHERE hl.call_id = c.id AND hl.extension_id = ?`
 	return `(EXISTS ` + legs + ` AND ` + leg + `) OR (NOT EXISTS ` + legs + `) AND ` + start + `))`,
@@ -183,7 +204,7 @@ func callBegan(h Held) (string, []any) {
 // joinedSince is SQL for when an extension last joined call c, else when
 // the call began. extension is a column as text.
 func joinedSince(extension string) string {
-	return `COALESCE((SELECT MAX(jl.started_at) FROM call_legs jl WHERE jl.call_id = c.id AND jl.extension_id = ` + extension + `), c.started_at)`
+	return `COALESCE((SELECT MAX(` + legBegan("jl") + `) FROM call_legs jl WHERE jl.call_id = c.id AND jl.extension_id = ` + extension + `), c.started_at)`
 }
 
 // callSQL is SQL for calls c the person called from, was called at or
@@ -201,8 +222,8 @@ func (o Own) callSQL() (string, []any) {
 // recording started. extension is a number or a column as text. A recording
 // of no single call, or whose call is gone, counts from its own start.
 func RecordingJoinedSQL(extension string) string {
-	return `COALESCE((SELECT MAX(jl.started_at) FROM call_legs jl WHERE jl.call_id = r.call_id
-		AND jl.extension_id = CAST(` + extension + ` AS TEXT) AND jl.started_at <= r.started_at), r.started_at)`
+	return `COALESCE((SELECT MAX(` + legBegan("jl") + `) FROM call_legs jl WHERE jl.call_id = r.call_id
+		AND jl.extension_id = CAST(` + extension + ` AS TEXT) AND ` + legBegan("jl") + ` <= r.started_at), r.started_at)`
 }
 
 // RecordingSQL is SQL for recordings r the person took part in.
@@ -223,7 +244,7 @@ func (o Own) nameOwn(ctx context.Context, q store.Querier, calls []Call) error {
 		ids = append(ids, c.ID)
 	}
 	ph, args := inStringPlaceholders(ids)
-	rows, err := q.Query(ctx, `SELECT call_id, extension_id, started_at FROM call_legs WHERE extension_id <> '' AND call_id IN (`+ph+`)`, args...)
+	rows, err := q.Query(ctx, `SELECT call_id, extension_id, `+legBegan("nl")+` FROM call_legs nl WHERE extension_id <> '' AND call_id IN (`+ph+`)`, args...)
 	if err != nil {
 		return fmt.Errorf("read who joined the calls: %w", err)
 	}

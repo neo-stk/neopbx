@@ -240,7 +240,7 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	if err != nil {
 		return MoveState{}, err
 	}
-	if req.Person != nil && !req.Person.Had(req.ExtensionID, x.StartedAt) {
+	if req.Person != nil && !req.Person.Had(req.ExtensionID, x.began()) {
 		return MoveState{}, ErrNotParty
 	}
 	if !c.e.theirsNow(x) {
@@ -800,7 +800,7 @@ func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 			}
 			extensionID, now := "", true
 			for _, l := range c.legs {
-				if !l.Gone && who.Had(l.Device.ExtensionID, l.StartedAt) {
+				if !l.Gone && who.Had(l.Device.ExtensionID, l.began()) {
 					extensionID, now = l.Device.ExtensionID, e.theirsNow(l)
 					break
 				}
@@ -814,7 +814,7 @@ func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 				continue
 			}
 			oc := OwnCall{ExtensionID: extensionID}
-			if l, err := c.moverLeg(extensionID); err == nil && who.Had(extensionID, l.StartedAt) {
+			if l, err := c.moverLeg(extensionID); err == nil && who.Had(extensionID, l.began()) {
 				oc.DeviceID = l.Device.ID
 				oc.SIPCallID = l.SIPCallID
 				oc.Movable = c.move == nil && c.holder != l && now

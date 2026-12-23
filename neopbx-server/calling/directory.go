@@ -513,6 +513,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	for _, d := range depts {
 		hides[d.ID], video[d.ID] = d.HideNumber, d.VideoCallsOn()
 	}
+	people := peopleOf(snap.holders)
 	extByID := map[int64]Extension{}
 	for _, x := range exts {
 		extByID[x.ID] = x
@@ -523,6 +524,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			OutboundCallerID: x.OutboundCallerID, EmergencyCallerID: x.EmergencyCallerID, OutboundCalls: x.OutboundCalls,
 			HideNumber:  HidesNumber(x.ShowNumber, hides[x.DepartmentID]),
 			RingTimeout: time.Duration(x.RingSeconds) * time.Second, HandedAt: handedAt(snap.holders[x.ID])}
+		if x.AccountID != nil {
+			u.Person = people[*x.AccountID]
+		}
 		snap.extensions[u.ID] = u
 		snap.byNumber[x.Number] = u.ID
 		snap.model.extensions = append(snap.model.extensions, u)
