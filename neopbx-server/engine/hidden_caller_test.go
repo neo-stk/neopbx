@@ -46,12 +46,11 @@ func TestACallerWhoHidesTheirNumberIsAnonymousEverywhere(t *testing.T) {
 			names := askedNames{make(chan string, 4)}
 			sink := &hiddenSink{}
 			h := newRoutingHarnessWith(t, func(c *Config) { c.CallerNames = names; c.Sink = sink })
-			id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, tc.headers)
+			var vars map[string]string
 			if tc.pres != "" {
-				if err := h.ast.SetVariable(t.Context(), id, "CALLERID(num-pres)", tc.pres); err != nil {
-					t.Fatal(err)
-				}
+				vars = map[string]string{"CALLERID(num-pres)": tc.pres}
 			}
+			h.carrierA.CallInWith("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, tc.headers, vars)
 			h.settle()
 			if !h.a1.Ringing() {
 				t.Fatal("alice does not ring")
