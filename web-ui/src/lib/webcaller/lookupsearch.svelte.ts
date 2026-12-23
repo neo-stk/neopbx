@@ -5,12 +5,15 @@
  * permission lookup.search.
  */
 
+import { ApiError } from '#lib/api/client.ts';
 import {
 	listLookupSearchProviders,
 	searchLookupContacts,
 	type LookupContact,
+	type LookupContactPage,
 	type LookupSearchProvider
 } from '#lib/api/lookup.ts';
+import { t } from '#lib/i18n/i18n.svelte.ts';
 import { can } from '#lib/state/session.svelte.ts';
 
 /** A provider's search goes to another system: it waits for a pause in the typing. */
@@ -64,9 +67,26 @@ export function byProvider(
 		.filter((r) => r.failed || r.contacts.length);
 }
 
+/** What to say about the providers a search left out for the limit per person. */
+export function limitNotices(
+	providers: readonly LookupSearchProvider[],
+	limited: LookupContactPage['limited_providers']
+): string[] {
+	return limited.flatMap((l) => {
+		const p = providers.find((x) => x.id === l.id);
+		const minutes = Math.max(1, Math.ceil(l.retry_after_seconds / 60));
+		return p ? [t('webcaller.contacts.provider_limited', { provider: p.name, minutes })] : [];
+	});
+}
+
+/** Letters and digits are what a search needs two of */
+const searchable = (q: string) => (q.match(/[\p{L}\p{Nd}]/gu)?.length ?? 0) >= 2;
+
 /** One search field's search of the providers. Call set() with every change and stop() at the end. */
 export class LookupSearch {
 	results = $state.raw<ProviderResult[]>([]);
+	/** Why providers were not asked: the person searched them too often */
+	notices = $state.raw<string[]>([]);
 	/** Results may still come for what is typed */
 	busy = $state(false);
 	#ctrl: AbortController | null = null;
@@ -76,8 +96,9 @@ export class LookupSearch {
 		const q = query.trim();
 		this.stop();
 		const providers = lookupProviders.searchable;
-		if (q.length < 2 || q.length > 100 || !providers.length) {
+		if (!searchable(q) || q.length > 100 || !providers.length) {
 			this.results = [];
+			this.notices = [];
 			return;
 		}
 		this.busy = true;
@@ -85,17 +106,27 @@ export class LookupSearch {
 		this.#timer = setTimeout(() => {
 			searchLookupContacts(q, ctrl.signal)
 				.then(
-					(p) => byProvider(providers, p.items, p.failed_provider_ids),
-					() =>
-						byProvider(
-							providers,
-							[],
-							providers.map((x) => x.id)
-						)
+					(p) => ({
+						results: byProvider(providers, p.items, p.failed_provider_ids),
+						notices: limitNotices(providers, p.limited_providers)
+					}),
+					(err: unknown) =>
+						// No provider failed: the person asked too often
+						err instanceof ApiError && err.status === 429
+							? { results: [], notices: [err.message] }
+							: {
+									results: byProvider(
+										providers,
+										[],
+										providers.map((x) => x.id)
+									),
+									notices: []
+								}
 				)
 				.then((r) => {
 					if (ctrl.signal.aborted) return;
-					this.results = r;
+					this.results = r.results;
+					this.notices = r.notices;
 					this.busy = false;
 				});
 		}, PAUSE);

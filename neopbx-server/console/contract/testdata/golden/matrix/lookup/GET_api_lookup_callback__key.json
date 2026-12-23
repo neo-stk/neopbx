@@ -1,12 +1,18 @@
 {
- "id": "lookup/callback-without-a-sign-in",
+ "id": "GET /api/lookup/callback/{key}",
  "request": {
   "method": "GET",
-  "path": "/api/lookup/callback?code=made-up&state=made-up"
+  "path": "/api/lookup/callback/999999999"
  },
  "answers": [
   {
    "roles": [
+    "signed-out",
+    "user",
+    "receptionist",
+    "group_admin",
+    "manager",
+    "system_admin",
     "owner"
    ],
    "status": 303,

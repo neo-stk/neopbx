@@ -30,7 +30,7 @@
     "kind": "json",
     "json": {
      "code": "lookup_query_invalid",
-     "error": "Type 2 to 100 characters to search.",
+     "error": "Type at least two letters or digits, at most 100 characters.",
      "success": false
     }
    }
