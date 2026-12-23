@@ -21,7 +21,8 @@ describe('CutText', () => {
 	test.each([
 		['notice_missed', to, /^Cut from .*30:01.* to .*31:05.* Someone may not have heard the announcement\.$/],
 		['notice_missed', null, /^Cut from .*30:01.* on Someone may not/],
-		['halted', null, /^Ended at .*30:01.* Someone missed the announcement three times\.$/]
+		['halted', null, /^Ended at .*30:01.* The announcement was missed too often\.$/],
+		['left_out', null, /^Someone who missed the announcement twice is not in this recording\.$/]
 	] as const)('says where and why a recording ends early: %s until %s', (reason, until, text) => {
 		const { container } = render(CutText, { cut: { reason, from, to: until } });
 		expect(container.textContent?.trim()).toMatch(text);

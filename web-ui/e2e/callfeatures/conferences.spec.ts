@@ -282,6 +282,14 @@ test('says why and where a recording ended, and records again', async ({ page, b
 	expect(bodyOf(await again)).toEqual({ action: 'start' });
 });
 
+test('names who is left out of the recording', async ({ page, baseURL }) => {
+	const id = await roomId(baseURL!, '850');
+	await cannedPeople(page, id, people(id, { recording: { recording: true, left_out: ['e2e-caller'] } }));
+	await open(page, `/conference-rooms/${id}`, 'Weekly team call');
+	await expect(page.getByText(/^Not recorded after missing the announcement twice: .*992/)).toBeVisible();
+	await expectNoAxeViolations(page);
+});
+
 test('sets who a room calls when it opens', async ({ page, baseURL }) => {
 	await open(page, '/admin/devices/conferences', /^(Devices|Conference rooms)$/);
 	await page.getByRole('button', { name: 'Add room' }).click();

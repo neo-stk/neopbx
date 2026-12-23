@@ -367,7 +367,7 @@ func (h *handlers) participants(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := Live{RoomID: x.ID, Participants: []Participant{}, Calling: []Callee{}}
+	out := Live{RoomID: x.ID, Participants: []Participant{}, Calling: []Callee{}, Recording: LiveRecording{LeftOut: []string{}}}
 	if eng := h.engineOf(); eng != nil {
 		s, err := eng.Conference(r.Context(), x.ID)
 		if err != nil {
@@ -720,7 +720,7 @@ func (h *handlers) endRoom(w http.ResponseWriter, r *http.Request) {
 
 // answerLive answers the room's people after a moderator's change.
 func (h *handlers) answerLive(w http.ResponseWriter, r *http.Request, x conferences.Room) {
-	out := Live{RoomID: x.ID, Participants: []Participant{}, Calling: []Callee{}, CanModerate: true}
+	out := Live{RoomID: x.ID, Participants: []Participant{}, Calling: []Callee{}, Recording: LiveRecording{LeftOut: []string{}}, CanModerate: true}
 	if eng := h.engineOf(); eng != nil {
 		if s, err := eng.Conference(r.Context(), x.ID); err == nil {
 			out = liveView(s)
