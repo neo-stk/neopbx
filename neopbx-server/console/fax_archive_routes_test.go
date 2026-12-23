@@ -118,6 +118,17 @@ func TestFaxesAreCopiedToABackupTarget(t *testing.T) {
 		if got := copies(t, dir); len(got) != 3 || state()["failed"] != false {
 			t.Fatalf("with the target back: copies %v, state %v", got, state())
 		}
+		// Off, one that is not due yet gets no copy either: the settings
+		// count it before and the audit log keeps the number (#2820)
+		owner.do("PATCH", "/api/fax/settings", map[string]any{"archive_after_days": 10}).want(t, 200, "later copies")
+		w.ben.sendFax(map[string]string{"box_id": w.benBox, "number": "889"}, faxPNG()).want(t, 201, "one more")
+		if st := state(); st["waiting"] != 0.0 || st["without_copy"] != 2.0 {
+			t.Errorf("a fax and its end at the workshop that are not due: %v", st)
+		}
+		owner.do("PATCH", "/api/fax/settings", map[string]any{"archive_target_id": ""}).want(t, 200, "the archive off")
+		if log := string(owner.do("GET", "/api/audit-log?limit=1", nil).want(t, 200, "audit").raw); !strings.Contains(log, `"without_copy":2`) {
+			t.Errorf("the audit log does not say how many get no copy: %s", log)
+		}
 	})
 }
 

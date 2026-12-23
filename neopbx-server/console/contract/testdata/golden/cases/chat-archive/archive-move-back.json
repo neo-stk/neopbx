@@ -1,15 +1,11 @@
 {
- "id": "chat/archive-move",
+ "id": "chat-archive/archive-move-back",
  "request": {
   "method": "PATCH",
   "path": "/api/chat/settings",
   "body": {
-   "archive_target_id": "{spare_target}"
-  },
-  "notes": [
-   "header Authorization: Bearer {secret:archive_token}",
-   "no cookies"
-  ]
+   "archive_target_id": "1"
+  }
  },
  "answers": [
   {
@@ -50,7 +46,7 @@
        "second_name": "",
        "stays_encrypted": false
       },
-      "archive_target_id": "{spare_target}",
+      "archive_target_id": "<id>",
       "archive_targets": [
        {
         "id": "{spare_target}",

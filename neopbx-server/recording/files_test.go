@@ -551,6 +551,58 @@ func TestNoRecordingGoesWhileTheDriveOfItsArchiveIsAway(t *testing.T) {
 	}
 }
 
+// A recording whose copy is on the target plays also while others are missing
+// there, and why the archive stopped is kept until a run goes through.
+func TestARecordingPlaysWhileOtherCopiesAreMissing(t *testing.T) {
+	folder := t.TempDir()
+	h := newHarness(t, nil, func(s *Settings) {
+		s.ArchiveTargetID, s.ArchiveAfterDays, s.ArchiveMode = "4", 30, ArchiveMove
+	})
+	h.svc.o.Target = func(context.Context, int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: folder}, nil
+	}
+	ctx := context.Background()
+	if err := SaveSettings(ctx, h.db, h.svc.settings(), start); err != nil {
+		t.Fatal(err)
+	}
+	lost := addReady(t, h, "00000000000001b1", start.AddDate(0, 0, -60), nil)
+	kept := addReady(t, h, "00000000000001b2", start.AddDate(0, 0, -50), nil)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 2 || err != nil {
+		t.Fatalf("archived %d, %v", n, err)
+	}
+	marker := filepath.Join(folder, Dir, copies.Marker)
+	for _, f := range []string{marker, filepath.Join(folder, Dir, lost.ID+".wav")} {
+		if err := os.Remove(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	addReady(t, h, "00000000000001b3", start.AddDate(0, 0, -40), nil)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 0 || !errors.Is(err, copies.ErrAway) {
+		t.Errorf("archived %d, %v", n, err)
+	}
+	if why, waiting, err := ReadArchiveFailure(ctx, h.db, start); why == "" || waiting != 1 || err != nil {
+		t.Errorf("kept why: %q, %d wait, %v", why, waiting, err)
+	}
+	row, err := Get(ctx, h.db, kept.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, _, err := h.svc.Open(ctx, row); err != nil {
+		t.Errorf("the recording whose copy is there: %v", err)
+	} else {
+		f.Close()
+	}
+	if err := os.WriteFile(marker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Errorf("after the admin's word: archived %d, %v", n, err)
+	}
+	if why, _, err := ReadArchiveFailure(ctx, h.db, start); why != "" || err != nil {
+		t.Errorf("after a run that went through: %q, %v", why, err)
+	}
+}
+
 // stuckTarget takes a copy, or says it did not, and removes none.
 type stuckTarget struct {
 	target.Target

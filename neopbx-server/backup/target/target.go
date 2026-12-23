@@ -19,8 +19,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/netip"
+	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -248,6 +251,51 @@ type Options struct {
 	AllowLoopback bool
 }
 
+// Place names where the target's files are, for people and to tell one place
+// from another: another server, account, folder, bucket or prefix is another
+// place. No secret is in it.
+func (s Settings) Place() string {
+	switch s.Kind {
+	case KindSFTP:
+		port := s.Port
+		if port == 0 {
+			port = 22
+		}
+		folder := strings.TrimRight(s.Folder, "/")
+		if !strings.HasPrefix(s.Folder, "/") {
+			// Below the folder the account starts in
+			folder = strings.TrimRight("/~/"+strings.TrimPrefix(folder, "./"), "/")
+		}
+		return "sftp://" + s.User + "@" + net.JoinHostPort(strings.ToLower(strings.Trim(s.Host, "[]")), strconv.Itoa(port)) + folder
+	case KindS3:
+		return strings.TrimRight(strings.TrimSuffix(strings.ToLower(s.Endpoint), "/")+"/"+s.Bucket+"/"+strings.Trim(s.Prefix, "/"), "/")
+	}
+	return path.Clean(s.Path)
+}
+
+// Marker is the file that says a folder is the one the server's files are in.
+// Without it a folder may be the empty mount point of a drive that is away,
+// where a new file made the folder again. An admin whose files are lost or
+// stay elsewhere for good puts an empty one there.
+const Marker = ".neopbx-files"
+
+// markerText is what the server's own marker says.
+const markerText = "NeoPBX keeps files here. Leave this one: without it the server takes the drive for missing.\n"
+
+// Files is a target of files other than backups (OpenFiles), with what tells
+// whether it is the place that holds them.
+type Files interface {
+	Target
+	// Has reports whether the file, a copy or Marker, is there and how
+	// large it is. An error is a target that does not say.
+	Has(ctx context.Context, name string) (size int64, there bool, err error)
+	// Mark writes the marker, also over an empty one, into a folder that is
+	// there.
+	Mark(ctx context.Context) error
+	// Holds reports whether anything is in the folder or below the prefix.
+	Holds(ctx context.Context) (bool, error)
+}
+
 // Open makes the target of checked settings.
 func Open(ctx context.Context, s Settings, o Options) (Target, error) {
 	if o.Timeout == 0 {
@@ -283,7 +331,7 @@ func validName(names *regexp.Regexp, name string) bool {
 // call recordings: they go into the folder (or under the prefix) sub of
 // the target's own, and only names that match names are taken and
 // listed. The backups on the same target are not touched.
-func OpenFiles(ctx context.Context, s Settings, o Options, sub string, names *regexp.Regexp) (Target, error) {
+func OpenFiles(ctx context.Context, s Settings, o Options, sub string, names *regexp.Regexp) (Files, error) {
 	if names == nil || sub == "" || strings.ContainsAny(sub, "\\") || strings.Contains(sub, "..") {
 		return nil, bad("folder", "a sub-folder and a name pattern are needed")
 	}
@@ -310,10 +358,13 @@ func OpenFiles(ctx context.Context, s Settings, o Options, sub string, names *re
 	switch t := t.(type) {
 	case *folder:
 		t.names = names
+		return t, nil
 	case *sftpTarget:
 		t.names = names
+		return t, nil
 	case *s3Target:
 		t.names = names
+		return t, nil
 	}
-	return t, nil
+	return nil, bad("kind", "folder, sftp or s3")
 }

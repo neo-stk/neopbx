@@ -1,15 +1,21 @@
 {
- "id": "chat/archive-target-off-delete",
+ "id": "chat-archive/archive-chat-only-token",
  "request": {
-  "method": "DELETE",
-  "path": "/api/backup-targets/{off_target}"
+  "method": "POST",
+  "path": "/api/tokens",
+  "body": {
+   "name": "Chat only",
+   "permissions": [
+    "chat.edit"
+   ]
+  }
  },
  "answers": [
   {
    "roles": [
     "owner"
    ],
-   "status": 200,
+   "status": 201,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -29,6 +35,26 @@
    "body": {
     "kind": "json",
     "json": {
+     "data": {
+      "item": {
+       "created_at": "<time>",
+       "expires_at": null,
+       "full": false,
+       "id": "{chat_token_id}",
+       "last_used_at": null,
+       "last_used_ip": "",
+       "name": "Chat only",
+       "permissions": [
+        "chat.edit"
+       ],
+       "purpose": "",
+       "read_only": false,
+       "revoked_at": null,
+       "user_id": "<id>",
+       "username": "e2e_owner"
+      },
+      "token": "{secret:chat_token}"
+     },
      "success": true
     }
    }

@@ -19,6 +19,7 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1197,6 +1198,8 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		st, err := chat.ReadSettings(r.Context(), tx)
 		if err != nil {
@@ -1233,8 +1236,16 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		keep := []authn.Keep{authn.KeepDays("retention_days", days, st.RetentionDays),
 			authn.KeepDays("visitor_retention_days", visitorDays, st.VisitorRetentionDays)}
-		if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+		// The entry chat.archive_changed has both values of these
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, append(slices.Clone(keep),
+			authn.KeepArchive("archive_target_id", before.ArchiveTargetID, st.ArchiveTargetID),
+			authn.KeepFlag("archive_team_chats", before.ArchiveTargetID != "" && before.ArchiveTeamChats, st.ArchiveTeamChats))...) {
 			return errAnswered
+		}
+		if before.ArchiveTargetID != "" && st.ArchiveTargetID == "" {
+			if archive["not_archived_days"], err = h.s.NotArchivedDays(r.Context()); err != nil {
+				return err
+			}
 		}
 		authn.KeepAudit(changed, keep...)
 		if len(changed) == 0 && archive == nil {

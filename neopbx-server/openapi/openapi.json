@@ -17195,7 +17195,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. So does a `frequency` with which the kept backups reach less far back.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -17645,7 +17645,7 @@
         "operationId": "updateBackupTarget",
         "tags": ["backups"],
         "summary": "Change a backup target",
-        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Needs `backup.restore`.",
+        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Copies of recordings, voicemail, faxes and chats made before stay where they are: when the target then points to another server, account, folder, bucket or prefix without them, no copy is made or counts as removed until they are there or it points back, and Admin home says so (`backup_target_moved`). Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -38070,7 +38070,7 @@
           "voicemail"
         ],
         "summary": "Change the voicemail settings",
-        "description": "Fields left out keep their value. A browser session needs a step-up; an API token with the permission does not. Writes voicemail.settings_updated. 400 with the code of the setting out of range. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too.",
+        "description": "Fields left out keep their value. A browser session needs a step-up; an API token with the permission does not. Writes voicemail.settings_updated. 400 with the code of the setting out of range. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too, and so does another or no `archive_target_id` once one is set; switched off, the audit entry has the number that gets no copy (`without_copy`).",
         "x-permission": "server.config",
         "security": [
           {
@@ -52615,7 +52615,7 @@
           "logs"
         ],
         "summary": "Purge the event log",
-        "description": "Deletes every event. A browser session needs a step-up first; an API token with `server.config` does not. Written to the audit log with the number of events.",
+        "description": "Deletes every event. Only a signed-in person does, after a step-up; an API token gets 403 `retention_token`. Written to the audit log with the number of events.",
         "x-permission": "server.config",
         "security": [
           {
@@ -56066,7 +56066,7 @@
           "fax"
         ],
         "summary": "Change the fax settings",
-        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too.",
+        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too, and so does another or no `archive_target_id` once one is set; switched off, the audit entry has the number that gets no copy (`without_copy`).",
         "x-permission": "server.config",
         "security": [
           {
@@ -62844,7 +62844,7 @@
           "chat"
         ],
         "summary": "Change the chat's settings",
-        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. Switching the archive off (archive_target_id empty) needs no confirm: chat retention then deletes the messages the archive had not written yet (archive.not_archived_days counts their days) on time again, and they are never archived. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. With the archive switched off (archive_target_id empty) chat retention deletes the messages the archive had not written yet on time again, and they are never archived; archive.not_archived_days counts their days, and so does the audit entry. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Switching the archive or its team chats off, or moving the archive to another target, counts too.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -85179,7 +85179,10 @@
               "recordings_not_deleted",
               "backup_target_away",
               "voicemail_wrong_pins",
-              "phone_identity_changed"
+              "phone_identity_changed",
+              "recording_archive_failed",
+              "backup_target_moved",
+              "standby_sync_failed"
             ]
           },
           "severity": {
@@ -91922,6 +91925,7 @@
               "failed",
               "last_error",
               "waiting",
+              "without_copy",
               "copies_not_removed",
               "removal_error"
             ],
@@ -91945,6 +91949,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "The messages that are due and have no copy yet. They stay on the server, and every hourly run tries them again."
+              },
+              "without_copy": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "All messages without a copy, also those that are not due yet: the ones that never get one when the archive is switched off. 0 while it is off."
               },
               "copies_not_removed": {
                 "type": "integer",
@@ -95344,6 +95353,7 @@
               "failed",
               "last_error",
               "waiting",
+              "without_copy",
               "copies_not_removed",
               "removal_error"
             ],
@@ -95367,6 +95377,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "description": "The faxes that are due and have no copy yet. They stay on the server, and every hourly run tries them again."
+              },
+              "without_copy": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "All faxes without a copy, also those that are not due yet: the ones that never get one when the archive is switched off. 0 while it is off."
               },
               "copies_not_removed": {
                 "type": "integer",

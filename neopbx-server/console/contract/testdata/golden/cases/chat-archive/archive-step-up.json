@@ -1,8 +1,11 @@
 {
- "id": "chat/archive-chat-only-token-revoke",
+ "id": "chat-archive/archive-step-up",
  "request": {
-  "method": "DELETE",
-  "path": "/api/tokens/{chat_token_id}"
+  "method": "POST",
+  "path": "/api/auth/step-up",
+  "body": {
+   "password": "{secret:e2e_password}"
+  }
  },
  "answers": [
   {
@@ -19,7 +22,7 @@
     "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
-    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-policy": "1000000;w=300",
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
@@ -29,6 +32,9 @@
    "body": {
     "kind": "json",
     "json": {
+     "data": {
+      "step_up_until": "<time>"
+     },
      "success": true
     }
    }

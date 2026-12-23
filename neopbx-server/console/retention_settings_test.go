@@ -1,6 +1,7 @@
 package console
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -8,14 +9,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/openapi"
 )
 
 // keepName is what a member that says how long, or how much of, something
-// is kept is called.
-var keepName = regexp.MustCompile(`retention|(^|_)keep(_|$)|(^|_)days($|_)|purge|delete_after|expire_after|max_total`)
+// is kept is called, and what an archive or a schedule takes.
+var keepName = regexp.MustCompile(`retention|(^|_)keep(_|$)|(^|_)days($|_)|purge|delete_after|expire_after|max_total|^archive_t|^frequency$`)
 
 // keepsNothing are the members of such a name that delete nothing, each
 // with what it does.
@@ -36,6 +39,9 @@ var keepsNothing = map[string]string{
 	"PATCH /api/recordings/settings archive_after_days":                          "when a copy is made",
 	"PATCH /api/fax/settings archive_after_days":                                 "when a copy is made",
 	"PATCH /api/chat/settings close_after_days":                                  "when a chat is closed; it stays",
+	"PATCH /api/recordings/settings archive_target_id":                           "a recording does not wait for its copy",
+	"POST /api/report-schedules frequency":                                       "when a report is mailed",
+	"PATCH /api/report-schedules/{id} frequency":                                 "when a report is mailed",
 	"POST /api/settings/call-records/test keep_days":                             "a test that saves nothing",
 	"POST /api/settings/call-records/test max_total_mb":                          "a test that saves nothing",
 }
@@ -51,6 +57,8 @@ type keepSetting struct {
 	more, less any
 	// forever is set where 0 keeps for ever.
 	forever bool
+	// logged is what the audit entry calls the member, where not the same.
+	logged string
 	// code refuses a token, retention_token when empty.
 	code string
 	// stepUp: the route asks a session for a step-up for every change.
@@ -61,7 +69,10 @@ type keepSetting struct {
 // keep more, and a person needs the step-up to keep less, which "for ever"
 // to a number is too. The audit log has both numbers (#2791). A member of
 // openapi.json that is named like such a setting is in one of the two
-// lists, so a new one cannot miss the guard (authn.MayKeepLess).
+// lists, so a new one cannot miss the guard (Keeping.MayKeepLess). What ends
+// or moves an archive (#2820) and a schedule whose backups go back less far
+// (#2821) are such settings too. A change is held against what is saved when
+// it is written, not when it came (#2818).
 func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -73,6 +84,11 @@ func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 		person := s.login("olivia", ownerPassword, "192.0.2.82")
 		rule := owner.do("POST", "/api/recording-rules", map[string]any{"name": "All", "applies_to": "server", "mode": "always"}).
 			want(t, 201, "rule").data()["id"].(string)
+		var targets []string
+		for _, name := range []string{"NAS", "Cellar"} {
+			targets = append(targets, owner.do("POST", "/api/backup-targets", map[string]any{"name": name, "kind": "folder", "path": t.TempDir()}).
+				want(t, 201, "target").data()["id"].(string))
+		}
 		schedule := func(count, days int) map[string]any {
 			return map[string]any{"enabled": false, "frequency": "daily", "time": "02:30", "weekday": 1, "keep_count": count, "keep_days": days,
 				"leave_out": []string{}, "target_ids": []string{}}
@@ -98,11 +114,17 @@ func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 			"PUT /api/backups/schedule keep_days":               {with: schedule(7, 30), more: 200, less: 3, forever: true},
 			"PUT /api/meetings/settings recording_retention_days": {with: map[string]any{"max_participants": 50, "dial_in_number": ""}, more: 900, less: 30,
 				forever: true, stepUp: true},
+			"PUT /api/backups/schedule frequency":             {with: schedule(7, 30), more: "daily", less: "hourly"},
+			"PATCH /api/voicemail/settings archive_target_id": {more: targets[0], less: "", stepUp: true},
+			"PATCH /api/fax/settings archive_target_id":       {more: targets[0], less: "", stepUp: true},
+			"PATCH /api/chat/settings archive_target_id":      {more: targets[0], less: "", logged: "target_id", stepUp: true},
+			"PATCH /api/chat/settings archive_team_chats": {with: map[string]any{"archive_target_id": targets[0]}, more: true, less: false,
+				logged: "team_chats", stepUp: true},
 		}
 		for _, name := range keepMembers(t) {
 			c, there := settings[name]
 			if _, not := keepsNothing[name]; there == not {
-				t.Errorf("%s says how long something is kept: put it behind authn.MayKeepLess and into this test, or into keepsNothing with the reason", name)
+				t.Errorf("%s says how long something is kept: put it behind Keeping.MayKeepLess and into this test, or into keepsNothing with the reason", name)
 				continue
 			} else if not {
 				continue
@@ -159,14 +181,128 @@ func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 					before = v
 				}
 			}
-			for k, v := range map[string]any{member: c.less, "previous_" + member: before} {
-				if want := fmt.Sprintf(`"%s":%v`, k, v); !strings.Contains(log, want) {
+			logged := member
+			if c.logged != "" {
+				logged = c.logged
+			}
+			for k, v := range map[string]any{logged: c.less, "previous_" + logged: before} {
+				v, _ := json.Marshal(v)
+				if want := fmt.Sprintf(`"%s":%s`, k, v); !strings.Contains(log, want) {
 					t.Errorf("%s: the audit log lacks %s: %s", name, want, log)
 				}
 			}
+			if member == "archive_target_id" {
+				ok("the archive on", set(owner, targets[0]))
+				refused("a token moves the archive", set(script, targets[1]), code)
+				refused("a session moves the archive", set(person, targets[1]), "step_up_required")
+				ok("the archive moves after a step-up", set(owner, targets[1]))
+				ok("the archive off", set(owner, c.less))
+			}
+			if f[0] == "POST" {
+				continue // nothing is saved yet that another request changes
+			}
+			// Another request saves more while this one, which would keep as
+			// much as was saved when it came, waits its turn
+			shorter := savedSettings(t, db)
+			ok("more again", set(owner, before))
+			longer := savedSettings(t, db)
+			longer.write(t, db, shorter)
+			keeping := s.srv.Auth().Keeping()
+			answers := make(chan answer)
+			go func() { answers <- set(script, c.less) }()
+			select {
+			case a := <-answers:
+				t.Errorf("%s: a change did not wait for the one under way: %d", name, a.status)
+				keeping.Done()
+				continue
+			case <-time.After(30 * time.Millisecond):
+			}
+			shorter.write(t, db, longer)
+			keeping.Done()
+			refused("a token keeps less than another request just saved", <-answers, code)
+			longer.write(t, db, shorter)
 		}
 		for _, name := range slices.Sorted(maps.Keys(settings)) {
 			t.Errorf("%s is not in openapi.json", name)
+		}
+	})
+}
+
+// settingsRows are the saved settings: the rows of server_config by key, and
+// the days of each recording rule.
+type settingsRows struct {
+	config map[string]string
+	rules  map[int64]sql.Null[int64]
+}
+
+func savedSettings(t *testing.T, db *store.DB) settingsRows {
+	t.Helper()
+	out := settingsRows{map[string]string{}, map[int64]sql.Null[int64]{}}
+	config, err := db.AllConfig(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	maps.Copy(out.config, config)
+	rows, err := db.Query(t.Context(), `SELECT id, retention_days FROM recording_rules`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var days sql.Null[int64]
+		if err := rows.Scan(&id, &days); err != nil {
+			t.Fatal(err)
+		}
+		out.rules[id] = days
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// write changes what is saved from s to next.
+func (s settingsRows) write(t *testing.T, db *store.DB, next settingsRows) {
+	t.Helper()
+	if err := db.InTx(t.Context(), func(tx *store.Tx) error {
+		for k, v := range next.config {
+			if s.config[k] != v {
+				if err := store.PutConfig(t.Context(), tx, k, v, time.Now()); err != nil {
+					return err
+				}
+			}
+		}
+		for id, days := range next.rules {
+			if _, err := tx.Exec(t.Context(), `UPDATE recording_rules SET retention_days = ? WHERE id = ?`, days, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Emptying the event log deletes for good too (#2820).
+func TestOnlyASignedInPersonEmptiesTheEventLog(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		script := s.client("192.0.2.81")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		if err := eventlog.Write(t.Context(), db, eventlog.CodeFailoverSyncFailed, nil, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if a := script.do("DELETE", "/api/event-log", nil); a.status != 403 || a.code() != "retention_token" {
+			t.Errorf("a token: %d %s", a.status, a.raw)
+		}
+		if a := s.login("olivia", ownerPassword, "192.0.2.82").do("DELETE", "/api/event-log", nil); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("without a step-up: %d %s", a.status, a.raw)
+		}
+		if n := owner.do("DELETE", "/api/event-log", nil).want(t, 200, "after a step-up").data()["deleted"]; n == 0.0 {
+			t.Error("the event was gone before")
 		}
 	})
 }

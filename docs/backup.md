@@ -177,7 +177,9 @@ PostgreSQL restore, `skipped_postgres_lines` counts what it left out by kind and
 The schedule runs in the server: at the set time it makes a `scheduled` backup with the saved
 passphrase, copies it to its targets, then removes the scheduled backups the rules no longer keep,
 here and on each target: all but the newest `keep_count` (0: any number), and those older than
-`keep_days` (0: any age). At least one of the two is set. Backups made by hand and safety backups
+`keep_days` (0: any age). At least one of the two is set. A change with which the kept backups reach less
+far back, such as from daily to hourly with the same number, takes a signed-in person
+([reports.md](reports.md#retention)). Backups made by hand and safety backups
 are never removed by the schedule. A run that falls into a time the server was down is skipped, not
 made up.
 

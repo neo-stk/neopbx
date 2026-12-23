@@ -47,7 +47,8 @@ func (s *Service) SetArchive(a copies.Targets) { s.archive.Store(&a) }
 // delivered, and its sender may still send it again.
 const (
 	copiedSQL = `x.status IN ('received', 'sent') AND x.file_bytes > 0`
-	dueSQL    = copiedSQL + ` AND x.archived_at IS NULL AND x.finished_at <= ?`
+	openSQL   = copiedSQL + ` AND x.archived_at IS NULL`
+	dueSQL    = openSQL + ` AND x.finished_at <= ?`
 )
 
 func (s Settings) archiveDue(now time.Time) any {
@@ -64,7 +65,7 @@ func ReadArchiveStatus(ctx context.Context, q store.Querier, now time.Time) (cop
 	if set.ArchiveTargetID == "" {
 		return archive.ReadRemovals(ctx, q)
 	}
-	return archive.ReadStatus(ctx, q, dueSQL, set.archiveDue(now))
+	return archive.ReadStatus(ctx, q, openSQL, dueSQL, set.archiveDue(now))
 }
 
 // RunArchiveJob runs the archive once an hour until ctx ends.

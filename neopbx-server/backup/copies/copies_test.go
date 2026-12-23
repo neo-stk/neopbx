@@ -3,6 +3,7 @@ package copies
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -31,6 +32,11 @@ func TestATargetThatHangsEndsTheRemovalsAfterTheirTime(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if hang && strings.HasSuffix(r.URL.Path, "/b.pdf") {
 				<-r.Context().Done()
+				return
+			}
+			if r.Method == http.MethodGet {
+				// The list: whatever the server looks for is there
+				_, _ = io.WriteString(w, "<ListBucketResult><Contents><Key>"+r.URL.Query().Get("prefix")+"</Key><Size>1</Size></Contents></ListBucketResult>")
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
@@ -128,7 +134,7 @@ func TestNoCopyCountsAsGoneWhileTheDriveOfItsTargetIsAway(t *testing.T) {
 			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM fax_archive_removals`).Scan(&n); err != nil || n != left {
 				t.Errorf("%s: %d copies wait for their removal, %v, want %d", what, n, err, left)
 			}
-			if p, err := AwayPlaces(ctx, db); err != nil || !slices.Equal(p, []AwayPlace{{id, "NAS", "fax"}}) {
+			if p, err := AwayPlaces(ctx, db); err != nil || !slices.Equal(p, []AwayPlace{{TargetID: id, Target: "NAS", Feature: "fax", Place: path, Folder: "fax/server1"}}) {
 				t.Errorf("%s: away are %v, %v", what, p, err)
 			}
 		}

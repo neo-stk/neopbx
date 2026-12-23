@@ -35,13 +35,19 @@ func init() {
 		contract.Case{Name: "schedule", Path: "/api/backups/schedule"},
 		contract.Case{
 			Name: "schedule-save", Method: "PUT", Path: "/api/backups/schedule", Roles: admin,
-			Body: map[string]any{"enabled": true, "frequency": "weekly", "time": "03:15", "weekday": 0,
+			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "03:15", "weekday": 0,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
 		contract.Case{
 			Name: "schedule-keep-less-without-step-up", Method: "PUT", Path: "/api/backups/schedule", Roles: contract.Roles("system_admin"),
-			Body: map[string]any{"enabled": true, "frequency": "weekly", "time": "03:15", "weekday": 0,
+			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "03:15", "weekday": 0,
 				"keep_count": 4, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
+		},
+		// As many backups, one an hour, reach less far back
+		contract.Case{
+			Name: "schedule-more-often-without-step-up", Method: "PUT", Path: "/api/backups/schedule", Roles: contract.Roles("system_admin"),
+			Body: map[string]any{"enabled": true, "frequency": "hourly", "time": "03:15", "weekday": 0,
+				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
 		},
 		contract.Case{
 			Name: "schedule-invalid", Method: "PUT", Path: "/api/backups/schedule", Roles: admin,

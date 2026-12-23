@@ -453,8 +453,7 @@ targets can be picked; targets are made and changed under Backups. Each change w
 `chat.archive_changed` with the old and the new value (`previous_target_id`, `target_id`,
 `previous_team_chats`, `team_chats`) and whether the archive is encrypted (`encrypted`). Only a
 backup target that is on can be picked (`chat_archive_target_off` otherwise). The command line:
-`neopbx chat settings-set --archive-target 3`, `--archive-target ""` turns it off,
-`--archive-team-chats`; without a passphrase on the backup schedule the files are written
+`neopbx chat settings-set --archive-target 3`, `--archive-team-chats`; without a passphrase on the backup schedule the files are written
 unencrypted, which the command line does not ask about first. The target the archive writes to
 cannot be deleted under Backups (409 `backup_target_used_by_chat_archive`) until the archive moves
 to another target or is turned off.
@@ -549,8 +548,16 @@ widget is gone. Conversations and messages deleted by hand go at once.
 the archive never writes it. Chat settings asks first when `archive.not_archived_days` is more than
 0: "N days of chats were not archived yet. Retention may delete them once the archive is off."
 `not_archived_days` counts the days after the mark up to yesterday that hold messages the
-archive takes (days without such messages and today are not counted). The API and the command
-line turn the archive off without asking (`--archive-target ""`).
+archive takes (days without such messages and today are not counted); the audit entry
+`chat.archive_changed` keeps the number. Switching the archive or its team chats off, or moving the archive to
+another target, takes a signed-in person after a step-up: an API token gets 403 `retention_token`.
+
+**A target without its files.** While the target does not hold the last file written to it, as with its drive
+away or after it was pointed at another place, no day is written there and none counts as archived, so
+retention keeps the chats. Admin home says so
+([recording.md](recording.md#retention-archive-encryption-backups)). An archive from
+before the server kept the name of that file learns it from the target within an hour of the update, while
+the target answers and holds a file; until then the server cannot tell.
 
 **Deleting.** A conversation or message deleted by hand, and what retention deletes, is deleted on
 the server at once. What is already on the target stays: the archive is the owner's to clean up on
