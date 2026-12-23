@@ -3,6 +3,7 @@ package recording
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -540,6 +541,12 @@ func (s *Service) handle(ctx context.Context, m any) {
 				p.done[t] = true
 			}
 		}
+	case roomLimit:
+		if err := writeLimit(ctx, s.o.Store, m); err != nil && !errors.Is(err, ErrRecordingNotFound) {
+			s.log.Error("could not save the limit of a room's recording", "recording", m.ID, "err", err)
+		}
+	case note:
+		s.writeNote(ctx, m)
 	case ended:
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()
@@ -777,7 +784,7 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 // the states recording or processing are made from the tracks Asterisk
 // kept, cut where their stop was asked for (limit_ms), or marked failed.
 func (s *Service) recover(ctx context.Context) bool {
-	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
+	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
 	}
@@ -786,13 +793,15 @@ func (s *Service) recover(ctx context.Context) bool {
 		tracks []string
 		at     time.Time
 		limit  int64
+		state  string
+		dept   sql.NullString
 	}
 	var list []left
 	for rows.Next() {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at, &l.limit) == nil {
+		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept) == nil {
 			_ = json.Unmarshal([]byte(tracks), &l.tracks)
 			l.at = at.Time
 			list = append(list, l)
@@ -828,6 +837,9 @@ func (s *Service) recover(ctx context.Context) bool {
 		}
 		if err != nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
+		} else if l.state == StateRecording && l.limit > 0 {
+			// Nobody ended it: the limit is a room's (watchHold)
+			s.writeNote(ctx, noteCut(l.id, l.dept.String, l.limit))
 		}
 	}
 	return done

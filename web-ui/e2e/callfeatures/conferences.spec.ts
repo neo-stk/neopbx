@@ -40,7 +40,14 @@ function people(
 		started_at: new Date(now - 120_000).toISOString(),
 		can_moderate: true,
 		calling: over.calling ?? [],
-		recording: { recording: false, announcing: false, may_start: false, may_stop: false, ...over.recording },
+		recording: {
+			recording: false,
+			announcing: false,
+			may_start: false,
+			may_stop: false,
+			halted: false,
+			...over.recording
+		},
 		participants: [
 			{
 				call_id: 'e2e-caller',
@@ -255,6 +262,15 @@ test('starts and stops a recording where the rule allows it', async ({ page, bas
 	await page.getByRole('button', { name: 'Stop recording' }).click();
 	expect(bodyOf(await stopped)).toEqual({ action: 'stop' });
 	await expect(said(page, 'The recording has stopped.')).toBeVisible();
+});
+
+test('says why a room is not recorded any more', async ({ page, baseURL }) => {
+	const id = await roomId(baseURL!, '850');
+	await cannedPeople(page, id, people(id, { recording: { halted: true } }));
+	await open(page, `/conference-rooms/${id}`, 'Weekly team call');
+	await expect(page.getByText('Recording ended: someone missed the announcement three times')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveCount(0);
+	await expectNoAxeViolations(page);
 });
 
 test('sets who a room calls when it opens', async ({ page, baseURL }) => {

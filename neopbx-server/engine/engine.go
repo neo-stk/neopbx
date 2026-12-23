@@ -650,6 +650,12 @@ func (e *Engine) handle(ev asterisk.Event) {
 		return
 	case asterisk.ConnectionRestored:
 		e.connected = true
+		for _, r := range e.confs().rooms {
+			// Before the calls that ended meanwhile leave their rooms. A
+			// notice may have ended too: no answer to a key waits for it
+			r.unseen, r.notice = true, ""
+			e.forgetGreetings(r)
+		}
 		e.scanBaseline()
 		e.sink.Publish(LiveEvent{Type: LiveAsteriskRestored, At: e.now()})
 		if !e.adopted {
@@ -818,9 +824,16 @@ func (e *Engine) mediaEvent(key string, final bool, ev asterisk.Event) {
 	if final {
 		delete(e.media, key)
 	}
-	if ref.room != nil {
-		if ref.room.companion != nil {
-			ref.room.companion.Event(e.liveRoom(ref.room), ev)
+	if r := ref.room; r != nil {
+		over := final && r.notice != "" && key == playbackKey(r.notice)
+		if over {
+			r.notice = ""
+		}
+		if r.companion != nil {
+			r.companion.Event(e.liveRoom(r), ev)
+		}
+		if over {
+			e.noticeEnded(r)
 		}
 		return
 	}
