@@ -106,6 +106,32 @@ func eventually(t *testing.T, what string, cond func() bool) {
 	}
 }
 
+// ranContext closes ran when the engine's loop takes up the request that
+// carries it: the loop looks at its context's error before it acts.
+type ranContext struct {
+	context.Context
+	once sync.Once
+	ran  chan struct{}
+}
+
+func (c *ranContext) Err() error {
+	c.once.Do(func() { close(c.ran) })
+	return c.Context.Err()
+}
+
+// askLoop makes a request of the engine and returns once the loop's step
+// that took it up is over: by then it is carried out, or waits for a stop.
+// However slow that step is, it says nothing about which of the two.
+func askLoop(h *harness, request func(context.Context) error) <-chan error {
+	ctx := &ranContext{Context: context.Background(), ran: make(chan struct{})}
+	done := make(chan error, 1)
+	go func() { done <- request(ctx) }()
+	<-ctx.ran
+	// The loop runs one step at a time.
+	callEnded(h, "c1")
+	return done
+}
+
 func callEnded(h *harness, id string) bool {
 	err := h.eng.WithCall(context.Background(), id, func(*engine.Call) error { return nil })
 	return errors.Is(err, engine.ErrCallNotFound)
@@ -178,28 +204,32 @@ func TestOneTransferGoesOutWhenASecondIsAskedDuringTheWait(t *testing.T) {
 			first := make(chan error, 1)
 			go func() { first <- h.eng.Transfer(context.Background(), "c1", "2", "203") }()
 			s.waiting.Wait()
-			secondDone := make(chan error, 1)
+			var secondDone <-chan error
 			switch second {
 			case "api":
-				go func() { secondDone <- h.eng.Transfer(context.Background(), "c1", "2", "204") }()
+				secondDone = askLoop(h, func(ctx context.Context) error { return h.eng.Transfer(ctx, "c1", "2", "204") })
 			case "phone":
 				if !agent.Transfer("204") {
 					t.Fatal("no phone transfer")
 				}
-				secondDone <- nil
+				answered := make(chan error, 1)
+				answered <- nil
+				secondDone = answered
+				time.Sleep(50 * time.Millisecond)
 			case "emergency":
-				go func() { secondDone <- h.eng.Transfer(context.Background(), "c1", "2", emergencyNumber) }()
-				select {
-				case err := <-secondDone:
-					if err != nil {
-						t.Fatalf("the emergency transfer during the wait: %v", err)
-					}
-					secondDone <- nil
-				case <-time.After(2 * time.Second):
+				done := askLoop(h, func(ctx context.Context) error { return h.eng.Transfer(ctx, "c1", "2", emergencyNumber) })
+				// The first transfer's stop is still held, so an emergency
+				// transfer that waited for it would not have rung anyone.
+				if service.Calls() != 1 {
 					t.Fatal("the emergency transfer waits behind the first transfer")
 				}
+				if err := <-done; err != nil {
+					t.Fatalf("the emergency transfer during the wait: %v", err)
+				}
+				answered := make(chan error, 1)
+				answered <- nil
+				secondDone = answered
 			}
-			time.Sleep(50 * time.Millisecond)
 			release()
 			var e1, e2 error
 			select {
