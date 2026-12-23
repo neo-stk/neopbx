@@ -502,8 +502,12 @@ func TestTheCallsRecordSaysWhatBecameOfAPendingMessage(t *testing.T) {
 		want := messageKept
 		if lost {
 			want = recording.MessageNotKept
-			if err := os.WriteFile(h.svc.Dir(), nil, 0o600); err != nil {
-				t.Fatal(err)
+			// Neither the folder of the recordings nor the one they wait in
+			// while that is away takes a file
+			for _, dir := range []string{h.svc.Dir(), filepath.Join(filepath.Dir(h.svc.Dir()), recording.WaitingDir)} {
+				if err := os.WriteFile(dir, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
 			}
 		}
 		close(busy.free)

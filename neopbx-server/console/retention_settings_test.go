@@ -140,6 +140,13 @@ func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 				code = c.code
 			}
 			set := func(who *client, v any) answer {
+				if f[0] == "POST" {
+					// Each new rule meets the setting alone. How it meets other
+					// rules: TestARuleTakesCallsFromALongerOneOnlyByASignedInPerson
+					if _, err := db.Exec(t.Context(), `UPDATE recording_rules SET enabled = 0`); err != nil {
+						t.Fatal(err)
+					}
+				}
 				body := map[string]any{member: v}
 				for k, w := range c.with {
 					if k != member {
