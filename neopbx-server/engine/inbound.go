@@ -178,7 +178,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	} else {
 		c.shownNumber = "anonymous"
 		if from.Number != "" && !strings.EqualFold(from.Number, "anonymous") {
-			c.hideUnreadableCaller(ch.ID)
+			c.hideUnreadableCaller()
 		}
 	}
 	c.syncLeg(c.caller)
@@ -299,9 +299,10 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	c.caller.countOnTrunk(did.DepartmentID)
 	c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceTaken)
 	// The emergency service may hide its number when it calls back: neither
-	// the block nor the rule for anonymous callers takes that call
+	// a block nor the rule for anonymous callers takes that call
 	mayBeEmergency := (from.Hidden || from.Number == "") && c.caller.calledBack
-	if !mayBeEmergency && !from.Unsure && routing.callerBlocked(from.Number, caller, t.InboundFormat, did.DepartmentID) {
+	if !mayBeEmergency && (!from.Unsure && routing.callerBlocked(from.Number, caller, t.InboundFormat, did.DepartmentID) ||
+		routing.numberBlocked(from.Withheld, t.InboundFormat, did.DepartmentID)) {
 		c.Trace(TraceCallerBlock, Ref{}, string(DecideBlocked))
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
@@ -563,9 +564,7 @@ func (c *Call) towards(ref Ref) Application {
 // anonymous, on the phones and in the call's record and webhooks: a block
 // cannot see such a number, so nobody is shown it either (#1944). The
 // block check reads the number as it came.
-func (c *Call) hideUnreadableCaller(channel asterisk.ChannelID) {
+func (c *Call) hideUnreadableCaller() {
 	c.rec.CallerIDReceived = "anonymous"
-	c.Do("hide an unreadable caller id", func(ctx context.Context, p asterisk.Port) error {
-		return p.SetVariable(ctx, channel, "CALLERID(num)", "anonymous")
-	})
+	c.hide(c.caller)
 }

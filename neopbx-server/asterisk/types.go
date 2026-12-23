@@ -232,6 +232,9 @@ type BridgeOptions struct {
 	Mute bool
 	// AbsorbDTMF keeps the channel's DTMF out of the bridge.
 	AbsorbDTMF bool
+	// KeepNames makes Asterisk tell nobody in the bridge of two who the
+	// other is when the channel joins.
+	KeepNames bool
 }
 
 // PlayRequest plays media to a channel or a bridge. Exactly one of

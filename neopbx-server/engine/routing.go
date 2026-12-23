@@ -353,6 +353,20 @@ func (r *Routing) callerBlocked(received, caller string, as numbering.Format, de
 	return ok && lead != caller && r.blocked(lead, "inbound", department)
 }
 
+// numberBlocked reports whether the number a hidden caller withholds is
+// blocked, read as callerBlocked reads one. "" and what is no number are not: a
+// block for anonymous callers is callerBlocked's.
+func (r *Routing) numberBlocked(withheld string, as numbering.Format, department string) bool {
+	if withheld == "" || r.Plan == nil {
+		return false
+	}
+	caller, ok := r.Plan.Received(withheld, as)
+	if !ok {
+		caller, ok = r.Plan.Received(numbering.DropSeparators(numbering.LeadingNumber(withheld)), as)
+	}
+	return ok && caller != "" && r.callerBlocked(withheld, caller, as, department)
+}
+
 // refused reports whether an E.164 number lies in a refused range and is
 // not always allowed.
 func (r *Routing) refused(number string) bool {

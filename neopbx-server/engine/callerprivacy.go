@@ -13,21 +13,26 @@ type outsideCaller struct {
 	// Party is what the line sent; empty for a caller who hides their
 	// number.
 	asterisk.Party
+	// Withheld is the number the line passed on for a caller who hides it, for
+	// the blocks and for nothing else: nobody stores, shows, sends or logs it.
+	Withheld string
 	// Hidden: the caller withholds their number, whatever the line passes on.
 	Hidden bool
 	// Unsure: Asterisk did not say whether the caller hides their number.
-	// They count as hidden, and the call is not refused for it.
+	// They count as hidden, and no block for anonymous callers refuses the
+	// call for it.
 	Unsure bool
 }
 
 // outsideCaller reads who calls from a line, once, before anything else
 // does. A caller who withholds their number is nobody here: the record, the
-// live call, the lookup, the blocks, the rules and the phones all take the
-// caller from this, and Asterisk's channel forgets the number and the name
-// too, for what Asterisk shows itself.
+// live call, the lookup, the rules and the phones all take the caller from
+// this, and Asterisk's channel forgets the number and the name too, for what
+// Asterisk shows itself (hide).
 //
-// The number is not even matched against the blocks and the rules for it: a
-// block of a number would otherwise tell who the hidden caller is.
+// Only a block sees the number: one for a number catches that person also when
+// they hide it. The call is then logged as one a block for anonymous callers
+// caught, so nothing says which it was.
 func (c *Call) outsideCaller(ch asterisk.Channel) outsideCaller {
 	hidden, sure := true, true
 	if !strings.EqualFold(ch.Caller.Number, "anonymous") {
@@ -37,13 +42,44 @@ func (c *Call) outsideCaller(ch asterisk.Channel) outsideCaller {
 		return outsideCaller{Party: ch.Caller}
 	}
 	c.rec.From = Party{}
-	c.Do("hide the caller", func(ctx context.Context, p asterisk.Port) error {
-		if err := p.SetVariable(ctx, ch.ID, "CALLERID(num)", "anonymous"); err != nil {
-			return err
+	c.hide(c.caller)
+	out := outsideCaller{Hidden: true, Unsure: !sure}
+	if !strings.EqualFold(ch.Caller.Number, "anonymous") {
+		out.Withheld = ch.Caller.Number
+	}
+	return out
+}
+
+// hide makes Asterisk forget who is on a leg's channel. When it does not do
+// that, the leg is exposed: Asterisk still has the number and shows it to a
+// phone by itself, as the caller of a dial made for the channel and to the
+// other side of a bridge. Then no dial names the channel, so the phone rings
+// with "anonymous" from the engine (dialAs), and no channel that joins a bridge
+// makes Asterisk tell who is in it (seatedQuietly). Each of them first tries to
+// hide it again.
+func (c *Call) hide(l *Leg) {
+	l.exposed = false
+	for _, v := range [][2]string{{"CALLERID(num)", "anonymous"}, {"CALLERID(name)", ""}} {
+		if err := c.Do("hide the caller", func(ctx context.Context, p asterisk.Port) error {
+			return p.SetVariable(ctx, l.Channel, v[0], v[1])
+		}); err != nil {
+			l.exposed = true
 		}
-		return p.SetVariable(ctx, ch.ID, "CALLERID(name)", "")
-	})
-	return outsideCaller{Hidden: true, Unsure: !sure}
+	}
+}
+
+// seatedQuietly reports whether a channel that joins a bridge now must not make
+// Asterisk tell who is in it: a caller who hides their number is exposed, in
+// this call or in another one that meets it in a conference room.
+func (c *Call) seatedQuietly() bool {
+	quiet := false
+	for _, l := range c.e.legs {
+		if l.exposed && !l.Gone {
+			c.hide(l)
+			quiet = quiet || l.exposed
+		}
+	}
+	return quiet
 }
 
 // hidesNumber reports whether the caller on a line's channel withholds
@@ -58,19 +94,18 @@ func (c *Call) outsideCaller(ch asterisk.Channel) outsideCaller {
 //
 // ok is false when Asterisk did not answer; the caller counts as hidden then.
 func (c *Call) hidesNumber(id asterisk.ChannelID) (hidden, ok bool) {
+	// Asterisk answers a read of a header that is not there with an error,
+	// which is no news: most calls have none of these
 	read := func(name string) string {
-		var v string
-		c.Do("read the caller's privacy", func(ctx context.Context, p asterisk.Port) error {
-			var err error
-			v, err = p.Variable(ctx, id, name)
-			return err
-		})
+		ctx, cancel := c.e.command()
+		defer cancel()
+		v, _ := c.e.port.Variable(ctx, id, name)
 		return v
 	}
-	// Every channel has a presentation; a header that is not there reads
-	// as "".
+	// Every channel has a presentation
 	pres := read("CALLERID(num-pres)")
 	if pres == "" {
+		c.Logger().Warn("Asterisk did not say whether the caller hides their number; they count as hidden")
 		return true, false
 	}
 	return !strings.HasPrefix(pres, "allowed") || privacyHides(read("PJSIP_HEADER(read,Privacy)")) ||

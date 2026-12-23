@@ -118,45 +118,72 @@ func TestACallerWhoHidesNothingIsKnown(t *testing.T) {
 	}
 }
 
-// The block and the inbound rule for anonymous callers take such a call; a
-// block or a rule of the number itself does not, or it would tell who
-// called.
-func TestAHiddenCallerMeetsTheBlockAndTheRuleForAnonymousCallers(t *testing.T) {
-	hidden := map[string]string{"Privacy": "id"}
-	call := func(change func(*Routing)) (*routingHarness, CallRecord) {
-		h := newRoutingHarness(t, change)
-		h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, hidden)
+// A hidden caller is blocked as an anonymous one and as the number the line
+// passes on, in every form a block reads, and the row in the log is the same for
+// both: nothing in it says which block it was, or who called. The rule for
+// anonymous callers takes the call, and one for the number does not.
+func TestAHiddenCallerMeetsTheBlocksAndTheRuleForAnonymousCallers(t *testing.T) {
+	call := func(number string, change func(*Routing)) (*routingHarness, *hiddenSink, CallRecord) {
+		sink := &hiddenSink{}
+		h := newRoutingHarnessWith(t, func(c *Config) { c.Sink = sink }, change)
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: number, Name: "Max Weber"}, map[string]string{"Privacy": "id"})
 		h.settle()
 		h.advance(time.Second)
-		return h, h.call("c1")
+		return h, sink, h.call("c1")
 	}
-	h, rec := call(func(r *Routing) { r.Blocked = []Block{{Pattern: "anonymous", Direction: "inbound"}} })
-	if h.a1.Ringing() || rec.Outcome != OutcomeBlocked {
-		t.Errorf("with a block for anonymous callers: rings %v, outcome %q", h.a1.Ringing(), rec.Outcome)
+	block := func(b Block) func(*Routing) {
+		return func(r *Routing) { b.Direction = "inbound"; r.Blocked = []Block{b} }
 	}
-	h, _ = call(func(r *Routing) { r.Blocked = []Block{{Pattern: "+494066969123", Direction: "inbound"}} })
-	if !h.a1.Ringing() {
-		t.Error("a block of the number refused the hidden call")
+	h, _, anonymous := call("04066969123", block(Block{Pattern: "anonymous"}))
+	if h.a1.Ringing() || anonymous.Outcome != OutcomeBlocked {
+		t.Errorf("with a block for anonymous callers: rings %v, outcome %q", h.a1.Ringing(), anonymous.Outcome)
+	}
+	for _, tc := range []struct {
+		sent    string
+		block   Block
+		blocked bool
+	}{
+		{"04066969123", Block{Pattern: "+494066969123"}, true},
+		{"04066969123", Block{Pattern: "040669*"}, true},
+		{"04066969123x5", Block{Pattern: "+494066969123"}, true},
+		{"04066969123", Block{Pattern: "+494066969123", DepartmentID: "d1"}, true},
+		{"04066969123", Block{Pattern: "+494066969123", DepartmentID: "d2"}, false},
+		{"04066969123", Block{Pattern: "+494066969124"}, false},
+	} {
+		h, sink, rec := call(tc.sent, block(tc.block))
+		if h.a1.Ringing() == tc.blocked || (rec.Outcome == OutcomeBlocked) != tc.blocked {
+			t.Errorf("%q with a block of %+v: rings %v, outcome %q", tc.sent, tc.block, h.a1.Ringing(), rec.Outcome)
+		}
+		if !tc.blocked {
+			continue
+		}
+		h.assertClean()
+		if got, want := fmt.Sprintf("%+v", rec), fmt.Sprintf("%+v", anonymous); got != want {
+			t.Errorf("the record differs from an anonymous block's:\n%s\n%s", got, want)
+		}
+		if all := fmt.Sprintf("%+v %+v %v", rec, sink.seen, h.ast.Actions()); strings.Contains(all, "66969123") || strings.Contains(all, "Weber") {
+			t.Errorf("the caller is in %s", all)
+		}
 	}
 	rule := func(pattern string) func(*Routing) {
 		return func(r *Routing) {
 			r.Inbound = []InboundRule{{ID: "7", DID: "+493023125001", Pattern: pattern, Destination: Ref{Kind: DestinationExtension, ID: "bob"}}}
 		}
 	}
-	if h, _ = call(rule("anonymous")); !h.b1.Ringing() {
+	if h, _, _ = call("04066969123", rule("anonymous")); !h.b1.Ringing() {
 		t.Error("the rule for anonymous callers did not take the call")
 	}
-	if h, _ = call(rule("+494066969123")); h.b1.Ringing() {
+	if h, _, _ = call("04066969123", rule("+494066969123")); h.b1.Ringing() || !h.a1.Ringing() {
 		t.Error("a rule of the number took the hidden call")
 	}
 }
 
 // For an hour after an emergency call, a hidden caller may be the emergency
-// service calling back: neither the block nor the rule for anonymous
-// callers keeps them from the person.
+// service calling back: neither the blocks, for anonymous callers or for the
+// number, nor the rule for anonymous callers keeps them from the person.
 func TestAHiddenCallBackReachesThePerson(t *testing.T) {
 	h := newRoutingHarness(t, func(r *Routing) {
-		r.Blocked = []Block{{Pattern: "anonymous", Direction: "inbound"}}
+		r.Blocked = []Block{{Pattern: "anonymous", Direction: "inbound"}, {Pattern: "+494066969123", Direction: "inbound"}}
 		r.Inbound = []InboundRule{{ID: "7", DID: "+493023125001", Pattern: "anonymous", Destination: Ref{Kind: DestinationExtension, ID: "bob"}}}
 	})
 	h.a1.Dial("112")
@@ -173,15 +200,18 @@ func TestAHiddenCallBackReachesThePerson(t *testing.T) {
 		h.settle()
 	}
 	h.advance(EmergencyCallBackWindow + time.Minute)
-	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "anonymous"}, nil)
-	h.settle()
-	if h.a1.Ringing() || h.b1.Ringing() {
-		t.Error("the block for anonymous callers does not hold after the hour")
+	for _, number := range []string{"anonymous", "04066969123"} {
+		h.carrierA.CallIn("03023125001", asterisk.Party{Number: number}, map[string]string{"Privacy": "id"})
+		h.settle()
+		if h.a1.Ringing() || h.b1.Ringing() {
+			t.Error("the blocks do not hold after the hour")
+		}
 	}
 }
 
 // When Asterisk does not say whether the caller hides their number, nobody
-// sees it, and the call is not refused for it.
+// sees it, and the call is not refused for it. A block of the number holds
+// either way.
 func TestACallerAsteriskSaysNothingAboutIsHiddenAndRings(t *testing.T) {
 	h := newRoutingHarness(t, func(r *Routing) { r.Blocked = []Block{{Pattern: "anonymous", Direction: "inbound"}} })
 	id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, nil)
@@ -193,19 +223,77 @@ func TestACallerAsteriskSaysNothingAboutIsHiddenAndRings(t *testing.T) {
 	if got := h.a1.ShownCaller(); got.Number != "anonymous" || got.Name != "" {
 		t.Errorf("a1 shows %+v", got)
 	}
+	h = newRoutingHarness(t, func(r *Routing) { r.Blocked = []Block{{Pattern: "+494066969123", Direction: "inbound"}} })
+	id = h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.ast.FailVariableReads(id, 1000)
+	h.settle()
+	if h.a1.Ringing() {
+		t.Error("the block of the number does not hold")
+	}
+}
+
+// When Asterisk does not forget who calls, the phones ring all the same and
+// Asterisk is never asked to say who it is: no dial names the caller's channel,
+// and no channel joins the bridge in a way that tells the others (#2886).
+func TestACallerAsteriskDoesNotForgetIsShownToNobody(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		fails int
+		keeps bool
+	}{
+		{"never", 1000, true},
+		{"only at first", 2, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newRoutingHarness(t)
+			id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, map[string]string{"Privacy": "id"})
+			h.ast.FailVariableWrites(id, tc.fails)
+			h.settle()
+			for _, p := range []*fake.Phone{h.a1, h.a2} {
+				if got := p.ShownCaller(); !p.Ringing() || got.Number != "anonymous" || got.Name != "" {
+					t.Errorf("%s rings %v and shows %+v", p.Endpoint(), p.Ringing(), got)
+				}
+				if ch := p.CallerChannel(); (ch == "") != tc.keeps {
+					t.Errorf("the dial of %s names the caller's channel %q", p.Endpoint(), ch)
+				}
+			}
+			h.a1.Answer()
+			h.advance(time.Second)
+			if !h.a1.TalksTo(h.carrierA) {
+				t.Fatal("alice does not talk to the caller")
+			}
+			joins, quiet := 0, 0
+			for _, a := range h.ast.Actions() {
+				if strings.HasPrefix(a, "bridge-add ") {
+					joins++
+				}
+				if strings.HasPrefix(a, "bridge-add-keep-names ") {
+					quiet++
+				}
+			}
+			if joins != 2 || tc.keeps != (quiet == joins) || !tc.keeps && quiet != 0 {
+				t.Errorf("%d joins, %d of them tell nobody who is there", joins, quiet)
+			}
+			h.carrierA.HangUp()
+			h.settle()
+			h.assertClean()
+		})
+	}
 }
 
 // Over a bridge the same: the other server passes the caller's wish on, and
 // the block for anonymous callers takes such a call.
 func TestAHiddenCallerOverABridgeIsAnonymous(t *testing.T) {
-	block := func(r *Routing) { r.Blocked = []Block{{Pattern: "anonymous", Direction: "inbound"}} }
-	for _, caller := range []asterisk.Party{{Number: "anonymous"}, {Number: "+494066969123"}} {
-		h := newRoutingHarness(t, withBridge(), block)
+	for _, tc := range []struct{ caller, block string }{
+		{"anonymous", "anonymous"}, {"+494066969123", "anonymous"}, {"+494066969123", "+494066969123"}, {"301", "301"},
+	} {
+		caller := asterisk.Party{Number: tc.caller}
+		h := newRoutingHarness(t, withBridge(), func(r *Routing) { r.Blocked = []Block{{Pattern: tc.block, Direction: "inbound"}} })
 		other := h.ast.AddPhone("trk-b7", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
 		other.CallIn("202", caller, map[string]string{"Privacy": "id"})
 		h.settle()
 		if h.b1.Ringing() {
-			t.Errorf("%q: a blocked anonymous caller rings bob", caller.Number)
+			t.Errorf("%q: a hidden caller rings bob in spite of the block of %q", tc.caller, tc.block)
 		}
 	}
 	h := newRoutingHarness(t, withBridge())
