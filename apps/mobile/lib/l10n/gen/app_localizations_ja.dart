@@ -2193,6 +2193,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get errorAddressBlocked => 'お使いのアドレスからのリクエストはブロックされています。';
 
   @override
+  String get errorCertificateAuthority => 'このデバイスはこのアドレスの証明書を発行した認証局を信頼していないため、アプリは接続しません。';
+
+  @override
+  String get errorCertificateExpired => 'このアドレスの証明書は期限切れか、まだ有効になっていないため、アプリは接続しません。';
+
+  @override
+  String get errorCertificateName => 'このアドレスの証明書は別のサーバーのものなので、アプリは接続しません。';
+
+  @override
   String get errorNetwork => 'サーバーに接続できませんでした。接続を確認して、もう一度お試しください。';
 
   @override

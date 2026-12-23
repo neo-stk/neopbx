@@ -3218,6 +3218,18 @@
   "@errorAddressBlocked": {
     "description": "Product key api_errors.address_blocked"
   },
+  "errorCertificateAuthority": "This device does not trust the authority that issued the certificate of this address, so the app does not connect.",
+  "@errorCertificateAuthority": {
+    "description": "Product key mobile.add.error_certificate_authority"
+  },
+  "errorCertificateExpired": "The certificate of this address has expired or is not valid yet, so the app does not connect.",
+  "@errorCertificateExpired": {
+    "description": "Product key mobile.add.error_certificate_expired"
+  },
+  "errorCertificateName": "The certificate at this address belongs to another server, so the app does not connect.",
+  "@errorCertificateName": {
+    "description": "Product key mobile.add.error_certificate_name"
+  },
   "errorNetwork": "Could not reach the server. Check your connection and try again.",
   "@errorNetwork": {
     "description": "Product key errors.network"

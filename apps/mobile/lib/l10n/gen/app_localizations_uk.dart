@@ -2228,6 +2228,18 @@ class AppLocalizationsUk extends AppLocalizations {
   String get errorAddressBlocked => 'Запити з вашої адреси заблоковано.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Цей пристрій не довіряє центру, який видав сертифікат цієї адреси, тому застосунок не під’єднується.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Термін дії сертифіката цієї адреси закінчився або ще не почався, тому застосунок не під’єднується.';
+
+  @override
+  String get errorCertificateName =>
+      'Сертифікат за цією адресою належить іншому серверу, тому застосунок не під’єднується.';
+
+  @override
   String get errorNetwork => 'Не вдалося зв\'язатися із сервером. Перевірте з\'єднання й спробуйте ще раз.';
 
   @override

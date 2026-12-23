@@ -2233,6 +2233,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get errorAddressBlocked => 'Las solicitudes desde tu dirección están bloqueadas.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Este dispositivo no confía en la autoridad que emitió el certificado de esta dirección, así que la app no se conecta.';
+
+  @override
+  String get errorCertificateExpired =>
+      'El certificado de esta dirección ha caducado o aún no es válido, así que la app no se conecta.';
+
+  @override
+  String get errorCertificateName =>
+      'El certificado de esta dirección pertenece a otro servidor, así que la app no se conecta.';
+
+  @override
   String get errorNetwork => 'No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.';
 
   @override

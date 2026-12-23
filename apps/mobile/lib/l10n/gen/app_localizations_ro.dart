@@ -2233,6 +2233,18 @@ class AppLocalizationsRo extends AppLocalizations {
   String get errorAddressBlocked => 'Cererile de la adresa ta sunt blocate.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Acest dispozitiv nu are încredere în autoritatea care a emis certificatul acestei adrese, așa că aplicația nu se conectează.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certificatul acestei adrese a expirat sau nu este încă valid, așa că aplicația nu se conectează.';
+
+  @override
+  String get errorCertificateName =>
+      'Certificatul de la această adresă aparține altui server, așa că aplicația nu se conectează.';
+
+  @override
   String get errorNetwork => 'Serverul nu poate fi accesat. Verifică conexiunea și încearcă din nou.';
 
   @override

@@ -2242,6 +2242,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get errorAddressBlocked => 'Anfragen von deiner Adresse sind gesperrt.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Dieses Gerät vertraut der Stelle nicht, die das Zertifikat dieser Adresse ausgestellt hat, deshalb verbindet sich die App nicht.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Das Zertifikat dieser Adresse ist abgelaufen oder gilt noch nicht, deshalb verbindet sich die App nicht.';
+
+  @override
+  String get errorCertificateName =>
+      'Das Zertifikat unter dieser Adresse gehört zu einem anderen Server, deshalb verbindet sich die App nicht.';
+
+  @override
   String get errorNetwork => 'Der Server ist nicht erreichbar. Prüf deine Verbindung und versuch es noch einmal.';
 
   @override

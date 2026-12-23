@@ -2224,6 +2224,17 @@ class AppLocalizationsTr extends AppLocalizations {
   String get errorAddressBlocked => 'Adresinizden gelen istekler engellendi.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Bu cihaz, bu adresin sertifikasını veren makama güvenmiyor, bu yüzden uygulama bağlanmaz.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Bu adresin sertifikasının süresi dolmuş veya henüz başlamamış, bu yüzden uygulama bağlanmaz.';
+
+  @override
+  String get errorCertificateName => 'Bu adresteki sertifika başka bir sunucuya ait, bu yüzden uygulama bağlanmaz.';
+
+  @override
   String get errorNetwork => 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.';
 
   @override

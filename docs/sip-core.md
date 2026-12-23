@@ -12,7 +12,8 @@ at any ordinary SIP server, over UDP, TCP or TLS, with RTP or SRTP.
 | `native/src/speexaec.c` | Echo cancellation and noise suppression for the desktops (speexdsp) |
 | `native/src/testaudio.c` | The test audio driver `sctest`: tones, noise, a simulated echo, and players that measure what they hear |
 | `native/build.sh`, `native/versions.env` | The build of every target from pinned sources |
-| `native/patches` | Our change to baresip (the message lamp's timer), with its test in `native/test/patches_test.c` |
+| `native/src/trust.c` | Which certificates the engine takes, for TLS and secure WebSockets |
+| `native/patches` | Our changes to baresip: the message lamp's timer, tested in `native/test/patches_test.c`, and access to the TLS context of its secure WebSockets, tested by `native/trusttest.sh` |
 | `native/cli` | `sipcore-cli`: the engine on standard input and output, its self-test and device list |
 | `hook/build.dart` | The build hook Flutter and Dart run; it bundles `libsipcore` with the app |
 | `lib/sip_core.dart` | The Dart interface (`SipCore.instance`) |
@@ -20,10 +21,14 @@ at any ordinary SIP server, over UDP, TCP or TLS, with RTP or SRTP.
 
 ## What it does
 
-- TLS checks the server's certificate and host name, with TLS 1.2 at least. Without a CA file the
-  system's authorities count: OpenSSL's default paths on Linux, the system's folders on Android,
-  and on Windows, macOS and iOS the system itself checks the chain (so roots it fetches on demand
-  and those a profile or an administrator added count too). A CA file replaces them.
+- TLS and secure WebSockets (WSS) check the server's certificate and host name, with TLS 1.2 at
+  least. Without a CA file the system's authorities count: OpenSSL's default paths on Linux, the
+  system's folders on Android, and on Windows, macOS and iOS the system itself checks the chain (so
+  roots it fetches on demand and those a profile or an administrator added count too). A CA file
+  replaces them. Nothing turns the check off, in no build.
+- A registration or call that fails because of the certificate says why
+  (`SipEvent.certificateProblem`): it is another server's, it has expired or is not valid yet, or
+  the system does not know its authority. When several apply, the date comes first, then the name.
 - Accounts by address, password, outbound proxy, transport (UDP, TCP, TLS, WS, WSS), media
   encryption (RTP, SDES-SRTP optional or required, DTLS-SRTP), STUN, TURN and ICE, codecs, the
   message lamp and RFC 5626 keep-alives. Several at once.
@@ -93,12 +98,13 @@ native/selftest.sh /tmp/sipcore/prefix/bin/sipcore-cli
   audio cannot ride out (`SIPCORE_SELFTEST_NO_AEC=1` leaves them out). A variant still running
   after 180 s fails (`SIPCORE_SELFTEST_LIMIT` sets other seconds). `SIPCORE_AEC_DEBUG=1` prints
   the echo canceller's alignment every second.
-- `native/trusttest.sh` with `native/test/trust-ca.sh`: TLS without a CA file. A throwaway
-  authority's certificate is refused, then accepted once the authority is in the system's store,
-  and its certificate for another address stays refused. Each CI job adds the authority to its
+- `native/trusttest.sh` with `native/test/trust-ca.sh`: a call over TLS and a registration over a
+  secure WebSocket (`native/cli/wssserver.c` answers it), both without a CA file. A throwaway
+  authority's certificate is refused, then accepted once the authority is in the system's store;
+  its certificate for another address and its expired one stay refused, each with its reason. Each CI job adds the authority to its
   system's store (`update-ca-certificates`, `security add-trusted-cert`, `certutil`, the
   simulator's keychain, /system in the emulator with `native/test/android-trust.sh`).
-- `native/test/patches_test.c`: the baresip patch, failing without it.
+- `native/test/patches_test.c`: the message lamp's patch, failing without it.
 - `neopbx-server/calls/sipcore`: the engine as an ordinary SIP device of NeoPBX's Asterisk, with
   phones of the farm at the other end: registration over UDP and over TLS, the busy lamp and the
   message lamp, calls both ways with Opus and with G.722 over SRTP, hold both ways, keys both

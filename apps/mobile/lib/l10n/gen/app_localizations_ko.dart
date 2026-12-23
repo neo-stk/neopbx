@@ -2193,6 +2193,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get errorAddressBlocked => '사용자 주소에서 온 요청이 차단되었습니다.';
 
   @override
+  String get errorCertificateAuthority => '이 기기가 이 주소의 인증서를 발급한 기관을 신뢰하지 않아 앱이 연결하지 않습니다.';
+
+  @override
+  String get errorCertificateExpired => '이 주소의 인증서가 만료되었거나 아직 유효하지 않아 앱이 연결하지 않습니다.';
+
+  @override
+  String get errorCertificateName => '이 주소의 인증서는 다른 서버의 것이어서 앱이 연결하지 않습니다.';
+
+  @override
   String get errorNetwork => '서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.';
 
   @override

@@ -4057,6 +4057,24 @@ abstract class AppLocalizations {
   /// **'Requests from your address are blocked.'**
   String get errorAddressBlocked;
 
+  /// Product key mobile.add.error_certificate_authority
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not trust the authority that issued the certificate of this address, so the app does not connect.'**
+  String get errorCertificateAuthority;
+
+  /// Product key mobile.add.error_certificate_expired
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate of this address has expired or is not valid yet, so the app does not connect.'**
+  String get errorCertificateExpired;
+
+  /// Product key mobile.add.error_certificate_name
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate at this address belongs to another server, so the app does not connect.'**
+  String get errorCertificateName;
+
   /// Product key errors.network
   ///
   /// In en, this message translates to:

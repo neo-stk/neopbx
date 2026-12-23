@@ -212,8 +212,10 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
   remains only for legacy unit tests; live phone system connections always use DPoP app sessions.
   Errors are `ApiException`: `refused` with the envelope's `code` and the server's sentence (in
   the person's language), `network`, `certificate`, `badAnswer` or `plainHttp`.
-- **Certificates**: only what the platform trusts. There is no switch to accept another
-  certificate. Plain `http` works only in a debug build made with
+- **Certificates**: only what the platform trusts, for requests and WebSockets alike. There is no
+  switch to accept another certificate. `ApiException.certificate` says why one was refused
+  (expired or not valid yet, another server's, an unknown authority), the sign-in page and the
+  notice of an unreachable phone system show it. Plain `http` works only in a debug build made with
   `--dart-define=NEOPBX_ALLOW_HTTP=true`, for the test stack on an emulator
   (`http://127.0.0.1:<port>` over `adb reverse`, because the server's secure-origin check accepts
   loopback addresses and rejects `10.0.2.2`); the debug manifest allows cleartext to localhost and

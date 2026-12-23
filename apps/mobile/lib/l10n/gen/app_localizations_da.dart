@@ -2226,6 +2226,17 @@ class AppLocalizationsDa extends AppLocalizations {
   String get errorAddressBlocked => 'Forespørgsler fra din adresse er blokeret.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Denne enhed har ikke tillid til den myndighed, der har udstedt certifikatet for denne adresse, så appen forbinder ikke.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certifikatet for denne adresse er udløbet eller gælder ikke endnu, så appen forbinder ikke.';
+
+  @override
+  String get errorCertificateName => 'Certifikatet på denne adresse tilhører en anden server, så appen forbinder ikke.';
+
+  @override
   String get errorNetwork => 'Serveren kunne ikke nås. Tjek din forbindelse, og prøv igen.';
 
   @override

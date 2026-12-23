@@ -2236,6 +2236,18 @@ class AppLocalizationsNl extends AppLocalizations {
   String get errorAddressBlocked => 'Verzoeken vanaf je adres zijn geblokkeerd.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Dit apparaat vertrouwt de instantie niet die het certificaat van dit adres heeft uitgegeven, dus de app maakt geen verbinding.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Het certificaat van dit adres is verlopen of nog niet geldig, dus de app maakt geen verbinding.';
+
+  @override
+  String get errorCertificateName =>
+      'Het certificaat op dit adres hoort bij een andere server, dus de app maakt geen verbinding.';
+
+  @override
   String get errorNetwork => 'De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.';
 
   @override

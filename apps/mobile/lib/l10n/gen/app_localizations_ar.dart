@@ -2211,6 +2211,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorAddressBlocked => 'الطلبات من عنوانك محظورة.';
 
   @override
+  String get errorCertificateAuthority =>
+      'لا يثق هذا الجهاز بالجهة التي أصدرت شهادة هذا العنوان، لذلك لا يتصل التطبيق.';
+
+  @override
+  String get errorCertificateExpired => 'انتهت صلاحية شهادة هذا العنوان أو لم تبدأ بعد، لذلك لا يتصل التطبيق.';
+
+  @override
+  String get errorCertificateName => 'الشهادة الموجودة على هذا العنوان تخص خادمًا آخر، لذلك لا يتصل التطبيق.';
+
+  @override
   String get errorNetwork => 'تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مرة أخرى.';
 
   @override

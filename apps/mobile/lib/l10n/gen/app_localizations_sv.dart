@@ -2229,6 +2229,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get errorAddressBlocked => 'Förfrågningar från din adress är blockerade.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Den här enheten litar inte på utfärdaren av certifikatet för den här adressen, så appen ansluter inte.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certifikatet för den här adressen har gått ut eller gäller inte ännu, så appen ansluter inte.';
+
+  @override
+  String get errorCertificateName =>
+      'Certifikatet på den här adressen tillhör en annan server, så appen ansluter inte.';
+
+  @override
   String get errorNetwork => 'Det gick inte att nå servern. Kontrollera anslutningen och försök igen.';
 
   @override

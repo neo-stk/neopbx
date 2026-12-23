@@ -2225,6 +2225,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get errorAddressBlocked => 'Yêu cầu từ địa chỉ của bạn bị chặn.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Thiết bị này không tin cậy tổ chức đã cấp chứng chỉ của địa chỉ này nên ứng dụng không kết nối.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Chứng chỉ của địa chỉ này đã hết hạn hoặc chưa có hiệu lực nên ứng dụng không kết nối.';
+
+  @override
+  String get errorCertificateName => 'Chứng chỉ tại địa chỉ này thuộc về máy chủ khác nên ứng dụng không kết nối.';
+
+  @override
   String get errorNetwork => 'Không kết nối được máy chủ. Hãy kiểm tra kết nối rồi thử lại.';
 
   @override

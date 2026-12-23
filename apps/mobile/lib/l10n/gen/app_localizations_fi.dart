@@ -2229,6 +2229,18 @@ class AppLocalizationsFi extends AppLocalizations {
   String get errorAddressBlocked => 'Osoitteestasi tulevat pyynnöt on estetty.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Tämä laite ei luota tämän osoitteen varmenteen myöntäjään, joten sovellus ei muodosta yhteyttä.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Tämän osoitteen varmenne on vanhentunut tai ei ole vielä voimassa, joten sovellus ei muodosta yhteyttä.';
+
+  @override
+  String get errorCertificateName =>
+      'Tämän osoitteen varmenne kuuluu toiselle palvelimelle, joten sovellus ei muodosta yhteyttä.';
+
+  @override
   String get errorNetwork => 'Palvelimeen ei saatu yhteyttä. Tarkista yhteys ja yritä uudelleen.';
 
   @override

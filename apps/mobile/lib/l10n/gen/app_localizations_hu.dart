@@ -2233,6 +2233,18 @@ class AppLocalizationsHu extends AppLocalizations {
   String get errorAddressBlocked => 'Az Ön címéről érkező kérések le vannak tiltva.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Ez az eszköz nem bízik a cím tanúsítványát kiállító hitelesítésszolgáltatóban, ezért az alkalmazás nem csatlakozik.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Ennek a címnek a tanúsítványa lejárt vagy még nem érvényes, ezért az alkalmazás nem csatlakozik.';
+
+  @override
+  String get errorCertificateName =>
+      'Az ezen a címen lévő tanúsítvány egy másik kiszolgálóé, ezért az alkalmazás nem csatlakozik.';
+
+  @override
   String get errorNetwork => 'A szerver nem érhető el. Ellenőrizze a kapcsolatot, és próbálja újra.';
 
   @override

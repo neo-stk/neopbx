@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../platform/install_key.dart';
 import 'api_caller.dart';
+import 'certificate_problem.dart';
 import 'dpop.dart';
 import 'generated/neopbx_api.g.dart';
 import 'http_api_caller.dart';
@@ -71,6 +72,10 @@ enum AppReachabilityKind {
   /// HTTP 5xx (or unexpected non-revocation server/gateway failure).
   serverError,
 
+  /// The platform refused the server's certificate;
+  /// [AppReachabilityBlock.certificate] says why.
+  certificate,
+
   /// The session ended while a call was up: the call goes on, and the
   /// person signs in again after it (#1189).
   signInAfterCall,
@@ -87,17 +92,23 @@ class AppReachabilityBlock {
     this.code = '',
     this.serverMessage = '',
     this.retryAfter,
+    this.certificate,
   });
+
+  const AppReachabilityBlock.certificateRefused(CertificateProblem certificate)
+    : this(kind: AppReachabilityKind.certificate, certificate: certificate);
 
   final AppReachabilityKind kind;
   final int? status;
   final String code;
   final String serverMessage;
   final Duration? retryAfter;
+  final CertificateProblem? certificate;
 
   /// Classifies a non-revoking error on `POST /api/app/refresh`.
   static AppReachabilityBlock? fromRefreshError(ApiException error) {
     final status = error.status;
+    if (error.certificate != null) return AppReachabilityBlock.certificateRefused(error.certificate!);
     if (error.code == 'address_blocked') {
       return AppReachabilityBlock(
         kind: AppReachabilityKind.addressBlocked,
@@ -180,10 +191,11 @@ class AppReachabilityBlock {
       other.status == status &&
       other.code == code &&
       other.serverMessage == serverMessage &&
-      other.retryAfter == retryAfter;
+      other.retryAfter == retryAfter &&
+      other.certificate == certificate;
 
   @override
-  int get hashCode => Object.hash(kind, status, code, serverMessage, retryAfter);
+  int get hashCode => Object.hash(kind, status, code, serverMessage, retryAfter, certificate);
 }
 
 /// Thrown when app lock is active and refresh token use requires biometrics or

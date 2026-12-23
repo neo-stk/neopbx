@@ -302,15 +302,29 @@ class HttpConnectionFactory implements ConnectionFactory {
       }
     }
 
+    // A refused certificate shows its reason in the shell, for the live
+    // events' socket and the calls' alike; the next one that opens clears it.
+    Future<WebSocket> openSocket(String path, {Map<String, String>? query, List<String> protocols = const []}) async {
+      try {
+        return await openAppSocket(
+          address,
+          path,
+          query: query,
+          protocols: protocols,
+          authHeaders: socketAuthHeaders,
+          client: http,
+        );
+      } on TlsException catch (e) {
+        final refused = certificateException(e, http, address.uri.host);
+        if (refused.certificate != null) {
+          manager.recordReachabilityBlock(AppReachabilityBlock.certificateRefused(refused.certificate!));
+        }
+        throw refused;
+      }
+    }
+
     Future<WebSocket> openSip({required String deviceId, String path = '/ws/sip'}) async {
-      Future<WebSocket> dial() => openAppSocket(
-        address,
-        path,
-        query: {'device': deviceId},
-        protocols: const ['sip'],
-        authHeaders: socketAuthHeaders,
-        client: http,
-      );
+      Future<WebSocket> dial() => openSocket(path, query: {'device': deviceId}, protocols: const ['sip']);
       try {
         return await dial();
       } on SocketRefused catch (e) {
@@ -326,7 +340,7 @@ class HttpConnectionFactory implements ConnectionFactory {
       cookies: CookieJar(),
       caller: caller,
       appSessionId: session.sessionId,
-      openLive: () => openAppSocket(address, '/ws/console-events', authHeaders: socketAuthHeaders, client: http),
+      openLive: () => openSocket('/ws/console-events'),
       onLiveSessionRejected: handleSocketSessionRejected,
       onSignedOut: (error) {
         if (!manager.isRevoked) {

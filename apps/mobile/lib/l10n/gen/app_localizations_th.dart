@@ -2212,6 +2212,15 @@ class AppLocalizationsTh extends AppLocalizations {
   String get errorAddressBlocked => 'คำขอจากที่อยู่ของคุณถูกบล็อก';
 
   @override
+  String get errorCertificateAuthority => 'อุปกรณ์นี้ไม่เชื่อถือหน่วยงานที่ออกใบรับรองของที่อยู่นี้ แอปจึงไม่เชื่อมต่อ';
+
+  @override
+  String get errorCertificateExpired => 'ใบรับรองของที่อยู่นี้หมดอายุหรือยังไม่เริ่มใช้ได้ แอปจึงไม่เชื่อมต่อ';
+
+  @override
+  String get errorCertificateName => 'ใบรับรองที่ที่อยู่นี้เป็นของเซิร์ฟเวอร์อื่น แอปจึงไม่เชื่อมต่อ';
+
+  @override
   String get errorNetwork => 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง';
 
   @override

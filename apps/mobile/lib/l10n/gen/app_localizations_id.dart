@@ -2228,6 +2228,17 @@ class AppLocalizationsId extends AppLocalizations {
   String get errorAddressBlocked => 'Permintaan dari alamat Anda diblokir.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Perangkat ini tidak memercayai otoritas yang menerbitkan sertifikat alamat ini, jadi aplikasi tidak terhubung.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Sertifikat alamat ini sudah kedaluwarsa atau belum berlaku, jadi aplikasi tidak terhubung.';
+
+  @override
+  String get errorCertificateName => 'Sertifikat di alamat ini milik server lain, jadi aplikasi tidak terhubung.';
+
+  @override
   String get errorNetwork => 'Tidak dapat menjangkau server. Periksa koneksi Anda dan coba lagi.';
 
   @override

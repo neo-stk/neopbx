@@ -2226,6 +2226,17 @@ class AppLocalizationsHi extends AppLocalizations {
   String get errorAddressBlocked => 'आपके पते से आने वाले अनुरोध ब्लॉक हैं।';
 
   @override
+  String get errorCertificateAuthority =>
+      'यह डिवाइस इस पते का प्रमाणपत्र जारी करने वाले प्राधिकरण पर भरोसा नहीं करता, इसलिए ऐप नहीं जुड़ता.';
+
+  @override
+  String get errorCertificateExpired =>
+      'इस पते के प्रमाणपत्र की अवधि समाप्त हो गई है या अभी शुरू नहीं हुई है, इसलिए ऐप नहीं जुड़ता.';
+
+  @override
+  String get errorCertificateName => 'इस पते का प्रमाणपत्र किसी दूसरे सर्वर का है, इसलिए ऐप नहीं जुड़ता.';
+
+  @override
   String get errorNetwork => 'सर्वर तक नहीं पहुँच सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।';
 
   @override

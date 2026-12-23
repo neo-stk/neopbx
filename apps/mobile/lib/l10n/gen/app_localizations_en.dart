@@ -2221,6 +2221,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorAddressBlocked => 'Requests from your address are blocked.';
 
   @override
+  String get errorCertificateAuthority =>
+      'This device does not trust the authority that issued the certificate of this address, so the app does not connect.';
+
+  @override
+  String get errorCertificateExpired =>
+      'The certificate of this address has expired or is not valid yet, so the app does not connect.';
+
+  @override
+  String get errorCertificateName =>
+      'The certificate at this address belongs to another server, so the app does not connect.';
+
+  @override
   String get errorNetwork => 'Could not reach the server. Check your connection and try again.';
 
   @override

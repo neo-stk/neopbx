@@ -2191,6 +2191,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorAddressBlocked => '来自你的地址的请求已被阻止。';
 
   @override
+  String get errorCertificateAuthority => '此设备不信任签发此地址证书的机构，因此应用不会连接。';
+
+  @override
+  String get errorCertificateExpired => '此地址的证书已过期或尚未生效，因此应用不会连接。';
+
+  @override
+  String get errorCertificateName => '此地址的证书属于另一台服务器，因此应用不会连接。';
+
+  @override
   String get errorNetwork => '无法连接到服务器。请检查网络连接后重试。';
 
   @override
@@ -6774,6 +6783,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get errorAddressBlocked => '來自你的位址的請求已被封鎖。';
+
+  @override
+  String get errorCertificateAuthority => '這部裝置不信任簽發這個位址憑證的機構，因此 App 不會連線。';
+
+  @override
+  String get errorCertificateExpired => '這個位址的憑證已過期或尚未生效，因此 App 不會連線。';
+
+  @override
+  String get errorCertificateName => '這個位址的憑證屬於另一台伺服器，因此 App 不會連線。';
 
   @override
   String get errorNetwork => '無法連線到伺服器。請檢查網路連線後再試一次。';

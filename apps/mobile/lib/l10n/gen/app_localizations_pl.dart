@@ -2234,6 +2234,18 @@ class AppLocalizationsPl extends AppLocalizations {
   String get errorAddressBlocked => 'Żądania z Twojego adresu są zablokowane.';
 
   @override
+  String get errorCertificateAuthority =>
+      'To urządzenie nie ufa urzędowi, który wystawił certyfikat tego adresu, więc aplikacja się nie łączy.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certyfikat tego adresu wygasł lub jeszcze nie obowiązuje, więc aplikacja się nie łączy.';
+
+  @override
+  String get errorCertificateName =>
+      'Certyfikat pod tym adresem należy do innego serwera, więc aplikacja się nie łączy.';
+
+  @override
   String get errorNetwork => 'Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.';
 
   @override

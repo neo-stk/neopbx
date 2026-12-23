@@ -4298,7 +4298,7 @@ jobs:
 
       # TLS without a CA file trusts the system's store (src/trust.c): a
       # throwaway authority is refused until it is in the image's store,
-      # and a certificate it issued for another address stays refused.
+      # and its certificates for another address and from 2020 stay refused.
       - name: TLS with the system's certificate store
         run: |
           $NATIVE/test/trust-ca.sh "$RUNNER_TEMP/trust"

@@ -2223,6 +2223,17 @@ class AppLocalizationsCs extends AppLocalizations {
   String get errorAddressBlocked => 'Požadavky z vaší adresy jsou blokovány.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Toto zařízení nedůvěřuje autoritě, která vydala certifikát této adresy, proto se aplikace nepřipojí.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certifikát této adresy vypršel nebo ještě neplatí, proto se aplikace nepřipojí.';
+
+  @override
+  String get errorCertificateName => 'Certifikát na této adrese patří jinému serveru, proto se aplikace nepřipojí.';
+
+  @override
   String get errorNetwork => 'Server není dostupný. Zkontrolujte připojení a zkuste to znovu.';
 
   @override
