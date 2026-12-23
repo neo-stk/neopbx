@@ -1818,6 +1818,7 @@
     "found_remove_title": "Hapus berkas ini selamanya?",
     "found_text": "Basis data yang dipulihkan tidak mengenal berkas ini. Ambil kembali yang Anda perlukan.",
     "found_title": "Berkas tanpa entri",
+    "found_unproven": "Server ini tidak dapat memastikan apakah salinan ini buatannya",
     "found_until": "Mulai {date} server menghapus pesan suara, faks, dan pengumuman di disknya sendiri yang masih tanpa entri.",
     "frequency": "Seberapa sering",
     "frequency_daily": "Setiap hari",

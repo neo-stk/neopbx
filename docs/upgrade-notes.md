@@ -3,6 +3,18 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Copies of voicemail and faxes say which server made them
+
+Only with an archive for voicemail or faxes. After a restore, a message or a fax goes back into its box only from a copy
+this server made. New copies have a code in their name. For the ones that are there the server writes `older-copies.txt`
+into its folder on the target within the first hour after the update. Let that run once before you restore an old backup:
+a copy the server cannot tell from another file is listed under **Files without an entry** and can only be deleted then.
+
+## Greetings of IVR menus
+
+Uploaded greetings of menus are now in the media folder and in every backup. Backups from before do not hold them:
+make a new one after the update.
+
 ## Backups hold uploaded music and meeting recordings
 
 Backups were without both. From this version on uploaded music on hold is always in, and so are meeting recordings

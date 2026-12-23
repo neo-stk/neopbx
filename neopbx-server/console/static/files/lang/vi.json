@@ -1818,6 +1818,7 @@
     "found_remove_title": "Xóa vĩnh viễn tệp này?",
     "found_text": "Cơ sở dữ liệu đã khôi phục không biết các tệp này. Hãy lấy lại những gì bạn cần.",
     "found_title": "Tệp không có mục",
+    "found_unproven": "Máy chủ này không thể xác định liệu nó có tạo bản sao này hay không",
     "found_until": "Từ {date}, máy chủ xóa khỏi ổ đĩa của mình thư thoại, fax và thông báo vẫn chưa có mục.",
     "frequency": "Tần suất",
     "frequency_daily": "Hằng ngày",

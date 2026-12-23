@@ -487,8 +487,10 @@ after that is back, once the copy there was read back with the same size and SHA
 (`meetings/waiting.go`, #2888). 
 While a recording runs, the server keeps the folder open in which Egress writes it (`meetings/running.go`, #2925). So one
 that began while the drive was away and ends once it is back is found below the mount point and moved to the drive, and
-one whose drive goes is taken into the data folder when it ends, as long as the file can still be read. A server that was restarted
-meanwhile no longer has that folder open: a file that is covered by the drive then is found once the drive is away again.
+one whose drive goes is taken into the data folder when it ends, as long as the file can still be read. One that starts while
+the drive is away begins in `recordings-away` in `NEOPBX_MEETINGS_CONFIG_DIR`, which Egress reads its configuration from and no
+drive at the recordings folder covers. So a server that was restarted meanwhile finds it too (#2949), and moves it like the
+others once it has ended. Mount the drive at the recordings folder itself, not at the folder above it.
 A recording that ended and has no file becomes `failed` with the error `no_file`, but not while the drive is away; when the
 file turns up it is `done` again. One whose end the server missed is `done` when its MP4 file is whole.
 

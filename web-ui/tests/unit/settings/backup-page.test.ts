@@ -89,6 +89,8 @@ describe('Files a restored database does not know', () => {
 		render(BackupPage);
 		const list = await screen.findByRole('list', { name: 'Files without an entry' });
 		expect(list).toHaveTextContent('For 201 Ben Example, On the server, Copy on NAS');
+		// One this server did not make says why it cannot be taken back
+		expect(list).toHaveTextContent('Copy on NAS, This server cannot tell whether it made this copy');
 		expect(screen.getByText('Could not be checked: Recordings, Offsite')).toBeInTheDocument();
 		// Only the file whose owner is known offers it
 		await userEvent.click(

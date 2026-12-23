@@ -1818,6 +1818,7 @@
     "found_remove_title": "Smazat tento soubor natrvalo?",
     "found_text": "Obnovená databáze tyto soubory nezná. Převezměte ty, které potřebujete.",
     "found_title": "Soubory bez záznamu",
+    "found_unproven": "Tento server nepozná, zda tuto kopii vytvořil",
     "found_until": "Od {date} server maže ze svého disku hlasové zprávy, faxy a hlášky, které stále nemají záznam.",
     "frequency": "Jak často",
     "frequency_daily": "Každý den",

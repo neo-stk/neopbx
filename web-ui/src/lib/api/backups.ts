@@ -195,7 +195,8 @@ export const FoundFile = v.object({
 		'prompt',
 		'chat_file',
 		'meeting_recording',
-		'music'
+		'music',
+		'menu_greeting'
 	]),
 	file: v.string(),
 	size_bytes: v.number(),
@@ -206,7 +207,9 @@ export const FoundFile = v.object({
 	target: v.string(),
 	/** The mailbox or fax box it goes back to, '' when nothing says it */
 	into: v.string(),
-	can_adopt: v.boolean()
+	can_adopt: v.boolean(),
+	/** Why it cannot be taken back, '' for one that can */
+	reason: v.picklist(['', 'no_owner', 'unproven'])
 });
 export type FoundFile = v.InferOutput<typeof FoundFile>;
 
@@ -229,6 +232,7 @@ export const FoundFilesChanged = v.object({
 				'found_file_gone',
 				'found_file_unreadable',
 				'found_file_no_owner',
+				'found_file_changed',
 				'found_file_failed'
 			]),
 			error: v.string()

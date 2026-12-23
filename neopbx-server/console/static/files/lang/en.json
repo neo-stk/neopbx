@@ -1818,6 +1818,7 @@
     "found_remove_title": "Delete this file for good?",
     "found_text": "The restored database does not know these files. Take back what you need.",
     "found_title": "Files without an entry",
+    "found_unproven": "This server cannot tell whether it made this copy",
     "found_until": "From {date} on the server deletes voicemail, faxes and prompts on its own disk that still have no entry.",
     "frequency": "How often",
     "frequency_daily": "Every day",

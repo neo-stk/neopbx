@@ -1818,6 +1818,7 @@
     "found_remove_title": "永久刪除此檔案？",
     "found_text": "還原的資料庫不認得這些檔案。請取回需要的檔案。",
     "found_title": "沒有記錄的檔案",
+    "found_unproven": "此伺服器無法確定該副本是否由它建立",
     "found_until": "從 {date} 起，伺服器會從自己的磁碟刪除仍沒有記錄的語音信箱留言、傳真和提示音。",
     "frequency": "頻率",
     "frequency_daily": "每天",

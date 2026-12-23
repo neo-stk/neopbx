@@ -1818,6 +1818,7 @@
     "found_remove_title": "Végleg törlöd ezt a fájlt?",
     "found_text": "A visszaállított adatbázis nem ismeri ezeket a fájlokat. Vedd vissza, amire szükséged van.",
     "found_title": "Fájlok bejegyzés nélkül",
+    "found_unproven": "Ez a szerver nem tudja megállapítani, hogy ő készítette-e ezt a másolatot",
     "found_until": "{date} után a szerver törli a saját lemezéről azokat a hangüzeneteket, faxokat és bemondásokat, amelyeknek még mindig nincs bejegyzésük.",
     "frequency": "Gyakoriság",
     "frequency_daily": "Minden nap",

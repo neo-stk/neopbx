@@ -118,8 +118,9 @@ each prompt as a sound file of one tone, so a call test hears by frequency which
 An uploaded recording is a WAV or MP3 file, up to 50 MB and 10 minutes. The server reads it as it reads
 the recordings of prompts (`media.Convert`: silence at the ends cut, the loudness of the sound packs),
 writes it as 16-bit mono at 8 kHz (`ivr.Convert`) and keeps it as
-`<NEOPBX_ASTERISK_SPOOL_DIR>/greetings/ivr-<menu>-<language or default>.wav`, a folder Asterisk
-reads at the same path. Other formats, and a file of silence,
+`<NEOPBX_MEDIA_DIR>/menu-greetings/ivr-<menu>-<language or default>.wav`, which the server writes and Asterisk
+reads at the same path. Every backup holds them (#2948). Earlier versions kept them in the folder `greetings` of
+Asterisk's spool; the server moves those at its start. Other formats, and a file of silence,
 are refused (`audio_invalid`).
 
 ## Turning a menu into a call flow

@@ -12,7 +12,8 @@
 				"target_id": "1",
 				"target": "NAS",
 				"into": "201 Ben Example",
-				"can_adopt": true
+				"can_adopt": true,
+				"reason": ""
 			},
 			{
 				"id": "fax:00112233445566778899aabbccddeeff",
@@ -24,7 +25,8 @@
 				"target_id": "",
 				"target": "",
 				"into": "",
-				"can_adopt": false
+				"can_adopt": false,
+				"reason": "no_owner"
 			},
 			{
 				"id": "meeting_recording:meeting-7-12-20261219T080000Z.mp4",
@@ -36,7 +38,8 @@
 				"target_id": "",
 				"target": "",
 				"into": "Weekly sales",
-				"can_adopt": true
+				"can_adopt": true,
+				"reason": ""
 			},
 			{
 				"id": "music:0011223344556677",
@@ -48,10 +51,24 @@
 				"target_id": "",
 				"target": "",
 				"into": "",
-				"can_adopt": false
+				"can_adopt": false,
+				"reason": "no_owner"
+			},
+			{
+				"id": "voicemail:a1a1a1a1a1a1a1a1a1a1a1a1",
+				"kind": "voicemail",
+				"file": "voicemail-20261219-060000-201-box3-a1a1a1a1a1a1a1a1a1a1a1a1.wav",
+				"size_bytes": 48044,
+				"made_at": "2026-12-19T06:00:00.000Z",
+				"on_server": false,
+				"target_id": "1",
+				"target": "NAS",
+				"into": "",
+				"can_adopt": false,
+				"reason": "unproven"
 			}
 		],
-		"total": 4,
+		"total": 5,
 		"limit": 20,
 		"offset": 0,
 		"database_from": "2026-12-18T01:30:00.000Z",

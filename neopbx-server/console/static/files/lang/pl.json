@@ -1818,6 +1818,7 @@
     "found_remove_title": "Usunąć ten plik na zawsze?",
     "found_text": "Przywrócona baza danych nie zna tych plików. Przejmij te, których potrzebujesz.",
     "found_title": "Pliki bez wpisu",
+    "found_unproven": "Ten serwer nie może stwierdzić, czy utworzył tę kopię",
     "found_until": "Od {date} serwer usuwa z własnego dysku wiadomości głosowe, faksy i zapowiedzi, które nadal nie mają wpisu.",
     "frequency": "Częstotliwość",
     "frequency_daily": "Codziennie",

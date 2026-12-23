@@ -1818,6 +1818,7 @@
     "found_remove_title": "Ștergi definitiv acest fișier?",
     "found_text": "Baza de date restaurată nu cunoaște aceste fișiere. Preia ce ai nevoie.",
     "found_title": "Fișiere fără înregistrare",
+    "found_unproven": "Acest server nu poate stabili dacă a făcut această copie",
     "found_until": "Începând cu {date}, serverul șterge de pe discul propriu mesajele vocale, faxurile și anunțurile care încă nu au înregistrare.",
     "frequency": "Cât de des",
     "frequency_daily": "Zilnic",

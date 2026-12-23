@@ -1818,6 +1818,7 @@
     "found_remove_title": "Dit bestand definitief verwijderen?",
     "found_text": "De herstelde database kent deze bestanden niet. Neem terug wat je nodig hebt.",
     "found_title": "Bestanden zonder vermelding",
+    "found_unproven": "Deze server kan niet vaststellen of hij deze kopie heeft gemaakt",
     "found_until": "Vanaf {date} verwijdert de server van zijn eigen schijf voicemail, faxen en meldingen die dan nog geen vermelding hebben.",
     "frequency": "Hoe vaak",
     "frequency_daily": "Elke dag",
