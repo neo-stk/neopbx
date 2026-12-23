@@ -1336,7 +1336,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 	}
 	if sl.DeviceID != "" {
 		ctx, cancel := e.command()
-		dev, err := e.cfg.Directory.DeviceByResource(ctx, EndpointPrefix+sl.DeviceID)
+		dev, err := e.deviceOf(ctx, EndpointPrefix+sl.DeviceID)
 		cancel()
 		if err != nil || dev.ID != sl.DeviceID {
 			return nil, "a device is no longer known"

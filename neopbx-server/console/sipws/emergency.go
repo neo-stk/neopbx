@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -117,11 +118,34 @@ func (p *Proxy) keptFor(ctx context.Context, deviceID, owner string) (Device, bo
 	p.mu.Lock()
 	k, ok := p.kept[deviceID]
 	p.mu.Unlock()
-	if !ok || k.owner != owner {
+	if ok && k.owner != owner {
 		return Device{}, false
 	}
-	_, ok = p.staysForEmergency(ctx, deviceID)
-	return k.dev, ok
+	d, stays := p.staysForEmergency(ctx, deviceID)
+	if !ok && (d.Owner == "" || d.Owner != owner) {
+		return Device{}, false
+	}
+	if !ok {
+		// The server started since, or the client had no socket when its
+		// device was removed (#2854)
+		k.dev = Device{ID: deviceID, Username: astconf.DeviceEndpoint(deviceID)}
+	}
+	return k.dev, stays
+}
+
+// Owner is the sign-in whose client has, or last had, the device's socket
+// open, "" for none: only it may open the socket again after the device was
+// removed (keptFor).
+func (p *Proxy) Owner(deviceID string) string {
+	if p == nil {
+		return ""
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if l := p.open[deviceID]; l != nil {
+		return l.owner
+	}
+	return p.kept[deviceID].owner
 }
 
 // keptState is the part of a link its emergency call needs.

@@ -259,7 +259,10 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		Routing:  faxes.Routing(routing),
 		Features: calls.Features(),
 		// Lookup providers get a record of each call when it ends.
-		Journal:   lookups.Journal(journal),
+		Journal: lookups.Journal(journal),
+		// The devices of an emergency call stay for the call back over a
+		// restart
+		KeptDevices: calls,
 		ConfigDir: configDir,
 		Lookup:    astconf.NetLookup,
 		Source:    source,

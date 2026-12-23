@@ -14,7 +14,8 @@ import (
 // emergency call for emergencyCallBackWindow. The web caller's socket and
 // Asterisk's configuration keep such a device until then, a call that may be
 // the emergency service calling back rings it, and it can dial an emergency
-// number again and nothing else.
+// number again and nothing else. A server that starts within the hour gets
+// the same memory back (EmergencyMemory, #2854).
 
 // emergencyDevice is a device that was on an emergency call: when its part of
 // it began, and when it was last on it.
@@ -33,6 +34,100 @@ func (d emergencyDevice) recent(now time.Time) bool { return now.Sub(d.at) <= em
 type EmergencyDevice struct {
 	OnCall bool
 	Until  time.Time
+	// Owner is whose client may open the device's socket after it was
+	// removed (pbx.Service.EmergencyDevices); the engine leaves it empty.
+	Owner string
+}
+
+// EmergencyMemory is a device the engine remembers from an emergency call,
+// as a start gets it back (RecallEmergencies): Device as it was then, when
+// its part of the call began and when it was last on it. OnEmergency says it
+// is on the emergency call now, OnCallBack on a call that may be the
+// emergency service calling back.
+type EmergencyMemory struct {
+	Device      Device
+	Began       time.Time
+	At          time.Time
+	OnEmergency bool
+	OnCallBack  bool
+}
+
+const (
+	// emergencyCallAtMost is the longest emergency call a start still
+	// counts as up: one that runs longer is not looked for in the journal
+	// either (EmergencyHistory).
+	emergencyCallAtMost = 24 * time.Hour
+	// callBackTakeover is how long after a start a device stays whose call
+	// back ran past the hour when the server stopped: until the engine took
+	// the call over.
+	callBackTakeover = 2 * time.Minute
+)
+
+// EmergencyMemory lists what the engine remembers, by the device's id.
+func (e *Engine) EmergencyMemory(ctx context.Context) ([]EmergencyMemory, error) {
+	var out []EmergencyMemory
+	err := e.inLoop(ctx, func() error {
+		now := e.now()
+		e.pruneEmergencyDevices(now)
+		for id, d := range e.emergencyDevices {
+			m := EmergencyMemory{Device: d.dev, Began: d.began, At: d.at}
+			for _, c := range e.calls {
+				if c.ended || !slices.ContainsFunc(c.legs, func(l *Leg) bool { return !l.Gone && l.Device.ID == id && talks(l) }) {
+					continue
+				}
+				m.OnEmergency = m.OnEmergency || c.rec.Emergency
+				m.OnCallBack = m.OnCallBack || c.MayBeCallBack()
+			}
+			if m.OnEmergency || m.OnCallBack || d.recent(now) {
+				out = append(out, m)
+			}
+		}
+		return nil
+	})
+	slices.SortFunc(out, func(a, b EmergencyMemory) int { return strings.Compare(a.Device.ID, b.Device.ID) })
+	return out, err
+}
+
+// RecallEmergencies gives the engine what an earlier one remembered. It is
+// called before Run and returns the devices that still count. One that was on
+// its emergency call when the server stopped counts as on it until now, as
+// the call does in the journal (loadEmergencies).
+func (e *Engine) RecallEmergencies(list []EmergencyMemory) []EmergencyMemory {
+	now := e.now()
+	var out []EmergencyMemory
+	for _, m := range list {
+		switch {
+		case m.OnEmergency && now.Sub(m.At) <= emergencyCallAtMost:
+			m.At = now
+		case m.OnCallBack && now.Sub(m.At) <= emergencyCallAtMost:
+			if until := now.Add(callBackTakeover - emergencyCallBackWindow); until.After(m.At) {
+				m.At = until
+			}
+		}
+		d := emergencyDevice{dev: m.Device, began: m.Began, at: m.At}
+		if m.Device.ID == "" || !d.recent(now) {
+			continue
+		}
+		if e.emergencyDevices == nil {
+			e.emergencyDevices = map[string]emergencyDevice{}
+		}
+		e.emergencyDevices[m.Device.ID] = d
+		out = append(out, m)
+	}
+	return out
+}
+
+// deviceOf is the device behind an endpoint for a call taken over at the
+// start: one of the directory, or one that was taken away and stays for an
+// emergency call.
+func (e *Engine) deviceOf(ctx context.Context, resource string) (Device, error) {
+	dev, err := e.cfg.Directory.DeviceByResource(ctx, resource)
+	if errors.Is(err, ErrUnknown) {
+		if d, ok := e.emergencyDevices[strings.TrimPrefix(resource, EndpointPrefix)]; ok {
+			return d.dev, nil
+		}
+	}
+	return dev, err
 }
 
 // noteEmergencyDevices remembers the devices that talk, or talked, in an
@@ -61,6 +156,14 @@ func (c *Call) noteEmergencyDevices() {
 			c.e.emergencyDevices = map[string]emergencyDevice{}
 		}
 		c.e.emergencyDevices[l.Device.ID] = note
+		c.e.emergencyNoted()
+	}
+}
+
+// emergencyNoted says that the memory of emergency calls changed.
+func (e *Engine) emergencyNoted() {
+	if e.cfg.EmergencyNoted != nil {
+		e.cfg.EmergencyNoted()
 	}
 }
 

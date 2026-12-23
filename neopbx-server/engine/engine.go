@@ -76,6 +76,9 @@ type Config struct {
 	// leaves a fax call without its pages while it runs: its stage and
 	// its result still come.
 	FaxSessions FaxSessionReader
+	// EmergencyNoted hears that EmergencyMemory changed: a device joined or
+	// left an emergency call. It must not block. Nil drops it.
+	EmergencyNoted func()
 	// Sink receives live state. Nil drops it.
 	Sink Sink
 	// Wakeable reports whether an offline device may receive a mobile wake.

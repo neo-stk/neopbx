@@ -48,6 +48,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 	"github.com/neodeskapp/neopbx/neopbx-server/mobilepush"
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning/dbstore"
@@ -538,6 +539,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	// A closed tab or an ended session leaves no call up (#1834)
 	if link != nil {
 		srv.WebCaller().EndCallsThrough(link)
+		link.SetEmergencyDetails(func(_ context.Context, deviceID string) pbx.EmergencyDetails {
+			return pbx.EmergencyDetails{Owner: srv.WebCaller().Owner(deviceID)}
+		})
 	}
 	// Idle web callers and apps move off a SIP keeper an update drains (#2319)
 	go srv.WebCaller().MoveFromOldKeepers(ctx, sipws.PBXCalls(link))

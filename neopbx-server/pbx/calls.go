@@ -380,7 +380,12 @@ func (s *Service) EmergencyDevices(ctx context.Context) (map[string]engine.Emerg
 	if s == nil {
 		return nil, ErrOff
 	}
-	return s.eng.EmergencyDevices(ctx)
+	out, err := s.eng.EmergencyDevices(ctx)
+	for id, d := range out {
+		d.Owner = s.keptOwner(id)
+		out[id] = d
+	}
+	return out, err
 }
 
 // HangUpDevice ends the device's part in the calls it placed or answered
