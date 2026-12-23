@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
@@ -63,22 +64,24 @@ func (h *handlers) markMissedCallsSeen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	extID := ""
-	var since *time.Time
 	if x, ok := h.ownExtension(r); ok {
-		extID, since = idText(x.ID), x.AccountSince
+		extID = idText(x.ID)
 	}
 	now := time.Now().UTC()
 	var target time.Time
 	callID := strings.TrimSpace(in.CallID)
 	if callID != "" {
-		c, found, err := calling.GetCall(r.Context(), h.d.Store, callID)
+		own, err := routeutil.OwnCalls(r, h.d.Store)
+		if err != nil {
+			routeutil.Internal(w, r, "own calls", err)
+			return
+		}
+		c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, callID, access.Scope{}, access.Scope{}, own)
 		if err != nil {
 			routeutil.Internal(w, r, "read call", err)
 			return
 		}
-		// A call from before the person got the extension is not theirs
-		if !found || extID == "" || (c.ToExtensionID != extID && c.FromExtensionID != extID && c.AnsweredExtensionID != extID) ||
-			(since != nil && c.StartedAt.Time.Before(*since)) {
+		if !found {
 			routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
 			return
 		}

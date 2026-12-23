@@ -26,6 +26,7 @@ export function settingsOf(o: CallRecordOutput): CallRecordSettings {
 		file_name: o.file_name,
 		max_file_mb: o.max_file_mb,
 		max_total_mb: o.max_total_mb,
+		keep_days: o.keep_days,
 		host: o.host,
 		port: o.port,
 		tls: o.tls,

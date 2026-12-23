@@ -111,6 +111,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callControls => '통화 조작';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name 카메라';
+  }
+
+  @override
+  String get callDoorNotOpened => '문을 열 수 없습니다. 다시 시도하세요.';
+
+  @override
+  String get callDoorOpen => '문 열기';
+
+  @override
+  String get callDoorOpened => '문을 열었습니다';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '$device에서 통화 중';
   }
@@ -2293,6 +2307,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get faxErrorBusy => '회선이 통화 중이었습니다.';
 
   @override
+  String get faxErrorCallLimit => '보낸 사람 내선의 통화 한도에 도달했습니다.';
+
+  @override
   String get faxErrorCancelled => '팩스가 취소되었습니다.';
 
   @override
@@ -2575,6 +2592,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get faxReasonBusy => '통화 중';
+
+  @override
+  String get faxReasonCallLimit => '통화 한도 도달';
 
   @override
   String get faxReasonFailed => '실패';

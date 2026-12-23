@@ -51,18 +51,22 @@ func TestOwnCallsStartWhenThePersonGotTheExtension(t *testing.T) {
 		if x.AccountSince == nil || !x.AccountSince.Equal(now.Truncate(time.Millisecond)) {
 			t.Fatalf("account since %v, want %v", x.AccountSince, now)
 		}
+		bens, err := OwnOf(f.ctx, db, ben)
+		if err != nil {
+			t.Fatal(err)
+		}
 		none := access.Scope{}
-		items, _, err := ListCalls(f.ctx, db, none, CallFilter{Own: own, OwnSince: x.AccountSince}, 50, 0)
+		items, _, err := ListCalls(f.ctx, db, none, CallFilter{Own: bens}, 50, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(items) != 1 || items[0].ID != "after" {
 			t.Fatalf("own calls %v", ids(items))
 		}
-		if _, found, err := GetVisibleCall(f.ctx, db, "before", none, none, own, x.AccountSince); err != nil || found {
+		if _, found, err := GetVisibleCall(f.ctx, db, "before", none, none, bens); err != nil || found {
 			t.Fatalf("the previous person's call is the new person's: %v %v", found, err)
 		}
-		if _, found, err := GetVisibleCall(f.ctx, db, "after", none, none, own, x.AccountSince); err != nil || !found {
+		if _, found, err := GetVisibleCall(f.ctx, db, "after", none, none, bens); err != nil || !found {
 			t.Fatalf("the new person's own call: %v %v", found, err)
 		}
 		missed, err := CountUnseenMissedCalls(f.ctx, db, ben, own)
@@ -82,8 +86,8 @@ func TestOwnCallsStartWhenThePersonGotTheExtension(t *testing.T) {
 			_, err := tx.Exec(f.ctx, `INSERT INTO recording_parties (recording_id, extension_id) VALUES ('rec-before', ?)`, xid)
 			return err
 		})
-		acc := CallNameAccess{OwnExtensionID: xid, OwnSince: x.AccountSince}
-		c, found, err := GetVisibleCall(f.ctx, db, "before", access.Scope{All: true}, none, own, x.AccountSince)
+		acc := CallNameAccess{OwnExtensionID: xid, Own: bens}
+		c, found, err := GetVisibleCall(f.ctx, db, "before", access.Scope{All: true}, none, bens)
 		if err != nil || !found {
 			t.Fatalf("the call through call.view: %v %v", found, err)
 		}
@@ -94,7 +98,7 @@ func TestOwnCallsStartWhenThePersonGotTheExtension(t *testing.T) {
 		if list[0].HasRecording || list[0].HasTranscript {
 			t.Errorf("the previous person's recording shows: recording %v, transcript %v", list[0].HasRecording, list[0].HasTranscript)
 		}
-		recorded, _, err := ListCalls(f.ctx, db, access.Scope{All: true}, CallFilter{Own: own, OwnSince: x.AccountSince, Recorded: true}, 50, 0)
+		recorded, _, err := ListCalls(f.ctx, db, access.Scope{All: true}, CallFilter{Own: bens, Recorded: true}, 50, 0)
 		if err != nil || len(recorded) != 0 {
 			t.Errorf("recorded calls %v %v", ids(recorded), err)
 		}

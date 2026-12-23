@@ -224,9 +224,7 @@ func directionKnown(v string) bool {
 func (h *handlers) filter(r *http.Request) recording.Filter {
 	cond, args := authn.Grants(r).Scope("recording.view").SQL("r.department_id")
 	f := recording.Filter{Scope: cond, ScopeArgs: args}
-	if x, ok := h.ownExtension(r); ok {
-		f.OwnExtension, f.OwnSince = routeutil.IDText(x.ID), x.AccountSince
-	}
+	f.Own = h.own(r)
 	return f
 }
 

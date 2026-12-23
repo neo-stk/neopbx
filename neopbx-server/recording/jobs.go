@@ -2,11 +2,13 @@ package recording
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -14,36 +16,49 @@ import (
 // action and its details. The routes give the service the audit log.
 type Audit func(ctx context.Context, action string, details map[string]any)
 
-// batch is how many recordings one run of a job handles.
-const batch = 200
+// batch is how many recordings one run of a job handles; a variable for
+// the tests.
+var batch = 200
+
+// retentionTime is how long one run deletes, and how long one run archives
+// what does not work: a target that does not answer may take a timeout for
+// each recording.
+const retentionTime = 10 * time.Minute
 
 // RunRetention deletes the recordings whose keep_until has passed: their
 // files on the server and in the archive, and their rows. It returns how
-// many went.
+// many went. One whose copy in the archive cannot be removed stays for the
+// next run and does not keep the others back.
 func (s *Service) RunRetention(ctx context.Context, audit Audit) (int, error) {
-	rows, err := s.o.Store.Query(ctx, `SELECT `+rowColumns+` FROM recordings r WHERE r.keep_until IS NOT NULL
-		AND r.keep_until < ? AND r.state IN (?, ?) ORDER BY r.keep_until LIMIT ?`,
-		store.TimeValue(s.o.Now()), StateReady, StateFailed, batch)
-	if err != nil {
-		return 0, err
-	}
-	var list []Row
-	for rows.Next() {
-		r, err := scanRow(rows)
-		if err != nil {
-			rows.Close()
-			return 0, err
-		}
-		list = append(list, r)
-	}
-	rows.Close()
+	work, cancel := context.WithTimeout(ctx, retentionTime)
+	defer cancel()
+	now := s.o.Now()
 	var ids []string
-	for _, r := range list {
-		if err := s.Remove(ctx, r); err != nil {
-			s.log.Warn("could not delete an expired recording", "recording", r.ID, "err", err)
-			continue
+	down := map[string]bool{} // targets that did not open in this run
+	for stay := 0; len(ids) < batch && work.Err() == nil; {
+		list, err := s.expired(ctx, now, stay)
+		if err != nil {
+			return len(ids), err
 		}
-		ids = append(ids, r.ID)
+		if len(list) == 0 {
+			break
+		}
+		for _, r := range list {
+			if work.Err() != nil {
+				break
+			}
+			if r.ArchiveName != "" && down[r.ArchiveTargetID] {
+				stay++
+				continue
+			}
+			if err := s.Remove(work, r); err != nil {
+				stay++
+				down[r.ArchiveTargetID] = down[r.ArchiveTargetID] || errors.Is(err, errTargetDown)
+				s.log.Warn("could not delete an expired recording", "recording", r.ID, "err", err)
+				continue
+			}
+			ids = append(ids, r.ID)
+		}
 	}
 	if len(ids) > 0 && audit != nil {
 		shown := ids
@@ -55,60 +70,74 @@ func (s *Service) RunRetention(ctx context.Context, audit Audit) (int, error) {
 	return len(ids), nil
 }
 
+// expired reads the next recordings whose keep_until has passed, behind the
+// first skip.
+func (s *Service) expired(ctx context.Context, now time.Time, skip int) ([]Row, error) {
+	return s.rows(ctx, `r.keep_until IS NOT NULL AND r.keep_until < ? AND r.state IN (?, ?) ORDER BY r.keep_until, r.id LIMIT ? OFFSET ?`,
+		store.TimeValue(now), StateReady, StateFailed, batch, skip)
+}
+
+func (s *Service) rows(ctx context.Context, where string, args ...any) ([]Row, error) {
+	rows, err := s.o.Store.Query(ctx, `SELECT `+rowColumns+` FROM recordings r WHERE `+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []Row
+	for rows.Next() {
+		r, err := scanRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, r)
+	}
+	return list, rows.Err()
+}
+
 // RunArchive copies or moves the recordings older than the setting's days
-// to the archive target. It returns how many it archived.
+// to the archive target. It returns how many it archived. One that cannot
+// be archived stays for the next run and does not keep the others back.
 func (s *Service) RunArchive(ctx context.Context, audit Audit) (int, error) {
 	set := s.settings()
 	if set.ArchiveTargetID == "" || set.ArchiveAfterDays <= 0 {
 		return 0, nil
 	}
 	cutoff := s.o.Now().AddDate(0, 0, -set.ArchiveAfterDays)
-	rows, err := s.o.Store.Query(ctx, `SELECT `+rowColumns+` FROM recordings r WHERE r.state = ? AND r.location = ?
-		AND r.started_at < ? ORDER BY r.started_at LIMIT ?`, StateReady, LocationLocal, store.TimeValue(cutoff), batch)
-	if err != nil {
-		return 0, err
-	}
-	var list []Row
-	for rows.Next() {
-		r, err := scanRow(rows)
-		if err != nil {
-			rows.Close()
-			return 0, err
-		}
-		list = append(list, r)
-	}
-	rows.Close()
-	if len(list) == 0 {
-		return 0, nil
-	}
-	t, err := s.openArchive(ctx, set.ArchiveTargetID)
-	if err != nil {
-		return 0, err
-	}
-	defer t.Close()
 	targetID, _ := strconv.ParseInt(set.ArchiveTargetID, 10, 64)
+	var t target.Target
 	var ids []string
-	for _, r := range list {
-		local := filepath.Join(s.o.MediaDir, filepath.Clean("/"+r.File))
-		name := filepath.Base(r.File)
-		if err := t.Put(ctx, name, local); err != nil {
-			s.log.Warn("could not archive a recording", "recording", r.ID, "err", err)
-			continue
-		}
-		loc, file := LocationBoth, r.File
-		if set.ArchiveMode == ArchiveMove {
-			loc = LocationArchive
-		}
-		if _, err := s.o.Store.Exec(ctx, `UPDATE recordings SET location = ?, file = ?, archive_target_id = ?, archive_name = ?,
-			archived_at = ? WHERE id = ?`, loc, file, targetID, name, store.TimeValue(s.o.Now()), r.ID); err != nil {
+	var lost time.Duration // what the ones that failed took
+	for stay := 0; len(ids) < batch && lost < retentionTime; {
+		list, err := s.rows(ctx, `r.state = ? AND r.location = ? AND r.started_at < ? ORDER BY r.started_at, r.id LIMIT ? OFFSET ?`,
+			StateReady, LocationLocal, store.TimeValue(cutoff), batch-len(ids), stay)
+		if err != nil {
 			return len(ids), err
 		}
-		if loc == LocationArchive {
-			if err := os.Remove(local); err != nil && !os.IsNotExist(err) {
-				s.log.Warn("could not remove an archived recording from the server", "recording", r.ID, "err", err)
-			}
+		if len(list) == 0 {
+			break
 		}
-		ids = append(ids, r.ID)
+		if t == nil {
+			if t, err = s.openArchive(ctx, set.ArchiveTargetID); err != nil {
+				return 0, err
+			}
+			defer t.Close()
+		}
+		for _, r := range list {
+			if lost >= retentionTime {
+				break
+			}
+			began := time.Now()
+			done, err := s.archive(ctx, t, r, targetID, set.ArchiveMode, audit)
+			if err != nil {
+				return len(ids), err
+			}
+			if !done {
+				stay++
+				lost += time.Since(began)
+				continue
+			}
+			ids = append(ids, r.ID)
+		}
 	}
 	if len(ids) > 0 && audit != nil {
 		shown := ids
@@ -121,6 +150,75 @@ func (s *Service) RunArchive(ctx context.Context, audit Audit) (int, error) {
 		s.CheckStorage(ctx)
 	}
 	return len(ids), nil
+}
+
+// archive copies or moves one recording to the target. The row names the
+// copy before it is written, so a copy whose end nobody saw (the server
+// stopped, the target answered too late) goes with its recording; location
+// says that it is complete. False without an error is a copy that did not
+// work, or a recording deleted meanwhile, whose copy goes again.
+func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID int64, mode string, audit Audit) (bool, error) {
+	local := filepath.Join(s.o.MediaDir, filepath.Clean("/"+r.File))
+	name := filepath.Base(r.File)
+	if r.ArchiveName != "" && r.ArchiveTargetID != idText(targetID) {
+		// What an earlier try may have left on another target
+		if err := s.removeCopy(ctx, r); err != nil {
+			s.log.Warn("could not archive a recording", "recording", r.ID, "err", err)
+			return false, nil
+		}
+	}
+	if there, err := s.update(ctx, `archive_target_id = ?, archive_name = ? WHERE id = ?`, targetID, name, r.ID); err != nil || !there {
+		return false, err
+	}
+	if err := t.Put(ctx, name, local); err != nil {
+		s.log.Warn("could not archive a recording", "recording", r.ID, "err", err)
+		if _, err := Get(ctx, s.o.Store, r.ID); errors.Is(err, ErrRecordingNotFound) {
+			// The copy may be there all the same
+			s.dropCopy(ctx, t, r.ID, name, targetID, audit)
+		}
+		return false, nil
+	}
+	loc := LocationBoth
+	if mode == ArchiveMove {
+		loc = LocationArchive
+	}
+	there, err := s.update(ctx, `location = ?, archived_at = ? WHERE id = ?`, loc, store.TimeValue(s.o.Now()), r.ID)
+	if err != nil {
+		return false, err
+	}
+	if !there {
+		s.dropCopy(ctx, t, r.ID, name, targetID, audit)
+		return false, nil
+	}
+	if loc == LocationArchive {
+		if err := os.Remove(local); err != nil && !os.IsNotExist(err) {
+			s.log.Warn("could not remove an archived recording from the server", "recording", r.ID, "err", err)
+		}
+	}
+	return true, nil
+}
+
+// dropCopy removes the copy of a recording that was deleted while it was
+// archived. No entry names a copy that stays, so the audit log does.
+func (s *Service) dropCopy(ctx context.Context, t target.Target, id, name string, targetID int64, audit Audit) {
+	err := t.Delete(ctx, name)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	s.log.Error("a recording was deleted while it was archived, and its copy could not be removed from the target", "file", name, "err", err)
+	if audit != nil {
+		audit(context.WithoutCancel(ctx), "recording.archive_copy_left", map[string]any{"recording_id": id, "target_id": idText(targetID), "file": Dir + "/" + name})
+	}
+}
+
+// update changes a recording's row; false when it is gone.
+func (s *Service) update(ctx context.Context, set string, args ...any) (bool, error) {
+	res, err := s.o.Store.Exec(ctx, `UPDATE recordings SET `+set, args...)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // RunJobs runs retention and archive every hour until ctx ends.

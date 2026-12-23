@@ -107,6 +107,20 @@ test("a web caller's call shows the Call quality strip and worst 10 seconds", as
 	await expectNoAxeViolations(page);
 });
 
+test('a call says why it went where it went', async ({ page }) => {
+	await open(page, '/supervisor/calls/seed0002', /./);
+	await page.locator('details.tech-details summary').click();
+	const why = page.getByRole('list', { name: 'Why it went there' }).getByRole('listitem');
+	await expect(why).toHaveText([
+		/^0:00\s+Called number\s+Outbound$/,
+		/^0:00\s+Outbound rule\s+\S.*used$/,
+		/^0:00\s+Trunk\s+\S.*tried$/,
+		/^0:01\s+Trunk\s+\S.*not reachable$/,
+		/^0:01\s+Trunk\s+\S.*tried$/
+	]);
+	await expectNoAxeViolations(page);
+});
+
 test('a number finds its calls and a day without calls says so', async ({ page }) => {
 	await open(page, '/supervisor/calls?number=23125991', 'Calls');
 	await expect(callRows(page)).toHaveCount(1);

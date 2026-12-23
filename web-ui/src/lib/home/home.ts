@@ -724,16 +724,19 @@ export function activityLine(item: HomeActivityItem): { title: string; sub: stri
  * The Formats setting's region counts when its language is the page's.
  */
 export function spelledDuration(seconds: number): string {
+	const minutes = Math.max(1, Math.round((Number.isFinite(seconds) ? seconds : 0) / 60));
+	if (minutes < 60) return spelledUnit(minutes, 'minute');
+	const hours = Math.floor(minutes / 60);
+	const rest = minutes % 60;
+	return rest ? `${spelledUnit(hours, 'hour')} ${spelledUnit(rest, 'minute')}` : spelledUnit(hours, 'hour');
+}
+
+/** A number of units written out in the page's language: "365 days" (en), "365 Tage" (de) */
+export function spelledUnit(n: number, unit: 'minute' | 'hour' | 'day'): string {
 	const formats = formatLocale();
 	const lang = i18n.lang || 'en';
 	const base = (tag: string) => tag.split('-')[0]?.toLowerCase() ?? '';
 	const locale =
 		base(formats) === base(lang) ? formats : (LANGUAGE_FORMATS[lang] ?? LANGUAGE_FORMATS[base(lang)] ?? lang);
-	const unit = (n: number, name: string) =>
-		formatNumber(n, { locale, style: 'unit', unit: name, unitDisplay: 'long', maximumFractionDigits: 0 });
-	const minutes = Math.max(1, Math.round((Number.isFinite(seconds) ? seconds : 0) / 60));
-	if (minutes < 60) return unit(minutes, 'minute');
-	const hours = Math.floor(minutes / 60);
-	const rest = minutes % 60;
-	return rest ? `${unit(hours, 'hour')} ${unit(rest, 'minute')}` : unit(hours, 'hour');
+	return formatNumber(n, { locale, style: 'unit', unit, unitDisplay: 'long', maximumFractionDigits: 0 });
 }

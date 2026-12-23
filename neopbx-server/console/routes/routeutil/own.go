@@ -23,6 +23,17 @@ func OwnExtension(r *http.Request, q store.Querier) (calling.Extension, bool, er
 	return calling.ExtensionOfAccount(r.Context(), q, p.Account.ID)
 }
 
+// OwnCalls is what makes a call or a recording the request's person's own:
+// the extensions they have and had (calling.Own). Nothing is for a request
+// that may not act for itself, as in OwnExtension.
+func OwnCalls(r *http.Request, q store.Querier) (calling.Own, error) {
+	p := authn.From(r)
+	if p == nil || !p.Grants.ActsForSelf() {
+		return calling.Own{}, nil
+	}
+	return calling.OwnOf(r.Context(), q, p.Account.ID)
+}
+
 // RefuseTokenNotForSelf answers 403 token_not_for_self and reports true
 // for a request that may not act for itself (a scoped API token), so a
 // route of the account's own extension tells such a token why it is

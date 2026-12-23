@@ -29,6 +29,15 @@ const (
 	// WarnSyslogOutside: the log server is outside the server's networks,
 	// which the provisioning settings do not allow, or its name is unknown.
 	WarnSyslogOutside = "syslog_outside"
+	// WarnDoorCode: the model's file has no setting for the code its door
+	// opens on, so it is set on the station too.
+	WarnDoorCode = "door_code"
+	// WarnIPUIMissing: a handset of a multi-cell system has no IPUI, so its
+	// manager does not register it.
+	WarnIPUIMissing = "ipui_missing"
+	// WarnHistoryStays: a shared phone keeps its list of calls from one
+	// person to the next, because the model's file has no setting for it.
+	WarnHistoryStays = "history_stays"
 )
 
 // warningText is a warning's English sentence, for the drivers' warn, and
@@ -46,7 +55,11 @@ var warningTexts = map[string]warningText{
 	WarnNoCodec: {"the %s has none of the codecs its device takes, so its calls fail; give the device one of %s in the media settings",
 		[]string{"model", "codecs"}},
 	WarnFirmwareAddress: {"the firmware address %s is on no host phones may load firmware from, so the file leaves it out", []string{"url"}},
-	WarnSyslogOutside:   {"the log server %s is outside the server's networks or its name is unknown, so the file leaves it out", []string{"host"}},
+	WarnDoorCode:        {"set the door's code on the %s itself too: NeoPBX does not write it into its file", []string{"model"}},
+	WarnIPUIMissing:     {"handset %d has no IPUI yet, so the base does not take it in", []string{"slot"}},
+	WarnHistoryStays: {"the %s keeps its list of calls when the next person logs in, so they see the calls of the one before; clear it on the phone",
+		[]string{"model"}},
+	WarnSyslogOutside: {"the log server %s is outside the server's networks or its name is unknown, so the file leaves it out", []string{"host"}},
 }
 
 // warnCode warns with a code: the sentence and values go through a

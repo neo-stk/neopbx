@@ -29,7 +29,8 @@ export interface HistoryRow {
 }
 
 /**
- * A journal entry from the point of view of extension `mine`: a call the
+ * A journal entry from the point of view of extension `mine`, or of the
+ * extension the person had then when the call names it: a call the
  * extension made is outgoing; one it was called on is incoming when
  * someone answered and missed when nobody did. A call answered by another
  * extension counts as incoming, marked elsewhere. extNumber gives the
@@ -37,10 +38,11 @@ export interface HistoryRow {
  */
 export function historyRow(
 	call: Call,
-	mine: string,
+	current: string,
 	extNumber: (id: string) => string = () => '',
 	helpLineLabel = ''
 ): HistoryRow {
+	const mine = call.own_extension_id || current;
 	const outgoing = mine !== '' && call.from_extension_id === mine;
 	const extension_id = outgoing ? call.to_extension_id : call.from_extension_id;
 	// A help line keeps no number on the server (decision P86): "Help line", no call back

@@ -35,11 +35,13 @@ type Role struct {
 }
 
 // adminOnly are the department permissions that only manager and group
-// admin may be given.
+// admin may be given. door.edit is one no department role has by default:
+// whoever holds it decides who gets into the building, themselves included
+// (#1197).
 var adminOnly = []string{
 	"account.create", "account.edit", "account.delete", "account.sessions",
 	"role.assign", "department.edit", "department.members",
-	"call.listen", "recording.delete", "audit.view", "fax.edit",
+	"call.listen", "recording.delete", "audit.view", "fax.edit", "door.edit",
 }
 
 var all = func() []string {

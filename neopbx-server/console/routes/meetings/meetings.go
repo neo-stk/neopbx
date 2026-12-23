@@ -15,6 +15,7 @@ package meetings
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"strconv"
@@ -518,12 +519,22 @@ type Settings struct {
 	DialInNumber           string `json:"dial_in_number"`
 }
 
-func (h *handlers) readSettings(ctx context.Context) Settings {
-	return Settings{MaxParticipants: h.svc.MaxParticipants(ctx), RecordingRetentionDays: h.svc.RetentionDays(ctx), DialInNumber: h.svc.DialInNumber(ctx)}
+func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	days, err := h.svc.RetentionDays(ctx)
+	if errors.Is(err, meetings.ErrRetentionSetting) {
+		// Shown as the default, so a new number can be saved over it
+		days, err = meetings.DefaultRetentionDays, nil
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "read meeting settings", err)
+		return
+	}
+	kit.OK(w, r, Settings{MaxParticipants: h.svc.MaxParticipants(ctx), RecordingRetentionDays: days, DialInNumber: h.svc.DialInNumber(ctx)})
 }
 
 func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
-	kit.OK(w, r, h.readSettings(r.Context()))
+	h.answerSettings(w, r)
 }
 
 func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
@@ -551,5 +562,5 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "save meeting settings", err)
 		return
 	}
-	kit.OK(w, r, h.readSettings(r.Context()))
+	h.answerSettings(w, r)
 }

@@ -10,6 +10,8 @@
     (CredentialsDialog, with Copy and a QR code for softphones); show the
     password again (a step-up first), make a new one, change, switch off
     and delete a device.
+  - Door (DoorSection): for an extension without a person, what makes it a
+    door station.
   - Switch off and delete the extension (extension.edit,
     extension.delete), apart at the end.
 
@@ -69,6 +71,7 @@
 	import ExtensionSheet from '#lib/extensions/ExtensionSheet.svelte';
 	import CredentialsDialog from '#lib/extensions/CredentialsDialog.svelte';
 	import DeviceDialog from '#lib/extensions/DeviceDialog.svelte';
+	import DoorSection from '#lib/extensions/DoorSection.svelte';
 
 	const allowed = can('extension.view');
 	const id = $derived(page.params.id ?? '');
@@ -487,6 +490,8 @@
 					<h2 id="ext-facts-title">{t('extensions.facts_title')}</h2>
 					<Facts items={facts} />
 				</section>
+
+				{#if !extension.account_id}<DoorSection {extension} />{/if}
 
 				{#if canDevices}
 					<section class="section" id="devices" aria-labelledby="ext-devices-title">

@@ -112,6 +112,20 @@ class AppLocalizationsId extends AppLocalizations {
   String get callControls => 'Kontrol panggilan';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Pintu tidak dapat dibuka. Coba lagi.';
+
+  @override
+  String get callDoorOpen => 'Buka pintu';
+
+  @override
+  String get callDoorOpened => 'Pintu dibuka';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Dalam panggilan di $device Anda';
   }
@@ -2330,6 +2344,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get faxErrorBusy => 'Saluran sedang sibuk.';
 
   @override
+  String get faxErrorCallLimit => 'Batas panggilan ekstensi pengirim tercapai.';
+
+  @override
   String get faxErrorCancelled => 'Faks dibatalkan.';
 
   @override
@@ -2612,6 +2629,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Sibuk';
+
+  @override
+  String get faxReasonCallLimit => 'Batas panggilan tercapai';
 
   @override
   String get faxReasonFailed => 'Gagal';

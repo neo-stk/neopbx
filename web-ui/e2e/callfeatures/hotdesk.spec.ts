@@ -102,24 +102,41 @@ test('shows a login made elsewhere at once, because the server pushes it', async
 
 test('changes the logout time of a desk', async ({ page }) => {
 	await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
-	await rowMenu(page, 'Actions for Desk by the door', 'Change logout time…');
-	const d = dialog(page, 'Logout time of Desk by the door');
+	await rowMenu(page, 'Actions for Desk by the door', 'Settings…');
+	const d = dialog(page, 'Settings of Desk by the door');
 	await d.getByLabel(/^Logs out at/).fill('19:30');
 	const saved = nextRequest(page, 'PUT', /^\/api\/hotdesk\/devices\/\d+$/);
 	await d.getByRole('button', { name: 'Save' }).click();
-	expect(bodyOf(await saved)).toEqual({ logout_time: '19:30' });
+	expect(bodyOf(await saved)).toEqual({ logout_time: '19:30', idle_calls: 'emergency' });
 	const door = page.getByRole('row', { name: /Desk by the door/ });
 	await expect(door).toContainText('19:30');
 
-	await rowMenu(page, 'Actions for Desk by the door', 'Change logout time…');
+	await rowMenu(page, 'Actions for Desk by the door', 'Settings…');
 	await d.getByLabel(/^Logs out at/).fill('18:00');
 	await d.getByRole('button', { name: 'Save' }).click();
 	await expect(door).toContainText('18:00');
 
-	await rowMenu(page, 'Actions for Desk by the door', 'Change logout time…');
+	await rowMenu(page, 'Actions for Desk by the door', 'Settings…');
 	await d.getByLabel(/^Logs out at/).clear();
 	await d.getByRole('button', { name: 'Save' }).click();
 	await expect(door).toContainText('Never');
+});
+
+test('says what a desk calls while nobody is logged in', async ({ page }) => {
+	await open(page, '/admin/devices/hot-desking', /^(Devices|Hot desking)$/);
+	const d = dialog(page, 'Settings of Desk by the door');
+	const rule = d.getByRole('combobox', { name: 'While nobody is logged in' });
+	for (const [name, value] of [
+		[/^Whatever/, 'all'],
+		[/^Emergency/, 'emergency']
+	] as const) {
+		await rowMenu(page, 'Actions for Desk by the door', 'Settings…');
+		await pick(rule, name);
+		const saved = nextRequest(page, 'PUT', /^\/api\/hotdesk\/devices\/\d+$/);
+		await d.getByRole('button', { name: 'Save' }).click();
+		expect(bodyOf(await saved)).toHaveProperty('idle_calls', value);
+		await expect(d).toBeHidden();
+	}
 });
 
 test('shares a new desk phone and stops sharing it', async ({ page, baseURL }) => {

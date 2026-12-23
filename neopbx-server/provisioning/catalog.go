@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -124,6 +125,17 @@ type Model struct {
 	// NeoPBX provisioned it, registered and called; "" while the model is
 	// built from the vendor's documents alone.
 	TestedFirmware string `json:"tested_firmware,omitempty"`
+	// UserAgentAlso are other names the model may give itself, where the
+	// vendor's documents show the name of a sister model alone.
+	UserAgentAlso []string `json:"user_agent_also,omitempty"`
+	// HandsetIPUI: the base takes its handsets in by their IPUI, which
+	// NeoPBX writes into its file.
+	HandsetIPUI bool `json:"handset_ipui,omitempty"`
+}
+
+// NamesItself reports whether a User-Agent's model is this one's.
+func (m *Model) NamesItself(model string) bool {
+	return strings.EqualFold(model, m.UserAgentModel) || slices.ContainsFunc(m.UserAgentAlso, func(n string) bool { return strings.EqualFold(n, model) })
 }
 
 // Expansion describes a model's expansion modules.

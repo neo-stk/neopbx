@@ -116,7 +116,8 @@ A call for the person rings every device of the extension that their status and 
 `device_name`), the devices that ring for it (`ringing_device_ids`), the other side (`remote`),
 whether it is on hold, whether the person may move it now (`movable`) and the move that rings
 (`move`), and whether the emergency service may be on it, calling back (`may_be_callback`,
-[forwarding.md](forwarding.md#a-call-back-after-an-emergency-call)). The phone apps poll it; the web caller reads it after each call event of its socket. It
+[forwarding.md](forwarding.md#a-call-back-after-an-emergency-call)), and the door station on the call for
+the people who may open it (`door`, [doors.md](doors.md)). The phone apps poll it; the web caller reads it after each call event of its socket. It
 answers without a permission and only the person's own calls: a person without `call.view` sees
 their calls here and in the web caller (#343).
 

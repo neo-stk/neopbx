@@ -23,7 +23,8 @@
 	import QualityBars from './QualityBars.svelte';
 	import ContactPanel from '#lib/webcaller/ContactPanel.svelte';
 	import { hasDetails } from '#lib/webcaller/contact.ts';
-	import type { CallFeatures, CallView, ParkedView, RingingView, VideoView } from './types.ts';
+	import DoorPicture from './DoorPicture.svelte';
+	import type { CallFeatures, CallView, DoorView, ParkedView, RingingView, VideoView } from './types.ts';
 
 	interface Props {
 		call: CallView;
@@ -50,6 +51,8 @@
 		microphone?: { off: boolean; missing: boolean; turnOn: () => void; busy: boolean } | null;
 		/** The call may carry video now (#396): the camera toggle and the pictures; null for an audio call */
 		video?: VideoView | null;
+		/** The other side is a door station this person may open: its camera and the key that opens it */
+		door?: DoorView | null;
 		on: {
 			mute: () => void;
 			/** Turns the camera on or off (video) */
@@ -71,6 +74,8 @@
 			mini: () => void;
 			/** Take as fax (features.takeFax) */
 			takeFax?: () => void;
+			/** Opens the door (door) */
+			openDoor?: () => void;
 		};
 		/** Take as fax is on its way */
 		takingFax?: boolean;
@@ -89,6 +94,7 @@
 		moveNote = null,
 		microphone = null,
 		video = null,
+		door = null,
 		on,
 		takingFax = false
 	}: Props = $props();
@@ -160,7 +166,15 @@
 		</div>
 	{/if}
 
-	<div class={['party', call.held && 'held', call.fax && 'fax', video?.far && 'has-pictures']}>
+	<div
+		class={[
+			'party',
+			call.held && 'held',
+			call.fax && 'fax',
+			video?.far && 'has-pictures',
+			door?.camera && 'at-door'
+		]}
+	>
 		{#if call.fax}
 			<span class="fax-mark" aria-hidden="true"><Glyph name="fax" size={40} /></span>
 		{:else if video?.far || video?.own}
@@ -183,6 +197,10 @@
 					></video>
 				{/if}
 			</div>
+		{:else if door?.camera}
+			<DoorPicture call={door.call} name={door.name}
+				><Avatar name={call.name} number={call.number} size="l" pictureOnly /></DoorPicture
+			>
 		{:else}
 			<Avatar name={call.name} number={call.number} size="l" pictureOnly />
 		{/if}
@@ -227,6 +245,18 @@
 	{#if call.held && !reconnecting && !call.movedTo}
 		<button type="button" class="resume" onclick={on.hold}
 			><Glyph name="play" /><span>{t('caller.call.resume')}</span></button
+		>
+	{/if}
+
+	{#if door?.canOpen && !call.movedTo && !call.held}
+		<button
+			type="button"
+			class="resume"
+			disabled={reconnecting || door.state !== 'shut'}
+			onclick={on.openDoor}
+			><Glyph name="door" /><span aria-live="polite"
+				>{door.state === 'opened' ? t('caller.door.opened') : t('caller.door.open')}</span
+			></button
 		>
 	{/if}
 
@@ -395,6 +425,21 @@
 	.party > :global(.np-avatar) {
 		margin: 0 auto var(--np-space-4);
 	}
+	/*
+	 * The door's camera takes the height the call screen has left, so Open
+	 * the door and Hang up stay in view, on a phone above the tab bars
+	 */
+	.at-door > :global(.np-door-picture) {
+		max-height: clamp(140px, 100dvh - 680px, 300px);
+	}
+	@media (max-width: 719px) {
+		.party.at-door {
+			padding-top: var(--np-space-4);
+		}
+		.at-door > :global(.np-door-picture) {
+			max-height: clamp(140px, 100dvh - 744px, 300px);
+		}
+	}
 	.pictures {
 		position: relative;
 		margin: 0 auto var(--np-space-4);
@@ -504,7 +549,11 @@
 		cursor: pointer;
 		transition: transform var(--np-motion-press) var(--np-ease-out);
 	}
-	.resume:active {
+	.resume:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+	.resume:active:not(:disabled) {
 		transform: scale(var(--np-press-scale));
 	}
 	/*

@@ -29,6 +29,7 @@ func (h *handlers) registerCalls() {
 	d.Router.Post("/api/calls", h.makeCall, d.RequireAuth)
 	d.Router.Get("/api/calls/live", h.liveCalls, d.RequireAuth)
 	d.Router.Get("/api/calls/{id}", h.getCall, d.RequireAuth)
+	d.Router.Get("/api/calls/{id}/trace", h.callTrace, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/hangup", h.hangUp, d.RequireAuth)
 	h.registerCallerIDs()
 }
@@ -46,16 +47,19 @@ func (h *handlers) callNameAccess(r *http.Request) (calling.CallNameAccess, erro
 	if err != nil {
 		return calling.CallNameAccess{}, err
 	}
+	mine, err := routeutil.OwnCalls(r, h.d.Store)
+	if err != nil {
+		return calling.CallNameAccess{}, err
+	}
 	var ownID int64
-	var ownSince *time.Time
 	if hasOwn {
-		ownID, ownSince = own.ID, own.AccountSince
+		ownID = own.ID
 	}
 	return calling.CallNameAccess{
 		TrunkScope:     unionScope(g.Scope("trunk.view"), g.Scope("call.view")),
 		RecordingScope: g.Scope("recording.view"),
 		OwnExtensionID: ownID,
-		OwnSince:       ownSince,
+		Own:            mine,
 		MaySeeQueue: func(_ int64, deptID int64, isMember bool) bool {
 			if g.HasIn("queue.view", deptID) || g.HasIn("queue.edit", deptID) {
 				return true
@@ -208,8 +212,21 @@ func (h *handlers) CallFilter(w http.ResponseWriter, r *http.Request) (calling.C
 			*t.to = at.Time
 		}
 	}
-	if x, ok := h.ownExtension(r); ok {
-		f.Own, f.OwnSince = idText(x.ID), x.AccountSince
+	own, err := routeutil.OwnCalls(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return f, false
+	}
+	f.Own = own
+	only, ok := parseBoolFilter(q.Get("own"))
+	if !ok {
+		routeutil.BadFilter(w, r, "own")
+		return f, false
+	}
+	if only {
+		// The apps send their extension along for a server that does not
+		// know own yet: it would leave out the calls of the one before
+		f.OnlyOwn, f.ExtensionID = true, ""
 	}
 	return f, true
 }
@@ -231,7 +248,8 @@ func (h *handlers) mayRead(r *http.Request, dept string, extensions ...string) b
 }
 
 // getCall serves GET /api/calls/{id}. A person may read calls of their
-// own extension or of departments where they hold call.view; any other
+// own extensions, the ones they had included, or of departments where they
+// hold call.view; any other
 // call answers 404. On a call the caller may read:
 //   - trunk_name is included only for trunks visible to the caller's
 //     trunk.view or call.view departments (calling.TrunkVisible);
@@ -243,12 +261,12 @@ func (h *handlers) mayRead(r *http.Request, dept string, extensions ...string) b
 //     own extension or of departments where the caller holds device.view.
 func (h *handlers) getCall(w http.ResponseWriter, r *http.Request) {
 	grants := authn.Grants(r)
-	own := ""
-	var ownSince *time.Time
-	if extension, ok := h.ownExtension(r); ok {
-		own, ownSince = idText(extension.ID), extension.AccountSince
+	own, err := routeutil.OwnCalls(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
 	}
-	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), grants.Scope("call.view"), grants.Scope("call.listen"), own, ownSince)
+	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), grants.Scope("call.view"), grants.Scope("call.listen"), own)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
 		return
@@ -267,6 +285,41 @@ func (h *handlers) getCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, c)
+}
+
+// callTrace serves GET /api/calls/{id}/trace: what the engine decided about
+// the call (#537). It is for whoever may see the call through call.view in
+// its department; a person's own call answers 404 without it, since the
+// trace is about the rules and not about the call. Each rule, line or
+// destination is named only with the permission that shows it on its own
+// page, in its own department; the others are hidden.
+func (h *handlers) callTrace(w http.ResponseWriter, r *http.Request) {
+	g := authn.Grants(r)
+	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), g.Scope("call.view"), g.Scope("call.listen"), calling.Own{})
+	if err != nil {
+		routeutil.Internal(w, r, "read", err)
+		return
+	}
+	if !found {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
+		return
+	}
+	multi, err := access.MultiCompany(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "settings", err)
+		return
+	}
+	lines := unionScope(g.Scope("trunk.view"), g.Scope("call.view"))
+	steps, err := calling.CallTrace(r.Context(), h.d.Store, c.ID, calling.TraceAccess{
+		May:        g.HasIn,
+		ServerWide: !g.Scope("route.view").None(),
+		Trunk:      func(t calling.Trunk) bool { return calling.TrunkVisible(t, lines, multi) },
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "trace", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[calling.TraceStep]{Items: steps, Total: len(steps), Limit: len(steps)})
 }
 
 func unionScope(a, b access.Scope) access.Scope {
