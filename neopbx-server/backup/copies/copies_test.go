@@ -2,9 +2,13 @@ package copies
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -75,5 +79,95 @@ func TestATargetThatHangsEndsTheRemovalsAfterTheirTime(t *testing.T) {
 		if err := kind.Remove(t.Context(), db, a, now); err != nil || left() != 0 {
 			t.Fatalf("once it answers: %d left, %v", left(), err)
 		}
+	})
+}
+
+// While the drive of a folder target is away no copy counts as gone and none
+// is made beside it, also when something made the folder again on the empty
+// mount point (#2790). Each copy goes once the drive is back.
+func TestNoCopyCountsAsGoneWhileTheDriveOfItsTargetIsAway(t *testing.T) {
+	kind := Kind{Dir: "fax", Names: regexp.MustCompile(`^[a-f]\.pdf$`), Table: "faxes", Removals: "fax_archive_removals", Config: "fax"}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := t.Context()
+		path := filepath.Join(t.TempDir(), "drive")
+		a := &Targets{Target: func(context.Context, int64) (target.Settings, error) {
+			return target.Settings{Kind: target.KindFolder, Path: path}, nil
+		}, ServerID: func(context.Context) (string, error) { return "server1", nil }}
+		now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+		id, err := db.Insert(ctx, `INSERT INTO backup_targets (name, kind, settings, created_at, updated_at) VALUES ('NAS', 'folder', '{}', ?, ?)`, store.TimeValue(now), store.TimeValue(now))
+		if err != nil {
+			t.Fatal(err)
+		}
+		folder := filepath.Join(path, "fax", "server1")
+		note := func(names ...string) {
+			t.Helper()
+			for _, n := range names {
+				if err := os.WriteFile(filepath.Join(folder, n), []byte("x"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.Exec(ctx, `INSERT INTO fax_archive_removals (target_id, name, created_at) VALUES (?, ?, ?)`, id, n, store.TimeValue(now)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		move := func(from, to string) {
+			t.Helper()
+			if err := os.Rename(from, to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		away := func(what string, left int) {
+			t.Helper()
+			if err := kind.Remove(ctx, db, a, now); !errors.Is(err, ErrAway) {
+				t.Errorf("%s: %v", what, err)
+			}
+			if _, err := kind.Open(ctx, db, a, id, now); !errors.Is(err, ErrAway) {
+				t.Errorf("%s: a copy would go to the empty folder: %v", what, err)
+			}
+			var n int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM fax_archive_removals`).Scan(&n); err != nil || n != left {
+				t.Errorf("%s: %d copies wait for their removal, %v, want %d", what, n, err, left)
+			}
+			if p, err := AwayPlaces(ctx, db); err != nil || !slices.Equal(p, []AwayPlace{{"NAS", "fax"}}) {
+				t.Errorf("%s: away are %v, %v", what, p, err)
+			}
+		}
+		back := func(what string) {
+			t.Helper()
+			if err := kind.Remove(ctx, db, a, now); err != nil {
+				t.Errorf("%s: %v", what, err)
+			}
+			if left, _ := filepath.Glob(filepath.Join(folder, "*.pdf")); len(left) != 0 {
+				t.Errorf("%s: %v stay", what, left)
+			}
+			if p, err := AwayPlaces(ctx, db); err != nil || len(p) != 0 {
+				t.Errorf("%s: away are %v, %v", what, p, err)
+			}
+		}
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		// Copies from before the marker
+		note("a.pdf", "b.pdf")
+		move(path, path+"-off")
+		away("before the first marker", 2)
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		away("on the empty mount point", 2)
+		move(path, path+"-point")
+		move(path+"-off", path)
+		back("the drive is back")
+		// With the marker; a copy somebody removed on the target is gone
+		note("c.pdf", "d.pdf")
+		if err := os.Remove(filepath.Join(folder, "d.pdf")); err != nil {
+			t.Fatal(err)
+		}
+		move(path, path+"-off")
+		move(path+"-point", path)
+		away("with the marker", 2)
+		move(path, path+"-point")
+		move(path+"-off", path)
+		back("back with the marker")
 	})
 }

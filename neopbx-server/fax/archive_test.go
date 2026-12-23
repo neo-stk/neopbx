@@ -165,7 +165,7 @@ func TestNoCopyOutlivesADeletedFax(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			to, err := archive.Open(f.ctx, f.s.archive.Load(), tgt)
+			to, err := archive.Open(f.ctx, db, f.s.archive.Load(), tgt, f.now)
 			if err != nil {
 				return err
 			}
@@ -387,8 +387,11 @@ func TestACopyOfAFaxThatCannotBeRemovedIsNoted(t *testing.T) {
 		off.ArchiveTargetID = ""
 		f.tx(func(tx *store.Tx) error { return SaveSettings(f.ctx, tx, off, f.now) })
 		state("with the archive off", copies.Batch, "fax-20261201")
-		if err := os.RemoveAll(dir); err != nil {
-			t.Fatal(err)
+		stuck, _ := filepath.Glob(filepath.Join(dir, "*.pdf"))
+		for _, p := range stuck {
+			if err := os.RemoveAll(p); err != nil {
+				t.Fatal(err)
+			}
 		}
 		run()
 		state("once they are gone", 0, "")
