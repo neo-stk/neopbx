@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -355,12 +356,45 @@ func CheckRule(ctx context.Context, q store.Querier, r *RuleRow) error {
 
 // rulesFollow gives the rules of extensions and queues the department these are
 // in. A move takes the rule along; one before that, or in a restored backup, did
-// not (#2898).
+// not (#2898). Nobody can have chosen another one (CheckRule), and no call is
+// recorded or kept in another way for it. The audit log names each.
 func (s *Service) rulesFollow(ctx context.Context) error {
 	return s.o.Store.InTx(ctx, func(tx *store.Tx) error {
-		for _, of := range []string{`extensions x WHERE x.id = recording_rules.extension_id`, `queues x WHERE CAST(x.id AS TEXT) = recording_rules.queue_id`} {
-			if _, err := tx.Exec(ctx, `UPDATE recording_rules SET department_id = (SELECT x.department_id FROM `+of+`)
-				WHERE EXISTS (SELECT 1 FROM `+of+` AND (recording_rules.department_id IS NULL OR x.department_id <> recording_rules.department_id))`); err != nil {
+		rows, err := tx.Query(ctx, `SELECT r.id, r.name, r.department_id, x.department_id FROM recording_rules r JOIN extensions x ON x.id = r.extension_id
+			WHERE r.department_id IS NULL OR r.department_id <> x.department_id
+			UNION ALL SELECT r.id, r.name, r.department_id, x.department_id FROM recording_rules r JOIN queues x ON CAST(x.id AS TEXT) = r.queue_id
+			WHERE r.department_id IS NULL OR r.department_id <> x.department_id`)
+		if err != nil {
+			return err
+		}
+		type behind struct {
+			id, to int64
+			from   sql.NullInt64
+			name   string
+		}
+		var list []behind
+		for rows.Next() {
+			var b behind
+			if err := rows.Scan(&b.id, &b.name, &b.from, &b.to); err != nil {
+				rows.Close()
+				return err
+			}
+			list = append(list, b)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, b := range list {
+			if _, err := tx.Exec(ctx, `UPDATE recording_rules SET department_id = ? WHERE id = ?`, b.to, b.id); err != nil {
+				return err
+			}
+			details := map[string]any{"name": b.name, "department_id": idText(b.to), "reason": "follows_target"}
+			if b.from.Valid {
+				details["department_id_before"] = idText(b.from.Int64)
+			}
+			if err := auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording_rule.updated",
+				TargetType: "recording_rule", TargetID: idText(b.id), DepartmentID: b.to, Details: details}); err != nil {
 				return err
 			}
 		}
