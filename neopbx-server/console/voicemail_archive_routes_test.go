@@ -35,7 +35,7 @@ func copies(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string
 	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
+		if err == nil && !d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
 			out = append(out, p)
 		}
 		return err
@@ -128,8 +128,12 @@ func TestVoicemailIsCopiedToABackupTarget(t *testing.T) {
 		if messages() != 1 || st["failed"] != true || st["waiting"].(float64) != 1 || st["last_error"] == "" {
 			t.Fatalf("with a broken target %d messages, state %v", messages(), st)
 		}
-		if item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["voicemail_archive_failed"]; item == nil {
-			t.Error("Admin home does not name the failed archive")
+		home := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())
+		if item := home["backup_target_away"]; item == nil || item["severity"] != "critical" || item["details"].(map[string]any)["targets"] == "" {
+			t.Errorf("Admin home does not name the target: %v", item)
+		}
+		if home["voicemail_archive_failed"] != nil {
+			t.Error("Admin home names the same fault twice")
 		}
 		if err := os.Remove(folder); err != nil {
 			t.Fatal(err)

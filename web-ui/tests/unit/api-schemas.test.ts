@@ -1213,7 +1213,7 @@ const PARTS: Record<string, string[]> = {
 	'hotdesk.ts': ['ExtensionChoice=Extension', 'DeviceChoice=Device'],
 	'media.ts': ['DeviceBrief=Device', 'TrunkBrief=Trunk'],
 	'queues.ts': ['ExtensionChoice=Extension', 'ExtensionChoicePage=ExtensionPage'],
-	'recordings.ts': ['TrunkChoice=Trunk', 'RecordingsDeleted'],
+	'recordings.ts': ['TrunkChoice=Trunk', 'RecordingsDeleted', 'CopyStays=RecordingCopyToLeave'],
 	'ringgroups.ts': ['ExtensionChoicePage=ExtensionPage']
 };
 

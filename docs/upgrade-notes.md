@@ -3,14 +3,16 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
-## Messages from call flows are recordings now
+## A standby needs room for the largest backup
 
-What callers say at a call flow's record step is kept as a recording from this version on. Whoever may see
-the recordings of the flow's department finds the messages under Recordings, they are deleted after the time
-set for recordings (90 days by default, until now 30), and they are encrypted and archived like the rest. A
-recording rule with a notice now plays it before the message, and a caller whose extension nobody may record
-leaves none. Messages from before the update stay in Asterisk's folder for their 30 days. To send the message
-itself by mail, open the flow's mail step, set **Attach the recording** and publish.
+A standby stops the download of a backup larger than `NEOPBX_BACKUP_UPLOAD_MAX_BYTES` (20 GiB). If the
+active server's backups are larger, set it higher on the standby before the update.
+
+## Scripts no longer make the server keep less
+
+An API token gets 403 `retention_token` when it lowers how long calls, recordings, voicemail, faxes, chats,
+meeting recordings, logs or scheduled backups are kept. Set less in the console, where a person confirms
+their password; keeping more works from a script as before.
 
 ## Extensions that open a door need the right to set up doors
 

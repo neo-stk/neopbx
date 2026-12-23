@@ -12,7 +12,6 @@ import type {
 	Recording,
 	RecordingParty,
 	RecordingRule,
-	RecordingState,
 	RuleDirection,
 	RuleFields
 } from '#lib/api/recordings.ts';
@@ -22,7 +21,8 @@ import { ANNOUNCEMENTS } from '#lib/api/recordings.ts';
 // The recordings list.
 
 export const LIST_DIRECTIONS = ['inbound', 'outbound', 'internal', 'emergency'] as const;
-export const LIST_STATES = ['ready', 'recording', 'processing', 'failed'] as const;
+/** not_deleted: those whose deletion failed, whatever their own state */
+export const LIST_STATES = ['ready', 'recording', 'processing', 'failed', 'not_deleted'] as const;
 
 export interface ListView {
 	number: string;
@@ -58,17 +58,23 @@ export function filtered(view: ListView): boolean {
 	return !!(view.number || view.direction || view.state);
 }
 
-export const STATE_KEY: Record<RecordingState, string> = {
+export const STATE_KEY: Record<(typeof LIST_STATES)[number], string> = {
 	ready: 'recordings.state_ready',
 	recording: 'recordings.state_recording',
 	processing: 'recordings.state_processing',
-	failed: 'recordings.state_failed'
+	failed: 'recordings.state_failed',
+	not_deleted: 'recordings.state_not_deleted'
 };
 
+/** The state a row shows: a deletion that failed comes before its own */
+export function shownState(r: Recording): (typeof LIST_STATES)[number] {
+	return r.delete_failed_at ? 'not_deleted' : r.state;
+}
+
 /** The tone of a state's mark (ui/Status) */
-export function stateTone(state: RecordingState): 'good' | 'waiting' | 'danger' {
+export function stateTone(state: (typeof LIST_STATES)[number]): 'good' | 'waiting' | 'danger' {
 	if (state === 'ready') return 'good';
-	if (state === 'failed') return 'danger';
+	if (state === 'failed' || state === 'not_deleted') return 'danger';
 	return 'waiting';
 }
 

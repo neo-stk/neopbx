@@ -26,6 +26,9 @@ var (
 	// ErrArchiveCopy: the recording stays, because its copy in the archive
 	// could not be removed.
 	ErrArchiveCopy = errors.New("recording: the copy in the archive could not be removed")
+	// errCopying comes with ErrArchiveCopy when the copy being written does
+	// not stop.
+	errCopying = errors.New("the copy that is being written does not stop")
 	// errTargetDown comes with ErrArchiveCopy when the target did not open
 	// or answer.
 	errTargetDown = errors.New("the archive target does not answer")
@@ -412,6 +415,10 @@ const (
 	StateFailed     = "failed"
 )
 
+// FilterNotDeleted is the Filter's State of the recordings whose deletion
+// failed, whatever their own state.
+const FilterNotDeleted = "not_deleted"
+
 // Where a recording's file is.
 const (
 	LocationLocal   = "local"
@@ -470,8 +477,12 @@ type Row struct {
 	Location             string      `json:"location"`
 	ArchivedAt           *httpx.Time `json:"archived_at"`
 	KeepUntil            *httpx.Time `json:"keep_until"`
-	TranscriptState      string      `json:"transcript_state"`
-	ExtensionIDs         []string    `json:"extension_ids"`
+	// DeleteFailedAt is when deleting it last failed, nil while nothing did.
+	// It stays until its copy and its file can go; the server tries again
+	// every hour.
+	DeleteFailedAt  *httpx.Time `json:"delete_failed_at"`
+	TranscriptState string      `json:"transcript_state"`
+	ExtensionIDs    []string    `json:"extension_ids"`
 	// ConferenceRoomID is the conference room a recording of a room holds,
 	// "" for a recording of a call and for a room that was deleted.
 	ConferenceRoomID string `json:"conference_room_id"`
@@ -492,18 +503,19 @@ const rowColumns = `r.id, r.call_id, r.department_id, r.direction, r.emergency, 
 	r.to_number, r.to_name, r.to_extension_id, r.trunk_id, r.reason, r.rule_id, r.started_by_extension_id, r.started_at,
 	r.ended_at, r.duration_ms, r.paused_ms, r.pauses, r.state, r.error, r.channels, r.stereo, r.encrypted, r.size_bytes,
 	r.sha256, r.location, r.archived_at, r.keep_until, r.transcript_state, r.file, r.tracks, r.archive_target_id, r.archive_name,
-	r.consent_numbers, r.conference_room_id`
+	r.consent_numbers, r.conference_room_id, r.delete_failed_at`
 
 func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	var r Row
 	var dept, rule, target, room sql.NullInt64
 	var emergency, stereo, encrypted int
-	var ended, archived, keep httpx.Time
+	var ended, archived, keep, deleteFailed httpx.Time
 	var pauses, tracks, consent string
 	if err := sc.Scan(&r.ID, &r.CallID, &dept, &r.Direction, &emergency, &r.From.Number, &r.From.Name, &r.From.ExtensionID,
 		&r.To.Number, &r.To.Name, &r.To.ExtensionID, &r.TrunkID, &r.Reason, &rule, &r.StartedByExtensionID, &r.StartedAt,
 		&ended, &r.DurationMS, &r.PausedMS, &pauses, &r.State, &r.Error, &r.Channels, &stereo, &encrypted, &r.SizeBytes,
-		&r.SHA256, &r.Location, &archived, &keep, &r.TranscriptState, &r.File, &tracks, &target, &r.ArchiveName, &consent, &room); err != nil {
+		&r.SHA256, &r.Location, &archived, &keep, &r.TranscriptState, &r.File, &tracks, &target, &r.ArchiveName, &consent, &room,
+		&deleteFailed); err != nil {
 		return r, err
 	}
 	_ = json.Unmarshal([]byte(consent), &r.ConsentNumbers)
@@ -521,6 +533,7 @@ func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	}
 	r.Emergency, r.Stereo, r.Encrypted = emergency == 1, stereo == 1, encrypted == 1
 	r.EndedAt, r.ArchivedAt, r.KeepUntil = optTime(ended), optTime(archived), optTime(keep)
+	r.DeleteFailedAt = optTime(deleteFailed)
 	_ = json.Unmarshal([]byte(pauses), &r.Pauses)
 	if r.Pauses == nil {
 		r.Pauses = []Pause{}
@@ -554,8 +567,12 @@ type Filter struct {
 	// Also is one more condition on r, the scope of a delete.
 	Also     string
 	AlsoArgs []any
-	Limit    int
-	Offset   int
+	// FailedLast lists the ones whose deletion failed behind the others,
+	// the one tried longest ago first: who deletes a long list in parts
+	// tries each once before one of them again.
+	FailedLast bool
+	Limit      int
+	Offset     int
 }
 
 // IsOwn reports whether a recording is the person's own.
@@ -587,7 +604,9 @@ func (f Filter) where() (string, []any) {
 		where = append(where, "r.direction = ?")
 		args = append(args, f.Direction)
 	}
-	if f.State != "" {
+	if f.State == FilterNotDeleted {
+		where = append(where, "r.delete_failed_at IS NOT NULL")
+	} else if f.State != "" {
 		where = append(where, "r.state = ?")
 		args = append(args, f.State)
 	}
@@ -625,7 +644,11 @@ func List(ctx context.Context, q store.Querier, f Filter) ([]Row, int, error) {
 	if f.Limit <= 0 {
 		f.Limit = 50
 	}
-	rows, err := q.Query(ctx, `SELECT `+rowColumns+` FROM recordings r WHERE `+cond+` ORDER BY r.started_at DESC, r.id
+	order := "r.started_at DESC, r.id"
+	if f.FailedLast {
+		order = "CASE WHEN r.delete_failed_at IS NULL THEN 0 ELSE 1 END, r.delete_failed_at, " + order
+	}
+	rows, err := q.Query(ctx, `SELECT `+rowColumns+` FROM recordings r WHERE `+cond+` ORDER BY `+order+`
 		LIMIT ? OFFSET ?`, append(args, f.Limit, f.Offset)...)
 	if err != nil {
 		return nil, 0, err

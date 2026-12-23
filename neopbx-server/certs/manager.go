@@ -188,6 +188,9 @@ func NewManager(o Options) (*Manager, error) {
 	if o.HTTPClient == nil {
 		o.HTTPClient = &http.Client{Timeout: 30 * time.Second}
 	}
+	secure := *o.HTTPClient
+	secure.CheckRedirect = onlyHTTPS
+	o.HTTPClient = &secure
 	m := &Manager{
 		o:          o,
 		store:      NewStore(o.DataDir),

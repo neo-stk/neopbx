@@ -7,10 +7,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,7 +19,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -147,6 +145,9 @@ type Service struct {
 	ready       atomic.Pointer[func(ctx context.Context, id string)]
 	// recovered is set once the spans a stopped server left are handled.
 	recovered bool
+
+	holdMu sync.Mutex
+	holds  map[string]*holding
 	// lateWrites counts the writes of writeInStep that still run.
 	lateWrites atomic.Int32
 }
@@ -1183,65 +1184,27 @@ func (s *Service) openArchive(ctx context.Context, id string) (target.Target, er
 	if err != nil {
 		return nil, err
 	}
-	return target.OpenFiles(ctx, set, s.o.TargetOptions, Dir, fileName)
+	p := copies.Place{TargetID: n, Sub: Dir, Names: fileName, Expected: func() ([]string, error) { return s.copiesOn(ctx, n) }}
+	return p.Open(ctx, s.o.Store, set, s.o.TargetOptions, s.o.Now())
 }
 
-// Remove deletes a recording: its copy in the archive, its file on the
-// server, its row. The copy goes first: when it cannot, the recording
-// stays as it is and the error is ErrArchiveCopy, so nothing lives on that
-// nobody sees.
-func (s *Service) Remove(ctx context.Context, row Row) error {
-	for {
-		if err := s.removeCopy(ctx, row); err != nil {
-			return err
-		}
-		if row.File != "" {
-			// Also of a recording moved to the archive: a server that
-			// stopped at that moment left the file here
-			if err := os.Remove(filepath.Join(s.o.MediaDir, filepath.Clean("/"+row.File))); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
-		}
-		if gone, err := Delete(ctx, s.o.Store, row); err != nil {
-			return err
-		} else if gone {
-			break
-		}
-		// Archived since the row was read: that copy goes too
-		var err error
-		if row, err = Get(ctx, s.o.Store, row.ID); err != nil {
-			return err
-		}
-	}
-	s.CheckStorage(ctx)
-	return nil
-}
-
-// removeCopy removes a recording's copy from the archive. One that is not
-// there is gone, and so are, for the server, the copies on a target
-// somebody deleted, which keeps its files.
-func (s *Service) removeCopy(ctx context.Context, row Row) error {
-	if row.ArchiveName == "" {
-		return nil
-	}
-	t, err := s.openArchive(ctx, row.ArchiveTargetID)
-	if errors.Is(err, backup.ErrTargetNotFound) {
-		return nil
-	}
+// copiesOn names the oldest copies on the target.
+func (s *Service) copiesOn(ctx context.Context, targetID int64) ([]string, error) {
+	rows, err := s.o.Store.Query(ctx, `SELECT archive_name FROM recordings WHERE archive_target_id = ? AND archive_name <> '' AND location <> ?
+		ORDER BY archived_at, id LIMIT ?`, targetID, LocationLocal, copies.HereSample)
 	if err != nil {
-		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
+		return nil, err
 	}
-	defer t.Close()
-	err = t.Delete(ctx, row.ArchiveName)
-	if err == nil || errors.Is(err, os.ErrNotExist) {
-		return nil
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
 	}
-	if ue := (*url.Error)(nil); errors.As(err, &ue) {
-		// An S3 target opens without a connection: no answer shows here.
-		// A refusal is one file's and says nothing about the others.
-		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
-	}
-	return fmt.Errorf("%w: %w", ErrArchiveCopy, err)
+	return out, rows.Err()
 }
 
 // transcribe tells the transcriber about a ready recording, when there

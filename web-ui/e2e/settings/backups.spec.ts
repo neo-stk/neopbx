@@ -154,6 +154,7 @@ test('saves the schedule and puts it back', async ({ page }) => {
 	await expect(page.getByLabel('Backups to keep')).toHaveValue('14');
 	await page.getByLabel('Backups to keep').fill('7');
 	await page.getByRole('button', { name: 'Save changes' }).click();
+	await stepUpIfAsked(page, page.getByText(/Saved: Backups to keep 7/).first());
 	await expect(page.getByText(/Saved: Backups to keep 7/).first()).toBeVisible();
 });
 

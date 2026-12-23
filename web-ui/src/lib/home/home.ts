@@ -305,6 +305,18 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: d.error ?? '',
 				actionLabel: t('home.att_fax_archive_action')
 			};
+		case 'recordings_not_deleted':
+			return {
+				title: tn('home.att_recordings_kept_title_one', 'home.att_recordings_kept_title_other', item.count),
+				detail: `${t('recordings.not_deleted_retry')} ${d.error ?? ''}`.trim(),
+				actionLabel: t('home.att_recordings_kept_action')
+			};
+		case 'backup_target_away':
+			return {
+				title: t('home.att_target_away_title'),
+				detail: t('home.att_target_away_detail', { targets: d.targets ?? '' }),
+				actionLabel: t('home.att_backup_action')
+			};
 		case 'voicemail_wrong_pins':
 			return {
 				title: t('home.att_voicemail_pins_title'),

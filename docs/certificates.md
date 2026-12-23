@@ -91,6 +91,7 @@ Renewal and failures:
 - A certificate is renewed when a third of its time is left (30 days for Let's Encrypt's 90), a
   little earlier by a jitter of up to a thirtieth of its time that comes from its fingerprint, so
   servers spread their renewals and a restart keeps the date.
+- A redirect of the directory to an address without https is not followed.
 - When the directory offers renewal information (RFC 9773), the server asks it when to renew, as
   often as its Retry-After says (every six hours without one, between a minute and a day), picks a
   time inside the suggested window by chance and renews then, also when the window moves forward

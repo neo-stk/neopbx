@@ -11,13 +11,7 @@
 	import { page } from '$app/state';
 	import { callFilters, getCall, type Call, type CallFilters } from '#lib/api/calls.ts';
 	import { ApiError } from '#lib/api/client.ts';
-	import {
-		audioHref,
-		deleteRecording,
-		downloadHref,
-		listRecordings,
-		type Recording
-	} from '#lib/api/recordings.ts';
+	import { audioHref, downloadHref, listRecordings, type Recording } from '#lib/api/recordings.ts';
 	import { getTranscript, requestSummary, requestTranscript, type SpeechResult } from '#lib/api/speech.ts';
 	import {
 		DIRECTION_KEY,
@@ -44,6 +38,7 @@
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
+	import { askAndDelete } from '#lib/recordings/delete.ts';
 	import {
 		errorKey,
 		fileName,
@@ -75,9 +70,7 @@
 	import Status from '#lib/ui/Status.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
-	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
-	import { ICONS } from '#lib/util/display.ts';
 
 	import CallTrace from './CallTrace.svelte';
 
@@ -218,24 +211,12 @@
 	}
 
 	async function onDeleteRecording(rec: Recording) {
-		const ok = await confirm({
-			title: t('recordings.delete_title'),
-			message: t('recordings.delete_confirm'),
-			confirmLabel: t('recordings.delete'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
-		deletingRec = true;
 		try {
-			await deleteRecording(rec.id);
-			toast.success(t('recordings.deleted_done'));
+			if ((await askAndDelete(rec.id, (on) => (deletingRec = on))) !== 'deleted') return;
 			recordings = recordings.filter((r) => r.id !== rec.id);
 			if (primaryRec?.id === rec.id) speech = null;
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('recordings.action_failed'));
-		} finally {
-			deletingRec = false;
 		}
 	}
 

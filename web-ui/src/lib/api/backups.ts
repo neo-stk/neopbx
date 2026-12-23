@@ -35,7 +35,9 @@ export const Backup = v.object({
 	files_count: v.number(),
 	files_bytes: v.number(),
 	/** This server has the secret the backup needs; a backup without keys restores here */
-	secret_matches: v.boolean()
+	secret_matches: v.boolean(),
+	/** A signature or its passphrase vouches for it; restoring another takes its name typed */
+	signed: v.boolean()
 });
 export type Backup = v.InferOutput<typeof Backup>;
 
@@ -242,7 +244,7 @@ export function uploadBackup(file: Blob): Promise<Backup> {
 
 export function restoreBackup(
 	id: string,
-	body: { passphrase?: string; secret?: string }
+	body: { passphrase?: string; secret?: string; confirm?: string }
 ): Promise<BackupOperation> {
 	return api(wrapped(BackupOperation), `/api/backups/${encodeURIComponent(id)}/restore`, {
 		method: 'POST',

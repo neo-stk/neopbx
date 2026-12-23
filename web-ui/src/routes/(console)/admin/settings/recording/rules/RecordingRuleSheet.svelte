@@ -39,6 +39,7 @@
 		takesKey,
 		type QueueChoice
 	} from '#lib/recordings/recordings.ts';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -109,7 +110,16 @@
 			};
 		},
 		submit: async (v) => {
-			const saved = rule ? await updateRule(rule.id, ruleChanges(rule, v)) : await createRule(ruleBody(v));
+			let saved: RecordingRule;
+			try {
+				// Fewer days than now take the password
+				saved = await withStepUp(() =>
+					rule ? updateRule(rule.id, ruleChanges(rule, v)) : createRule(ruleBody(v))
+				);
+			} catch (err) {
+				if (err instanceof StepUpCancelled) return;
+				throw err;
+			}
 			toast.success(
 				t(adding ? 'recording_rules.added_done' : 'recording_rules.saved_done', { name: saved.name })
 			);
