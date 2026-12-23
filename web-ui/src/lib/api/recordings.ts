@@ -21,12 +21,14 @@ export type RecordingPause = v.InferOutput<typeof RecordingPause>;
 export const RECORDING_STATES = ['recording', 'processing', 'ready', 'failed'] as const;
 export type RecordingState = (typeof RECORDING_STATES)[number];
 
-/** Where and why the file of a conference room ends early */
+/** Where and why the file of a conference room ends early, or that somebody is not in it (left_out) */
 export const RecordingCut = v.object({
-	reason: v.picklist(['notice_missed', 'halted']),
+	reason: v.picklist(['notice_missed', 'halted', 'left_out']),
 	from: v.string(),
 	/** null when nothing was cut, or when nobody saw the end */
-	to: v.nullable(v.string())
+	to: v.nullable(v.string()),
+	/** Somebody is not in it, whatever the reason */
+	left_out: v.boolean()
 });
 export type RecordingCut = v.InferOutput<typeof RecordingCut>;
 

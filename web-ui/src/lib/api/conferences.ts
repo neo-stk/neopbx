@@ -96,8 +96,10 @@ export const LiveRecording = v.object({
 	announcing: v.boolean(),
 	may_start: v.boolean(),
 	may_stop: v.boolean(),
-	/** The same person missed the notice three times: not recorded until a moderator records again */
+	/** The notice was missed too often: not recorded until a moderator records again */
 	halted: v.boolean(),
+	/** The calls of the people in the room who are in no recording, as they missed the notice twice */
+	left_out: v.array(v.string()),
 	/** The last recording of this conference that ends early */
 	cut: v.nullable(RecordingCut)
 });

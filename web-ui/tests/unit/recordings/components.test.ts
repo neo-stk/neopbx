@@ -19,13 +19,28 @@ describe('CutText', () => {
 	const from = '2026-12-23T09:30:01.000Z';
 	const to = '2026-12-23T09:31:05.000Z';
 	test.each([
-		['notice_missed', to, /^Cut from .*30:01.* to .*31:05.* Someone may not have heard the announcement\.$/],
-		['notice_missed', null, /^Cut from .*30:01.* on Someone may not/],
-		['halted', null, /^Ended at .*30:01.* Someone missed the announcement three times\.$/]
-	] as const)('says where and why a recording ends early: %s until %s', (reason, until, text) => {
-		const { container } = render(CutText, { cut: { reason, from, to: until } });
-		expect(container.textContent?.trim()).toMatch(text);
-	});
+		[
+			'notice_missed',
+			to,
+			false,
+			/^Cut from .*30:01.* to .*31:05.* Someone may not have heard the announcement\.$/
+		],
+		['notice_missed', null, false, /^Cut from .*30:01.* on Someone may not/],
+		['halted', null, false, /^Ended at .*30:01.* The announcement was missed too often\.$/],
+		[
+			'halted',
+			null,
+			true,
+			/missed too often\.\s+Someone who missed the announcement twice is not in this recording\.$/
+		],
+		['left_out', null, true, /^Someone who missed the announcement twice is not in this recording\.$/]
+	] as const)(
+		'says where and why a recording ends early: %s until %s, somebody left out %s',
+		(reason, until, left_out, text) => {
+			const { container } = render(CutText, { cut: { reason, from, to: until, left_out } });
+			expect(container.textContent?.trim()).toMatch(text);
+		}
+	);
 });
 
 describe('Player', () => {

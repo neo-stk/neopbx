@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -55,6 +56,7 @@ type roomWorld struct {
 	*harness
 	stops      *stopFailer
 	a, b, c, d *fake.Phone
+	lastKey    bool // the notice missOnce asked for last
 }
 
 func newRoomWorld(t *testing.T, rules ...Rule) *roomWorld {
@@ -389,7 +391,7 @@ func (w *roomWorld) restartRoom() {
 // live reports whether Asterisk still writes the room's recording.
 func (w *roomWorld) live(id string) bool {
 	w.t.Helper()
-	is, err := w.ast.LiveRecording(w.t.Context(), NamePrefix+id+"-m")
+	is, err := w.ast.LiveRecording(w.t.Context(), NamePrefix+id+roomTrack)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -956,7 +958,7 @@ func TestWhatSomeoneSaysUnseenBeforeTheNoticeIsCut(t *testing.T) {
 		w.back()
 		// Asterisk ends the recording of a bridge everyone left; the fake
 		// has to be told
-		if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+"-m"); err != nil {
+		if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+roomTrack); err != nil {
 			t.Fatal(err)
 		}
 		w.svc.recover(context.Background())
@@ -1038,13 +1040,12 @@ func (w *roomWorld) missNotice(p *fake.Phone) {
 	w.settle()
 }
 
-// The third time the same person makes the notice start again, also from
-// another call and across a restart, the room is not recorded any more
-// until everybody left or a moderator records again. The room hears it.
-func TestOnePersonDoesNotRestartTheNoticeWithoutEnd(t *testing.T) {
-	rule := roomRule(ModeAlways, AnnounceNotice)
-	rule.AllowControl = true
-	w := newRoomWorld(t, rule)
+// The second time the same person comes back without having heard the notice,
+// also from another call and across a restart, the recording goes on without
+// them, at once and without a notice. The room's page, the recording and the
+// audit log say so, and they cannot hold it up again in this conference (#2895).
+func TestWhoeverKeepsMissingTheNoticeIsLeftOut(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
 	w.a.Dial("800")
 	w.b.Dial("800")
 	w.c.Dial("800")
@@ -1052,9 +1053,8 @@ func TestOnePersonDoesNotRestartTheNoticeWithoutEnd(t *testing.T) {
 	w.missNotice(w.b)
 	// Another person's turn does not count for bob
 	w.missNotice(w.c)
-	w.missNotice(w.b)
-	if s, _ := w.state(); s.Halted || !s.Announcing {
-		t.Fatalf("after bob's second time: %+v", s)
+	if s, _ := w.state(); len(s.LeftOut) != 0 || !s.Announcing {
+		t.Fatalf("after one turn each: %+v", s)
 	}
 	w.advance(5 * time.Second)
 	w.restart()
@@ -1069,44 +1069,303 @@ func TestOnePersonDoesNotRestartTheNoticeWithoutEnd(t *testing.T) {
 	w.b.Hold()
 	w.advance(5 * time.Second)
 	w.wantRecorded(true, "bob is in the room on hold")
+	notices := w.said("recording.notice")
 	w.b.Resume()
 	w.settle()
 	w.settle()
-	if s, n := w.state(); s.Recording || s.Announcing || !s.Halted || !s.MayStart || s.Cut.Reason != CutHalted || n != 3 {
-		t.Fatalf("after bob's third time: %+v with %d people", s, n)
+	s, n := w.state()
+	if !s.Recording || s.Announcing || s.Halted || len(s.LeftOut) != 1 || s.LeftOut[0] != "c4" || n != 3 || w.said("recording.notice") != notices {
+		t.Fatalf("after bob's second time: %+v with %d people, %d notices", s, n, w.said("recording.notice")-notices)
+	}
+	w.advance(time.Second)
+	in := w.recordedPhones()
+	if !slices.Contains(in, "a1") || !slices.Contains(in, "c1") || slices.Contains(in, "b1") {
+		t.Errorf("the recording holds %v, want alice and carol", in)
+	}
+	w.wantAudited("recording.left_out", `"extension_id":"2"`)
+	// Neither a hold nor another call of his does anything to it
+	id := w.running()
+	for range 2 {
+		w.b.Hold()
+		w.advance(3 * time.Second)
+		w.b.Resume()
+		w.advance(time.Second)
+	}
+	w.b.HangUp()
+	w.settle()
+	if s, _ := w.state(); len(s.LeftOut) != 0 {
+		t.Errorf("bob is gone: %+v", s)
+	}
+	w.b.Dial("800")
+	w.settle()
+	if s, n := w.state(); n != 3 || len(s.LeftOut) != 1 || w.running() != id || w.said("recording.notice") != notices {
+		t.Errorf("bob called in again: %+v with %d people, recording %s, before %s", s, n, w.running(), id)
+	}
+	// Dave hears the notice at the door and is in the recording
+	w.d.Dial("800")
+	w.advance(6 * time.Second)
+	if in := w.recordedPhones(); !slices.Contains(in, "d1") || slices.Contains(in, "b1") || w.running() != id {
+		t.Errorf("with dave the recording holds %v", in)
+	}
+	w.a.HangUp()
+	w.b.HangUp()
+	w.c.HangUp()
+	w.d.HangUp()
+	w.advance(5 * time.Second)
+	for _, r := range w.recordings() {
+		if left := r.ID == id; left != (r.Cut != nil && r.Cut.Reason == CutLeftOut) || r.State != StateReady {
+			t.Errorf("recording %s (%v): %s, %+v", r.ID, left, r.State, r.Cut)
+		}
+	}
+	w.assertClean()
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(5 * time.Second)
+	if s, _ := w.state(); !s.Recording || len(s.LeftOut) != 0 {
+		t.Errorf("the next conference: %+v", s)
+	}
+}
+
+// recordedPhones are the devices the running recording of the room listens to.
+func (w *roomWorld) recordedPhones() (devices []string) {
+	w.t.Helper()
+	id := w.running()
+	b, err := w.ast.Bridge(w.t.Context(), asterisk.BridgeID("mix-"+NamePrefix+id+roomTrack))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	for _, a := range w.ast.Actions() {
+		f := strings.Fields(a)
+		if f[0] != "snoop" || !slices.Contains(b.Channels, asterisk.ChannelID(f[1])) {
+			continue
+		}
+		ch, err := w.ast.Channel(w.t.Context(), asterisk.ChannelID(f[3]))
+		if err == nil {
+			devices = append(devices, strings.SplitN(strings.TrimPrefix(ch.Name, "PJSIP/"+engine.EndpointPrefix), "-", 2)[0])
+		}
+	}
+	return devices
+}
+
+func (w *roomWorld) running() string {
+	w.t.Helper()
+	for _, r := range w.recordings() {
+		if r.State == StateRecording {
+			return r.ID
+		}
+	}
+	w.t.Fatal("nothing is recorded")
+	return ""
+}
+
+// A server that stops leaves such a recording to the next one, which ends it:
+// what it holds are people who heard the notice. The others hear it again, and
+// bob stays left out.
+func TestARecordingWithoutSomebodyBeginsAnewAfterARestart(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.c.Dial("800")
+	w.settle()
+	w.missNotice(w.b)
+	w.missNotice(w.b)
+	w.advance(10 * time.Second)
+	first, notices := w.running(), w.said("recording.notice")
+	w.restartRoom()
+	if s, _ := w.state(); s.Recording || !s.Announcing || len(s.LeftOut) != 1 || w.said("recording.notice") != notices+1 {
+		t.Fatalf("right after the restart: %+v", s)
+	}
+	w.advance(5 * time.Second)
+	if in := w.recordedPhones(); w.running() == first || len(in) != 2 || slices.Contains(in, "b1") {
+		t.Errorf("after the notice the recording holds %v", in)
+	}
+	w.a.HangUp()
+	w.b.HangUp()
+	w.c.HangUp()
+	w.advance(60 * time.Second)
+	for _, r := range w.recordings() {
+		if r.State != StateReady {
+			t.Errorf("recording %s: %s %s", r.ID, r.State, r.Error)
+		}
+		if r.ID == first && (r.DurationMS < 9_000 || r.Cut == nil || r.Cut.Reason != CutLeftOut) {
+			t.Errorf("the one before the restart: %d ms, %+v", r.DurationMS, r.Cut)
+		}
+	}
+	w.assertClean()
+}
+
+// Whoever comes back without having heard the notice holds the recording up, and
+// after the sixth time in a conference, whoever it was, nothing is recorded any
+// more until a moderator records again. Everybody hears the notice then, so
+// everybody is recorded, but who misses it once more is left out at once.
+func TestAConferenceHeldUpTooOftenIsNotRecordedAnyMore(t *testing.T) {
+	rule := roomRule(ModeAlways, AnnounceNotice)
+	rule.AllowControl = true
+	w := newRoomWorld(t, rule)
+	for _, p := range []*fake.Phone{w.a, w.b, w.c, w.d} {
+		p.Dial("800")
+	}
+	w.settle()
+	for i, p := range []*fake.Phone{w.b, w.b, w.c, w.c, w.d, w.d} {
+		if s, _ := w.state(); s.Halted {
+			t.Fatalf("halted after %d", i)
+		}
+		w.missOnce(p)
+	}
+	if s, n := w.state(); s.Recording || s.Announcing || !s.Halted || !s.MayStart || n != 4 {
+		t.Fatalf("after the sixth: %+v with %d people", s, n)
 	}
 	if w.said("recording.stopped") != 1 {
 		t.Error("the room does not hear that the recording stopped")
 	}
-	w.wantAudited("recording.halted", `"extension_id":"2"`)
-	w.b.HangUp()
-	w.advance(20 * time.Second)
-	w.wantRecorded(false, "bob left")
+	w.wantAudited("recording.halted", `"extension_id":"4"`)
+	w.advance(5 * time.Second)
 	w.restart()
 	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
 	w.advance(5 * time.Second)
 	if s, _ := w.state(); s.Recording || !s.Halted || s.Cut.Reason != CutHalted {
 		t.Errorf("a restart forgot it: %+v", s)
 	}
-	w.a.HangUp()
-	w.c.HangUp()
-	w.advance(time.Second)
-	w.a.Dial("800")
-	w.b.Dial("800")
+	if err := w.control(ActionStart); err != nil {
+		t.Fatal(err)
+	}
 	w.advance(5 * time.Second)
-	w.wantRecorded(true, "the next conference")
+	if s, _ := w.state(); !s.Recording || len(s.LeftOut) != 0 {
+		t.Errorf("recorded again: %+v, want everybody in it", s)
+	}
+	notices := w.said("recording.notice") + w.said("recording.notice_key")
+	w.b.HangUp()
+	w.settle()
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.advance(5 * time.Second)
+	w.b.Resume()
+	w.settle()
+	w.advance(time.Second)
+	if in := w.recordedPhones(); len(in) != 3 || slices.Contains(in, "b1") || w.said("recording.notice")+w.said("recording.notice_key") != notices+1 {
+		t.Errorf("bob missed it once more: the file holds %v", in)
+	}
 }
 
-// halt lets bob miss the notice until the room is not recorded any more.
+// refusesSnoops is an Asterisk that makes no listening channel, or none that
+// goes into a bridge, as often as asked not to.
+type refusesSnoops struct {
+	asterisk.Port
+	snoops, bridges atomic.Int32
+}
+
+func (p *refusesSnoops) Snoop(ctx context.Context, req asterisk.SnoopRequest) (asterisk.Channel, error) {
+	if p.snoops.Add(-1) >= 0 {
+		return asterisk.Channel{}, errors.New("refused")
+	}
+	return p.Port.Snoop(ctx, req)
+}
+
+func (p *refusesSnoops) AddToBridge(ctx context.Context, b asterisk.BridgeID, ch asterisk.ChannelID, o asterisk.BridgeOptions) error {
+	if strings.HasPrefix(string(b), "mix-") && p.bridges.Add(-1) >= 0 {
+		return errors.New("refused")
+	}
+	return p.Port.AddToBridge(ctx, b, ch, o)
+}
+
+// Asterisk does not add a person to a recording that leaves somebody out: it is
+// asked again until they are in it, whatever else happens in the room.
+func TestWhoeverIsNotAddedToTheRecordingIsAddedLater(t *testing.T) {
+	for _, x := range []struct {
+		snoops, bridges int32
+		people          int
+	}{{snoops: 3, people: 2}, {bridges: 3, people: 2}, {snoops: 1000}} {
+		p := &refusesSnoops{}
+		w := newRoomWorldWith(t, func(c *engine.Config) { p.Port, c.Asterisk = c.Asterisk, p }, roomRule(ModeAlways, AnnounceNotice))
+		w.a.Dial("800")
+		w.b.Dial("800")
+		w.c.Dial("800")
+		w.settle()
+		w.missNotice(w.b)
+		p.snoops.Store(x.snoops)
+		p.bridges.Store(x.bridges)
+		w.missNotice(w.b)
+		w.advance(5 * time.Second)
+		if in := w.recordedPhones(); len(in) != x.people || slices.Contains(in, "b1") {
+			t.Errorf("%+v: the recording holds %v", x, in)
+		}
+		w.a.HangUp()
+		w.b.HangUp()
+		w.c.HangUp()
+		w.advance(5 * time.Second)
+		w.assertClean()
+	}
+}
+
+// Whoever is recorded beside somebody left out stays so on the device they move
+// the call to.
+func TestADeviceMoveStaysInARecordingWithoutSomebody(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.phone(engine.Extension{ID: "1", Number: "201", Name: "Ext 201", DepartmentID: "1"}, "a2", fake.Behaviour{AnswerAfter: time.Second})
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.c.Dial("800")
+	w.settle()
+	w.missNotice(w.b)
+	w.missNotice(w.b)
+	w.advance(2 * time.Second)
+	id := w.running()
+	if _, err := w.eng.MoveCall(t.Context(), engine.MoveRequest{CallID: "c1", ExtensionID: "1", DeviceID: "a2"}); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(3 * time.Second)
+	in := w.recordedPhones()
+	slices.Sort(in)
+	if !slices.Equal(in, []string{"a2", "c1"}) || w.running() != id {
+		t.Errorf("after the move the recording holds %v", in)
+	}
+}
+
+// missOnce has a phone put the room on hold while the notice plays, or starts
+// one with a restart of the rule's notice, and come back once it is over.
+func (w *roomWorld) missOnce(p *fake.Phone) {
+	w.t.Helper()
+	if s, _ := w.state(); !s.Announcing {
+		// Everybody heard it: the rules ask for more by now, or for less
+		rules := slices.Clone(w.svc.rules())
+		if rules[0].Announcement = AnnounceNoticeKey; w.lastKey {
+			rules[0].Announcement = AnnounceNotice
+		}
+		w.lastKey = !w.lastKey
+		w.svc.rulesV.Store(&rules)
+		if err := w.eng.WithConference(w.t.Context(), "1", func(l *engine.LiveRoom, comp engine.ConferenceCompanion) error {
+			r := comp.(*roomRecorder)
+			r.span.level = -1
+			r.Changed(l)
+			return nil
+		}); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+	w.missNotice(p)
+}
+
+// halt lets bob miss the notice as the last one the conference bears, so the
+// room is not recorded any more.
 func (w *roomWorld) halt() {
 	w.t.Helper()
-	for range maxRestarts {
-		w.missNotice(w.b)
-	}
+	w.almostHalted()
+	w.missNotice(w.b)
 	if s, _ := w.state(); !s.Halted || s.Recording || s.Announcing {
 		w.t.Fatalf("after three times: %+v", s)
 	}
 	w.advance(5 * time.Second)
+}
+
+func (w *roomWorld) almostHalted() {
+	w.t.Helper()
+	if err := w.eng.WithConference(w.t.Context(), "1", func(_ *engine.LiveRoom, comp engine.ConferenceCompanion) error {
+		comp.(*roomRecorder).halts = maxHalts - 1
+		return nil
+	}); err != nil {
+		w.t.Fatal(err)
+	}
 }
 
 // The recording says that it ended because someone kept missing the notice,
@@ -1118,7 +1377,7 @@ func TestAHaltedRecordingSaysSoOnItsRow(t *testing.T) {
 	w.settle()
 	w.halt()
 	rows := w.recordings()
-	if len(rows) != maxRestarts {
+	if len(rows) != 1 {
 		t.Fatalf("%d recordings: %+v", len(rows), rows)
 	}
 	slices.SortFunc(rows, func(a, b Row) int { return a.StartedAt.Compare(b.StartedAt.Time) })
@@ -1137,14 +1396,13 @@ func TestAHaltDuringTheNoticeMarksTheRecordingBeforeIt(t *testing.T) {
 	w.a.Dial("800")
 	w.b.Dial("800")
 	w.settle()
-	w.missNotice(w.b)
-	for range 2 {
-		w.b.Hold()
-		w.settle()
-		w.b.Resume()
-		w.settle()
-		w.settle()
-	}
+	w.missNotice(w.a)
+	w.almostHalted()
+	w.b.Hold()
+	w.settle()
+	w.b.Resume()
+	w.settle()
+	w.settle()
 	s, _ := w.state()
 	if !s.Halted || s.Cut.Reason != CutHalted {
 		t.Fatalf("after three times: %+v", s)
@@ -1168,9 +1426,9 @@ func TestAHaltDoesNotMarkARecordingAModeratorStoppedBefore(t *testing.T) {
 	w.b.Dial("800")
 	w.settle()
 	w.missNotice(w.b)
-	w.missNotice(w.b)
 	w.advance(5 * time.Second)
-	w.wantRecorded(true, "after bob's second notice")
+	w.wantRecorded(true, "after bob's notice")
+	w.almostHalted()
 	if err := w.control(ActionStop); err != nil {
 		t.Fatal(err)
 	}
@@ -1204,7 +1462,7 @@ func TestAHaltHoldsAcrossARestartWithAnOlderSnapshot(t *testing.T) {
 	w.advance(10 * time.Second)
 	w.wantRecorded(true, "before the restart")
 	id, now := w.recordings()[0].ID, w.clk.Now()
-	if err := writeEnd(t.Context(), w.db, ended{ID: id, At: now, LimitMS: 3000, Cut: Cut{Reason: CutHalted, From: now}}); err != nil {
+	if _, err := writeEnd(t.Context(), w.db, ended{ID: id, At: now, LimitMS: 3000, Cut: Cut{Reason: CutHalted, From: now}}); err != nil {
 		t.Fatal(err)
 	}
 	w.restartRoom()
@@ -1282,9 +1540,9 @@ func TestRecordingAgainDoesNotOverruleAnObjection(t *testing.T) {
 	w.wantRecorded(true, "carol left")
 }
 
-// The moment somebody had the room on hold is saved with the recording's row:
-// a server that saves nothing after it and does not see them come back still
-// keeps nothing of them when everybody leaves meanwhile.
+// The moments somebody had the room on hold are with Asterisk too: a server
+// whose database takes none of them, and that does not see them come back,
+// keeps nothing of them when everybody leaves meanwhile (#2896).
 func TestNothingOfWhoMissedTheNoticeIsKeptWhenTheirMomentIsNotSaved(t *testing.T) {
 	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
 	w.a.Dial("800")
@@ -1306,17 +1564,18 @@ func TestNothingOfWhoMissedTheNoticeIsKeptWhenTheirMomentIsNotSaved(t *testing.T
 	w.b.HangUp()
 	w.clk.Advance(time.Second)
 	w.back()
-	if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+"-m"); err != nil {
+	if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+roomTrack); err != nil {
 		t.Fatal(err)
 	}
 	w.svc.recover(context.Background())
-	w.wantFirst(1, "no moment was saved")
+	w.wantFirst(16, "the database took no moment, Asterisk did")
 }
 
 // A moderator records again after the recording was ended for bob, also
 // where a rule records the room and nobody may stop it: nobody is recorded
 // before the whole room heard the notice from the start, somebody who
-// hears an older one at the door included, and bob has three new turns.
+// hears an older one at the door included. Bob has no fresh turns: he is left out
+// the next time (#2895).
 func TestAModeratorRecordsAgainAfterMissedNotices(t *testing.T) {
 	for _, announcement := range []string{AnnounceNotice, AnnounceNone} {
 		t.Run(announcement, func(t *testing.T) {
@@ -1342,21 +1601,28 @@ func TestAModeratorRecordsAgainAfterMissedNotices(t *testing.T) {
 			if s, _ := w.state(); s.Recording || !s.Announcing || s.Halted || w.said(prompt) != heard+1 {
 				t.Fatalf("before the notice was over: %+v, played %d times", s, w.said(prompt)-heard)
 			}
-			w.missNotice(w.b)
+			w.advance(5 * time.Second)
+			w.wantRecorded(true, "after the notice")
 			if n := len(w.recordings()); n != before+1 {
 				t.Errorf("%d new recordings, want one of its own", n-before)
 			}
-			if s, _ := w.state(); s.Halted || !s.Announcing {
-				t.Errorf("bob comes back without having heard it, and his old turns count no more: %+v", s)
-			}
-			w.advance(5 * time.Second)
-			w.wantRecorded(true, "after bob's notice")
 			heard = w.said(prompt)
 			w.restartRoom()
 			w.c.Dial("800")
 			w.advance(10 * time.Second)
 			if _, n := w.state(); n != 3 || w.said(prompt) != heard+1 {
 				t.Errorf("%d people, and carol heard %d notices at the door", n, w.said(prompt)-heard)
+			}
+			w.b.HangUp()
+			w.b.Dial("800")
+			w.settle()
+			w.b.Hold()
+			w.advance(5 * time.Second)
+			w.b.Resume()
+			w.settle()
+			w.settle()
+			if s, _ := w.state(); s.Halted || !s.Recording || len(s.LeftOut) != 1 {
+				t.Errorf("bob missed it once more: %+v", s)
 			}
 		})
 	}
@@ -1369,8 +1635,7 @@ func TestWhoeverHearsAnOlderNoticeAtTheDoorHearsItAgain(t *testing.T) {
 	w.a.Dial("800")
 	w.b.Dial("800")
 	w.settle()
-	w.missNotice(w.b)
-	w.missNotice(w.b)
+	w.almostHalted()
 	w.b.Hold()
 	w.advance(5 * time.Second)
 	w.wantRecorded(true, "bob is on hold")
@@ -1525,6 +1790,7 @@ func TestAFileWithoutAMomentIsCutWhole(t *testing.T) {
 	if _, err := w.db.Exec(context.Background(), `UPDATE recordings SET limit_ms = 0`); err != nil {
 		t.Fatal(err)
 	}
+	w.asteriskForgets()
 	w.b.Resume()
 	w.clk.Advance(30 * time.Second)
 	w.back()
@@ -1585,20 +1851,20 @@ func TestCallersWithoutANumberCountTogether(t *testing.T) {
 	w.a.Dial("800")
 	w.c.Dial("800")
 	w.advance(10 * time.Second)
-	for i := range maxRestarts {
+	for i := range maxTurns {
 		carrier.CallIn("03023125001", asterisk.Party{Number: "anonymous"}, nil)
 		w.settle()
 		if _, n := w.state(); n != 2 {
 			t.Fatalf("%d people in the room before the notice at the door is over", n)
 		}
 		w.missNotice(carrier)
-		if s, n := w.state(); n != 3 || s.Halted != (i == maxRestarts-1) {
+		if s, n := w.state(); n != 3 || (len(s.LeftOut) == 1) != (i == maxTurns-1) {
 			t.Fatalf("after %d missed notices: %+v with %d people", i+1, s, n)
 		}
 		carrier.HangUp()
 		w.advance(10 * time.Second)
 	}
-	w.wantAudited("recording.halted", `"call_id":`)
+	w.wantAudited("recording.left_out", `"call_id":`)
 }
 
 // The file ends when the phone came back, not when a busy server heard of
@@ -1635,7 +1901,7 @@ func TestARoomsRecordingWhoseStopIsSavedIsNotTakenOver(t *testing.T) {
 	w.advance(8 * time.Second)
 	w.wantRecorded(true, "before the restart")
 	id := w.recordings()[0].ID
-	if err := writeEnd(t.Context(), w.db, ended{ID: id, At: w.clk.Now(), LimitMS: 3000}); err != nil {
+	if _, err := writeEnd(t.Context(), w.db, ended{ID: id, At: w.clk.Now(), LimitMS: 3000}); err != nil {
 		t.Fatal(err)
 	}
 	w.restartRoom()

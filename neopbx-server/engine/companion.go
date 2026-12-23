@@ -78,6 +78,11 @@ type snoopRef struct {
 	call *Call
 	comp Companion
 	gone bool
+	// mix is the recording of a conference room the channel listens for, in
+	// room, to the channel of; it has no companion of the call.
+	mix  *confMix
+	of   asterisk.ChannelID
+	room *confRoom
 }
 
 // Attach adds a companion to the call; one with the same name is replaced.
@@ -493,6 +498,10 @@ func (e *Engine) snoopEvent(id asterisk.ChannelID, ev asterisk.Event) bool {
 	ref, ok := e.snoops[id]
 	if !ok {
 		return false
+	}
+	if ref.mix != nil {
+		e.mixEvent(id, ref, ev)
+		return true
 	}
 	switch ev.(type) {
 	case asterisk.ChannelDestroyed:

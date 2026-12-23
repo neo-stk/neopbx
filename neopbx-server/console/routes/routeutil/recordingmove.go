@@ -13,7 +13,7 @@ import (
 var ErrAnswered = errors.New("answered")
 
 // RecordingMove holds the recording rules as they were before an extension, a
-// queue or a number moves to another department.
+// queue or a number moves to another department, or a number to another line.
 type RecordingMove struct{ rules []recording.Rule }
 
 // BeforeMove reads the rules before the move.

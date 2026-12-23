@@ -1,4 +1,4 @@
-<!-- Where and why the recording of a conference room ends early -->
+<!-- Where and why the recording of a conference room ends early, or that somebody is not in it -->
 <script lang="ts">
 	import type { RecordingCut } from '#lib/api/recordings.ts';
 	import { formatTime } from '#lib/i18n/format.ts';
@@ -14,7 +14,10 @@
 	);
 </script>
 
-<span>{where}</span>
-{#if why}<span
-		>{t(cut.reason === 'halted' ? 'recordings.cut_why_halted' : 'recordings.cut_why_notice_missed')}</span
-	>{/if}
+{#if cut.reason === 'left_out'}<span>{t('recordings.cut_why_left_out')}</span>
+{:else}<span>{where}</span>
+	{#if why}<span
+			>{t(cut.reason === 'halted' ? 'recordings.cut_why_halted' : 'recordings.cut_why_notice_missed')}</span
+		>
+		{#if cut.left_out}<span>{t('recordings.cut_why_left_out')}</span>{/if}{/if}
+{/if}

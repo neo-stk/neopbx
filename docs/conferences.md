@@ -172,31 +172,44 @@ the recording goes on in a new file; at the door it plays to them again (#2721).
 when the server restarted or lost its connection to Asterisk meanwhile, as nobody saw whether they came back.
 What was recorded in such a gap is cut from the file, the others' words too: while someone who missed the
 announcement has the room on hold, the recorder checks every two seconds that they still do and keeps that
-moment in the recording's row (`limit_ms`), and the file ends there, also when everybody left before the
-server was back (#2760). So up to about four seconds from before the gap go as well, more while the server
+moment, and the file ends there, also when everybody left before the server was back (#2760). Asterisk has the
+moment in the recording's variable (`NPBX_RECSPAN_<recording id>`), before whoever missed it is in the room, and
+the row a moment later (`limit_ms`), so it holds when the database takes nothing until the server stops (#2896).
+When neither takes it, the recording ends. When the server and Asterisk stop together, as in a power cut, the
+file ends at the last moment the row was surely up to date: while a room is recorded the server writes one every
+few seconds. So up to about four seconds from before the gap go as well, more while the server
 is behind with its events. When no moment was kept, nothing of that file stays. Each cut is in the audit log
 (`recording.cut`, with the length kept), and the recording says it itself: `cut` has the reason
 (`notice_missed`), where the file ends (`from`) and until when the room was recorded and cut (`to`, null when
 the server did not see the end). The room's page shows the last cut of the conference. The file is cut before
 anything archives, sends or transcribes it.
 
-When the same person makes the announcement start again for the third time, the recording ends for the rest
-of the conference: the room hears `recording.stopped`, the room's page says why (`halted`), and so does the
-last recording (`cut` with the reason `halted`). A moderator can allow recording again (`start`), also where
-a rule records the room and nobody may stop that (#2795). Everybody then hears the announcement from the
-start before anything is recorded, whoever hears an older one at the door hears it again, and the recording is
-a new one. Until the conference ends, nobody is recorded any more without a notice, also where the rules ask
-for none, and everybody's count starts anew. A person is their
-extension or their number, so hanging up and dialling in again starts no new count; callers without a number
-count as one person. The audit log names who it was (`recording.halted`). This also ends a recording the
-room's rule starts by itself and lets nobody stop. The count holds across a
-restart and ends when the last person leaves. A key somebody presses during the announcement, such as 1 to
-mute themselves, works at once, but its spoken answer waits until the announcement is over, so they hear all
-of it. An announcement that may have ended while the connection to Asterisk was lost plays again.
-The server knows of a hold only when the phone tells it (a hold in SIP); one that plays music of its own
-into the call instead counts as somebody who hears the room. When a person in the room moves their call to their mobile, the recording
-stops before that phone can be heard and goes on after a new announcement; when it does not stop, the
-move is refused.
+When the same person comes back a second time without having heard the announcement, the recording goes on without
+them, at once and without another announcement, for the rest of the conference or until a moderator records again after
+recording ended (below, #2895). The others go on hearing them. What Asterisk records then is a second bridge that
+nobody hears: it holds a listening channel for each person who is recorded (`engine.LiveRoom.RecordPeople`). The room's
+page names who is left out (`left_out` in the live state), the recording says that somebody is (`cut` with the reason
+`left_out`, its `from` the start of the file; one that ends early for another reason has `left_out` beside it), their
+call names no recording, and the audit log names who it was (`recording.left_out`). A person is their extension or
+their number, so hanging up and dialling in again starts no new count; callers without a number count as one person,
+and are left out together. Somebody who calls from a second number counts as a new person. After a restart such a
+recording begins anew once the others heard the announcement again.
+
+When people came back so six times in a conference, whoever they were, the recording ends for the rest of it: the room
+hears `recording.stopped`, the room's page says why (`halted`), and so does the last recording (`cut` with the reason
+`halted`). A moderator can allow recording again (`start`), also where a rule records the room and nobody may stop that
+(#2795). Everybody then hears the announcement from the start before anything is recorded, whoever hears an older one
+at the door hears it again, and the recording is a new one. Until the conference ends, nobody is recorded any more
+without a notice, also where the rules ask for none. Whoever was left out is recorded again too, once they heard it.
+The six turns start anew, each person's own count does not: who misses it once more is left out at once. The audit log
+names who it was (`recording.halted`). This also ends a recording the room's rule starts by itself and lets nobody
+stop. The counts hold across a restart and end when the last person leaves. A key somebody presses during the
+announcement, such as 1 to mute themselves, works at once, but its spoken answer waits until the announcement is over,
+so they hear all of it. An announcement that may have ended while the connection to Asterisk was lost plays again. The
+server knows of a hold only when the phone tells it (a hold in SIP); one that plays music of its own into the call
+instead counts as somebody who hears the room. When a person in the room moves their call to their mobile, the
+recording stops before that phone can be heard and goes on after a new announcement; when it does not stop, the move is
+refused.
 
 A moderator starts and stops a recording (`POST /api/conference-rooms/{id}/recording`) where the rule
 is on demand or allows control. The recorder records the room's bridge, mixed, into one file per

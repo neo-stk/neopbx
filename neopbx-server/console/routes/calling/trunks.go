@@ -730,7 +730,7 @@ func (h *handlers) updateDID(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	from := d.DepartmentID
+	from, fromTrunk := d.DepartmentID, d.TrunkID
 	if err := in.apply(&d); err != nil {
 		problem(w, r, err)
 		return
@@ -753,8 +753,9 @@ func (h *handlers) updateDID(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		details := map[string]any{"number": d.Number}
-		if d.DepartmentID != from {
-			keep, err := rules.Keep(r.Context(), tx, recording.Moved{TrunkID: idText(d.TrunkID), From: idText(from), To: idText(d.DepartmentID)})
+		if d.DepartmentID != from || d.TrunkID != fromTrunk {
+			keep, err := rules.Keep(r.Context(), tx, recording.Moved{TrunkID: idText(fromTrunk), ToTrunkID: idText(d.TrunkID),
+				From: idText(from), To: idText(d.DepartmentID)})
 			if err != nil {
 				return err
 			}

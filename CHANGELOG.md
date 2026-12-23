@@ -7,8 +7,13 @@
 - Phones at a remote site can register at the gateway over TCP too, on the same port (#637). Update the gateway
   for it.
 - A recording of a conference room says where and why it ends early, and so does the room's page. When a
-  recording ended because someone missed the announcement three times, a moderator can allow recording again:
+  recording ended because the announcement was missed too often, a moderator can allow recording again:
   everybody hears the announcement first (#2795).
+- One person cannot hold up the recording of a conference room again and again. Whoever comes back a second time
+  without having heard the announcement is left out of the recording for the rest of the conference, and it goes on
+  for the others. The room's page names them, and the recording and the audit log say so. When the announcement was
+  missed six times in a conference, the recording ends until a moderator allows it again. Everybody hears the
+  announcement then and is recorded, also whoever was left out before (#2895).
 - Yealink and Grandstream desk phones load the phonebook: the colleagues, company contacts and personal contacts
   their person sees. A shared phone shows those of whoever is logged in, without personal contacts. On for a new
   server; on one you update, **Phones load the phonebook** in the provisioning settings turns it on (#2664).
@@ -317,6 +322,15 @@
   (#2827).
 
 ### Fixed
+- A slow disk of the database no longer holds calls while a recording starts or ends, and a recording that was
+  stopped ends at the stop also when the server stops before anything was saved (#2897).
+- A paused recording that cannot go on says so: the call hears that it stopped, the API answers 409
+  `recording_resume_failed`, and nobody believes that they have a recording (#2899).
+- A conference room's recording keeps nobody who had not heard the announcement, also when nothing could be saved
+  before the server stopped and everybody left before it was back (#2896).
+- Moving a number to another line takes a signed-in person who confirms the password when the recording rules
+  there keep its calls for less, or do not record them (#2908).
+- The recording rule of an extension or a queue moves with it to its new department (#2898).
 - A caller who withholds their number is anonymous everywhere, also when the provider passes the number on:
   on phones, in the call log, exports, webhooks, apps and lookups. Blocks and rules for anonymous callers apply
   to them, and a block of a number catches a person who hides it. A fax still shows the station ID the sender's

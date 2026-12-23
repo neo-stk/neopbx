@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -353,6 +354,54 @@ func CheckRule(ctx context.Context, q store.Querier, r *RuleRow) error {
 	return nil
 }
 
+// rulesFollow gives the rules of extensions and queues the department these are
+// in. A move takes the rule along; one before that, or in a restored backup, did
+// not (#2898). Nobody can have chosen another one (CheckRule), and no call is
+// recorded or kept in another way for it. The audit log names each.
+func (s *Service) rulesFollow(ctx context.Context) error {
+	return s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT r.id, r.name, r.department_id, x.department_id FROM recording_rules r JOIN extensions x ON x.id = r.extension_id
+			WHERE r.department_id IS NULL OR r.department_id <> x.department_id
+			UNION ALL SELECT r.id, r.name, r.department_id, x.department_id FROM recording_rules r JOIN queues x ON CAST(x.id AS TEXT) = r.queue_id
+			WHERE r.department_id IS NULL OR r.department_id <> x.department_id`)
+		if err != nil {
+			return err
+		}
+		type behind struct {
+			id, to int64
+			from   sql.NullInt64
+			name   string
+		}
+		var list []behind
+		for rows.Next() {
+			var b behind
+			if err := rows.Scan(&b.id, &b.name, &b.from, &b.to); err != nil {
+				rows.Close()
+				return err
+			}
+			list = append(list, b)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, b := range list {
+			if _, err := tx.Exec(ctx, `UPDATE recording_rules SET department_id = ? WHERE id = ?`, b.to, b.id); err != nil {
+				return err
+			}
+			details := map[string]any{"name": b.name, "department_id": idText(b.to), "reason": "follows_target"}
+			if b.from.Valid {
+				details["department_id_before"] = idText(b.from.Int64)
+			}
+			if err := auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording_rule.updated",
+				TargetType: "recording_rule", TargetID: idText(b.id), DepartmentID: b.to, Details: details}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func firstErr(err, otherwise error) error {
 	if err != nil {
 		return err
@@ -535,23 +584,45 @@ const (
 	// CutNoticeMissed: someone who had not heard the notice may have been
 	// heard after it, so the rest was cut.
 	CutNoticeMissed = "notice_missed"
-	// CutHalted: the same person missed the notice three times, so the
-	// recording ended.
+	// CutHalted: people came back without having heard the notice too often, so
+	// the recording ended.
 	CutHalted = "halted"
+	// CutLeftOut: somebody who did so more than once is not in it. It is no cut:
+	// the others are in it to its end.
+	CutLeftOut = "left_out"
+	// andLeftOut ends the reason in the row of a file that ends early and also
+	// lacks somebody (Cut.LeftOut).
+	andLeftOut = "+" + CutLeftOut
 )
 
 // Cut is where and why the file of a room ends early: at From. To is the end
-// of what was cut, zero when nothing was or nobody saw it.
+// of what was cut, zero when nothing was or nobody saw it. LeftOut says that
+// somebody is not in it, whatever the reason.
 type Cut struct {
 	Reason   string
 	From, To time.Time
+	LeftOut  bool
+}
+
+// stored is the reason as the row has it, cutOfRow the cut of a row.
+func (c Cut) stored() string {
+	if c.LeftOut && c.Reason != "" && c.Reason != CutLeftOut {
+		return c.Reason + andLeftOut
+	}
+	return c.Reason
+}
+
+func cutOfRow(reason string, from, to time.Time) Cut {
+	reason, both := strings.CutSuffix(reason, andLeftOut)
+	return Cut{Reason: reason, From: from, To: to, LeftOut: both || reason == CutLeftOut}
 }
 
 // CutView is a Cut as the API answers it.
 type CutView struct {
-	Reason string      `json:"reason"`
-	From   httpx.Time  `json:"from"`
-	To     *httpx.Time `json:"to"`
+	Reason  string      `json:"reason"`
+	From    httpx.Time  `json:"from"`
+	To      *httpx.Time `json:"to"`
+	LeftOut bool        `json:"left_out"`
 }
 
 // CutViewOf is a cut for the API, nil for none.
@@ -559,7 +630,7 @@ func CutViewOf(c Cut) *CutView {
 	if c.Reason == "" {
 		return nil
 	}
-	return &CutView{Reason: c.Reason, From: httpx.TimeOf(c.From), To: optTime(httpx.TimeOf(c.To))}
+	return &CutView{Reason: c.Reason, From: httpx.TimeOf(c.From), To: optTime(httpx.TimeOf(c.To)), LeftOut: c.LeftOut || c.Reason == CutLeftOut}
 }
 
 func optTimeValue(t time.Time) any {
@@ -599,7 +670,7 @@ func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	r.Emergency, r.Stereo, r.Encrypted = emergency == 1, stereo == 1, encrypted == 1
 	r.EndedAt, r.ArchivedAt, r.KeepUntil = optTime(ended), optTime(archived), optTime(keep)
 	r.DeleteFailedAt = optTime(deleteFailed)
-	r.Cut = CutViewOf(Cut{Reason: cutReason, From: cutFrom.Time, To: cutTo.Time})
+	r.Cut = CutViewOf(cutOfRow(cutReason, cutFrom.Time, cutTo.Time))
 	_ = json.Unmarshal([]byte(pauses), &r.Pauses)
 	if r.Pauses == nil {
 		r.Pauses = []Pause{}
@@ -807,18 +878,22 @@ func insert(ctx context.Context, q store.Querier, m started, keep, now time.Time
 	if m.AccountID > 0 {
 		account = m.AccountID
 	}
+	leftOut, leftFrom := "", any(nil)
+	if m.LeftOut {
+		leftOut, leftFrom = CutLeftOut, store.TimeValue(m.At)
+	}
 	if _, err := q.Exec(ctx, `INSERT INTO recordings (id, call_id, department_id, direction, emergency, from_number, from_name,
 		from_extension_id, to_number, to_name, to_extension_id, trunk_id, reason, rule_id, started_by_extension_id,
 		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers, conference_room_id,
-		queue_ids, no_transcript, keep_until, limit_ms)
+		queue_ids, no_transcript, keep_until, limit_ms, cut_reason, cut_from)
 		VALUES (?, ?, (SELECT id FROM departments WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?,
-		(SELECT id FROM conference_rooms WHERE id = ?), ?, ?, ?, ?)
+		(SELECT id FROM conference_rooms WHERE id = ?), ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO NOTHING`,
 		m.ID, m.CallID, nullID(m.DepartmentID), m.Direction, boolInt(m.Emergency), m.From.Number, m.From.Name, m.From.ExtensionID,
 		m.To.Number, m.To.Name, m.To.ExtensionID, m.TrunkID, m.Reason, rule, m.StartedBy, account, store.TimeValue(m.At),
 		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent), nullID(m.RoomID),
-		string(queues), boolInt(m.NoTranscript), orNull(keep), m.LimitMS); err != nil {
+		string(queues), boolInt(m.NoTranscript), orNull(keep), m.LimitMS, leftOut, leftFrom); err != nil {
 		return fmt.Errorf("recording %s: %w", m.ID, err)
 	}
 	for _, ext := range m.Extensions {

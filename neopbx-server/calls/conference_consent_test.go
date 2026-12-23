@@ -53,6 +53,8 @@ func openRecordedRoom(t *testing.T) *recordedRoom {
 	t.Helper()
 	src := &roomSource{room: engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1", Announce: engine.AnnounceNone}}
 	setup, svc := recordingRestartSetup(t, nil, func(*recording.Settings) {})
+	setup.Extensions = append(setup.Extensions, calls.Extension{ID: "dave", Number: "204", Name: "Dave Example", DepartmentID: "d1",
+		Devices: []calls.Device{{ID: "d1"}}})
 	setup.Resolve = func(n string) (engine.Destination, bool) {
 		return engine.Destination{Kind: engine.DestinationConferenceRoom, ID: src.room.ID, Number: n}, n == src.room.Number
 	}
@@ -194,79 +196,150 @@ func TestWhatBobSaysIsCutWhenTheConferenceEndsWithoutTheServer(t *testing.T) {
 	}
 }
 
-// Bob misses the notice three times. The third time he comes back the
-// recording stops for the rest of the conference: no notice plays, no file
-// holds him, and nothing is recorded while they talk on (#2760).
-func TestTheThirdMissedNoticeEndsTheRecording(t *testing.T) {
+// miss has a person put the room on hold while the notice plays, waits until the
+// recording runs, and has them come back.
+func (r *recordedRoom) miss(c *phonefarm.Call) {
+	r.t.Helper()
+	must(r.t, waitState(r.ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Announcing }))
+	time.Sleep(500 * time.Millisecond)
+	must(r.t, c.Hold(r.ctx))
+	must(r.t, waitState(r.ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
+	time.Sleep(1500 * time.Millisecond)
+	must(r.t, c.Resume(r.ctx))
+}
+
+// Bob comes back a second time without having heard the notice. The recording
+// goes on without him, at once and without a notice, for the rest of the
+// conference, also after he called in again. Alice goes on hearing him. What a
+// muted person says is not in it either, and it keeps its time line (#2895).
+func TestWhoeverKeepsMissingTheNoticeIsInNoFile(t *testing.T) {
 	t.Parallel()
 	r := newRecordedRoom(t)
 	ctx := r.ctx
-	for range 2 {
-		time.Sleep(2 * time.Second)
-		must(t, r.bob.Resume(ctx))
-		r.missNotice()
-	}
 	time.Sleep(2 * time.Second)
 	must(t, r.bob.Resume(ctx))
-	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Halted && !s.Recording.Recording }))
-	for until := time.Now().Add(6 * time.Second); time.Now().Before(until); {
-		must(t, r.alice.HearsOnly(ctx, r.b1.Tone()))
-		must(t, r.bob.HearsOnly(ctx, r.a1.Tone()))
+	r.miss(r.bob)
+	leftOut := func(s engine.ConferenceState) bool {
+		return s.Recording.Recording && !s.Recording.Announcing && len(s.Recording.LeftOut) == 1
 	}
-	if s := r.src.state().Recording; s.Recording || s.Announcing {
-		t.Errorf("the room is recorded again: %+v", s)
+	must(t, waitState(ctx, r.src, leftOut))
+	began := time.Now()
+	must(t, r.alice.HearsOnly(ctx, r.b1.Tone()))
+	time.Sleep(3 * time.Second)
+	c1 := r.pbx.Phone("c1")
+	carol, err := c1.Dial(ctx, "800")
+	must(t, err)
+	must(t, carol.Hears(ctx, noticeTone))
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return len(s.Members) == 3 && s.Recording.Recording }))
+	must(t, r.bob.Hangup(ctx))
+	for _, m := range r.src.state().Members {
+		if m.Party.Extension == "203" {
+			must(t, r.pbx.Engine().ConferenceMute(ctx, "1", m.CallID, true))
+		}
 	}
+	muted := time.Since(began)
+	time.Sleep(3 * time.Second)
+	r.bob, err = r.b1.Dial(ctx, "800")
+	must(t, err)
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return len(s.Members) == 3 && leftOut(s) }))
+	must(t, r.alice.Hears(ctx, r.b1.Tone()))
+	time.Sleep(3 * time.Second)
+	lasted := time.Since(began)
+	must(t, carol.Hangup(ctx))
 	must(t, r.bob.Hangup(ctx))
 	must(t, r.alice.Hangup(ctx))
-	_, files := r.files(3)
+
+	rows, files := r.files(3)
 	for i, file := range files {
 		if !anyHeard(file, r.a1.Tone()) || anyHeard(file, r.b1.Tone()) {
 			t.Errorf("file %d must hold alice and not bob, who never heard the whole notice", i+1)
 		}
+		if cut := rows[i].Cut; (cut != nil) != (i == 2) || cut != nil && cut.Reason != recording.CutLeftOut {
+			t.Errorf("file %d says %+v; only the third leaves somebody out", i+1, cut)
+		}
+	}
+	tail := files[2][min(len(files[2]), int(muted.Seconds()*8000)+8000):]
+	if len(tail) < 16000 || anyHeard(tail, c1.Tone()) || !anyHeard(tail, r.a1.Tone()) {
+		t.Errorf("%d samples after carol was muted: carol is in them, or alice is not", len(tail))
+	}
+	if d := time.Duration(rows[2].DurationMS)*time.Millisecond - lasted; d < -2*time.Second || d > 2*time.Second {
+		t.Errorf("the file lasts %d ms, the recording %v", rows[2].DurationMS, lasted)
 	}
 	r.pbx.AssertIdle(ctx)
 }
 
-// The recording was ended because bob missed the notice three times, and a
-// moderator records again, though the room's rule lets nobody stop it.
-// Alice and bob both hear the notice, and what they say after it is in a
-// file of its own; the file before says that it was ended (#2795).
+// The recording is held up six times, by more than one person: it ends, no
+// notice plays, and nothing is recorded while they talk on. A moderator records
+// again, though the room's rule lets nobody stop it. Everybody hears the notice,
+// and what is said after it is in a file of its own, also of those who were left
+// out before (#2795, #2895).
 func TestAModeratorRecordsTheRoomAgainOnceEverybodyHeardTheNotice(t *testing.T) {
 	t.Parallel()
-	r := newRecordedRoom(t)
+	r := openRecordedRoom(t)
 	ctx := r.ctx
-	for range 2 {
-		time.Sleep(2 * time.Second)
-		must(t, r.bob.Resume(ctx))
-		r.missNotice()
+	c1, d1 := r.pbx.Phone("c1"), r.pbx.Phone("d1")
+	carol, err := c1.Dial(ctx, "800")
+	must(t, err)
+	dave, err := d1.Dial(ctx, "800")
+	must(t, err)
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return len(s.Members) == 4 && s.Recording.Recording }))
+	db := r.svc().db
+	_, err = db.Exec(ctx, `UPDATE recording_rules SET allow_control = 1`)
+	must(t, err)
+	must(t, r.svc().Reload(ctx))
+	for i, who := range []*phonefarm.Call{r.bob, r.bob, carol, carol, dave, r.alice} {
+		if i%2 == 0 {
+			// The recording goes on without whoever missed it twice, and no
+			// notice plays any more
+			must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording && len(s.Recording.LeftOut) == i/2 }))
+			must(t, r.svc().ControlRoom(ctx, r.pbx.Engine(), "1", recording.ActionStop, "", 0))
+			must(t, r.svc().ControlRoom(ctx, r.pbx.Engine(), "1", recording.ActionStart, "", 0))
+		}
+		r.miss(who)
 	}
-	time.Sleep(2 * time.Second)
-	must(t, r.bob.Resume(ctx))
 	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Halted && !s.Recording.Recording }))
-	// The room hears that the recording stopped before the notice comes
-	time.Sleep(4 * time.Second)
-	heard := make(chan error, 2)
-	for _, c := range []*phonefarm.Call{r.alice, r.bob} {
+	for until := time.Now().Add(4 * time.Second); time.Now().Before(until); {
+		must(t, r.alice.Hears(ctx, r.b1.Tone()))
+	}
+	if s := r.src.state().Recording; s.Recording || s.Announcing || len(s.LeftOut) != 2 {
+		t.Errorf("the room is recorded again: %+v", s)
+	}
+	before, _, err := recording.List(ctx, db, recording.Filter{Scope: "1=1", Limit: 50})
+	must(t, err)
+	heard := make(chan error, 4)
+	for _, c := range []*phonefarm.Call{r.alice, dave, r.bob, carol} {
 		go func() { heard <- c.Hears(ctx, noticeTone) }()
 	}
 	must(t, r.svc().ControlRoom(ctx, r.pbx.Engine(), "1", recording.ActionStart, "", 0))
 	if s := r.src.state().Recording; s.Recording || !s.Announcing || s.Halted {
 		t.Errorf("before anybody heard the notice: %+v", s)
 	}
-	must(t, <-heard)
-	must(t, <-heard)
+	for range cap(heard) {
+		must(t, <-heard)
+	}
 	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
 	time.Sleep(3 * time.Second)
-	must(t, r.bob.Hangup(ctx))
-	must(t, r.alice.Hangup(ctx))
-	rows, files := r.files(4)
+	for _, c := range []*phonefarm.Call{r.bob, carol, dave, r.alice} {
+		must(t, c.Hangup(ctx))
+	}
+	rows, files := r.files(len(before) + 1)
+	last := len(files) - 1
 	for i, file := range files {
-		if !anyHeard(file, r.a1.Tone()) || anyHeard(file, r.b1.Tone()) != (i == 3) {
-			t.Errorf("file %d must hold alice, and bob only once he heard the notice", i+1)
+		if i != last && anyHeard(file, r.b1.Tone()) && rows[i].Cut != nil && rows[i].Cut.Reason == recording.CutLeftOut {
+			t.Errorf("file %d leaves bob out and holds him", i+1)
 		}
-		if cut := rows[i].Cut; (cut != nil) != (i == 2) || cut != nil && cut.Reason != recording.CutHalted {
-			t.Errorf("file %d says %+v; only the third was ended early", i+1, cut)
+	}
+	for _, p := range []*phonefarm.Phone{r.a1, r.b1, c1, d1} {
+		in := false
+		for i := 0; i+800 <= len(files[last]); i += 800 {
+			in = in || share(files[last][i:i+800], p.Tone()) > 0.1 // of four alike
 		}
+		if !in {
+			t.Errorf("the last file does not hold %s, who heard the notice", p.User())
+		}
+	}
+	if cut := rows[last-1].Cut; cut == nil || cut.Reason != recording.CutHalted || !cut.LeftOut {
+		t.Errorf("the file before says %+v, want that it was ended and leaves somebody out", cut)
 	}
 	r.pbx.AssertIdle(ctx)
 }

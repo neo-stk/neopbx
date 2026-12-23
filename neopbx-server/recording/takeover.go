@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -110,7 +111,7 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 	s.Stopping = append(s.Stopping, r.stuck...)
 	if sp := r.span; sp != nil {
 		ts := &takeoverSpan{ID: sp.id, Segment: sp.segment, PauseSeg: sp.pauseSeg, Paused: sp.paused, PausedAt: sp.pausedAt,
-			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention, Unsaved: sp.unsaved}
+			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention, Unsaved: !sp.saved.Load()}
 		for _, t := range sp.tracks {
 			tt := takeoverTrack{Name: t.name, Snoop: string(t.snoop), Started: t.started, Asked: t.asked, AskedAt: t.askedAt,
 				Done: t.done, Part: t.part}
@@ -164,8 +165,12 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	}
 	ts := s.Span
 	is := r.svc.spanOfCall(ts, c.ID)
-	// The database may not have the stop yet: catchUp gives the row its end
-	late := is == spanRuns && r.word != nil && r.word.Stopped && r.word.Recording == ts.ID
+	var w *spanWord
+	if is != spanForeign {
+		w = readSpan(c, ts.ID)
+	}
+	// The database may not have the stop yet
+	late := is == spanRuns && (w != nil && w.End != nil || r.word != nil && r.word.Stopped && r.word.Recording == ts.ID)
 	if late {
 		is = spanOver
 	}
@@ -177,6 +182,8 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		c.Logger().Warn("the recording in the call's snapshot was to stop or is deleted; it is not taken over", "recording", ts.ID)
 		if !late {
 			r.refused = ts.ID
+		} else if w != nil && w.End != nil {
+			r.left = w
 		}
 		for _, tt := range ts.Tracks {
 			if tt.Asked && !tt.Done {
@@ -188,7 +195,8 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		}
 		return
 	}
-	sp := &span{id: ts.ID, segment: ts.Segment, start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention, unsaved: ts.Unsaved}
+	sp := &span{id: ts.ID, segment: ts.Segment, start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention, saved: new(atomic.Bool)}
+	sp.saved.Store(!ts.Unsaved)
 	silent := false
 	sp.paused, sp.pausedAt, sp.pauseSeg, silent = r.pausedNow(c, ts)
 	if w := r.word; w != nil && w.Quiet.After(c.Now()) {
@@ -224,7 +232,9 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	// when it was asked for, and a paused span mutes it as RecordingStarted
 	// would have. A snoop channel whose StasisStart fell into the restart
 	// gets its recording now.
-	loud := false // Asterisk did not silence a paused recording
+	// failed: Asterisk did not silence a paused recording, or keeps one silent
+	// that goes on. One nobody had silenced needs no unmute.
+	failed, silenced := false, r.worded || ts.Paused || s.Secret
 	for _, t := range sp.tracks {
 		switch {
 		case t.done:
@@ -233,18 +243,20 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 			// Silent already when the former server heard of the start
 			unmuted := r.svc.mute(t.name, false)
 			if (sp.paused || r.secret) && (!unmuted || !r.svc.mute(t.name, true)) {
-				loud = true
+				failed = true
 			}
 		case t.asked && sp.paused && !silent && !r.secret:
 			// The former server may have stopped right before the mute; one
 			// that is muted twice is heard again, so not when the unmute failed
 			if !r.svc.mute(t.name, false) || !r.svc.mute(t.name, true) {
-				loud = true
+				failed = true
 			}
 		case t.asked && !sp.paused && !r.secret:
 			// Resumed since the snapshot, or silent for a door's code, which
 			// is out by now
-			r.svc.mute(t.name, false)
+			if r.svc.setMute(t.name, false) != nil && silenced {
+				failed = true
+			}
 		case !t.asked && t.snoop != "":
 			// Its RecordingStarted comes to this server, which mutes it
 			// when the span is paused.
@@ -275,8 +287,13 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		}
 	}
 	r.span = sp
-	m := adopted{started: r.startedSpan(c, sp, c.Parties())}
-	m.RetentionDays, m.saved = ts.Retention, true
+	sp.row = r.startedSpan(c, sp, c.Parties())
+	if w != nil {
+		sp.row = w.Start // as the span began
+		sp.row.row = sp.saved
+	}
+	sp.row.RetentionDays, sp.row.saved = ts.Retention, true
+	m := adopted{started: sp.row}
 	for _, t := range sp.tracks {
 		if t.done {
 			m.done = append(m.done, t.name)
@@ -287,7 +304,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	}
 	r.svc.enqueue(m)
 	c.Logger().Info("took over the call's running recording", "recording", sp.id, "tracks", len(sp.tracks))
-	if loud {
+	if failed {
 		r.stopNow(c)
 	}
 }
@@ -342,6 +359,9 @@ func (r *recorder) catchUp(c *engine.Call) {
 	if err != nil {
 		c.Logger().Error("could not look for recordings of the call that still run", "err", err)
 	}
+	if w := r.left; w != nil && !slices.ContainsFunc(runs, func(m started) bool { return m.ID == w.Start.ID }) {
+		runs = append(runs, w.Start) // its row was not written
+	}
 	if id := last.RecordingID; r.span == nil && (last.Result == "" || last.Result == string(engine.OutcomeInterrupted)) && validSpanID(id) &&
 		!slices.ContainsFunc(runs, func(m started) bool { return m.ID == id }) {
 		// The journal does not say how it ended and its row does not run
@@ -374,12 +394,27 @@ func (r *recorder) catchUp(c *engine.Call) {
 		}
 		e := ended{ID: m.ID, At: at, Result: "parties_changed", LimitMS: max(1, at.Sub(m.At).Milliseconds())}
 		for _, name := range m.Tracks {
-			r.stopLater(c, name)
 			e.Tracks = append(e.Tracks, trackInfo{Name: name})
 		}
+		w := readSpan(c, m.ID)
+		if w != nil {
+			if w.End != nil {
+				e = *w.End
+			}
+			if e.Result == "stopped" {
+				r.stopped = true
+			}
+			tracks := m.Tracks
+			m = w.Start
+			m.Tracks = tracks
+			r.svc.enqueue(adopted{started: w.Start})
+		}
 		if m.Reason != "" {
-			r.svc.saveEnd(&e)
+			r.svc.keepEnd(c, m, &e)
 			r.svc.enqueue(e)
+		}
+		for _, name := range m.Tracks {
+			r.stopLater(c, name)
 		}
 		if r.span != nil || r.stopped || r.objected {
 			continue

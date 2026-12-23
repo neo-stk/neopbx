@@ -72,13 +72,16 @@ type LiveRecording struct {
 	MayStart   bool `json:"may_start"`
 	MayStop    bool `json:"may_stop"`
 	Halted     bool `json:"halted"`
+	// LeftOut are the calls of the people in the room who are not recorded.
+	LeftOut []string `json:"left_out"`
 	// Cut says where and why the last recording that ended early ends.
 	Cut *recording.CutView `json:"cut"`
 }
 
 func liveRecording(s engine.ConferenceRecording) LiveRecording {
 	return LiveRecording{Recording: s.Recording, Announcing: s.Announcing, MayStart: s.MayStart, MayStop: s.MayStop, Halted: s.Halted,
-		Cut: recording.CutViewOf(recording.Cut{Reason: s.Cut.Reason, From: s.Cut.From, To: s.Cut.To})}
+		LeftOut: append([]string{}, s.LeftOut...),
+		Cut:     recording.CutViewOf(recording.Cut{Reason: s.Cut.Reason, From: s.Cut.From, To: s.Cut.To, LeftOut: s.Cut.LeftOut})}
 }
 
 // Live is a room's people now.
@@ -364,7 +367,7 @@ func (h *handlers) participants(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out := Live{RoomID: x.ID, Participants: []Participant{}, Calling: []Callee{}}
+	out := Live{RoomID: x.ID, Participants: []Participant{}, Calling: []Callee{}, Recording: LiveRecording{LeftOut: []string{}}}
 	if eng := h.engineOf(); eng != nil {
 		s, err := eng.Conference(r.Context(), x.ID)
 		if err != nil {
@@ -717,7 +720,7 @@ func (h *handlers) endRoom(w http.ResponseWriter, r *http.Request) {
 
 // answerLive answers the room's people after a moderator's change.
 func (h *handlers) answerLive(w http.ResponseWriter, r *http.Request, x conferences.Room) {
-	out := Live{RoomID: x.ID, Participants: []Participant{}, Calling: []Callee{}, CanModerate: true}
+	out := Live{RoomID: x.ID, Participants: []Participant{}, Calling: []Callee{}, Recording: LiveRecording{LeftOut: []string{}}, CanModerate: true}
 	if eng := h.engineOf(); eng != nil {
 		if s, err := eng.Conference(r.Context(), x.ID); err == nil {
 			out = liveView(s)

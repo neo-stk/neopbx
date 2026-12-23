@@ -46,6 +46,7 @@ function people(
 			may_start: false,
 			may_stop: false,
 			halted: false,
+			left_out: [],
 			cut: null,
 			...over.recording
 		},
@@ -267,18 +268,31 @@ test('starts and stops a recording where the rule allows it', async ({ page, bas
 
 test('says why and where a recording ended, and records again', async ({ page, baseURL }) => {
 	const id = await roomId(baseURL!, '850');
-	const cut = { reason: 'halted', from: '2026-12-23T09:30:01.000Z', to: '2026-12-23T09:31:05.000Z' };
+	const cut = {
+		reason: 'halted',
+		from: '2026-12-23T09:30:01.000Z',
+		to: '2026-12-23T09:31:05.000Z',
+		left_out: true
+	};
 	await cannedPeople(page, id, people(id, { recording: { halted: true, may_start: true, cut } }));
 	await page.route(new RegExp(`/api/conference-rooms/${id}/recording$`), (route) =>
 		route.fulfill({ json: { success: true, data: people(id, { recording: { announcing: true, cut } }) } })
 	);
 	await open(page, `/conference-rooms/${id}`, 'Weekly team call');
-	await expect(page.getByText('Recording ended: someone missed the announcement three times')).toBeVisible();
+	await expect(page.getByText('Recording ended: the announcement was missed too often')).toBeVisible();
 	await expect(page.getByText(/^Cut from .*30:01.* to .*31:05/)).toBeVisible();
 	await expectNoAxeViolations(page);
 	const again = nextRequest(page, 'POST', new RegExp(`^/api/conference-rooms/${id}/recording$`));
 	await page.getByRole('button', { name: 'Allow recording again' }).click();
 	expect(bodyOf(await again)).toEqual({ action: 'start' });
+});
+
+test('names who is left out of the recording', async ({ page, baseURL }) => {
+	const id = await roomId(baseURL!, '850');
+	await cannedPeople(page, id, people(id, { recording: { recording: true, left_out: ['e2e-caller'] } }));
+	await open(page, `/conference-rooms/${id}`, 'Weekly team call');
+	await expect(page.getByText(/^Not recorded after missing the announcement twice: .*992/)).toBeVisible();
+	await expectNoAxeViolations(page);
 });
 
 test('sets who a room calls when it opens', async ({ page, baseURL }) => {

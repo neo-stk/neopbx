@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -41,6 +42,9 @@ var (
 	// ErrPauseFailed says Asterisk did not silence the recording, so it was
 	// stopped (#2889).
 	ErrPauseFailed = errors.New("recording: the recording could not be paused and was stopped")
+	// ErrResumeFailed says Asterisk did not let a paused recording go on, so it
+	// was stopped (#2899).
+	ErrResumeFailed = errors.New("recording: the recording could not go on and was stopped")
 )
 
 // Actions of the recording controls.
@@ -87,9 +91,10 @@ type piece struct {
 
 // span is one recorded stretch of a call: one file.
 type span struct {
-	// unsaved: the row was not written when the span started; the queue
-	// writes it, or the server that takes the call over (#2836).
-	unsaved  bool
+	// row is what the span's row says, and saved that it is written; else the
+	// queue writes it, or the server that takes the call over (#2836).
+	row      started
+	saved    *atomic.Bool
 	id       string
 	segment  int
 	pauseSeg int
@@ -133,6 +138,9 @@ type recorder struct {
 	objected   bool
 	// secret: a door's code goes out, the tracks are silent (SecretTones)
 	secret bool
+	// tellResumed: somebody resumed the recording meanwhile, and the call hears
+	// it once the recording is heard again.
+	tellResumed bool
 	// calledBack is the channel of the person a queue's callback called
 	// back: on such a call only their key agrees to the recording (#416).
 	calledBack asterisk.ChannelID
@@ -173,6 +181,9 @@ type recorder struct {
 	// over. caughtUp is set once catchUp ran.
 	refused  string
 	caughtUp bool
+	// left is a recording of the snapshot that a former server ended, by what
+	// Asterisk kept of it.
+	left *spanWord
 	// word is what a former server kept in Asterisk, worded that there is
 	// something to remove at the end of the call.
 	word             *word
@@ -583,7 +594,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 		return
 	}
 	now := c.Now()
-	sp := &span{id: newID(), start: now, pauseSeg: -1, key: partyKey(c), retention: r.retention()}
+	sp := &span{id: newID(), saved: new(atomic.Bool), start: now, pauseSeg: -1, key: partyKey(c), retention: r.retention()}
 	sp.segment = c.AddSpan(engine.Segment{Kind: "recording", RecordingID: sp.id, ExtensionID: r.by, StartedAt: now})
 	settings := r.svc.settings()
 	if settings.Stereo && len(parties) == 2 {
@@ -608,22 +619,29 @@ func (r *recorder) startSpan(c *engine.Call) {
 		}
 	}
 	if !sp.stereo {
-		t := &trackState{name: fmt.Sprintf("%s%s-m", NamePrefix, sp.id), asked: true, askedAt: now}
-		if err := c.RecordFor(r, asterisk.RecordRequest{Name: t.name, Format: "wav"}); err != nil {
+		sp.tracks = []*trackState{{name: fmt.Sprintf("%s%s-m", NamePrefix, sp.id), asked: true, askedAt: now}}
+	}
+	// Before Asterisk records anything: whatever it writes has an entry
+	sp.row = r.startedSpan(c, sp, parties)
+	kept := r.svc.keepSpan(c, sp.row, nil)
+	if !sp.stereo {
+		if err := c.RecordFor(r, asterisk.RecordRequest{Name: sp.tracks[0].name, Format: "wav"}); err != nil {
 			c.Logger().Warn("could not record the call", "err", err)
 			c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = c.Now(), "failed" })
+			if kept {
+				forgetSpan(c, sp.id)
+			}
 			return
 		}
-		sp.tracks = []*trackState{t}
+	}
+	if !kept {
+		r.svc.saveStart(&sp.row)
 	}
 	r.span = sp
 	if r.secret || r.worded {
 		r.keepWord(c)
 	}
-	m := r.startedSpan(c, sp, parties)
-	r.svc.saveStart(&m)
-	sp.unsaved = !m.saved
-	r.svc.enqueue(m)
+	r.svc.enqueue(sp.row)
 	r.svc.publish(c, "recording.started", sp.id)
 }
 
@@ -638,7 +656,7 @@ func neverTranscribed(c *engine.Call) bool {
 // startedSpan is what the recording's row says of a span and its call.
 func (r *recorder) startedSpan(c *engine.Call, sp *span, parties []*engine.Leg) started {
 	rec := c.Record()
-	m := started{ID: sp.id, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
+	m := started{ID: sp.id, row: sp.saved, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
 		Emergency: rec.Emergency, TrunkID: rec.TrunkID, Reason: r.reason, RuleID: r.ruleID, StartedBy: r.by,
 		AccountID: r.account, At: sp.start, Stereo: sp.stereo, RetentionDays: sp.retention,
 		QueueIDs: r.svc.queuesOf(rec), NoTranscript: neverTranscribed(c),
@@ -755,7 +773,8 @@ const maxTones = 4 * time.Second
 // SecretTones implements engine.ToneGuard: while the code of a door goes
 // out, the recording holds silence. Its length and time line stay, and a
 // recording that is paused stays muted after it. One that Asterisk does not
-// silence stops, before the code is sent.
+// silence stops, before the code is sent, and so does one it does not let be
+// heard again after it.
 func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 	before := r.secret
 	if before == sending && !sending {
@@ -777,11 +796,17 @@ func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 	}
 	for _, t := range r.span.tracks {
 		if !t.started.IsZero() && !t.done {
-			if !r.svc.mute(t.name, sending) && sending {
+			if !r.svc.mute(t.name, sending) {
+				r.tellResumed = false
 				r.stopNow(c)
 				return
 			}
 		}
+	}
+	if r.tellResumed && !sending {
+		r.tellResumed = false
+		r.play(c, "recording.resumed")
+		r.svc.publish(c, "recording.resumed", r.span.id)
 	}
 }
 
@@ -943,6 +968,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if r.span.paused {
 			return nil
 		}
+		r.tellResumed = false
 		r.span.paused, r.span.pausedAt = true, c.Now()
 		kept := r.keepWord(c)
 		for _, t := range r.span.tracks {
@@ -965,9 +991,14 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if !r.span.paused {
 			return nil
 		}
-		r.resume(c)
-		r.play(c, "recording.resumed")
-		r.svc.publish(c, "recording.resumed", r.span.id)
+		if !r.resume(c) {
+			r.stopNow(c)
+			return ErrResumeFailed
+		}
+		if r.tellResumed = r.secret; !r.tellResumed {
+			r.play(c, "recording.resumed")
+			r.svc.publish(c, "recording.resumed", r.span.id)
+		}
 	}
 	return nil
 }
@@ -1014,9 +1045,13 @@ func (r *recorder) controlHeld(c *engine.Call, action string) error {
 			return ErrStorageFull
 		}
 		r.begin(c, h.reason, h.by, h.account, h.ruleID)
-		if r.span != nil {
+		switch {
+		case r.span != nil:
 			r.play(c, "recording.resumed")
 			r.svc.publish(c, "recording.resumed", r.span.id)
+		case r.pending == nil && !r.continuing:
+			r.stopNow(c)
+			return ErrResumeFailed
 		}
 	}
 	return nil
@@ -1037,11 +1072,13 @@ func (r *recorder) mayGoOn(c *engine.Call, reason, by string) bool {
 	return r.decision.MayStart(by)
 }
 
-// resume ends a pause. The word says so before the tracks are heard again: a
-// server that stops in between leaves them silent, and the next one unmutes
-// them (Resume), so one that is paused for the journal is silent for sure.
-func (r *recorder) resume(c *engine.Call) {
-	sp := r.span
+// resume ends a pause, and reports whether Asterisk lets the recording go on;
+// when it does not the pause holds. The word says so before the tracks are
+// heard again: a server that stops in between leaves them silent, and the next
+// one unmutes them (Resume), so one that is paused for the journal is silent for
+// sure.
+func (r *recorder) resume(c *engine.Call) bool {
+	sp, seg := r.span, r.span.pauseSeg
 	now := c.Now()
 	sp.pauses = append(sp.pauses, Pause{FromMS: sp.pausedAt.Sub(sp.start).Milliseconds(), ToMS: now.Sub(sp.start).Milliseconds()})
 	c.UpdateSpan(sp.pauseSeg, func(s *engine.Segment) { s.EndedAt, s.Result = now, "resumed" })
@@ -1049,11 +1086,28 @@ func (r *recorder) resume(c *engine.Call) {
 	if !r.keepWord(c) {
 		r.svc.saveCall(c)
 	}
+	if r.heardAgain(sp) {
+		return true
+	}
+	sp.paused, sp.pauseSeg, sp.pauses = true, seg, sp.pauses[:len(sp.pauses)-1]
+	c.UpdateSpan(seg, func(s *engine.Segment) { s.EndedAt, s.Result = time.Time{}, "" })
+	return false
+}
+
+// heardAgain unmutes the tracks of a span, those that are silent for a door's
+// code once it is out (SecretTones). It reports false when one stays silent or
+// Asterisk records none any more.
+func (r *recorder) heardAgain(sp *span) bool {
+	runs := false
 	for _, t := range sp.tracks {
-		if !t.started.IsZero() && !r.secret {
-			r.svc.mute(t.name, false)
+		if t.done {
+			continue
+		}
+		if runs = true; !t.started.IsZero() && !r.secret && r.svc.setMute(t.name, false) != nil {
+			return false
 		}
 	}
+	return runs
 }
 
 func (r *recorder) play(c *engine.Call, key string) {
@@ -1079,7 +1133,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 	if sp == nil {
 		return
 	}
-	r.span = nil
+	r.span, r.tellResumed = nil, false
 	r.carryPause = result == "parties_changed" && sp.paused
 	now := c.Now()
 	if sp.paused {
@@ -1100,12 +1154,6 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 	}
 	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result, NoTranscript: neverTranscribed(c)}
 	for i, t := range sp.tracks {
-		if t.asked && !t.done {
-			r.stopLater(c, t.name)
-		}
-		if t.snoop != "" {
-			c.HangupSnoop(t.snoop)
-		}
 		channel := 0
 		if len(t.earlier) > 0 {
 			channel = i + 1
@@ -1131,9 +1179,17 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		// however late Asterisk stops (or never does).
 		e.LimitMS = max(1, now.Sub(first).Milliseconds())
 	}
+	// The next server knows of the cut before anything else runs (P138b)
+	r.svc.keepEnd(c, sp.row, &e)
+	for _, t := range sp.tracks {
+		if t.asked && !t.done {
+			r.stopLater(c, t.name)
+		}
+		if t.snoop != "" {
+			c.HangupSnoop(t.snoop)
+		}
+	}
 	c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
-	// The cut reaches the row before anything else runs (P138b)
-	r.svc.saveEnd(&e)
 	r.svc.enqueue(e)
 	r.svc.publish(c, "recording.stopped", sp.id)
 }

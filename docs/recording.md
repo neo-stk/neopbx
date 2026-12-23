@@ -67,12 +67,11 @@ When the call is answered the recorder applies the rules (below). When they say 
    engine's loop (`engine.Call.StopRecordingLater`), and every other call goes on meanwhile.
    A stop Asterisk refuses is asked once more the same way. Either way the span ends in the
    journal at the moment the stop was asked for, and its file is cut there, measured from the
-   moment Asterisk started the file, so nothing it writes after that is kept. The cut goes into
-   the recording's row (`limit_ms`) in the same step that asks for the stop, before anything
-   else runs (the row itself is written in the step that starts the span), so a server that
-   stops right after, or restarts while Asterisk still writes, cuts the file there too. Only
-   when the database does not answer within two seconds does the service's queue write it
-   later. A track that never reported its start has no place in the
+   moment Asterisk started the file, so nothing it writes after that is kept. The cut goes
+   into the recording's variable in Asterisk in the step that asks for the stop, before anything
+   else runs (below, "Across a restart"), and into its row (`limit_ms`) beside it, so a server that
+   stops right after, or restarts while Asterisk still writes, cuts the file there too, and no
+   call waits for the database. A track that never reported its start has no place in the
    file and is left out. While the answer is out, and when the stop still fails:
    - A party who leaves: the others go on talking. No second recording starts next to the one
      Asterisk may still be writing; a new one starts only once the stop worked.
@@ -142,6 +141,14 @@ pause it, and the recording goes on in a new one after the announcement, as afte
 the database does not say how a recording ended, it counts as stopped. A conference room's stop and an
 objection in it hold the same way.
 
+Each recording has a variable of its own too (`NPBX_RECSPAN_<recording id>`; `recording/spanword.go`, #2897):
+what its entry says, from before Asterisk records anything, and where its file ends, before Asterisk is asked
+to stop it. The database gets both beside the call's step, in order, so no call waits for its disk, however long
+that takes. A server that finds a recording whose entry does not say that it ended, or that has none, reads the
+variable: the entry gets the rule or person that started it, who talked, its pauses and its end. The variable goes
+once the entry has the end. Only when Asterisk does not take it the step writes the entry itself and waits two
+seconds at most.
+
 A track asked for in the few milliseconds before a restart, whose start (`RecordingStarted`) the
 old server never heard of, starts when it was asked for: the snapshot keeps that time, and a span
 paused at the restart mutes the track then. A snoop channel of a stereo track that entered the
@@ -152,14 +159,16 @@ application during the restart gets its recording from the new server.
 The entry of a recording that starts while the database does not answer waits in the server's memory
 (#2803). A server that stops writes what waits first, for at most 6 seconds. When it cannot, the
 audio is in Asterisk's folder without an entry, and the next server looks for it 15 seconds after its
-start, and again until Asterisk and the database have answered (`recording/orphans.go`, #2836):
+start, and again until Asterisk and the database have answered (`recording/orphans.go`, #2836). While Asterisk
+runs on, the recording's variable has the whole entry (above). When Asterisk stopped too:
 
 - A recording whose call or conference room the journal names (its segment carries the recording's
   id) gets an entry with who talked, where the call came from and its department, so the same people
   may hear it as any other.
 - One whose call is not known either gets an entry without them, from the time it was found. Only
   people who may hear every department's recordings see it, and Home says so until it is deleted.
-- The file ends where the journal says the recording was stopped, however long Asterisk wrote on.
+- The file ends where the journal says the recording was stopped, however long Asterisk wrote on. Nothing of a
+  conference room's is kept, as nobody can say who had heard the announcement (#2896).
 - One that was deleted is not made again: its audio is removed. A deletion also removes what Asterisk
   still has of a recording.
 - One without its call is not transcribed by itself.
@@ -183,6 +192,12 @@ answer, the recording stops: its file ends where the pause was asked for, the ca
 audit entry `recording.stopped`. The same happens when a track that starts during a pause is not silenced, and
 when the code of a door goes out and the recording cannot be silenced for it, and when a server that takes a
 paused recording over cannot silence it again. Nothing starts it again but a person.
+
+A paused recording goes on once Asterisk lets it be heard, never before (#2899). When Asterisk refuses, does not
+answer or has the recording no more, it stops the same way: its file ends at that moment, with the pause to its
+end, the call hears `recording.stopped`, and the API answers 409 `recording_resume_failed`. So do a recording that
+stays silent after the code of a door, one that a new server lets go on, and one held after a change of parties
+that cannot begin.
 
 ### Dial codes and the API
 
@@ -327,8 +342,12 @@ mail has no link.
   that rule records nothing, so a change in several steps is no way around. The audit entry has both numbers.
   Moving an extension, a queue or a number to another department counts the same way when the rules there keep
   its calls for less, or do not record calls that were recorded before (`recording.MoveKeepsLess`, #2891), one
-  at a time or several at once. The audit entry of the move then has `retention_days` or `recorded` with the
-  value before. A
+  at a time or several at once. So does moving a number to another line, alone or with its department: the rule
+  of a line keeps the calls of every number on it, whoever answers them (#2908). The audit entry of the move then
+  has `retention_days` or `recorded` with the value before. The rule of an extension or a queue goes with it to
+  its new department, so the people who may edit the recording rules there see and change it; rules of what moved
+  before an update to this version follow right after it, each with an audit entry `recording_rule.updated` (#2898). Between companies an extension leaves its rules
+  behind. A
   recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). Messages from call flows have a setting of their own, 30 days by
   default, and do not follow the recordings' one; a rule's own days hold for them too.
