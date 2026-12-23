@@ -85176,13 +85176,13 @@
               "chat_archive_behind",
               "voicemail_archive_failed",
               "fax_archive_failed",
+              "recording_archive_failed",
               "recordings_not_deleted",
               "backup_target_away",
-              "voicemail_wrong_pins",
-              "phone_identity_changed",
-              "recording_archive_failed",
               "backup_target_moved",
-              "standby_sync_failed"
+              "standby_sync_failed",
+              "voicemail_wrong_pins",
+              "phone_identity_changed"
             ]
           },
           "severity": {
