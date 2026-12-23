@@ -144,7 +144,7 @@ func (d directory) Devices(ctx context.Context, extensionID string) ([]engine.De
 // LoggedIn says who is logged in at a device: "" for nobody, or when the
 // device is no shared phone.
 func (s *Store) LoggedIn(ctx context.Context, deviceID string) string {
-	snap, _ := s.load(ctx)
+	snap, _ := s.fresh(ctx)
 	return snap.devices[deviceID].loggedIn
 }
 
@@ -341,11 +341,9 @@ func (a *loginApp) Leave(c *engine.Call) {}
 // phoneLogin logs an extension in at a shared phone for a phone's call:
 // the engine sees it at once, the store gets it in the background.
 func (s *Store) phoneLogin(deviceID, extensionID, dept string) {
-	s.mu.Lock()
-	s.pending[deviceID] = pendingLogin{extensionID: extensionID}
-	s.mu.Unlock()
+	saved := s.hold(deviceID, extensionID)
 	var moved int64
-	s.background(deviceID, func(ctx context.Context, tx *store.Tx) error {
+	s.background(saved, func(ctx context.Context, tx *store.Tx) error {
 		dev, _ := parseID(deviceID)
 		ext, _ := parseID(extensionID)
 		var err error
@@ -372,12 +370,28 @@ func (s *Store) phoneLogin(deviceID, extensionID, dept string) {
 	})
 }
 
+// hold has the engine see a login, or a logout for "", before it is written.
+// What it returns runs with the change that has it in the store, or that says
+// what the store has after an error.
+func (s *Store) hold(deviceID, extensionID string) (saved func(change uint64)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.writes++
+	n := s.writes
+	s.pending[deviceID] = pendingLogin{extensionID: extensionID, write: n}
+	return func(change uint64) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if p, ok := s.pending[deviceID]; ok && p.write == n {
+			p.since = change
+			s.pending[deviceID] = p
+		}
+	}
+}
+
 // phoneLogout logs a shared phone out for a phone's call.
 func (s *Store) phoneLogout(deviceID, extensionID, dept, by string) {
-	s.mu.Lock()
-	s.pending[deviceID] = pendingLogin{}
-	s.mu.Unlock()
-	s.background(deviceID, func(ctx context.Context, tx *store.Tx) error {
+	s.background(s.hold(deviceID, ""), func(ctx context.Context, tx *store.Tx) error {
 		dev, _ := parseID(deviceID)
 		if _, err := s.Logout(ctx, tx, dev); err != nil {
 			return err
@@ -390,19 +404,30 @@ func (s *Store) phoneLogout(deviceID, extensionID, dept, by string) {
 // phoneFailure counts a wrong PIN; the MaxFailures-th in a row locks the
 // extension out for LockoutTime. It reports whether it is locked now.
 func (s *Store) phoneFailure(extensionID, dept string) bool {
-	s.mu.Lock()
-	u := s.snap.users[extensionID]
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	snap, _ := s.load(ctx)
+	cancel()
+	u := snap.users[extensionID]
 	u.failures++
 	locked := u.failures >= MaxFailures
 	if locked {
 		u.lockedUntil = s.now().Add(LockoutTime)
 	}
-	if s.snap.users != nil {
-		s.snap.users[extensionID] = u
-	}
 	failures, until := u.failures, u.lockedUntil
+	s.mu.Lock()
+	s.writes++
+	n := s.writes
+	s.failed[extensionID] = pendingFailures{failures: failures, lockedUntil: until, write: n}
 	s.mu.Unlock()
-	s.background("", func(ctx context.Context, tx *store.Tx) error {
+	saved := func(change uint64) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if p, ok := s.failed[extensionID]; ok && p.write == n {
+			p.since = change
+			s.failed[extensionID] = p
+		}
+	}
+	s.background(saved, func(ctx context.Context, tx *store.Tx) error {
 		ext, _ := parseID(extensionID)
 		var lock any
 		if locked {
@@ -425,9 +450,9 @@ func mustID(v string) int64 {
 	return id
 }
 
-// background runs a write of the engine outside its loop, then tells the
-// directory and Asterisk.
-func (s *Store) background(deviceID string, fn func(ctx context.Context, tx *store.Tx) error, after func()) {
+// background runs a write of the engine outside its loop, then saved with the
+// change that has it, and tells the directory and Asterisk.
+func (s *Store) background(saved func(change uint64), fn func(ctx context.Context, tx *store.Tx) error, after func()) {
 	writeStarted()
 	go func() {
 		defer writeDone()
@@ -437,16 +462,8 @@ func (s *Store) background(deviceID string, fn func(ctx context.Context, tx *sto
 		if err != nil {
 			logging.Logf("hotdesk", "ERROR: a phone's hot desking change was not saved: %v", err)
 		}
+		saved(s.cache.Change())
 		s.Changed()
-		if deviceID != "" {
-			// The next reading has it (or, after an error, what the store
-			// says); the pending login no longer counts.
-			s.mu.Lock()
-			delete(s.pending, deviceID)
-			s.dirty = true
-			s.mu.Unlock()
-			s.Changed()
-		}
 		if err == nil && after != nil {
 			after()
 		}
@@ -543,7 +560,7 @@ func (s *Store) Part() Part { return Part{s: s} }
 
 // Fill moves the logged-in phones to their people.
 func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
-	snap, err := p.s.load(ctx)
+	snap, err := p.s.fresh(ctx)
 	if err != nil {
 		return err
 	}

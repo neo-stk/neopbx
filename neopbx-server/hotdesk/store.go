@@ -13,6 +13,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -25,6 +26,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/pinhash"
 )
@@ -122,16 +124,31 @@ type Store struct {
 	now   func() time.Time
 	bus   *events.Bus
 
+	// cache is read again in the background after each change
+	// (KeepCurrent), so the engine never waits for the database.
+	cache *refresh.Cache[snapshot]
+
 	mu     sync.Mutex
 	hasher *pinhash.Hasher
-	dirty  bool
-	snap   snapshot
-	// pending are logins and logouts from phones whose write has not been
-	// committed yet; they win over what the store says until it has them.
+	// pending are logins and logouts from phones by device, failed the wrong
+	// PINs by extension. They win over a reading from before their write.
 	pending map[string]pendingLogin
+	failed  map[string]pendingFailures
+	writes  uint64 // counts them
 }
 
-type pendingLogin struct{ extensionID string }
+type pendingLogin struct {
+	extensionID string
+	// write tells one login from another, since is the change that has it,
+	// 0 while it is not committed.
+	write, since uint64
+}
+
+type pendingFailures struct {
+	failures     int
+	lockedUntil  time.Time
+	write, since uint64
+}
 
 // snapshot is what the engine needs: the shared phones and the people who
 // may log in.
@@ -161,7 +178,8 @@ type storeKey struct{}
 // the routes and the engine.
 func For(c *calling.Store) *Store {
 	return c.Shared(storeKey{}, func() any {
-		s := &Store{calls: c, db: c.DB(), now: time.Now, dirty: true, pending: map[string]pendingLogin{}}
+		s := &Store{calls: c, db: c.DB(), now: time.Now, pending: map[string]pendingLogin{}, failed: map[string]pendingFailures{}}
+		s.cache = refresh.New("hotdesk", s.read)
 		c.OnChange(s.Invalidate)
 		return s
 	}).(*Store)
@@ -186,12 +204,13 @@ func (s *Store) UseBus(bus *events.Bus) {
 	s.mu.Unlock()
 }
 
-// Invalidate makes the engine's next question read the tables again.
-func (s *Store) Invalidate() {
-	s.mu.Lock()
-	s.dirty = true
-	s.mu.Unlock()
-}
+// Invalidate says the tables changed: KeepCurrent reads them again in the
+// background, or without it the next question does.
+func (s *Store) Invalidate() { s.cache.Invalidate() }
+
+// KeepCurrent keeps the engine's reading current until ctx ends; the server
+// runs it as a job.
+func (s *Store) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
 // Changed says a write was committed: the engine's directory and
 // Asterisk's configuration follow.
@@ -475,51 +494,60 @@ func (s *Store) SaveCode(ctx context.Context, tx *store.Tx, code string) error {
 	return forwarding.SetFeatureCodeOf(ctx, tx, Feature, code, s.now())
 }
 
-// load reads what the engine needs, once per write, with the pending
-// logins on top.
+// load is what the engine needs, from memory, with what phones changed
+// meanwhile on top.
 func (s *Store) load(ctx context.Context) (snapshot, error) {
-	s.mu.Lock()
-	dirty := s.dirty
-	snap := s.snap
-	s.mu.Unlock()
-	if dirty || snap.devices == nil {
-		fresh, err := s.read(ctx)
-		if err != nil {
-			return s.withPending(snap), err
-		}
-		s.mu.Lock()
-		s.snap, s.dirty = fresh, false
-		snap = fresh
-		s.mu.Unlock()
-	}
-	return s.withPending(snap), nil
+	snap, has, err := s.cache.Read(ctx)
+	return s.withPending(snap, has), err
 }
 
-func (s *Store) withPending(snap snapshot) snapshot {
+// freshTimeout is how long a question outside the engine waits for the
+// database to say the newest.
+const freshTimeout = 5 * time.Second
+
+// fresh is load for what runs outside the engine: it includes every change
+// before it, unless the database does not answer.
+func (s *Store) fresh(ctx context.Context) (snapshot, error) {
+	if _, err := s.cache.FreshOrLast(ctx, freshTimeout); err != nil {
+		return snapshot{}, err
+	}
+	return s.load(ctx)
+}
+
+// withPending puts what the reading does not have yet on top of it: has is
+// the last change it includes.
+func (s *Store) withPending(snap snapshot, has uint64) snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.pending) == 0 || snap.devices == nil {
-		return snap
-	}
-	devices := make(map[string]deviceState, len(snap.devices))
-	for k, v := range snap.devices {
-		devices[k] = v
-	}
-	for id, p := range s.pending {
-		d, ok := devices[id]
-		if !ok {
-			continue
-		}
-		for other, od := range devices {
-			if p.extensionID != "" && other != id && od.loggedIn == p.extensionID {
-				od.loggedIn = ""
-				devices[other] = od
+	maps.DeleteFunc(s.pending, func(_ string, p pendingLogin) bool { return p.since != 0 && p.since <= has })
+	maps.DeleteFunc(s.failed, func(_ string, p pendingFailures) bool { return p.since != 0 && p.since <= has })
+	if len(s.pending) > 0 && snap.devices != nil {
+		devices := maps.Clone(snap.devices)
+		for id, p := range s.pending {
+			d, ok := devices[id]
+			if !ok {
+				continue
 			}
+			for other, od := range devices {
+				if p.extensionID != "" && other != id && od.loggedIn == p.extensionID {
+					od.loggedIn = ""
+					devices[other] = od
+				}
+			}
+			d.loggedIn = p.extensionID
+			devices[id] = d
 		}
-		d.loggedIn = p.extensionID
-		devices[id] = d
+		snap.devices = devices
 	}
-	snap.devices = devices
+	if len(s.failed) > 0 && snap.users != nil {
+		users := maps.Clone(snap.users)
+		for id, p := range s.failed {
+			u := users[id]
+			u.failures, u.lockedUntil = p.failures, p.lockedUntil
+			users[id] = u
+		}
+		snap.users = users
+	}
 	return snap
 }
 

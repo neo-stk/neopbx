@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/discord"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/pinhash"
 )
 
@@ -69,9 +70,11 @@ type Service struct {
 	sealer *auth.Sealer
 	pins   *pinhash.Hasher
 
+	// cache is the channels, read again in the background after each change
+	// (KeepCurrent), so the engine never waits for the database.
+	cache *refresh.Cache[map[string]Channel]
+
 	mu       sync.Mutex
-	dirty    bool
-	channels map[string]Channel
 	failures map[string][]time.Time
 }
 
@@ -97,7 +100,9 @@ func New(o Options) (*Service, error) {
 	if o.Language == nil {
 		o.Language = func() string { return "en" }
 	}
-	return &Service{o: o, sealer: sealer, pins: pins, dirty: true, failures: map[string][]time.Time{}}, nil
+	s := &Service{o: o, sealer: sealer, pins: pins, failures: map[string][]time.Time{}}
+	s.cache = refresh.New("discord", s.readChannels)
+	return s, nil
 }
 
 // DB is the store the service reads.
@@ -133,12 +138,13 @@ func (s *Service) Reload(ctx context.Context) error {
 	return nil
 }
 
-// Invalidate makes the engine's next question read the channels again.
-func (s *Service) Invalidate() {
-	s.mu.Lock()
-	s.dirty = true
-	s.mu.Unlock()
-}
+// Invalidate says the channels changed: KeepCurrent reads them again in the
+// background, or without it the next question does.
+func (s *Service) Invalidate() { s.cache.Invalidate() }
+
+// KeepCurrent keeps the engine's reading current until ctx ends; the server
+// runs it as a job.
+func (s *Service) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
 // CheckedToken is a token Discord accepted, with what it said about the
 // bot.
@@ -194,22 +200,20 @@ func (s *Service) HashPIN(channelID int64, pin *string) *string {
 
 func pinScope(channelID int64) string { return "discord-channel:" + idText(channelID) }
 
-// loadChannels reads the channels for the engine, once per write.
+// loadChannels is the channels for the engine, from memory.
 func (s *Service) loadChannels(ctx context.Context) (map[string]Channel, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.dirty && s.channels != nil {
-		return s.channels, nil
-	}
+	return s.cache.Get(ctx)
+}
+
+func (s *Service) readChannels(ctx context.Context) (map[string]Channel, error) {
 	list, _, err := List(ctx, s.o.DB, access.Scope{All: true}, 1_000_000, 0)
 	if err != nil {
-		return s.channels, err
+		return nil, err
 	}
 	m := make(map[string]Channel, len(list))
 	for _, c := range list {
 		m[c.ID] = c
 	}
-	s.channels, s.dirty = m, false
 	return m, nil
 }
 

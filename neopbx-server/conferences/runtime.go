@@ -79,12 +79,11 @@ func (d directory) ResolveNumber(ctx context.Context, number string) (engine.Des
 	return d.Directory.ResolveNumber(ctx, number)
 }
 
-// moderators are the moderator extensions of a room as last loaded. It
-// reads no database: OnChange runs in the engine's loop.
+// moderators are the moderator extensions of a room as last read:
+// OnChange runs in the engine's loop.
 func (s *Store) moderators(roomID string) []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.rooms[roomID].ModeratorExtensionIDs
+	rooms, _ := s.load(context.Background())
+	return rooms[roomID].ModeratorExtensionIDs
 }
 
 // pinLockout writes the audit entry when the wrong PINs of all callers of

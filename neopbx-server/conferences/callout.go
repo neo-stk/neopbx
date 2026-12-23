@@ -316,11 +316,11 @@ func (s *Store) RunCallOuts(ctx context.Context, callers func() Caller) {
 // CallOut calls the lists of the rooms whose opening time has come and was
 // not handled yet.
 func (s *Store) CallOut(ctx context.Context, c Caller, now time.Time) error {
-	rooms, err := s.load(ctx)
+	snap, err := s.cache.Fresh(ctx)
 	if err != nil {
 		return err
 	}
-	for _, x := range rooms {
+	for _, x := range snap.rooms {
 		if len(x.CallList) == 0 || x.OpensAt == nil || now.Before(x.OpensAt.Time) || sameTime(x.calledOutFor, x.OpensAt) {
 			continue
 		}

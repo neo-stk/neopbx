@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/pinhash"
 )
 
@@ -122,10 +123,16 @@ type Store struct {
 
 	mu     sync.Mutex
 	hasher *pinhash.Hasher
-	dirty  bool
-	// maxSize is the server's limit of people in any room, as last loaded.
-	maxSize int
+	// cache is read again in the background after each change
+	// (KeepCurrent), so the engine never waits for the database.
+	cache *refresh.Cache[snapshot]
+}
+
+// snapshot is what the engine needs: the rooms by id and the server's limit
+// of people in any room.
+type snapshot struct {
 	rooms   map[string]Room
+	maxSize int
 }
 
 // storeKey is the key of this part's store in calling.Store.Shared.
@@ -135,7 +142,8 @@ type storeKey struct{}
 // the routes and the engine.
 func For(c *calling.Store) *Store {
 	return c.Shared(storeKey{}, func() any {
-		s := &Store{calls: c, db: c.DB(), now: time.Now, dirty: true}
+		s := &Store{calls: c, db: c.DB(), now: time.Now}
+		s.cache = refresh.New("conferences", s.read)
 		c.OnChange(s.Invalidate)
 		return s
 	}).(*Store)
@@ -163,12 +171,13 @@ func (s *Store) pins() (*pinhash.Hasher, error) {
 	return s.hasher, nil
 }
 
-// Invalidate makes the engine's next question read the tables again.
-func (s *Store) Invalidate() {
-	s.mu.Lock()
-	s.dirty = true
-	s.mu.Unlock()
-}
+// Invalidate says the tables changed: KeepCurrent reads them again in the
+// background, or without it the next question does.
+func (s *Store) Invalidate() { s.cache.Invalidate() }
+
+// KeepCurrent keeps the engine's reading current until ctx ends; the server
+// runs it as a job.
+func (s *Store) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
 // Changed says a write was committed.
 func (s *Store) Changed() { s.calls.Changed() }
@@ -651,52 +660,48 @@ func (s *Store) Delete(ctx context.Context, tx *store.Tx, id int64) (calling.Rel
 	return rel, calling.Release(ctx, tx, calling.KindConferenceRoom, id)
 }
 
-// load reads the rooms for the engine, once per write.
+// load is the rooms for the engine, from memory.
 func (s *Store) load(ctx context.Context) (map[string]Room, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.dirty && s.rooms != nil {
-		return s.rooms, nil
-	}
+	snap, err := s.cache.Get(ctx)
+	return snap.rooms, err
+}
+
+func (s *Store) read(ctx context.Context) (snapshot, error) {
 	list, _, err := List(ctx, s.db, access.Scope{All: true}, 1_000_000, 0)
 	if err != nil {
-		return s.rooms, err
+		return snapshot{}, err
 	}
 	set, err := GetSettings(ctx, s.db)
 	if err != nil {
-		return s.rooms, err
+		return snapshot{}, err
 	}
-	s.maxSize = set.MaxParticipants
 	m := make(map[string]Room, len(list))
 	for _, r := range list {
 		m[r.ID] = r
 	}
-	s.rooms, s.dirty = m, false
-	return m, nil
+	return snapshot{rooms: m, maxSize: set.MaxParticipants}, nil
 }
 
 // sizeLimit is the server's limit of people in a room.
-func (s *Store) sizeLimit() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.maxSize <= 0 {
+func (snap snapshot) sizeLimit() int {
+	if snap.maxSize <= 0 {
 		return MaxParticipantsLimit
 	}
-	return s.maxSize
+	return snap.maxSize
 }
 
 // ConferenceRoom gives the engine a room (engine.ConferenceSource).
 func (s *Store) ConferenceRoom(ctx context.Context, id string) (engine.ConferenceRoom, bool, error) {
-	rooms, err := s.load(ctx)
+	snap, err := s.cache.Get(ctx)
 	if err != nil {
 		return engine.ConferenceRoom{}, false, err
 	}
-	r, ok := rooms[id]
+	r, ok := snap.rooms[id]
 	if !ok {
 		return engine.ConferenceRoom{}, false, nil
 	}
 	out := engine.ConferenceRoom{
-		ID: r.ID, Number: r.Number, Name: r.Name, DepartmentID: r.DepartmentID, MaxParticipants: min(r.MaxParticipants, s.sizeLimit()),
+		ID: r.ID, Number: r.Number, Name: r.Name, DepartmentID: r.DepartmentID, MaxParticipants: min(r.MaxParticipants, snap.sizeLimit()),
 		AskPIN: r.participantPIN != "" || r.moderatorPIN != "", WaitForModerator: r.WaitForModerator, EndWithModerator: r.EndWithModerator,
 		MuteOnJoin: r.MuteOnJoin, Announce: r.Announce, MusicWhenAlone: r.MusicWhenAlone, DTMFPassthrough: r.DTMFPassthrough,
 		Moderators: slices.Clone(r.ModeratorExtensionIDs),

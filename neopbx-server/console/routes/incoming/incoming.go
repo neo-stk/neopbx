@@ -72,7 +72,9 @@ func (h *handlers) sources(r *http.Request) (incoming.Sources, error) {
 	g := authn.Grants(r)
 	s := incoming.Sources{Q: h.d.Store, Routing: routing, Grants: g, Now: time.Now()}
 	if h.d.Forwarding != nil {
-		s.Statuses = func(ctx context.Context, id string) (forwarding.State, error) { return h.d.Forwarding.State(ctx, id) }
+		s.Statuses = func(ctx context.Context, id string) (forwarding.State, error) {
+			return h.d.Forwarding.FreshState(ctx, id)
+		}
 	}
 	if h.d.Presence != nil {
 		entries, err := h.d.Presence.Entries(ctx)
