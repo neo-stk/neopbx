@@ -128,6 +128,13 @@ func TestTheCallBackWakesAnAppWhoseDeviceWasTakenAway(t *testing.T) {
 		waitMobile(t, "the link", svc.Connected)
 		phone.Dial("112")
 		waitMobile(t, "the emergency call and its device's registration", func() bool { return phone.Calls() == 1 && len(svc.KeptPush()) == 1 })
+		// Switched off it keeps what the server knows, as when it is removed
+		for _, on := range []bool{false, true} {
+			admin.do("PATCH", "/api/devices/"+device, map[string]any{"enabled": on}).want(t, 200, "switch the device")
+			if got := mobile.KeptFor(ctx, device); (len(got) > 2) != on || !on && got != nil {
+				t.Fatalf("switched on %v: registration %q", on, got)
+			}
+		}
 		phone.HangUp()
 		phone.SetOnline(false)
 		admin.do("PATCH", "/api/extensions/"+ext, map[string]any{"account_id": ben}).want(t, 200, "give the extension to ben")
