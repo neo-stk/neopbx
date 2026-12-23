@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -30,6 +31,12 @@ func HashPart(ctx context.Context, path string) (string, error) {
 // hour has 58 MB.
 const maxReadBack = 128 << 20
 
+// readBackTime ends a read from a target that is slow, and reading lets only
+// two run at once: a person waits for the file, and each is in memory whole.
+const readBackTime = 2 * time.Minute
+
+var reading = make(chan struct{}, 2)
+
 // ReadBack reads the copy of the row id for one whose file is gone from the
 // server. The copy has to be the file: mine says that its name is one of the
 // row's owner, and it has the row's size and the hash in its name. It is
@@ -47,6 +54,14 @@ func (k Kind) ReadBack(ctx context.Context, db *store.DB, a *Targets, id, size i
 	sum := hashPart.FindStringSubmatch(name)
 	if err != nil || !targetID.Valid || sum == nil || !mine(name) || size <= 0 || size > maxReadBack {
 		return nil, os.ErrNotExist
+	}
+	ctx, cancel := context.WithTimeout(ctx, readBackTime)
+	defer cancel()
+	select {
+	case reading <- struct{}{}:
+		defer func() { <-reading }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 	set, sub, err := k.place(ctx, a, targetID.Int64)
 	if err != nil {
