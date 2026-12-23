@@ -1415,7 +1415,13 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		}
 	}
 	if h.d.Media != nil {
-		if err := errors.Join(check(media.CustomDir, h.d.Media.FilesAway), check(media.MOHDir, music.New(h.d.Store, h.d.Media).FilesAway)); err != nil {
+		if err := check(media.CustomDir, h.d.Media.FilesAway); ctx.Err() != nil {
+			return nil, ctx.Err()
+		} else if err != nil {
+			// Home says already that they cannot be read (AttentionRecordingsBehind)
+			logging.Logf("overview", "WARN: look for the uploaded prompts: %v", err)
+		}
+		if err := check(media.MOHDir, music.New(h.d.Store, h.d.Media).FilesAway); err != nil {
 			return nil, err
 		}
 	}
