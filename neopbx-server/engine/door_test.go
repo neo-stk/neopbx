@@ -295,6 +295,22 @@ func TestADoorOnHoldStaysShut(t *testing.T) {
 	if err := w.open("alice"); err != nil || w.station.ReceivedDTMF() != "7391" {
 		t.Errorf("after it: %v, the station got %q", err, w.station.ReceivedDTMF())
 	}
+	// The extension goes to someone else (#2777): the door's list means
+	// whoever has it, and the call is not theirs
+	w.advance(10 * time.Second)
+	alice, err := w.dir.Extension(context.Background(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, next := w.handOver(alice)
+	for who, p := range map[string]Person{"who had the extension": before, "who has it now": next} {
+		if _, err := w.eng.OpenDoor(context.Background(), "c1", "alice", As(p)); err == nil {
+			t.Errorf("%s opened the door", who)
+		}
+	}
+	if opens() {
+		t.Error("the door is offered to who had the extension")
+	}
 }
 
 // Somebody who acts for a listed person sends the call with the door on, or

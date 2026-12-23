@@ -45,19 +45,19 @@ func TestOnlyTheSupervisorWhoStartedASessionMayChangeIt(t *testing.T) {
 	stranger = stranger.WithContext(authn.WithPrincipal(stranger.Context(), &authn.Principal{
 		Grants: access.TestGrants(map[int64][]string{4: {"call.listen"}})}))
 
-	if !maySee(listener, s, "8") {
+	if !maySee(listener, s, engine.Person{{ExtensionID: "8"}}) {
 		t.Error("a supervisor with call.listen in the department does not see the session")
 	}
-	if maySee(stranger, s, "8") {
+	if maySee(stranger, s, engine.Person{{ExtensionID: "8"}}) {
 		t.Error("call.listen in another department sees the session")
 	}
-	if mayManage(listener, s, "8") {
+	if mayManage(s, engine.Person{{ExtensionID: "8"}}) {
 		t.Error("another supervisor may switch or end the session")
 	}
-	if !mayManage(stranger, s, "7") {
+	if !mayManage(s, engine.Person{{ExtensionID: "7"}}) {
 		t.Error("the supervisor who started the session may not switch or end it")
 	}
-	if mayManage(listener, s, "") {
+	if mayManage(s, engine.Person{{ExtensionID: ""}}) {
 		t.Error("a person without an extension may switch or end the session")
 	}
 }
