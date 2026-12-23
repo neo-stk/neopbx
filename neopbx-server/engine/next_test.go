@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -131,4 +133,81 @@ func TestApplicationsGetDTMFAndRecordingEvents(t *testing.T) {
 		t.Fatalf("calls %d, recorded %v; want the call ended after 7s of recording", a1.Calls(), app.duration)
 	}
 	h.assertClean()
+}
+
+// A person the server called is recorded only after their channel went
+// through a bridge: Asterisk gives the recording half of the audio
+// otherwise (#2787). A caller who dialled is recorded at once.
+func TestAPlacedCallGoesThroughABridgeBeforeItIsRecorded(t *testing.T) {
+	setup := func(t *testing.T, change ...func(*Config)) (*harness, *recordUntilHash, *fake.Phone) {
+		app := &recordUntilHash{name: "greeting-alice"}
+		h := newHarness(t, func(cfg *Config) {
+			for _, fn := range change {
+				fn(cfg)
+			}
+			cfg.Route = func(c *Call, d Destination) Application { return app }
+		})
+		alice := h.user("alice", "201", "Alice")
+		h.dir.AddExtension(Extension{ID: "greeting", Number: "*97"})
+		return h, app, h.device(alice, "a1", fake.Behaviour{})
+	}
+	place := func(t *testing.T, h *harness, a1 *fake.Phone) {
+		t.Helper()
+		if _, err := h.eng.MakeCall(t.Context(), CallRequest{ExtensionID: "alice", Number: "*97", Own: true}); err != nil {
+			t.Fatal(err)
+		}
+		h.settle()
+		a1.Answer()
+		h.settle()
+	}
+	steps := func(h *harness) (out []string) {
+		for _, a := range h.ast.Actions() {
+			switch verb, _, _ := strings.Cut(a, " "); verb {
+			case "bridge-add", "bridge-remove", "record":
+				out = append(out, verb)
+			}
+		}
+		return out
+	}
+
+	t.Run("placed", func(t *testing.T) {
+		h, app, a1 := setup(t)
+		place(t, h, a1)
+		if got := steps(h); !slices.Equal(got, []string{"bridge-add", "bridge-remove", "record"}) {
+			t.Fatalf("steps %v in %v", got, h.ast.Actions())
+		}
+		h.advance(3 * time.Second)
+		a1.SendDTMF("#")
+		h.settle()
+		if a1.Calls() != 0 || app.duration != 3*time.Second {
+			t.Errorf("calls %d, recorded %v", a1.Calls(), app.duration)
+		}
+		h.assertClean()
+	})
+	t.Run("dialled", func(t *testing.T) {
+		h, _, a1 := setup(t)
+		a1.Dial("*97")
+		h.settle()
+		if got := steps(h); !slices.Equal(got, []string{"record"}) {
+			t.Fatalf("steps %v in %v", got, h.ast.Actions())
+		}
+		a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("the bridge fails", func(t *testing.T) {
+		h, _, a1 := setup(t, func(cfg *Config) { cfg.Asterisk = bridgeRefuser{cfg.Asterisk} })
+		place(t, h, a1)
+		if got := steps(h); !slices.Contains(got, "record") {
+			t.Fatalf("not recorded: %v", h.ast.Actions())
+		}
+		a1.HangUp()
+		h.assertClean()
+	})
+}
+
+// bridgeRefuser is an Asterisk that lets no channel into a bridge.
+type bridgeRefuser struct{ asterisk.Port }
+
+func (bridgeRefuser) AddToBridge(context.Context, asterisk.BridgeID, asterisk.ChannelID, asterisk.BridgeOptions) error {
+	return asterisk.ErrInvalidState
 }
