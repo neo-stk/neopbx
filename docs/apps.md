@@ -270,7 +270,7 @@ because a link on a price is worse than a number left as text:
   after a phone word (`Tél. 4796 1234`). The plan's emergency numbers and help lines stay text in
   this form.
 
-Refused: an emergency number or help line beside another number (`112 / 118`, `02351 1234 / 112`),
+Refused: an emergency number or help line beside another number (`112 / 118`, `030 23125 / 112`),
 dates, versions and addresses with dots, a currency or unit next to it, a decimal number,
 a range (` - `), a run glued to a word, digits without any separator, and a run after a word that
 names an id (order, invoice, IBAN, customer, ticket, ...) unless a phone word (Tel, phone, Fon,

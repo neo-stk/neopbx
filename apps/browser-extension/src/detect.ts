@@ -136,7 +136,7 @@ export function classify(
 	if (ID_WORD.test(context) && !PHONE_WORD.test(context)) return null;
 	const separated = /[\s ()/-]/.test(text);
 	const digits = digitsOf(text);
-	// "112 / 118", "02351 1234 / 112": two numbers, not one to dial
+	// "112 / 118", "030 23125 / 112": two numbers, not one to dial
 	const parts = text.split('/').map(digitsOf);
 	if (parts.length > 1 && parts.some((p) => home.emergency_and_help?.includes(p))) return null;
 	if (text.startsWith('+')) {
