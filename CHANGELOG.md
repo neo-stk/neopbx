@@ -298,6 +298,16 @@
   (#2827).
 
 ### Fixed
+- A caller who withholds their number is anonymous everywhere, also when the provider passes the number on:
+  on phones, in the call log, exports, webhooks, apps and lookups. Blocks and rules for anonymous callers apply
+  to them. Numbers already in the call log stay (#2886).
+- An emergency call back reaches the person who called also while the new holder of their old extension is on an
+  emergency call (#2882), and says which extension it came in for (#2881).
+- A phone's keys show only whom it may see as soon as its department changes. This needs the new Asterisk
+  image; Admin home says when the old one still runs (#2871).
+- Moving an extension, a queue or a number to a department whose rules keep its recordings for less, or do not
+  record, needs a signed-in person who confirms the password. API tokens get `retention_token` (#2891).
+- A recording that cannot be paused stops, and the call hears that it stopped (#2889).
 - When the emergency service calls back within the hour, it also reaches a device that was removed after
   the emergency call if the server restarted since, and a softphone an administrator had set up whose
   extension went to somebody else (#2854).
