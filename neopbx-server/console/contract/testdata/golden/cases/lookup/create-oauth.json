@@ -12,6 +12,9 @@
     "authorize_url": "https://127.0.0.1:9/authorize",
     "client_id": "neopbx",
     "grant": "authorization_code",
+    "issuer": "https://127.0.0.1:9",
+    "redirect_key": "contract",
+    "revoke_url": "https://127.0.0.1:9/revoke",
     "scopes": "contacts.read",
     "token_url": "https://127.0.0.1:9/token"
    },
@@ -133,6 +136,9 @@
        "error": "",
        "error_at": null,
        "grant": "authorization_code",
+       "issuer": "https://<client-ip>:9",
+       "redirect_url": "<base>/api/lookup/callback/contract",
+       "revoke_url": "https://<client-ip>:9/revoke",
        "scopes": "contacts.read",
        "signed_in_at": null,
        "signed_in_by": "",
@@ -140,6 +146,7 @@
        "token_url": "https://<client-ip>:9/token"
       },
       "position": 3,
+      "search_limit": 200,
       "secret_set": true,
       "status": {
        "last_error": "",

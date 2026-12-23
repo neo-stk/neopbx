@@ -170,6 +170,7 @@
         "name": "NeoDesk",
         "oauth": null,
         "position": 0,
+        "search_limit": 200,
         "secret_set": true,
         "status": {
          "last_error": "",
@@ -263,6 +264,7 @@
         "name": "Fernhill CRM",
         "oauth": null,
         "position": 1,
+        "search_limit": 200,
         "secret_set": true,
         "status": {
          "last_error": "",
