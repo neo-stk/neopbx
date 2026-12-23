@@ -271,8 +271,8 @@ func TestWhoeverKeepsMissingTheNoticeIsInNoFile(t *testing.T) {
 // The recording is held up six times, by more than one person: it ends, no
 // notice plays, and nothing is recorded while they talk on. A moderator records
 // again, though the room's rule lets nobody stop it. Everybody hears the notice,
-// and what is said after it is in a file of its own, without those who were left
-// out (#2795, #2895).
+// and what is said after it is in a file of its own, also of those who were left
+// out before (#2795, #2895).
 func TestAModeratorRecordsTheRoomAgainOnceEverybodyHeardTheNotice(t *testing.T) {
 	t.Parallel()
 	r := openRecordedRoom(t)
@@ -306,16 +306,17 @@ func TestAModeratorRecordsTheRoomAgainOnceEverybodyHeardTheNotice(t *testing.T) 
 	}
 	before, _, err := recording.List(ctx, db, recording.Filter{Scope: "1=1", Limit: 50})
 	must(t, err)
-	heard := make(chan error, 2)
-	for _, c := range []*phonefarm.Call{r.alice, dave} {
+	heard := make(chan error, 4)
+	for _, c := range []*phonefarm.Call{r.alice, dave, r.bob, carol} {
 		go func() { heard <- c.Hears(ctx, noticeTone) }()
 	}
 	must(t, r.svc().ControlRoom(ctx, r.pbx.Engine(), "1", recording.ActionStart, "", 0))
 	if s := r.src.state().Recording; s.Recording || !s.Announcing || s.Halted {
 		t.Errorf("before anybody heard the notice: %+v", s)
 	}
-	must(t, <-heard)
-	must(t, <-heard)
+	for range cap(heard) {
+		must(t, <-heard)
+	}
 	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
 	time.Sleep(3 * time.Second)
 	for _, c := range []*phonefarm.Call{r.bob, carol, dave, r.alice} {
@@ -328,11 +329,17 @@ func TestAModeratorRecordsTheRoomAgainOnceEverybodyHeardTheNotice(t *testing.T) 
 			t.Errorf("file %d leaves bob out and holds him", i+1)
 		}
 	}
-	if f := files[last]; !anyHeard(f, r.a1.Tone()) || !anyHeard(f, d1.Tone()) || anyHeard(f, r.b1.Tone()) || anyHeard(f, c1.Tone()) {
-		t.Error("the last file must hold alice and dave, and neither bob nor carol")
+	for _, p := range []*phonefarm.Phone{r.a1, r.b1, c1, d1} {
+		in := false
+		for i := 0; i+800 <= len(files[last]); i += 800 {
+			in = in || share(files[last][i:i+800], p.Tone()) > 0.1 // of four alike
+		}
+		if !in {
+			t.Errorf("the last file does not hold %s, who heard the notice", p.User())
+		}
 	}
-	if cut := rows[last-1].Cut; cut == nil || cut.Reason != recording.CutHalted {
-		t.Errorf("the file before says %+v, want that it was ended", cut)
+	if cut := rows[last-1].Cut; cut == nil || cut.Reason != recording.CutHalted || !cut.LeftOut {
+		t.Errorf("the file before says %+v, want that it was ended and leaves somebody out", cut)
 	}
 	r.pbx.AssertIdle(ctx)
 }

@@ -73,8 +73,8 @@ type roomRecorder struct {
 	// turns counts how often each person (personKey) came back without having
 	// heard the notice, halts how often the recording was held up for it. halted
 	// says that this was too often. out are the people in no recording of this
-	// conference any more: whoever is left out stays so, also when a moderator
-	// records again. outNow are their calls in the room.
+	// conference any more, unless a moderator records again after a halt
+	// (recordAgain). outNow are their calls in the room.
 	turns  map[string]int
 	halts  int
 	halted bool
@@ -670,7 +670,7 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 
 // live is the cut of a recording as its room's live state says it.
 func (c Cut) live(id string) engine.RecordingCut {
-	return engine.RecordingCut{Recording: id, Reason: c.Reason, From: c.From, To: c.To}
+	return engine.RecordingCut{Recording: id, Reason: c.Reason, From: c.From, To: c.To, LeftOut: c.LeftOut}
 }
 
 // startedRoom is what the recording's row says of a span and its room.
@@ -739,12 +739,13 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 			e.Cut.Reason = CutNoticeMissed
 		}
 	}
+	e.Cut.LeftOut = sp.people
 	if sp.people && e.Cut.Reason == "" {
-		e.Cut = Cut{Reason: CutLeftOut, From: sp.start}
+		e.Cut.Reason, e.Cut.From = CutLeftOut, sp.start
 	} else if e.Cut.Reason != "" {
-		r.cut = engine.RecordingCut{Recording: sp.id, Reason: e.Cut.Reason, From: e.Cut.From, To: e.Cut.To}
+		r.cut = e.Cut.live(sp.id)
 	}
-	r.last = engine.RecordingCut{Recording: sp.id, From: sp.moment(end)}
+	r.last = engine.RecordingCut{Recording: sp.id, From: sp.moment(end), LeftOut: sp.people}
 	if !sp.began.IsZero() {
 		e.Tracks = []trackInfo{{Name: sp.track}}
 		e.LimitMS = sp.limit(end)
@@ -1116,10 +1117,12 @@ func (r *roomRecorder) control(l *engine.LiveRoom, action, ext string, account i
 
 // recordAgain lets the room be recorded after it was ended for someone who
 // kept missing the notice: everybody hears it from the start before
-// anything is recorded, also whoever hears an older one at the door. Whoever is
-// left out stays so, and nobody's own count starts anew: only the room's does.
+// anything is recorded, also whoever hears an older one at the door. So whoever
+// was left out is in the recording again once they heard it. Nobody's own count
+// starts anew, only the room's: who misses it once more is left out at once.
 func (r *roomRecorder) recordAgain() {
 	r.halted = false
+	r.out, r.outNow = map[string]bool{}, nil
 	r.halts = 0
 	r.tell = true
 	if !r.decision.OnDemand {
@@ -1430,9 +1433,11 @@ func (s *Service) haltedOf(id, room string) (engine.RecordingCut, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
 	defer cancel()
 	var from, to httpx.Time
-	err := s.o.Store.QueryRow(ctx, `SELECT cut_from, cut_to FROM recordings WHERE id = ? AND cut_reason = ? AND CAST(conference_room_id AS TEXT) = ?`,
-		id, CutHalted, room).Scan(&from, &to)
-	return engine.RecordingCut{Recording: id, Reason: CutHalted, From: from.Time, To: to.Time}, err == nil
+	var reason string
+	err := s.o.Store.QueryRow(ctx, `SELECT cut_reason, cut_from, cut_to FROM recordings WHERE id = ? AND CAST(conference_room_id AS TEXT) = ?`,
+		id, room).Scan(&reason, &from, &to)
+	cut := cutOfRow(reason, from.Time, to.Time)
+	return cut.live(id), err == nil && cut.Reason == CutHalted
 }
 
 // roomLimit is the message that a running recording of a room ends at
@@ -1471,10 +1476,15 @@ type roomHalted struct {
 	From time.Time
 }
 
+// endsFor is the reason a row gets whose file ends early after all: it goes on
+// saying that somebody is not in it. Its values are CutLeftOut, the reason with
+// andLeftOut and the reason alone.
+const endsFor = `CASE WHEN cut_reason LIKE '%' || ? THEN ? ELSE ? END`
+
 // writeHalted says so on the recording's row.
 func writeHalted(ctx context.Context, q store.Querier, m roomHalted) error {
-	_, err := q.Exec(ctx, `UPDATE recordings SET cut_from = CASE WHEN cut_reason = ? OR cut_from IS NULL THEN ? ELSE cut_from END, cut_reason = ? WHERE id = ?`,
-		CutLeftOut, store.TimeValue(m.From), CutHalted, m.ID)
+	_, err := q.Exec(ctx, `UPDATE recordings SET cut_from = CASE WHEN cut_reason = ? OR cut_from IS NULL THEN ? ELSE cut_from END, cut_reason = `+endsFor+` WHERE id = ?`,
+		CutLeftOut, store.TimeValue(m.From), CutLeftOut, CutHalted+andLeftOut, CutHalted, m.ID)
 	return err
 }
 

@@ -18,5 +18,6 @@
 {:else}<span>{where}</span>
 	{#if why}<span
 			>{t(cut.reason === 'halted' ? 'recordings.cut_why_halted' : 'recordings.cut_why_notice_missed')}</span
-		>{/if}
+		>
+		{#if cut.left_out}<span>{t('recordings.cut_why_left_out')}</span>{/if}{/if}
 {/if}

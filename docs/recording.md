@@ -346,7 +346,7 @@ mail has no link.
   of a line keeps the calls of every number on it, whoever answers them (#2908). The audit entry of the move then
   has `retention_days` or `recorded` with the value before. The rule of an extension or a queue goes with it to
   its new department, so the people who may edit the recording rules there see and change it; rules of what moved
-  before an update to this version follow right after it (#2898). Between companies an extension leaves its rules
+  before an update to this version follow right after it, each with an audit entry `recording_rule.updated` (#2898). Between companies an extension leaves its rules
   behind. A
   recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). Messages from call flows have a setting of their own, 30 days by

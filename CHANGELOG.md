@@ -12,7 +12,8 @@
 - One person cannot hold up the recording of a conference room again and again. Whoever comes back a second time
   without having heard the announcement is left out of the recording for the rest of the conference, and it goes on
   for the others. The room's page names them, and the recording and the audit log say so. When the announcement was
-  missed six times in a conference, the recording ends until a moderator allows it again (#2895).
+  missed six times in a conference, the recording ends until a moderator allows it again. Everybody hears the
+  announcement then and is recorded, also whoever was left out before (#2895).
 - Yealink and Grandstream desk phones load the phonebook: the colleagues, company contacts and personal contacts
   their person sees. A shared phone shows those of whoever is logged in, without personal contacts. On for a new
   server; on one you update, **Phones load the phonebook** in the provisioning settings turns it on (#2664).

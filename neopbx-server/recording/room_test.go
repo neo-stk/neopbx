@@ -1195,7 +1195,8 @@ func TestARecordingWithoutSomebodyBeginsAnewAfterARestart(t *testing.T) {
 
 // Whoever comes back without having heard the notice holds the recording up, and
 // after the sixth time in a conference, whoever it was, nothing is recorded any
-// more until a moderator records again. Whoever was left out stays so.
+// more until a moderator records again. Everybody hears the notice then, so
+// everybody is recorded, but who misses it once more is left out at once.
 func TestAConferenceHeldUpTooOftenIsNotRecordedAnyMore(t *testing.T) {
 	rule := roomRule(ModeAlways, AnnounceNotice)
 	rule.AllowControl = true
@@ -1228,8 +1229,45 @@ func TestAConferenceHeldUpTooOftenIsNotRecordedAnyMore(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.advance(5 * time.Second)
-	if in := w.recordedPhones(); len(in) != 1 || in[0] != "a1" {
-		t.Errorf("recorded again the file holds %v, want alice alone", in)
+	if s, _ := w.state(); !s.Recording || len(s.LeftOut) != 0 {
+		t.Errorf("recorded again: %+v, want everybody in it", s)
+	}
+	notices := w.said("recording.notice") + w.said("recording.notice_key")
+	w.b.HangUp()
+	w.settle()
+	w.b.Dial("800")
+	w.settle()
+	w.b.Hold()
+	w.advance(5 * time.Second)
+	w.b.Resume()
+	w.settle()
+	w.advance(time.Second)
+	if in := w.recordedPhones(); len(in) != 3 || slices.Contains(in, "b1") || w.said("recording.notice")+w.said("recording.notice_key") != notices+1 {
+		t.Errorf("bob missed it once more: the file holds %v", in)
+	}
+}
+
+// Whoever is recorded beside somebody left out stays so on the device they move
+// the call to.
+func TestADeviceMoveStaysInARecordingWithoutSomebody(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.phone(engine.Extension{ID: "1", Number: "201", Name: "Ext 201", DepartmentID: "1"}, "a2", fake.Behaviour{AnswerAfter: time.Second})
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.c.Dial("800")
+	w.settle()
+	w.missNotice(w.b)
+	w.missNotice(w.b)
+	w.advance(2 * time.Second)
+	id := w.running()
+	if _, err := w.eng.MoveCall(t.Context(), engine.MoveRequest{CallID: "c1", ExtensionID: "1", DeviceID: "a2"}); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(3 * time.Second)
+	in := w.recordedPhones()
+	slices.Sort(in)
+	if !slices.Equal(in, []string{"a2", "c1"}) || w.running() != id {
+		t.Errorf("after the move the recording holds %v", in)
 	}
 }
 

@@ -81,7 +81,7 @@ type LiveRecording struct {
 func liveRecording(s engine.ConferenceRecording) LiveRecording {
 	return LiveRecording{Recording: s.Recording, Announcing: s.Announcing, MayStart: s.MayStart, MayStop: s.MayStop, Halted: s.Halted,
 		LeftOut: append([]string{}, s.LeftOut...),
-		Cut:     recording.CutViewOf(recording.Cut{Reason: s.Cut.Reason, From: s.Cut.From, To: s.Cut.To})}
+		Cut:     recording.CutViewOf(recording.Cut{Reason: s.Cut.Reason, From: s.Cut.From, To: s.Cut.To, LeftOut: s.Cut.LeftOut})}
 }
 
 // Live is a room's people now.

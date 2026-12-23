@@ -1093,7 +1093,7 @@ func (s *Service) recover(ctx context.Context) bool {
 		} else if l.state == StateRecording && l.limit > 0 && s.lasts(ctx, l.id, l.limit) {
 			// Nobody ended it: the limit is a room's (watchHold). Until when
 			// the room went on nobody saw
-			if _, err := s.o.Store.Exec(ctx, `UPDATE recordings SET cut_reason = ?, cut_from = ? WHERE id = ?`, CutNoticeMissed,
+			if _, err := s.o.Store.Exec(ctx, `UPDATE recordings SET cut_reason = `+endsFor+`, cut_from = ? WHERE id = ?`, CutLeftOut, CutNoticeMissed+andLeftOut, CutNoticeMissed,
 				store.TimeValue(l.at.Add(time.Duration(l.limit)*time.Millisecond)), l.id); err != nil {
 				s.log.Error("could not save where a room's recording was cut", "recording", l.id, "err", err)
 			}
@@ -1529,7 +1529,7 @@ func writeEnd(ctx context.Context, q store.Querier, m ended) (bool, error) {
 		cut_reason = ?, cut_from = ?, cut_to = ?,
 		no_transcript = CASE WHEN ? = 1 THEN 1 ELSE no_transcript END WHERE id = ? AND state = ?`,
 		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS,
-		m.Cut.Reason, optTimeValue(m.Cut.From), optTimeValue(m.Cut.To), boolInt(m.NoTranscript), m.ID, StateRecording)
+		m.Cut.stored(), optTimeValue(m.Cut.From), optTimeValue(m.Cut.To), boolInt(m.NoTranscript), m.ID, StateRecording)
 	if err != nil {
 		return false, err
 	}

@@ -590,20 +590,39 @@ const (
 	// CutLeftOut: somebody who did so more than once is not in it. It is no cut:
 	// the others are in it to its end.
 	CutLeftOut = "left_out"
+	// andLeftOut ends the reason in the row of a file that ends early and also
+	// lacks somebody (Cut.LeftOut).
+	andLeftOut = "+" + CutLeftOut
 )
 
 // Cut is where and why the file of a room ends early: at From. To is the end
-// of what was cut, zero when nothing was or nobody saw it.
+// of what was cut, zero when nothing was or nobody saw it. LeftOut says that
+// somebody is not in it, whatever the reason.
 type Cut struct {
 	Reason   string
 	From, To time.Time
+	LeftOut  bool
+}
+
+// stored is the reason as the row has it, cutOfRow the cut of a row.
+func (c Cut) stored() string {
+	if c.LeftOut && c.Reason != "" && c.Reason != CutLeftOut {
+		return c.Reason + andLeftOut
+	}
+	return c.Reason
+}
+
+func cutOfRow(reason string, from, to time.Time) Cut {
+	reason, both := strings.CutSuffix(reason, andLeftOut)
+	return Cut{Reason: reason, From: from, To: to, LeftOut: both || reason == CutLeftOut}
 }
 
 // CutView is a Cut as the API answers it.
 type CutView struct {
-	Reason string      `json:"reason"`
-	From   httpx.Time  `json:"from"`
-	To     *httpx.Time `json:"to"`
+	Reason  string      `json:"reason"`
+	From    httpx.Time  `json:"from"`
+	To      *httpx.Time `json:"to"`
+	LeftOut bool        `json:"left_out"`
 }
 
 // CutViewOf is a cut for the API, nil for none.
@@ -611,7 +630,7 @@ func CutViewOf(c Cut) *CutView {
 	if c.Reason == "" {
 		return nil
 	}
-	return &CutView{Reason: c.Reason, From: httpx.TimeOf(c.From), To: optTime(httpx.TimeOf(c.To))}
+	return &CutView{Reason: c.Reason, From: httpx.TimeOf(c.From), To: optTime(httpx.TimeOf(c.To)), LeftOut: c.LeftOut || c.Reason == CutLeftOut}
 }
 
 func optTimeValue(t time.Time) any {
@@ -651,7 +670,7 @@ func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	r.Emergency, r.Stereo, r.Encrypted = emergency == 1, stereo == 1, encrypted == 1
 	r.EndedAt, r.ArchivedAt, r.KeepUntil = optTime(ended), optTime(archived), optTime(keep)
 	r.DeleteFailedAt = optTime(deleteFailed)
-	r.Cut = CutViewOf(Cut{Reason: cutReason, From: cutFrom.Time, To: cutTo.Time})
+	r.Cut = CutViewOf(cutOfRow(cutReason, cutFrom.Time, cutTo.Time))
 	_ = json.Unmarshal([]byte(pauses), &r.Pauses)
 	if r.Pauses == nil {
 		r.Pauses = []Pause{}

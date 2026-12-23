@@ -83,6 +83,8 @@ type RecordingCut struct {
 	Reason    string    `json:"reason"`
 	From      time.Time `json:"from"`
 	To        time.Time `json:"to,omitzero"`
+	// LeftOut: somebody in the room is not in the recording.
+	LeftOut bool `json:"left_out,omitempty"`
 }
 
 // LiveRoom is a room with people in it, as its companion sees it.

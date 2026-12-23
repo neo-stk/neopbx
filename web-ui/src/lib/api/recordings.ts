@@ -26,7 +26,9 @@ export const RecordingCut = v.object({
 	reason: v.picklist(['notice_missed', 'halted', 'left_out']),
 	from: v.string(),
 	/** null when nothing was cut, or when nobody saw the end */
-	to: v.nullable(v.string())
+	to: v.nullable(v.string()),
+	/** Somebody is not in it, whatever the reason */
+	left_out: v.boolean()
 });
 export type RecordingCut = v.InferOutput<typeof RecordingCut>;
 
