@@ -306,6 +306,7 @@ export const WAY_KEY: Readonly<Record<string, string>> = {
 	valid: 'callflows.story.way.valid',
 	recorded: 'callflows.story.way.recorded',
 	empty: 'callflows.story.way.empty',
+	not_kept: 'callflows.story.way.not_kept',
 	recognized: 'callflows.story.way.recognized',
 	no_match: 'callflows.story.way.no_match',
 	error: 'callflows.story.way.error',

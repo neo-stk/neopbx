@@ -109,7 +109,7 @@ func (h *handlers) remove(r *http.Request, run *recording.Removal, row recording
 		}
 		left = c
 		return h.audit(r, tx, auditlog.Entry{Action: "recording.archive_copy_left", TargetType: "recording", TargetID: row.ID, DepartmentID: dept,
-			Details: map[string]any{"recording_id": row.ID, "call_id": row.CallID, "target_id": c.TargetID, "target": c.Target, "file": c.File}})
+			Details: map[string]any{"recording_id": row.ID, "call_id": row.CallID, "target_id": c.TargetID, "target": c.Target, "place": c.Place, "file": c.File}})
 	}
 	err := run.Remove(ctx, row)
 	if err != nil && !errors.Is(err, recording.ErrRecordingNotFound) {

@@ -79,6 +79,10 @@ func TestRecordingRulesKeepDepartmentsApart(t *testing.T) {
 			t.Errorf("queue rule %v", qr)
 		}
 		mara.do("PATCH", "/api/recording-rules/"+own, map[string]any{"retention_days": 120}).want(t, 200, "update")
+		if a := mara.do("DELETE", "/api/recording-rules/"+own, nil); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("a rule that keeps longer deleted without a step-up: %d %s", a.status, a.raw)
+		}
+		mara.stepUp("mara-password")
 		mara.do("DELETE", "/api/recording-rules/"+own, nil).want(t, 200, "delete")
 		log := owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit")
 		for _, action := range []string{"recording_rule.created", "recording_rule.updated", "recording_rule.deleted"} {
@@ -370,7 +374,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 		if a := mara.do("DELETE", path, nil); a.status != 502 || a.code() != "recording_archive_copy_failed" || strings.Contains(string(a.raw), "NAS") {
 			t.Errorf("the manager deletes: %d %s", a.status, a.raw)
 		}
-		leave := "?leave_copy=" + url.QueryEscape("NAS/"+file)
+		leave := "?leave_copy=" + url.QueryEscape(folder+"/"+file)
 		if a := mara.do("DELETE", path+leave, nil); a.status != 403 {
 			t.Errorf("the manager leaves the copy: %d %s", a.status, a.raw)
 		}
@@ -386,11 +390,11 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 		if a := owner.do("DELETE", path, nil); a.status != 502 || a.code() != "recording_archive_copy_stays" || !strings.Contains(string(a.raw), "NAS") || !strings.Contains(string(a.raw), file) {
 			t.Errorf("the owner deletes: %d %s", a.status, a.raw)
 		}
-		if d := owner.do("DELETE", path, nil).data(); d["leave_copy"] != "NAS/"+file {
+		if d := owner.do("DELETE", path, nil).data(); d["leave_copy"] != folder+"/"+file {
 			t.Errorf("the answer to give is %v", d)
 		}
 		// Only the answer that names this copy leaves it
-		for _, other := range []string{"true", "NAS/" + recording.Dir + "/" + free + ".wav", "Offsite/" + file} {
+		for _, other := range []string{"true", folder + "/" + recording.Dir + "/" + free + ".wav", "NAS/" + file} {
 			if a := owner.do("DELETE", path+"?leave_copy="+url.QueryEscape(other), nil); a.status != 502 {
 				t.Errorf("leave %s: %d %s", other, a.status, a.raw)
 			}
@@ -418,7 +422,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 		owner.do("GET", "/api/recordings/"+free, nil).want(t, 200, "another recording")
 
 		left := owner.do("DELETE", path+leave, nil).want(t, 200, "leave the copy").data()["copy_left"].(map[string]any)
-		if left["target"] != "NAS" || left["target_id"] != tgt || left["file"] != file {
+		if left["target"] != "NAS" || left["target_id"] != tgt || left["place"] != folder || left["file"] != file {
 			t.Errorf("left %v", left)
 		}
 		if _, err := os.Stat(local); !os.IsNotExist(err) {
@@ -428,13 +432,13 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 			t.Errorf("the deleted recording: %d", a.status)
 		}
 		log := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw)
-		for _, want := range []string{`"recording.delete_failed"`, `"recording.deleted"`, `"recording.archive_copy_left"`, file, "NAS"} {
+		for _, want := range []string{`"recording.delete_failed"`, `"recording.deleted"`, `"recording.archive_copy_left"`, file, "NAS", folder} {
 			if !strings.Contains(log, want) {
 				t.Errorf("the audit log does not name %s", want)
 			}
 		}
 		// One whose copy can go leaves none
-		if a := owner.do("DELETE", "/api/recordings/"+free+"?leave_copy="+url.QueryEscape("NAS/"+recording.Dir+"/"+free+".wav"), nil).want(t, 200, "delete"); strings.Contains(string(a.raw), "copy_left") {
+		if a := owner.do("DELETE", "/api/recordings/"+free+"?leave_copy="+url.QueryEscape(folder+"/"+recording.Dir+"/"+free+".wav"), nil).want(t, 200, "delete"); strings.Contains(string(a.raw), "copy_left") {
 			t.Errorf("a copy that could go: %s", a.raw)
 		}
 		if item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["recordings_not_deleted"]; item != nil {

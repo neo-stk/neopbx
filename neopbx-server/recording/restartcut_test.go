@@ -52,6 +52,10 @@ func TestARestartBeforeTheQueueRanStillCutsTheFile(t *testing.T) {
 	for _, r := range h.recordings() {
 		if r.ID == id {
 			t.Logf("after the restart: state %s, duration %d ms (stop asked at 4000 ms)", r.State, r.DurationMS)
+			// It ends like the ones whose file was made while the server ran
+			if want := r.StartedAt.AddDate(0, 0, 90); r.KeepUntil == nil || r.KeepUntil.Sub(want).Abs() > 2*time.Hour {
+				t.Errorf("kept until %v, want %v", r.KeepUntil, want)
+			}
 			if r.State != StateReady || r.DurationMS > 4100 {
 				t.Errorf("the kept file runs %d ms past the stop", r.DurationMS-4000)
 			}

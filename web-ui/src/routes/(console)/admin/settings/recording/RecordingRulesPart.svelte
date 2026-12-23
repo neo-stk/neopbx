@@ -31,6 +31,7 @@
 		targetText,
 		type QueueChoice
 	} from '#lib/recordings/recordings.ts';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
@@ -118,13 +119,14 @@
 
 	async function toggle(r: RecordingRule) {
 		try {
-			const saved = await updateRule(r.id, { enabled: !r.enabled });
+			const saved = await withStepUp(() => updateRule(r.id, { enabled: !r.enabled }));
 			toast.success(
 				t(saved.enabled ? 'recording_rules.enabled_done' : 'recording_rules.disabled_done', { name: r.name })
 			);
 			void load();
 		} catch (err) {
-			toast.error(err instanceof Error && err.message ? err.message : t('recording_rules.action_failed'));
+			const text = failureText(err, t('recording_rules.action_failed'));
+			if (text) toast.error(text);
 		}
 	}
 
@@ -138,11 +140,12 @@
 		});
 		if (!ok) return;
 		try {
-			await deleteRule(r.id);
+			await withStepUp(() => deleteRule(r.id));
 			toast.success(t('recording_rules.deleted_done', { name: r.name }));
 			void load();
 		} catch (err) {
-			toast.error(err instanceof Error && err.message ? err.message : t('recording_rules.action_failed'));
+			const text = failureText(err, t('recording_rules.action_failed'));
+			if (text) toast.error(text);
 		}
 	}
 

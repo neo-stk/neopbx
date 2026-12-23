@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
@@ -106,6 +109,85 @@ func TestACallFlowMessageIsKeptAsARecording(t *testing.T) {
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("Asterisk still has its copy after the call")
+		}
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// A message whose file cannot be made on the server takes the record step's
+// own output (#2828): Alice hears the way for it right after she spoke, not
+// the one for silence nor the one for a message, and the administrators get
+// an event.
+func TestACallFlowMessageThatCannotBeKeptTakesItsOwnWay(t *testing.T) {
+	t.Parallel()
+	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
+	end := func(id, prompt string) callflows.Node {
+		return callflows.Node{ID: id, Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: prompt}}})}
+	}
+	prog, fs := callflows.Check(callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
+		Variables: []callflows.Variable{{Name: "message", Type: "string"}},
+		Nodes: []callflows.Node{
+			{ID: "start", Type: callflows.TypeStart, Config: cfg(callflows.StartConfig{})},
+			{ID: "rec", Type: callflows.TypeRecord, Config: cfg(callflows.RecordConfig{Prompts: []callflows.Item{{Prompt: "ivr.welcome"}},
+				Variable: "message", MaxSeconds: 20, SilenceSeconds: 10, StopKey: "#"})},
+			end("bye", "general.goodbye"), end("sorry", "ivr.sorry"),
+		},
+		Edges: []callflows.Edge{{From: "start", Port: "next", To: "rec"}, {From: "rec", Port: "recorded", To: "bye"},
+			{From: "rec", Port: "empty", To: "bye"}, {From: "rec", Port: "not_kept", To: "sorry"}}}, callflows.Env{})
+	if callflows.HasErrors(fs) {
+		t.Fatalf("the flow has problems: %+v", fs)
+	}
+	const sorryTone = 2600
+	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone, "general.goodbye": flowByeTone, "ivr.sorry": sorryTone}}
+	rt := &callflows.Runtime{Speaker: speaker, Outbox: testFlowOutbox{},
+		Flows: flowStore{1: {Flow: callflows.Flow{ID: 1, Number: "700", Name: "After hours", DepartmentID: 1, PublishedVersion: 1}, Program: prog}}}
+	pbx, svc := recordingPBXWith(t, []calls.Extension{{ID: "1", Number: "201", Name: "Alice Example", DepartmentID: "1", Devices: []calls.Device{{ID: "a1"}}}},
+		nil, nil, func(s *calls.Setup) {
+			s.PhoneTimeout = 60 * time.Second
+			s.Resolve = func(number string) (engine.Destination, bool) {
+				return engine.Destination{Kind: callflows.Kind, ID: "1", Number: number}, number == "700"
+			}
+			s.Destinations = func(*calls.PBX) *engine.Destinations {
+				dests := engine.NewDestinations(20 * time.Second)
+				dests.Register(callflows.Kind, rt)
+				return dests
+			}
+		})
+	t.Cleanup(rt.Wait)
+	rt.SetRecordings(pbx.ARI())
+	rt.Recorder = svc.Service
+	// A file where the recordings' folder belongs
+	must(t, os.WriteFile(svc.Dir(), nil, 0o600))
+	files := map[string][]byte{}
+	for _, hz := range speaker.Frequencies() {
+		files[fmt.Sprintf("neopbx/flow-test/%d.wav", int(hz))] = sandbox.ToneWAV([]float64{hz}, time.Second)
+	}
+	must(t, pbx.Asterisk.Put(pbx.Context(), sandbox.Upload{Dir: "/var/lib", Files: files}))
+	ctx := pbx.Context()
+
+	call, err := pbx.Phone("a1").Dial(ctx, "700")
+	must(t, err)
+	must(t, call.WaitAnswered(ctx))
+	must(t, call.Hears(ctx, flowMenuTone))
+	time.Sleep(4 * time.Second)
+	must(t, call.SendDTMF(ctx, "#"))
+	must(t, call.Hears(ctx, sorryTone))
+	must(t, call.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if !slices.ContainsFunc(rec.Segments, func(s engine.Segment) bool {
+		return s.Kind == callflows.SegmentNode && s.Detail == "record:rec" && s.Result == "not_kept"
+	}) {
+		t.Errorf("the record step left another way: %+v", rec.Segments)
+	}
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		events, _, err := eventlog.List(ctx, svc.db, eventlog.Filter{Codes: eventlog.MessageLostCodes}, 5, 0)
+		must(t, err)
+		if len(events) == 1 && events[0].Code == eventlog.CodeMessageLost && events[0].Details["flow"] == "After hours" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("events %+v", events)
 		}
 	}
 	pbx.AssertIdle(ctx)

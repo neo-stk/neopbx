@@ -53,7 +53,10 @@ export async function askAndDelete(id: string, busy: (on: boolean) => void = () 
 	const left = await send(copy);
 	toast.success(
 		left
-			? t('recordings.deleted_copy_left', { file: left.file, target: left.target })
+			? t('recordings.deleted_copy_left', {
+					file: `${left.place.replace(/\/$/, '')}/${left.file}`,
+					target: left.target
+				})
 			: t('recordings.deleted_done')
 	);
 	return 'deleted';

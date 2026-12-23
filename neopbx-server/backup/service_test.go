@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -169,7 +168,7 @@ func TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest(t *testing.T) {
 	if list[0].Manifest.CreatedAt.Format(time.RFC3339) != "2026-12-08T02:30:00Z" {
 		t.Errorf("the newest backup is from %s", list[0].Manifest.CreatedAt)
 	}
-	copies, _ := os.ReadDir(offsite)
+	copies, _ := filepath.Glob(filepath.Join(offsite, "*.tar"))
 	if len(copies) != 2 {
 		t.Errorf("the target holds %d copies, want 2", len(copies))
 	}
@@ -399,5 +398,44 @@ func TestAnOperationIsOverOnlyOnceItIsSaved(t *testing.T) {
 	}
 	if raw, ok, err := in.env.Store.GetConfig(ctx, keyLastOperation); err != nil || !ok || !strings.Contains(raw, op.ID) {
 		t.Errorf("saved: %q %v %v", raw, ok, err)
+	}
+}
+
+// Two targets at one place share their files, so a second one is refused
+// (#2833). Two that were saved before stay as they are and can be changed.
+func TestASecondTargetAtTheSamePlaceIsRefused(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	in := newInstall(t, "sqlite")
+	s := newService(t, in, clock.Real(), &notes{})
+	proof := signinproof.ForTest()
+	folder := func(path string) target.Settings { return target.Settings{Kind: target.KindFolder, Path: path} }
+	first, err := s.CreateTarget(ctx, "NAS", false, folder("/mnt/nas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := func(what string, err error) {
+		t.Helper()
+		var same *SamePlaceError
+		if !errors.As(err, &same) || same.Target != "NAS" {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	_, err = s.CreateTarget(ctx, "NAS again", true, folder("/mnt/nas/"))
+	refused("a second one", err)
+	second, err := s.CreateTarget(ctx, "Office", true, folder("/mnt/office"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.UpdateTarget(ctx, proof, second.ID, "Office", true, folder("/mnt//nas"))
+	refused("one pointed there", err)
+	if _, err := s.UpdateTarget(ctx, proof, first.ID, "NAS", true, folder("/mnt/nas/")); err != nil {
+		t.Errorf("the first one: %v", err)
+	}
+	if _, err := in.env.Store.Exec(ctx, `UPDATE backup_targets SET settings = '{"path":"/mnt/nas"}' WHERE id = ?`, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateTarget(ctx, proof, second.ID, "Renamed", false, folder("/mnt/nas")); err != nil {
+		t.Errorf("one that was there before: %v", err)
 	}
 }
