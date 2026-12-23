@@ -177,28 +177,31 @@ func callerEntry(w *confWriter) {
 	w.dialplan(fmt.Sprintf(" same => n,Gosub(%s,s,1)", CallerNumberContext))
 }
 
-// hiddenCaller writes the steps that keep a caller who hides their number
-// hidden while the server is down (#2886). Asterisk hides one itself when
+// hiddenCaller writes the steps of the trunk entry that hide a caller who
+// withholds their number, for every call and before the engine or the
+// failsafe has it (#2886, #2909): from here on Asterisk shows nobody the
+// number or the name, not on a phone that rings, not when a bridge tells
+// two people who the other is. Asterisk hides a caller itself when
 // Privacy: id comes with P-Asserted-Identity; here are the other ways the
-// engine reads (engine.hidesNumber): any Privacy, an anonymous From and
-// Remote-Party-ID. The number stays with the channel for the failsafe's
-// block check, and no phone shows it. What a caller sends goes into the
-// expressions through FILTER.
+// engine reads too (engine.hidesNumber): any Privacy that is not about
+// something else, an anonymous From and Remote-Party-ID. The number stays
+// with the channel for the blocks alone. What a caller sends goes into the
+// expressions through FILTER; \x3b, \x3e and \x2d are ";", ">" and "-".
+//
+// The steps stand behind the entry's others and jump back, so Stasis keeps
+// its place: a call in the engine goes on with the step after it, also when
+// an update wrote these steps meanwhile.
 func hiddenCaller(w *confWriter) {
 	header := func(name, keep string) string {
 		return fmt.Sprintf("${FILTER(%s,${TOLOWER(${PJSIP_HEADER(read,%s)})})}", keep, name)
 	}
-	first := "(failed)"
-	for _, x := range []struct{ re, value string }{
-		{"id|user|header", header("Privacy", "a-z")},
-		{"sips?:anonymous@|[.]invalid|^anonymous<", header("From", "a-z0-9.@:<")},
-		{"privacy=full|privacy=uri", header("Remote-Party-ID", "a-z=")},
-	} {
-		w.dialplan(fmt.Sprintf(` same => n%s,GotoIf($[${REGEX("%s" %s)}]?hidden)`, first, x.re, x.value))
-		first = ""
-	}
-	w.dialplan(" same => n,Goto(failsafe)")
-	w.dialplan(" same => n(hidden),Set(CALLERID(num-pres)=prohib)")
+	w.dialplan(fmt.Sprintf(` same => n(caller),GotoIf($[${REGEX("^(none|session|history|critical)*$" %s)}]?:hidden)`, header("Privacy", "a-z0-9")))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("%s" %s)}]?hidden)`,
+		`sips?:anonymous([^a-z0-9.<>:@-][^<>@]*)?@|sips?:([^<>@]*@)?[a-z0-9.-]*[.]invalid[.]?([^a-z0-9.@<-]|$)|^anonymous<`,
+		header("From", `a-z0-9.@:<\x3b\x3e\x2d`)))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("privacy=full|privacy=uri" %s)}]?hidden:enter)`, header("Remote-Party-ID", "a-z=")))
+	w.dialplan(" same => n(hidden),Set(CALLERID(pres)=prohib)")
+	w.dialplan(" same => n,Goto(enter)")
 }
 
 // renderCallerNumber writes the shared context that cuts the caller
@@ -320,8 +323,9 @@ func renderExtensions(cfg Config) *confWriter {
 	// such a channel makes Asterisk log: the first for the dialled string,
 	// the second for the Call-ID. The Call-ID is read on PJSIP channels
 	// only; a Local channel of a transfer has none. The trunk entry takes
-	// one step more for the caller number (callerEntry, #1944), so an
-	// ordinary inbound call takes three.
+	// one step more for the caller number (callerEntry, #1944) and three
+	// that read whether the caller hides it (hiddenCaller, #2909), so an
+	// ordinary inbound call takes six.
 	entry := func(context, kind, failsafe, failsafeExten, onBad string, extens ...string) {
 		w.section(context, fmt.Sprintf("Calls from %ss enter the call engine. The failsafe takes them when", kind),
 			"the engine is not connected; a dialled string that is not valid UTF-8 or a Call-ID that is not ASCII is refused.")
@@ -339,11 +343,13 @@ func renderExtensions(cfg Config) *confWriter {
 				}
 			}
 			utf8Entry(line, "${EXTEN}")
-			w.dialplan(fmt.Sprintf(" same => n(callid),GotoIf(%s?enter:bad)", utf8ASCII("${CHANNEL(pjsip,call-id)}")))
-			stasis := "enter"
+			next, stasis := "enter", "enter"
+			if kind == "trunk" {
+				next, stasis = "caller", "stasis"
+			}
+			w.dialplan(fmt.Sprintf(" same => n(callid),GotoIf(%s?%s:bad)", utf8ASCII("${CHANNEL(pjsip,call-id)}"), next))
 			if kind == "trunk" {
 				callerEntry(w)
-				stasis = "stasis"
 			}
 			w.dialplan(fmt.Sprintf(" same => n(%s),Stasis(%s,%s)", stasis, ARIApplication, kind))
 			if kind != "device" {
@@ -351,8 +357,8 @@ func renderExtensions(cfg Config) *confWriter {
 				w.dialplan(" same => n,Hangup()")
 				w.dialplan(" same => n(bad),Log(NOTICE," + refusalLog + ")")
 				w.dialplan(" same => n," + onBad)
+				w.dialplan(fmt.Sprintf(" same => n(failed),Goto(%s,%s,1)", failsafe, failsafeExten))
 				hiddenCaller(w)
-				w.dialplan(fmt.Sprintf(" same => n(failsafe),Goto(%s,%s,1)", failsafe, failsafeExten))
 				continue
 			}
 			w.dialplan(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?failed)`)

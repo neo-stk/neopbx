@@ -35,10 +35,15 @@ const LevelBulkRegistration = 2
 // limits SIP requests (#409, docker/asterisk/res_pjsip_neopbx_limits.c).
 const LevelRequestLimit = 4
 
+// LevelPhonesReturn is the first level of NeoPBX's Asterisk build that sets
+// a part of an address's limit of SIP requests aside for its phones that
+// register again (#2887). An older one limits them like anybody else there.
+const LevelPhonesReturn = 6
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = 5
+const ExpectedAsteriskLevel = LevelPhonesReturn
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".

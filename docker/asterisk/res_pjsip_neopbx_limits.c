@@ -19,6 +19,10 @@
  * a call to an emergency number of [emergency], and a request inside a call
  * that is there. A phone that registered has an allowance of its own, by its address, port
  * and user, so nobody else at its address can use it up.
+ *
+ * At an address where a user registered within the last day, a part of the address's limit is
+ * set aside for registrations of the users that did, so phones that start again get back while
+ * the rest of the limit is used up. Both parts together are the address's limit, never more.
  */
 
 /*** MODULEINFO
@@ -53,6 +57,12 @@
 #define SWEEP_SECONDS 5
 /*! \brief How long a registration makes a phone known */
 #define KNOWN_MS (2 * 3600 * 1000LL)
+/*! \brief How long a registration makes a user known at its address, whatever port it comes from */
+#define USER_KNOWN_MS (24 * 3600 * 1000LL)
+/*! \brief The part of an address's limit set aside for registrations of its known users: a fifth */
+#define ASIDE_PART 5
+/*! \brief What one known user may take of it a second, so one broken phone leaves it to the others */
+#define USER_ASIDE_RATE 1
 /*! \brief A source limited again within this time is not logged again */
 #define TOLD_MS (600 * 1000LL)
 #define MAX_SOURCES 65536
@@ -71,6 +81,10 @@ enum source_kind {
 	SOURCE_PHONE,
 	/*! One user at an address and port that registered */
 	SOURCE_KNOWN,
+	/*! One user that registered from an address, for registering there again */
+	SOURCE_USER,
+	/*! What is set aside at an address for its SOURCE_USERs */
+	SOURCE_ASIDE,
 };
 
 /*! \brief What a source is found by; compared as bytes, so it is cleared before use */
@@ -88,7 +102,7 @@ struct source {
 	double left;
 	/*! When left was worked out */
 	int64_t at;
-	/*! Until when a SOURCE_KNOWN is known */
+	/*! Until when a SOURCE_KNOWN, SOURCE_USER or SOURCE_ASIDE holds */
 	int64_t until;
 	/*! When the log last named it */
 	int64_t told;
@@ -313,7 +327,7 @@ static void key_fill(struct source_key *key, enum source_kind kind, const unsign
 	if (kind == SOURCE_KNOWN) {
 		key->port = port;
 	}
-	if (kind != SOURCE_ADDRESS && user && user->slen > 0) {
+	if (kind != SOURCE_ADDRESS && kind != SOURCE_ASIDE && user && user->slen > 0) {
 		memcpy(key->user, user->ptr, MIN((size_t) user->slen, sizeof(key->user) - 1));
 	}
 }
@@ -361,6 +375,50 @@ static int source_has(struct source *src, int rate, int64_t now)
 	src->left = MIN(src->left + (now - src->at) * rate / 1000.0, (double) rate * BURST_SECONDS);
 	src->at = now;
 	return src->left >= 1;
+}
+
+/*! \brief The rate set aside at an address for its known users, 0 where nobody registered; limits_lock is held */
+static int aside_rate(const struct source *aside, int address_rate, int64_t now)
+{
+	return aside && aside->until > now ? address_rate / ASIDE_PART : 0;
+}
+
+/*!
+ * \brief Remembers that a user registered from an address; limits_lock is held
+ *
+ * What is set aside comes out of what the address has left at that moment, so a registration
+ * gives nobody more than the address's limit.
+ */
+static void user_remember(const unsigned char *addr, const pj_str_t *user, int address_rate, int64_t now)
+{
+	struct source_key key;
+	struct source *everyone;
+	struct source *aside;
+	struct source *src;
+	int part = address_rate / ASIDE_PART;
+
+	key_fill(&key, SOURCE_USER, addr, 0, user);
+	/* These stay for a day: they must not take the room of what is counted now */
+	if (!part || !(src = source_get(&key, source_count < MAX_SOURCES / 2 ? USER_ASIDE_RATE : 0, now))) {
+		return;
+	}
+	src->until = now + USER_KNOWN_MS;
+
+	key_fill(&key, SOURCE_ASIDE, addr, 0, NULL);
+	if (!(aside = source_get(&key, part, now))) {
+		return;
+	}
+	if (aside->until <= now) {
+		aside->left = part * BURST_SECONDS;
+		aside->at = now;
+		key_fill(&key, SOURCE_ADDRESS, addr, 0, NULL);
+		if ((everyone = source_get(&key, 0, now))) {
+			source_has(everyone, address_rate, now);
+			aside->left = everyone->left / ASIDE_PART;
+			everyone->left -= aside->left;
+		}
+	}
+	aside->until = now + USER_KNOWN_MS;
 }
 
 /*! \brief The user or number of a URI */
@@ -498,6 +556,7 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 	struct source_key key;
 	struct source *over = NULL;
 	struct source *everyone = NULL;
+	struct source *known = NULL;
 	struct source *phone;
 	unsigned char addr[16];
 	unsigned short port;
@@ -532,10 +591,30 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 		}
 	} else {
 		if (settings->address_rate && !networks_hold(&settings->shared, addr)) {
+			struct source *aside;
+			int part;
+			int rate;
+
+			key_fill(&key, SOURCE_ASIDE, addr, 0, NULL);
+			aside = source_get(&key, 0, now);
+			part = aside_rate(aside, settings->address_rate, now);
+			rate = settings->address_rate - part;
 			key_fill(&key, SOURCE_ADDRESS, addr, 0, NULL);
-			everyone = source_get(&key, settings->address_rate, now);
-			if (everyone && !source_has(everyone, settings->address_rate, now)) {
+			everyone = source_get(&key, rate, now);
+			if (everyone && !source_has(everyone, rate, now)) {
 				over = everyone;
+				/* What is set aside is for registering again and for nothing else */
+				if (part && method->id == PJSIP_REGISTER_METHOD) {
+					key_fill(&key, SOURCE_USER, addr, 0, &user);
+					known = source_get(&key, 0, now);
+					if (known && known->until > now && source_has(known, USER_ASIDE_RATE, now)
+						&& source_has(aside, part, now)) {
+						over = NULL;
+						everyone = aside;
+					} else {
+						known = NULL;
+					}
+				}
 			}
 		}
 		if (!over && settings->phone_rate) {
@@ -551,6 +630,9 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 		}
 		if (!over && everyone) {
 			everyone->left--;
+		}
+		if (!over && known) {
+			known->left--;
 		}
 	}
 	if (!over) {
@@ -606,6 +688,9 @@ static pj_status_t limits_on_tx_response(pjsip_tx_data *tdata)
 	if (settings && settings->phone_rate + settings->address_rate > 0
 		&& (src = source_get(&key, MAX(settings->phone_rate, 1), now))) {
 		src->until = now + KNOWN_MS;
+	}
+	if (settings && !networks_hold(&settings->shared, addr)) {
+		user_remember(addr, &user, settings->address_rate, now);
 	}
 	ast_mutex_unlock(&limits_lock);
 	return PJ_SUCCESS;

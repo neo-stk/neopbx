@@ -77,7 +77,7 @@ in both copies of `core-en_US.xml` when the generator used the filesystem's dire
 ## Which build the server talks to
 
 The build user that Asterisk reports (`core show version`, `GET /asterisk/info`) is
-`neopbx level <level> <recipe ref>`, for example `neopbx level 5 24.0.0-b8bd3c992d89`. The level is
+`neopbx level <level> <recipe ref>`, for example `neopbx level 6 24.0.0-b8bd3c992d89`. The level is
 `NEOPBX_LEVEL` in `versions.env`: it goes up with a patch whose behaviour the server relies on and
 never goes down. The server reads it at every connect, turns on what needs a level only when the
 running Asterisk has it, and says on Admin Home when the Asterisk it talks to is not the build it
@@ -91,6 +91,7 @@ reports another user and counts as level 0, as does a version that names no buil
 | 3 | A subscription ends when its endpoint may not subscribe any more (`end-subscriptions.patch`, #2859) |
 | 4 | SIP requests are limited per address and per phone (`res_pjsip_neopbx_limits.c`, #409); on an older build nothing is limited |
 | 5 | A subscription ends when its endpoint subscribes in another context now, and the phone subscribes again there (the same patch, #2871); on an older build a phone keeps the lamps it had when its extension moves to another department |
+| 6 | A fifth of an address's limit of SIP requests is set aside for its phones that register again (`res_pjsip_neopbx_limits.c`, #2887); on level 4 and 5 the limits work without it, and such a phone waits until the address has room |
 
 ## The steps of the build
 

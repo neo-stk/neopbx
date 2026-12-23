@@ -4,6 +4,7 @@
 - A limit of SIP requests per phone and per address, before a password is checked: 30 and 100 a second, both
   settings under **Automatic blocks**. What is over is left out and blocks nobody. Emergency calls and your
   lines are never limited, and Admin home names who sends too much. It needs the new Asterisk image (#409).
+  Phones that restart register again within seconds, also while their address is over its limit (#2887).
 - Phones at a remote site can register at the gateway over TCP too, on the same port (#637). Update the gateway
   for it.
 - A recording of a conference room says where and why it ends early, and so does the room's page. When a
@@ -334,7 +335,8 @@
 - A caller who withholds their number is anonymous everywhere, also when the provider passes the number on:
   on phones, in the call log, exports, webhooks, apps and lookups. Blocks and rules for anonymous callers apply
   to them, and a block of a number catches a person who hides it. A fax still shows the station ID the sender's
-  machine transmits. Numbers already in the call log stay (#2886).
+  machine transmits. Numbers already in the call log stay (#2886). Asterisk hides them from the first step of the
+  call on, also in conference rooms (#2909).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).

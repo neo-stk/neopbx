@@ -725,6 +725,17 @@ A call from a trunk:
    `anonymous` takes a hidden call to the numbers that hour covers: it may be the emergency service
    calling back. All of this holds over a bridge too.
 
+   Asterisk hides such a caller before the engine has the call: the trunk entry of the dial plan
+   (`hiddenCaller` in `asterisk/astconf/dialplan.go`) reads the same headers for every call and sets
+   `CALLERID(pres)` to `prohib` before `Stasis`. From then on Asterisk writes neither the number nor the
+   name the call came in with into a message to a phone: the call that rings, an update after the answer or a transfer, and
+   what it tells the last two people of a conference room about each other. The number stays with the
+   channel, where the blocks read it. The cases both readings are tested with are in
+   `engine/hiddencases`.
+
+   The engine then takes the number and the name off the channel too (`Call.hide`) and lets Asterisk
+   say `anonymous`, so a phone that showed somebody else shows that.
+
    When Asterisk does not carry out the command that hides the caller on the channel, the phones ring
    with `anonymous` from the engine: their dial does not name the caller's channel, and every join of
    the caller's bridge keeps Asterisk from telling who is in it (`Call.hide`). Each of these tries to
