@@ -199,6 +199,10 @@ export class FakeUA implements SipUA {
 	stop() {
 		this.stopped = true;
 	}
+	detached = false;
+	detach() {
+		this.detached = true;
+	}
 	register() {
 		this.registers++;
 	}

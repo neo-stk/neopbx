@@ -296,7 +296,7 @@ const (
 // could ring.
 func (c *Call) RingDevices(x Extension, timeout time.Duration) *Ringer {
 	ctx, cancel := c.e.command()
-	devices, err := c.Directory().Devices(ctx, x.ID)
+	devices, err := c.DevicesToRing(ctx, x.ID)
 	cancel()
 	if err != nil {
 		c.Logger().Warn("could not list the extension's devices", "extension", x.ID, "err", err)

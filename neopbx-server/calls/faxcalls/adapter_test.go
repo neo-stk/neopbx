@@ -110,23 +110,40 @@ func TestAFaxFromAnAdaptersMachineReachesAnOutsideMachineOverT38(t *testing.T) {
 
 // A machine outside faxes the number of the adapter's extension over T.38,
 // and the machine behind the adapter prints the page.
+//
+// The machine is a modem in software, which needs its 20 ms steps on time. On
+// a busy runner it can lose the page although the call switched to T.38 (its
+// containers slowed down on purpose do it every time, #2846), so such a fax is
+// sent once more, as people do. A call that did not switch fails at once.
 func TestAFaxFromOutsideReachesAnAdaptersMachineOverT38(t *testing.T) {
 	t.Parallel()
 	pbx, a := startAdapter(t, true, make(chan engine.FaxResult, 1))
 	ctx := faxContext(t)
 	page, tiff := testPage(t)
-	key, err := pbx.Carrier.SendFax(ctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: carriersim.AddressDID(7),
-		From: "+493023125703", Pages: tiff})
-	must(t, err)
-	got, err := a.WaitFax(ctx, carriersim.Received)
-	must(t, err)
+	fax := func(n int) (carriersim.FaxResult, carriersim.FaxResult) {
+		t.Helper()
+		key, err := pbx.Carrier.SendFax(ctx, carriersim.FaxRequest{Trunk: carriersim.Address, To: carriersim.AddressDID(7),
+			From: "+493023125703", Pages: tiff})
+		must(t, err)
+		got, err := a.WaitFaxNumber(ctx, carriersim.Received, n)
+		must(t, err)
+		sent, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Key == key && rec.Fax != nil })
+		must(t, err)
+		if sent.Fax.Mode != "T38" {
+			t.Fatalf("the simulator sent %+v, the machine received %+v", sent.Fax, got)
+		}
+		return got, *sent.Fax
+	}
+	got, sent := fax(1)
+	if got.Status != "SUCCESS" {
+		t.Logf("sent once more: the machine received %+v, the simulator sent %+v", got, sent)
+		got, sent = fax(2)
+	}
 	if got.Status != "SUCCESS" || got.Pages != 1 || got.Mode != "audio" {
 		t.Fatalf("the machine received %+v", got)
 	}
-	sent, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Key == key && rec.Fax != nil })
-	must(t, err)
-	if sent.Fax.Status != "SUCCESS" || sent.Fax.Mode != "T38" {
-		t.Fatalf("the simulator sent %+v", sent.Fax)
+	if sent.Status != "SUCCESS" {
+		t.Fatalf("the simulator sent %+v", sent)
 	}
 	data, err := a.ReadFile(ctx, got.File)
 	must(t, err)

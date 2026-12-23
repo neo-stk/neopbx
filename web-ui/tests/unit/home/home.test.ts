@@ -713,6 +713,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'recordings_without_call',
+				severity: 'warning',
+				count: 2,
+				href: '/supervisor/calls/recordings',
+				details: {}
+			},
+			title: 'Call recordings were found without their call',
+			detail:
+				'The server stopped before it could save who talked. Listen to them and delete what you do not need.',
+			action: 'Open recordings'
+		},
+		{
+			item: {
 				kind: 'recordings_behind',
 				severity: 'warning',
 				count: 1,

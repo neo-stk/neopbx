@@ -468,6 +468,42 @@ func (c *Client) Resubscribe() {
 	}
 }
 
+// applicationCheckEvery is how often a connected client looks whether
+// Asterisk still has its application, applicationCheckFirst when it looks
+// first.
+const (
+	applicationCheckEvery = 5 * time.Second
+	applicationCheckFirst = 500 * time.Millisecond
+)
+
+// errDeaf is a connection that is up and brings no events.
+var errDeaf = errors.New("ari: Asterisk no longer has the application of this connection")
+
+// applicationGone reports that Asterisk no longer has the client's
+// application although the event connection is up; false once ctx ends. It
+// happens after Asterisk stood still for longer than a dial waits: it then
+// takes the abandoned connection and the new one at once, and the end of the
+// abandoned one removes the application of both (#2841). Nothing is said on
+// the new connection, so without this look the engine would hear of no
+// hang-up and no new call until it broke.
+func (c *Client) applicationGone(ctx context.Context) bool {
+	// The abandoned connection ends right after the new one was made, and
+	// subscribe waited for the application already
+	pause := applicationCheckFirst
+	for {
+		if !c.sleep(ctx, pause) {
+			return false
+		}
+		pause = applicationCheckEvery
+		actx, cancel := context.WithTimeout(ctx, applicationCheckEvery)
+		err := c.do(actx, "get application", http.MethodGet, "applications/"+seg(c.cfg.App), nil, nil, nil, nil)
+		cancel()
+		if errors.Is(err, asterisk.ErrNotFound) && ctx.Err() == nil {
+			return true
+		}
+	}
+}
+
 // sleepOrKick is sleep that a Resubscribe ends early.
 func (c *Client) sleepOrKick(ctx context.Context, d time.Duration) bool {
 	t := c.clock.NewTimer(d)
@@ -534,6 +570,15 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 			}
 		}
 	}()
+	var deaf atomic.Bool
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if c.applicationGone(rctx) {
+			deaf.Store(true)
+			conn.CloseNow()
+		}
+	}()
 	defer wg.Wait()
 	defer cancel()
 	var recent recentMessages
@@ -542,6 +587,9 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 		// connection without a close frame. The close above ends it.
 		typ, data, err := conn.Read(context.WithoutCancel(rctx))
 		if err != nil {
+			if deaf.Load() {
+				return errDeaf
+			}
 			return err
 		}
 		if typ != websocket.MessageText {

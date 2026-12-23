@@ -275,6 +275,16 @@
 - A call at a desk phone that runs while its extension goes to another person stays with the person on it, in
   the live calls and with every control, until it ends. The same goes for whoever logs out of a shared desk
   phone during a call. A call in their web caller or app ends at the change, as before (#2777).
+- An emergency call in the web caller and the apps goes on, with audio both ways, when its device is removed
+  or switched off, its extension goes to another person or the session ends. The emergency service's call
+  back still reaches the person for an hour (#2840).
+- A call recording whose entry was not saved before the server stopped is found again after the start, with
+  the call it belongs to. When that is not known, Home says so. A recording that was cut off by a stop of the
+  server is deleted when its time is over, as any other (#2836).
+- A dial code for opening hours holds up no other call while the database is slow (#2835).
+- A call handed on to you is in your own call log (#2837).
+- After Asterisk stood still for some seconds, the server notices when it gets no more events and connects
+  again, so a hang-up reaches the other side (#2841).
 - A call that came to an extension after it changed hands is in the call list of the person who took it, also
   when it began or rang before (#2777).
 - A person who gets another extension during an emergency call stays busy for calls to the new one until the

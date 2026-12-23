@@ -60,6 +60,7 @@ type takeoverSpan struct {
 	Key       string          `json:"key"`
 	Stereo    bool            `json:"stereo,omitempty"`
 	Retention int             `json:"retention,omitempty"`
+	Unsaved   bool            `json:"unsaved,omitempty"`
 	Tracks    []takeoverTrack `json:"tracks"`
 }
 
@@ -106,7 +107,7 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 	s.Stopping = append(s.Stopping, r.stuck...)
 	if sp := r.span; sp != nil {
 		ts := &takeoverSpan{ID: sp.id, Segment: sp.segment, PauseSeg: sp.pauseSeg, Paused: sp.paused, PausedAt: sp.pausedAt,
-			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention}
+			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention, Unsaved: sp.unsaved}
 		for _, t := range sp.tracks {
 			tt := takeoverTrack{Name: t.name, Snoop: string(t.snoop), Started: t.started, Asked: t.asked, AskedAt: t.askedAt,
 				Done: t.done, Part: t.part}
@@ -163,7 +164,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		return
 	}
 	sp := &span{id: ts.ID, segment: ts.Segment, pauseSeg: ts.PauseSeg, paused: ts.Paused, pausedAt: ts.PausedAt,
-		start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention}
+		start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention, unsaved: ts.Unsaved}
 	parties := c.Parties()
 	for _, tt := range ts.Tracks {
 		t := &trackState{name: tt.Name, snoop: asterisk.ChannelID(tt.Snoop), started: tt.Started, asked: tt.Asked, askedAt: tt.AskedAt,
@@ -234,9 +235,9 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		}
 	}
 	r.span = sp
-	m := adopted{started: started{ID: sp.id, CallID: c.ID, At: sp.start, Stereo: sp.stereo, RetentionDays: ts.Retention, saved: true}}
+	m := adopted{started: r.startedSpan(c, sp, c.Parties())}
+	m.RetentionDays, m.saved = ts.Retention, true
 	for _, t := range sp.tracks {
-		m.Tracks = append(m.Tracks, t.name)
 		if t.done {
 			m.done = append(m.done, t.name)
 		}
@@ -249,7 +250,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 }
 
 // adopted is the message of a span a former server started and this one
-// took over: the row is there, the service waits for its end. done are
+// took over: the row is there or is made now, the service waits for its end. done are
 // its tracks that finished before the restart.
 type adopted struct {
 	started
@@ -257,7 +258,8 @@ type adopted struct {
 }
 
 // spanOfCall checks a span from a snapshot before the recorder takes it
-// over: its id and names are the server's own, and its row is the call's.
+// over: its id and names are the server's own, and its row is the call's, or
+// missing when the server that started it could not write it.
 func (s *Service) spanOfCall(ts *takeoverSpan, callID string) bool {
 	if len(ts.ID) != 16 || strings.Trim(ts.ID, "0123456789abcdef") != "" {
 		return false
@@ -280,5 +282,5 @@ func (s *Service) spanOfCall(ts *takeoverSpan, callID string) bool {
 	defer cancel()
 	var call string
 	err := s.o.Store.QueryRow(ctx, `SELECT call_id FROM recordings WHERE id = ?`, ts.ID).Scan(&call)
-	return err == nil && call == callID
+	return err == nil && call == callID || ts.Unsaved && noRows(err)
 }

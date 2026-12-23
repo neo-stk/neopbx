@@ -572,6 +572,15 @@
         "talk_ms": 596000
        },
        {
+        "direction": "incoming",
+        "id": "<id>",
+        "name": "Caller from Berlin",
+        "number": "+493023125992",
+        "outcome": "answered",
+        "started_at": "<time>",
+        "talk_ms": 255000
+       },
+       {
         "direction": "outgoing",
         "id": "<id>",
         "name": "Ben Schulz",
@@ -610,7 +619,7 @@
       ],
       "limit": 10,
       "offset": 0,
-      "total": 7
+      "total": 8
      },
      "success": true
     }
@@ -665,11 +674,29 @@
        {
         "direction": "incoming",
         "id": "<id>",
+        "name": "Jonas Weber",
+        "number": "",
+        "outcome": "answered",
+        "started_at": "<time>",
+        "talk_ms": 596000
+       },
+       {
+        "direction": "incoming",
+        "id": "<id>",
         "name": "Mira Novak",
         "number": "",
         "outcome": "answered",
         "started_at": "<time>",
         "talk_ms": 62000
+       },
+       {
+        "direction": "incoming",
+        "id": "<id>",
+        "name": "Ben Schulz",
+        "number": "",
+        "outcome": "answered",
+        "started_at": "<time>",
+        "talk_ms": 397000
        },
        {
         "direction": "outgoing",
@@ -715,29 +742,11 @@
         "outcome": "answered",
         "started_at": "<time>",
         "talk_ms": 125000
-       },
-       {
-        "direction": "incoming",
-        "id": "<id>",
-        "name": "",
-        "number": "+493023125331",
-        "outcome": "answered",
-        "started_at": "<time>",
-        "talk_ms": 545000
-       },
-       {
-        "direction": "outgoing",
-        "id": "<id>",
-        "name": "Mira Novak",
-        "number": "300",
-        "outcome": "answered",
-        "started_at": "<time>",
-        "talk_ms": 125000
        }
       ],
       "limit": 10,
       "offset": 0,
-      "total": 16
+      "total": 18
      },
      "success": true
     }

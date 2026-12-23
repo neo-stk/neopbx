@@ -63,7 +63,7 @@ func (p *pageApp) Enter(c *engine.Call) {
 		if id == caller || c.ExtensionInEmergencyCall(id) || !c.MayReach(engine.Ref{Kind: engine.DestinationExtension, ID: id}) {
 			continue
 		}
-		_, online, err := devicesOf(c, id)
+		_, online, err := devicesOf(c, id, c.Directory().Devices)
 		if err != nil {
 			c.Logger().Error("could not list a member's devices", "extension", id, "err", err)
 			continue

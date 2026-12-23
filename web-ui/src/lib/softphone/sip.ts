@@ -43,6 +43,8 @@ export interface SipUA {
 	start(): void;
 	/** Unregisters, ends every call and closes the socket. */
 	stop(): void;
+	/** Opens no new socket from here on; the calls that are up go on until stop(). */
+	detach(): void;
 	/** Sends a REGISTER now (also after a new password). */
 	register(): void;
 	/** Takes a new password for the next REGISTER and challenge. */

@@ -46,6 +46,17 @@ describe('session guard', () => {
 		expect(url.searchParams.get('reason')).toBe('session_signed_out');
 	});
 
+	test('an emergency call here ends before the page leaves for sign-in (#2840)', async () => {
+		const g = await import('../../../src/lib/shell/session-guard.svelte.ts');
+		const { keepForEmergency } = await import('../../../src/lib/state/keep-page.ts');
+		g.startGuard(null);
+		const over = keepForEmergency();
+		g.goLogin('session_signed_out');
+		expect(assign).not.toHaveBeenCalled();
+		over();
+		expect(assign).toHaveBeenCalledTimes(1);
+	});
+
 	test('other storage keys do nothing', async () => {
 		const g = await import('../../../src/lib/shell/session-guard.svelte.ts');
 		g.startGuard(null);

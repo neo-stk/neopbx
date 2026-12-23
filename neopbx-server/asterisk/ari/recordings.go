@@ -67,6 +67,22 @@ func (c *Client) StoredRecording(ctx context.Context, name string, w io.Writer) 
 	return nil
 }
 
+// StoredRecordings lists the names of the finished recordings (GET
+// /recordings/stored).
+func (c *Client) StoredRecordings(ctx context.Context) ([]string, error) {
+	var list []struct {
+		Name string `json:"name"`
+	}
+	if err := c.do(ctx, "list stored recordings", http.MethodGet, "recordings/stored", nil, nil, &list, nil); err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(list))
+	for _, r := range list {
+		names = append(names, r.Name)
+	}
+	return names, nil
+}
+
 // DeleteStoredRecording removes the file of a finished recording (DELETE
 // /recordings/stored/{name}).
 func (c *Client) DeleteStoredRecording(ctx context.Context, name string) error {

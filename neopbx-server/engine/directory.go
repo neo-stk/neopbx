@@ -168,6 +168,13 @@ func (d *MemoryDirectory) AddDevice(dev Device) {
 	d.devices[dev.ID] = dev
 }
 
+// RemoveDevice removes a device.
+func (d *MemoryDirectory) RemoveDevice(id string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	delete(d.devices, id)
+}
+
 // ResolveNumber finds the extension with that number.
 func (d *MemoryDirectory) ResolveNumber(_ context.Context, number string) (Destination, error) {
 	d.mu.Lock()

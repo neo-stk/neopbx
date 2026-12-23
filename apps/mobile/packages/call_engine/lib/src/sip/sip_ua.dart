@@ -295,6 +295,9 @@ abstract interface class SipUserAgent {
   /// Starts connecting and registering.
   void start();
 
+  /// Opens no new WebSocket from here on; the sessions go on until [stop].
+  void detach();
+
   /// Unregisters cleanly, ends sessions and closes the WebSocket.
   Future<void> stop();
 

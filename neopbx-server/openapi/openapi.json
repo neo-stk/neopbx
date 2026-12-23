@@ -85185,7 +85185,8 @@
               "backup_target_moved",
               "standby_sync_failed",
               "voicemail_wrong_pins",
-              "phone_identity_changed"
+              "phone_identity_changed",
+              "recordings_without_call"
             ]
           },
           "severity": {
@@ -91036,8 +91037,10 @@
               "rule",
               "on_demand",
               "call_flow",
+              "recovered",
               "call_flow_message"
-            ]
+            ],
+            "description": "Why it was recorded; recovered: the server stopped before it saved the entry and found the audio again, so this is not known."
           },
           "rule_id": {
             "type": "string"

@@ -117,14 +117,24 @@ const Received = "received"
 // or Received) and returns how it went for the machine: its mode is always
 // audio.
 func (a *Adapter) WaitFax(ctx context.Context, key string) (FaxResult, error) {
+	return a.WaitFaxNumber(ctx, key, 1)
+}
+
+// WaitFaxNumber is WaitFax for the n-th fax with that key, from 1: the
+// machine may have received more than one.
+func (a *Adapter) WaitFaxNumber(ctx context.Context, key string, n int) (FaxResult, error) {
 	for {
 		if text, err := a.ast.ReadFile(ctx, path.Join(sandbox.LogDir, "carrier.log")); err == nil {
 			recs, err := ParseRecords(text)
 			if err != nil {
 				return FaxResult{}, err
 			}
+			seen := 0
 			for _, r := range recs {
-				if r.Key == key && r.Fax != nil {
+				if r.Key != key || r.Fax == nil {
+					continue
+				}
+				if seen++; seen == n {
 					return *r.Fax, nil
 				}
 			}
