@@ -200,6 +200,8 @@ func init() {
 		},
 		contract.Case{Name: "settings", Path: "/api/calling/settings"},
 		contract.Case{Name: "settings-update", Method: "PATCH", Path: "/api/calling/settings", Body: map[string]any{"journal_retention_days": 365}},
+		contract.Case{Name: "settings-shorten-without-step-up", Method: "PATCH", Path: "/api/calling/settings", Roles: contract.Roles("owner"),
+			Body: map[string]any{"journal_retention_days": 30}},
 		contract.Case{Name: "refused-delete-missing", Method: "DELETE", Path: "/api/refused-ranges/999999999", Roles: contract.Roles("owner")},
 		contract.Case{Name: "calls", Path: "/api/calls", Query: url.Values{"limit": {"2"}}},
 		contract.Case{Name: "missed-calls", Path: "/api/me/missed-calls"},

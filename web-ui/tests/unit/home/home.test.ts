@@ -316,6 +316,31 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'recordings_not_deleted',
+				severity: 'warning',
+				count: 2,
+				href: '/phone/recordings?state=not_deleted',
+				details: { error: 'permission denied' }
+			},
+			title: '2 recordings could not be deleted',
+			detail: 'The server tries again every hour. permission denied',
+			action: 'Open recordings'
+		},
+		{
+			item: {
+				kind: 'backup_target_away',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup',
+				details: { targets: 'NAS' }
+			},
+			title: 'A backup target is away',
+			detail:
+				'The folder of NAS does not hold the copies the server expects. No copy is made or removed there until its drive is back.',
+			action: 'Open backups'
+		},
+		{
+			item: {
 				kind: 'voicemail_wrong_pins',
 				severity: 'warning',
 				count: 1,

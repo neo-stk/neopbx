@@ -308,10 +308,14 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 		case 'recordings_not_deleted':
 			return {
 				title: tn('home.att_recordings_kept_title_one', 'home.att_recordings_kept_title_other', item.count),
-				detail: d.error
-					? t('home.att_recordings_kept_error', { error: d.error })
-					: t('home.att_recordings_kept_detail'),
+				detail: `${t('recordings.not_deleted_retry')} ${d.error ?? ''}`.trim(),
 				actionLabel: t('home.att_recordings_kept_action')
+			};
+		case 'backup_target_away':
+			return {
+				title: t('home.att_target_away_title'),
+				detail: t('home.att_target_away_detail', { targets: d.targets ?? '' }),
+				actionLabel: t('home.att_backup_action')
 			};
 		case 'voicemail_wrong_pins':
 			return {

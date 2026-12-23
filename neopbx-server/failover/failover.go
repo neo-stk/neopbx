@@ -327,7 +327,7 @@ func (s *Service) sync(ctx context.Context, set Settings) error {
 			return nil
 		}
 		path := filepath.Join(tmpDir, obj.Name+".part")
-		if err := download(ctx, tg, obj.Name, path); err != nil {
+		if err := download(ctx, tg, obj.Name, path, s.o.Config.BackupUploadMaxBytes); err != nil {
 			return fmt.Errorf("fetch %s: %w", obj.Name, err)
 		}
 		m, err := backup.ReadManifest(path)
@@ -358,17 +358,34 @@ func (s *Service) sync(ctx context.Context, set Settings) error {
 	return nil
 }
 
-func download(ctx context.Context, tg target.Target, name, path string) error {
+// download copies a file of the target to path and ends at limit bytes: a
+// target is not trusted, and one that never ends would fill the disk.
+func download(ctx context.Context, tg target.Target, name, path string, limit int64) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
-	if err := tg.Get(ctx, name, f); err != nil {
+	if err := tg.Get(ctx, name, &upTo{w: f, left: limit, limit: limit}); err != nil {
 		f.Close()
 		_ = os.Remove(path)
 		return err
 	}
 	return f.Close()
+}
+
+// upTo writes to w and fails for what goes over the limit.
+type upTo struct {
+	w           io.Writer
+	left, limit int64
+}
+
+func (u *upTo) Write(p []byte) (int, error) {
+	if int64(len(p)) > u.left {
+		return 0, fmt.Errorf("the file is larger than the %d bytes NEOPBX_BACKUP_UPLOAD_MAX_BYTES allows", u.limit)
+	}
+	n, err := u.w.Write(p)
+	u.left -= int64(n)
+	return n, err
 }
 
 // importChecked stages the file to check it, takes the stage back, and

@@ -61,6 +61,19 @@ func (m *Manifest) ConfirmName() string {
 	return m.ID
 }
 
+// Signed says that something vouches for the backup: its signature, which
+// a restore checks, or its passphrase.
+func (m *Manifest) Signed() bool { return m.Encrypted || m.Signature != "" }
+
+// confirmed refuses a backup nothing vouches for, unless somebody typed its
+// name.
+func (m *Manifest) confirmed(typed string) error {
+	if !m.Signed() && strings.TrimSpace(typed) != m.ConfirmName() {
+		return ErrUnsigned
+	}
+	return nil
+}
+
 // Errors of a restore from a target.
 var (
 	// ErrUnsigned: nothing says that the backup is one of this server's,
@@ -169,7 +182,7 @@ func (s *Service) remoteHead(ctx context.Context, tg target.Target, name string,
 	if err := checkSignature(secret, m); err != nil {
 		return nil, err
 	}
-	b := &RemoteBackup{Manifest: m, Opens: OpensServerKey, Signed: m.Encrypted || m.Signature != "",
+	b := &RemoteBackup{Manifest: m, Opens: OpensServerKey, Signed: m.Signed(),
 		checked: secret != "" && m.Signature != ""}
 	if !m.Encrypted {
 		if secret == "" {
@@ -209,6 +222,24 @@ func (s *Service) checkPassphrase(r io.Reader, passphrase string) error {
 	defer s.passphraseMu.Unlock()
 	_, err := decrypt(r, passphrase)
 	return err
+}
+
+// checkFilePassphrase is checkPassphrase for a backup on the server.
+func (s *Service) checkFilePassphrase(path, passphrase string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	tr := tar.NewReader(f)
+	m, _, err := readManifest(tr)
+	if err != nil {
+		return err
+	}
+	if hdr, err := tr.Next(); err != nil || hdr.Name != m.Payload.File {
+		return fmt.Errorf("%w: the payload is missing", ErrCorrupt)
+	}
+	return s.checkPassphrase(tr, passphrase)
 }
 
 // decrypt opens a payload made with Encrypt.
@@ -387,8 +418,8 @@ func (s *Service) StartRemoteRestore(ctx context.Context, req RemoteRestoreReque
 	if err := checkVersion(s.env, b.Manifest); err != nil {
 		return nil, err
 	}
-	if !b.Signed && strings.TrimSpace(req.Confirm) != b.Manifest.ConfirmName() {
-		return nil, ErrUnsigned
+	if err := b.Manifest.confirmed(req.Confirm); err != nil {
+		return nil, err
 	}
 	if err := s.roomFor(b.Manifest); err != nil {
 		return nil, err

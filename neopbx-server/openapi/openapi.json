@@ -17302,7 +17302,7 @@
         "operationId": "restoreBackup",
         "tags": ["backups"],
         "summary": "Restore a backup",
-        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX, of another database kind or with a wrong passphrase fails the operation and changes nothing. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
+        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX or of another database kind fails the operation and changes nothing. A wrong passphrase is refused at once (422 `backup_passphrase_wrong`); five end the tries for 15 minutes, together with those of backups on a target (429 `backup_passphrase_limited`), and each is audited without the passphrase. A backup without a signature or a passphrase, such as one that was uploaded, may come from anywhere: 422 `backup_unsigned` unless `confirm` is its name, or its id when it has none. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -17325,7 +17325,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "passphrase": { "type": "string" },
-                  "secret": { "type": "string" }
+                  "secret": { "type": "string" },
+                  "confirm": { "type": "string", "description": "The backup's name, or its id when it has none, for a backup without a signature or a passphrase." }
                 }
               }
             }
@@ -75345,7 +75346,8 @@
           "size_bytes",
           "files_count",
           "files_bytes",
-          "secret_matches"
+          "secret_matches",
+          "signed"
         ],
         "additionalProperties": false,
         "properties": {
@@ -75386,6 +75388,10 @@
           "secret_matches": {
             "type": "boolean",
             "description": "This server has the secret the backup's database needs, so a backup without keys restores here."
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "A signature or its passphrase vouches for the backup; false for one from before backups were signed, or changed since."
           }
         }
       },
@@ -84291,6 +84297,9 @@
               "disk_low",
               "certificate_expired",
               "certificate_expiring",
+              "directory_certificate_expiring",
+              "recording_storage_full",
+              "clock_wrong",
               "mail_failing",
               "update_ready",
               "emails_unconfirmed",
@@ -84324,11 +84333,9 @@
               "voicemail_archive_failed",
               "fax_archive_failed",
               "recordings_not_deleted",
+              "backup_target_away",
               "voicemail_wrong_pins",
-              "phone_identity_changed",
-              "directory_certificate_expiring",
-              "recording_storage_full",
-              "clock_wrong"
+              "phone_identity_changed"
             ]
           },
           "severity": {

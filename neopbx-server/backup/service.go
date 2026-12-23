@@ -482,11 +482,16 @@ type RestoreRequest struct {
 	// Secret is the old server's secret for a backup without keys made
 	// by another server.
 	Secret string
+	// Confirm restores a backup that has no signature, as in
+	// RemoteRestoreRequest.
+	Confirm string
 }
 
 // StartRestore checks and stages a backup in the background, makes a
 // safety backup of an install that has accounts, prepares the swap and
-// asks for a restart, at which the server swaps the backup in.
+// asks for a restart, at which the server swaps the backup in. A backup
+// without a signature that nobody confirmed and a passphrase that does not
+// open it are refused before it returns.
 func (s *Service) StartRestore(ctx context.Context, req RestoreRequest, actor auditlog.Actor) (*Operation, error) {
 	info, err := Get(s.env.Config.BackupDir, req.ID)
 	if err != nil {
@@ -495,11 +500,19 @@ func (s *Service) StartRestore(ctx context.Context, req RestoreRequest, actor au
 	if err := CheckRestoreTarget(ctx, s.env); err != nil {
 		return nil, err
 	}
+	if err := info.Manifest.confirmed(req.Confirm); err != nil {
+		return nil, err
+	}
+	if info.Manifest.Encrypted {
+		if err := s.checkFilePassphrase(info.Path, req.Passphrase); err != nil {
+			return nil, err
+		}
+	}
 	op, err := s.begin("restore", "manual", actor)
 	if err != nil {
 		return nil, err
 	}
-	op.BackupID = info.Manifest.ID
+	op.BackupID, op.Unsigned = info.Manifest.ID, !info.Manifest.Signed()
 	snapshot := *op
 	s.wg.Add(1)
 	go func() {

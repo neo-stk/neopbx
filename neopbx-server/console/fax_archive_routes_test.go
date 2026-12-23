@@ -88,7 +88,7 @@ func TestFaxesAreCopiedToABackupTarget(t *testing.T) {
 		owner.do("POST", "/api/fax/boxes", map[string]any{"name": "Workshop", "number": "889"}).want(t, 201, "another box")
 		// The target fails: a file stands where its folder goes
 		folder := filepath.Join(dir, "fax")
-		if err := os.RemoveAll(folder); err != nil {
+		if err := os.Rename(folder, folder+"-off"); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(folder, []byte("in the way"), 0o600); err != nil {
@@ -111,8 +111,11 @@ func TestFaxesAreCopiedToABackupTarget(t *testing.T) {
 		if err := os.Remove(folder); err != nil {
 			t.Fatal(err)
 		}
+		if err := os.Rename(folder+"-off", folder); err != nil {
+			t.Fatal(err)
+		}
 		run()
-		if got := copies(t, dir); len(got) != 2 || state()["failed"] != false {
+		if got := copies(t, dir); len(got) != 3 || state()["failed"] != false {
 			t.Fatalf("with the target back: copies %v, state %v", got, state())
 		}
 	})

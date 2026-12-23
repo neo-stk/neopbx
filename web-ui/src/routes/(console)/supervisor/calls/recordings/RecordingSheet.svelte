@@ -81,7 +81,7 @@
 		{ label: t('recordings.fact_size'), value: r.size_bytes ? formatBytes(r.size_bytes) : '' },
 		{ label: t('recordings.fact_encrypted'), value: r.encrypted ? t('recordings.yes') : t('recordings.no') },
 		{ label: t('recordings.fact_kept'), value: keptCell },
-		...(r.delete_failed_at ? [{ label: t('recordings.fact_not_deleted'), value: notDeletedCell }] : []),
+		...(r.delete_failed_at ? [{ label: t('recordings.state_not_deleted'), value: notDeletedCell }] : []),
 		{
 			label: t('recordings.fact_location'),
 			value: t(

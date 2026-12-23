@@ -3,6 +3,7 @@ package failover
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -279,4 +280,41 @@ func TestTheSettingsOfAStandbyCheck(t *testing.T) {
 	if IsStandby(map[string]string{}) || IsStandby(map[string]string{SettingsKey: `{"role":"standby"}`}) {
 		t.Error("IsStandby took settings that do not check")
 	}
+}
+
+// The standby's download ends at the largest backup the server takes, also
+// when the target never stops sending, and leaves nothing behind.
+func TestTheStandbysDownloadEndsAtItsLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "backup.part")
+	endless := &endlessTarget{}
+	if err := download(t.Context(), endless, "x", path, 1<<20); err == nil || !strings.Contains(err.Error(), "NEOPBX_BACKUP_UPLOAD_MAX_BYTES") {
+		t.Errorf("an endless file: %v", err)
+	}
+	if endless.sent > 1<<20 {
+		t.Errorf("took %d bytes", endless.sent)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("the part that came stays: %v", err)
+	}
+	if err := download(t.Context(), &endlessTarget{end: 1 << 20}, "x", path, 1<<20); err != nil {
+		t.Errorf("a file of the largest size: %v", err)
+	}
+}
+
+// endlessTarget sends end bytes, or for ever.
+type endlessTarget struct {
+	target.Target
+	end, sent int
+}
+
+func (e *endlessTarget) Get(_ context.Context, _ string, w io.Writer) error {
+	block := make([]byte, 32<<10)
+	for e.end == 0 || e.sent < e.end {
+		n, err := w.Write(block)
+		e.sent += n
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

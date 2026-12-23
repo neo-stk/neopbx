@@ -80,6 +80,10 @@ func init() {
 		contract.Case{Name: "settings-token-revoke", Method: "DELETE", Path: "/api/tokens/{recording_token_id}", Roles: contract.Roles("owner")},
 		contract.Case{Name: "call-state", Path: "/api/calls/nope/recording"},
 		contract.Case{Name: "call-start", Method: "POST", Path: "/api/calls/nope/recording", Body: map[string]any{"action": "start"}},
+		contract.Case{Name: "list-not-deleted", Path: "/api/recordings", Query: url.Values{"state": {"not_deleted"}}, Roles: contract.Roles("owner")},
+		// Only a system role may leave the copy in the archive
+		contract.Case{Name: "delete-leave-copy-refused", Method: "DELETE", Path: "/api/recordings/5eed000000000005",
+			Query: url.Values{"leave_copy": {"true"}}, Roles: contract.Roles("manager")},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/recordings/5eed000000000005"},
 	)
 }

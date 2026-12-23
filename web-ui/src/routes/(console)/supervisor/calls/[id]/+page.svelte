@@ -11,12 +11,7 @@
 	import { page } from '$app/state';
 	import { callFilters, getCall, type Call, type CallFilters } from '#lib/api/calls.ts';
 	import { ApiError } from '#lib/api/client.ts';
-	import {
-		audioHref,
-		downloadHref,
-		listRecordings,
-		type Recording
-	} from '#lib/api/recordings.ts';
+	import { audioHref, downloadHref, listRecordings, type Recording } from '#lib/api/recordings.ts';
 	import { getTranscript, requestSummary, requestTranscript, type SpeechResult } from '#lib/api/speech.ts';
 	import {
 		DIRECTION_KEY,
@@ -43,6 +38,7 @@
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
+	import { askAndDelete } from '#lib/recordings/delete.ts';
 	import {
 		errorKey,
 		fileName,

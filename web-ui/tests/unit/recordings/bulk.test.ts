@@ -31,7 +31,11 @@ describe('deleting several recordings', () => {
 			},
 			{ matched: 1, deleted: 1, remaining: 0, items: [{ id: 'd', result: 'deleted' }] }
 		]);
-		expect(await deleteAll({ ids: ['a', 'b', 'c', 'd'] }, s.send)).toEqual({ deleted: 3, failed: 0, left: 1 });
+		expect(await deleteAll({ ids: ['a', 'b', 'c', 'd'] }, s.send)).toEqual({
+			deleted: 3,
+			failed: 0,
+			left: 1
+		});
 		expect(s.asked[1]).toEqual({ ids: ['d'] });
 	});
 

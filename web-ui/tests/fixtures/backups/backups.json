@@ -21,7 +21,8 @@
 				"size_bytes": 19456,
 				"files_count": 2,
 				"files_bytes": 282689,
-				"secret_matches": true
+				"secret_matches": true,
+				"signed": true
 			},
 			{
 				"id": "neopbx-20261205-155943-scheduled-fe8df3",
@@ -46,7 +47,8 @@
 				"size_bytes": 18944,
 				"files_count": 1,
 				"files_bytes": 282624,
-				"secret_matches": true
+				"secret_matches": true,
+				"signed": true
 			}
 		],
 		"total": 2,
