@@ -12580,6 +12580,24 @@
       ]
     },
     {
+      "name": "conferences mine",
+      "summary": "List the conference rooms you moderate.",
+      "description": "The rooms your extension moderates and joins without a PIN, by number, with how many people are in each.",
+      "route": "GET /api/me/conference-rooms",
+      "permission": "",
+      "list": true,
+      "columns": [
+        "id",
+        "number",
+        "name",
+        "participants",
+        "locked"
+      ],
+      "examples": [
+        "neopbx conferences mine"
+      ]
+    },
+    {
       "name": "conferences show",
       "summary": "Show a conference room.",
       "route": "GET /api/conference-rooms/{id}",

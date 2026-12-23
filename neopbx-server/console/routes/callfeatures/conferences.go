@@ -27,6 +27,7 @@ func (h *handlers) registerConferences() {
 	d.Router.Get("/api/conference-rooms/{id}", h.getRoom, d.RequirePermission("conference.view"))
 	d.Router.Patch("/api/conference-rooms/{id}", h.updateRoom, d.RequirePermission("conference.edit"))
 	d.Router.Delete("/api/conference-rooms/{id}", h.deleteRoom, d.RequirePermission("conference.edit"))
+	d.Router.Get("/api/me/conference-rooms", h.myRooms, d.RequireAuth)
 	// A room's moderators (its moderator extensions) control it without the
 	// permission, so these routes check it themselves.
 	d.Router.Get("/api/conference-rooms/{id}/participants", h.participants, d.RequireAuth)
@@ -137,6 +138,44 @@ func (h *handlers) listRooms(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.withLive(r, items)
+	kit.OK(w, r, page(items, total, limit, offset))
+}
+
+// myRoom is a room the signed-in person moderates: what an app needs to
+// offer it. It names no PIN, no one else and none of the room's settings.
+type myRoom struct {
+	ID           string      `json:"id"`
+	Number       string      `json:"number"`
+	Name         string      `json:"name"`
+	OpensAt      *httpx.Time `json:"opens_at"`
+	ClosesAt     *httpx.Time `json:"closes_at"`
+	Participants int         `json:"participants"`
+	Locked       bool        `json:"locked"`
+}
+
+// myRooms lists the rooms the signed-in person's extension moderates,
+// which they join without a PIN. It needs no permission beyond an
+// extension (#940).
+func (h *handlers) myRooms(w http.ResponseWriter, r *http.Request) {
+	limit, offset, ok := kit.PageParams(w, r, 50, 500)
+	if !ok {
+		return
+	}
+	x, ok := h.actor(w, r, "")
+	if !ok {
+		return
+	}
+	rooms, total, err := conferences.Moderated(r.Context(), h.d.Store, x.ID, limit, offset)
+	if err != nil {
+		routeutil.Internal(w, r, "list own", err)
+		return
+	}
+	h.withLive(r, rooms)
+	items := make([]myRoom, 0, len(rooms))
+	for _, c := range rooms {
+		items = append(items, myRoom{ID: c.ID, Number: c.Number, Name: c.Name, OpensAt: c.OpensAt, ClosesAt: c.ClosesAt,
+			Participants: c.Participants, Locked: c.Locked})
+	}
 	kit.OK(w, r, page(items, total, limit, offset))
 }
 

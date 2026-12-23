@@ -99,6 +99,7 @@ func init() {
 		contract.Case{Name: "seed-room", Path: "/api/conference-rooms", As: owner, Capture: map[string]string{"room": "data.items[0].id"}},
 		ext("ext200", "200"),
 		contract.Case{Name: "list", Path: "/api/conference-rooms", Query: url.Values{"limit": {"10"}}},
+		contract.Case{Name: "mine", Path: "/api/me/conference-rooms", Query: url.Values{"limit": {"10"}}},
 		contract.Case{Name: "show", Path: "/api/conference-rooms/{room}"},
 		contract.Case{Name: "participants", Path: "/api/conference-rooms/{room}/participants"},
 		contract.Case{
