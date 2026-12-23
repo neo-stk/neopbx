@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -95,4 +96,37 @@ func TestAnEmergencyCallBackIsNotNamed(t *testing.T) {
 	}
 	h.carrierA.HangUp()
 	h.settle()
+}
+
+// A caller who withholds a number the line passes on all the same stays
+// hidden, at once and when a lookup finds a name (#2663).
+func TestTheNumbersNameHidesAHiddenCaller(t *testing.T) {
+	for _, tc := range []struct {
+		pres   string
+		name   string
+		number string
+	}{
+		{"prohib_passed_screen", "Sales", "anonymous"},
+		{"unavailable", "Sales", "anonymous"},
+		{"allowed", "Sales: Max Weber", "04066969123"},
+	} {
+		h := newRoutingHarness(t, salesNumber(ShowNameBefore))
+		names := newSlowNames("Clara Fernhill")
+		withNames(h, names, time.Minute)
+		id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, nil)
+		if err := h.ast.SetVariable(t.Context(), id, "CALLERID(num-pres)", tc.pres); err != nil {
+			t.Fatal(err)
+		}
+		h.settle()
+		if got := h.a1.ShownCaller(); got.Name != tc.name || got.Number != tc.number {
+			t.Errorf("%s: a1 shows %+v", tc.pres, got)
+		}
+		close(names.release)
+		h.advance(time.Second)
+		if got := h.a1.ConnectedLine(); tc.number == "anonymous" && strings.Contains(got, "66969123") {
+			t.Errorf("%s: a1 shows %q once the name is there", tc.pres, got)
+		}
+		h.carrierA.HangUp()
+		h.settle()
+	}
 }

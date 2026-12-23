@@ -425,6 +425,9 @@ type Call struct {
 	// lineNames are the names of the queue and the number the call is for,
 	// while it rings (ringName).
 	lineNames lineNames
+	// callerPresentation says whether the caller may be shown, once read
+	// (callerHides).
+	callerPresentation string
 	// values are what features and applications keep on the call (Value,
 	// SetValue): the caller's language, the menus it went through;
 	// visited and forwards are its forwards so far (Forward).
