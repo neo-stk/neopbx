@@ -1097,6 +1097,7 @@
     "recording_not_running": "Panggilan ini tidak sedang direkam.",
     "recording_not_stopped": "Rekaman panggilan tidak dapat dihentikan, jadi belum ada orang lain yang bisa bergabung ke panggilan. Coba lagi sebentar lagi.",
     "recording_pause_failed": "Rekaman tidak dapat dijeda, jadi dihentikan. Sekarang tidak ada yang direkam.",
+    "recording_resume_failed": "Rekaman tidak dapat dilanjutkan, jadi dihentikan. Sekarang tidak ada yang direkam.",
     "recording_rule_invalid": "Kolom {field} pada aturan tidak valid.",
     "recording_rule_name_invalid": "Beri aturan nama paling banyak 100 karakter.",
     "recording_rule_not_found": "Aturan rekaman ini tidak ada.",

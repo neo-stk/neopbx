@@ -1097,6 +1097,7 @@
     "recording_not_running": "Bu arama kaydedilmiyor.",
     "recording_not_stopped": "Aramanın kaydı durdurulamadı, bu yüzden henüz kimse aramaya katılamaz. Birazdan tekrar deneyin.",
     "recording_pause_failed": "Kayıt duraklatılamadı, bu yüzden durduruldu. Şu anda hiçbir şey kaydedilmiyor.",
+    "recording_resume_failed": "Kayda devam edilemedi, bu yüzden durduruldu. Şu anda hiçbir şey kaydedilmiyor.",
     "recording_rule_invalid": "Kuralın {field} alanı geçerli değil.",
     "recording_rule_name_invalid": "Kurala en fazla 100 karakterlik bir ad ver.",
     "recording_rule_not_found": "Bu kayıt kuralı yok.",

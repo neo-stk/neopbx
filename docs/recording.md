@@ -184,6 +184,12 @@ audit entry `recording.stopped`. The same happens when a track that starts durin
 when the code of a door goes out and the recording cannot be silenced for it, and when a server that takes a
 paused recording over cannot silence it again. Nothing starts it again but a person.
 
+A paused recording goes on once Asterisk lets it be heard, never before (#2899). When Asterisk refuses, does not
+answer or has the recording no more, it stops the same way: its file ends at that moment, with the pause to its
+end, the call hears `recording.stopped`, and the API answers 409 `recording_resume_failed`. So do a recording that
+stays silent after the code of a door, one that a new server lets go on, and one held after a change of parties
+that cannot begin.
+
 ### Dial codes and the API
 
 During a call a party dials the toggle code (`*1`) to start or stop a recording and the pause code

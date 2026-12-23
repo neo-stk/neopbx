@@ -1097,6 +1097,7 @@
     "recording_not_running": "この通話は録音されていません。",
     "recording_not_stopped": "通話の録音を停止できなかったため、まだ他の人は通話に参加できません。少し待ってからもう一度お試しください。",
     "recording_pause_failed": "録音を一時停止できなかったため、停止しました。現在は何も録音されていません。",
+    "recording_resume_failed": "録音を再開できなかったため、停止しました。現在は何も録音されていません。",
     "recording_rule_invalid": "ルールの項目 {field} が正しくありません。",
     "recording_rule_name_invalid": "ルールに100文字以内の名前を付けてください。",
     "recording_rule_not_found": "この録音ルールはありません。",

@@ -1097,6 +1097,7 @@
     "recording_not_running": "Det här samtalet spelas inte in.",
     "recording_not_stopped": "Inspelningen av samtalet kunde inte stoppas, så ingen annan kan ansluta till samtalet än. Försök igen om en stund.",
     "recording_pause_failed": "Inspelningen kunde inte pausas och stoppades därför. Inget spelas in nu.",
+    "recording_resume_failed": "Inspelningen kunde inte återupptas och stoppades därför. Inget spelas in nu.",
     "recording_rule_invalid": "Regelns fält {field} är inte giltigt.",
     "recording_rule_name_invalid": "Ge regeln ett namn på högst 100 tecken.",
     "recording_rule_not_found": "Den här inspelningsregeln finns inte.",

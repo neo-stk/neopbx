@@ -42,6 +42,9 @@ var (
 	// ErrPauseFailed says Asterisk did not silence the recording, so it was
 	// stopped (#2889).
 	ErrPauseFailed = errors.New("recording: the recording could not be paused and was stopped")
+	// ErrResumeFailed says Asterisk did not let a paused recording go on, so it
+	// was stopped (#2899).
+	ErrResumeFailed = errors.New("recording: the recording could not go on and was stopped")
 )
 
 // Actions of the recording controls.
@@ -767,7 +770,8 @@ const maxTones = 4 * time.Second
 // SecretTones implements engine.ToneGuard: while the code of a door goes
 // out, the recording holds silence. Its length and time line stay, and a
 // recording that is paused stays muted after it. One that Asterisk does not
-// silence stops, before the code is sent.
+// silence stops, before the code is sent, and so does one it does not let be
+// heard again after it.
 func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 	before := r.secret
 	if before == sending && !sending {
@@ -789,7 +793,7 @@ func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 	}
 	for _, t := range r.span.tracks {
 		if !t.started.IsZero() && !t.done {
-			if !r.svc.mute(t.name, sending) && sending {
+			if !r.svc.mute(t.name, sending) {
 				r.stopNow(c)
 				return
 			}
@@ -977,7 +981,10 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if !r.span.paused {
 			return nil
 		}
-		r.resume(c)
+		if !r.resume(c) {
+			r.stopNow(c)
+			return ErrResumeFailed
+		}
 		r.play(c, "recording.resumed")
 		r.svc.publish(c, "recording.resumed", r.span.id)
 	}
@@ -1026,9 +1033,13 @@ func (r *recorder) controlHeld(c *engine.Call, action string) error {
 			return ErrStorageFull
 		}
 		r.begin(c, h.reason, h.by, h.account, h.ruleID)
-		if r.span != nil {
+		switch {
+		case r.span != nil:
 			r.play(c, "recording.resumed")
 			r.svc.publish(c, "recording.resumed", r.span.id)
+		case r.pending == nil && !r.continuing:
+			r.stopNow(c)
+			return ErrResumeFailed
 		}
 	}
 	return nil
@@ -1049,11 +1060,13 @@ func (r *recorder) mayGoOn(c *engine.Call, reason, by string) bool {
 	return r.decision.MayStart(by)
 }
 
-// resume ends a pause. The word says so before the tracks are heard again: a
-// server that stops in between leaves them silent, and the next one unmutes
-// them (Resume), so one that is paused for the journal is silent for sure.
-func (r *recorder) resume(c *engine.Call) {
-	sp := r.span
+// resume ends a pause, and reports whether Asterisk lets the recording go on;
+// when it does not the pause holds. The word says so before the tracks are
+// heard again: a server that stops in between leaves them silent, and the next
+// one unmutes them (Resume), so one that is paused for the journal is silent for
+// sure.
+func (r *recorder) resume(c *engine.Call) bool {
+	sp, seg := r.span, r.span.pauseSeg
 	now := c.Now()
 	sp.pauses = append(sp.pauses, Pause{FromMS: sp.pausedAt.Sub(sp.start).Milliseconds(), ToMS: now.Sub(sp.start).Milliseconds()})
 	c.UpdateSpan(sp.pauseSeg, func(s *engine.Segment) { s.EndedAt, s.Result = now, "resumed" })
@@ -1061,11 +1074,28 @@ func (r *recorder) resume(c *engine.Call) {
 	if !r.keepWord(c) {
 		r.svc.saveCall(c)
 	}
+	if r.heardAgain(sp) {
+		return true
+	}
+	sp.paused, sp.pauseSeg, sp.pauses = true, seg, sp.pauses[:len(sp.pauses)-1]
+	c.UpdateSpan(seg, func(s *engine.Segment) { s.EndedAt, s.Result = time.Time{}, "" })
+	return false
+}
+
+// heardAgain unmutes the tracks of a span, those that are silent for a door's
+// code once it is out (SecretTones). It reports false when one stays silent or
+// Asterisk records none any more.
+func (r *recorder) heardAgain(sp *span) bool {
+	runs := false
 	for _, t := range sp.tracks {
-		if !t.started.IsZero() && !r.secret {
-			r.svc.mute(t.name, false)
+		if t.done {
+			continue
+		}
+		if runs = true; !t.started.IsZero() && !r.secret && r.svc.setMute(t.name, false) != nil {
+			return false
 		}
 	}
+	return runs
 }
 
 func (r *recorder) play(c *engine.Call, key string) {

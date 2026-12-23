@@ -1097,6 +1097,7 @@
     "recording_not_running": "Denne samtalen tas ikke opp.",
     "recording_not_stopped": "Opptaket av samtalen kunne ikke stoppes, så ingen andre kan bli med i samtalen ennå. Prøv igjen om et øyeblikk.",
     "recording_pause_failed": "Opptaket kunne ikke settes på pause, så det ble stoppet. Ingenting tas opp nå.",
+    "recording_resume_failed": "Opptaket kunne ikke fortsette, så det ble stoppet. Ingenting tas opp nå.",
     "recording_rule_invalid": "Regelens felt {field} er ikke gyldig.",
     "recording_rule_name_invalid": "Gi regelen et navn på høyst 100 tegn.",
     "recording_rule_not_found": "Denne opptaksregelen finnes ikke.",

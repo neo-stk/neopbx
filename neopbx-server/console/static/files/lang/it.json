@@ -1097,6 +1097,7 @@
     "recording_not_running": "Questa chiamata non viene registrata.",
     "recording_not_stopped": "Non è stato possibile interrompere la registrazione della chiamata, quindi nessun altro può ancora unirsi alla chiamata. Riprova tra un momento.",
     "recording_pause_failed": "Non è stato possibile mettere in pausa la registrazione, quindi è stata interrotta. Ora non viene registrato nulla.",
+    "recording_resume_failed": "Non è stato possibile riprendere la registrazione, quindi è stata interrotta. Ora non viene registrato nulla.",
     "recording_rule_invalid": "Il campo {field} della regola non è valido.",
     "recording_rule_name_invalid": "Dai alla regola un nome di al massimo 100 caratteri.",
     "recording_rule_not_found": "Questa regola di registrazione non esiste.",

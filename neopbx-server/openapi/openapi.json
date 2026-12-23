@@ -47424,7 +47424,7 @@
           "calls"
         ],
         "summary": "Start, pause, resume or stop a call's recording",
-        "description": "A party controls it as its rules allow; someone else needs call.control in the call's department. A start plays the announcement the rules ask for first. 403 recording_not_allowed; 409 recording_not_running, recording_already_running, recording_announcing, recording_storage_full, recording_stop_failed, call_is_emergency for someone else's emergency call. A pause Asterisk does not carry out stops the recording: 409 recording_pause_failed.",
+        "description": "A party controls it as its rules allow; someone else needs call.control in the call's department. A start plays the announcement the rules ask for first. 403 recording_not_allowed; 409 recording_not_running, recording_already_running, recording_announcing, recording_storage_full, recording_stop_failed, call_is_emergency for someone else's emergency call. A pause or a resume Asterisk does not carry out stops the recording: 409 recording_pause_failed, recording_resume_failed.",
         "security": [
           {
             "session": []

@@ -1097,6 +1097,7 @@
     "recording_not_running": "此通话未在录音。",
     "recording_not_stopped": "无法停止通话录音，因此暂时没有其他人可以加入通话。请稍后再试。",
     "recording_pause_failed": "无法暂停录音，因此已停止。现在没有任何录音。",
+    "recording_resume_failed": "无法继续录音，因此已停止。现在没有任何录音。",
     "recording_rule_invalid": "规则的字段 {field} 无效。",
     "recording_rule_name_invalid": "请为规则取一个不超过 100 个字符的名称。",
     "recording_rule_not_found": "此录音规则不存在。",

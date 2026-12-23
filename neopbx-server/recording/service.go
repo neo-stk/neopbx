@@ -437,9 +437,14 @@ func (s *Service) notice(department, key, objectionKey string) ([]string, error)
 // one that may be muted: Asterisk 24 then unmutes it. An unmute more does
 // nothing.
 func (s *Service) mute(name string, on bool) bool {
+	err := s.setMute(name, on)
+	return err == nil || errors.Is(err, asterisk.ErrNotFound)
+}
+
+func (s *Service) setMute(name string, on bool) error {
 	r := s.recordings()
 	if r == nil {
-		return false
+		return errors.New("recording: no link to Asterisk")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -451,9 +456,8 @@ func (s *Service) mute(name string, on bool) bool {
 	}
 	if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
 		s.log.Warn("could not change the mute of a recording", "recording", name, "mute", on, "err", err)
-		return false
 	}
-	return true
+	return err
 }
 
 func (s *Service) publish(c *engine.Call, what, id string) {
@@ -1185,12 +1189,13 @@ func (s *Service) CheckStorage(ctx context.Context) StorageStatus {
 //
 // A stop answers once Asterisk answered it: ErrStopFailed when the
 // recording still runs (the file ends where the stop was asked for all
-// the same, and another stop asks again). A pause Asterisk did not carry out
-// stops the recording: ErrPauseFailed, or ErrStopFailed when that failed too.
+// the same, and another stop asks again). A pause or a resume Asterisk did not
+// carry out stops the recording: ErrPauseFailed or ErrResumeFailed, or
+// ErrStopFailed when that failed too.
 func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action, ext string, account int64) (State, error) {
 	var st State
 	var wait chan struct{}
-	notPaused := false
+	var failed error
 	err := withCall(ctx, callID, func(c *engine.Call) error {
 		if c.FaxCall() {
 			// A fax is never recorded (docs/fax.md).
@@ -1205,18 +1210,20 @@ func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action
 			return ErrNoRecorder
 		}
 		err := r.control(c, action, ext, account)
-		if notPaused = errors.Is(err, ErrPauseFailed); err != nil && !notPaused {
+		if errors.Is(err, ErrPauseFailed) || errors.Is(err, ErrResumeFailed) {
+			failed = err
+		} else if err != nil {
 			return err
 		}
-		if (action == ActionStop || notPaused) && len(r.stopping) > 0 {
+		if (action == ActionStop || failed != nil) && len(r.stopping) > 0 {
 			wait = make(chan struct{})
 			r.stopWaiters = append(r.stopWaiters, wait)
 		}
 		st = r.state(c, ext)
 		return nil
 	})
-	if err == nil && wait == nil && notPaused {
-		err = ErrPauseFailed
+	if err == nil && wait == nil {
+		err = failed
 	}
 	if err != nil || wait == nil {
 		return st, err
@@ -1241,8 +1248,8 @@ func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action
 		// The call ended meanwhile, and its recording with it.
 		return State{Announcement: st.Announcement}, nil
 	}
-	if err == nil && notPaused {
-		err = ErrPauseFailed
+	if err == nil {
+		err = failed
 	}
 	return st, err
 }

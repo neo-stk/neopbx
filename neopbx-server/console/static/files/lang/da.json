@@ -1097,6 +1097,7 @@
     "recording_not_running": "Dette opkald bliver ikke optaget.",
     "recording_not_stopped": "Optagelsen af opkaldet kunne ikke stoppes, så ingen andre kan komme med i opkaldet endnu. Prøv igen om et øjeblik.",
     "recording_pause_failed": "Optagelsen kunne ikke sættes på pause, så den blev stoppet. Der optages ikke noget nu.",
+    "recording_resume_failed": "Optagelsen kunne ikke genoptages, så den blev stoppet. Der optages ikke noget nu.",
     "recording_rule_invalid": "Reglens felt {field} er ikke gyldigt.",
     "recording_rule_name_invalid": "Giv reglen et navn på højst 100 tegn.",
     "recording_rule_not_found": "Denne optagelsesregel findes ikke.",

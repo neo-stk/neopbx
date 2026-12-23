@@ -27,6 +27,7 @@ type stopFailer struct {
 	startDelay time.Duration
 	names      []string
 	stops      map[string]int
+	noRecord   bool
 }
 
 func (s *stopFailer) Record(ctx context.Context, req asterisk.RecordRequest) error {
@@ -34,6 +35,9 @@ func (s *stopFailer) Record(ctx context.Context, req asterisk.RecordRequest) err
 	defer s.mu.Unlock()
 	if s.startDelay > 0 {
 		s.clock.Advance(s.startDelay)
+	}
+	if s.noRecord {
+		return errors.New("recording refused")
 	}
 	err := s.Port.Record(ctx, req)
 	if err == nil {

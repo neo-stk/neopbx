@@ -1097,6 +1097,7 @@
     "recording_not_running": "Ta rozmowa nie jest nagrywana.",
     "recording_not_stopped": "Nie udało się zatrzymać nagrywania rozmowy, więc nikt inny nie może jeszcze dołączyć do rozmowy. Spróbuj ponownie za chwilę.",
     "recording_pause_failed": "Nie udało się wstrzymać nagrywania, więc zostało zakończone. Teraz nic nie jest nagrywane.",
+    "recording_resume_failed": "Nie udało się wznowić nagrywania, więc zostało zakończone. Teraz nic nie jest nagrywane.",
     "recording_rule_invalid": "Pole {field} reguły jest nieprawidłowe.",
     "recording_rule_name_invalid": "Nadaj regule nazwę o długości najwyżej 100 znaków.",
     "recording_rule_not_found": "Ta reguła nagrywania nie istnieje.",

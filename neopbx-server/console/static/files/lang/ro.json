@@ -1097,6 +1097,7 @@
     "recording_not_running": "Acest apel nu este înregistrat.",
     "recording_not_stopped": "Înregistrarea apelului nu a putut fi oprită, așa că nimeni altcineva nu se poate alătura încă apelului. Încercați din nou peste câteva momente.",
     "recording_pause_failed": "Înregistrarea nu a putut fi pusă în pauză, așa că a fost oprită. Acum nu se înregistrează nimic.",
+    "recording_resume_failed": "Înregistrarea nu a putut fi reluată, așa că a fost oprită. Acum nu se înregistrează nimic.",
     "recording_rule_invalid": "Câmpul {field} al regulii nu este valid.",
     "recording_rule_name_invalid": "Dă regulii un nume de cel mult 100 de caractere.",
     "recording_rule_not_found": "Această regulă de înregistrare nu există.",
