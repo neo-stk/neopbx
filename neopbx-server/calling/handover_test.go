@@ -2,9 +2,11 @@ package calling
 
 import (
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // When an extension changes hands, the previous person's own devices go
@@ -205,4 +207,63 @@ func TestRemovedDevicesReachTheHooks(t *testing.T) {
 			t.Fatalf("dropped %v", dropped)
 		}
 	})
+}
+
+// A softphone an administrator set up that was on an emergency call within the
+// hour leaves with the person who called, so the call back still reaches their
+// login; the extension gets one like it with a login of its own (#2854).
+func TestADeviceOfAnEmergencyCallLeavesWithThePersonWhoCalled(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		ended    time.Duration // before the hand-over, 0 while the call is up
+		ordinary bool
+		replaced bool
+	}{
+		{"during the call", 0, false, true},
+		{"within the hour", 59 * time.Minute, false, true},
+		{"after the hour", 61 * time.Minute, false, false},
+		{"an ordinary call", time.Minute, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+				f := newFixture(t, db)
+				x, _, ben, ids := handOverSetup(t, f)
+				soft := ids["Softphone"]
+				rec := journalCall("e"+tc.name, f.s.now().Add(-90*time.Minute))
+				rec.Emergency = !tc.ordinary
+				rec.Legs = []engine.LegRecord{{Channel: "e-1", Role: engine.RoleCaller, ExtensionID: idText(x.ID), DeviceID: idText(soft), StartedAt: rec.StartedAt}}
+				if tc.ended > 0 {
+					rec.EndedAt = f.s.now().Add(-tc.ended)
+				}
+				f.tx(func(tx *store.Tx) error {
+					if _, err := tx.Exec(f.ctx, `INSERT INTO device_media (device_id, codecs, updated_at) VALUES (?, 'alaw', ?)`, soft, store.TimeValue(f.s.now())); err != nil {
+						return err
+					}
+					return writeCall(f.ctx, tx, rec)
+				})
+				x.AccountID = &ben
+				var effect MoveEffect
+				f.tx(func(tx *store.Tx) error {
+					var err error
+					effect, err = f.s.UpdateExtension(f.ctx, tx, x)
+					return err
+				})
+				_, gone := GetDevice(f.ctx, db, soft)
+				if (gone != nil) != tc.replaced {
+					t.Fatalf("the device that called: %v, want it to leave: %v", gone, tc.replaced)
+				}
+				if len(effect.Renewed) != 1 || (effect.Renewed[0] != soft) != tc.replaced {
+					t.Fatalf("renewed %v, the device that called is %d", effect.Renewed, soft)
+				}
+				d, err := GetDevice(f.ctx, db, effect.Renewed[0])
+				if err != nil || d.Name != "Softphone" || d.Kind != DeviceSIP || !d.Enabled || d.ExtensionID != x.ID {
+					t.Errorf("the extension's device: %+v, %v", d, err)
+				}
+				var codecs string
+				if err := db.QueryRow(f.ctx, `SELECT codecs FROM device_media WHERE device_id = ?`, d.ID).Scan(&codecs); err != nil || codecs != "alaw" {
+					t.Errorf("its audio settings: %q, %v", codecs, err)
+				}
+			})
+		})
+	}
 }

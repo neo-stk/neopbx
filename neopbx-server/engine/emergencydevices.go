@@ -11,7 +11,7 @@ import (
 // A person on an emergency call keeps it when their device is taken away
 // meanwhile: its extension goes to somebody else, or the device is removed
 // or switched off (#2840). The engine remembers which devices were on an
-// emergency call for emergencyCallBackWindow. The web caller's socket and
+// emergency call for EmergencyCallBackWindow. The web caller's socket and
 // Asterisk's configuration keep such a device until then, a call that may be
 // the emergency service calling back rings it, and it can dial an emergency
 // number again and nothing else. A server that starts within the hour gets
@@ -26,7 +26,7 @@ type emergencyDevice struct {
 }
 
 // recent reports whether the emergency service may still call back.
-func (d emergencyDevice) recent(now time.Time) bool { return now.Sub(d.at) <= emergencyCallBackWindow }
+func (d emergencyDevice) recent(now time.Time) bool { return now.Sub(d.at) <= EmergencyCallBackWindow }
 
 // EmergencyDevice says why a device has to stay: it is on an emergency call
 // or on a call that may be the emergency service calling back (OnCall), or
@@ -100,7 +100,7 @@ func (e *Engine) RecallEmergencies(list []EmergencyMemory) []EmergencyMemory {
 		case m.OnEmergency && now.Sub(m.At) <= emergencyCallAtMost:
 			m.At = now
 		case m.OnCallBack && now.Sub(m.At) <= emergencyCallAtMost:
-			if until := now.Add(callBackTakeover - emergencyCallBackWindow); until.After(m.At) {
+			if until := now.Add(callBackTakeover - EmergencyCallBackWindow); until.After(m.At) {
 				m.At = until
 			}
 		}
@@ -192,7 +192,7 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 		e.pruneEmergencyDevices(now)
 		for id, d := range e.emergencyDevices {
 			if d.recent(now) {
-				out[id] = EmergencyDevice{Until: d.at.Add(emergencyCallBackWindow)}
+				out[id] = EmergencyDevice{Until: d.at.Add(EmergencyCallBackWindow)}
 			}
 		}
 		for _, c := range e.calls {
@@ -205,7 +205,7 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 				}
 				_, was := e.emergencyDevices[l.Device.ID]
 				if c.rec.Emergency || was && c.MayBeCallBack() {
-					out[l.Device.ID] = EmergencyDevice{OnCall: true, Until: now.Add(emergencyCallBackWindow)}
+					out[l.Device.ID] = EmergencyDevice{OnCall: true, Until: now.Add(EmergencyCallBackWindow)}
 				}
 			}
 		}

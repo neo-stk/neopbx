@@ -319,7 +319,10 @@ func (s *Store) leaving(ctx context.Context, tx *store.Tx, query string, args ..
 // callers and the apps they set up themselves (a client id). Phone apps and
 // SIP devices an administrator set up stay with the extension but get a
 // new SIP password, since the previous person's phone may hold the old
-// one; desk phones and adapters stay as they are. A move to
+// one; desk phones and adapters stay as they are. One of them that was on an
+// emergency call within the last hour leaves with the person as well, so the
+// call back still reaches it, and the extension gets a new device like it. A
+// move to
 // another department takes its devices off the DECT bases of the
 // department it left and the other department's handsets off its own
 // bases (#1118); each device it takes off gets a new SIP password, since
@@ -465,8 +468,23 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		if err != nil {
 			return MoveEffect{}, err
 		}
+		called, err := emergencyDevices(ctx, tx, x.ID, s.now())
+		if err != nil {
+			return MoveEffect{}, err
+		}
 		for _, id := range kept {
 			if slices.Contains(ended, id) {
+				continue
+			}
+			if slices.Contains(called, id) {
+				// The previous person's client stays reachable for the call
+				// back (pbx.KeptDevice): the login it has goes with them,
+				// and the extension gets a device like it (#2854)
+				next, old, err := s.replaceDevice(ctx, tx, id)
+				if err != nil {
+					return MoveEffect{}, err
+				}
+				removed, renewed = append(removed, old), append(renewed, next)
 				continue
 			}
 			if _, err := s.RegeneratePassword(ctx, tx, id); err != nil {

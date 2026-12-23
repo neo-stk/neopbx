@@ -308,7 +308,7 @@ type Engine struct {
 	// (OnEmergency).
 	emergencyWatchers []func(*Call)
 	// emergencies are the emergency calls of the last
-	// emergencyCallBackWindow, whose call-backs no longest internal or
+	// EmergencyCallBackWindow, whose call-backs no longest internal or
 	// incoming call ends (#2581).
 	emergencies []recentEmergency
 	// emergencyDevices are the devices of those calls, by id

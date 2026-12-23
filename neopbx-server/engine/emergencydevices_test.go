@@ -79,7 +79,7 @@ func TestADeviceKeptForACallBackCallsNothingButEmergencyNumbers(t *testing.T) {
 	h.a1.HangUp()
 	h.settle()
 	// An ordinary outside call an hour later does not ring it any more
-	h.advance(emergencyCallBackWindow + time.Second)
+	h.advance(EmergencyCallBackWindow + time.Second)
 	h.a1.Dial("112")
 	h.settle()
 	if h.a1.Calls() != 0 {
