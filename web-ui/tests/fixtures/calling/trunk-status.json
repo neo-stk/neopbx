@@ -16,6 +16,7 @@
 		"since_at_least": false,
 		"server": "",
 		"server_since": null,
+		"names_unanswered": false,
 		"host": "sip.ipfonie.de",
 		"port": 0,
 		"transport": "udp",

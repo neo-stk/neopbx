@@ -6207,6 +6207,7 @@
     "max_calls": "Apeluri simultane",
     "max_calls_hint": "Gol înseamnă fără limită",
     "more": "Mai mult",
+    "names_unanswered": "Numele serverelor acestei linii nu au putut fi căutate, așa că apelurile care sosesc pe ea pentru numărul altei linii pot fi refuzate. Serverul încearcă din nou în fiecare minut.",
     "not_found_title": "Această linie nu există",
     "numbers_empty": "Încă nu există numere pe această linie.",
     "numbers_open": "Deschide în Apeluri primite",

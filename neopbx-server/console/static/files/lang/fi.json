@@ -6207,6 +6207,7 @@
     "max_calls": "Puheluja kerralla",
     "max_calls_hint": "Tyhjä tarkoittaa ei rajaa",
     "more": "Lisää",
+    "names_unanswered": "Linjan palvelinten nimiä ei voitu selvittää, joten siihen saapuvat puhelut toisen linjan numeroon voidaan hylätä. Palvelin yrittää uudelleen minuutin välein.",
     "not_found_title": "Tätä linjaa ei ole",
     "numbers_empty": "Tällä linjalla ei ole vielä numeroita.",
     "numbers_open": "Avaa Saapuvissa puheluissa",

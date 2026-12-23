@@ -6207,6 +6207,7 @@
     "max_calls": "Panggilan sekaligus",
     "max_calls_hint": "Kosong berarti tanpa batas",
     "more": "Lainnya",
+    "names_unanswered": "Nama server saluran ini tidak dapat dicari, sehingga panggilan yang masuk lewat saluran ini untuk nomor saluran lain mungkin ditolak. Server mencoba lagi setiap menit.",
     "not_found_title": "Saluran ini tidak ada",
     "numbers_empty": "Belum ada nomor di saluran ini.",
     "numbers_open": "Buka di Panggilan masuk",

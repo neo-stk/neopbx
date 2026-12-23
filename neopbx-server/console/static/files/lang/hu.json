@@ -6207,6 +6207,7 @@
     "max_calls": "Egyidejű hívások",
     "max_calls_hint": "Üresen nincs korlát",
     "more": "Továbbiak",
+    "names_unanswered": "A vonal szervereinek nevét nem sikerült feloldani, ezért a rajta egy másik vonal számára érkező hívásokat a szerver elutasíthatja. A szerver percenként újra próbálkozik.",
     "not_found_title": "Ez a vonal nem létezik",
     "numbers_empty": "Ezen a vonalon még nincs szám.",
     "numbers_open": "Megnyitás a Bejövő hívásokban",

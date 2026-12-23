@@ -6207,6 +6207,7 @@
     "max_calls": "Calls at once",
     "max_calls_hint": "Empty for no limit",
     "more": "More",
+    "names_unanswered": "The server names of this line could not be looked up, so calls that arrive on it for another line's number may be refused. The server tries again every minute.",
     "not_found_title": "This line does not exist",
     "numbers_empty": "No numbers on this line yet.",
     "numbers_open": "Open in Incoming calls",

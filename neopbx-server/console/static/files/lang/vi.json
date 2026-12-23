@@ -6207,6 +6207,7 @@
     "max_calls": "Cuộc gọi cùng lúc",
     "max_calls_hint": "Để trống là không giới hạn",
     "more": "Thêm",
+    "names_unanswered": "Không tra được tên máy chủ của đường dây này, nên cuộc gọi đến qua đường dây này cho số của đường dây khác có thể bị từ chối. Máy chủ thử lại mỗi phút.",
     "not_found_title": "Đường dây này không tồn tại",
     "numbers_empty": "Chưa có số nào trên đường dây này.",
     "numbers_open": "Mở trong Cuộc gọi đến",

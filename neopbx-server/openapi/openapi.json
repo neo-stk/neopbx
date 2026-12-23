@@ -78587,7 +78587,8 @@
           "port",
           "transport",
           "registers",
-          "same_provider"
+          "same_provider",
+          "names_unanswered"
         ],
         "additionalProperties": false,
         "properties": {
@@ -78657,6 +78658,10 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "When the line moved to the server it is on; null when it has not moved since the server started, and for a line without a second server."
+          },
+          "names_unanswered": {
+            "type": "boolean",
+            "description": "In multi-company mode, true when the resolver gave no answer for a host name this line was compared by, so that it may not count as at the provider of a line under another name. False otherwise."
           },
           "host": {
             "type": "string",

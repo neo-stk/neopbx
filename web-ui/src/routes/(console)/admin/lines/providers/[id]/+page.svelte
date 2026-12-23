@@ -658,6 +658,7 @@
 			<div class="band-copy">
 				<span class="band-title"><Status tone={words.tone} label={t(words.key)} /></span>
 				<p>{@render bandText()}</p>
+				{#if status?.names_unanswered}<p>{t('lines.names_unanswered')}</p>{/if}
 				{#if testLine.message}
 					<p class={['test-line', `is-${testLine.tone}`]}>{testLine.message}</p>
 				{:else if canEdit && status?.registers && status.state !== 'off'}
