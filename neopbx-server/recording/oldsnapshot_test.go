@@ -343,3 +343,48 @@ func TestWhatTheCallHearsAboutItsRecordingIsStoredFirst(t *testing.T) {
 	a1.HangUp()
 	h.advance(5 * time.Second)
 }
+
+// restartRoomWith restarts the server with older snapshots in Asterisk.
+func (w *roomWorld) restartRoomWith(old map[string]string) {
+	w.t.Helper()
+	w.restartWith(old)
+	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
+	w.advance(10 * time.Second)
+}
+
+// A moderator's stop and a person's objection hold in a room too: its rule,
+// which records it always, does not start again.
+func TestARoomThatWasStoppedStaysSoWithAnOlderSnapshot(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice), serverRule(ModeOnDemand))
+	w.svc.rulesV.Store(&[]Rule{func() Rule { r := roomRule(ModeAlways, AnnounceNotice); r.AllowControl = true; return r }()})
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(8 * time.Second)
+	w.wantRecorded(true, "before the stop")
+	old := w.snapshots()
+	if err := w.control(ActionStop); err != nil {
+		t.Fatal(err)
+	}
+	notices := w.said("recording.notice")
+	w.restartRoomWith(old)
+	w.wantRecorded(false, "after the restart")
+	if n := w.said("recording.notice"); n != notices {
+		t.Errorf("%d notices after the restart", n-notices)
+	}
+}
+
+func TestAnObjectionInARoomHoldsWithAnOlderSnapshot(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNoticeKey))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(2 * time.Second)
+	old := w.snapshots()
+	w.a.SendDTMF(DefaultObjectionKey)
+	w.settle()
+	notices := w.said("recording.notice")
+	w.restartRoomWith(old)
+	w.wantRecorded(false, "after the restart")
+	if n := w.said("recording.notice"); n != notices {
+		t.Errorf("%d notices after the restart", n-notices)
+	}
+}
