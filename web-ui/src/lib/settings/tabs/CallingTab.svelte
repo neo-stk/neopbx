@@ -141,7 +141,7 @@
 				else if (c.field === 'dial_by_name_per_day')
 					handling.dial_by_name_per_day = Number(draft.values.dial_by_name_per_day);
 			}
-			const saved = Object.keys(body).length ? await saveCallingSettings(body) : await getCallingSettings();
+			const saved = Object.keys(body).length ? await withStepUp(() => saveCallingSettings(body)) : await getCallingSettings();
 			const h = await (Object.keys(handling).length ? saveCallHandling(handling) : getCallHandling());
 			draft.load(valuesOf(saved, tone, h));
 		});
