@@ -38,6 +38,10 @@ in its backup folder and deletes the one before. A download ends at `NEOPBX_BACK
 higher on the standby when the active server's backups are larger. While the
 server is a standby, its target cannot be deleted (409 `backup_target_used_by_standby`).
 
+The database also holds which devices stay reachable for the call back after an emergency call
+([web-caller.md](web-caller.md#an-emergency-call-when-the-device-or-the-session-ends)), sealed with
+the server secret.
+
 So the standby is as current as the active server's newest backup: with an hourly schedule, up to
 an hour behind, plus the sync interval. Calls of that last hour are in the active server's
 journal only.

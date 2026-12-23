@@ -100,6 +100,9 @@ type CallSnapshot struct {
 	// joined are the parts extensions have in the call, with when each
 	// began (person.go).
 	joined []joined
+	// ringsOthers says that a possible call back of the emergency service
+	// rings people besides whoever has the extension it is for
+	ringsOthers bool
 }
 
 // OnCall lists the extensions that are in the call now: its caller until

@@ -488,6 +488,13 @@ func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extens
 			return c, err
 		}
 	}
+	// A device that left after an emergency call has a new one in its place
+	for _, d := range moved.Added {
+		if err := audit(r, tx, auditlog.Entry{Action: "device.created", TargetType: "device", TargetID: idText(d.ID),
+			DepartmentID: x.DepartmentID, Details: map[string]any{"extension": x.Number, "name": d.Name, "kind": d.Kind, "reason": "extension_reassigned"}}); err != nil {
+			return c, err
+		}
+	}
 	// What it left of the old company, in the old company's log (#512)
 	// What only readers of the whole log may see (a server-wide
 	// recording rule) goes into an entry outside any department (#2536)

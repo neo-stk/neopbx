@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -65,14 +66,19 @@ type Service struct {
 	// after a restart the next wake tells again.
 	wakeFailures sync.Map
 	silent       atomic.Pointer[func(string) bool]
-	events       chan notification
-	refresh      chan struct{}
-	deliveries   [16]chan delivery
-	active       map[string]map[int64]waitingCall
-	statusMu     sync.Mutex
-	testMu       sync.Mutex
-	lastTest     map[int64]time.Time
-	status       Status
+	// kept are the registrations of devices kept for an emergency call back
+	// and keptItems the items of their wakes, by handle (kept.go)
+	kept       atomic.Pointer[func() map[string]json.RawMessage]
+	keptMu     sync.Mutex
+	keptItems  map[string]*keptItem
+	events     chan notification
+	refresh    chan struct{}
+	deliveries [16]chan delivery
+	active     map[string]map[int64]waitingCall
+	statusMu   sync.Mutex
+	testMu     sync.Mutex
+	lastTest   map[int64]time.Time
+	status     Status
 }
 
 func New(o Options) (*Service, error) {
@@ -329,6 +335,14 @@ func (s *Service) Refresh(ctx context.Context) error {
 		if err := rows.Err(); err != nil {
 			return err
 		}
+		_ = rows.Close()
+		kept, err := s.keptRegistrations(ctx)
+		if err != nil {
+			return err
+		}
+		for id := range kept {
+			devices[strconv.FormatInt(id, 10)] = true
+		}
 	}
 	s.wakeable.Store(&devices)
 	return nil
@@ -393,9 +407,9 @@ func (s *Service) Pending(ctx context.Context, device int64, credential, handle 
 	if handle != "" && !protocol.ValidHandle(handle) {
 		return nil, 0, ErrToken
 	}
+	var session sql.NullInt64
+	var appSession sql.NullString
 	err = s.db.InSnapshot(ctx, func(q *store.Tx) error {
-		var session sql.NullInt64
-		var appSession sql.NullString
 		var storedHash string
 		now := store.TimeValue(s.now())
 		err := q.QueryRow(ctx, `SELECT p.session_id, p.app_session_id, p.credential_hash`+deviceJoins+`WHERE `+deviceActive+` AND p.device_id = ?`,
@@ -440,6 +454,15 @@ func (s *Service) Pending(ctx context.Context, device int64, credential, handle 
 		}
 		return rows.Err()
 	})
+	if handle != "" && (errors.Is(err, ErrCredential) || err == nil && total == 0) {
+		mine := byCredential(device, credential)
+		if err == nil {
+			mine = bySignIn(session.Int64, appSession.String)
+		}
+		if kept, kerr := s.keptPending(ctx, handle, mine); kerr != nil || len(kept) > 0 {
+			return kept, len(kept), kerr
+		}
+	}
 	return out, total, err
 }
 
@@ -447,7 +470,10 @@ type token struct {
 	device int64
 	// install is set instead of device for an account registration
 	// (installs.go).
-	install    int64
+	install int64
+	// kept is set for a device that was taken away after its emergency call
+	// (kept.go)
+	kept       *keptRegistration
 	session    sql.NullInt64
 	appSession sql.NullString
 	platform   protocol.Platform
@@ -483,10 +509,18 @@ func (s *Service) tokens(ctx context.Context, column string, ids []any, kind pro
 		}
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || kind != protocol.IncomingCall && kind != protocol.EndedElsewhere || column != "p.device_id" {
+		return out, err
+	}
+	_ = rows.Close()
+	kept, err := s.keptTokens(ctx, ids, kind)
+	return append(out, kept...), err
 }
 
 func (s *Service) discardToken(ctx context.Context, t token) error {
+	if t.kept != nil {
+		return nil // it goes with the hour of the call back
+	}
 	if t.install != 0 {
 		if _, err := s.db.Exec(ctx, `DELETE FROM mobile_push_install_tokens WHERE install_id = ? AND platform = ? AND token_hash = ? AND sealed_token = ?`,
 			t.install, t.platform, t.hash, t.sealed); err != nil {

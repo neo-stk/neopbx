@@ -215,7 +215,7 @@ func (s *Service) ringing(ctx context.Context, c *engine.CallSnapshot, at time.T
 	for device, item := range active {
 		devID := strconv.FormatInt(device, 10)
 		if item.state == "ringing" && !slices.Contains(c.WakeDevices, devID) {
-			if _, err := s.db.Exec(ctx, `UPDATE mobile_push_pending SET state = ? WHERE handle = ?`, "closed", item.handle); err != nil {
+			if err := s.setItemState(ctx, item.handle, "closed"); err != nil {
 				return err
 			}
 			if slices.Contains(c.DeclinedWake, devID) {
@@ -278,11 +278,14 @@ func (s *Service) ended(ctx context.Context, c *engine.CallSnapshot, completed b
 		if completed && !declined {
 			state = "missed"
 		}
-		if _, err := s.db.Exec(ctx, `UPDATE mobile_push_pending SET state = ? WHERE handle = ?`, state, item.handle); err != nil {
+		if err := s.setItemState(ctx, item.handle, state); err != nil {
 			return err
 		}
 		answeredHere := (c.AnsweredBy != nil && c.AnsweredBy.DeviceID == devID) ||
 			slices.ContainsFunc(c.Parties, func(p engine.Party) bool { return p.DeviceID == devID })
+		if kept, ok := s.keptItem(item.handle); ok && !answeredHere && c.AnsweredBy != nil {
+			answeredHere = s.onKeptPhone(ctx, kept.reg, c.AnsweredBy.DeviceID)
+		}
 		if item.state == "ringing" && !answeredHere {
 			ids = append(ids, dev)
 		}
@@ -372,6 +375,10 @@ func (s *Service) alert(ctx context.Context, n notification) error {
 }
 
 func (s *Service) addItem(ctx context.Context, t token, handle string, kind protocol.Kind, item, state, name, number string, at time.Time) (bool, error) {
+	if t.kept != nil {
+		s.addKeptItem(t, handle, kind, item, state, name, number, at)
+		return true, nil
+	}
 	var query string
 	var owner any
 	if t.appSession.Valid {
@@ -423,7 +430,19 @@ func (s *Service) sendOnce(ctx context.Context, d delivery, callState string) pr
 	}
 	var valid int
 	now := store.TimeValue(s.now())
-	if d.token.install != 0 {
+	if d.token.kept != nil {
+		i, ok := s.keptItem(d.handle)
+		if !ok || d.kind == protocol.IncomingCall && i.State != callState {
+			return protocol.Invalid
+		}
+		if ok, err := s.keptSignIn(ctx, d.token.kept); err != nil {
+			s.failed("check mobile push sign-in", err)
+			return protocol.Unavailable
+		} else if !ok {
+			return protocol.Invalid
+		}
+		valid = 1
+	} else if d.token.install != 0 {
 		ok, err := s.installTokenValid(ctx, d)
 		if err != nil {
 			s.failed("check mobile push token", err)
