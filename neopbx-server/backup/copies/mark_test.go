@@ -187,3 +187,44 @@ func TestAServerKnowsItsOwnMarks(t *testing.T) {
 		}
 	}
 }
+
+// A server that found another one stays as it is when its target is written in
+// another way, and answers so without asking the target (#2924).
+func TestAServerThatFoundAnotherStaysSoUnderAnotherPath(t *testing.T) {
+	drive := t.TempDir()
+	set := target.Settings{Kind: target.KindFolder, Path: drive}
+	first, second := twin(t, set, ""), twin(t, set, "")
+	first.mustPut("a.pdf")
+	second.mustPut("b.pdf")
+	first.removes("while the second one is there", false)
+
+	link := filepath.Join(t.TempDir(), "mount")
+	if err := os.Symlink(drive, link); err != nil {
+		t.Fatal(err)
+	}
+	other := first.marks()
+	other.Settings.Path = link
+	for range 2 {
+		if err := other.Look(t.Context(), true); !errors.Is(err, ErrOtherServer) {
+			t.Errorf("under another path: %v", err)
+		}
+	}
+	if err := other.TakeOver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Look(t.Context(), true); err != nil {
+		t.Errorf("after the admin's word there: %v", err)
+	}
+
+	mark := filepath.Join(drive, marksDir, twinID, markName)
+	before, err := os.ReadFile(mark)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := second.marks().Look(t.Context(), true); !errors.Is(err, ErrOtherServer) {
+		t.Errorf("the second one: %v", err)
+	}
+	if after, err := os.ReadFile(mark); err != nil || string(after) != string(before) {
+		t.Errorf("a server that waits for the admin's word changed the mark: %v", err)
+	}
+}

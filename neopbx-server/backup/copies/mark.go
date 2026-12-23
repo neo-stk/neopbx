@@ -120,13 +120,34 @@ func changeMarks(dataDir, key string, change func(m *marked)) error {
 
 // ownMark reports whether the mark is one this server left, at whatever place:
 // two targets can be one place, such as a share as a folder and over SFTP.
-func ownMark(all map[string]marked, server, mark string) bool {
+// blocked says that it knows the mark only from places where it found another
+// server: a target written in another way stays as it was.
+func ownMark(all map[string]marked, server, place, mark string) (own, blocked bool) {
 	for key, m := range all {
-		if strings.HasPrefix(key, server+" ") && slices.Contains(m.Marks, mark) {
-			return true
+		if !strings.HasPrefix(key, server+" ") || !slices.Contains(m.Marks, mark) {
+			continue
 		}
+		if key == place || m.OtherSince.IsZero() {
+			return true, false
+		}
+		own, blocked = true, true
 	}
-	return false
+	return own, blocked
+}
+
+// blocked reports whether the server found another one's mark at the place and
+// left its own there since. Nothing on the target changes that, so nobody asks
+// it again.
+func (m Marks) blocked(ctx context.Context) (bool, error) {
+	server, err := bridges.ServerID(ctx, m.DB)
+	if err != nil {
+		return false, err
+	}
+	marksMu.Lock()
+	defer marksMu.Unlock()
+	all, err := readMarks(m.DataDir)
+	have := all[marksKey(server, m.Settings.Place())]
+	return have.Told && !have.OtherSince.IsZero(), err
 }
 
 // Marks looks after the server's mark on one target.
@@ -215,6 +236,13 @@ func (m Marks) leave(ctx context.Context, t target.Target, key, seen string) err
 // goes on. A target without a mark gets one only with first: where the drive is
 // away none is there either.
 func (m Marks) Look(ctx context.Context, first bool) error {
+	if m.DataDir != "" {
+		if is, err := m.blocked(ctx); err != nil {
+			return err
+		} else if is {
+			return ErrOtherServer
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, markTime)
 	defer cancel()
 	t, server, err := m.open(ctx)
@@ -233,14 +261,15 @@ func (m Marks) Look(ctx context.Context, first bool) error {
 	if err != nil {
 		return err
 	}
-	have, own := all[key], there && ownMark(all, server, seen)
-	other := !have.OtherSince.IsZero()
+	own, elsewhere := false, false
+	if there {
+		own, elsewhere = ownMark(all, server, key, seen)
+	}
+	other := !all[key].OtherSince.IsZero()
 	switch {
-	case other && have.Told:
-		return ErrOtherServer
 	case !there && !first && !other:
 		return nil
-	case there && !own && !other:
+	case there && (!own || elsewhere) && !other:
 		if err := changeMarks(m.DataDir, key, func(have *marked) { have.OtherSince, have.Told = m.Now.UTC(), false }); err != nil {
 			return err
 		}
