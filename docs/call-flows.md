@@ -292,7 +292,9 @@ The recording rules for the caller apply before the step records:
 A message goes through the queue of every recording: when the database takes no row, it is tried again for up
 to an hour, and nothing hears of the message before its row and file are there. A caller waits at most two
 seconds for that. Then the step takes `recorded`, a `recording` segment says `pending`, and the caller hears
-neither that the message was recorded nor that it was not. The message is saved beside the call. A mail step
+neither that the message was recorded nor that it was not. The message is saved beside the call, and the segment
+then says `kept` or `not_kept`, also after the call; the webhook event `call.record` has what it said when the call
+ended. A mail step
 that sends it along goes on at once too, and its mail waits up to two minutes for the file; after that it goes
 out without the file and says so.
 

@@ -24,6 +24,11 @@ const segmentRecording = "recording"
 // saved yet when the call went on. It is a recording once it is.
 const messagePending = "pending"
 
+// messageKept is what it becomes once the message is saved; one that is lost
+// becomes recording.MessageNotKept. A message the recording part is still
+// trying to save after save's two minutes stays pending.
+const messageKept = "kept"
+
 // recordMessage starts a record step: the rules say whether the message
 // may be recorded and which notice the caller hears first.
 func (a *app) recordMessage(c *engine.Call, prompts []Item) {
@@ -140,6 +145,29 @@ func (s *saving) wait(d time.Duration) error {
 	case <-t.C:
 		return recording.ErrMessagePending
 	}
+}
+
+// tell notes in the call's record that the message of a segment is saved
+// after all or lost, also when the call has ended by then.
+func (a *app) tell(c *engine.Call, pos int, s *saving) {
+	a.r.pending.Add(1)
+	go func() {
+		defer a.r.pending.Done()
+		<-s.done
+		result := messageKept
+		if errors.Is(s.err, recording.ErrMessagePending) {
+			return
+		} else if s.err != nil {
+			result = recording.MessageNotKept
+		}
+		_ = c.Engine().Exec(context.Background(), func() {
+			if c.Ended() {
+				c.AmendEndedSegment(pos, result, "")
+				return
+			}
+			c.UpdateSpan(pos, func(seg *engine.Segment) { seg.Result = result })
+		})
+	}()
 }
 
 // onItsWay reports whether the message is still being saved.

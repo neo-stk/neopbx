@@ -2215,7 +2215,7 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 			}
 			if errors.Is(h.lost, recording.ErrMessagePending) {
 				now := c.Now()
-				c.AppendSegment(engine.Segment{Kind: segmentRecording, Result: messagePending, StartedAt: now, EndedAt: now})
+				a.tell(c, c.AddSpan(engine.Segment{Kind: segmentRecording, Result: messagePending, StartedAt: now, EndedAt: now}), h.saving)
 				a.pending = true
 				setSaving(c, messageIn(name), h.saving)
 			} else if h.lost != nil {

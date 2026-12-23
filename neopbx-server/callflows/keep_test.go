@@ -453,6 +453,65 @@ func TestACallerDoesNotWaitForABusyRecorder(t *testing.T) {
 	}
 	h.trunk.HangUp()
 	h.settle()
+	if got := h.message(); got != messageKept {
+		t.Errorf("the call says %q", got)
+	}
+}
+
+// message is what the call's record says of its message.
+func (h *recorded) message() (why string) {
+	for _, s := range h.record("c1").Segments {
+		if s.Kind == segmentRecording {
+			why = s.Result
+		}
+	}
+	return why
+}
+
+// A message that is still being saved when the caller hangs up is saved all
+// the same, and the record of the ended call says in the end what became of
+// it (#2830).
+func TestTheCallsRecordSaysWhatBecameOfAPendingMessage(t *testing.T) {
+	defer func(d time.Duration) { keepWait = d }(keepWait)
+	keepWait = 10 * time.Millisecond
+	for _, lost := range []bool{false, true} {
+		h := newRecorded(t, storetest.Migrated(t), messageFlow("message"), nil)
+		busy := busyRecorder{h.svc, make(chan struct{})}
+		h.rt.Recorder = busy
+		h.callIn()
+		h.advance(9 * time.Second)
+		h.trunk.SendDTMF("#")
+		for began := time.Now(); !strings.Contains(strings.Join(h.plays(), " "), "recording:"); time.Sleep(5 * time.Millisecond) {
+			if time.Since(began) > 10*time.Second {
+				t.Fatalf("the caller waits; they heard %q", h.plays())
+			}
+			if err := h.eng.Sync(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h.trunk.HangUp()
+		// Not settle, which waits for the message
+		for began := time.Now(); h.record("c1").EndedAt.IsZero() && time.Since(began) < 10*time.Second; time.Sleep(5 * time.Millisecond) {
+			if err := h.eng.Sync(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := h.message(); got != messagePending {
+			t.Errorf("while it is saved the call says %q", got)
+		}
+		want := messageKept
+		if lost {
+			want = recording.MessageNotKept
+			if err := os.WriteFile(h.svc.Dir(), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		close(busy.free)
+		h.settle()
+		if got := h.message(); got != want {
+			t.Errorf("in the end the call says %q, want %q", got, want)
+		}
+	}
 }
 
 // slowRecorder is a recording part that has not saved a message in time.
