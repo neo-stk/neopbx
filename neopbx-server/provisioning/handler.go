@@ -28,6 +28,8 @@ type Service struct {
 	Settings func(ctx context.Context) (Settings, error)
 	// Guard limits the requests per address; NewService makes one.
 	Guard *Guard
+	// books limits how often each phone loads its phonebook
+	books *Guard
 	// Notifier sends SIP NOTIFY to a phone; nil without Asterisk.
 	Notifier Notifier
 	// Redirector returns the client of a redirect service, nil when its
@@ -91,7 +93,7 @@ func NewService(store Store, tokens Tokens, settings func(ctx context.Context) (
 	if err != nil {
 		return nil, err
 	}
-	svc := &Service{Store: store, Catalog: c, Drivers: d, Tokens: tokens, Settings: settings, Guard: NewGuard()}
+	svc := &Service{Store: store, Catalog: c, Drivers: d, Tokens: tokens, Settings: settings, Guard: NewGuard(), books: &Guard{MaxRequests: phonebooksPerMinute}}
 	svc.names.now = svc.now
 	svc.PnP = &PnP{Inside: func(ctx context.Context, ip netip.Addr) bool {
 		set, err := svc.Settings(ctx)
@@ -180,6 +182,7 @@ func socketAddress(r *http.Request) string {
 // Fetch reasons: why a request got what it got.
 const (
 	ReasonConfig       = "config"
+	ReasonPhonebook    = "phonebook"
 	ReasonBootstrap    = "bootstrap"
 	ReasonPlaceholder  = "placeholder"
 	ReasonLocked       = "address_locked"
@@ -348,6 +351,9 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 			spec = &f
 			break
 		}
+	}
+	if spec == nil && strings.EqualFold(req.File, PhonebookFile) {
+		return s.decidePhonebook(ctx, set, req, d, m, &ph)
 	}
 	if spec == nil {
 		// The token is right: a name the phone probes on its way, such as

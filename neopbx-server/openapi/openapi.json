@@ -18449,6 +18449,10 @@
                     "maxItems": 50,
                     "description": "Hosts phones may load firmware from over https, besides this server and the phone's maker: names or addresses in lower case, at most 50."
                   },
+                  "phonebook": {
+                    "type": "boolean",
+                    "description": "Phones that can load a phonebook (Yealink and Grandstream) load the server's from their own URL: the colleagues and contacts their person sees, no personal contacts on a phone people take turns at. On by default. A phone with a phonebook address of its own keeps that one."
+                  },
                   "syslog_outside": {
                     "type": "boolean",
                     "description": "Phones may send their log to a server outside the server's networks (private addresses and the local networks of the network settings)."
@@ -77321,7 +77325,8 @@
               "identity_changed",
               "untrusted_proxy",
               "error",
-              "tls_refused"
+              "tls_refused",
+              "phonebook"
             ]
           },
           "secure": { "type": "boolean" },
@@ -77393,6 +77398,7 @@
           "pnp",
           "key_transfer",
           "syslog_outside",
+          "phonebook",
           "firmware_hosts",
           "pnp_state",
           "pnp_interface",
@@ -77438,6 +77444,10 @@
             "items": { "type": "string" },
             "maxItems": 50,
             "description": "Hosts phones may load firmware from over https, besides this server and the phone's maker: names or addresses in lower case, at most 50."
+          },
+          "phonebook": {
+            "type": "boolean",
+            "description": "Phones that can load a phonebook (Yealink and Grandstream) load the server's from their own URL: the colleagues and contacts their person sees, no personal contacts on a phone people take turns at. On by default. A phone with a phonebook address of its own keeps that one."
           },
           "syslog_outside": {
             "type": "boolean",

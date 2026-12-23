@@ -131,6 +131,10 @@ number are not offered a callback.
   log-in: the caller hears "You are not allowed to use this feature", and the call ends.
 - In the console: My queues (`/phone/queues`, under **Phone**) for one's own queues, logins and break; the live view of
   a queue for supervisors with `queue.agents`.
+- The name on ringing phones: `show_name` (**On ringing phones**: `off`, `before` or `after`, off by
+  default) puts the queue's name with the caller's on the agents' ringing devices, as "Sales: Max
+  Weber" or "Max Weber (Sales)". It works as for a number
+  ([trunks-and-call-rules.md](trunks-and-call-rules.md#the-numbers-name-on-ringing-phones)).
 - Mobiles: a queue with `ring_mobiles` (**Ring agents' mobile numbers**, off by default) rings an
   agent's mobile number together with their devices, while the agent's current status has "Ring my
   mobile" on and a mobile number is set. It goes out over the agent's outbound route with its

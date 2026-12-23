@@ -5272,6 +5272,13 @@
           "field": "key_transfer"
         },
         {
+          "name": "phonebook",
+          "in": "body",
+          "type": "bool",
+          "help": "phones that can load a phonebook load the server's (on by default)",
+          "field": "phonebook"
+        },
+        {
           "name": "syslog-outside",
           "in": "body",
           "type": "bool",

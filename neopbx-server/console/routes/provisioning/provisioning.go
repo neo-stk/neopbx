@@ -279,7 +279,7 @@ func loadSettings(ctx context.Context, d *kit.Deps) (prov.Settings, error) {
 		set.Country = c
 	}
 	if raw := saved[keySettings]; raw != "" {
-		var s savedSettings
+		s := savedSettings{Phonebook: true}
 		if err := json.Unmarshal([]byte(raw), &s); err != nil {
 			logging.Logf("provisioning", "WARN: the saved provisioning settings do not read: %v", err)
 		} else {
@@ -306,6 +306,8 @@ type savedSettings struct {
 	PnPInterface       string `json:"pnp_interface"`
 	KeyTransfer        string `json:"key_transfer"`
 	SyslogOutside      bool   `json:"syslog_outside"`
+	// Phonebook is on in settings saved before it was there
+	Phonebook bool `json:"phonebook"`
 	// FirmwareHosts answers a list, never null
 	FirmwareHosts []string `json:"firmware_hosts"`
 }
@@ -335,6 +337,7 @@ func (s savedSettings) apply(set *prov.Settings) {
 	}
 	set.ResyncMinutes = s.ResyncMinutes
 	set.PnP, set.PnPInterface = s.PnP, s.PnPInterface
+	set.Phonebook = s.Phonebook
 	set.KeyTransfer, set.SyslogOutside, set.FirmwareHosts = s.KeyTransfer, s.SyslogOutside, s.FirmwareHosts
 }
 
@@ -343,7 +346,7 @@ func savedOf(set prov.Settings) savedSettings {
 		TLSMinVersion: set.TLSMinVersion, RegisterSeconds: set.RegisterSeconds, Country: set.Country,
 		FirstContact: set.FirstContact, WindowSeconds: set.WindowSeconds,
 		ClientCertificates: set.ClientCertificates, ResyncMinutes: set.ResyncMinutes, PnP: set.PnP, PnPInterface: set.PnPInterface,
-		KeyTransfer: set.KeyTransfer, SyslogOutside: set.SyslogOutside,
+		KeyTransfer: set.KeyTransfer, SyslogOutside: set.SyslogOutside, Phonebook: set.Phonebook,
 		FirmwareHosts: append([]string{}, set.FirmwareHosts...)}
 }
 
@@ -529,6 +532,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		PnPInterface       *string   `json:"pnp_interface"`
 		KeyTransfer        *string   `json:"key_transfer"`
 		SyslogOutside      *bool     `json:"syslog_outside"`
+		Phonebook          *bool     `json:"phonebook"`
 		FirmwareHosts      *[]string `json:"firmware_hosts"`
 		YealinkRPS         *struct {
 			BaseURL     *string `json:"base_url"`
@@ -574,6 +578,9 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	setStr(&set.KeyTransfer, in.KeyTransfer)
 	if in.SyslogOutside != nil {
 		set.SyslogOutside = *in.SyslogOutside
+	}
+	if in.Phonebook != nil {
+		set.Phonebook = *in.Phonebook
 	}
 	if in.FirmwareHosts != nil {
 		set.FirmwareHosts = nil
