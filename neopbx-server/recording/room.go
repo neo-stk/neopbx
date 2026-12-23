@@ -1076,23 +1076,23 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 }
 
 // spanOfRoom checks a span from a snapshot: its id is one of the server's
-// own and its row is the room's, or missing when the server that started it
-// could not write it. limit is where the row ends its file now, 0 for
-// nowhere.
+// own and its row is the room's and says that it still runs, or is missing
+// when the server that started it could not write it. The snapshot may be from
+// before a stop. limit is where the row ends its file now, 0 for nowhere.
 func (s *Service) spanOfRoom(ts *roomSpanState, room string) (limit int64, ok bool) {
 	if !validSpanID(ts.ID) {
 		return 0, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
 	defer cancel()
-	var of string
-	err := s.o.Store.QueryRow(ctx, `SELECT COALESCE(CAST(conference_room_id AS TEXT), ''), limit_ms FROM recordings WHERE id = ?`, ts.ID).Scan(&of, &limit)
+	var of, state string
+	err := s.o.Store.QueryRow(ctx, `SELECT COALESCE(CAST(conference_room_id AS TEXT), ''), limit_ms, state FROM recordings WHERE id = ?`, ts.ID).Scan(&of, &limit, &state)
 	if ts.Unsaved && noRows(err) {
 		// One the journal says was stopped ends there (adoptOrphans)
 		cut, err := s.cutOf(ctx, ts.ID, ts.Start)
 		return 0, err == nil && cut == 0 && s.neverWritten(ctx, ts.ID)
 	}
-	return limit, err == nil && of == room
+	return limit, err == nil && of == room && state == StateRecording
 }
 
 // roomLimit is the message that a running recording of a room ends at

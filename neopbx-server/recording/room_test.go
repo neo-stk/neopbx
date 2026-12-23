@@ -1329,3 +1329,33 @@ func TestTheFileEndsWhenThePhoneCameBack(t *testing.T) {
 	w.advance(10 * time.Second)
 	w.wantFirst(10, "the server heard of it three seconds late")
 }
+
+// A server may stop between a stop and the snapshot that says so. The stop is
+// in the recording's row then: nobody is recorded who heard that it stopped.
+func TestARoomsRecordingWhoseStopIsSavedIsNotTakenOver(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeOnDemand, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(2 * time.Second)
+	if err := w.control(ActionStart); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(8 * time.Second)
+	w.wantRecorded(true, "before the restart")
+	id := w.recordings()[0].ID
+	if err := writeEnd(t.Context(), w.db, ended{ID: id, At: w.clk.Now(), LimitMS: 3000}); err != nil {
+		t.Fatal(err)
+	}
+	w.restartRoom()
+	w.advance(5 * time.Second)
+	w.wantRecorded(false, "after the restart")
+	if w.live(id) {
+		t.Error("Asterisk still records the room")
+	}
+	if !w.svc.recover(t.Context()) {
+		t.Fatal("not done")
+	}
+	if rows := w.recordings(); len(rows) != 1 || rows[0].State != StateReady || rows[0].DurationMS != 3000 {
+		t.Errorf("rows %+v; want the three seconds before the stop", rows)
+	}
+}
