@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -324,6 +323,17 @@ func (s *Service) FinishTranscript(ctx context.Context, id int64, text, state st
 	}
 	var remove string
 	var boxID int64
+	// The mail takes the recording along, which may have to come from the
+	// archive: read before the transaction
+	var data []byte
+	if m, err := GetMessage(ctx, s.o.DB, id); err == nil {
+		var waits int
+		if err := s.o.DB.QueryRow(ctx, `SELECT mail_waits FROM voicemail_messages WHERE id = ?`, id).Scan(&waits); err == nil && waits != 0 {
+			if data, err = s.readMessage(ctx, m); err != nil {
+				logging.Logf("voicemail", "WARN: the mail about message %d: %v", id, err)
+			}
+		}
+	}
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		m, err := GetMessage(ctx, tx, id)
 		if errors.Is(err, ErrMessageNotFound) {
@@ -353,9 +363,7 @@ func (s *Service) FinishTranscript(ctx context.Context, id int64, text, state st
 		if err != nil {
 			return err
 		}
-		data, err := s.readMessage(ctx, m)
-		if err != nil {
-			logging.Logf("voicemail", "WARN: the mail about message %d: %v", id, err)
+		if data == nil {
 			return nil
 		}
 		mailed, err := s.queueMail(ctx, tx, box, m, data, set)
@@ -446,10 +454,17 @@ func (s *Service) RemoveFiles(files ...string) {
 	s.Changed()
 }
 
+// MessageData reads a message's recording, from its copy in the archive when
+// the file is gone (fromCopy). That may take as long as the target does, so
+// nobody calls it inside a transaction.
+func (s *Service) MessageData(ctx context.Context, m Message) ([]byte, error) {
+	return s.readMessage(ctx, m)
+}
+
 // CopyMessage puts a copy of a message into another box (forward) and
-// returns the new message. The file is copied before the row is written;
-// the caller removes newFile when the transaction fails.
-func (s *Service) CopyMessage(ctx context.Context, tx *store.Tx, m Message, to Box, now time.Time) (Message, string, error) {
+// returns the new message. data is its recording (MessageData). The file is
+// written before the row; the caller removes it when the transaction fails.
+func (s *Service) CopyMessage(ctx context.Context, tx *store.Tx, m Message, data []byte, to Box, now time.Time) (Message, string, error) {
 	if to.ID == m.BoxID {
 		return Message{}, "", ErrTargetBox
 	}
@@ -466,14 +481,6 @@ func (s *Service) CopyMessage(ctx context.Context, tx *store.Tx, m Message, to B
 		return Message{}, "", err
 	} else if full {
 		return Message{}, "", ErrBoxFull
-	}
-	src, err := s.mediaPath(m.file)
-	if err != nil {
-		return Message{}, "", err
-	}
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return Message{}, "", err
 	}
 	c := m
 	c.ID, c.BoxID, c.CallID, c.HeardAt, c.Heard = 0, to.ID, m.CallID, nil, false
@@ -500,7 +507,9 @@ func (s *Service) CopyMessage(ctx context.Context, tx *store.Tx, m Message, to B
 	return c, c.file, nil
 }
 
-// MoveMessage gives a message to another box; the file stays where it is.
+// MoveMessage gives a message to another box; the file stays where it is. Its
+// copy in the archive gets the name of the new box soon after (FollowMoves,
+// which the caller asks for with Moved once the transaction is through).
 func MoveMessage(ctx context.Context, tx *store.Tx, s *Service, m Message, to Box) error {
 	if to.ID == m.BoxID {
 		return ErrTargetBox

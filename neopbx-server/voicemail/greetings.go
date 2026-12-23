@@ -21,9 +21,27 @@ import (
 // media folder (voicemail/greetings/<token>): sound.<format> in every
 // format Asterisk plays, sound.wav for the browser, and the original. It
 // returns the folder; the caller stores it with PutGreeting and removes
-// it with RemoveFiles when the row is not stored.
-func (s *Service) WriteGreetingFiles(c media.Converted, original []byte) (string, error) {
-	rel := Folder + "/greetings/" + randomToken(12)
+// it with RemoveFiles when the row is not stored. While the drive with the
+// greetings is away it is ErrGreetingsAway.
+func (s *Service) WriteGreetingFiles(ctx context.Context, c media.Converted, original []byte) (string, error) {
+	if err := s.TakesGreetings(ctx); err != nil {
+		return "", err
+	}
+	return s.writeGreeting(greetingsFolder, c, original)
+}
+
+// TakesGreetings is ErrGreetingsAway while the drive with the greetings is
+// away. Nobody calls it inside a transaction.
+func (s *Service) TakesGreetings(ctx context.Context) error {
+	here, err := s.greetingsHere(ctx, true)
+	if err == nil && !here {
+		return ErrGreetingsAway
+	}
+	return err
+}
+
+func (s *Service) writeGreeting(parent string, c media.Converted, original []byte) (string, error) {
+	rel := parent + "/" + randomToken(12)
 	dir, err := s.mediaPath(rel)
 	if err != nil {
 		return "", err
@@ -86,7 +104,8 @@ func (s *Service) RecordedName(extensionID string) string {
 // its own, so a change of either leaves the other alone. It returns the
 // new folder, which the caller removes with RemoveFiles when the
 // transaction is not committed, and the folder of the greeting it
-// replaced, to remove after the commit.
+// replaced, to remove after the commit. The caller asks TakesGreetings before
+// the transaction.
 func (s *Service) CopyGreeting(ctx context.Context, tx *store.Tx, from Greeting, boxID, by int64, now time.Time) (folder, old string, err error) {
 	src, err := s.mediaPath(from.folder)
 	if err != nil {
@@ -199,7 +218,11 @@ func (s *Service) saveGreetingRecording(ctx context.Context, b Box, kind, name s
 	if err != nil {
 		return fmt.Errorf("the greeting does not convert: %w", err)
 	}
-	folder, err := s.WriteGreetingFiles(conv, data)
+	folder, err := s.WriteGreetingFiles(ctx, conv, data)
+	if errors.Is(err, ErrGreetingsAway) {
+		// Somebody on the phone spoke it already, so it waits (#2917)
+		folder, err = s.waitingGreeting(ctx, conv, data)
+	}
 	if err != nil {
 		return err
 	}

@@ -191,6 +191,33 @@ describe('without backup.restore', () => {
 });
 
 describe('TargetsGroup', () => {
+	test('says when another server uses a target, and goes on with this one once somebody confirms', async () => {
+		const tg = targets.data.items[0]!;
+		const shared = { ...tg, other_server_since: '2026-12-23T08:00:00.000Z' };
+		const path = `POST /api/backup-targets/${tg.id}/take-over`;
+		server.reply(
+			'GET /api/backup-targets',
+			{ body: { ...targets, data: { ...targets.data, items: [shared] } } },
+			{ body: targets }
+		);
+		server.reply(path, { body: { success: true, data: tg } });
+		render(DialogHost);
+		render(TargetsGroup);
+		expect(await screen.findByText(/^Another server with the same id uses it\./)).toBeInTheDocument();
+		const user = userEvent.setup();
+		const say = async (button: string) => {
+			await user.click(screen.getByRole('button', { name: `Actions for ${tg.name}` }));
+			await user.click(await screen.findByRole('menuitem', { name: 'This server goes on here…' }));
+			expect(await screen.findByText(/also those the other server made/)).toBeInTheDocument();
+			await user.click(screen.getByRole('button', { name: button }));
+		};
+		await say('Cancel');
+		expect(server.posted(path)).toEqual([]);
+		await say('Go on here');
+		await waitFor(() => expect(screen.queryByText(/^Another server with the same id/)).toBeNull());
+		expect(server.posted(path)).toHaveLength(1);
+	});
+
 	test('restores a backup that is only on the target, and warns when it has no signature', async () => {
 		const [locked, unsigned] = remoteBackups.data.items;
 		const tg = targets.data.items[0]!;

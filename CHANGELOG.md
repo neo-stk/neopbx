@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- Backups hold uploaded music on hold, and meeting recordings unless you leave them out (#2916).
+- When another server with the same id uses a backup target, such as a copy of the whole install, neither of the two
+  removes anything there until an administrator says which one goes on. Admin home and the target say so (#2924).
 - A limit of SIP requests per phone and per address, before a password is checked: 30 and 100 a second, both
   settings under **Automatic blocks**. What is over is left out and blocks nobody. Emergency calls and your
   lines are never limited, and Admin home names who sends too much. It needs the new Asterisk image (#409).
@@ -324,6 +327,15 @@
   (#2827).
 
 ### Fixed
+- A recording in the archive plays, and is taken back after a restore, only when its copy is the file the server
+  archived (#2926).
+- A voicemail message whose file is gone from the server can be forwarded before anybody played it (#2919), and the
+  archive copy of a message that was moved names its new mailbox (#2918).
+- A greeting, prompt, music or chat file uploaded while its drive is away is refused with the reason. A greeting
+  spoken on the phone waits and moves to the drive once that is back (#2917).
+- A meeting recording is kept when its drive goes or comes back while it runs, and ends before the server's own disk
+  is full. One without a file says so (#2925).
+- A restore works also when a drive is mounted at a folder of recordings, voicemail or faxes.
 - A slow disk of the database no longer holds calls while a recording starts or ends, and a recording that was
   stopped ends at the stop also when the server stops before anything was saved (#2897).
 - No call to an emergency number waits for the database, whether it is dialled directly or a recorded call is

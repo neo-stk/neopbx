@@ -84,6 +84,9 @@ management interface) before the standby goes on.
    the moved address or an entry for the standby's address.
 4. **The certificate.** The certificate and its key come with the backup. ACME renews it on the
    new machine once the name points there.
+5. **The backup targets.** The new server has the id of the old one, which may come back. So it removes no old backup and
+   no copy on the targets until an admin says there that it goes on
+   ([backup.md](backup.md#two-servers-with-the-same-id)). Admin home says so.
 
 The settings of the standby itself are gone after the takeover, because the database is the
 active server's. To have a standby again, set up the old active server as the new standby.

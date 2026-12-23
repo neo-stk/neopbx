@@ -3,6 +3,31 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Backups hold uploaded music and meeting recordings
+
+Backups were without both. From this version on uploaded music on hold is always in, and so are meeting recordings
+unless you leave them out: with **Leave out** for a backup by hand and in the schedule. If you keep recordings of
+meetings, look at the free space where your backups go.
+
+## A second server with the same id on a backup target
+
+Only with a backup target. When a copy of a whole install or a backup restored on another machine uses the same target,
+neither of the two removes backups or copies there any more, and Admin home of both says so. Say on one of them that it goes
+on (**Settings**, **Backup and updates**, the target's menu), and give the other one a target of its own. After you moved to a
+new machine with a backup, do that once there.
+
+## Copies of recordings say what they were made of
+
+Only with an archive for call recordings. New copies have a code in their name. For the ones that are there the server
+writes their size and SHA-256 into `copies-in-recordings.txt` within the first hour after the update. Let the archive run once
+before you restore an old backup: a copy the server cannot tell from another file can only be deleted then.
+
+## Uploads while a drive is away
+
+Only if greetings, prompts, music on hold or chat files are on a drive of their own. While that drive is away, uploads are
+refused, and Admin home names the folder. If you restored a backup without voicemail, the greetings count as away too: put an
+empty file `.neopbx-files` into `voicemail/greetings` in the media folder.
+
 ## Hidden numbers in old rows of the call log
 
 From this version on, a caller who withholds their number is anonymous everywhere, and NeoPBX does not keep the

@@ -144,8 +144,9 @@ func (p *payloadWriter) addDirEntry(name string, mode uint32) error {
 // regular files. Links and other special files are skipped, and so is what
 // somebody deletes while the server works on: a recording that is replaced, a
 // message whose time is up. The folder itself has to stay the same one, or a
-// drive that goes away would pass for deleted files.
-func (p *payloadWriter) addTree(name, src string) error {
+// drive that goes away would pass for deleted files. A settled above zero
+// leaves out files that changed within that time.
+func (p *payloadWriter) addTree(name, src string, settled time.Duration) error {
 	root, err := os.Lstat(src)
 	if err != nil {
 		return err
@@ -176,6 +177,9 @@ func (p *payloadWriter) addTree(name, src string) error {
 		case d.IsDir():
 			return p.addDirEntry(dest, uint32(info.Mode().Perm()))
 		case d.Type().IsRegular():
+			if settled > 0 && time.Since(info.ModTime()) < settled {
+				return nil
+			}
 			return p.addFile(dest, at)
 		}
 		return nil

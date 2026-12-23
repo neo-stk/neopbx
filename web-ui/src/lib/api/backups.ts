@@ -148,7 +148,9 @@ export const BackupTarget = v.object({
 	updated_at: v.string(),
 	last_upload_at: TimeOrNull,
 	last_error: v.nullable(v.string()),
-	same_place_as: v.array(v.string())
+	same_place_as: v.array(v.string()),
+	/** Since when another server with the same id uses it: neither removes anything there */
+	other_server_since: TimeOrNull
 });
 export type BackupTarget = v.InferOutput<typeof BackupTarget>;
 export type TargetKind = BackupTarget['kind'];
@@ -396,6 +398,13 @@ export function updateBackupTarget(id: string, body: TargetBody): Promise<Backup
 
 export function deleteBackupTarget(id: string): Promise<unknown> {
 	return api(Ok, `/api/backup-targets/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Says that this server goes on at the target, of two with one id */
+export function takeOverBackupTarget(id: string): Promise<BackupTarget> {
+	return api(wrapped(BackupTarget), `/api/backup-targets/${encodeURIComponent(id)}/take-over`, {
+		method: 'POST'
+	});
 }
 
 export function testBackupTarget(id: string): Promise<BackupTargetTest> {

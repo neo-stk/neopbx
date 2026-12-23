@@ -375,14 +375,21 @@ mail has no link.
   job copies older recordings to the target's folder `recordings/<server id>/`, or moves them (the file leaves
   the server, and playing fetches it back). Servers that share a target keep apart that way (#2907). Copies an
   earlier version made stay in `recordings/` itself; which of them are this server's is written once into
-  `copies-in-recordings.txt` in its own folder, from what its database names, and signed with the server's
-  secret: a list somebody changed does not count. The server lists, takes back and
-  deletes no other copy there. Two servers with the same id, such as a copy of a whole install, share one
-  folder: give the copy a target of its own, or none, before it starts. The backup part's target interface is used through
+  `copies-in-recordings.txt` in its own folder, from what its database names, with their size and SHA-256, and signed
+  with the server's secret: a list somebody changed does not count. The server lists, takes back and
+  deletes no other copy there. While another server with the same id uses the target, such as a copy of a whole
+  install, it removes none ([backup.md](backup.md#two-servers-with-the-same-id)). The backup part's target interface is used through
   `target.OpenFiles`, which takes recordings' names and never touches the backups on the target. One
   that cannot be archived holds none of the others back and is tried again an hour later. The row names
   the copy before it is written, and a deletion ends the copy of its recording and waits for it, so the
   row stays until its copy is gone, whenever the server stops.
+- **A copy counts only as the file that was archived** (`recording/copyname.go`, #2926), as others may write to the
+  target. The server compares its size and SHA-256 with the ones in the database before it plays it: another file
+  answers 409 `recording_copy_changed`. After a restore that does not know the recording, the name says it:
+  `<id>-<code>.wav`, where the code is made of the server's id, the recording's id, the size and the SHA-256 with the
+  server's secret. For copies from before the name had it, `copies-in-recordings.txt` has the size and the SHA-256;
+  without them a copy can only be deleted. A file on the server that is not the one the server made is not
+  archived, and Admin home counts it with those that cannot be archived.
   The archive's target cannot be deleted while the setting names it (409
   `backup_target_used_by_recordings_archive`) or while recordings moved there are kept only there
   (409 `backup_target_holds_recordings`); copied recordings do not keep it.

@@ -18334,6 +18334,50 @@
         }
       }
     },
+    "/api/backup-targets/{id}/take-over": {
+      "post": {
+        "operationId": "takeOverBackupTarget",
+        "tags": ["backups"],
+        "summary": "Go on with this server on a backup target",
+        "description": "Two servers can have one id, such as a copy of the whole install for tests, or a backup restored on a second machine. As soon as one of them notices the other on a target (`other_server_since`), it removes no copy and no backup there. This says that the server that answers goes on; the other one notices that at its next look and removes nothing until somebody says so there. Only a signed-in person after a step-up (403 `step_up_required`); an API token gets 403 `backup_target_needs_console`. 502 `backup_target_failed` when the target does not answer. The audit log names who said it. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The target.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/BackupTarget" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/backup-targets/{id}/backups": {
       "get": {
         "operationId": "listTargetBackups",
@@ -20299,7 +20343,7 @@
         "operationId": "uploadAnnouncementRecording",
         "tags": ["prompts"],
         "summary": "Upload a recording of an announcement",
-        "description": "The form field file, WAV or MP3, becomes the announcement's recording in the language, converted like a prompt: trimmed, levelled and written in every format Asterisk plays. An earlier one is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`, `announcement_language_invalid`; 413 `prompt_upload_too_large`.",
+        "description": "The form field file, WAV or MP3, becomes the announcement's recording in the language, converted like a prompt: trimmed, levelled and written in every format Asterisk plays. An earlier one is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`, `announcement_language_invalid`; 413 `prompt_upload_too_large`; 409 `prompt_drive_away` while the drive with them is away.",
         "x-permission": "prompt.edit",
         "security": [
           { "session": [] },
@@ -20360,6 +20404,9 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -21106,7 +21153,7 @@
         "operationId": "uploadPromptRecording",
         "tags": ["prompts"],
         "summary": "Upload a recording of a sound",
-        "description": "The form field file becomes the set's recording of the sound in the language: read as WAV or MP3 by its content, trimmed of silence at both ends, levelled to the prompts' loudness and written in every format Asterisk plays. The original is kept. An earlier recording of the sound is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`; 413 `prompt_upload_too_large`.",
+        "description": "The form field file becomes the set's recording of the sound in the language: read as WAV or MP3 by its content, trimmed of silence at both ends, levelled to the prompts' loudness and written in every format Asterisk plays. The original is kept. An earlier recording of the sound is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`; 413 `prompt_upload_too_large`; 409 `prompt_drive_away` while the drive with them is away.",
         "x-permission": "prompt.edit",
         "security": [
           { "session": [] },
@@ -21174,6 +21221,9 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -37690,7 +37740,7 @@
           "voicemail"
         ],
         "summary": "Upload a greeting",
-        "description": "The form field file, WAV or MP3 up to 20 MiB and 10 minutes, converted like a prompt: trimmed, levelled, written in every format Asterisk plays. A temporary greeting switches the temporary greeting on. Writes voicemail.greeting_uploaded. 400 `voicemail_upload_missing`, `voicemail_recording_format`, `voicemail_recording_silent`, `voicemail_recording_too_long`.",
+        "description": "The form field file, WAV or MP3 up to 20 MiB and 10 minutes, converted like a prompt: trimmed, levelled, written in every format Asterisk plays. A temporary greeting switches the temporary greeting on. Writes voicemail.greeting_uploaded. 400 `voicemail_upload_missing`, `voicemail_recording_format`, `voicemail_recording_silent`, `voicemail_recording_too_long`; 409 `voicemail_greeting_drive_away` while the drive with them is away.",
         "security": [
           {
             "session": []
@@ -37787,6 +37837,9 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "413": {
@@ -44326,7 +44379,7 @@
           "extensions"
         ],
         "summary": "Change several extensions at once",
-        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door). Moving extensions to another department whose recording rules keep their calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`; 409 `voicemail_greeting_drive_away`. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door). Moving extensions to another department whose recording rules keep their calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -77002,7 +77055,7 @@
           "contents": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "The groups in it: database, keys, settings_file, asterisk_custom, prompts and those of later features."
+            "description": "The groups in it: database, keys, settings_file, asterisk_custom, prompts, music, recordings, meeting_recordings and those of later features."
           },
           "left_out": {
             "type": "array",
@@ -77515,7 +77568,8 @@
           "updated_at",
           "last_upload_at",
           "last_error",
-          "same_place_as"
+          "same_place_as",
+          "other_server_since"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77553,6 +77607,11 @@
             "type": "array",
             "description": "The names of the other targets at the same place, from before a second one there was refused. They share their files: delete all but one.",
             "items": { "type": "string" }
+          },
+          "other_server_since": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the server noticed another one with the same id on the target, such as a copy of the whole install; null for none. Neither removes anything there until an administrator says which one goes on (POST /api/backup-targets/{id}/take-over)."
           }
         }
       },
@@ -86334,6 +86393,8 @@
               "files_away",
               "recordings_waiting",
               "files_waiting",
+              "meeting_recordings_lost",
+              "meeting_recordings_cut",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",
@@ -86362,6 +86423,7 @@
               "backup_target_away",
               "backup_target_moved",
               "backup_targets_same_place",
+              "backup_target_other_server",
               "standby_sync_failed",
               "voicemail_wrong_pins",
               "phone_identity_changed"

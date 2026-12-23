@@ -161,7 +161,9 @@ type Service struct {
 	waitMu    sync.Mutex
 	broughtAt time.Time
 
-	kick    chan struct{}
+	kick chan struct{}
+	// moved says that a message was moved to another box (FollowMoves).
+	moved   chan struct{}
 	jobs    sync.WaitGroup
 	pending atomic.Int64
 }
@@ -222,7 +224,7 @@ func New(o Options) (*Service, error) {
 	if o.DefaultLanguage == nil {
 		o.DefaultLanguage = func() string { return "en" }
 	}
-	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), pushed: map[int64][2]int{}, takes: map[int64]*take{}, recordingNow: map[string]bool{}}, nil
+	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), moved: make(chan struct{}, 1), pushed: map[int64][2]int{}, takes: map[int64]*take{}, recordingNow: map[string]bool{}}, nil
 }
 
 // DB is the store.
@@ -342,6 +344,9 @@ func (s *Service) step(ctx context.Context) {
 		if _, err := s.bringBack(ctx); err != nil && ctx.Err() == nil {
 			logging.Logf("voicemail", "WARN: looking after the messages that wait for their drive: %v", err)
 		}
+		if err := s.bringGreetingsBack(ctx); err != nil && ctx.Err() == nil {
+			logging.Logf("voicemail", "WARN: looking after the greetings that wait for their drive: %v", err)
+		}
 	}
 	s.removeLeftovers(ctx)
 	if err := s.Refresh(ctx); err != nil {
@@ -452,7 +457,7 @@ func (s *Service) pushLamps(ctx context.Context) {
 // mediaPath is the absolute path of a file named relative to the media
 // folder, or to the data folder while it waits for its drive.
 func (s *Service) mediaPath(rel string) (string, error) {
-	if strings.HasPrefix(rel, WaitingDir+"/") && !strings.Contains(rel, "..") {
+	if (strings.HasPrefix(rel, WaitingDir+"/") || strings.HasPrefix(rel, GreetingsWaitingDir+"/")) && !strings.Contains(rel, "..") {
 		return filepath.Join(s.dataDir(), filepath.FromSlash(rel)), nil
 	}
 	if rel == "" || strings.Contains(rel, "..") || !strings.HasPrefix(rel, Folder+"/") {

@@ -404,7 +404,11 @@ func (h *handlers) convert(w http.ResponseWriter, r *http.Request, data []byte) 
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.prompt_upload_format", "prompt_upload_format")
 		return conv, "", false
 	}
-	folder, err := h.m.WriteRecording(conv, data)
+	folder, err := h.m.WriteRecording(r.Context(), conv, data)
+	if errors.Is(err, media.ErrFilesAway) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.prompt_drive_away", "prompt_drive_away")
+		return conv, "", false
+	}
 	if err != nil {
 		logging.Logf("prompts", "ERROR: write a recording: %v", err)
 		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.prompt_media_unavailable", "prompt_media_unavailable")

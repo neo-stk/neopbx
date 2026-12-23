@@ -204,7 +204,7 @@ func TestARecordedGreetingPlaysInsteadOfTheDefault(t *testing.T) {
 	b := h.box(bob)
 	put := func(kind string) string {
 		conv := convertTone(t)
-		folder, err := h.svc.WriteGreetingFiles(conv, toneWAV(time.Second))
+		folder, err := h.svc.WriteGreetingFiles(h.ctx, conv, toneWAV(time.Second))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -14,8 +14,8 @@ import (
 )
 
 // A restore of the server's own backup keeps what every folder with people's
-// files got since: voicemail, faxes, recordings, also those that wait for
-// their drive, prompts and chat files (#2755).
+// files got since: voicemail, faxes, recordings of calls and meetings, also
+// those that wait for their drive, prompts, music and chat files (#2755).
 func TestARestoreKeepsWhatEachFolderGotSince(t *testing.T) {
 	isolate(t)
 	t.Setenv("NEOPBX_MEDIA_DIR", t.TempDir())
@@ -30,7 +30,7 @@ func TestARestoreKeepsWhatEachFolderGotSince(t *testing.T) {
 			dirs[it.Name] = it.Path(cfg)
 		}
 	}
-	for _, name := range []string{"voicemail", "voicemail_waiting", "faxes", "faxes_waiting", "call_recordings", "call_recordings_waiting", "prompt_recordings", "chat_files"} {
+	for _, name := range []string{"voicemail", "voicemail_waiting", "faxes", "faxes_waiting", "call_recordings", "call_recordings_waiting", "prompt_recordings", "chat_files", "music_on_hold", "meeting_recordings", "meeting_recordings_waiting"} {
 		if dirs[name] == "" {
 			t.Errorf("no item %s", name)
 		}

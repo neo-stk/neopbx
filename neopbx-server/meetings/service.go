@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -100,7 +101,11 @@ type Service struct {
 	waitMu sync.Mutex
 	kicked chan struct{}
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// folders are the open folders of the recordings that run, settled those
+	// that ended and whose file was found (running.go). mu guards both.
+	folders  map[int64]*os.File
+	settled  map[int64]bool
 	attempts map[string][]time.Time
 	// admit holds the count of admitted participants and the change that
 	// adds one together, so two joins at once cannot both pass the limit.

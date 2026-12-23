@@ -4,11 +4,13 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
 // Walk calls each for the files (or, with folders, the folders) below dir
-// that are older than MinAge. A dir that is not there has none.
+// that are older than MinAge, but for those in hidden folders, where files are
+// written or wait for a restore. A dir that is not there has none.
 func Walk(dir string, now time.Time, folders bool, each func(path string, info fs.FileInfo)) error {
 	return filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -16,6 +18,9 @@ func Walk(dir string, now time.Time, folders bool, each func(path string, info f
 				return nil
 			}
 			return err
+		}
+		if path != dir && d.IsDir() && strings.HasPrefix(d.Name(), ".") {
+			return filepath.SkipDir
 		}
 		if path == dir || d.IsDir() != folders {
 			return nil

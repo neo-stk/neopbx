@@ -58,7 +58,7 @@ func (f *Files) PutMessage(ctx context.Context, tx *store.Tx, b Box, sm SeedMess
 
 // WriteGreeting writes a converted greeting's files (WriteGreetingFiles).
 func (f *Files) WriteGreeting(c media.Converted, original []byte) (string, error) {
-	return f.s.WriteGreetingFiles(c, original)
+	return f.s.writeGreeting(greetingsFolder, c, original)
 }
 
 // SetPINHash stores a PIN's hash (PINs.Hash) for a box.

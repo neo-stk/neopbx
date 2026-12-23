@@ -100,6 +100,8 @@ var (
 	ErrHasEntry   = &Problem{"found_file_gone"}
 	ErrUnreadable = &Problem{"found_file_unreadable"}
 	ErrNoOwner    = &Problem{"found_file_no_owner"}
+	// ErrChanged: the copy is not the file the server archived.
+	ErrChanged = &Problem{"found_file_changed"}
 )
 
 // Problem is a refusal with its code.
