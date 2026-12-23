@@ -615,6 +615,7 @@ func (r *recorder) startedSpan(c *engine.Call, sp *span, parties []*engine.Leg) 
 	m := started{ID: sp.id, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
 		Emergency: rec.Emergency, TrunkID: rec.TrunkID, Reason: r.reason, RuleID: r.ruleID, StartedBy: r.by,
 		AccountID: r.account, At: sp.start, Stereo: sp.stereo, RetentionDays: sp.retention,
+		QueueIDs: r.svc.queuesOf(rec), NoTranscript: rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine(),
 		From: CallParty{Number: rec.From.Number, Name: rec.From.Name, ExtensionID: rec.From.ExtensionID},
 		To:   CallParty{Number: rec.To.Number, Name: rec.To.Name, ExtensionID: rec.To.ExtensionID}}
 	if rec.AnsweredBy != nil && rec.AnsweredBy.ExtensionID != "" && m.To.ExtensionID == "" {
@@ -1015,7 +1016,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 			early(p.started)
 		}
 	}
-	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result}
+	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result, NoTranscript: c.Record().Emergency || c.HelpLine()}
 	for i, t := range sp.tracks {
 		if t.asked && !t.done {
 			r.stopLater(c, t.name)

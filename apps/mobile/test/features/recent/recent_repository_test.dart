@@ -390,6 +390,9 @@ class _FakeRecentServer {
           'summarized_at': '2026-12-07T09:18:05Z',
           'department_id': 'dept-1',
           'summary_available': true,
+          'sentiment_score': null,
+          'sentiment_state': 'none',
+          'sentiment_error': '',
         },
       });
     }
@@ -419,6 +422,9 @@ class _FakeRecentServer {
           'summarized_at': null,
           'department_id': 'dept-1',
           'summary_available': false,
+          'sentiment_score': null,
+          'sentiment_state': 'none',
+          'sentiment_error': '',
         },
       });
     }

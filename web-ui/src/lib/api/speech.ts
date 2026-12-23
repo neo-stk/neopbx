@@ -17,6 +17,10 @@ import { pageOf } from './users.ts';
 export const ROLES = ['speech_to_text', 'text_generation', 'text_to_speech'] as const;
 export type Role = (typeof ROLES)[number];
 
+/** Transcripts of the recordings of a queue or an extension: as the server is set, or its own */
+export const RECORDING_TRANSCRIPTS = ['server', 'on', 'off'] as const;
+export type RecordingTranscripts = (typeof RECORDING_TRANSCRIPTS)[number];
+
 export const SpeechLocalSettings = v.object({
 	model: v.string(),
 	threads: v.number(),
@@ -48,19 +52,23 @@ export const SpeechSettings = v.object({
 	text_generation: v.picklist(['off', 'openai']),
 	summarize_voicemail: v.boolean(),
 	summarize_recordings: v.boolean(),
+	/** Score the mood of recorded calls, in the departments that get summaries */
+	score_sentiment: v.boolean(),
 	summary_department_ids: v.array(v.string()),
 	summary_prompt: v.string(),
 	text_to_speech: v.picklist(['off', 'openai']),
 	local: SpeechLocalSettings,
 	service: SpeechServiceSettings,
 	api_key_set: v.boolean(),
+	/** A queue or an extension has its own setting for recording transcripts */
+	recording_transcripts_differ: v.boolean(),
 	leaving: v.array(v.picklist(ROLES))
 });
 export type SpeechSettings = v.InferOutput<typeof SpeechSettings>;
 
 /** A change of the settings: what it leaves out keeps its value, inside local and service too */
 export type SpeechSettingsChange = Partial<
-	Omit<SpeechSettings, 'local' | 'service' | 'api_key_set' | 'leaving'> & {
+	Omit<SpeechSettings, 'local' | 'service' | 'api_key_set' | 'recording_transcripts_differ' | 'leaving'> & {
 		local: Partial<SpeechLocalSettings>;
 		service: Partial<SpeechServiceSettings>;
 		/** The service's key: left out keeps it, '' removes it */
@@ -90,7 +98,7 @@ export const SpeechInstall = v.object({
 });
 export type SpeechInstall = v.InferOutput<typeof SpeechInstall>;
 
-const Kind = v.picklist(['transcript', 'summary']);
+const Kind = v.picklist(['transcript', 'summary', 'sentiment']);
 const Source = v.picklist(['voicemail', 'recording']);
 
 export const SpeechQueueItem = v.object({
@@ -188,7 +196,11 @@ export const SpeechResult = v.object({
 	summary_error: v.string(),
 	summarized_at: v.nullable(v.string()),
 	department_id: v.string(),
-	summary_available: v.boolean()
+	summary_available: v.boolean(),
+	/** The mood of a recorded call, 1 (very negative) to 5 (very positive); null without one */
+	sentiment_score: v.nullable(v.number()),
+	sentiment_state: v.picklist(SUMMARY_STATES),
+	sentiment_error: v.string()
 });
 export type SpeechResult = v.InferOutput<typeof SpeechResult>;
 

@@ -445,9 +445,52 @@ func (f *Fake) Globals(prefix string) map[string]string {
 	return out
 }
 
-// Redirect is not modelled by the fake.
+// Redirect answers a phone's call that was not answered yet with SIP 302:
+// the phone is sent to endpoint (Phone.RedirectedTo) and its channel ends
+// with cause 23. As with Asterisk 24, a channel that dials or rings is
+// refused, and the request succeeds and changes nothing when the channel is
+// up already or the endpoint is unknown or not registered
+// (TestRealRedirectIsWhatTheFakeDoes in package ari).
 func (f *Fake) Redirect(ctx context.Context, id asterisk.ChannelID, endpoint string) error {
-	return asterisk.NotImplemented("redirect channel")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	const op = "redirect channel"
+	c, err := f.controlLocked(ctx, op, id)
+	if err != nil {
+		return err
+	}
+	if c.State == asterisk.StateDown || c.State == asterisk.StateRinging {
+		return &asterisk.Error{Op: op, Kind: asterisk.ErrInvalidState, Status: 412, Message: "Channel in invalid state"}
+	}
+	if endpoint == "" {
+		return &asterisk.Error{Op: op, Kind: asterisk.ErrInvalid, Status: 400, Message: "Required parameter 'endpoint' not provided."}
+	}
+	refused := func(message string) error {
+		return &asterisk.Error{Op: op, Kind: asterisk.ErrInvalid, Status: 422, Message: message}
+	}
+	tech, resource, ok := strings.Cut(endpoint, "/")
+	if !ok || tech == "" {
+		return refused("Endpoint parameter '" + endpoint + "' does not contain tech/resource")
+	}
+	if resource == "" {
+		return refused("No resource provided in endpoint parameter '" + endpoint + "'")
+	}
+	have, _, _ := strings.Cut(c.Name, "/")
+	if !strings.EqualFold(tech, have) {
+		return refused("Endpoint technology '" + tech + "' does not match channel technology '" + have + "'")
+	}
+	f.recordLocked("redirect %s %s", id, endpoint)
+	if c.phone == nil || c.State == asterisk.StateUp {
+		return nil
+	}
+	if !strings.HasPrefix(resource, "sip:") && !strings.HasPrefix(resource, "sips:") {
+		if ph := f.phones[resource]; ph == nil || !ph.online {
+			return nil
+		}
+	}
+	c.phone.redirectedTo = append(c.phone.redirectedTo, resource)
+	f.hangupLocked(c, asterisk.CauseRedirected, false)
+	return nil
 }
 
 // Continue sends the channel out of the application. The fake has no

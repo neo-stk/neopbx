@@ -2219,6 +2219,57 @@
        {
         "columns": [
          {
+          "key": "period",
+          "label": "Period",
+          "type": "period"
+         },
+         {
+          "key": "queue_id",
+          "label": "Queue",
+          "type": "text"
+         },
+         {
+          "key": "queue",
+          "label": "Queue",
+          "type": "text"
+         },
+         {
+          "key": "name",
+          "label": "Name",
+          "type": "text"
+         },
+         {
+          "key": "scored_calls",
+          "label": "Scored calls",
+          "type": "count"
+         },
+         {
+          "key": "sentiment_avg",
+          "label": "Average mood (1 to 5, from 5 calls a day)",
+          "type": "score"
+         }
+        ],
+        "group": "queues",
+        "group_name": "Queues",
+        "id": "<id>",
+        "list": false,
+        "name": "Mood of the calls per day",
+        "params": [
+         {
+          "choices": [],
+          "label": "Department",
+          "name": "department_id"
+         },
+         {
+          "choices": [],
+          "label": "Queue",
+          "name": "queue_id"
+         }
+        ]
+       },
+       {
+        "columns": [
+         {
           "key": "queue_id",
           "label": "Queue",
           "type": "text"
@@ -3202,7 +3253,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 35
+      "total": 36
      },
      "success": true
     }

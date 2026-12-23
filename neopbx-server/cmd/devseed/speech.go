@@ -19,6 +19,8 @@ type seededTranscript struct {
 	language string
 	segments []speech.Segment
 	summary  string
+	// score is the sentiment score of a call, 0 for none
+	score int
 }
 
 func seg(channel int, startMS, endMS int64, text string) speech.Segment {
@@ -28,14 +30,15 @@ func seg(channel int, startMS, endMS int64, text string) speech.Segment {
 // seedSpeech saves speech settings that transcribe voicemail and
 // recordings with the local engine (which the test stack does not
 // install, so the console shows how to install it), and transcripts of
-// some seeded messages and recordings, with a summary each for Support.
+// some seeded messages and recordings, with a summary each for
+// Support and the sentiment score of a call.
 // Nothing in it reaches an outside service.
 func seedSpeech(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	set := speech.DefaultSettings()
 	set.TranscribeRecordings = true
 	set.Local.Model = "small"
 	set.SummaryDepartmentIDs = []string{fmt.Sprint(s.departments["Support"])}
-	set.SummarizeVoicemail, set.SummarizeRecordings = true, true
+	set.SummarizeVoicemail, set.SummarizeRecordings, set.ScoreSentiment = true, true, true
 	set, err := set.Check()
 	if err != nil {
 		return "", err
@@ -84,7 +87,7 @@ func seedSpeech(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 			seg(1, 15900, 19800, "On the guest network, I think."),
 			seg(2, 20300, 30100, "Then please switch it to the office network. The printer should show up in a minute. I will stay on the line.")},
 			summary: "The caller's new laptop did not find the printer on the second floor. It was on the guest network.\n" +
-				"Mira Novak asked to move it to the office network.\n- Check that the printer shows up"},
+				"Mira Novak asked to move it to the office network.\n- Check that the printer shows up", score: 4},
 		"5eed000000000003": {language: "en", segments: []speech.Segment{
 			seg(0, 300, 8000, "Mira, can you take the call from Spreeblick this afternoon? I am at a customer until four."),
 			seg(0, 8500, 16800, "Yes, I will take it. Send me the ticket number and I will call them back.")}},
@@ -139,10 +142,14 @@ func (s *seeder) speechResult(ctx context.Context, tx *store.Tx, column string, 
 	if t.summary != "" {
 		state, engine, model, summarized = "done", "openai", "gpt-4o-mini", at
 	}
+	scored, score := "none", any(nil)
+	if t.score > 0 {
+		scored, score = "done", t.score
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO speech_results (`+column+`, language, segments, transcript_engine, transcript_model, transcribed_at,
-		processing_ms, audio_ms, summary, summary_state, summary_engine, summary_model, summarized_at, created_at, updated_at)
-		VALUES (?, ?, ?, 'local', 'small', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, t.language, segs, at, audio*35/100, audio,
-		t.summary, state, engine, model, summarized, at, at)
+		processing_ms, audio_ms, summary, summary_state, summary_engine, summary_model, summarized_at, sentiment_state, sentiment_score,
+		created_at, updated_at) VALUES (?, ?, ?, 'local', 'small', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, t.language, segs, at, audio*35/100, audio,
+		t.summary, state, engine, model, summarized, scored, score, at, at)
 	return err
 }
 

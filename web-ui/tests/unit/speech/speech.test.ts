@@ -44,6 +44,7 @@ function form(over: Partial<FormValues> = {}): FormValues {
 		text_generation: 'off',
 		summarize_voicemail: false,
 		summarize_recordings: false,
+		score_sentiment: false,
 		summary_department_ids: [],
 		summary_prompt: '',
 		text_to_speech: 'off',

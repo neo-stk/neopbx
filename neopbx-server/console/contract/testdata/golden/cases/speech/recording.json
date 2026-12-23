@@ -140,6 +140,9 @@
         "words": []
        }
       ],
+      "sentiment_error": "",
+      "sentiment_score": 4,
+      "sentiment_state": "done",
       "source": "recording",
       "source_id": "<id>",
       "speakers": [

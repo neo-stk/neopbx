@@ -102,6 +102,9 @@
       "model": "",
       "processing_ms": 0,
       "segments": [],
+      "sentiment_error": "",
+      "sentiment_score": null,
+      "sentiment_state": "none",
       "source": "recording",
       "source_id": "<id>",
       "speakers": [

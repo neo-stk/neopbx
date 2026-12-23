@@ -2,7 +2,8 @@
   The transcript and the summary of a voicemail message or a recording
   (GET /api/speech/voicemail/{id} or /api/speech/recordings/{id}): what was
   said, line by line with the speaker of each channel of a stereo
-  recording and the time into the call, how it was made, and the summary.
+  recording and the time into the call, how it was made, the summary, and
+  the mood of a recorded call.
   Whoever sees the message or the recording may ask for a transcript and,
   in a department that gets them, a summary; while one is made the panel
   asks again every few seconds. The server refuses what it cannot do
@@ -23,6 +24,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import States from '#lib/ui/States.svelte';
+	import CallMood from './CallMood.svelte';
 	import { reasonKey, transcriptLines, transcriptState } from './speech.ts';
 
 	interface Props {
@@ -70,7 +72,9 @@
 	});
 
 	const tstate = $derived(result ? transcriptState(result.transcript_state) : 'none');
-	const waiting = $derived(tstate === 'pending' || result?.summary_state === 'pending');
+	const waiting = $derived(
+		tstate === 'pending' || result?.summary_state === 'pending' || result?.sentiment_state === 'pending'
+	);
 
 	// While something is made, read it again every few seconds.
 	$effect(() => {
@@ -153,6 +157,8 @@
 				<p class="muted">{t('speech.summary_none')}</p>
 			{/if}
 		{/if}
+
+		<CallMood {result} />
 
 		<div class="actions">
 			{#if tstate !== 'pending'}

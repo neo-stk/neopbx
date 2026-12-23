@@ -34,6 +34,7 @@
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import QueueLiveSheet from './QueueLiveSheet.svelte';
@@ -265,6 +266,7 @@
 	{#if watching}
 		<QueueLiveSheet queue={watching} onclose={() => (watching = null)} />
 	{/if}
+	<StepUpHost />
 {/if}
 
 <style>

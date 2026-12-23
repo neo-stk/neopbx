@@ -34,6 +34,9 @@
 	import { OUTBOUND_KEY, SHOW_NUMBER_KEY } from '#lib/extensions/labels.ts';
 	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import type { RecordingTranscripts } from '#lib/api/speech.ts';
+	import RecordingTranscriptsField from '#lib/speech/RecordingTranscriptsField.svelte';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -81,6 +84,7 @@
 			ring_seconds: String(extension?.ring_seconds ?? 0),
 			hide_in_phonebook: extension?.hide_in_phonebook ?? false,
 			recording_mail: extension?.recording_mail ?? false,
+			recording_transcripts: extension?.recording_transcripts ?? ('server' as RecordingTranscripts),
 			prompt_set_id: extension?.prompt_set_id ?? '',
 			enabled: extension?.enabled ?? true,
 			dids: [] as string[]
@@ -110,13 +114,17 @@
 				ring_seconds: Number(v.ring_seconds),
 				hide_in_phonebook: v.hide_in_phonebook,
 				recording_mail: v.recording_mail,
+				recording_transcripts: v.recording_transcripts,
 				prompt_set_id: v.prompt_set_id,
 				enabled: v.enabled
 			};
 			let saved: Extension;
 			try {
-				saved = extension ? await updateExtension(extension.id, fields) : await createExtension(fields);
+				saved = await withStepUp(() =>
+					extension ? updateExtension(extension.id, fields) : createExtension(fields)
+				);
 			} catch (err) {
+				if (err instanceof StepUpCancelled) return;
 				throw fieldError(err);
 			}
 			onsaved(saved);
@@ -459,6 +467,10 @@
 				label={t('extensions.recording_mail')}
 				hint={t('extensions.recording_mail_hint')}
 				bind:checked={form.values.recording_mail}
+			/>
+			<RecordingTranscriptsField
+				bind:value={form.values.recording_transcripts}
+				saved={extension?.recording_transcripts ?? null}
 			/>
 			<Switch
 				label={t('extensions.enabled')}
