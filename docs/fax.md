@@ -956,6 +956,12 @@ company go to the same target, and only system roles choose it or read its state
   backup without them was restored, create an empty file `.neopbx-files` in that folder: then what is
   past its age goes again. Before you mount a drive over a folder that has the file, empty the folder,
   or the server cannot tell when the drive is away.
+- Faxes that come or are sent while that drive is away wait in `fax-waiting` in the data folder
+  (`fax/waiting.go`, #2888), as voicemail does ([voicemail.md](voicemail.md#archive)): they open, are mailed,
+  archived and deleted there, and the server moves them once the drive is back. While the server's own disk is
+  full a fax being received stays with Asterisk and is taken in later.
+- A fax whose document is gone from the server opens from its copy (`fax/fromcopy.go`, #2903), when the
+  copy's name has the box's id and the fax's token and the copy has the size and the SHA-256 of the document.
 - The archive's target cannot be deleted (409 `backup_target_used_by_fax_archive`). A target the
   archive no longer writes to can, and then the copies on it stay there: NeoPBX cannot remove them
   any more.

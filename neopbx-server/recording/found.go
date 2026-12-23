@@ -14,16 +14,16 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // Found lists the recordings a restored database does not know (package
-// found): files on the server and copies in the archive. It also lists the
-// copy of a recording the database takes to be on the server, whose file is
-// not there any more, as after a move to the archive since the backup. An
-// entry names the call when the journal still does (orphan).
+// found): files on the server and this server's copies in the archive
+// (copiesOf). It also lists the copy of a recording the database takes to be on
+// the server, whose file is not there any more, as after a move to the archive
+// since the backup. An entry names the call when the journal still does
+// (orphan).
 func (s *Service) Found() found.Source { return foundRecordings{s} }
 
 type foundRecordings struct{ s *Service }
@@ -92,7 +92,7 @@ func (f foundRecordings) Find(ctx context.Context, g found.Gap, targets []found.
 		}
 	}
 	for _, t := range targets {
-		list, err := f.copies(ctx, t)
+		list, err := s.copiesOf(ctx, strconv.FormatInt(t.ID, 10), known)
 		if err != nil {
 			not = append(not, found.NotLooked{Kind: found.KindRecording, Target: t.Name})
 			continue
@@ -109,23 +109,17 @@ func (f foundRecordings) Find(ctx context.Context, g found.Gap, targets []found.
 			if known[id] && !s.lostItsFile(ctx, id, files[id]) {
 				continue
 			}
-			it := add(found.Item{File: o.Name, SizeBytes: o.SizeBytes, MadeAt: httpx.TimeOf(at)})
-			it.AddCopy(t, o.Name, o.SizeBytes)
+			_, file := splitCopy(o.Name)
+			it := add(found.Item{File: file, SizeBytes: o.SizeBytes, MadeAt: httpx.TimeOf(at)})
+			if it.AddCopy(t, o.Name, o.SizeBytes); !it.OnServer {
+				it.File = file
+			}
 		}
 	}
 	for _, id := range order {
 		out = append(out, *items[id])
 	}
 	return out, not, nil
-}
-
-func (f foundRecordings) copies(ctx context.Context, t found.TargetRef) ([]target.Object, error) {
-	a, err := f.s.openArchive(ctx, strconv.FormatInt(t.ID, 10))
-	if err != nil {
-		return nil, err
-	}
-	defer a.Close()
-	return a.List(ctx)
 }
 
 // lostItsFile reports whether the database takes the recording's file to be
@@ -194,7 +188,7 @@ func (f foundRecordings) Adopt(ctx context.Context, g found.Gap, it found.Item) 
 	}
 	if !it.OnServer {
 		location = LocationArchive
-		file = filepath.ToSlash(filepath.Join(Dir, m.At.UTC().Format("2006"), m.At.UTC().Format("01"), it.Copy))
+		file = filepath.ToSlash(filepath.Join(Dir, m.At.UTC().Format("2006"), m.At.UTC().Format("01"), filepath.Base(it.Copy)))
 	}
 	return s.o.Store.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := Get(ctx, tx, id); err == nil {
@@ -215,7 +209,8 @@ func (f foundRecordings) Adopt(ctx context.Context, g found.Gap, it found.Item) 
 
 // fetch copies an item's copy into a temporary file.
 func (f foundRecordings) fetch(ctx context.Context, it found.Item) (string, error) {
-	t, err := f.s.openArchive(ctx, it.TargetID)
+	from, name := splitCopy(it.Copy)
+	t, err := f.s.openArchive(ctx, it.TargetID, from)
 	if err != nil {
 		return "", err
 	}
@@ -228,7 +223,7 @@ func (f foundRecordings) fetch(ctx context.Context, it found.Item) (string, erro
 	if err != nil {
 		return "", err
 	}
-	err = errors.Join(t.Get(ctx, it.Copy, tmp), tmp.Close())
+	err = errors.Join(t.Get(ctx, name, tmp), tmp.Close())
 	if err != nil {
 		os.Remove(tmp.Name())
 		if errors.Is(err, os.ErrNotExist) {

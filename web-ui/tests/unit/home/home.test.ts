@@ -853,6 +853,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'files_waiting',
+				severity: 'warning',
+				count: 3,
+				href: '/admin/settings/backup#system-storage',
+				details: {}
+			},
+			title: '3 files wait for their drive',
+			detail:
+				'Voicemail, faxes or meeting recordings that arrived while their drive was away. They open as usual in the console, and the server moves them once the drive is back.',
+			action: 'Open system'
+		},
+		{
+			item: {
 				kind: 'backup_targets_same_place',
 				severity: 'warning',
 				count: 2,

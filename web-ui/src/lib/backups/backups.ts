@@ -72,7 +72,9 @@ export const FOUND_KIND_KEY: Readonly<Record<FoundFile['kind'], string>> = {
 	fax: 'fax.section',
 	recording: 'backups.group_recordings',
 	prompt: 'backups.group_prompts',
-	chat_file: 'system.storage.area_chat_files'
+	chat_file: 'system.storage.area_chat_files',
+	meeting_recording: 'backups.found_kind_meeting_recording',
+	music: 'settings.calling.music'
 };
 
 export function groupKey(group: string): string | null {

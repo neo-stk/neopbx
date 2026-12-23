@@ -163,7 +163,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	}
 	ts := s.Span
 	is, w := spanForeign, (*spanWord)(nil)
-	if ownNames(ts) {
+	if spanNames(ts) {
 		w = readSpan(c, ts.ID)
 		is, _ = r.svc.verdictOf(ts.ID, c.ID, "", ts.Unsaved, w)
 	}

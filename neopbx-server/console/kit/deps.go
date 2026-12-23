@@ -144,6 +144,9 @@ type Deps struct {
 	// while NEOPBX_TIMESYNC is off; its State then is timesync.StateOff.
 	Clock *timesync.Service
 
+	// FoundSources look for files a restored database does not know, for the
+	// parts no field here names.
+	FoundSources []found.Source
 	// Media is the media folder: sound packs, prompt sets and recordings,
 	// music on hold. nil on a server without a store.
 	Media *media.Service

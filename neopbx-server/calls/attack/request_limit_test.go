@@ -5,6 +5,7 @@ package attack_test
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"strconv"
 	"strings"
@@ -26,6 +27,12 @@ import (
 // ip until stop is called, about perSecond of them, as the SIP users user
 // names. stop returns how many were sent and how many Asterisk answered.
 func flood(t *testing.T, ip, registrar string, perSecond int, user func(i int) string) (stop func() (sent, answered int64)) {
+	t.Helper()
+	return send(t, ip, registrar, "REGISTER", perSecond, user)
+}
+
+// send is flood for any method.
+func send(t *testing.T, ip, registrar, method string, perSecond int, user func(i int) string) (stop func() (sent, answered int64)) {
 	t.Helper()
 	conn, err := net.DialUDP("udp4", &net.UDPAddr{IP: net.ParseIP(ip)}, mustUDP(t, registrar))
 	if err != nil {
@@ -50,23 +57,23 @@ func flood(t *testing.T, ip, registrar string, perSecond int, user func(i int) s
 	}()
 	go func() {
 		defer wg.Done()
-		tick := time.NewTicker(10 * time.Millisecond)
-		defer tick.Stop()
 		local := conn.LocalAddr().String()
+		next := time.Now()
 		for i := 0; ; {
+			// At random moments, so no sender is always the first after another. Each
+			// follows from the one before, so a late timer costs no request
+			next = next.Add(time.Duration(rand.Int64N(2 * int64(time.Second) / int64(perSecond))))
 			select {
 			case <-done:
 				return
-			case <-tick.C:
+			case <-time.After(time.Until(next)):
 			}
-			for range perSecond / 100 {
-				i++
-				u := user(i)
-				fmt.Fprintf(conn, "REGISTER sip:%s SIP/2.0\r\nVia: SIP/2.0/UDP %s;branch=z9hG4bKflood%d;rport\r\nMax-Forwards: 70\r\n"+
-					"From: <sip:%s@%s>;tag=f%d\r\nTo: <sip:%s@%s>\r\nCall-ID: flood-%d-%s\r\nCSeq: 1 REGISTER\r\nContact: <sip:%s@%s>\r\nContent-Length: 0\r\n\r\n",
-					registrar, local, i, u, registrar, i, u, registrar, i, local, u, local)
-				sent.Add(1)
-			}
+			i++
+			u := user(i)
+			fmt.Fprintf(conn, "%s sip:%s SIP/2.0\r\nVia: SIP/2.0/UDP %s;branch=z9hG4bKflood%d;rport\r\nMax-Forwards: 70\r\n"+
+				"From: <sip:%s@%s>;tag=f%d\r\nTo: <sip:%s@%s>\r\nCall-ID: flood-%d-%s\r\nCSeq: 1 %s\r\nContact: <sip:%s@%s>\r\nContent-Length: 0\r\n\r\n",
+				method, registrar, local, i, u, registrar, i, u, registrar, i, local, method, u, local)
+			sent.Add(1)
 		}
 	}()
 	return func() (int64, int64) {
@@ -181,7 +188,7 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	}
 	hears("phone " + ip + " dev-a1")
 	sent, answered := stop()
-	if most := int64(phoneRate*burst + phoneRate*(int(time.Since(started).Seconds())+2)); sent < 1000 || answered == 0 || answered > most {
+	if most := int64(phoneRate*burst + phoneRate*(int(time.Since(started).Seconds())+2)); sent < 3*most || answered == 0 || answered > most {
 		t.Errorf("one phone's flood: %d of %d answered, want at most %d", answered, sent, most)
 	}
 
@@ -269,6 +276,137 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	time.Sleep(2 * time.Second)
 	if sent, answered = stop(); answered*10 < sent*9 {
 		t.Errorf("an address without a limit: %d of %d answered", answered, sent)
+	}
+	p.AssertIdle(p.Context())
+}
+
+// TestPhonesRegisterAgainWhileTheirAddressIsOverItsLimit: a flood under many
+// names uses up the limit of an address where phones have registered. The
+// phones register again from new ports within seconds and call; the part of
+// the limit set aside for that serves nothing else: not another request of the
+// same SIP user, not a user who never registered there, and one user takes
+// only a little of it. All of it together stays within the address's limit
+// (#2887).
+func TestPhonesRegisterAgainWhileTheirAddressIsOverItsLimit(t *testing.T) {
+	const addressRate, phoneRate, burst = 20, 10, 10
+	ids := []string{"a", "b", "c", "d", "e", "f"}
+	var xs []calls.Extension
+	for i, id := range ids {
+		xs = append(xs, calls.Extension{ID: id, Number: strconv.Itoa(201 + i), Name: "Phone " + id, Devices: []calls.Device{{ID: id + "1"}}})
+	}
+	p := calls.Start(t, calls.Setup{
+		Extensions:   append(xs, calls.Extension{ID: "new", Number: "209", Name: "Phone new", Devices: []calls.Device{{ID: "n1", Offline: true}}}),
+		PhoneTimeout: 60 * time.Second,
+		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
+			cfg.RequestLimit = astconf.RequestLimit{AddressPerSecond: addressRate, PhonePerSecond: phoneRate}
+			return nil
+		},
+	})
+	ctx := p.Context()
+	registrar := p.Asterisk.IP + ":5060"
+	ip, _, err := net.SplitHostPort(p.Phone("a1").Addr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := func(id string) *phonefarm.Phone {
+		ph, err := phonefarm.NewPhone(phonefarm.Config{User: "dev-" + id, Password: p.DevicePassword(id), Registrar: registrar, IP: ip})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { ph.Close() })
+		return ph
+	}
+
+	started := time.Now()
+	stopFlood := send(t, ip, registrar, "REGISTER", 1000, func(i int) string { return fmt.Sprintf("x%d", i%500) })
+	time.Sleep(3 * time.Second)
+
+	// Phones start again, each on a port of its own that never registered
+	var wg sync.WaitGroup
+	back := make([]*phonefarm.Phone, 2)
+	for i, id := range []string{"a1", "b1"} {
+		back[i] = again(id)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			begin := time.Now()
+			if err := back[i].Register(ctx); err != nil {
+				t.Errorf("%s did not register again: %v", id, err)
+			}
+			took := time.Since(begin)
+			t.Logf("%s registered again after %s", id, took.Round(time.Millisecond))
+			if took > 5*time.Second {
+				t.Errorf("%s registered again after %s", id, took)
+			}
+		}()
+	}
+	wg.Wait()
+	if t.Failed() {
+		t.FailNow()
+	}
+	out, err := back[0].Dial(ctx, "203")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := p.Phone("c1").WaitCall(ctx)
+	if err != nil {
+		t.Fatalf("the call of a phone that came back did not arrive: %v", err)
+	}
+	if err := in.Answer(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.HearsOnly(ctx, p.Phone("c1").Tone()); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.Hangup(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	// Everybody at once for ten seconds, each 20 a second
+	const seconds = 10
+	type stream struct {
+		what, method, user string
+		most               int64
+		stop               func() (int64, int64)
+	}
+	// One user's part is 10 at once and one a second. Of 200 requests next to
+	// the flood, a few find room by chance
+	const chance = 12
+	streams := []*stream{
+		{what: "a user who registered there, calling", method: "INVITE", user: "dev-f1", most: chance},
+		{what: "a user who registered there, subscribing", method: "SUBSCRIBE", user: "dev-f1", most: chance},
+		{what: "a user who never registered there", method: "REGISTER", user: "dev-n1", most: chance},
+	}
+	for _, id := range ids[:5] {
+		streams = append(streams, &stream{what: "phone " + id, method: "REGISTER", user: "dev-" + id + "1", most: burst + seconds + 1 + chance})
+	}
+	for _, s := range streams {
+		s.stop = send(t, ip, registrar, s.method, 20, func(int) string { return s.user })
+	}
+	time.Sleep(seconds * time.Second)
+	var total, known int64
+	for _, s := range streams {
+		sent, answered := s.stop()
+		t.Logf("%s (%s): %d of %d answered", s.what, s.method, answered, sent)
+		if answered > s.most {
+			t.Errorf("%s (%s): %d of %d answered, want at most %d", s.what, s.method, answered, sent, s.most)
+		}
+		total += answered
+		if strings.HasPrefix(s.what, "phone ") {
+			known += answered
+		}
+	}
+	sent, answered := stopFlood()
+	total += answered
+	// What is set aside is a fifth: 4 a second and 40 at once
+	if known < 60 {
+		t.Errorf("the phones that registered there got %d answers, want 60 and more", known)
+	}
+	elapsed := time.Since(started).Seconds()
+	limit := int64(addressRate * (burst + elapsed))
+	t.Logf("the address: %d of its %d answered in %.1f s, the flood %d of %d", total, limit, elapsed, answered, sent)
+	if total > limit {
+		t.Errorf("the address got %d answers in %.1f s, its limit is %d", total, elapsed, limit)
 	}
 	p.AssertIdle(p.Context())
 }

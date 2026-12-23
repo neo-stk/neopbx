@@ -55,7 +55,8 @@ func (s *Service) copyOf(ctx context.Context, row Row) (Copy, error) {
 	if err != nil {
 		return c, err
 	}
-	if c.Place, err = copies.Found(ctx, s.o.Store, id, Dir); err != nil || c.Place != "" {
+	dir, _ := splitCopy(row.ArchiveName)
+	if c.Place, err = copies.Found(ctx, s.o.Store, id, Dir, dir); err != nil || c.Place != "" {
 		return c, err
 	}
 	kind := set.Kind
@@ -195,7 +196,8 @@ func (s *Service) removeCopy(ctx context.Context, row Row) error {
 	if row.ArchiveName == "" {
 		return nil
 	}
-	t, err := s.openArchive(ctx, row.ArchiveTargetID)
+	dir, name := splitCopy(row.ArchiveName)
+	t, err := s.openArchive(ctx, row.ArchiveTargetID, dir)
 	if errors.Is(err, backup.ErrTargetNotFound) {
 		return nil
 	}
@@ -203,7 +205,7 @@ func (s *Service) removeCopy(ctx context.Context, row Row) error {
 		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
 	}
 	defer t.Close()
-	err = t.Delete(ctx, row.ArchiveName)
+	err = t.Delete(ctx, name)
 	if err == nil || errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

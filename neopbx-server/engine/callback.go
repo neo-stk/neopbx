@@ -153,7 +153,7 @@ func (e *Engine) readJournal(ctx context.Context) {
 		})
 	}
 	late := make(chan struct{})
-	answers := make(chan func(), len(reads))
+	answers := make(chan func()) // no buffer: what nobody takes any more goes to the loop
 	for _, read := range reads {
 		go func() {
 			rctx, cancel := context.WithTimeout(ctx, journalTimeout)

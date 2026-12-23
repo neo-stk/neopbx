@@ -409,7 +409,32 @@ func (m *menu) spoken(number string) string {
 	return number
 }
 
+// playMessage plays the message once its file is where Asterisk reads it: one
+// that is only in the archive is fetched first (onPhone).
 func (m *menu) playMessage(c *engine.Call, envelope bool) {
+	if !envelope {
+		m.playFile(c, false, "")
+		return
+	}
+	msg, file := m.list[m.idx], ""
+	// The drive may not answer, so nothing looks at it from here
+	m.s.background(c, 20*time.Second, func(ctx context.Context) (err error) {
+		file, err = m.s.onPhone(ctx, msg)
+		return err
+	}, func(c *engine.Call, err error) {
+		if err != nil {
+			c.Logger().Warn("voicemail cannot play a message on the phone", "message", msg.ID, "err", err)
+			m.playFile(c, true, "")
+			return
+		}
+		m.playFile(c, true, file)
+	})
+}
+
+// playFile plays the message's file after its envelope, then what can be done
+// with it. Without a file, as while it waits for its drive, the caller hears
+// that it cannot be played now, and it stays new.
+func (m *menu) playFile(c *engine.Call, envelope bool, file string) {
 	msg := m.list[m.idx]
 	var parts []any
 	if envelope {
@@ -429,8 +454,9 @@ func (m *menu) playMessage(c *engine.Call, envelope bool) {
 				parts = append(parts, sayWith("voicemail.envelope_from", map[string]prompts.Value{"number": prompts.Phone(m.spoken(msg.CallerNumber))}))
 			}
 		}
-		parts = append(parts, clip(m.s.soundRef(msg.file)))
-		if !msg.Heard {
+		if file == "" {
+			parts = append(parts, say("error.technical"))
+		} else if parts = append(parts, clip(m.s.soundRef(file))); !msg.Heard {
 			m.markHeard(c, msg)
 		}
 	}

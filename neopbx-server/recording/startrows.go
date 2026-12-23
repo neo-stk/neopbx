@@ -137,8 +137,8 @@ func (s *Service) verdictOf(id, call, room string, unsaved bool, w *spanWord) (v
 	return spanAsked, row
 }
 
-// ownNames reports whether a span of a snapshot has only names of its own.
-func ownNames(ts *takeoverSpan) bool {
+// spanNames reports whether a span of a snapshot has only names of its own.
+func spanNames(ts *takeoverSpan) bool {
 	own := NamePrefix + ts.ID + "-"
 	return validSpanID(ts.ID) && !slices.ContainsFunc(ts.Tracks, func(t takeoverTrack) bool {
 		return !strings.HasPrefix(t.Name, own) || t.Snoop != "" && !strings.HasPrefix(t.Snoop, own) ||

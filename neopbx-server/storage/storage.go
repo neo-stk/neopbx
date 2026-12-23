@@ -235,6 +235,14 @@ func FullWith(dir string, more int64, t Thresholds) bool {
 	return err == nil && total > 0 && StateOf(int(max(0, free-more)*100/total), t) == StateFull
 }
 
+// Full is FullWith for the server's data folder with the saved thresholds, for
+// what waits there while its drive is away.
+func Full(cfg *config.Config, db *store.DB) func(ctx context.Context, more int64) bool {
+	return func(ctx context.Context, more int64) bool {
+		return FullWith(cfg.DataDir, more, ReadThresholds(ctx, db))
+	}
+}
+
 // existing is p, or its closest parent that exists.
 func existing(p string) string {
 	for !exists(p) && filepath.Dir(p) != p {

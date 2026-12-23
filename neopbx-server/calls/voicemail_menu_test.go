@@ -275,7 +275,8 @@ func TestTheVoicemailMenuCallsNoEmergencyNumberBack(t *testing.T) {
 	time.Sleep(500 * time.Millisecond)
 	must(t, in.SendDTMF(ctx, menuPIN+"#"))
 	time.Sleep(time.Second)
-	refused("c2", in, "2")
+	// Still new: it has no file here, so nobody heard it
+	refused("c2", in, "1")
 	if recs, err := pbx.Carrier.Records(ctx); err != nil || len(recs) != 1 {
 		t.Errorf("the simulator got more than the call from outside: %+v %v", recs, err)
 	}

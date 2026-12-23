@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -28,7 +29,7 @@ type foundFaxes struct{ s *Service }
 func (foundFaxes) Kinds() []string { return []string{found.KindFax} }
 
 var (
-	reCopy = regexp.MustCompile(`^fax-([0-9]{8}-[0-9]{6})-(in|out)-box([0-9]{1,19})-([0-9a-f]{32})\.pdf$`)
+	reCopy = regexp.MustCompile(`^fax-([0-9]{8}-[0-9]{6})-(in|out)-box([0-9]{1,19})-(?:sha[0-9a-f]{64}-)?([0-9a-f]{32})\.pdf$`)
 	rePage = regexp.MustCompile(`/Type\s*/Page[^s]`)
 )
 
@@ -56,8 +57,14 @@ func (f foundFaxes) Find(ctx context.Context, g found.Gap, targets []found.Targe
 	if s.o.MediaDir == "" {
 		return nil, nil, nil
 	}
-	if away, err := s.FilesAway(ctx); err != nil || away {
+	// Those that came while the drive was away wait on another one, and are
+	// all that can be looked at while it is
+	dirs := []string{filepath.Join(s.o.MediaDir, Dir), s.waitingFolder("")}
+	if away, err := s.FilesAway(ctx); err != nil {
 		return nil, []found.NotLooked{{Kind: found.KindFax}}, err
+	} else if away {
+		dirs, targets = dirs[1:], nil
+		not = append(not, found.NotLooked{Kind: found.KindFax})
 	}
 	tokens, err := folders(ctx, s.o.DB, `SELECT file FROM faxes`)
 	if err != nil {
@@ -76,15 +83,32 @@ func (f foundFaxes) Find(ctx context.Context, g found.Gap, targets []found.Targe
 		}
 		return faxes[token]
 	}
-	if err := found.Walk(filepath.Join(s.o.MediaDir, Dir), s.now(), true, func(path string, info fs.FileInfo) {
-		token := filepath.Base(path)
-		if !reToken.MatchString(token) || known[token] {
-			return
+	for _, dir := range dirs {
+		if err := found.Walk(dir, s.now(), true, func(path string, info fs.FileInfo) {
+			token := filepath.Base(path)
+			if !reToken.MatchString(token) || known[token] {
+				return
+			}
+			it := add(token)
+			it.File, it.SizeBytes, it.MadeAt, it.OnServer = filepath.Base(dir)+"/"+token, found.Size(path), httpx.TimeOf(info.ModTime()), true
+		}); err != nil {
+			return nil, nil, err
 		}
-		it := add(token)
-		it.File, it.SizeBytes, it.MadeAt, it.OnServer = Dir+"/"+token, found.Size(path), httpx.TimeOf(info.ModTime()), true
-	}); err != nil {
-		return nil, nil, err
+	}
+	// One Asterisk received whose entry was lost before the server read it
+	if s.o.SpoolDir != "" {
+		if err := found.Walk(filepath.Join(s.o.SpoolDir, Dir), s.now(), false, func(path string, info fs.FileInfo) {
+			token, ok := strings.CutSuffix(filepath.Base(path), ".tif")
+			if !ok || !reToken.MatchString(token) || known[token] {
+				return
+			}
+			it := add(token)
+			if it.SizeBytes += info.Size(); !it.OnServer {
+				it.File, it.MadeAt, it.OnServer = Dir+"/"+token+".tif", httpx.TimeOf(info.ModTime()), true
+			}
+		}); err != nil {
+			return nil, nil, err
+		}
 	}
 	for _, t := range targets {
 		list, err := archive.List(ctx, s.o.DB, s.archive.Load(), t.ID, s.now())
@@ -146,7 +170,7 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 	var err error
 	written := false
 	if it.OnServer {
-		pdf, err = os.ReadFile(filepath.Join(s.folder(c.token), pdfName))
+		pdf, err = os.ReadFile(s.document(c.token))
 	}
 	if !it.OnServer || errors.Is(err, os.ErrNotExist) {
 		pdf, err = archive.Fetch(ctx, s.o.DB, s.archive.Load(), targetID, it.Copy, s.now())
@@ -154,6 +178,9 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		return found.ErrGone
+	}
+	if errors.Is(err, copies.ErrChanged) {
+		return found.ErrUnreadable
 	}
 	if err != nil {
 		return err
@@ -171,7 +198,7 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 				return err
 			}
 		}
-		if err := s.writeFiles(c.token, map[string][]byte{pdfName: pdf}); err != nil {
+		if err := s.writeFiles(ctx, c.token, map[string][]byte{pdfName: pdf}); err != nil {
 			_ = s.removeFolder(c.token)
 			return err
 		}
@@ -217,6 +244,11 @@ func (f foundFaxes) Remove(ctx context.Context, it found.Item) error {
 	}
 	if !it.OnServer {
 		return nil
+	}
+	if s.o.SpoolDir != "" && reToken.MatchString(token) {
+		if err := os.Remove(s.spoolFile(token)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return s.removeFolder(token)
 }

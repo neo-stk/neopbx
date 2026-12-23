@@ -125,7 +125,7 @@ func (s *Service) Forward(ctx context.Context, in ForwardInput) (to []string, wa
 	if !s.ready(ctx) {
 		return nil, 0, ErrMailNotConfigured
 	}
-	pdf, err := s.Document(in.Fax)
+	pdf, err := s.Document(ctx, in.Fax)
 	if err != nil {
 		return nil, 0, err
 	}

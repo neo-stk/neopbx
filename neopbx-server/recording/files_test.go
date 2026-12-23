@@ -207,7 +207,7 @@ func brokenArchive(t *testing.T, h *harness, folder string, rows ...Row) {
 		t.Fatal(err)
 	}
 	for _, r := range rows {
-		copied := filepath.Join(folder, Dir, r.ID+".wav")
+		copied := filepath.Join(folder, Dir, testServer, r.ID+".wav")
 		if err := os.Remove(copied); err != nil {
 			t.Fatal(err)
 		}
@@ -280,7 +280,7 @@ func TestARecordingStaysWhileItsArchiveCopyDoes(t *testing.T) {
 		t.Errorf("the retention deleted %d, %v, %q", n, err, said)
 	}
 	failed(stuck.ID)
-	if err := os.RemoveAll(filepath.Join(folder, Dir, stuck.ID+".wav")); err != nil {
+	if err := os.RemoveAll(filepath.Join(folder, Dir, testServer, stuck.ID+".wav")); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := h.svc.RunRetention(ctx, nil); n != 1 || err != nil {
@@ -346,7 +346,7 @@ func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
 	}
 	ctx := context.Background()
 	r := addReady(t, h, "00000000000000e1", start.AddDate(0, 0, -50), nil)
-	open, err := h.svc.openArchive(ctx, "4")
+	open, err := h.svc.openArchive(ctx, "4", testServer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +369,7 @@ func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
 		if named, err := Get(ctx, h.db, r.ID); err != nil || named.ArchiveName == "" {
 			t.Errorf("nothing names the copy that is being written: %v, %q", err, named.ArchiveName)
 		}
-	}}, r, 4, ArchiveCopy, nil)
+	}}, r, 4, testServer, ArchiveCopy, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +379,7 @@ func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
 	if _, err := Get(ctx, h.db, r.ID); !errors.Is(err, ErrRecordingNotFound) {
 		t.Errorf("the deleted recording: %v", err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(folder, Dir, "*.wav")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(folder, Dir, testServer, "*.wav")); len(left) != 0 {
 		t.Errorf("the archive holds %v of a deleted recording", left)
 	}
 
@@ -391,7 +391,7 @@ func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
 	if err := h.svc.Remove(ctx, old); err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(folder, Dir, "*.wav")); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(folder, Dir, testServer, "*.wav")); len(left) != 0 {
 		t.Errorf("the archive holds %v of a recording deleted from an older list", left)
 	}
 }
@@ -412,13 +412,13 @@ func TestACopyLeftBehindIsInTheAuditLog(t *testing.T) {
 		if failing {
 			stuck.put = errors.New("no answer")
 		}
-		done, _, err := h.svc.archive(ctx, stuck, r, 4, ArchiveCopy, func(_ context.Context, action string, d map[string]any) {
+		done, _, err := h.svc.archive(ctx, stuck, r, 4, testServer, ArchiveCopy, func(_ context.Context, action string, d map[string]any) {
 			said = append(said, fmt.Sprint(action, " ", d["recording_id"], " ", d["target_id"], " ", d["file"]))
 		})
 		if done || err != nil {
 			t.Errorf("failing %v: %v, %v", failing, done, err)
 		}
-		if want := "recording.archive_copy_left " + r.ID + " 4 recordings/" + r.ID + ".wav"; len(said) != 1 || said[0] != want {
+		if want := "recording.archive_copy_left " + r.ID + " 4 recordings/" + testServer + "/" + r.ID + ".wav"; len(said) != 1 || said[0] != want {
 			t.Errorf("failing %v: the audit log says %q", failing, said)
 		}
 	}
@@ -457,7 +457,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	if err := run.Remove(ctx, r); !errors.Is(err, ErrArchiveCopy) || len(left) != 0 {
 		t.Errorf("with the answer to another copy: %v, left %+v", err, left)
 	}
-	run.LeaveCopy = folder + "/recordings/" + r.ID + ".wav"
+	run.LeaveCopy = folder + "/recordings/" + testServer + "/" + r.ID + ".wav"
 	if err := run.Remove(ctx, r); !errors.Is(err, refuse) {
 		t.Errorf("without a word in the audit log: %v", err)
 	}
@@ -468,7 +468,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	if err := run.Remove(ctx, r); err != nil {
 		t.Errorf("delete and leave the copy: %v", err)
 	}
-	want := Copy{TargetID: "4", Target: "Archive", Place: folder, File: "recordings/" + r.ID + ".wav"}
+	want := Copy{TargetID: "4", Target: "Archive", Place: folder, File: "recordings/" + testServer + "/" + r.ID + ".wav"}
 	if len(left) != 2 || left[1] != want {
 		t.Errorf("left %+v, want %+v", left, want)
 	}
@@ -486,7 +486,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	if err := run.Remove(ctx, free); err != nil || len(left) != 2 {
 		t.Errorf("a copy that can go: %v, left %+v", err, left)
 	}
-	if _, err := os.Stat(filepath.Join(folder, Dir, free.ID+".wav")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(folder, Dir, testServer, free.ID+".wav")); !os.IsNotExist(err) {
 		t.Errorf("the copy that could go: %v", err)
 	}
 }
@@ -550,7 +550,7 @@ func TestNoRecordingGoesWhileTheDriveOfItsArchiveIsAway(t *testing.T) {
 	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
 		t.Errorf("once the drive is back archived %d, %v", n, err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(folder, Dir, "*.wav")); len(left) != 1 || filepath.Base(left[0]) != next.ID+".wav" {
+	if left, _ := filepath.Glob(filepath.Join(folder, Dir, testServer, "*.wav")); len(left) != 1 || filepath.Base(left[0]) != next.ID+".wav" {
 		t.Errorf("the archive holds %v", left)
 	}
 }
@@ -574,8 +574,8 @@ func TestARecordingPlaysWhileOtherCopiesAreMissing(t *testing.T) {
 	if n, err := h.svc.RunArchive(ctx, nil); n != 2 || err != nil {
 		t.Fatalf("archived %d, %v", n, err)
 	}
-	marker := filepath.Join(folder, Dir, copies.Marker)
-	for _, f := range []string{marker, filepath.Join(folder, Dir, lost.ID+".wav")} {
+	marker := filepath.Join(folder, Dir, testServer, copies.Marker)
+	for _, f := range []string{marker, filepath.Join(folder, Dir, testServer, lost.ID+".wav")} {
 		if err := os.Remove(f); err != nil {
 			t.Fatal(err)
 		}
@@ -729,7 +729,7 @@ func TestArchiveMovesOldRecordingsToTheTargetAndPlaysThemFromThere(t *testing.T)
 	if err != nil || n != 1 {
 		t.Fatalf("archived %d, %v", n, err)
 	}
-	if _, err := os.Stat(filepath.Join(archive, Dir, old.ID+".wav")); err != nil {
+	if _, err := os.Stat(filepath.Join(archive, Dir, testServer, old.ID+".wav")); err != nil {
 		t.Fatalf("not in the archive: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(h.media, old.File)); !os.IsNotExist(err) {
@@ -749,7 +749,7 @@ func TestArchiveMovesOldRecordingsToTheTargetAndPlaysThemFromThere(t *testing.T)
 	if err := h.svc.Remove(context.Background(), moved); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(archive, Dir, old.ID+".wav")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(archive, Dir, testServer, old.ID+".wav")); !os.IsNotExist(err) {
 		t.Error("deleting the recording left its archive copy")
 	}
 	// The archive's folder takes only recordings' names.

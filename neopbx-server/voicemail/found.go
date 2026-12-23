@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -38,7 +39,8 @@ func token(name string) string {
 
 func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.TargetRef) (out []found.Item, not []found.NotLooked, err error) {
 	s := f.s
-	if away, err := s.FilesAway(ctx); err != nil || away {
+	away, err := s.FilesAway(ctx)
+	if err != nil {
 		return nil, []found.NotLooked{{Kind: found.KindVoicemail}}, err
 	}
 	known, err := s.namedFiles(ctx)
@@ -65,16 +67,32 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 		return filepath.ToSlash(r)
 	}
 	root := filepath.Join(s.o.MediaDir, Folder)
-	if err := found.Walk(filepath.Join(root, "messages"), now, false, func(p string, info fs.FileInfo) {
-		file := rel(p)
+	// Those that came while the drive was away wait on another one, and are
+	// all that can be looked at while it is
+	dirs := []string{MessagesFolder, WaitingDir}
+	if away {
+		dirs, targets = dirs[1:], nil
+		not = append(not, found.NotLooked{Kind: found.KindVoicemail})
+	}
+	message := func(file string, info fs.FileInfo) {
 		if !strings.HasSuffix(file, ".wav") || tokens[token(file)] {
 			return
 		}
 		box, _ := strconv.ParseInt(path.Base(path.Dir(file)), 10, 64)
 		add(found.Item{ID: found.KindVoicemail + ":" + token(file), Kind: found.KindVoicemail, File: file, SizeBytes: info.Size(),
 			MadeAt: httpx.TimeOf(info.ModTime()), OnServer: true, Box: box})
-	}); err != nil {
-		return nil, nil, err
+	}
+	for _, dir := range dirs {
+		top, err := s.mediaPath(dir + "/")
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := found.Walk(top, now, false, func(p string, info fs.FileInfo) {
+			below, _ := filepath.Rel(top, p)
+			message(dir+"/"+filepath.ToSlash(below), info)
+		}); err != nil {
+			return nil, nil, err
+		}
 	}
 	for _, t := range targets {
 		list, err := archive.List(ctx, s.o.DB, s.archiveTargets(), t.ID, now)
@@ -106,6 +124,9 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 			return nil, nil, err
 		}
 		out = append(out, *it)
+	}
+	if away {
+		return out, not, nil
 	}
 	err = found.Walk(filepath.Join(root, "greetings"), now, true, func(p string, info fs.FileInfo) {
 		if file := rel(p); !known[file] {
@@ -165,6 +186,9 @@ func (f foundFiles) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		return found.ErrGone
+	}
+	if errors.Is(err, copies.ErrChanged) {
+		return found.ErrUnreadable
 	}
 	if err != nil {
 		return err
@@ -235,12 +259,16 @@ func (f foundFiles) Remove(ctx context.Context, it found.Item) error {
 	if !it.OnServer {
 		return nil
 	}
-	p, err := s.mediaPath(it.File)
-	if err != nil {
-		return err
-	}
-	if err := os.RemoveAll(p); err != nil {
-		return fmt.Errorf("remove %s: %w", it.File, err)
+	s.waitMu.Lock()
+	defer s.waitMu.Unlock()
+	for _, file := range bothPlaces(it.File) {
+		p, err := s.mediaPath(file)
+		if err != nil {
+			return err
+		}
+		if err := os.RemoveAll(p); err != nil {
+			return fmt.Errorf("remove %s: %w", file, err)
+		}
 	}
 	return nil
 }

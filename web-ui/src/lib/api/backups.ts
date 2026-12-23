@@ -185,7 +185,16 @@ export type RemoteBackupPage = v.InferOutput<typeof RemoteBackupPage>;
 /** A file of the server or of a backup target that a restored database does not know */
 export const FoundFile = v.object({
 	id: v.string(),
-	kind: v.picklist(['voicemail', 'greeting', 'fax', 'recording', 'prompt', 'chat_file']),
+	kind: v.picklist([
+		'voicemail',
+		'greeting',
+		'fax',
+		'recording',
+		'prompt',
+		'chat_file',
+		'meeting_recording',
+		'music'
+	]),
 	file: v.string(),
 	size_bytes: v.number(),
 	made_at: v.string(),

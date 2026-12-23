@@ -81,6 +81,9 @@ func expireRecordings(ctx context.Context, svc *meetings.Service) {
 		if _, err := svc.FailStuckRecordings(ctx, 0); err != nil && ctx.Err() == nil {
 			logging.Logf("meetings", "WARN: stuck recordings were not marked: %v", err)
 		}
+		if _, err := svc.KeepWaiting(ctx); err != nil && ctx.Err() == nil {
+			logging.Logf("meetings", "WARN: looking after the recordings that wait for their drive: %v", err)
+		}
 		if time.Since(last) >= time.Hour {
 			last = time.Now()
 			if _, err := svc.ExpireRecordings(ctx); err != nil && ctx.Err() == nil {
@@ -90,6 +93,7 @@ func expireRecordings(ctx context.Context, svc *meetings.Service) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-svc.WaitingKicked():
 		case <-t.C:
 		}
 	}

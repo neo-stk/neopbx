@@ -50,13 +50,19 @@ func (c *Call) outsideCaller(ch asterisk.Channel) outsideCaller {
 	return out
 }
 
-// hide makes Asterisk forget who is on a leg's channel. When it does not do
-// that, the leg is exposed: Asterisk still has the number and shows it to a
-// phone by itself, as the caller of a dial made for the channel and to the
-// other side of a bridge. Then no dial names the channel, so the phone rings
-// with "anonymous" from the engine (dialAs), and no channel that joins the leg's
-// bridge makes Asterisk tell who is in it (seatedQuietly). Each of them first tries to
-// hide it again.
+// hide makes Asterisk forget who is on a leg's channel. The line's entry in
+// the dial plan has hidden the number and the name already, before the call
+// got here (astconf.hiddenCaller, #2909), so Asterisk shows neither to
+// anybody; this takes them off the channel. Only then may Asterisk say again
+// who is there: "anonymous", which a phone has to show in the place of the
+// person it talked to before.
+//
+// When Asterisk does not do that, the leg is exposed: it still has the
+// number, and the dial plan's mark alone keeps it from the phones. Then no
+// dial names the channel, so the phone rings with "anonymous" from the
+// engine (dialAs), and no channel that joins the leg's bridge makes Asterisk
+// tell who is in it (seatedQuietly). Each of them first tries to hide it
+// again.
 func (c *Call) hide(l *Leg) {
 	l.exposed = false
 	for _, v := range [][2]string{{"CALLERID(num)", "anonymous"}, {"CALLERID(name)", ""}} {
@@ -65,6 +71,11 @@ func (c *Call) hide(l *Leg) {
 		}); err != nil {
 			l.exposed = true
 		}
+	}
+	if !l.exposed {
+		_ = c.Do("show the caller as anonymous", func(ctx context.Context, p asterisk.Port) error {
+			return p.SetVariable(ctx, l.Channel, "CALLERID(pres)", "allowed")
+		})
 	}
 }
 
@@ -92,6 +103,9 @@ func (c *Call) seatedQuietly(bridge asterisk.BridgeID) bool {
 //   - an anonymous From: the user anonymous, a host of .invalid, or the
 //     display name Anonymous (RFC 3323)
 //   - Remote-Party-ID with privacy=full or uri
+//
+// The line's entry in the dial plan reads the same (astconf.hiddenCaller);
+// the cases both are tested with are in hiddencases.
 //
 // ok is false when Asterisk did not answer; the caller counts as hidden then.
 func (c *Call) hidesNumber(id asterisk.ChannelID) (hidden, ok bool) {

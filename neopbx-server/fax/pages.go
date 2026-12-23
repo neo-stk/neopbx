@@ -281,7 +281,7 @@ func (s *Service) PagePicture(ctx context.Context, f Fax, n, width int, holder s
 	if png, ok := ps.pictures.get(key); ok {
 		return png, nil
 	}
-	pdf, err := s.Document(f)
+	pdf, err := s.Document(ctx, f)
 	if err != nil {
 		return nil, err
 	}

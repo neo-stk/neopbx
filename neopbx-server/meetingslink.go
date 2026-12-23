@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/meetingsfence"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
 
@@ -75,7 +76,7 @@ func startMeetings(ctx context.Context, cfg *config.Config, db *store.DB, secret
 			log.Printf("WARN: meetings: %v", err)
 		}
 	}
-	svc, err := meetings.New(meetings.Options{DB: db, Secret: secret, Settings: set, Keys: keys})
+	svc, err := meetings.New(meetings.Options{DB: db, Secret: secret, Settings: set, Keys: keys, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, db)})
 	if err != nil {
 		return nil, err
 	}

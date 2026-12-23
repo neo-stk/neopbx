@@ -279,7 +279,10 @@ var (
 	ErrRecordingNotRunning = &Problem{Status: http.StatusConflict, Code: "meeting_recording_not_running"}
 	// ErrFilesAway: a recording is not deleted while the drive with them is
 	// away. Its file would come back with the drive, and nothing would name it.
-	ErrFilesAway      = &Problem{Status: http.StatusConflict, Code: "meeting_files_away"}
+	ErrFilesAway = &Problem{Status: http.StatusConflict, Code: "meeting_files_away"}
+	// ErrNoRoom: the drive with the recordings is away, and the server's own
+	// disk is too full for one that waits for it.
+	ErrNoRoom         = &Problem{Status: http.StatusConflict, Code: "meeting_recording_no_room"}
 	ErrNotLive        = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
 	ErrDialOutOff     = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}
 	ErrDialOutRefused = &Problem{Status: http.StatusForbidden, Code: "meeting_dial_out_refused"}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -20,6 +21,9 @@ import (
 
 // testSecret stands in for the server secret.
 const testSecret = "test-only-server-secret-of-some-length"
+
+// testServer is the id of a harness's server.
+const testServer = "0123456789abcdef"
 
 var start = time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 
@@ -57,6 +61,9 @@ func newEngineHarness(t *testing.T, rules []Rule, engineChange func(*engine.Conf
 	h.journal = engine.NewMemoryJournal()
 	h.db = storetest.Migrated(t)
 	h.media = t.TempDir()
+	if err := store.PutConfig(context.Background(), h.db, bridges.KeyServerID, testServer, start); err != nil {
+		t.Fatal(err)
+	}
 	svc, err := New(Options{Store: h.db, MediaDir: h.media, Secret: testSecret, Now: h.clk.Now,
 		Notice: func(key, objection string) ([]string, error) { return []string{"sound:" + key}, nil },
 		Alert:  func(_ context.Context, full bool, _ StorageStatus) { h.alerts = append(h.alerts, full) },

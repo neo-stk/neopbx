@@ -88,11 +88,11 @@ func TestExpiredNamesKeepTheNewestScheduledBackups(t *testing.T) {
 		"neopbx-20261101-023000-manual-dddddd.tar",
 		"notes.txt",
 	}
-	got := expiredNames(names, 2, 0, now)
+	got := expiredNames(names, nil, 2, 0, now)
 	if len(got) != 1 || got[0] != names[2] {
 		t.Errorf("keep two: %v", got)
 	}
-	got = expiredNames(names, 10, 60*time.Hour, now)
+	got = expiredNames(names, nil, 10, 60*time.Hour, now)
 	if len(got) != 1 || got[0] != names[2] {
 		t.Errorf("keep 60 hours: %v", got)
 	}

@@ -253,11 +253,7 @@ func (s *Service) MailAttachment(ctx context.Context, id string) (pbxmail.Attach
 	if err != nil {
 		return pbxmail.Attachment{}, false, err
 	}
-	p, err := s.mediaPath(m.file)
-	if err != nil {
-		return pbxmail.Attachment{}, false, nil
-	}
-	wav, err := os.ReadFile(p)
+	wav, err := s.readMessage(ctx, m)
 	if errors.Is(err, os.ErrNotExist) || (err == nil && (len(wav) == 0 || int64(len(wav)) > set.AttachMaxBytes)) {
 		return pbxmail.Attachment{}, false, nil
 	}

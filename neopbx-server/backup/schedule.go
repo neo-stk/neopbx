@@ -1,12 +1,16 @@
 package backup
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 )
 
 // The schedule's frequencies.
@@ -122,34 +126,77 @@ func (s Schedule) Next(t time.Time, loc *time.Location) time.Time {
 	}
 }
 
+// expiredOn names the scheduled backups on the target that the retention rules
+// remove. Several servers may copy to one target, so only this server's own
+// count and go (#2915): their manifest names its secret and is signed with it.
+// One from before backups were signed goes once enough signed ones are newer,
+// but pushes none out. What is another server's or does not read stays.
+func (s *Service) expiredOn(ctx context.Context, tg target.Target, keepCount int, keepAge time.Duration) ([]string, error) {
+	objs, err := tg.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	scheduled := objs[:0]
+	var names []string
+	for _, o := range objs {
+		if _, ok := scheduledAt(o.Name); ok {
+			scheduled, names = append(scheduled, o), append(names, o.Name)
+		}
+	}
+	now := s.clock.Now()
+	if len(expiredNames(names, nil, keepCount, keepAge, now)) == 0 {
+		return nil, nil // also when all of them are this server's
+	}
+	own := Fingerprint(installSecret(s.env))
+	unsigned := map[string]bool{}
+	names = names[:0]
+	for i, b := range s.remoteHeads(ctx, tg, scheduled) {
+		if b == nil || own == "" || b.Manifest.SecretFingerprint != own {
+			continue
+		}
+		names = append(names, scheduled[i].Name)
+		unsigned[scheduled[i].Name] = !b.checked
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return expiredNames(names, unsigned, keepCount, keepAge, now), nil
+}
+
+// scheduledAt is when the scheduled backup with this file name was made.
+func scheduledAt(name string) (time.Time, bool) {
+	id := strings.TrimSuffix(name, ".tar")
+	m := idPattern.FindStringSubmatch(id)
+	if m == nil || m[1] != KindScheduled {
+		return time.Time{}, false
+	}
+	at, err := time.Parse("20060102-150405", id[7:22])
+	return at, err == nil
+}
+
 // expiredNames picks the scheduled backups among file names that the
-// retention rules remove; the time in each name orders them.
-func expiredNames(names []string, keepCount int, keepAge time.Duration, now time.Time) []string {
+// retention rules remove; the time in each name orders them. Those unsigned
+// names do not count as kept.
+func expiredNames(names []string, unsigned map[string]bool, keepCount int, keepAge time.Duration, now time.Time) []string {
 	type entry struct {
 		name string
 		at   time.Time
 	}
 	var list []entry
 	for _, n := range names {
-		id := n
-		if len(n) > 4 && n[len(n)-4:] == ".tar" {
-			id = n[:len(n)-4]
+		if at, ok := scheduledAt(n); ok {
+			list = append(list, entry{n, at})
 		}
-		m := idPattern.FindStringSubmatch(id)
-		if m == nil || m[1] != KindScheduled {
-			continue
-		}
-		at, err := time.Parse("20060102-150405", id[7:22])
-		if err != nil {
-			continue
-		}
-		list = append(list, entry{n, at})
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].at.After(list[j].at) })
 	var out []string
-	for i, e := range list {
-		if (keepCount > 0 && i >= keepCount) || (keepAge > 0 && now.Sub(e.at) > keepAge) {
+	newer := 0
+	for _, e := range list {
+		if (keepCount > 0 && newer >= keepCount) || (keepAge > 0 && now.Sub(e.at) > keepAge) {
 			out = append(out, e.name)
+		}
+		if !unsigned[e.name] {
+			newer++
 		}
 	}
 	return out

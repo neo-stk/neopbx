@@ -124,6 +124,9 @@ func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service,
 	identity.Register(d, a, id, appsignin.Register(d, a, id))
 	lookuproutes.Register(d, a)
 	mailsettings.Register(d, a)
+	if meet != nil {
+		d.FoundSources = append(d.FoundSources, meet.Found())
+	}
 	backupSvc := backups.Register(d, a)
 	prompts.Register(d, d.Media)
 	recordings.Register(d, a)

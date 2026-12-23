@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 )
 
@@ -72,7 +73,7 @@ func TestARecordingThatWaitsIsFoundAfterARestore(t *testing.T) {
 	d.plays(back.ID, "on the drive")
 	// A move that was cut short left the other one on the drive too
 	other := d.svc.path(bothPlaces(gone.File)[1])
-	if err := copyWhole(ctx, d.svc.path(gone.File), other, gone.SizeBytes, gone.SHA256); err != nil {
+	if err := copies.CopyWhole(ctx, d.svc.path(gone.File), other, gone.SizeBytes, gone.SHA256); err != nil {
 		t.Fatal(err)
 	}
 	if err := src.Remove(ctx, find(true, gone)[gone.ID]); err != nil {

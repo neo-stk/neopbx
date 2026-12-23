@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -19,7 +20,6 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -161,6 +161,8 @@ type Service struct {
 	atStart           atomic.Pointer[startRows]
 	asked, unanswered []look
 	answering         chan struct{}
+	// sharedNoted is where noteSharedCopies wrote its list, by target.
+	sharedNoted map[int64]string
 
 	holdMu sync.Mutex
 	holds  map[string]*holding
@@ -1359,7 +1361,8 @@ func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, 
 		if err != nil {
 			return nil, 0, err
 		}
-		t, err := target.OpenFiles(ctx, set, s.o.TargetOptions, Dir, fileName)
+		dir, name := splitCopy(row.ArchiveName)
+		t, err := target.OpenFiles(ctx, set, s.o.TargetOptions, path.Join(Dir, dir), fileName)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -1373,7 +1376,7 @@ func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, 
 			return nil, 0, err
 		}
 		cleanup = f.Name()
-		if err := t.Get(ctx, row.ArchiveName, f); err != nil {
+		if err := t.Get(ctx, name, f); err != nil {
 			f.Close()
 			os.Remove(cleanup)
 			return nil, 0, err
@@ -1425,34 +1428,6 @@ func (s *Service) archiveTarget(ctx context.Context, id string) (target.Settings
 	}
 	set, err := s.o.Target(ctx, n)
 	return set, n, err
-}
-
-func (s *Service) openArchive(ctx context.Context, id string) (target.Target, error) {
-	set, n, err := s.archiveTarget(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	p := copies.Place{TargetID: n, Sub: Dir, Names: fileName, Expected: func() ([]string, error) { return s.copiesOn(ctx, n) }}
-	return p.Open(ctx, s.o.Store, set, s.o.TargetOptions, s.o.Now())
-}
-
-// copiesOn names the oldest copies on the target.
-func (s *Service) copiesOn(ctx context.Context, targetID int64) ([]string, error) {
-	rows, err := s.o.Store.Query(ctx, `SELECT archive_name FROM recordings WHERE archive_target_id = ? AND archive_name <> '' AND location <> ?
-		ORDER BY archived_at, id LIMIT ?`, targetID, LocationLocal, copies.HereSample)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		out = append(out, name)
-	}
-	return out, rows.Err()
 }
 
 // transcribe tells the transcriber about a ready recording, when there

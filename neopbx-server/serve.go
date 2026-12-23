@@ -59,6 +59,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/reload"
 	"github.com/neodeskapp/neopbx/neopbx-server/routepoints"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
+	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
@@ -352,7 +353,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	// hints into Asterisk's configuration after core calling's.
 	// Voicemail gives every extension a box, takes the messages and runs
 	// the dial-in menu; presence shows its message lamps.
-	vm, err := voicemail.New(voicemail.Options{DB: db, Secret: secret, Bus: bus, MediaDir: cfg.MediaDir, Library: mediaFolder.Library,
+	vm, err := voicemail.New(voicemail.Options{DB: db, Secret: secret, Bus: bus, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, db), Library: mediaFolder.Library,
 		DefaultLanguage: func() string { return cfg.DefaultLanguage }})
 	if err != nil {
 		log.Printf("FATAL: voicemail: %v", err)
@@ -381,7 +382,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	if !renderer.Available() {
 		log.Printf("WARN: pdftoppm and pdfinfo (poppler-utils) are not installed: PDF files cannot be sent as faxes, images still can")
 	}
-	faxes := fax.New(fax.Options{DB: db, MediaDir: cfg.MediaDir, SpoolDir: cfg.AsteriskSpoolDir, I18n: bundle, Bus: bus,
+	faxes := fax.New(fax.Options{DB: db, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, db), SpoolDir: cfg.AsteriskSpoolDir, I18n: bundle, Bus: bus,
 		Zone: cfg.TimeZone, DefaultLanguage: bundle.Default, Rasterizer: renderer, MailAllAuthHeaders: cfg.FaxMailAllAuthHeaders})
 	if err := faxes.Reload(ctx); err != nil {
 		log.Printf("WARN: fax: %v", err)

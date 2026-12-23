@@ -12,6 +12,12 @@ import (
 // without it keeps rows whose files are gone, and the housekeeping does
 // not touch them.
 func init() {
+	// The waiting ones first: one that moves to its drive while a backup runs is
+	// there before it is gone here, so the backup has it once at least
+	backup.Register(backup.Item{
+		Name: "voicemail_waiting", Group: "voicemail", Dir: true, Optional: true, KeepNewer: true,
+		Path: func(cfg *config.Config) string { return filepath.Join(cfg.DataDir, WaitingDir) },
+	})
 	backup.Register(backup.Item{
 		Name: "voicemail", Group: "voicemail", Dir: true, Optional: true, KeepNewer: true,
 		Path: func(cfg *config.Config) string {
