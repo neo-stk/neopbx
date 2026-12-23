@@ -15362,7 +15362,7 @@
           "name": "enabled",
           "in": "body",
           "type": "bool",
-          "help": "whether the rule applies"
+          "help": "whether the rule applies; one that keeps longer than the setting goes off only in the browser"
         }
       ],
       "examples": [
@@ -15371,7 +15371,7 @@
     },
     {
       "name": "recording-rules delete",
-      "summary": "Delete a recording rule; its recordings stay.",
+      "summary": "Delete a recording rule; its recordings stay. One that keeps longer than the setting only in the browser.",
       "route": "DELETE /api/recording-rules/{id}",
       "permission": "recording.edit",
       "args": [

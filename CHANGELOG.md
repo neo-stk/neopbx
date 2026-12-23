@@ -317,10 +317,11 @@
   the right to list the bucket. A recording whose copy is there plays all the same.
 - Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
   recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
-  schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for emptying
-  the event log, for more frequent backups that then reach less far back, and for switching off or moving the
-  archive of voicemail, faxes and chats; the console says first how many get no copy (#2820, #2821). Two
-  changes at the same moment are held against each other (#2818).
+  schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for deleting or
+  switching off a recording rule that keeps longer than the setting and for changing what it applies to
+  (#2861), for emptying the event log, for more frequent backups that then reach less far back, and for
+  switching off or moving the archive of voicemail, faxes and chats; the console says first how many get no
+  copy (#2820, #2821). Two changes at the same moment are held against each other (#2818).
 - A standby whose sync fails says so on Admin home with the reason, and in the metric
   `neopbx_standby_sync_ok` (#2815).
 - Restoring an uploaded backup without a passphrase or a signature this server can check warns and asks for

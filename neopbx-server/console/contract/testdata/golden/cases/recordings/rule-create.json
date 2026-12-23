@@ -8,8 +8,7 @@
    "applies_to": "server",
    "direction": "inbound",
    "mode": "on_demand",
-   "name": "Night line",
-   "retention_days": 120
+   "name": "Night line"
   }
  },
  "answers": [
@@ -144,7 +143,7 @@
       "objection_key": "",
       "position": 0,
       "protect": false,
-      "retention_days": 120,
+      "retention_days": 0,
       "target_id": "",
       "updated_at": "<time>"
      },

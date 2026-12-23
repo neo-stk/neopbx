@@ -283,7 +283,8 @@ step-up, never an API token (403 `retention_token`), and an audit entry with the
 
 **Keeping less** deletes for good, so an API token cannot do it (403 `retention_token`), and a person
 needs the step-up. That holds for every setting of how long the server keeps something: the ones above,
-recordings, messages from call flows and the days of a recording rule, voicemail, faxes, chats and website visitors, meeting
+recordings, messages from call flows and the days of a recording rule, also deleting or switching off a rule that
+keeps longer than the setting or changing what it applies to, voicemail, faxes, chats and website visitors, meeting
 recordings, how many backups the schedule keeps, and the call record files
 (`call_records_keep_token`). A number after 0, which keeps for ever, counts as less, and so does
 `archive_keep` switched off, a `frequency` of the backup schedule with which the kept backups reach less far

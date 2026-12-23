@@ -45952,7 +45952,7 @@
           "recordings"
         ],
         "summary": "Change a recording rule",
-        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
+        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with. Switching off a rule whose days are more than the setting's, and changing what it applies to, is keeping less too.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46113,7 +46113,7 @@
           "recordings"
         ],
         "summary": "Delete a recording rule",
-        "description": "Recordings it made stay, without their rule.",
+        "description": "Recordings it made stay, without their rule, as long as before. A rule whose days are more than the server's setting keeps new ones for less once it is gone: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "recording.edit",
         "security": [
           {

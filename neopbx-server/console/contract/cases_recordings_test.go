@@ -28,7 +28,7 @@ func init() {
 		contract.Case{
 			Name: "rule-create", Method: "POST", Path: "/api/recording-rules",
 			Body: map[string]any{"name": "Night line", "applies_to": "server", "direction": "inbound", "mode": "on_demand",
-				"announcement": "notice", "retention_days": 120},
+				"announcement": "notice"},
 			Capture: map[string]string{"rule": "data.id"},
 		},
 		contract.Case{
@@ -40,6 +40,8 @@ func init() {
 			Body: map[string]any{"name": "Nobody", "applies_to": "extension", "target_id": "999999", "mode": "always"},
 		},
 		contract.Case{Name: "rule-read", Path: "/api/recording-rules/{rule}"},
+		// One with days of its own takes a step-up to go off or away (#2861):
+		// TestARuleThatKeepsLongerEndsOnlyByASignedInPerson
 		contract.Case{Name: "rule-update", Method: "PATCH", Path: "/api/recording-rules/{rule}", Body: map[string]any{"enabled": false, "position": 9}},
 		contract.Case{Name: "rule-delete", Method: "DELETE", Path: "/api/recording-rules/{rule}"},
 		contract.Case{Name: "list", Path: "/api/recordings", Query: url.Values{"limit": {"2"}}, Volatile: []string{"data.items[*].sha256"}},
