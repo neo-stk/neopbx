@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -323,8 +324,17 @@ func (s *Service) ExpireRecordings(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	cutoff := s.now().Add(-time.Duration(days) * 24 * time.Hour)
-	rows, err := s.db.Query(ctx, `SELECT id, file FROM meeting_recordings WHERE state IN ('done', 'failed') AND started_at < ? ORDER BY id LIMIT 500`,
-		store.TimeValue(cutoff))
+	// What an admin took back in after a restore stays as long as the other
+	// files without an entry
+	gap, held, err := found.Held(ctx, s.db, s.now())
+	if err != nil {
+		return 0, err
+	}
+	where, args := `state IN ('done', 'failed') AND started_at < ?`, []any{store.TimeValue(cutoff)}
+	if held {
+		where, args = where+` AND NOT (started_at > ? AND started_at <= ?)`, append(args, store.TimeValue(gap.From), store.TimeValue(gap.SeenAt))
+	}
+	rows, err := s.db.Query(ctx, `SELECT id, file FROM meeting_recordings WHERE `+where+` ORDER BY id LIMIT 500`, args...)
 	if err != nil {
 		return 0, err
 	}
