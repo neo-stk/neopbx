@@ -157,18 +157,20 @@ server decides in this order (`transcripts/allowed.go`):
 5. Otherwise the server's setting decides. While that is off, a transcript can still be asked for.
 
 This only chooses among the recordings that exist: the recording rules, a caller's objection and a
-protected extension decide first whether there is one. The queues before it are kept with the recording
-(`recordings.queue_ids`), and so is that the call was an emergency or a help line call by the end
-of the recording (`no_transcript`). A transcript is made once the call is over, since a later
-transfer may still bring in someone who has it off: until then the job waits. The rule is read again when
-a queued job starts and before its result is kept, so switching off also stops the transcripts that wait,
-also after a restart (`transcript_auto` tells those the server queued by itself from those asked for). Transcripts made before stay as long as their recordings.
+protected extension decide first whether there is one. The queues before it are kept with the
+recording (`recordings.queue_ids`), and so is that the call was an emergency or a help line call by
+the end of the recording (`no_transcript`). A transcript is made once the call is over, since a later
+transfer may still bring in someone who has it off: until then the job waits. The rule is read again
+when a queued job starts and before its result is kept, so switching off also stops the transcripts
+that wait, also after a restart (`transcript_auto` tells those the server queued by itself from those
+asked for). Transcripts made before stay as long as their recordings.
 
 Turning it on needs the right to edit the queue or the extension and also `server.config`, with a
 step-up from a browser, as the server's own switch does; without it the answer is 403
 `recording_transcripts_on_denied`. Turning it off or back to `server` needs only the right to edit.
-The change is part of the audit entry `queue.updated` or `extension.updated`, with the value before it. In multi-company mode
-a queue or an extension that moves to another company goes from `on` back to `server`; `off` stays.
+The change is part of the audit entry `queue.updated` or `extension.updated`, with the value before
+it. In multi-company mode a queue or an extension that moves to another company goes from `on` back
+to `server`; `off` stays.
 The settings answer `recording_transcripts_differ` when any queue or extension overrides the server.
 
 ### Summaries

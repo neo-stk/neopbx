@@ -54,10 +54,12 @@ func init() {
 					FROM recordings r JOIN speech_results sr ON sr.recording_id = r.id
 					WHERE sr.sentiment_score IS NOT NULL AND r.emergency = 0 AND r.no_transcript = 0
 					AND r.call_id IN (SELECT call_id FROM taken) GROUP BY r.call_id),
-				s AS (SELECT d.queue_id AS queue_id, d.period AS period, COUNT(*) AS calls, CAST(SUM(scored.score) AS DOUBLE PRECISION) AS score_sum,
-					(SELECT COUNT(DISTINCT a.agent) FROM taken a JOIN scored sa ON sa.call_id = a.call_id
-						WHERE a.queue_id = d.queue_id AND a.period = d.period) AS agents
-					FROM (SELECT DISTINCT call_id, queue_id, period FROM taken) d JOIN scored ON scored.call_id = d.call_id GROUP BY d.queue_id, d.period)
+				who AS (SELECT t.queue_id AS queue_id, t.period AS period, COUNT(DISTINCT t.agent) AS agents
+					FROM taken t JOIN scored ON scored.call_id = t.call_id GROUP BY t.queue_id, t.period),
+				s AS (SELECT d.queue_id AS queue_id, d.period AS period, who.agents AS agents, COUNT(*) AS calls,
+					CAST(SUM(scored.score) AS DOUBLE PRECISION) AS score_sum
+					FROM (SELECT DISTINCT call_id, queue_id, period FROM taken) d JOIN scored ON scored.call_id = d.call_id
+					JOIN who ON who.queue_id = d.queue_id AND who.period = d.period GROUP BY d.queue_id, d.period, who.agents)
 				SELECT s.period AS period, ` + q.text("qu.id") + ` AS queue_id, qu.number AS queue, qu.name AS name, s.calls AS scored_calls,
 					CASE WHEN ` + enough + ` THEN s.calls ELSE 0 END AS shown_calls,
 					CASE WHEN ` + enough + ` THEN s.score_sum ELSE 0 END AS score_sum
