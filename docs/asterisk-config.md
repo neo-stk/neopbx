@@ -356,8 +356,14 @@ where the dialplan sends it.
   the fallback; nothing in the console, the API or the command line sets one yet. Such a number may
   forward back here (a mobile that forwards to the office), so a call to it goes through a guard first
   (`neopbx-failsafe-loop`, #111):
-  - A call that carries the failsafe's mark, the header `X-NeoPBX-Failsafe` it puts on the calls it
+  - A call that carries this server's mark, the header `X-NeoPBX-Failsafe` it puts on the calls it
     places, is its own call coming back and is refused as busy (cause 17). The mark only ever refuses.
+    It is 20 random digits, made once per server and kept in `server_config` under
+    `calling.failsafe_mark`; the configuration writes it into `extensions.conf`, where Asterisk has it
+    while the server is down. It says nothing about the server.
+  - Another server's mark, or a header with anything else in it, says nothing here (#2778): the call is
+    treated as one without a mark, so it rings the fallback like any caller. Two servers that are both
+    down and forward to each other are held apart by the next two rules.
   - A call from a number the failsafe is ringing the outside number for right now may be its own call
     from a provider that drops the mark, or a second person who calls from the same number. It does not
     go out again: it rings the fallback's devices only, or is busy when the fallback has none. The called

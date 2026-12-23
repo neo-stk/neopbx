@@ -62,6 +62,8 @@ All of this holds for every opening, whatever asks for it:
   company. A move to another company takes it off the list.
 - The right goes with the extension, like a key that hangs at a desk: whoever somebody with `door.edit` gives
   it to next opens the door too. The door's page and the API name who has each one now (`holder`).
+  During a call the right to open from the console and the apps ends when the extension goes to somebody else,
+  who is not on that call and does not open the door from it either (#2777).
 - The person's last opening of the door is three seconds ago, and they opened it fewer than six times
   in the last minute; all people together fewer than twenty times.
 
