@@ -301,7 +301,8 @@
   back still reaches the person for an hour (#2840).
 - A call recording whose entry was not saved before the server stopped is found again after the start, with
   the call it belongs to. When that is not known, Home says so. A recording that was cut off by a stop of the
-  server is deleted when its time is over, as any other (#2836).
+  server is deleted when its time is over, as any other (#2836). A conference room's goes on over the restart,
+  listed and with its stop (#2855).
 - A dial code for opening hours holds up no other call while the database is slow (#2835).
 - A call handed on to you is in your own call log (#2837).
 - After Asterisk stood still for some seconds, the server notices when it gets no more events and connects
@@ -323,7 +324,8 @@
 - A recording whose copy in the archive cannot be removed is not deleted and says so
   (`recording_archive_copy_failed`). Its row and Admin home show it, and the server tries again every hour
   until it is gone. A signed-in person who may delete recordings on the whole server can delete it and leave
-  the copy; the audit log then names the backup target and the file. One deleted while it was being archived
+  the copy; the audit log then names the backup target and the place where the copy was last found, also
+  after the target was moved (#2824). One deleted while it was being archived
   leaves no copy behind, and recordings that have to stay do not hold back the others (#2758, #2789).
 - A backup target that does not hold the copies the server expects is a fault of the target, which Admin home
   names: a folder whose drive is away, also on an SFTP server and also when nothing was in it, a missing
@@ -332,6 +334,15 @@
   written there. Admin home says where the copies are and how to go on (#2790, #2811, #2812, #2816, #2817).
   It also says when recordings are not being archived for another reason, such as an S3 access key without
   the right to list the bucket. A recording whose copy is there plays all the same.
+- A backup counts as copied to a folder or an SFTP server only when the target holds the earlier ones. While
+  its drive is away nothing is written there, Admin home names the target, and the server keeps its own
+  scheduled backups until the target has a new one. It makes no more of them before they fill its disk (#2823).
+- While the drive with the call recordings is away none is deleted, not for its age and not by hand; Admin home
+  says that the files are missing (#2792).
+- Admin home says how many recordings could not be archived while others went through, how old the oldest is
+  and why (#2834).
+- A second backup target at the place of another one is refused, and what a failed try of the voicemail or fax
+  archive left is removed only when no message or fax has a copy of that name (#2833).
 - Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
   recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
   schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for emptying

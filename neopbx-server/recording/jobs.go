@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -30,11 +32,18 @@ const retentionTime = 10 * time.Minute
 // tries again with the ones whose deletion failed: their files on the server
 // and in the archive, and their rows. It returns how many went. One whose
 // copy in the archive cannot be removed stays for the next run, says so in
-// its row and does not keep the others back.
+// its row and does not keep the others back. While the drive with the
+// recordings is away none goes.
 func (s *Service) RunRetention(ctx context.Context, audit Audit) (int, error) {
 	work, cancel := context.WithTimeout(ctx, retentionTime)
 	defer cancel()
 	now := s.o.Now()
+	if here, err := s.filesHere(work, true); err != nil {
+		return 0, err
+	} else if !here {
+		s.log.Warn("the folder does not hold the recordings the server expects, is its drive away? No recording is deleted", "folder", s.Dir())
+		return 0, nil
+	}
 	var ids, expired []string
 	run := s.NewRemoval()
 	for stay := 0; len(ids) < batch && work.Err() == nil; {
@@ -100,9 +109,10 @@ func (s *Service) rows(ctx context.Context, where string, args ...any) ([]Row, e
 // RunArchive copies or moves the recordings older than the setting's days
 // to the archive target. It returns how many it archived. One that cannot
 // be archived stays for the next run and does not keep the others back.
-// Why a run stopped is kept for Admin home (ReadArchiveFailure).
+// Why a run stopped is kept for Admin home (ReadArchiveFailure), and so are
+// the recordings that could not be archived (ReadNotArchived).
 func (s *Service) RunArchive(ctx context.Context, audit Audit) (int, error) {
-	n, err := s.runArchive(ctx, audit)
+	n, stayed, err := s.runArchive(ctx, audit)
 	if ctx.Err() != nil {
 		return n, err
 	}
@@ -111,11 +121,59 @@ func (s *Service) RunArchive(ctx context.Context, audit Audit) (int, error) {
 		r := []rune(err.Error())
 		why = string(r[:min(len(r), 500)])
 	}
-	have, _, gerr := s.o.Store.GetConfig(ctx, keyArchiveError)
-	if gerr == nil && have != why {
-		gerr = store.PutConfig(ctx, s.o.Store, keyArchiveError, why, s.o.Now())
+	return n, errors.Join(err, s.note(ctx, keyArchiveError, why), s.note(ctx, keyNotArchived, stayed.String()))
+}
+
+// note keeps the state of a job in server_config when it changed.
+func (s *Service) note(ctx context.Context, key, value string) error {
+	have, _, err := s.o.Store.GetConfig(ctx, key)
+	if err != nil || have == value {
+		return err
 	}
-	return n, errors.Join(err, gerr)
+	return store.PutConfig(ctx, s.o.Store, key, value, s.o.Now())
+}
+
+// keyNotArchived holds the NotArchived of the last run.
+const keyNotArchived = "recording.archive_failed"
+
+// NotArchived are the recordings the last run of the archive could not copy
+// while it went through (#2834), such as ones whose file is gone from the
+// server. A run ends after retentionTime of such tries, so there may be more.
+type NotArchived struct {
+	Count int `json:"count"`
+	// OldestAt is when the oldest of them started, Error why it stayed.
+	OldestAt httpx.Time `json:"oldest_at"`
+	Error    string     `json:"error"`
+}
+
+// add counts one that failed. A run goes from the oldest on.
+func (n *NotArchived) add(r Row, err error) {
+	if n.Count++; n.Count == 1 {
+		why := []rune(err.Error())
+		n.OldestAt, n.Error = r.StartedAt, string(why[:min(len(why), 500)])
+	}
+}
+
+// String is the state as server_config keeps it, "" for none.
+func (n NotArchived) String() string {
+	if n.Count == 0 {
+		return ""
+	}
+	raw, _ := json.Marshal(n)
+	return string(raw)
+}
+
+// ReadNotArchived answers them, none while the archive is off.
+func ReadNotArchived(ctx context.Context, q store.Querier) (n NotArchived, err error) {
+	raw, _, err := readConfig(ctx, q, keyNotArchived)
+	if err != nil || raw == "" {
+		return n, err
+	}
+	set, err := LoadSettings(ctx, q)
+	if err != nil || set.ArchiveTargetID == "" || set.ArchiveAfterDays <= 0 {
+		return n, err
+	}
+	return n, json.Unmarshal([]byte(raw), &n)
 }
 
 // keyArchiveError is why the last run of the archive stopped, "" for one that
@@ -141,13 +199,13 @@ func ReadArchiveFailure(ctx context.Context, q store.Querier, now time.Time) (wh
 // archiveDueSQL picks the recordings r the archive takes.
 const archiveDueSQL = `r.state = ? AND r.location = ? AND r.started_at < ? AND r.delete_failed_at IS NULL`
 
-func (s *Service) runArchive(ctx context.Context, audit Audit) (int, error) {
+func (s *Service) runArchive(ctx context.Context, audit Audit) (archived int, stayed NotArchived, err error) {
 	set := s.settings()
 	if err := s.lookAgain(ctx); err != nil {
-		return 0, err
+		return 0, stayed, err
 	}
 	if set.ArchiveTargetID == "" || set.ArchiveAfterDays <= 0 {
-		return 0, nil
+		return 0, stayed, nil
 	}
 	cutoff := s.o.Now().AddDate(0, 0, -set.ArchiveAfterDays)
 	targetID, _ := strconv.ParseInt(set.ArchiveTargetID, 10, 64)
@@ -155,7 +213,7 @@ func (s *Service) runArchive(ctx context.Context, audit Audit) (int, error) {
 	// before the first one needs it
 	t, err := s.openArchive(ctx, set.ArchiveTargetID)
 	if err != nil {
-		return 0, err
+		return 0, stayed, err
 	}
 	defer t.Close()
 	var ids []string
@@ -164,7 +222,7 @@ func (s *Service) runArchive(ctx context.Context, audit Audit) (int, error) {
 		list, err := s.rows(ctx, archiveDueSQL+` ORDER BY r.started_at, r.id LIMIT ? OFFSET ?`,
 			StateReady, LocationLocal, store.TimeValue(cutoff), batch-len(ids), stay)
 		if err != nil {
-			return len(ids), err
+			return len(ids), stayed, err
 		}
 		if len(list) == 0 {
 			break
@@ -174,9 +232,13 @@ func (s *Service) runArchive(ctx context.Context, audit Audit) (int, error) {
 				break
 			}
 			began := time.Now()
-			done, err := s.archive(ctx, t, r, targetID, set.ArchiveMode, audit)
+			done, failed, err := s.archive(ctx, t, r, targetID, set.ArchiveMode, audit)
 			if err != nil {
-				return len(ids), err
+				return len(ids), stayed, err
+			}
+			if failed != nil {
+				s.log.Warn("could not archive a recording", "recording", r.ID, "err", failed)
+				stayed.add(r, failed)
 			}
 			if !done {
 				stay++
@@ -196,7 +258,7 @@ func (s *Service) runArchive(ctx context.Context, audit Audit) (int, error) {
 	if len(ids) > 0 {
 		s.CheckStorage(ctx)
 	}
-	return len(ids), nil
+	return len(ids), stayed, nil
 }
 
 // lookAgain opens the folders of targets whose drive was away, also one the
@@ -222,35 +284,45 @@ func (s *Service) lookAgain(ctx context.Context) error {
 // stopped, the target answered too late) goes with its recording; location
 // says that it is complete. A deletion of the recording stops the copy and
 // waits for it (hold), so the row outlives the copy whenever the server
-// stops. False without an error is a copy that did not work, or a recording
-// that is being deleted.
-func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID int64, mode string, audit Audit) (bool, error) {
+// stops. failed is why the copy did not work; done is also false for a
+// recording that is being deleted, and for one that waits for the drive with
+// the recordings.
+func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID int64, mode string, audit Audit) (done bool, failed, err error) {
 	copying, stop := context.WithCancel(ctx)
 	defer stop()
 	release, ok := s.hold(r.ID, stop)
 	defer release()
 	if !ok {
-		return false, nil
+		return false, nil, nil
 	}
 	local := filepath.Join(s.o.MediaDir, filepath.Clean("/"+r.File))
 	name := filepath.Base(r.File)
+	// Before an earlier copy goes, which may be the last of it
+	if there, failed, err := s.fileThere(ctx, local); !there {
+		return false, failed, err
+	}
 	if r.ArchiveName != "" && r.ArchiveTargetID != idText(targetID) {
 		// What an earlier try may have left on another target
 		if err := s.removeCopy(ctx, r); err != nil {
-			s.log.Warn("could not archive a recording", "recording", r.ID, "err", err)
-			return false, nil
+			return false, err, nil
 		}
 	}
 	if there, err := s.update(ctx, `archive_target_id = ?, archive_name = ? WHERE id = ?`, targetID, name, r.ID); err != nil || !there {
-		return false, err
+		return false, nil, err
 	}
 	if err := t.Put(copying, name, local); err != nil {
-		s.log.Warn("could not archive a recording", "recording", r.ID, "err", err)
-		if _, err := Get(ctx, s.o.Store, r.ID); errors.Is(err, ErrRecordingNotFound) {
+		if _, gerr := Get(ctx, s.o.Store, r.ID); errors.Is(gerr, ErrRecordingNotFound) {
 			// The copy may be there all the same
 			s.dropCopy(ctx, t, r.ID, name, targetID, audit)
+			return false, nil, nil
 		}
-		return false, nil
+		if copying.Err() != nil {
+			return false, nil, ctx.Err() // its deletion began
+		}
+		if there, failed, err := s.fileThere(ctx, local); !there {
+			return false, failed, err
+		}
+		return false, err, nil
 	}
 	loc := LocationBoth
 	if mode == ArchiveMove {
@@ -258,18 +330,18 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 	}
 	there, err := s.update(ctx, `location = ?, archived_at = ? WHERE id = ?`, loc, store.TimeValue(s.o.Now()), r.ID)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if !there {
 		s.dropCopy(ctx, t, r.ID, name, targetID, audit)
-		return false, nil
+		return false, nil, nil
 	}
 	if loc == LocationArchive {
 		if err := os.Remove(local); err != nil && !os.IsNotExist(err) {
 			s.log.Warn("could not remove an archived recording from the server", "recording", r.ID, "err", err)
 		}
 	}
-	return true, nil
+	return true, nil, nil
 }
 
 // dropCopy removes the copy of a recording that was deleted while it was
@@ -281,7 +353,12 @@ func (s *Service) dropCopy(ctx context.Context, t target.Target, id, name string
 	}
 	s.log.Error("a recording was deleted while it was archived, and its copy could not be removed from the target", "file", name, "err", err)
 	if audit != nil {
-		audit(context.WithoutCancel(ctx), "recording.archive_copy_left", map[string]any{"recording_id": id, "target_id": idText(targetID), "file": Dir + "/" + name})
+		ctx := context.WithoutCancel(ctx)
+		c, err := s.copyOf(ctx, Row{ArchiveTargetID: idText(targetID), ArchiveName: name})
+		if err != nil {
+			s.log.Error("could not read where the copy is", "file", name, "err", err)
+		}
+		audit(ctx, "recording.archive_copy_left", map[string]any{"recording_id": id, "target_id": c.TargetID, "target": c.Target, "place": c.Place, "file": c.File})
 	}
 }
 

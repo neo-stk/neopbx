@@ -190,8 +190,9 @@ const (
 	// Count is how many. It goes once they are deleted, by hand or when
 	// their time is over (#2836).
 	AttentionRecordingsWithoutCall = "recordings_without_call"
-	// AttentionFilesAway: the folder of voicemail or of faxes does not hold
-	// the files the server expects, as with a drive that is not mounted
+	// AttentionFilesAway: the folder of the call recordings, of voicemail or
+	// of faxes does not hold the files the server expects, as with a drive
+	// that is not mounted. Details folder and file, the marker.
 	AttentionFilesAway = "files_away"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
@@ -241,6 +242,11 @@ const (
 	// stopped, so no recording is copied or moved. Count is the recordings
 	// that wait, details error why for backup.view.
 	AttentionRecordingArchiveFailed = "recording_archive_failed"
+	// AttentionRecordingsNotArchived: call recordings the archive could not
+	// copy in its last run while it went through (#2834), for backup.view.
+	// Details oldest_at, when the oldest of them was made, and error, why it
+	// stayed.
+	AttentionRecordingsNotArchived = "recordings_not_archived"
 	// AttentionRecordingsNotDeleted: call recordings that somebody deleted,
 	// or that expired, and that could not go (#2789); the server tries again
 	// every hour. Details error, why the last one stayed, only for
@@ -250,7 +256,8 @@ const (
 	// not hold the copies the server expects, as when its drive is away
 	// (#2790), so none is removed or made there. Count is the targets,
 	// details targets names them and files the empty files that say a folder
-	// is new on purpose (#2816).
+	// is new on purpose (#2816); backups is true when scheduled backups are
+	// copied to one of them, which the server then keeps itself (#2823).
 	AttentionTargetAway = "backup_target_away"
 	// AttentionTargetMoved: a backup target was pointed at another server,
 	// bucket or folder, and the copies made before are not there (#2817).
@@ -528,7 +535,7 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		items, err := h.filesAttention(ctx)
 		if err != nil {
-			routeutil.Internal(w, r, "home voicemail and fax files", err)
+			routeutil.Internal(w, r, "home files away", err)
 			return
 		}
 		attention = append(attention, items...)
@@ -944,6 +951,16 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		attention = append(attention, targetsAway(places)...)
 	}
+	// Single recordings that could not be archived (backup.view). When the
+	// archive as a whole stands still its own item says why
+	if g.HasSystem("backup.view") && !away[recording.Dir] {
+		if item, ok, err := h.recordingsNotArchived(ctx, now); err != nil {
+			routeutil.Internal(w, r, "home recordings not archived", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+	}
 	// The chat archive behind (chat.edit, which reads Chat settings)
 	if !g.Scope(chat.PermSupervisor).None() {
 		if item, ok, err := h.chatArchiveAttention(ctx, now, g.HasSystem("backup.view")); err != nil {
@@ -1099,7 +1116,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotDeleted, AttentionTargetAway, AttentionTargetMoved, AttentionStandbySyncFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionTargetAway, AttentionTargetMoved, AttentionStandbySyncFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5
@@ -1238,7 +1255,7 @@ func (h *homeHandlers) diskAttention(ctx context.Context) (AttentionItem, bool) 
 	}, true
 }
 
-// filesAttention names the folders of voicemail and faxes whose files are
+// filesAttention names the folders of recordings, voicemail and faxes whose files are
 // not there.
 func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, error) {
 	var out []AttentionItem
@@ -1249,6 +1266,11 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 				Href: "/admin/settings/backup#system-storage", Details: map[string]string{"folder": folder, "file": copies.Marker}})
 		}
 		return err
+	}
+	if h.d.Recording != nil {
+		if err := check(recording.Dir, h.d.Recording.FilesAway); err != nil {
+			return nil, err
+		}
 	}
 	if h.d.Voicemail != nil {
 		if err := check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway); err != nil {
@@ -2498,10 +2520,12 @@ func (h *homeHandlers) chatArchiveAttention(ctx context.Context, now time.Time, 
 func targetsAway(places []copies.AwayPlace) []AttentionItem {
 	var out []AttentionItem
 	var names, files []string
+	backups := false
 	moved := map[int64]int{} // the target's item in out
 	for _, p := range places {
-		file := strings.TrimSuffix(p.Place, "/") + "/" + p.Folder + "/" + copies.Marker
+		file := copies.Path(p.Place, p.Folder, copies.Marker)
 		if p.Was == "" {
+			backups = backups || p.Feature == copies.Backups
 			files = append(files, file)
 			if !slices.Contains(names, p.Target) {
 				names = append(names, p.Target)
@@ -2517,10 +2541,25 @@ func targetsAway(places []copies.AwayPlace) []AttentionItem {
 			Details: map[string]string{"target": p.Target, "place": p.Place, "was": p.Was, "files": file}})
 	}
 	if len(names) > 0 {
-		out = append(out, AttentionItem{Kind: AttentionTargetAway, Severity: SeverityCritical, Count: len(names), Href: "/admin/settings/backup",
-			Details: map[string]string{"targets": joinTop(names, 3), "files": strings.Join(files, ", ")}})
+		details := map[string]string{"targets": joinTop(names, 3), "files": strings.Join(files, ", ")}
+		if backups {
+			details["backups"] = "true"
+		}
+		out = append(out, AttentionItem{Kind: AttentionTargetAway, Severity: SeverityCritical, Count: len(names), Href: "/admin/settings/backup", Details: details})
 	}
 	return out
+}
+
+// recordingsNotArchived counts the recordings the archive's last run could
+// not copy while it went through.
+func (h *homeHandlers) recordingsNotArchived(ctx context.Context, now time.Time) (AttentionItem, bool, error) {
+	stopped, _, err := recording.ReadArchiveFailure(ctx, h.d.Store, now)
+	if err != nil || stopped != "" {
+		return AttentionItem{}, false, err
+	}
+	n, err := recording.ReadNotArchived(ctx, h.d.Store)
+	return AttentionItem{Kind: AttentionRecordingsNotArchived, Severity: SeverityWarning, Count: n.Count, Href: "/admin/settings/backup",
+		Details: map[string]string{"oldest_at": httpx.ISOTime(n.OldestAt.Time), "error": n.Error}}, n.Count > 0 && err == nil, err
 }
 
 // recordingsNotDeleted counts the recordings of scope whose deletion failed.

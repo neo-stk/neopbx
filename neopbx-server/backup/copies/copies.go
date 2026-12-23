@@ -92,7 +92,7 @@ func (k Kind) expected(ctx context.Context, db *store.DB, id int64) ([]string, e
 	var out []string
 	for _, query := range []string{
 		`SELECT archive_name FROM ` + k.Table + ` WHERE archive_target_id = ? AND archived_at IS NOT NULL ORDER BY archived_at, id LIMIT ?`,
-		`SELECT name FROM ` + k.Removals + ` WHERE target_id = ? ORDER BY id LIMIT ?`,
+		`SELECT r.name FROM ` + k.Removals + ` r WHERE r.target_id = ? AND ` + k.free() + ` ORDER BY r.id LIMIT ?`,
 	} {
 		rows, err := db.Query(ctx, query, id, HereSample/2)
 		if err != nil {
@@ -143,7 +143,7 @@ func (k Kind) ReadRemovals(ctx context.Context, q store.Querier) (Status, error)
 	if err != nil {
 		return st, err
 	}
-	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM `+k.Removals).Scan(&st.CopiesNotRemoved)
+	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM `+k.Removals+` r WHERE `+k.free()).Scan(&st.CopiesNotRemoved)
 	if st.CopiesNotRemoved == 0 {
 		// Its target was deleted, which keeps the files
 		st.RemovalError = ""
@@ -286,6 +286,22 @@ func (k Kind) Drop(ctx context.Context, q store.Querier, now time.Time, cond str
 	return err
 }
 
+// free picks the removals r whose file no row names, on whatever target. What
+// a failed try left on a target may be the row's good copy: two targets can be
+// the same place, such as one share as a mounted folder and over SFTP, and the
+// archive can go back to a target (#2833). Its removal waits until the row is
+// deleted, which notes the good copy too.
+func (k Kind) free() string {
+	return `r.name NOT IN (SELECT x.archive_name FROM ` + k.Table + ` x WHERE x.archive_name <> '')`
+}
+
+// Keep forgets the removals of files the rows x that cond picks name, in the
+// transaction that deletes the rows and leaves their copies on the target.
+func (k Kind) Keep(ctx context.Context, q store.Querier, cond string, args ...any) error {
+	_, err := q.Exec(ctx, `DELETE FROM `+k.Removals+` WHERE name IN (SELECT x.archive_name FROM `+k.Table+` x WHERE x.archive_name <> '' AND `+cond+`)`, args...)
+	return err
+}
+
 // Remove removes the copies Drop noted from their targets and notes for
 // the settings page why one stayed. What fails stays noted for the next
 // run, and a target that fails does not keep the others back.
@@ -298,7 +314,7 @@ func (k Kind) Remove(ctx context.Context, db *store.DB, a *Targets, now time.Tim
 }
 
 func (k Kind) remove(ctx context.Context, db *store.DB, a *Targets, now time.Time) error {
-	targets, err := ids(ctx, db, `SELECT DISTINCT target_id FROM `+k.Removals+` ORDER BY target_id`)
+	targets, err := ids(ctx, db, `SELECT DISTINCT r.target_id FROM `+k.Removals+` r WHERE `+k.free()+` ORDER BY r.target_id`)
 	if err != nil {
 		return err
 	}
@@ -348,7 +364,7 @@ type removal struct {
 }
 
 func (k Kind) removals(ctx context.Context, db *store.DB, targetID, after int64) ([]removal, error) {
-	rows, err := db.Query(ctx, `SELECT id, name FROM `+k.Removals+` WHERE target_id = ? AND id > ? ORDER BY id LIMIT ?`, targetID, after, Batch)
+	rows, err := db.Query(ctx, `SELECT r.id, r.name FROM `+k.Removals+` r WHERE r.target_id = ? AND r.id > ? AND `+k.free()+` ORDER BY r.id LIMIT ?`, targetID, after, Batch)
 	if err != nil {
 		return nil, err
 	}

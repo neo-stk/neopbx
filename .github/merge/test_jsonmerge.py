@@ -65,6 +65,35 @@ class MergeText(unittest.TestCase):
         theirs = '{"tags": ["b", "d"]}\n'
         self.assertEqual(json.loads(jsonmerge.merge_text(base, ours, theirs))["tags"], ["b", "c", "d"])
 
+    def strings(self, base, ours, theirs):
+        texts = [json.dumps({"enum": v}) + "\n" for v in (base, ours, theirs)]
+        return json.loads(jsonmerge.merge_text(*texts))["enum"]
+
+    def test_a_string_one_side_added_stays_behind_the_one_it_followed(self):
+        base = ["a", "b", "c"]
+        self.assertEqual(self.strings(base, ["a", "b", "c", "o"], ["a", "t", "u", "b", "c"]),
+                         ["a", "t", "u", "b", "c", "o"])
+        self.assertEqual(self.strings(base, ["a", "o", "b", "c"], ["a", "b", "c", "t"]),
+                         ["a", "o", "b", "c", "t"])
+        self.assertEqual(self.strings(base, ["a", "b", "c", "o"], ["t", "a", "b", "c"]),
+                         ["t", "a", "b", "c", "o"])
+
+    def test_strings_both_sides_added_at_the_same_place_put_ours_first(self):
+        self.assertEqual(self.strings(["a", "b"], ["a", "o", "p", "b"], ["a", "t", "u", "b"]),
+                         ["a", "o", "p", "t", "u", "b"])
+
+    def test_a_string_added_behind_one_the_other_side_removed(self):
+        base = ["a", "b", "c"]
+        for ours, theirs in ((["a", "c"], ["a", "b", "n", "c"]), (["a", "b", "n", "c"], ["a", "c"])):
+            self.assertEqual(self.strings(base, ours, theirs), ["a", "n", "c"])
+
+    def test_a_string_list_keeps_its_one_line_layout(self):
+        base = '{\n  "s": { "enum": ["a", "c"] }\n}\n'
+        ours = '{\n  "s": { "enum": ["a", "c", "o"] }\n}\n'
+        theirs = '{\n  "s": { "enum": ["a", "b", "c"] }\n}\n'
+        self.assertEqual(jsonmerge.merge_text(base, ours, theirs),
+                         '{\n  "s": { "enum": ["a", "b", "c", "o"] }\n}\n')
+
     def test_one_side_only_reformatted_a_value(self):
         base = '{\n  "l": { "n": "x" },\n  "a": 1\n}\n'
         ours = '{\n  "l": {\n    "n": "x"\n  },\n  "a": 1\n}\n'

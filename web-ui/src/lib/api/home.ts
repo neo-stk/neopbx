@@ -68,6 +68,7 @@ export const ATTENTION_KINDS = [
 	'voicemail_archive_failed',
 	'fax_archive_failed',
 	'recording_archive_failed',
+	'recordings_not_archived',
 	'recordings_not_deleted',
 	'backup_target_away',
 	'backup_target_moved',

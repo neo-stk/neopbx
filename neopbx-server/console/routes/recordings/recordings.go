@@ -143,6 +143,8 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 	case errors.Is(err, recording.ErrArchiveCopy):
 		log.Printf("WARN: recordings: %s: %v", where, err)
 		routeutil.Fail(w, r, http.StatusBadGateway, "api_errors.recording_archive_copy_failed", "recording_archive_copy_failed")
+	case errors.Is(err, recording.ErrFilesAway):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_files_away", "recording_files_away")
 	case errors.Is(err, recording.ErrDecrypt):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_unreadable", "recording_unreadable")
 	case errors.Is(err, engine.ErrFaxCall):
@@ -636,7 +638,7 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		if c, cerr := h.svc.CopyOf(r.Context(), row.ID); cerr == nil {
 			log.Printf("WARN: recordings: delete recording: %v", err)
 			httpx.WriteJSON(w, r, http.StatusBadGateway, copyStays{
-				Error: kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.File}),
+				Error: kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.String()}),
 				Code:  "recording_archive_copy_stays", Data: copyStaysData{Copy: c, LeaveCopy: c.String()}})
 			return
 		}

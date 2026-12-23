@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
@@ -114,6 +116,9 @@ type Options struct {
 	Notify func(op Operation)
 	// Targets are the dial options of the targets.
 	Targets target.Options
+	// Full reports whether the disk of the backup folder would count as
+	// full with more bytes on it; nil never says so.
+	Full func(ctx context.Context, more int64) bool
 }
 
 // Service runs backups and restores one at a time, the schedule, and
@@ -125,15 +130,18 @@ type Service struct {
 	restart       func()
 	notify        func(op Operation)
 	targetOptions target.Options
+	full          func(ctx context.Context, more int64) bool
 
 	mu      sync.Mutex
 	running *Operation
 	last    *Operation
 	timer   clock.Timer
-	nextRun time.Time
-	ctx     context.Context
-	stop    context.CancelFunc
-	wg      sync.WaitGroup
+	// lookTimer looks again for targets that are away (watchAway).
+	lookTimer clock.Timer
+	nextRun   time.Time
+	ctx       context.Context
+	stop      context.CancelFunc
+	wg        sync.WaitGroup
 
 	// passphraseMu makes one passphrase check of a remote backup run at a
 	// time.
@@ -150,7 +158,7 @@ func NewService(o Options) *Service {
 	if env.Now == nil {
 		env.Now = c.Now
 	}
-	s := &Service{env: env, sealer: o.Sealer, clock: c, restart: o.Restart, notify: o.Notify, targetOptions: o.Targets}
+	s := &Service{env: env, sealer: o.Sealer, clock: c, restart: o.Restart, notify: o.Notify, targetOptions: o.Targets, full: o.Full}
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	return s
 }
@@ -175,6 +183,7 @@ func (s *Service) Start(ctx context.Context) {
 		s.restoreRolledBack(ctx, a)
 	}
 	s.Rearm(ctx)
+	s.watchAway(ctx)
 }
 
 // StartError is a restore the server's start rolled back; Code is the
@@ -208,6 +217,9 @@ func (s *Service) Stop() {
 	if s.timer != nil {
 		s.timer.Stop()
 		s.timer = nil
+	}
+	if s.lookTimer != nil {
+		s.lookTimer.Stop()
 	}
 	s.mu.Unlock()
 	s.stop()
@@ -394,6 +406,11 @@ func (s *Service) StartBackup(ctx context.Context, req BackupRequest, actor audi
 // runBackup makes a backup, copies it to the targets and applies the
 // retention rules for scheduled backups.
 func (s *Service) runBackup(ctx context.Context, op *Operation, o CreateOptions, targetIDs []int64, keepCount, keepDays int) error {
+	if o.Kind == KindScheduled {
+		if err := s.roomWhileAway(ctx, targetIDs); err != nil {
+			return err
+		}
+	}
 	s.step(op, "database")
 	o.Speech = s.speech(op)
 	info, err := Create(ctx, s.env, o)
@@ -406,6 +423,7 @@ func (s *Service) runBackup(ctx context.Context, op *Operation, o CreateOptions,
 	if len(targetIDs) > 0 {
 		s.step(op, "upload")
 	}
+	var away []string
 	for _, id := range targetIDs {
 		res := UploadResult{TargetID: id}
 		t, err := s.Target(ctx, id)
@@ -418,12 +436,21 @@ func (s *Service) runBackup(ctx context.Context, op *Operation, o CreateOptions,
 		} else {
 			res.OK = true
 		}
+		// One that never took a backup has no drive that comes back
+		if errors.Is(err, copies.ErrAway) && !t.LastUploadAt.IsZero() {
+			away = append(away, res.TargetName)
+		}
 		s.noteUpload(ctx, id, err)
 		s.mu.Lock()
 		op.Uploads = append(op.Uploads, res)
 		s.mu.Unlock()
 	}
-	if o.Kind == KindScheduled {
+	s.watchAway(ctx)
+	if o.Kind == KindScheduled && len(away) > 0 {
+		// What expires here has its only copy on the target that is away, or
+		// none (#2823)
+		log.Printf("WARN: backup: old backups stay on the server until the drive of %s is back", strings.Join(away, ", "))
+	} else if o.Kind == KindScheduled {
 		s.step(op, "retention")
 		list, err := List(s.env.Config.BackupDir)
 		if err != nil {
@@ -445,7 +472,7 @@ func (s *Service) upload(ctx context.Context, t TargetRow, info *Info, prune boo
 	if !t.Enabled {
 		return errors.New("the target is off")
 	}
-	tg, err := target.Open(ctx, t.Settings, s.targetOptions)
+	tg, err := s.openForCopy(ctx, t)
 	if err != nil {
 		return err
 	}
@@ -453,6 +480,12 @@ func (s *Service) upload(ctx context.Context, t TargetRow, info *Info, prune boo
 	if err := tg.Put(ctx, FileName(info.Manifest.ID), info.Path); err != nil {
 		return err
 	}
+	var gone []string
+	defer func() {
+		if err := s.noteHeld(ctx, t, FileName(info.Manifest.ID), gone); err != nil {
+			log.Printf("WARN: backup: note what the target %s holds: %v", t.Name, err)
+		}
+	}()
 	if !prune {
 		return nil
 	}
@@ -471,6 +504,7 @@ func (s *Service) upload(ctx context.Context, t TargetRow, info *Info, prune boo
 		if err := tg.Delete(ctx, n); err != nil {
 			return fmt.Errorf("remove an old backup: %w", err)
 		}
+		gone = append(gone, n)
 	}
 	return nil
 }

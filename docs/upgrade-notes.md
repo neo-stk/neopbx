@@ -38,6 +38,22 @@ looks whether the target holds the earlier copies.
   oldest ones are missing and Admin home may say that the target is away. Nothing is lost, but nothing more is
   archived there until you create the empty file Admin home names.
 
+## The server looks for the call recordings before it deletes one
+
+The first hour after the update the server writes the file `.neopbx-files` into the folder `recordings` of the
+media folder, when the oldest recording the database names and most of the 100 oldest are there. If they are
+not, such as after a backup without the recordings was restored, Admin home says **The files of call recordings
+are missing** and no recording is deleted, not even for its age. When the files are lost for good, create an
+empty file `.neopbx-files` in that folder.
+
+## Backup targets that are folders or SFTP servers
+
+- The next backup writes the file `.neopbx-files` into the target's folder. Leave it there: without it the
+  server takes the drive for missing.
+- While a target's drive is away, the server keeps its own scheduled backups past their number and days. Before
+  they fill its disk it makes no new one, and Admin home says that the backup failed.
+- Two targets can no longer be saved at the same place. Two you have already stay and work; use one of them.
+
 ## Extensions that open a door need the right to set up doors
 
 Only once you set up a door station. Nobody needs to do anything at the update: there are no doors yet. After that,

@@ -614,3 +614,40 @@ func TestAnSFTPServerThatHangsHoldsNobody(t *testing.T) {
 		return err
 	})
 }
+
+func TestTheSamePlaceIsRecognised(t *testing.T) {
+	t.Parallel()
+	folder := func(path string) Settings { return Settings{Kind: KindFolder, Path: path} }
+	sftp := func(host string, port int, user, folder string) Settings {
+		return Settings{Kind: KindSFTP, Host: host, Port: port, User: user, Folder: folder}
+	}
+	s3 := func(endpoint, bucket, prefix string) Settings {
+		return Settings{Kind: KindS3, Endpoint: endpoint, Bucket: bucket, Prefix: prefix}
+	}
+	for _, c := range []struct {
+		a, b Settings
+		same bool
+	}{
+		{folder("/mnt/nas"), folder("/mnt//nas/./"), true},
+		{folder("/mnt/nas"), folder("/mnt/nas/pbx"), false},
+		{sftp("nas.example", 22, "pbx", "backups"), sftp("NAS.example.", 0, "pbx", "./backups/"), true},
+		{sftp("nas.example", 22, "pbx", ""), sftp("nas.example", 22, "pbx", "."), true},
+		{sftp("nas.example", 22, "pbx", "/srv/a/../b"), sftp("nas.example", 22, "pbx", "/srv/b"), true},
+		{sftp("nas.example", 22, "pbx", "srv"), sftp("nas.example", 22, "pbx", "/srv"), false},
+		{sftp("nas.example", 22, "pbx", "/srv"), sftp("nas.example", 2222, "pbx", "/srv"), false},
+		{sftp("2001:db8::1", 22, "pbx", "/srv"), sftp("[2001:DB8:0:0::1]", 22, "pbx", "/srv"), true},
+		{sftp("192.0.2.1", 22, "pbx", "/srv"), sftp("::ffff:192.0.2.1", 22, "pbx", "/srv"), true},
+		{s3("https://[2001:db8::1]:9000", "pbx", ""), s3("https://[2001:db8:0::1]:9000", "pbx", ""), true},
+		// Each account may see folders of its own
+		{sftp("nas.example", 22, "pbx", "/srv"), sftp("nas.example", 22, "other", "/srv"), false},
+		{s3("https://s3.example.net", "pbx", "a"), s3("https://S3.example.net:443/", "pbx", "/a/"), true},
+		{s3("http://s3.example.net:80", "pbx", ""), s3("http://s3.example.net", "pbx", ""), true},
+		{s3("https://s3.example.net", "pbx", "a"), s3("https://s3.example.net", "pbx", "b"), false},
+		{s3("https://s3.example.net:9000", "pbx", "a"), s3("https://s3.example.net", "pbx", "a"), false},
+		{s3("https://s3.example.net", "pbx", "a"), s3("https://s3.example.net", "pbx2", "a"), false},
+	} {
+		if got := SamePlace(c.a, c.b); got != c.same {
+			t.Errorf("%s and %s: same %v, want %v", c.a.Place(), c.b.Place(), got, c.same)
+		}
+	}
+}

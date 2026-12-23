@@ -2,7 +2,7 @@
  "id": "recordings/delete-leave-copy-token",
  "request": {
   "method": "DELETE",
-  "path": "/api/recordings/5eed000000000001?leave_copy=NAS%2Frecordings%2F5eed000000000001.wav",
+  "path": "/api/recordings/5eed000000000001?leave_copy=%2Fmnt%2Fnas%2Frecordings%2F5eed000000000001.wav",
   "notes": [
    "header Authorization: Bearer {secret:deleting_token}",
    "no cookies"
