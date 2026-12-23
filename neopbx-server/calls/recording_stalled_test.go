@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
@@ -113,6 +114,64 @@ func TestAStalledDiskHoldsNoCallAndLosesNoStop(t *testing.T) {
 	}
 	if ch := channels(t, svc(), r)[0]; !anyHeard(ch, a1.Tone()) || !anyHeard(ch, b1.Tone()) {
 		t.Error("the file does not hold both")
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// Bob transfers a recorded call to the emergency number of the fake provider
+// while the database takes no end of a recording. Alice hears the emergency
+// service as soon as it answers, and nothing of that is in the recording, which
+// gets its end once the database is back (#2927).
+func TestATransferToAnEmergencyNumberDoesNotWaitForTheDatabase(t *testing.T) {
+	t.Parallel()
+	setup, svc := recordingRestartSetup(t, []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways, AllowControl: true}},
+		func(s *recording.Settings) { s.Stereo = false })
+	pbx := calls.Start(t, setup)
+	pbx.WaitRegistered()
+	ctx, done := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer done()
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+	out, err := a1.Dial(ctx, "202")
+	must(t, err)
+	in, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	waitSegment(t, pbx, "recording")
+	talk(t, pbx, out, in, a1.Tone(), b1.Tone(), 4*time.Second)
+	held, release := make(chan struct{}, 10), make(chan struct{})
+	restore := svc().db.SetQueryHook(func(_ context.Context, q string) {
+		if strings.HasPrefix(q, "UPDATE recordings SET ended_at") {
+			held <- struct{}{}
+			<-release
+		}
+	})
+	defer restore()
+	asked := time.Now()
+	must(t, in.Transfer(ctx, "112"))
+	must(t, out.Hears(ctx, carriersim.EmergencyTone))
+	waited := time.Since(asked)
+	t.Logf("the emergency service is heard %v after the transfer", waited)
+	if waited > 1500*time.Millisecond {
+		t.Errorf("the emergency service is heard only %v after the transfer", waited)
+	}
+	select {
+	case <-held:
+	case <-ctx.Done():
+		t.Fatal("the end was not written")
+	}
+	time.Sleep(3 * time.Second)
+	must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+	close(release)
+	must(t, out.Hangup(ctx))
+	r := waitReady(t, svc(), "c1")
+	if r.DurationMS < 3000 || r.DurationMS > 6500 {
+		t.Errorf("the recording lasts %d ms, want the four seconds before the transfer", r.DurationMS)
+	}
+	if ch := channels(t, svc(), r)[0]; !anyHeard(ch, a1.Tone()) || !anyHeard(ch, b1.Tone()) || anyHeard(ch, carriersim.EmergencyTone) {
+		t.Error("the file must hold both and nothing of the emergency call")
+	}
+	if rows, _, err := recording.List(ctx, svc().db, recording.Filter{Scope: "1=1", Limit: 10}); err != nil || len(rows) != 1 {
+		t.Errorf("%d recordings, want the one before the transfer (%v)", len(rows), err)
 	}
 	pbx.AssertIdle(ctx)
 }

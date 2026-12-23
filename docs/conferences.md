@@ -188,12 +188,18 @@ When the same person comes back a second time without having heard the announcem
 them, at once and without another announcement, for the rest of the conference or until a moderator records again after
 recording ended (below, #2895). The others go on hearing them. What Asterisk records then is a second bridge that
 nobody hears: it holds a listening channel for each person who is recorded (`engine.LiveRoom.RecordPeople`). The room's
-page names who is left out (`left_out` in the live state), the recording says that somebody is (`cut` with the reason
+page names who is left out (`left_out` in the live state), they hear so themselves (`recording.left_out`, below), the recording says that somebody is (`cut` with the reason
 `left_out`, its `from` the start of the file; one that ends early for another reason has `left_out` beside it), their
 call names no recording, and the audit log names who it was (`recording.left_out`). A person is their extension or
 their number, so hanging up and dialling in again starts no new count; callers without a number count as one person,
 and are left out together. Somebody who calls from a second number counts as a new person. After a restart such a
 recording begins anew once the others heard the announcement again.
+
+Whoever is left out hears that the conference is recorded without them (#2931): once as it happens, and once each time
+they come back into the room in a new call while it is recorded. It plays on their phone alone. The others do not hear
+it, it is not in the recording, and nothing waits for it. While it plays, for about two seconds, they and the room do
+not hear each other, as with every prompt to one person. Whoever has the room on hold hears it when they are back. A hold
+or a restart of the server does not repeat it.
 
 When people came back so six times in a conference, whoever they were, the recording ends for the rest of it: the room
 hears `recording.stopped`, the room's page says why (`halted`), and so does the last recording (`cut` with the reason
