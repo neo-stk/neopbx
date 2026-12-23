@@ -113,3 +113,40 @@ func TestRestoringFromATargetNeedsTheRightAStepUpAndThePassphrase(t *testing.T) 
 		}
 	})
 }
+
+// Backups on the server count their wrong passphrases with those on targets
+// (#2786), and one nothing vouches for asks for its name.
+func TestRestoringABackupOnTheServerCountsWrongPassphrases(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		if db.IsPostgres() {
+			return // Making the backup takes pg_dump
+		}
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		cfg := s.srv.deps.Config
+		info, err := backup.Create(context.Background(), backup.Env{Config: cfg, Store: db, Version: s.srv.deps.Version},
+			backup.CreateOptions{Passphrase: "a passphrase of the test", Dir: cfg.BackupDir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := "/api/backups/" + info.Manifest.ID
+		if got := owner.do("GET", path, nil).want(t, 200, "get").data(); got["signed"] != true {
+			t.Errorf("the backup reads %v", got)
+		}
+		for i := range 5 {
+			if a := owner.do("POST", path+"/restore", map[string]any{"passphrase": "a wrong passphrase"}); a.status != 422 || a.code() != "backup_passphrase_wrong" {
+				t.Fatalf("wrong passphrase %d: %d %s", i, a.status, a.raw)
+			}
+		}
+		if a := owner.do("POST", path+"/restore", map[string]any{"passphrase": "a passphrase of the test"}); a.status != 429 || a.code() != "backup_passphrase_limited" {
+			t.Errorf("after five wrong ones: %d %s", a.status, a.raw)
+		}
+		if n := auditCountBy(t, db, "backup.passphrase_wrong", "olivia"); n != 5 {
+			t.Errorf("%d entries of wrong passphrases, want 5", n)
+		}
+		if st := owner.do("GET", "/api/backups/status", nil).want(t, 200, "status").data(); st["running"] != nil {
+			t.Errorf("a refused restore runs: %v", st["running"])
+		}
+	})
+}

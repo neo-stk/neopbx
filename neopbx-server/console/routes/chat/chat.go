@@ -1202,6 +1202,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		days, visitorDays := st.RetentionDays, st.VisitorRetentionDays
 		changed := map[string]any{}
 		set := func(name string, dst *int, src *int) {
 			if src != nil && *src != *dst {
@@ -1230,6 +1231,12 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		if err := chat.CheckSettings(st); err != nil {
 			return err
 		}
+		keep := []authn.Keep{authn.KeepDays("retention_days", days, st.RetentionDays),
+			authn.KeepDays("visitor_retention_days", visitorDays, st.VisitorRetentionDays)}
+		if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+			return errAnswered
+		}
+		authn.KeepAudit(changed, keep...)
 		if len(changed) == 0 && archive == nil {
 			return nil
 		}
@@ -1251,6 +1258,9 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "chat.settings_changed", TargetType: "chat_settings",
 			Details: changed})
 	})
+	if errors.Is(err, errAnswered) {
+		return
+	}
 	if errors.Is(err, errArchiveNeedsBackupView) {
 		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.permission_denied", kit.Vars{"permission": "backup.view"}), "permission_denied")
 		return
@@ -1266,6 +1276,9 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	kit.OK(w, r, ans)
 }
+
+// errAnswered ends the change of settings whose refusal is written.
+var errAnswered = errors.New("the request is answered")
 
 // errArchiveNeedsBackupView refuses a change of the archive without
 // backup.view.

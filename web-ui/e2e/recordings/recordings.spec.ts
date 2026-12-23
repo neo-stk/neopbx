@@ -232,6 +232,11 @@ test.describe('Recording rules', () => {
 			retention_days: 14,
 			allow_control: false
 		});
+		// Fewer days than the server's take the password
+		const added = page.locator('.toast-message', { hasText: 'The rule Reception desk is added.' });
+		const asked = dialog(page, 'Confirm it is you');
+		await expect(asked.or(added).first()).toBeVisible();
+		if (await asked.isVisible()) await stepUp(page, e2ePassword());
 		await expectToast(page, 'The rule Reception desk is added.');
 		await rowMenu(page, 'Actions for Reception desk', 'Turn off');
 		await expectToast(page, 'The rule Reception desk is off.');

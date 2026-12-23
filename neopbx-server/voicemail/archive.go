@@ -94,7 +94,7 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 	}
 	// Opened without a message to copy too, so a target that is gone shows
 	// before the first message needs it
-	t, err := archive.Open(ctx, s.archiveTargets(), id)
+	t, err := archive.Open(ctx, s.o.DB, s.archiveTargets(), id, s.o.Now())
 	if err != nil {
 		return 0, err
 	}

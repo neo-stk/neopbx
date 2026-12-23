@@ -129,6 +129,43 @@ func TestAnUnsignedBackupNamesTheSignedOnesAndIsWrittenDown(t *testing.T) {
 	}
 }
 
+// A backup in the server's folder that nothing vouches for, such as one that
+// was uploaded, needs its name typed too, and a wrong passphrase is refused
+// at once, so it can be counted.
+func TestAnUploadedBackupIsRefusedBeforeItStarts(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	here := newRemoteInstall(t)
+	dir := here.cfg().BackupDir
+	made, err := Create(ctx, here.env, CreateOptions{Dir: t.TempDir(), Name: "Before the update"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir, rewriteManifest(t, made.Path, func(m *Manifest) { m.Signature = "" }))
+	id := made.Manifest.ID
+	for _, typed := range []string{"", "before the update", id} {
+		if _, err := here.s.StartRestore(ctx, RestoreRequest{ID: id, Confirm: typed}, auditlog.Actor{}); !errors.Is(err, ErrUnsigned) {
+			t.Errorf("typed %q: %v", typed, err)
+		}
+	}
+	locked := here.made(testPassphrase)
+	put(t, dir, locked.Path)
+	for _, passphrase := range []string{"", "another passphrase"} {
+		if _, err := here.s.StartRestore(ctx, RestoreRequest{ID: locked.Manifest.ID, Passphrase: passphrase}, auditlog.Actor{}); !errors.Is(err, ErrPassphrase) {
+			t.Errorf("passphrase %q: %v", passphrase, err)
+		}
+	}
+	if op, _, _ := here.s.Status(); op != nil {
+		t.Errorf("a refused restore runs: %+v", op)
+	}
+	if _, err := here.s.StartRestore(ctx, RestoreRequest{ID: id, Confirm: " Before the update "}, auditlog.Actor{Name: "olivia"}); err != nil {
+		t.Fatal(err)
+	}
+	if op := here.ended(); op.State != "restarting" || !op.Unsigned {
+		t.Errorf("operation %+v", op)
+	}
+}
+
 // A link or a pipe under a backup's name in a target folder is not read.
 func TestATargetFolderGivesOnlyFiles(t *testing.T) {
 	t.Parallel()
@@ -159,5 +196,29 @@ func TestATargetFolderGivesOnlyFiles(t *testing.T) {
 			t.Fatalf("%s holds the read up", what)
 		}
 		os.Remove(filepath.Join(dir, name))
+	}
+}
+
+// A signature with a secret this server does not have says nothing about a
+// backup, which may bring that secret itself: it asks for its name too.
+func TestASignatureThisServerCannotCheckAsksForTheName(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	here, there := newRemoteInstall(t), newRemoteInstall(t)
+	made := there.made("")
+	put(t, here.cfg().BackupDir, made.Path)
+	if Signed(here.env, made.Manifest) || !Signed(there.env, made.Manifest) {
+		t.Error("only the server that made it can check its signature")
+	}
+	id := made.Manifest.ID
+	secret, _ := there.cfg().LoadSecret()
+	if _, err := here.s.StartRestore(ctx, RestoreRequest{ID: id, Secret: secret}, auditlog.Actor{}); !errors.Is(err, ErrUnsigned) {
+		t.Errorf("without its name: %v", err)
+	}
+	if _, err := here.s.StartRestore(ctx, RestoreRequest{ID: id, Secret: secret, Confirm: made.Manifest.ConfirmName()}, auditlog.Actor{Name: "olivia"}); err != nil {
+		t.Fatal(err)
+	}
+	if op := here.ended(); op.State != "restarting" || !op.Unsigned {
+		t.Errorf("operation %+v", op)
 	}
 }

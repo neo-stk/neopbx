@@ -15,11 +15,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -245,24 +247,52 @@ func TestARecordingStaysWhileItsArchiveCopyDoes(t *testing.T) {
 			t.Errorf("%s: the file on the server: %v", why, err)
 		}
 	}
+	failed := func(want ...string) {
+		t.Helper()
+		list, _, err := List(ctx, h.db, Filter{Scope: "1=1", State: FilterNotDeleted})
+		var got []string
+		for _, r := range list {
+			if r.DeleteFailedAt == nil {
+				t.Errorf("%s does not say when", r.ID)
+			}
+			got = append(got, r.ID)
+		}
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("not deleted: %v, %v, want %v", got, err, want)
+		}
+	}
 	stays(stuck, "a copy that does not go")
 	problem = errors.New("the target's secrets do not open")
 	stays(free, "a target that does not open")
-	problem = nil
+	failed(free.ID, stuck.ID)
 
-	// The retention tells it as deleted only once it is
-	n, err := h.svc.RunRetention(ctx, func(context.Context, string, map[string]any) { t.Error("the audit log says it expired") })
-	if n != 0 || err != nil {
-		t.Errorf("the retention deleted %d, %v", n, err)
+	// The server tries again: the kept one goes once its target opens, and
+	// the retention tells an expired one as deleted only once it is
+	var said []string
+	audit := func(_ context.Context, action string, d map[string]any) {
+		said = append(said, fmt.Sprint(action, " ", d["recording_id"]))
 	}
+	if n, err := h.svc.RunRetention(ctx, audit); n != 0 || err != nil || said != nil {
+		t.Errorf("while the target does not open the retention deleted %d, %v, %q", n, err, said)
+	}
+	problem = nil
+	if n, err := h.svc.RunRetention(ctx, audit); n != 1 || err != nil || !slices.Equal(said, []string{"recording.deleted " + free.ID}) {
+		t.Errorf("the retention deleted %d, %v, %q", n, err, said)
+	}
+	failed(stuck.ID)
 	if err := os.RemoveAll(filepath.Join(folder, Dir, stuck.ID+".wav")); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := h.svc.RunRetention(ctx, nil); n != 1 || err != nil {
 		t.Errorf("once the copy is gone the retention deleted %d, %v", n, err)
 	}
+	failed()
+	last := addReady(t, h, "00000000000000c3", start.AddDate(0, 0, -40), nil)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Errorf("archived %d, %v", n, err)
+	}
 	problem = backup.ErrTargetNotFound
-	if err := h.svc.Remove(ctx, free); err != nil {
+	if err := h.svc.Remove(ctx, last); err != nil {
 		t.Errorf("a target that was deleted: %v", err)
 	}
 }
@@ -297,15 +327,17 @@ func TestRecordingsThatStayDoNotStopTheRetention(t *testing.T) {
 // slowTarget runs a function while a copy is written.
 type slowTarget struct {
 	target.Target
-	during func()
+	during func(ctx context.Context)
 }
 
 func (s slowTarget) Put(ctx context.Context, name, local string) error {
-	s.during()
-	return s.Target.Put(ctx, name, local)
+	s.during(ctx)
+	// The end comes too late: the copy is there all the same
+	return s.Target.Put(context.WithoutCancel(ctx), name, local)
 }
 
-// A recording deleted while it is archived leaves no copy behind.
+// A recording deleted while it is archived leaves no copy behind: the
+// deletion ends the copy and waits, and the row names it until it is gone.
 func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
 	folder := t.TempDir()
 	h := newHarness(t, nil, func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = "4", 30 })
@@ -323,17 +355,31 @@ func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.svc.archive(ctx, slowTarget{open, func() {
-		if err := h.svc.Remove(ctx, r); err != nil {
-			t.Errorf("delete: %v", err)
+	deleted := make(chan error, 1)
+	_, err = h.svc.archive(ctx, slowTarget{open, func(copying context.Context) {
+		go func() { deleted <- h.svc.Remove(ctx, r) }()
+		select {
+		case <-copying.Done():
+		case err := <-deleted:
+			t.Errorf("deleted while the copy was written: %v", err)
+			deleted <- err
+			// The copy was read before the file went
+			_ = os.WriteFile(local, held, 0o600)
 		}
-		// The copy was read before the file went
-		_ = os.WriteFile(local, held, 0o600)
+		if named, err := Get(ctx, h.db, r.ID); err != nil || named.ArchiveName == "" {
+			t.Errorf("nothing names the copy that is being written: %v, %q", err, named.ArchiveName)
+		}
 	}}, r, 4, ArchiveCopy, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := os.ReadDir(filepath.Join(folder, Dir)); len(left) != 0 {
+	if err := <-deleted; err != nil {
+		t.Errorf("delete: %v", err)
+	}
+	if _, err := Get(ctx, h.db, r.ID); !errors.Is(err, ErrRecordingNotFound) {
+		t.Errorf("the deleted recording: %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(folder, Dir, "*.wav")); len(left) != 0 {
 		t.Errorf("the archive holds %v of a deleted recording", left)
 	}
 
@@ -345,7 +391,7 @@ func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
 	if err := h.svc.Remove(ctx, old); err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := os.ReadDir(filepath.Join(folder, Dir)); len(left) != 0 {
+	if left, _ := filepath.Glob(filepath.Join(folder, Dir, "*.wav")); len(left) != 0 {
 		t.Errorf("the archive holds %v of a recording deleted from an older list", left)
 	}
 }
@@ -375,6 +421,133 @@ func TestACopyLeftBehindIsInTheAuditLog(t *testing.T) {
 		if want := "recording.archive_copy_left " + r.ID + " 4 recordings/" + r.ID + ".wav"; len(said) != 1 || said[0] != want {
 			t.Errorf("failing %v: the audit log says %q", failing, said)
 		}
+	}
+}
+
+// Whoever may leaves the copy where it cannot be removed: the recording goes,
+// and the transaction that deletes it hears which file stays where. While
+// that cannot be written down, the recording stays.
+func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
+	folder := t.TempDir()
+	h := newHarness(t, nil, func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = "4", 30 })
+	h.svc.o.Target = func(context.Context, int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: folder}, nil
+	}
+	ctx := context.Background()
+	if _, err := h.db.Exec(ctx, `INSERT INTO backup_targets (id, name, kind, settings, created_at, updated_at) VALUES (4, 'Archive', 'folder', '{}', ?, ?)`,
+		store.TimeValue(start), store.TimeValue(start)); err != nil {
+		t.Fatal(err)
+	}
+	r := addReady(t, h, "00000000000000e4", start.AddDate(0, 0, -50), nil)
+	brokenArchive(t, h, folder, r)
+	var left []Copy
+	refuse := errors.New("the audit log does not write")
+	run := h.svc.NewRemoval()
+	run.LeaveCopy = "Archive/recordings/another.wav"
+	run.Deleted = func(_ *store.Tx, _ Row, c *Copy) error {
+		if c != nil {
+			left = append(left, *c)
+		}
+		return refuse
+	}
+	if err := run.Remove(ctx, r); !errors.Is(err, ErrArchiveCopy) || len(left) != 0 {
+		t.Errorf("with the answer to another copy: %v, left %+v", err, left)
+	}
+	run.LeaveCopy = "Archive/recordings/" + r.ID + ".wav"
+	if err := run.Remove(ctx, r); !errors.Is(err, refuse) {
+		t.Errorf("without a word in the audit log: %v", err)
+	}
+	if _, err := Get(ctx, h.db, r.ID); err != nil {
+		t.Errorf("without a word in the audit log the entry is gone: %v", err)
+	}
+	refuse = nil
+	if err := run.Remove(ctx, r); err != nil {
+		t.Errorf("delete and leave the copy: %v", err)
+	}
+	want := Copy{TargetID: "4", Target: "Archive", File: "recordings/" + r.ID + ".wav"}
+	if len(left) != 2 || left[1] != want {
+		t.Errorf("left %+v, want %+v", left, want)
+	}
+	if _, err := Get(ctx, h.db, r.ID); !errors.Is(err, ErrRecordingNotFound) {
+		t.Errorf("the deleted recording: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(h.media, r.File)); !os.IsNotExist(err) {
+		t.Errorf("its file on the server: %v", err)
+	}
+	// One whose copy can go leaves none
+	free := addReady(t, h, "00000000000000e5", start.AddDate(0, 0, -50), nil)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Fatalf("archived %d, %v", n, err)
+	}
+	if err := run.Remove(ctx, free); err != nil || len(left) != 2 {
+		t.Errorf("a copy that can go: %v, left %+v", err, left)
+	}
+	if _, err := os.Stat(filepath.Join(folder, Dir, free.ID+".wav")); !os.IsNotExist(err) {
+		t.Errorf("the copy that could go: %v", err)
+	}
+}
+
+// A recording whose archive folder is away keeps its entry and its file, and
+// no other is moved beside the drive (#2790).
+func TestNoRecordingGoesWhileTheDriveOfItsArchiveIsAway(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "drive")
+	h := newHarness(t, nil, func(s *Settings) {
+		s.ArchiveTargetID, s.ArchiveAfterDays, s.ArchiveMode = "4", 30, ArchiveMove
+	})
+	h.svc.o.Target = func(context.Context, int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: folder}, nil
+	}
+	ctx := context.Background()
+	if _, err := h.db.Exec(ctx, `INSERT INTO backup_targets (id, name, kind, settings, created_at, updated_at) VALUES (4, 'Archive', 'folder', '{}', ?, ?)`,
+		store.TimeValue(start), store.TimeValue(start)); err != nil {
+		t.Fatal(err)
+	}
+	moved := addReady(t, h, "0000000000000111", start.AddDate(0, 0, -50), nil)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Fatalf("archived %d, %v", n, err)
+	}
+	next := addReady(t, h, "0000000000000112", start.AddDate(0, 0, -50), nil)
+	if err := os.Rename(folder, folder+"-off"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.Remove(ctx, moved); !errors.Is(err, copies.ErrAway) || !errors.Is(err, ErrArchiveCopy) {
+		t.Errorf("delete: %v", err)
+	}
+	if n, err := h.svc.RunArchive(ctx, nil); n != 0 || !errors.Is(err, copies.ErrAway) {
+		t.Errorf("archived %d, %v", n, err)
+	}
+	if p, err := copies.AwayPlaces(ctx, h.db); err != nil || len(p) != 1 {
+		t.Errorf("away are %v, %v", p, err)
+	}
+	if n, err := h.svc.RunRetention(ctx, nil); n != 0 || err != nil {
+		t.Errorf("the retention deleted %d, %v", n, err)
+	}
+	if _, err := os.Stat(folder); !os.IsNotExist(err) {
+		t.Errorf("something made the folder again: %v", err)
+	}
+	if err := os.Rename(folder+"-off", folder); err != nil {
+		t.Fatal(err)
+	}
+	// Admin home hears of it also when the archive is off by now
+	on := h.svc.settings()
+	off := on
+	off.ArchiveTargetID = ""
+	h.svc.settingsV.Store(&off)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 0 || err != nil {
+		t.Errorf("with the archive off: %d, %v", n, err)
+	}
+	if p, err := copies.AwayPlaces(ctx, h.db); err != nil || len(p) != 0 {
+		t.Errorf("once the drive is back away are %v, %v", p, err)
+	}
+	h.svc.settingsV.Store(&on)
+	if n, err := h.svc.RunRetention(ctx, nil); n != 1 || err != nil {
+		t.Errorf("once the drive is back the retention deleted %d, %v", n, err)
+	}
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Errorf("once the drive is back archived %d, %v", n, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(folder, Dir, "*.wav")); len(left) != 1 || filepath.Base(left[0]) != next.ID+".wav" {
+		t.Errorf("the archive holds %v", left)
 	}
 }
 

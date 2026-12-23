@@ -281,6 +281,15 @@ session (none from an API token, decision P26), and an audit entry with the numb
 | Call journal | `calling.journal_retention_days` ([calling.md](calling.md)) | 365 days |
 | Audit log | fixed | 365 days |
 
+**Keeping less** deletes for good, so an API token cannot do it (403 `retention_token`), and a person
+needs the step-up. That holds for every setting of how long the server keeps something: the ones above,
+recordings and the days of a recording rule, voicemail, faxes, chats and website visitors, meeting
+recordings, how many backups the schedule keeps, and the call record files
+(`call_records_keep_token`). A number after 0, which keeps for ever, counts as less, and so does
+`archive_keep` switched off. Keeping more needs neither. The audit entry has the new value and, as
+`previous_<name>`, the one before. In the code each of them passes `authn.MayKeepLess`; a test walks
+`openapi.json` for such settings and fails for one that does not (`console/retention_settings_test.go`).
+
 `GET /api/settings/logs` reads the first three (`log.view`), `PUT /api/settings/logs` changes them
 (1 to 3650 days; `server.config` and a step-up from a browser session). Housekeeping deletes older
 rows once an hour.

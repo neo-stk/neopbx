@@ -9,6 +9,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test calling/call-rules
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
+import { e2ePassword } from '../roles.ts';
 import { write } from '../stack.ts';
 import {
 	bodyOf,
@@ -426,6 +427,8 @@ test.describe('Settings › Calling', () => {
 			await page.reload();
 			await expect(page.getByLabel('Keep calls for days')).toHaveValue('400');
 		} finally {
+			// Fewer days take a step-up
+			await write(api, 'POST', '/api/auth/step-up', { password: e2ePassword() });
 			await write(api, 'PATCH', '/api/calling/settings', { journal_retention_days: 365 });
 		}
 	});
