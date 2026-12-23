@@ -86,7 +86,7 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 		switch {
 		case !ok || dev.Only != onlyEmergency:
 			return AnswerPendingState{}, ErrNotParty
-		case c.state != CallRinging || c.app == nil:
+		case c.state != CallRinging || c.app == nil || c.waitsFor(c.calledBackAt[req.DeviceID]):
 			return AnswerPendingState{}, ErrCallNotRinging
 		}
 		return c.dialPending(dev, req)
