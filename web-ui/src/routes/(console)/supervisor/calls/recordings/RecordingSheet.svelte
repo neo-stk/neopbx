@@ -10,6 +10,7 @@
 	import { formatBytes, formatClock, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { askAndDelete } from '#lib/recordings/delete.ts';
+	import CutText from '#lib/recordings/CutText.svelte';
 	import Player from '#lib/recordings/Player.svelte';
 	import TranscriptPanel from '#lib/speech/TranscriptPanel.svelte';
 	import {
@@ -58,6 +59,7 @@
 		{ label: t('recordings.fact_state'), value: stateCell },
 		{ label: t('recordings.fact_started'), value: startedCell },
 		{ label: t('recordings.fact_duration'), value: formatClock(r.duration_ms / 1000) },
+		...(r.cut ? [{ label: t('recordings.fact_cut'), value: cutCell }] : []),
 		{ label: t('recordings.fact_direction'), value: t(directionKey(r.direction)) },
 		{
 			label: t('recordings.fact_reason'),
@@ -119,6 +121,7 @@
 		title={r.error ? t(errorKey(r.error)) : undefined}
 	/>{/snippet}
 {#snippet startedCell()}<Time value={r.started_at} kind="dateTime" seconds />{/snippet}
+{#snippet cutCell()}{#if r.cut}<CutText cut={r.cut} />{/if}{/snippet}
 {#snippet keptCell()}{#if r.keep_until}{t('recordings.kept_until')}
 		<Time value={r.keep_until} kind="date" />{:else}{t('recordings.kept_always')}{/if}{/snippet}
 {#snippet notDeletedCell()}<Time value={r.delete_failed_at} kind="dateTime" /><span

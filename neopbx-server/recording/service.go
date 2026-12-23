@@ -232,6 +232,8 @@ type ended struct {
 	// NoTranscript: the call is an emergency call or a call to a help line
 	// by now.
 	NoTranscript bool
+	// Cut says where and why a room's file ends early.
+	Cut Cut
 	// saved: the row got the end when the stop was asked for (saveEnd).
 	saved bool
 }
@@ -584,6 +586,17 @@ func (s *Service) handle(ctx context.Context, m any) {
 		if err := writeLimit(ctx, s.o.Store, m); err != nil && !errors.Is(err, ErrRecordingNotFound) {
 			s.log.Error("could not save the limit of a room's recording", "recording", m.ID, "err", err)
 		}
+	case roomHalted:
+		if p, ok := s.pend[m.ID]; ok && p.end != nil {
+			// Its end may be written once more (lateRow)
+			p.end.Cut.Reason = CutHalted
+			if p.end.Cut.From.IsZero() {
+				p.end.Cut.From = p.end.At
+			}
+		}
+		if err := writeHalted(ctx, s.o.Store, m.ID); err != nil {
+			s.log.Error("could not save why a room's recording ended", "recording", m.ID, "err", err)
+		}
 	case note:
 		s.writeNote(ctx, m)
 	case ended:
@@ -929,7 +942,12 @@ func (s *Service) recover(ctx context.Context) bool {
 		if err != nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
 		} else if l.state == StateRecording && l.limit > 0 {
-			// Nobody ended it: the limit is a room's (watchHold)
+			// Nobody ended it: the limit is a room's (watchHold). Until when
+			// the room went on nobody saw
+			if _, err := s.o.Store.Exec(ctx, `UPDATE recordings SET cut_reason = ?, cut_from = ? WHERE id = ?`, CutNoticeMissed,
+				store.TimeValue(l.at.Add(time.Duration(l.limit)*time.Millisecond)), l.id); err != nil {
+				s.log.Error("could not save where a room's recording was cut", "recording", l.id, "err", err)
+			}
 			s.writeNote(ctx, noteCut(l.id, l.dept.String, l.limit))
 		}
 	}
@@ -1333,7 +1351,9 @@ func writeEnd(ctx context.Context, q store.Querier, m ended) error {
 		paused += ps.ToMS - ps.FromMS
 	}
 	_, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ?,
+		cut_reason = ?, cut_from = ?, cut_to = ?,
 		no_transcript = CASE WHEN ? = 1 THEN 1 ELSE no_transcript END WHERE id = ?`,
-		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS, boolInt(m.NoTranscript), m.ID)
+		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS,
+		m.Cut.Reason, optTimeValue(m.Cut.From), optTimeValue(m.Cut.To), boolInt(m.NoTranscript), m.ID)
 	return err
 }

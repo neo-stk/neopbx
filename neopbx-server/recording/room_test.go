@@ -1040,8 +1040,7 @@ func (w *roomWorld) missNotice(p *fake.Phone) {
 
 // The third time the same person makes the notice start again, also from
 // another call and across a restart, the room is not recorded any more
-// until everybody left. The room hears it, and a moderator cannot start it
-// again.
+// until everybody left or a moderator records again. The room hears it.
 func TestOnePersonDoesNotRestartTheNoticeWithoutEnd(t *testing.T) {
 	rule := roomRule(ModeAlways, AnnounceNotice)
 	rule.AllowControl = true
@@ -1073,23 +1072,20 @@ func TestOnePersonDoesNotRestartTheNoticeWithoutEnd(t *testing.T) {
 	w.b.Resume()
 	w.settle()
 	w.settle()
-	if s, n := w.state(); s.Recording || s.Announcing || !s.Halted || s.MayStart || n != 3 {
+	if s, n := w.state(); s.Recording || s.Announcing || !s.Halted || !s.MayStart || s.Cut.Reason != CutHalted || n != 3 {
 		t.Fatalf("after bob's third time: %+v with %d people", s, n)
 	}
 	if w.said("recording.stopped") != 1 {
 		t.Error("the room does not hear that the recording stopped")
 	}
 	w.wantAudited("recording.halted", `"extension_id":"2"`)
-	if err := w.control(ActionStart); !errors.Is(err, ErrRoomHalted) {
-		t.Errorf("a moderator starts it again: %v", err)
-	}
 	w.b.HangUp()
 	w.advance(20 * time.Second)
 	w.wantRecorded(false, "bob left")
 	w.restart()
 	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
 	w.advance(5 * time.Second)
-	if s, _ := w.state(); s.Recording || !s.Halted {
+	if s, _ := w.state(); s.Recording || !s.Halted || s.Cut.Reason != CutHalted {
 		t.Errorf("a restart forgot it: %+v", s)
 	}
 	w.a.HangUp()
@@ -1099,6 +1095,143 @@ func TestOnePersonDoesNotRestartTheNoticeWithoutEnd(t *testing.T) {
 	w.b.Dial("800")
 	w.advance(5 * time.Second)
 	w.wantRecorded(true, "the next conference")
+}
+
+// halt lets bob miss the notice until the room is not recorded any more.
+func (w *roomWorld) halt() {
+	w.t.Helper()
+	for range maxRestarts {
+		w.missNotice(w.b)
+	}
+	if s, _ := w.state(); !s.Halted || s.Recording || s.Announcing {
+		w.t.Fatalf("after three times: %+v", s)
+	}
+	w.advance(5 * time.Second)
+}
+
+// The recording says that it ended because someone kept missing the notice,
+// and where; the ones before it hold all that was recorded (#2795).
+func TestAHaltedRecordingSaysSoOnItsRow(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.halt()
+	rows := w.recordings()
+	if len(rows) != maxRestarts {
+		t.Fatalf("%d recordings: %+v", len(rows), rows)
+	}
+	slices.SortFunc(rows, func(a, b Row) int { return a.StartedAt.Compare(b.StartedAt.Time) })
+	for i, x := range rows {
+		last := i == len(rows)-1
+		if last != (x.Cut != nil) || last && (x.Cut.Reason != CutHalted || x.Cut.To != nil || x.Cut.From.Before(x.StartedAt.Time) || x.Cut.From.After(x.EndedAt.Time)) {
+			t.Errorf("recording %d says %+v (%v to %v)", i+1, x.Cut, x.StartedAt, x.EndedAt)
+		}
+	}
+}
+
+// The notice is missed for the third time while it plays: the recording
+// that ended for it is the last one, and says so.
+func TestAHaltDuringTheNoticeMarksTheRecordingBeforeIt(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.missNotice(w.b)
+	for range 2 {
+		w.b.Hold()
+		w.settle()
+		w.b.Resume()
+		w.settle()
+		w.settle()
+	}
+	if s, _ := w.state(); !s.Halted || s.Cut.Reason != CutHalted {
+		t.Fatalf("after three times: %+v", s)
+	}
+	w.advance(5 * time.Second)
+	if rows := w.recordings(); len(rows) != 1 || rows[0].Cut == nil || rows[0].Cut.Reason != CutHalted {
+		t.Errorf("the recording before the notice: %+v", rows)
+	}
+}
+
+// A moderator records again after the recording was ended for bob, also
+// where a rule records the room and nobody may stop it: nobody is recorded
+// before the whole room heard the notice from the start, somebody who
+// hears an older one at the door included, and bob has three new turns.
+func TestAModeratorRecordsAgainAfterMissedNotices(t *testing.T) {
+	for _, announcement := range []string{AnnounceNotice, AnnounceNone} {
+		t.Run(announcement, func(t *testing.T) {
+			rule := roomRule(ModeAlways, AnnounceNotice)
+			w := newRoomWorld(t, rule)
+			w.a.Dial("800")
+			w.b.Dial("800")
+			w.settle()
+			w.halt()
+			before := len(w.recordings())
+			prompt := "recording.notice"
+			if announcement == AnnounceNone {
+				// The rule asks for no notice by now: they hear one all the same
+				prompt, rule.Announcement = "recording.started", AnnounceNone
+				rules := []Rule{rule}
+				w.svc.rulesV.Store(&rules)
+			}
+			heard := w.said(prompt)
+			if err := w.control(ActionStart); err != nil {
+				t.Fatalf("a moderator records again: %v", err)
+			}
+			w.settle()
+			if s, _ := w.state(); s.Recording || !s.Announcing || s.Halted || w.said(prompt) != heard+1 {
+				t.Fatalf("before the notice was over: %+v, played %d times", s, w.said(prompt)-heard)
+			}
+			w.missNotice(w.b)
+			if n := len(w.recordings()); n != before+1 {
+				t.Errorf("%d new recordings, want one of its own", n-before)
+			}
+			if s, _ := w.state(); s.Halted || !s.Announcing {
+				t.Errorf("bob comes back without having heard it, and his old turns count no more: %+v", s)
+			}
+			w.advance(5 * time.Second)
+			w.wantRecorded(true, "after bob's notice")
+			heard = w.said(prompt)
+			w.restartRoom()
+			w.c.Dial("800")
+			w.advance(10 * time.Second)
+			if _, n := w.state(); n != 3 || w.said(prompt) != heard+1 {
+				t.Errorf("%d people, and carol heard %d notices at the door", n, w.said(prompt)-heard)
+			}
+		})
+	}
+}
+
+// Carol hears the notice at the door when the recording is ended for bob
+// and recorded again at once: hers is an older one, so she hears it again.
+func TestWhoeverHearsAnOlderNoticeAtTheDoorHearsItAgain(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.missNotice(w.b)
+	w.missNotice(w.b)
+	w.b.Hold()
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "bob is on hold")
+	w.c.Dial("800")
+	w.settle()
+	heard := w.said("recording.notice")
+	w.b.Resume()
+	w.settle()
+	w.settle()
+	if s, n := w.state(); !s.Halted || n != 2 {
+		t.Fatalf("after bob's third time: %+v with %d people", s, n)
+	}
+	if err := w.control(ActionStart); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(20 * time.Second)
+	w.wantRecorded(true, "after the notices")
+	if _, n := w.state(); n != 3 || w.said("recording.notice")-heard != 2 {
+		t.Errorf("%d people, %d notices since: carol and the room each hear one", n, w.said("recording.notice")-heard)
+	}
 }
 
 // speaker says each prompt by its key.

@@ -72,6 +72,13 @@ type LiveRecording struct {
 	MayStart   bool `json:"may_start"`
 	MayStop    bool `json:"may_stop"`
 	Halted     bool `json:"halted"`
+	// Cut says where and why the last recording that ended early ends.
+	Cut *recording.CutView `json:"cut"`
+}
+
+func liveRecording(s engine.ConferenceRecording) LiveRecording {
+	return LiveRecording{Recording: s.Recording, Announcing: s.Announcing, MayStart: s.MayStart, MayStop: s.MayStop, Halted: s.Halted,
+		Cut: recording.CutViewOf(recording.Cut{Reason: s.Cut.Reason, From: s.Cut.From, To: s.Cut.To})}
 }
 
 // Live is a room's people now.
@@ -87,7 +94,7 @@ type Live struct {
 }
 
 func liveView(s engine.ConferenceState) Live {
-	out := Live{RoomID: s.RoomID, Locked: s.Locked, Participants: []Participant{}, Calling: []Callee{}, Recording: LiveRecording(s.Recording)}
+	out := Live{RoomID: s.RoomID, Locked: s.Locked, Participants: []Participant{}, Calling: []Callee{}, Recording: liveRecording(s.Recording)}
 	for _, c := range s.Calling {
 		out.Calling = append(out.Calling, Callee{CallID: c.CallID, Name: c.Party.Name, Number: c.Party.Number, ExtensionID: c.Party.ExtensionID,
 			Role: string(c.Role), State: string(c.State)})

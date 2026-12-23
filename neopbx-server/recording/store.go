@@ -490,6 +490,9 @@ type Row struct {
 	// ConferenceRoomID is the conference room a recording of a room holds,
 	// "" for a recording of a call and for a room that was deleted.
 	ConferenceRoomID string `json:"conference_room_id"`
+	// Cut says where and why the file of a room ends early, nil for one
+	// that holds all that was recorded.
+	Cut *CutView `json:"cut"`
 
 	// Not answered: where the file is and what Asterisk made it of.
 	File            string   `json:"-"`
@@ -507,19 +510,59 @@ const rowColumns = `r.id, r.call_id, r.department_id, r.direction, r.emergency, 
 	r.to_number, r.to_name, r.to_extension_id, r.trunk_id, r.reason, r.rule_id, r.started_by_extension_id, r.started_at,
 	r.ended_at, r.duration_ms, r.paused_ms, r.pauses, r.state, r.error, r.channels, r.stereo, r.encrypted, r.size_bytes,
 	r.sha256, r.location, r.archived_at, r.keep_until, r.transcript_state, r.file, r.tracks, r.archive_target_id, r.archive_name,
-	r.consent_numbers, r.conference_room_id, r.delete_failed_at`
+	r.consent_numbers, r.conference_room_id, r.delete_failed_at, r.cut_reason, r.cut_from, r.cut_to`
+
+// Why the file of a conference room ends early.
+const (
+	// CutNoticeMissed: someone who had not heard the notice may have been
+	// heard after it, so the rest was cut.
+	CutNoticeMissed = "notice_missed"
+	// CutHalted: the same person missed the notice three times, so the
+	// recording ended.
+	CutHalted = "halted"
+)
+
+// Cut is where and why the file of a room ends early: at From. To is the end
+// of what was cut, zero when nothing was or nobody saw it.
+type Cut struct {
+	Reason   string
+	From, To time.Time
+}
+
+// CutView is a Cut as the API answers it.
+type CutView struct {
+	Reason string      `json:"reason"`
+	From   httpx.Time  `json:"from"`
+	To     *httpx.Time `json:"to"`
+}
+
+// CutViewOf is a cut for the API, nil for none.
+func CutViewOf(c Cut) *CutView {
+	if c.Reason == "" {
+		return nil
+	}
+	return &CutView{Reason: c.Reason, From: httpx.TimeOf(c.From), To: optTime(httpx.TimeOf(c.To))}
+}
+
+func optTimeValue(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return store.TimeValue(t)
+}
 
 func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	var r Row
 	var dept, rule, target, room sql.NullInt64
 	var emergency, stereo, encrypted int
-	var ended, archived, keep, deleteFailed httpx.Time
+	var ended, archived, keep, deleteFailed, cutFrom, cutTo httpx.Time
+	var cutReason string
 	var pauses, tracks, consent string
 	if err := sc.Scan(&r.ID, &r.CallID, &dept, &r.Direction, &emergency, &r.From.Number, &r.From.Name, &r.From.ExtensionID,
 		&r.To.Number, &r.To.Name, &r.To.ExtensionID, &r.TrunkID, &r.Reason, &rule, &r.StartedByExtensionID, &r.StartedAt,
 		&ended, &r.DurationMS, &r.PausedMS, &pauses, &r.State, &r.Error, &r.Channels, &stereo, &encrypted, &r.SizeBytes,
 		&r.SHA256, &r.Location, &archived, &keep, &r.TranscriptState, &r.File, &tracks, &target, &r.ArchiveName, &consent, &room,
-		&deleteFailed); err != nil {
+		&deleteFailed, &cutReason, &cutFrom, &cutTo); err != nil {
 		return r, err
 	}
 	_ = json.Unmarshal([]byte(consent), &r.ConsentNumbers)
@@ -538,6 +581,7 @@ func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	r.Emergency, r.Stereo, r.Encrypted = emergency == 1, stereo == 1, encrypted == 1
 	r.EndedAt, r.ArchivedAt, r.KeepUntil = optTime(ended), optTime(archived), optTime(keep)
 	r.DeleteFailedAt = optTime(deleteFailed)
+	r.Cut = CutViewOf(Cut{Reason: cutReason, From: cutFrom.Time, To: cutTo.Time})
 	_ = json.Unmarshal([]byte(pauses), &r.Pauses)
 	if r.Pauses == nil {
 		r.Pauses = []Pause{}

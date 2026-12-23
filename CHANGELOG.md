@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- A recording of a conference room says where and why it ends early, and so does the room's page. When a
+  recording ended because someone missed the announcement three times, a moderator can allow recording again:
+  everybody hears the announcement first (#2795).
 - Lookup providers sign in with OAuth 2: an admin signs in at the provider once in the browser, or the
   server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
   so, and calls go on without a name (#594).
@@ -281,6 +284,9 @@
   notes (#546).
 
 ### Fixed
+- Cancel while you record a prompt by phone ends the call. A server restart leaves no recording by phone in
+  Asterisk's folder, and a menu that still named another company's prompt set can be saved again (#2802).
+- In the desktop app a faster voicemail keeps the voice's pitch, and the player offers no earpiece (#2808).
 - Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
 - The browser extension no longer makes one link of an emergency number and the number beside it, as in
   "112 / 118" (#1264).
