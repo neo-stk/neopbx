@@ -175,10 +175,13 @@ const RecordingDeleted = v.object({
 	success: v.literal(true),
 	/** Only when the copy in the archive was left on its target */
 	data: v.optional(
-		v.object({ copy_left: v.object({ target_id: v.string(), target: v.string(), file: v.string() }) })
+		v.object({
+			copy_left: v.object({ target_id: v.string(), target: v.string(), place: v.string(), file: v.string() })
+		})
 	)
 });
-export type CopyLeft = { target_id: string; target: string; file: string };
+/** place is where the copy was last found: its target may point elsewhere by now */
+export type CopyLeft = { target_id: string; target: string; place: string; file: string };
 
 /** The data of the error recording_archive_copy_stays: what leaves that copy */
 export const CopyStays = v.object({ leave_copy: v.string() });

@@ -152,8 +152,9 @@ start, and again until Asterisk and the database have answered (`recording/orpha
 - Both have the reason `recovered`, since the rule or person that started them is not known, and the
   retention of the settings. The log names each.
 - A recording that is still written is left alone until it ends. A call that goes on over the restart
-  keeps its recording, and the new server writes the missing entry. A conference room's recording
-  without an entry ends at the restart.
+  keeps its recording, and the new server writes the missing entry. So does a conference room's (#2855),
+  so its moderators see and stop it. One the journal says was stopped, or that was deleted, is not taken
+  over: Asterisk is asked to stop it, and what was said after the stop is in no file.
 
 ### Pausing
 
@@ -322,11 +323,20 @@ mail has no link.
   delete by filters, those that failed come behind the ones no request tried yet.
 
   A signed-in person with `recording.delete` from a system role can delete the recording and leave the copy: the
-  answer then is 502 `recording_archive_copy_stays`, which names the target and the file, and
-  `?leave_copy=<target>/<file>` with both deletes the recording all the same. An answer that names
+  answer then is 502 `recording_archive_copy_stays`, which names the target and where the copy is, and
+  `?leave_copy=<place>/<file>`, as `leave_copy` in the answer has it, deletes the recording all the same. The place is the one where the target's copies were last
+  found, which is not where the target points once it was moved. An answer that names
   another copy leaves nothing, and an API token gets 403 `recording_leave_copy_token`. The copy stays on the target. The answer (`copy_left`) and the audit entry
   `recording.archive_copy_left`, written in the transaction that deletes the row, are all that still
   names it. A copy on a backup target that was deleted stays there too, as its other files do.
+- **Recordings that cannot be archived** while others go through, such as ones whose file is gone from the
+  server or that the target refuses, are counted at each run. Admin home says how many, how old the oldest is
+  and why it stayed (`recordings_not_archived`), to who may see the backups (`backup.view`).
+- **A drive with the recordings that is away.** Nothing is deleted while the folder `recordings` in the media
+  folder does not hold the recordings the database names: not for its age and not by a person, whose
+  deletion answers 409 `recording_files_away` and is done once the drive is back. The file `.neopbx-files` in
+  the folder says that it is there. It is written, looked for and made by hand as for voicemail
+  ([voicemail.md](voicemail.md#archive)); Admin home says **The files of call recordings are missing**.
 - **A target without the copies the server expects** (`backup/copies/folder.go`). The server looks at the
   place before it copies or removes anything there. If it is not the one with the copies, that is a
   fault of the target: no copy counts as removed, none is written there, and Admin home names the target

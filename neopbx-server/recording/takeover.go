@@ -282,5 +282,5 @@ func (s *Service) spanOfCall(ts *takeoverSpan, callID string) bool {
 	defer cancel()
 	var call string
 	err := s.o.Store.QueryRow(ctx, `SELECT call_id FROM recordings WHERE id = ?`, ts.ID).Scan(&call)
-	return err == nil && call == callID || ts.Unsaved && noRows(err)
+	return err == nil && call == callID || ts.Unsaved && noRows(err) && s.neverWritten(ctx, ts.ID)
 }

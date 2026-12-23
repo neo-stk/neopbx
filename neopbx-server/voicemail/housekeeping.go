@@ -183,7 +183,7 @@ func (s *Service) expire(ctx context.Context, set Settings, keep bool, cond stri
 			for _, m := range batch {
 				remove := deleteMessage
 				if keep {
-					remove = deleteRow
+					remove = deleteKeeping
 				}
 				f, err := remove(ctx, tx, m.ID)
 				if errors.Is(err, ErrMessageNotFound) {

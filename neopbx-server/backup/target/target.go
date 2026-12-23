@@ -21,6 +21,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"net/url"
 	"path"
 	"regexp"
 	"strconv"
@@ -273,6 +274,41 @@ func (s Settings) Place() string {
 	return path.Clean(s.Path)
 }
 
+// SamePlace reports whether two targets keep their files at the same place, as
+// far as their settings say. One place under two names, such as a share that
+// is mounted and reached over SFTP, does not show here, and two accounts of
+// an SFTP server count as two places, as each may see folders of its own.
+func SamePlace(a, b Settings) bool { return a.Kind == b.Kind && a.plain() == b.plain() }
+
+// plain is Place with one spelling for each place. Place itself is stored
+// with the copies (package copies), so its form stays as it is.
+func (s Settings) plain() string {
+	host := func(h string) string {
+		h = strings.TrimSuffix(strings.ToLower(strings.Trim(h, "[]")), ".")
+		if a, err := netip.ParseAddr(h); err == nil {
+			return a.Unmap().String()
+		}
+		return h
+	}
+	switch s.Kind {
+	case KindSFTP:
+		s.Host = host(s.Host)
+		s.Folder = path.Clean(s.Folder)
+		if s.Folder == "." {
+			s.Folder = ""
+		}
+	case KindS3:
+		if u, err := url.Parse(s.Endpoint); err == nil {
+			port := u.Port()
+			if port == "" {
+				port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
+			}
+			s.Endpoint = u.Scheme + "://" + net.JoinHostPort(host(u.Hostname()), port)
+		}
+	}
+	return s.Place()
+}
+
 // Marker is the file that says a folder is the one the server's files are in.
 // Without it a folder may be the empty mount point of a drive that is away,
 // where a new file made the folder again. An admin whose files are lost or
@@ -282,8 +318,8 @@ const Marker = ".neopbx-files"
 // markerText is what the server's own marker says.
 const markerText = "NeoPBX keeps files here. Leave this one: without it the server takes the drive for missing.\n"
 
-// Files is a target of files other than backups (OpenFiles), with what tells
-// whether it is the place that holds them.
+// Files is a target with what tells whether it is the place that holds its
+// files (OpenFiles, OpenBackups).
 type Files interface {
 	Target
 	// Has reports whether the file, a copy or Marker, is there and how
@@ -310,6 +346,16 @@ func Open(ctx context.Context, s Settings, o Options) (Target, error) {
 		return openS3(s, o)
 	}
 	return nil, bad("kind", "folder, sftp or s3")
+}
+
+// OpenBackups is Open for the backups on a target, with what tells whether it
+// is the place that holds them.
+func OpenBackups(ctx context.Context, s Settings, o Options) (Files, error) {
+	t, err := Open(ctx, s, o)
+	if err != nil {
+		return nil, err
+	}
+	return t.(Files), nil
 }
 
 // backupName is the form of a backup's file name.
