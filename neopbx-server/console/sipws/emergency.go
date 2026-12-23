@@ -1,0 +1,188 @@
+package sipws
+
+import (
+	"context"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+)
+
+// The socket of a person on an emergency call stays open when it would
+// otherwise close for good (#2840): the client ends its side of a call with
+// its socket, so nobody but the call's own parties may end that. A device
+// that is removed or switched off, also because its extension went to
+// somebody else, also keeps it for the hour the emergency service may call
+// back in (engine.EmergencyDevices); one whose person is signed out only for
+// the call. Each check of the socket looks again, and the first one that
+// finds no reason left closes it as it would have before.
+//
+// Meanwhile the socket carries the device's calls and its registration and
+// no other new request. The call engine lets a removed device call an
+// emergency number and nothing else; one whose person is signed out is still
+// a device of theirs, so its calls are refused here.
+
+// Why a socket is kept (link.kept).
+const (
+	keptNot int32 = iota
+	keptRemoved
+	keptSignedOut
+)
+
+const (
+	// askEngineTimeout bounds the question whether a device has to stay.
+	askEngineTimeout = 3 * time.Second
+	// inviteReaches is how long a call the client just placed may take to
+	// reach the engine, which then knows whether it is an emergency call.
+	inviteReaches = 3 * time.Second
+	// keptOwnerFor is how long the owner of a kept device is remembered for
+	// its reconnect.
+	keptOwnerFor = 2 * time.Hour
+)
+
+// keptDevice is a device whose socket was kept, for the reconnect of the same
+// session after a lost connection.
+type keptDevice struct {
+	dev   Device
+	owner string
+	at    time.Time
+}
+
+// staysForEmergency reports whether the device has to stay for an emergency
+// call. An engine that cannot be asked counts as one: the next check asks
+// again.
+func (p *Proxy) staysForEmergency(ctx context.Context, deviceID string) (engine.EmergencyDevice, bool) {
+	p.mu.Lock()
+	calls := p.deviceCalls
+	p.mu.Unlock()
+	if calls == nil {
+		return engine.EmergencyDevice{}, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, askEngineTimeout)
+	defer cancel()
+	devices, err := calls.EmergencyDevices(ctx)
+	if err != nil {
+		logging.Logf("sipws", "WARN: device %s: the call engine could not say whether it is on an emergency call, so its socket stays open for now: %v", deviceID, err)
+		return engine.EmergencyDevice{OnCall: true}, true
+	}
+	d, ok := devices[deviceID]
+	return d, ok
+}
+
+// keep reports whether a socket that is about to be closed for good stays
+// for an emergency call.
+func (p *Proxy) keep(ctx context.Context, dev Device, l *link, why int32) bool {
+	d, ok := p.staysForEmergency(ctx, dev.ID)
+	if !ok && len(l.sip.openINVITEs()) > 0 {
+		// A call the client just placed may not be with the engine yet
+		now := p.now()
+		if l.inviteWait.CompareAndSwap(0, now.Add(inviteReaches).UnixNano()) || now.UnixNano() < l.inviteWait.Load() {
+			return true
+		}
+	}
+	if !ok || why == keptSignedOut && !d.OnCall {
+		p.mu.Lock()
+		delete(p.kept, dev.ID)
+		p.mu.Unlock()
+		return false
+	}
+	if l.kept.Swap(why) == keptNot {
+		logging.Logf("sipws", "device %s: its socket stays open for an emergency call (#%d)", dev.ID, l.n)
+	}
+	now := p.now()
+	p.mu.Lock()
+	for id, k := range p.kept {
+		if now.Sub(k.at) > keptOwnerFor {
+			delete(p.kept, id)
+		}
+	}
+	if p.kept == nil {
+		p.kept = map[string]keptDevice{}
+	}
+	p.kept[dev.ID] = keptDevice{dev: dev, owner: l.owner, at: now}
+	p.mu.Unlock()
+	if !d.OnCall && l.callsEnded.CompareAndSwap(false, true) {
+		// Kept for the call back alone: its other calls end as they would
+		// have with the socket
+		p.hangUp(dev.ID, l)
+	}
+	return true
+}
+
+// keptFor is the device a reconnect of the same session may still open its
+// socket for, though it is removed or switched off.
+func (p *Proxy) keptFor(ctx context.Context, deviceID, owner string) (Device, bool) {
+	p.mu.Lock()
+	k, ok := p.kept[deviceID]
+	p.mu.Unlock()
+	if !ok || k.owner != owner {
+		return Device{}, false
+	}
+	_, ok = p.staysForEmergency(ctx, deviceID)
+	return k.dev, ok
+}
+
+// keptState is the part of a link its emergency call needs.
+type keptState struct {
+	// kept is why the socket stays open though it would have closed
+	kept atomic.Int32
+	// callsEnded: the device's other calls were ended
+	callsEnded atomic.Bool
+	// inviteWait is until when a call just placed is waited for, in
+	// nanoseconds; 0 before the first
+	inviteWait atomic.Int64
+}
+
+// refusesWhileKept reports whether a kept socket does not carry a request of
+// its client: everything that starts something new except its registration,
+// and for a removed device the calls, which the engine decides about.
+func refusesWhileKept(kept int32, msg []byte) bool {
+	if kept == keptNot {
+		return false
+	}
+	head, _, _ := strings.Cut(string(msg), "\r\n\r\n")
+	lines := strings.Split(head, "\r\n")
+	method, _, _ := strings.Cut(lines[0], " ")
+	switch method {
+	case "INVITE":
+		if kept == keptRemoved {
+			return false
+		}
+	case "SUBSCRIBE", "MESSAGE", "OPTIONS", "REFER", "NOTIFY", "INFO", "UPDATE":
+	default:
+		// Answers, keep-alives, ACK, BYE, CANCEL, PRACK and REGISTER
+		return false
+	}
+	for _, line := range lines[1:] {
+		name, value, _ := strings.Cut(line, ":")
+		if n := strings.ToLower(strings.TrimSpace(name)); n == "to" || n == "t" {
+			return !hasTag(value)
+		}
+	}
+	return true
+}
+
+// forbidden is the answer 403 to a request of the client that is not passed
+// on.
+func forbidden(msg []byte) []byte {
+	head, _, _ := strings.Cut(string(msg), "\r\n\r\n")
+	var b strings.Builder
+	b.WriteString("SIP/2.0 403 Forbidden\r\n")
+	for _, line := range strings.Split(head, "\r\n")[1:] {
+		name, value, _ := strings.Cut(line, ":")
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "via", "v", "from", "f", "call-id", "i", "cseq":
+			b.WriteString(line + "\r\n")
+		case "to", "t":
+			b.WriteString(line)
+			if !hasTag(value) {
+				b.WriteString(";tag=kept")
+			}
+			b.WriteString("\r\n")
+		}
+	}
+	b.WriteString("Content-Length: 0\r\n\r\n")
+	return []byte(b.String())
+}

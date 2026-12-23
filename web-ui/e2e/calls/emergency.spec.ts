@@ -1,13 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
 	BROWSER_TONE,
 	browserHearsOnly,
+	emergencyCallBack,
 	expectCallState,
 	logConsole,
 	newestCallId,
 	openWebCaller,
 	phone,
+	registration,
+	removeDevice,
+	restoreDevice,
 	signIn,
+	signOut,
 	waitIdle
 } from './harness.ts';
 
@@ -172,4 +177,87 @@ test('9112 is refused without the microphone when the server answers too late', 
 	await expectCallState(page, id, 'active');
 	await incoming.do('hangup');
 	await expectCallState(page, id, 'ended');
+});
+
+async function hangUp(page: Page, id: string): Promise<void> {
+	await page.evaluate(
+		(callId) =>
+			(
+				window as unknown as { neopbxWebCaller: { phone: { hangup(id: string): void } } }
+			).neopbxWebCaller.phone.hangup(callId),
+		id
+	);
+}
+
+// Whoever takes the browser's device away, or ends its session, does not end
+// the call of the person on it (#2840).
+test('an emergency call goes on with audio both ways when its device is removed, and the call back rings it', async ({
+	page
+}) => {
+	await openWebCaller(page);
+	const operator = phone('operator');
+	const operatorTone = await operator.tone();
+	await page.getByTestId('number').fill('112');
+	await page.getByTestId('place-call').click();
+	const incoming = await operator.waitCall();
+	const id = await newestCallId(page);
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, operatorTone);
+	try {
+		await removeDevice();
+		// Longer than several checks of the socket (every 0.5 seconds here)
+		await page.waitForTimeout(3000);
+		await expectCallState(page, id, 'active');
+		await expect(registration(page)).toHaveAttribute('data-state', 'registered');
+		await browserHearsOnly(page, id, operatorTone);
+		await incoming.do('hears-only', { hz: BROWSER_TONE });
+		// The person's own hang-up still arrives
+		await hangUp(page, id);
+		await incoming.do('wait-ended');
+
+		const serviceTone = await emergencyCallBack();
+		await expect.poll(() => newestCallId(page), { timeout: 20_000 }).not.toBe(id);
+		const back = await newestCallId(page);
+		await expectCallState(page, back, 'ringing_in');
+		await page.evaluate(
+			(callId) =>
+				(
+					window as unknown as { neopbxWebCaller: { phone: { answer(id: string): Promise<void> } } }
+				).neopbxWebCaller.phone.answer(callId),
+			back
+		);
+		await expectCallState(page, back, 'active');
+		await browserHearsOnly(page, back, serviceTone);
+		await hangUp(page, back);
+		await expectCallState(page, back, 'ended');
+	} finally {
+		await restoreDevice();
+	}
+});
+
+test('an emergency call goes on when the session ends, and the page leaves after it', async ({ page }) => {
+	await openWebCaller(page);
+	const operator = phone('operator');
+	const operatorTone = await operator.tone();
+	await page.getByTestId('number').fill('112');
+	await page.getByTestId('place-call').click();
+	const incoming = await operator.waitCall();
+	const id = await newestCallId(page);
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	// Signed out from elsewhere, and another tab of the browser says so
+	await signOut(page);
+	await page.evaluate(() =>
+		new BroadcastChannel('neopbx-console-session').postMessage({
+			type: 'expired',
+			code: 'session_signed_out'
+		})
+	);
+	await page.waitForTimeout(3000);
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, operatorTone);
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await incoming.do('hangup');
+	await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
 });

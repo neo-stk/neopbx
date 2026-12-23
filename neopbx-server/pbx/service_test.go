@@ -221,14 +221,14 @@ type harness struct {
 
 var testStart = time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 
-func newHarness(t *testing.T) *harness {
+func newHarness(t *testing.T, change ...func(*Options)) *harness {
 	t.Helper()
-	return newHarnessIn(t, t.TempDir())
+	return newHarnessIn(t, t.TempDir(), change...)
 }
 
 // newHarnessIn is a harness over a configuration folder, for a restart of
 // the server over the files an earlier start wrote.
-func newHarnessIn(t *testing.T, dir string) *harness {
+func newHarnessIn(t *testing.T, dir string, change ...func(*Options)) *harness {
 	t.Helper()
 	clk := clock.NewManual(testStart)
 	h := &harness{
@@ -242,11 +242,15 @@ func newHarnessIn(t *testing.T, dir string) *harness {
 	cfg := defaultSettings(t)
 	cfg.AsteriskConfigDir = h.dir
 	h.src = &testSource{model: Model{Asterisk: SystemConfig(cfg, testPassword, Modules())}}
-	svc, err := New(Options{
+	o := Options{
 		ConfigDir: h.dir, Source: h.src, Link: h.link, Control: h.control,
 		Metrics: h.mc.Asterisk(), Clock: clk,
 		Debounce: 500 * time.Millisecond, MaxDelay: 2 * time.Second,
-	})
+	}
+	for _, f := range change {
+		f(&o)
+	}
+	svc, err := New(o)
 	if err != nil {
 		t.Fatal(err)
 	}

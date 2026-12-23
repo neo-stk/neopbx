@@ -129,6 +129,55 @@ describe('registration', () => {
 		expect(r.ua().stopped).toBe(true);
 	});
 
+	// #2840: whoever takes the device or the session away does not end the
+	// person's side of an emergency call
+	test.each([
+		['its socket ends for good', () => r.ua().emit('disconnected', 4404), 'device_removed'],
+		['the session ends', () => r.ua().emit('disconnected', 4401), 'signed_out'],
+		['the person removes the device', () => phone.markDeviceRemoved(), 'device_removed'],
+		[
+			'the server gives no credentials any more',
+			() => {
+				r.credentials = [{ status: 409, code: 'no_extension' }];
+				r.ua().emit('registrationFailed', 403);
+			},
+			'no_extension'
+		]
+	])('an emergency call goes on when %s', async (_, end, error) => {
+		await registered();
+		await phone.call('112');
+		const ua = r.ua();
+		const session = ua.sessions[0]!;
+		session.emit('accepted');
+		session.emit('confirmed');
+		end();
+		await settle();
+		const call = () => phone.snapshot().calls[0]!;
+		expect(call().state).toBe('active');
+		expect(session.did).not.toContain('hangup');
+		expect(ua.stopped).toBe(false);
+		expect(ua.detached).toBe(true);
+		expect(phone.snapshot()).toMatchObject({ registration: 'failed', error });
+
+		// Connecting again waits for its end, and takes a new device then
+		r.credentials = [{ ...CREDS, device_id: 'dev-new' }];
+		phone.start();
+		await settle();
+		expect(r.uas).toHaveLength(1);
+		phone.hangup(call().id);
+		await settle();
+		expect(ua.stopped).toBe(true);
+		expect(r.uas).toHaveLength(2);
+	});
+
+	test('an ordinary call ends with its device while the emergency call goes on', async () => {
+		await registered();
+		await phone.call('202');
+		await phone.call('112');
+		r.ua().emit('disconnected', 4404);
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['ended', 'dialing']);
+	});
+
 	test('removing this device clears its device id and start() reconnects with fresh credentials', async () => {
 		await registered();
 		r.ua().emit('disconnected', 4404);

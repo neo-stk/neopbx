@@ -308,6 +308,10 @@ class CallEngine {
     if (_started) {
       return;
     }
+    if (_parting) {
+      _startAfterEmergency = true;
+      return;
+    }
     _started = true;
     _error = null;
     _lastNetwork = _config.connectivityMonitor.current;
@@ -328,6 +332,7 @@ class CallEngine {
       return;
     }
     _started = false;
+    _startAfterEmergency = false;
     _cancelExternalSubscriptions();
     await _teardown(endLiveCalls: true);
     _setRegistration(RegistrationState.off, clearError: true);
@@ -1112,13 +1117,19 @@ class CallEngine {
           _scheduleCredentialRefreshRetry(afterRefusal: afterRefusal);
           return;
         }
-        await _teardown(endLiveCalls: true);
-        _enterFailedRegistration(err);
+        await _endFor(err);
         return;
       }
 
       final creds = result.credentials!;
       final previous = _credentials;
+      // Another device than the one an emergency call is on: that one stays
+      // with the server for the call (#2840)
+      if (previous != null &&
+          creds.deviceId != previous.deviceId &&
+          _liveCalls().any((call) => call.microphoneOptional)) {
+        return;
+      }
       final changed = creds.password != previous?.password;
       final identityChanged = previous != null &&
           (creds.deviceId != previous.deviceId ||
@@ -1148,8 +1159,7 @@ class CallEngine {
       if (changed) {
         _ua!.register();
       } else if (afterRefusal) {
-        await _teardown(endLiveCalls: true);
-        _enterFailedRegistration(CallEngineErrorCode.registrationRefused);
+        await _endFor(CallEngineErrorCode.registrationRefused);
       }
     } finally {
       _refetchingCredentials = false;
@@ -1172,6 +1182,9 @@ class CallEngine {
   }
 
   void _handleSocketLost(int closeCode, [String reason = '']) {
+    if (_parting) {
+      return;
+    }
     final fatal = _fatalCloseErrors[closeCode];
     final authHandshakeRefused =
         reason.startsWith('HTTP 401:') || reason.startsWith('HTTP 403:');
@@ -1199,8 +1212,7 @@ class CallEngine {
       if (fatal == CallEngineErrorCode.deviceRemoved) {
         _credentials = null;
       }
-      unawaited(_teardown(endLiveCalls: true));
-      _enterFailedRegistration(fatal);
+      unawaited(_endFor(fatal));
       return;
     }
 
@@ -1236,7 +1248,52 @@ class CallEngine {
     _restartGraceTimer = null;
   }
 
+  /// The engine is over but for an emergency call that goes on ([_endFor]).
+  bool _parting = false;
+
+  /// [start] was called meanwhile.
+  bool _startAfterEmergency = false;
+
+  /// Ends the engine for an error it does not come back from by itself. An
+  /// emergency call goes on until one of its parties ends it (#2840): its
+  /// audio does not need the socket. The other calls end now, and the rest
+  /// once the emergency call is over. The server keeps such a device's
+  /// socket open itself; this is for when the socket or the session ends
+  /// all the same.
+  Future<void> _endFor(CallEngineErrorCode error) async {
+    if (!_liveCalls().any((call) => call.microphoneOptional)) {
+      final down = _teardown(endLiveCalls: true);
+      _enterFailedRegistration(error);
+      await down;
+      return;
+    }
+    _parting = true;
+    _generation++;
+    _credentialRefreshTimer?.cancel();
+    _credentialRefreshTimer = null;
+    _credentialRetryTimer?.cancel();
+    _credentialRetryTimer = null;
+    _ua?.detach();
+    _enterFailedRegistration(error);
+    for (final call in _liveCalls().where((c) => !c.microphoneOptional).toList()) {
+      unawaited(call.session.hangup());
+      await _finishCall(call, CallEndReason.localHangup);
+    }
+  }
+
+  /// The last emergency call of an engine that is over ended.
+  Future<void> _parted() async {
+    _parting = false;
+    await _teardown(endLiveCalls: true);
+    final again = _startAfterEmergency;
+    _startAfterEmergency = false;
+    if (again && !_disposed) {
+      await start();
+    }
+  }
+
   Future<void> _teardown({required bool endLiveCalls}) async {
+    _parting = false;
     _generation++;
     _endRestartGrace();
     _credentialRefreshTimer?.cancel();
@@ -1778,6 +1835,9 @@ class CallEngine {
 
     if (_liveCalls().isEmpty) {
       _stopStatisticsTimer();
+    }
+    if (_parting && !_liveCalls().any((other) => other.microphoneOptional)) {
+      unawaited(_parted());
     }
     await _releaseAudioIfIdle();
     _emit();

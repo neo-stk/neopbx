@@ -2,18 +2,22 @@ package sipws
 
 import (
 	"context"
+	"maps"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // hangUps records the devices whose calls the proxy ended.
 type hangUps struct {
-	mu      sync.Mutex
-	got     []string
-	invites []string
+	mu        sync.Mutex
+	got       []string
+	invites   []string
+	emergency map[string]engine.EmergencyDevice
 }
 
 func (h *hangUps) HangUpDevice(_ context.Context, id string, invites []string) (int, error) {
@@ -22,6 +26,19 @@ func (h *hangUps) HangUpDevice(_ context.Context, id string, invites []string) (
 	h.got = append(h.got, id)
 	h.invites = append(h.invites, invites...)
 	return 1, nil
+}
+
+func (h *hangUps) EmergencyDevices(context.Context) (map[string]engine.EmergencyDevice, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return maps.Clone(h.emergency), nil
+}
+
+// setEmergency says which devices stay for an emergency call.
+func (h *hangUps) setEmergency(devices map[string]engine.EmergencyDevice) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.emergency = devices
 }
 
 func (h *hangUps) count() int {

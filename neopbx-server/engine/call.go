@@ -582,6 +582,11 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	dir := e.cfg.Directory
 	resource := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
 	dev, err := dir.DeviceByResource(ctx, resource)
+	if errors.Is(err, ErrUnknown) {
+		if kept, ok := e.emergencyOnly(resource); ok {
+			dev, err = kept, nil
+		}
+	}
 	if err != nil {
 		cancel()
 		if !errors.Is(err, ErrUnknown) {

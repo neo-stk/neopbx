@@ -365,6 +365,15 @@ func (s *Service) DeviceInCall(ctx context.Context, deviceID string) (bool, erro
 	return s.eng.DeviceInCall(ctx, deviceID)
 }
 
+// EmergencyDevices lists the devices that stay for an emergency call
+// (engine.EmergencyDevices, #2840).
+func (s *Service) EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error) {
+	if s == nil {
+		return nil, ErrOff
+	}
+	return s.eng.EmergencyDevices(ctx)
+}
+
 // HangUpDevice ends the device's part in the calls it placed or answered
 // (engine.HangUpDevice, #1834).
 func (s *Service) HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error) {

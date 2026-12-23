@@ -1,0 +1,147 @@
+package sipws
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+)
+
+func request(method, to string) string {
+	return method + " sip:x@pbx.example SIP/2.0\r\nVia: SIP/2.0/WS a;branch=z9hG4bK1\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: " + to + "\r\nCall-ID: k\r\nCSeq: 1 " + method + "\r\n\r\n"
+}
+
+// next reads one message the browser gets.
+func next(t *testing.T, c *websocket.Conn) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, b, err := c.Read(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// staysOpen checks that the socket still carries an answer to Asterisk after
+// several checks of the session and the device.
+func staysOpen(t *testing.T, r *rig, c *websocket.Conn) {
+	t.Helper()
+	time.Sleep(200 * time.Millisecond)
+	bye := request("BYE", "<sip:112@pbx.example>;tag=b")
+	send(t, c, bye)
+	r.waitArrived(bye)
+}
+
+// Whoever takes a person's device away while they are on an emergency call
+// does not end their side of it (#2840).
+func TestASocketStaysOpenForAnEmergencyCall(t *testing.T) {
+	onCall := map[string]engine.EmergencyDevice{"web1": {OnCall: true}}
+	callBack := map[string]engine.EmergencyDevice{"web1": {}}
+	for _, tc := range []struct {
+		name string
+		take func(r *rig)
+		// after is the close once nothing holds the socket; window says the
+		// hour of the call back holds it too, and invite that a new call
+		// still reaches the engine
+		after          websocket.StatusCode
+		window, invite bool
+	}{
+		{"the device was removed", func(r *rig) { r.devices.Remove(1); r.proxy.Drop("web1") }, CloseDeviceRemoved, true, true},
+		{"the device was removed by its extension's change", func(r *rig) { r.devices.Remove(1); r.proxy.CheckNow() }, CloseDeviceRemoved, true, true},
+		{"the device was switched off", func(r *rig) { r.devices.SetDisabled(1, true) }, CloseDeviceGone, true, true},
+		{"the session ended", func(r *rig) { r.sessions.ended.Store(true) }, CloseSignedOut, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t)
+			calls := &hangUps{}
+			calls.setEmergency(onCall)
+			r.proxy.EndCallsThrough(calls)
+			c, _ := r.dial("account-1", "web1")
+			waitFor(t, func() bool { return r.proxy.Open() == 1 })
+			tc.take(r)
+			staysOpen(t, r, c)
+			if n := calls.count(); n != 0 {
+				t.Fatalf("hung up %d times during the emergency call", n)
+			}
+			// It registers on, and starts nothing else
+			send(t, c, register("dev-web1"))
+			r.waitArrived(register("dev-web1"))
+			send(t, c, request("SUBSCRIBE", "<sip:201@pbx.example>"))
+			if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") || !strings.Contains(got, "CSeq: 1 SUBSCRIBE\r\n") {
+				t.Fatalf("a new subscription was answered %q", got)
+			}
+			invite := request("INVITE", "<sip:112@pbx.example>")
+			send(t, c, invite)
+			if tc.invite {
+				r.waitArrived(invite)
+				answer := "SIP/2.0 486 Busy Here\r\nCall-ID: k\r\nCSeq: 1 INVITE\r\n\r\n"
+				if err := r.ast.last().Write(context.Background(), websocket.MessageText, []byte(answer)); err != nil {
+					t.Fatal(err)
+				}
+				next(t, c)
+			} else if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") {
+				t.Fatalf("a new call was answered %q", got)
+			}
+			if tc.window {
+				calls.setEmergency(callBack)
+				waitFor(t, func() bool { return calls.count() == 1 })
+				staysOpen(t, r, c)
+			}
+			calls.setEmergency(nil)
+			if code := closeCode(t, c); code != tc.after {
+				t.Errorf("close %d, want %d", code, tc.after)
+			}
+		})
+	}
+}
+
+// A kept device's client that loses its connection gets its socket back,
+// another person's or another session's does not.
+func TestAKeptDeviceReconnects(t *testing.T) {
+	r := newRig(t)
+	calls := &hangUps{}
+	calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {OnCall: true}})
+	r.proxy.EndCallsThrough(calls)
+	c, _ := r.dial("account-1", "web1")
+	waitFor(t, func() bool { return r.proxy.Open() == 1 })
+	r.devices.Remove(1)
+	r.proxy.Drop("web1")
+	_ = c.CloseNow()
+	waitFor(t, func() bool { return r.proxy.Open() == 0 })
+	if _, status := r.dial("account-2", "web1"); status != 404 {
+		t.Errorf("another account: status %d", status)
+	}
+	c, status := r.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	staysOpen(t, r, c)
+	_ = c.CloseNow()
+	waitFor(t, func() bool { return r.proxy.Open() == 0 })
+	calls.setEmergency(nil)
+	if _, status := r.dial("account-1", "web1"); status != 404 {
+		t.Errorf("after the call back's hour: status %d", status)
+	}
+}
+
+// A call placed just before the device went away reaches the engine first.
+func TestASocketWaitsForACallJustPlaced(t *testing.T) {
+	r := newRig(t)
+	calls := &hangUps{}
+	r.proxy.EndCallsThrough(calls)
+	c, _ := r.dial("account-1", "web1")
+	invite := request("INVITE", "<sip:112@pbx.example>")
+	send(t, c, invite)
+	r.waitArrived(invite)
+	r.devices.Remove(1)
+	r.proxy.Drop("web1")
+	time.Sleep(100 * time.Millisecond)
+	calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {OnCall: true}})
+	time.Sleep(inviteReaches)
+	staysOpen(t, r, c)
+}

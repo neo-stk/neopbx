@@ -202,7 +202,7 @@ var _ engine.DirectRing = (*ringer)(nil)
 func (r *ringer) ring(c *engine.Call) {
 	if r.devices {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		devs, err := c.Directory().Devices(ctx, r.ext.ID)
+		devs, err := c.DevicesToRing(ctx, r.ext.ID)
 		cancel()
 		if err != nil {
 			c.Logger().Error("could not list the extension's devices", "extension", r.ext.ID, "err", err)

@@ -8,7 +8,7 @@
  *   {phone.snapshot.registration}
  */
 
-import { keepPage } from '#lib/state/keep-page.ts';
+import { keepForEmergency, keepPage } from '#lib/state/keep-page.ts';
 import { Softphone, type SoftphoneDeps } from './softphone.ts';
 import type { Snapshot } from './types.ts';
 
@@ -42,6 +42,8 @@ export class SoftphoneState {
 	private unsubscribe: (() => void) | null = null;
 	/** Keeps the page from loading again by itself while a call is here */
 	private release: (() => void) | null = null;
+	/** Keeps the page over the end of the session while an emergency call is here */
+	private releaseEmergency: (() => void) | null = null;
 
 	constructor(deps: SoftphoneDeps) {
 		this.phone = new Softphone(deps);
@@ -49,6 +51,8 @@ export class SoftphoneState {
 			this.snapshot = s;
 			if (s.calls.some((c) => c.state !== 'ended')) this.release ??= keepPage();
 			else this.letGo();
+			if (this.phone.emergencyCallUp()) this.releaseEmergency ??= keepForEmergency();
+			else this.letEmergencyGo();
 			this.guardHangups(s.hangups_waiting > 0);
 		});
 	}
@@ -78,6 +82,11 @@ export class SoftphoneState {
 		this.release = null;
 	}
 
+	private letEmergencyGo() {
+		this.releaseEmergency?.();
+		this.releaseEmergency = null;
+	}
+
 	/** The call the microphone and speaker belong to. */
 	get currentCall() {
 		const s = this.snapshot;
@@ -100,5 +109,6 @@ export class SoftphoneState {
 		this.unsubscribe = null;
 		this.guardHangups(false);
 		this.letGo();
+		this.letEmergencyGo();
 	}
 }
