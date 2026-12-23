@@ -64,6 +64,10 @@ same departments; a token that manages phones knows them without `presence.view`
   refused;
 - one subscribe context per set of departments people see, `neopbx-blf-<id>`, which includes the
   hint contexts of those departments and nothing else;
+- when a phone's context changes, because its extension moved or a presence setting did, Asterisk ends
+  what the phone follows once the new context is there, with a last NOTIFY that says nothing about
+  anybody and asks the phone to subscribe again (`docker/asterisk/end-subscriptions.patch`, build level
+  5, #2871). Message lamps go on;
 - `subscribe_context` of every device endpoint is the context of its person's set. A phone that
   subscribes to an extension outside it gets 404 from Asterisk: there is no hint for it there.
 
