@@ -1,6 +1,14 @@
 ## [Unreleased]
 
 ### Added
+- The phone and desktop apps list the call recordings you may hear, under **Recent**: play them, and delete
+  them where you may (#417).
+- The browser extension makes links of national numbers in countries without a national prefix, such as
+  `06 1234 5678` in Italy and `Tél. 4796 1234` in Luxembourg (#1264).
+- `GET /api/me/conference-rooms` and `neopbx conferences mine` list the conference rooms you moderate, without
+  a permission. The phone app offers them in the car (#940).
+- When the apps do not connect because of the server's certificate, they say why: it has expired or is not
+  valid yet, it is another server's, or the device does not trust who issued it (#1405).
 - Call quality reports over many calls: the share of poor calls per day, extension, device, network and
   reason, and the worst calls of a period (#650).
 - Write a record of each ended call to a file, a file per call or a TCP address, with the fields you
@@ -231,6 +239,9 @@
   another is refused.
 
 ### Fixed
+- Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
+- The browser extension no longer makes one link of an emergency number and the number beside it, as in
+  "112 / 118" (#1264).
 - Recorded conference rooms (#2760): what somebody says who missed the notice, and came back while the server
   was down or had lost Asterisk, is cut from the file. When the same person makes the notice start again for
   the third time, the recording ends for the rest of the conference, and the room and its page say so. A key

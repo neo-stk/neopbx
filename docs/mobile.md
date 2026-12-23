@@ -624,7 +624,8 @@ action and setting is left out.
   Recent shows the way there once there is one. A tap opens the player; **Delete** shows only where
   the account holds `recording.delete` in the recording's department, and a recording leaves the list
   only after the server deleted it: its refusal shows under the recording. List and audio stay in
-  memory; the audio is dropped when it stops, the page closes or the sign-in ends.
+  memory; the audio is dropped when it stops, the page closes or the sign-in ends. A call that rings
+  pauses it.
 - **Playing on a computer** (`lib/features/desktop/desktop_audio_channel.dart`): recordings and
   voicemail use the same two channels as on a phone, answered in Dart. The samples go from memory to
   `paplay`, `pw-cat` or `aplay` through its standard input on Linux, to `waveOut` on Windows
