@@ -6204,7 +6204,7 @@
     "max_calls": "Chiamate contemporanee",
     "max_calls_hint": "Vuoto per nessun limite",
     "more": "Altro",
-    "names_unanswered": "Non è stato possibile risolvere i nomi dei server di questa linea, quindi le chiamate che vi arrivano per il numero di un'altra linea possono essere rifiutate. Salva di nuovo la linea quando la risoluzione dei nomi funziona.",
+    "names_unanswered": "Non è stato possibile risolvere i nomi dei server di questa linea, quindi le chiamate che vi arrivano per il numero di un'altra linea possono essere rifiutate. Il server riprova ogni minuto.",
     "not_found_title": "Questa linea non esiste",
     "numbers_empty": "Ancora nessun numero su questa linea.",
     "numbers_open": "Apri in Chiamate in entrata",

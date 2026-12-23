@@ -6204,7 +6204,7 @@
     "max_calls": "Aynı anda aramalar",
     "max_calls_hint": "Boş bırakırsanız sınır yok",
     "more": "Daha fazla",
-    "names_unanswered": "Bu hattın sunucu adları çözümlenemedi, bu yüzden bu hatta başka bir hattın numarası için gelen aramalar reddedilebilir. Ad çözümleme çalışınca hattı yeniden kaydedin.",
+    "names_unanswered": "Bu hattın sunucu adları çözümlenemedi, bu yüzden bu hatta başka bir hattın numarası için gelen aramalar reddedilebilir. Sunucu her dakika yeniden dener.",
     "not_found_title": "Bu hat yok",
     "numbers_empty": "Bu hatta henüz numara yok.",
     "numbers_open": "Gelen aramalarda aç",

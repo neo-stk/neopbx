@@ -26,7 +26,9 @@ import (
 // decides whose call it is in multi-company mode, so nothing is read from the
 // names themselves, and one that does not resolve agrees with none. A save
 // does not wait for the lookup (#2798): it marks the line, and until
-// Directory.lookUpSaved looked the names up, a new name agrees with none.
+// Directory.lookUpSaved looked the names up, a new name agrees with none. The
+// mark stays while a name it is compared by got no answer, so the round of
+// each minute asks again.
 
 const (
 	// keySameHosts is the server_config key of the pairs of host names that
@@ -205,16 +207,19 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 	}
 	asked := map[string]bool{}
 	seen := map[hostPair]bool{}
+	comparedBy := map[string]map[string]bool{} // the names, by the mark's key
 	for i, l := range lines {
-		if _, ok := waiting[keyHostsWaiting+idText(l.ID)]; !ok {
+		key := keyHostsWaiting + idText(l.ID)
+		if _, ok := waiting[key]; !ok {
 			continue
 		}
+		comparedBy[key] = map[string]bool{}
 		for _, own := range names[i] {
 			asked[own] = true
 			for j := range lines {
 				for _, theirs := range names[j] {
 					if i != j && own != theirs {
-						asked[theirs] = true
+						asked[theirs], comparedBy[key][own], comparedBy[key][theirs] = true, true, true
 						seen[pairOf(own, theirs)] = true
 					}
 				}
@@ -225,10 +230,7 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err() // the marks stay for the next start
 	}
-	if len(unanswered) > 0 {
-		logging.Logf("calling", "WARN: no answer for the server names %s after a line was saved: under other names than another line's they count as another provider's", strings.Join(unanswered, ", "))
-	}
-	changed := false
+	changed, news := false, false
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		changed = false
 		pairs, err := changeSameHosts(ctx, tx, s.now(), func(had []hostPair) []hostPair {
@@ -259,8 +261,12 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 				return err
 			}
 		}
-		changed = pairs || !slices.Equal(now, had)
+		news = !slices.Equal(now, had)
+		changed = pairs || news
 		for key, value := range waiting {
+			if slices.ContainsFunc(unanswered, func(h string) bool { return comparedBy[key][h] }) {
+				continue // the next round asks again
+			}
 			// A line saved again meanwhile has another value and stays
 			if _, err := store.DropConfigIf(ctx, tx, key, value); err != nil {
 				return err
@@ -268,6 +274,9 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 		}
 		return nil
 	})
+	if err == nil && news && len(unanswered) > 0 {
+		logging.Logf("calling", "WARN: no answer for the server names %s of saved lines: under other names than another line's they count as another provider's until the lookup, once a minute, gets one", strings.Join(unanswered, ", "))
+	}
 	if err == nil && changed {
 		d.Invalidate()
 	}

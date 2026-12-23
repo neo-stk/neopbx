@@ -6204,7 +6204,7 @@
     "max_calls": "Gleichzeitige Anrufe",
     "max_calls_hint": "Leer für keine Grenze",
     "more": "Mehr",
-    "names_unanswered": "Die Servernamen dieser Leitung konnten nicht aufgelöst werden. Anrufe, die hier für die Nummer einer anderen Leitung ankommen, werden vielleicht abgewiesen. Speichere die Leitung noch einmal, sobald die Namensauflösung funktioniert.",
+    "names_unanswered": "Die Servernamen dieser Leitung konnten nicht aufgelöst werden. Anrufe, die hier für die Nummer einer anderen Leitung ankommen, werden vielleicht abgewiesen. Der Server versucht es jede Minute erneut.",
     "not_found_title": "Diese Leitung gibt es nicht",
     "numbers_empty": "Noch keine Nummern auf dieser Leitung.",
     "numbers_open": "In Eingehende Anrufe öffnen",

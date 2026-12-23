@@ -272,10 +272,13 @@ func TestASavedLineIsItsOwnProviderUntilTheLookup(t *testing.T) {
 		c := create("third.carrier.example")
 		lookUp()
 		unanswered("the resolver is down", c, true)
+		// Nobody has to save the line again: the next round asks again
 		silent = false
-		update(c)
 		lookUp()
 		unanswered("the name has no addresses", c, false)
+		if waiting, err := waitingHosts(f.ctx, db); err != nil || len(waiting) != 0 {
+			t.Errorf("marks after an answer: %v, %v", waiting, err)
+		}
 	})
 }
 

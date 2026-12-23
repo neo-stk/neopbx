@@ -748,7 +748,8 @@ trunks is saved and now (#2728, `calling/samehosts.go`). A save does not wait fo
 runs in the background a second after the last save, once for all trunks saved together, and until it is
 done a new name agrees with none. A trunk whose save was not looked up before the server stopped is looked
 up at the next start. When the resolver gives no answer within 3 seconds, the trunk's page says so
-(`names_unanswered`) and the name agrees with none until the trunk is saved again. The server looks agreeing names up again at every reading of the
+(`names_unanswered`) and the name agrees with none until an answer comes: the server asks again once a
+minute. The server looks agreeing names up again at every reading of the
 tables and once a minute, one round at a time. Names that no longer agree, or do not resolve, let no call cross, and a call that
 names no number is refused meanwhile, as at a shared provider; the log says so. A trunk saved while a name
 does not resolve keeps what the save before found. Nothing is read from the names

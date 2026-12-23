@@ -6204,7 +6204,7 @@
     "max_calls": "Hovory najednou",
     "max_calls_hint": "Prázdné znamená bez limitu",
     "more": "Více",
-    "names_unanswered": "Názvy serverů této linky se nepodařilo přeložit, proto se hovory, které na ni přijdou pro číslo jiné linky, mohou odmítat. Až bude překlad názvů fungovat, uložte linku znovu.",
+    "names_unanswered": "Názvy serverů této linky se nepodařilo přeložit, proto se hovory, které na ni přijdou pro číslo jiné linky, mohou odmítat. Server to zkouší znovu každou minutu.",
     "not_found_title": "Tato linka neexistuje",
     "numbers_empty": "Na této lince zatím nejsou žádná čísla.",
     "numbers_open": "Otevřít v Příchozích hovorech",

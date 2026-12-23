@@ -6204,7 +6204,7 @@
     "max_calls": "Opkald ad gangen",
     "max_calls_hint": "Tom betyder ingen grænse",
     "more": "Mere",
-    "names_unanswered": "Linjens servernavne kunne ikke slås op, så opkald, der kommer ind på den til en anden linjes nummer, kan blive afvist. Gem linjen igen, når navneopslaget virker.",
+    "names_unanswered": "Linjens servernavne kunne ikke slås op, så opkald, der kommer ind på den til en anden linjes nummer, kan blive afvist. Serveren prøver igen hvert minut.",
     "not_found_title": "Denne linje findes ikke",
     "numbers_empty": "Ingen numre på denne linje endnu.",
     "numbers_open": "Åbn i Indgående opkald",
