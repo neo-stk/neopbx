@@ -1080,7 +1080,7 @@
     "recording_setting_invalid": "Die Aufzeichnungseinstellung {field} ist ungültig.",
     "recording_stop_failed": "Die Aufzeichnung ließ sich nicht beenden. Versuche es gleich noch einmal.",
     "recording_storage_full": "Der Speicher für Aufzeichnungen ist voll, deshalb wird dieses Gespräch nicht aufgezeichnet. Das Gespräch läuft weiter.",
-    "recording_transcripts_invalid": "Wähle für die Transkripte der Aufzeichnungen die Einstellung des Servers, an oder aus.",
+    "recording_transcripts_invalid": "Wähle für die Transkripte der Aufzeichnungen die Einstellung des Servers, ein oder aus.",
     "recording_transcripts_on_denied": "Nur wer die Einstellungen des Servers ändern darf, kann Transkripte der Aufzeichnungen einschalten.",
     "recording_unreadable": "Die Aufzeichnung lässt sich mit dem Geheimnis dieses Servers nicht öffnen.",
     "recordings_choice_invalid": "Wähle 1 bis {max} Aufzeichnungen.",
