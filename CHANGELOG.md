@@ -253,11 +253,18 @@
 - The call journal and meeting recordings delete nothing while their retention setting cannot be read,
   instead of going by the default number of days (#2781).
 - Recordings that cannot be archived do not hold back the ones after them (#2780).
+- Recorded conference rooms (#2760): what somebody says who missed the notice, and came back while the server
+  was down or had lost Asterisk, is cut from the file. When the same person makes the notice start again for
+  the third time, the recording ends for the rest of the conference, and the room and its page say so. A key
+  pressed during the notice is answered after it, so everyone hears the whole notice. A notice that ended while
+  the connection to Asterisk was lost plays again; until now the room was never recorded, and people at the
+  door waited for ever.
 - With several companies, two lines that name one provider's server by different host names count as the
   same provider while both names lead to the same addresses, so a call for the other company's number reaches
   its own line (#2728).
 - Someone whose phone had a recorded conference room on hold during the notice hears it when they come back,
   before they are recorded (#2721).
+- Texts a phone sends inside a call over a bridge no longer delay the lamps of that bridge (#2762).
 - A US number blocked as an area code and a star without the 1, such as `3125550*`, now matches (#2701).
 - A voicemail greeting recorded in the console or the phone app shows as recorded, not as uploaded (#2730).
 - A state of a bridged server's extension counts once, also across a server restart (#2726), and texts sent

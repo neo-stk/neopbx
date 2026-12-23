@@ -251,8 +251,10 @@ Every play from the start, every download, every delete and every change of rule
 writes an audit entry: `recording.played`, `recording.downloaded`, `recording.deleted`,
 `recording.started`, `recording.paused`, `recording.resumed`, `recording.stopped` (through the API),
 `recording_rule.created`, `recording_rule.updated`, `recording_rule.deleted`,
-`recording.settings_updated`, `recording.delete_failed`, `recording.archive_copy_left`, and from the
-jobs `recording.expired`, `recording.archived` and `recording.deleted` (a deletion that failed before).
+`recording.settings_updated`, `recording.delete_failed`, `recording.archive_copy_left`, from the jobs
+`recording.expired`, `recording.archived` and `recording.deleted` (a deletion that failed before), and
+from the recorder of a conference room `recording.cut` and `recording.halted`
+([conferences.md](conferences.md)).
 
 ## Mails about new recordings
 
@@ -301,6 +303,7 @@ mail has no link.
   `.neopbx-files` with its first copy (`backup/copies/folder.go`). When a folder that had it lacks it
   and not every copy the server expects is in it, the drive is away: no copy counts as removed, none is
   written beside the drive, and Admin home names the target. Voicemail and faxes do the same.
+  When the copies are lost for good, create an empty file `.neopbx-files` in that folder.
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional
   data, so a player can jump into the middle (HTTP ranges) and a changed or cut file fails. Older

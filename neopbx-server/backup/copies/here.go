@@ -10,10 +10,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
-// marker is the file that says a folder is the one the server's files are in.
+// Marker is the file that says a folder is the one the server's files are in.
 // Without it a folder may be the empty mount point of a drive that is away,
-// where a new file made the folder again.
-const marker = ".neopbx-files"
+// where a new file made the folder again. An admin whose files are lost for
+// good puts an empty one there.
+const Marker = ".neopbx-files"
 
 // HereSample is how many of the oldest files Here looks for in a folder
 // without the marker.
@@ -22,14 +23,15 @@ const HereSample = 100
 // Here reports whether dir is the folder with the server's files and not the
 // place of a drive that is away (#2763). The marker in it says so. Without
 // one it is that folder when the database expects no file there yet, or when
-// most of the oldest files it expects are there: the oldest, because a file
-// that came while the drive was away is a new one. Once the server marked the
+// the oldest file it expects and most of the next oldest are there. A file
+// that came while the drive was away is never the oldest, however many of
+// them there are. Once the server marked the
 // folder, which server_config key remembers, a folder without the marker has
 // to hold all of them, as one restored from a backup does. mark writes the
 // marker and the key. oldest is only asked without a marker and answers the
 // paths of up to HereSample files.
 func Here(ctx context.Context, db *store.DB, key, dir string, mark bool, now time.Time, oldest func() ([]string, error)) (bool, error) {
-	path := filepath.Join(dir, marker)
+	path := filepath.Join(dir, Marker)
 	_, marked, err := db.GetConfig(ctx, key)
 	if err != nil {
 		return false, err
@@ -49,13 +51,14 @@ func Here(ctx context.Context, db *store.DB, key, dir string, mark bool, now tim
 	if err != nil {
 		return false, err
 	}
-	there := 0
-	for _, f := range files {
+	there, oldestThere := 0, false
+	for i, f := range files {
 		if _, err := os.Stat(f); err == nil {
 			there++
+			oldestThere = oldestThere || i == 0
 		}
 	}
-	if there < len(files) && (marked || 2*there <= len(files)) {
+	if there < len(files) && (marked || !oldestThere || 2*there <= len(files)) {
 		return false, nil
 	}
 	if !mark {

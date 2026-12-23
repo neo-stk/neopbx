@@ -251,7 +251,7 @@ stays on the server.
 - A message that cannot be copied stays, the others are copied, and the next run tries it again.
 - While the drive of a folder target is away, no copy counts as removed and none is made there; Admin
   home lists **A backup target is away** ([recording.md](recording.md#retention-archive-encryption-backups)).
-  If its copies are gone for good, set the archive to a new backup target and delete the old one.
+  If its copies are lost for good, create an empty file `.neopbx-files` in the folder on the target.
   `archive` in the settings' answer says when the last run was, whether it failed, why (the error
   itself only for `backup.view` from a system role) and how many messages wait. The settings page
   shows the error, and Admin home lists **Voicemail is not being archived**.
