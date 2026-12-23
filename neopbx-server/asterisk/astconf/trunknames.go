@@ -255,13 +255,14 @@ func Unanswered(ctx context.Context, trunks []Trunk, lookup Lookup) map[string][
 	return out
 }
 
-// AnyAnswers looks the names up side by side, within the time of one check,
-// and reports whether the resolver answers for one of them now.
+// AnyAnswers looks the names up side by side and reports whether the
+// resolver answers for one of them now. Each name has the time of one check,
+// so many without an answer do not keep it from the others.
 func AnyAnswers(ctx context.Context, names []string, lookup Lookup) bool {
-	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
-	defer cancel()
 	var any atomic.Bool
 	eachName(names, func(name string) {
+		ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
+		defer cancel()
 		if _, err := lookup(ctx, name); err == nil || notFound(err) {
 			any.Store(true)
 		}
