@@ -134,7 +134,7 @@ func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service,
 	logs.Register(d, a)
 	callrecords.Register(d, a)
 	updatesSvc := sysadmin.Register(d, a)
-	overview.RegisterHome(d, overview.HomeDeps{Backups: backupSvc, Meetings: meet, Updates: updatesSvc, Now: a.Now})
+	overview.RegisterHome(d, overview.HomeDeps{Backups: backupSvc, Meetings: meet, Updates: updatesSvc, Security: d.Security, Now: a.Now})
 	return chatroutes.Register(d, a, notifier)
 }
 

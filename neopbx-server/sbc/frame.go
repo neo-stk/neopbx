@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
+	"strings"
 )
 
 // The frame types (docs/sbc.md, "Frames").
@@ -159,3 +161,18 @@ const (
 	KindProvHTTPS byte = 1
 	KindProvHTTP  byte = 2
 )
+
+// tcpFlow ends the id of a phone's TCP connection; the id of a phone on UDP
+// is its address alone. The server keeps flows apart by the whole id.
+const tcpFlow = "/tcp"
+
+// TCPFlow is the flow id of a phone's TCP connection.
+func TCPFlow(at netip.AddrPort) string { return at.String() + tcpFlow }
+
+// ParseFlow reads a flow id: the phone's address on the LAN and whether it
+// is a TCP connection.
+func ParseFlow(id string) (at netip.AddrPort, tcp, ok bool) {
+	addr, tcp := strings.CutSuffix(id, tcpFlow)
+	at, err := netip.ParseAddrPort(addr)
+	return at, tcp, err == nil
+}

@@ -90,6 +90,10 @@ func init() {
 			Body: map[string]any{"sip_window_seconds": 1}, BadBody: "the window is at least 10 seconds",
 		}),
 		write(contract.Case{
+			Name: "settings-requests-low", Method: "PATCH", Path: "/api/security/settings",
+			Body: map[string]any{"sip_phone_requests_per_second": 5},
+		}),
+		write(contract.Case{
 			Name: "settings-back", Method: "PATCH", Path: "/api/security/settings",
 			Body: map[string]any{"sip_password_failures": 10, "notify_to": []string{}},
 		}),

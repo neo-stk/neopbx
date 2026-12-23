@@ -90,6 +90,7 @@ export const SOURCE_KEY: Readonly<Record<Source, string>> = {
 export const EVENT_KEY: Readonly<Record<EventKind, string>> = {
 	blocked: 'security.kind.blocked',
 	spared: 'security.kind.spared',
+	limited: 'security.kind.limited',
 	expired: 'security.kind.expired',
 	feed_fetched: 'security.kind.feed_fetched',
 	feed_failed: 'security.kind.feed_failed'
@@ -102,6 +103,7 @@ export function eventTone(kind: EventKind): string {
 		case 'feed_failed':
 			return 'danger';
 		case 'spared':
+		case 'limited':
 			return 'warning';
 		case 'feed_fetched':
 			return 'good';
@@ -171,6 +173,8 @@ export interface ProtectionValues {
 	sip_bad_requests: number;
 	sip_window_minutes: number;
 	sip_block_minutes: number;
+	sip_address_requests_per_second: number;
+	sip_phone_requests_per_second: number;
 	web_failures: number;
 	web_window_minutes: number;
 	web_block_minutes: number;
@@ -189,6 +193,8 @@ export function toProtectionValues(s: SecuritySettings | null): ProtectionValues
 		sip_bad_requests: s?.sip_bad_requests ?? 20,
 		sip_window_minutes: minutes(s?.sip_window_seconds ?? 600),
 		sip_block_minutes: minutes(s?.sip_block_seconds ?? 86400),
+		sip_address_requests_per_second: s?.sip_address_requests_per_second ?? 100,
+		sip_phone_requests_per_second: s?.sip_phone_requests_per_second ?? 30,
 		web_failures: s?.web_failures ?? 20,
 		web_window_minutes: minutes(s?.web_window_seconds ?? 900),
 		web_block_minutes: minutes(s?.web_block_seconds ?? 3600),
@@ -197,6 +203,14 @@ export function toProtectionValues(s: SecuritySettings | null): ProtectionValues
 		notify_interval_minutes: minutes(s?.notify_interval_seconds ?? 3600),
 		notify_to: [...(s?.notify_to ?? [])]
 	};
+}
+
+/** The least limits of SIP requests that are not 0 (off), as the server takes them */
+const REQUEST_FLOOR = { sip_phone_requests_per_second: 10, sip_address_requests_per_second: 20 } as const;
+
+/** Whether a limit of SIP requests is below what an office needs to come back after an outage */
+export function requestLimitLow(field: keyof typeof REQUEST_FLOOR, value: number): boolean {
+	return value > 0 && value < REQUEST_FLOOR[field];
 }
 
 /** The request for the changed fields only */
@@ -212,6 +226,10 @@ export function toProtectionChange(
 	if (has('sip_bad_requests')) out.sip_bad_requests = whole(v.sip_bad_requests);
 	if (has('sip_window_minutes')) out.sip_window_seconds = whole(v.sip_window_minutes * 60);
 	if (has('sip_block_minutes')) out.sip_block_seconds = whole(v.sip_block_minutes * 60);
+	if (has('sip_address_requests_per_second'))
+		out.sip_address_requests_per_second = whole(v.sip_address_requests_per_second);
+	if (has('sip_phone_requests_per_second'))
+		out.sip_phone_requests_per_second = whole(v.sip_phone_requests_per_second);
 	if (has('web_failures')) out.web_failures = whole(v.web_failures);
 	if (has('web_window_minutes')) out.web_window_seconds = whole(v.web_window_minutes * 60);
 	if (has('web_block_minutes')) out.web_block_seconds = whole(v.web_block_minutes * 60);

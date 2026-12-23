@@ -148,6 +148,7 @@ within 30 neopbx-sbc status || { journalctl -u neopbx-sbc --no-pager | tail -20;
 neopbx-sbc status | grep -q '^tunnel: down' || fail "status: $(neopbx-sbc status)"
 [ "$(ps -o user= -C neopbx-sbc | head -n1 | tr -d ' ')" = neopbx-sbc ] || fail "it does not run as neopbx-sbc"
 within 10 sh -c 'ss -Hlun | grep -q ":5060 "' || fail "it does not hold UDP 5060"
+within 10 sh -c 'ss -Hltn | grep -q ":5060 "' || fail "it does not hold TCP 5060"
 within 10 sh -c 'ss -Hltn | grep -q ":3377 "' || fail "it does not hold TCP 3377"
 within 10 sh -c 'ss -Hltn | grep -q ":80 "' || { journalctl -u neopbx-sbc --no-pager | tail -5; fail "it does not hold TCP 80"; }
 [ "$(stat -c '%U %a' /var/lib/neopbx-sbc)" = "neopbx-sbc 700" ] || fail "state folder: $(stat -c '%U %a' /var/lib/neopbx-sbc)"

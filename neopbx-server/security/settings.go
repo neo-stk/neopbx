@@ -2,12 +2,14 @@ package security
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/mail"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -27,6 +29,12 @@ type Settings struct {
 	SIPBadRequests   int `json:"sip_bad_requests"`
 	SIPWindowSeconds int `json:"sip_window_seconds"`
 	SIPBlockSeconds  int `json:"sip_block_seconds"`
+	// SIPAddressRequests and SIPPhoneRequests are how many SIP requests a
+	// second one address and one phone may send before anything is checked
+	// (limits.go); ten seconds' worth may come at once. What is over is
+	// left out and blocks nobody.
+	SIPAddressRequests int `json:"sip_address_requests_per_second"`
+	SIPPhoneRequests   int `json:"sip_phone_requests_per_second"`
 	// WebFailures failed or refused sign-ins within WebWindowSeconds
 	// block the address for the console, the API and the web caller.
 	WebFailures      int `json:"web_failures"`
@@ -55,6 +63,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		SIPPasswordFailures: 10, SIPUnknownUsers: 5, SIPBadRequests: 20,
 		SIPWindowSeconds: 600, SIPBlockSeconds: 86400,
+		SIPAddressRequests: 100, SIPPhoneRequests: 30,
 		WebFailures: 20, WebWindowSeconds: 900, WebBlockSeconds: 3600,
 		TrustKnownAddresses: true, NotifyMail: true, NotifyIntervalSeconds: 3600,
 		NotifyTo: []string{},
@@ -68,6 +77,8 @@ const (
 	keySIPBad          = "security.sip_bad_requests"
 	keySIPWindow       = "security.sip_window_seconds"
 	keySIPBlock        = "security.sip_block_seconds"
+	keySIPAddressRate  = "security.sip_address_requests_per_second"
+	keySIPPhoneRate    = "security.sip_phone_requests_per_second"
 	keyWebFailures     = "security.web_failures"
 	keyWebWindow       = "security.web_window_seconds"
 	keyWebBlock        = "security.web_block_seconds"
@@ -88,18 +99,29 @@ type intSetting struct {
 	key      string
 	min, max int
 	field    func(*Settings) *int
+	// floor is the least value that is not 0 (off); 0 for none.
+	floor int
 }
 
+// The least limits of SIP requests a second. With less, the phones of an
+// office take very long to register again after an outage.
+const (
+	MinPhoneRequests   = 10
+	MinAddressRequests = 20
+)
+
 var intSettings = []intSetting{
-	{keySIPPassword, 0, maxThreshold, func(s *Settings) *int { return &s.SIPPasswordFailures }},
-	{keySIPUnknown, 0, maxThreshold, func(s *Settings) *int { return &s.SIPUnknownUsers }},
-	{keySIPBad, 0, maxThreshold, func(s *Settings) *int { return &s.SIPBadRequests }},
-	{keySIPWindow, 10, maxWindowSeconds, func(s *Settings) *int { return &s.SIPWindowSeconds }},
-	{keySIPBlock, 0, maxBlockSeconds, func(s *Settings) *int { return &s.SIPBlockSeconds }},
-	{keyWebFailures, 0, maxThreshold, func(s *Settings) *int { return &s.WebFailures }},
-	{keyWebWindow, 10, maxWindowSeconds, func(s *Settings) *int { return &s.WebWindowSeconds }},
-	{keyWebBlock, 0, maxBlockSeconds, func(s *Settings) *int { return &s.WebBlockSeconds }},
-	{keyNotifyInterval, minIntervalSeconds, maxBlockSeconds, func(s *Settings) *int { return &s.NotifyIntervalSeconds }},
+	{keySIPPassword, 0, maxThreshold, func(s *Settings) *int { return &s.SIPPasswordFailures }, 0},
+	{keySIPUnknown, 0, maxThreshold, func(s *Settings) *int { return &s.SIPUnknownUsers }, 0},
+	{keySIPBad, 0, maxThreshold, func(s *Settings) *int { return &s.SIPBadRequests }, 0},
+	{keySIPWindow, 10, maxWindowSeconds, func(s *Settings) *int { return &s.SIPWindowSeconds }, 0},
+	{keySIPBlock, 0, maxBlockSeconds, func(s *Settings) *int { return &s.SIPBlockSeconds }, 0},
+	{keySIPAddressRate, 0, astconf.MaxRequestsPerSecond, func(s *Settings) *int { return &s.SIPAddressRequests }, MinAddressRequests},
+	{keySIPPhoneRate, 0, astconf.MaxRequestsPerSecond, func(s *Settings) *int { return &s.SIPPhoneRequests }, MinPhoneRequests},
+	{keyWebFailures, 0, maxThreshold, func(s *Settings) *int { return &s.WebFailures }, 0},
+	{keyWebWindow, 10, maxWindowSeconds, func(s *Settings) *int { return &s.WebWindowSeconds }, 0},
+	{keyWebBlock, 0, maxBlockSeconds, func(s *Settings) *int { return &s.WebBlockSeconds }, 0},
+	{keyNotifyInterval, minIntervalSeconds, maxBlockSeconds, func(s *Settings) *int { return &s.NotifyIntervalSeconds }, 0},
 }
 
 // settingsFrom reads Settings from server_config rows; a missing or broken
@@ -108,7 +130,7 @@ func settingsFrom(saved map[string]string) Settings {
 	s := DefaultSettings()
 	for _, is := range intSettings {
 		if v, ok := saved[is.key]; ok {
-			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n >= is.min && n <= is.max {
+			if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n >= is.min && n <= is.max && (n == 0 || n >= is.floor) {
 				*is.field(&s) = n
 			}
 		}
@@ -130,12 +152,19 @@ type ErrSetting struct{ Name string }
 
 func (e *ErrSetting) Error() string { return "security: setting out of range: " + e.Name }
 
+// ErrRequestLimitLow is a limit of SIP requests below MinPhoneRequests or
+// MinAddressRequests that is not 0.
+var ErrRequestLimitLow = errors.New("security: the limit of SIP requests is too low")
+
 // Check refuses values out of range and mail addresses that do not read.
 func (s Settings) Check() error {
 	for _, is := range intSettings {
 		n := *is.field(&s)
 		if n < is.min || n > is.max {
 			return &ErrSetting{Name: strings.TrimPrefix(is.key, "security.")}
+		}
+		if n != 0 && n < is.floor {
+			return ErrRequestLimitLow
 		}
 	}
 	if len(s.NotifyTo) > maxNotifyTo {

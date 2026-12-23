@@ -318,6 +318,58 @@ func pointURIAt(v, hostport string) string {
 	return v[:start] + uri[:hostAt] + hostport + uri[hostEnd:] + v[end:]
 }
 
+// SetViaTransport names the transport of the first Via, the hop between
+// the two ends of the tunnel: a phone on TCP answers over the transport
+// that Via names, and Asterisk's end is always UDP.
+func (m *Message) SetViaTransport(transport string) {
+	for i, h := range m.headers {
+		if !strings.EqualFold(h.name, "Via") {
+			continue
+		}
+		proto, rest, ok := strings.Cut(h.value, " ")
+		if j := strings.LastIndexByte(proto, '/'); ok && j > 0 {
+			m.headers[i].value = proto[:j+1] + transport + " " + rest
+		}
+		return
+	}
+}
+
+// SetContactTransport names the transport in the URI of every Contact, so
+// a phone sends a call's later requests over it.
+func (m *Message) SetContactTransport(transport string) {
+	for i, h := range m.headers {
+		if !strings.EqualFold(h.name, "Contact") {
+			continue
+		}
+		start, end := strings.IndexByte(h.value, '<'), strings.IndexByte(h.value, '>')
+		if start < 0 || end < start {
+			if start >= 0 || strings.TrimSpace(h.value) == "*" {
+				continue
+			}
+			// A bare URI's parameters would be the header's: it gets brackets
+			uri, params, more := strings.Cut(h.value, ";")
+			h.value = "<" + uri + ">"
+			if more {
+				h.value += ";" + params
+			}
+			start, end = 0, len(uri)+1
+		}
+		uri := h.value[start+1 : end]
+		headers := ""
+		if q := strings.IndexByte(uri, '?'); q >= 0 {
+			uri, headers = uri[:q], uri[q:]
+		}
+		parts := strings.Split(uri, ";")
+		kept := parts[:1]
+		for _, p := range parts[1:] {
+			if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(p)), "transport=") {
+				kept = append(kept, p)
+			}
+		}
+		m.headers[i].value = h.value[:start+1] + strings.Join(kept, ";") + ";transport=" + transport + headers + h.value[end:]
+	}
+}
+
 // Response is a response to the request without a body, for the answers
 // the tunnel gives itself (403 for a refused request, 503 while the
 // tunnel is down). It copies Via, From, To, Call-ID and CSeq and adds a

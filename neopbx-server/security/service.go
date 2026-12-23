@@ -37,6 +37,9 @@ const keyRevision = "security.list_revision"
 const (
 	EventAddressBlocked   events.Type = "security_address_blocked"
 	EventAddressUnblocked events.Type = "security_address_unblocked"
+	// EventRequestsLimited: an address or a phone sends more SIP requests
+	// than allowed; Data has address and user.
+	EventRequestsLimited events.Type = "security_requests_limited"
 )
 
 // Options are what New needs.
@@ -73,6 +76,10 @@ type Service struct {
 	notices  []Notice
 	// noticeSeq is the number of the last notice made.
 	noticeSeq uint64
+	// limited are the sources of too many SIP requests (limits.go);
+	// limitedAt are the times of the last events about new ones.
+	limited   map[limitedKey]*limitedSource
+	limitedAt []time.Time
 
 	listenersMu sync.Mutex
 	listeners   []func()
@@ -92,7 +99,8 @@ type Service struct {
 // New makes the service. Call Load before it answers from the store.
 func New(o Options) *Service {
 	s := &Service{o: o, now: o.Now, log: o.Logger, counters: map[counterKey]*attempts{},
-		known: map[netip.Prefix]time.Time{}, spared: map[netip.Prefix]time.Time{}}
+		known: map[netip.Prefix]time.Time{}, spared: map[netip.Prefix]time.Time{},
+		limited: map[limitedKey]*limitedSource{}}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -237,10 +245,15 @@ func (s *Service) Changed(ctx context.Context) {
 	s.fire()
 }
 
-// SettingsChanged reads the settings again after a save.
+// SettingsChanged reads the settings again after a save, and runs the
+// listeners when a limit changed that Asterisk's configuration holds.
 func (s *Service) SettingsChanged(ctx context.Context) {
+	old := s.Settings()
 	if err := s.Load(ctx); err != nil {
 		s.log.Warn("security: read the settings", "err", err)
+	}
+	if now := s.Settings(); now.SIPAddressRequests != old.SIPAddressRequests || now.SIPPhoneRequests != old.SIPPhoneRequests {
+		s.fire()
 	}
 }
 

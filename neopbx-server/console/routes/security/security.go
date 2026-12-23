@@ -99,6 +99,8 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.security_feed_name_invalid", "security_feed_name_invalid")
 	case errors.Is(err, security.ErrFeedRefresh), errors.As(err, &set), errors.As(err, &lim), errors.Is(err, security.ErrPolicy):
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.setting_out_of_range", "setting_out_of_range")
+	case errors.Is(err, security.ErrRequestLimitLow):
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.security_request_limit_low", "security_request_limit_low")
 	case errors.Is(err, security.ErrFeedCount):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.security_feed_limit", "security_feed_limit")
 	default:

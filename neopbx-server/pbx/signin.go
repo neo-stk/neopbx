@@ -31,6 +31,10 @@ const LevelSignInGuard = 1
 // docker/asterisk/bulk-registration.patch).
 const LevelBulkRegistration = 2
 
+// LevelRequestLimit is the first level of NeoPBX's Asterisk build that
+// limits SIP requests (#409, docker/asterisk/res_pjsip_neopbx_limits.c).
+const LevelRequestLimit = 4
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
