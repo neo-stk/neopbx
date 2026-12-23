@@ -1,9 +1,11 @@
 package meetings
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,6 +78,21 @@ func TestNoMeetingRecordingGoesWhileItsDriveIsAway(t *testing.T) {
 	}
 	if away, err := w.svc.FilesAway(w.ctx); away || err != nil {
 		t.Errorf("away once the drive is back: %v, %v", away, err)
+	}
+	// It goes again right after the run looked
+	restore := w.db.SetQueryHook(func(_ context.Context, query string) {
+		if strings.HasPrefix(query, "SELECT id, file FROM meeting_recordings WHERE state IN") {
+			_ = os.Rename(drive, drive+"-off")
+			_ = os.Mkdir(drive, 0o750)
+		}
+	})
+	n, err := w.svc.ExpireRecordings(w.ctx)
+	restore()
+	if n != 0 || err != nil {
+		t.Errorf("expired %d after the drive went during the run, %v", n, err)
+	}
+	if err := errors.Join(os.Remove(drive), os.Rename(drive+"-off", drive)); err != nil {
+		t.Fatal(err)
 	}
 	if err := w.svc.DeleteRecording(w.ctx, byHand, actor(anna)); err != nil {
 		t.Error(err)
