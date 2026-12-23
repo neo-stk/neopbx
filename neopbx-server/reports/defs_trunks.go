@@ -254,7 +254,7 @@ type span struct{ start, end time.Time }
 // keyed by an expression (a trunk), for the concurrent calls: those that
 // started up to a day before the period and ended in it count too.
 func (q *query) spans(cond, key string) (map[string][]span, error) {
-	where := strings.Replace(q.callWhere(""), q.period("c.started_at"),
+	where := strings.Replace(q.callWhere(""), q.callsIn("c"),
 		"c.started_at >= "+q.ts(q.p.From().Add(-24*time.Hour))+" AND c.started_at < "+q.to()+" AND c.ended_at > "+q.from(), 1)
 	rows, err := q.db.Query(q.ctx, `SELECT `+key+`, c.started_at, c.ended_at FROM calls c WHERE `+where+` AND `+cond)
 	if err != nil {

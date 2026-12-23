@@ -902,7 +902,14 @@ func (s *Service) sweep(ctx context.Context) {
 		logging.Logf("fax", "WARN: forget forward counts: %v", err)
 	}
 	set := s.Settings()
-	if set.RetentionDays > 0 {
+	// Nothing goes for its age while the drive with the documents is away
+	here, err := s.filesHere(ctx, true)
+	if err != nil {
+		logging.Logf("fax", "WARN: looking for the documents: %v", err)
+	} else if !here {
+		logging.Logf("fax", "WARN: the folder %s does not hold the documents the server expects, is its drive away? No fax is deleted for its age", filepath.Join(s.o.MediaDir, Dir))
+	}
+	if here && set.RetentionDays > 0 {
 		if n, err := s.expire(ctx, set, now); err != nil {
 			logging.Logf("fax", "WARN: retention: %v", err)
 		} else if n > 0 {
@@ -921,13 +928,14 @@ func (s *Service) sweep(ctx context.Context) {
 	if err := s.Ensure(ctx); err != nil {
 		logging.Logf("fax", "WARN: making the fax boxes: %v", err)
 	}
-	s.removeOrphans(ctx, now)
+	s.removeOrphans(ctx, now, here)
 	s.pruneMail(ctx)
 }
 
 // removeOrphans removes folders in the media folder and files in the
-// spool that no fax names and that are older than an hour.
-func (s *Service) removeOrphans(ctx context.Context, now time.Time) {
+// spool that no fax names and that are older than an hour. here is false
+// while the drive of the media folder is away.
+func (s *Service) removeOrphans(ctx context.Context, now time.Time, here bool) {
 	known := map[string]bool{}
 	all, err := folders(ctx, s.o.DB, `SELECT file FROM faxes`)
 	if err != nil {
@@ -936,7 +944,7 @@ func (s *Service) removeOrphans(ctx context.Context, now time.Time) {
 	for _, t := range all {
 		known[t] = true
 	}
-	if s.o.MediaDir != "" {
+	if here && s.o.MediaDir != "" {
 		entries, _ := os.ReadDir(filepath.Join(s.o.MediaDir, Dir))
 		for _, e := range entries {
 			info, err := e.Info()

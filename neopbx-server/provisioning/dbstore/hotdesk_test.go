@@ -151,11 +151,13 @@ func TestASharedPhoneHoldsItsPersonAndNothingOfThemAfterwards(t *testing.T) {
 		holds("after the logout", file, true, append(always, "shared_idle-en-290", "Reception")...)
 		holds("after the logout", file, false, ofAlice...)
 
-		// An ordinary phone keeps its calls listed and its unused modules out
+		// An ordinary phone keeps its calls listed. Its modules' keys are
+		// written empty, so a removed key leaves the phone (#2769).
 		f.tx(func(tx *store.Tx) error { return desks.Disable(f.ctx, tx, dev(home)) })
 		file = render()
 		holds("not shared", file, true, "features.save_call_history = 1", "label = 290")
-		holds("not shared", file, false, "*77*", "expansion_module.")
+		holds("not shared", file, false, "*77*")
+		holds("not shared", file, true, "expansion_module.")
 		_ = bob
 	})
 }

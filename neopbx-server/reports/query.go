@@ -53,13 +53,55 @@ func (q *query) to() string   { return q.ts(q.p.To()) }
 // the period (queue visits, ring group calls): they began in the period,
 // their later stretches may begin up to a day after it. The stay itself is
 // held to the period by its first stretch.
+//
+// In a report by the calls' ends the segments of the calls that ended in the
+// period count, whenever they began.
 func (q *query) segmentPeriod(col string) string {
+	if q.p.byEnd() {
+		return q.endedCalls()
+	}
 	return col + " >= " + q.from() + " AND " + col + " < " + q.ts(q.p.To().Add(24*time.Hour))
 }
 
 // period is a condition on a time column: inside the period.
 func (q *query) period(col string) string {
 	return col + " >= " + q.from() + " AND " + col + " < " + q.to()
+}
+
+// callTime is the column that puts a call into the period.
+func (q *query) callTime() string {
+	if q.p.byEnd() {
+		return "c.ended_at"
+	}
+	return "c.started_at"
+}
+
+// longestCall is how long before an hourly report's hour a call in it may have
+// begun. It lets the database find the calls that ended in the hour by the
+// index on their start.
+const longestCall = 7 * 24 * time.Hour
+
+// callsIn is the condition that a call in alias c counts in the period.
+func (q *query) callsIn(c string) string {
+	if q.p.byEnd() {
+		return c + ".started_at >= " + q.ts(q.p.From().Add(-longestCall)) + " AND " + q.period(c+".ended_at")
+	}
+	return q.period(c + ".started_at")
+}
+
+// segmentIn is the condition on a segment in alias s for one that counts by
+// itself: it began in the period, or its call ended in it.
+func (q *query) segmentIn() string {
+	if q.p.byEnd() {
+		return q.endedCalls()
+	}
+	return q.period("s.started_at")
+}
+
+// endedCalls is the condition on a segment in alias s that its call ended in
+// the period.
+func (q *query) endedCalls() string {
+	return "s.call_id IN (SELECT ec.id FROM calls ec WHERE " + q.callsIn("ec") + ")"
 }
 
 // inScope is a condition on a department column for the reader's

@@ -99,6 +99,26 @@ describe('Admin Home page', () => {
 		expect(homeBadge.count).toBe(2);
 	});
 
+	test('lists the voicemail folder and the fax folder when both are away', async () => {
+		const base = runningFixture.data as unknown as ConsoleHome;
+		const away = (folder: string) => ({
+			kind: 'files_away',
+			severity: 'critical',
+			count: 1,
+			href: '/admin/settings/backup#system-storage',
+			details: { folder, file: '.neopbx-files' }
+		});
+		getConsoleHomeMock.mockResolvedValueOnce({
+			...base,
+			attention: [away('voicemail'), away('fax')]
+		} as unknown as ConsoleHome);
+		const Page = (await import('../../../src/routes/(console)/admin/+page.svelte')).default;
+		render(Page);
+
+		await screen.findByRole('heading', { name: 'Needs attention' });
+		expect(document.querySelectorAll('.attention-list > li')).toHaveLength(2);
+	});
+
 	test('renders one line when there are no attention items', async () => {
 		getConsoleHomeMock.mockResolvedValueOnce(healthyFixture.data as ConsoleHome);
 		const Page = (await import('../../../src/routes/(console)/admin/+page.svelte')).default;
