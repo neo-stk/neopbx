@@ -141,6 +141,12 @@ type Service struct {
 	audit        func(ctx context.Context, q store.Querier, action string, box Box, details map[string]any) error
 	pushed       map[int64][2]int
 	takes        map[int64]*take // by account
+	// recordingNow are the names of what people record by phone on this
+	// server until it is fetched; sweepAt is when Asterisk's folder is
+	// looked through for others, connected that a connection just came.
+	recordingNow map[string]bool
+	sweepAt      time.Time
+	connected    bool
 	calls        CallPlacer
 	statuses     Statuses
 	archive      *copies.Targets
@@ -206,7 +212,7 @@ func New(o Options) (*Service, error) {
 	if o.DefaultLanguage == nil {
 		o.DefaultLanguage = func() string { return "en" }
 	}
-	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), pushed: map[int64][2]int{}, takes: map[int64]*take{}}, nil
+	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), pushed: map[int64][2]int{}, takes: map[int64]*take{}, recordingNow: map[string]bool{}}, nil
 }
 
 // DB is the store.
@@ -284,6 +290,7 @@ func (s *Service) Observe(ev asterisk.Event) {
 	if _, ok := ev.(asterisk.ConnectionRestored); ok {
 		s.mu.Lock()
 		s.pushed = map[int64][2]int{}
+		s.sweepAt, s.connected = s.o.Now(), true
 		s.mu.Unlock()
 		s.Changed()
 	}
@@ -320,6 +327,7 @@ func (s *Service) Run(ctx context.Context) error {
 func (s *Service) Wait() { s.jobs.Wait() }
 
 func (s *Service) step(ctx context.Context) {
+	s.removeLeftovers(ctx)
 	if err := s.Refresh(ctx); err != nil {
 		if ctx.Err() == nil {
 			logging.Logf("voicemail", "WARN: reading the boxes: %v", err)

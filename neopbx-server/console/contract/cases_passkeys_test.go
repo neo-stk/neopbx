@@ -25,6 +25,12 @@ func init() {
 			Body: map[string]any{"name": "Laptop"},
 		},
 		contract.Case{Name: "remove-before-step-up", Method: "DELETE", Path: "/api/me/passkeys/999999999"},
+		contract.Case{
+			Name: "step-up", Method: "POST", Path: "/api/auth/step-up", Roles: contract.Roles("owner"),
+			Body: map[string]any{"password": "{secret:e2e_password}"},
+		},
+		contract.Case{Name: "options", Method: "POST", Path: "/api/me/passkeys/options", Roles: contract.Roles("owner")},
+		contract.Case{Name: "remove-missing", Method: "DELETE", Path: "/api/me/passkeys/999999999", Roles: contract.Roles("owner")},
 		contract.Case{Name: "step-up-options", Method: "POST", Path: "/api/auth/step-up/passkey"},
 		contract.Case{
 			Name: "sign-in-options", Method: "POST", Path: "/api/auth/passkey/options",

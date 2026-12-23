@@ -31,7 +31,7 @@ test.beforeAll(async ({ baseURL }) => {
 /** Two people in the room: Mira speaks as a moderator, a caller from outside listens muted */
 function people(
 	roomId: string,
-	over: { muted?: boolean; locked?: boolean; calling?: unknown[]; recording?: Record<string, boolean> } = {}
+	over: { muted?: boolean; locked?: boolean; calling?: unknown[]; recording?: Record<string, unknown> } = {}
 ) {
 	const now = Date.now();
 	return {
@@ -46,6 +46,7 @@ function people(
 			may_start: false,
 			may_stop: false,
 			halted: false,
+			cut: null,
 			...over.recording
 		},
 		participants: [
@@ -264,13 +265,20 @@ test('starts and stops a recording where the rule allows it', async ({ page, bas
 	await expect(said(page, 'The recording has stopped.')).toBeVisible();
 });
 
-test('says why a room is not recorded any more', async ({ page, baseURL }) => {
+test('says why and where a recording ended, and records again', async ({ page, baseURL }) => {
 	const id = await roomId(baseURL!, '850');
-	await cannedPeople(page, id, people(id, { recording: { halted: true } }));
+	const cut = { reason: 'halted', from: '2026-12-23T09:30:01.000Z', to: '2026-12-23T09:31:05.000Z' };
+	await cannedPeople(page, id, people(id, { recording: { halted: true, may_start: true, cut } }));
+	await page.route(new RegExp(`/api/conference-rooms/${id}/recording$`), (route) =>
+		route.fulfill({ json: { success: true, data: people(id, { recording: { announcing: true, cut } }) } })
+	);
 	await open(page, `/conference-rooms/${id}`, 'Weekly team call');
 	await expect(page.getByText('Recording ended: someone missed the announcement three times')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveCount(0);
+	await expect(page.getByText(/^Cut from .*30:01.* to .*31:05/)).toBeVisible();
 	await expectNoAxeViolations(page);
+	const again = nextRequest(page, 'POST', new RegExp(`^/api/conference-rooms/${id}/recording$`));
+	await page.getByRole('button', { name: 'Allow recording again' }).click();
+	expect(bodyOf(await again)).toEqual({ action: 'start' });
 });
 
 test('sets who a room calls when it opens', async ({ page, baseURL }) => {

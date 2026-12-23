@@ -66,8 +66,12 @@ func describeFailed(failed string) string {
 }
 
 func compareHeaders(want, got map[string][]string, volatile []string) []Diff {
-	skipValue := map[string]bool{}
+	skipValue, optional := map[string]bool{}, map[string]bool{}
 	for _, name := range volatile {
+		if name, ok := strings.CutPrefix(name, "?"); ok {
+			optional[strings.ToLower(name)] = true
+			continue
+		}
 		skipValue[strings.ToLower(name)] = true
 	}
 	names := map[string]bool{}
@@ -89,6 +93,7 @@ func compareHeaders(want, got map[string][]string, volatile []string) []Diff {
 		g, hasGot := got[name]
 		where := "header " + name
 		switch {
+		case optional[name]:
 		case !hasGot:
 			diffs = append(diffs, Diff{Where: where, What: "missing", Want: quoteList(w), Got: "no header"})
 		case !hasWant:

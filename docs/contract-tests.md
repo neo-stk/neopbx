@@ -82,9 +82,20 @@ go test -tags contract -count=1 -run '^TestCases$'
 
 Run `go test` in this folder without a package argument, else it hides the summary of a passing
 run. A second run on the same server sees what the first one wrote and differs; use a fresh one.
-Run a whole layer: the groups of the cases run in the order of their names and see what the
-groups before them changed (sign-ins, the language, step-ups), so one group alone differs from its
-goldens.
+One group runs alone too, on a fresh server or after `up.sh reset <name>`, which puts a SQLite stack
+back to its seed in a few seconds: `-run '^TestCases$/^people$'`.
+
+Each group passes alone and in a whole run, with the same goldens (#2549):
+
+- Before the groups every role signs in and picks English. A browser that stepped up is not used
+  again after its group, so a group that needs a step-up has a case for it.
+- A group puts back what it changes. One that cannot (it ends a seeded status, a revoked token stays on
+  the list) stands in `runFirst` or `runLast` in `cases.go` with the reason.
+- An id that happens to equal a captured one of another kind takes its name in the golden: `PlainIDs` on
+  the case keeps `<id>`.
+
+`contract.sh alone` proves it: it puts the server back to the seed before each group (`CONTRACT_RESET`), on four servers side by side.
+CI runs it at night and in runs started by hand.
 
 | Variable | Meaning |
 |---|---|
@@ -94,6 +105,8 @@ goldens.
 | `CONTRACT_REWRITE` | With `CONTRACT_RECORD=1`, a regular expression of the golden names to write (`cases/users/.*`); the other goldens are compared. |
 | `CONTRACT_GOLDEN` | The golden folder. Default `testdata/golden`. |
 | `CONTRACT_TIMEOUT` | The limit for one request. Default `30s`. |
+| `CONTRACT_RESET` | A command that puts the server back to its seed. With it, each group of the cases runs after a reset. |
+| `CONTRACT_PART` | With `CONTRACT_RESET`, `2/4` runs the second of four parts of the groups. |
 
 Subtests are named `TestMatrix/<role>/<group>.<METHOD>_<path>` and
 `TestCases/<group>/<role>/<case>`, so a failure names the request it is about.
@@ -204,7 +217,7 @@ for a matrix route (`matrixVolatile`, `matrixVolatileHeaders` in `exclusions.go`
 - `items[#]` frees the length of an array; every element is compared with the first, which the
   golden keeps as the sample;
 - `@data.permissions` takes the elements in any order;
-- `?data.last_seen_at` lets the member be missing.
+- `?data.last_seen_at` lets the member be missing; `?Vary` in `VolatileHeaders` lets the header be missing.
 
 The marked values are masked in the golden (`"<volatile>"`, `0`, `false`, `{}`, `[]`).
 

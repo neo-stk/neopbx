@@ -128,6 +128,21 @@ void main() {
     expect(output.played, hasLength(played), reason: 'nothing is left to play');
   });
 
+  test('a faster voicemail is shorter and keeps its rate, also when it is stopped while it is made', () async {
+    final output = _Output();
+    final channel = DesktopAudioChannel('test', output: output);
+    await channel.invokeMethod<Object?>('load', {'bytes': _wav()});
+    await channel.invokeMethod<Object?>('setSpeed', {'speed': 2.0});
+    await channel.invokeMethod<Object?>('play');
+    expect((output.played.single.rate, output.played.single.bytes), (8000, 32000));
+    await channel.invokeMethod<Object?>('pause');
+    final playing = channel.invokeMethod<Object?>('play');
+    await Future<void>(() {}); // It is being made now.
+    await channel.invokeMethod<Object?>('stop');
+    await playing;
+    expect(output.played, hasLength(1), reason: 'it was stopped before it was ready');
+  });
+
   test('a stop or a jump while the output still starts counts', () async {
     final output = _SlowOutput();
     final channel = DesktopAudioChannel('test', output: output);

@@ -4,7 +4,7 @@
  * finds them.
  */
 import { expect, type Page } from '@playwright/test';
-import { open } from '../people/actions.ts';
+import { confirm, open } from '../people/actions.ts';
 
 export async function openFlow(page: Page, name: string): Promise<void> {
 	await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
@@ -40,6 +40,17 @@ export const node = (page: Page, name: string) =>
 export async function more(page: Page, item: string | RegExp): Promise<void> {
 	await page.getByRole('button', { name: 'More' }).click();
 	await page.getByRole('menuitem', { name: item }).click();
+}
+
+/**
+ * Deletes the open flow and waits for the list without it: a page that
+ * closes before the request is out leaves the flow and its number behind
+ */
+export async function deleteFlow(page: Page, name: string): Promise<void> {
+	await more(page, 'Delete call flow…');
+	await confirm(page, `Delete ${name}?`, 'Delete');
+	await expect(page.getByRole('heading', { level: 1, name: /^(Incoming calls|Call flows)$/ })).toBeVisible();
+	await expect(page.getByRole('row', { name: new RegExp(name) })).toHaveCount(0);
 }
 
 /** Adds a step in the story's dialog, after the row the button belongs to */
