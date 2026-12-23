@@ -190,6 +190,13 @@ func (s *Service) wasDeleted(ctx context.Context, id string) (bool, error) {
 	return err == nil, err
 }
 
+// neverWritten reports whether a recording without an entry never had one: the
+// queue may have written it later, and somebody deleted it since.
+func (s *Service) neverWritten(ctx context.Context, id string) bool {
+	gone, err := s.wasDeleted(ctx, id)
+	return err == nil && !gone
+}
+
 // cutOf is the length after which a recording that began at start was to
 // stop, from the segments that name it, as endSpan cuts it; 0 when one of
 // them was still open. Asterisk may have written on after that.

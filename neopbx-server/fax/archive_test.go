@@ -420,3 +420,121 @@ func TestACopyOfAFaxThatCannotBeRemovedIsNoted(t *testing.T) {
 		state("once they are gone", 0, "")
 	})
 }
+
+// Two targets that are the same place share their files, and so does one
+// target the archive goes back to. What a failed try left on the first is
+// noted for removal there; the copy made since has the same name and stays,
+// for as long as its fax does or, with the copies kept, for good (#2833).
+func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
+	for _, c := range []struct {
+		what                    string
+		shared, back, keep, age bool // age: the fax goes for its age, else somebody deletes it
+		want                    int
+	}{
+		{what: "one place, deleted", shared: true},
+		{what: "one place, copies kept", shared: true, keep: true, age: true, want: 1},
+		{what: "one place, copies not kept", shared: true, age: true},
+		{what: "back to the first, deleted", back: true},
+		// What the second may hold stays with it: nothing tells the good one
+		{what: "back to the first, copies kept", back: true, keep: true, age: true, want: 2},
+		{what: "two places, deleted"},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+				f := newFixture(t, db)
+				_, b := f.sender()
+				root := t.TempDir()
+				paths := map[int64]string{}
+				f.s.SetArchive(copies.Targets{
+					Target: func(_ context.Context, id int64) (target.Settings, error) {
+						return target.Settings{Kind: target.KindFolder, Path: paths[id]}, nil
+					},
+					ServerID: func(context.Context) (string, error) { return "server1", nil },
+				})
+				var ids [2]int64
+				f.tx(func(tx *store.Tx) error {
+					for i := range ids {
+						var err error
+						if ids[i], err = tx.Insert(f.ctx, `INSERT INTO backup_targets (name, kind, settings, created_at, updated_at) VALUES (?, 'folder', '{}', ?, ?)`,
+							fmt.Sprint("target ", i), store.TimeValue(f.now), store.TimeValue(f.now)); err != nil {
+							return err
+						}
+						paths[ids[i]] = filepath.Join(root, "nas")
+						if i == 1 && !c.shared {
+							paths[ids[i]] = filepath.Join(root, "other")
+						}
+					}
+					return nil
+				})
+				set := func(change func(*Settings)) {
+					t.Helper()
+					x := f.s.Settings()
+					change(&x)
+					f.tx(func(tx *store.Tx) error { return SaveSettings(f.ctx, tx, x, f.now) })
+					if err := f.s.Reload(f.ctx); err != nil {
+						t.Fatal(err)
+					}
+				}
+				set(func(x *Settings) { x.ArchiveKeep, x.RetentionDays = c.keep, 30 })
+				id := f.document(b, StatusReceived, 10)
+				x, err := GetFax(f.ctx, db, id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				put := func(targetID int64, late error) {
+					t.Helper()
+					to, err := archive.Open(f.ctx, db, f.s.archive.Load(), targetID, f.now)
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer to.Close()
+					if _, err := archive.Put(f.ctx, db, lateTarget{to, nil, late}, targetID, id, archiveName(x), filepath.Join(f.s.folder(x.file), pdfName), f.now); (err != nil) != (late != nil) {
+						t.Fatal(err)
+					}
+				}
+				// The first answers too late: nobody knows whether the copy is there
+				put(ids[0], os.ErrDeadlineExceeded)
+				if c.back {
+					put(ids[1], os.ErrDeadlineExceeded)
+					put(ids[0], nil)
+				} else {
+					put(ids[1], nil)
+				}
+				good := filepath.Join(paths[ids[1]], "fax", "server1", archiveName(x))
+				if c.back {
+					good = filepath.Join(paths[ids[0]], "fax", "server1", archiveName(x))
+				}
+				remove := func() {
+					t.Helper()
+					if err := archive.Remove(f.ctx, db, f.s.archive.Load(), f.now); err != nil {
+						t.Errorf("%v", err)
+					}
+				}
+				remove()
+				if _, err := os.Stat(good); err != nil {
+					t.Errorf("the good copy went: %v", err)
+				}
+				if st, err := archive.ReadRemovals(f.ctx, db); err != nil || st.CopiesNotRemoved != 0 {
+					t.Errorf("%+v, %v", st, err)
+				}
+				if c.age {
+					f.now = f.now.Add(25 * 24 * time.Hour)
+					set(func(x *Settings) { x.ArchiveTargetID = idText(ids[1]) })
+					if n, err := f.s.expire(f.ctx, f.s.Settings(), f.now); err != nil || n != 1 {
+						t.Fatalf("%d expired, %v", n, err)
+					}
+				} else {
+					f.tx(func(tx *store.Tx) error { _, err := DeleteFax(f.ctx, tx, id); return err })
+				}
+				remove()
+				left, _ := filepath.Glob(filepath.Join(root, "*", "fax", "server1", "*.pdf"))
+				if len(left) != c.want {
+					t.Errorf("%d copies stay: %v, want %d", len(left), left, c.want)
+				}
+				if n := f.count(`SELECT COUNT(*) FROM fax_archive_removals`); n != 0 {
+					t.Errorf("%d removals wait", n)
+				}
+			})
+		})
+	}
+}

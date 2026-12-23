@@ -216,9 +216,7 @@ func Disks(cfg *config.Config, t Thresholds) []Disk {
 		if p == "" {
 			continue
 		}
-		for !exists(p) && filepath.Dir(p) != p {
-			p = filepath.Dir(p)
-		}
+		p = existing(p)
 		total, free, dev, err := statDisk(p)
 		if err != nil || total <= 0 || seen[dev] {
 			continue
@@ -228,6 +226,21 @@ func Disks(cfg *config.Config, t Thresholds) []Disk {
 		out = append(out, Disk{Path: p, TotalBytes: total, FreeBytes: free, FreePercent: pct, State: StateOf(pct, t), device: dev})
 	}
 	return out
+}
+
+// FullWith reports whether the disk of dir would be full with more bytes on
+// it; false when it cannot be measured.
+func FullWith(dir string, more int64, t Thresholds) bool {
+	total, free, _, err := statDisk(existing(dir))
+	return err == nil && total > 0 && StateOf(int(max(0, free-more)*100/total), t) == StateFull
+}
+
+// existing is p, or its closest parent that exists.
+func existing(p string) string {
+	for !exists(p) && filepath.Dir(p) != p {
+		p = filepath.Dir(p)
+	}
+	return p
 }
 
 func exists(p string) bool {

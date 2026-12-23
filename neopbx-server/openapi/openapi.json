@@ -17728,7 +17728,7 @@
         "operationId": "createBackupTarget",
         "tags": ["backups"],
         "summary": "Add a backup target",
-        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. Secrets are stored sealed with the server secret. Needs `backup.restore`: backups leave the server there.",
+        "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. A target at the place of another one is refused with 409 `backup_target_same_place`: they would share their files. Secrets are stored sealed with the server secret. Needs `backup.restore`: backups leave the server there.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -17868,7 +17868,7 @@
         "operationId": "updateBackupTarget",
         "tags": ["backups"],
         "summary": "Change a backup target",
-        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Copies of recordings, voicemail, faxes and chats made before stay where they are: when the target then points to another server, account, folder, bucket or prefix without them, no copy is made or counts as removed until they are there or it points back, and Admin home says so (`backup_target_moved`). Needs `backup.restore`.",
+        "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. The place of another target is refused with 409 `backup_target_same_place`. Copies of recordings, voicemail, faxes and chats made before stay where they are: when the target then points to another server, account, folder, bucket or prefix without them, no copy is made or counts as removed until they are there or it points back, and Admin home says so (`backup_target_moved`). Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -46973,7 +46973,7 @@
           "recordings"
         ],
         "summary": "Delete a recording",
-        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 `recording_archive_copy_failed`, or `recording_archive_copy_stays`, which names the backup target and the file, for who may leave the copy there (`leave_copy`). The recording then says so in `delete_failed_at`, and the server tries again every hour until it is gone. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department, and from a system role with `leave_copy`.",
+        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 `recording_archive_copy_failed`, or `recording_archive_copy_stays`, which names the backup target and where the copy is, for who may leave the copy there (`leave_copy`). While the drive with the recordings is away nothing is deleted either: 409 `recording_files_away`. The recording then says so in `delete_failed_at`, and the server tries again every hour until it is gone. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department, and from a system role with `leave_copy`.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46998,7 +46998,7 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string" },
-            "description": "The copy to leave, as `leave_copy` of the 502 names it: the backup target's name, a slash and the file, such as `NAS/recordings/3f2a9c1e0b7d4a55.wav`. Deletes the recording also when that copy cannot be removed; with another one the answer is the 502 again. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role and a signed-in person: an API token gets 403 `recording_leave_copy_token`."
+            "description": "The copy to leave, as `leave_copy` of the 502 names it: the place where the copy was last found, a slash and the file, such as `/mnt/nas/recordings/3f2a9c1e0b7d4a55.wav`. Deletes the recording also when that copy cannot be removed; with another one the answer is the 502 again. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role and a signed-in person: an API token gets 403 `recording_leave_copy_token`."
           }
         ],
         "responses": {
@@ -47037,6 +47037,9 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -85548,6 +85551,7 @@
               "voicemail_archive_failed",
               "fax_archive_failed",
               "recording_archive_failed",
+              "recordings_not_archived",
               "recordings_not_deleted",
               "backup_target_away",
               "backup_target_moved",
@@ -94742,12 +94746,13 @@
       },
       "RecordingCopyLeft": {
         "type": "object",
-        "required": ["target_id", "target", "file"],
+        "required": ["target_id", "target", "place", "file"],
         "additionalProperties": false,
         "properties": {
           "target_id": { "type": "string" },
           "target": { "type": "string", "description": "The backup target's name." },
-          "file": { "type": "string", "description": "The copy below the target's folder or prefix." }
+          "place": { "type": "string", "description": "Where the copies on the target were last found: a folder, or the address of an SFTP server or a storage with its folder or prefix. The target may point elsewhere by now." },
+          "file": { "type": "string", "description": "The copy below that place." }
         },
         "description": "The copy of a recording on its backup target."
       },

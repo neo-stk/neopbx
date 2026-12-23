@@ -311,10 +311,13 @@ func (s *Service) expireSome(ctx context.Context, keep bool, now time.Time, wher
 		}
 		for _, f := range list {
 			files = append(files, f.file)
-			if !keep {
-				if err := archive.Drop(ctx, tx, now, `x.id = ?`, f.id); err != nil {
-					return err
-				}
+			if keep {
+				err = archive.Keep(ctx, tx, `x.id = ?`, f.id)
+			} else {
+				err = archive.Drop(ctx, tx, now, `x.id = ?`, f.id)
+			}
+			if err != nil {
+				return err
 			}
 			if _, err := tx.Exec(ctx, `DELETE FROM faxes WHERE id = ?`, f.id); err != nil {
 				return err
