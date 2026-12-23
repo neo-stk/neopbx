@@ -234,7 +234,14 @@ export function listFoundFiles(query: { limit: number; offset: number }): Promis
 }
 
 export function changeFoundFiles(what: 'adopt' | 'remove', ids: string[]): Promise<FoundFilesChanged> {
-	return api(wrapped(FoundFilesChanged), `/api/backups/found-files/${what}`, {
+	// Two routes, each written out in full: the check of console actions reads them from here
+	if (what === 'adopt') {
+		return api(wrapped(FoundFilesChanged), '/api/backups/found-files/adopt', {
+			method: 'POST',
+			body: { ids }
+		});
+	}
+	return api(wrapped(FoundFilesChanged), '/api/backups/found-files/remove', {
 		method: 'POST',
 		body: { ids }
 	});
