@@ -389,7 +389,7 @@ func (w *roomWorld) restartRoom() {
 // live reports whether Asterisk still writes the room's recording.
 func (w *roomWorld) live(id string) bool {
 	w.t.Helper()
-	is, err := w.ast.LiveRecording(w.t.Context(), NamePrefix+id+"-m")
+	is, err := w.ast.LiveRecording(w.t.Context(), NamePrefix+id+roomTrack)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -956,7 +956,7 @@ func TestWhatSomeoneSaysUnseenBeforeTheNoticeIsCut(t *testing.T) {
 		w.back()
 		// Asterisk ends the recording of a bridge everyone left; the fake
 		// has to be told
-		if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+"-m"); err != nil {
+		if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+roomTrack); err != nil {
 			t.Fatal(err)
 		}
 		w.svc.recover(context.Background())
@@ -1306,7 +1306,7 @@ func TestNothingOfWhoMissedTheNoticeIsKeptWhenTheirMomentIsNotSaved(t *testing.T
 	w.b.HangUp()
 	w.clk.Advance(time.Second)
 	w.back()
-	if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+"-m"); err != nil {
+	if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+roomTrack); err != nil {
 		t.Fatal(err)
 	}
 	w.svc.recover(context.Background())

@@ -172,8 +172,12 @@ the recording goes on in a new file; at the door it plays to them again (#2721).
 when the server restarted or lost its connection to Asterisk meanwhile, as nobody saw whether they came back.
 What was recorded in such a gap is cut from the file, the others' words too: while someone who missed the
 announcement has the room on hold, the recorder checks every two seconds that they still do and keeps that
-moment in the recording's row (`limit_ms`), and the file ends there, also when everybody left before the
-server was back (#2760). So up to about four seconds from before the gap go as well, more while the server
+moment, and the file ends there, also when everybody left before the server was back (#2760). Asterisk has the
+moment in the recording's variable (`NPBX_RECSPAN_<recording id>`), before whoever missed it is in the room, and
+the row a moment later (`limit_ms`), so it holds when the database takes nothing until the server stops (#2896).
+When neither takes it, the recording ends. When the server and Asterisk stop together, as in a power cut, the
+file ends at the last moment the row was surely up to date: while a room is recorded the server writes one every
+few seconds. So up to about four seconds from before the gap go as well, more while the server
 is behind with its events. When no moment was kept, nothing of that file stays. Each cut is in the audit log
 (`recording.cut`, with the length kept), and the recording says it itself: `cut` has the reason
 (`notice_missed`), where the file ends (`from`) and until when the room was recorded and cut (`to`, null when

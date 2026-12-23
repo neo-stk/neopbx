@@ -171,6 +171,10 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 		if err == nil && known && (w == nil || w.End == nil) {
 			limit, err = s.cutOf(ctx, id, m.At)
 		}
+		if w == nil && (m.RoomID != "" || slices.Contains(tracks, NamePrefix+id+roomTrack)) {
+			// Nobody can say whether someone missed the notice, or when
+			limit = 1
+		}
 		if err == nil {
 			err = s.o.Store.InTx(ctx, func(tx *store.Tx) error {
 				if err := insert(ctx, tx, m, s.keepUntil(m), s.o.Now()); err != nil || limit == 0 {
@@ -252,7 +256,7 @@ func (s *Service) cutOf(ctx context.Context, id string, start time.Time) (int64,
 // its conference room, from the journal, which names the recording in a
 // segment. known is false when no call names it; it then counts from now.
 func (s *Service) orphan(ctx context.Context, id string, tracks []string) (m started, known bool, err error) {
-	m = started{ID: id, At: s.o.Now(), Reason: ReasonRecovered, Tracks: tracks, Stereo: !slices.Contains(tracks, NamePrefix+id+"-m")}
+	m = started{ID: id, At: s.o.Now(), Reason: ReasonRecovered, Tracks: tracks, Stereo: !slices.Contains(tracks, NamePrefix+id+"-m") && !slices.Contains(tracks, NamePrefix+id+roomTrack)}
 	var dept int64
 	var at httpx.Time
 	var target, targetID string

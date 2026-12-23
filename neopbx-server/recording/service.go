@@ -151,8 +151,10 @@ type Service struct {
 	rooms       atomic.Pointer[func()]
 	alert       atomic.Pointer[alertBox]
 	ready       atomic.Pointer[func(ctx context.Context, id string)]
-	// recovered is set once the spans a stopped server left are handled.
-	recovered bool
+	// recovered is set once the spans a stopped server left are handled,
+	// roomsSeenAt when seeRooms wrote last.
+	recovered   bool
+	roomsSeenAt time.Time
 
 	holdMu sync.Mutex
 	holds  map[string]*holding
@@ -263,8 +265,8 @@ type pending struct {
 	done    map[string]bool
 	endedAt time.Time
 	// noRow: the queue could not write the row either (lateRow). noEnd: it has
-	// no end yet.
-	noRow, noEnd bool
+	// no end yet. noLimit: nor the limit of a room's recording that runs.
+	noRow, noEnd, noLimit bool
 	// message is set for a message of a call flow (KeepMessage): it hears
 	// how the file came out. keepCopy leaves Asterisk's copy until the call
 	// is over (DropCopy).
@@ -542,6 +544,9 @@ func (s *Service) Sync(ctx context.Context) {
 }
 
 func (s *Service) drain(ctx context.Context) {
+	s.mu.Lock()
+	at, all := s.o.Now(), s.writing == nil
+	s.mu.Unlock()
 	for {
 		s.mu.Lock()
 		q := s.queue
@@ -562,7 +567,12 @@ func (s *Service) drain(ctx context.Context) {
 			s.finish(ctx, id, p)
 		} else if p.noRow {
 			s.maybeFinish(ctx, id, p)
+		} else if p.noLimit {
+			s.handle(ctx, roomLimit{id, p.start.LimitMS})
 		}
+	}
+	if all {
+		s.seeRooms(ctx, at)
 	}
 	s.tellLost(ctx)
 }
@@ -603,11 +613,16 @@ func (s *Service) handle(ctx context.Context, m any) {
 			}
 		}
 	case roomLimit:
+		err := writeLimit(ctx, s.o.Store, m)
+		if errors.Is(err, ErrRecordingNotFound) {
+			err = nil
+		}
+		if err != nil {
+			s.log.Error("could not save the limit of a room's recording; it is tried again", "recording", m.ID, "err", err)
+		}
 		if p, ok := s.pend[m.ID]; ok && p.start != nil {
 			p.start.LimitMS = m.LimitMS // the row may be made once more (noRow)
-		}
-		if err := writeLimit(ctx, s.o.Store, m); err != nil && !errors.Is(err, ErrRecordingNotFound) {
-			s.log.Error("could not save the limit of a room's recording", "recording", m.ID, "err", err)
+			p.noLimit = err != nil && p.end == nil
 		}
 	case roomNever:
 		if p, ok := s.pend[m.ID]; ok && p.start != nil {
@@ -973,7 +988,8 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 func (s *Service) recover(ctx context.Context) bool {
 	done := s.adoptOrphans(ctx)
 	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id, reason, call_id, to_name, keep_until,
-		COALESCE((SELECT u.retention_days FROM recording_rules u WHERE u.id = recordings.rule_id), 0) FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
+		COALESCE((SELECT u.retention_days FROM recording_rules u WHERE u.id = recordings.rule_id), 0),
+		CASE WHEN conference_room_id IS NULL THEN 0 ELSE 1 END FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
 	}
@@ -990,13 +1006,14 @@ func (s *Service) recover(ctx context.Context) bool {
 		// the days of the rule that started it, 0 for the setting, counts
 		keep      httpx.Time
 		retention int
+		room      bool
 	}
 	var list []left
 	for rows.Next() {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.reason, &l.call, &l.to, &l.keep, &l.retention) == nil {
+		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.reason, &l.call, &l.to, &l.keep, &l.retention, &l.room) == nil {
 			_ = json.Unmarshal([]byte(tracks), &l.tracks)
 			l.at = at.Time
 			list = append(list, l)
@@ -1035,6 +1052,13 @@ func (s *Service) recover(ctx context.Context) bool {
 				done = false
 				continue
 			}
+			if w == nil && l.room && l.limit == 0 {
+				// Asterisk stopped too: only what the database had is sure
+				if l.limit, err = s.sureUntil(ctx, l.at); err != nil {
+					done = false
+					continue
+				}
+			}
 			if w != nil {
 				l.limit = w.Start.LimitMS
 				if w.End != nil {
@@ -1064,7 +1088,7 @@ func (s *Service) recover(ctx context.Context) bool {
 		if err != nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
 			lost(l)
-		} else if l.state == StateRecording && l.limit > 0 {
+		} else if l.state == StateRecording && l.limit > 0 && s.lasts(ctx, l.id, l.limit) {
 			// Nobody ended it: the limit is a room's (watchHold). Until when
 			// the room went on nobody saw
 			if _, err := s.o.Store.Exec(ctx, `UPDATE recordings SET cut_reason = ?, cut_from = ? WHERE id = ?`, CutNoticeMissed,
@@ -1457,7 +1481,14 @@ func (s *Service) saveCall(c *engine.Call) {
 // insertRow writes the row of a span that starts and its parties, together
 // or not at all. A row that is there already stays as it is.
 func (s *Service) insertRow(ctx context.Context, m started) error {
-	return s.o.Store.InTx(ctx, func(tx *store.Tx) error { return insert(ctx, tx, m, s.keepUntil(m), s.o.Now()) })
+	return s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+		if m.RoomID != "" {
+			if err := firstSeen(ctx, tx, m.At); err != nil {
+				return err
+			}
+		}
+		return insert(ctx, tx, m, s.keepUntil(m), s.o.Now())
+	})
 }
 
 // saveStart writes the row of a span that starts in the engine's step, when

@@ -142,6 +142,14 @@ pause it, and the recording goes on in a new one after the announcement, as afte
 the database does not say how a recording ended, it counts as stopped. A conference room's stop and an
 objection in it hold the same way.
 
+Each recording has a variable of its own too (`NPBX_RECSPAN_<recording id>`; `recording/spanword.go`, #2897):
+what its entry says, from before Asterisk records anything, and where its file ends, before Asterisk is asked
+to stop it. The database gets both beside the call's step, in order, so no call waits for its disk, however long
+that takes. A server that finds a recording whose entry does not say that it ended, or that has none, reads the
+variable: the entry gets the rule or person that started it, who talked, its pauses and its end. The variable goes
+once the entry has the end. Only when Asterisk does not take it the step writes the entry itself and waits two
+seconds at most.
+
 A track asked for in the few milliseconds before a restart, whose start (`RecordingStarted`) the
 old server never heard of, starts when it was asked for: the snapshot keeps that time, and a span
 paused at the restart mutes the track then. A snoop channel of a stereo track that entered the
@@ -152,14 +160,16 @@ application during the restart gets its recording from the new server.
 The entry of a recording that starts while the database does not answer waits in the server's memory
 (#2803). A server that stops writes what waits first, for at most 6 seconds. When it cannot, the
 audio is in Asterisk's folder without an entry, and the next server looks for it 15 seconds after its
-start, and again until Asterisk and the database have answered (`recording/orphans.go`, #2836):
+start, and again until Asterisk and the database have answered (`recording/orphans.go`, #2836). While Asterisk
+runs on, the recording's variable has the whole entry (above). When Asterisk stopped too:
 
 - A recording whose call or conference room the journal names (its segment carries the recording's
   id) gets an entry with who talked, where the call came from and its department, so the same people
   may hear it as any other.
 - One whose call is not known either gets an entry without them, from the time it was found. Only
   people who may hear every department's recordings see it, and Home says so until it is deleted.
-- The file ends where the journal says the recording was stopped, however long Asterisk wrote on.
+- The file ends where the journal says the recording was stopped, however long Asterisk wrote on. Nothing of a
+  conference room's is kept, as nobody can say who had heard the announcement (#2896).
 - One that was deleted is not made again: its audio is removed. A deletion also removes what Asterisk
   still has of a recording.
 - One without its call is not transcribed by itself.

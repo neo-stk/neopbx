@@ -97,6 +97,10 @@ type roomRecorder struct {
 	onStopped []func(ok bool)
 }
 
+// roomTrack ends the name of a room's recording in Asterisk, so one found
+// without anything else is known as a room's (adoptOrphans).
+const roomTrack = "-r"
+
 // roomSpan is one recorded stretch: one file.
 type roomSpan struct {
 	id string
@@ -311,12 +315,26 @@ func (r *roomRecorder) watchHold(l *engine.LiveRoom) {
 		}
 		return
 	}
-	if !sp.silent.IsZero() {
+	r.holdFrom(l)
+}
+
+// holdFrom keeps this moment as the last one at which whoever missed the
+// notice surely has the room on hold, unless there is one. Where nothing keeps
+// it, neither Asterisk nor the database, the recording ends here (#2896).
+func (r *roomRecorder) holdFrom(l *engine.LiveRoom) {
+	sp := r.span
+	if sp == nil || !sp.silent.IsZero() {
 		return
 	}
 	now := l.Now()
 	sp.silent, sp.checked = now, now
-	r.keepLimit(l, sp, sp.limit(now))
+	if !r.keepLimit(l, sp, sp.limit(now)) {
+		l.Logger().Error("nothing keeps where the recording is clean, and someone in the conference missed the notice; it stops", "recording", sp.id)
+		r.failed = true
+		r.endSpan(l, "failed")
+		r.sayStopped(l, func(bool) {})
+		return
+	}
 	if !sp.watched {
 		sp.watched = true
 		r.checkHold(l, sp)
@@ -538,17 +556,22 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 			sp.rule = rule.ID
 		}
 	}
-	sp.track = NamePrefix + sp.id + "-m"
+	sp.track = NamePrefix + sp.id + roomTrack
 	sp.never = slices.ContainsFunc(l.Calls(), neverTranscribed)
 	sp.row = startedRoom(l, sp)
 	missed := r.missedBySome(l)
 	if missed {
-		// From the start or not at all: without a moment the file would be
-		// kept whole if everybody leaves while the server is down
 		sp.row.LimitMS = sp.limit(now)
 	}
 	// Before Asterisk records anything: whatever it writes has an entry
 	kept := r.svc.keepSpan(l, sp.row, nil)
+	if missed && !kept {
+		// Without a moment the file would be kept whole if everybody leaves
+		// while the server is down
+		l.Logger().Warn("someone in the conference missed the notice and Asterisk does not keep the moment; it is not recorded")
+		r.failed = true
+		return
+	}
 	if err := l.Record(sp.track); err != nil {
 		l.Logger().Warn("could not record the conference", "err", err)
 		if kept {
@@ -736,6 +759,9 @@ func (r *roomRecorder) admit(l *engine.LiveRoom, x *roomEntrant) {
 	}
 	key := noticeKey(d.Announcement)
 	if heard && announceLevel(d.Announcement) <= x.level {
+		if r.missed[c.ID] {
+			r.holdFrom(l) // before they are in the room
+		}
 		enter()
 		return
 	}
@@ -1081,6 +1107,7 @@ type roomPendState struct {
 
 type roomSpanState struct {
 	ID      string    `json:"id"`
+	Track   string    `json:"track,omitempty"`
 	Start   time.Time `json:"start"`
 	AskedAt time.Time `json:"asked_at"`
 	Began   time.Time `json:"began,omitzero"`
@@ -1113,7 +1140,7 @@ func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
 		s.Pending = &roomPendState{Reason: p.reason, By: p.by, Account: p.account}
 	}
 	if sp := r.span; sp != nil {
-		s.Span = &roomSpanState{ID: sp.id, Start: sp.start, AskedAt: sp.askedAt, Began: sp.began, Reason: sp.reason, By: sp.by,
+		s.Span = &roomSpanState{ID: sp.id, Track: sp.track, Start: sp.start, AskedAt: sp.askedAt, Began: sp.began, Reason: sp.reason, By: sp.by,
 			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: !sp.saved.Load(), Level: sp.level, Segments: sp.segments, Never: sp.never}
 	}
 	b, err := json.Marshal(s)
@@ -1167,6 +1194,10 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	if ts == nil {
 		return
 	}
+	track := NamePrefix + ts.ID + roomTrack
+	if ts.Track != track {
+		track = NamePrefix + ts.ID + "-m" // from an earlier version
+	}
 	limit, ok := r.svc.spanOfRoom(ts, l.Room().ID)
 	var w *spanWord
 	if validSpanID(ts.ID) {
@@ -1196,7 +1227,7 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		if validSpanID(ts.ID) {
 			// Else it would go on without a notice to whoever comes in, and
 			// nobody could stop it
-			r.stop(l, NamePrefix+ts.ID+"-m")
+			r.stop(l, track)
 			if cut, ok := r.svc.haltedOf(ts.ID, l.Room().ID); ok {
 				// The snapshot is from before the recording was ended for
 				// someone who kept missing the notice: that holds
@@ -1205,7 +1236,7 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		}
 		return
 	}
-	sp := &roomSpan{id: ts.ID, track: NamePrefix + ts.ID + "-m", start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
+	sp := &roomSpan{id: ts.ID, track: track, start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
 		reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule, retention: ts.Retention, saved: new(atomic.Bool), level: ts.Level,
 		segments: map[string]int{}, never: ts.Never}
 	sp.saved.Store(!ts.Unsaved)
