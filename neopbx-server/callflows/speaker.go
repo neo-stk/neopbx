@@ -53,7 +53,7 @@ func (p PromptSpeaker) Media(languages []string, items []SayItem, now time.Time)
 			continue
 		}
 		media, _, err := p.Library.Media(prompts.Request{Items: []prompts.Item{prompts.Say(it.Prompt, vars)},
-			Languages: languages, Set: p.Set, Company: it.Company, Now: now})
+			Languages: languages, Set: p.Set, Department: it.Department, Company: it.Company, Now: now})
 		if err != nil {
 			continue
 		}

@@ -41,8 +41,6 @@ typedef struct sipcore_config {
 	const char *user_agent;   /* NULL: "NeoPBX" */
 	const char *ca_file;      /* PEM file of trusted authorities; NULL:
 				     the system's (trust.c) */
-	int32_t verify_server;    /* 1: check TLS certificates (the
-				     default when the struct is NULL) */
 	const char *listen;       /* "address:port" to bind; NULL: any */
 	int32_t loopback;         /* 1: SIP on 127.0.0.1 too (tests) */
 	const char *extra;        /* more baresip configuration lines */
@@ -59,7 +57,8 @@ enum sipcore_event_type {
 	SIPCORE_EVENT_REGISTERING = 1,
 	SIPCORE_EVENT_REGISTERED = 2,       /* status 200 */
 	SIPCORE_EVENT_REGISTER_FAILED = 3,  /* status: the SIP code or 0,
-					       text: why */
+					       text: why, value: enum
+					       sipcore_certificate_problem */
 	SIPCORE_EVENT_UNREGISTERED = 4,
 
 	SIPCORE_EVENT_CALL_INCOMING = 10,   /* rings until answered */
@@ -69,7 +68,9 @@ enum sipcore_event_type {
 	SIPCORE_EVENT_CALL_ANSWERED = 14,
 	SIPCORE_EVENT_CALL_ESTABLISHED = 15,
 	SIPCORE_EVENT_CALL_CLOSED = 16,     /* status: the SIP code that
-					       ended it, text: why */
+					       ended it, text: why, value:
+					       enum
+					       sipcore_certificate_problem */
 	SIPCORE_EVENT_CALL_HELD_REMOTE = 17,
 	SIPCORE_EVENT_CALL_RESUMED_REMOTE = 18,
 	SIPCORE_EVENT_CALL_DTMF = 19,       /* value: the key */
@@ -89,6 +90,16 @@ enum sipcore_event_type {
 
 	SIPCORE_EVENT_AUDIO_ERROR = 40,
 	SIPCORE_EVENT_OVERFLOW = 50,        /* value: events dropped */
+};
+
+/* Why the server's certificate was refused (TLS and WSS). Every server's
+ * certificate is checked; nothing turns that off. */
+enum sipcore_certificate_problem {
+	SIPCORE_CERTIFICATE_OK = 0,
+	SIPCORE_CERTIFICATE_NAME = 1,       /* it is another server's */
+	SIPCORE_CERTIFICATE_EXPIRED = 2,    /* or not valid yet */
+	SIPCORE_CERTIFICATE_AUTHORITY = 3,  /* of an unknown authority */
+	SIPCORE_CERTIFICATE_OTHER = 4,
 };
 
 typedef struct sipcore_event {
@@ -240,8 +251,9 @@ SIPCORE_API int sipcore_audio_processing(int32_t echo_cancel,
 					 int32_t noise_suppress);
 
 /* For tests: the test audio driver "sctest" (testaudio.c), a throwaway TLS
- * certificate for the listener or one from a PEM file (certificate and
- * key), the SIP trace on standard error. */
+ * certificate of 127.0.0.1 for the listener, which this engine then trusts
+ * (its key never leaves the process), or one from a PEM file (certificate
+ * and key), the SIP trace on standard error. */
 SIPCORE_API int sipcore_test_tone(int32_t hz);
 SIPCORE_API int sipcore_test_hears(char *json, size_t size);
 SIPCORE_API int sipcore_test_selfsigned(void);

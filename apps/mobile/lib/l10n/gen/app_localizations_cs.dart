@@ -111,6 +111,20 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callControls => 'Ovládání hovoru';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Dveře se nepodařilo otevřít. Zkuste to znovu.';
+
+  @override
+  String get callDoorOpen => 'Otevřít dveře';
+
+  @override
+  String get callDoorOpened => 'Dveře otevřeny';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Hovor na zařízení $device';
   }
@@ -2223,6 +2237,17 @@ class AppLocalizationsCs extends AppLocalizations {
   String get errorAddressBlocked => 'Požadavky z vaší adresy jsou blokovány.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Toto zařízení nedůvěřuje autoritě, která vydala certifikát této adresy, proto se aplikace nepřipojí.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certifikát této adresy vypršel nebo ještě neplatí, proto se aplikace nepřipojí.';
+
+  @override
+  String get errorCertificateName => 'Certifikát na této adrese patří jinému serveru, proto se aplikace nepřipojí.';
+
+  @override
   String get errorNetwork => 'Server není dostupný. Zkontrolujte připojení a zkuste to znovu.';
 
   @override
@@ -3382,6 +3407,35 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get record => 'Nahrávat';
+
+  @override
+  String get recordingsActionFailed => 'Nepovedlo se to. Zkuste to znovu.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from pro $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Smazat';
+
+  @override
+  String get recordingsDeleteConfirm => 'Nahrávka se smaže na serveru i v archivu. Nelze to vrátit.';
+
+  @override
+  String get recordingsDeleteTitle => 'Smazat tuto nahrávku?';
+
+  @override
+  String get recordingsEmpty => 'Zatím nebyl nahrán žádný hovor.';
+
+  @override
+  String get recordingsLoadFailed => 'Nahrávky nešlo načíst.';
+
+  @override
+  String get recordingsNotPlayable => 'Tato nahrávka nemá soubor k přehrání.';
+
+  @override
+  String get recordingsTitle => 'Nahrávky';
 
   @override
   String get recoveryCode => 'Obnovovací kód';

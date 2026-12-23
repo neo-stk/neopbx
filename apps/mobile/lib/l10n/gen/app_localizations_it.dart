@@ -112,6 +112,20 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callControls => 'Comandi della chiamata';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Telecamera di $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Impossibile aprire la porta. Riprova.';
+
+  @override
+  String get callDoorOpen => 'Apri la porta';
+
+  @override
+  String get callDoorOpened => 'Porta aperta';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'In chiamata sul tuo $device';
   }
@@ -2235,6 +2249,18 @@ class AppLocalizationsIt extends AppLocalizations {
   String get errorAddressBlocked => 'Le richieste dal tuo indirizzo sono bloccate.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Questo dispositivo non considera attendibile l’autorità che ha emesso il certificato di questo indirizzo, quindi l’app non si collega.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Il certificato di questo indirizzo è scaduto o non è ancora valido, quindi l’app non si collega.';
+
+  @override
+  String get errorCertificateName =>
+      'Il certificato a questo indirizzo appartiene a un altro server, quindi l’app non si collega.';
+
+  @override
   String get errorNetwork => 'Impossibile raggiungere il server. Controlla la connessione e riprova.';
 
   @override
@@ -3399,6 +3425,36 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get record => 'Registra';
+
+  @override
+  String get recordingsActionFailed => 'Non ha funzionato. Riprova.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return 'Da $from a $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Elimina';
+
+  @override
+  String get recordingsDeleteConfirm =>
+      'La registrazione viene eliminata sul server e nell\'archivio. Non si può annullare.';
+
+  @override
+  String get recordingsDeleteTitle => 'Eliminare questa registrazione?';
+
+  @override
+  String get recordingsEmpty => 'Nessuna chiamata è stata ancora registrata.';
+
+  @override
+  String get recordingsLoadFailed => 'Le registrazioni non si sono potute caricare.';
+
+  @override
+  String get recordingsNotPlayable => 'Questa registrazione non ha un file da riprodurre.';
+
+  @override
+  String get recordingsTitle => 'Registrazioni';
 
   @override
   String get recoveryCode => 'Codice di recupero';

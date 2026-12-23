@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -552,14 +553,11 @@ func optTime(t httpx.Time) *httpx.Time {
 // Filter narrows the recordings list.
 type Filter struct {
 	// Scope is the condition of the caller's grants on r.department_id;
-	// OwnExtension adds the recordings the caller's own extension took
-	// part in, whatever the scope.
-	Scope        string
-	ScopeArgs    []any
-	OwnExtension string
-	// OwnSince limits OwnExtension to recordings started since the person
-	// got the extension; nil for no limit.
-	OwnSince    *time.Time
+	// Own adds the recordings the caller took part in with an extension
+	// they have or had, whatever the scope.
+	Scope       string
+	ScopeArgs   []any
+	Own         calling.Own
 	ExtensionID string
 	Direction   string
 	State       string
@@ -577,23 +575,26 @@ type Filter struct {
 	Offset     int
 }
 
+// IsOwn reports whether a recording is the person's own.
+func IsOwn(ctx context.Context, q store.Querier, id string, own calling.Own) (bool, error) {
+	if own.None() {
+		return false, nil
+	}
+	cond, args := own.RecordingSQL()
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM recordings r WHERE r.id = ? AND `+cond, append([]any{id}, args...)...).Scan(&n)
+	return n > 0, err
+}
+
 func (f Filter) where() (string, []any) {
 	scope := f.Scope
 	if scope == "" {
 		scope = "1=0"
 	}
 	args := append([]any{}, f.ScopeArgs...)
-	vis := "(" + scope
-	if n, ok := parseID(f.OwnExtension); ok {
-		vis += " OR (EXISTS (SELECT 1 FROM recording_parties p WHERE p.recording_id = r.id AND p.extension_id = ?)"
-		args = append(args, n)
-		if f.OwnSince != nil {
-			vis += " AND r.started_at >= ?"
-			args = append(args, store.TimeValue(*f.OwnSince))
-		}
-		vis += ")"
-	}
-	vis += ")"
+	mine, mineArgs := f.Own.RecordingSQL()
+	vis := "(" + scope + " OR " + mine + ")"
+	args = append(args, mineArgs...)
 	where := []string{vis}
 	if n, ok := parseID(f.ExtensionID); ok {
 		where = append(where, "EXISTS (SELECT 1 FROM recording_parties p2 WHERE p2.recording_id = r.id AND p2.extension_id = ?)")
@@ -718,7 +719,8 @@ func Get(ctx context.Context, q store.Querier, id string) (Row, error) {
 	return list[0], nil
 }
 
-// insert writes the row of a recording that started.
+// insert writes the row of a recording that started. One that is there
+// already, from a write that came too late, stays as it is.
 func insert(ctx context.Context, q store.Querier, m started, now time.Time) error {
 	tracks, _ := json.Marshal(m.Tracks)
 	consent := []byte("[]")
@@ -738,7 +740,8 @@ func insert(ctx context.Context, q store.Querier, m started, now time.Time) erro
 		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers, conference_room_id)
 		VALUES (?, ?, (SELECT id FROM departments WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?,
-		(SELECT id FROM conference_rooms WHERE id = ?))`,
+		(SELECT id FROM conference_rooms WHERE id = ?))
+		ON CONFLICT (id) DO NOTHING`,
 		m.ID, m.CallID, nullID(m.DepartmentID), m.Direction, boolInt(m.Emergency), m.From.Number, m.From.Name, m.From.ExtensionID,
 		m.To.Number, m.To.Name, m.To.ExtensionID, m.TrunkID, m.Reason, rule, m.StartedBy, account, store.TimeValue(m.At),
 		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent), nullID(m.RoomID)); err != nil {

@@ -41,6 +41,9 @@ type Device struct {
 	// LogoutTime logs the device out every day at this time ("HH:MM" in
 	// the department's time zone, else the server's); "" for none.
 	LogoutTime string `json:"logout_time"`
+	// IdleCalls is what the phone may call while nobody is logged in:
+	// IdleEmergency or IdleAll.
+	IdleCalls string `json:"idle_calls"`
 	// ExtensionID is who is logged in, nil for nobody.
 	ExtensionID   *string     `json:"extension_id"`
 	Extension     string      `json:"extension"`
@@ -59,6 +62,14 @@ type User struct {
 	HasPIN      bool        `json:"has_pin"`
 	LockedUntil *httpx.Time `json:"locked_until"`
 }
+
+// What a shared phone may call while nobody is logged in.
+const (
+	// IdleEmergency: emergency numbers and the hot desking code alone.
+	IdleEmergency = "emergency"
+	// IdleAll: whatever the home extension may call.
+	IdleAll = "all"
+)
 
 // The lockout: this many wrong PINs in a row lock the extension out of
 // hot desking for LockoutTime.
@@ -87,6 +98,7 @@ func problem(status int, code string) error { return &calling.Problem{Status: st
 var (
 	ErrNotHotDesk        = problem(http.StatusNotFound, "hotdesk_device_not_found")
 	ErrLogoutTimeInvalid = problem(http.StatusBadRequest, "logout_time_invalid")
+	ErrIdleCallsInvalid  = problem(http.StatusBadRequest, "idle_calls_invalid")
 	ErrNotAllowed        = problem(http.StatusConflict, "hotdesk_not_allowed")
 	ErrOtherDepartment   = problem(http.StatusConflict, "hotdesk_other_department")
 	ErrPINInvalid        = problem(http.StatusBadRequest, "pin_invalid")
@@ -99,7 +111,7 @@ var (
 )
 
 // Refusals lists the refusals above that the API answers.
-var Refusals = []error{ErrNotHotDesk, ErrLogoutTimeInvalid, ErrNotAllowed, ErrOtherDepartment, ErrPINInvalid, ErrPINSimple,
+var Refusals = []error{ErrNotHotDesk, ErrLogoutTimeInvalid, ErrIdleCallsInvalid, ErrNotAllowed, ErrOtherDepartment, ErrPINInvalid, ErrPINSimple,
 	ErrDeviceKindRefused, ErrCodeInvalid}
 
 // Store reads and writes hot desking, and keeps what the engine asks for
@@ -131,8 +143,8 @@ type snapshot struct {
 }
 
 type deviceState struct {
-	home, department, loggedIn, logoutTime string
-	loggedInAt                             time.Time
+	home, department, loggedIn, logoutTime, idleCalls string
+	loggedInAt                                        time.Time
 }
 
 type userState struct {
@@ -221,7 +233,7 @@ func parseID(v string) (int64, bool) {
 func pinScope(extensionID string) string { return "hotdesk:" + extensionID }
 
 const deviceColumns = `h.device_id, d.name, d.extension_id, home.number, home.department_id, h.logout_time,
-	h.extension_id, COALESCE(x.number, ''), COALESCE(x.name, ''), h.logged_in_at, h.created_at, h.updated_at`
+	h.idle_calls, h.extension_id, COALESCE(x.number, ''), COALESCE(x.name, ''), h.logged_in_at, h.created_at, h.updated_at`
 
 const deviceFrom = ` FROM hotdesk_devices h JOIN devices d ON d.id = h.device_id JOIN extensions home ON home.id = d.extension_id
 	LEFT JOIN extensions x ON x.id = h.extension_id`
@@ -230,7 +242,7 @@ func scanDevice(row interface{ Scan(...any) error }) (Device, error) {
 	var x Device
 	var dev, home, dept int64
 	var ext *int64
-	err := row.Scan(&dev, &x.Name, &home, &x.HomeExtension, &dept, &x.LogoutTime, &ext, &x.Extension, &x.ExtensionName,
+	err := row.Scan(&dev, &x.Name, &home, &x.HomeExtension, &dept, &x.LogoutTime, &x.IdleCalls, &ext, &x.Extension, &x.ExtensionName,
 		&x.LoggedInAt, &x.CreatedAt, &x.UpdatedAt)
 	x.DeviceID, x.HomeExtensionID, x.DepartmentID = idText(dev), idText(home), idText(dept)
 	if ext != nil {
@@ -274,12 +286,16 @@ func GetDevice(ctx context.Context, q store.Querier, deviceID int64) (Device, er
 	return x, err
 }
 
-// Enable makes a device a shared phone, or changes its logout time. Only
-// desk phones and analogue adapters can be shared; a web caller or an app
-// belongs to its person.
-func (s *Store) Enable(ctx context.Context, tx *store.Tx, deviceID int64, logoutTime string) (created bool, err error) {
+// Enable makes a device a shared phone, or changes its logout time and
+// what it calls while nobody is logged in; idleCalls "" keeps that, and is
+// IdleEmergency for a new shared phone. Only desk phones and analogue
+// adapters can be shared; a web caller or an app belongs to its person.
+func (s *Store) Enable(ctx context.Context, tx *store.Tx, deviceID int64, logoutTime, idleCalls string) (created bool, err error) {
 	if logoutTime != "" && !reLogoutTime.MatchString(logoutTime) {
 		return false, ErrLogoutTimeInvalid
+	}
+	if idleCalls != "" && idleCalls != IdleEmergency && idleCalls != IdleAll {
+		return false, ErrIdleCallsInvalid
 	}
 	var kind string
 	if err := tx.QueryRow(ctx, `SELECT kind FROM devices WHERE id = ?`, deviceID).Scan(&kind); errors.Is(err, sql.ErrNoRows) {
@@ -291,15 +307,19 @@ func (s *Store) Enable(ctx context.Context, tx *store.Tx, deviceID int64, logout
 		return false, ErrDeviceKindRefused
 	}
 	now := store.TimeValue(s.now())
-	res, err := tx.Exec(ctx, `UPDATE hotdesk_devices SET logout_time = ?, updated_at = ? WHERE device_id = ?`, logoutTime, now, deviceID)
+	res, err := tx.Exec(ctx, `UPDATE hotdesk_devices SET logout_time = ?, idle_calls = COALESCE(NULLIF(?, ''), idle_calls), updated_at = ? WHERE device_id = ?`,
+		logoutTime, idleCalls, now, deviceID)
 	if err != nil {
 		return false, err
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
 		return false, nil
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO hotdesk_devices (device_id, logout_time, created_at, updated_at) VALUES (?, ?, ?, ?)`,
-		deviceID, logoutTime, now, now)
+	if idleCalls == "" {
+		idleCalls = IdleEmergency
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO hotdesk_devices (device_id, logout_time, idle_calls, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+		deviceID, logoutTime, idleCalls, now, now)
 	return true, err
 }
 
@@ -505,7 +525,7 @@ func (s *Store) withPending(snap snapshot) snapshot {
 
 func (s *Store) read(ctx context.Context) (snapshot, error) {
 	snap := snapshot{devices: map[string]deviceState{}, users: map[string]userState{}}
-	rows, err := s.db.Query(ctx, `SELECT h.device_id, d.extension_id, home.department_id, h.extension_id, h.logout_time, h.logged_in_at`+
+	rows, err := s.db.Query(ctx, `SELECT h.device_id, d.extension_id, home.department_id, h.extension_id, h.logout_time, h.idle_calls, h.logged_in_at`+
 		` FROM hotdesk_devices h JOIN devices d ON d.id = h.device_id JOIN extensions home ON home.id = d.extension_id`)
 	if err != nil {
 		return snap, err
@@ -515,7 +535,7 @@ func (s *Store) read(ctx context.Context) (snapshot, error) {
 		var ext *int64
 		var at *httpx.Time
 		var st deviceState
-		if err := rows.Scan(&dev, &home, &dept, &ext, &st.logoutTime, &at); err != nil {
+		if err := rows.Scan(&dev, &home, &dept, &ext, &st.logoutTime, &st.idleCalls, &at); err != nil {
 			rows.Close()
 			return snap, err
 		}

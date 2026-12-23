@@ -25,6 +25,7 @@ abstract final class NeoIcons {
   static const erase = Icons.backspace_outlined;
   static const call = Icons.call;
   static const end = Icons.call_end;
+  static const door = Icons.meeting_room_outlined;
   static const mic = Icons.mic_none;
   static const micOff = Icons.mic_off_outlined;
   static const hold = Icons.pause;
@@ -63,6 +64,7 @@ abstract final class NeoIcons {
   static const about = Icons.info_outline;
   static const signOut = Icons.logout;
   static const remove = Icons.delete_outline;
+  static const recordings = Icons.play_circle_outline;
   static const lock = Icons.lock_outline;
   static const openOutside = Icons.open_in_new;
   static const qrCode = Icons.qr_code;

@@ -102,6 +102,8 @@ func (d directory) DeviceByResource(ctx context.Context, resource string) (engin
 	if snap, err := d.s.load(ctx); err == nil {
 		if st, ok := snap.devices[dev.ID]; ok && st.loggedIn != "" {
 			dev.ExtensionID = st.loggedIn
+		} else if ok && st.idleCalls == IdleEmergency {
+			dev.Only = KindCode
 		}
 	}
 	return dev, nil
@@ -342,11 +344,12 @@ func (s *Store) phoneLogin(deviceID, extensionID, dept string) {
 	s.mu.Lock()
 	s.pending[deviceID] = pendingLogin{extensionID: extensionID}
 	s.mu.Unlock()
+	var moved int64
 	s.background(deviceID, func(ctx context.Context, tx *store.Tx) error {
 		dev, _ := parseID(deviceID)
 		ext, _ := parseID(extensionID)
-		moved, err := s.Login(ctx, tx, dev, ext)
-		if err != nil {
+		var err error
+		if moved, err = s.Login(ctx, tx, dev, ext); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE hotdesk_users SET failures = 0, locked_until = NULL WHERE extension_id = ?`, ext); err != nil {
@@ -358,7 +361,15 @@ func (s *Store) phoneLogin(deviceID, extensionID, dept string) {
 		}
 		return auditlog.Write(ctx, tx, phoneActor, auditlog.Entry{Action: "hotdesk.logged_in", TargetType: "device",
 			TargetID: deviceID, DepartmentID: mustID(dept), Details: details})
-	}, func() { s.Publish(deviceID, extensionID, dept, "phone") })
+	}, func() {
+		if moved != 0 {
+			// The phone they left goes back to nobody
+			if d, err := GetDevice(context.Background(), s.db, moved); err == nil {
+				s.Publish(d.DeviceID, "", d.DepartmentID, "roaming")
+			}
+		}
+		s.Publish(deviceID, extensionID, dept, "phone")
+	})
 }
 
 // phoneLogout logs a shared phone out for a phone's call.
@@ -520,9 +531,9 @@ func due(hhmm string, loggedIn, now time.Time, loc *time.Location) bool {
 }
 
 // Part is the pbx.Part of hot desking: a shared phone someone is logged in
-// at carries that person's caller ID, message lamp and BLF scope, and is
-// one of the devices of their extension's hint. Add it after the parts of
-// core calling and presence.
+// at carries that person's caller ID and is one of the devices of their
+// extension's hint. Presence's part gives it their message lamp and BLF
+// scope. Add it after the parts of core calling and presence.
 type Part struct{ s *Store }
 
 var _ pbx.Part = Part{}
@@ -558,20 +569,6 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 		return nil
 	}
 	cfg := &m.Asterisk
-	// What the person's own devices have: the message lamp and the BLF
-	// scope.
-	mailbox, scope := map[string]string{}, map[string]string{}
-	for _, d := range cfg.Devices {
-		if _, isMoved := moved[d.ID]; isMoved {
-			continue
-		}
-		if d.Mailbox != "" {
-			mailbox[d.Extension] = d.Mailbox
-		}
-		if d.SubscribeScope != "" {
-			scope[d.Extension] = d.SubscribeScope
-		}
-	}
 	for i := range cfg.Devices {
 		d := &cfg.Devices[i]
 		number, ok := moved[d.ID]
@@ -584,10 +581,6 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 			}
 		}
 		d.Extension = number
-		d.Mailbox = mailbox[number]
-		if sc, ok := scope[number]; ok {
-			d.SubscribeScope = sc
-		}
 	}
 	hints := cfg.Hints[:0]
 	for _, h := range cfg.Hints {

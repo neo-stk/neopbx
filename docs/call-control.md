@@ -27,7 +27,7 @@ tokens only read ([accounts.md](accounts.md)). The rules are those of every call
 
 | What | Without a permission | With a permission |
 |---|---|---|
-| See a call, live or in the journal | the calls of one's own extension | `call.view` in the call's department |
+| See a call, live or in the journal | the calls of one's own extension, and those that began on it while it was theirs ([calling.md](calling.md)) | `call.view` in the call's department |
 | Act on a call (end, hold, transfer, DTMF) | for one's own extension | `call.control` in the extension's department and in the call's, `extension_id` in the body; never on someone else's emergency call |
 | See devices in the state and the socket | one's own extension's | `device.view` in their department |
 | See presence in the state and the socket | one's own extension's | whoever the presence list shows ([presence.md](presence.md#who-may-see-whom)); a scoped token needs `presence.view` |

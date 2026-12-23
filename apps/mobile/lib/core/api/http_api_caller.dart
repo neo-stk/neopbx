@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'api_caller.dart';
+import 'certificate_problem.dart';
 import 'cookie_jar.dart';
 import 'server_address.dart';
 
@@ -15,11 +16,23 @@ const appVersion = String.fromEnvironment('NEOPBX_VERSION', defaultValue: '0.0.1
 
 /// An HTTP client for the app: only valid certificates (the platform's
 /// trust store decides; there is no switch to accept others), no redirects.
-HttpClient secureHttpClient() => HttpClient()
-  ..badCertificateCallback = ((cert, host, port) => false)
-  ..connectionTimeout = const Duration(seconds: 15)
-  ..idleTimeout = const Duration(seconds: 30)
-  ..userAgent = 'NeoPBX-App/$appVersion';
+HttpClient secureHttpClient() {
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15)
+    ..idleTimeout = const Duration(seconds: 30)
+    ..userAgent = 'NeoPBX-App/$appVersion';
+  return client..badCertificateCallback = refuseCertificate(client);
+}
+
+/// The [ApiFailure.certificate] for a handshake of [client] with [host] that
+/// failed.
+ApiException certificateException(TlsException e, HttpClient client, String host, {bool maybeArrived = true}) =>
+    ApiException(
+      ApiFailure.certificate,
+      message: e.message,
+      maybeArrived: maybeArrived,
+      certificate: certificateProblem(e, client, host),
+    );
 
 /// [ApiCaller] over HTTP for one phone system, signed in with the session
 /// cookie as the web caller is: the server's cookies live in [cookies], the
@@ -157,10 +170,8 @@ class HttpApiCaller implements ApiCaller {
       final map = <String, String>{};
       response.headers.forEach((name, values) => map[name.toLowerCase()] = values.join(', '));
       return ApiResponse(status: response.statusCode, headers: map, body: bytes);
-    } on HandshakeException catch (e) {
-      throw ApiException(ApiFailure.certificate, message: e.message);
     } on TlsException catch (e) {
-      throw ApiException(ApiFailure.certificate, message: e.message);
+      throw certificateException(e, _client, uri.host);
     } on TimeoutException {
       throw const ApiException(ApiFailure.network, message: 'timeout');
     } on SocketException catch (e) {

@@ -113,6 +113,20 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callControls => 'Hívásvezérlők';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name kamerája';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Az ajtót nem sikerült kinyitni. Próbáld újra.';
+
+  @override
+  String get callDoorOpen => 'Ajtó nyitása';
+
+  @override
+  String get callDoorOpened => 'Ajtó kinyitva';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Hívásban ezen: $device';
   }
@@ -2233,6 +2247,18 @@ class AppLocalizationsHu extends AppLocalizations {
   String get errorAddressBlocked => 'Az Ön címéről érkező kérések le vannak tiltva.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Ez az eszköz nem bízik a cím tanúsítványát kiállító hitelesítésszolgáltatóban, ezért az alkalmazás nem csatlakozik.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Ennek a címnek a tanúsítványa lejárt vagy még nem érvényes, ezért az alkalmazás nem csatlakozik.';
+
+  @override
+  String get errorCertificateName =>
+      'Az ezen a címen lévő tanúsítvány egy másik kiszolgálóé, ezért az alkalmazás nem csatlakozik.';
+
+  @override
   String get errorNetwork => 'A szerver nem érhető el. Ellenőrizze a kapcsolatot, és próbálja újra.';
 
   @override
@@ -3398,6 +3424,35 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get record => 'Felvétel';
+
+  @override
+  String get recordingsActionFailed => 'Ez nem sikerült. Próbáld újra.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Törlés';
+
+  @override
+  String get recordingsDeleteConfirm => 'A felvétel törlődik a szerveren és az archívumban. Ez nem vonható vissza.';
+
+  @override
+  String get recordingsDeleteTitle => 'Törlöd ezt a felvételt?';
+
+  @override
+  String get recordingsEmpty => 'Még egy hívást sem rögzítettünk.';
+
+  @override
+  String get recordingsLoadFailed => 'A felvételeket nem lehetett betölteni.';
+
+  @override
+  String get recordingsNotPlayable => 'Ennek a felvételnek nincs lejátszható fájlja.';
+
+  @override
+  String get recordingsTitle => 'Felvételek';
 
   @override
   String get recoveryCode => 'Helyreállító kód';

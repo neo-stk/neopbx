@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
@@ -723,7 +724,7 @@ func TestSearchKeepsToWhatThePersonMaySee(t *testing.T) {
 		set := func(items ...string) string { sort.Strings(items); return strings.Join(items, ",") }
 		vm := func(m voicemail.Message) string { return "voicemail:" + fmt.Sprint(m.ID) }
 		// Anna sees her own box and her own recording only.
-		own := Scope{OwnExtension: anna}
+		own := Scope{OwnExtension: anna, Own: calling.Own{Held: []calling.Held{{ExtensionID: anna}}}}
 		if got, want := find(own, "INVOICE", ""), set(vm(mA), "recording:"+r1); got != want {
 			t.Fatalf("Anna finds %s, want %s", got, want)
 		}

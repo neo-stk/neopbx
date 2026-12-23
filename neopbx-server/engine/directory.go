@@ -40,6 +40,13 @@ type Extension struct {
 	// setting or its department's default (#1873). *31# shows it for one
 	// call; an emergency call always carries it.
 	HideNumber bool
+	// HandedAt is when the extension last changed hands, zero for never:
+	// what began on it before is not its present person's (#2777).
+	HandedAt time.Time `json:"-"`
+	// Person is who has the extension, by all they have and had: an
+	// emergency call they are on with another one keeps their calls off
+	// (Call.ExtensionInEmergencyCall).
+	Person Person `json:"-"`
 }
 
 // The outbound call classes of Extension.OutboundCalls.
@@ -81,6 +88,10 @@ type Device struct {
 	// department allows video calls between colleagues (#396): a talking
 	// call between two such devices may carry video (CallSnapshot.Video).
 	Video bool
+	// Only, when set, is the one kind of destination the device may call
+	// besides emergency numbers: a shared phone nobody is logged in at
+	// reaches the hot desking code alone (#454).
+	Only DestinationKind
 }
 
 // EndpointPrefix starts the PJSIP endpoint name of every device.

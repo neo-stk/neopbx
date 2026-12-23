@@ -316,3 +316,49 @@ func TestAPersonOnTheEmergencyCallIsNotRungByAnOutsideCall(t *testing.T) {
 		})
 	}
 }
+
+// Alice gets another extension while she is on an emergency call (#2838):
+// calls to it take her busy rule too, also a call-back, and nobody adds her
+// to one. Whoever has her old extension is not rung either, since the
+// emergency call is on its phone. After it both ring again, for the
+// call-back as well.
+func TestAnEmergencyCallKeepsThePersonsNextExtensionBusy(t *testing.T) {
+	h := newHarness(t)
+	h.routing.DIDs["+493023125000"] = engine.DID{Number: "+493023125000", TrunkID: "1", DepartmentID: "d1",
+		Destination: engine.Ref{Kind: engine.DestinationExtension, ID: "bob"}}
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(5 * time.Second)
+	now := h.clk.Now()
+	alice, bob := h.alice, h.bob
+	alice.HandedAt, bob.HandedAt = now, now
+	alice.Person = engine.Person{{ExtensionID: "alice", Since: now}}
+	bob.Person = engine.Person{{ExtensionID: "alice", Until: now}, {ExtensionID: "bob", Since: now}}
+	h.dir.AddExtension(alice)
+	h.dir.AddExtension(bob)
+	h.advance(time.Second)
+
+	call := func(number string) {
+		h.carrier.CallIn(number, asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+	}
+	call("03023125000")
+	h.c1.Dial("202")
+	h.settle()
+	call("03023125001")
+	if h.a1.Ringing() || h.b1.Ringing() {
+		t.Fatalf("during the emergency call: the old phone rings %v, the new one %v", h.a1.Ringing(), h.b1.Ringing())
+	}
+	h.c1.HangUp()
+	h.a1.HangUp()
+	h.advance(2 * time.Second)
+	call("03023125000")
+	call("03023125001")
+	if !h.a1.Ringing() || !h.b1.Ringing() {
+		t.Errorf("after it, for the call-back: the old phone rings %v, the new one %v", h.a1.Ringing(), h.b1.Ringing())
+	}
+	h.carrier.HangUp()
+	h.a1.HangUp()
+	h.b1.HangUp()
+	h.settle()
+}

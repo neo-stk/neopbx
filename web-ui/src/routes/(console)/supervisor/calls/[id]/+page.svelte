@@ -72,6 +72,8 @@
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
+	import CallTrace from './CallTrace.svelte';
+
 	const callId = $derived(page.params.id ?? '');
 	const canSeeCalls = $derived(can('call.view'));
 	const canDeleteRecording = $derived(canWrite('recording.delete'));
@@ -675,6 +677,9 @@
 								</li>
 							{/each}
 						</ol>
+					{/if}
+					{#if canSeeCalls}
+						<CallTrace callId={call.id} startedAt={call.started_at} />
 					{/if}
 				</div>
 			</details>

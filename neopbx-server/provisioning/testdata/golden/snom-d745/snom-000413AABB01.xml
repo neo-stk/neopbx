@@ -115,5 +115,41 @@
     <fkey idx="47" context="active" label="" perm="RW">none</fkey>
     <fkey idx="48" context="active" label="" perm="RW">none</fkey>
     <fkey idx="49" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="50" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="51" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="52" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="53" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="54" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="55" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="56" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="57" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="58" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="59" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="60" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="61" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="62" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="63" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="64" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="65" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="66" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="67" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="68" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="69" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="70" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="71" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="72" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="73" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="74" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="75" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="76" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="77" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="78" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="79" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="80" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="81" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="82" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="83" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="84" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="85" context="active" label="" perm="RW">none</fkey>
   </functionKeys>
 </settings>

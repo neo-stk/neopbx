@@ -20,8 +20,12 @@ type Player struct {
 	Library *Library
 	// Languages in order of preference (Languages).
 	Languages []string
-	// Set is the prompt set whose recordings win; 0 for the default set.
+	// Set is the prompt set whose recordings win; 0 for the one of
+	// Extension, Department or the server (Sets).
 	Set int64
+	// Department and Extension are whose prompts play (Request).
+	Department string
+	Extension  string
 	// Company is the department whose announcements may play
 	// (Request.Company).
 	Company string
@@ -42,7 +46,8 @@ func (p Player) Media(items ...Item) ([]string, error) {
 	if loc == nil {
 		loc = time.UTC
 	}
-	media, _, err := p.Library.Media(Request{Items: items, Languages: p.Languages, Set: p.Set, Company: p.Company, Now: now().In(loc)})
+	media, _, err := p.Library.Media(Request{Items: items, Languages: p.Languages, Set: p.Set,
+		Department: p.Department, Extension: p.Extension, Company: p.Company, Now: now().In(loc)})
 	return media, err
 }
 

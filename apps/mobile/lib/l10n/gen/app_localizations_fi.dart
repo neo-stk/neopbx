@@ -112,6 +112,20 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callControls => 'Puhelun painikkeet';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Ovea ei voitu avata. Yritä uudelleen.';
+
+  @override
+  String get callDoorOpen => 'Avaa ovi';
+
+  @override
+  String get callDoorOpened => 'Ovi avattu';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Puhelu laitteessa $device';
   }
@@ -2229,6 +2243,18 @@ class AppLocalizationsFi extends AppLocalizations {
   String get errorAddressBlocked => 'Osoitteestasi tulevat pyynnöt on estetty.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Tämä laite ei luota tämän osoitteen varmenteen myöntäjään, joten sovellus ei muodosta yhteyttä.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Tämän osoitteen varmenne on vanhentunut tai ei ole vielä voimassa, joten sovellus ei muodosta yhteyttä.';
+
+  @override
+  String get errorCertificateName =>
+      'Tämän osoitteen varmenne kuuluu toiselle palvelimelle, joten sovellus ei muodosta yhteyttä.';
+
+  @override
   String get errorNetwork => 'Palvelimeen ei saatu yhteyttä. Tarkista yhteys ja yritä uudelleen.';
 
   @override
@@ -3391,6 +3417,35 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get record => 'Nauhoita';
+
+  @override
+  String get recordingsActionFailed => 'Se ei onnistunut. Yritä uudelleen.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Poista';
+
+  @override
+  String get recordingsDeleteConfirm => 'Tallenne poistetaan palvelimelta ja arkistosta. Tätä ei voi perua.';
+
+  @override
+  String get recordingsDeleteTitle => 'Poistetaanko tämä tallenne?';
+
+  @override
+  String get recordingsEmpty => 'Yhtään puhelua ei ole vielä tallennettu.';
+
+  @override
+  String get recordingsLoadFailed => 'Tallenteita ei voitu ladata.';
+
+  @override
+  String get recordingsNotPlayable => 'Tällä tallenteella ei ole toistettavaa tiedostoa.';
+
+  @override
+  String get recordingsTitle => 'Tallenteet';
 
   @override
   String get recoveryCode => 'Palautuskoodi';

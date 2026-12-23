@@ -318,6 +318,7 @@ describe('hot desking', () => {
 		home_extension: '290',
 		department_id: '1',
 		logout_time: '18:00',
+		idle_calls: 'emergency',
 		extension_id: null,
 		extension: '',
 		extension_name: '',

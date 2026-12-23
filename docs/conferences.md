@@ -33,7 +33,7 @@ DIDs, inbound rules, menus and forwarding may send calls to it. It belongs to a 
 | `mute_on_join` | off | Participants join muted and cannot unmute with a key |
 | `announce` | `tones` | `tones` (a rising tone for a join, a falling one for a leave), `names` (each caller records their name, the room speaks it) or `none` |
 | `music_when_alone` | on | A person alone in the room hears music on hold |
-| `dtmf_passthrough` | off | Keys pass on to the others (for a menu behind the conference); off, the keys control the room |
+| `dtmf_passthrough` | off | Keys pass on to the others (for a menu behind the conference), to nobody while a door station is in the room; off, the keys control the room |
 | `opens_at`, `closes_at` | none | A scheduled conference: outside these times callers hear `conference.not_open` |
 | `call_list` | empty | Who the room calls when it opens, at most 50: extensions, or numbers with a name; needs `opens_at` |
 
@@ -87,6 +87,11 @@ Muting stops a channel's audio into the bridge (`Mute` with direction in), so th
 hear that person and the person still hears them.
 
 ### Moderators in the console and the API
+
+`GET /api/me/conference-rooms` lists the rooms the signed-in person's extension moderates, for the
+apps: number, name, opening times, how many people are in and whether it is locked. It needs no
+permission, says nothing about PINs, and in multi-company mode holds only rooms of the person's own
+company.
 
 `/api/conference-rooms/{id}/participants` answers who is in the room, their role, whether they are
 muted and whether they speak now, and `can_moderate`. People with conference.moderate in the

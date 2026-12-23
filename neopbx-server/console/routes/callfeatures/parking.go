@@ -73,7 +73,7 @@ func (h *handlers) myParked(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	x, ok := h.actor(w, r, "")
+	_, x, _, ok := h.actor(w, r, "")
 	if !ok {
 		return
 	}
@@ -421,7 +421,14 @@ func (h *handlers) park(w http.ResponseWriter, r *http.Request) {
 		off(w, r)
 		return
 	}
-	x, ok := h.actor(w, r, in.ExtensionID)
+	callID := r.PathValue("id")
+	calls, err := h.d.PBX.Calls(r.Context())
+	if err != nil {
+		engineFailed(w, r, err)
+		return
+	}
+	calls = slices.DeleteFunc(calls, func(c engine.CallSnapshot) bool { return c.ID != callID })
+	person, x, own, ok := h.actor(w, r, in.ExtensionID, calls...)
 	if !ok {
 		return
 	}
@@ -432,10 +439,11 @@ func (h *handlers) park(w http.ResponseWriter, r *http.Request) {
 		}
 		in.SlotID = s.ID
 	}
-	callID := r.PathValue("id")
 	var opts []engine.ControlOption
-	if own, isOwn := h.ownExtension(r); !isOwn || own.ID != x.ID {
-		if !h.mayControlCall(w, r, callID, idText(own.ID)) {
+	if own {
+		opts = append(opts, engine.As(person))
+	} else {
+		if !h.mayControlCall(w, r, calls, person) {
 			return
 		}
 		opts = append(opts, engine.ForAnother())
@@ -454,20 +462,12 @@ func (h *handlers) park(w http.ResponseWriter, r *http.Request) {
 
 // mayControlCall checks that the person may act on someone else's part of a
 // live call: a call they cannot see answers 404, one without call.control
-// in its department 403. own is their extension, "0" for none.
-func (h *handlers) mayControlCall(w http.ResponseWriter, r *http.Request, callID, own string) bool {
-	calls, err := h.d.PBX.Calls(r.Context())
-	if err != nil {
-		engineFailed(w, r, err)
-		return false
-	}
+// in its department 403.
+func (h *handlers) mayControlCall(w http.ResponseWriter, r *http.Request, calls []engine.CallSnapshot, person engine.Person) bool {
 	g := authn.Grants(r)
 	for _, c := range calls {
-		if c.ID != callID {
-			continue
-		}
 		dept := parseID(c.DepartmentID)
-		if !g.HasIn("call.view", dept) && !slices.Contains(c.Audience(), own) {
+		if !g.HasIn("call.view", dept) && c.PartOf(person) == "" {
 			break
 		}
 		if !g.HasIn("call.control", dept) {
@@ -500,7 +500,7 @@ func (h *handlers) retrieve(w http.ResponseWriter, r *http.Request) {
 		off(w, r)
 		return
 	}
-	x, ok := h.actor(w, r, in.ExtensionID)
+	_, x, _, ok := h.actor(w, r, in.ExtensionID)
 	if !ok {
 		return
 	}

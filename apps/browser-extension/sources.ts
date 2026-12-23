@@ -53,7 +53,13 @@ export function countries(): unknown[] {
 				national_prefix,
 				national_number_min_digits: c.national_number_min_digits,
 				national_number_max_digits: c.national_number_max_digits,
-				anonymous_prefixes: c.anonymous_prefixes ?? []
+				anonymous_prefixes: c.anonymous_prefixes ?? [],
+				mobile_prefixes: c.mobile_prefixes ?? [],
+				not_public_prefixes: c.not_public_prefixes ?? [],
+				emergency_and_help: [
+					...(c.emergency as { numbers: string[] }).numbers,
+					...((c.help_lines ?? []) as { number: string }[]).map((h) => h.number)
+				]
 			};
 		});
 }

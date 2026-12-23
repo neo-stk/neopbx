@@ -138,6 +138,7 @@
       "name": "Night desk Berlin",
       "number_range_end": "799",
       "number_range_start": "700",
+      "prompt_set_id": "",
       "published": false,
       "time_zone": "Europe/Berlin",
       "updated_at": "<time>",

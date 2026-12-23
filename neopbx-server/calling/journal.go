@@ -347,6 +347,9 @@ func writeCall(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
 			return err
 		}
 	}
+	if err := writeTrace(ctx, tx, r); err != nil {
+		return err
+	}
 	for i, s := range r.Segments {
 		var ms int64
 		if !s.EndedAt.IsZero() {
@@ -413,6 +416,9 @@ type Call struct {
 	// box of a fax call.
 	Kind     string `json:"kind"`
 	FaxBoxID string `json:"fax_box_id"`
+	// OwnExtensionID is the reader's own extension in the call, the one
+	// they had then; empty for a call that is not theirs.
+	OwnExtensionID string `json:"own_extension_id,omitempty"`
 	// MissedAsFax marks a call that fax detection took from ringing
 	// phones and that ended without a received page: a missed call for
 	// them that sounded like a fax machine (docs/fax.md).
@@ -502,12 +508,13 @@ func dialsHelpLine(ctx context.Context, q store.Querier, r engine.CallRecord) bo
 
 // withoutHelpLineNumber is r without any number of the help line it went
 // to: To, the answering party and every leg without an extension but the
-// caller's.
+// caller's. The outbound rule goes too: one may be there for that number
+// alone, and its name say so.
 func withoutHelpLineNumber(r engine.CallRecord) engine.CallRecord {
 	if r.To.ExtensionID == "" {
 		r.To.Number, r.To.Name = "", ""
 	}
-	r.OutsideNumber = ""
+	r.OutsideNumber, r.OutboundRuleID = "", ""
 	if r.AnsweredBy != nil && r.AnsweredBy.ExtensionID == "" {
 		a := *r.AnsweredBy
 		a.Number, a.Name = "", ""
@@ -599,12 +606,11 @@ type CallFilter struct {
 	EndedBy      string
 	From         time.Time
 	To           time.Time
-	// Own adds the calls of this extension to the scope: a person's own
-	// calls need no permission.
-	Own string
-	// OwnSince limits Own to calls started since the person got the
-	// extension (Extension.AccountSince); nil for no limit.
-	OwnSince *time.Time
+	// Own adds the person's own calls to the scope: they need no
+	// permission.
+	Own Own
+	// OnlyOwn leaves out every call that is not the person's own.
+	OnlyOwn bool
 }
 
 const callColumns = `c.id, c.department_id, c.direction, c.from_number, c.from_name, c.from_extension_id, c.from_device_id,
@@ -659,25 +665,21 @@ func scanCall(s interface{ Scan(...any) error }) (Call, error) {
 	return c, err
 }
 
-func callVisibility(scope, listen access.Scope, own string, ownSince *time.Time) (string, []any) {
+func callVisibility(scope, listen access.Scope, own Own) (string, []any) {
 	cond, args := scope.SQL("c.department_id")
-	if own != "" {
-		// The person's own calls by extension are those since they got it:
-		// the calls of the extension's previous person are not theirs.
-		mine := "c.from_extension_id = ? OR c.to_extension_id = ? OR c.answered_extension_id = ?"
-		args = append(args, own, own, own)
-		if ownSince != nil {
-			mine = "(" + mine + ") AND c.started_at >= ?"
-			args = append(args, store.TimeValue(*ownSince))
-		}
-		cond = "(" + cond + " OR (" + mine + "))"
+	if !own.None() {
+		mine, a := own.callSQL()
+		cond = "(" + cond + " OR " + mine + ")"
+		args = append(args, a...)
 	}
 	allowed, departments := listen.SQL("target.department_id")
 	cond += ` AND NOT EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id
 		AND s.kind IN ('listen', 'whisper', 'barge')`
-	if own != "" {
-		cond += ` AND c.from_extension_id <> ?`
-		args = append(args, own)
+	if !own.None() {
+		// The calls the person listened with are their own
+		by, a := own.SQL(callBegan, "c.department_id", func(id int64) (string, []any) { return "c.from_extension_id = ?", []any{idText(id)} })
+		cond += ` AND NOT ` + by
+		args = append(args, a...)
 	}
 	cond += ` AND NOT EXISTS (SELECT 1 FROM calls target WHERE s.target_kind = 'call'
 		AND target.id = s.target_id AND target.department_id > 0 AND ` + allowed + `))`
@@ -686,7 +688,10 @@ func callVisibility(scope, listen access.Scope, own string, ownSince *time.Time)
 
 // ListCalls lists the journal's calls, newest first.
 func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallFilter, limit, offset int) ([]Call, int, error) {
-	cond, args := callVisibility(scope, f.ListenScope, f.Own, f.OwnSince)
+	if f.OnlyOwn {
+		scope = access.Scope{}
+	}
+	cond, args := callVisibility(scope, f.ListenScope, f.Own)
 	add := func(c string, v ...any) {
 		cond += " AND " + c
 		args = append(args, v...)
@@ -724,9 +729,9 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 	if qtext := strings.TrimSpace(f.Query); qtext != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(qtext)) + "%"
 		extCond, extArgs := scope.SQL("x.department_id")
-		if f.Own != "" {
-			extCond = "(" + extCond + " OR CAST(x.id AS TEXT) = ?)"
-			extArgs = append(extArgs, f.Own)
+		for _, h := range f.Own.Held {
+			extCond = "(" + extCond + " OR x.id = ?)"
+			extArgs = append(extArgs, h.ExtensionID)
 		}
 		qCond := `(((c.anonymous = 0 OR c.direction = 'outbound') AND (LOWER(c.from_number) LIKE ? ESCAPE '\' OR LOWER(c.from_name) LIKE ? ESCAPE '\')) OR LOWER(c.to_number) LIKE ? ESCAPE '\' OR LOWER(c.to_name) LIKE ? ESCAPE '\' OR LOWER(c.did) LIKE ? ESCAPE '\'
 			OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.outside_number LIKE ? ESCAPE '\')`
@@ -749,17 +754,9 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 	}
 	if f.Recorded {
 		recCond, recArgs := f.RecordingScope.SQL("r.department_id")
-		vis := "(" + recCond
-		if ownID, ok := parseID(f.Own); ok {
-			vis += " OR (EXISTS (SELECT 1 FROM recording_parties rp WHERE rp.recording_id = r.id AND rp.extension_id = ?)"
-			recArgs = append(recArgs, ownID)
-			if f.OwnSince != nil {
-				vis += " AND r.started_at >= ?"
-				recArgs = append(recArgs, store.TimeValue(*f.OwnSince))
-			}
-			vis += ")"
-		}
-		vis += ")"
+		mine, mineArgs := f.Own.RecordingSQL()
+		vis := "(" + recCond + " OR " + mine + ")"
+		recArgs = append(recArgs, mineArgs...)
 		// A conference room's recording belongs to no single call: the
 		// recorded segments of its people's calls name it
 		add(`(EXISTS (SELECT 1 FROM recordings r WHERE r.call_id = c.id AND `+vis+`) OR EXISTS (SELECT 1 FROM call_segments rs
@@ -797,6 +794,9 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	if err := f.Own.nameOwn(ctx, q, out); err != nil {
 		return nil, 0, err
 	}
 	return out, total, readAlsoCalled(ctx, q, out)
@@ -883,7 +883,7 @@ func RecentCallWith(ctx context.Context, q store.Querier, extensionID, otherExte
 	var found bool
 	err := q.QueryRow(ctx, `SELECT EXISTS (
 		SELECT 1 FROM calls c
-		WHERE c.ended_at IS NOT NULL AND c.ended_at >= ?
+		WHERE c.ended_at IS NOT NULL AND c.ended_at >= ?`+sinceHeld+`
 		AND (
 			c.from_extension_id = ? OR c.to_extension_id = ? OR c.answered_extension_id = ?
 			OR EXISTS (SELECT 1 FROM call_legs l WHERE l.call_id = c.id AND l.extension_id = ?)
@@ -902,7 +902,7 @@ func RecentCallWith(ctx context.Context, q store.Querier, extensionID, otherExte
 			)
 		)
 	)`,
-		store.TimeValue(since),
+		store.TimeValue(since), extInt(extensionID),
 		extensionID, extensionID, extensionID, extensionID,
 		extensionID, raw, number, raw, number, otherExtensionID, otherExtensionID,
 		extensionID, raw, number, otherExtensionID, otherExtensionID,
@@ -916,9 +916,15 @@ func GetCall(ctx context.Context, q store.Querier, id string) (Call, bool, error
 	return getCall(ctx, q, id, "1=1", nil)
 }
 
-func GetVisibleCall(ctx context.Context, q store.Querier, id string, scope, listen access.Scope, own string, ownSince *time.Time) (Call, bool, error) {
-	cond, args := callVisibility(scope, listen, own, ownSince)
-	return getCall(ctx, q, id, cond, args)
+func GetVisibleCall(ctx context.Context, q store.Querier, id string, scope, listen access.Scope, own Own) (Call, bool, error) {
+	cond, args := callVisibility(scope, listen, own)
+	c, found, err := getCall(ctx, q, id, cond, args)
+	if err != nil || !found {
+		return c, found, err
+	}
+	one := []Call{c}
+	err = own.nameOwn(ctx, q, one)
+	return one[0], true, err
 }
 
 func getCall(ctx context.Context, q store.Querier, id, cond string, args []any) (Call, bool, error) {
@@ -993,9 +999,9 @@ type CallNameAccess struct {
 	TrunkScope     access.Scope
 	RecordingScope access.Scope
 	OwnExtensionID int64
-	// OwnSince is when the person got OwnExtensionID: its recordings and
-	// calls from before are not the person's own (nil for no limit).
-	OwnSince        *time.Time
+	// Own is what else is the person's: the recordings and calls of the
+	// extensions they had.
+	Own             Own
 	MaySeeQueue     func(queueID, deptID int64, isMember bool) bool
 	MaySeeDevice    func(extID, deptID int64) bool
 	MaySeeRingGroup func(deptID int64) bool
@@ -1253,22 +1259,14 @@ func permittedRecordingsOf(ctx context.Context, q store.Querier, callIDs []strin
 	hasRec := map[string]bool{}
 	hasTr := map[string]bool{}
 	recIDs := map[string]bool{}
-	if len(callIDs) == 0 || (acc.RecordingScope.None() && acc.OwnExtensionID <= 0) {
+	if len(callIDs) == 0 || (acc.RecordingScope.None() && acc.Own.None()) {
 		return hasRec, hasTr, recIDs, nil
 	}
 	ph, idArgs := inStringPlaceholders(callIDs)
 	recCond, recArgs := acc.RecordingScope.SQL("r.department_id")
-	vis := "(" + recCond
-	if acc.OwnExtensionID > 0 {
-		vis += " OR (EXISTS (SELECT 1 FROM recording_parties rp WHERE rp.recording_id = r.id AND rp.extension_id = ?)"
-		recArgs = append(recArgs, acc.OwnExtensionID)
-		if acc.OwnSince != nil {
-			vis += " AND r.started_at >= ?"
-			recArgs = append(recArgs, store.TimeValue(*acc.OwnSince))
-		}
-		vis += ")"
-	}
-	vis += ")"
+	mine, mineArgs := acc.Own.RecordingSQL()
+	vis := "(" + recCond + " OR " + mine + ")"
+	recArgs = append(recArgs, mineArgs...)
 	qArgs := append(append([]any{}, idArgs...), recArgs...)
 	// The recordings of the calls, and those of the conference rooms the
 	// calls were in, which their recorded segments name
@@ -1573,13 +1571,12 @@ func ResolveCallNames(ctx context.Context, q store.Querier, c *Call, acc CallNam
 		return err
 	}
 	callDept, hasDept := parseID(c.DepartmentID)
-	ownExt := ""
-	if acc.OwnExtensionID > 0 {
-		ownExt = idText(acc.OwnExtensionID)
+	canSeeUnlinkedRecSeg := hasDept && acc.RecordingScope.Contains(callDept)
+	if !canSeeUnlinkedRecSeg {
+		if canSeeUnlinkedRecSeg, err = acc.Own.ownsCall(ctx, q, c.ID); err != nil {
+			return err
+		}
 	}
-	canSeeUnlinkedRecSeg := (hasDept && acc.RecordingScope.Contains(callDept)) ||
-		(ownExt != "" && (c.FromExtensionID == ownExt || c.ToExtensionID == ownExt || c.AnsweredExtensionID == ownExt) &&
-			(acc.OwnSince == nil || !c.StartedAt.Time.Before(*acc.OwnSince)))
 	kept := make([]CallSegment, 0, len(c.Segments))
 	for _, s := range c.Segments {
 		if s.Kind == "recording" {

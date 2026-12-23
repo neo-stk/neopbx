@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -589,4 +590,183 @@ func TestTheFailsafeFollowsNoRedirect(t *testing.T) {
 	}
 	pbx.StartEngine()
 	pbx.AssertIdle(pbx.Context())
+}
+
+// While the server is down, the failsafe rings the fallback's outside
+// number, and that number forwards back here (a mobile that forwards to
+// the office). The provider sends the call back as a new one, with the
+// caller: it does not go out again (#111). With the failsafe's mark it is
+// busy; without it, it may as well be a second person who calls from the
+// same number, so it rings the fallback's devices. A second caller
+// meanwhile and the first one's next try go out as ever, also while callers
+// without a number have all their places. Those are told only by the count
+// of calls up, or by the mark. Only the server's own mark counts: a call
+// that carries another server's, which is down too, goes on as one without
+// (#2778).
+func TestTheInboundFailsafeDoesNotLoopThroughANumberThatForwardsBack(t *testing.T) {
+	t.Parallel()
+	const mark = "40718263955104827361"
+	for name, sim := range map[string]carriersim.Options{
+		"the provider drops the mark": {},
+		"the provider keeps the mark": {KeepsFailsafeMark: true},
+		"another server's mark":       {FailsafeMark: "40718263955104827362"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			keeps := sim.KeepsFailsafeMark
+			back := carriersim.AddressDID(9)
+			pbx := calls.Start(t, calls.Setup{
+				Extensions: failsafeUsers(),
+				Carrier:    &sim,
+				Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
+					// A number the provider routes back to this server, which
+					// the configuration does not know as one of its own
+					cfg.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, Number: back, TrunkID: calls.TrunkAddress, Mark: mark, RingSeconds: 40}
+					for i := range cfg.Trunks {
+						cfg.Trunks[i].DIDs = slices.DeleteFunc(cfg.Trunks[i].DIDs, func(d string) bool { return d == back })
+					}
+					return nil
+				},
+			})
+			b1 := pbx.Phone("b1")
+			// placed counts the failsafe's calls to the outside number, and
+			// those of them that ring or were answered
+			placed := func() (n, up int) {
+				t.Helper()
+				recs, err := pbx.Carrier.Records(pbx.Context())
+				must(t, err)
+				for _, r := range recs {
+					if r.Source == "pbx" {
+						n++
+						if !r.Ended() {
+							up++
+						}
+					}
+				}
+				return n, up
+			}
+			// call places a call and takes what rings at b1: the call, and
+			// without the mark the same call come back
+			type placedCall struct {
+				key   string
+				rings []*phonefarm.Call
+			}
+			call := func(req carriersim.CallRequest) placedCall {
+				t.Helper()
+				req.Trunk, req.To, req.Tone = carriersim.Address, carriersim.AddressDID(0), carriersim.EmergencyTone
+				key, err := pbx.Carrier.Call(pbx.Context(), req)
+				must(t, err)
+				p := placedCall{key: key}
+				n := 2
+				if keeps {
+					n = 1
+				}
+				for range n {
+					in, err := b1.WaitCall(pbx.Context())
+					must(t, err)
+					must(t, in.Ring(pbx.Context()))
+					p.rings = append(p.rings, in)
+				}
+				// Long enough for a loop to go round
+				time.Sleep(3 * time.Second)
+				return p
+			}
+			end := func(p placedCall) {
+				t.Helper()
+				must(t, pbx.Carrier.Hangup(pbx.Context(), p.key))
+				for _, in := range p.rings {
+					must(t, in.WaitEnded(pbx.Context()))
+				}
+				// The caller's channel ends a moment after the phone's, and
+				// the guard's entry with it
+				time.Sleep(time.Second)
+			}
+			pbx.StopEngine()
+			want := 0
+			check := func(what string, more int) {
+				t.Helper()
+				want += more
+				if n, _ := placed(); n != want {
+					t.Errorf("%s: %d calls to the outside number so far, want %d", what, n, want)
+				}
+			}
+
+			// The caller sends the national form, the call out carries it on
+			caller := carriersim.CallRequest{From: carriersim.PhoneNumber(1)}
+			first := call(caller)
+			check("the first caller", 1)
+			second := call(carriersim.CallRequest{From: carriersim.PhoneNumber(2)})
+			check("a second caller meanwhile", 1)
+			end(second)
+			end(first)
+			again := call(caller)
+			check("the first caller's next try", 1)
+			// The call that came back leaves the first one ringing, and the
+			// devices answer it
+			must(t, again.rings[0].Answer(pbx.Context()))
+			must(t, again.rings[0].HearsOnly(pbx.Context(), carriersim.EmergencyTone))
+			end(again)
+
+			hidden, err := pbx.Carrier.Call(pbx.Context(), carriersim.CallRequest{Anonymous: true, From: carriersim.PhoneNumber(3),
+				Trunk: carriersim.Address, To: carriersim.AddressDID(0), Tone: carriersim.EmergencyTone})
+			must(t, err)
+			time.Sleep(5 * time.Second)
+			more := 5
+			if keeps {
+				more = 1
+			}
+			check("a caller without a number", more)
+			// A caller with a number still reaches the outside number
+			_, err = pbx.Carrier.Call(pbx.Context(), carriersim.CallRequest{From: carriersim.PhoneNumber(4), RingTime: 3 * time.Second,
+				Trunk: carriersim.Address, To: carriersim.AddressDID(0), Tone: carriersim.EmergencyTone})
+			must(t, err)
+			time.Sleep(3 * time.Second)
+			check("a caller with a number while the others have their places", 1)
+			must(t, pbx.Carrier.Hangup(pbx.Context(), hidden))
+			pbx.StartEngine()
+			pbx.AssertIdle(pbx.Context())
+		})
+	}
+}
+
+// Two people behind one number, or a control room that calls back twice,
+// both reach the fallback while the server is down: one caller number is no
+// reason to refuse anybody, and neither is a hidden one (#111).
+func TestTheInboundFailsafeRefusesNoSecondCallerOfOneNumber(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: failsafeUsers(),
+		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "mobile"}}},
+		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
+			cfg.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, Number: carriersim.PhoneNumber(1), TrunkID: calls.TrunkAddress, Mark: "40718263955104827361", RingSeconds: 40}
+			return nil
+		},
+	})
+	ctx := pbx.Context()
+	b1 := pbx.Phone("b1")
+	// The mobile rings and nobody answers it
+	_, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "mobile")
+	must(t, err)
+	pbx.StopEngine()
+	for _, hidden := range []bool{false, true} {
+		var keys []string
+		var rings []*phonefarm.Call
+		for range 2 {
+			key, err := pbx.Carrier.Call(ctx, carriersim.CallRequest{From: carriersim.PhoneNumber(2), Anonymous: hidden,
+				Trunk: carriersim.Address, To: carriersim.AddressDID(0), Tone: carriersim.EmergencyTone})
+			must(t, err)
+			in, err := b1.WaitCall(ctx)
+			must(t, err)
+			must(t, in.Ring(ctx))
+			keys, rings = append(keys, key), append(rings, in)
+		}
+		must(t, rings[1].Answer(ctx))
+		must(t, rings[1].HearsOnly(ctx, carriersim.EmergencyTone))
+		for i := range keys {
+			must(t, pbx.Carrier.Hangup(ctx, keys[i]))
+			must(t, rings[i].WaitEnded(ctx))
+		}
+	}
+	pbx.StartEngine()
+	pbx.AssertIdle(ctx)
 }

@@ -114,6 +114,20 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callControls => 'Anrufsteuerung';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera von $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Die Tür konnte nicht geöffnet werden. Versuch es noch einmal.';
+
+  @override
+  String get callDoorOpen => 'Tür öffnen';
+
+  @override
+  String get callDoorOpened => 'Tür geöffnet';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Im Gespräch auf deinem $device';
   }
@@ -2242,6 +2256,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get errorAddressBlocked => 'Anfragen von deiner Adresse sind gesperrt.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Dieses Gerät vertraut der Stelle nicht, die das Zertifikat dieser Adresse ausgestellt hat, deshalb verbindet sich die App nicht.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Das Zertifikat dieser Adresse ist abgelaufen oder gilt noch nicht, deshalb verbindet sich die App nicht.';
+
+  @override
+  String get errorCertificateName =>
+      'Das Zertifikat unter dieser Adresse gehört zu einem anderen Server, deshalb verbindet sich die App nicht.';
+
+  @override
   String get errorNetwork => 'Der Server ist nicht erreichbar. Prüf deine Verbindung und versuch es noch einmal.';
 
   @override
@@ -3410,6 +3436,36 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get record => 'Aufnehmen';
+
+  @override
+  String get recordingsActionFailed => 'Das hat nicht geklappt. Versuch es noch einmal.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from an $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Löschen';
+
+  @override
+  String get recordingsDeleteConfirm =>
+      'Die Aufzeichnung wird auf dem Server und im Archiv gelöscht. Das lässt sich nicht rückgängig machen.';
+
+  @override
+  String get recordingsDeleteTitle => 'Diese Aufzeichnung löschen?';
+
+  @override
+  String get recordingsEmpty => 'Noch kein Gespräch wurde aufgezeichnet.';
+
+  @override
+  String get recordingsLoadFailed => 'Die Aufzeichnungen ließen sich nicht laden.';
+
+  @override
+  String get recordingsNotPlayable => 'Diese Aufzeichnung hat keine Datei zum Abspielen.';
+
+  @override
+  String get recordingsTitle => 'Aufzeichnungen';
 
   @override
   String get recoveryCode => 'Wiederherstellungscode';

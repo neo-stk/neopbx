@@ -195,7 +195,7 @@ func newHarnessWith(t *testing.T, change func(*engine.Config), fwd ...*forwardin
 	codes := engine.NewDialCodes(engine.StaticDialCodes{{Code: "*97", Feature: FeatureMenu}, {Code: "*4", Feature: FeatureLeave}})
 	svc.RegisterDialCodes(codes)
 	cfg := engine.Config{
-		Asterisk: h.ast, Directory: svc.Directory(numbersDirectory{h.dir, h.db}), Journal: h.journal, Clock: h.clk, Destinations: dests, Next: svc.Next, DialCodes: codes,
+		Asterisk: h.ast, Directory: numbersDirectory{h.dir, h.db}, Journal: h.journal, Clock: h.clk, Destinations: dests, Next: svc.Next, DialCodes: codes,
 		Logger:      slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		RingTimeout: 20 * time.Second,
 		NewID: func() string {

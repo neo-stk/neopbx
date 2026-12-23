@@ -188,6 +188,13 @@ type Options struct {
 	// zero), so a test can check that NeoPBX tries the next trunk.
 	RefuseEmergency     Trunk
 	RefuseEmergencyCode int
+	// KeepsFailsafeMark makes the simulator pass the mark of NeoPBX's
+	// failsafe (astconf.FailsafeMarkHeader) on with a call it sends back
+	// to NeoPBX, as a provider that keeps unknown headers does (#111).
+	KeepsFailsafeMark bool
+	// FailsafeMark, when set, is the mark every call to NeoPBX carries
+	// instead, as when it comes from another server's failsafe (#2778).
+	FailsafeMark string
 	// RingEmergency makes the sink ring without ever answering emergency
 	// calls that come in through this trunk (180, then nothing until the
 	// caller gives up), so a test can check that NeoPBX leaves a line
@@ -273,6 +280,8 @@ type templateData struct {
 	EmergencyTone        int
 	RefuseEmergency      string
 	RefuseEmergencyCode  int
+	KeepsFailsafeMark    bool
+	FailsafeMark         string
 	RingEmergency        string
 	AnswerEmergencyAfter int
 	EmergencyNumbers     []string
@@ -404,6 +413,8 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 	s := &Sim{opts: opts, http: &http.Client{Timeout: 10 * time.Second}}
 	s.data = templateData{
 		ExtraRegistrationDID: opts.ExtraRegistrationDID,
+		KeepsFailsafeMark:    opts.KeepsFailsafeMark || opts.FailsafeMark != "",
+		FailsafeMark:         opts.FailsafeMark,
 		UseSDPForRTP:         opts.UseSDPForRTP,
 		RegistrationUser:     RegistrationUser,
 		EmergencyNumbers:     []string{"110", "112"},

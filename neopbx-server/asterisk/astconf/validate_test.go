@@ -61,6 +61,8 @@ func TestValidateRefuses(t *testing.T) {
 		{"unknown country", "emergency.countries[0]", func(c *Config) { c.Emergency.Countries = []string{"XX"} }},
 		{"fallback to an unknown device", "inbound_fallback.device_ids[0]", func(c *Config) { c.InboundFallback.DeviceIDs[0] = "nope" }},
 		{"fallback number without trunk", "inbound_fallback", func(c *Config) { c.InboundFallback.TrunkID = "" }},
+		{"fallback number without a mark", "inbound_fallback.mark", func(c *Config) { c.InboundFallback.Mark = "" }},
+		{"a mark that is not digits", "inbound_fallback.mark", func(c *Config) { c.InboundFallback.Mark = `1234567890" | "1` }},
 		{"fallback rings too long", "inbound_fallback.ring_seconds", func(c *Config) { c.InboundFallback.RingSeconds = 601 }},
 		{"two hints for one extension", "hints[1].extension", func(c *Config) { c.Hints[1].Extension = c.Hints[0].Extension }},
 		{"hint without devices", "hints[0].device_ids", func(c *Config) { c.Hints[0].DeviceIDs = nil }},
@@ -153,6 +155,9 @@ func TestRequiredModulesFollowTheConfig(t *testing.T) {
 		t.Error("a config without a trunk that sends P-Preferred-Identity requires res_pjsip_header_funcs")
 	}
 	ppi := sampleConfig()
+	// The sample's outside fallback number needs the module too
+	ppi.InboundFallback.Number, ppi.InboundFallback.TrunkID = "", ""
+	ppi.Modules = slices.DeleteFunc(ppi.Modules, func(m string) bool { return m == "res_pjsip_header_funcs" })
 	ppi.Trunks[0].SendPAI, ppi.Trunks[0].SendPPI = false, true
 	if err := Validate(ppi); err == nil || !strings.Contains(err.Error(), "res_pjsip_header_funcs") {
 		t.Errorf("Validate passes a module list without res_pjsip_header_funcs for a trunk that sends P-Preferred-Identity: %v", err)

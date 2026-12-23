@@ -1,6 +1,27 @@
 ## [Unreleased]
 
 ### Added
+- The phone and desktop apps list the call recordings you may hear, under **Recent**: play them, and delete
+  them where you may (#417).
+- The browser extension makes links of national numbers in countries without a national prefix, such as
+  `06 1234 5678` in Italy and `Tél. 4796 1234` in Luxembourg (#1264).
+- `GET /api/me/conference-rooms` and `neopbx conferences mine` list the conference rooms you moderate, without
+  a permission. The phone app offers them in the car (#940).
+- When the apps do not connect because of the server's certificate, they say why: it has expired or is not
+  valid yet, it is another server's, or the device does not trust who issued it (#1405).
+- A call's technical details say why it went where it went: the rules that matched, the office hours, the
+  trunks tried and why one did not take it (#537).
+- A shared desk phone shows the extension, name, language and keys of whoever is logged in, and keeps no
+  key and, on Yealink and Grandstream, no list of calls of the person before. While nobody is logged in, a
+  newly shared phone calls emergency numbers alone; phones shared before keep calling, see the upgrade notes
+  (#454).
+- Door stations: the people you list open the door from an answered call, with one key or with **Open the
+  door** in the web caller, the desktop app and the phone app. Every opening is in the audit log. Setting a
+  door up needs the new right `door.edit`, which only the owner and the system administrator hold by default.
+  So does giving somebody an extension that opens a door, or setting up a phone for it (#1197).
+- The camera of a door station shows while it rings and during the call (#1198).
+- Yealink's multi-cell DECT managers W75DM, W80DM and W90DM, with their handsets by IPUI. A handset taken off
+  is dropped by the manager (#1279).
 - Call quality reports over many calls: the share of poor calls per day, extension, device, network and
   reason, and the worst calls of a period (#650).
 - Write a record of each ended call to a file, a file per call or a TCP address, with the fields you
@@ -92,6 +113,8 @@
   by default, so nothing changes for an existing installation until it is set. Emergency calls never
   end by it, nor does an incoming outside call within 60 minutes of an emergency call from its
   department or with the server's emergency number, which may be the call-back (#406, #2581).
+- With several companies, a line's page names the other lines that count as the same provider, and says
+  since when one no longer does (#2761).
 
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
@@ -231,6 +254,22 @@
   another is refused.
 
 ### Fixed
+- Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
+- The browser extension no longer makes one link of an emergency number and the number beside it, as in
+  "112 / 118" (#1264).
+- A person keeps their own calls and recordings when they get another extension or none. Whoever has the old
+  extension next still sees none of them (#2098).
+- A call at a desk phone that runs while its extension goes to another person stays with the person on it, in
+  the live calls and with every control, until it ends. The same goes for whoever logs out of a shared desk
+  phone during a call. A call in their web caller or app ends at the change, as before (#2777).
+- A call that came to an extension after it changed hands is in the call list of the person who took it, also
+  when it began or rang before (#2777).
+- A person who gets another extension during an emergency call stays busy for calls to the new one until the
+  emergency call ends (#2838).
+- When two NeoPBX servers are down at once, each takes only its own calls for ones its fallback number sent
+  back (#2778).
+- The steps in a call's technical details say when more followed than are kept (#2778).
+- A call to a help line no longer names the outbound rule it took, which could give the number away.
 - A fax that a call limit refuses says so (`call_limit`) instead of "No trunk could take the call", and the
   lines' state stays as it is. It is tried again like a fax that found every line full (#2753).
 - Call record files are deleted with the call journal's retention, up to a day after their calls. **Keep
@@ -260,9 +299,18 @@
   pressed during the notice is answered after it, so everyone hears the whole notice. A notice that ended while
   the connection to Asterisk was lost plays again; until now the room was never recorded, and people at the
   door waited for ever.
+- An hourly report counts the calls that ended in its hour, so a call over the full hour is no longer left
+  out of every one. A server that was away makes up for the hours it missed (#2759).
+- A download of recordings or of a backup is cut off when nobody reads it for a minute (#2759).
+- Voicemail and faxes no longer expire while the drive with their files is away, also when something new
+  has made the folder again on the empty mount point. Admin home says that the files are missing (#2763).
+- A phone that announced itself on the network stays listed for ten minutes once it answered, whatever
+  else arrives (#2766).
+- Removing the last key of an expansion module removes that module's keys from the desk phone too (#2769).
 - With several companies, two lines that name one provider's server by different host names count as the
   same provider while both names lead to the same addresses, so a call for the other company's number reaches
-  its own line (#2728).
+  its own line (#2728). The names are looked up after a line is saved, so a slow name lookup does not hold up
+  the save, and the line's page says when no answer came (#2798).
 - Someone whose phone had a recorded conference room on hold during the notice hears it when they come back,
   before they are recorded (#2721).
 - Texts a phone sends inside a call over a bridge no longer delay the lamps of that bridge (#2762).
@@ -394,6 +442,14 @@
   every sign-in (#2494).
 - The desktop app removes the download folders (`neopbx-update-*`) that earlier updates left in the
   temp folder, on Windows about 30 MB each (#2503).
+- A call flow that calls your phone and records you, and a voicemail message left through click to call, hold
+  everything you say. About half was missing (#2787).
+- Calls go on while the disk of the database stalls at the start or end of a recording (#2803).
+- A line whose provider name got no answer when the configuration was written is checked again every 15
+  seconds, and taken out when the name leads to this server (#2810).
+- A line that does not sign in and whose provider is not checked says "Not checked" instead of waiting for the
+  phone engine (#2568).
+- The apps wait less for a renewal of the sign-in that another copy of the app started and did not finish (#2660).
 
 ### Upgrading from 1.0.0
 1.0.0 names the registry path from before the organisation's rename (`ghcr.io/neodeskapp`), which

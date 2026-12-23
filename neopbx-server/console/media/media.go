@@ -183,14 +183,13 @@ func (s *Service) Reload(ctx context.Context) error {
 }
 
 // CompaniesChanged reads the recordings again after multi-company mode went
-// on or off. With several companies the default set stops at once, before
-// anything is read: it is one company's, whether the reload works or not
-// (#2717).
+// on or off. With several companies no set speaks for another company at
+// once, before anything is read, whether the reload works or not (#2717).
 func (s *Service) CompaniesChanged(ctx context.Context, multi bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if multi {
-		s.lib.StopStandard()
+		s.lib.SeparateCompanies()
 	}
 	return s.reloadLocked(ctx)
 }
@@ -245,19 +244,49 @@ func (s *Service) readRecordings(ctx context.Context) error {
 		}
 		own[idText(a.ID)] = prompts.Announcement{DepartmentID: idText(a.DepartmentID), Files: files}
 	}
-	// The default set belongs to one company: with several, it speaks for none
-	// until each has its own (#231)
-	var standard int64
-	if multi, err := access.MultiCompany(ctx, s.db); err != nil {
-		return err
-	} else if !multi {
-		if standard, err = DefaultSet(ctx, s.db); err != nil {
-			return fmt.Errorf("media: read the default prompt set: %w", err)
-		}
+	sets, err := s.readSets(ctx)
+	if err != nil {
+		return fmt.Errorf("media: read the prompt sets: %w", err)
 	}
-	s.lib.SetRecordings(m, standard)
+	s.lib.SetRecordings(m, sets)
 	s.lib.SetAnnouncements(own)
 	return nil
+}
+
+// readSets reads which prompt set speaks for whom.
+func (s *Service) readSets(ctx context.Context) (prompts.Sets, error) {
+	sets := prompts.Sets{Departments: map[string]int64{}, Extensions: map[string]int64{}, Owners: map[int64]string{}}
+	var err error
+	if sets.MultiCompany, err = access.MultiCompany(ctx, s.db); err != nil {
+		return sets, err
+	}
+	if sets.Standard, err = DefaultSet(ctx, s.db); err != nil {
+		return sets, err
+	}
+	each := func(query string, add func(id, other int64)) error {
+		rows, err := s.db.Query(ctx, query)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id, other int64
+			if err := rows.Scan(&id, &other); err != nil {
+				return err
+			}
+			add(id, other)
+		}
+		return rows.Err()
+	}
+	if err := each(`SELECT id, department_id FROM prompt_sets`, func(id, dept int64) { sets.Owners[id] = idText(dept) }); err != nil {
+		return sets, err
+	}
+	if err := each(`SELECT id, prompt_set_id FROM departments WHERE prompt_set_id IS NOT NULL`,
+		func(id, set int64) { sets.Departments[idText(id)] = set }); err != nil {
+		return sets, err
+	}
+	return sets, each(`SELECT id, prompt_set_id FROM extensions WHERE prompt_set_id IS NOT NULL`,
+		func(id, set int64) { sets.Extensions[idText(id)] = set })
 }
 
 // linkMusic points moh/default at the default music pack's folder, or

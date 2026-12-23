@@ -33,7 +33,8 @@ func (r Refusals) Media(c *engine.Call, prompt string) []string {
 			dept = r.DepartmentLanguage(id)
 		}
 	}
-	p := Player{Library: r.Library, Languages: Languages(c.StringValue(engine.ValueLanguage), "", dept, r.ServerLanguage)}
+	p := Player{Library: r.Library, Languages: Languages(c.StringValue(engine.ValueLanguage), "", dept, r.ServerLanguage),
+		Department: c.Record().DepartmentID, Extension: c.Record().From.ExtensionID}
 	media, err := p.Media(Say(prompt, nil))
 	if err != nil {
 		c.Logger().Warn("the prompt of a refusal does not resolve", "prompt", prompt, "err", err)

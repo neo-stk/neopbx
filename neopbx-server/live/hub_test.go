@@ -38,6 +38,11 @@ func (lookup) Extension(_ context.Context, id string) (engine.Extension, error) 
 	return engine.Extension{}, engine.ErrUnknown
 }
 
+// Holder: extension 1 is account 1's, and so on.
+func (lookup) Holder(_ context.Context, id string, _ time.Time) (int64, error) {
+	return parseID(id), nil
+}
+
 func (lookup) Routing(context.Context) (*engine.Routing, error) {
 	return &engine.Routing{Trunks: map[string]engine.Trunk{
 		"3": {ID: "3", Name: "Main line", Departments: map[string]int{"7": 0, "9": 2}},
@@ -109,7 +114,7 @@ func TestCallMessagesCarryTheTrunkNameAndTheirAudience(t *testing.T) {
 		t.Errorf("call %+v", c)
 	}
 	a := ms[0].Audience
-	if a.Permission != "call.view" || a.Department != 7 || len(a.Extensions) != 1 || a.Extensions[0] != "1" {
+	if a.Permission != "call.view" || a.Department != 7 || !slices.Equal(a.Accounts, []int64{1}) {
 		t.Errorf("audience %+v", a)
 	}
 }
@@ -382,40 +387,40 @@ func TestATransferredCallFollowsWhoIsOnItAndWhoItRingsFor(t *testing.T) {
 	call := snap(engine.CallTalking)
 	call.Direction, call.TrunkID, call.To = engine.DirectionInternal, "", bob
 	call.AnsweredBy, call.Parties = &bob, []engine.Party{alice, bob}
-	step := func(what string, ev engine.LiveEventType, s *engine.CallSnapshot, audience []string) []*Message {
+	step := func(what string, ev engine.LiveEventType, s *engine.CallSnapshot, audience []int64) []*Message {
 		t.Helper()
 		ht.hub.Publish(engine.LiveEvent{Type: ev, Call: s})
 		ms := ht.messages()
 		for _, m := range ms {
-			if m.Call != nil && m.Type == string(ev) && !slices.Equal(m.Audience.Extensions, audience) {
-				t.Errorf("%s: the call goes to %v, want %v", what, m.Audience.Extensions, audience)
+			if m.Call != nil && m.Type == string(ev) && !slices.Equal(m.Audience.Accounts, audience) {
+				t.Errorf("%s: the call goes to %v, want %v", what, m.Audience.Accounts, audience)
 			}
 		}
 		return ms
 	}
-	step("Alice talks to Bob", engine.LiveCallAnswered, call, []string{"1", "2"})
+	step("Alice talks to Bob", engine.LiveCallAnswered, call, []int64{1, 2})
 	// Kim's phone rings; Alice waits on the line
 	ringing := *call
 	ringing.State, ringing.Parties = engine.CallRinging, nil
 	ringing.OnCallIDs, ringing.RingingForIDs = []string{"1"}, []string{"3"}
-	ms := step("while Kim rings", engine.LiveCallTransferred, &ringing, []string{"1", "3"})
+	ms := step("while Kim rings", engine.LiveCallTransferred, &ringing, []int64{1, 3})
 	var left *Message
 	for _, m := range ms {
 		if m.Type == TypeCallEnded {
 			left = m
 		}
 	}
-	if left == nil || !slices.Equal(left.Audience.Extensions, []string{"2"}) || left.Audience.UnlessPermission != "call.view" ||
+	if left == nil || !slices.Equal(left.Audience.Accounts, []int64{2}) || left.Audience.UnlessPermission != "call.view" ||
 		len(left.Call.Parties) != 2 || left.Call.Parties[1].ExtensionID != "2" {
 		t.Fatalf("Bob's view is not cleared with what he saw: %+v", left)
 	}
 	// Kim answers
 	talking := *call
 	talking.Parties = []engine.Party{alice, kim}
-	step("after Kim answers", engine.LiveCallAnswered, &talking, []string{"1", "3"})
+	step("after Kim answers", engine.LiveCallAnswered, &talking, []int64{1, 3})
 	// The call ends: its end goes to Alice and Kim
 	ended := talking
 	ended.State, ended.Parties = engine.CallEnded, nil
 	ended.EndedAt = time.Date(2026, 12, 5, 9, 1, 0, 0, time.UTC)
-	step("at the end", engine.LiveCallEnded, &ended, []string{"1", "3"})
+	step("at the end", engine.LiveCallEnded, &ended, []int64{1, 3})
 }

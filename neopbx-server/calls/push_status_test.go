@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -374,6 +375,68 @@ func TestAnOutsideCallDuringTheEmergencyCallRingsEveryoneButItsCaller(t *testing
 	must(t, err)
 	must(t, emergency.Hangup(ctx))
 	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	pbx.AssertIdle(ctx)
+}
+
+// Alice's extension goes to someone else while she is on the emergency call,
+// and she gets Bob's (#2777, #2838). The call stays hers alone, calls to
+// either extension hear busy and leave it as it is, and when the emergency
+// service calls back afterwards, the phone she called from rings.
+func TestAnEmergencyCallStaysWithItsCallerWhenExtensionsChangeHands(t *testing.T) {
+	t.Parallel()
+	src := forwarding.NewMemorySource()
+	src.SetStatus("bob", forwarding.DND)
+	pbx := calls.Start(t, forwardingSetup(t, src))
+	ctx := pbx.WaitRegistered()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	emergency, err := pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, emergency.WaitAnswered(ctx))
+	must(t, emergency.HearsOnly(ctx, carriersim.EmergencyTone))
+
+	now := pbx.Engine().Now()
+	alice := engine.Person{{ExtensionID: "alice", Until: now}, {ExtensionID: "bob", Since: now}}
+	next := engine.Person{{ExtensionID: "alice", Since: now}}
+	for id, person := range map[string]engine.Person{"alice": next, "bob": alice} {
+		x, err := pbx.Directory.Extension(ctx, id)
+		must(t, err)
+		x.HandedAt, x.Person = now, person
+		pbx.Directory.AddExtension(x)
+	}
+	if err := pbx.Engine().Hold(ctx, "c1", "alice", engine.As(next)); !errors.Is(err, engine.ErrNotParty) {
+		t.Errorf("whoever has the extension now holds the emergency call: %v", err)
+	}
+	live, err := pbx.Engine().Calls(ctx)
+	must(t, err)
+	if len(live) != 1 || live[0].PresentAs(alice) != "alice" || live[0].PartOf(next) != "" {
+		t.Errorf("the emergency call is not its caller's alone: %+v", live)
+	}
+	for i, did := range []string{carriersim.RegistrationDID(1), carriersim.AddressDID(2)} {
+		in, err := outside.Dial(ctx, did)
+		must(t, err)
+		must(t, in.WaitEnded(ctx))
+		rec, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", i+2))
+		must(t, err)
+		if rang(rec, "a1") || rang(rec, "b1") || rec.Outcome != engine.OutcomeBusy {
+			t.Errorf("a call to %s during the emergency call: %+v", did, rec)
+		}
+	}
+	must(t, emergency.HearsOnly(ctx, carriersim.EmergencyTone))
+	must(t, emergency.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+
+	back, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	in, err := pbx.Phone("a1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, back.WaitAnswered(ctx))
+	must(t, back.HearsOnly(ctx, pbx.Phone("a1").Tone()))
+	must(t, back.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c4")
 	must(t, err)
 	pbx.AssertIdle(ctx)
 }

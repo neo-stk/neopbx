@@ -2,7 +2,8 @@
   Records something to say with this computer's microphone: Start, Stop,
   listen to it, then save it or record again. `onsave` uploads the WAV
   file; the dialog stays open with the message of an error it throws.
-  Nothing leaves the browser before Save.
+  Nothing leaves the browser before Save. `text` is what to say, to read
+  from.
 -->
 <script lang="ts">
 	import { onDestroy } from 'svelte';
@@ -18,13 +19,14 @@
 
 	interface Props {
 		title: string;
+		text?: string;
 		/** The longest recording in seconds; it stops by itself then */
 		limit: number;
 		onsave: (file: File) => Promise<void>;
 		onclose: () => void;
 	}
 
-	let { title, limit, onsave, onclose }: Props = $props();
+	let { title, text = '', limit, onsave, onclose }: Props = $props();
 
 	type Phase = 'ready' | 'opening' | 'recording' | 'stopping' | 'recorded' | 'saving';
 	let phase = $state<Phase>('ready');
@@ -120,6 +122,7 @@
 </script>
 
 <Dialog {title} {onclose}>
+	{#if text}<p class="say">{text}</p>{/if}
 	{#if phase === 'recorded' || phase === 'saving'}
 		<AudioPlayer src={url} label={title} length={seconds} />
 	{:else}
@@ -160,6 +163,10 @@
 </Dialog>
 
 <style>
+	.say {
+		margin: 0 0 var(--space-4);
+		font-size: var(--text-lg);
+	}
 	.take {
 		display: flex;
 		align-items: center;

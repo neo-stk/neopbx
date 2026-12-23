@@ -267,6 +267,14 @@ func (c *grandstreamConfig) desktop(v *Vendor, m *Model, p *Profile, warn func(s
 		set("sip.validate.certificationChain", gsYes(p.Server.Transport == TransportTLS))
 		set("audio.srtpMode", srtp)
 		set("call.autoAnswer", gsYes(l.AutoAnswer))
+		if writesCallHistory(m) {
+			// Call Log: All, IncomingAndOutgoing, Disable
+			log := "All"
+			if p.Shared {
+				log = "Disable"
+			}
+			set("call.callLog", log)
+		}
 		// Header-based auto answer needs a trusted sender policy. The
 		// Android phones have no such setting.
 		if !own.noIntercom {

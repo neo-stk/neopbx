@@ -13,7 +13,8 @@
 	import Avatar from './Avatar.svelte';
 	import Pill from './Pill.svelte';
 	import RoundAction from './RoundAction.svelte';
-	import type { RingingView } from './types.ts';
+	import DoorPicture from './DoorPicture.svelte';
+	import type { DoorView, RingingView } from './types.ts';
 
 	interface Props {
 		call: RingingView;
@@ -21,6 +22,8 @@
 		othersUp?: boolean;
 		/** Answer takes the focus when it shows, so Enter answers */
 		autofocus?: boolean;
+		/** A door station rings: its camera stands where the picture of a person would */
+		door?: DoorView | null;
 		onanswer: () => void;
 		ondecline: () => void;
 		onvoicemail?: () => void;
@@ -32,6 +35,7 @@
 		panel = false,
 		othersUp = false,
 		autofocus = true,
+		door = null,
 		onanswer,
 		ondecline,
 		onvoicemail,
@@ -49,7 +53,13 @@
 	aria-label={t('webcaller.incoming.announce', { name: call.name })}
 >
 	<div class="party">
-		<Avatar name={call.name} number={call.number} size="l" ring pictureOnly />
+		{#if door?.camera}
+			<DoorPicture call={door.call} name={door.name}
+				><Avatar name={call.name} number={call.number} size="l" ring pictureOnly /></DoorPicture
+			>
+		{:else}
+			<Avatar name={call.name} number={call.number} size="l" ring pictureOnly />
+		{/if}
 		<h2 class="name">{call.name}</h2>
 		{#if call.detail}<p class="meta">{call.detail}</p>{/if}
 		{#if call.line}<p class="line">{call.line}</p>{/if}

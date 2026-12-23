@@ -43,6 +43,7 @@
       "name": "Sales",
       "number_range_end": "",
       "number_range_start": "",
+      "prompt_set_id": "",
       "published": true,
       "time_zone": "",
       "updated_at": "<time>",

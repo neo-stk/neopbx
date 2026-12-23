@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -89,6 +90,7 @@ type extensionFields struct {
 	RingSeconds       *int    `json:"ring_seconds"`
 	HideInPhonebook   *bool   `json:"hide_in_phonebook"`
 	RecordingMail     *bool   `json:"recording_mail"`
+	PromptSetID       *string `json:"prompt_set_id"`
 }
 
 // apply puts the sent fields onto x. An empty account_id removes the link.
@@ -141,6 +143,9 @@ func (f extensionFields) apply(x *calling.Extension) error {
 	if f.RecordingMail != nil {
 		x.RecordingMail = *f.RecordingMail
 	}
+	if f.PromptSetID != nil {
+		x.PromptSetID = *f.PromptSetID
+	}
 	return nil
 }
 
@@ -177,6 +182,9 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
+		if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, ""); err != nil {
+			return err
+		}
 		var err error
 		if id, err = h.s.CreateExtension(r.Context(), tx, x); err != nil {
 			return err
@@ -189,6 +197,7 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 	if x.AccountID != nil {
 		h.d.AccessChanged()
 	}
+	h.promptSetsChanged(r, "", x.PromptSetID)
 	h.answerExtension(w, r, id, http.StatusCreated)
 }
 
@@ -203,6 +212,14 @@ func (h *handlers) answerExtension(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	kit.OK(w, r, x)
+}
+
+// promptSetsChanged tells the prompts that an extension speaks with
+// another set.
+func (h *handlers) promptSetsChanged(r *http.Request, was, now string) {
+	if was != now && h.d.Media != nil {
+		h.d.Media.Changed(r.Context())
+	}
 }
 
 // maxBulk is how many extensions one bulk request makes.
@@ -240,6 +257,9 @@ func (h *handlers) bulkExtensions(w http.ResponseWriter, r *http.Request) {
 	var ids []int64
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		for i, x := range list {
+			if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, ""); err != nil {
+				return bulkError{index: i, err: err}
+			}
 			id, err := h.s.CreateExtension(r.Context(), tx, x)
 			if err != nil {
 				return bulkError{index: i, err: err}
@@ -262,6 +282,12 @@ func (h *handlers) bulkExtensions(w http.ResponseWriter, r *http.Request) {
 	}
 	h.s.Changed()
 	h.d.AccessChanged()
+	for _, x := range list {
+		if x.PromptSetID != "" {
+			h.promptSetsChanged(r, "", x.PromptSetID)
+			break
+		}
+	}
 	out := bulkResult{Items: []calling.Extension{}}
 	for _, id := range ids {
 		x, err := calling.GetExtension(r.Context(), h.d.Store, id)
@@ -338,7 +364,7 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 	if !routeutil.Unchanged(w, r, x.UpdatedAt) {
 		return
 	}
-	from := x.DepartmentID
+	from, spoke := x.DepartmentID, x.PromptSetID
 	if err := in.apply(&x); err != nil {
 		problem(w, r, err)
 		return
@@ -353,6 +379,9 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		if err := routeutil.StillUnchanged(r.Context(), tx, r, "extensions", x.ID); err != nil {
 			return err
 		}
+		if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, spoke); err != nil {
+			return err
+		}
 		if err := keys.Before(r.Context(), tx); err != nil {
 			return err
 		}
@@ -365,6 +394,7 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.extensionsSaved(r, []extensionChange{change}, &keys)
+	h.promptSetsChanged(r, spoke, x.PromptSetID)
 	h.answerExtension(w, r, x.ID, http.StatusOK)
 }
 
@@ -592,6 +622,10 @@ func (h *handlers) createDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !reach(w, r, "device.view", "device.edit", x.DepartmentID, calling.ErrExtensionNotFound) {
+		return
+	}
+	if err := doors.MayActFor(r.Context(), h.d.Store, x.ID); err != nil {
+		fail(w, r, "read", err)
 		return
 	}
 	// A new device answers a working login: counted with its own limit
@@ -836,6 +870,10 @@ func (h *handlers) regenerateDevicePassword(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
+	if err := doors.MayActFor(r.Context(), h.d.Store, dev.ExtensionID); err != nil {
+		fail(w, r, "read", err)
+		return
+	}
 	// A new password hands out a working login too (decision P91)
 	if !h.allowPassword(w, r, dev, siplogins.NewPassword) {
 		return
@@ -872,6 +910,10 @@ func (h *handlers) revealDevicePassword(w http.ResponseWriter, r *http.Request) 
 	}
 	if p := authn.From(r); p != nil && (p.Session != nil || p.App != nil) && !h.a.SessionSteppedUp(r) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
+		return
+	}
+	if err := doors.MayActFor(r.Context(), h.d.Store, dev.ExtensionID); err != nil {
+		fail(w, r, "read", err)
 		return
 	}
 	if !h.allowPassword(w, r, dev, siplogins.ShowPassword) {

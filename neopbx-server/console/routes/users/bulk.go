@@ -221,7 +221,7 @@ func (h *handlers) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 	for _, a := range disabled {
 		firstowner.Forget(h.d.Store, h.d.DataDir(), authn.Actor(r), a.ID, a.Username)(ctx)
 	}
-	if h.d.Calling != nil && len(disabled) > 0 {
+	if h.d.Calling != nil && in.Enabled != nil {
 		h.d.Calling.Changed()
 	}
 	routeutil.Released(h.d, released)

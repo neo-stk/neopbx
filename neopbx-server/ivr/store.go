@@ -477,29 +477,11 @@ func (m Menu) prompts() []string {
 // checkPromptSet refuses a prompt set that does not exist or, in
 // multi-company mode, is another company's.
 func checkPromptSet(ctx context.Context, q store.Querier, m *Menu) error {
-	if m.PromptSetID == "" {
-		return nil
-	}
-	id, err := strconv.ParseInt(m.PromptSetID, 10, 64)
-	if err != nil || id <= 0 {
+	_, err := access.CheckPromptSet(ctx, q, m.PromptSetID, m.DepartmentID)
+	if errors.Is(err, access.ErrPromptSet) {
 		return ErrPromptSetInvalid
 	}
-	var dept int64
-	err = q.QueryRow(ctx, `SELECT department_id FROM prompt_sets WHERE id = ?`, id).Scan(&dept)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrPromptSetInvalid
-	}
-	if err != nil {
-		return err
-	}
-	multi, err := access.MultiCompany(ctx, q)
-	if err != nil {
-		return err
-	}
-	if multi && dept != m.DepartmentID {
-		return ErrPromptSetInvalid
-	}
-	return nil
+	return err
 }
 
 // checkLoop refuses a menu from which a caller who presses nothing comes
@@ -561,11 +543,7 @@ func boolInt(b bool) int {
 func (m Menu) values() []any {
 	tk, ti := destParts(m.TimeoutDestination)
 	ik, ii := destParts(m.InvalidDestination)
-	var set any
-	if id, err := strconv.ParseInt(m.PromptSetID, 10, 64); err == nil {
-		set = id
-	}
-	return append([]any{m.Number, m.DepartmentID, m.Name, m.Language, set, jsonText(m.Greetings), jsonText(m.Options),
+	return append([]any{m.Number, m.DepartmentID, m.Name, m.Language, access.PromptSetValue(m.PromptSetID), jsonText(m.Greetings), jsonText(m.Options),
 		jsonText(m.LanguageRules), boolInt(m.DirectDial), m.TimeoutSeconds, m.Repeats, m.MaxInvalid, tk, ti, ik, ii},
 		m.OfficeHours.Values()...)
 }

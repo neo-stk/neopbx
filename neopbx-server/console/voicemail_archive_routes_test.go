@@ -288,7 +288,6 @@ func TestVoicemailWithoutItsRecordingExpiresAndHoldsUpNoCopy(t *testing.T) {
 		dir := t.TempDir()
 		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
 			want(t, 201, "target").data()["id"].(string)
-		owner.do("PATCH", "/api/voicemail/settings", map[string]any{"archive_target_id": tgt, "archive_keep": true}).want(t, 200, "settings")
 		run := func() {
 			t.Helper()
 			if _, err := s.srv.Deps().Voicemail.Housekeeping(t.Context(), nil); err != nil {
@@ -302,7 +301,10 @@ func TestVoicemailWithoutItsRecordingExpiresAndHoldsUpNoCopy(t *testing.T) {
 			}
 			return n
 		}
+		// The folder with the recording is known before the recording is lost
 		leaveMessage(t, s, box, "+493023125017")
+		run()
+		owner.do("PATCH", "/api/voicemail/settings", map[string]any{"archive_target_id": tgt, "archive_keep": true}).want(t, 200, "settings")
 		if _, err := db.Exec(t.Context(), `UPDATE voicemail_messages SET file = 'voicemail/messages/1/abcdef012345.wav'`); err != nil {
 			t.Fatal(err)
 		}
@@ -327,7 +329,7 @@ func TestVoicemailWithoutItsRecordingExpiresAndHoldsUpNoCopy(t *testing.T) {
 			t.Fatal(err)
 		}
 		run()
-		if n := left(); n != 512 { // the one with its copy went
+		if n := left(); n != 513 {
 			t.Errorf("without the folder %d messages are left", n)
 		}
 		if err := os.Rename(folder+"-away", folder); err != nil {

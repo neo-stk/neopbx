@@ -1358,6 +1358,7 @@ func TestOnlyTheContextColumnNamesAFailsafeCall(t *testing.T) {
 		{"PJSIP/dev-a1-00000001!neopbx-devices!112!1!Up!Stasis!neopbx!neopbx-failsafe-emergency!!!3!42!!1797474855.1", false},
 		{"PJSIP/dev-a1-00000001!" + astconf.FailsafeEmergencyContext + "!112!3!Up!Dial!PJSIP/112@trk-7!201!!!3!42!!1797474855.1", true},
 		{"PJSIP/trk-7-00000002!" + astconf.FailsafeInboundContext + "!+493023125100!2!Ring!Dial!PJSIP/dev-b1!!!!3!2!!1797474855.2", true},
+		{"PJSIP/trk-7-00000002!" + astconf.FailsafeLoopContext + "!+493023125100!2!Ring!Gosub!!!!!3!2!!1797474855.2", true},
 	} {
 		if got := failsafeChannelIn(c.line + "\n"); got != c.want {
 			t.Errorf("%s: %v, want %v", c.line, got, c.want)
@@ -1556,6 +1557,112 @@ func TestAnApplyLeavesOutALineWhoseNameLeadsToTheServer(t *testing.T) {
 	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12004 })
 	if !strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-7]") || len(h.svc.LeftOut()) != 0 || h.svc.trunkDown("7") {
 		t.Error("the line did not come back once its name was right")
+	}
+}
+
+// A line whose name got no answer when the configuration was written is in
+// it, and the name is looked up again soon after, without a change: when it
+// leads to this server, the line is taken out. It stays out while the name
+// gets no answer, and comes back once it leads elsewhere (#2810).
+func TestANameWithoutAnAnswerIsLookedUpAgain(t *testing.T) {
+	h := newHarness(t)
+	var addr atomic.Pointer[string] // nil: the resolver does not answer
+	var asked atomic.Int64
+	h.svc.o.Lookup = func(_ context.Context, name string) ([]netip.Addr, error) {
+		if name != "sip.example.net" {
+			return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
+		}
+		asked.Add(1)
+		if a := addr.Load(); a != nil {
+			return []netip.Addr{netip.MustParseAddr(*a)}, nil
+		}
+		return nil, &net.DNSError{Err: "i/o timeout", Name: name, IsTimeout: true}
+	}
+	h.start()
+	h.change(func(m *Model) {
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks,
+			astconf.Trunk{ID: "7", Mode: astconf.TrunkAddress, Host: "sip.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}},
+			astconf.Trunk{ID: "8", Mode: astconf.TrunkAddress, Host: "other.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
+	})
+	in := func(id string) bool { return strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-"+id+"]") }
+	if !in("7") || !in("8") {
+		t.Fatal("a name without an answer keeps lines out of the configuration")
+	}
+	// recheck lets the time to the next lookup pass, once its timer is set
+	recheck := func() {
+		t.Helper()
+		before := asked.Load()
+		h.eventually("the name is looked up again", func() bool {
+			h.clk.Advance(nameRecheck)
+			return asked.Load() > before
+		})
+	}
+
+	// No answer still: nothing is applied for it
+	applies := h.svc.applies.Load()
+	recheck()
+	recheck()
+	if n := h.svc.applies.Load(); n != applies {
+		t.Errorf("%d applies for a name that does not answer", n-applies)
+	}
+
+	loop, provider := "127.0.0.1", "203.0.113.21"
+	addr.Store(&loop)
+	recheck()
+	h.eventually("the line is taken out", func() bool {
+		h.clk.Advance(time.Second)
+		return !in("7") && len(h.svc.LeftOut()) == 1
+	})
+	if !in("8") || !h.svc.trunkDown("7") {
+		t.Error("the other line went with it, or the engine still uses the line")
+	}
+
+	addr.Store(nil)
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12002 })
+	// An apply for an earlier lookup may come before the change's own
+	h.eventually("the other change applies", func() bool {
+		h.clk.Advance(time.Second)
+		return strings.Contains(h.file(astconf.FileRTP), "rtpend = 12002")
+	})
+	if a := h.svc.LeftOut()["7"]; in("7") || a.String() != loop {
+		t.Errorf("the line is back while nothing says where its name leads: left out %v", h.svc.LeftOut())
+	}
+
+	addr.Store(&provider)
+	recheck()
+	h.eventually("the line comes back", func() bool {
+		h.clk.Advance(time.Second)
+		return in("7") && len(h.svc.LeftOut()) == 0
+	})
+}
+
+// An outbound proxy that leads to this server stays out of the addresses a
+// line's calls come from while its name gets no answer (#2810).
+func TestAProxyThatLedToTheServerStaysNoSourceWithoutAnAnswer(t *testing.T) {
+	h := newHarness(t)
+	var silent atomic.Bool
+	h.svc.o.Lookup = func(_ context.Context, name string) ([]netip.Addr, error) {
+		switch {
+		case name != "proxy.example.net":
+			return []netip.Addr{netip.MustParseAddr("203.0.113.30")}, nil
+		case silent.Load():
+			return nil, &net.DNSError{Err: "i/o timeout", Name: name, IsTimeout: true}
+		}
+		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+	}
+	h.start()
+	h.change(func(m *Model) {
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{ID: "7", Mode: astconf.TrunkAddress, Host: "sip.example.net",
+			OutboundProxy: "proxy.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
+	})
+	source := func() bool { return strings.Contains(h.file(astconf.FilePJSIPTrunks), "match = proxy.example.net") }
+	if source() {
+		t.Fatal("the proxy is a source while it leads to the server")
+	}
+	silent.Store(true)
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12002 })
+	if source() {
+		t.Error("the proxy is a source while nothing says where it leads")
 	}
 }
 

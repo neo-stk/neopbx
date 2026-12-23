@@ -14,6 +14,7 @@ import { describe, expect, test } from 'vitest';
 import { wrapped } from '../../../src/lib/api/client.ts';
 import { answerSchema, check, fixtureOf, type Json } from '../helpers/openapi.ts';
 import { AccountSettings } from '../../../src/lib/api/accountSettings.ts';
+import { PromptSetPage } from '../../../src/lib/api/announcements.ts';
 import { AuditPage } from '../../../src/lib/api/audit.ts';
 import { Extension } from '../../../src/lib/api/extensions.ts';
 import {
@@ -86,6 +87,7 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['ended', 'delete', '/api/users/{id}/sessions', Ended],
 	['user-panel-access', 'get', '/api/users/{id}/panel-access', PanelAccessRows],
 	['departments', 'get', '/api/departments', DepartmentPage],
+	['prompt-sets', 'get', '/api/prompts/sets', PromptSetPage],
 	['department', 'get', '/api/departments/{id}', Department],
 	['members', 'get', '/api/departments/{id}/members', MemberPage],
 	['member-set', 'put', '/api/departments/{id}/members/{user_id}', MemberSet],

@@ -24,6 +24,10 @@ func (e *Engine) SendDTMF(ctx context.Context, callID, extensionID, digits strin
 		if c.state != CallTalking {
 			return ErrNotAnswered
 		}
+		if station, _ := c.doorOf(c.parties); station != nil && station != l {
+			// Tones to a door station are its code: OpenDoor alone sends it
+			return ErrNotPossibleForThisCall
+		}
 		for _, p := range c.parties {
 			if p == l || p.Gone {
 				continue

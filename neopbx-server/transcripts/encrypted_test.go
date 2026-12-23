@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
@@ -423,7 +424,7 @@ func TestSearchOpensOnlyVisibleRecordingSpeech(t *testing.T) {
 			t.Fatal(err)
 		}
 		service := env.protectRestoredSpeech()
-		own := Scope{OwnExtension: owner}
+		own := Scope{OwnExtension: owner, Own: calling.Own{Held: []calling.Held{{ExtensionID: owner}}}}
 		department := Scope{RecordingCond: "r.department_id = ?", RecordingArgs: []any{sales}}
 		check := func(service *Service, scope Scope, text string, offset, wantTotal int, wantID, snippet string) {
 			t.Helper()

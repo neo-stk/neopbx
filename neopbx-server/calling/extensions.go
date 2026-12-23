@@ -14,7 +14,7 @@ import (
 )
 
 const extensionColumns = `e.id, e.number, e.department_id, e.account_id, e.name, e.enabled, e.outbound_caller_id,
-	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds, e.hide_in_phonebook, e.recording_mail,
+	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds, e.hide_in_phonebook, e.recording_mail, COALESCE(e.prompt_set_id, 0),
 	(SELECT COUNT(*) FROM devices d WHERE d.extension_id = e.id), e.created_at, e.updated_at,
 	COALESCE(a.first_name, ''), COALESCE(a.last_name, ''), COALESCE(a.username, ''), e.account_since`
 
@@ -28,8 +28,9 @@ func scanExtension(s interface{ Scan(...any) error }) (Extension, error) {
 	var enabled, hide, recordingMail int
 	var first, last, username string
 	var since httpx.Time
+	var set int64
 	err := s.Scan(&x.ID, &x.Number, &x.DepartmentID, &account, &x.Name, &enabled, &x.OutboundCallerID,
-		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &hide, &recordingMail, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
+		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &hide, &recordingMail, &set, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
 		&first, &last, &username, &since)
 	x.AccountID = account
 	if !since.Time.IsZero() {
@@ -37,6 +38,7 @@ func scanExtension(s interface{ Scan(...any) error }) (Extension, error) {
 		x.AccountSince = &t
 	}
 	x.Enabled, x.HideInPhonebook, x.RecordingMail = enabled == 1, hide == 1, recordingMail == 1
+	x.PromptSetID = access.PromptSetText(set)
 	if account != nil {
 		x.AccountName = access.DisplayName(first, last, username)
 	}
@@ -135,6 +137,11 @@ func checkExtension(ctx context.Context, q store.Querier, x Extension) error {
 	if err := CheckInternalNumber(ctx, q, x.Number, x.DepartmentID); err != nil {
 		return err
 	}
+	if _, err := access.CheckPromptSet(ctx, q, x.PromptSetID, x.DepartmentID); errors.Is(err, access.ErrPromptSet) {
+		return ErrPromptSetInvalid
+	} else if err != nil {
+		return err
+	}
 	if err := checkE164(x.OutboundCallerID); err != nil {
 		return err
 	}
@@ -206,10 +213,13 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	// A new extension has no calls of anyone before: its person's own
 	// calls need no start (account_since stays empty)
 	id, err := tx.Insert(ctx, `INSERT INTO extensions (number, department_id, account_id, name, enabled, outbound_caller_id,
-		emergency_caller_id, outbound_calls, show_number, ring_seconds, hide_in_phonebook, recording_mail, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		emergency_caller_id, outbound_calls, show_number, ring_seconds, hide_in_phonebook, recording_mail, prompt_set_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
-		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), store.TimeValue(now), store.TimeValue(now))
+		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), access.PromptSetValue(x.PromptSetID), store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
+		return 0, err
+	}
+	if err := holdExtension(ctx, tx, id, x.AccountID, nil, now); err != nil {
 		return 0, err
 	}
 	if err := Reserve(ctx, tx, x.Number, KindExtension, id, x.DepartmentID, s.now); err != nil {
@@ -232,6 +242,25 @@ var personLeaving []PersonLeaving
 // extension.
 func RegisterPersonLeaving(fn PersonLeaving) {
 	personLeaving = append(personLeaving, fn)
+}
+
+// HolderChange may refuse, inside the transaction, to give an extension to a
+// person. It runs for every change of an extension's person but the one that
+// leaves it without one.
+type HolderChange func(ctx context.Context, tx *store.Tx, extension, account int64) error
+
+var holderChanges []HolderChange
+
+func RegisterHolderChange(fn HolderChange) { holderChanges = append(holderChanges, fn) }
+
+// DepartmentChange may refuse, inside the transaction, to move an extension
+// out of its department.
+type DepartmentChange func(ctx context.Context, tx *store.Tx, extension int64) error
+
+var departmentChanges []DepartmentChange
+
+func RegisterDepartmentChange(fn DepartmentChange) {
+	departmentChanges = append(departmentChanges, fn)
 }
 
 var extensionReassignments []ExtensionReassignment
@@ -318,6 +347,11 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		return MoveEffect{}, err
 	}
 	if prevDept != 0 && x.DepartmentID != prevDept {
+		for _, may := range departmentChanges {
+			if err := may(ctx, tx, x.ID); err != nil {
+				return MoveEffect{}, err
+			}
+		}
 		// Each department is a company in multi-company mode
 		multi, err := access.MultiCompany(ctx, tx)
 		if err != nil {
@@ -340,6 +374,12 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 			leftKeyDevices = append(leftKeyDevices, parts.Devices...)
 			slices.Sort(leftKeyDevices)
 			leftKeyDevices = slices.Compact(leftKeyDevices)
+			// The company's prompt set stays with the company
+			if _, err := access.CheckPromptSet(ctx, tx, x.PromptSetID, x.DepartmentID); errors.Is(err, access.ErrPromptSet) {
+				x.PromptSetID = ""
+			} else if err != nil {
+				return MoveEffect{}, err
+			}
 		}
 	}
 	if prevAccount != nil && x.AccountID != nil && *x.AccountID == *prevAccount && x.DepartmentID != prevDept {
@@ -376,6 +416,13 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	var removed []RemovedDevice
 	var renewed []int64
 	reassigned := prevAccount == nil && x.AccountID != nil || prevAccount != nil && (x.AccountID == nil || *prevAccount != *x.AccountID)
+	if reassigned && x.AccountID != nil {
+		for _, may := range holderChanges {
+			if err := may(ctx, tx, x.ID, *x.AccountID); err != nil {
+				return MoveEffect{}, err
+			}
+		}
+	}
 	if prevAccount != nil && reassigned {
 		// The previous person's name goes with them: a name that is not a
 		// person's (a role, a room) stays.
@@ -429,17 +476,22 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE extensions SET number = ?, department_id = ?, account_id = ?, name = ?, enabled = ?,
-		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, show_number = ?, ring_seconds = ?, hide_in_phonebook = ?, recording_mail = ?, updated_at = ? WHERE id = ?`,
+		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, show_number = ?, ring_seconds = ?, hide_in_phonebook = ?, recording_mail = ?, prompt_set_id = ?, updated_at = ? WHERE id = ?`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
-		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), store.TimeValue(s.now()), x.ID)
+		x.OutboundCalls, x.ShowNumber, x.RingSeconds, boolInt(x.HideInPhonebook), boolInt(x.RecordingMail), access.PromptSetValue(x.PromptSetID), store.TimeValue(s.now()), x.ID)
 	if err != nil {
 		return MoveEffect{}, err
 	}
 	if reassigned {
-		// A person's own calls by extension start here (callVisibility)
+		// The new person's own calls start here, the previous person's
+		// end (Own)
+		now := s.now()
 		var since any
 		if x.AccountID != nil {
-			since = store.TimeValue(s.now())
+			since = store.TimeValue(now)
+		}
+		if err := holdExtension(ctx, tx, x.ID, x.AccountID, &now, now); err != nil {
+			return MoveEffect{}, err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE extensions SET account_since = ? WHERE id = ?`, since, x.ID); err != nil {
 			return MoveEffect{}, err
@@ -472,6 +524,9 @@ func (s *Store) DeleteExtension(ctx context.Context, tx *store.Tx, id int64) (Re
 		return rel, err
 	}
 	if err := Release(ctx, tx, KindExtension, id); err != nil {
+		return rel, err
+	}
+	if err := holdExtension(ctx, tx, id, nil, nil, s.now()); err != nil {
 		return rel, err
 	}
 	res, err := tx.Exec(ctx, `DELETE FROM extensions WHERE id = ?`, id)

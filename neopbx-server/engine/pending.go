@@ -36,6 +36,8 @@ type AnswerPendingRequest struct {
 	DeviceID    string
 	// Timeout is how long the device rings; zero takes the extension's ring time.
 	Timeout time.Duration
+	// Person, when set, is who asks: the call must ring for them.
+	Person Person
 }
 
 // AnswerPendingState is returned once the engine starts ringing the device.
@@ -80,6 +82,9 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 		return AnswerPendingState{}, ErrDeviceNotMine
 	}
 	if c.rec.Emergency || c.rec.From.ExtensionID == req.ExtensionID {
+		return AnswerPendingState{}, ErrNotParty
+	}
+	if req.Person != nil && !c.rangFor(req.Person, req.ExtensionID) {
 		return AnswerPendingState{}, ErrNotParty
 	}
 

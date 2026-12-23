@@ -123,6 +123,11 @@ type Deps struct {
 	// provisioning routes, nil without them.
 	KeysChanged func(r *http.Request, device int64)
 
+	// DoorChanged tells the phone records of a door station's extension to
+	// fetch their files after its door changed (#1197); set by the
+	// provisioning routes, nil without them.
+	DoorChanged func(r *http.Request, extension int64)
+
 	// SharedBases are the models of DECT bases with one SIP setting for
 	// all their handsets (provisioning.Model.SharesSIPSettings), whose
 	// handsets' devices do what the base's does (#2616); set by the
@@ -219,7 +224,7 @@ func (d *Deps) Job(name string, run func(ctx context.Context)) {
 
 // Moves is what the own devices routes need of the call engine.
 type Moves interface {
-	OwnCalls(ctx context.Context, extensionID string) ([]engine.OwnCall, error)
+	OwnCalls(ctx context.Context, who engine.Person) ([]engine.OwnCall, error)
 	MoveCall(ctx context.Context, req engine.MoveRequest) (engine.MoveState, error)
 	AnswerPending(ctx context.Context, req engine.AnswerPendingRequest) (engine.AnswerPendingState, error)
 	DeclineWakeOn(ctx context.Context, callID, deviceID string) error

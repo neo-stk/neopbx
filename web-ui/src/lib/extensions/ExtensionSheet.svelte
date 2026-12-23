@@ -34,6 +34,7 @@
 	import { OUTBOUND_KEY, SHOW_NUMBER_KEY } from '#lib/extensions/labels.ts';
 	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -80,6 +81,7 @@
 			ring_seconds: String(extension?.ring_seconds ?? 0),
 			hide_in_phonebook: extension?.hide_in_phonebook ?? false,
 			recording_mail: extension?.recording_mail ?? false,
+			prompt_set_id: extension?.prompt_set_id ?? '',
 			enabled: extension?.enabled ?? true,
 			dids: [] as string[]
 		})),
@@ -108,6 +110,7 @@
 				ring_seconds: Number(v.ring_seconds),
 				hide_in_phonebook: v.hide_in_phonebook,
 				recording_mail: v.recording_mail,
+				prompt_set_id: v.prompt_set_id,
 				enabled: v.enabled
 			};
 			let saved: Extension;
@@ -133,7 +136,8 @@
 			number_outside_range: 'number',
 			name_invalid: 'name',
 			account_has_extension: 'account_id',
-			account_not_in_department: 'account_id'
+			account_not_in_department: 'account_id',
+			prompt_set_invalid: 'prompt_set_id'
 		};
 		const at = err.code ? field[err.code] : undefined;
 		return at ? new FormError(err.message, at) : err;
@@ -440,6 +444,12 @@
 						bind:value={form.values.ring_seconds}
 					/>{/snippet}
 			</Field>
+			<PromptSetField
+				inherits
+				department={form.values.department_id}
+				error={form.errors.prompt_set_id}
+				bind:value={form.values.prompt_set_id}
+			/>
 			<Switch
 				label={t('extensions.hide_in_phonebook')}
 				hint={t('extensions.hide_in_phonebook_hint')}

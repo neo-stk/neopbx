@@ -12,8 +12,6 @@ const handleSize = 192;
 final class SipcoreConfig extends Struct {
   external Pointer<Utf8> userAgent;
   external Pointer<Utf8> caFile;
-  @Int32()
-  external int verifyServer;
   external Pointer<Utf8> listen;
   @Int32()
   external int loopback;

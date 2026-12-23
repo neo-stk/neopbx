@@ -111,6 +111,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callControls => '通話の操作';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name のカメラ';
+  }
+
+  @override
+  String get callDoorNotOpened => 'ドアを開けられませんでした。もう一度お試しください。';
+
+  @override
+  String get callDoorOpen => 'ドアを開ける';
+
+  @override
+  String get callDoorOpened => 'ドアを開けました';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '$device で通話中';
   }
@@ -2193,6 +2207,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get errorAddressBlocked => 'お使いのアドレスからのリクエストはブロックされています。';
 
   @override
+  String get errorCertificateAuthority => 'このデバイスはこのアドレスの証明書を発行した認証局を信頼していないため、アプリは接続しません。';
+
+  @override
+  String get errorCertificateExpired => 'このアドレスの証明書は期限切れか、まだ有効になっていないため、アプリは接続しません。';
+
+  @override
+  String get errorCertificateName => 'このアドレスの証明書は別のサーバーのものなので、アプリは接続しません。';
+
+  @override
   String get errorNetwork => 'サーバーに接続できませんでした。接続を確認して、もう一度お試しください。';
 
   @override
@@ -3334,6 +3357,35 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get record => '録音';
+
+  @override
+  String get recordingsActionFailed => 'うまくいきませんでした。もう一度お試しください。';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from から $to';
+  }
+
+  @override
+  String get recordingsDelete => '削除';
+
+  @override
+  String get recordingsDeleteConfirm => '録音はサーバーとアーカイブから削除されます。元に戻せません。';
+
+  @override
+  String get recordingsDeleteTitle => 'この録音を削除しますか？';
+
+  @override
+  String get recordingsEmpty => 'まだ録音された通話はありません。';
+
+  @override
+  String get recordingsLoadFailed => '録音を読み込めませんでした。';
+
+  @override
+  String get recordingsNotPlayable => 'この録音には再生できるファイルがありません。';
+
+  @override
+  String get recordingsTitle => '録音';
 
   @override
   String get recoveryCode => 'リカバリーコード';

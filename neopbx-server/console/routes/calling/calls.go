@@ -29,6 +29,7 @@ func (h *handlers) registerCalls() {
 	d.Router.Post("/api/calls", h.makeCall, d.RequireAuth)
 	d.Router.Get("/api/calls/live", h.liveCalls, d.RequireAuth)
 	d.Router.Get("/api/calls/{id}", h.getCall, d.RequireAuth)
+	d.Router.Get("/api/calls/{id}/trace", h.callTrace, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/hangup", h.hangUp, d.RequireAuth)
 	h.registerCallerIDs()
 }
@@ -46,16 +47,19 @@ func (h *handlers) callNameAccess(r *http.Request) (calling.CallNameAccess, erro
 	if err != nil {
 		return calling.CallNameAccess{}, err
 	}
+	mine, err := routeutil.OwnCalls(r, h.d.Store)
+	if err != nil {
+		return calling.CallNameAccess{}, err
+	}
 	var ownID int64
-	var ownSince *time.Time
 	if hasOwn {
-		ownID, ownSince = own.ID, own.AccountSince
+		ownID = own.ID
 	}
 	return calling.CallNameAccess{
 		TrunkScope:     unionScope(g.Scope("trunk.view"), g.Scope("call.view")),
 		RecordingScope: g.Scope("recording.view"),
 		OwnExtensionID: ownID,
-		OwnSince:       ownSince,
+		Own:            mine,
 		MaySeeQueue: func(_ int64, deptID int64, isMember bool) bool {
 			if g.HasIn("queue.view", deptID) || g.HasIn("queue.edit", deptID) {
 				return true
@@ -208,30 +212,35 @@ func (h *handlers) CallFilter(w http.ResponseWriter, r *http.Request) (calling.C
 			*t.to = at.Time
 		}
 	}
-	if x, ok := h.ownExtension(r); ok {
-		f.Own, f.OwnSince = idText(x.ID), x.AccountSince
+	own, err := routeutil.OwnCalls(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return f, false
+	}
+	f.Own = own
+	only, ok := parseBoolFilter(q.Get("own"))
+	if !ok {
+		routeutil.BadFilter(w, r, "own")
+		return f, false
+	}
+	if only {
+		// The apps send their extension along for a server that does not
+		// know own yet: it would leave out the calls of the one before
+		f.OnlyOwn, f.ExtensionID = true, ""
 	}
 	return f, true
 }
 
-// mayRead reports whether the account may see a call: call.view in its
-// department, or it is a call of its own extension.
-func (h *handlers) mayRead(r *http.Request, dept string, extensions ...string) bool {
-	if id, ok := routeutil.ParseID(dept); ok && authn.Grants(r).HasIn("call.view", id) {
-		return true
-	}
-	if x, ok := h.ownExtension(r); ok {
-		for _, e := range extensions {
-			if e != "" && e == idText(x.ID) {
-				return true
-			}
-		}
-	}
-	return false
+// mayRead reports whether the account may see a call whoever it is of:
+// call.view in its department.
+func (h *handlers) mayRead(r *http.Request, dept string) bool {
+	id, ok := routeutil.ParseID(dept)
+	return ok && authn.Grants(r).HasIn("call.view", id)
 }
 
 // getCall serves GET /api/calls/{id}. A person may read calls of their
-// own extension or of departments where they hold call.view; any other
+// own extensions, the ones they had included, or of departments where they
+// hold call.view; any other
 // call answers 404. On a call the caller may read:
 //   - trunk_name is included only for trunks visible to the caller's
 //     trunk.view or call.view departments (calling.TrunkVisible);
@@ -243,12 +252,12 @@ func (h *handlers) mayRead(r *http.Request, dept string, extensions ...string) b
 //     own extension or of departments where the caller holds device.view.
 func (h *handlers) getCall(w http.ResponseWriter, r *http.Request) {
 	grants := authn.Grants(r)
-	own := ""
-	var ownSince *time.Time
-	if extension, ok := h.ownExtension(r); ok {
-		own, ownSince = idText(extension.ID), extension.AccountSince
+	own, err := routeutil.OwnCalls(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
 	}
-	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), grants.Scope("call.view"), grants.Scope("call.listen"), own, ownSince)
+	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), grants.Scope("call.view"), grants.Scope("call.listen"), own)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
 		return
@@ -267,6 +276,41 @@ func (h *handlers) getCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, c)
+}
+
+// callTrace serves GET /api/calls/{id}/trace: what the engine decided about
+// the call (#537). It is for whoever may see the call through call.view in
+// its department; a person's own call answers 404 without it, since the
+// trace is about the rules and not about the call. Each rule, line or
+// destination is named only with the permission that shows it on its own
+// page, in its own department; the others are hidden.
+func (h *handlers) callTrace(w http.ResponseWriter, r *http.Request) {
+	g := authn.Grants(r)
+	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), g.Scope("call.view"), g.Scope("call.listen"), calling.Own{})
+	if err != nil {
+		routeutil.Internal(w, r, "read", err)
+		return
+	}
+	if !found {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
+		return
+	}
+	multi, err := access.MultiCompany(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "settings", err)
+		return
+	}
+	lines := unionScope(g.Scope("trunk.view"), g.Scope("call.view"))
+	steps, err := calling.CallTrace(r.Context(), h.d.Store, c.ID, calling.TraceAccess{
+		May:        g.HasIn,
+		ServerWide: !g.Scope("route.view").None(),
+		Trunk:      func(t calling.Trunk) bool { return calling.TrunkVisible(t, lines, multi) },
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "trace", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[calling.TraceStep]{Items: steps, Total: len(steps), Limit: len(steps)})
 }
 
 func unionScope(a, b access.Scope) access.Scope {
@@ -301,12 +345,17 @@ func (h *handlers) liveCalls(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "live", err)
 		return
 	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
+	}
 	names := h.trunkNames(r)
 	for _, c := range calls {
-		if !h.mayRead(r, c.DepartmentID, c.Audience()...) {
+		if !h.mayRead(r, c.DepartmentID) && c.PartOf(person) == "" {
 			continue
 		}
-		if c.Monitor != nil && !h.mayReadMonitor(r, c) {
+		if c.Monitor != nil && !h.mayReadMonitor(r, c, person) {
 			continue
 		}
 		lc := live.CallOf(c, names)
@@ -477,18 +526,17 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 		notFound()
 		return
 	}
-	own, isOwn := h.ownExtension(r)
-	mine := false
-	if isOwn {
-		for _, e := range call.PresentExtensions() {
-			mine = mine || e == idText(own.ID)
-		}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
 	}
+	mine := call.PresentAs(person) != ""
 	dept, _ := routeutil.ParseID(call.DepartmentID)
 	// The person a call rings for (after a transfer, in a group or a
 	// queue) declines it: their devices stop ringing, the call goes on
-	if isOwn && !mine && slices.Contains(call.RingsFor(), idText(own.ID)) {
-		if err := h.d.PBX.Engine().HangUpRinging(r.Context(), id, idText(own.ID)); err != nil {
+	if at := call.RingsForAs(person); at != "" && !mine {
+		if err := h.d.PBX.Engine().HangUpRinging(r.Context(), id, at, engine.As(person)); err != nil {
 			if errors.Is(err, engine.ErrCallNotFound) || errors.Is(err, engine.ErrNotParty) {
 				notFound()
 				return
@@ -498,7 +546,7 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 		}
 		routeutil.AuditAfter(r, h.d, "call.declined", id, func(tx *store.Tx) error {
 			return audit(r, tx, auditlog.Entry{Action: "call.declined", TargetType: "call", TargetID: id, DepartmentID: dept,
-				Details: map[string]any{"extension": own.Number}})
+				Details: map[string]any{"extension": h.numberOf(r, at)}})
 		})
 		kit.OK(w, r, nil)
 		return
@@ -536,12 +584,21 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 // mayReadMonitor decides who sees a call that listens to another call:
 // the supervisor's own extension, and call.listen in the department of
 // the call listened to.
-func (h *handlers) mayReadMonitor(r *http.Request, c engine.CallSnapshot) bool {
+func (h *handlers) mayReadMonitor(r *http.Request, c engine.CallSnapshot, person engine.Person) bool {
 	if id, ok := routeutil.ParseID(c.Monitor.DepartmentID); ok && authn.Grants(r).HasIn("call.listen", id) {
 		return true
 	}
-	x, ok := h.ownExtension(r)
-	return ok && c.From.ExtensionID == idText(x.ID)
+	return c.From.ExtensionID != "" && c.OnCallAs(person) == c.From.ExtensionID
+}
+
+// numberOf is an extension's number for the audit log, "" when it is gone.
+func (h *handlers) numberOf(r *http.Request, extensionID string) string {
+	id, _ := routeutil.ParseID(extensionID)
+	x, err := calling.GetExtension(r.Context(), h.d.Store, id)
+	if err != nil {
+		return ""
+	}
+	return x.Number
 }
 
 // maxNumber is the most characters a call or a transfer takes as it was

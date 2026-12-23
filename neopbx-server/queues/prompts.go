@@ -21,8 +21,12 @@ type PromptPlayer struct {
 // the language says; Key becomes the prompt's "key".
 func (p PromptPlayer) Play(c *engine.Call, leg *engine.Leg, language string, list ...Prompt) (asterisk.PlaybackID, error) {
 	player := prompts.Player{Library: p.Library, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), language, "", p.Language)}
+	// An agent's login codes belong to no queue: they speak as the agent's
+	// own phone does
+	player.Department, player.Extension = c.DepartmentID(), c.Record().From.ExtensionID
 	for _, pr := range list {
 		if pr.Department != "" {
+			player.Department, player.Extension, player.Set = pr.Department, "", pr.Set
 			player.Company = c.CompanyOf(pr.Department)
 		}
 	}

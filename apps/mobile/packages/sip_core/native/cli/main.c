@@ -5,7 +5,7 @@
  * JSON. "quit" or the end of input stops it.
  *
  *   sipcore-cli [--ca <pem file>] [--listen <addr:port>] [--loopback]
- *               [--no-verify] [--system-audio]
+ *               [--system-audio]
  *   sipcore-cli --selftest <udp|tcp|tls> <codec> [srtp]      (selftest.c)
  *   sipcore-cli --selftest aec                               (selftest.c)
  *   sipcore-cli --devices                                    (selftest.c)
@@ -374,7 +374,6 @@ int main(int argc, char *argv[])
 	if (argc > 1 && 0 == strcmp(argv[1], "--devices"))
 		return list_devices();
 	memset(&cfg, 0, sizeof(cfg));
-	cfg.verify_server = 1;
 	for (i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--ca") && i + 1 < argc)
 			cfg.ca_file = argv[++i];
@@ -382,8 +381,6 @@ int main(int argc, char *argv[])
 			cfg.listen = argv[++i];
 		else if (!strcmp(argv[i], "--loopback"))
 			cfg.loopback = 1;
-		else if (!strcmp(argv[i], "--no-verify"))
-			cfg.verify_server = 0;
 		else if (!strcmp(argv[i], "--system-audio"))
 			system_audio = 1;
 		else {

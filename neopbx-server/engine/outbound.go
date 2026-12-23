@@ -113,6 +113,7 @@ func (o *OutboundDial) KeepsBridgeMusic() bool { return true }
 // Enter tries the first trunk.
 func (o *OutboundDial) Enter(c *Call) {
 	c.helpLineFor(o.d)
+	c.traceDecision(o.d)
 	c.RingCaller()
 	o.tryNext(c)
 }
@@ -214,6 +215,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		if reason := c.e.trunkUnusableAt(c, choice.TrunkID, o.emergency, nil, choice.Second); reason != "" {
 			c.Logger().Info("trunk skipped", "trunk", choice.TrunkID, "second_server", choice.Second, "reason", reason)
 			c.e.noteTrunkFailure(choice.TrunkID, reason)
+			c.Trace(TraceLine, trunkRef(choice.TrunkID), reason)
 			if reason != "not_registered" {
 				// A limit is the line's: its second server is full too
 				o.second = nil
@@ -224,13 +226,20 @@ func (o *OutboundDial) tryNext(c *Call) {
 		leg, err := c.DialTrunk(choice, !o.emergency && o.d.Anonymous)
 		if errors.Is(err, ErrLimited) {
 			c.Logger().Warn("outside call refused by a call limit", "number", c.e.loggable(o.d.Number), "err", err)
+			c.Trace(TraceCallLimit, Ref{}, "")
 			c.Refuse(OutcomeLimited, asterisk.CauseRejected, PromptCallLimit)
 			return
 		}
 		if err != nil {
 			c.e.noteTrunkFailure(choice.TrunkID, "dial_failed")
+			c.Trace(TraceLine, trunkRef(choice.TrunkID), TraceDialFailed)
 			continue
 		}
+		tried := TraceTried
+		if choice.Second {
+			tried = TraceSecondServer
+		}
+		c.Trace(TraceLine, trunkRef(choice.TrunkID), tried)
 		if choice.Second {
 			c.Logger().Info("outside call goes to the line's second server", "trunk", choice.TrunkID)
 		}
@@ -335,6 +344,7 @@ func (o *OutboundDial) leaveRinging(c *Call) {
 	}
 	if trunk != "" {
 		c.e.noteTrunkFailure(trunk, "no_answer")
+		c.Trace(TraceLine, trunkRef(trunk), string(LegNoAnswer))
 	}
 	c.dirty = true
 	if len(o.lineLegs()) > 0 {
@@ -434,6 +444,7 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		return
 	}
 	// The trunk's leg is gone without an answer.
+	c.traceLineEnd(leg)
 	o.leg = nil
 	if live := o.lineLegs(); len(live) > 0 {
 		// Another line leg still rings: it is the hop now, and nothing is

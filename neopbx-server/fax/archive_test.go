@@ -293,6 +293,9 @@ func TestFaxesWithoutTheirDocumentExpireAndHoldUpNoCopy(t *testing.T) {
 		if err != nil || len(entries) != 1 {
 			t.Fatalf("%v, %v", entries, err)
 		}
+		if here, err := f.s.filesHere(f.ctx, true); !here || err != nil {
+			t.Fatalf("the folder with the documents counts as away: %v", err)
+		}
 		if err := os.RemoveAll(filepath.Join(root, entries[0].Name())); err != nil {
 			t.Fatal(err)
 		}
@@ -321,13 +324,33 @@ func TestFaxesWithoutTheirDocumentExpireAndHoldUpNoCopy(t *testing.T) {
 		if n := f.count(`SELECT COUNT(*) FROM faxes`); n != copies.Batch+2 {
 			t.Fatalf("without the folder %d faxes are left", n)
 		}
+		// A new fax makes the folder again on the empty mount point; a folder
+		// no fax names may be one of another drive's and stays too
+		f.document(b, StatusReceived, 2)
+		stray := filepath.Join(root, newToken())
+		if err := os.Mkdir(stray, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(stray, f.now.Add(-48*time.Hour), f.now.Add(-48*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		f.s.sweep(f.ctx)
+		if _, err := os.Stat(stray); err != nil {
+			t.Errorf("a folder without a fax went while the drive is away: %v", err)
+		}
+		if n := f.count(`SELECT COUNT(*) FROM faxes`); n != copies.Batch+3 {
+			t.Fatalf("with the folder made again %d faxes are left", n)
+		}
+		if away, err := f.s.FilesAway(f.ctx); !away || err != nil {
+			t.Errorf("the documents are away: %v, %v", away, err)
+		}
 		_ = os.RemoveAll(root)
 		if err := os.Rename(root+"-away", root); err != nil {
 			t.Fatal(err)
 		}
 		f.s.sweep(f.ctx)
-		if n := f.count(`SELECT COUNT(*) FROM faxes`); n != 1 {
-			t.Errorf("%d faxes are left, want the young one", n)
+		if n := f.count(`SELECT COUNT(*) FROM faxes`); n != 2 {
+			t.Errorf("%d faxes are left, want the two young ones", n)
 		}
 		if files, _ := filepath.Glob(filepath.Join(dir, "*.pdf")); len(files) != 1 {
 			t.Errorf("copies %v", files)

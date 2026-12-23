@@ -1,10 +1,14 @@
 package calling
 
 import (
+	"cmp"
 	"context"
+	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -19,21 +23,38 @@ import (
 
 // Two lines that name one provider's server by different host names are at
 // the same provider (engine.Trunk.SameAs, #2728) when the names led to the
-// same addresses as one of the lines was saved and do so now. That decides
-// whose call it is in multi-company mode, so nothing is read from the names
-// themselves, and one that does not resolve agrees with none.
+// same addresses right after one of the lines was saved and do so now. That
+// decides whose call it is in multi-company mode, so nothing is read from the
+// names themselves, and one that does not resolve agrees with none. A save
+// does not wait for the lookup (#2798): it marks the line, and until
+// Directory.lookUpSaved looked the names up, a new name agrees with none. The
+// mark stays while a name it is compared by got no answer, so the round of
+// each minute asks again.
 
-// keySameHosts is the server_config key of the pairs of host names that
-// agreed at a save: a JSON list of pairs.
-const keySameHosts = "calling.same_hosts"
-
-// sameHostsBudget bounds the lookups of one check, and sameHostsEvery is how
-// often the pairs are looked up again without a change. sameHostsAtOnce is
-// how many names are looked up at a time.
 const (
+	// keySameHosts is the server_config key of the pairs of host names that
+	// agreed after a save: a JSON list of pairs.
+	keySameHosts = "calling.same_hosts"
+	// keyHostsUnanswered is the key of the names the lookups after a save
+	// got no answer for: a JSON list.
+	keyHostsUnanswered = "calling.same_hosts_unanswered"
+	// keyHostsWaiting and a line's id are the key that marks a saved line
+	// whose names were not looked up yet. Each save writes another value.
+	keyHostsWaiting = "calling.same_hosts_waiting."
+)
+
+const (
+	// sameHostsBudget bounds the lookups of one check, and sameHostsEvery is
+	// how often the pairs are looked up again without a change.
 	sameHostsBudget = 3 * time.Second
 	sameHostsEvery  = time.Minute
+	// sameHostsAtOnce is how many names are looked up at a time.
 	sameHostsAtOnce = 32
+	// Lines saved one after another share one lookup: it starts when no line
+	// was saved for sameHostsQuiet, sameHostsLatest after the first at the
+	// latest.
+	sameHostsQuiet  = time.Second
+	sameHostsLatest = 5 * time.Second
 )
 
 // hostPair are two host names in lower case, the first in order first.
@@ -68,28 +89,32 @@ func trunkHosts(t Trunk) []string {
 }
 
 // addressesOf are all addresses a host leads to, nil when nothing says.
-func addressesOf(ctx context.Context, lookup astconf.Lookup, host string) map[netip.Addr]bool {
+// answered is false when the resolver gave no answer, as against the answer
+// that the name has no addresses, usual for a SIP domain.
+func addressesOf(ctx context.Context, lookup astconf.Lookup, host string) (found map[netip.Addr]bool, answered bool) {
 	a, err := netip.ParseAddr(host)
 	addrs := []netip.Addr{a}
 	if err != nil {
 		if addrs, err = lookup(ctx, host); err != nil || len(addrs) == 0 {
-			return nil
+			var dns *net.DNSError
+			return nil, err == nil || errors.As(err, &dns) && dns.IsNotFound
 		}
 	}
 	out := map[netip.Addr]bool{}
 	for _, a = range addrs {
 		out[a.Unmap().WithZone("")] = true
 	}
-	return out
+	return out, true
 }
 
 // agreeing are the pairs whose two hosts lead to exactly the same addresses,
-// and unknown those with a host nothing answers for now. The hosts are looked
-// up side by side, so one that hangs takes no time from the others.
-func agreeing(ctx context.Context, lookup astconf.Lookup, pairs []hostPair) (agreed map[hostPair]bool, unknown []hostPair) {
+// and unknown those with a host that leads nowhere now. unanswered are the
+// hosts the resolver gave no answer for. The hosts are looked up side by side,
+// so one that hangs takes no time from the others.
+func agreeing(ctx context.Context, lookup astconf.Lookup, pairs []hostPair) (agreed map[hostPair]bool, unknown []hostPair, unanswered []string) {
 	agreed = map[hostPair]bool{}
 	if lookup == nil || len(pairs) == 0 {
-		return agreed, pairs
+		return agreed, pairs, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, sameHostsBudget)
 	defer cancel()
@@ -107,10 +132,13 @@ func agreeing(ctx context.Context, lookup astconf.Lookup, pairs []hostPair) (agr
 			wg.Go(func() {
 				slots <- struct{}{}
 				defer func() { <-slots }()
-				a := addressesOf(ctx, lookup, host)
+				a, answered := addressesOf(ctx, lookup, host)
 				mu.Lock()
 				defer mu.Unlock()
 				known[host] = a
+				if !answered {
+					unanswered = append(unanswered, host)
+				}
 			})
 		}
 	}
@@ -123,72 +151,209 @@ func agreeing(ctx context.Context, lookup astconf.Lookup, pairs []hostPair) (agr
 			agreed[p] = true
 		}
 	}
-	return agreed, unknown
+	slices.Sort(unanswered)
+	return agreed, unknown, unanswered
 }
 
-// SameHosts says which host names of a trunk that is about to be saved lead
-// to the same addresses as other trunks' do. The routes call it before their
-// transaction, as CheckTrunkHosts, and pass it to SaveSameHosts in it.
-func (s *Store) SameHosts(ctx context.Context, t Trunk) (SameHosts, error) {
-	out := SameHosts{own: trunkHosts(t)}
-	others, _, err := ListTrunks(ctx, s.db, access.Scope{All: true}, 100000, 0)
-	if err != nil {
-		return out, err
+// LookUpHosts marks a line saved in tx: its names are looked up after the
+// commit, once HostsSaved was called or the server started again. While the
+// phone engine is off, that is the next start with it.
+func (s *Store) LookUpHosts(ctx context.Context, tx *store.Tx, id int64) error {
+	return store.PutConfig(ctx, tx, keyHostsWaiting+idText(id), rand.Text(), s.now())
+}
+
+// HostsSaved has the names of the lines marked with LookUpHosts looked up in
+// the background. It does not wait.
+func (s *Store) HostsSaved() {
+	select {
+	case s.Directory().saved <- struct{}{}:
+	default:
 	}
-	var pairs []hostPair
-	for _, o := range others {
-		if o.ID == t.ID {
+}
+
+// waitingHosts are the marks of LookUpHosts, by their key.
+func waitingHosts(ctx context.Context, q store.Querier) (map[string]string, error) {
+	rows, err := q.Query(ctx, `SELECT key, value FROM server_config WHERE key LIKE ?`, keyHostsWaiting+"%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var key, value string
+		if err := rows.Scan(&key, &value); err != nil {
+			return nil, err
+		}
+		out[key] = value
+	}
+	return out, rows.Err()
+}
+
+// lookUpSaved looks up the names of the lines saved since the last time, all
+// in one round, against those of the other lines, and has the tables read
+// again when that changed which agree.
+func (d *Directory) lookUpSaved(ctx context.Context) error {
+	s := d.s
+	waiting, err := waitingHosts(ctx, s.db)
+	if err != nil || len(waiting) == 0 {
+		return err
+	}
+	lines, _, err := ListTrunks(ctx, s.db, access.Scope{All: true}, 100000, 0)
+	if err != nil {
+		return err
+	}
+	names := make([][]string, len(lines))
+	for i, l := range lines {
+		names[i] = trunkHosts(l)
+	}
+	asked := map[string]bool{}
+	seen := map[hostPair]bool{}
+	comparedBy := map[string]map[string]bool{} // the names, by the mark's key
+	for i, l := range lines {
+		key := keyHostsWaiting + idText(l.ID)
+		if _, ok := waiting[key]; !ok {
 			continue
 		}
-		theirHosts := trunkHosts(o)
-		out.others = append(out.others, theirHosts...)
-		for _, theirs := range theirHosts {
-			for _, own := range out.own {
-				if p := pairOf(own, theirs); own != theirs && !slices.Contains(pairs, p) {
-					pairs = append(pairs, p)
+		comparedBy[key] = map[string]bool{}
+		for _, own := range names[i] {
+			asked[own] = true
+			for j := range lines {
+				for _, theirs := range names[j] {
+					if i != j && own != theirs {
+						asked[theirs], comparedBy[key][own], comparedBy[key][theirs] = true, true, true
+						seen[pairOf(own, theirs)] = true
+					}
 				}
 			}
 		}
 	}
-	out.agreed, out.unknown = agreeing(ctx, s.lookup, pairs)
-	return out, nil
+	agreed, unknown, unanswered := agreeing(ctx, s.lookup, slices.Collect(maps.Keys(seen)))
+	if ctx.Err() != nil {
+		return ctx.Err() // the marks stay for the next start
+	}
+	changed, news := false, false
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		changed = false
+		pairs, err := changeSameHosts(ctx, tx, s.now(), func(had []hostPair) []hostPair {
+			// One that agreed after a former save stays while a name of it
+			// does not resolve: a line saved without DNS is not taken for
+			// one at another provider
+			kept := slices.DeleteFunc(had, func(p hostPair) bool {
+				return agreed[p] || seen[p] && !slices.Contains(unknown, p)
+			})
+			return append(kept, slices.Collect(maps.Keys(agreed))...)
+		})
+		if err != nil {
+			return err
+		}
+		had, err := unansweredHosts(ctx, tx)
+		if err != nil {
+			return err
+		}
+		now := slices.DeleteFunc(slices.Clone(had), func(h string) bool { return asked[h] })
+		now = append(now, unanswered...)
+		slices.Sort(now)
+		if !slices.Equal(now, had) {
+			v, err := json.Marshal(now)
+			if err != nil {
+				return err
+			}
+			if err := store.PutConfig(ctx, tx, keyHostsUnanswered, string(v), s.now()); err != nil {
+				return err
+			}
+		}
+		news = !slices.Equal(now, had)
+		changed = pairs || news
+		for key, value := range waiting {
+			if slices.ContainsFunc(unanswered, func(h string) bool { return comparedBy[key][h] }) {
+				continue // the next round asks again
+			}
+			// A line saved again meanwhile has another value and stays
+			if _, err := store.DropConfigIf(ctx, tx, key, value); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err == nil && news && len(unanswered) > 0 {
+		logging.Logf("calling", "WARN: no answer for the server names %s of saved lines: under other names than another line's they count as another provider's until the lookup, once a minute, gets one", strings.Join(unanswered, ", "))
+	}
+	if err == nil && changed {
+		d.Invalidate()
+	}
+	return err
 }
 
-// SameHosts is what Store.SameHosts found.
-type SameHosts struct {
-	own    []string
-	others []string // the names of the other trunks
-	agreed map[hostPair]bool
-	// unknown are the pairs with a name nothing answers for now
-	unknown []hostPair
-}
-
-// SaveSameHosts keeps it: the pairs of the trunk's names are the ones that
-// agree now, those of other trunks' names stay. One that agreed at a former
-// save stays too while a name of it does not resolve: a line saved without
-// DNS is not taken for one at another provider.
-func (s *Store) SaveSameHosts(ctx context.Context, tx *store.Tx, found SameHosts) error {
+// changeSameHosts saves what change makes of the pairs, without those with a
+// name no line has, and reports whether that is something else than before.
+func changeSameHosts(ctx context.Context, tx *store.Tx, now time.Time, change func([]hostPair) []hostPair) (bool, error) {
+	// PostgreSQL would let a save and a lookup that end together undo each
+	// other's change
+	if err := store.LockConfig(ctx, tx, keySameHosts); err != nil {
+		return false, err
+	}
 	had, err := sameHosts(ctx, tx)
 	if err != nil {
-		return err
+		return false, err
 	}
-	pairs := slices.DeleteFunc(slices.Clone(had), func(p hostPair) bool {
-		if slices.Contains(found.unknown, p) {
-			return false
+	pairs := change(slices.Clone(had))
+	if len(pairs) > 0 {
+		lines, _, err := ListTrunks(ctx, tx, access.Scope{All: true}, 100000, 0)
+		if err != nil {
+			return false, err
 		}
-		return !slices.Contains(found.others, p[0]) || !slices.Contains(found.others, p[1]) ||
-			slices.Contains(found.own, p[0]) || slices.Contains(found.own, p[1])
-	})
-	pairs = append(pairs, slices.Collect(maps.Keys(found.agreed))...)
+		inUse := map[string]bool{}
+		for _, l := range lines {
+			for _, h := range trunkHosts(l) {
+				inUse[h] = true
+			}
+		}
+		pairs = slices.DeleteFunc(pairs, func(p hostPair) bool { return !inUse[p[0]] || !inUse[p[1]] })
+	}
 	slices.SortFunc(pairs, func(a, b hostPair) int { return slices.Compare(a[:], b[:]) })
 	if slices.Equal(pairs, had) {
-		return nil
+		return false, nil
 	}
 	v, err := json.Marshal(pairs)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return store.PutConfig(ctx, tx, keySameHosts, string(v), s.now())
+	return true, store.PutConfig(ctx, tx, keySameHosts, string(v), now)
+}
+
+// forgetHosts drops the pairs of names no line has any more, so that a line
+// made later with such a name is looked up before it agrees with any.
+func (s *Store) forgetHosts(ctx context.Context, tx *store.Tx) error {
+	_, err := changeSameHosts(ctx, tx, s.now(), func(had []hostPair) []hostPair { return had })
+	return err
+}
+
+func unansweredHosts(ctx context.Context, q store.Querier) ([]string, error) {
+	v, err := config(ctx, q, keyHostsUnanswered)
+	if err != nil || v == "" {
+		return nil, err
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(v), &out); err != nil {
+		return nil, fmt.Errorf("setting %s: %w", keyHostsUnanswered, err)
+	}
+	return out, nil
+}
+
+// NamesUnanswered reports whether the resolver gave no answer for a name of a
+// line, after a save or as the tables were read. It matters in multi-company
+// mode only and is false without.
+func (d *Directory) NamesUnanswered(ctx context.Context, t Trunk) (bool, error) {
+	snap, err := d.current(ctx)
+	if errors.Is(err, ErrNotLoaded) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return snap.routing.MultiCompany && slices.ContainsFunc(trunkHosts(t), func(h string) bool {
+		return slices.Contains(snap.unanswered, h)
+	}), nil
 }
 
 func sameHosts(ctx context.Context, q store.Querier) ([]hostPair, error) {
@@ -218,7 +383,9 @@ func (s *Store) joinSameHosts(ctx context.Context, snap *snapshot) {
 		}
 	}
 	snap.sameHosts = slices.DeleteFunc(snap.sameHosts, func(p hostPair) bool { return !inUse[p[0]] || !inUse[p[1]] })
-	snap.agreed, _ = agreeing(ctx, s.lookup, snap.sameHosts)
+	var unanswered []string
+	snap.agreed, _, unanswered = agreeing(ctx, s.lookup, snap.sameHosts)
+	snap.unanswered = append(snap.unanswered, unanswered...)
 	for id, t := range trunks {
 		mine := hostNames(t.Servers)
 		for other, o := range trunks {
@@ -243,8 +410,10 @@ func (s *Store) joinSameHosts(ctx context.Context, snap *snapshot) {
 	}
 }
 
-// noteSameHosts writes into the log which pairs changed between readings.
-func noteSameHosts(before, now *snapshot) {
+// noteSameHosts writes into the log which pairs changed between readings, and
+// keeps when names stopped agreeing.
+func noteSameHosts(before, now *snapshot, at time.Time) {
+	now.parted = map[hostPair]time.Time{}
 	if before != nil {
 		for p := range before.agreed {
 			if !slices.Contains(now.sameHosts, p) {
@@ -255,7 +424,14 @@ func noteSameHosts(before, now *snapshot) {
 	for _, p := range now.sameHosts {
 		was := before == nil || before.agreed[p]
 		switch {
+		case before != nil && !was && !now.agreed[p]:
+			if t, ok := before.parted[p]; ok {
+				now.parted[p] = t
+			}
 		case was && !now.agreed[p]:
+			if before != nil {
+				now.parted[p] = at
+			}
 			logging.Logf("calling", "WARN: the lines at %s and %s no longer lead to the same addresses: a call on one for a number of another company on the other is refused", p[0], p[1])
 		case !was && now.agreed[p]:
 			logging.Logf("calling", "The lines at %s and %s lead to the same addresses again and count as one provider", p[0], p[1])
@@ -263,16 +439,83 @@ func noteSameHosts(before, now *snapshot) {
 	}
 }
 
+// ProviderMate is another line at a line's provider.
+type ProviderMate struct {
+	TrunkID string
+	// Agrees is false for one that counted as the same provider until the
+	// names of the two servers led to different addresses. Since is when the
+	// server saw that, zero when it was so as it started.
+	Agrees bool
+	Since  time.Time
+}
+
+// ProviderMates are the other lines that count as at the provider of a line,
+// and those that did under another name, by their id. It matters in
+// multi-company mode only and is empty without.
+func (d *Directory) ProviderMates(ctx context.Context, trunk string) ([]ProviderMate, error) {
+	view, err := d.Fresh(ctx)
+	if err != nil {
+		return nil, err
+	}
+	snap := view.snap
+	t, ok := snap.routing.Trunks[trunk]
+	if !ok || t.Bridge != nil || !snap.routing.MultiCompany {
+		return nil, nil
+	}
+	var out []ProviderMate
+	for id, o := range snap.routing.Trunks {
+		switch {
+		case id == trunk || o.Bridge != nil:
+		case t.SameProvider(o):
+			out = append(out, ProviderMate{TrunkID: id, Agrees: true})
+		case slices.Contains(t.MayBeSame, id):
+			m := ProviderMate{TrunkID: id}
+			for _, own := range hostNames(t.Servers) {
+				for _, theirs := range hostNames(o.Servers) {
+					if at := snap.parted[pairOf(own, theirs)]; at.After(m.Since) {
+						m.Since = at
+					}
+				}
+			}
+			out = append(out, m)
+		}
+	}
+	slices.SortFunc(out, func(a, b ProviderMate) int {
+		return cmp.Or(cmp.Compare(len(a.TrunkID), len(b.TrunkID)), cmp.Compare(a.TrunkID, b.TrunkID))
+	})
+	return out, nil
+}
+
 // watchSameHosts reads the tables again when the names' addresses changed,
-// as DNS changes without anybody saving a line.
+// as DNS changes without anybody saving a line. It also looks up the names of
+// saved lines: one goroutine does both, so lookups never pile up.
 func (d *Directory) watchSameHosts(ctx context.Context) {
 	tick := time.NewTicker(sameHostsEvery)
 	defer tick.Stop()
+	lookUp := func() {
+		if err := d.lookUpSaved(ctx); err != nil && ctx.Err() == nil {
+			logging.Logf("calling", "WARN: the server names of saved lines could not be compared, the server tries again in a minute: %v", err)
+		}
+	}
+	lookUp() // lines saved right before the server stopped
+	var first time.Time
+	var due <-chan time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-d.saved:
+			if due == nil {
+				first = time.Now()
+			}
+			due = time.After(min(sameHostsQuiet, time.Until(first.Add(sameHostsLatest))))
+		case <-due:
+			due = nil
+			lookUp()
 		case <-tick.C:
+			if due == nil {
+				lookUp()
+			}
 			d.checkSameHosts(ctx)
 		}
 	}
@@ -283,7 +526,7 @@ func (d *Directory) checkSameHosts(ctx context.Context) {
 	if snap == nil || len(snap.sameHosts) == 0 {
 		return
 	}
-	if agreed, _ := agreeing(ctx, d.s.lookup, snap.sameHosts); !maps.Equal(agreed, snap.agreed) && ctx.Err() == nil {
+	if agreed, _, _ := agreeing(ctx, d.s.lookup, snap.sameHosts); !maps.Equal(agreed, snap.agreed) && ctx.Err() == nil {
 		d.Invalidate()
 	}
 }
