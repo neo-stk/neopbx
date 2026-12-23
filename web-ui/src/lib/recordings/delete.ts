@@ -5,8 +5,9 @@
  * asked a second time.
  */
 
+import * as v from 'valibot';
 import { ApiError } from '#lib/api/client.ts';
-import { deleteRecording, type CopyLeft } from '#lib/api/recordings.ts';
+import { CopyStays, deleteRecording, type CopyLeft } from '#lib/api/recordings.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { confirm } from '#lib/ui/dialogs.svelte.ts';
 import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -24,7 +25,7 @@ export async function askAndDelete(id: string, busy: (on: boolean) => void = () 
 		danger: true
 	});
 	if (!ok) return 'cancelled';
-	const send = async (leave: boolean): Promise<CopyLeft | null> => {
+	const send = async (leave = ''): Promise<CopyLeft | null> => {
 		busy(true);
 		try {
 			return await deleteRecording(id, leave);
@@ -32,12 +33,14 @@ export async function askAndDelete(id: string, busy: (on: boolean) => void = () 
 			busy(false);
 		}
 	};
+	let copy: string;
 	try {
-		await send(false);
+		await send();
 		toast.success(t('recordings.deleted_done'));
 		return 'deleted';
 	} catch (err) {
 		if (!(err instanceof ApiError) || err.code !== 'recording_archive_copy_stays') throw err;
+		copy = v.parse(v.object({ data: CopyStays }), err.data).data.leave_copy;
 		const leave = await confirm({
 			title: t('recordings.leave_copy_title'),
 			message: `${err.message} ${t('recordings.leave_copy_confirm')}`,
@@ -47,7 +50,7 @@ export async function askAndDelete(id: string, busy: (on: boolean) => void = () 
 		});
 		if (!leave) return 'kept';
 	}
-	const left = await send(true);
+	const left = await send(copy);
 	toast.success(
 		left
 			? t('recordings.deleted_copy_left', { file: left.file, target: left.target })

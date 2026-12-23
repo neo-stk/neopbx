@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -369,11 +370,21 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 		if a := mara.do("DELETE", path, nil); a.status != 502 || a.code() != "recording_archive_copy_failed" || strings.Contains(string(a.raw), "NAS") {
 			t.Errorf("the manager deletes: %d %s", a.status, a.raw)
 		}
-		if a := mara.do("DELETE", path+"?leave_copy=true", nil); a.status != 403 {
+		leave := "?leave_copy=" + url.QueryEscape("NAS/"+file)
+		if a := mara.do("DELETE", path+leave, nil); a.status != 403 {
 			t.Errorf("the manager leaves the copy: %d %s", a.status, a.raw)
 		}
 		if a := owner.do("DELETE", path, nil); a.status != 502 || a.code() != "recording_archive_copy_stays" || !strings.Contains(string(a.raw), "NAS") || !strings.Contains(string(a.raw), file) {
 			t.Errorf("the owner deletes: %d %s", a.status, a.raw)
+		}
+		if d := owner.do("DELETE", path, nil).data(); d["leave_copy"] != "NAS/"+file {
+			t.Errorf("the answer to give is %v", d)
+		}
+		// Only the answer that names this copy leaves it
+		for _, other := range []string{"true", "NAS/" + recording.Dir + "/" + free + ".wav", "Offsite/" + file} {
+			if a := owner.do("DELETE", path+"?leave_copy="+url.QueryEscape(other), nil); a.status != 502 {
+				t.Errorf("leave %s: %d %s", other, a.status, a.raw)
+			}
 		}
 		if row := owner.do("GET", path, nil).want(t, 200, "row").data(); row["delete_failed_at"] == nil {
 			t.Error("the row does not say that the deletion failed")
@@ -397,7 +408,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 		}
 		owner.do("GET", "/api/recordings/"+free, nil).want(t, 200, "another recording")
 
-		left := owner.do("DELETE", path+"?leave_copy=true", nil).want(t, 200, "leave the copy").data()["copy_left"].(map[string]any)
+		left := owner.do("DELETE", path+leave, nil).want(t, 200, "leave the copy").data()["copy_left"].(map[string]any)
 		if left["target"] != "NAS" || left["target_id"] != tgt || left["file"] != file {
 			t.Errorf("left %v", left)
 		}
@@ -414,7 +425,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 			}
 		}
 		// One whose copy can go leaves none
-		if a := owner.do("DELETE", "/api/recordings/"+free+"?leave_copy=true", nil).want(t, 200, "delete"); strings.Contains(string(a.raw), "copy_left") {
+		if a := owner.do("DELETE", "/api/recordings/"+free+"?leave_copy="+url.QueryEscape("NAS/"+recording.Dir+"/"+free+".wav"), nil).want(t, 200, "delete"); strings.Contains(string(a.raw), "copy_left") {
 			t.Errorf("a copy that could go: %s", a.raw)
 		}
 		if item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["recordings_not_deleted"]; item != nil {

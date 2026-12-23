@@ -2,7 +2,7 @@
  "id": "recordings/delete-leave-copy-refused",
  "request": {
   "method": "DELETE",
-  "path": "/api/recordings/5eed000000000005?leave_copy=true"
+  "path": "/api/recordings/5eed000000000005?leave_copy=NAS%2Frecordings%2F5eed000000000005.wav"
  },
  "answers": [
   {

@@ -17302,7 +17302,7 @@
         "operationId": "restoreBackup",
         "tags": ["backups"],
         "summary": "Restore a backup",
-        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX or of another database kind fails the operation and changes nothing. A wrong passphrase is refused at once (422 `backup_passphrase_wrong`); five end the tries for 15 minutes, together with those of backups on a target (429 `backup_passphrase_limited`), and each is audited without the passphrase. A backup without a signature or a passphrase, such as one that was uploaded, may come from anywhere: 422 `backup_unsigned` unless `confirm` is its name, or its id when it has none. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
+        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX or of another database kind fails the operation and changes nothing. A wrong passphrase is refused at once (422 `backup_passphrase_wrong`); five end the tries for 15 minutes, together with those of backups on a target (429 `backup_passphrase_limited`), and each is audited without the passphrase. A backup without a passphrase or a signature this server can check, such as one of another server that was uploaded, may come from anywhere: 422 `backup_unsigned` unless `confirm` is its name, or its id when it has none. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -17326,7 +17326,7 @@
                 "properties": {
                   "passphrase": { "type": "string" },
                   "secret": { "type": "string" },
-                  "confirm": { "type": "string", "description": "The backup's name, or its id when it has none, for a backup without a signature or a passphrase." }
+                  "confirm": { "type": "string", "description": "The backup's name, or its id when it has none, for a backup whose `signed` is false." }
                 }
               }
             }
@@ -46150,7 +46150,7 @@
           "recordings"
         ],
         "summary": "Delete a recording",
-        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 `recording_archive_copy_failed`, or `recording_archive_copy_stays`, whose text names the backup target and the file, for who may leave the copy there. The recording then says so in `delete_failed_at`, and the server tries again every hour until it is gone. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department, and from a system role with `leave_copy`.",
+        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 `recording_archive_copy_failed`, or `recording_archive_copy_stays`, which names the backup target and the file, for who may leave the copy there (`leave_copy`). The recording then says so in `delete_failed_at`, and the server tries again every hour until it is gone. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department, and from a system role with `leave_copy`.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46174,8 +46174,8 @@
             "name": "leave_copy",
             "in": "query",
             "required": false,
-            "schema": { "enum": ["true", "false"] },
-            "description": "true deletes the recording also when its copy in the archive cannot be removed. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role."
+            "schema": { "type": "string" },
+            "description": "The copy to leave, as `leave_copy` of the 502 names it: the backup target's name, a slash and the file, such as `NAS/recordings/3f2a9c1e0b7d4a55.wav`. Deletes the recording also when that copy cannot be removed; with another one the answer is the 502 again. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role."
           }
         ],
         "responses": {
@@ -46220,7 +46220,10 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "502": {
-            "$ref": "#/components/responses/Error"
+            "description": "The copy in the archive could not be removed, so the recording stays.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RecordingCopyStays" } }
+            }
           }
         }
       }
@@ -75396,7 +75399,7 @@
           },
           "signed": {
             "type": "boolean",
-            "description": "A signature or its passphrase vouches for the backup; false for one from before backups were signed, or changed since."
+            "description": "Its passphrase, or a signature this server can check, vouches for the backup; false for one from before backups were signed, or without a passphrase from another server."
           }
         }
       },
@@ -93484,6 +93487,28 @@
         },
         "description": "The call record output: its settings and how it does."
       },
+      "RecordingCopyStays": {
+        "type": "object",
+        "required": ["success", "error"],
+        "additionalProperties": false,
+        "properties": {
+          "success": { "const": false },
+          "error": { "type": "string", "description": "What went wrong, for people, in the request language." },
+          "code": { "type": "string", "description": "`recording_archive_copy_failed`, or `recording_archive_copy_stays` with `data`." },
+          "data": { "$ref": "#/components/schemas/RecordingCopyToLeave" }
+        },
+        "description": "A recording that stays, as its copy could not be removed. `data` is only for who may leave the copy."
+      },
+      "RecordingCopyToLeave": {
+        "type": "object",
+        "required": ["copy", "leave_copy"],
+        "additionalProperties": false,
+        "properties": {
+          "copy": { "$ref": "#/components/schemas/RecordingCopyLeft" },
+          "leave_copy": { "type": "string", "description": "What the parameter `leave_copy` takes to leave this copy." }
+        },
+        "description": "The copy that could not be removed."
+      },
       "RecordingCopyLeft": {
         "type": "object",
         "required": ["target_id", "target", "file"],
@@ -93493,7 +93518,7 @@
           "target": { "type": "string", "description": "The backup target's name." },
           "file": { "type": "string", "description": "The copy below the target's folder or prefix." }
         },
-        "description": "The copy of a deleted recording that stays on its backup target."
+        "description": "The copy of a recording on its backup target."
       },
       "RecordingsDeleted": {
         "type": "object",

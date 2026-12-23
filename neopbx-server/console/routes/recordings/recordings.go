@@ -527,6 +527,20 @@ func (h *handlers) serve(w http.ResponseWriter, r *http.Request, attachment bool
 	http.ServeContent(w, r, "", row.StartedAt.Time, rs)
 }
 
+// copyStays is the answer to who may leave a copy that cannot be removed.
+type copyStays struct {
+	Success bool          `json:"success"`
+	Error   string        `json:"error"`
+	Code    string        `json:"code"`
+	Data    copyStaysData `json:"data"`
+}
+
+type copyStaysData struct {
+	Copy recording.Copy `json:"copy"`
+	// LeaveCopy is what leave_copy takes to leave this copy.
+	LeaveCopy string `json:"leave_copy"`
+}
+
 func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 	row, err := h.visible(r, r.PathValue("id"))
 	if err != nil {
@@ -541,9 +555,9 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	leave := r.URL.Query().Get("leave_copy") == "true"
+	leave := r.URL.Query().Get("leave_copy")
 	mayLeave := authn.Grants(r).HasSystem("recording.delete")
-	if leave && !mayLeave {
+	if leave != "" && !mayLeave {
 		routeutil.ForbiddenServer(w, r, "recording.delete")
 		return
 	}
@@ -554,7 +568,9 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		// Said with the place of the copy to who may leave it there
 		if c, cerr := h.svc.CopyOf(r.Context(), row.ID); cerr == nil {
 			log.Printf("WARN: recordings: delete recording: %v", err)
-			kit.FailCode(w, r, http.StatusBadGateway, kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.File}), "recording_archive_copy_stays")
+			httpx.WriteJSON(w, r, http.StatusBadGateway, copyStays{
+				Error: kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.File}),
+				Code:  "recording_archive_copy_stays", Data: copyStaysData{Copy: c, LeaveCopy: c.String()}})
 			return
 		}
 	}

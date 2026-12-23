@@ -294,15 +294,16 @@ mail has no link.
   delete by filters, those that failed come behind the ones no request tried yet.
 
   Who holds `recording.delete` from a system role can delete the recording and leave the copy: the
-  answer then is 502 `recording_archive_copy_stays`, whose text names the target and the file, and
-  `?leave_copy=true` (`neopbx recordings delete <id> --leave-copy`) deletes the recording all the
-  same. The copy stays on the target. The answer (`copy_left`) and the audit entry
+  answer then is 502 `recording_archive_copy_stays`, which names the target and the file, and
+  `?leave_copy=<target>/<file>` with both (`neopbx recordings delete <id> --leave-copy <target>/<file>`)
+  deletes the recording all the same. An answer that names another copy leaves nothing. The copy stays on the target. The answer (`copy_left`) and the audit entry
   `recording.archive_copy_left`, written in the transaction that deletes the row, are all that still
   names it. A copy on a backup target that was deleted stays there too, as its other files do.
 - **A folder target whose drive is away.** The folder `recordings/` on a folder target gets the file
   `.neopbx-files` with its first copy (`backup/copies/folder.go`). When a folder that had it lacks it
   and not every copy the server expects is in it, the drive is away: no copy counts as removed, none is
-  written beside the drive, and Admin home names the target. Voicemail and faxes do the same.
+  written beside the drive, also when it goes away during a run, and Admin home names the target until
+  the hourly job finds it there again. Voicemail and faxes do the same.
   When the copies are lost for good, create an empty file `.neopbx-files` in that folder.
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional

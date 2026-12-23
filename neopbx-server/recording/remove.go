@@ -23,6 +23,9 @@ type Copy struct {
 	File string `json:"file"`
 }
 
+// String is the copy as somebody confirms it, such as NAS/recordings/x.wav.
+func (c Copy) String() string { return c.Target + "/" + c.File }
+
 // CopyOf names the copy of a recording in the archive; an error when it has
 // none.
 func (s *Service) CopyOf(ctx context.Context, id string) (Copy, error) {
@@ -46,10 +49,10 @@ func (s *Service) copyOf(ctx context.Context, row Row) (Copy, error) {
 // did not answer only once.
 type Removal struct {
 	s *Service
-	// LeaveCopy deletes a recording also when its copy in the archive
-	// cannot be removed. The copy stays on its target, and only Deleted
-	// hears of it.
-	LeaveCopy bool
+	// LeaveCopy is the copy (Copy.String) somebody confirmed to leave: its
+	// recording is deleted also when that copy cannot be removed. The copy
+	// stays on its target, and only Deleted hears of it.
+	LeaveCopy string
 	// Deleted runs in the transaction that deletes a recording's row, with
 	// the copy that stays, if one does. Its error keeps the recording.
 	Deleted func(tx *store.Tx, row Row, left *Copy) error
@@ -100,12 +103,15 @@ func (m *Removal) remove(ctx context.Context, id string) error {
 	}
 	var left *Copy
 	if held != nil {
-		if !m.LeaveCopy {
+		if m.LeaveCopy == "" {
 			return held
 		}
 		c, err := s.copyOf(ctx, row)
 		if err != nil {
 			return err
+		}
+		if c.String() != m.LeaveCopy {
+			return held // another copy than the one confirmed
 		}
 		left = &c
 	}

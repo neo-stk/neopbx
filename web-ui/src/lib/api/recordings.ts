@@ -179,11 +179,14 @@ const RecordingDeleted = v.object({
 });
 export type CopyLeft = { target_id: string; target: string; file: string };
 
-/** Deletes a recording; with leaveCopy also when its copy in the archive cannot be removed, which it answers then */
-export async function deleteRecording(id: string, leaveCopy = false): Promise<CopyLeft | null> {
+/** The data of the error recording_archive_copy_stays: what leaves that copy */
+export const CopyStays = v.object({ leave_copy: v.string() });
+
+/** Deletes a recording; with leaveCopy (CopyStays) also when that copy cannot be removed, which it answers then */
+export async function deleteRecording(id: string, leaveCopy = ''): Promise<CopyLeft | null> {
 	const answer = await api(RecordingDeleted, `/api/recordings/${encodeURIComponent(id)}`, {
 		method: 'DELETE',
-		...(leaveCopy && { query: { leave_copy: 'true' } })
+		...(leaveCopy && { query: { leave_copy: leaveCopy } })
 	});
 	return answer.data?.copy_left ?? null;
 }

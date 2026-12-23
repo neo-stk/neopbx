@@ -83,7 +83,7 @@ func init() {
 		contract.Case{Name: "list-not-deleted", Path: "/api/recordings", Query: url.Values{"state": {"not_deleted"}}, Roles: contract.Roles("owner")},
 		// Only a system role may leave the copy in the archive
 		contract.Case{Name: "delete-leave-copy-refused", Method: "DELETE", Path: "/api/recordings/5eed000000000005",
-			Query: url.Values{"leave_copy": {"true"}}, Roles: contract.Roles("manager")},
+			Query: url.Values{"leave_copy": {"NAS/recordings/5eed000000000005.wav"}}, Roles: contract.Roles("manager")},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/recordings/5eed000000000005"},
 	)
 }
