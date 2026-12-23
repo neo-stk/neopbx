@@ -165,6 +165,7 @@ func sampleConfig() Config {
 		DeviceIDs:   []string{"d1a2", "w9c8"},
 		Number:      "+491713920023",
 		TrunkID:     "t1",
+		Mark:        "40718263955104827361",
 		RingSeconds: 45,
 	}
 	cfg.Hints = []Hint{

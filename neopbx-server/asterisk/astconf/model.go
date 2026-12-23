@@ -84,7 +84,8 @@ const (
 	// FailsafeLoopContext tells a call the fallback's outside number sent
 	// back here from a new one, and marks the calls to it (#111).
 	FailsafeLoopContext = "neopbx-failsafe-loop"
-	// FailsafeMarkHeader is the SIP header of that mark.
+	// FailsafeMarkHeader is the SIP header of that mark
+	// (InboundFallback.Mark).
 	FailsafeMarkHeader = "X-NeoPBX-Failsafe"
 	// ServerWaitContext holds a device's call the failsafe would refuse
 	// for a second, ringing, and hands it to the call engine again
@@ -792,6 +793,11 @@ type InboundFallback struct {
 	// TrunkID. Both or neither must be set.
 	Number  string
 	TrunkID string
+	// Mark is the server's own mark on its calls to Number, needed with
+	// it: 10 to 32 random digits, which say nothing about the server
+	// (FailsafeLoopContext). It stands in the dialplan, so Asterisk has it
+	// while the server is down.
+	Mark string
 	// RingSeconds is how long the fallback rings. Zero means 60.
 	RingSeconds int
 	// Blocks are the server's blocks of inbound callers, which the

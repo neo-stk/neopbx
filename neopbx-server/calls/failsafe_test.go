@@ -600,20 +600,28 @@ func TestTheFailsafeFollowsNoRedirect(t *testing.T) {
 // same number, so it rings the fallback's devices. A second caller
 // meanwhile and the first one's next try go out as ever, also while callers
 // without a number have all their places. Those are told only by the count
-// of calls up, or by the mark.
+// of calls up, or by the mark. Only the server's own mark counts: a call
+// that carries another server's, which is down too, goes on as one without
+// (#2778).
 func TestTheInboundFailsafeDoesNotLoopThroughANumberThatForwardsBack(t *testing.T) {
 	t.Parallel()
-	for _, keeps := range []bool{false, true} {
-		t.Run(fmt.Sprintf("the provider keeps the mark %v", keeps), func(t *testing.T) {
+	const mark = "40718263955104827361"
+	for name, sim := range map[string]carriersim.Options{
+		"the provider drops the mark": {},
+		"the provider keeps the mark": {KeepsFailsafeMark: true},
+		"another server's mark":       {FailsafeMark: "40718263955104827362"},
+	} {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			keeps := sim.KeepsFailsafeMark
 			back := carriersim.AddressDID(9)
 			pbx := calls.Start(t, calls.Setup{
 				Extensions: failsafeUsers(),
-				Carrier:    &carriersim.Options{KeepsFailsafeMark: keeps},
+				Carrier:    &sim,
 				Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
 					// A number the provider routes back to this server, which
 					// the configuration does not know as one of its own
-					cfg.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, Number: back, TrunkID: calls.TrunkAddress, RingSeconds: 40}
+					cfg.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, Number: back, TrunkID: calls.TrunkAddress, Mark: mark, RingSeconds: 40}
 					for i := range cfg.Trunks {
 						cfg.Trunks[i].DIDs = slices.DeleteFunc(cfg.Trunks[i].DIDs, func(d string) bool { return d == back })
 					}
@@ -730,7 +738,7 @@ func TestTheInboundFailsafeRefusesNoSecondCallerOfOneNumber(t *testing.T) {
 		Extensions: failsafeUsers(),
 		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "mobile"}}},
 		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
-			cfg.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, Number: carriersim.PhoneNumber(1), TrunkID: calls.TrunkAddress, RingSeconds: 40}
+			cfg.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, Number: carriersim.PhoneNumber(1), TrunkID: calls.TrunkAddress, Mark: "40718263955104827361", RingSeconds: 40}
 			return nil
 		},
 	})

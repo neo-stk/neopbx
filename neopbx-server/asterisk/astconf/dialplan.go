@@ -1018,7 +1018,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(" same => n(held),Log(NOTICE,The failsafe rings the fallback number for this caller already, or for its most callers without a number, and refused ${CHANNEL})")
 			w.dialplan(" same => n,Hangup(17)")
 		}
-		renderFailsafeLoop(w, ring)
+		renderFailsafeLoop(w, ring, fb.Mark)
 	}
 	w.section(FailsafeBlocksContext, "The steps of the inbound failsafe's block check: each returns 1 when the",
 		"caller's E.164 number matches one of its blocks; a step past the last returns end.")
@@ -1055,8 +1055,9 @@ const (
 )
 
 // renderFailsafeLoop writes FailsafeLoopContext. Extension s returns loop
-// for a call that carries the failsafe's mark, which only a call it sent out
-// itself has; held for one that may be such a call and rings the fallback's
+// for a call that carries this server's mark (InboundFallback.Mark), which
+// only a call its failsafe sent out itself has; another server's mark says
+// nothing here (#2778), so its call goes on as one without. It returns held for one that may be such a call and rings the fallback's
 // devices only; and nothing for one that may go out, which it then writes
 // down.
 //
@@ -1077,11 +1078,13 @@ const (
 // Nothing here is on the way of a device's call or an emergency number.
 //
 // Everything a caller sends goes into an expression as digits.
-func renderFailsafeLoop(w *confWriter, ring int) {
+func renderFailsafeLoop(w *confWriter, ring int, mark string) {
 	entry := fmt.Sprintf("%s/${%s}", fallbackFamily, loopKeyVar)
 	w.section(FailsafeLoopContext, "Whether an inbound call is one the failsafe sent to its fallback number and",
 		"got back (loop), or may be one (held), and the mark of the calls it sends out.")
-	w.dialplan(fmt.Sprintf(`exten => s,1,GotoIf($["${FILTER(0-9,${PJSIP_HEADER(read,%s)})}" != ""]?loop)`, FailsafeMarkHeader))
+	// The letter keeps the comparison one of texts: as numbers, two marks
+	// that differ in their last digits would be equal
+	w.dialplan(fmt.Sprintf(`exten => s,1,GotoIf($["m${FILTER(0-9,${PJSIP_HEADER(read,%s)})}" = "m%s"]?loop)`, FailsafeMarkHeader, mark))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${FILTER(0-9,${%s:-%d})})", loopCallerVar, blockCallerVar, loopDigits))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=1)", loopHopVar))
 	w.dialplan(fmt.Sprintf(` same => n(next),Set(%s=${IF($["${%s}" = ""]?out${%s}:from${%s})})`, loopKeyVar, loopCallerVar, loopHopVar, loopCallerVar))
@@ -1103,7 +1106,7 @@ func renderFailsafeLoop(w *confWriter, ring int) {
 	w.dialplan(fmt.Sprintf(" same => n,Set(DB_DELETE(%s)=)", entry))
 	w.dialplan(" same => n(done),Return()")
 	// The pre-dial handler of the calls to the fallback
-	w.dialplan(fmt.Sprintf("exten => mark,1,Set(PJSIP_HEADER(add,%s)=1)", FailsafeMarkHeader))
+	w.dialplan(fmt.Sprintf("exten => mark,1,Set(PJSIP_HEADER(add,%s)=%s)", FailsafeMarkHeader, mark))
 	w.dialplan(" same => n,Return()")
 }
 
