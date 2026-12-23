@@ -31,6 +31,7 @@ import '../core/platform/recording_audio.dart';
 import '../core/platform/secret_install_key.dart';
 import '../core/storage/stores.dart';
 import '../features/chat/chat_providers.dart';
+import '../features/desktop/desktop_audio_channel.dart';
 import '../features/desktop/desktop_providers.dart';
 import '../features/fax/fax_files.dart';
 import '../features/settings/app_lock_guard.dart';
@@ -163,7 +164,9 @@ final dialClipboardProvider = Provider<DialClipboard>((ref) => const PlatformDia
 
 /// Plays call recordings through the earpiece or speaker with scrubbing.
 final recordingAudioPlayerProvider = Provider<RecordingAudioPlayer>((ref) {
-  final player = PlatformRecordingAudioPlayer();
+  final player = PlatformRecordingAudioPlayer(
+    channel: isDesktopPlatform ? DesktopAudioChannel('org.neopbx.app/recording_audio') : null,
+  );
   ref.listen(activeSystemProvider.select((s) => (s?.id, s?.signedIn, s?.username)), (prev, next) {
     if (prev != null && prev != next) {
       unawaited(player.stop());

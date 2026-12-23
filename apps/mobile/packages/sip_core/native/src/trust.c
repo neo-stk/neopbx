@@ -1,6 +1,9 @@
 /*
- * The system's certificate authorities for SIP over TLS, when the app gives
- * the engine no CA file of its own.
+ * Which certificates the engine takes, for SIP over TLS and over a secure
+ * WebSocket alike: those of the system's certificate authorities, or, when
+ * the app names a CA file, of the authorities in it. There is no way to take
+ * any other certificate. A refused one is remembered with its reason, so
+ * the failed registration or call can say it.
  *
  * - Linux: OpenSSL's default paths of the system's own OpenSSL
  *   (/etc/ssl/certs, or SSL_CERT_FILE and SSL_CERT_DIR).
@@ -10,8 +13,7 @@
  * - Windows, macOS and iOS: the system decides (CertGetCertificateChain,
  *   SecTrustEvaluateWithError), so its own roots, the ones it fetches on
  *   demand and the ones an administrator or profile added all count.
- *   OpenSSL still checks the chain first (a CA file the app added) and always
- *   checks the name.
+ *   OpenSSL checks the chain first and always checks the name.
  */
 #include <string.h>
 #if defined(_WIN32)
@@ -27,6 +29,7 @@
 #include <openssl/x509v3.h>
 #include <openssl/pem.h>
 #include <openssl/err.h>
+#include "sipcore.h"
 #include "trust.h"
 
 /* libre's, declared in its src/tls/openssl/tls.h, not in its public headers. */
@@ -44,6 +47,53 @@ SSL_CTX *tls_ssl_ctx(const struct tls *tls);
 #elif defined(__ANDROID__)
 #include <dirent.h>
 #endif
+
+
+/* The last refused certificate of each server, by the name or address the
+ * connection was opened for. Only the engine's thread uses it. */
+static struct refusal {
+	char host[256];
+	int problem;
+} refused[16];
+static unsigned refused_next;
+
+
+static void remember(const char *host, int problem)
+{
+	size_t i;
+
+	if (!host || !*host)
+		return;
+	for (i = 0; i < RE_ARRAY_SIZE(refused); i++) {
+		if (0 == str_casecmp(refused[i].host, host)) {
+			refused[i].problem = problem;
+			return;
+		}
+	}
+	if (!problem)
+		return;
+	i = refused_next++ % RE_ARRAY_SIZE(refused);
+	str_ncpy(refused[i].host, host, sizeof(refused[i].host));
+	refused[i].problem = problem;
+}
+
+
+int trust_problem(const char *host)
+{
+	size_t i;
+
+	for (i = 0; host && *host && i < RE_ARRAY_SIZE(refused); i++) {
+		if (0 == str_casecmp(refused[i].host, host))
+			return refused[i].problem;
+	}
+	return 0;
+}
+
+
+void trust_forget(const char *host)
+{
+	remember(host, SIPCORE_CERTIFICATE_OK);
+}
 
 
 #ifdef PLATFORM_VERIFY
@@ -71,6 +121,8 @@ static STACK_OF(X509) *peer_chain(X509_STORE_CTX *ctx)
 	return NULL;
 }
 
+#endif /* PLATFORM_VERIFY */
+
 
 /* The host or address the connection was opened for, as libre set it. */
 static bool name_matches(X509_STORE_CTX *ctx, X509 *leaf)
@@ -90,6 +142,38 @@ static bool name_matches(X509_STORE_CTX *ctx, X509 *leaf)
 		ok = false;     /* libre always names one */
 	OPENSSL_free(ip);
 	return ok;
+}
+
+
+/* Why a certificate was refused, the same way on every system: one that
+ * is not valid today, one of another server, one of an authority nobody
+ * here knows, in this order when several apply. */
+static int problem_of(X509_STORE_CTX *ctx, X509 *leaf, int err)
+{
+	STACK_OF(X509) *chain = X509_STORE_CTX_get0_chain(ctx);
+	int i;
+
+	if (err == X509_V_ERR_CERT_HAS_EXPIRED ||
+	    err == X509_V_ERR_CERT_NOT_YET_VALID)
+		return SIPCORE_CERTIFICATE_EXPIRED;
+	for (i = 0; chain && i < sk_X509_num(chain); i++) {
+		X509 *c = sk_X509_value(chain, i);
+		if (X509_cmp_current_time(X509_get0_notAfter(c)) < 0 ||
+		    X509_cmp_current_time(X509_get0_notBefore(c)) > 0)
+			return SIPCORE_CERTIFICATE_EXPIRED;
+	}
+	if (leaf && !name_matches(ctx, leaf))
+		return SIPCORE_CERTIFICATE_NAME;
+	switch (err) {
+	case X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY:
+	case X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT:
+	case X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT:
+	case X509_V_ERR_SELF_SIGNED_CERT_IN_CHAIN:
+	case X509_V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE:
+		return SIPCORE_CERTIFICATE_AUTHORITY;
+	default:
+		return SIPCORE_CERTIFICATE_OTHER;
+	}
 }
 
 #if defined(__APPLE__)
@@ -141,7 +225,7 @@ static bool system_trusts(STACK_OF(X509) *chain)
 	return ok;
 }
 
-#else /* _WIN32 */
+#elif defined(_WIN32)
 
 static bool system_trusts(STACK_OF(X509) *chain)
 {
@@ -214,43 +298,56 @@ static bool system_trusts(STACK_OF(X509) *chain)
 #endif
 
 
-static int verify(X509_STORE_CTX *ctx, void *arg)
+#ifdef PLATFORM_VERIFY
+
+/* Only an authority OpenSSL does not know is the system's to judge; a wrong
+ * name, an expired certificate or a bad signature stays refused. */
+static bool system_accepts(X509_STORE_CTX *ctx, X509 *leaf, int err)
 {
 	STACK_OF(X509) *chain;
-	X509 *leaf;
-	int err;
 	bool ok;
-	(void)arg;
 
-	/* A CA file of the app's, and OpenSSL's own checks. */
-	if (1 == X509_verify_cert(ctx))
-		return 1;
-	err = X509_STORE_CTX_get_error(ctx);
-	/* Only an authority OpenSSL does not know is the system's to judge;
-	 * a wrong name, an expired certificate or a bad signature stays
-	 * refused. */
 	if (err != X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY &&
 	    err != X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT &&
 	    err != X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT &&
 	    err != X509_V_ERR_SELF_SIGNED_CERT_IN_CHAIN &&
 	    err != X509_V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE)
-		return 0;
-	leaf = X509_STORE_CTX_get0_cert(ctx);
+		return false;
 	chain = peer_chain(ctx);
 	if (!leaf || !chain) {
 		sk_X509_free(chain);
-		return 0;
+		return false;
 	}
 	ok = name_matches(ctx, leaf) && system_trusts(chain);
 	sk_X509_free(chain);
-	if (!ok)
-		return 0;
-	X509_STORE_CTX_set_error(ctx, X509_V_OK);
-	ERR_clear_error();
-	return 1;
+	return ok;
 }
 
-#endif /* PLATFORM_VERIFY */
+#endif
+
+
+/* arg: not NULL when the app's CA file replaces the system's authorities. */
+static int verify(X509_STORE_CTX *ctx, void *arg)
+{
+	X509_VERIFY_PARAM *param = X509_STORE_CTX_get0_param(ctx);
+	const char *host = X509_VERIFY_PARAM_get0_host(param, 0);
+	char *ip = X509_VERIFY_PARAM_get1_ip_asc(param);
+	X509 *leaf = X509_STORE_CTX_get0_cert(ctx);
+	bool ok = 1 == X509_verify_cert(ctx);
+	int err = X509_STORE_CTX_get_error(ctx);
+
+	(void)arg;
+#ifdef PLATFORM_VERIFY
+	if (!ok && !arg && system_accepts(ctx, leaf, err)) {
+		X509_STORE_CTX_set_error(ctx, X509_V_OK);
+		ERR_clear_error();
+		ok = true;
+	}
+#endif
+	remember(host ? host : ip, ok ? 0 : problem_of(ctx, leaf, err));
+	OPENSSL_free(ip);
+	return ok ? 1 : 0;
+}
 
 
 #if defined(__ANDROID__)
@@ -292,14 +389,17 @@ static int load_folder(X509_STORE *store, const char *path)
 #endif
 
 
-int trust_system(struct tls *tls)
+int trust_setup(struct tls *tls, bool own_file)
 {
+	static int file;
 	SSL_CTX *ctx = tls ? tls_ssl_ctx(tls) : NULL;
 
 	if (!ctx)
 		return EINVAL;
+	SSL_CTX_set_cert_verify_callback(ctx, verify, own_file ? &file : NULL);
+	if (own_file)
+		return 0;
 #if defined(PLATFORM_VERIFY)
-	SSL_CTX_set_cert_verify_callback(ctx, verify, NULL);
 	return 0;
 #elif defined(__ANDROID__)
 	{
@@ -317,4 +417,45 @@ int trust_system(struct tls *tls)
 	}
 	return 0;
 #endif
+}
+
+
+int trust_test_selfsigned(struct tls *tls)
+{
+	SSL_CTX *ctx = tls ? tls_ssl_ctx(tls) : NULL;
+	EVP_PKEY *key = NULL;
+	X509 *cert = NULL;
+	X509_NAME *name;
+	X509_EXTENSION *ext = NULL;
+	int err = EPROTO;
+
+	if (!ctx)
+		return EINVAL;
+	key = EVP_EC_gen("P-256");
+	cert = X509_new();
+	if (!key || !cert)
+		goto out;
+	name = X509_get_subject_name(cert);
+	ext = X509V3_EXT_conf_nid(NULL, NULL, NID_subject_alt_name,
+				  "IP:127.0.0.1");
+	if (!ext || !X509_set_version(cert, 2) ||
+	    !ASN1_INTEGER_set(X509_get_serialNumber(cert), rand_u32() >> 1) ||
+	    !X509_gmtime_adj(X509_getm_notBefore(cert), -3600) ||
+	    !X509_gmtime_adj(X509_getm_notAfter(cert), 86400) ||
+	    !X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC,
+			(const unsigned char *)"sipcore self-test", -1, -1, 0) ||
+	    !X509_set_issuer_name(cert, name) || !X509_set_pubkey(cert, key) ||
+	    !X509_add_ext(cert, ext, -1) || !X509_sign(cert, key, EVP_sha256()))
+		goto out;
+	if (1 == SSL_CTX_use_certificate(ctx, cert) &&
+	    1 == SSL_CTX_use_PrivateKey(ctx, key) &&
+	    1 == X509_STORE_add_cert(SSL_CTX_get_cert_store(ctx), cert))
+		err = 0;
+ out:
+	if (err)
+		ERR_clear_error();
+	X509_EXTENSION_free(ext);
+	X509_free(cert);
+	EVP_PKEY_free(key);
+	return err;
 }

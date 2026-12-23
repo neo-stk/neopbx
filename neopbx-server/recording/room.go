@@ -1067,9 +1067,7 @@ type roomLimit struct {
 // saveLimit writes a limit in the engine's step, so it holds whenever the
 // server stops. The queue writes it once more: an older one may wait there.
 func (s *Service) saveLimit(m roomLimit) {
-	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
-	defer cancel()
-	if err := writeLimit(ctx, s.o.Store, m); err != nil {
+	if err := s.writeInStep(func(ctx context.Context) error { return writeLimit(ctx, s.o.Store, m) }); err != nil {
 		s.log.Warn("could not save the limit of a room's recording; the queue tries again", "recording", m.ID, "err", err)
 	}
 	s.enqueue(m)

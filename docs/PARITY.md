@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 343 |
-| done | 137 |
+| planned | 342 |
+| done | 138 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -24,7 +24,7 @@ it names exist and pass.
 | 1 | Core calling | 78 | 33 |
 | 2 | Web caller | 22 | 7 |
 | 3 | Groups and call centre | 73 | 33 |
-| 4 | Voicemail, recording, fax | 31 | 10 |
+| 4 | Voicemail, recording, fax | 31 | 11 |
 | 5 | Desk phones | 34 | 3 |
 | 6 | Reports and logs | 29 | 22 |
 | 7 | Security and system | 40 | 10 |
@@ -356,7 +356,7 @@ it names exist and pass.
 | CLI-08 | BLF panel | planned | 2 | `e2e:three columns: the dial pad, the recent calls, the favourites; letters search the matches` | Favourites are the web device's BLF keys with lamps; Pick up while a call rings there. |
 | CLI-09 | Call history | planned | 2 | `e2e:recent calls with a filter; a call opens in place and Back returns`<br>`web:incoming, outgoing and missed, with call back` | History of one's own extension from the journal, all or missed, with call back; transcription snippets come with phase 10. |
 | CLI-10 | Contacts view | planned | 2 | `e2e:the phonebook: add a contact, find it, delete it`<br>`go:TestPhonebookRoutesKeepPersonalBooksPrivateAndCompanyBooksToTheirPermissions` | Contacts with the personal and company phonebooks: add, edit, delete, CSV and vCard import and export (docs/phonebook.md). |
-| CLI-11 | Recordings view | planned | 4 | `e2e:redirects /supervisor/calls/recordings to recorded calls and lists the seeded recordings; axe finds nothing`<br>`e2e:opens a stereo recording on Call detail with its player, speed toggle, paused span and download` | The console page Recordings lists, plays and downloads a person's own recordings; the web caller and apps have no view of their own yet. |
+| CLI-11 | Recordings view | done | 4 | `flutter:a recording plays in the list; Delete shows where the server allows it`<br>`flutter:a recording the server keeps stays in the list with its reason, one it deletes goes`<br>`e2e:redirects /supervisor/calls/recordings to recorded calls and lists the seeded recordings; axe finds nothing`<br>`e2e:opens a stereo recording on Call detail with its player, speed toggle, paused span and download` | The console page Recordings lists, plays and downloads a person's own recordings; the web caller shows them with each call, the apps list them under Recent (docs/mobile.md). |
 | CLI-12 | Settings: forwarding | planned | 2 |  | The web caller's bar sets one's status and links to the forwarding rules (/status). |
 | CLI-13 | Settings: greetings, BLF, call link, chat, audio and video | planned | 2 |  | Settings: microphone with level meter, speaker and ringing device with test tones, ring tones; greetings and chat settings come with their parts. |
 | CLI-14 | Notifications | planned | 2 | `go:TestARingingCallIsPushedOnceWithoutTheCallerUnlessTheSettingSaysSo`<br>`web:a call push names no caller unless the server sent one, and opens the call` | Incoming calls as browser notifications in a hidden tab, and Web Push when no tab is open (docs/web-push.md). |

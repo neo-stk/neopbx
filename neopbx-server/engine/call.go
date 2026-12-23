@@ -93,6 +93,12 @@ type Leg struct {
 	outsideOverBridge bool
 	call              *Call
 	bridge            asterisk.BridgeID
+	// placed marks the caller of a call the server placed (clickToCall)
+	// until the channel was in a bridge; bridged runs once throughBridge
+	// took it through one.
+	placed       bool
+	bridged      func()
+	bridgedTimer *timer
 	// absorbed says the leg's tones stay out of the bridge, because a door
 	// station is in it (door.go).
 	absorbed bool
@@ -214,7 +220,7 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		l.gone(now)
 		l.Destroyed = true
 	case asterisk.ChannelEnteredBridge:
-		l.bridge = ev.Bridge.ID
+		l.bridge, l.placed = ev.Bridge.ID, false
 	case asterisk.ChannelLeftBridge:
 		if l.bridge == ev.Bridge.ID {
 			l.bridge = ""
@@ -1212,7 +1218,20 @@ func (c *Call) StartRecording(leg *Leg, req asterisk.RecordRequest) error {
 	}
 	key := recordingKey(req.Name)
 	c.e.media[key] = &mediaRef{call: c, leg: leg}
-	err := c.Do("record", func(ctx context.Context, p asterisk.Port) error { return p.Record(ctx, req) })
+	start := func() error {
+		return c.Do("record", func(ctx context.Context, p asterisk.Port) error { return p.Record(ctx, req) })
+	}
+	if leg != nil && leg.placed && c.throughBridge(leg, func() {
+		if c.ended {
+			delete(c.e.media, key)
+		} else if err := start(); err != nil {
+			c.e.mediaEvent(key, true, asterisk.RecordingFailed{At: asterisk.At{At: c.e.now()},
+				Recording: asterisk.Recording{Name: req.Name, State: asterisk.RecordingStateFailed, Cause: err.Error()}})
+		}
+	}) {
+		return nil
+	}
+	err := start()
 	if err != nil {
 		delete(c.e.media, key)
 	}
@@ -1327,6 +1346,7 @@ func (c *Call) Enter(app Application) {
 		c.app = nil
 		old.Leave(c)
 	}
+	c.dropThroughBridge()
 	c.abortPendingAnswers(nil, false)
 	c.dropWaits()
 	c.cancelTimers()

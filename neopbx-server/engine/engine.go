@@ -762,12 +762,19 @@ func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 	if leg.held != wasHeld && !c.ended {
 		c.phoneHold(leg)
 	}
+	if leg.bridged != nil && leg.Gone {
+		// After the application heard that the leg is gone
+		defer c.bridgeDone(leg)
+	}
 	if c.ended {
 		// Late events of an ended call only complete its record.
 		if c.dirty {
 			c.save()
 		}
 		e.maybeRemove(c)
+		return
+	}
+	if leg.bridged != nil && c.bridgedEvent(leg, ev) {
 		return
 	}
 	if c.listen != nil && c.faxEvent(leg, ev) {

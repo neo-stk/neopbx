@@ -346,10 +346,8 @@ class ServerChatRepository implements ChatRepository {
       final map = <String, String>{};
       response.headers.forEach((k, v) => map[k.toLowerCase()] = v.join(', '));
       return ApiResponse(status: response.statusCode, headers: map, body: bytes.takeBytes());
-    } on HandshakeException catch (e) {
-      throw ApiException(ApiFailure.certificate, message: e.message);
     } on TlsException catch (e) {
-      throw ApiException(ApiFailure.certificate, message: e.message);
+      throw certificateException(e, client, uri.host);
     } on TimeoutException {
       throw const ApiException(ApiFailure.network, message: 'timeout');
     } on SocketException catch (e) {
@@ -453,10 +451,8 @@ class ServerChatRepository implements ChatRepository {
       return body;
     } on ApiException {
       rethrow;
-    } on HandshakeException catch (e) {
-      throw ApiException(ApiFailure.certificate, message: e.message);
     } on TlsException catch (e) {
-      throw ApiException(ApiFailure.certificate, message: e.message);
+      throw certificateException(e, client, uri.host);
     } on TimeoutException {
       throw const ApiException(ApiFailure.network, message: 'timeout');
     } on SocketException catch (e) {
