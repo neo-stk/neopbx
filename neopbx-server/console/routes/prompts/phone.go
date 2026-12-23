@@ -75,13 +75,27 @@ func (h *handlers) recordByPhone(w http.ResponseWriter, r *http.Request) {
 // cancelPhoneRecording ends the account's recording: a phone that rings or
 // records hangs up, and what it recorded is gone.
 func (h *handlers) cancelPhoneRecording(w http.ResponseWriter, r *http.Request) {
-	if _, _, ok := h.take(w, r); !ok {
+	t, _, ok := h.take(w, r)
+	if !ok {
 		return
 	}
 	// The call ends also when the browser goes away meanwhile
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), placeTimeout)
 	defer cancel()
 	h.d.Voicemail.CancelTake(ctx, authn.From(r).Account.ID)
+	x, found, err := routeutil.OwnExtension(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "extension", err)
+		return
+	}
+	entry := auditlog.Entry{Action: "prompt.phone_recording_cancelled", TargetType: "extension", Details: map[string]any{"call_id": t.CallID}}
+	if found {
+		entry.TargetID, entry.DepartmentID = routeutil.IDText(x.ID), x.DepartmentID
+	}
+	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error { return auditlog.Write(ctx, tx, authn.Actor(r), entry) }); err != nil {
+		routeutil.Internal(w, r, "audit", err)
+		return
+	}
 	kit.OK(w, r, nil)
 }
 

@@ -2,6 +2,7 @@ package ivr
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -93,6 +94,11 @@ func TestNoMenuSpeaksWithAnotherCompanysPromptSet(t *testing.T) {
 				if err := db.QueryRow(ctx, `SELECT prompt_set_id IS NOT NULL FROM ivr_menus WHERE id = ?`, id).Scan(&kept); err != nil || kept != want {
 					t.Errorf("multi %v: menu %d keeps its set: %v, want %v (%v)", multi, id, kept, want, err)
 				}
+			}
+			var noted int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'prompt_set.choice_cleared' AND target_type = 'ivr_menu' AND target_id = ?`,
+				strconv.FormatInt(others, 10)).Scan(&noted); err != nil || (noted == 1) != multi {
+				t.Errorf("multi %v: %d audit entries about the cleared choice (%v)", multi, noted, err)
 			}
 		}
 	})

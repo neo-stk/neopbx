@@ -348,7 +348,9 @@ call plays `error.call_failed`, `error.number_blocked`, `error.not_in_service` o
 
 A set prompt.view does not reach answers 404. Every change writes an audit entry:
 `prompt_set.created`, `prompt_set.updated`, `prompt_set.deleted`, `prompt.recording_uploaded`,
-`prompt.recording_reverted`, `prompt.phone_recording_requested`, `announcement.created`, `announcement.updated`, `announcement.deleted`,
+`prompt.recording_reverted`, `prompt.phone_recording_requested`, `prompt.phone_recording_cancelled`,
+`prompt_set.choice_cleared` (another company's set that a menu, queue, extension or department still named, cleared as
+the server starts), `announcement.created`, `announcement.updated`, `announcement.deleted`,
 `announcement.recording_uploaded`, `announcement.recording_deleted`.
 
 ## Tests
