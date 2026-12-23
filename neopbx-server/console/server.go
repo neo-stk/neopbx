@@ -497,6 +497,7 @@ func New(o Options) (*Server, error) {
 		Secret:       o.Secret,
 		Recording:    rec,
 		CallRecords:  records,
+		Security:     o.Security,
 		Sites:        o.Sites,
 		Widgets:      o.Widgets,
 		Speech:       speechService,

@@ -163,6 +163,8 @@
 			prot_sip_bad_requests: { label: t('security.sip_bad_requests') },
 			prot_sip_window_minutes: { label: t('security.window'), format: mins },
 			prot_sip_block_minutes: { label: t('security.block_time'), format: mins },
+			prot_sip_address_requests_per_second: { label: t('security.sip_address_requests') },
+			prot_sip_phone_requests_per_second: { label: t('security.sip_phone_requests') },
 			prot_web_failures: { label: t('security.web_failures') },
 			prot_web_window_minutes: { label: t('security.window'), format: mins },
 			prot_web_block_minutes: { label: t('security.block_time'), format: mins },
@@ -1333,6 +1335,33 @@
 										'prot_sip_block_minutes',
 										0,
 										527040,
+										!canWriteConfig,
+										f
+									)}{/snippet}
+							</SettingRow>
+							<SettingRow
+								id="sip-phone-requests"
+								label={t('security.sip_phone_requests')}
+								help={t('security.requests_help')}
+								changed={draft.isChanged('prot_sip_phone_requests_per_second')}
+							>
+								{#snippet control(f)}{@render numInput(
+										'prot_sip_phone_requests_per_second',
+										0,
+										10000,
+										!canWriteConfig,
+										f
+									)}{/snippet}
+							</SettingRow>
+							<SettingRow
+								id="sip-address-requests"
+								label={t('security.sip_address_requests')}
+								changed={draft.isChanged('prot_sip_address_requests_per_second')}
+							>
+								{#snippet control(f)}{@render numInput(
+										'prot_sip_address_requests_per_second',
+										0,
+										10000,
 										!canWriteConfig,
 										f
 									)}{/snippet}

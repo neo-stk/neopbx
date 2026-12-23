@@ -127,6 +127,15 @@ describe('the automatic blocks', () => {
 		expect(change).toEqual({ sip_block_seconds: 1800, web_failures: 7, notify_to: ['it@fernhill.example'] });
 	});
 
+	test('send the limits of SIP requests as they are', () => {
+		expect(
+			toProtectionChange({ ...toProtectionValues(null), sip_phone_requests_per_second: 0 }, [
+				'sip_phone_requests_per_second',
+				'sip_address_requests_per_second'
+			])
+		).toEqual({ sip_phone_requests_per_second: 0, sip_address_requests_per_second: 100 });
+	});
+
 	test('never send a negative number', () => {
 		expect(
 			toProtectionChange({ ...toProtectionValues(null), sip_password_failures: -3 }, [

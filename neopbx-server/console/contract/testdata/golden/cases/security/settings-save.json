@@ -45,9 +45,11 @@
       "notify_to": [
        "it@fernhill-it.example"
       ],
+      "sip_address_requests_per_second": 100,
       "sip_bad_requests": 20,
       "sip_block_seconds": 86400,
       "sip_password_failures": 5,
+      "sip_phone_requests_per_second": 30,
       "sip_unknown_users": 5,
       "sip_window_seconds": 600,
       "trust_known_addresses": true,

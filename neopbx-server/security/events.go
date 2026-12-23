@@ -25,10 +25,14 @@ const (
 	// or could not be.
 	EventKindFeedFetched = "feed_fetched"
 	EventKindFeedFailed  = "feed_failed"
+	// EventKindLimited: an address or a phone sent more SIP requests than
+	// allowed; attempts are the requests left out, detail says which limit
+	// (LimitAddress, LimitPhone).
+	EventKindLimited = "limited"
 )
 
 // EventKinds lists the kinds in the order the console shows them.
-var EventKinds = []string{EventKindBlocked, EventKindSpared, EventKindExpired, EventKindFeedFetched, EventKindFeedFailed}
+var EventKinds = []string{EventKindBlocked, EventKindSpared, EventKindLimited, EventKindExpired, EventKindFeedFetched, EventKindFeedFailed}
 
 // Event is one row of the security events.
 type Event struct {

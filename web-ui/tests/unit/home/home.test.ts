@@ -443,6 +443,30 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'sip_requests_limited',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/security#security-events',
+				details: { address: '203.0.113.9', phone: 'Desk phone', extension: '201' }
+			},
+			title: 'Desk phone (201) sends too many SIP requests',
+			detail: 'What is over the limit is left out. Emergency calls go through.',
+			action: 'Open security events'
+		},
+		{
+			item: {
+				kind: 'sip_requests_limited',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/security#security-events',
+				details: { address: '203.0.113.9' }
+			},
+			title: '203.0.113.9 sends too many SIP requests',
+			detail: 'What is over the limit is left out. Emergency calls go through.',
+			action: 'Open security events'
+		},
+		{
+			item: {
 				kind: 'clock_wrong',
 				severity: 'warning',
 				count: 1,

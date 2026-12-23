@@ -28,6 +28,8 @@ func sampleConfig() Config {
 	cfg.System.TURNPassword = "test-only-turn-password"
 	cfg.System.ICEHostCandidates = []ICEHostCandidate{{Local: "192.168.1.10", Public: "203.0.113.10", KeepLocal: true}}
 	cfg.System.AMI = AMIServer{Port: 5038, Secret: "test-only-ami-secret"}
+	cfg.RequestLimit = RequestLimit{AddressPerSecond: 100, PhonePerSecond: 30,
+		Exempt: []string{"203.0.113.10/32", "203.0.113.10/32"}, Shared: []string{"127.0.0.0/8", "2001:db8:5::/48"}}
 	cfg.ACL = ACL{
 		Deny:   []string{"203.0.113.0/24", "2001:db8:bad::/64", "198.51.100.7/32", "198.51.100.7/32"},
 		Permit: []string{"203.0.113.50/32"},

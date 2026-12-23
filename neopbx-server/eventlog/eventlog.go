@@ -73,10 +73,13 @@ const (
 	// CodeCertificateExpiring: the certificate in use ends soon or has
 	// ended; CodeAuthorityExpiring the same for the directory connection's
 	// own authority (details: host, date).
-	CodeCertificateExpiring  = "certificate.expiring"
-	CodeAuthorityExpiring    = "certificate.authority_expiring"
-	CodeBackupFailed         = "backup.failed"
-	CodeAddressBlocked       = "security.address_blocked"
+	CodeCertificateExpiring = "certificate.expiring"
+	CodeAuthorityExpiring   = "certificate.authority_expiring"
+	CodeBackupFailed        = "backup.failed"
+	CodeAddressBlocked      = "security.address_blocked"
+	// CodeRequestsLimited: an address or a phone sends more SIP requests
+	// than allowed (details: address, user).
+	CodeRequestsLimited      = "security.requests_limited"
 	CodeScheduledReportFails = "reports.schedule_failed"
 	// The system parts (console/routes/sysadmin): updates, the disk and
 	// the standby server.
@@ -133,6 +136,7 @@ var Codes = map[string][2]string{
 	CodeCertificateWarning:   {LevelWarning, SourceCertificate},
 	CodeBackupFailed:         {LevelError, SourceBackup},
 	CodeAddressBlocked:       {LevelWarning, SourceSecurity},
+	CodeRequestsLimited:      {LevelWarning, SourceSecurity},
 	CodeScheduledReportFails: {LevelWarning, SourceReports},
 	CodeUpdateAvailable:      {LevelInfo, SourceUpdates},
 	CodeUpdateInstalled:      {LevelInfo, SourceUpdates},

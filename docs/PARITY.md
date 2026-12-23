@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 342 |
-| done | 138 |
+| planned | 341 |
+| done | 139 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -27,7 +27,7 @@ it names exist and pass.
 | 4 | Voicemail, recording, fax | 31 | 11 |
 | 5 | Desk phones | 34 | 3 |
 | 6 | Reports and logs | 29 | 22 |
-| 7 | Security and system | 40 | 10 |
+| 7 | Security and system | 40 | 11 |
 | 8 | Chat and messaging | 26 | 0 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 5 |
@@ -540,7 +540,7 @@ it names exist and pass.
 | ID | Feature | Status | Phase | Tests | Note |
 |---|---|---|---|---|---|
 | SEC-01 | IP blocklist | done | 7 | `go:TestRepeatedWrongSIPPasswordsBlockTheAddress`<br>`go:TestASIPScannerIsBlockedAndARealPhoneKeepsCalling`<br>`go:TestTheAddressListCannotLockTheAdminOut`<br>`web:sends the block with its reason and end, and checks the address first`<br>`e2e:blocks a network with an end and removes it again`<br>`go:TestAnAutomaticBlockDoesNotReadTheListAgain`<br>`go:TestALargeListIsCheckedByPrefix`<br>`go:TestManyAddressesGoAtOnceWithoutLockingTheAdminOut`<br>`e2e:removes several addresses at once` | Address list for SIP (Asterisk ACL) and the console, automatic blocks from security events and sign-ins, bulk remove of picked entries or a whole source (#410). |
-| SEC-02 | Anti-hacking tuning | planned | 7 | `go:TestFailuresSpreadWiderThanTheWindowDoNotBlock`<br>`go:TestFailedSignInsBlockAnAddressForTheWholeConsole`<br>`web:shows the thresholds in minutes and saves the change in seconds`<br>`e2e:saves a threshold and puts it back` | Thresholds, windows and block times for SIP and the web (Security › Automatic blocks); request rate barriers open (#409). |
+| SEC-02 | Anti-hacking tuning | done | 7 | `go:TestFailuresSpreadWiderThanTheWindowDoNotBlock`<br>`go:TestFailedSignInsBlockAnAddressForTheWholeConsole`<br>`web:shows the thresholds in minutes and saves the change in seconds`<br>`e2e:saves a threshold and puts it back`<br>`go:TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls`<br>`go:TestEveryWayToDialAnEmergencyNumberPassesTheRequestLimit`<br>`go:TestTheRequestLimitLeavesTheLinesOut`<br>`go:TestHomeNamesWhoSendsTooManySIPRequests` | Thresholds, windows and block times for SIP and the web, and a limit of SIP requests per address and per phone before any sign-in, which never holds an emergency call back (#409). |
 | SEC-03 | Shared list of attacker addresses | planned | 7 | `go:TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne`<br>`e2e:adds a feed that is off and removes it` | Generic form: address feeds fetched from an https address the admin names (3CX's shared list is its own service). |
 | SEC-04 | Console restrictions | planned | 7 | `go:TestTheAllowListLocksTheConsole`<br>`go:TestConsoleAllowFromClear` | The console allow list of Settings › Sign-in with its lock-out guard; the address list also refuses blocked addresses before sign-in. |
 | SEC-05 | 2FA | planned | 0 | `e2e:a passkey is added on Your account and then signs in alone`<br>`e2e:after the password the passkey is the second step`<br>`e2e:removing a passkey asks first, then a step-up that the passkey answers alone`<br>`go:TestPasskeySignsInWithAndWithoutAPassword`<br>`go:TestTheMandatorySecondFactorCountsAPasskey`<br>`go:TestTheEnvironmentCanRequireASecondFactor` | TOTP and passkeys are built: second factor, sign-in without a password, step-up; the docs page is open. |

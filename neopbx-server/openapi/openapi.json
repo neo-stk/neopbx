@@ -40188,6 +40188,18 @@
                     "maximum": 100000,
                     "description": "Malformed or refused SIP requests within the window that block the address; 0 is off."
                   },
+                  "sip_address_requests_per_second": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "SIP requests a second taken from one address before anything is checked, without those of registered phones; ten seconds' worth may come at once. 0 is no limit. Emergency calls and lines are never limited."
+                  },
+                  "sip_phone_requests_per_second": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "The same for one phone: a SIP user at an address."
+                  },
                   "sip_window_seconds": {
                     "type": "integer",
                     "minimum": 10,
@@ -85163,6 +85175,7 @@
               "site_emergency_line",
               "asterisk_outdated",
               "opus_missing",
+              "sip_requests_limited",
               "emergency_line_caller_id",
               "plain_http_open",
               "devices_without_tls",
@@ -85642,7 +85655,7 @@
       "SecuritySettings": {
         "type": "object",
         "description": "The thresholds of the automatic blocks and the notices.",
-        "required": ["sip_password_failures", "sip_unknown_users", "sip_bad_requests", "sip_window_seconds", "sip_block_seconds", "web_failures", "web_window_seconds", "web_block_seconds", "trust_known_addresses", "notify_mail", "notify_interval_seconds", "notify_to"],
+        "required": ["sip_password_failures", "sip_unknown_users", "sip_bad_requests", "sip_window_seconds", "sip_block_seconds", "sip_address_requests_per_second", "sip_phone_requests_per_second", "web_failures", "web_window_seconds", "web_block_seconds", "trust_known_addresses", "notify_mail", "notify_interval_seconds", "notify_to"],
         "additionalProperties": false,
         "properties": {
           "sip_password_failures": {
@@ -85662,6 +85675,18 @@
             "minimum": 0,
             "maximum": 100000,
             "description": "Malformed or refused SIP requests within the window that block the address; 0 is off."
+          },
+          "sip_address_requests_per_second": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "SIP requests a second taken from one address before anything is checked, without those of registered phones; ten seconds' worth may come at once. 0 is no limit. Emergency calls and lines are never limited."
+          },
+          "sip_phone_requests_per_second": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "The same for one phone: a SIP user at an address."
           },
           "sip_window_seconds": {
             "type": "integer",
@@ -85728,7 +85753,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["blocked", "spared", "expired", "feed_fetched", "feed_failed"]
+            "enum": ["blocked", "spared", "limited", "expired", "feed_fetched", "feed_failed"]
           },
           "service": {
             "type": "string",
@@ -85744,7 +85769,7 @@
           "attempts": {
             "type": "integer",
             "minimum": 0,
-            "description": "Failures counted, or the networks a feed fetch kept."
+            "description": "Failures counted, SIP requests left out over a limit, or the networks a feed fetch kept."
           },
           "entry_id": {
             "type": ["string", "null"],
@@ -85756,7 +85781,7 @@
           },
           "detail": {
             "type": "string",
-            "description": "The source of a block, the action of an expired entry or what a feed fetch did."
+            "description": "The source of a block, the limit that was reached (address or phone), the action of an expired entry or what a feed fetch did."
           }
         }
       },

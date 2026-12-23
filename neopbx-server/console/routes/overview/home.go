@@ -44,6 +44,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
@@ -58,13 +59,16 @@ var HomeDisks func(*config.Config, storage.Thresholds) []storage.Disk
 type HomeDeps struct {
 	Backups *backup.Service
 	Updates *updater.Service
-	Now     func() time.Time
+	// Security says who sends more SIP requests than allowed; may be nil.
+	Security *security.Service
+	Now      func() time.Time
 }
 
 type homeHandlers struct {
 	d       *kit.Deps
 	backups *backup.Service
 	updates *updater.Service
+	sec     *security.Service
 	now     func() time.Time
 }
 
@@ -77,7 +81,7 @@ func RegisterHome(d *kit.Deps, deps HomeDeps) {
 	if now == nil {
 		now = time.Now
 	}
-	h := &homeHandlers{d: d, backups: deps.Backups, updates: deps.Updates, now: now}
+	h := &homeHandlers{d: d, backups: deps.Backups, updates: deps.Updates, sec: deps.Security, now: now}
 	d.Router.Get("/api/console/home", h.get, d.RequireAuth)
 }
 
@@ -109,7 +113,12 @@ const (
 	// AttentionOpusMissing: Asterisk runs without its Opus module, so
 	// calls use the other codecs (#2650).
 	AttentionOpusMissing = "opus_missing"
-	AttentionLinesDown   = "lines_down"
+	// AttentionSIPRequestsLimited: addresses or phones that have sent more
+	// SIP requests than allowed for a minute and still do (#409); count
+	// names how many, details the one that began first: address, and phone
+	// and extension when it is a phone of the server.
+	AttentionSIPRequestsLimited = "sip_requests_limited"
+	AttentionLinesDown          = "lines_down"
 	// AttentionLinesOnSecondServer: lines that registered at their second
 	// server because the first failed (#213); details names, and name and
 	// since for one.
@@ -498,6 +507,9 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		if item, ok := h.limitedAttention(ctx); ok {
+			attention = append(attention, item)
+		}
 		if item, ok, err := h.rtpAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home audio ports", err)
 			return
@@ -1062,6 +1074,25 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, out)
 }
 
+// limitedAttention is the item for the sources of too many SIP requests.
+func (h *homeHandlers) limitedAttention(ctx context.Context) (AttentionItem, bool) {
+	over := h.sec.LimitedNow()
+	if len(over) == 0 {
+		return AttentionItem{}, false
+	}
+	details := map[string]string{"address": over[0].Address}
+	if id, err := strconv.ParseInt(strings.TrimPrefix(over[0].User, "dev-"), 10, 64); err == nil && strings.HasPrefix(over[0].User, "dev-") {
+		var phone, extension string
+		// A user that is no phone here is only shown by its address
+		if h.d.Store.QueryRow(ctx, `SELECT d.name, e.number FROM devices d JOIN extensions e ON e.id = d.extension_id WHERE d.id = ?`,
+			id).Scan(&phone, &extension) == nil {
+			details["phone"], details["extension"] = phone, extension
+		}
+	}
+	return AttentionItem{Kind: AttentionSIPRequestsLimited, Severity: SeverityWarning, Count: len(over),
+		Href: "/admin/settings/security#security-events", Details: details}, true
+}
+
 func severityRank(s string) int {
 	if s == SeverityCritical {
 		return 0
@@ -1074,7 +1105,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionClockWrong:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2

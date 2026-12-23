@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -27,6 +28,12 @@ type Settings struct {
 	SIPBadRequests   int `json:"sip_bad_requests"`
 	SIPWindowSeconds int `json:"sip_window_seconds"`
 	SIPBlockSeconds  int `json:"sip_block_seconds"`
+	// SIPAddressRequests and SIPPhoneRequests are how many SIP requests a
+	// second one address and one phone may send before anything is checked
+	// (limits.go); ten seconds' worth may come at once. What is over is
+	// left out and blocks nobody.
+	SIPAddressRequests int `json:"sip_address_requests_per_second"`
+	SIPPhoneRequests   int `json:"sip_phone_requests_per_second"`
 	// WebFailures failed or refused sign-ins within WebWindowSeconds
 	// block the address for the console, the API and the web caller.
 	WebFailures      int `json:"web_failures"`
@@ -55,6 +62,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		SIPPasswordFailures: 10, SIPUnknownUsers: 5, SIPBadRequests: 20,
 		SIPWindowSeconds: 600, SIPBlockSeconds: 86400,
+		SIPAddressRequests: 100, SIPPhoneRequests: 30,
 		WebFailures: 20, WebWindowSeconds: 900, WebBlockSeconds: 3600,
 		TrustKnownAddresses: true, NotifyMail: true, NotifyIntervalSeconds: 3600,
 		NotifyTo: []string{},
@@ -68,6 +76,8 @@ const (
 	keySIPBad          = "security.sip_bad_requests"
 	keySIPWindow       = "security.sip_window_seconds"
 	keySIPBlock        = "security.sip_block_seconds"
+	keySIPAddressRate  = "security.sip_address_requests_per_second"
+	keySIPPhoneRate    = "security.sip_phone_requests_per_second"
 	keyWebFailures     = "security.web_failures"
 	keyWebWindow       = "security.web_window_seconds"
 	keyWebBlock        = "security.web_block_seconds"
@@ -96,6 +106,8 @@ var intSettings = []intSetting{
 	{keySIPBad, 0, maxThreshold, func(s *Settings) *int { return &s.SIPBadRequests }},
 	{keySIPWindow, 10, maxWindowSeconds, func(s *Settings) *int { return &s.SIPWindowSeconds }},
 	{keySIPBlock, 0, maxBlockSeconds, func(s *Settings) *int { return &s.SIPBlockSeconds }},
+	{keySIPAddressRate, 0, astconf.MaxRequestsPerSecond, func(s *Settings) *int { return &s.SIPAddressRequests }},
+	{keySIPPhoneRate, 0, astconf.MaxRequestsPerSecond, func(s *Settings) *int { return &s.SIPPhoneRequests }},
 	{keyWebFailures, 0, maxThreshold, func(s *Settings) *int { return &s.WebFailures }},
 	{keyWebWindow, 10, maxWindowSeconds, func(s *Settings) *int { return &s.WebWindowSeconds }},
 	{keyWebBlock, 0, maxBlockSeconds, func(s *Settings) *int { return &s.WebBlockSeconds }},

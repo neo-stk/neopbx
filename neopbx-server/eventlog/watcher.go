@@ -184,6 +184,8 @@ func (w *Watcher) Observe(ctx context.Context, ev events.Event) {
 		}
 	case security.EventAddressBlocked:
 		w.write(ctx, CodeAddressBlocked, map[string]string{"address": ev.Data["address"], "reason": ev.Data["source"]})
+	case security.EventRequestsLimited:
+		w.write(ctx, CodeRequestsLimited, map[string]string{"address": ev.Data["address"], "user": ev.Data["user"]})
 	case ClockChecked:
 		if st, ok := ev.Payload.(timesync.Status); ok {
 			w.observeClock(ctx, st)
