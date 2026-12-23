@@ -33,6 +33,7 @@ type Cache[T any] struct {
 	// includes. A reading started after change n includes it.
 	want, have uint64
 	running    bool
+	lag        Lag
 	kick       chan struct{}
 	loaded     chan struct{}
 	// reads counts the readings, for tests.
@@ -54,12 +55,24 @@ func (c *Cache[T]) Change() uint64 {
 	c.mu.Lock()
 	c.want++
 	n := c.want
+	c.lag.Changed()
 	c.mu.Unlock()
 	select {
 	case c.kick <- struct{}{}:
 	default:
 	}
 	return n
+}
+
+// Behind is since when calls run on a reading that lacks a change, and why
+// (Lag.Behind): while Run could not read it again.
+func (c *Cache[T]) Behind() (since time.Time, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.running || c.val.Load() == nil {
+		return since, nil
+	}
+	return c.lag.Behind()
 }
 
 // Reads counts the readings so far.
@@ -113,6 +126,7 @@ func (c *Cache[T]) refresh(ctx context.Context) error {
 	c.mu.Lock()
 	gen := c.want
 	c.mu.Unlock()
+	began := time.Now()
 	lctx, cancel := context.WithTimeout(ctx, Timeout)
 	v, err := c.load(lctx)
 	cancel()
@@ -123,6 +137,7 @@ func (c *Cache[T]) refresh(ctx context.Context) error {
 		c.val.Store(&v)
 		c.have = gen
 	}
+	c.lag.Read(began, err, c.have == c.want)
 	close(c.loaded)
 	c.loaded = make(chan struct{})
 	return err

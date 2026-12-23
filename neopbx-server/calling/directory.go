@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -42,6 +43,7 @@ type Directory struct {
 	// includes. A reading started after change n includes it.
 	want, have uint64
 	running    bool
+	lag        refresh.Lag
 	kick       chan struct{}
 	// loaded is closed and replaced after every attempt to read.
 	loaded  chan struct{}
@@ -112,11 +114,23 @@ func (s *Store) Directory() *Directory {
 func (d *Directory) Invalidate() {
 	d.mu.Lock()
 	d.want++
+	d.lag.Changed()
 	d.mu.Unlock()
 	select {
 	case d.kick <- struct{}{}:
 	default:
 	}
+}
+
+// Behind is since when calls run on a directory that lacks a change, and why
+// (refresh.Lag).
+func (d *Directory) Behind() (since time.Time, err error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.running || d.snap.Load() == nil {
+		return since, nil
+	}
+	return d.lag.Behind()
 }
 
 // refreshTimeout bounds one reading of the tables.
@@ -174,6 +188,7 @@ func (d *Directory) refresh(ctx context.Context) error {
 	d.mu.Lock()
 	gen, load := d.want, d.load
 	d.mu.Unlock()
+	began := time.Now()
 	lctx, cancel := context.WithTimeout(ctx, refreshTimeout)
 	snap, err := load(lctx)
 	cancel()
@@ -184,6 +199,7 @@ func (d *Directory) refresh(ctx context.Context) error {
 		d.snap.Store(snap)
 		d.have = gen
 	}
+	d.lag.Read(began, err, d.have == d.want)
 	d.lastErr = err
 	close(d.loaded)
 	d.loaded = make(chan struct{})

@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	iclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
@@ -1667,6 +1669,42 @@ func TestHomeNamesWhoSendsTooManySIPRequests(t *testing.T) {
 		wait(time.Hour)
 		if got := item(); got != nil {
 			t.Errorf("shown after the flood: %v", got)
+		}
+	})
+}
+
+// The database cannot be read after a change: Admin Home says since when calls
+// run on older settings and why, also to an admin of one department, and no
+// longer once it could be read (#2943).
+func TestHomeSaysThatCallsRunOnOlderSettings(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		since := time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)
+		var why error
+		readings := &refresh.Readings{}
+		readings.Add(func() (time.Time, error) {
+			if why == nil {
+				return time.Time{}, nil
+			}
+			return since, why
+		})
+		s := newServerWith(t, db, nil, func(o *Options) { o.Readings = readings })
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		s.addUser(owner, "dana", main, "group_admin")
+		for _, c := range []*client{owner, s.login("dana", "dana-password", "192.0.2.71")} {
+			for reason, err := range map[string]error{"": nil, "timeout": fmt.Errorf("read: %w", context.DeadlineExceeded), "error": errors.New("disk I/O error")} {
+				why = err
+				got := homeAttentionMap(t, c.do("GET", "/api/console/home", nil).want(t, 200, "home").data())[overview.AttentionCallSettingsOld]
+				if reason == "" {
+					if got != nil {
+						t.Errorf("current settings show %v", got)
+					}
+					continue
+				}
+				if got == nil || got["details"].(map[string]any)["since"] != "2026-12-05T09:30:00.000Z" || got["details"].(map[string]any)["reason"] != reason {
+					t.Errorf("%s: %v", reason, got)
+				}
+			}
 		}
 	})
 }

@@ -148,6 +148,9 @@ func (s *Store) Invalidate() { s.cache.Invalidate() }
 // runs it as a job.
 func (s *Store) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
+// Behind is since when the engine's reading lacks a change, and why.
+func (s *Store) Behind() (since time.Time, err error) { return s.cache.Behind() }
+
 // Changed says a write was committed: the engine's cache, the directory
 // and Asterisk's configuration (the slots' hints) follow.
 func (s *Store) Changed() { s.calls.Changed() }

@@ -25,6 +25,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
@@ -132,6 +133,7 @@ type Service struct {
 	settingsV atomic.Pointer[Settings]
 	full      atomic.Bool
 	dirty     atomic.Bool
+	lag       refresh.Lag
 	port      atomic.Pointer[portBox]
 
 	mu    sync.Mutex
@@ -404,6 +406,7 @@ func (s *Service) Companions(c *engine.Call) []engine.Companion {
 // Changed says the rules or the settings changed; the recorders read the
 // new ones within a second.
 func (s *Service) Changed() {
+	s.lag.Changed()
 	s.dirty.Store(true)
 	s.poke()
 }
@@ -423,7 +426,9 @@ func (s *Service) storageFullHit() { s.poke() }
 func (s *Service) Key() *Key       { return s.key }
 
 // Reload reads the rules and settings now.
-func (s *Service) Reload(ctx context.Context) error {
+func (s *Service) Reload(ctx context.Context) (err error) {
+	began := time.Now()
+	defer func() { s.lag.Read(began, err, !s.dirty.Load()) }()
 	rules, err := AllRules(ctx, s.o.Store)
 	if err != nil {
 		return err
@@ -437,6 +442,10 @@ func (s *Service) Reload(ctx context.Context) error {
 	s.roomsChanged()
 	return nil
 }
+
+// Behind is since when calls are recorded by older rules or settings, and why:
+// while the new ones could not be read (refresh.Lag).
+func (s *Service) Behind() (since time.Time, err error) { return s.lag.Failed() }
 
 // notice resolves a prompt of the recording group to media, as the
 // department (a call's or a room's) says it.

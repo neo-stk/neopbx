@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
@@ -155,6 +156,9 @@ type Deps struct {
 	// conference rooms and hot desking). Empty in tests that do not need
 	// it.
 	Secret string
+	// Readings say when calls run on older settings (package refresh). Its
+	// Behind answers never on nil.
+	Readings *refresh.Readings
 	// Recording records calls (package recording). Nil without a store.
 	Recording *recording.Service
 	// Found is what the server has on its disk and its backup targets and a

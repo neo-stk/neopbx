@@ -169,6 +169,9 @@ func (s *Store) OnChange(fn func()) { s.onChange = append(s.onChange, fn) }
 // runs it as a job. Without it the next question after a change reads.
 func (s *Store) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
+// Behind is since when the engine's reading lacks a change, and why.
+func (s *Store) Behind() (since time.Time, err error) { return s.cache.Behind() }
+
 // Changed says that a write was committed: the statuses and codes are read
 // again.
 func (s *Store) Changed() {

@@ -57,6 +57,9 @@ func (s *Store) Invalidate() { s.cache.Invalidate() }
 // the server runs it as a job.
 func (s *Store) Run(ctx context.Context) { s.cache.Run(ctx) }
 
+// Behind is since when the engine's reading lacks a change, and why.
+func (s *Store) Behind() (since time.Time, err error) { return s.cache.Behind() }
+
 func idText(id int64) string { return strconv.FormatInt(id, 10) }
 
 func parseID(v string) (int64, bool) {
