@@ -304,12 +304,23 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 		return false, nil, nil
 	}
 	local := s.path(r.File)
-	file := filepath.Base(r.File)
-	name := path.Join(dir, file)
 	// Before an earlier copy goes, which may be the last of it
 	if there, failed, err := s.fileThere(ctx, local); !there {
 		return false, failed, err
 	}
+	size, sum, err := copies.Sum(copying, local)
+	if err != nil {
+		if copying.Err() != nil {
+			return false, nil, ctx.Err()
+		}
+		return false, err, nil
+	}
+	if size != r.SizeBytes || sum != r.SHA256 {
+		// Its copy would not play, and a move removes the file
+		return false, errors.New("the file of the recording is not the one the server made; it is not copied"), nil
+	}
+	file := s.copyName(dir, filepath.Base(r.File), proof{size, sum})
+	name := path.Join(dir, file)
 	if r.ArchiveName != "" && (r.ArchiveTargetID != idText(targetID) || r.ArchiveName != name) {
 		// What an earlier try may have left on another target, or in the
 		// folder of all servers
