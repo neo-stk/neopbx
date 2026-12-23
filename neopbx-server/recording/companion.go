@@ -38,6 +38,9 @@ var (
 	// again, and so does the recorder before anyone else joins the call;
 	// no new recording starts while the old one runs.
 	ErrStopFailed = errors.New("recording: the recording could not be stopped")
+	// ErrPauseFailed says Asterisk did not silence the recording, so it was
+	// stopped (#2889).
+	ErrPauseFailed = errors.New("recording: the recording could not be paused and was stopped")
 )
 
 // Actions of the recording controls.
@@ -708,8 +711,8 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		}
 		t.started = e.At.At
 		c.SnapshotChanged()
-		if r.span.paused || r.secret {
-			r.svc.mute(t.name, true)
+		if (r.span.paused || r.secret) && !r.svc.mute(t.name, true) {
+			r.stopNow(c)
 		}
 	case asterisk.RecordingFinished:
 		r.finishedTrack(e.Recording.Name)
@@ -731,7 +734,8 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 
 // SecretTones implements engine.ToneGuard: while the code of a door goes
 // out, the recording holds silence. Its length and time line stay, and a
-// recording that is paused stays muted after it.
+// recording that is paused stays muted after it. One that Asterisk does not
+// silence stops, before the code is sent.
 func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 	if r.secret == sending {
 		return
@@ -743,7 +747,10 @@ func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 	}
 	for _, t := range r.span.tracks {
 		if !t.started.IsZero() && !t.done {
-			r.svc.mute(t.name, sending)
+			if !r.svc.mute(t.name, sending) && sending {
+				r.stopNow(c)
+				return
+			}
 		}
 	}
 }
@@ -896,26 +903,21 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 	}
 	switch action {
 	case ActionStop:
-		r.stopped = true
-		r.carryPause = false
-		r.endSpan(c, "stopped")
-		r.retryStuck(c)
-		if len(r.stopping) == 0 && len(r.stuck) == 0 {
-			r.svc.saveCall(c)
-			r.play(c, "recording.stopped")
-			return nil
-		}
-		r.manualStop = true
+		r.stopNow(c)
 	case ActionPause:
 		if r.span.paused {
 			return nil
 		}
-		r.span.paused, r.span.pausedAt = true, c.Now()
+		// Paused is what Asterisk silenced, not what somebody asked for: the
+		// person who hears that it is paused says what nobody may keep
+		at := c.Now()
 		for _, t := range r.span.tracks {
-			if !t.started.IsZero() && !r.secret { // silent already while a door's code goes out
-				r.svc.mute(t.name, true)
+			if !t.started.IsZero() && !t.done && !r.secret && !r.svc.mute(t.name, true) { // silent already while a door's code goes out
+				r.stopNow(c)
+				return ErrPauseFailed
 			}
 		}
+		r.span.paused, r.span.pausedAt = true, at
 		r.span.pauseSeg = c.AddSpan(engine.Segment{Kind: "recording_paused", RecordingID: r.span.id, ExtensionID: ext})
 		r.svc.saveCall(c)
 		r.play(c, "recording.paused")
@@ -929,6 +931,22 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		r.svc.publish(c, "recording.resumed", r.span.id)
 	}
 	return nil
+}
+
+// stopNow stops the recording for good, as a person who stops it does: the
+// file ends here, the rules start no other one, and the call hears that it
+// stopped, or that it did not, once Asterisk answered.
+func (r *recorder) stopNow(c *engine.Call) {
+	r.stopped = true
+	r.carryPause = false
+	r.endSpan(c, "stopped")
+	r.retryStuck(c)
+	if len(r.stopping) == 0 && len(r.stuck) == 0 {
+		r.svc.saveCall(c)
+		r.play(c, "recording.stopped")
+		return
+	}
+	r.manualStop = true
 }
 
 // controlHeld runs an action on a recording that waits paused after a

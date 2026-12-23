@@ -36,7 +36,9 @@ func TestAMoveThatKeepsRecordingsForLessTakesASignedInPerson(t *testing.T) {
 		trunk := made("/api/trunks", map[string]any{"name": "Line", "template_id": "generic", "transport": "udp",
 			"main_number": "+493023125870", "numbers": []string{"+493023125870"}, "settings": map[string]any{"mode": "address", "host": "192.0.2.20", "caller_id_mode": "pai"}})
 		number := made("/api/dids", map[string]any{"number": "+493023125871", "trunk_id": trunk, "department_id": long})
-		bulk := func(to string) map[string]any { return map[string]any{"ids": []string{ext, other}, "department_id": to} }
+		bulk := func(to string) map[string]any {
+			return map[string]any{"ids": []string{ext, other}, "department_id": to}
+		}
 		one := func(to string) map[string]any { return map[string]any{"department_id": to} }
 		for _, c := range []struct {
 			name, method, path string

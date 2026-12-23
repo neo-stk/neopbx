@@ -1090,6 +1090,7 @@
     "recording_not_ready": "Soubor nahrávky ještě není připraven.",
     "recording_not_running": "Tento hovor se nenahrává.",
     "recording_not_stopped": "Nahrávání hovoru se nepodařilo zastavit, proto se k hovoru zatím nikdo další nemůže připojit. Zkuste to za chvíli znovu.",
+    "recording_pause_failed": "Nahrávání se nepodařilo pozastavit, proto bylo ukončeno. Teď se nic nenahrává.",
     "recording_rule_invalid": "Pole {field} pravidla není platné.",
     "recording_rule_name_invalid": "Dejte pravidlu název o nejvýše 100 znacích.",
     "recording_rule_not_found": "Toto pravidlo nahrávání neexistuje.",

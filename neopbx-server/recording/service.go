@@ -421,13 +421,14 @@ func (s *Service) notice(department, key, objectionKey string) ([]string, error)
 	return p.Media(prompts.Say(key, vars))
 }
 
-// mute mutes or unmutes a live recording, from the engine's loop. Never mute
+// mute mutes or unmutes a live recording, from the engine's loop, and reports
+// whether Asterisk did it; a recording that is gone needs neither. Never mute
 // one that may be muted: Asterisk 24 then unmutes it. An unmute more does
 // nothing.
-func (s *Service) mute(name string, on bool) {
+func (s *Service) mute(name string, on bool) bool {
 	r := s.recordings()
 	if r == nil {
-		return
+		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -437,9 +438,11 @@ func (s *Service) mute(name string, on bool) {
 	} else {
 		err = r.UnmuteRecording(ctx, name)
 	}
-	if err != nil {
+	if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
 		s.log.Warn("could not change the mute of a recording", "recording", name, "mute", on, "err", err)
+		return false
 	}
+	return true
 }
 
 func (s *Service) publish(c *engine.Call, what, id string) {
@@ -1111,10 +1114,12 @@ func (s *Service) CheckStorage(ctx context.Context) StorageStatus {
 //
 // A stop answers once Asterisk answered it: ErrStopFailed when the
 // recording still runs (the file ends where the stop was asked for all
-// the same, and another stop asks again).
+// the same, and another stop asks again). A pause Asterisk did not carry out
+// stops the recording: ErrPauseFailed, or ErrStopFailed when that failed too.
 func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action, ext string, account int64) (State, error) {
 	var st State
 	var wait chan struct{}
+	notPaused := false
 	err := withCall(ctx, callID, func(c *engine.Call) error {
 		if c.FaxCall() {
 			// A fax is never recorded (docs/fax.md).
@@ -1128,16 +1133,20 @@ func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action
 		if !ok {
 			return ErrNoRecorder
 		}
-		if err := r.control(c, action, ext, account); err != nil {
+		err := r.control(c, action, ext, account)
+		if notPaused = errors.Is(err, ErrPauseFailed); err != nil && !notPaused {
 			return err
 		}
-		if action == ActionStop && len(r.stopping) > 0 {
+		if (action == ActionStop || notPaused) && len(r.stopping) > 0 {
 			wait = make(chan struct{})
 			r.stopWaiters = append(r.stopWaiters, wait)
 		}
 		st = r.state(c, ext)
 		return nil
 	})
+	if err == nil && wait == nil && notPaused {
+		err = ErrPauseFailed
+	}
 	if err != nil || wait == nil {
 		return st, err
 	}
@@ -1160,6 +1169,9 @@ func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action
 	if errors.Is(err, engine.ErrCallNotFound) {
 		// The call ended meanwhile, and its recording with it.
 		return State{Announcement: st.Announcement}, nil
+	}
+	if err == nil && notPaused {
+		err = ErrPauseFailed
 	}
 	return st, err
 }

@@ -1090,6 +1090,7 @@
     "recording_not_ready": "The recording's file is not ready yet.",
     "recording_not_running": "This call is not being recorded.",
     "recording_not_stopped": "The call's recording could not be stopped, so nobody else can join the call yet. Try again in a moment.",
+    "recording_pause_failed": "The recording could not be paused, so it was stopped. Nothing is recorded now.",
     "recording_rule_invalid": "The rule's field {field} is not valid.",
     "recording_rule_name_invalid": "Give the rule a name of at most 100 characters.",
     "recording_rule_not_found": "This recording rule does not exist.",

@@ -1090,6 +1090,7 @@
     "recording_not_ready": "Het bestand van de opname is nog niet klaar.",
     "recording_not_running": "Dit gesprek wordt niet opgenomen.",
     "recording_not_stopped": "De opname van het gesprek kon niet worden gestopt, dus er kan nog niemand anders aan het gesprek deelnemen. Probeer het zo opnieuw.",
+    "recording_pause_failed": "De opname kon niet worden gepauzeerd en is daarom gestopt. Er wordt nu niets opgenomen.",
     "recording_rule_invalid": "Het veld {field} van de regel is niet geldig.",
     "recording_rule_name_invalid": "Geef de regel een naam van hoogstens 100 tekens.",
     "recording_rule_not_found": "Deze opnameregel bestaat niet.",

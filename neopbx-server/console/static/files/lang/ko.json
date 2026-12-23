@@ -1090,6 +1090,7 @@
     "recording_not_ready": "녹음 파일이 아직 준비되지 않았습니다.",
     "recording_not_running": "이 통화는 녹음되고 있지 않습니다.",
     "recording_not_stopped": "통화 녹음을 중지할 수 없어 아직 다른 사람이 통화에 참여할 수 없습니다. 잠시 후 다시 시도하세요.",
+    "recording_pause_failed": "녹음을 일시 중지할 수 없어 중지했습니다. 지금은 아무것도 녹음되지 않습니다.",
     "recording_rule_invalid": "규칙의 {field} 항목이 올바르지 않습니다.",
     "recording_rule_name_invalid": "규칙에 100자 이하의 이름을 지정하세요.",
     "recording_rule_not_found": "이 녹음 규칙은 없습니다.",

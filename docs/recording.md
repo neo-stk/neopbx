@@ -172,6 +172,13 @@ then writes silence in place of each voice frame, so the file keeps its time lin
 span holds no audio of either party. The journal gets a `recording_paused` segment, and the
 recording's row its pauses as milliseconds from its start.
 
+A recording is paused once Asterisk has silenced it, never before (#2889). When Asterisk refuses or does not
+answer, the recording stops: its file ends where the pause was asked for, the call hears `recording.stopped`
+(`recording.not_stopped` when the stop fails too), and the API answers 409 `recording_pause_failed` with an
+audit entry `recording.stopped`. The same happens when a track that starts during a pause is not silenced, and
+when the code of a door goes out and the recording cannot be silenced for it. Nothing starts it again but a
+person.
+
 ### Dial codes and the API
 
 During a call a party dials the toggle code (`*1`) to start or stop a recording and the pause code

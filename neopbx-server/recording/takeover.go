@@ -216,6 +216,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	// when it was asked for, and a paused span mutes it as RecordingStarted
 	// would have. A snoop channel whose StasisStart fell into the restart
 	// gets its recording now.
+	loud := false // Asterisk did not silence a paused recording
 	for _, t := range sp.tracks {
 		switch {
 		case t.done:
@@ -223,8 +224,8 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 			t.started = t.askedAt
 			// Silent already when the former server heard of the start
 			r.svc.mute(t.name, false)
-			if sp.paused {
-				r.svc.mute(t.name, true)
+			if sp.paused && !r.svc.mute(t.name, true) {
+				loud = true
 			}
 		case t.asked && !sp.paused:
 			// Resumed since the snapshot, or silent for a pause nobody was
@@ -272,6 +273,9 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	}
 	r.svc.enqueue(m)
 	c.Logger().Info("took over the call's running recording", "recording", sp.id, "tracks", len(sp.tracks))
+	if loud {
+		r.stopNow(c)
+	}
 }
 
 // adopted is the message of a span a former server started and this one

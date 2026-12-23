@@ -1090,6 +1090,7 @@
     "recording_not_ready": "錄音檔案尚未就緒。",
     "recording_not_running": "此通話未在錄音。",
     "recording_not_stopped": "無法停止通話錄音，因此暫時沒有其他人可以加入通話。請稍後再試。",
+    "recording_pause_failed": "無法暫停錄音，因此已停止。現在沒有任何錄音。",
     "recording_rule_invalid": "規則的欄位 {field} 無效。",
     "recording_rule_name_invalid": "請為規則取一個不超過 100 個字元的名稱。",
     "recording_rule_not_found": "此錄音規則不存在。",

@@ -135,6 +135,8 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_already_running", "recording_already_running")
 	case errors.Is(err, recording.ErrStopFailed):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_stop_failed", "recording_stop_failed")
+	case errors.Is(err, recording.ErrPauseFailed):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_pause_failed", "recording_pause_failed")
 	case errors.Is(err, recording.ErrAnnouncing):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_announcing", "recording_announcing")
 	case errors.Is(err, recording.ErrStorageFull):
@@ -893,6 +895,12 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, err := h.svc.Control(r.Context(), h.d.PBX.WithCall, c.ID, in.Action, ext, accountID(r))
+	if errors.Is(err, recording.ErrPauseFailed) {
+		if err := h.audit(r, h.d.Store, auditlog.Entry{Action: "recording.stopped", TargetType: "call", TargetID: c.ID, DepartmentID: dept,
+			Details: map[string]any{"call_id": c.ID, "reason": "pause_failed"}}); err != nil {
+			log.Printf("WARN: recordings: audit entry: %v", err)
+		}
+	}
 	if err != nil {
 		fail(w, r, "recording control", err)
 		return
