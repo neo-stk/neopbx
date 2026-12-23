@@ -62,13 +62,7 @@ enum SipCertificateProblem {
 }
 
 class SipEngineConfig {
-  const SipEngineConfig({
-    this.userAgent,
-    this.caFile,
-    this.listen,
-    this.loopback = false,
-    this.extra,
-  });
+  const SipEngineConfig({this.userAgent, this.caFile, this.listen, this.loopback = false, this.extra});
 
   final String? userAgent;
 

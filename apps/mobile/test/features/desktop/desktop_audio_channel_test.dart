@@ -57,10 +57,13 @@ class _Program extends Fake implements Process {
 
   final heard = <int>[];
   final _exit = Completer<int>();
+  // The fake program lives as long as the test.
+  // ignore: close_sinks
   final _input = StreamController<List<int>>();
   bool killed = false;
 
   @override
+  // ignore: close_sinks
   late final IOSink stdin = IOSink(_input);
   @override
   Stream<List<int>> get stdout => const Stream.empty();
