@@ -216,7 +216,8 @@ func (s *Service) move(ctx context.Context, w waitingFile, from, to string, away
 	}
 	if away && sameDisk(from, s.dataDir) {
 		// Below the mount point it is on the disk where it waits
-		return true, relocate(ctx, from, to, want)
+		err := relocate(ctx, from, to, want)
+		return err == nil, err
 	}
 	if err := copies.CopyChecked(ctx, from, to, want); err != nil {
 		return false, err
