@@ -26,7 +26,8 @@ import {
 	RemoteBackupPage,
 	BackupTarget,
 	BackupTargetPage,
-	BackupTargetTest
+	BackupTargetTest,
+	FoundFilePage
 } from '../../../src/lib/api/backups.ts';
 import { CertificateStatus } from '../../../src/lib/api/certificates.ts';
 import {
@@ -126,7 +127,8 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['backups/schedule', 'get', '/api/backups/schedule', BackupSchedule],
 	['backups/targets', 'get', '/api/backup-targets', BackupTargetPage],
 	['backups/target-created', 'post', '/api/backup-targets', BackupTarget],
-	['backups/target-test', 'post', '/api/backup-targets/{id}/test', BackupTargetTest]
+	['backups/target-test', 'post', '/api/backup-targets/{id}/test', BackupTargetTest],
+	['backups/found-files', 'get', '/api/backups/found-files', FoundFilePage]
 ];
 
 describe('the fixtures of the people pages', () => {

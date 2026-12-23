@@ -20,7 +20,7 @@ import { session } from '../../../src/lib/state/session.svelte.ts';
 import BackupPage from '../../../src/routes/(console)/admin/settings/backup/+page.svelte';
 import { fail, fakeServer, ok } from '../public/fake-server.ts';
 import backups from '../../fixtures/backups/backups.json';
-import foundFiles from '../../fixtures/backups/found-files.json';
+import foundFilesAnswer from '../../fixtures/backups/found-files.json';
 import operation from '../../fixtures/backups/operation.json';
 import schedule from '../../fixtures/backups/schedule.json';
 import backupStatus from '../../fixtures/backups/status.json';
@@ -31,6 +31,8 @@ import parameters from '../../fixtures/system/parameters.json';
 import standby from '../../fixtures/system/standby.json';
 import storage from '../../fixtures/system/storage.json';
 import updates from '../../fixtures/system/updates.json';
+
+const foundFiles = foundFilesAnswer.data;
 
 type Strings = Parameters<typeof setStrings>[2];
 
