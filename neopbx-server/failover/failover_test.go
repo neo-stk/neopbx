@@ -301,6 +301,26 @@ func TestTheStandbysDownloadEndsAtItsLimit(t *testing.T) {
 	}
 }
 
+// A backup the target says is over the limit is not fetched at all, or a
+// standby would load it again at every sync.
+func TestTheStandbyDoesNotFetchABackupOverItsLimit(t *testing.T) {
+	ctx := t.Context()
+	shared := t.TempDir()
+	a, b := newServer(t, "active"), newServer(t, "standby")
+	pass := passphrase
+	var restarts atomic.Int32
+	svc := standby(t, b, "http://127.0.0.1:1", shared, &pass, &restarts, func(*Settings) {})
+	big := a.backupTo(shared, passphrase)
+	// Reading it would be another error
+	if err := os.Chmod(big.Path, 0); err != nil {
+		t.Fatal(err)
+	}
+	b.cfg.BackupUploadMaxBytes = 1
+	if err := svc.Sync(ctx); err == nil || !strings.Contains(svc.State().SyncError, "NEOPBX_BACKUP_UPLOAD_MAX_BYTES") {
+		t.Errorf("a backup over the limit: %v, %+v", err, svc.State())
+	}
+}
+
 // endlessTarget sends end bytes, or for ever.
 type endlessTarget struct {
 	target.Target

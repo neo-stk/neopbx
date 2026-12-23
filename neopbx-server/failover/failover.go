@@ -327,7 +327,12 @@ func (s *Service) sync(ctx context.Context, set Settings) error {
 			return nil
 		}
 		path := filepath.Join(tmpDir, obj.Name+".part")
-		if err := download(ctx, tg, obj.Name, path, s.o.Config.BackupUploadMaxBytes); err != nil {
+		limit := s.o.Config.BackupUploadMaxBytes
+		if obj.SizeBytes > limit {
+			// Not fetched at every sync only to end at the limit
+			return fmt.Errorf("fetch %s: %w", obj.Name, overLimit(limit))
+		}
+		if err := download(ctx, tg, obj.Name, path, limit); err != nil {
 			return fmt.Errorf("fetch %s: %w", obj.Name, err)
 		}
 		m, err := backup.ReadManifest(path)
@@ -373,6 +378,10 @@ func download(ctx context.Context, tg target.Target, name, path string, limit in
 	return f.Close()
 }
 
+func overLimit(limit int64) error {
+	return fmt.Errorf("the file is larger than the %d bytes NEOPBX_BACKUP_UPLOAD_MAX_BYTES allows", limit)
+}
+
 // upTo writes to w and fails for what goes over the limit.
 type upTo struct {
 	w           io.Writer
@@ -381,7 +390,7 @@ type upTo struct {
 
 func (u *upTo) Write(p []byte) (int, error) {
 	if int64(len(p)) > u.left {
-		return 0, fmt.Errorf("the file is larger than the %d bytes NEOPBX_BACKUP_UPLOAD_MAX_BYTES allows", u.limit)
+		return 0, overLimit(u.limit)
 	}
 	n, err := u.w.Write(p)
 	u.left -= int64(n)
