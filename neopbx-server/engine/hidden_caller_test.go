@@ -281,6 +281,45 @@ func TestACallerAsteriskDoesNotForgetIsShownToNobody(t *testing.T) {
 	}
 }
 
+// While such a caller is on the server, the other calls go on as ever: Asterisk
+// tells their phones who they talk to, and nobody waits for another try to hide
+// that caller.
+func TestACallerAsteriskDoesNotForgetLeavesOtherCallsAlone(t *testing.T) {
+	h := newRoutingHarness(t)
+	id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, map[string]string{"Privacy": "id"})
+	h.ast.FailVariableWrites(id, 1000)
+	h.settle()
+	h.a1.Answer()
+	h.advance(time.Second)
+	before := len(h.ast.Actions())
+	carol := Extension{ID: "carol", Number: "209", Name: "Carol", DepartmentID: "d1", OutboundCalls: OutboundAll}
+	h.dir.AddExtension(carol)
+	c1 := h.device(carol, "c1", fake.Behaviour{})
+	h.b1.Dial("209")
+	h.settle()
+	c1.Answer()
+	h.advance(time.Second)
+	if !h.b1.TalksTo(c1) || !h.a1.TalksTo(h.carrierA) {
+		t.Fatal("the calls do not talk")
+	}
+	joins := 0
+	for _, a := range h.ast.Actions()[before:] {
+		if strings.HasPrefix(a, "bridge-add ") {
+			joins++
+		}
+		if strings.HasPrefix(a, "bridge-add-keep-names ") {
+			t.Errorf("a join of another call tells nobody who is there: %s", a)
+		}
+	}
+	if joins != 2 {
+		t.Errorf("%d joins, want 2", joins)
+	}
+	h.b1.HangUp()
+	h.carrierA.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
 // Over a bridge the same: the other server passes the caller's wish on, and
 // the block for anonymous callers takes such a call.
 func TestAHiddenCallerOverABridgeIsAnonymous(t *testing.T) {

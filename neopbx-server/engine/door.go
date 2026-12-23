@@ -313,7 +313,7 @@ func (c *Call) reseat(l *Leg, bridge asterisk.BridgeID, absorb bool) error {
 
 // seatIn puts a leg into a bridge, its tones with it unless absorb.
 func (c *Call) seatIn(l *Leg, bridge asterisk.BridgeID, absorb bool) error {
-	id, quiet := l.Channel, c.seatedQuietly()
+	id, quiet := l.Channel, c.seatedQuietly(bridge)
 	err := c.Do("add to bridge", func(ctx context.Context, p asterisk.Port) error {
 		return p.AddToBridge(ctx, bridge, id, asterisk.BridgeOptions{AbsorbDTMF: absorb, KeepNames: quiet})
 	})

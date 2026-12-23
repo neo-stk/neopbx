@@ -54,8 +54,8 @@ func (c *Call) outsideCaller(ch asterisk.Channel) outsideCaller {
 // that, the leg is exposed: Asterisk still has the number and shows it to a
 // phone by itself, as the caller of a dial made for the channel and to the
 // other side of a bridge. Then no dial names the channel, so the phone rings
-// with "anonymous" from the engine (dialAs), and no channel that joins a bridge
-// makes Asterisk tell who is in it (seatedQuietly). Each of them first tries to
+// with "anonymous" from the engine (dialAs), and no channel that joins the leg's
+// bridge makes Asterisk tell who is in it (seatedQuietly). Each of them first tries to
 // hide it again.
 func (c *Call) hide(l *Leg) {
 	l.exposed = false
@@ -68,13 +68,14 @@ func (c *Call) hide(l *Leg) {
 	}
 }
 
-// seatedQuietly reports whether a channel that joins a bridge now must not make
-// Asterisk tell who is in it: a caller who hides their number is exposed, in
-// this call or in another one that meets it in a conference room.
-func (c *Call) seatedQuietly() bool {
+// seatedQuietly reports whether a channel of the call that joins bridge now must
+// not make Asterisk tell who is in it: a caller who hides their number is exposed
+// in this call, or in another one that is in the same bridge, a conference
+// room's. Other calls keep what Asterisk tells their phones.
+func (c *Call) seatedQuietly(bridge asterisk.BridgeID) bool {
 	quiet := false
 	for _, l := range c.e.legs {
-		if l.exposed && !l.Gone {
+		if l.exposed && !l.Gone && (l.call == c || l.bridge != "" && l.bridge == bridge) {
 			c.hide(l)
 			quiet = quiet || l.exposed
 		}

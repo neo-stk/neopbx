@@ -212,3 +212,46 @@ func TestACallerAsteriskKeepsIsNotShownOnThePhone(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// When a third person leaves a call with a caller Asterisk keeps, Asterisk tells
+// the phone that is left who that is; the engine puts it right at once, so the
+// phone goes on without the number (#2886).
+func TestACallerAsteriskKeepsIsNotShownOnceAThirdPersonLeft(t *testing.T) {
+	t.Parallel()
+	xs := aliceBobCarol()
+	for i := range xs {
+		for j := range xs[i].Devices {
+			xs[i].Devices[j].Configure = func(c *phonefarm.Config) { c.Updates = true }
+		}
+	}
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: xs,
+		Carrier:    &carriersim.Options{},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, map[string]string{carriersim.AddressDID(2): "bob"})
+		},
+		Engine: func(_ *calls.PBX, cfg *engine.Config) { cfg.Asterisk = remembers{cfg.Asterisk} },
+	})
+	ctx := pbx.WaitRegistered()
+	key, err := pbx.Carrier.Call(ctx, carriersim.CallRequest{Trunk: carriersim.Address, AnonymousFrom: true, To: carriersim.AddressDID(2),
+		From: carriersim.PhoneNumber(3), Name: "Max Weber", Tone: carriersim.EmergencyTone})
+	must(t, err)
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, in.HearsOnly(ctx, carriersim.EmergencyTone))
+	must(t, pbx.Engine().AddParty(ctx, "c1", "bob", "203"))
+	carol, err := pbx.Phone("c1").WaitCall(ctx)
+	must(t, err)
+	must(t, carol.Answer(ctx))
+	must(t, carol.Hears(ctx, carriersim.EmergencyTone))
+	must(t, carol.Hangup(ctx))
+	must(t, in.StopsHearing(ctx, pbx.Phone("c1").Tone()))
+	time.Sleep(time.Second)
+	if got := in.Identity(); got.User != "anonymous" || got.DisplayName != "" {
+		t.Errorf("the phone that is left shows %+v", got)
+	}
+	must(t, pbx.Carrier.Hangup(ctx, key))
+	must(t, in.WaitEnded(ctx))
+	pbx.AssertIdle(ctx)
+}

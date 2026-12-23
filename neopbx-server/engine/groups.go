@@ -80,7 +80,7 @@ func (c *Call) Join(leg *Leg, listenOnly bool) error {
 	if err := c.ensureBridgeWith(true); err != nil {
 		return err
 	}
-	id, quiet := leg.Channel, c.seatedQuietly()
+	id, quiet := leg.Channel, c.seatedQuietly(c.bridge)
 	return c.Do("add to bridge", func(ctx context.Context, p asterisk.Port) error {
 		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{Mute: listenOnly, AbsorbDTMF: true, KeepNames: quiet})
 	})

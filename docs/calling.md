@@ -727,8 +727,10 @@ A call from a trunk:
 
    When Asterisk does not carry out the command that hides the caller on the channel, the phones ring
    with `anonymous` from the engine: their dial does not name the caller's channel, and every join of
-   a bridge keeps Asterisk from telling who is in it (`Call.hide`). Each of these tries to hide the
-   caller again first.
+   the caller's bridge keeps Asterisk from telling who is in it (`Call.hide`). Each of these tries to
+   hide the caller again first. When a third person leaves the call, the engine tells the phone that
+   is left at once that the caller is anonymous. Other calls are not touched: Asterisk goes on telling
+   their phones who they talk to.
 3. A trunk at its call limit refuses the call as busy.
 4. A blocked caller (inbound or both, of the server or the DID's department) is refused. The
    caller's number is checked as read and as the number at the start of what the trunk sent, so a
