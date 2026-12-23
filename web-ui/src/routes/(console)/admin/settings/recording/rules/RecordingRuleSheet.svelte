@@ -112,7 +112,7 @@
 		submit: async (v) => {
 			let saved: RecordingRule;
 			try {
-				// Fewer days than now take the password
+				// Keeping for less takes the password
 				saved = await withStepUp(() =>
 					rule ? updateRule(rule.id, ruleChanges(rule, v)) : createRule(ruleBody(v))
 				);

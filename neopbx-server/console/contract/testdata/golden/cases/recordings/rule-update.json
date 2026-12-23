@@ -140,7 +140,7 @@
       "objection_key": "",
       "position": 9,
       "protect": false,
-      "retention_days": 120,
+      "retention_days": 0,
       "target_id": "",
       "updated_at": "<time>"
      },

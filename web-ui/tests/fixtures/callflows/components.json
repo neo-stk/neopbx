@@ -142,6 +142,15 @@
 					"name": "variable",
 					"options": null,
 					"required": false
+				},
+				{
+					"default": false,
+					"kind": "boolean",
+					"max": null,
+					"min": null,
+					"name": "hide_key",
+					"options": null,
+					"required": false
 				}
 			],
 			"ports": [
@@ -347,6 +356,10 @@
 				{
 					"name": "empty",
 					"optional": false
+				},
+				{
+					"name": "not_kept",
+					"optional": true
 				}
 			],
 			"terminal": false,

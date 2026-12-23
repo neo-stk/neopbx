@@ -45,6 +45,36 @@ func init() {
 				"secret": "contract-api-key", "log_calls": true, "timeout_ms": 1000},
 			Roles: owner, Headers: bearer, NoCookies: true, Capture: map[string]string{"provider": "data.id"},
 		},
+		contract.Case{Name: "redirect-url", Path: "/api/lookup/redirect-url", Volatile: []string{"data.redirect_url"}},
+		contract.Case{
+			Name: "create-oauth-without-client", Method: "POST", Path: "/api/lookup/providers",
+			Body:  map[string]any{"name": "Contract OAuth", "template": "rest_json", "base_url": "https://127.0.0.1:9", "auth_kind": "oauth2"},
+			Roles: owner, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "create-oauth", Method: "POST", Path: "/api/lookup/providers",
+			Body: map[string]any{"name": "Contract OAuth", "template": "rest_json", "base_url": "https://127.0.0.1:9", "auth_kind": "oauth2",
+				"secret": "contract-client-secret", "enabled": false, "oauth": map[string]any{"grant": "authorization_code", "client_id": "neopbx",
+					"authorize_url": "https://127.0.0.1:9/authorize", "token_url": "https://127.0.0.1:9/token", "scopes": "contacts.read"}},
+			Roles: owner, Headers: bearer, NoCookies: true, Capture: map[string]string{"oauth": "data.id"},
+		},
+		contract.Case{Name: "sign-in-before-step-up", Method: "POST", Path: "/api/lookup/providers/{oauth}/sign-in"},
+		contract.Case{
+			Name: "sign-in-by-token", Method: "POST", Path: "/api/lookup/providers/{oauth}/sign-in",
+			Roles: owner, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "sign-out-by-token", Method: "DELETE", Path: "/api/lookup/providers/{oauth}/sign-in",
+			Roles: owner, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "callback-without-a-sign-in", Path: "/api/lookup/callback",
+			Query: url.Values{"state": {"made-up"}, "code": {"made-up"}}, Roles: owner,
+		},
+		contract.Case{
+			Name: "delete-oauth", Method: "DELETE", Path: "/api/lookup/providers/{oauth}",
+			Roles: owner, Headers: bearer, NoCookies: true,
+		},
 		contract.Case{Name: "read", Path: "/api/lookup/providers/{provider}"},
 		contract.Case{
 			Name: "change", Method: "PATCH", Path: "/api/lookup/providers/{provider}",
@@ -68,6 +98,7 @@ func init() {
 			Body: map[string]any{"ids": []string{"{provider}"}}, Roles: owner, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{Name: "search", Path: "/api/lookup/search", Query: url.Values{"q": {"vogel"}}, Volatile: links},
+		contract.Case{Name: "search-providers", Path: "/api/lookup/search/providers"},
 		contract.Case{Name: "search-short", Path: "/api/lookup/search", Query: url.Values{"q": {"v"}}, Roles: owner},
 		contract.Case{Name: "lookup-without-a-call", Path: "/api/phonebook/lookup", Query: url.Values{"number": {"+493023125700"}}},
 		contract.Case{Name: "lookup-own-call", Path: "/api/phonebook/lookup", Query: url.Values{"number": {"300"}}, Roles: contract.Roles("user")},

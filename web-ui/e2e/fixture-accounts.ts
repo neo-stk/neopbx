@@ -113,6 +113,8 @@ const ROUTES: Route[] = [
 	// The other parts of the Settings sections the people pages' tests open
 	['GET', /^\/api\/lookup\/providers$/, '../lookup/providers'],
 	['GET', /^\/api\/lookup\/templates$/, '../lookup/templates'],
+	['GET', /^\/api\/lookup\/redirect-url$/, '../identity/redirect-url'],
+	['GET', /^\/api\/lookup\/search\/providers$/, '../lookup/search-providers'],
 	['GET', /^\/api\/calling\/countries$/, '../calling/countries'],
 	['GET', /^\/api\/calling\/settings$/, '../calling/calling-settings'],
 	['GET', /^\/api\/destinations$/, '../calling/destinations'],

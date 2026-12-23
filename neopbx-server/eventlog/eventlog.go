@@ -33,6 +33,9 @@ const (
 	LevelInfo    = "info"
 )
 
+// MessageLostCodes are the events of messages from call flows that are lost.
+var MessageLostCodes = []string{CodeMessageLost, CodeMessageNoRoom, CodeMessageNoNotice}
+
 // Levels lists the levels from the most severe.
 var Levels = []string{LevelError, LevelWarning, LevelInfo}
 
@@ -96,8 +99,14 @@ const (
 	CodeClockOK    = "clock.ok"
 	// The recording storage is full, so new calls are not recorded, and has
 	// room again.
-	CodeRecordingFull      = "recording.storage_full"
-	CodeRecordingRoom      = "recording.storage_ok"
+	CodeRecordingFull = "recording.storage_full"
+	CodeRecordingRoom = "recording.storage_ok"
+	// A message a caller left in a call flow, or was about to, is not there
+	// (details: flow, call_id): its recording or file did not work, the
+	// storage was full, the notice before it did not play to its end.
+	CodeMessageLost        = "recording.message_lost"
+	CodeMessageNoRoom      = "recording.message_no_room"
+	CodeMessageNoNotice    = "recording.message_no_notice"
 	CodeFailoverSyncFailed = "failover.sync_failed"
 	CodeFailoverActiveDown = "failover.active_down"
 	CodeFailoverActiveBack = "failover.active_back"
@@ -149,6 +158,9 @@ var Codes = map[string][2]string{
 	CodeClockOK:              {LevelInfo, SourceServer},
 	CodeRecordingFull:        {LevelError, SourceStorage},
 	CodeRecordingRoom:        {LevelInfo, SourceStorage},
+	CodeMessageLost:          {LevelError, SourceStorage},
+	CodeMessageNoRoom:        {LevelError, SourceStorage},
+	CodeMessageNoNotice:      {LevelError, SourceStorage},
 	CodeCertificateExpiring:  {LevelWarning, SourceCertificate},
 	CodeAuthorityExpiring:    {LevelWarning, SourceCertificate},
 	CodeFailoverSyncFailed:   {LevelError, SourceFailover},

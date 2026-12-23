@@ -65,6 +65,10 @@ func init() {
 			Capture: map[string]string{"target": "data.id"},
 		},
 		contract.Case{
+			Name: "target-same-place", Method: "POST", Path: "/api/backup-targets", Roles: owner,
+			Body: map[string]any{"name": "Offsite S3 again", "kind": "s3", "endpoint": "https://S3.eu-central-1.amazonaws.com:443/", "region": "eu-central-1", "bucket": "fernhill-pbx-backups", "access_key_id": "AKIDFERNHILLEXAMPLE", "secret_access_key": "{secret:e2e_password}"},
+		},
+		contract.Case{
 			Name: "target-wrong-kind", Method: "POST", Path: "/api/backup-targets", Roles: owner,
 			Body: map[string]any{"name": "Floppy", "kind": "floppy"}, BadBody: "kind is folder, sftp or s3",
 		},

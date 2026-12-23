@@ -82,7 +82,75 @@
     "receptionist",
     "group_admin",
     "manager",
-    "system_admin",
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.contact.devices[*].open_url",
+    "data.contact.open_url",
+    "data.items[*].devices[*].open_url",
+    "data.items[*].open_url"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "failed_provider_ids": [],
+      "items": [
+       {
+        "company": "Vogel Bau GmbH",
+        "devices": [
+         {
+          "id": "<id>",
+          "name": "VOGEL-LAPTOP",
+          "online": true,
+          "open_url": "<volatile>"
+         },
+         {
+          "id": "<id>",
+          "name": "VOGEL-EMPFANG",
+          "online": false,
+          "open_url": "<volatile>"
+         }
+        ],
+        "email": "nora.vogel@vogel-bau.example",
+        "fields": [],
+        "id": "<id>",
+        "name": "Nora Vogel",
+        "numbers": [
+         "+493023125700"
+        ],
+        "open_url": "<volatile>",
+        "provider_id": "<id>",
+        "provider_name": "NeoDesk"
+       }
+      ],
+      "limit": 10,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
     "owner"
    ],
    "status": 200,
@@ -112,6 +180,9 @@
     "kind": "json",
     "json": {
      "data": {
+      "failed_provider_ids": [
+       "{provider}"
+      ],
       "items": [
        {
         "company": "Vogel Bau GmbH",
@@ -133,6 +204,9 @@
         "fields": [],
         "id": "<id>",
         "name": "Nora Vogel",
+        "numbers": [
+         "+493023125700"
+        ],
         "open_url": "<volatile>",
         "provider_id": "<id>",
         "provider_name": "NeoDesk"

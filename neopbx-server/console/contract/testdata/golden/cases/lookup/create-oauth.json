@@ -1,0 +1,161 @@
+{
+ "id": "lookup/create-oauth",
+ "request": {
+  "method": "POST",
+  "path": "/api/lookup/providers",
+  "body": {
+   "auth_kind": "oauth2",
+   "base_url": "https://127.0.0.1:9",
+   "enabled": false,
+   "name": "Contract OAuth",
+   "oauth": {
+    "authorize_url": "https://127.0.0.1:9/authorize",
+    "client_id": "neopbx",
+    "grant": "authorization_code",
+    "scopes": "contacts.read",
+    "token_url": "https://127.0.0.1:9/token"
+   },
+   "secret": "contract-client-secret",
+   "template": "rest_json"
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 201,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "allowed_networks": [],
+      "auth_header": "X-API-Key",
+      "auth_kind": "oauth2",
+      "auth_query": "",
+      "auth_username": "",
+      "base_url": "https://<client-ip>:9",
+      "cache_seconds": 300,
+      "created_at": "<time>",
+      "department_ids": [],
+      "enabled": false,
+      "id": "{oauth}",
+      "log_calls": false,
+      "mapping": {
+       "contact": {
+        "company": "company",
+        "devices": null,
+        "email": "email",
+        "fields": [
+         {
+          "label": "Customer number",
+          "path": "customer_number"
+         }
+        ],
+        "first_name": "first_name",
+        "id": "<id>",
+        "last_name": "last_name",
+        "name": "",
+        "numbers": [
+         "phone"
+        ],
+        "open_url": "",
+        "open_url_template": "{base_url}/contacts/{contact.id}"
+       },
+       "create": {
+        "answer": "json",
+        "body": "{\"first_name\":\"{first_name}\",\"last_name\":\"{last_name}\",\"company\":\"{company}\",\"email\":\"{email}\",\"phone\":\"{number_e164}\"}",
+        "content_type": "application/json",
+        "headers": [],
+        "items": "",
+        "method": "POST",
+        "path": "/contacts"
+       },
+       "journal": {
+        "answer": "json",
+        "body": "{\"contact_id\":\"{contact.id}\",\"phone\":\"{number_e164}\",\"direction\":\"{call.direction}\",\"outcome\":\"{call.outcome}\",\"started_at\":\"{call.started_at}\",\"duration_seconds\":{call.duration_seconds},\"talk_seconds\":{call.talk_seconds},\"agent\":\"{call.agent}\",\"extension\":\"{call.extension}\"}",
+        "content_type": "application/json",
+        "headers": [],
+        "items": "",
+        "method": "POST",
+        "path": "/calls"
+       },
+       "lookup": {
+        "answer": "json",
+        "body": "",
+        "content_type": "",
+        "headers": [],
+        "items": "contacts",
+        "method": "GET",
+        "path": "/contacts?phone={number}"
+       },
+       "number_formats": [
+        "e164",
+        "national"
+       ],
+       "search": {
+        "answer": "json",
+        "body": "",
+        "content_type": "",
+        "headers": [],
+        "items": "contacts",
+        "method": "GET",
+        "path": "/contacts?search={query}"
+       }
+      },
+      "name": "Contract OAuth",
+      "oauth": {
+       "authorize_url": "https://<client-ip>:9/authorize",
+       "client_auth": "basic",
+       "client_id": "<id>",
+       "error": "",
+       "error_at": null,
+       "grant": "authorization_code",
+       "scopes": "contacts.read",
+       "signed_in_at": null,
+       "signed_in_by": "",
+       "state": "signed_out",
+       "token_url": "https://<client-ip>:9/token"
+      },
+      "position": 3,
+      "secret_set": true,
+      "status": {
+       "last_error": "",
+       "last_error_at": null,
+       "last_journal_at": null,
+       "last_journal_error": "",
+       "last_journal_error_at": null,
+       "last_lookup_at": null
+      },
+      "template": "rest_json",
+      "timeout_ms": 2000,
+      "updated_at": "<time>"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

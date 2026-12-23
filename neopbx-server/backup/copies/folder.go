@@ -25,7 +25,8 @@ var ErrAway = errors.New("does not hold the copies the server expects")
 // Place is where a feature keeps copies on a target.
 type Place struct {
 	TargetID int64
-	// Sub is the folder on the target; its first part names the feature.
+	// Sub is the folder on the target; its first part names the feature. ""
+	// is the target's own folder, which holds the Backups.
 	Sub   string
 	Names *regexp.Regexp
 	// Expected answers the names of up to HereSample copies that have to be
@@ -33,10 +34,23 @@ type Place struct {
 	Expected func() ([]string, error)
 }
 
+// Backups is the feature of the target's own folder.
+const Backups = "backups"
+
 // key is a key of the place in server_config: backup_target.<id>.<feature>.<what>.
 func (p Place) key(what string) string {
 	feature, _, _ := strings.Cut(p.Sub, "/")
+	if feature == "" {
+		feature = Backups
+	}
 	return awayPrefix + strconv.FormatInt(p.TargetID, 10) + "." + feature + "." + what
+}
+
+// Found is where the copies of a feature were when they were last found on a
+// target, "" when nobody looked yet.
+func Found(ctx context.Context, db *store.DB, targetID int64, feature string) (string, error) {
+	place, _, err := db.GetConfig(ctx, Place{TargetID: targetID, Sub: feature}.key(placeKey))
+	return place, err
 }
 
 const (
@@ -51,7 +65,13 @@ const (
 // one with the copies (here), else the error is ErrAway, which Admin home
 // names until the place opens again (AwayPlaces).
 func (p Place) Open(ctx context.Context, db *store.DB, set target.Settings, o target.Options, now time.Time) (target.Target, error) {
-	t, err := target.OpenFiles(ctx, set, o, p.Sub, p.Names)
+	var t target.Files
+	var err error
+	if p.Sub == "" {
+		t, err = target.OpenBackups(ctx, set, o)
+	} else {
+		t, err = target.OpenFiles(ctx, set, o, p.Sub, p.Names)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -211,10 +231,21 @@ func (f *placed) gone(ctx context.Context) (bool, error) {
 	return !there && err == nil, err
 }
 
+// Path names what is below a target's place (target.Settings.Place), each part
+// a folder or a file, "" for none.
+func Path(place string, below ...string) string {
+	for _, b := range below {
+		if b != "" {
+			place = strings.TrimSuffix(place, "/") + "/" + b
+		}
+	}
+	return place
+}
+
 func (f *placed) away(was string) error {
-	at := f.at + "/" + f.p.Sub
+	at := Path(f.at, f.p.Sub)
 	if was != "" {
-		return fmt.Errorf("the place %s of the backup target %w; they were last in %s", at, ErrAway, was+"/"+f.p.Sub)
+		return fmt.Errorf("the place %s of the backup target %w; they were last in %s", at, ErrAway, Path(was, f.p.Sub))
 	}
 	return fmt.Errorf("the place %s of the backup target %w, is its drive away?", at, ErrAway)
 }
@@ -281,11 +312,11 @@ func (p Place) note(ctx context.Context, db *store.DB, here bool, at, was string
 type AwayPlace struct {
 	TargetID int64
 	// Target is the target's name, Feature the folder's: recordings,
-	// voicemail, fax or chat-archive.
+	// voicemail, fax, chat-archive or Backups.
 	Target, Feature string
 	// Place is where the target points, Was where its copies were last
 	// found when that is another place, and Folder the feature's folder in
-	// both.
+	// both, "" for the backups.
 	Place, Was, Folder string
 }
 

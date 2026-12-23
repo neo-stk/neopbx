@@ -7,7 +7,7 @@
 // The answer has the shape NeoDesk's route answers:
 //
 //	{"success": true, "data": {"items": [{"id", "kind", "name", "company",
-//	  "email", "open_url", "devices": [{"id", "name", "online", "connect_url"}]}],
+//	  "email", "phone", "open_url", "devices": [{"id", "name", "online", "connect_url"}]}],
 //	  "total": 1}}
 package fakeneodesk
 
@@ -125,6 +125,7 @@ type item struct {
 	Name    string   `json:"name"`
 	Company string   `json:"company"`
 	Email   string   `json:"email"`
+	Phone   string   `json:"phone"`
 	OpenURL string   `json:"open_url"`
 	Devices []device `json:"devices"`
 }
@@ -158,6 +159,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	number, q := r.URL.Query().Get("number"), strings.ToLower(r.URL.Query().Get("q"))
+	// As NeoDesk's route: a number in E.164 or 2 to 100 characters
+	bad := false
+	if number != "" {
+		bad = !strings.HasPrefix(number, "+") || len(number) < 7 || len(number) > 16 || strings.Trim(number[1:], "0123456789") != ""
+	} else {
+		bad = len([]rune(q)) < 2 || len(q) > 100
+	}
+	if bad {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"success":false,"error":"Not a number or a search"}`))
+		return
+	}
 	items := []item{}
 	base := "http://" + r.Host
 	for _, p := range people {
@@ -166,7 +179,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !match {
 			continue
 		}
-		it := item{ID: p.ID, Kind: p.Kind, Name: p.Name, Company: p.Company, Email: p.Email,
+		it := item{ID: p.ID, Kind: p.Kind, Name: p.Name, Company: p.Company, Email: p.Email, Phone: p.Phone,
 			OpenURL: base + "/users/" + p.ID, Devices: []device{}}
 		for _, d := range p.Devices {
 			it.Devices = append(it.Devices, device{ID: d.ID, Name: d.Name, Online: d.Online, ConnectURL: base + "/remote/" + d.ID})

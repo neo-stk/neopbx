@@ -107,6 +107,12 @@ function diskDetail(d: Record<string, string>): string {
 	return t('home.att_disk_detail', { percent: formatNumber(safePct) });
 }
 
+/** The files that are missing, by their folder in the media folder */
+const FILES_AWAY_TITLE: Record<string, string> = {
+	recordings: 'home.att_files_recordings_title',
+	fax: 'home.att_files_fax_title'
+};
+
 /** Plain title, detail sentence and action label for an attention item */
 export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 	const d = item.details;
@@ -322,6 +328,20 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: d.error ?? '',
 				actionLabel: t('home.att_recording_full_action')
 			};
+		case 'recordings_not_archived': {
+			const days = Math.floor((Date.now() - Date.parse(d.oldest_at ?? '')) / 86_400_000);
+			return {
+				title: tn('home.att_recordings_stay_title_one', 'home.att_recordings_stay_title_other', item.count),
+				detail: [
+					days > 0 ? t('home.att_recordings_stay_detail', { age: spelledUnit(days, 'day') }) : '',
+					t('recordings.not_deleted_retry'),
+					d.error ?? ''
+				]
+					.filter(Boolean)
+					.join(' '),
+				actionLabel: t('home.att_backup_action')
+			};
+		}
 		case 'recordings_not_deleted':
 			return {
 				title: tn('home.att_recordings_kept_title_one', 'home.att_recordings_kept_title_other', item.count),
@@ -331,7 +351,13 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 		case 'backup_target_away':
 			return {
 				title: t('home.att_target_away_title'),
-				detail: `${t('home.att_target_away_detail', { targets: d.targets ?? '' })} ${t('home.att_target_new_place', { files: d.files ?? '' })}`,
+				detail: [
+					t('home.att_target_away_detail', { targets: d.targets ?? '' }),
+					d.backups === 'true' ? t('home.att_target_away_backups') : '',
+					t('home.att_target_new_place', { files: d.files ?? '' })
+				]
+					.filter(Boolean)
+					.join(' '),
 				actionLabel: t('home.att_backup_action')
 			};
 		case 'backup_target_moved':
@@ -420,6 +446,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: t('home.att_recording_full_title'),
 				detail: t(d.reason === 'disk' ? 'home.att_recording_full_disk' : 'home.att_recording_full_quota'),
 				actionLabel: t('home.att_recording_full_action')
+			};
+		case 'call_flow_messages_lost':
+			return {
+				title: tn('home.att_messages_lost_title_one', 'home.att_messages_lost_title_other', item.count),
+				detail: t('home.att_messages_lost_detail'),
+				actionLabel: t('home.att_messages_lost_action')
 			};
 		case 'clock_wrong':
 			return {
@@ -568,6 +600,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_call_records_action')
 			};
 		}
+		case 'lookup_sign_in_needed':
+			return {
+				title: t('home.att_lookup_sign_in_title', { names: d.names ?? '' }),
+				detail: t('home.att_lookup_sign_in_detail'),
+				actionLabel: t('home.att_lookup_sign_in_action')
+			};
 		case 'recordings_behind':
 			return {
 				title: t('home.att_recordings_title'),
@@ -582,7 +620,7 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			};
 		case 'files_away':
 			return {
-				title: t(d.folder === 'fax' ? 'home.att_files_fax_title' : 'home.att_files_voicemail_title'),
+				title: t(FILES_AWAY_TITLE[d.folder ?? ''] ?? 'home.att_files_voicemail_title'),
 				detail: t('home.att_files_detail', { folder: d.folder ?? '', file: d.file ?? '' }),
 				actionLabel: t('home.att_disk_action')
 			};

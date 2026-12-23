@@ -1276,6 +1276,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'recordings',
+		'recording-message-retention',
+		'settings.recordings.message_retention',
+		'settings.recordings.storage_title',
+		['settings.recordings.retention_help'],
+		'server.config'
+	],
+	[
+		'recordings',
 		'recording-quota',
 		'settings.recordings.quota',
 		'settings.recordings.storage_title',

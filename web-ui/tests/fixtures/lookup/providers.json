@@ -14,6 +14,7 @@
 				"auth_query": "",
 				"auth_username": "",
 				"secret_set": true,
+				"oauth": null,
 				"allowed_networks": ["127.0.0.1"],
 				"department_ids": [],
 				"timeout_ms": 2000,
@@ -39,6 +40,7 @@
 						"email": "email",
 						"open_url": "open_url",
 						"open_url_template": "",
+						"numbers": ["phone"],
 						"fields": [],
 						"devices": {
 							"items": "devices",
@@ -83,6 +85,7 @@
 				"auth_query": "",
 				"auth_username": "",
 				"secret_set": true,
+				"oauth": null,
 				"allowed_networks": [],
 				"department_ids": ["3"],
 				"timeout_ms": 1500,
@@ -108,7 +111,13 @@
 						"email": "email",
 						"open_url": "",
 						"open_url_template": "{base_url}/contacts/{contact.id}",
-						"fields": [{ "label": "Customer number", "path": "customer_number" }],
+						"numbers": ["phone"],
+						"fields": [
+							{
+								"label": "Customer number",
+								"path": "customer_number"
+							}
+						],
 						"devices": null
 					},
 					"search": {

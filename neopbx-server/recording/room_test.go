@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -349,11 +350,14 @@ func TestARoomsRecordingFollowsAChangedRule(t *testing.T) {
 	}
 }
 
-// A room's recording whose entry was never written is not taken over: it ends
-// at the restart instead of going on without a notice for whoever comes in
-// (#2836).
-func TestARoomsRecordingWithoutItsEntryEndsAtTheRestart(t *testing.T) {
-	w := newRoomWorld(t, roomRule(ModeOnDemand, AnnounceNotice))
+// lostEntry is a room that is recorded, started by a moderator, whose entry
+// the database did not take before the server stopped.
+func lostEntry(t *testing.T) (w *roomWorld, id string) {
+	t.Helper()
+	w = newRoomWorld(t, roomRule(ModeOnDemand, AnnounceNotice))
+	rules := []Rule{roomRule(ModeOnDemand, AnnounceNotice)}
+	rules[0].RetentionDays = 7
+	w.svc.rulesV.Store(&rules)
 	w.a.Dial("800")
 	w.b.Dial("800")
 	w.advance(2 * time.Second)
@@ -364,22 +368,131 @@ func TestARoomsRecordingWithoutItsEntryEndsAtTheRestart(t *testing.T) {
 	w.advance(8 * time.Second)
 	w.wantRecorded(true, "before the restart")
 	accept()
-	if _, err := w.db.Exec(t.Context(), `DELETE FROM recordings`); err != nil {
-		t.Fatal(err)
-	}
 	w.svc.mu.Lock()
 	w.svc.queue = nil
 	w.svc.mu.Unlock()
+	if len(w.svc.pend) != 1 || len(w.recordings()) != 0 {
+		t.Fatalf("waiting %+v, entries %+v", w.svc.pend, w.recordings())
+	}
+	for id = range w.svc.pend {
+	}
+	return w, id
+}
+
+func (w *roomWorld) restartRoom() {
+	w.t.Helper()
 	w.restart()
 	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
+	w.advance(2 * time.Second)
+}
+
+// live reports whether Asterisk still writes the room's recording.
+func (w *roomWorld) live(id string) bool {
+	w.t.Helper()
+	is, err := w.ast.LiveRecording(w.t.Context(), NamePrefix+id+"-m")
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return is
+}
+
+// A room's recording whose entry was never written goes on after a restart as
+// any other: it is listed, a moderator sees and stops it, and whoever comes
+// in hears the notice (#2855).
+func TestARoomsRecordingWithoutItsEntryIsTakenOver(t *testing.T) {
+	w, id := lostEntry(t)
+	w.restartRoom()
+	w.wantRecorded(true, "after the restart")
+	rows := w.recordings()
+	if len(rows) != 1 || rows[0].ID != id || rows[0].State != StateRecording || rows[0].ConferenceRoomID != "1" || rows[0].Reason != ReasonOnDemand ||
+		rows[0].StartedByExtensionID != "1" || rows[0].From.Number != "800" || rows[0].DepartmentID != "1" {
+		t.Fatalf("listed: %+v", rows)
+	}
+	n := w.said("recording.notice")
+	w.c.Dial("800")
+	w.advance(3 * time.Second)
+	if got := w.said("recording.notice"); got != n+1 {
+		t.Errorf("who comes in after the restart heard %d notices, want one", got-n)
+	}
+	if err := w.control(ActionStop); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(20 * time.Second)
+	rows = w.recordings()
+	if len(rows) != 1 || rows[0].State != StateReady || rows[0].DurationMS < 9000 || rows[0].DurationMS > 14000 {
+		t.Fatalf("after the stop: %+v", rows)
+	}
+	if want := rows[0].StartedAt.AddDate(0, 0, 7); rows[0].KeepUntil == nil || !rows[0].KeepUntil.Equal(want) {
+		t.Errorf("kept until %v, want %v as its rule says", rows[0].KeepUntil, want)
+	}
+}
+
+// One that the journal says was stopped is not taken over: Asterisk is asked
+// to stop it again, and its file ends at that stop, whatever was said after.
+func TestARoomsRecordingThatWasStoppedIsNotTakenOver(t *testing.T) {
+	w, id := lostEntry(t)
+	began := w.clk.Now().Add(-4 * time.Second)
+	for i, call := range []string{"c1", "c2"} {
+		if _, err := w.db.Exec(t.Context(), `INSERT INTO calls (id, department_id, direction, from_number, to_number, started_at) VALUES (?, 1, 'internal', '201', '800', ?)`,
+			call, store.TimeValue(start)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.db.Exec(t.Context(), `INSERT INTO call_segments (call_id, position, kind, started_at, target_kind, target_id) VALUES (?, 0, 'conference_room', ?, 'conference_room', '1')`,
+			call, store.TimeValue(start)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.db.Exec(t.Context(), `INSERT INTO call_segments (call_id, position, kind, started_at, ended_at, result, recording_id) VALUES (?, 1, 'recording', ?, ?, 'stopped', ?)`,
+			call, store.TimeValue(began), store.TimeValue(began.Add(time.Duration(2+i)*time.Second)), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.restartRoom()
 	w.advance(5 * time.Second)
 	w.wantRecorded(false, "after the restart")
-	names, err := w.ast.StoredRecordings(t.Context())
-	if err != nil || len(names) != 1 {
-		t.Fatalf("stored %v, %v", names, err)
+	if w.live(id) {
+		t.Error("Asterisk still records the room")
 	}
-	if live, err := w.ast.LiveRecording(t.Context(), names[0]); err != nil || live {
-		t.Errorf("Asterisk still records the room: %v, %v", live, err)
+	if !w.svc.recover(t.Context()) {
+		t.Fatal("not done")
+	}
+	if rows := w.recordings(); len(rows) != 1 || rows[0].ID != id || rows[0].State != StateReady || rows[0].ConferenceRoomID != "1" || rows[0].DurationMS != 3000 {
+		t.Errorf("rows %+v; want the three seconds before the stop", rows)
+	}
+}
+
+// One somebody deleted while it ran ends at the restart and does not come
+// back, whether its entry was written at its start or later (#2836).
+func TestADeletedRecordingOfARoomEndsAtTheRestart(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		w, id := (*roomWorld)(nil), ""
+		if late {
+			w, id = lostEntry(t)
+		} else {
+			w = newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+			w.a.Dial("800")
+			w.b.Dial("800")
+			w.advance(5 * time.Second)
+			id = w.recordings()[0].ID
+			if _, err := w.db.Exec(t.Context(), `DELETE FROM recordings`); err != nil {
+				t.Fatal(err)
+			}
+			rules := []Rule{roomRule(ModeOnDemand, AnnounceNotice)}
+			w.svc.rulesV.Store(&rules) // or a new one starts at once
+		}
+		if err := auditlog.Write(t.Context(), w.db, auditlog.Actor{Via: auditlog.ViaSystem},
+			auditlog.Entry{Action: "recording.deleted", TargetType: "recording", TargetID: id}); err != nil {
+			t.Fatal(err)
+		}
+		w.restartRoom()
+		w.advance(5 * time.Second)
+		w.wantRecorded(false, "after the restart")
+		if w.live(id) {
+			t.Errorf("late entry %v: Asterisk still records the room", late)
+		}
+		w.svc.recover(t.Context())
+		if rows := w.recordings(); len(rows) != 0 {
+			t.Errorf("late entry %v: it is back: %+v", late, rows)
+		}
 	}
 }
 
@@ -1215,4 +1328,34 @@ func TestTheFileEndsWhenThePhoneCameBack(t *testing.T) {
 	w.settle()
 	w.advance(10 * time.Second)
 	w.wantFirst(10, "the server heard of it three seconds late")
+}
+
+// A server may stop between a stop and the snapshot that says so. The stop is
+// in the recording's row then: nobody is recorded who heard that it stopped.
+func TestARoomsRecordingWhoseStopIsSavedIsNotTakenOver(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeOnDemand, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(2 * time.Second)
+	if err := w.control(ActionStart); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(8 * time.Second)
+	w.wantRecorded(true, "before the restart")
+	id := w.recordings()[0].ID
+	if err := writeEnd(t.Context(), w.db, ended{ID: id, At: w.clk.Now(), LimitMS: 3000}); err != nil {
+		t.Fatal(err)
+	}
+	w.restartRoom()
+	w.advance(5 * time.Second)
+	w.wantRecorded(false, "after the restart")
+	if w.live(id) {
+		t.Error("Asterisk still records the room")
+	}
+	if !w.svc.recover(t.Context()) {
+		t.Fatal("not done")
+	}
+	if rows := w.recordings(); len(rows) != 1 || rows[0].State != StateReady || rows[0].DurationMS != 3000 {
+		t.Errorf("rows %+v; want the three seconds before the stop", rows)
+	}
 }

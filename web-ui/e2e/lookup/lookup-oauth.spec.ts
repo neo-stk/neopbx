@@ -1,0 +1,226 @@
+/**
+ * A lookup provider with OAuth 2 (docs/lookup.md) from the first click to a
+ * refused renewal, against a seeded server and a small CRM this file
+ * serves itself: an admin adds it and signs in there in the browser, a
+ * receptionist finds its contacts in the web caller, and once the CRM
+ * takes the access back, the provider's row and Admin home say so.
+ *
+ *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test lookup-oauth
+ */
+import { createHash } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Page } from '@playwright/test';
+import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
+import { confirm, dialog, open, rowMenu, stepUp } from '../people/actions.ts';
+import { UI, authFile, e2ePassword } from '../roles.ts';
+import { keptSession } from '../stack.ts';
+
+test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
+test.describe.configure({ mode: 'serial' });
+/** The step-up a change asks for, and the softphone without Asterisk, are no failures */
+test.use({
+	allowProblems:
+		/http 403: (POST|PATCH|PUT|DELETE) .*\/api\/lookup|status of 403|\/ws\/sip|WebSocket connection/
+});
+
+const NAME = 'Krause CRM';
+const SLOW = 30_000;
+const PIA = {
+	id: 'k7',
+	first_name: 'Pia',
+	last_name: 'Krause',
+	company: 'Krause Bau',
+	email: 'pia@krause-bau.example',
+	phone: '+493023125702'
+};
+
+/** The CRM: says yes with one button, checks PKCE, and its tokens live a second */
+class CRM {
+	refuses = false;
+	#server: Server;
+	#codes = new Map<string, string>();
+	#made = 0;
+	#access = new Set<string>();
+
+	constructor() {
+		this.#server = createServer((req, res) => {
+			const u = new URL(req.url ?? '/', 'http://crm');
+			const json = (status: number, body: unknown) => {
+				res.writeHead(status, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify(body));
+			};
+			if (u.pathname === '/authorize') {
+				const code = `code-${++this.#made}`;
+				this.#codes.set(code, u.searchParams.get('code_challenge') ?? '');
+				const back = new URL(u.searchParams.get('redirect_uri') ?? '');
+				back.searchParams.set('code', code);
+				back.searchParams.set('state', u.searchParams.get('state') ?? '');
+				res.writeHead(200, { 'Content-Type': 'text/html' });
+				res.end(
+					`<!doctype html><html lang="en"><link rel="icon" href="data:,"><title>${NAME}</title><h1>${NAME}</h1><a href="${back.href.replaceAll('&', '&amp;')}">Allow</a></html>`
+				);
+				return;
+			}
+			if (u.pathname === '/token') {
+				let raw = '';
+				req.on('data', (d: Buffer) => (raw += d.toString()));
+				req.on('end', () => {
+					const form = new URLSearchParams(raw);
+					const challenge = createHash('sha256')
+						.update(form.get('code_verifier') ?? '')
+						.digest('base64url');
+					const known = this.#codes.get(form.get('code') ?? '');
+					if (this.refuses || (form.get('grant_type') === 'authorization_code' && known !== challenge)) {
+						json(400, { error: 'invalid_grant' });
+						return;
+					}
+					const token = `access-${++this.#made}`;
+					this.#access.add(token);
+					json(200, {
+						access_token: token,
+						token_type: 'Bearer',
+						expires_in: 6,
+						refresh_token: `refresh-${this.#made}`
+					});
+				});
+				return;
+			}
+			if (!this.#access.has((req.headers.authorization ?? '').replace('Bearer ', ''))) {
+				json(401, { error: 'sign in first' });
+				return;
+			}
+			const search = (u.searchParams.get('search') ?? '').toLowerCase();
+			const hit =
+				u.searchParams.get('phone') === PIA.phone ||
+				(search !== '' && `${PIA.first_name} ${PIA.last_name}`.toLowerCase().includes(search));
+			json(200, { contacts: hit ? [PIA] : [] });
+		});
+	}
+
+	async start(): Promise<string> {
+		await new Promise<void>((done) => this.#server.listen(0, '127.0.0.1', done));
+		return `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}`;
+	}
+
+	stop(): void {
+		this.#server.closeAllConnections();
+		this.#server.close();
+	}
+}
+
+const crm = new CRM();
+let address = '';
+
+test.beforeAll(async () => {
+	address = await crm.start();
+});
+
+test.afterAll(async ({ baseURL }) => {
+	crm.stop();
+	// A run that failed half way leaves no provider for the next one
+	const owner = await keptSession(baseURL ?? '', authFile('owner'));
+	const res = await owner.ctx.get('/api/lookup/providers');
+	const list = ((await res.json()) as { data: { items: { id: string; name: string }[] } }).data.items;
+	for (const p of list.filter((x) => x.name === NAME))
+		await owner.ctx.delete(`/api/lookup/providers/${p.id}`, { headers: { 'x-csrf-token': owner.csrf } });
+});
+
+const row = (page: Page) => page.getByRole('row', { name: new RegExp(NAME) });
+const toast = (page: Page, text: string) => page.locator('.toast-message', { hasText: text });
+
+async function confirmIfAsked(page: Page, done: () => Promise<boolean>): Promise<void> {
+	const asked = dialog(page, 'Confirm it is you');
+	await expect.poll(async () => (await asked.isVisible()) || (await done()), { timeout: SLOW }).toBe(true);
+	if (await asked.isVisible()) await stepUp(page, e2ePassword());
+}
+
+test('an admin adds a provider with OAuth 2 and signs in there', async ({ page }) => {
+	await open(page, '/admin/settings/integrations', 'Settings');
+	await page.getByRole('button', { name: 'Add provider' }).click();
+	const s = dialog(page, 'Add a lookup provider');
+	await s
+		.getByRole('combobox', { name: 'Template' })
+		.selectOption({ label: 'Contact API with JSON (example)' });
+	await s.getByRole('textbox', { name: /^Name/ }).fill(NAME);
+	await s.getByRole('textbox', { name: /^Address/ }).fill(`${address}/api`);
+	await s.getByRole('combobox', { name: 'How the server signs in' }).selectOption({ label: 'OAuth 2' });
+	await expect(s.getByText(/\/api\/lookup\/callback$/)).toBeVisible();
+	await s.getByRole('textbox', { name: /^Client ID/ }).fill('neopbx');
+	await s.getByLabel(/^Client secret/).fill('made-up');
+	await s.getByRole('textbox', { name: /^Authorization endpoint/ }).fill(`${address}/authorize`);
+	await s.getByRole('textbox', { name: /^Token endpoint/ }).fill(`${address}/token`);
+	await s.getByRole('textbox', { name: /^Scopes/ }).fill('contacts.read');
+	await expectNoAxeViolations(page);
+	await s.getByText('Advanced', { exact: true }).click();
+	await s.getByRole('textbox', { name: /^Allowed private networks/ }).fill('127.0.0.1');
+	await s.getByRole('button', { name: 'Add provider' }).click();
+	const added = toast(page, `${NAME} was added.`);
+	await confirmIfAsked(page, () => added.isVisible());
+	await expect(row(page)).toContainText('Not signed in', { timeout: SLOW });
+
+	await row(page).getByRole('button', { name: 'Sign in' }).click();
+	const allow = page.getByRole('link', { name: 'Allow' });
+	await confirmIfAsked(page, () => allow.isVisible());
+	await allow.click();
+	await expect(toast(page, 'The server is signed in at the provider.')).toBeVisible({ timeout: SLOW });
+	await expect(page).not.toHaveURL(/lookup_sign_in|code=/);
+	await expect(row(page)).not.toContainText('Not signed in');
+
+	await rowMenu(page, `Actions for ${NAME}`, 'Test with a number…');
+	const d = dialog(page, `Test ${NAME}`);
+	await d.getByRole('textbox', { name: /^Number/ }).fill('+49 30 23125702');
+	await d.getByRole('button', { name: 'Ask' }).click();
+	await expect(d.getByRole('heading', { name: 'Pia Krause' })).toBeVisible();
+});
+
+test.describe('in the web caller', () => {
+	test.use({ role: 'receptionist' });
+
+	test('a receptionist finds the contacts of the provider and calls them', async ({ page }) => {
+		await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
+		await page.goto(`${UI}/phone/contacts`);
+		await page.getByRole('searchbox', { name: 'Search contacts' }).fill('krause');
+		const found = page.getByRole('list', { name: NAME });
+		await expect(found.getByText('Pia Krause')).toBeVisible();
+		await expect(found.getByText(/Krause Bau, \+49 30 23125/)).toBeVisible();
+		await expect(found.getByRole('button', { name: 'Call Pia Krause' })).toBeVisible();
+		await expect(found.getByRole('link', { name: `Open in ${NAME}` })).toHaveAttribute(
+			'href',
+			`${address}/api/contacts/k7`
+		);
+		await expectNoAxeViolations(page);
+		// The search in the top bar has them too
+		const box = page.getByRole('combobox', { name: 'Search people, numbers and calls' });
+		await box.fill('krause');
+		await expect(page.getByRole('option', { name: /Pia Krause/ })).toContainText(NAME);
+	});
+});
+
+test('a refused renewal shows on the provider and on Admin home, and an admin signs out', async ({
+	page
+}) => {
+	crm.refuses = true;
+	await open(page, '/admin/settings/integrations', 'Settings');
+	await rowMenu(page, `Actions for ${NAME}`, 'Test with a number…');
+	const d = dialog(page, `Test ${NAME}`);
+	await d.getByRole('textbox', { name: /^Number/ }).fill('+49 30 23125702');
+	await d.getByRole('button', { name: 'Ask' }).click();
+	await expect(d.getByText('The provider refused the sign-in.').first()).toBeVisible();
+	await page.goto(`${UI}/admin`);
+	await expect(page.getByText(`Lookup providers wait for a sign-in: ${NAME}`)).toBeVisible();
+	await page.getByRole('link', { name: 'Open lookup providers' }).click();
+	await expect(row(page)).toContainText('Sign-in refused');
+	await expect(row(page)).toContainText('The provider did not renew the sign-in (invalid_grant).');
+	await expect(row(page).getByRole('button', { name: 'Sign in' })).toBeVisible();
+	await expectNoAxeViolations(page);
+
+	await rowMenu(page, `Actions for ${NAME}`, 'Sign out');
+	await confirm(page, 'Sign out', 'Sign out');
+	const out = toast(page, `${NAME} is signed out.`);
+	await confirmIfAsked(page, () => out.isVisible());
+	await expect(row(page)).toContainText('Not signed in', { timeout: SLOW });
+	await rowMenu(page, `Actions for ${NAME}`, 'Delete…');
+	await confirm(page, 'Delete the lookup provider?', 'Delete');
+	await expect(row(page)).toHaveCount(0, { timeout: SLOW });
+});

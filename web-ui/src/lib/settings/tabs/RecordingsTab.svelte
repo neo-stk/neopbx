@@ -40,6 +40,7 @@
 	interface Values extends Record<string, unknown> {
 		stereo: boolean;
 		retention_days: string;
+		message_retention_days: string;
 		quota_mb: string;
 		min_free_mb: string;
 		encrypt: boolean;
@@ -54,6 +55,7 @@
 		return {
 			stereo: s?.stereo ?? true,
 			retention_days: String(s?.retention_days ?? 90),
+			message_retention_days: String(s?.message_retention_days ?? 30),
 			quota_mb: megabytes(s?.quota_bytes ?? 0),
 			min_free_mb: megabytes(s?.min_free_bytes ?? 500 * 1024 * 1024),
 			encrypt: s?.encrypt ?? false,
@@ -68,6 +70,7 @@
 	const draft = new SettingsDraft<Values>(valuesOf(null), {
 		stereo: { label: t('settings.recordings.stereo') },
 		retention_days: { label: t('settings.recordings.retention') },
+		message_retention_days: { label: t('settings.recordings.message_retention') },
 		quota_mb: { label: t('settings.recordings.quota') },
 		min_free_mb: { label: t('settings.recordings.min_free') },
 		encrypt: { label: t('settings.recordings.encrypt') },
@@ -119,6 +122,7 @@
 					out[f] = v[f];
 					break;
 				case 'retention_days':
+				case 'message_retention_days':
 				case 'archive_after_days':
 					out[f] = days(v[f]) ?? 0;
 					break;
@@ -153,7 +157,7 @@
 		});
 	}
 
-	const daysError = (field: 'retention_days' | 'archive_after_days') =>
+	const daysError = (field: 'retention_days' | 'message_retention_days' | 'archive_after_days') =>
 		days(draft.values[field]) === null ? t('settings.recordings.days_invalid') : '';
 	const mbError = (field: 'quota_mb' | 'min_free_mb') =>
 		fromMegabytes(draft.values[field]) === null ? t('settings.recordings.size_invalid') : '';
@@ -176,7 +180,14 @@
 </script>
 
 {#snippet text(
-	field: 'retention_days' | 'archive_after_days' | 'quota_mb' | 'min_free_mb' | 'toggle_code' | 'pause_code',
+	field:
+		| 'retention_days'
+		| 'message_retention_days'
+		| 'archive_after_days'
+		| 'quota_mb'
+		| 'min_free_mb'
+		| 'toggle_code'
+		| 'pause_code',
 	f: {
 		id: string;
 		describedby: string | undefined;
@@ -287,6 +298,15 @@
 					error={daysError('retention_days')}
 				>
 					{#snippet control(f)}{@render text('retention_days', f, true)}{/snippet}
+				</SettingRow>
+				<SettingRow
+					id="recording-message-retention"
+					label={t('settings.recordings.message_retention')}
+					help={t('settings.recordings.retention_help')}
+					changed={draft.isChanged('message_retention_days')}
+					error={daysError('message_retention_days')}
+				>
+					{#snippet control(f)}{@render text('message_retention_days', f, true)}{/snippet}
 				</SettingRow>
 				<SettingRow
 					id="recording-quota"

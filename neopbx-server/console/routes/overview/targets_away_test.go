@@ -12,6 +12,7 @@ import (
 // on without the old copies (#2816, #2817).
 func TestTargetsWithoutTheirCopies(t *testing.T) {
 	got := targetsAway([]copies.AwayPlace{
+		{TargetID: 1, Target: "NAS", Feature: "backups", Place: "/mnt/nas"},
 		{TargetID: 1, Target: "NAS", Feature: "fax", Place: "/mnt/nas", Folder: "fax/a1"},
 		{TargetID: 1, Target: "NAS", Feature: "recordings", Place: "/mnt/nas", Folder: "recordings"},
 		{TargetID: 2, Target: "Storage", Feature: "fax", Place: "sftp://b@new:22/x", Was: "sftp://b@old:22/x", Folder: "fax/a1"},
@@ -22,7 +23,7 @@ func TestTargetsWithoutTheirCopies(t *testing.T) {
 			"target": "Storage", "place": "sftp://b@new:22/x", "was": "sftp://b@old:22/x",
 			"files": "sftp://b@new:22/x/fax/a1/.neopbx-files, sftp://b@new:22/x/voicemail/a1/.neopbx-files"}},
 		{Kind: "backup_target_away", Severity: "critical", Count: 1, Href: "/admin/settings/backup", Details: map[string]string{
-			"targets": "NAS", "files": "/mnt/nas/fax/a1/.neopbx-files, /mnt/nas/recordings/.neopbx-files"}},
+			"targets": "NAS", "backups": "true", "files": "/mnt/nas/.neopbx-files, /mnt/nas/fax/a1/.neopbx-files, /mnt/nas/recordings/.neopbx-files"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)

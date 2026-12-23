@@ -1,6 +1,15 @@
 ## [Unreleased]
 
 ### Added
+- Lookup providers sign in with OAuth 2: an admin signs in at the provider once in the browser, or the
+  server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
+  so, and calls go on without a name (#594).
+- The web caller's search finds the contacts of your lookup providers, for people with the right
+  `lookup.search`, and a caller nobody knows can be added there, from the call screen or a recent call.
+  Everybody who may search a provider sees all contacts its account can read (#595). A provider with a
+  mapping of your own needs `numbers` added to its `contact` under **Advanced** before a search result
+  can be called; NeoDesk providers have it by themselves. The search and new contacts now also need the
+  right `phonebook.view`, which every built-in role with `lookup.search` has.
 - Recording transcripts can be set per queue and per extension: as on the server, on or off. One "off" on a call
   wins over every "on". Emergency calls, calls to help lines and calls on which someone objected to being
   recorded never get a transcript. A transcript is made once its call is over (#602).
@@ -129,6 +138,10 @@
   in `GET /api/calls/{id}` and the webhook event `call.record`. What a caller typed is never in it (#549).
 - With several companies, a line's page names the other lines that count as the same provider, and says
   since when one no longer does (#2761).
+- A call flow's record step has an output for a message that could not be recorded, for example to put the
+  caller through to a person. Admin home and the event log tell when messages are lost (#2828).
+- A menu in a call flow can keep the key a caller pressed out of the call's record, the webhook and the
+  exports (#2829).
 
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
@@ -268,8 +281,8 @@
   another is refused.
 - Messages callers leave in a call flow are recordings now: people who may listen to the department's
   recordings find them under Recordings, with the notices, encryption, archive and storage limit of every
-  recording. They are kept as long as recordings (90 days by default) instead of 30 days; see the upgrade
-  notes (#546).
+  recording (#546). They are kept for 30 days as before, with a setting of their own; see the upgrade notes
+  (#2827).
 
 ### Fixed
 - Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
@@ -285,7 +298,8 @@
   back still reaches the person for an hour (#2840).
 - A call recording whose entry was not saved before the server stopped is found again after the start, with
   the call it belongs to. When that is not known, Home says so. A recording that was cut off by a stop of the
-  server is deleted when its time is over, as any other (#2836).
+  server is deleted when its time is over, as any other (#2836). A conference room's goes on over the restart,
+  listed and with its stop (#2855).
 - A dial code for opening hours holds up no other call while the database is slow (#2835).
 - A call handed on to you is in your own call log (#2837).
 - After Asterisk stood still for some seconds, the server notices when it gets no more events and connects
@@ -307,7 +321,8 @@
 - A recording whose copy in the archive cannot be removed is not deleted and says so
   (`recording_archive_copy_failed`). Its row and Admin home show it, and the server tries again every hour
   until it is gone. A signed-in person who may delete recordings on the whole server can delete it and leave
-  the copy; the audit log then names the backup target and the file. One deleted while it was being archived
+  the copy; the audit log then names the backup target and the place where the copy was last found, also
+  after the target was moved (#2824). One deleted while it was being archived
   leaves no copy behind, and recordings that have to stay do not hold back the others (#2758, #2789).
 - A backup target that does not hold the copies the server expects is a fault of the target, which Admin home
   names: a folder whose drive is away, also on an SFTP server and also when nothing was in it, a missing
@@ -316,12 +331,22 @@
   written there. Admin home says where the copies are and how to go on (#2790, #2811, #2812, #2816, #2817).
   It also says when recordings are not being archived for another reason, such as an S3 access key without
   the right to list the bucket. A recording whose copy is there plays all the same.
+- A backup counts as copied to a folder or an SFTP server only when the target holds the earlier ones. While
+  its drive is away nothing is written there, Admin home names the target, and the server keeps its own
+  scheduled backups until the target has a new one. It makes no more of them before they fill its disk (#2823).
+- While the drive with the call recordings is away none is deleted, not for its age and not by hand; Admin home
+  says that the files are missing (#2792).
+- Admin home says how many recordings could not be archived while others went through, how old the oldest is
+  and why (#2834).
+- A second backup target at the place of another one is refused, and what a failed try of the voicemail or fax
+  archive left is removed only when no message or fax has a copy of that name (#2833).
 - Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
   recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
-  schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for emptying
-  the event log, for more frequent backups that then reach less far back, and for switching off or moving the
-  archive of voicemail, faxes and chats; the console says first how many get no copy (#2820, #2821). Two
-  changes at the same moment are held against each other (#2818).
+  schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for deleting or
+  switching off a recording rule that keeps longer than the setting and for changing what it applies to
+  (#2861), for emptying the event log, for more frequent backups that then reach less far back, and for
+  switching off or moving the archive of voicemail, faxes and chats; the console says first how many get no
+  copy (#2820, #2821). Two changes at the same moment are held against each other (#2818).
 - A standby whose sync fails says so on Admin home with the reason, and in the metric
   `neopbx_standby_sync_ok` (#2815).
 - Restoring an uploaded backup without a passphrase or a signature this server can check warns and asks for
@@ -480,6 +505,8 @@
   every sign-in (#2494).
 - The desktop app removes the download folders (`neopbx-update-*`) that earlier updates left in the
   temp folder, on Windows about 30 MB each (#2503).
+- After leaving a message in a call flow, a caller hears the next step after about two seconds at most,
+  also while the server is busy saving it; they could wait up to 30 seconds in silence (#2830).
 - A caller whose message a call flow could not keep hears that, and no longer that it was recorded (#546).
 - What a caller says at a call flow's speech input is deleted once it was turned into text; it stayed on
   the server for 30 days (#546).

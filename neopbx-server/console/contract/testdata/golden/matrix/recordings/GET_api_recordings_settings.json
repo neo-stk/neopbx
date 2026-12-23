@@ -107,6 +107,7 @@
       "archive_mode": "copy",
       "archive_target_id": "",
       "encrypt": false,
+      "message_retention_days": 30,
       "min_free_bytes": 524288000,
       "pause_code": "*2",
       "quota_bytes": 0,

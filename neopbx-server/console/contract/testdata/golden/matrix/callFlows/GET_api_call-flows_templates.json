@@ -141,6 +141,11 @@
            "to": "thanks"
           },
           {
+           "from": "record",
+           "port": "not_kept",
+           "to": "not_kept"
+          },
+          {
            "from": "mail",
            "port": "sent",
            "to": "thanks"
@@ -257,6 +262,23 @@
            "type": "disconnect",
            "x": 320,
            "y": 800
+          },
+          {
+           "config": {
+            "prompts": [
+             {
+              "prompt": "flow.not_available"
+             },
+             {
+              "prompt": "general.goodbye"
+             }
+            ]
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "disconnect",
+           "x": 600,
+           "y": 640
           }
          ],
          "time_zone": "",
@@ -321,6 +343,7 @@
           },
           {
            "config": {
+            "hide_key": false,
             "max_invalid": 3,
             "options": [
              "1",
@@ -453,6 +476,7 @@
           },
           {
            "config": {
+            "hide_key": false,
             "max_invalid": 1,
             "options": [
              "1"
@@ -850,6 +874,7 @@
           },
           {
            "config": {
+            "hide_key": false,
             "max_invalid": 2,
             "options": [
              "1",
@@ -975,6 +1000,7 @@
           },
           {
            "config": {
+            "hide_key": false,
             "max_invalid": 1,
             "options": [
              "1"
@@ -1269,6 +1295,11 @@
            "to": "thanks"
           },
           {
+           "from": "record",
+           "port": "not_kept",
+           "to": "not_kept"
+          },
+          {
            "from": "mail",
            "port": "sent",
            "to": "thanks"
@@ -1387,6 +1418,23 @@
            "type": "disconnect",
            "x": 320,
            "y": 660
+          },
+          {
+           "config": {
+            "prompts": [
+             {
+              "prompt": "flow.not_available"
+             },
+             {
+              "prompt": "general.goodbye"
+             }
+            ]
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "disconnect",
+           "x": 600,
+           "y": 500
           }
          ],
          "time_zone": "Europe/Berlin",

@@ -190,3 +190,13 @@ func TestTheWatcherWritesNothingWithDiskEventsOff(t *testing.T) {
 		}
 	})
 }
+
+func TestADiskIsFullWithWhatIsAdded(t *testing.T) {
+	free := int64(200)
+	fakeDisk(t, &free)
+	for more, want := range map[int64]bool{0: false, 150: false, 151: true, 500: true} {
+		if got := FullWith(t.TempDir(), more, Thresholds{LowFreePercent: 15, FullFreePercent: 5}); got != want {
+			t.Errorf("200 of 1000 bytes free and %d more: full %v, want %v", more, got, want)
+		}
+	}
+}

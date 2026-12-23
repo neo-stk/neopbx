@@ -12,6 +12,7 @@
 package recordings
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -143,6 +144,8 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 	case errors.Is(err, recording.ErrArchiveCopy):
 		log.Printf("WARN: recordings: %s: %v", where, err)
 		routeutil.Fail(w, r, http.StatusBadGateway, "api_errors.recording_archive_copy_failed", "recording_archive_copy_failed")
+	case errors.Is(err, recording.ErrFilesAway):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_files_away", "recording_files_away")
 	case errors.Is(err, recording.ErrDecrypt):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_unreadable", "recording_unreadable")
 	case errors.Is(err, engine.ErrFaxCall):
@@ -320,19 +323,18 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 			dept = row.DepartmentID
 			return errForbidden
 		}
-		// Without days of its own a rule keeps for the server's
-		keep, err := ruleKeep(r.Context(), tx, 0, row.RetentionDays)
+		keep, err := ruleKeep(r.Context(), tx, nil, &row)
 		if err != nil {
 			return err
 		}
-		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
 			return errAnswered
 		}
 		if out, err = recording.CreateRule(r.Context(), tx, row, h.now()); err != nil {
 			return err
 		}
 		details := ruleDetails(out)
-		authn.KeepAudit(details, keep)
+		authn.KeepAudit(details, keep...)
 		return h.audit(r, tx, auditlog.Entry{Action: "recording_rule.created", TargetType: "recording_rule", TargetID: out.ID,
 			DepartmentID: deptOf(out.DepartmentID), Details: details})
 	})
@@ -356,23 +358,53 @@ var errForbidden = errors.New("forbidden")
 // errAnswered ends a change whose refusal is written.
 var errAnswered = errors.New("answered")
 
-// ruleKeep is the change of a rule's days, where 0 stands for the server's
-// setting.
-func ruleKeep(ctx context.Context, q store.Querier, before, after int) (authn.Keep, error) {
-	if before == after {
-		return authn.KeepDays("retention_days", before, after), nil
-	}
+// ruleKeep is what a change of a rule does to how long new recordings and
+// messages are kept: before is nil for a new rule, after for a deleted one.
+// What a rule no longer covers, because it is deleted, off or applies to
+// something else, is kept for the server's settings (#2861), and so is what a
+// rule without days covers. The audit log has the recordings' days, and the
+// messages' where those are fewer.
+func ruleKeep(ctx context.Context, q store.Querier, before, after *recording.RuleRow) ([]authn.Keep, error) {
 	s, err := recording.LoadSettings(ctx, q)
 	if err != nil {
-		return authn.Keep{}, err
+		return nil, err
 	}
-	days := func(n int) int {
-		if n == 0 {
-			return s.RetentionDays
+	days := func(r *recording.RuleRow, setting int) int {
+		if r == nil {
+			return setting
 		}
-		return n
+		return cmp.Or(r.RetentionDays, setting)
 	}
-	return authn.KeepDays("retention_days", days(before), days(after)), nil
+	keep := func(name string, setting int) authn.Keep {
+		out := authn.KeepDays(name, days(before, setting), days(after, setting))
+		if after == nil {
+			out.Less = false // only where it held, as below
+		}
+		if !out.Less && covers(before) && before.AppliesTo != recording.AppliesConferenceRoom && !sameCover(before, after) {
+			// A room without its rule is not recorded, so nothing goes sooner
+			if left := authn.KeepDays(name, days(before, setting), setting); left.Less {
+				return left
+			}
+		}
+		if !out.Less && covers(after) && !sameCover(before, after) {
+			if taken := authn.KeepDays(name, setting, days(after, setting)); taken.Less {
+				return taken
+			}
+		}
+		return out
+	}
+	out := []authn.Keep{keep("retention_days", s.RetentionDays)}
+	if m := keep("message_retention_days", s.MessageRetentionDays); m.Less {
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+func covers(r *recording.RuleRow) bool { return r != nil && r.Enabled }
+
+// sameCover reports whether both rules are on for the same calls.
+func sameCover(a, b *recording.RuleRow) bool {
+	return covers(a) && covers(b) && a.AppliesTo == b.AppliesTo && a.TargetID == b.TargetID && a.DepartmentID == b.DepartmentID && a.Direction == b.Direction
 }
 
 func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
@@ -396,7 +428,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			dept = row.DepartmentID
 			return errForbidden
 		}
-		before := row.RetentionDays
+		before := row
 		in.apply(&row)
 		if err := recording.CheckRule(r.Context(), tx, &row); err != nil {
 			return err
@@ -405,15 +437,15 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			dept = row.DepartmentID
 			return errForbidden
 		}
-		keep, err := ruleKeep(r.Context(), tx, before, row.RetentionDays)
+		keep, err := ruleKeep(r.Context(), tx, &before, &row)
 		if err != nil {
 			return err
 		}
-		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
 			return errAnswered
 		}
 		details := ruleDetails(row)
-		authn.KeepAudit(details, keep)
+		authn.KeepAudit(details, keep...)
 		if out, err = recording.UpdateRule(r.Context(), tx, row, h.now()); err != nil {
 			return err
 		}
@@ -436,6 +468,8 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	dept := "" // of the rule the account may not change
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		row, err := recording.GetRule(r.Context(), tx, r.PathValue("id"))
@@ -449,12 +483,24 @@ func (h *handlers) deleteRule(w http.ResponseWriter, r *http.Request) {
 			dept = row.DepartmentID
 			return errForbidden
 		}
+		keep, err := ruleKeep(r.Context(), tx, &row, nil)
+		if err != nil {
+			return err
+		}
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+			return errAnswered
+		}
 		if err := recording.DeleteRule(r.Context(), tx, row.ID); err != nil {
 			return err
 		}
+		details := map[string]any{"name": row.Name}
+		authn.KeepAudit(details, keep...)
 		return h.audit(r, tx, auditlog.Entry{Action: "recording_rule.deleted", TargetType: "recording_rule", TargetID: row.ID,
-			DepartmentID: deptOf(row.DepartmentID), Details: map[string]any{"name": row.Name}})
+			DepartmentID: deptOf(row.DepartmentID), Details: details})
 	})
+	if errors.Is(err, errAnswered) {
+		return
+	}
 	if errors.Is(err, errForbidden) {
 		forbiddenRule(w, r, dept)
 		return
@@ -636,7 +682,7 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		if c, cerr := h.svc.CopyOf(r.Context(), row.ID); cerr == nil {
 			log.Printf("WARN: recordings: delete recording: %v", err)
 			httpx.WriteJSON(w, r, http.StatusBadGateway, copyStays{
-				Error: kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.File}),
+				Error: kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.String()}),
 				Code:  "recording_archive_copy_stays", Data: copyStaysData{Copy: c, LeaveCopy: c.String()}})
 			return
 		}
@@ -674,6 +720,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Stereo           *bool   `json:"stereo"`
 		RetentionDays    *int    `json:"retention_days"`
+		MessageDays      *int    `json:"message_retention_days"`
 		QuotaBytes       *int64  `json:"quota_bytes"`
 		MinFreeBytes     *int64  `json:"min_free_bytes"`
 		Encrypt          *bool   `json:"encrypt"`
@@ -693,12 +740,15 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read settings", err)
 		return
 	}
-	before := s.RetentionDays
+	before := s
 	if in.Stereo != nil {
 		s.Stereo = *in.Stereo
 	}
 	if in.RetentionDays != nil {
 		s.RetentionDays = *in.RetentionDays
+	}
+	if in.MessageDays != nil {
+		s.MessageRetentionDays = *in.MessageDays
 	}
 	if in.QuotaBytes != nil {
 		s.QuotaBytes = *in.QuotaBytes
@@ -736,15 +786,17 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	keep := authn.KeepDays("retention_days", before, s.RetentionDays)
-	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
+	keep := []authn.Keep{authn.KeepDays("retention_days", before.RetentionDays, s.RetentionDays),
+		authn.KeepDays("message_retention_days", before.MessageRetentionDays, s.MessageRetentionDays)}
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
 		return
 	}
-	details := map[string]any{"stereo": s.Stereo, "retention_days": s.RetentionDays, "quota_bytes": s.QuotaBytes,
+	details := map[string]any{"stereo": s.Stereo, "retention_days": s.RetentionDays,
+		"message_retention_days": s.MessageRetentionDays, "quota_bytes": s.QuotaBytes,
 		"min_free_bytes": s.MinFreeBytes, "encrypt": s.Encrypt, "archive_target_id": s.ArchiveTargetID,
 		"archive_after_days": s.ArchiveAfterDays, "archive_mode": s.ArchiveMode, "toggle_code": s.ToggleCode,
 		"pause_code": s.PauseCode}
-	authn.KeepAudit(details, keep)
+	authn.KeepAudit(details, keep...)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		if err := recording.SaveSettings(r.Context(), tx, s, h.now()); err != nil {
 			return err

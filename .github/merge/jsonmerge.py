@@ -12,7 +12,8 @@ driver merges by name instead:
 - a list of objects that all have a "name" (tags, groups, commands, flags)
   or all have a "route" (the CLI's excluded routes) element by that name;
 - a list of strings as a set: both sides' additions, without what a side
-  removed.
+  removed, each behind the string it followed (ours before theirs at the
+  same place), because the order can matter (an enum a test compares).
 
 The text of every value is kept as it was written, so hand-formatted
 files (openapi.json writes short objects on one line) keep their layout.
@@ -322,8 +323,8 @@ def merge_node(b, o, t, path):
         values = [od, td] + ([b.data()] if b is not None else [])
         if all(all(isinstance(x, str) for x in v) for v in values):
             bset = set(b.data()) if b is not None else set()
-            keep = [x for x in od if x in td or x not in bset]
-            keep += [x for x in td if x not in bset and x not in od]
+            keys = _order(b.data() if b is not None else [], od, td, False)
+            keep = [x for x in keys if x not in bset or (x in od and x in td)]
             nodes = {it.data(): it for it in t.items}
             nodes.update({it.data(): it for it in o.items})
             return _render(o, [("", nodes[x].src(), nodes[x]) for x in keep], "[", "]")
