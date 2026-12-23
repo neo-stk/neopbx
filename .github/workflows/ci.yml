@@ -1174,7 +1174,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.jobs), 'contract')
     name: contract on ${{ matrix.db }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -1200,6 +1200,12 @@ jobs:
         env:
           STACK_DB: ${{ matrix.db }}
         run: .github/test-stack/contract.sh all "$RUNNER_TEMP/bin"
+
+      # Every group on a server put back to its seed, so none leans on what
+      # another left (#2549); at night and by hand, as it runs the cases again
+      - name: Each group of the cases alone
+        if: matrix.db == 'sqlite' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: .github/test-stack/contract.sh alone "$RUNNER_TEMP/bin"
 
   # The native install from start to end on each supported system, in a
   # container that boots systemd (install/test/native-container.sh): the

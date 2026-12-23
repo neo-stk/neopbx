@@ -359,15 +359,26 @@ var errForbidden = errors.New("forbidden")
 var errAnswered = errors.New("answered")
 
 // ruleKeep is what a change of a rule does to how long new recordings and
-// messages are kept: before is nil for a new rule, after for a deleted one.
-// What a rule no longer covers, because it is deleted, off or applies to
-// something else, is kept for the server's settings (#2861), and so is what a
-// rule without days covers. The audit log has the recordings' days, and the
-// messages' where those are fewer.
+// messages are kept: before is nil for a new rule, after for a deleted one. It
+// counts for every call the rule takes from another one or leaves to it, or to
+// the server's settings (recording.KeepsLess, #2861, #2866), and fewer days in
+// a rule count also while it is off. The audit log has the recordings' days,
+// and the messages' where those are fewer.
 func ruleKeep(ctx context.Context, q store.Querier, before, after *recording.RuleRow) ([]authn.Keep, error) {
 	s, err := recording.LoadSettings(ctx, q)
 	if err != nil {
 		return nil, err
+	}
+	rules, err := recording.AllRules(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rule := func(r *recording.RuleRow) *recording.Rule {
+		if r == nil {
+			return nil
+		}
+		out := r.Rule()
+		return &out
 	}
 	days := func(r *recording.RuleRow, setting int) int {
 		if r == nil {
@@ -377,19 +388,9 @@ func ruleKeep(ctx context.Context, q store.Querier, before, after *recording.Rul
 	}
 	keep := func(name string, setting int) authn.Keep {
 		out := authn.KeepDays(name, days(before, setting), days(after, setting))
-		if after == nil {
-			out.Less = false // only where it held, as below
-		}
-		if !out.Less && covers(before) && before.AppliesTo != recording.AppliesConferenceRoom && !sameCover(before, after) {
-			// A room without its rule is not recorded, so nothing goes sooner
-			if left := authn.KeepDays(name, days(before, setting), setting); left.Less {
-				return left
-			}
-		}
-		if !out.Less && covers(after) && !sameCover(before, after) {
-			if taken := authn.KeepDays(name, setting, days(after, setting)); taken.Less {
-				return taken
-			}
+		out.Less = out.Less && before != nil && after != nil
+		if k, less := recording.KeepsLess(rules, rule(before), rule(after), setting); less && !out.Less {
+			return authn.KeepDays(name, k.Before, k.After)
 		}
 		return out
 	}
@@ -398,13 +399,6 @@ func ruleKeep(ctx context.Context, q store.Querier, before, after *recording.Rul
 		out = append(out, m)
 	}
 	return out, nil
-}
-
-func covers(r *recording.RuleRow) bool { return r != nil && r.Enabled }
-
-// sameCover reports whether both rules are on for the same calls.
-func sameCover(a, b *recording.RuleRow) bool {
-	return covers(a) && covers(b) && a.AppliesTo == b.AppliesTo && a.TargetID == b.TargetID && a.DepartmentID == b.DepartmentID && a.Direction == b.Direction
 }
 
 func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {

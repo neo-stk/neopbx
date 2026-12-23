@@ -52,6 +52,15 @@ func (j journalHook) History(ctx context.Context, id string) ([]engine.LegRecord
 	return nil, nil, false, nil
 }
 
+// Flush passes the engine's wait for the database on to inner
+// (engine.JournalFlusher).
+func (j journalHook) Flush(ctx context.Context) error {
+	if f, ok := j.inner.(engine.JournalFlusher); ok {
+		return f.Flush(ctx)
+	}
+	return nil
+}
+
 // EmergencyCallsSince passes the engine's reading of the last emergency
 // calls on to inner (engine.EmergencyHistory).
 func (j journalHook) EmergencyCallsSince(ctx context.Context, since time.Time) ([]engine.CallRecord, error) {

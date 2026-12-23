@@ -143,8 +143,10 @@ func (m *Removal) remove(ctx context.Context, id string) error {
 	if row.File != "" {
 		// Also of a recording moved to the archive: a server that stopped
 		// at that moment left the file here
-		if err := os.Remove(s.path(row.File)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
+		for _, file := range bothPlaces(row.File) {
+			if err := os.Remove(s.path(file)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
 		}
 	}
 	err = s.o.Store.InTx(ctx, func(tx *store.Tx) error {

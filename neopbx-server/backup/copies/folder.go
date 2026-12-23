@@ -57,8 +57,9 @@ const (
 	awayPrefix, awaySuffix = "backup_target.", "away"
 	// placeKey holds where the copies are: the target's place
 	// (target.Settings.Place) when they were last found there. markedKey
-	// holds the same once the folder there has its marker.
-	placeKey, markedKey = "place", "marked"
+	// holds the same once the folder there has its marker. triedKey holds the
+	// place where the first copy was tried and none arrived yet.
+	placeKey, markedKey, triedKey = "place", "marked", "tried"
 )
 
 // Open opens the place on the target with the settings set. It has to be the
@@ -104,6 +105,8 @@ type placed struct {
 	// known: the server remembers that its copies are here. marked: the
 	// marker was there, so it has to be.
 	known, marked bool
+	// tried: no copy ever arrived here, as far as the server knows.
+	tried bool
 }
 
 // here reports whether the place is the one with the copies, else where they
@@ -114,6 +117,10 @@ type placed struct {
 // empty marker is an admin's word that the place is meant to be as it is.
 // The server's own marker says so only where the copies were last found: it
 // may be left from before the target moved away and back.
+//
+// Where only a first copy was tried and none arrived, nothing can be missing:
+// one that waits for its removal is no proof that the place is another one
+// (#2863).
 //
 // Without a word from a marker the copies themselves say it. Where nobody
 // looked before, the oldest and most of the next oldest have to be there: a
@@ -159,6 +166,15 @@ func (f *placed) here(ctx context.Context) (is bool, was string, err error) {
 	if f.known && !f.mounts() {
 		if holds, err := f.Holds(ctx); err != nil || holds {
 			return holds, "", err
+		}
+	}
+	if last == "" {
+		tried, _, err := f.db.GetConfig(ctx, f.p.key(triedKey))
+		if err != nil {
+			return false, "", err
+		}
+		if f.tried = tried == f.at; f.tried {
+			return true, "", nil
 		}
 	}
 	names, err := f.p.Expected()
@@ -255,6 +271,12 @@ func (f *placed) Put(ctx context.Context, name, path string) error {
 		return err
 	} else if gone {
 		return f.away("")
+	}
+	if !f.known && !f.tried {
+		if err := store.PutConfig(ctx, f.db, f.p.key(triedKey), f.at, f.now); err != nil {
+			return err
+		}
+		f.tried = true
 	}
 	if err := f.Files.Put(ctx, name, path); err != nil {
 		return err

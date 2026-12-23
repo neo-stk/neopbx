@@ -5,11 +5,20 @@
   "path": "/api/auth/step-up",
   "body": {
    "password": "{secret:e2e_password}"
-  }
+  },
+  "notes": [
+   "sent as owner in every role's turn"
+  ]
  },
  "answers": [
   {
    "roles": [
+    "signed-out",
+    "user",
+    "receptionist",
+    "group_admin",
+    "manager",
+    "system_admin",
     "owner"
    ],
    "status": 200,

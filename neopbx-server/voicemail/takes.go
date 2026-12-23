@@ -3,7 +3,6 @@ package voicemail
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -87,15 +86,37 @@ func (s *Service) RequestTake(ctx context.Context, accountID, extensionID int64)
 	now, replaced := t.Take, s.takes[accountID] != t
 	s.mu.Unlock()
 	if replaced {
-		// Another request came while this one's phone began to ring
+		// Another request or a cancel came while this one's phone began to
+		// ring
 		endTakeCall(ctx, calls, id)
 	}
 	return now, nil
 }
 
+// CancelTake drops the account's take and ends its call, whether it rings
+// or records; false when there is none.
+func (s *Service) CancelTake(ctx context.Context, accountID int64) bool {
+	s.mu.Lock()
+	t, calls := s.takes[accountID], s.calls
+	call := ""
+	if t != nil {
+		call = t.CallID
+	}
+	s.mu.Unlock()
+	if t == nil {
+		return false
+	}
+	// A call that is still being placed sees that its take is gone
+	s.dropTake(accountID, t)
+	if call != "" && calls != nil {
+		endTakeCall(ctx, calls, call)
+	}
+	return true
+}
+
 func endTakeCall(ctx context.Context, calls CallPlacer, id string) {
 	if err := calls.HangUp(ctx, id); err != nil && !errors.Is(err, engine.ErrCallNotFound) {
-		logging.Logf("voicemail", "WARN: an earlier recording by phone did not end: %v", err)
+		logging.Logf("voicemail", "WARN: a recording by phone did not end: %v", err)
 	}
 }
 
@@ -165,7 +186,7 @@ func (a *takeApp) fail(c *engine.Call) {
 }
 
 func (a *takeApp) record(c *engine.Call) {
-	a.rec = fmt.Sprintf("neopbx-take-%s", c.ID)
+	a.rec = a.s.byPhone(takePrefix + c.ID)
 	if err := c.StartRecording(c.Caller(), asterisk.RecordRequest{Name: a.rec, Format: RecordFormat, IfExists: "overwrite",
 		TerminateOn: "#", MaxDuration: takeLimit, MaxSilence: takeQuiet}); err != nil {
 		a.fail(c)
@@ -237,6 +258,7 @@ func (s *Service) fetchTake(ctx context.Context, name string) ([]byte, error) {
 	if rec == nil {
 		return nil, errors.New("no link to Asterisk")
 	}
+	defer s.byPhoneDone(name)
 	data, err := s.fetchComplete(ctx, rec, name)
 	dctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

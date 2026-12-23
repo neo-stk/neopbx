@@ -188,8 +188,26 @@ func AllRules(ctx context.Context, q store.Querier) ([]Rule, error) {
 	for _, r := range rows {
 		out = append(out, r.Rule())
 	}
+	// An extension may have moved to another department since its rule was made
+	moved, err := q.Query(ctx, `SELECT r.id, x.department_id FROM recording_rules r JOIN extensions x ON x.id = r.extension_id
+		WHERE r.department_id IS NULL OR r.department_id <> x.department_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer moved.Close()
+	for moved.Next() {
+		var id, dept int64
+		if err := moved.Scan(&id, &dept); err != nil {
+			return nil, err
+		}
+		for i := range out {
+			if out[i].ID == idText(id) {
+				out[i].DepartmentID = idText(dept)
+			}
+		}
+	}
 	Sort(out)
-	return out, nil
+	return out, moved.Err()
 }
 
 // GetRule reads one rule.
@@ -490,6 +508,9 @@ type Row struct {
 	// ConferenceRoomID is the conference room a recording of a room holds,
 	// "" for a recording of a call and for a room that was deleted.
 	ConferenceRoomID string `json:"conference_room_id"`
+	// Cut says where and why the file of a room ends early, nil for one
+	// that holds all that was recorded.
+	Cut *CutView `json:"cut"`
 
 	// Not answered: where the file is and what Asterisk made it of.
 	File            string   `json:"-"`
@@ -507,19 +528,59 @@ const rowColumns = `r.id, r.call_id, r.department_id, r.direction, r.emergency, 
 	r.to_number, r.to_name, r.to_extension_id, r.trunk_id, r.reason, r.rule_id, r.started_by_extension_id, r.started_at,
 	r.ended_at, r.duration_ms, r.paused_ms, r.pauses, r.state, r.error, r.channels, r.stereo, r.encrypted, r.size_bytes,
 	r.sha256, r.location, r.archived_at, r.keep_until, r.transcript_state, r.file, r.tracks, r.archive_target_id, r.archive_name,
-	r.consent_numbers, r.conference_room_id, r.delete_failed_at`
+	r.consent_numbers, r.conference_room_id, r.delete_failed_at, r.cut_reason, r.cut_from, r.cut_to`
+
+// Why the file of a conference room ends early.
+const (
+	// CutNoticeMissed: someone who had not heard the notice may have been
+	// heard after it, so the rest was cut.
+	CutNoticeMissed = "notice_missed"
+	// CutHalted: the same person missed the notice three times, so the
+	// recording ended.
+	CutHalted = "halted"
+)
+
+// Cut is where and why the file of a room ends early: at From. To is the end
+// of what was cut, zero when nothing was or nobody saw it.
+type Cut struct {
+	Reason   string
+	From, To time.Time
+}
+
+// CutView is a Cut as the API answers it.
+type CutView struct {
+	Reason string      `json:"reason"`
+	From   httpx.Time  `json:"from"`
+	To     *httpx.Time `json:"to"`
+}
+
+// CutViewOf is a cut for the API, nil for none.
+func CutViewOf(c Cut) *CutView {
+	if c.Reason == "" {
+		return nil
+	}
+	return &CutView{Reason: c.Reason, From: httpx.TimeOf(c.From), To: optTime(httpx.TimeOf(c.To))}
+}
+
+func optTimeValue(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return store.TimeValue(t)
+}
 
 func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	var r Row
 	var dept, rule, target, room sql.NullInt64
 	var emergency, stereo, encrypted int
-	var ended, archived, keep, deleteFailed httpx.Time
+	var ended, archived, keep, deleteFailed, cutFrom, cutTo httpx.Time
+	var cutReason string
 	var pauses, tracks, consent string
 	if err := sc.Scan(&r.ID, &r.CallID, &dept, &r.Direction, &emergency, &r.From.Number, &r.From.Name, &r.From.ExtensionID,
 		&r.To.Number, &r.To.Name, &r.To.ExtensionID, &r.TrunkID, &r.Reason, &rule, &r.StartedByExtensionID, &r.StartedAt,
 		&ended, &r.DurationMS, &r.PausedMS, &pauses, &r.State, &r.Error, &r.Channels, &stereo, &encrypted, &r.SizeBytes,
 		&r.SHA256, &r.Location, &archived, &keep, &r.TranscriptState, &r.File, &tracks, &target, &r.ArchiveName, &consent, &room,
-		&deleteFailed); err != nil {
+		&deleteFailed, &cutReason, &cutFrom, &cutTo); err != nil {
 		return r, err
 	}
 	_ = json.Unmarshal([]byte(consent), &r.ConsentNumbers)
@@ -538,6 +599,7 @@ func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	r.Emergency, r.Stereo, r.Encrypted = emergency == 1, stereo == 1, encrypted == 1
 	r.EndedAt, r.ArchivedAt, r.KeepUntil = optTime(ended), optTime(archived), optTime(keep)
 	r.DeleteFailedAt = optTime(deleteFailed)
+	r.Cut = CutViewOf(Cut{Reason: cutReason, From: cutFrom.Time, To: cutTo.Time})
 	_ = json.Unmarshal([]byte(pauses), &r.Pauses)
 	if r.Pauses == nil {
 		r.Pauses = []Pause{}
@@ -748,15 +810,15 @@ func insert(ctx context.Context, q store.Querier, m started, keep, now time.Time
 	if _, err := q.Exec(ctx, `INSERT INTO recordings (id, call_id, department_id, direction, emergency, from_number, from_name,
 		from_extension_id, to_number, to_name, to_extension_id, trunk_id, reason, rule_id, started_by_extension_id,
 		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers, conference_room_id,
-		queue_ids, no_transcript, keep_until)
+		queue_ids, no_transcript, keep_until, limit_ms)
 		VALUES (?, ?, (SELECT id FROM departments WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?,
-		(SELECT id FROM conference_rooms WHERE id = ?), ?, ?, ?)
+		(SELECT id FROM conference_rooms WHERE id = ?), ?, ?, ?, ?)
 		ON CONFLICT (id) DO NOTHING`,
 		m.ID, m.CallID, nullID(m.DepartmentID), m.Direction, boolInt(m.Emergency), m.From.Number, m.From.Name, m.From.ExtensionID,
 		m.To.Number, m.To.Name, m.To.ExtensionID, m.TrunkID, m.Reason, rule, m.StartedBy, account, store.TimeValue(m.At),
 		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent), nullID(m.RoomID),
-		string(queues), boolInt(m.NoTranscript), orNull(keep)); err != nil {
+		string(queues), boolInt(m.NoTranscript), orNull(keep), m.LimitMS); err != nil {
 		return fmt.Errorf("recording %s: %w", m.ID, err)
 	}
 	for _, ext := range m.Extensions {

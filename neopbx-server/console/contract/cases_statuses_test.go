@@ -87,6 +87,12 @@ func init() {
 		contract.Case{Name: "other-schedule", Path: "/api/extensions/{ext200}/status-schedule"},
 		contract.Case{Name: "other-status-set", Method: "PUT", Path: "/api/extensions/{ext200}/status", Body: map[string]any{"status": "away"}},
 		contract.Case{Name: "other-status-back", Method: "PUT", Path: "/api/extensions/{ext200}/status", Body: map[string]any{"status": "available"}, As: owner},
+		// The dial codes and the names of the statuses: a browser session
+		// changes them after a step-up
+		contract.Case{
+			Name: "owner-step-up", Method: "POST", Path: "/api/auth/step-up", As: "owner",
+			Body: map[string]any{"password": "{secret:e2e_password}"},
+		},
 		contract.Case{Name: "codes", Path: "/api/feature-codes", PlainIDs: true, Capture: map[string]string{"code": "data.items[0].id", "code_was": "data.items[0].code"}},
 		contract.Case{Name: "code-update", Method: "PATCH", Path: "/api/feature-codes/{code}", Body: map[string]any{"code": "*70"}, PlainIDs: true},
 		contract.Case{Name: "code-clash", Method: "PATCH", Path: "/api/feature-codes/{code}", Body: map[string]any{"code": "*31"}, Roles: contract.Roles("owner"), PlainIDs: true},

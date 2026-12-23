@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
@@ -334,6 +335,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	if err := calls.SeedRefusedRanges(ctx); err != nil {
 		log.Printf("WARN: the refused number ranges: %v", err)
 	}
+	if err := access.RepairPromptSets(ctx, db); err != nil {
+		log.Printf("WARN: the chosen prompt sets: %v", err)
+	}
 	statuses := forwarding.New(db, bus)
 	statuses.SetHours(calls.Schedules())
 	calls.OnChange(statuses.Changed)
@@ -427,7 +431,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	faxes.SetReceivedPush(notifier.FaxReceived)
 	// Call recording gives every answered call a recorder and turns
 	// Asterisk's recordings into files of the media folder.
-	rec, err := recording.New(recording.Options{Store: db, MediaDir: cfg.MediaDir, Secret: secret,
+	rec, err := recording.New(recording.Options{Store: db, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, Secret: secret,
 		Library: mediaFolder.Library(), Language: func() string { return cfg.DefaultLanguage }, Bus: bus})
 	if err != nil {
 		log.Printf("FATAL: recording: %v", err)

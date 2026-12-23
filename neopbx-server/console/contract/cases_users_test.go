@@ -87,6 +87,12 @@ func init() {
 		// What others changed about how the account signs in, shown before
 		// it gets its first system role
 		contract.Case{Name: "sign-in-changes", Method: "GET", Path: "/api/users/{user}/sign-in-changes"},
+		// A system role needs a step-up in a browser. The owner proves the
+		// password in every turn, as it takes the role back in each
+		contract.Case{
+			Name: "step-up", Method: "POST", Path: "/api/auth/step-up", As: "owner",
+			Body: map[string]any{"password": "{secret:e2e_password}"},
+		},
 		contract.Case{
 			Name: "system-role", Method: "PUT", Path: "/api/users/{user}/system-role",
 			Body: map[string]any{"role": "system_admin"},
@@ -100,13 +106,8 @@ func init() {
 			Body: map[string]any{"role": ""}, As: "owner",
 		},
 		// A password link for someone else and removing a second factor
-		// need a step-up in a browser: the owner proves the password here,
-		// the other roles show the refusal. The group must not lean on a
-		// step-up of an earlier group, which ends after five minutes.
-		contract.Case{
-			Name: "step-up", Method: "POST", Path: "/api/auth/step-up",
-			Body: map[string]any{"password": "{secret:e2e_password}"}, Roles: contract.Roles("owner"),
-		},
+		// need a step-up in a browser: the owner's still counts, the other
+		// roles show the refusal
 		contract.Case{
 			Name: "password-link", Method: "POST", Path: "/api/users/{user}/password-link",
 		},
@@ -137,7 +138,8 @@ func init() {
 			Body: map[string]any{"sections": map[string]any{"users": "everything"}}, BadBody: "a level is none, read or write",
 			Roles: contract.Roles("owner"),
 		},
-		contract.Case{Name: "active-sessions", Path: "/api/sessions", Volatile: []string{"data.items", "data.total"}},
+		contract.Case{Name: "active-sessions", Path: "/api/sessions", Volatile: []string{"data.items", "data.total"},
+			VolatileHeaders: []string{"?Content-Encoding", "?Vary"}},
 		contract.Case{Name: "sessions", Path: "/api/users/{user}/sessions"},
 		contract.Case{Name: "end-sessions", Method: "DELETE", Path: "/api/users/{user}/sessions"},
 		contract.Case{Name: "end-session-missing", Method: "DELETE", Path: "/api/users/{user}/sessions/999999999"},

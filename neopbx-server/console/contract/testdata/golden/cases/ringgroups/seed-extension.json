@@ -45,7 +45,7 @@
         "account_name": "Clara Fernhill",
         "created_at": "<time>",
         "department_id": "{ext200}",
-        "devices": 1,
+        "devices": 2,
         "emergency_caller_id": "",
         "enabled": true,
         "hide_in_phonebook": false,

@@ -200,7 +200,8 @@ func (s *Service) neverWritten(ctx context.Context, id string) bool {
 
 // cutOf is the length after which a recording that began at start was to
 // stop, from the segments that name it, as endSpan cuts it; 0 when one of
-// them was still open. Asterisk may have written on after that.
+// them was still open, also when only the start of the server closed it.
+// Asterisk may have written on after that.
 func (s *Service) cutOf(ctx context.Context, id string, start time.Time) (int64, error) {
 	rows, err := s.o.Store.Query(ctx, `SELECT ended_at, result FROM call_segments WHERE recording_id = ? AND kind = 'recording'`, id)
 	if err != nil {
@@ -214,7 +215,7 @@ func (s *Service) cutOf(ctx context.Context, id string, start time.Time) (int64,
 		if err := rows.Scan(&at, &result); err != nil {
 			return 0, err
 		}
-		if at.IsZero() {
+		if at.IsZero() || result == string(engine.OutcomeInterrupted) {
 			return 0, nil
 		}
 		end := at.Time

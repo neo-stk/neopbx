@@ -109,6 +109,8 @@ type Session struct {
 	// out in this browser needs a new one.
 	csrfSession string
 	signedIn    bool
+	// steppedUp says that a case proved the password in this session.
+	steppedUp bool
 }
 
 // NewSession returns a browser with no cookies for a role. It is signed out

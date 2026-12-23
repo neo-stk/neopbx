@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import CutText from '../../../src/lib/recordings/CutText.svelte';
 import Player from '../../../src/lib/recordings/Player.svelte';
 import { recording } from './fixtures.ts';
 
@@ -12,6 +13,19 @@ type Strings = Parameters<typeof setStrings>[2];
 
 beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
+});
+
+describe('CutText', () => {
+	const from = '2026-12-23T09:30:01.000Z';
+	const to = '2026-12-23T09:31:05.000Z';
+	test.each([
+		['notice_missed', to, /^Cut from .*30:01.* to .*31:05.* Someone may not have heard the announcement\.$/],
+		['notice_missed', null, /^Cut from .*30:01.* on Someone may not/],
+		['halted', null, /^Ended at .*30:01.* Someone missed the announcement three times\.$/]
+	] as const)('says where and why a recording ends early: %s until %s', (reason, until, text) => {
+		const { container } = render(CutText, { cut: { reason, from, to: until } });
+		expect(container.textContent?.trim()).toMatch(text);
+	});
 });
 
 describe('Player', () => {

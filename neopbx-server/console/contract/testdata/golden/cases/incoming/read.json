@@ -144,7 +144,7 @@
       "closed": null,
       "department_id": "{did}",
       "did_id": "{did}",
-      "fax_detect": false,
+      "fax_detect": true,
       "holiday": null,
       "name": "Main number",
       "number": "+493023125000",

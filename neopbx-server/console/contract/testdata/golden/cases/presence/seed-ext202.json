@@ -45,7 +45,7 @@
         "account_name": "Lea Brandt",
         "created_at": "<time>",
         "department_id": "{depext200}",
-        "devices": 2,
+        "devices": 3,
         "emergency_caller_id": "",
         "enabled": true,
         "hide_in_phonebook": false,

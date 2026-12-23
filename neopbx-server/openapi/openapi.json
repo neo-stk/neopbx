@@ -20552,6 +20552,33 @@
           "409": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
+      },
+      "delete": {
+        "operationId": "cancelPhoneRecording",
+        "tags": ["prompts"],
+        "summary": "Cancel the recording you make by phone",
+        "description": "Ends the call when the phone still rings or records, and drops what it recorded. 404 `phone_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": { "success": { "const": true } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
       }
     },
     "/api/prompts/phone-recording/audio": {
@@ -46090,7 +46117,7 @@
           "recordings"
         ],
         "summary": "Add a recording rule",
-        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
+        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Every call the rule can take counts: one that a rule with more days, or the server's setting, kept longer before is kept for less. Without days of its own a rule keeps for the server's setting.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46308,7 +46335,7 @@
           "recordings"
         ],
         "summary": "Change a recording rule",
-        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with. Switching off a rule whose days are more than the setting's, and changing what it applies to, is keeping less too.",
+        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Every call the rule can take counts: one that a rule with more days, or the server's setting, kept longer before is kept for less. Without days of its own a rule keeps for the server's setting. The same holds for switching a rule on or off, for moving it and for changing what it applies to.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46469,7 +46496,7 @@
           "recordings"
         ],
         "summary": "Delete a recording rule",
-        "description": "Recordings it made stay, without their rule, as long as before. A rule whose days are more than the server's setting keeps new ones for less once it is gone: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "Recordings it made stay, without their rule, as long as before. When its calls are kept for less once it is gone, by the rule that takes them then or by the server's setting, a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -57264,7 +57291,7 @@
           "meetings"
         ],
         "summary": "Delete a meeting",
-        "description": "Ends it first when it is live, and deletes its recordings with their files. A personal room stays (409 `meeting_personal_kept`), and so does a live meeting while a recording of it runs (409 `meeting_recording_running`). Writes `meeting.deleted`.",
+        "description": "Ends it first when it is live, and deletes its recordings with their files. A personal room stays (409 `meeting_personal_kept`), and so does a live meeting while a recording of it runs (409 `meeting_recording_running`). While the drive with the meeting recordings is away, one that has any stays (409 `meeting_files_away`). Writes `meeting.deleted`.",
         "security": [
           {
             "session": []
@@ -58005,7 +58032,7 @@
           "meetings"
         ],
         "summary": "Delete a recording",
-        "description": "The organiser and recording.delete in the meeting's department may. Writes `meeting.recording_deleted`. 409 `meeting_recording_running`.",
+        "description": "The organiser and recording.delete in the meeting's department may. Writes `meeting.recording_deleted`. 409 `meeting_recording_running`, or `meeting_files_away` while the drive with the meeting recordings is away: then nothing is deleted.",
         "security": [
           {
             "session": []
@@ -72878,6 +72905,25 @@
         },
         "description": "A person called into a room who is not in it. Shown for ten minutes after they did not come in or left."
       },
+      "RecordingCut": {
+        "type": "object",
+        "required": ["reason", "from", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["notice_missed", "halted"],
+            "description": "notice_missed: someone who had not heard the announcement may have been heard after from, so the rest was cut. halted: the same person missed the announcement three times, so the recording ended."
+          },
+          "from": { "type": "string", "format": "date-time", "description": "Where the file ends. RFC 3339 in UTC with milliseconds." },
+          "to": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Until when the room was recorded and cut; null when nothing was cut, or when the server did not see the end."
+          }
+        },
+        "description": "Where and why the file of a recorded conference room ends early."
+      },
       "ConferenceLiveRecording": {
         "type": "object",
         "required": [
@@ -72885,7 +72931,8 @@
           "announcing",
           "may_start",
           "may_stop",
-          "halted"
+          "halted",
+          "cut"
         ],
         "additionalProperties": false,
         "properties": {
@@ -72906,7 +72953,11 @@
           },
           "halted": {
             "type": "boolean",
-            "description": "The same person missed the announcement three times and came back, so the room is not recorded for the rest of the conference, also not when a moderator starts it (409 conference_recording_halted)."
+            "description": "The same person missed the announcement three times and came back, so the room is not recorded for the rest of the conference, unless a moderator starts it again (may_start, also where a rule records the room and nobody may stop it). Everybody then hears the announcement from the start before anything is recorded."
+          },
+          "cut": {
+            "anyOf": [{ "$ref": "#/components/schemas/RecordingCut" }, { "type": "null" }],
+            "description": "The last recording of this conference that ends early, null for none."
           }
         },
         "description": "How a room is recorded now."
@@ -77008,7 +77059,8 @@
           "created_at",
           "updated_at",
           "last_upload_at",
-          "last_error"
+          "last_error",
+          "same_place_as"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77041,6 +77093,11 @@
           "last_error": {
             "type": ["string", "null"],
             "description": "Why the last copy failed, null after a good one."
+          },
+          "same_place_as": {
+            "type": "array",
+            "description": "The names of the other targets at the same place, from before a second one there was refused. They share their files: delete all but one.",
+            "items": { "type": "string" }
           }
         }
       },
@@ -85820,6 +85877,7 @@
               "recordings_behind",
               "recordings_without_call",
               "files_away",
+              "recordings_waiting",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",
@@ -85845,6 +85903,7 @@
               "recordings_not_deleted",
               "backup_target_away",
               "backup_target_moved",
+              "backup_targets_same_place",
               "standby_sync_failed",
               "voicemail_wrong_pins",
               "phone_identity_changed"
@@ -91666,7 +91725,8 @@
           "delete_failed_at",
           "transcript_state",
           "extension_ids",
-          "conference_room_id"
+          "conference_room_id",
+          "cut"
         ],
         "additionalProperties": false,
         "properties": {
@@ -91818,6 +91878,10 @@
           "conference_room_id": {
             "type": "string",
             "description": "The conference room the recording holds; empty for a call. Only recording.view in its department reaches it: being in the room does not."
+          },
+          "cut": {
+            "anyOf": [{ "$ref": "#/components/schemas/RecordingCut" }, { "type": "null" }],
+            "description": "Where and why the file of a conference room ends early; null for one that holds all that was recorded, and for a call."
           }
         },
         "description": "One recorded span of a call: one file."

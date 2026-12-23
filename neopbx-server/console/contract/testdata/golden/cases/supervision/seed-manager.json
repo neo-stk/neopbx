@@ -45,7 +45,7 @@
         "account_name": "Mira Novak",
         "created_at": "<time>",
         "department_id": "{ext201}",
-        "devices": 1,
+        "devices": 2,
         "emergency_caller_id": "",
         "enabled": true,
         "hide_in_phonebook": false,

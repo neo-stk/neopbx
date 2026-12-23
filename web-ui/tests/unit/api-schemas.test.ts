@@ -153,6 +153,7 @@ import {
 import {
 	CallRecordingState,
 	Recording,
+	RecordingCut,
 	RecordingPage,
 	RecordingParty,
 	RecordingPause,
@@ -611,6 +612,7 @@ const PAIRS: [string, unknown, string][] = [
 	['StepUp', StepUp, 'StepUp'],
 	['TotpStart', TotpStart, 'TOTPStart'],
 	['Recording', Recording, 'Recording'],
+	['RecordingCut', RecordingCut, 'RecordingCut'],
 	['RecordingPage', RecordingPage, 'RecordingPage'],
 	['RecordingParty', RecordingParty, 'RecordingParty'],
 	['RecordingPause', RecordingPause, 'RecordingPause'],

@@ -134,6 +134,22 @@ test('it is recorded by phone, and changes only when it is saved', async ({ page
 	await expect(sheet.getByText('The recording was removed.')).toBeVisible();
 });
 
+test('cancel ends the call that rings', async ({ page }) => {
+	const now = { success: true, data: { id: 'a1', call_id: 'c1', state: 'ringing' } };
+	await page.route(/\/api\/prompts\/phone-recording$/, (r) =>
+		r.fulfill({ status: r.request().method() === 'POST' ? 202 : 200, json: now })
+	);
+	const sheet = await openPrompt(page);
+	await sheet.getByRole('button', { name: 'Record', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Record by phone' }).click();
+	const d = dialog(page, 'Record');
+	await expect(d.getByRole('status').first()).toContainText('Your phone rings.');
+	const cancelled = nextRequest(page, 'DELETE', /^\/api\/prompts\/phone-recording$/);
+	await d.getByRole('button', { name: 'Cancel' }).click();
+	await cancelled;
+	await expect(d).toBeHidden();
+});
+
 test('a department speaks with it until it is deleted', async ({ page }) => {
 	await open(page, '/admin/people/departments', /^(People|Departments)$/);
 	const row = page.getByRole('row', { name: /^Support/ });

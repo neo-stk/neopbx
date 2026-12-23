@@ -295,7 +295,7 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 	if !ok {
 		return false, nil, nil
 	}
-	local := filepath.Join(s.o.MediaDir, filepath.Clean("/"+r.File))
+	local := s.path(r.File)
 	name := filepath.Base(r.File)
 	// Before an earlier copy goes, which may be the last of it
 	if there, failed, err := s.fileThere(ctx, local); !there {
@@ -372,15 +372,25 @@ func (s *Service) update(ctx context.Context, set string, args ...any) (bool, er
 	return n > 0, err
 }
 
-// RunJobs runs retention and archive every hour until ctx ends.
+// RunJobs runs retention and archive every hour until ctx ends, and looks
+// every minute whether recordings can go back to their drive.
 func (s *Service) RunJobs(ctx context.Context, audit Audit) {
-	t := time.NewTimer(time.Minute)
+	t := time.NewTicker(time.Minute)
 	defer t.Stop()
-	for {
+	for n := 0; ; n++ {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+		if _, err := s.bringBack(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("could not look after the recordings that wait for their drive", "err", err)
+		}
+		if n%60 != 0 {
+			continue
+		}
+		if err := s.dateCutOff(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("could not date recordings an earlier version left without an end", "err", err)
 		}
 		if _, err := s.RunRetention(ctx, audit); err != nil && ctx.Err() == nil {
 			s.log.Warn("recording retention", "err", err)
@@ -388,6 +398,5 @@ func (s *Service) RunJobs(ctx context.Context, audit Audit) {
 		if _, err := s.RunArchive(ctx, audit); err != nil && ctx.Err() == nil {
 			s.log.Warn("recording archive", "err", err)
 		}
-		t.Reset(time.Hour)
 	}
 }

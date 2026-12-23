@@ -140,6 +140,13 @@ func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 				code = c.code
 			}
 			set := func(who *client, v any) answer {
+				if f[0] == "POST" {
+					// Each new rule meets the setting alone. How it meets other
+					// rules: TestARuleTakesCallsFromALongerOneOnlyByASignedInPerson
+					if _, err := db.Exec(t.Context(), `UPDATE recording_rules SET enabled = 0`); err != nil {
+						t.Fatal(err)
+					}
+				}
 				body := map[string]any{member: v}
 				for k, w := range c.with {
 					if k != member {
@@ -366,12 +373,95 @@ func TestARuleThatKeepsLongerEndsOnlyByASignedInPerson(t *testing.T) {
 				t.Errorf("%s: the audit log lacks %s or %s: %s", c.name, c.previous, c.now, log)
 			}
 		}
-		// A conference room is recorded only by a rule of its own
+		// A conference room is recorded only by a rule of its own; the next one
+		// would be compared with the settings
 		room := owner.do("POST", "/api/conference-rooms", map[string]any{"number": "8790", "name": "Board", "department_id": dept}).
 			want(t, 201, "room").data()["id"].(string)
 		id := owner.do("POST", "/api/recording-rules", map[string]any{"name": "Board", "applies_to": "conference_room", "target_id": room,
 			"mode": "always", "retention_days": 3650}).want(t, 201, "a room's rule").data()["id"].(string)
-		script.do("DELETE", "/api/recording-rules/"+id, nil).want(t, 200, "a room's rule deleted")
+		if a := script.do("DELETE", "/api/recording-rules/"+id, nil); a.status != 403 || a.code() != "retention_token" {
+			t.Errorf("a room's rule deleted by a token: %d %s", a.status, a.raw)
+		}
+		owner.do("DELETE", "/api/recording-rules/"+id, nil).want(t, 200, "a room's rule deleted")
+	})
+}
+
+// A rule also takes calls from one that keeps them longer, by being more
+// specific or by standing before it: each way to get there takes a signed-in
+// person, and none that keeps them as long or longer does (#2866).
+func TestARuleTakesCallsFromALongerOneOnlyByASignedInPerson(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		script := s.client("192.0.2.81")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		person := s.login("olivia", ownerPassword, "192.0.2.82")
+		dept := defaultDepartment(t, owner)
+		const path = "/api/recording-rules"
+		rule := func(days int, more map[string]any) map[string]any {
+			body := map[string]any{"name": "Rule", "applies_to": "server", "mode": "always", "retention_days": days}
+			maps.Copy(body, more)
+			return body
+		}
+		member := map[string]any{"applies_to": "department", "department_id": dept}
+		with := func(more map[string]any) map[string]any {
+			out := maps.Clone(member)
+			maps.Copy(out, more)
+			return out
+		}
+		owner.do("POST", path, rule(3650, map[string]any{"position": 5})).want(t, 201, "the rule that keeps longest")
+		for _, c := range []struct {
+			name   string
+			begin  map[string]any // the rule before the change, nil for a new one
+			change map[string]any
+			less   bool
+		}{
+			{"a new rule for a department", nil, rule(400, member), true},
+			{"one without days", nil, rule(0, member), true},
+			{"one before the other", nil, rule(400, map[string]any{"position": 1}), true},
+			{"one behind the other", nil, rule(400, map[string]any{"position": 9}), false},
+			{"one that keeps as long", nil, rule(3650, member), false},
+			{"moved before the other", rule(400, map[string]any{"position": 9}), map[string]any{"position": 1}, true},
+			{"switched on", rule(400, with(map[string]any{"enabled": false})), map[string]any{"enabled": true}, true},
+			{"for a department only", rule(400, map[string]any{"position": 9}), member, true},
+			{"for more calls", rule(400, map[string]any{"position": 1, "direction": "inbound"}), map[string]any{"direction": "all"}, true},
+			{"more days", rule(3700, member), map[string]any{"retention_days": 7000}, false},
+		} {
+			method, at, status := "POST", path, 201
+			if c.begin != nil {
+				id := owner.do("POST", path, c.begin).want(t, 201, c.name).data()["id"].(string)
+				method, at, status = "PATCH", path+"/"+id, 200
+			}
+			if c.less {
+				if a := script.do(method, at, c.change); a.status != 403 || a.code() != "retention_token" {
+					t.Errorf("%s: a token: %d %s", c.name, a.status, a.raw)
+				}
+				if a := person.do(method, at, c.change); a.status != 403 || a.code() != "step_up_required" {
+					t.Errorf("%s: a session without a step-up: %d %s", c.name, a.status, a.raw)
+				}
+			}
+			by := script
+			if c.less {
+				by = owner
+			}
+			id := by.do(method, at, c.change).want(t, status, c.name).data()["id"].(string)
+			log := string(owner.do("GET", "/api/audit-log?limit=1", nil).want(t, 200, "audit").raw)
+			if now := strings.Contains(log, `"previous_retention_days":3650`); now != c.less {
+				t.Errorf("%s: the days before in the audit log: %v, want %v: %s", c.name, now, c.less, log)
+			}
+			owner.do("DELETE", path+"/"+id, nil).want(t, 200, "clean up")
+		}
+		// The rule of an extension that moved to another department since: its
+		// calls go to that department's rule
+		other := owner.do("POST", "/api/departments", map[string]any{"name": "Moved to"}).want(t, 201, "department").data()["id"].(string)
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "377", "name": "Mover", "department_id": dept}).want(t, 201, "extension").data()["id"].(string)
+		id := owner.do("POST", path, rule(3650, map[string]any{"applies_to": "extension", "target_id": ext})).want(t, 201, "its rule").data()["id"].(string)
+		owner.do("POST", path, rule(100, map[string]any{"applies_to": "department", "department_id": other})).want(t, 201, "the other department's rule")
+		owner.do("PATCH", "/api/extensions/"+ext, map[string]any{"department_id": other}).want(t, 200, "move")
+		if a := script.do("DELETE", path+"/"+id, nil); a.status != 403 || a.code() != "retention_token" {
+			t.Errorf("the rule of an extension that moved, deleted by a token: %d %s", a.status, a.raw)
+		}
 	})
 }
 

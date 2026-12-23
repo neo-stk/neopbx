@@ -96,9 +96,11 @@ func TestARecordingKnowsThatItMayBeACallBack(t *testing.T) {
 }
 
 // A conference the possible call back was in keeps the mark after they left,
+// also when the server restarts before the recording ends,
 // and so does a message they leave in a call flow.
 func TestARoomAndAMessageKeepThatACallMayBeACallBack(t *testing.T) {
-	for _, back := range []bool{false, true} {
+	for _, tc := range []struct{ back, restart bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
+		back := tc.back
 		w := newRoomWorldWith(t, func(c *engine.Config) {
 			withLine(t)(c)
 			r := c.Routing.(engine.StaticRouting).R
@@ -123,6 +125,11 @@ func TestARoomAndAMessageKeepThatACallMayBeACallBack(t *testing.T) {
 		}
 		line.HangUp()
 		w.advance(5 * time.Second)
+		if tc.restart {
+			// The next server never sees the caller in the room
+			w.restartRoom()
+			w.advance(5 * time.Second)
+		}
 		w.a.HangUp()
 		w.b.HangUp()
 		w.advance(10 * time.Second)
@@ -136,7 +143,7 @@ func TestARoomAndAMessageKeepThatACallMayBeACallBack(t *testing.T) {
 			marked += never
 		}
 		if (marked > 0) != back {
-			t.Errorf("a call back %v: %d of %d recordings are marked", back, marked, len(rows))
+			t.Errorf("a call back %v, a restart %v: %d of %d recordings are marked", back, tc.restart, marked, len(rows))
 		}
 		st, _ := Message{ID: "00112233445566ab", NoTranscript: back}.span()
 		if st.NoTranscript != back {

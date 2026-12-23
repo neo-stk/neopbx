@@ -123,7 +123,7 @@ func init() {
 		contract.Case{Name: "impersonation-stop", Method: "POST", Path: "/api/impersonation/stop"},
 
 		// Sign-out last: the cases after it see the session gone
-		contract.Case{Name: "logout-everywhere", Method: "POST", Path: "/api/auth/logout-everywhere"},
+		contract.Case{Name: "logout-everywhere", Method: "POST", Path: "/api/auth/logout-everywhere", Volatile: []string{"?data.ended"}},
 		contract.Case{Name: "verify-after-logout-everywhere", Path: "/api/auth/verify"},
 		contract.Case{Name: "logout", Method: "POST", Path: "/api/auth/logout"},
 	)

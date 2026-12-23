@@ -83,6 +83,12 @@ func init() {
 			Name: "settings-messages-shorter-token", Method: "PATCH", Path: "/api/recordings/settings", Roles: contract.Roles("owner"),
 			Body: map[string]any{"message_retention_days": 20}, Headers: recordingBearer, NoCookies: true,
 		},
+		// Calls the setting keeps longer would go sooner (#2866)
+		contract.Case{
+			Name: "rule-shorter-token", Method: "POST", Path: "/api/recording-rules", Roles: contract.Roles("owner"),
+			Body:    map[string]any{"name": "Shorter", "applies_to": "server", "mode": "on_demand", "retention_days": 3},
+			Headers: recordingBearer, NoCookies: true,
+		},
 		contract.Case{Name: "settings-token-revoke", Method: "DELETE", Path: "/api/tokens/{recording_token_id}", Roles: contract.Roles("owner")},
 		contract.Case{Name: "call-state", Path: "/api/calls/nope/recording"},
 		contract.Case{Name: "call-start", Method: "POST", Path: "/api/calls/nope/recording", Body: map[string]any{"action": "start"}},

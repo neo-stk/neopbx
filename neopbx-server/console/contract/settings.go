@@ -30,6 +30,14 @@ type Settings struct {
 	GoldenDir string
 	// Timeout is the limit for one request (CONTRACT_TIMEOUT).
 	Timeout time.Duration
+	// Reset is a command that puts the server back to its seed
+	// (CONTRACT_RESET): RunCases runs it before each group, so each group
+	// passes or fails alone. Empty resets nothing.
+	Reset []string
+	// Part and Parts split the groups of the cases over several servers
+	// (CONTRACT_PART=2/4): this run takes every Parts-th group. Both are 0
+	// for a run of all groups.
+	Part, Parts int
 }
 
 // PasswordFile is the file of the secrets folder that holds the password
@@ -75,6 +83,15 @@ func LoadSettings(getenv func(string) string) (*Settings, error) {
 			return nil, fmt.Errorf("CONTRACT_REWRITE %q is not a regular expression: %w", v, err)
 		}
 		s.Rewrite = re
+	}
+	s.Reset = strings.Fields(getenv("CONTRACT_RESET"))
+	if v := strings.TrimSpace(getenv("CONTRACT_PART")); v != "" {
+		if n, err := fmt.Sscanf(v, "%d/%d", &s.Part, &s.Parts); n != 2 || err != nil || s.Part < 1 || s.Part > s.Parts {
+			return nil, fmt.Errorf("CONTRACT_PART %q is not a part like 2/4", v)
+		}
+		if len(s.Reset) == 0 {
+			return nil, fmt.Errorf("CONTRACT_PART needs CONTRACT_RESET: without it a group sees what the ones before it left")
+		}
 	}
 	if v := strings.TrimSpace(getenv("CONTRACT_TIMEOUT")); v != "" {
 		d, err := time.ParseDuration(v)

@@ -109,98 +109,7 @@
   },
   {
    "roles": [
-    "system_admin"
-   ],
-   "status": 200,
-   "headers": {
-    "cache-control": "no-store",
-    "content-encoding": "gzip",
-    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-    "content-type": "application/json; charset=utf-8",
-    "cross-origin-opener-policy": "same-origin",
-    "cross-origin-resource-policy": "same-origin",
-    "etag": "<present>",
-    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
-    "ratelimit-limit": "1000000",
-    "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "<n>",
-    "ratelimit-reset": "<n>",
-    "referrer-policy": "strict-origin-when-cross-origin",
-    "vary": "Accept-Encoding",
-    "x-content-type-options": "nosniff",
-    "x-frame-options": "DENY"
-   },
-   "body": {
-    "kind": "json",
-    "json": {
-     "data": {
-      "agents": [
-       {
-        "extension_id": "{ext301}",
-        "logged_in": true,
-        "name": "Ben Schulz",
-        "number": "301",
-        "skill": 2
-       }
-      ],
-      "announce_wait": false,
-      "callback": "offer",
-      "callback_after_seconds": 120,
-      "callback_key": "3",
-      "callback_on_timeout": false,
-      "callback_prefix": "",
-      "chat_during_calls": false,
-      "chat_limit": 3,
-      "comfort_interval_seconds": 0,
-      "comfort_prompts": [],
-      "comfort_random": false,
-      "created_at": "<time>",
-      "department_id": "<id>",
-      "escalation": "availability",
-      "escalation_seconds": 30,
-      "followup_days": 7,
-      "full_destination": null,
-      "id": "{queue}",
-      "intro_full": false,
-      "intro_prompt": "",
-      "language": "",
-      "leave_prompts": true,
-      "max_callers": 0,
-      "max_wait_seconds": 0,
-      "missed_calls_logout": 0,
-      "music_class": "",
-      "name": "Contract queue 2",
-      "no_agents_destination": null,
-      "number": "870",
-      "position_interval_seconds": 0,
-      "priority": 0,
-      "priority_callers": [],
-      "prompt_set_id": "",
-      "recording_transcripts": "server",
-      "ring_mobiles": false,
-      "ring_seconds": 20,
-      "schedule_id": "",
-      "show_name": "off",
-      "sla_seconds": 20,
-      "stats_reset": "daily",
-      "strategy": "hunt",
-      "supervisor_mails": [
-       "callback_failed",
-       "agent_logged_out"
-      ],
-      "timeout_destination": {
-       "id": "{ext301}",
-       "kind": "extension"
-      },
-      "updated_at": "<time>",
-      "wrap_up_seconds": 10
-     },
-     "success": true
-    }
-   }
-  },
-  {
-   "roles": [
+    "system_admin",
     "owner"
    ],
    "status": 200,
@@ -228,7 +137,7 @@
      "data": {
       "agents": [
        {
-        "extension_id": "{ext301}",
+        "extension_id": "<id>",
         "logged_in": true,
         "name": "Ben Schulz",
         "number": "301",
@@ -252,7 +161,7 @@
       "escalation_seconds": 30,
       "followup_days": 7,
       "full_destination": null,
-      "id": "{ext301}",
+      "id": "<id>",
       "intro_full": false,
       "intro_prompt": "",
       "language": "",
@@ -281,7 +190,7 @@
        "agent_logged_out"
       ],
       "timeout_destination": {
-       "id": "{ext301}",
+       "id": "<id>",
        "kind": "extension"
       },
       "updated_at": "<time>",

@@ -429,7 +429,7 @@
         "identity_source": "local",
         "language": "",
         "last_name": "Kim",
-        "last_sign_in_at": "<time>",
+        "last_sign_in_at": null,
         "memberships": [
          {
           "department_id": "<id>",
