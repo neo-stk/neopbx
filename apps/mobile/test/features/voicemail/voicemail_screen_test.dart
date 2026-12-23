@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,9 +13,11 @@ import 'package:neopbx/features/voicemail/voicemail_box_settings_screen.dart';
 import 'package:neopbx/features/voicemail/voicemail_greetings_screen.dart';
 import 'package:neopbx/features/voicemail/voicemail_models.dart';
 import 'package:neopbx/features/voicemail/voicemail_player.dart';
+import 'package:neopbx/features/voicemail/voicemail_player_bar.dart';
 import 'package:neopbx/features/voicemail/voicemail_providers.dart';
 import 'package:neopbx/features/voicemail/voicemail_recorder.dart';
 import 'package:neopbx/features/voicemail/voicemail_repository.dart';
+import 'package:neopbx/l10n/l10n.dart';
 
 import '../../support/harness.dart';
 
@@ -227,6 +230,33 @@ void main() {
   });
 
   group('Player, transcript and message actions', () {
+    testWidgets('a computer offers the speed, and no earpiece or speaker', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _vmOverrides(
+            repo: FakeVoicemailRepository.fernhill(now: _fixedNow),
+            platform: FakeVoicemailAudioPlatform(),
+            player: FakeVoicemailAudioPlayer(FakeVoicemailAudioPlatform()),
+          ),
+          child: MaterialApp(
+            theme: neoTheme(neoLight),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Material(
+              child: VoicemailPlayerBar(
+                sourceKey: 'v1',
+                fallbackDuration: const Duration(seconds: 9),
+                onTogglePlay: () async {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('voicemail_speed_v1')), findsOneWidget);
+      expect(find.byKey(const Key('voicemail_route_v1')), findsNothing);
+    }, variant: TargetPlatformVariant.desktop());
+
     testWidgets(
       'plays message on earpiece, marks heard, toggles new, cycles speed and switches speaker and Bluetooth',
       (tester) async {

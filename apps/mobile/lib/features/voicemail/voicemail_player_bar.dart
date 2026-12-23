@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'voicemail_audio_platform.dart';
@@ -13,7 +14,7 @@ import 'voicemail_providers.dart';
 /// Compact Quiet-styled audio player bar for a voicemail message or greeting.
 ///
 /// Includes play/pause, elapsed and total tabular times, scrub slider,
-/// playback speed control (1×, 1.5×, 2×), and audio output routing
+/// playback speed control (1×, 1.5×, 2×), and on a phone audio output routing
 /// (earpiece by default, speaker, and connected Bluetooth/wired devices).
 class VoicemailPlayerBar extends ConsumerStatefulWidget {
   const VoicemailPlayerBar({
@@ -193,16 +194,18 @@ class _VoicemailPlayerBarState extends ConsumerState<VoicemailPlayerBar> {
                 semanticLabel: l10n.voicemailPlaybackSpeed(speedText),
                 onPressed: () => unawaited(player.setSpeed(nextVoicemailSpeed(playback.speed))),
               ),
-              Builder(
-                builder: (anchor) => _PlayerChipButton(
-                  key: Key('voicemail_route_${widget.sourceKey}'),
-                  icon: _routeIcon(playback.activeRoute.kind),
-                  label: routeLabel,
-                  semanticLabel: l10n.voicemailAudioOutputCurrent(routeLabel),
-                  active: playback.activeRoute.kind != VoicemailAudioRouteKind.earpiece,
-                  onPressed: () => unawaited(_onRoutePressed(context, playback, anchor)),
+              // A computer plays on its own output: no earpiece to choose.
+              if (!isDesktopPlatform)
+                Builder(
+                  builder: (anchor) => _PlayerChipButton(
+                    key: Key('voicemail_route_${widget.sourceKey}'),
+                    icon: _routeIcon(playback.activeRoute.kind),
+                    label: routeLabel,
+                    semanticLabel: l10n.voicemailAudioOutputCurrent(routeLabel),
+                    active: playback.activeRoute.kind != VoicemailAudioRouteKind.earpiece,
+                    onPressed: () => unawaited(_onRoutePressed(context, playback, anchor)),
+                  ),
                 ),
-              ),
             ],
           ),
         ],
