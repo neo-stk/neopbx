@@ -315,7 +315,7 @@
   the right to list the bucket. A recording whose copy is there plays all the same.
 - A backup counts as copied to a folder or an SFTP server only when the target holds the earlier ones. While
   its drive is away nothing is written there, Admin home names the target, and the server keeps its own
-  scheduled backups until the target has a new one (#2823).
+  scheduled backups until the target has a new one. It makes no more of them before they fill its disk (#2823).
 - While the drive with the call recordings is away none is deleted, not for its age and not by hand; Admin home
   says that the files are missing (#2792).
 - Admin home says how many recordings could not be archived while others went through, how old the oldest is

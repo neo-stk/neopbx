@@ -188,8 +188,10 @@ server remembers which backups it copied to each (`backup/held.go`) and writes t
 `.neopbx-files` next to them. When a folder that had the file lacks it, and not every one of those backups is
 there, the copy counts as failed, nothing is written there, and Admin home names the target. The server
 looks again every hour. Until a backup reaches the target again, it removes none of its own scheduled
-backups: what expires has its only copy on the drive that is away, or none. So watch the server's free space
-while a drive is away for long. When the folder is meant to start empty, create an empty file
+backups: what expires has its only copy on the drive that is away, or none. When one more would fill the disk, by the
+limits of `GET /api/settings/storage`, no scheduled backup is made until the target is back
+(`backup_no_space`), and the ones that are there stay. A target that does not answer or refuses the copy, such
+as an SFTP server that is off or a bucket that is gone, holds back nothing. When the folder is meant to start empty, create an empty file
 `.neopbx-files` in it. A target that was pointed at another place takes the next backup there without a
 question. An S3 target is not looked at: it has no drive that goes away.
 

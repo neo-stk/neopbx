@@ -190,3 +190,38 @@ func TestABackupMadeByHandIsNoCopyWhileTheDriveIsAway(t *testing.T) {
 		w.check("by hand", 3, 0, true)
 	})
 }
+
+// While a target is away no old backup goes, so one that would fill the disk
+// is not made either: the database may be on that disk. Those that are there
+// stay, and a full disk stops nothing while all targets are there.
+func TestNoBackupFillsTheDiskWhileATargetIsAway(t *testing.T) {
+	eachAwayWorld(t, func(w *awayWorld) {
+		full, asked := false, int64(0)
+		w.s.full = func(_ context.Context, more int64) bool { asked = more; return full }
+		w.clock.Advance(3 * awayDay)
+		full = true
+		w.clock.Advance(awayDay)
+		w.check("full, with the target there", 2, 2, false)
+		full = false
+		w.move(w.drive, w.drive+"-off")
+		w.clock.Advance(2 * awayDay)
+		w.check("away", 4, 0, true)
+		full = true
+		w.clock.Advance(3 * awayDay)
+		list, err := List(w.in.cfg().BackupDir)
+		if err != nil || len(list) != 4 {
+			w.Errorf("on a full disk %d backups are there, %v, want the 4 from before", len(list), err)
+		}
+		if _, last, _ := w.s.Status(); last.State != "failed" || last.ErrorCode != "backup_no_space" {
+			w.Errorf("the run says %+v", last)
+		}
+		if want := 2 * list[0].SizeBytes; asked != want {
+			w.Errorf("asked for room for %d bytes, want %d", asked, want)
+		}
+		// Back since the last look: the next one is made, and old ones go
+		w.clock.Advance(14*time.Hour + 20*time.Minute)
+		w.move(w.drive+"-off", w.drive)
+		w.clock.Advance(awayDay - 14*time.Hour - 20*time.Minute)
+		w.check("the drive is back", 2, 2, false)
+	})
+}

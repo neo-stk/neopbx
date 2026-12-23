@@ -39,6 +39,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 )
 
 // TypeBackupFailed is the event of a failed backup or of a copy to a
@@ -62,6 +63,9 @@ func Register(d *kit.Deps, a *authn.Service) *backup.Service {
 		Sealer:  a.Sealer(),
 		Restart: d.Restart,
 		Notify:  func(op backup.Operation) { notify(d, op) },
+		Full: func(ctx context.Context, more int64) bool {
+			return storage.FullWith(d.Config.BackupDir, more, storage.ReadThresholds(ctx, d.Store))
+		},
 	})
 	RegisterService(d, a, svc)
 	if d.Jobs != nil {

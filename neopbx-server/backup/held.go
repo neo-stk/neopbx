@@ -111,6 +111,37 @@ func (s *Service) away(ctx context.Context) ([]int64, error) {
 	return ids, err
 }
 
+// roomWhileAway is ErrNoSpace when a target of the schedule is away, so that
+// no old backup goes, and one more would fill the disk, which the database
+// may be on too. The ones that are there stay.
+func (s *Service) roomWhileAway(ctx context.Context, targetIDs []int64) error {
+	away := func() (bool, error) {
+		ids, err := s.away(ctx)
+		return slices.ContainsFunc(ids, func(id int64) bool { return slices.Contains(targetIDs, id) }), err
+	}
+	if is, err := away(); err != nil || !is || s.full == nil {
+		return err
+	}
+	list, err := List(s.env.Config.BackupDir)
+	if err != nil {
+		return err
+	}
+	var size int64 // of the newest one, which comes first
+	if i := slices.IndexFunc(list, func(b Info) bool { return b.Manifest.Kind == KindScheduled }); i >= 0 {
+		size = list[i].SizeBytes
+	}
+	// Its contents lie next to it until it is complete
+	if !s.full(ctx, 2*size) {
+		return nil
+	}
+	// The drive may be back since the last look
+	s.lookAgain(ctx)
+	if is, err := away(); err != nil || !is {
+		return err
+	}
+	return ErrNoSpace
+}
+
 // watchAway looks once an hour at the targets that are away, so Admin home
 // names them no longer than that once their drive is back; the schedule may
 // come only once a week.

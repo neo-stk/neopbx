@@ -116,6 +116,9 @@ type Options struct {
 	Notify func(op Operation)
 	// Targets are the dial options of the targets.
 	Targets target.Options
+	// Full reports whether the disk of the backup folder would count as
+	// full with more bytes on it; nil never says so.
+	Full func(ctx context.Context, more int64) bool
 }
 
 // Service runs backups and restores one at a time, the schedule, and
@@ -127,6 +130,7 @@ type Service struct {
 	restart       func()
 	notify        func(op Operation)
 	targetOptions target.Options
+	full          func(ctx context.Context, more int64) bool
 
 	mu      sync.Mutex
 	running *Operation
@@ -154,7 +158,7 @@ func NewService(o Options) *Service {
 	if env.Now == nil {
 		env.Now = c.Now
 	}
-	s := &Service{env: env, sealer: o.Sealer, clock: c, restart: o.Restart, notify: o.Notify, targetOptions: o.Targets}
+	s := &Service{env: env, sealer: o.Sealer, clock: c, restart: o.Restart, notify: o.Notify, targetOptions: o.Targets, full: o.Full}
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	return s
 }
@@ -402,6 +406,11 @@ func (s *Service) StartBackup(ctx context.Context, req BackupRequest, actor audi
 // runBackup makes a backup, copies it to the targets and applies the
 // retention rules for scheduled backups.
 func (s *Service) runBackup(ctx context.Context, op *Operation, o CreateOptions, targetIDs []int64, keepCount, keepDays int) error {
+	if o.Kind == KindScheduled {
+		if err := s.roomWhileAway(ctx, targetIDs); err != nil {
+			return err
+		}
+	}
 	s.step(op, "database")
 	o.Speech = s.speech(op)
 	info, err := Create(ctx, s.env, o)

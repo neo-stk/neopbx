@@ -39,7 +39,8 @@ empty file `.neopbx-files` in that folder.
 
 - The next backup writes the file `.neopbx-files` into the target's folder. Leave it there: without it the
   server takes the drive for missing.
-- While a target's drive is away, the server keeps its own scheduled backups past their number and days.
+- While a target's drive is away, the server keeps its own scheduled backups past their number and days. Before
+  they fill its disk it makes no new one, and Admin home says that the backup failed.
 - Two targets can no longer be saved at the same place. Two you have already stay and work; use one of them.
 
 ## Extensions that open a door need the right to set up doors
