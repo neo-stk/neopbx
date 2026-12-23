@@ -382,6 +382,9 @@ func (s *Service) RunJobs(ctx context.Context, audit Audit) {
 			return
 		case <-t.C:
 		}
+		if err := s.dateCutOff(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("could not date recordings an earlier version left without an end", "err", err)
+		}
 		if _, err := s.RunRetention(ctx, audit); err != nil && ctx.Err() == nil {
 			s.log.Warn("recording retention", "err", err)
 		}
