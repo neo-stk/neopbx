@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -156,6 +157,27 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 	waitUntil(t, settle, ended("c3"))
 	if state() != engine.HoursOpen {
 		t.Fatal("*53* did not give the schedule back")
+	}
+	// Two codes in quick succession end in the last one, also when the first
+	// takes longer to reach the database.
+	release = make(chan struct{})
+	reads := atomic.Int32{}
+	restore = db.SetQueryHook(func(_ context.Context, query string) {
+		if strings.HasPrefix(query, "SELECT account_id, number FROM extensions") && reads.Add(1) == 1 {
+			writing <- struct{}{}
+			<-release
+		}
+	})
+	rec.Dial("*52*7")
+	<-writing
+	rec.Dial("*53*7")
+	settle()
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	waitUntil(t, settle, func() bool { return ended("c5")() && ended("c6")() })
+	restore()
+	if state() != engine.HoursOpen {
+		t.Error("the code dialled first won")
 	}
 	if r, _ := journal.Get("c3"); r.Outcome != engine.OutcomeAnswered || r.Segments[0].Result != "resume" {
 		t.Fatalf("resume: %s %+v", r.Outcome, r.Segments)

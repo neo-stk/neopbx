@@ -95,6 +95,33 @@ type OverrideResolver struct {
 	Store *Store
 	// Changed runs after an override was saved (calling.Store.Changed).
 	Changed func()
+	// last is closed once the last code dialled for a schedule, and all
+	// before it, are done with the database. Only the engine's step touches it.
+	last map[int64]chan struct{}
+}
+
+// inOrder makes saves of one schedule run one after the other, in the order
+// the codes were dialled: the last one dialled is the one that holds. It is
+// called in the engine's step; what it returns runs save beside it.
+func (r *OverrideResolver) inOrder(id int64, save func(ctx context.Context) error) func(ctx context.Context) error {
+	before, mine := r.last[id], make(chan struct{})
+	if r.last == nil {
+		r.last = map[int64]chan struct{}{}
+	}
+	r.last[id] = mine
+	return func(ctx context.Context) error {
+		if before != nil {
+			select {
+			case <-before:
+			case <-ctx.Done():
+				// Whoever comes next waits for the earlier ones all the same
+				go func() { <-before; close(mine) }()
+				return ctx.Err()
+			}
+		}
+		defer close(mine)
+		return save(ctx)
+	}
 }
 
 // Resolve makes the application of a feature code.
@@ -139,7 +166,7 @@ func (a *overrideApp) Enter(c *engine.Call) {
 		a.done(c, errNotAllowed)
 		return
 	}
-	c.Background(saveTimeout, func(ctx context.Context) error {
+	c.Background(saveTimeout, a.r.inOrder(a.id, func(ctx context.Context) error {
 		if err := a.save(ctx, ext); err != nil {
 			return err
 		}
@@ -148,7 +175,7 @@ func (a *overrideApp) Enter(c *engine.Call) {
 			a.r.Changed()
 		}
 		return nil
-	}, a.done)
+	}), a.done)
 }
 
 // done answers the call, or refuses it when the change was not saved.
