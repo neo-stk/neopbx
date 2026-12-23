@@ -988,7 +988,15 @@ func deleteMessage(ctx context.Context, q store.Querier, id int64) (string, erro
 	return deleteRow(ctx, q, id)
 }
 
-// deleteRow deletes a message and leaves its copy in the archive.
+// deleteKeeping deletes a message and leaves its copy in the archive.
+func deleteKeeping(ctx context.Context, q store.Querier, id int64) (string, error) {
+	if err := archive.Keep(ctx, q, `x.id = ?`, id); err != nil {
+		return "", err
+	}
+	return deleteRow(ctx, q, id)
+}
+
+// deleteRow deletes a message's row and returns its file.
 func deleteRow(ctx context.Context, q store.Querier, id int64) (string, error) {
 	var file string
 	err := q.QueryRow(ctx, `SELECT file FROM voicemail_messages WHERE id = ?`, id).Scan(&file)
