@@ -90,6 +90,11 @@ func (c *Call) TakeRedirect(leg *Leg, x Extension) bool {
 		return false
 	}
 	leg.redirectSeen = true
+	if leg.Device.Only != "" || leg.Device.ExtensionID != x.ID || c.ringsSomebodyElse(x.ID) {
+		// A device that was taken away hands no call on, and nobody takes
+		// the emergency service's call back from the others it rings
+		return false
+	}
 	if err := c.divertByPhone(leg.forward, x); err != nil {
 		c.Logger().Info("a device's redirect is taken as its decline", "extension", x.ID,
 			"number", c.e.loggable(leg.forward), "err", err)
@@ -211,6 +216,11 @@ func (c *Call) divertTo(dest Destination, byExtensionID string) error {
 		}
 		if c.state != CallRinging {
 			return ErrNotWaiting
+		}
+		if c.ringsSomebodyElse(byExtensionID) {
+			// The emergency service may be calling back somebody else: they
+			// decline for themselves and send nothing away
+			return ErrTransferRefused
 		}
 	}
 	// The destination resolves for a call someone else hands on (P147a)

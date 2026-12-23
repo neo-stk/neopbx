@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -19,11 +20,12 @@ import (
 // the same memory back (EmergencyMemory, #2854).
 
 // emergencyDevice is a device that was on an emergency call: when its part of
-// it began, and when it was last on it.
+// it began, when it was last on it, and the number the call showed.
 type emergencyDevice struct {
 	dev   Device
 	began time.Time
 	at    time.Time
+	shown string
 }
 
 // recent reports whether the emergency service may still call back.
@@ -51,6 +53,8 @@ type EmergencyMemory struct {
 	At          time.Time
 	OnEmergency bool
 	OnCallBack  bool
+	// Shown is the number the emergency call showed, which is called back
+	Shown string `json:",omitempty"`
 }
 
 const (
@@ -71,7 +75,7 @@ func (e *Engine) EmergencyMemory(ctx context.Context) ([]EmergencyMemory, error)
 		now := e.now()
 		e.pruneEmergencyDevices(now)
 		for id, d := range e.emergencyDevices {
-			m := EmergencyMemory{Device: d.dev, Began: d.began, At: d.at}
+			m := EmergencyMemory{Device: d.dev, Began: d.began, At: d.at, Shown: d.shown}
 			for _, c := range e.calls {
 				if c.ended || !slices.ContainsFunc(c.legs, func(l *Leg) bool { return !l.Gone && l.Device.ID == id && talks(l) }) {
 					continue
@@ -97,6 +101,10 @@ func (e *Engine) RecallEmergencies(list []EmergencyMemory) []EmergencyMemory {
 	now := e.now()
 	var out []EmergencyMemory
 	for _, m := range list {
+		if m.At.After(now) {
+			// The clock went back: no hour is longer than an hour
+			m.At = now
+		}
 		switch {
 		case m.OnEmergency && now.Sub(m.At) <= emergencyCallAtMost:
 			m.At = now
@@ -105,7 +113,7 @@ func (e *Engine) RecallEmergencies(list []EmergencyMemory) []EmergencyMemory {
 				m.At = until
 			}
 		}
-		d := emergencyDevice{dev: m.Device, began: m.Began, at: m.At}
+		d := emergencyDevice{dev: m.Device, began: m.Began, at: m.At, shown: m.Shown}
 		if m.Device.ID == "" || !d.recent(now) {
 			continue
 		}
@@ -148,7 +156,7 @@ func (c *Call) noteEmergencyDevices() {
 		if ok && known.at.After(at) {
 			continue
 		}
-		note := emergencyDevice{dev: l.Device, began: l.began(), at: at}
+		note := emergencyDevice{dev: l.Device, began: l.began(), at: at, shown: cmp.Or(c.rec.CallerIDPresented, known.shown)}
 		if ok && l.Device.Only == onlyEmergency {
 			// Taken away already: it stays the device it was
 			note.dev, note.began = known.dev, known.began
@@ -285,6 +293,44 @@ func (c *Call) devicesToRing(ctx context.Context, extensionID string, elsewhere 
 		c.calledBackAt[d.ID] = extensionID
 	}
 	return append(out, more...), nil
+}
+
+// calledForHelpAt reports whether the call may be the emergency service
+// calling back somebody who called from the extension. When that was deleted
+// or switched off since, the call rings what the person has (devicesToRing)
+// all the same (Destinations.Application, #2870).
+func (c *Call) calledForHelpAt(extensionID string) bool {
+	if c == nil || c.e == nil || len(c.e.emergencyDevices) == 0 || !c.MayBeCallBack() {
+		return false
+	}
+	now := c.e.now()
+	for _, d := range c.e.emergencyDevices {
+		if d.dev.ExtensionID == extensionID && d.recent(now) {
+			return true
+		}
+	}
+	return false
+}
+
+// goneExtensionOf is the extension that is no longer there and made an
+// emergency call that showed the number, "" for none: a number of its own
+// leads nowhere since (#2870).
+func (c *Call) goneExtensionOf(number string) string {
+	if number == "" || !c.MayBeCallBack() {
+		return ""
+	}
+	ctx, cancel := c.e.command()
+	defer cancel()
+	now, last := c.e.now(), emergencyDevice{}
+	for _, d := range c.e.emergencyDevices {
+		if d.shown != number || !d.recent(now) || !d.at.After(last.at) {
+			continue
+		}
+		if _, err := c.Directory().Extension(ctx, d.dev.ExtensionID); errors.Is(err, ErrUnknown) {
+			last = d
+		}
+	}
+	return last.dev.ExtensionID
 }
 
 // ringsDevice reports whether the call rings the device now.

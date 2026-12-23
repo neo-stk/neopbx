@@ -439,7 +439,8 @@ starts only then.
 
 Who rings when the emergency service calls back the number the call showed, and that number leads to
 the extension the person called from
-([#2858](https://github.com/neo-stk/neopbx/issues/2858)):
+([#2858](https://github.com/neo-stk/neopbx/issues/2858),
+[#2870](https://github.com/neo-stk/neopbx/issues/2870)):
 
 | Since the emergency call | Rings |
 |---|---|
@@ -447,11 +448,15 @@ the extension the person called from
 | The device was removed or switched off | The device that called, and what the extension has now |
 | The extension is somebody else's, the person has another one | The device that called, every device at the person's new extension, and the new holder's devices |
 | The extension is somebody else's, the person has none | The device that called, and the new holder's devices |
+| The extension was deleted or switched off | The device that called, and every device the person has at another extension. When nobody answers, the call goes where the number leads now |
 | The person's account was switched off, or they signed out on that device | The extension's devices. The app or browser that called keeps its connection for the emergency call alone, and nothing wakes it later |
 
 A device that called and is not connected rings only when it is a phone app that takes a wake
 ([mobile.md](mobile.md#push)). A decline on one device speaks for the devices of that extension
-alone, so the new holder cannot decline for the person who called. When an extension changes hands,
+alone, so the new holder cannot decline for the person who called, and neither end nor send away the
+call while it rings them (hang up, Send to voicemail, a phone's forward key). A device that was taken
+away sends no call on. A deleted extension's number counts as its own when it leads nowhere else and is
+the number the emergency call showed. When an extension changes hands,
 its web callers, its apps and the softphones an administrator set up count as removed when they were
 on an emergency call within the hour: the previous person's login leaves with them, and the
 extension gets a new softphone like the old one, with its own login. A desk phone stays with the

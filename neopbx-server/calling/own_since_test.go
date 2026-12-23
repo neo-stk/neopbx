@@ -1,6 +1,7 @@
 package calling
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -325,6 +326,15 @@ func TestHasNowFollowsThePersonWhoHadTheExtension(t *testing.T) {
 		}
 		if got := f.s.Directory().HasNow(idText(first), now.Add(time.Minute)); len(got) != 0 {
 			t.Errorf("the new holder has %v besides", got)
+		}
+		// Also once the old extension is gone (#2870)
+		f.tx(func(tx *store.Tx) error { _, err := f.s.DeleteExtension(f.ctx, tx, first); return err })
+		f.s.Changed()
+		if _, err := f.s.Directory().Extension(f.ctx, idText(first)); !errors.Is(err, engine.ErrUnknown) {
+			t.Fatalf("the deleted extension: %v", err)
+		}
+		if got := f.s.Directory().HasNow(idText(first), hers); !slices.Equal(got, []string{idText(second)}) {
+			t.Errorf("after her old extension was deleted she has %v, want %d", got, second)
 		}
 	})
 }

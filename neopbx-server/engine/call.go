@@ -1996,6 +1996,7 @@ func (c *Call) snapshot() CallSnapshot {
 		s.AnsweredBy = &p
 	}
 	s.CallBack = !c.ended && c.MayBeCallBack()
+	s.ringsOthers = c.ringsSomebodyElse(c.rec.To.ExtensionID)
 	if c.state == CallRinging {
 		for _, l := range c.legs {
 			if l.Role == RoleCallee && !l.Gone {

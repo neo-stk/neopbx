@@ -287,6 +287,8 @@
 - The call back wakes the phone app that called when its device was removed since, and rings the person at
   their new extension when they have another one now. The new holder of the old extension declines for
   themselves alone (#2858).
+- The call back also rings the device that called, and the person at another extension, when the extension
+  the emergency call came from was deleted or switched off since (#2870).
 - A phone that is removed after an emergency call shows nobody's state from that moment on. Update the
   Asterisk image together with the server (#2859).
 - Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
