@@ -25,6 +25,7 @@ func TestASignInSettingsKeyIsWrittenOnlyWithAProof(t *testing.T) {
 				"SwapConfig":   func() error { _, err := store.SwapConfig(ctx, db, key, "", "{}", now); return err },
 				"DropConfig":   func() error { return store.DropConfig(ctx, db, key) },
 				"DropConfigIf": func() error { _, err := store.DropConfigIf(ctx, db, key, "{}"); return err },
+				"LockConfig":   func() error { return db.InTx(ctx, func(tx *store.Tx) error { return store.LockConfig(ctx, tx, key) }) },
 				"SetConfig":    func() error { return db.SetConfig(ctx, key, "{}") },
 				"DeleteConfig": func() error { return db.DeleteConfig(ctx, key) },
 				"PutConfigProved without a proof": func() error {

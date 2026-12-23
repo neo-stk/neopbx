@@ -29,6 +29,10 @@ type fakeDirectory struct {
 	status     int
 	problem    string
 	retryAfter string
+	// info answers the renewal information of a certificate id, nil offers
+	// none; asked counts the questions.
+	info  http.HandlerFunc
+	asked atomic.Int32
 }
 
 func newFakeDirectory(t *testing.T) *fakeDirectory {
@@ -36,10 +40,23 @@ func newFakeDirectory(t *testing.T) *fakeDirectory {
 	mux := http.NewServeMux()
 	base := func() string { return d.srv.URL }
 	mux.HandleFunc("/dir", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{
+		dir := map[string]string{
 			"newNonce": base() + "/nonce", "newAccount": base() + "/account", "newOrder": base() + "/order",
 			"revokeCert": base() + "/revoke", "keyChange": base() + "/key",
-		})
+		}
+		d.mu.Lock()
+		if d.info != nil {
+			dir["renewalInfo"] = base() + "/renewal"
+		}
+		d.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(dir)
+	})
+	mux.HandleFunc("/renewal/", func(w http.ResponseWriter, r *http.Request) {
+		d.asked.Add(1)
+		d.mu.Lock()
+		info := d.info
+		d.mu.Unlock()
+		info(w, r)
 	})
 	mux.HandleFunc("/nonce", func(w http.ResponseWriter, r *http.Request) {
 		d.giveNonce(w)

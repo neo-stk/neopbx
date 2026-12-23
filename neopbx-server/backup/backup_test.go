@@ -796,7 +796,10 @@ func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
 			sum := sha256.New()
 			gz := gzip.NewWriter(io.MultiWriter(f, sum))
 			tw := tar.NewWriter(gz)
+			// Right but for the path, so that nothing else refuses it
+			at := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 			h := hdr
+			h.ModTime = at
 			if err := tw.WriteHeader(&h); err != nil {
 				t.Fatal(err)
 			}
@@ -804,14 +807,14 @@ func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
 				_, _ = tw.Write([]byte("x\n"))
 			}
 			list := []byte(`[{"path":"` + h.Name + `","size_bytes":2,"sha256":"","mode":384}]`)
-			_ = tw.WriteHeader(&tar.Header{Name: filesFile, Typeflag: tar.TypeReg, Size: int64(len(list)), Mode: 0o600})
+			_ = tw.WriteHeader(&tar.Header{Name: filesFile, Typeflag: tar.TypeReg, Size: int64(len(list)), Mode: 0o600, ModTime: at})
 			_, _ = tw.Write(list)
 			_ = tw.Close()
 			_ = gz.Close()
 			info, _ := f.Stat()
 			f.Close()
 			m := &Manifest{Format: Format, FormatVersion: FormatVersion, ID: "neopbx-20261205-120000-manual-abcdef", Kind: KindManual,
-				CreatedAt: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), SchemaVersion: 1,
+				CreatedAt: at, SchemaVersion: 1, FilesBytes: 2,
 				Database: Database{Dialect: "sqlite", File: sqliteFile},
 				Payload:  Blob{File: payloadPlain, SizeBytes: info.Size(), SHA256: hex.EncodeToString(sum.Sum(nil))}}
 			archive := filepath.Join(root, FileName(m.ID))

@@ -3,7 +3,8 @@
   server or S3-compatible storage. A row says where the copies go and how
   the last copy went. Add target and Edit open TargetSheet; Test connects
   and counts the backups there. An SFTP server whose host key is not
-  trusted yet shows its fingerprint, and Trust this key saves it. Remove…
+  trusted yet shows its fingerprint, and Trust this key saves it. Restore
+  from here… lists the target's backups and restores one. Remove…
   asks first; the files on the target stay.
 -->
 <script lang="ts">
@@ -14,7 +15,9 @@
 		listBackupTargets,
 		testBackupTarget,
 		updateBackupTarget,
-		type BackupTarget
+		type BackupOperation,
+		type BackupTarget,
+		type RemoteBackup
 	} from '#lib/api/backups.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
@@ -30,10 +33,19 @@
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
+	import RemoteBackupsDialog from './RemoteBackupsDialog.svelte';
+	import RestoreDialog from './RestoreDialog.svelte';
 	import TargetSheet from './TargetSheet.svelte';
 	import { TARGET_KIND_KEY, targetBody, targetPlace, targetState, targetValues } from './backups.ts';
 
-	let { level = 2, onchanged }: { level?: 2 | 3; onchanged?: (targets: BackupTarget[]) => void } = $props();
+	interface Props {
+		level?: 2 | 3;
+		onchanged?: (targets: BackupTarget[]) => void;
+		/** A restore from a target started */
+		onstarted?: (op: BackupOperation) => void;
+	}
+
+	let { level = 2, onchanged, onstarted }: Props = $props();
 
 	// Targets are where backups leave the server: setting them up needs
 	// backup.restore, as a backup with keys does
@@ -62,6 +74,10 @@
 
 	/** The target in the sheet: null adds one, undefined is no sheet */
 	let editing = $state<BackupTarget | null | undefined>(undefined);
+
+	/** The target whose backups are listed, and the one picked there */
+	let listing = $state.raw<BackupTarget | null>(null);
+	let picked = $state.raw<{ target: string; from: RemoteBackup; newestSigned: string | null } | null>(null);
 
 	async function test(tg: BackupTarget) {
 		try {
@@ -147,6 +163,12 @@
 									<MenuItem icon={ICONS.refresh} onselect={() => void test(tg)}
 										>{t('backups.target_test')}</MenuItem
 									>
+									<MenuItem
+										class="act-restore"
+										icon={ICONS.history}
+										haspopup="dialog"
+										onselect={() => (listing = tg)}>{t('backups.remote_menu')}</MenuItem
+									>
 									<MenuItem class="act-remove" icon={ICONS.delete} danger onselect={() => void remove(tg)}
 										>{t('backups.target_remove_menu')}</MenuItem
 									>
@@ -162,6 +184,25 @@
 	</div>
 </SettingsGroup>
 
+{#if listing}
+	{@const tg = listing}
+	<RemoteBackupsDialog
+		target={tg}
+		onclose={() => (listing = null)}
+		onpick={(from, newestSigned) => {
+			picked = { target: tg.id, from, newestSigned };
+			listing = null;
+		}}
+	/>
+{/if}
+{#if picked}
+	<RestoreDialog
+		backup={picked.from.backup}
+		remote={{ target: picked.target, signed: picked.from.signed, newestSigned: picked.newestSigned }}
+		onclose={() => (picked = null)}
+		onstarted={(op) => onstarted?.(op)}
+	/>
+{/if}
 {#if editing !== undefined}
 	<TargetSheet
 		target={editing}

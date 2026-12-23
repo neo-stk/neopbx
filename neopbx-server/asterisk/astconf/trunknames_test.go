@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/netip"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -20,9 +21,13 @@ func TestCheckTrunkNamesRefusesNamesThatLeadToTheServer(t *testing.T) {
 		"http.example.net":    {"192.0.2.80"},
 		"carrier.example.net": {"203.0.113.20"},
 	}
+	// Names are looked up side by side, so the list has a lock.
+	var mu sync.Mutex
 	var asked []string
 	lookup := func(_ context.Context, name string) ([]netip.Addr, error) {
+		mu.Lock()
 		asked = append(asked, name)
+		mu.Unlock()
 		got, ok := answers[name]
 		if !ok {
 			return nil, errors.New("no such host")

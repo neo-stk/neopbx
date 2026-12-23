@@ -88,6 +88,32 @@ test('blocks a network with an end and removes it again', async ({ page }) => {
 	await expect(list(page)).not.toContainText('198.51.100.64/26');
 });
 
+test('removes several addresses at once', async ({ page }) => {
+	await openTab(page);
+	for (const address of ['198.51.100.131', '198.51.100.132']) {
+		await page.getByRole('button', { name: 'Add address' }).click();
+		const sheet = dialog(page, 'Add an address');
+		await sheet.getByLabel(/Address, network or range/).fill(address);
+		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+		await stepUpIfAsked(page, rowOf(page, address, 'Blocked and allowed addresses'));
+		await expect(rowOf(page, address, 'Blocked and allowed addresses')).toBeVisible();
+	}
+	await page.getByRole('checkbox', { name: 'Select 198.51.100.131' }).check();
+	await page.getByRole('checkbox', { name: 'Select 198.51.100.132' }).check();
+	await expect(page.getByText('Selected: 2')).toBeVisible();
+	await expectNoAxeViolations(page);
+	await page.locator('.selection-bar').getByRole('button', { name: 'Remove…' }).click();
+	await confirm(page, 'Remove addresses', 'Remove');
+	await stepUpIfAsked(page, page.getByText('Entries removed: 2.').first());
+	await expect(page.getByText('Entries removed: 2.').first()).toBeVisible();
+	await expect(list(page)).not.toContainText('198.51.100.131');
+	await expect(list(page)).toContainText('203.0.113.0/24');
+	// A source offers all of its entries at once
+	await page.getByRole('combobox', { name: 'Source' }).selectOption('sip_password');
+	await expect(page.getByRole('button', { name: /^Remove all \d+…$/ })).toBeVisible();
+	await expect(list(page)).not.toContainText('203.0.113.0/24');
+});
+
 test('refuses a block of its own address', async ({ page }) => {
 	await openTab(page);
 	await page.getByRole('button', { name: 'Add address' }).click();

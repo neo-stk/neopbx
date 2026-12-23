@@ -57,7 +57,9 @@ export const ACMEState = v.object({
 	failures: v.number(),
 	rate_limited: v.boolean(),
 	next_attempt_at: v.nullable(v.string()),
-	renew_at: v.nullable(v.string())
+	renew_at: v.nullable(v.string()),
+	/** The directory chose renew_at (RFC 9773) */
+	renew_by_directory: v.boolean()
 });
 export type ACMEState = v.InferOutput<typeof ACMEState>;
 

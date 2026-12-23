@@ -12,7 +12,8 @@ import (
 const ntpEpochOffset = 2208988800 // seconds between 1900-01-01 and 1970-01-01
 
 // QueryNTP performs a single NTP v4 client query and returns the estimated
-// offset between the local clock and the remote server (local - remote).
+// offset to the remote server's clock (remote - local): positive when the
+// local clock is behind.
 func QueryNTP(server string, timeout time.Duration) (offset time.Duration, stratum uint8, err error) {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
@@ -49,6 +50,12 @@ func QueryNTP(server string, timeout time.Duration) (offset time.Duration, strat
 
 	t4 := time.Now()
 	stratum = resp[1]
+	// RFC 5905: an answer of mode 4 from a server that has the time itself.
+	// Stratum 0 is a refusal (kiss of death), 16 and leap indicator 3 a
+	// server whose own clock is not set.
+	if resp[0]&7 != 4 || stratum == 0 || stratum > 15 || resp[0]>>6 == 3 {
+		return 0, stratum, errors.New("timesync: the server has no time to give")
+	}
 
 	t2 := ntpTimestampToTime(resp[32:40])
 	t3 := ntpTimestampToTime(resp[40:48])
