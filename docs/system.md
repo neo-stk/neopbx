@@ -46,6 +46,21 @@ the page that changes it (`settings_path`). The folders are measured every 30 mi
 The recording part stops new recordings when its disk has less free space than its
 `min_free_bytes` (500 MB by default) and mails the admins; that is 3CX's disk protect mode.
 
+## The clock
+
+Call records, certificates, sign-in codes and signed requests between servers need the right time.
+The server asks the servers of `NEOPBX_NTP_SERVERS` every hour, and every five minutes while the
+clock is wrong: further off than `NEOPBX_NTP_MAX_SKEW_MS` (2000). `NEOPBX_TIMESYNC=off` ends the
+check. The result is
+
+- on Admin home while the clock is wrong, and under More system settings;
+- `GET /api/system/clock` (`neopbx server clock`): `ok`, `wrong`, `unknown` (no time server
+  answered) or `off`, the offset and the time server;
+- `clock` in `GET /api/health`, without changing its `status`;
+- `clock.wrong` and `clock.ok` in the event log, the first of them mailed;
+- the metrics `neopbx_clock_offset_milliseconds` (positive when this server is behind) and
+  `neopbx_clock_ok`, both NaN while no time server answered.
+
 ## System notifications
 
 The server mails its admins about events of the event log. Each topic is a set of event codes:
@@ -55,7 +70,9 @@ The server mails its admins about events of the event log. Each topic is a set o
 | `trunk_down` | `trunk.down` | yes |
 | `asterisk` | `asterisk.lost` | yes |
 | `disk` | `storage.low`, `storage.full` | yes |
-| `certificate` | `certificate.order_failed`, `certificate.warning` | yes |
+| `recording_storage` | `recording.storage_full` | no: the recordings mail their own notice |
+| `clock` | `clock.wrong` | yes |
+| `certificate` | `certificate.order_failed`, `certificate.warning`, `certificate.expiring`, `certificate.authority_expiring` | yes |
 | `backup_failed` | `backup.failed` | no: the backup part mails failures itself |
 | `attack` | `security.address_blocked` | no: the attack protection mails its own notice |
 | `updates` | `update.available`, `update.rolled_back`, `update.failed` | yes |

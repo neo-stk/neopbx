@@ -291,7 +291,10 @@ func (t *sftpTarget) Delete(ctx context.Context, name string) error {
 	return err
 }
 
+// Close ends the connection first: the client's own Close waits for the
+// server to end its side, which a broken one never does.
 func (t *sftpTarget) Close() error {
+	err := t.conn.Close()
 	t.client.Close()
-	return t.conn.Close()
+	return err
 }

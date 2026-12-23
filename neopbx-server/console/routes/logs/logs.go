@@ -5,6 +5,7 @@
 package logs
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -44,7 +46,14 @@ func Register(d *kit.Deps, a *authn.Service) {
 		}
 	}
 	if d.Jobs != nil {
-		w := &eventlog.Watcher{DB: d.Store, Bus: d.Bus, Certs: d.Certs, Version: d.Version}
+		w := &eventlog.Watcher{DB: d.Store, Bus: d.Bus, Certs: d.Certs, Version: d.Version,
+			Authority: func(ctx context.Context) (string, time.Time, bool) {
+				a, err := identity.DirectoryAuthority(ctx, d.Store)
+				if err != nil || a == nil {
+					return "", time.Time{}, false
+				}
+				return a.Host, a.NotAfter, true
+			}}
 		d.Job("event log", w.Run)
 	}
 }

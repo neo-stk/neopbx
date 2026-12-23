@@ -3,15 +3,31 @@ package timesync
 import (
 	"context"
 	"log"
+	"math"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 )
 
+// The states of the clock (Status.State).
+const (
+	// StateOK: the clock is within the largest offset.
+	StateOK = "ok"
+	// StateWrong: it is further off than that.
+	StateWrong = "wrong"
+	// StateUnknown: no check has ended yet, or no time server answered.
+	StateUnknown = "unknown"
+	// StateOff: the check is switched off (NEOPBX_TIMESYNC).
+	StateOff = "off"
+)
+
 // Status is the last known clock synchronization state.
 type Status struct {
-	Synced        bool       `json:"synced"`
+	Synced bool `json:"synced"`
+	// OffsetMS is the time server's clock minus this one: positive when
+	// this server's clock is behind.
 	OffsetMS      int64      `json:"offset_ms"`
 	LastCheckAt   httpx.Time `json:"last_check_at"`
 	NTPServer     string     `json:"ntp_server,omitempty"`
@@ -19,6 +35,25 @@ type Status struct {
 	MaxSkewMS     int64      `json:"max_skew_ms"`
 	LastError     string     `json:"last_error,omitempty"`
 	OSClockSynced *bool      `json:"os_clock_synced,omitempty"`
+}
+
+// State is the status in one word.
+func (st Status) State() string {
+	switch {
+	case st.LastCheckAt.IsZero():
+		return StateUnknown
+	case st.Synced:
+		return StateOK
+	case st.NTPServer != "":
+		return StateWrong
+	}
+	return StateUnknown
+}
+
+// OffsetSeconds is how far the clock is off, without the direction, in
+// seconds with at most one digit after the point.
+func (st Status) OffsetSeconds() string {
+	return strconv.FormatFloat(math.Round(math.Abs(float64(st.OffsetMS))/100)/10, 'f', -1, 64)
 }
 
 // Config controls periodic NTP checks.
@@ -38,6 +73,10 @@ type Config struct {
 // DefaultServers are the NTP servers asked when the configuration names
 // none.
 var DefaultServers = []string{"pool.ntp.org", "time.google.com", "time.cloudflare.com"}
+
+// recheckWrong is how soon a clock that is wrong is looked at again, so the
+// warning goes soon after somebody set it right.
+const recheckWrong = 5 * time.Minute
 
 // Service queries NTP at an interval and keeps the clock's health: the
 // call journal, recordings and certificates all depend on a right clock.
@@ -78,9 +117,9 @@ func (s *Service) Start(ctx context.Context) {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	s.cancel = cancel
+	s.CheckNow()
 	s.wg.Add(1)
 	go s.loop(runCtx)
-	s.CheckNow()
 }
 
 // Stop stops background checks.
@@ -94,16 +133,26 @@ func (s *Service) Stop() {
 
 func (s *Service) loop(ctx context.Context) {
 	defer s.wg.Done()
-	ticker := time.NewTicker(s.cfg.Interval)
-	defer ticker.Stop()
 	for {
+		timer := time.NewTimer(s.pause())
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
-		case <-ticker.C:
+		case <-timer.C:
 			s.CheckNow()
 		}
 	}
+}
+
+// pause is how long until the next check.
+func (s *Service) pause() time.Duration {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.status.State() == StateWrong {
+		return min(s.cfg.Interval, recheckWrong)
+	}
+	return s.cfg.Interval
 }
 
 // ApplyConfig takes new settings while the service runs (after SIGHUP).
@@ -226,11 +275,22 @@ func (s *Service) persistStatus(st Status) {
 	}
 }
 
-// GetStatus returns the cached synchronization state.
+// GetStatus returns the cached synchronization state, an empty one on nil.
 func (s *Service) GetStatus() Status {
+	if s == nil {
+		return Status{}
+	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.status
+}
+
+// State is the clock's state in one word, StateOff on nil.
+func (s *Service) State() string {
+	if s == nil {
+		return StateOff
+	}
+	return s.GetStatus().State()
 }
 
 // IsSynced reports whether the server clock is within configured skew.

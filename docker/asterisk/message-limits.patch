@@ -1,7 +1,8 @@
 Limit how many SIP MESSAGE requests each endpoint hands to the applications (100 at
 once, then 20 a second) and how long a request may be (4096 bytes with its headers), in
 res_pjsip_messaging.c of Asterisk 24.0.0, so one endpoint cannot fill ARI's event path.
-One sent inside a call counts too: it goes on to the call's other side.
+One sent inside a call goes on to the call's other side and has a count of its own, so the
+two never use up each other's: over a bridge the texts outside of calls carry its lamps.
 Applies to the pristine release on its own.
 
 --- a/res/res_pjsip_messaging.c
@@ -14,7 +15,7 @@ Applies to the pristine release on its own.
  #include "asterisk/message.h"
  #include "asterisk/module.h"
  #include "asterisk/pbx.h"
-@@ -138,8 +139,94 @@
+@@ -138,8 +139,102 @@
  #define MAX_BODY_SIZE 1024
  #define MAX_USER_SIZE 128
  
@@ -27,13 +28,19 @@ Applies to the pristine release on its own.
 +
  static struct ast_taskprocessor *message_serializer;
  
-+/*! \brief What an endpoint may still send */
-+struct message_rate {
++/*! \brief What an endpoint may still send of one kind of MESSAGE */
++struct message_allowance {
 +	/*! When left was worked out */
 +	struct timeval at;
 +	/*! When the log last said that messages are refused */
 +	struct timeval told;
 +	double left;
++};
++
++/*! \brief The allowances of an endpoint */
++struct message_rate {
++	/*! For MESSAGEs outside of calls [0] and inside [1] */
++	struct message_allowance kind[2];
 +	char endpoint[0];
 +};
 +
@@ -45,12 +52,12 @@ Applies to the pristine release on its own.
 +
 +/*!
 + * \internal
-+ * \brief Counts a MESSAGE of an endpoint.
++ * \brief Counts a MESSAGE of an endpoint, one inside a call apart from the others.
 + *
 + * \retval 1 the endpoint may send it
 + * \retval 0 it sent too many
 + */
-+static int within_rate(const struct ast_sip_endpoint *endpt)
++static int within_rate(const struct ast_sip_endpoint *endpt, int in_call)
 +{
 +	struct timeval now = ast_tvnow();
 +	struct message_rate *rate;
@@ -63,27 +70,29 @@ Applies to the pristine release on its own.
 +		rate = ao2_alloc_options(sizeof(*rate) + strlen(name) + 1, NULL, AO2_ALLOC_OPT_LOCK_NOLOCK);
 +		if (rate) {
 +			strcpy(rate->endpoint, name); /* Safe */
-+			rate->at = now;
-+			rate->left = RATE_BURST;
++			rate->kind[0].at = rate->kind[1].at = now;
++			rate->kind[0].left = rate->kind[1].left = RATE_BURST;
 +			ao2_link_flags(message_rates, rate, OBJ_NOLOCK);
 +		}
 +	}
 +	if (rate) {
-+		int64_t passed = ast_tvdiff_ms(now, rate->at);
++		struct message_allowance *kind = &rate->kind[in_call ? 1 : 0];
++		int64_t passed = ast_tvdiff_ms(now, kind->at);
 +
 +		if (passed > 0) {
-+			rate->left += passed * RATE_PER_SECOND / 1000.0;
-+			if (rate->left > RATE_BURST) {
-+				rate->left = RATE_BURST;
++			kind->left += passed * RATE_PER_SECOND / 1000.0;
++			if (kind->left > RATE_BURST) {
++				kind->left = RATE_BURST;
 +			}
 +		}
-+		rate->at = now;
-+		if (rate->left >= 1) {
-+			rate->left -= 1;
++		kind->at = now;
++		if (kind->left >= 1) {
++			kind->left -= 1;
 +			within = 1;
-+		} else if (ast_tvzero(rate->told) || ast_tvdiff_ms(now, rate->told) >= 60000) {
-+			rate->told = now;
-+			ast_log(LOG_WARNING, "Endpoint '%s' sends more MESSAGE requests than it may; the rest is refused\n", name);
++		} else if (ast_tvzero(kind->told) || ast_tvdiff_ms(now, kind->told) >= 60000) {
++			kind->told = now;
++			ast_log(LOG_WARNING, "Endpoint '%s' sends more MESSAGE requests %s calls than it may; the rest is refused\n",
++				name, in_call ? "inside" : "outside of");
 +		}
 +	}
 +	ao2_unlock(message_rates);
@@ -98,18 +107,18 @@ Applies to the pristine release on its own.
 + *
 + * \return PJSIP_SC_OK or the code to refuse it with
 + */
-+static enum pjsip_status_code check_limits(const pjsip_rx_data *rdata, const struct ast_sip_endpoint *endpt)
++static enum pjsip_status_code check_limits(const pjsip_rx_data *rdata, const struct ast_sip_endpoint *endpt, int in_call)
 +{
 +	if (rdata->msg_info.len > MAX_REQUEST_SIZE) {
 +		return PJSIP_SC_REQUEST_ENTITY_TOO_LARGE;
 +	}
-+	return endpt && within_rate(endpt) ? PJSIP_SC_OK : PJSIP_SC_SERVICE_UNAVAILABLE;
++	return endpt && within_rate(endpt, in_call) ? PJSIP_SC_OK : PJSIP_SC_SERVICE_UNAVAILABLE;
 +}
 +
  /*!
   * \internal
   * \brief Checks to make sure the request has the correct content type.
-@@ -1138,6 +1225,7 @@
+@@ -1138,6 +1233,7 @@
  static pj_bool_t module_on_rx_request(pjsip_rx_data *rdata)
  {
  	enum pjsip_status_code code;
@@ -117,12 +126,12 @@ Applies to the pristine release on its own.
  	struct ast_msg *msg;
  
  	/* if not a MESSAGE, don't handle */
-@@ -1145,6 +1233,14 @@
+@@ -1145,6 +1241,14 @@
  		return PJ_FALSE;
  	}
  
 +	endpt = ast_pjsip_rdata_get_endpoint(rdata);
-+	code = check_limits(rdata, endpt);
++	code = check_limits(rdata, endpt, 0);
 +	ao2_cleanup(endpt);
 +	if (code != PJSIP_SC_OK) {
 +		send_response(rdata, code, NULL, NULL);
@@ -132,11 +141,11 @@ Applies to the pristine release on its own.
  	code = check_content_type(rdata);
  	if (code != PJSIP_SC_OK) {
  		send_response(rdata, code, NULL, NULL);
-@@ -1200,6 +1296,12 @@
+@@ -1200,6 +1304,12 @@
  	int pos = 0;
  	int body_pos;
  
-+	code = check_limits(rdata, session->endpoint);
++	code = check_limits(rdata, session->endpoint, 1);
 +	if (code != PJSIP_SC_OK) {
 +		send_response(rdata, code, dlg, tsx);
 +		return 0;
@@ -145,7 +154,7 @@ Applies to the pristine release on its own.
  	if (!session->channel) {
  		send_response(rdata, PJSIP_SC_NOT_FOUND, dlg, tsx);
  		return 0;
-@@ -1296,7 +1398,15 @@
+@@ -1296,7 +1406,15 @@
  
  static int load_module(void)
  {
@@ -161,7 +170,7 @@ Applies to the pristine release on its own.
  		return AST_MODULE_LOAD_DECLINE;
  	}
  
-@@ -1305,11 +1415,15 @@
+@@ -1305,11 +1423,15 @@
  				       &pjsip_message_method.name) != PJ_SUCCESS) {
  
  		ast_sip_unregister_service(&messaging_module);
@@ -177,7 +186,7 @@ Applies to the pristine release on its own.
  		return AST_MODULE_LOAD_DECLINE;
  	}
  
-@@ -1317,6 +1431,8 @@
+@@ -1317,6 +1439,8 @@
  	if (!message_serializer) {
  		ast_sip_unregister_service(&messaging_module);
  		ast_msg_tech_unregister(&msg_tech);
@@ -186,7 +195,7 @@ Applies to the pristine release on its own.
  		return AST_MODULE_LOAD_DECLINE;
  	}
  
-@@ -1330,6 +1446,8 @@
+@@ -1330,6 +1454,8 @@
  	ast_msg_tech_unregister(&msg_tech);
  	ast_sip_unregister_service(&messaging_module);
  	ast_taskprocessor_unreference(message_serializer);

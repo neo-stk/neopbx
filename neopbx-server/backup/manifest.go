@@ -65,6 +65,9 @@ type Manifest struct {
 	FilesCount int   `json:"files_count"`
 	FilesBytes int64 `json:"files_bytes"`
 	Payload    Blob  `json:"payload"`
+	// Signature is made with the server secret (signature.go), "" in a
+	// backup from before it.
+	Signature string `json:"signature,omitempty"`
 }
 
 // Database says how the database is in the backup.
@@ -148,7 +151,8 @@ func (m *Manifest) check() error {
 		!strings.HasPrefix(m.Database.File, "database/") ||
 		m.Payload.SizeBytes < 0 || len(m.Payload.SHA256) != 64 ||
 		(m.Payload.File != payloadPlain && m.Payload.File != payloadEncrypted) ||
-		m.Encrypted != (m.Payload.File == payloadEncrypted) {
+		m.Encrypted != (m.Payload.File == payloadEncrypted) ||
+		!strings.HasPrefix(m.ID, "neopbx-"+m.CreatedAt.UTC().Format("20060102-150405")+"-") {
 		return fmt.Errorf("%w: the manifest is incomplete", ErrNotBackup)
 	}
 	return nil

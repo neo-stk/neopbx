@@ -202,6 +202,7 @@ export interface EntryQuery {
 	limit: number;
 	offset: number;
 	action?: 'allow' | 'block' | '';
+	source?: Source | '';
 	q?: string;
 }
 
@@ -211,6 +212,7 @@ export function listSecurityAddresses(query: EntryQuery, signal?: AbortSignal): 
 			limit: query.limit,
 			offset: query.offset,
 			action: query.action || undefined,
+			source: query.source || undefined,
 			q: query.q || undefined
 		},
 		...(signal ? { signal } : {})
@@ -237,6 +239,15 @@ export function updateSecurityAddress(
 
 export function deleteSecurityAddress(id: string): Promise<unknown> {
 	return api(Ok, `/api/security/addresses/${enc(id)}`, { method: 'DELETE' });
+}
+
+/** Removes the entries of these ids, or every entry of a source, all or none */
+export async function removeSecurityAddresses(what: { ids: string[] } | { source: Source }): Promise<number> {
+	const r = await api(wrapped(v.object({ removed: v.number() })), '/api/security/addresses/remove', {
+		method: 'POST',
+		body: what
+	});
+	return r.removed;
 }
 
 export function checkSecurityAddress(address: string): Promise<SecurityCheck> {

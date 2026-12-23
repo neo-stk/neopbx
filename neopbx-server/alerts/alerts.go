@@ -1,6 +1,6 @@
 // Package alerts mails the server's admins about events of the event log
 // (docs/system.md): a trunk that went down, a disk that fills up, a
-// certificate that cannot be renewed, a failed backup, addresses the
+// clock that is wrong, a certificate that cannot be renewed, a failed backup, addresses the
 // attack protection blocked, the link to Asterisk, updates and the
 // standby server. Each topic is a set of event codes and can be switched
 // off; the mails go to the owners and system admins with an address, to
@@ -38,8 +38,8 @@ type Topic struct {
 	Key   string   `json:"key"`
 	Codes []string `json:"codes"`
 	// On says whether the topic is on in a server that saved nothing.
-	// Backups and the attack protection mail their own notices, so their
-	// topics start off.
+	// Backups, the recordings and the attack protection mail their own
+	// notices, so their topics start off.
 	On bool `json:"-"`
 }
 
@@ -48,7 +48,10 @@ var Topics = []Topic{
 	{Key: "trunk_down", Codes: []string{eventlog.CodeTrunkDown}, On: true},
 	{Key: "asterisk", Codes: []string{eventlog.CodeAsteriskLost}, On: true},
 	{Key: "disk", Codes: []string{eventlog.CodeStorageLow, eventlog.CodeStorageFull}, On: true},
-	{Key: "certificate", Codes: []string{eventlog.CodeCertificateFailed, eventlog.CodeCertificateWarning}, On: true},
+	{Key: "recording_storage", Codes: []string{eventlog.CodeRecordingFull}},
+	{Key: "clock", Codes: []string{eventlog.CodeClockWrong}, On: true},
+	{Key: "certificate", Codes: []string{eventlog.CodeCertificateFailed, eventlog.CodeCertificateWarning, eventlog.CodeCertificateExpiring,
+		eventlog.CodeAuthorityExpiring}, On: true},
 	{Key: "backup_failed", Codes: []string{eventlog.CodeBackupFailed}},
 	{Key: "attack", Codes: []string{eventlog.CodeAddressBlocked}},
 	{Key: "updates", Codes: []string{eventlog.CodeUpdateAvailable, eventlog.CodeUpdateRolledBack, eventlog.CodeUpdateFailed}, On: true},

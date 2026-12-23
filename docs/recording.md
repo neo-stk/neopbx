@@ -251,7 +251,8 @@ Every play from the start, every download, every delete and every change of rule
 writes an audit entry: `recording.played`, `recording.downloaded`, `recording.deleted`,
 `recording.started`, `recording.paused`, `recording.resumed`, `recording.stopped` (through the API),
 `recording_rule.created`, `recording_rule.updated`, `recording_rule.deleted`,
-`recording.settings_updated`, and from the jobs `recording.expired` and `recording.archived`.
+`recording.settings_updated`, from the jobs `recording.expired` and `recording.archived`, and from the
+recorder of a conference room `recording.cut` and `recording.halted` ([conferences.md](conferences.md)).
 
 ## Mails about new recordings
 

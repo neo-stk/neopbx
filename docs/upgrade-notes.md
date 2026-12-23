@@ -12,6 +12,12 @@ recording rule with a notice now plays it before the message, and a caller whose
 leaves none. Messages from before the update stay in Asterisk's folder for their 30 days. To send the message
 itself by mail, open the flow's mail step, set **Attach the recording** and publish.
 
+## Backups on a target are signed
+
+Backups made from this version on carry a signature of the server, and **Restore from here…** in a
+target's menu restores one without a download. Backups made before have no signature: without a
+passphrase, the page warns before it restores one and asks for its name.
+
 ## Several companies at one provider: enter every number
 
 Only with several companies on one server that share a line or have lines at the same provider. A call that

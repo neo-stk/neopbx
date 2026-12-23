@@ -506,6 +506,8 @@ type acmeAnswer struct {
 	RateLimited       bool        `json:"rate_limited"`
 	NextAttemptAt     *httpx.Time `json:"next_attempt_at"`
 	RenewAt           *httpx.Time `json:"renew_at"`
+	// RenewByDirectory: the directory chose RenewAt (RFC 9773).
+	RenewByDirectory bool `json:"renew_by_directory"`
 }
 
 type httpsAnswer struct {
@@ -581,7 +583,7 @@ func (h *handlers) view(r *http.Request) statusAnswer {
 			Ordering: st.ACME.Ordering, LastAttemptAt: routeutil.TimeOrNil(st.ACME.LastAttemptAt),
 			LastSuccessAt: routeutil.TimeOrNil(st.ACME.LastSuccessAt), LastErrorCode: text(st.ACME.LastErrorCode),
 			LastErrorDetail: text(st.ACME.LastError), Failures: st.ACME.Failures, RateLimited: st.ACME.RateLimited,
-			NextAttemptAt: routeutil.TimeOrNil(st.ACME.NextAttemptAt), RenewAt: routeutil.TimeOrNil(st.ACME.RenewAt),
+			NextAttemptAt: routeutil.TimeOrNil(st.ACME.NextAttemptAt), RenewAt: routeutil.TimeOrNil(st.ACME.RenewAt), RenewByDirectory: st.ACME.RenewByDirectory,
 		},
 		SIPTLS: sipTLSAnswer{Enabled: st.SIPTLS, Asterisk: st.Asterisk, AsteriskFile: text(st.AsteriskFile), Error: text(st.AsteriskError)},
 	}

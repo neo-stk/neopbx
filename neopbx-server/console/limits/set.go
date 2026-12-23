@@ -107,9 +107,11 @@ type Set struct {
 	SecondFactor, PasswordChange *Limiter
 	Invitation                   *Limiter
 	Picture                      *Limiter
-	ConfirmMailTo                *Limiter
-	ConfirmMailFrom              *Limiter
-	userKey                      func(r *http.Request) string
+	// BackupPassphrase counts wrong passphrases of backups on a target
+	BackupPassphrase *Limiter
+	ConfirmMailTo    *Limiter
+	ConfirmMailFrom  *Limiter
+	userKey          func(r *http.Request) string
 }
 
 // NewSet builds the limiters.
@@ -173,6 +175,11 @@ func NewSet(o Options) *Set {
 		Picture: New(Config{Name: "picture", WindowMs: minute, Max: 10, Key: userKey, Now: o.Now, KeyKind: "person", OnRefused: o.OnRefused,
 			MessageFor: func(r *http.Request) any {
 				return newRefusal(r, "avatar_rate_limited", "Too many pictures. Wait a minute and try again.")
+			}}),
+		BackupPassphrase: New(Config{Name: "backup_passphrase", WindowMs: (15 * time.Minute).Milliseconds(), Max: 5, Key: userKey, Now: o.Now,
+			KeyKind: "person", OnRefused: o.OnRefused,
+			MessageFor: func(r *http.Request) any {
+				return newRefusal(r, "backup_passphrase_limited", "Too many wrong passphrases. Wait 15 minutes and try again.")
 			}}),
 		ConfirmMailTo: New(Config{Name: "confirm_mail_to", WindowMs: time.Hour.Milliseconds(), Max: 3, Now: o.Now, OnRefused: o.OnRefused,
 			Key: func(r *http.Request) string {
