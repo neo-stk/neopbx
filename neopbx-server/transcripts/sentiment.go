@@ -29,17 +29,18 @@ var scoreRE = regexp.MustCompile(`^\s*([1-5])\s*\.?\s*$`)
 var errScore = errors.New("transcripts: the engine gave no score from 1 to 5")
 
 // scoreAfter queues the score of a recording whose transcript was made,
-// when its department gets scores.
-func (s *Service) scoreAfter(ctx context.Context, id, department string) {
-	if !s.Settings().ScoresDepartment(department) {
+// when its department gets scores. A message a caller left in a call flow
+// is no conversation and gets none, like voicemail.
+func (s *Service) scoreAfter(ctx context.Context, row recording.Row) {
+	if row.Reason == recording.ReasonFlowMessage || !s.Settings().ScoresDepartment(row.DepartmentID) {
 		return
 	}
-	_, _, err := s.addMarked(&job{Kind: JobSentiment, Source: SourceRecording, SourceID: id, Priority: 2}, func() error {
-		_, err := s.o.Store.Exec(ctx, `UPDATE speech_results SET sentiment_state = ? WHERE recording_id = ?`, SummaryPending, id)
+	_, _, err := s.addMarked(&job{Kind: JobSentiment, Source: SourceRecording, SourceID: row.ID, Priority: 2}, func() error {
+		_, err := s.o.Store.Exec(ctx, `UPDATE speech_results SET sentiment_state = ? WHERE recording_id = ?`, SummaryPending, row.ID)
 		return err
 	})
 	if err != nil {
-		s.log.Warn("could not queue the sentiment score of a recording", "id", id, "err", err)
+		s.log.Warn("could not queue the sentiment score of a recording", "id", row.ID, "err", err)
 	}
 }
 

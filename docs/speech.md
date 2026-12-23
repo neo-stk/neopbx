@@ -156,6 +156,9 @@ server decides in this order (`transcripts/allowed.go`):
    that talk in it: the recording gets a transcript, also while the server's setting is off.
 5. Otherwise the server's setting decides. While that is off, a transcript can still be asked for.
 
+A message a caller leaves at a call flow's `record` step ([call-flows.md](call-flows.md)) is a recording and
+follows the same order.
+
 This only chooses among the recordings that exist: the recording rules, a caller's objection and a
 protected extension decide first whether there is one. The queues before it are kept with the
 recording (`recordings.queue_ids`), and so is that the call was an emergency or a help line call by
@@ -200,7 +203,8 @@ service. An answer that is not one digit from 1 to 5 is no score (`no_score`).
 - `GET /api/speech/recordings/{id}` answers `sentiment_score`, `null` without one, and
   `sentiment_state`. Whoever may read the transcript sees the score next to it, nobody else.
 - A call without a transcript has no score, so an emergency call and a call to a help line never
-  have one. A transcript made again drops the score and gets a new one. Voicemail is not scored.
+  have one. A transcript made again drops the score and gets a new one. Voicemail is not scored,
+  and neither is a message a caller left in a call flow.
 - The report `queue_sentiment` ([reports.md](reports.md)) shows the average per queue and day, from
   5 scored calls a day on that at least two agents took, and only once the day is over. Its days are the
   server's whatever `time_zone` is asked for, and a call counts on the day it began, so two answers never

@@ -455,7 +455,7 @@ func (s *Service) transcribeRecording(ctx context.Context, j *job) (string, erro
 		_ = s.queueSummary(ctx, SourceRecording, j.SourceID)
 	}
 	if text != "" {
-		s.scoreAfter(ctx, j.SourceID, row.DepartmentID)
+		s.scoreAfter(ctx, row)
 	}
 	return eng.Name, nil
 }

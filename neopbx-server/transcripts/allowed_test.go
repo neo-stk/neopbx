@@ -367,6 +367,15 @@ func TestTheSentimentScoreOfACall(t *testing.T) {
 		if len(sent) != 1 || !strings.HasPrefix(sent[0], sentimentPrompt+"|") || !strings.HasSuffix(sent[0], "Anna Agent: high") {
 			t.Fatalf("the engine got %q", sent)
 		}
+		// A message left in a call flow gets a transcript and no score.
+		e.text.mu.Lock()
+		e.text.inputs = nil
+		e.text.mu.Unlock()
+		message := e.recording(sales)
+		e.exec(`UPDATE recordings SET reason = ? WHERE id = ?`, recording.ReasonFlowMessage, message)
+		if m, sent := e.scoreOf(t, message); m.TranscriptState != recording.TranscriptDone || m.SentimentScore != nil || m.SentimentState != SummaryNone || len(sent) != 0 {
+			t.Fatalf("a message of a call flow: %+v, sent %q", m, sent)
+		}
 		// A transcript made again drops the score of the old one.
 		e.text.mu.Lock()
 		e.text.score = "The caller sounds happy, 5"
