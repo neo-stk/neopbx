@@ -181,6 +181,37 @@ func TestARoomsRecordingStaysAfterAPowerCut(t *testing.T) {
 	}
 }
 
+// After a power cut the next server may record a room before it looked at what
+// the former one left. What that one had saved last still counts for its files.
+func TestTheMomentOfAFormerServerCountsForItsRecordings(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(14 * time.Second) // recorded for ten
+	id := w.recordings()[0].ID
+	accept := w.takesNothing()
+	w.advance(20 * time.Second)
+	w.down()
+	if err := w.ast.StopRecording(t.Context(), NamePrefix+id+roomTrack); err != nil {
+		t.Fatal(err)
+	}
+	accept()
+	w.asteriskForgets()
+	svc := w.newService()
+	svc.enqueue(started{ID: newID(), RoomID: "1", Direction: DirectionInternal, Reason: ReasonRule, At: w.clk.Now(), Tracks: []string{"x"}})
+	svc.Sync(t.Context())
+	w.clk.Advance(roomsSeenEvery + time.Second)
+	svc.Sync(t.Context())
+	if !svc.recover(t.Context()) {
+		t.Fatal("not done")
+	}
+	for _, r := range w.recordings() {
+		if r.ID == id && (r.State != StateReady || r.DurationMS < 3_000 || r.DurationMS > 10_000) {
+			t.Errorf("%s with %d ms, want at most the ten seconds the database had", r.State, r.DurationMS)
+		}
+	}
+}
+
 // keepsNothing is an Asterisk that takes no word of a room's recording once
 // asked not to, and the moment somebody came into a bridge.
 type keepsNothing struct {
@@ -253,7 +284,7 @@ func TestTheMomentIsKeptBeforeWhoeverMissedTheNoticeComesIn(t *testing.T) {
 }
 
 // The row of a room's recording that leaves somebody out says so from its start,
-// and says another reason once there is one; both databases take what the
+// and goes on saying so once there is another reason; both databases take what the
 // recorder writes.
 func TestTheRowOfARoomSaysWhoIsNotInIt(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
@@ -266,10 +297,11 @@ func TestTheRowOfARoomSaysWhoIsNotInIt(t *testing.T) {
 			VALUES (1, (SELECT MIN(id) FROM departments), '800', 'Weekly call', ?, ?)`, store.TimeValue(start), store.TimeValue(start)); err != nil {
 			t.Fatal(err)
 		}
+		svc.recovered = true
 		cut := func(id, when, reason string, from time.Time) {
 			t.Helper()
 			r, err := Get(ctx, db, id)
-			if err != nil || r.Cut == nil || r.Cut.Reason != reason || !r.Cut.From.Equal(from) {
+			if err != nil || r.Cut == nil || r.Cut.Reason != reason || !r.Cut.LeftOut || !r.Cut.From.Equal(from) {
 				t.Errorf("%s: %+v %v, want %s from %v", when, r.Cut, err, reason, from)
 			}
 		}

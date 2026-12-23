@@ -22,8 +22,11 @@ const roomsSeenEvery = 4 * time.Second
 
 // seeRooms writes that the rows of the rooms' recordings say all there was to
 // say at a moment.
+//
+// Not before the recordings a former server left are handled: they go by the
+// moment that one wrote (sureUntil).
 func (s *Service) seeRooms(ctx context.Context, at time.Time) {
-	if at.Sub(s.roomsSeenAt) < roomsSeenEvery {
+	if !s.recovered || at.Sub(s.roomsSeenAt) < roomsSeenEvery {
 		return
 	}
 	runs := false

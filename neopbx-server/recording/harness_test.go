@@ -65,6 +65,7 @@ func newEngineHarness(t *testing.T, rules []Rule, engineChange func(*engine.Conf
 		t.Fatal(err)
 	}
 	h.svc = svc
+	svc.recovered = true // no server was there before
 	set := DefaultSettings()
 	set.MinFreeBytes = 0
 	for _, fn := range change {
