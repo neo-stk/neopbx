@@ -84,7 +84,13 @@ tones pass again. The same holds in a conference room that passes tones on (`dtm
 door station is in it, and the tones of a page reach nobody who is paged. The engine opens no door from a
 room or a page.
 
-The key and the apps open doors while the server runs. In the failsafe a door station rings and talks alone.
+The key and the apps open doors while the server runs. With the server down no call opens a door. A station then
+has two kinds of calls: inbound calls it rings for as the fallback destination, and its own emergency calls. Both
+sides talk, and the failsafe sets the station's channel to no tones (`PJSIP_DTMF_MODE()=none`) before it connects
+them, whether the station takes telephone events or SIP INFO (`astconf.Device.DoorStation`,
+`neopbx-failsafe-door`). A call with a door that was up when the server stopped goes on without its tones, as
+before. There is no setting for it: the only people a door could open for are callers from outside. When the doors
+cannot be read, no new configuration is written for Asterisk.
 
 The code is a secret:
 

@@ -453,23 +453,31 @@ func Remove(ctx context.Context, tx *store.Tx, extension int64) error {
 // load is the doors in memory, read again after a write. When they cannot
 // be read the last ones stand.
 func (s *Store) load(ctx context.Context) map[string]saved {
+	doors, err := s.current(ctx)
+	if err != nil {
+		logging.Logf("doors", "ERROR: read the doors: %v", err)
+	}
+	return doors
+}
+
+// current is load, with the error when the doors are the last ones read.
+func (s *Store) current(ctx context.Context) (map[string]saved, error) {
 	s.mu.Lock()
 	at, loaded, snap, sealer := s.writes, s.loaded, s.snap, s.sealer
 	s.mu.Unlock()
 	if at == loaded {
-		return snap
+		return snap, nil
 	}
 	fresh, err := s.read(ctx, sealer)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil {
-		logging.Logf("doors", "ERROR: read the doors: %v", err)
-		return s.snap
+		return s.snap, err
 	}
 	if at > s.loaded {
 		s.snap, s.loaded = fresh, at
 	}
-	return s.snap
+	return s.snap, nil
 }
 
 func (s *Store) read(ctx context.Context, sealer *auth.Sealer) (map[string]saved, error) {

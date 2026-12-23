@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -229,6 +230,51 @@ func TestADoorStaysInItsCompany(t *testing.T) {
 		var left int
 		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM door_people WHERE extension_id = ?`, near).Scan(&left); err != nil || left != 0 {
 			t.Errorf("after the move the extension is still on %d doors, %v", left, err)
+		}
+	})
+}
+
+// Asterisk's configuration marks the station's devices and no others, with
+// either kind of tones, so the failsafe keeps tones from them (#2783).
+// Without the doors none is written: it would let the tones through.
+func TestTheConfigurationMarksTheDevicesOfADoorStation(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		number := map[string]string{}
+		owner.stepUp(ownerPassword)
+		for _, n := range []string{"201", "211"} {
+			x := owner.do("POST", "/api/extensions", map[string]any{"number": n, "name": "Extension " + n}).want(t, 201, n).data()["id"].(string)
+			owner.do("POST", "/api/devices", map[string]any{"extension_id": x, "name": "Phone " + n, "kind": "sip"}).want(t, 201, "device")
+			number[n] = x
+		}
+		calls := s.srv.Deps().Calling
+		fill := func(ctx context.Context) (map[string]astconf.Device, error) {
+			cfg := astconf.Defaults()
+			cfg.System.ARIPassword = "test-only-ari-password"
+			m := pbx.Model{Asterisk: cfg}
+			if err := calls.Part().Fill(context.Background(), &m); err != nil {
+				t.Fatal(err)
+			}
+			err := doors.For(calls).Part().Fill(ctx, &m)
+			out := map[string]astconf.Device{}
+			for _, d := range m.Asterisk.Devices {
+				out[d.Extension] = d
+			}
+			return out, err
+		}
+		for _, tones := range []string{"rfc4733", "info"} {
+			owner.do("PUT", "/api/doors/"+number["211"], map[string]any{"code": "7391", "tones": tones}).want(t, 200, "door")
+			got, err := fill(context.Background())
+			if err != nil || !got["211"].DoorStation || got["201"].DoorStation || (got["211"].DTMF == "info") != (tones == "info") {
+				t.Errorf("tones %s: door %+v, phone %+v, %v", tones, got["211"], got["201"], err)
+			}
+		}
+		doors.For(calls).Invalidate()
+		gone, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := fill(gone); err == nil {
+			t.Error("a configuration is written although the doors cannot be read")
 		}
 	})
 }

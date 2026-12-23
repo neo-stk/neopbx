@@ -65,7 +65,8 @@ func Audit(ctx context.Context, q store.Querier, actor auditlog.Actor, doorID, c
 }
 
 // Part is the pbx.Part of doors: a station's devices get their tones the
-// way the door is set to. Add it after core calling's part.
+// way the door is set to, and none in a call the failsafe connects. Add it
+// after core calling's part.
 type Part struct{ s *Store }
 
 var _ pbx.Part = Part{}
@@ -73,23 +74,23 @@ var _ pbx.Part = Part{}
 // Part returns the store's pbx.Part.
 func (s *Store) Part() Part { return Part{s: s} }
 
-// Fill sets the devices' DTMF mode.
+// Fill marks the devices of door stations and sets their DTMF mode.
 func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
-	info := map[string]bool{}
-	for id, d := range p.s.load(ctx) {
-		if d.tones == TonesInfo {
-			info[id] = true
-		}
-	}
-	if len(info) == 0 {
-		return nil
+	// Without the doors no configuration is written: it would let tones
+	// through to a station (#2783)
+	doors, err := p.s.current(ctx)
+	if err != nil || len(doors) == 0 {
+		return err
 	}
 	of := map[string]string{}
 	for _, d := range m.Devices {
 		of[d.ID] = d.ExtensionID
 	}
 	for i := range m.Asterisk.Devices {
-		if d := &m.Asterisk.Devices[i]; info[of[d.ID]] && !d.WebRTC {
+		d := &m.Asterisk.Devices[i]
+		door, ok := doors[of[d.ID]]
+		d.DoorStation = ok
+		if ok && door.tones == TonesInfo && !d.WebRTC {
 			d.DTMF = "info"
 		}
 	}
