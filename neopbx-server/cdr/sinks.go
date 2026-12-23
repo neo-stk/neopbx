@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -71,6 +72,8 @@ type folder struct {
 	// current is the open file of ModeFile, size what it holds.
 	current *os.File
 	size    int64
+	// first and last are when the calls in current started.
+	first, last time.Time
 	// total and count are what the folder holds as far as is known; prune
 	// counts again before it deletes, since programs that fetch the files
 	// remove them too.
@@ -137,6 +140,66 @@ func (f *folder) list() ([]fs.FileInfo, error) {
 	return out, nil
 }
 
+// maxSpan is the longest time between the starts of two calls in one file.
+// Files go by age as a whole (expireFiles), so it is also the longest an
+// old record waits for a newer one beside it.
+const maxSpan = 24 * time.Hour
+
+var (
+	reOwnFile     = regexp.MustCompile(`^([0-9]{8}-[0-9]{6})-`)
+	reRotatedFile = regexp.MustCompile(`-([0-9]{8}-[0-9]{6})(-[0-9]+)?$`)
+)
+
+// youngest is when the last call in a file started, or a later time: a
+// finished file has it in its name, one that is still written to, or was
+// left behind under an old name, was last changed after it.
+func youngest(info fs.FileInfo) time.Time {
+	base := strings.TrimSuffix(info.Name(), filepath.Ext(info.Name()))
+	var at time.Time
+	for _, re := range []*regexp.Regexp{reOwnFile, reRotatedFile} {
+		if m := re.FindStringSubmatch(base); m != nil {
+			// The name has whole seconds
+			if t, err := time.Parse(stampLayout, m[1]); err == nil && t.Add(time.Second).After(at) {
+				at = t.Add(time.Second)
+			}
+		}
+	}
+	if at.IsZero() {
+		return info.ModTime()
+	}
+	return at
+}
+
+// expireFiles deletes the files whose calls all started before the given
+// time. A file with one that did not stays as it is: a program that
+// fetches the files would take a rewritten one for new and bill its calls
+// again. open is the file still written to, "" for none: finishBefore
+// knows its calls, and its modification time may have been set from
+// outside.
+func expireFiles(dir string, before time.Time, open string) error {
+	root, err := os.OpenRoot(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	files, err := (&folder{root: root}).list()
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, info := range files {
+		if info.Name() != open && youngest(info).Before(before) {
+			if err := root.Remove(info.Name()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				failed = err
+			}
+		}
+	}
+	return failed
+}
+
 // prune makes room for n more bytes: the oldest files go until the rest
 // fits. The file being written stays.
 func (f *folder) prune(n int64) error {
@@ -170,7 +233,7 @@ func (f *folder) write(_ context.Context, c calling.Call, line []byte) error {
 	if f.s.Mode == ModeFilePerCall {
 		err = f.writeOwn(c, line)
 	} else {
-		err = f.append(line)
+		err = f.append(c, line)
 	}
 	if err != nil {
 		return &targetError{ErrFolder, err}
@@ -208,31 +271,22 @@ func safeID(id string) string {
 	}, id)
 }
 
-// append adds a line to the file, which is rotated first when the line
-// does not fit any more.
-func (f *folder) append(line []byte) error {
-	if f.current != nil {
-		// Moved or deleted from outside: go on with a new file
-		if info, err := f.root.Stat(f.name()); err != nil || info.Size() != f.size {
-			f.closeFile()
-		}
-	}
+// append adds a call's line to the file, which is finished first when the
+// line does not fit any more or its call is a day from another in it.
+func (f *folder) append(c calling.Call, line []byte) error {
+	f.checkFile()
 	if f.current == nil {
 		if err := f.openFile(); err != nil {
 			return err
 		}
 	}
-	if f.size > 0 && f.size+int64(len(line)) > f.maxFile {
+	start := c.StartedAt.Time
+	if start.IsZero() {
+		start = f.now()
+	}
+	if f.size > 0 && (f.size+int64(len(line)) > f.maxFile || start.Sub(f.first) > maxSpan || f.last.Sub(start) > maxSpan) {
 		f.closeFile()
-		stamp := f.s.FileName + "-" + fileStamp(f.now())
-		rotated := stamp + f.ext()
-		for i := 2; ; i++ {
-			if _, err := f.root.Lstat(rotated); errors.Is(err, fs.ErrNotExist) {
-				break
-			}
-			rotated = stamp + "-" + strconv.Itoa(i) + f.ext()
-		}
-		if err := f.root.Rename(f.name(), rotated); err != nil {
+		if err := f.finish(f.last); err != nil {
 			return err
 		}
 		if err := f.openFile(); err != nil {
@@ -252,12 +306,62 @@ func (f *folder) append(line []byte) error {
 		f.closeFile()
 		return err
 	}
+	if f.size == 0 || start.Before(f.first) {
+		f.first = start
+	}
+	if f.size == 0 || start.After(f.last) {
+		f.last = start
+	}
 	f.size += int64(n)
 	f.total += int64(n)
 	return nil
 }
 
+// checkFile lets go of a file that was moved or deleted from outside: the
+// next record begins a new one.
+func (f *folder) checkFile() {
+	if f.current == nil {
+		return
+	}
+	if info, err := f.root.Stat(f.name()); err != nil || info.Size() != f.size {
+		f.closeFile()
+	}
+}
+
+// finishBefore finishes the file when its calls all started before the
+// given time.
+func (f *folder) finishBefore(before time.Time) error {
+	f.checkFile()
+	if f.current == nil || f.size == 0 || !f.last.Before(before) {
+		return nil
+	}
+	f.closeFile()
+	return f.finish(f.last)
+}
+
+// finish renames the file to its final name, with the time its last call
+// started.
+func (f *folder) finish(last time.Time) error {
+	stamp := f.s.FileName + "-" + fileStamp(last)
+	name := stamp + f.ext()
+	for i := 2; ; i++ {
+		if _, err := f.root.Lstat(name); errors.Is(err, fs.ErrNotExist) {
+			break
+		}
+		name = stamp + "-" + strconv.Itoa(i) + f.ext()
+	}
+	return f.root.Rename(f.name(), name)
+}
+
+// openFile opens the file for the next record. One from before (a server
+// start, other settings) is finished first: which calls it holds is not
+// known any more, and its first line may name other fields.
 func (f *folder) openFile() error {
+	if info, err := f.root.Lstat(f.name()); err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+		if err := f.finish(info.ModTime()); err != nil {
+			return err
+		}
+	}
 	file, err := f.root.OpenFile(f.name(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640)
 	if err != nil {
 		return err

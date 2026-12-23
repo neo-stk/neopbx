@@ -2330,6 +2330,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get faxErrorBusy => 'Лінія була зайнята.';
 
   @override
+  String get faxErrorCallLimit => 'Досягнуто ліміту дзвінків внутрішнього номера відправника.';
+
+  @override
   String get faxErrorCancelled => 'Факс скасовано.';
 
   @override
@@ -2612,6 +2615,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Зайнято';
+
+  @override
+  String get faxReasonCallLimit => 'Досягнуто ліміту дзвінків';
 
   @override
   String get faxReasonFailed => 'Не вдалося';

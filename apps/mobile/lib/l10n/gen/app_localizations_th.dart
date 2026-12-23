@@ -2313,6 +2313,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get faxErrorBusy => 'สายไม่ว่าง';
 
   @override
+  String get faxErrorCallLimit => 'ถึงขีดจำกัดการโทรของหมายเลขภายในของผู้ส่งแล้ว';
+
+  @override
   String get faxErrorCancelled => 'ยกเลิกแฟกซ์แล้ว';
 
   @override
@@ -2595,6 +2598,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'สายไม่ว่าง';
+
+  @override
+  String get faxReasonCallLimit => 'ถึงขีดจำกัดการโทร';
 
   @override
   String get faxReasonFailed => 'ล้มเหลว';

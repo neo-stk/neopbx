@@ -21417,6 +21417,13 @@
           "field": "max_total_mb"
         },
         {
+          "name": "keep-days",
+          "in": "body",
+          "type": "int",
+          "help": "days a record stays in the files; 0 for as long as the call journal keeps the call",
+          "field": "keep_days"
+        },
+        {
           "name": "host",
           "in": "body",
           "type": "string",
@@ -21515,6 +21522,13 @@
           "type": "int",
           "help": "what all files may take; the oldest are deleted first",
           "field": "max_total_mb"
+        },
+        {
+          "name": "keep-days",
+          "in": "body",
+          "type": "int",
+          "help": "days a record stays in the files; 0 for as long as the call journal keeps the call",
+          "field": "keep_days"
         },
         {
           "name": "host",

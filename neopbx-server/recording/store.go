@@ -22,6 +22,12 @@ var (
 	ErrRuleTarget        = errors.New("recording: the rule's extension, trunk, queue or department is missing or unknown")
 	ErrRuleValue         = errors.New("recording: a field of the rule is not valid")
 	ErrNotReady          = errors.New("recording: the recording has no file yet")
+	// ErrArchiveCopy: the recording stays, because its copy in the archive
+	// could not be removed.
+	ErrArchiveCopy = errors.New("recording: the copy in the archive could not be removed")
+	// errTargetDown comes with ErrArchiveCopy when the target did not open
+	// or answer.
+	errTargetDown = errors.New("the archive target does not answer")
 )
 
 // RuleField is ErrRuleValue with the field's name.
@@ -726,16 +732,15 @@ func insert(ctx context.Context, q store.Querier, m started, now time.Time) erro
 	return nil
 }
 
-// Delete removes a recording's row. The caller removes the file.
-func Delete(ctx context.Context, q store.Querier, id string) error {
-	res, err := q.Exec(ctx, `DELETE FROM recordings WHERE id = ?`, id)
+// Delete removes a recording's row as it was read; false when the row is
+// gone or was archived since.
+func Delete(ctx context.Context, q store.Querier, row Row) (bool, error) {
+	res, err := q.Exec(ctx, `DELETE FROM recordings WHERE id = ? AND location = ? AND archive_name = ?`, row.ID, row.Location, row.ArchiveName)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrRecordingNotFound
-	}
-	return nil
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // Usage is what the recordings on the server take.

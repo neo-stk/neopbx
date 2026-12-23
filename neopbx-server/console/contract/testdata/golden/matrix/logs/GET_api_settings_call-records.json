@@ -160,6 +160,7 @@
       "host": "",
       "max_file_mb": 10,
       "max_total_mb": 1000,
+      "keep_days": 0,
       "mode": "file",
       "port": 0,
       "status": {

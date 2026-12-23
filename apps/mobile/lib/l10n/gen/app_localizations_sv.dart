@@ -2331,6 +2331,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get faxErrorBusy => 'Linjen var upptagen.';
 
   @override
+  String get faxErrorCallLimit => 'En samtalsgräns för avsändarens anknytning är nådd.';
+
+  @override
   String get faxErrorCancelled => 'Faxet avbröts.';
 
   @override
@@ -2613,6 +2616,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Upptaget';
+
+  @override
+  String get faxReasonCallLimit => 'Samtalsgränsen är nådd';
 
   @override
   String get faxReasonFailed => 'Misslyckades';

@@ -4,14 +4,18 @@
 // every department's calls off the server, so all of it needs
 // server.config, a permission only a role of the server has, and every
 // change a step-up from a browser session. An API token has no step-up to
-// give, so it changes everything but the address the records go to.
+// give, so it changes neither the address the records go to nor makes the
+// files go sooner.
 package callrecords
 
 import (
+	"context"
 	"errors"
+	"math"
 	"net/http"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/cdr"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -76,6 +80,7 @@ type change struct {
 	FileName      *string  `json:"file_name"`
 	MaxFileMB     *int     `json:"max_file_mb"`
 	MaxTotalMB    *int     `json:"max_total_mb"`
+	KeepDays      *int     `json:"keep_days"`
 	Host          *string  `json:"host"`
 	Port          *int     `json:"port"`
 	TLS           *bool    `json:"tls"`
@@ -112,6 +117,7 @@ func (h *handlers) changed(w http.ResponseWriter, r *http.Request) (s, before cd
 	set(&s.FileName, in.FileName)
 	set(&s.MaxFileMB, in.MaxFileMB)
 	set(&s.MaxTotalMB, in.MaxTotalMB)
+	set(&s.KeepDays, in.KeepDays)
 	set(&s.Host, in.Host)
 	set(&s.Port, in.Port)
 	set(&s.TLS, in.TLS)
@@ -153,8 +159,19 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	if p := authn.From(r); p != nil && p.Token != nil {
+		sooner, err := h.goSooner(ctx, before, s)
+		if err != nil {
+			routeutil.Internal(w, r, "save call record settings", err)
+			return
+		}
+		if sooner {
+			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.call_records_keep_token", "call_records_keep_token")
+			return
+		}
+	}
 	details := map[string]any{"enabled": s.Enabled, "mode": s.Mode, "format": s.Format, "fields": s.Fields, "department_id": s.DepartmentID,
-		"file_name": s.FileName, "max_file_mb": s.MaxFileMB, "max_total_mb": s.MaxTotalMB, "host": s.Host, "port": s.Port, "tls": s.TLS,
+		"file_name": s.FileName, "max_file_mb": s.MaxFileMB, "max_total_mb": s.MaxTotalMB, "keep_days": s.KeepDays, "host": s.Host, "port": s.Port, "tls": s.TLS,
 		"own_ca_certificate": s.CACertificate != "", "allow_plain": s.AllowPlain}
 	action := "call_records.settings_updated"
 	if !s.SameTarget(before) {
@@ -174,6 +191,32 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.answer(w, r)
+}
+
+// goSooner reports whether files are deleted under the new settings that
+// stayed under the ones before: records that a billing program has not
+// fetched are gone for good once the journal has deleted their calls.
+func (h *handlers) goSooner(ctx context.Context, before, s cdr.Settings) (bool, error) {
+	if s.MaxTotalMB < before.MaxTotalMB {
+		return true, nil
+	}
+	if s.KeepDays == before.KeepDays {
+		return false, nil
+	}
+	journal, err := calling.RetentionDays(ctx, h.d.Store)
+	if err != nil {
+		return false, err
+	}
+	days := func(keep int) int {
+		if keep == 0 {
+			keep = journal
+		}
+		if keep == 0 {
+			return math.MaxInt
+		}
+		return keep
+	}
+	return days(s.KeepDays) < days(before.KeepDays), nil
 }
 
 // test opens the target of the settings sent, over the saved ones, and

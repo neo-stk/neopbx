@@ -2293,6 +2293,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get faxErrorBusy => '회선이 통화 중이었습니다.';
 
   @override
+  String get faxErrorCallLimit => '보낸 사람 내선의 통화 한도에 도달했습니다.';
+
+  @override
   String get faxErrorCancelled => '팩스가 취소되었습니다.';
 
   @override
@@ -2575,6 +2578,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get faxReasonBusy => '통화 중';
+
+  @override
+  String get faxReasonCallLimit => '통화 한도 도달';
 
   @override
   String get faxReasonFailed => '실패';

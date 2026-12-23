@@ -2335,6 +2335,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get faxErrorBusy => 'A vonal foglalt volt.';
 
   @override
+  String get faxErrorCallLimit => 'A feladó melléke elérte az egyik híváskorlátot.';
+
+  @override
   String get faxErrorCancelled => 'A faxot megszakították.';
 
   @override
@@ -2618,6 +2621,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Foglalt';
+
+  @override
+  String get faxReasonCallLimit => 'Híváskorlát elérve';
 
   @override
   String get faxReasonFailed => 'Sikertelen';

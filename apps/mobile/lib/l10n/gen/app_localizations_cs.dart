@@ -2324,6 +2324,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get faxErrorBusy => 'Linka byla obsazená.';
 
   @override
+  String get faxErrorCallLimit => 'Bylo dosaženo limitu hovorů linky odesílatele.';
+
+  @override
   String get faxErrorCancelled => 'Fax byl zrušen.';
 
   @override
@@ -2607,6 +2610,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Obsazeno';
+
+  @override
+  String get faxReasonCallLimit => 'Dosažen limit hovorů';
 
   @override
   String get faxReasonFailed => 'Nezdařilo se';

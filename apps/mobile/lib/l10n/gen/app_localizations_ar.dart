@@ -2312,6 +2312,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get faxErrorBusy => 'كان الخط مشغولًا.';
 
   @override
+  String get faxErrorCallLimit => 'تم بلوغ أحد حدود المكالمات لتحويلة المُرسِل.';
+
+  @override
   String get faxErrorCancelled => 'أُلغي الفاكس.';
 
   @override
@@ -2594,6 +2597,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'مشغول';
+
+  @override
+  String get faxReasonCallLimit => 'تم بلوغ حد المكالمات';
 
   @override
   String get faxReasonFailed => 'فشل';

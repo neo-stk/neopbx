@@ -4249,6 +4249,12 @@ abstract class AppLocalizations {
   /// **'The line was busy.'**
   String get faxErrorBusy;
 
+  /// Product key fax.error.call_limit
+  ///
+  /// In en, this message translates to:
+  /// **'A call limit of the sender\'s extension is reached.'**
+  String get faxErrorCallLimit;
+
   /// Product key fax.error.cancelled
   ///
   /// In en, this message translates to:
@@ -4728,6 +4734,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Busy'**
   String get faxReasonBusy;
+
+  /// Product key caller.fax.reason.call_limit
+  ///
+  /// In en, this message translates to:
+  /// **'Call limit reached'**
+  String get faxReasonCallLimit;
 
   /// Product key caller.fax.reason.failed
   ///

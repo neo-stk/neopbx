@@ -669,8 +669,12 @@ func TestTranscriptsGoWithWhatTheyWereMadeOf(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := recording.Delete(e.ctx, db, id); err != nil {
+		row, err := recording.Get(e.ctx, db, id)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if gone, err := recording.Delete(e.ctx, db, row); err != nil || !gone {
+			t.Fatal(gone, err)
 		}
 		if n := count(); n != 0 {
 			t.Fatalf("%d results outlived their message and recording", n)

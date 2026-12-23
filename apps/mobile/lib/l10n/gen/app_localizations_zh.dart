@@ -2291,6 +2291,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get faxErrorBusy => '线路忙。';
 
   @override
+  String get faxErrorCallLimit => '发送者的分机已达到呼叫限制。';
+
+  @override
   String get faxErrorCancelled => '传真已取消。';
 
   @override
@@ -2573,6 +2576,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get faxReasonBusy => '占线';
+
+  @override
+  String get faxReasonCallLimit => '已达呼叫限制';
 
   @override
   String get faxReasonFailed => '失败';
@@ -6876,6 +6882,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get faxErrorBusy => '線路忙碌。';
 
   @override
+  String get faxErrorCallLimit => '寄件者的分機已達到通話限制。';
+
+  @override
   String get faxErrorCancelled => '傳真已取消。';
 
   @override
@@ -7158,6 +7167,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxReasonBusy => '忙線';
+
+  @override
+  String get faxReasonCallLimit => '已達通話限制';
 
   @override
   String get faxReasonFailed => '失敗';

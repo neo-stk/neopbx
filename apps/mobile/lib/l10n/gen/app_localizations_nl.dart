@@ -2338,6 +2338,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get faxErrorBusy => 'De lijn was bezet.';
 
   @override
+  String get faxErrorCallLimit => 'Een oproeplimiet van het toestel van de afzender is bereikt.';
+
+  @override
   String get faxErrorCancelled => 'De fax is geannuleerd.';
 
   @override
@@ -2621,6 +2624,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'In gesprek';
+
+  @override
+  String get faxReasonCallLimit => 'Oproeplimiet bereikt';
 
   @override
   String get faxReasonFailed => 'Mislukt';

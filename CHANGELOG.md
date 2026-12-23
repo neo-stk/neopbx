@@ -231,6 +231,18 @@
   another is refused.
 
 ### Fixed
+- A fax that a call limit refuses says so (`call_limit`) instead of "No trunk could take the call", and the
+  lines' state stays as it is. It is tried again like a fax that found every line full (#2753).
+- Call record files are deleted with the call journal's retention, up to a day after their calls. **Keep
+  records for** (`keep_days`) keeps them for a time of their own, for billing programs that need them longer.
+  A file holds the calls of at most a day and begins anew after a restart or a change of the settings, so its
+  first line always fits its records. An API token cannot make files go sooner (#2756).
+- A recording whose copy in the archive cannot be removed is not deleted and says so
+  (`recording_archive_copy_failed`). One deleted while it was being archived leaves no copy behind, and
+  expired recordings that have to stay do not hold back the others (#2758).
+- The call journal and meeting recordings delete nothing while their retention setting cannot be read,
+  instead of going by the default number of days (#2781).
+- Recordings that cannot be archived do not hold back the ones after them (#2780).
 - Recorded conference rooms (#2760): what somebody says who missed the notice, and came back while the server
   was down or had lost Asterisk, is cut from the file. When the same person makes the notice start again for
   the third time, the recording ends for the rest of the conference, and the room and its page say so. A key

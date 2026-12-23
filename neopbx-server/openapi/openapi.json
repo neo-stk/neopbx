@@ -45905,7 +45905,7 @@
           "recordings"
         ],
         "summary": "Delete several recordings",
-        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
+        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46148,7 +46148,7 @@
           "recordings"
         ],
         "summary": "Delete a recording",
-        "description": "Its file on the server and in the archive go too. Needs recording.delete in the recording's department.",
+        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 recording_archive_copy_failed. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46200,6 +46200,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -52221,7 +52224,7 @@
           "logs"
         ],
         "summary": "Change the call record output",
-        "description": "Members left out keep their value. A browser session needs a step-up first. A change of where the records go (`mode` to or from `socket`, `host`, `port`, `tls`, `ca_certificate`, `allow_plain`) from an API token answers 403 `call_records_target_token`. Calls that end while the output is on go out; switching it off forgets those that still wait.",
+        "description": "Members left out keep their value. A browser session needs a step-up first. A change of where the records go (`mode` to or from `socket`, `host`, `port`, `tls`, `ca_certificate`, `allow_plain`) from an API token answers 403 `call_records_target_token`, and one that deletes files sooner (fewer days by `keep_days`, or a smaller `max_total_mb`) 403 `call_records_keep_token`. Calls that end while the output is on go out; switching it off forgets those that still wait.",
         "x-permission": "server.config",
         "security": [
           {
@@ -52285,6 +52288,12 @@
                     "minimum": 10,
                     "maximum": 102400,
                     "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+                  },
+                  "keep_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 36500,
+                    "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
                   },
                   "host": {
                     "type": "string"
@@ -52421,6 +52430,12 @@
                     "minimum": 10,
                     "maximum": 102400,
                     "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+                  },
+                  "keep_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 36500,
+                    "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
                   },
                   "host": {
                     "type": "string"
@@ -93294,6 +93309,7 @@
           "file_name",
           "max_file_mb",
           "max_total_mb",
+          "keep_days",
           "host",
           "port",
           "tls",
@@ -93351,6 +93367,12 @@
             "minimum": 10,
             "maximum": 102400,
             "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+          },
+          "keep_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36500,
+            "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
           },
           "host": {
             "type": "string"
@@ -93795,7 +93817,7 @@
           },
           "error": {
             "type": "string",
-            "description": "Why the fax failed, arrived incomplete or waits for a retry, from a fixed list: busy, no_answer, unavailable, trunks_failed, number_not_allowed and number_unreachable (the sender's rules refuse the number, no line reaches it; the same words as the refusals fax_number_not_allowed and fax_number_unreachable before a fax is queued), recipient_emergency, recipient_internal, recipient_invalid, no_extension, not_a_fax (the number answered, but no fax machine), negotiation_failed, line_dropped (the line dropped at page pages_done + 1), transmission_failed, document_error, timeout, interrupted (the server restarted while the fax ran and its call ended meanwhile, before it was placed; it goes again), maybe_sent (the same after the call was placed: it may have reached the recipient, so it is not sent again on its own), sender_left (the sender may no longer send from the box), fax_failed (anything else Asterisk reported; detail has its word), and for a received fax incomplete, no_pages, too_large. Faxes from before this list may carry no_route, barred, blocked, refused, unknown_number, hung_up, cancelled or failed. Empty when it went well."
+            "description": "Why the fax failed, arrived incomplete or waits for a retry, from a fixed list: busy, no_answer, unavailable, trunks_failed, call_limit (a limit on the outside calls of the sender refused it), number_not_allowed and number_unreachable (the sender's rules refuse the number, no line reaches it; the same words as the refusals fax_number_not_allowed and fax_number_unreachable before a fax is queued), recipient_emergency, recipient_internal, recipient_invalid, no_extension, not_a_fax (the number answered, but no fax machine), negotiation_failed, line_dropped (the line dropped at page pages_done + 1), transmission_failed, document_error, timeout, interrupted (the server restarted while the fax ran and its call ended meanwhile, before it was placed; it goes again), maybe_sent (the same after the call was placed: it may have reached the recipient, so it is not sent again on its own), sender_left (the sender may no longer send from the box), fax_failed (anything else Asterisk reported; detail has its word), and for a received fax incomplete, no_pages, too_large. Faxes from before this list may carry no_route, barred, blocked, refused, unknown_number, hung_up, cancelled or failed. Empty when it went well."
           },
           "detail": {
             "type": "string",

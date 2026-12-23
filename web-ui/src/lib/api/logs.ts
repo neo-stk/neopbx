@@ -109,6 +109,7 @@ export const CallRecordOutput = v.object({
 	file_name: v.string(),
 	max_file_mb: v.number(),
 	max_total_mb: v.number(),
+	keep_days: v.number(),
 	host: v.string(),
 	port: v.number(),
 	tls: v.boolean(),

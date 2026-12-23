@@ -2335,6 +2335,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get faxErrorBusy => 'Linia era ocupată.';
 
   @override
+  String get faxErrorCallLimit => 'S-a atins o limită de apeluri a interiorului expeditorului.';
+
+  @override
   String get faxErrorCancelled => 'Faxul a fost anulat.';
 
   @override
@@ -2617,6 +2620,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Ocupat';
+
+  @override
+  String get faxReasonCallLimit => 'Limită de apeluri atinsă';
 
   @override
   String get faxReasonFailed => 'Eșuat';

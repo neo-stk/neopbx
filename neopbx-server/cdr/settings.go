@@ -68,6 +68,10 @@ type Settings struct {
 	// of the folder may take, the oldest go first.
 	MaxFileMB  int `json:"max_file_mb"`
 	MaxTotalMB int `json:"max_total_mb"`
+	// KeepDays is how long a record stays in the files, for programs that
+	// need them longer than the journal; 0 keeps it as long as the journal
+	// keeps the call.
+	KeepDays int `json:"keep_days"`
 	// Host and Port are the socket's address.
 	Host string `json:"host"`
 	Port int    `json:"port"`
@@ -97,7 +101,10 @@ func (e *FieldError) Error() string { return "cdr: setting " + e.Field + " is no
 
 var (
 	reFileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
-	reHost     = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
+	// reStamp is a time as the finished files carry it (youngest): a name
+	// with one of its own would hide it.
+	reStamp = regexp.MustCompile(`[0-9]{8}-[0-9]{6}`)
+	reHost  = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
 )
 
 // Check checks the settings and tidies them.
@@ -110,12 +117,14 @@ func (s *Settings) Check() error {
 		return &FieldError{"format"}
 	case len(s.Fields) == 0:
 		return &FieldError{"fields"}
-	case !reFileName.MatchString(s.FileName):
+	case !reFileName.MatchString(s.FileName) || reStamp.MatchString(s.FileName):
 		return &FieldError{"file_name"}
 	case s.MaxFileMB < 1 || s.MaxFileMB > 1024:
 		return &FieldError{"max_file_mb"}
 	case s.MaxTotalMB < 10 || s.MaxTotalMB > 100*1024 || s.MaxTotalMB < 2*s.MaxFileMB:
 		return &FieldError{"max_total_mb"}
+	case s.KeepDays < 0 || s.KeepDays > 36500:
+		return &FieldError{"keep_days"}
 	}
 	seen := map[string]bool{}
 	for _, f := range s.Fields {
