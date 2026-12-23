@@ -286,9 +286,9 @@ func (d *Directory) lookUpSaved(ctx context.Context) error {
 // changeSameHosts saves what change makes of the pairs, without those with a
 // name no line has, and reports whether that is something else than before.
 func changeSameHosts(ctx context.Context, tx *store.Tx, now time.Time, change func([]hostPair) []hostPair) (bool, error) {
-	// A lock on the row, as PostgreSQL would let a save and a lookup that end
-	// together undo each other's change
-	if _, err := tx.Exec(ctx, `UPDATE server_config SET updated_at = updated_at WHERE key = ?`, keySameHosts); err != nil {
+	// PostgreSQL would let a save and a lookup that end together undo each
+	// other's change
+	if err := store.LockConfig(ctx, tx, keySameHosts); err != nil {
 		return false, err
 	}
 	had, err := sameHosts(ctx, tx)
