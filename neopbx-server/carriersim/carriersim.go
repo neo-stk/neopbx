@@ -713,6 +713,13 @@ type CallRequest struct {
 	// PAI the number goes only into P-Asserted-Identity with
 	// "Privacy: id".
 	Anonymous bool
+	// AnonymousFrom withholds the caller ID as some providers do: From says
+	// anonymous, the number goes out in P-Asserted-Identity, and there is no
+	// Privacy header. Address trunk only.
+	AnonymousFrom bool
+	// Privacy is a Privacy header the simulator adds to a call that names
+	// the caller in From all the same, such as "id".
+	Privacy string
 	// Tone is what the caller plays once NeoPBX answered, one of
 	// phonefarm.Tones.
 	Tone float64
@@ -745,11 +752,21 @@ func (s *Sim) Call(ctx context.Context, req CallRequest) (string, error) {
 	if req.PAI {
 		pai = "-pai"
 	}
+	if req.AnonymousFrom {
+		if req.Trunk != Address || req.PAI || req.Anonymous {
+			return "", errors.New("carriersim: AnonymousFrom is for the address trunk, without PAI and Anonymous")
+		}
+		pai = "-from"
+	}
+	if strings.Trim(req.Privacy, "abcdefghijklmnopqrstuvwxyz") != "" {
+		return "", errors.New("carriersim: a Privacy value holds letters only")
+	}
 	vars := map[string]string{
 		"__SIM_CALL":     key,
 		"__SIM_VIA":      req.Trunk.endpoint(),
 		"__SIM_TRUNK":    string(req.Trunk),
 		"__SIM_PAI":      pai,
+		"__SIM_PRIVACY":  req.Privacy,
 		"__SIM_CID_NUM":  req.From,
 		"__SIM_CID_NAME": req.Name,
 		"__SIM_CID_PRES": pres,

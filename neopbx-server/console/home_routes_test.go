@@ -1523,8 +1523,10 @@ func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
 			`{"expected":false,"level":3,"recipe":"24.0.0-ef0f2ab45c3c","user":"neopbx level 3 24.0.0-ef0f2ab45c3c"}`},
 		{"No such command 'core show version'", true, "",
 			`{"expected":false,"level":0,"recipe":null,"user":null}`},
-		{"Asterisk 24.0.0 built by neopbx level 4 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
-			`{"expected":true,"level":4,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 4 24.0.0-b8bd3c992d89"}`},
+		{"Asterisk 24.0.0 built by neopbx level 4 24.0.0-cf37bd44b4f6 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx level 4 24.0.0-cf37bd44b4f6",
+			`{"expected":false,"level":4,"recipe":"24.0.0-cf37bd44b4f6","user":"neopbx level 4 24.0.0-cf37bd44b4f6"}`},
+		{"Asterisk 24.0.0 built by neopbx level 5 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
+			`{"expected":true,"level":5,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 5 24.0.0-b8bd3c992d89"}`},
 	} {
 		eachDB(t, func(t *testing.T, db *store.DB) {
 			s := newConnectedHomeServerWith(t, db, &versionControl{version: c.version})

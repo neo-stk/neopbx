@@ -501,7 +501,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	}
 	defer discordService.Manager().Close()
 	calls.OnChange(discordService.Invalidate)
-	link, err := startPBX(ctx, cfg, db, bus, mc, certManager, calls, statuses, pres, sec, registry, mediaFolder.Library(), queueService, hub, vm, notifier, rec, feats, mediaFolder, faxes, sup, points, flowRuntime, meetingService, widgets, lookups, discordService)
+	link, err := startPBX(ctx, cfg, db, bus, mc, certManager, calls, statuses, pres, sec, registry, mediaFolder.Library(), queueService, hub, vm, notifier, rec, feats, mediaFolder, faxes, sup, points, flowRuntime, meetingService, widgets, lookups, discordService, bundle)
 	if err != nil {
 		log.Printf("FATAL: the link to Asterisk: %v", err)
 		return exitFailed

@@ -3,6 +3,15 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Hidden numbers in old rows of the call log
+
+From this version on, a caller who withholds their number is anonymous everywhere, and NeoPBX does not keep the
+number, also when your provider passes it on. Rows of the call log from before the update stay as they are. If your
+provider passed such numbers on, some of those rows show them, and nothing marks which ones: NeoPBX did not note that
+the caller had hidden the number. They go with the call log's retention. Blocks for `anonymous` now apply to these
+callers too, and a block of a number catches a person who hides it. A fax still shows the station ID the sender's
+machine transmits.
+
 ## Some old recordings get a deletion date
 
 A recording that a stop or an update of the server cut off had no deletion date in earlier versions and stayed

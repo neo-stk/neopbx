@@ -706,6 +706,31 @@ A call from a trunk:
    front of it. A caller number the engine cannot read at all (`x+49...`, `+49302312_5150`) shows as
    anonymous on the phones, in the call log (`caller_id_received` too) and in webhooks, the same
    over a bridge: a block cannot see such a number, so nobody is shown it.
+
+   A caller who withholds their number is anonymous, also when the provider passes the number on.
+   The engine decides that once, before anything else reads the caller (`engine/callerprivacy.go`),
+   from the presentation Asterisk keeps (`Privacy` next to P-Asserted-Identity), a `Privacy` header
+   with `id`, `user` or `header`, an anonymous From (the user `anonymous`, a host of `.invalid` or
+   the display name Anonymous) and `Remote-Party-ID` with `privacy=full` or `uri`. The record, the
+   live call, the lookup, webhooks, exports and the phones then have neither number nor name, and
+   the inbound rules read the caller as `anonymous`, never as the number. Nobody can see the number
+   later either: it is not kept. A fax still shows the station ID the sender's machine transmits,
+   which is often its number: the machine sends it as part of the fax, whatever the call hides.
+
+   The blocks alone also read the number the line passed on: a block of a number catches that person
+   when they hide it too, as the inbound failsafe does. Such a call gets the answer and the row in
+   the call log that a block for `anonymous` gives, so nothing says which block it was. When Asterisk
+   does not say whether the caller hides their number, they count as hidden and no block for
+   `anonymous` refuses the call. For an hour after an emergency call, neither a block nor a rule for
+   `anonymous` takes a hidden call to the numbers that hour covers: it may be the emergency service
+   calling back. All of this holds over a bridge too.
+
+   When Asterisk does not carry out the command that hides the caller on the channel, the phones ring
+   with `anonymous` from the engine: their dial does not name the caller's channel, and every join of
+   the caller's bridge keeps Asterisk from telling who is in it (`Call.hide`). Each of these tries to
+   hide the caller again first. When a third person leaves the call, the engine tells the phone that
+   is left at once that the caller is anonymous. Other calls are not touched: Asterisk goes on telling
+   their phones who they talk to.
 3. A trunk at its call limit refuses the call as busy.
 4. A blocked caller (inbound or both, of the server or the DID's department) is refused. The
    caller's number is checked as read and as the number at the start of what the trunk sent, so a

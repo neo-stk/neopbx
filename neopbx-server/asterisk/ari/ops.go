@@ -418,6 +418,9 @@ func (c *Client) AddToBridge(ctx context.Context, id asterisk.BridgeID, channel 
 	if opts.AbsorbDTMF {
 		q.Set("absorbDTMF", "true")
 	}
+	if opts.KeepNames {
+		q.Set("inhibitConnectedLineUpdates", "true")
+	}
 	return c.do(ctx, "add channel to bridge", http.MethodPost, br(id)+"/addChannel", q, nil, nil, map[int]error{
 		http.StatusBadRequest:          asterisk.ErrNotFound,
 		http.StatusUnprocessableEntity: asterisk.ErrNotInApplication,

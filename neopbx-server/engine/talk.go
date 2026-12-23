@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -60,6 +61,11 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			// The one who stepped out of a call of three holds a call of
 			// two now: the other hears the music
 			c.startBridgeMOH()
+		}
+		if slices.ContainsFunc(c.parties, func(l *Leg) bool { return l.exposed }) {
+			// Asterisk told the two who are left who the other is when the
+			// third went, also a caller who hides their number (Call.hide)
+			c.showEachOther()
 		}
 		c.closeSegment("left")
 		c.openTalk()

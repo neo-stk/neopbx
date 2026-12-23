@@ -62,6 +62,11 @@ type ringer struct {
 	// same, because the emergency service may be calling back: what then
 	// follows is the no-answer rule the status would have taken at once.
 	forced bool
+	// others is set when whoever has the extension is on an emergency call
+	// and only somebody else rings: a person who made an emergency call from
+	// it before, for the emergency service calling back (#2882). Nobody of
+	// them there is this extension's busy rule.
+	others bool
 	// ends is when the ring time runs out, for the adoption snapshot.
 	ends time.Time
 }
@@ -85,6 +90,7 @@ func (r *ringer) TakeOver(c *engine.Call, legs []*engine.Leg, ends time.Time) {
 	status := r.st.Current(c.Now())
 	r.prof = r.st.Profile(status)
 	r.devices, r.forced = true, c.MayBeCallBack() && (!r.prof.RingDevices || status == DND)
+	r.others = c.MayBeCallBack() && r.onEmergencyCall(c)
 	r.legs, r.ends = append([]*engine.Leg(nil), legs...), ends
 	for _, l := range legs {
 		if l.State == engine.LegUp && !l.Gone {
@@ -133,7 +139,8 @@ func (r *ringer) Enter(c *engine.Call) {
 	// The emergency service may be calling back: nothing the person set
 	// takes the call away before their devices rang
 	onEmergency := r.onEmergencyCall(c)
-	callBack := c.MayBeCallBack() && !onEmergency
+	r.others = onEmergency && r.callsBackSomebodyElse(c)
+	callBack := c.MayBeCallBack() && (!onEmergency || r.others)
 	local := r.st.local(now)
 	state, known := c.ScheduleState(r.st.Schedule)
 	var plan *numbering.Plan
@@ -151,6 +158,12 @@ func (r *ringer) Enter(c *engine.Call) {
 	}
 	status := r.st.Current(now)
 	r.prof = r.st.Profile(status)
+	if r.others {
+		r.devices, r.timeout = true, r.o.ringTime(r.prof, r.ext)
+		c.Logger().Info("the emergency service may be calling back: it rings the person who called and not who has the extension, who is on an emergency call", "extension", r.ext.ID)
+		r.ring(c)
+		return
+	}
 	if onEmergency || !callBack && !r.prof.AcceptMultipleCalls && c.ExtensionOnCall(r.ext.ID) {
 		r.apply(c, Busy, "")
 		return
@@ -172,6 +185,21 @@ func (r *ringer) Enter(c *engine.Call) {
 		r.timeout = r.ringFor
 	}
 	r.ring(c)
+}
+
+// callsBackSomebodyElse reports whether the call may be the emergency service
+// calling back a person who does not have the extension any more.
+func (r *ringer) callsBackSomebodyElse(c *engine.Call) bool {
+	if !c.MayBeCallBack() {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	devs, err := c.CallBackDevices(ctx, r.ext.ID)
+	if err != nil {
+		c.Logger().Error("could not list the devices for the call back", "extension", r.ext.ID, "err", err)
+	}
+	return len(devs) > 0
 }
 
 // onEmergencyCall reports whether a call is for a person who is on an
@@ -202,7 +230,11 @@ var _ engine.DirectRing = (*ringer)(nil)
 func (r *ringer) ring(c *engine.Call) {
 	if r.devices {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		devs, err := c.DevicesToRing(ctx, r.ext.ID)
+		list := c.DevicesToRing
+		if r.others {
+			list = c.CallBackDevices
+		}
+		devs, err := list(ctx, r.ext.ID)
 		cancel()
 		if err != nil {
 			c.Logger().Error("could not list the extension's devices", "extension", r.ext.ID, "err", err)
@@ -483,6 +515,9 @@ func (r *ringer) apply(c *engine.Call, cond Condition, closing string) {
 	}
 	if r.forced && cond == Unregistered {
 		cond = NoAnswer
+	}
+	if r.others {
+		cond = Busy
 	}
 	outcome, cause := outcomeOf(cond)
 	if r.mobileOnly {

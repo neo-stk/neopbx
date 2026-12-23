@@ -1096,6 +1096,7 @@
     "recording_not_ready": "Die Datei der Aufzeichnung ist noch nicht fertig.",
     "recording_not_running": "Dieses Gespräch wird nicht aufgezeichnet.",
     "recording_not_stopped": "Die Aufzeichnung des Anrufs ließ sich nicht beenden, deshalb kann noch niemand dazukommen. Versuche es gleich noch einmal.",
+    "recording_pause_failed": "Die Aufzeichnung ließ sich nicht anhalten und wurde deshalb beendet. Jetzt wird nichts aufgezeichnet.",
     "recording_rule_invalid": "Das Feld {field} der Regel ist ungültig.",
     "recording_rule_name_invalid": "Gib der Regel einen Namen mit höchstens 100 Zeichen.",
     "recording_rule_not_found": "Diese Aufzeichnungsregel gibt es nicht.",
@@ -10841,6 +10842,7 @@
       "wallboard": "Wallboard"
     },
     "pbx": {
+      "called_for": "Für {extension}",
       "nat_media_warning": "Bei Anrufen außerhalb deiner lokalen Netze kann Asterisk weiterhin eine private Audio-Adresse ankündigen."
     },
     "provisioning": {

@@ -177,6 +177,13 @@ then writes silence in place of each voice frame, so the file keeps its time lin
 span holds no audio of either party. The journal gets a `recording_paused` segment, and the
 recording's row its pauses as milliseconds from its start.
 
+A recording is paused once Asterisk has silenced it, never before (#2889). When Asterisk refuses or does not
+answer, the recording stops: its file ends where the pause was asked for, the call hears `recording.stopped`
+(`recording.not_stopped` when the stop fails too), and the API answers 409 `recording_pause_failed` with an
+audit entry `recording.stopped`. The same happens when a track that starts during a pause is not silenced, and
+when the code of a door goes out and the recording cannot be silenced for it, and when a server that takes a
+paused recording over cannot silence it again. Nothing starts it again but a person.
+
 ### Dial codes and the API
 
 During a call a party dials the toggle code (`*1`) to start or stop a recording and the pause code
@@ -317,7 +324,11 @@ mail has no link.
   by standing before it, also when it is only moved or switched on, and a rule that leaves its calls to one with
   fewer days (#2861, #2866). The server compares the rules before and after the change for every kind of call
   they cover (`recording/keepless.go`). What a call is kept for is what the rule in charge of it says, also while
-  that rule records nothing, so a change in several steps is no way around. The audit entry has both numbers. A
+  that rule records nothing, so a change in several steps is no way around. The audit entry has both numbers.
+  Moving an extension, a queue or a number to another department counts the same way when the rules there keep
+  its calls for less, or do not record calls that were recorded before (`recording.MoveKeepsLess`, #2891), one
+  at a time or several at once. The audit entry of the move then has `retention_days` or `recorded` with the
+  value before. A
   recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). Messages from call flows have a setting of their own, 30 days by
   default, and do not follow the recordings' one; a rule's own days hold for them too.

@@ -33,6 +33,7 @@
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { numberViewFromParams, numberViewSearch, type NumberView } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
@@ -179,6 +180,7 @@
 	}
 </script>
 
+<StepUpHost />
 {#if !allowed}
 	<NoAccess />
 {:else}

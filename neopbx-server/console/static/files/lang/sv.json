@@ -1096,6 +1096,7 @@
     "recording_not_ready": "Inspelningens fil är inte klar än.",
     "recording_not_running": "Det här samtalet spelas inte in.",
     "recording_not_stopped": "Inspelningen av samtalet kunde inte stoppas, så ingen annan kan ansluta till samtalet än. Försök igen om en stund.",
+    "recording_pause_failed": "Inspelningen kunde inte pausas och stoppades därför. Inget spelas in nu.",
     "recording_rule_invalid": "Regelns fält {field} är inte giltigt.",
     "recording_rule_name_invalid": "Ge regeln ett namn på högst 100 tecken.",
     "recording_rule_not_found": "Den här inspelningsregeln finns inte.",
@@ -10841,6 +10842,7 @@
       "wallboard": "Väggtavla"
     },
     "pbx": {
+      "called_for": "Till {extension}",
       "nat_media_warning": "Samtal utanför dina lokala nätverk kan fortfarande ange en privat ljudadress."
     },
     "provisioning": {

@@ -224,21 +224,23 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	// when it was asked for, and a paused span mutes it as RecordingStarted
 	// would have. A snoop channel whose StasisStart fell into the restart
 	// gets its recording now.
+	loud := false // Asterisk did not silence a paused recording
 	for _, t := range sp.tracks {
 		switch {
 		case t.done:
 		case t.asked && t.started.IsZero() && !t.askedAt.IsZero():
 			t.started = t.askedAt
 			// Silent already when the former server heard of the start
-			r.svc.mute(t.name, false)
-			if sp.paused || r.secret {
-				r.svc.mute(t.name, true)
+			unmuted := r.svc.mute(t.name, false)
+			if (sp.paused || r.secret) && (!unmuted || !r.svc.mute(t.name, true)) {
+				loud = true
 			}
 		case t.asked && sp.paused && !silent && !r.secret:
 			// The former server may have stopped right before the mute; one
-			// that is muted twice is heard again
-			r.svc.mute(t.name, false)
-			r.svc.mute(t.name, true)
+			// that is muted twice is heard again, so not when the unmute failed
+			if !r.svc.mute(t.name, false) || !r.svc.mute(t.name, true) {
+				loud = true
+			}
 		case t.asked && !sp.paused && !r.secret:
 			// Resumed since the snapshot, or silent for a door's code, which
 			// is out by now
@@ -285,6 +287,9 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	}
 	r.svc.enqueue(m)
 	c.Logger().Info("took over the call's running recording", "recording", sp.id, "tracks", len(sp.tracks))
+	if loud {
+		r.stopNow(c)
+	}
 }
 
 // adopted is the message of a span a former server started and this one

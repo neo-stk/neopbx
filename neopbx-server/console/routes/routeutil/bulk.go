@@ -140,6 +140,7 @@ func Bulk(w http.ResponseWriter, r *http.Request, db *store.DB, ids []int64, che
 		kit.OK(w, r, out)
 	case errors.Is(err, ErrNotThere):
 		notFound()
+	case errors.Is(err, ErrAnswered):
 	case errors.As(err, &no):
 		kit.FailCode(w, r, no.Status, kit.T(r, "api_errors.bulk_record", kit.Vars{"name": no.Name, "error": no.text(r)}), no.Code)
 	default:

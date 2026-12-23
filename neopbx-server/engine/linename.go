@@ -63,7 +63,8 @@ func (c *Call) ShowQueue(n LineName) {
 // alone for a caller without a name. The number stays as it is, so calling
 // back works. It changes nothing for a device of another department, for a
 // help line, for an emergency call and for a call that may be the emergency
-// service calling back.
+// service calling back; one that rings somebody at another extension than the
+// one it came in for says that instead.
 //
 // A caller who withholds their number stays hidden: a line may still pass
 // the number on, and Asterisk, which hides it from the phones by itself,
@@ -71,6 +72,15 @@ func (c *Call) ShowQueue(n LineName) {
 // number "anonymous". When the engine cannot tell, it adds nothing and
 // leaves the caller to Asterisk.
 func (c *Call) ringName(dev Device, shown asterisk.Party) (asterisk.Party, bool) {
+	if number := c.calledFor[dev.ExtensionID]; number != "" && c.shown == nil && !dev.NamesLine {
+		// It rings here for the extension its person had: they see why
+		// (#2881)
+		text := number
+		if c.e.cfg.CalledForText != nil {
+			text = c.e.cfg.CalledForText(number)
+		}
+		return c.withLine(shown, LineName{Name: text, Show: ShowNameBefore})
+	}
 	n := c.lineNames.line()
 	if !n.shows() || c.shown != nil || c.rec.Emergency || c.helpLine || dev.ExtensionID == "" || c.MayBeCallBack() {
 		return shown, false
@@ -81,6 +91,11 @@ func (c *Call) ringName(dev Device, shown asterisk.Party) (asterisk.Party, bool)
 	if err != nil || u.DepartmentID != n.DepartmentID {
 		return shown, false
 	}
+	return c.withLine(shown, n)
+}
+
+// withLine puts the name of a line with the caller's, for a phone that rings.
+func (c *Call) withLine(shown asterisk.Party, n LineName) (asterisk.Party, bool) {
 	hidden, ok := c.callerHides()
 	if !ok {
 		return shown, false
@@ -102,13 +117,17 @@ func (c *Call) ringName(dev Device, shown asterisk.Party) (asterisk.Party, bool)
 	return shown, true
 }
 
-// callerHides reports whether the caller withholds their number (Privacy:
-// id), which Asterisk keeps with the caller's channel; ok is false when it
-// does not say.
+// callerHides reports whether the caller withholds their number. For a
+// phone of ours Asterisk keeps that (Privacy: id) with the caller's channel;
+// ok is false when it does not say.
 func (c *Call) callerHides() (hidden, ok bool) {
 	if c.caller == nil {
 		// A call the server makes
 		return false, true
+	}
+	if c.caller.Trunk != "" {
+		// Decided when the call came in (Call.outsideCaller)
+		return c.caller.anonymous, true
 	}
 	if c.callerPresentation == "" {
 		ch := c.caller.Channel

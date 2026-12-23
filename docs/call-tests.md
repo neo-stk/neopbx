@@ -313,7 +313,9 @@ emergency, _ := sim.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Em
 
 `Call` sends the caller ID exactly as given: E.164 with or without plus, national, with
 P-Asserted-Identity, anonymous (From says anonymous; with `PAI` the number goes only into
-P-Asserted-Identity with `Privacy: id`). Once NeoPBX answers, the caller plays the request's tone.
+P-Asserted-Identity with `Privacy: id`). `AnonymousFrom` sends an anonymous From and the number in
+P-Asserted-Identity without a Privacy header, and `Privacy` adds that header to a From that names
+the caller. Once NeoPBX answers, the caller plays the request's tone.
 A phone at the simulator that dials a NeoPBX number calls through the trunk the number belongs to,
 with its own number as caller ID, so both ends are phones of the farm and the audio is checked
 both ways.

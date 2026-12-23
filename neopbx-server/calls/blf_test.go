@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
@@ -305,4 +306,83 @@ func TestTheMessageLampFollowsTheMailbox(t *testing.T) {
 	_, err = sub.Wait(ctx, lamp(false, 0, 3))
 	must(t, err)
 	must(t, sub.Unsubscribe(ctx))
+}
+
+// A phone whose person may see others now, because the extension moved to
+// another department, sees them alone from then on: Asterisk ends what it
+// followed with a last NOTIFY that says nothing about anybody and tells it to
+// subscribe again, which it can do for those it may see. The message lamp and
+// everybody else's keys go on (#2871).
+func TestAPhoneWhoseDepartmentChangedSeesOnlyWhomItMayNow(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{Presence: true, Extensions: []calls.Extension{
+		{ID: "alice", Number: "201", Name: "Alice Example", DepartmentID: "1", Devices: []calls.Device{{ID: "a1", Mailbox: true}}},
+		{ID: "bob", Number: "202", Name: "Bob Example", DepartmentID: "1", Devices: []calls.Device{{ID: "b1"}}},
+		{ID: "carol", Number: "203", Name: "Carol Example", DepartmentID: "2", Devices: []calls.Device{{ID: "c1"}}},
+		{ID: "dora", Number: "204", Name: "Dora Example", DepartmentID: "1", Devices: []calls.Device{{ID: "d1"}}},
+	}})
+	ctx := pbx.Context()
+	for _, n := range []string{"201", "202", "203", "204"} {
+		must(t, presence.PushStatus(ctx, pbx.ARI(), n, presence.Status{State: presence.StatusAvailable}))
+	}
+	a1, d1 := pbx.Phone("a1"), pbx.Phone("d1")
+	idle := dialogIs("terminated", "", false)
+	bob := subscribe(t, func() (*phonefarm.Subscription, error) { return a1.SubscribeDialog(ctx, "202") })
+	bobPresence := subscribe(t, func() (*phonefarm.Subscription, error) { return a1.SubscribePresence(ctx, "202") })
+	lamp := subscribe(t, func() (*phonefarm.Subscription, error) { return a1.SubscribeMWI(ctx) })
+	stays := subscribe(t, func() (*phonefarm.Subscription, error) { return d1.SubscribeDialog(ctx, "202") })
+	bob.dialog(ctx, "idle", idle)
+	bobPresence.next(ctx, "idle presence", func(n phonefarm.Notification) bool { return len(n.Body) > 0 })
+	stays.dialog(ctx, "idle", idle)
+	if _, err := a1.SubscribeDialog(ctx, "203"); err == nil {
+		t.Fatal("alice follows another department's extension")
+	}
+
+	_, err := pbx.Reconfigure(ctx, func(c *astconf.Config) {
+		for i := range c.Devices {
+			if c.Devices[i].ID == "a1" {
+				c.Devices[i].SubscribeScope = "moved"
+			}
+		}
+		c.SubscribeScopes = append(c.SubscribeScopes, astconf.SubscribeScope{ID: "moved", Departments: []string{"2"}})
+		for i := range c.Hints {
+			if c.Hints[i].Extension == "201" {
+				c.Hints[i].Department = "2"
+			}
+		}
+	})
+	must(t, err)
+	for _, w := range []*watch{bob, bobPresence} {
+		n := w.next(ctx, "the end of the subscription", func(n phonefarm.Notification) bool { return strings.HasPrefix(n.State, "terminated") })
+		if len(n.Body) > 0 || !strings.Contains(n.State, "reason=deactivated") {
+			t.Errorf("the last NOTIFY says %q with body %q", n.State, n.Body)
+		}
+	}
+	// The phone subscribes again at once, as deactivated asks it to
+	carol := subscribe(t, func() (*phonefarm.Subscription, error) { return a1.SubscribeDialog(ctx, "203") })
+	carol.dialog(ctx, "idle", idle)
+	if _, err := a1.SubscribeDialog(ctx, "202"); err == nil {
+		t.Error("alice still follows her old department")
+	}
+	must(t, lamp.sub.Refresh(ctx))
+
+	seen := [2]int{len(bob.sub.Notifications()), len(bobPresence.sub.Notifications())}
+	out, err := d1.Dial(ctx, "202")
+	must(t, err)
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Ring(ctx))
+	stays.dialog(ctx, "ringing", dialogIs("early", "recipient", false))
+	must(t, out.Hangup(ctx))
+	stays.dialog(ctx, "idle again", idle)
+	must(t, stays.sub.Refresh(ctx))
+	if now := [2]int{len(bob.sub.Notifications()), len(bobPresence.sub.Notifications())}; now != seen {
+		t.Errorf("alice still hears of bob: %v notifications, before %v", now, seen)
+	}
+	for _, n := range lamp.sub.Notifications() {
+		if strings.HasPrefix(n.State, "terminated") {
+			t.Errorf("the message lamp ended: %s", n.State)
+		}
+	}
+	pbx.AssertIdle(ctx)
 }

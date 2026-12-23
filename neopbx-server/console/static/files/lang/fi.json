@@ -1096,6 +1096,7 @@
     "recording_not_ready": "Tallenteen tiedosto ei ole vielä valmis.",
     "recording_not_running": "Tätä puhelua ei tallenneta.",
     "recording_not_stopped": "Puhelun tallennusta ei voitu pysäyttää, joten kukaan muu ei voi vielä liittyä puheluun. Yritä hetken kuluttua uudelleen.",
+    "recording_pause_failed": "Tallennusta ei voitu keskeyttää, joten se lopetettiin. Nyt mitään ei tallenneta.",
     "recording_rule_invalid": "Säännön kenttä {field} ei kelpaa.",
     "recording_rule_name_invalid": "Anna säännölle enintään 100 merkin nimi.",
     "recording_rule_not_found": "Tätä tallennussääntöä ei ole.",
@@ -10841,6 +10842,7 @@
       "wallboard": "Seinätaulu"
     },
     "pbx": {
+      "called_for": "Numerolle {extension}",
       "nat_media_warning": "Paikallisverkkojesi ulkopuoliset puhelut voivat yhä ilmoittaa yksityisen ääniliikenteen osoitteen."
     },
     "provisioning": {

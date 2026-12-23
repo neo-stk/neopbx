@@ -814,6 +814,18 @@ func (p *Phone) LetAsteriskTransfer() {
 	}
 }
 
+// CallerChannel returns the channel the dial of the phone's newest call names
+// as its caller, "" for none. Asterisk shows the phone who is on that channel,
+// whatever ShownCaller says.
+func (p *Phone) CallerChannel() asterisk.ChannelID {
+	p.f.mu.Lock()
+	defer p.f.mu.Unlock()
+	if c := p.currentLocked(); c != nil {
+		return c.caller
+	}
+	return ""
+}
+
 // ConnectedLine returns who the phone's newest call shows as the other
 // side after the engine updated it (CONNECTEDLINE), as Asterisk would send
 // it: "\"Name\" <number>". It is "" while nothing was sent.

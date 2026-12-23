@@ -773,6 +773,10 @@ type OwnCall struct {
 	SIPCallID string
 	// RingingDeviceIDs are the person's devices that ring for it.
 	RingingDeviceIDs []string
+	// CalledFor is the number of the extension the call came in for when it
+	// is with the person at another one: the emergency service may be calling
+	// back, and they called from there (#2881).
+	CalledFor string
 	// Movable is set when the person may move it now (MoveCall).
 	Movable bool
 	// Move is the move that rings, nil when none does.
@@ -809,7 +813,7 @@ func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 			if extensionID == "" {
 				continue
 			}
-			oc := OwnCall{ExtensionID: extensionID}
+			oc := OwnCall{ExtensionID: extensionID, CalledFor: c.calledFor[extensionID]}
 			if l, err := c.moverLeg(extensionID); err == nil && who.Had(extensionID, l.began()) {
 				oc.DeviceID = l.Device.ID
 				oc.SIPCallID = l.SIPCallID

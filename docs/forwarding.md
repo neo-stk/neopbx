@@ -163,7 +163,9 @@ call reaches an extension (a dialled number, a DID, an inbound rule, a trunk's d
 forward) rings it by its status:
 
 A call that may be the emergency service calling back skips steps 1 and 3 and rings the devices in step 4
-whatever the status says, except for a person who is on the emergency call.
+whatever the status says, except for a person who is on the emergency call. When whoever has the
+extension now is on an emergency call of their own, only the devices of the person who made the first
+call ring (`engine.Call.CallBackDevices`); when none of them takes it, the busy rule follows.
 
 1. The exceptions, in order. The first that matches forwards the call (segment `forward`, result
    `exception`); with `rebound` the call comes back when nobody answers there.

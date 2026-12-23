@@ -1,54 +1,92 @@
-End a subscription when its endpoint may not subscribe any more (allow_subscribe = no)
-or is gone, in res_pjsip_pubsub.c of Asterisk 24.0.0: whenever the endpoints are loaded
-again, with a final NOTIFY that says rejected and carries no state. A later refresh is
-answered as for any subscription that ended.
+End a subscription when its endpoint may not subscribe any more (allow_subscribe = no),
+is gone, or subscribes in another context now (subscribe_context), in res_pjsip_pubsub.c
+of Asterisk 24.0.0: whenever the endpoints are loaded again, with a final NOTIFY that
+carries no state. It says rejected for the first two, and a later refresh is answered as
+for any subscription that ended. For another context it says deactivated, once the dial
+plan has that context, so the phone subscribes again there.
 Applies to the pristine release on its own.
 
 --- a/res/res_pjsip_pubsub.c
 +++ b/res/res_pjsip_pubsub.c
-@@ -2737,6 +2737,80 @@
+@@ -47,6 +47,7 @@
+ #include "asterisk/test.h"
+ #include "res_pjsip/include/res_pjsip_private.h"
+ #include "asterisk/res_pjsip_presence_xml.h"
++#include "asterisk/pbx.h"
+ 
+ /*** DOCUMENTATION
+ 	<manager name="PJSIPShowSubscriptionsInbound" language="en_US">
+@@ -686,6 +687,8 @@
+ 	 * Used to refresh modified RLS.
+ 	 */
+ 	unsigned int generate_initial_notify;
++	/*! The context the endpoint subscribed in: whom it was allowed to see */
++	char context[AST_MAX_CONTEXT];
+ };
+ 
+ /*!
+@@ -1692,6 +1695,8 @@
+ 	}
+ 
+ 	sub_tree->endpoint = ao2_bump(endpoint);
++	ast_copy_string(sub_tree->context, S_OR(endpoint->subscription.context, endpoint->context),
++		sizeof(sub_tree->context));
+ 	sub_tree->notify_sched_id = -1;
+ 
+ 	return sub_tree;
+@@ -2737,6 +2742,197 @@
  	return 0;
  }
  
-+/*! \brief Whether the endpoint of a subscription may still subscribe, as it is configured now */
-+static int still_allowed(struct sip_subscription_tree *sub_tree)
++/*! \brief What the configuration says now about a subscription made before it was loaded again */
++enum subscription_standing {
++	/*! It goes on */
++	SUBSCRIPTION_STAYS,
++	/*! The endpoint may not subscribe any more, or is gone */
++	SUBSCRIPTION_NOT_ALLOWED,
++	/*! The endpoint subscribes in another context now, so it may see others */
++	SUBSCRIPTION_MOVED,
++};
++
++/*!
++ * \brief Compare a subscription with its endpoint as it is configured now
++ *
++ * \param sub_tree The subscription
++ * \param[out] now The context the endpoint subscribes in now, when it moved
++ */
++static enum subscription_standing standing_now(struct sip_subscription_tree *sub_tree,
++	char now[AST_MAX_CONTEXT])
 +{
 +	struct ast_sip_endpoint *endpoint;
-+	int allowed;
++	enum subscription_standing standing = SUBSCRIPTION_NOT_ALLOWED;
 +
 +	endpoint = ast_sorcery_retrieve_by_id(ast_sip_get_sorcery(), "endpoint",
 +		ast_sorcery_object_get_id(sub_tree->endpoint));
-+	allowed = endpoint && endpoint->subscription.allow;
++	if (endpoint && endpoint->subscription.allow) {
++		const char *context = S_OR(endpoint->subscription.context, endpoint->context);
++
++		standing = strcmp(sub_tree->context, context) ? SUBSCRIPTION_MOVED : SUBSCRIPTION_STAYS;
++		ast_copy_string(now, context, AST_MAX_CONTEXT);
++	}
 +	ao2_cleanup(endpoint);
-+	return allowed;
++	return standing;
 +}
 +
 +/*!
-+ * \brief End a subscription whose endpoint may not subscribe any more
-+ *
-+ * The configuration was loaded again since the subscription was made. The
-+ * final NOTIFY says it was rejected and carries no state.
++ * \brief End a subscription with a final NOTIFY that carries no state
 + *
 + * \note Runs in the subscription's serializer.
 + */
-+static int sub_tree_recheck_allowed_cb(void *data)
++static void end_subscription(struct sip_subscription_tree *sub_tree, const char *why)
 +{
-+	struct sip_subscription_tree *sub_tree = data;
-+	pj_str_t reason = { "rejected", 8 };
-+	pjsip_dialog *dlg;
++	pj_str_t reason = pj_str((char *) why);
++	pjsip_dialog *dlg = sub_tree->dlg;
 +	pjsip_tx_data *tdata;
 +
-+	if (!sub_tree->evsub || still_allowed(sub_tree)) {
-+		/* Something else already terminated the subscription, or it may go on again. */
-+		ao2_ref(sub_tree, -1);
-+		return 0;
-+	}
-+
-+	dlg = sub_tree->dlg;
 +	pjsip_dlg_inc_lock(dlg);
 +	if (sub_tree->evsub && sub_tree->state < SIP_SUB_TREE_TERMINATE_IN_PROGRESS) {
-+		ast_debug(1, "Endpoint '%s' may not subscribe any more, ending its subscription to '%s'\n",
-+			ast_sorcery_object_get_id(sub_tree->endpoint), sub_tree->root->resource);
++		ast_debug(1, "Ending the subscription of endpoint '%s' to '%s': %s\n",
++			ast_sorcery_object_get_id(sub_tree->endpoint), sub_tree->root->resource, why);
 +		sub_tree->state = SIP_SUB_TREE_TERMINATE_IN_PROGRESS;
 +		set_state_terminated(sub_tree->root);
 +		if (pjsip_evsub_notify(sub_tree->evsub, PJSIP_EVSUB_STATE_TERMINATED, NULL, &reason, &tdata) != PJ_SUCCESS
@@ -59,17 +97,122 @@ Applies to the pristine release on its own.
 +		}
 +	}
 +	pjsip_dlg_dec_lock(dlg);
++}
 +
++/*!
++ * \brief End a subscription whose endpoint may not subscribe any more
++ *
++ * The configuration was loaded again since the subscription was made.
++ * "rejected" tells the phone not to try again (RFC 6665 4.1.3).
++ *
++ * \note Runs in the subscription's serializer.
++ */
++static int sub_tree_recheck_allowed_cb(void *data)
++{
++	struct sip_subscription_tree *sub_tree = data;
++	char now[AST_MAX_CONTEXT];
++
++	/* Something else may have terminated it already, or it may go on again */
++	if (sub_tree->evsub && standing_now(sub_tree, now) == SUBSCRIPTION_NOT_ALLOWED) {
++		end_subscription(sub_tree, "rejected");
++	}
 +	ao2_ref(sub_tree, -1);
++	return 0;
++}
++
++/*! \brief How long after the endpoints the dial plan is loaded, in milliseconds */
++#define MOVED_WAIT 1500
++/*! \brief A subscription whose new context does not come ends after that many waits all the same */
++#define MOVED_WAITS 10
++/*! \brief Milliseconds between the ends of two subscriptions: each phone subscribes again at once */
++#define MOVED_APART 5
++
++/*! \brief A subscription to look at once the dial plan is loaded */
++struct moved_subscription {
++	struct sip_subscription_tree *sub_tree;
++	int waited;
++};
++
++static void moved_subscription_destroy(void *obj)
++{
++	struct moved_subscription *moved = obj;
++
++	ao2_cleanup(moved->sub_tree);
++}
++
++/*!
++ * \brief End a subscription whose endpoint subscribes in another context now
++ *
++ * "deactivated" tells the phone to subscribe again at once (RFC 6665 4.1.3),
++ * which it then does in its new context.
++ *
++ * \note Runs in the subscription's serializer.
++ * \return Milliseconds until it looks again, 0 for never
++ */
++static int sub_tree_moved_cb(void *data)
++{
++	struct moved_subscription *moved = data;
++	char now[AST_MAX_CONTEXT];
++
++	if (!moved->sub_tree->evsub) {
++		return 0;
++	}
++	switch (standing_now(moved->sub_tree, now)) {
++	case SUBSCRIPTION_STAYS:
++		break;
++	case SUBSCRIPTION_NOT_ALLOWED:
++		end_subscription(moved->sub_tree, "rejected");
++		break;
++	case SUBSCRIPTION_MOVED:
++		if (!strcmp(moved->sub_tree->root->handler->event_name, "message-summary")) {
++			/* A mailbox is the same in every context */
++			ast_copy_string(moved->sub_tree->context, now, sizeof(moved->sub_tree->context));
++			break;
++		}
++		if (!ast_context_find(now) && ++moved->waited < MOVED_WAITS) {
++			return MOVED_WAIT;
++		}
++		end_subscription(moved->sub_tree, "deactivated");
++		break;
++	}
 +	return 0;
 +}
 +
 +static int recheck_allowed(struct sip_subscription_tree *sub_tree, void *arg)
 +{
++	int *count = arg;
++	struct moved_subscription *moved;
++	struct ast_sip_sched_task *task;
++	char now[AST_MAX_CONTEXT];
++
++	if (sub_tree->role != AST_SIP_NOTIFIER) {
++		return 0;
++	}
 +	/* No task for the others: thousands at once would count as an overload */
-+	if (sub_tree->role == AST_SIP_NOTIFIER && !still_allowed(sub_tree)
-+		&& ast_sip_push_task(sub_tree->serializer, sub_tree_recheck_allowed_cb, ao2_bump(sub_tree))) {
-+		ao2_ref(sub_tree, -1);
++	switch (standing_now(sub_tree, now)) {
++	case SUBSCRIPTION_STAYS:
++		break;
++	case SUBSCRIPTION_NOT_ALLOWED:
++		if (ast_sip_push_task(sub_tree->serializer, sub_tree_recheck_allowed_cb, ao2_bump(sub_tree))) {
++			ao2_ref(sub_tree, -1);
++		}
++		break;
++	case SUBSCRIPTION_MOVED:
++		/* The dial plan with the new context is loaded after the endpoints */
++		moved = ao2_alloc_options(sizeof(*moved), moved_subscription_destroy, AO2_ALLOC_OPT_LOCK_NOLOCK);
++		if (!moved) {
++			break;
++		}
++		moved->sub_tree = ao2_bump(sub_tree);
++		task = ast_sip_schedule_task(sub_tree->serializer, MOVED_WAIT + MOVED_APART * (*count)++,
++			sub_tree_moved_cb, NULL, moved, AST_SIP_SCHED_TASK_VARIABLE | AST_SIP_SCHED_TASK_DATA_AO2);
++		if (!task) {
++			ast_log(LOG_ERROR, "Unable to end a subscription of endpoint '%s', whose context changed\n",
++				ast_sorcery_object_get_id(sub_tree->endpoint));
++		}
++		ao2_cleanup(task);
++		ao2_ref(moved, -1);
++		break;
 +	}
 +	return 0;
 +}
@@ -77,7 +220,9 @@ Applies to the pristine release on its own.
 +/*! \brief The endpoints were loaded again: look at every subscription */
 +static void endpoints_loaded(const char *object_type)
 +{
-+	for_each_subscription(recheck_allowed, NULL);
++	int count = 0;
++
++	for_each_subscription(recheck_allowed, &count);
 +}
 +
 +static const struct ast_sorcery_observer endpoint_observer = {
@@ -87,7 +232,7 @@ Applies to the pristine release on its own.
  static int serialized_send_notify(void *userdata)
  {
  	struct sip_subscription_tree *sub_tree = userdata;
-@@ -6137,6 +6211,10 @@
+@@ -6137,6 +6333,10 @@
  
  	ast_cli_register_multiple(cli_commands, ARRAY_LEN(cli_commands));
  
@@ -98,7 +243,7 @@ Applies to the pristine release on its own.
  	AST_TEST_REGISTER(resource_tree);
  	AST_TEST_REGISTER(complex_resource_tree);
  	AST_TEST_REGISTER(bad_resource);
-@@ -6161,6 +6239,7 @@
+@@ -6161,6 +6361,7 @@
  	ast_sip_transport_monitor_unregister_all(sub_tree_transport_cb, NULL, NULL);
  
  	ast_cli_unregister_multiple(cli_commands, ARRAY_LEN(cli_commands));

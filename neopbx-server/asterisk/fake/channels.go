@@ -222,6 +222,17 @@ func (f *Fake) FailVariableReads(id asterisk.ChannelID, n int) {
 	f.failVars[id] = n
 }
 
+// FailVariableWrites makes the next n writes of a channel's variables fail
+// with an error that is not "not found".
+func (f *Fake) FailVariableWrites(id asterisk.ChannelID, n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failWrites == nil {
+		f.failWrites = map[asterisk.ChannelID]int{}
+	}
+	f.failWrites[id] = n
+}
+
 // FailChannelReads makes the next n reads of a channel fail with an error
 // that is not "not found", as a busy Asterisk answers.
 func (f *Fake) FailChannelReads(id asterisk.ChannelID, n int) {
@@ -399,6 +410,10 @@ func (f *Fake) SetVariable(ctx context.Context, id asterisk.ChannelID, name, val
 	c, err := f.controlLocked(ctx, "set channel variable", id)
 	if err != nil {
 		return err
+	}
+	if f.failWrites[id] > 0 {
+		f.failWrites[id]--
+		return &asterisk.Error{Op: "set channel variable", Kind: asterisk.ErrFailed, Status: 500, Message: "Internal Server Error"}
 	}
 	f.recordLocked("set %s %s=%s", id, name, value)
 	c.vars[name] = value

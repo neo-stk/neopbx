@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 var (
@@ -131,6 +132,7 @@ func digitsOnly(s string) bool {
 // destination.
 func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	c.rec.Direction = DirectionInbound
+	from := c.outsideCaller(ch)
 	ctx, cancel := e.command()
 	routing, err := e.routing(ctx)
 	cancel()
@@ -150,16 +152,19 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		return
 	}
 	if t.Bridge != nil {
-		e.routeBridgeCall(c, ch, t, routing)
+		e.routeBridgeCall(c, ch, from, t, routing)
 		return
 	}
 	plan := routing.Plan
 	c.caller.Trunk = t.ID
 	c.rec.TrunkID = t.ID
-	c.rec.CallerIDReceived = ch.Caller.Number
-	caller, known := plan.Received(ch.Caller.Number, t.InboundFormat)
+	c.rec.CallerIDReceived = from.Number
+	if from.Hidden {
+		c.rec.CallerIDReceived = "anonymous"
+	}
+	caller, known := plan.Received(from.Number, t.InboundFormat)
 	c.rec.Anonymous = !known
-	c.rec.From = Party{Number: caller, Name: ch.Caller.Name, TrunkID: t.ID}
+	c.rec.From = Party{Number: caller, Name: from.Name, TrunkID: t.ID}
 	c.caller.Number = caller
 	c.caller.anonymous, c.caller.e164 = !known, caller
 	if known {
@@ -172,8 +177,8 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		})
 	} else {
 		c.shownNumber = "anonymous"
-		if ch.Caller.Number != "" && !strings.EqualFold(ch.Caller.Number, "anonymous") {
-			c.hideUnreadableCaller(ch.ID)
+		if from.Number != "" && !strings.EqualFold(from.Number, "anonymous") {
+			c.hideUnreadableCaller()
 		}
 	}
 	c.syncLeg(c.caller)
@@ -293,7 +298,11 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	c.caller.countOnTrunk(did.DepartmentID)
 	c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceTaken)
-	if routing.callerBlocked(ch.Caller.Number, caller, t.InboundFormat, did.DepartmentID) {
+	// The emergency service may hide its number when it calls back: neither
+	// a block nor the rule for anonymous callers takes that call
+	mayBeEmergency := (from.Hidden || from.Number == "") && c.caller.calledBack
+	if !mayBeEmergency && (!from.Unsure && routing.callerBlocked(from.Number, caller, t.InboundFormat, did.DepartmentID) ||
+		routing.numberBlocked(from.Withheld, t.InboundFormat, did.DepartmentID)) {
 		c.Trace(TraceCallerBlock, Ref{}, string(DecideBlocked))
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
@@ -304,7 +313,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	// A rule's caller pattern reads as a block's does: "030*" and
 	// "+4930*" are the same pattern
-	dest, rule := routing.inboundDestination(line, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours,
+	dest, rule := routing.inboundDestination(line, did, hasDID, func(pattern string) bool {
+		return plan.MatchAnyForm(pattern, caller) && !(mayBeEmergency && pattern == numbering.Anonymous)
+	}, c.Hours,
 		func(id string) { c.Trace(TraceInboundRule, Ref{Kind: TargetInboundRule, ID: id}, TraceClosedNext) })
 	c.rec.InboundRuleID = rule
 	if rule != "" {
@@ -553,9 +564,7 @@ func (c *Call) towards(ref Ref) Application {
 // anonymous, on the phones and in the call's record and webhooks: a block
 // cannot see such a number, so nobody is shown it either (#1944). The
 // block check reads the number as it came.
-func (c *Call) hideUnreadableCaller(channel asterisk.ChannelID) {
+func (c *Call) hideUnreadableCaller() {
 	c.rec.CallerIDReceived = "anonymous"
-	c.Do("hide an unreadable caller id", func(ctx context.Context, p asterisk.Port) error {
-		return p.SetVariable(ctx, channel, "CALLERID(num)", "anonymous")
-	})
+	c.hide(c.caller)
 }

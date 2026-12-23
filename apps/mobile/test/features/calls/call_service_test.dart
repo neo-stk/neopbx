@@ -3223,6 +3223,32 @@ void main() {
       expect(api.requests.where((r) => r.method == 'POST' && r.path == '/api/calls/srv-fax-1/fax'), hasLength(1));
     });
 
+    test('a ringing call says which queue or which former extension it came in on (#2881)', () async {
+      Map<String, Object?> called(String number, String name) => {
+        'extension_id': '',
+        'extension': number,
+        'name': name,
+        'device_id': '',
+        'number': number,
+        'trunk_id': '',
+      };
+      callers['fernhill'] = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [
+          {...ownCall(id: 'srv-1'), 'state': 'ringing', 'device_id': '', 'called': called('201', '')},
+          {...ownCall(id: 'srv-2'), 'state': 'ringing', 'device_id': '', 'called': called('800', 'Support')},
+          {...ownCall(id: 'srv-3'), 'state': 'ringing', 'device_id': '', 'called': null},
+        ];
+      await sync([_system('fernhill')]);
+      for (final (id, line) in [('srv-1', '201'), ('srv-2', 'Support'), ('srv-3', null)]) {
+        uas['fernhill']!.simulateIncoming(number: '+493023125417', serverCallId: id);
+        await _pumpMicrotasks();
+        expect(service.current?.line, line);
+        service.decline();
+        await _pumpMicrotasks();
+      }
+    });
+
     test('a door on the call opens once per press, and a refusal is said (#1197)', () async {
       final door = {'extension_id': '21', 'name': 'Front door', 'can_open': true, 'camera': true};
       final api = _FakeApiCaller()
