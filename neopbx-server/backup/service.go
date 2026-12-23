@@ -489,15 +489,11 @@ func (s *Service) upload(ctx context.Context, t TargetRow, info *Info, prune boo
 	if !prune {
 		return nil
 	}
-	objs, err := tg.List(ctx)
+	expired, err := s.expiredOn(ctx, tg, keepCount, time.Duration(keepDays)*24*time.Hour)
 	if err != nil {
 		return err
 	}
-	names := make([]string, 0, len(objs))
-	for _, o := range objs {
-		names = append(names, o.Name)
-	}
-	for _, n := range expiredNames(names, keepCount, time.Duration(keepDays)*24*time.Hour, s.clock.Now()) {
+	for _, n := range expired {
 		if n == FileName(info.Manifest.ID) {
 			continue
 		}

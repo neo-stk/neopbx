@@ -233,7 +233,11 @@ here and on each target: all but the newest `keep_count` (0: any number), and th
 `keep_days` (0: any age). At least one of the two is set. A change with which the kept backups reach less
 far back, such as from daily to hourly with the same number, takes a signed-in person
 ([reports.md](reports.md#retention)). Backups made by hand and safety backups
-are never removed by the schedule. A run that falls into a time the server was down is skipped, not
+are never removed by the schedule. On a target that several servers share, each counts and removes only the
+backups it made itself (#2915): the server reads the start of each scheduled backup there, whose manifest
+names the server's secret and is signed with it. One it cannot read stays. Those from before backups were
+signed go once enough signed ones are newer, or for their age. A copy of a whole install has the same secret,
+so give it a target of its own. A run that falls into a time the server was down is skipped, not
 made up.
 
 A target that is a folder or an SFTP server may be the empty mount point of a drive that is away. The

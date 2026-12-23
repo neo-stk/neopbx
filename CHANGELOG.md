@@ -388,6 +388,8 @@
   the drive once it is back. Admin home says how many wait (#2888).
 - Copies of call recordings go into a folder of the server on the backup target. A server lists, takes back and
   deletes only copies it made itself, also when several servers share a target (#2907).
+- On a backup target that several servers share, each server's schedule counts and removes only the scheduled backups
+  that server made (#2915).
 - A voicemail message or fax whose file is gone from the server is read from its copy in the archive, on the phone
   too, and put back (#2903).
 - After a restore, **Files without an entry** lists meeting recordings, uploaded music and faxes the server had not

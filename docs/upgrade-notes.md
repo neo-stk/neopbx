@@ -25,6 +25,12 @@ stay in `recordings/`, still play and go with their recording. Within the first 
 writes `copies-in-recordings.txt` into its folder, which says which of the older ones are its own. After a restore it
 lists only those under **Files without an entry**, so let the archive run once before you restore an old backup.
 
+## Each server removes only its own backups from a shared target
+
+Only when several servers copy their scheduled backups to one target. Each server's schedule now counts and removes
+only its own there, so the target holds as many backups as all the servers keep together: look at its free space. A
+backup the server cannot read as its own stays, so delete those of a server that is gone by hand.
+
 ## No key reaches a door station while the server is down
 
 Only with door stations. While the server is down, a caller Asterisk connects with a station can talk but opens no
