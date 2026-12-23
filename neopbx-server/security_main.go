@@ -64,7 +64,8 @@ func securityPart(cfg *config.Config, sec *security.Service, ariPassword string,
 		client.Run(ctx, func(e ami.Event) {
 			if e.Name() == security.LimitEvent {
 				dropped, _ := strconv.Atoi(e["Dropped"])
-				sec.HandleRequestLimit(ctx, security.LimitReport{Address: e["Address"], User: e["User"], Limit: e["Limit"], Dropped: dropped})
+				sec.HandleRequestLimit(ctx, security.LimitReport{Address: e["Address"], User: e["User"], Limit: e["Limit"],
+					Registered: e["Registered"] == "yes", Dropped: dropped})
 				return
 			}
 			sec.HandleSecurityEvent(ctx, security.SecurityEvent{Name: e.Name(), Service: e["Service"],

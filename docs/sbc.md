@@ -439,8 +439,9 @@ fixed limit, and the status counts phones and calls.
 - Two gateways for one site with failover (HOST-08, #636).
 - SIP over TLS between phones and the gateway on the LAN (#637): the gateway has no certificate that
   phones trust for its LAN address.
-- Calls while the tunnel is down, emergency calls over a line of the site included: the gateway
-  answers `503` and has no line of its own.
+- Calls while the tunnel is down, emergency calls over a line of the site included (#2868): the
+  gateway answers `503` and has no line of its own. A site needs another way to reach the emergency
+  services, such as a mobile phone.
 - The apps' own tunnel (CLI-28) and phones that run the gateway (PHN-30).
 - A test of the gateway's plug and play answer, and the end-to-end test through a NAT that allows
   only outbound connections (#638).

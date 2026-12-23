@@ -322,7 +322,7 @@ registers once there is room.
 
 The module reads a dialled number more widely than the engine and the failsafe do: a call passes
 when its number ends in the digits of any form of an emergency number, whatever stands before it
-or after it. `TestEveryWayToDialAnEmergencyNumberPassesTheRequestLimit` holds the two together for
+or after it, within the 79 characters Asterisk dials. `TestEveryWayToDialAnEmergencyNumberPassesTheRequestLimit` holds the two together for
 every country.
 
 What a sender gets for a request over the limit:
@@ -340,8 +340,9 @@ first report of a source writes the security event `limited` with the address, t
 limit (`address` or `phone`) and the requests left out, and the event log's
 `security.requests_limited`; later ones raise the count. Ten minutes without one, and the next is a
 new event; at most 50 new events in ten minutes. A source that has been over for a minute shows on
-Admin Home (`sip_requests_limited`), a phone by its name and extension, until two minutes after its
-last request over the limit. Without the manager interface the limit works and nothing is reported.
+Admin Home (`sip_requests_limited`) until two minutes after its last request over the limit: a phone
+that registered by its name and extension, anybody else by the address, since a sender that did not
+register can call itself anything. Without the manager interface the limit works and nothing is reported.
 
 An Asterisk of a build level below 3 has no such module ([asterisk-build.md](asterisk-build.md));
 nothing is limited there, and Admin Home says that the build is older than expected.

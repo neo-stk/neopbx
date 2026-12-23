@@ -50,7 +50,10 @@ const (
 // the report before.
 type LimitReport struct {
 	Address, User, Limit string
-	Dropped              int
+	// Registered: the requests came from where User registered. Without it
+	// User is only what the sender calls itself.
+	Registered bool
+	Dropped    int
 }
 
 type limitedKey struct{ address, user, limit string }
@@ -60,8 +63,9 @@ type limitedKey struct{ address, user, limit string }
 type Limited struct {
 	Address string
 	// User is the SIP user of a phone over the limit per phone, "" for a
-	// whole address.
-	User string
+	// whole address. Unless it Registered, anybody may have sent it.
+	User       string
+	Registered bool
 	// Since and Last are the first and the last report, Dropped how many
 	// requests were left out in between.
 	Since, Last time.Time
@@ -135,6 +139,7 @@ func (s *Service) HandleRequestLimit(ctx context.Context, r LimitReport) {
 	}
 	l.Last = now
 	l.Dropped += r.Dropped
+	l.Registered = l.Registered || r.Registered
 	total, id := l.Dropped, l.eventID
 	save := !fresh && id != 0 && now.Sub(l.saved) >= limitedSave
 	if save {

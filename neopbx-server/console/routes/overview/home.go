@@ -116,7 +116,7 @@ const (
 	// AttentionSIPRequestsLimited: addresses or phones that have sent more
 	// SIP requests than allowed for a minute and still do (#409); count
 	// names how many, details the one that began first: address, and phone
-	// and extension when it is a phone of the server.
+	// and extension when it is a phone that registered.
 	AttentionSIPRequestsLimited = "sip_requests_limited"
 	AttentionLinesDown          = "lines_down"
 	// AttentionLinesOnSecondServer: lines that registered at their second
@@ -1081,7 +1081,7 @@ func (h *homeHandlers) limitedAttention(ctx context.Context) (AttentionItem, boo
 		return AttentionItem{}, false
 	}
 	details := map[string]string{"address": over[0].Address}
-	if id, err := strconv.ParseInt(strings.TrimPrefix(over[0].User, "dev-"), 10, 64); err == nil && strings.HasPrefix(over[0].User, "dev-") {
+	if id, err := strconv.ParseInt(strings.TrimPrefix(over[0].User, "dev-"), 10, 64); err == nil && strings.HasPrefix(over[0].User, "dev-") && over[0].Registered {
 		var phone, extension string
 		// A user that is no phone here is only shown by its address
 		if h.d.Store.QueryRow(ctx, `SELECT d.name, e.number FROM devices d JOIN extensions e ON e.id = d.extension_id WHERE d.id = ?`,

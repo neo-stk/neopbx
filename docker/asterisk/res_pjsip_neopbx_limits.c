@@ -36,10 +36,12 @@
 #include <pjsip.h>
 #include <pjsip_ua.h>
 
+#include "asterisk/channel.h"
 #include "asterisk/config.h"
 #include "asterisk/lock.h"
 #include "asterisk/manager.h"
 #include "asterisk/module.h"
+#include "asterisk/options.h"
 #include "asterisk/res_pjsip.h"
 #include "asterisk/utils.h"
 #include "asterisk/vector.h"
@@ -410,6 +412,9 @@ static int is_emergency(const struct settings *s, pjsip_uri *uri)
 	if (!uri_user(uri, &user)) {
 		return 0;
 	}
+	/* Asterisk dials no more of it than this, and whoever sends a longer one must not keep
+	 * the lock */
+	user.slen = MIN(user.slen, AST_MAX_EXTENSION - 1);
 	for (i = 0; i < user.slen; i++) {
 		char c = user.ptr[i];
 
@@ -499,7 +504,9 @@ static pj_bool_t limits_on_rx_request(pjsip_rx_data *rdata)
 	pj_str_t user = { NULL, 0 };
 	int answer = 0;
 
-	if (!rdata->msg_info.from || !rdata->msg_info.to || !rdata->msg_info.cid
+	/* Until Asterisk has started it answers nobody, and the phones that try meanwhile must
+	 * not find their allowance used up */
+	if (!ast_fully_booted || !rdata->msg_info.from || !rdata->msg_info.to || !rdata->msg_info.cid
 		|| address_of(&rdata->pkt_info.src_addr, addr, &port)) {
 		return PJ_FALSE;
 	}
@@ -621,22 +628,25 @@ struct report {
 /*! \brief Forgets sources that are full again, and takes what was left out into reports; limits_lock is held */
 static int sweep(struct report *reports, int64_t now)
 {
+	/* The next sweep goes on where the reports were full, so everybody has a turn */
+	static int first;
+	int start = first;
 	int count = 0;
 	int i;
 
 	for (i = 0; i < HASH_SIZE; i++) {
-		struct source **at = &sources[i];
+		int slot = (start + i) % HASH_SIZE;
+		struct source **at = &sources[slot];
 		struct source *src;
 
 		while ((src = *at)) {
-			if (src->dropped) {
-				if (count < MAX_REPORTS) {
-					reports[count].key = src->key;
-					reports[count].dropped = src->dropped;
-					reports[count++].log = !src->told || now - src->told > TOLD_MS;
-					src->told = now;
-					src->dropped = 0;
-				}
+			if (src->dropped && count < MAX_REPORTS) {
+				reports[count].key = src->key;
+				reports[count].dropped = src->dropped;
+				reports[count++].log = !src->told || now - src->told > TOLD_MS;
+				src->told = now;
+				src->dropped = 0;
+				first = slot + 1;
 			} else if (now - src->at > (BURST_SECONDS + SWEEP_SECONDS) * 1000 && src->until <= now
 				&& (!src->told || now - src->told > TOLD_MS)) {
 				*at = src->next;
@@ -689,8 +699,10 @@ static void *sweep_run(void *data)
 				"Address: %s\r\n"
 				"Limit: %s\r\n"
 				"User: %s\r\n"
+				"Registered: %s\r\n"
 				"Dropped: %u\r\n",
-				address, key->kind == SOURCE_ADDRESS ? "address" : "phone", user, reports[i].dropped);
+				address, key->kind == SOURCE_ADDRESS ? "address" : "phone", user,
+				key->kind == SOURCE_KNOWN ? "yes" : "no", reports[i].dropped);
 		}
 		ast_mutex_lock(&limits_lock);
 	}

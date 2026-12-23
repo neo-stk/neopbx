@@ -1611,8 +1611,8 @@ func TestHomeNamesAnEmergencyLineThatCannotCarryTheCallerID(t *testing.T) {
 
 // TestHomeNamesWhoSendsTooManySIPRequests: while an address or a phone is
 // over the limit of SIP requests, Admin Home names it, a phone of the
-// server by its name and extension; the item goes when the flood ends
-// (#409).
+// server by its name and extension once it registered: anybody else may only
+// call itself so. The item goes when the flood ends (#409).
 func TestHomeNamesWhoSendsTooManySIPRequests(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
@@ -1635,8 +1635,9 @@ func TestHomeNamesWhoSendsTooManySIPRequests(t *testing.T) {
 		item := func() map[string]any {
 			return homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())[overview.AttentionSIPRequestsLimited]
 		}
+		registered := false
 		flood := func(user, limit string) {
-			sec.HandleRequestLimit(ctx, security.LimitReport{Address: "203.0.113.9", User: user, Limit: limit, Dropped: 10})
+			sec.HandleRequestLimit(ctx, security.LimitReport{Address: "203.0.113.9", User: user, Limit: limit, Registered: registered, Dropped: 10})
 		}
 		wait := func(d time.Duration) { mu.Lock(); now = now.Add(d); mu.Unlock() }
 		flood(fmt.Sprintf("dev-%d", dev), security.LimitPhone)
@@ -1649,7 +1650,12 @@ func TestHomeNamesWhoSendsTooManySIPRequests(t *testing.T) {
 		if got == nil || got["severity"] != overview.SeverityWarning || got["count"] != float64(1) {
 			t.Fatalf("home: %v", got)
 		}
-		if d := got["details"].(map[string]any); d["address"] != "203.0.113.9" || d["phone"] != "Desk phone" || d["extension"] != "201" {
+		if d := got["details"].(map[string]any); d["address"] != "203.0.113.9" || d["phone"] != nil || d["extension"] != nil {
+			t.Errorf("details of a sender that did not register: %v", d)
+		}
+		registered = true
+		flood(fmt.Sprintf("dev-%d", dev), security.LimitPhone)
+		if d := item()["details"].(map[string]any); d["address"] != "203.0.113.9" || d["phone"] != "Desk phone" || d["extension"] != "201" {
 			t.Errorf("details: %v", d)
 		}
 		wait(time.Hour)

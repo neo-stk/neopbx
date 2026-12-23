@@ -78,6 +78,25 @@ func flood(t *testing.T, ip, registrar string, perSecond int, user func(i int) s
 	}
 }
 
+// asked reports whether Asterisk asks for a password when user is called
+// from a new socket on ip without one.
+func asked(t *testing.T, ip, registrar, user string) bool {
+	t.Helper()
+	conn, err := net.DialUDP("udp4", &net.UDPAddr{IP: net.ParseIP(ip)}, mustUDP(t, registrar))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	local := conn.LocalAddr().String()
+	fmt.Fprintf(conn, "INVITE sip:%s@%s SIP/2.0\r\nVia: SIP/2.0/UDP %s;branch=z9hG4bKasked;rport\r\nMax-Forwards: 70\r\n"+
+		"From: <sip:x1@%s>;tag=asked\r\nTo: <sip:%s@%s>\r\nCall-ID: asked-%s\r\nCSeq: 1 INVITE\r\nContact: <sip:x1@%s>\r\nContent-Length: 0\r\n\r\n",
+		user, registrar, local, registrar, user, registrar, local, local)
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buf := make([]byte, 4096)
+	n, _ := conn.Read(buf)
+	return strings.HasPrefix(string(buf[:n]), "SIP/2.0 401")
+}
+
 func mustUDP(t *testing.T, addr string) *net.UDPAddr {
 	t.Helper()
 	a, err := net.ResolveUDPAddr("udp4", addr)
@@ -132,7 +151,7 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 			return
 		}
 		dropped, _ := strconv.Atoi(e["Dropped"])
-		sec.HandleRequestLimit(watchCtx, security.LimitReport{Address: e["Address"], User: e["User"], Limit: e["Limit"], Dropped: dropped})
+		sec.HandleRequestLimit(watchCtx, security.LimitReport{Address: e["Address"], User: e["User"], Limit: e["Limit"], Registered: e["Registered"] == "yes", Dropped: dropped})
 		mu.Lock()
 		heard[e["Limit"]+" "+e["Address"]+" "+e["User"]] += dropped
 		mu.Unlock()
@@ -169,6 +188,14 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	// Many names use up the whole address
 	stop = flood(t, ip, registrar, 500, func(i int) string { return fmt.Sprintf("x%d", i%200) })
 	hears("address " + ip + " ")
+
+	// Asterisk reads 79 characters of a dialled number, and so does the limit
+	if !asked(t, ip, registrar, strings.Repeat("a", 76)+"112") {
+		t.Error("an emergency number at the end of a long one was left out")
+	}
+	if asked(t, ip, registrar, strings.Repeat("a", 77)+"112") {
+		t.Error("an emergency number beyond what Asterisk dials passed the limit")
+	}
 
 	pctx := p.Context()
 	begin := time.Now()
