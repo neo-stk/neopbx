@@ -728,7 +728,7 @@ A call from a trunk:
    Asterisk hides such a caller before the engine has the call: the trunk entry of the dial plan
    (`hiddenCaller` in `asterisk/astconf/dialplan.go`) reads the same headers for every call and sets
    `CALLERID(pres)` to `prohib` before `Stasis`. From then on Asterisk writes neither the number nor the
-   name into any message to a phone: the call that rings, an update after the answer or a transfer, and
+   name the call came in with into a message to a phone: the call that rings, an update after the answer or a transfer, and
    what it tells the last two people of a conference room about each other. The number stays with the
    channel, where the blocks read it. The cases both readings are tested with are in
    `engine/hiddencases`.
