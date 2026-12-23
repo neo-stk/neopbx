@@ -23,43 +23,17 @@ import (
 //     handsets, whose people all see it, have the extensions and the company
 //     phonebook of the extension's own department.
 func (s *Store) Contacts(ctx context.Context, ph prov.Phone) ([]prov.Contact, error) {
-	n, ok := parseID(ph.DeviceID)
-	if !ok {
-		return nil, prov.ErrNotFound
-	}
-	d, err := calling.GetDevice(ctx, s.db, n)
-	if err != nil {
+	b, err := s.book(ctx, ph)
+	if err != nil || b.extension == 0 {
 		return nil, err
-	}
-	shared, person, err := s.sharedPhone(ctx, n)
-	if err != nil {
-		return nil, err
-	}
-	extension := d.ExtensionID
-	if shared != nil {
-		if person == 0 {
-			return nil, nil
-		}
-		extension = person
-	}
-	var department, account int64
-	var enabled int
-	var status string
-	if err := s.db.QueryRow(ctx, `SELECT e.department_id, e.enabled, COALESCE(a.id, 0), COALESCE(a.status, '')
-		FROM extensions e LEFT JOIN accounts a ON a.id = e.account_id WHERE e.id = ?`, extension).
-		Scan(&department, &enabled, &account, &status); err != nil {
-		return nil, fmt.Errorf("phonebook of extension %d: %w", extension, err)
-	}
-	if enabled != 1 || account != 0 && status != access.StatusActive {
-		return nil, nil
 	}
 
-	cond, args := `x.department_id = ? AND x.hide_in_phonebook = 0`, []any{department}
+	cond, args := `x.department_id = ?`, []any{b.department}
 	entries := func(limit int) ([]phonebook.Entry, error) {
-		return phonebook.OfDepartment(ctx, s.db, department, limit)
+		return phonebook.OfDepartment(ctx, s.db, b.department, limit)
 	}
-	if account != 0 && len(ph.Devices()) == 1 {
-		g, err := access.Load(ctx, s.db, account)
+	if b.account != 0 {
+		g, err := access.Load(ctx, s.db, b.account)
 		if err != nil {
 			return nil, err
 		}
@@ -67,16 +41,13 @@ func (s *Store) Contacts(ctx context.Context, ph prov.Phone) ([]prov.Contact, er
 		if err != nil {
 			return nil, err
 		}
-		v, err := phonebook.ViewerOf(ctx, s.db, account, g)
+		v, err := phonebook.ViewerOf(ctx, s.db, b.account, g)
 		if err != nil {
 			return nil, err
 		}
-		in, inArgs := seen.SQL("x.department_id")
-		all, allArgs := g.Scope("extension.view").SQL("x.department_id")
-		cond = `(` + in + `) AND (x.hide_in_phonebook = 0 OR ` + all + `)`
-		args = append(inArgs, allArgs...)
+		cond, args = seen.SQL("x.department_id")
 		scope := ""
-		if shared != nil {
+		if b.shared {
 			scope = phonebook.ScopeCompany
 		}
 		entries = func(limit int) ([]phonebook.Entry, error) {
@@ -84,7 +55,7 @@ func (s *Store) Contacts(ctx context.Context, ph prov.Phone) ([]prov.Contact, er
 			return list, err
 		}
 	}
-	out, err := s.colleagues(ctx, cond, args, extension)
+	out, err := s.colleagues(ctx, cond, args, b.extension)
 	if err != nil || len(out) >= prov.MaxContacts {
 		return out, err
 	}
@@ -115,9 +86,10 @@ func (s *Store) Contacts(ctx context.Context, ph prov.Phone) ([]prov.Contact, er
 }
 
 // colleagues lists the extensions that are on under cond, by name, without
-// the phone's own.
+// the phone's own. One hidden in the phonebook is in nobody's list, as in
+// the web caller's directory (presence.Service.List).
 func (s *Store) colleagues(ctx context.Context, cond string, args []any, own int64) ([]prov.Contact, error) {
-	rows, err := s.db.Query(ctx, `SELECT x.name, x.number FROM extensions x WHERE x.enabled = 1 AND x.id <> ? AND `+cond+`
+	rows, err := s.db.Query(ctx, `SELECT x.name, x.number FROM extensions x WHERE x.enabled = 1 AND x.hide_in_phonebook = 0 AND x.id <> ? AND (`+cond+`)
 		ORDER BY lower(x.name), x.number LIMIT ?`, append(append([]any{own}, args...), prov.MaxContacts)...)
 	if err != nil {
 		return nil, fmt.Errorf("the phonebook's extensions: %w", err)
@@ -135,6 +107,59 @@ func (s *Store) colleagues(ctx context.Context, cond string, args []any, own int
 		out = append(out, prov.Contact{Name: name, Numbers: []prov.ContactNumber{{Number: number}}})
 	}
 	return out, rows.Err()
+}
+
+// book is whose list a phone shows. No extension: nobody's, the phone may
+// show nothing. No account: that of the department.
+type book struct {
+	extension, account, department int64
+	shared                         bool
+}
+
+func (s *Store) book(ctx context.Context, ph prov.Phone) (book, error) {
+	n, ok := parseID(ph.DeviceID)
+	if !ok {
+		return book{}, prov.ErrNotFound
+	}
+	d, err := calling.GetDevice(ctx, s.db, n)
+	if err != nil {
+		return book{}, err
+	}
+	shared, person, err := s.sharedPhone(ctx, n)
+	if err != nil {
+		return book{}, err
+	}
+	b := book{extension: d.ExtensionID, shared: shared != nil}
+	if b.shared {
+		if person == 0 {
+			return book{}, nil
+		}
+		b.extension = person
+	}
+	var enabled int
+	var status string
+	if err := s.db.QueryRow(ctx, `SELECT e.department_id, e.enabled, COALESCE(a.id, 0), COALESCE(a.status, '')
+		FROM extensions e LEFT JOIN accounts a ON a.id = e.account_id WHERE e.id = ?`, b.extension).
+		Scan(&b.department, &enabled, &b.account, &status); err != nil {
+		return book{}, fmt.Errorf("phonebook of extension %d: %w", b.extension, err)
+	}
+	if enabled != 1 || b.account != 0 && status != access.StatusActive {
+		return book{}, nil
+	}
+	if len(ph.Devices()) != 1 {
+		b.account = 0
+	}
+	return b, nil
+}
+
+// PhonebookOf implements provisioning.Phonebooks: the extension, the
+// account and the department the list is made for.
+func (s *Store) PhonebookOf(ctx context.Context, ph prov.Phone) (string, error) {
+	b, err := s.book(ctx, ph)
+	if err != nil || b.extension == 0 {
+		return "", err
+	}
+	return fmt.Sprintf("%d-%d-%d", b.extension, b.account, b.department), nil
 }
 
 var _ prov.Phonebooks = (*Store)(nil)

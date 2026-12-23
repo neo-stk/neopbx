@@ -65,7 +65,8 @@ type Settings struct {
 	// besides this server and their vendor's own (Vendor.FirmwareHosts).
 	FirmwareHosts []string
 	// Phonebook makes the phones that can load the server's phonebook
-	// (phonebook.go).
+	// (phonebook.go). It is on for new servers; one from before keeps it off
+	// until an admin turns it on (migration 0126).
 	Phonebook bool
 	// LocalNetworks are the networks the network settings name as local
 	// (CIDR). They are not saved here.
@@ -578,7 +579,9 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 	}
 	s.targets(ctx, set, m, &p, ps)
 	if p.Phonebook == nil {
-		p.Phonebook = s.phonebook(set, ph, m, dev, p.Language)
+		if p.Phonebook, err = s.phonebook(ctx, set, ph, m, dev, p.Language); err != nil {
+			return Profile{}, err
+		}
 	}
 	if set.Base() != "" {
 		if p.ProvisioningURL, err = s.PhoneURL(set, ph); err != nil {

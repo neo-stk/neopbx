@@ -128,11 +128,12 @@ department, the export and, with `server.config`, the settings. Personal books a
 ## On desk phones
 
 Yealink and Grandstream phones that NeoPBX provisions load the phonebook by themselves (**Phones
-load the phonebook** in the provisioning settings, on by default). What a phone reads:
+load the phonebook** in the provisioning settings: on for a new server, off on one that was updated from
+a version without it until an admin turns it on). What a phone reads:
 
 | Phone | Extensions | Contacts |
 |---|---|---|
-| Of one person | those the person sees in the web caller, without the hidden ones | the company phonebooks they see, and their personal phonebook |
+| Of one person | those the person sees in the web caller; the ones hidden in the phonebook are in nobody's list, also not in that of who may see every extension | the company phonebooks they see, and their personal phonebook |
 | Shared (hot desking), somebody logged in | the same for whoever is logged in | the company phonebooks they see; no personal contacts, because a phone keeps what it loaded |
 | Shared, nobody logged in | none | none |
 | Of an extension without an account, or a DECT base with several handsets | those of the extension's department, without the hidden ones | the company phonebook of that department |

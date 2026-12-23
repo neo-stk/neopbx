@@ -30,6 +30,9 @@ type Service struct {
 	Guard *Guard
 	// books limits how often each phone loads its phonebook
 	books *Guard
+	// bookLoads are the phones' last loads in the logs (logPhonebook)
+	bookLoadsMu sync.Mutex
+	bookLoads   map[string]bookLoad
 	// Notifier sends SIP NOTIFY to a phone; nil without Asterisk.
 	Notifier Notifier
 	// Redirector returns the client of a redirect service, nil when its
@@ -230,6 +233,8 @@ type outcome struct {
 	// quiet leaves the request out of the fetch log: a blocked address
 	// gets one line per lockout or minute, not one per request
 	quiet bool
+	// unaudited leaves a request out of the audit log that says nothing new
+	unaudited bool
 }
 
 // ServePhone answers a phone. Every request, served or refused, goes into
@@ -261,7 +266,7 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 			logging.Logf("provisioning", "ERROR: record a fetch: %v", err)
 		}
 	}
-	if o.phone != nil && o.reason != ReasonPlaceholder {
+	if o.phone != nil && o.reason != ReasonPlaceholder && !o.quiet && !o.unaudited {
 		action := "phone.config_fetched"
 		if f.Result != "served" {
 			action = "phone.config_refused"
@@ -352,8 +357,8 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 			break
 		}
 	}
-	if spec == nil && strings.EqualFold(req.File, PhonebookFile) {
-		return s.decidePhonebook(ctx, set, req, d, m, &ph)
+	if spec == nil && phonebookName.MatchString(req.File) {
+		return s.logPhonebook(req, s.decidePhonebook(ctx, set, req, d, m, &ph))
 	}
 	if spec == nil {
 		// The token is right: a name the phone probes on its way, such as

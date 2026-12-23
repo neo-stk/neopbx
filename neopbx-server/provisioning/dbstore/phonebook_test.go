@@ -81,11 +81,21 @@ func TestAPhoneReadsWhatItsPersonMaySee(t *testing.T) {
 				t.Errorf("%s reads\n %q, want\n %q", what, got, want)
 			}
 		}
+		of := func(ph prov.Phone) string {
+			t.Helper()
+			name, err := f.s.PhonebookOf(f.ctx, ph)
+			must(err)
+			return name
+		}
 		phone := func(number string) prov.Phone { return prov.Phone{ID: "1", DeviceID: devices[number]} }
 		reads("Ada's phone", phone("201"), "202=202", "204=204", "290=290", "Main supplier=03023125410", "Ada's dentist=03023125413")
 		reads("Mira's phone", phone("301"), "Sales customer=03023125412")
 		// No account: the department's company phonebook and its extensions
 		reads("the phone of a room", phone("204"), "201=201", "202=202", "290=290", "Main supplier=03023125410")
+		// Hidden is hidden, also from who may see every extension
+		exec(`UPDATE memberships SET role = 'manager' WHERE account_id = ?`, accounts["201"])
+		reads("a manager's phone", phone("201"), "202=202", "204=204", "290=290", "Main supplier=03023125410", "Ada's dentist=03023125413")
+		exec(`UPDATE memberships SET role = 'user' WHERE account_id = ?`, accounts["201"])
 		// Every handset of a base shows the same book
 		base := phone("201")
 		base.Handsets = []prov.Handset{{Slot: 2, DeviceID: devices["202"]}}
@@ -120,18 +130,28 @@ func TestAPhoneReadsWhatItsPersonMaySee(t *testing.T) {
 			return desks.SaveUser(f.ctx, tx, id("301"), &yes, &pin)
 		})
 		reads("the shared phone, nobody logged in", phone("290"))
+		if got := of(phone("290")); got != "" {
+			t.Errorf("nobody's phonebook is called %q", got)
+		}
 		login := func(number string) {
 			f.tx(func(tx *store.Tx) error { _, err := desks.Login(f.ctx, tx, desk, id(number)); return err })
 		}
 		login("201")
 		reads("the shared phone with Ada", phone("290"), "202=202", "204=204", "290=290", "Main supplier=03023125410")
+		adas := of(phone("290"))
 		login("301")
+		if miras := of(phone("290")); adas == "" || miras == adas {
+			t.Errorf("Ada's phonebook is called %q, Mira's %q", adas, miras)
+		}
 		reads("the shared phone with Mira", phone("290"), "Sales customer=03023125412")
 
 		// An account that is turned off reads nothing, and neither does the
 		// phone of an extension that is
 		exec(`UPDATE accounts SET status = 'disabled' WHERE id = ?`, accounts["201"])
 		reads("the phone of a disabled account", phone("201"))
+		if got := of(phone("201")); got != "" {
+			t.Errorf("the phonebook of a disabled account is called %q", got)
+		}
 		exec(`UPDATE extensions SET enabled = 0 WHERE number = '204'`)
 		reads("the phone of an extension that is off", phone("204"))
 	})

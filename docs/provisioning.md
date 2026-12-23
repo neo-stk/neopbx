@@ -1338,21 +1338,33 @@ The files of Yealink and Grandstream phones name `phonebook.xml` in the phone's 
 in the maker's format (`YealinkIPPhoneDirectory`, Grandstream's `AddressBook`). What is in it:
 [phonebook.md](phonebook.md#on-desk-phones).
 
+- A Yealink phone gets an address of its own for each person, `phonebook-<extension>-<account>-<department>.xml`,
+  so after a login or another person on the extension it loads another list. The server ignores the ids
+  and answers the list of now. While the phone may show nothing (a shared phone nobody is logged in at, an
+  account that is off) its file switches the remote phonebook off. Desk phones of firmware 83 to 86 also load
+  it again whenever somebody opens it (`features.remote_phonebook.enter_update_enable`); the DECT and Android
+  guides name no such setting.
+- A Grandstream phone copies the list into its own contacts, where only the next load replaces it. Its file
+  names the folder, the phone adds `phonebook.xml` itself, and while it may show nothing it gets an empty list.
 - The request passes every check of a file with a password: the token of the phone's URL, HTTPS, the
   model and the MAC address of the user agent, the device certificate, and the first-contact rules. A
   new URL for the phone ends the old address of the phonebook too. There is no phonebook on the MAC
-  path. A request with the right token that fails another check does not count towards the lockout of
-  its address.
+  path. A request with the right token that names another model or MAC address, or shows a certificate that
+  is not the phone's, counts towards the lockout of its address as for every file; one with another
+  program or without the certificate does not, because phones may load the phonebook that way.
 - A phone loads it at most ten times a minute, then the answer is 429. The limit of the address
   counts as for every file.
-- Each request is in the fetch log (reason `phonebook`) and in the audit log (`phone.config_fetched`
-  with the file). It does not change what the phone's page shows as its last fetch.
-- Phones ask again every six hours, shared phones every two hours. What a phone loaded stays on it
-  until then.
-- `phonebook` in the provisioning settings (**Phones load the phonebook**, on by default) turns it
-  off. A phone with a phonebook address of its own keeps that one, and door stations get none.
+- The audit log (`phone.config_fetched` with the file) has an entry when another list went out, or the
+  same to another address or program, and the fetch log (reason `phonebook`) one more an hour. It does not change what the phone's page shows as its last fetch.
+- Phones ask again every six hours, shared phones as often as the maker allows: Yealink every hour,
+  Grandstream every five minutes, its GXV33xx every two hours. What a phone loaded stays on it until then.
+- The job `shared-phones` tells a phone to fetch its files after a login or logout, and within a minute after a
+  change of its extension (another person, another department, turned off).
+- `phonebook` in the provisioning settings (**Phones load the phonebook**) turns it on
+  and off: on for a new server, off on one from before (migration 0126). A phone with a phonebook address of its own keeps that one, and door stations get none.
 - Not confirmed on a real phone: that Yealink and Grandstream phones ask for the phonebook with the
-  same user agent as for their files, and whether a phone reloads it at once when its files change.
+  same user agent as for their files, and whether a phone reloads it at once when its files change. If a Grandstream
+  phone does not, a shared one shows the last person's list for up to five minutes after a logout.
 
 ## Phones found on the network
 
