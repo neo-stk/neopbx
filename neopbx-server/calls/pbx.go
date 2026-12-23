@@ -1296,9 +1296,12 @@ func (p *PBX) AssertIdle(ctx context.Context) {
 	p.t.Helper()
 	var last string
 	for {
-		last = p.leftovers(ctx)
-		if last == "" {
+		now := p.leftovers(ctx)
+		if now == "" {
 			return
+		}
+		if last == "" || ctx.Err() == nil {
+			last = now // not that the time ran out while it was asked
 		}
 		select {
 		case <-ctx.Done():
