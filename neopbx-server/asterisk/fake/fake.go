@@ -23,9 +23,6 @@
 // assert on what the engine did, and it can drop the connection
 // (Disconnect, Reconnect) to test what the engine does when Asterisk is
 // gone for a while.
-//
-// Operations the fake does not model return asterisk.ErrNotImplemented:
-// Redirect and ExternalMedia.
 package fake
 
 import (

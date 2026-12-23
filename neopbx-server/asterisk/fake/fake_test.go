@@ -417,10 +417,50 @@ func TestDTMFBothWays(t *testing.T) {
 	}
 }
 
-func TestNotModelledOperationsSaySo(t *testing.T) {
+// A phone whose call was not answered is sent elsewhere with SIP 302 and its
+// channel ends with cause 23; what Asterisk refuses or ignores, the fake
+// does too.
+func TestRedirectSendsAnUnansweredCallElsewhere(t *testing.T) {
 	f, _ := newFake()
-	if err := f.Redirect(ctx, "x", "PJSIP/dev-a"); !errors.Is(err, asterisk.ErrNotImplemented) {
-		t.Errorf("redirect gives %v", err)
+	a := f.AddPhone("dev-a", asterisk.Party{}, Behaviour{})
+	b := f.AddPhone("dev-b", asterisk.Party{}, Behaviour{})
+	id := a.Dial("202")
+	drain(f)
+	for _, tc := range []struct {
+		endpoint string
+		want     error
+	}{
+		{"", asterisk.ErrInvalid}, {"dev-b", asterisk.ErrInvalid}, {"PJSIP/", asterisk.ErrInvalid},
+		{"IAX2/dev-b", asterisk.ErrInvalid}, {"PJSIP/dev-nobody", nil},
+	} {
+		if err := f.Redirect(ctx, id, tc.endpoint); !errors.Is(err, tc.want) {
+			t.Errorf("redirect to %q gives %v, want %v", tc.endpoint, err, tc.want)
+		}
+	}
+	if evs := drain(f); len(evs) != 0 || len(a.RedirectedTo()) != 0 {
+		t.Fatalf("a redirect that went nowhere gave %v, %v", evs, a.RedirectedTo())
+	}
+	if err := f.Redirect(ctx, id, "PJSIP/dev-b"); err != nil {
+		t.Fatal(err)
+	}
+	evs := drainEvents(f)
+	if d, ok := evs[len(evs)-1].(asterisk.ChannelDestroyed); !ok || d.Cause != asterisk.CauseRedirected {
+		t.Fatalf("the redirected call ended with %+v", evs[len(evs)-1])
+	}
+	if got := a.RedirectedTo(); len(got) != 1 || got[0] != "dev-b" {
+		t.Fatalf("redirected to %v", got)
+	}
+
+	// An answered call goes on.
+	up := a.Dial("202")
+	f.Answer(ctx, up)
+	if err := f.Redirect(ctx, up, "PJSIP/dev-b"); err != nil || a.Calls() != 1 {
+		t.Fatalf("redirect of an answered call: %v, %d calls", err, a.Calls())
+	}
+	// A phone the engine rings cannot be redirected.
+	f.Originate(ctx, asterisk.OriginateRequest{ID: "leg", Endpoint: b.Endpoint()})
+	if err := f.Redirect(ctx, "leg", "PJSIP/dev-a"); !errors.Is(err, asterisk.ErrInvalidState) {
+		t.Fatalf("redirect of a ringing phone gives %v", err)
 	}
 }
 

@@ -5943,6 +5943,18 @@
           "field": "recording_mail"
         },
         {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -6071,6 +6083,18 @@
           "type": "bool",
           "help": "mail its person a link to each new recording of their calls",
           "field": "recording_mail"
+        },
+        {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "show-number",
@@ -6267,6 +6291,18 @@
           "type": "bool",
           "help": "mail its person a link to each new recording of their calls",
           "field": "recording_mail"
+        },
+        {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "show-number",
@@ -9049,6 +9085,18 @@
           "field": "chat_during_calls"
         },
         {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
           "name": "schedule",
           "in": "body",
           "type": "string",
@@ -9373,6 +9421,18 @@
           "type": "bool",
           "help": "offer chats to agents on a call or in wrap-up too",
           "field": "chat_during_calls"
+        },
+        {
+          "name": "recording-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
+          "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "schedule",
@@ -16537,10 +16597,17 @@
           "field": "summarize_recordings"
         },
         {
+          "name": "score-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "score the mood of recorded calls, in the departments that get summaries",
+          "field": "score_sentiment"
+        },
+        {
           "name": "summary-departments",
           "in": "body",
           "type": "list",
-          "help": "department ids that get summaries",
+          "help": "department ids that get summaries and sentiment scores",
           "field": "summary_department_ids"
         },
         {

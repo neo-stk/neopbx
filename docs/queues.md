@@ -180,6 +180,12 @@ side reads the agents' states and the strategy's order from `queues/chat.go`
 (`Manager.ChatAgentStates`, `ChatOrder`) and changes nothing on the call side. The queue's chats
 have numbers of their own beside the calls' ([Chat numbers](#chat-numbers)).
 
+### Transcripts
+
+**Recording transcripts** (`recording_transcripts`: `server`, `on` or `off`, `server` by default) says
+whether the recordings of the queue's calls get a transcript
+([speech.md](speech.md#per-queue-and-per-extension)).
+
 ### Mails to supervisors
 
 A queue mails its supervisors (the accounts of the extensions in `queue_supervisors`) about the

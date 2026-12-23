@@ -108,6 +108,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -165,6 +166,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -185,6 +187,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -205,6 +208,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -225,6 +229,7 @@
         "outbound_calls": "national",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -282,6 +287,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -302,6 +308,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -322,6 +329,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -342,6 +350,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -362,6 +371,7 @@
         "outbound_calls": "national",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -382,6 +392,7 @@
         "outbound_calls": "internal",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -402,6 +413,7 @@
         "outbound_calls": "internal",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -422,6 +434,7 @@
         "outbound_calls": "internal",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -442,6 +455,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -462,6 +476,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -482,6 +497,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -502,6 +518,7 @@
         "outbound_calls": "national",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -522,6 +539,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -542,6 +560,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -599,6 +618,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -619,6 +639,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -639,6 +660,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -659,6 +681,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -679,6 +702,7 @@
         "outbound_calls": "national",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -699,6 +723,7 @@
         "outbound_calls": "internal",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -719,6 +744,7 @@
         "outbound_calls": "internal",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -739,6 +765,7 @@
         "outbound_calls": "internal",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -759,6 +786,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -779,6 +807,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -799,6 +828,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -819,6 +849,7 @@
         "outbound_calls": "national",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -839,6 +870,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
@@ -859,6 +891,7 @@
         "outbound_calls": "all",
         "prompt_set_id": "",
         "recording_mail": false,
+        "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
         "updated_at": "<time>"
