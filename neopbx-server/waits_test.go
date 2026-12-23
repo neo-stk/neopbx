@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
+	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 	"github.com/neodeskapp/neopbx/neopbx-server/parking"
 )
 
@@ -125,5 +127,45 @@ func TestWhatTheEngineAsksNeverWaitsForTheDatabase(t *testing.T) {
 		if waited := time.Since(began); err != nil || waited > time.Second {
 			t.Errorf("%s: the engine waited %v for the database (%v)", name, waited, err)
 		}
+	}
+}
+
+// The engine begins before the jobs that keep its stores current do. Each store
+// was read once by then, so its first questions wait for no database either.
+func TestTheEnginesStoresAreReadBeforeItBegins(t *testing.T) {
+	ctx := t.Context()
+	db := storetest.Migrated(t)
+	const secret = "test-only-server-secret-of-some-length"
+	calls, err := calling.New(db, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flows, err := callflows.New(db, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	discord, err := discordcalls.New(discordcalls.Options{DB: db, Secret: secret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	feats := &callFeatures{parking: parking.For(calls), rooms: conferences.For(calls), desks: hotdesk.For(calls)}
+	reads := engineReads(calls, forwarding.New(db, nil), feats, ivr.New(db), &callflows.Runtime{Flows: flows}, discord)
+	for _, read := range reads {
+		read(ctx)
+	}
+	var asked atomic.Int64
+	restore := db.SetQueryHook(func(_ context.Context, query string) {
+		t.Logf("asked: %s", query)
+		asked.Add(1)
+	})
+	defer restore()
+	// The directory with the Discord channels as the engine asks them, and the
+	// others as they were read
+	_, _ = discord.Directory(feats.directory(calls.Directory())).ResolveNumber(ctx, "201")
+	for _, read := range reads[1 : len(reads)-1] {
+		read(ctx)
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("the first questions of the engine read the database %d times", n)
 	}
 }

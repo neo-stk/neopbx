@@ -931,7 +931,8 @@ as "Why it went there".
   keep their readings the same way, through `internal/refresh.Cache`: each change makes a job read the
   tables again in the background, and the engine answers from the last good reading. Office hours read
   the departments' time zones in one query. A login at a shared phone and a status set by phone count at
-  once, until a reading has them.
+  once, until a reading has them. The jobs start after the engine, so the server has each store read
+  once before the engine begins (`engineReads`), for ten seconds at most.
 - So a call to an emergency number asks the database nothing, however it is placed. One placed by a
   transfer or a join does not wait for the entry of the recording it ends either
   ([recording.md](recording.md)).

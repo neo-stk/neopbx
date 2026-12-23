@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -389,23 +390,28 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	if folder != nil && folder.Repaired() > 0 {
 		svc.OweReload("res_musiconhold.so")
 	}
-	// What the takeover of calls needs is read before the engine begins, not in
-	// its loop: which recordings run (#2922), and the flows' kept variables
-	// (#2016). On failure the takeover asks for them.
+	// What the engine asks from its first step on is read before it begins, not
+	// in its loop: which recordings run (#2922), the flows' kept variables
+	// (#2016), and the stores whose jobs start only later (registry.Start). What
+	// cannot be read in time is asked for then.
 	pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	preloaded := make(chan struct{})
-	go func() {
-		defer close(preloaded)
+	var reads sync.WaitGroup
+	reads.Go(func() {
 		if err := rec.Preload(pctx); err != nil {
 			log.Printf("WARN: recording: the recordings that run could not be read before the start: %v", err)
 		}
-	}()
+	})
 	if flows != nil {
-		if err := flows.PreloadVars(pctx); err != nil {
-			log.Printf("WARN: call flows: the kept variables could not be read before the start: %v", err)
-		}
+		reads.Go(func() {
+			if err := flows.PreloadVars(pctx); err != nil {
+				log.Printf("WARN: call flows: the kept variables could not be read before the start: %v", err)
+			}
+		})
 	}
-	<-preloaded
+	for _, read := range engineReads(calls, statuses, feats, menus, flows, dsc) {
+		reads.Go(func() { read(pctx) })
+	}
+	reads.Wait()
 	cancel()
 	svc.Start(ctx)
 	if sec != nil {
@@ -480,4 +486,26 @@ func (s simulatedFaxSessions) FaxSession(ctx context.Context, channel string) (e
 		return engine.FaxSessionState{}, errors.New("no simulated fax on the channel")
 	}
 	return engine.FaxSessionState{Page: info.Page, PagesDone: info.PagesDone, RateBPS: info.RateBPS, Negotiated: info.Negotiated}, nil
+}
+
+// engineReads ask each store the engine answers calls from once, so it has a
+// reading (internal/refresh). What they answer does not matter.
+func engineReads(calls *calling.Store, statuses *forwarding.Store, feats *callFeatures, menus *ivr.Store, flows *callflows.Runtime, dsc *discordcalls.Service) []func(context.Context) {
+	reads := []func(context.Context){
+		func(ctx context.Context) { _, _ = calls.Directory().Fresh(ctx) },
+		func(ctx context.Context) { _, _ = calls.Schedules().HoursState(ctx, "0", time.Now()) },
+		func(ctx context.Context) { _, _ = ringgroups.For(calls).Intercom(ctx) },
+		func(ctx context.Context) { _, _ = menus.Hidden(ctx) },
+		func(ctx context.Context) { _, _ = statuses.FeatureCodes(ctx) },
+		func(ctx context.Context) { _, _ = feats.parking.ParkSlots(ctx) },
+		func(ctx context.Context) { _, _, _ = feats.rooms.ConferenceRoom(ctx, "0") },
+		func(ctx context.Context) { _ = feats.desks.LoggedIn(ctx, "0") },
+	}
+	if flows != nil && flows.Flows != nil {
+		reads = append(reads, func(ctx context.Context) { _, _ = flows.Flows.Running(ctx, 0) })
+	}
+	if dsc != nil {
+		reads = append(reads, func(ctx context.Context) { _, _ = dsc.Callable(ctx, 0) })
+	}
+	return reads
 }
