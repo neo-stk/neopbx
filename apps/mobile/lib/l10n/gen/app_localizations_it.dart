@@ -112,6 +112,20 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callControls => 'Comandi della chiamata';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Telecamera di $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Impossibile aprire la porta. Riprova.';
+
+  @override
+  String get callDoorOpen => 'Apri la porta';
+
+  @override
+  String get callDoorOpened => 'Porta aperta';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'In chiamata sul tuo $device';
   }
@@ -2337,6 +2351,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get faxErrorBusy => 'La linea era occupata.';
 
   @override
+  String get faxErrorCallLimit => 'È stato raggiunto un limite di chiamate dell\'interno del mittente.';
+
+  @override
   String get faxErrorCancelled => 'Il fax è stato annullato.';
 
   @override
@@ -2619,6 +2636,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Occupato';
+
+  @override
+  String get faxReasonCallLimit => 'Limite di chiamate raggiunto';
 
   @override
   String get faxReasonFailed => 'Non riuscito';
@@ -4439,6 +4459,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get voicemailGreetingNameHint => 'Detto nell\'annuncio predefinito al posto del numero.';
+
+  @override
+  String get voicemailGreetingRecordedState => 'Registrato';
 
   @override
   String get voicemailGreetingTemporary => 'Temporaneo';

@@ -123,6 +123,7 @@
        "discord.edit",
        "discord.use",
        "discord.view",
+       "door.edit",
        "extension.delete",
        "extension.edit",
        "extension.view",

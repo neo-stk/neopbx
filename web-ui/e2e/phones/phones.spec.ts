@@ -17,6 +17,8 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { e2ePassword } from '../roles.ts';
 import { bodyOf, confirm, dialog, nextRequest, open, stepUp } from '../people/actions.ts';
+import { deleteNumbers, makeExtension, ownerApi } from '../extensions/actions.ts';
+import { write } from '../stack.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -456,6 +458,80 @@ test.describe('the provisioning settings', () => {
 		});
 		await expect(done).toBeVisible();
 		await expect(page.getByText('https://pbx.fernhill.example/provisioning/mac/')).toBeVisible();
+	});
+});
+
+test.describe('the handsets of a multi-cell DECT manager', () => {
+	test.use({
+		allowProblems:
+			/http 403: PUT .*\/api\/phones\/\d+\/handsets\/\d+$|status of 403|http 409: PUT .*\/handsets\/1$|status of 409/
+	});
+
+	test('a handset gets an extension and its IPUI, which one handset only has', async ({ page, baseURL }) => {
+		const numbers = ['271', '272'];
+		await deleteNumbers(baseURL!, numbers);
+		const own = await makeExtension(baseURL!, '271', 'Warehouse gate');
+		await makeExtension(baseURL!, '272', 'Warehouse office');
+		const s = await ownerApi(baseURL!);
+		const token = await write<{ item: { id: string }; token: string }>(s, 'POST', '/api/tokens', {
+			name: 'e2e handsets',
+			permissions: ['device.view', 'device.edit']
+		});
+		const auth = { headers: { Authorization: `Bearer ${token.token}` } };
+		const made = (await (
+			await s.ctx.post('/api/phones', {
+				...auth,
+				data: { mac: '80:5e:c0:a1:b2:71', model: 'yealink-w80dm', new_device: { extension_id: own } }
+			})
+		).json()) as { data: { id: string } };
+		try {
+			await open(page, `/admin/devices/phones/${made.data.id}`, /80:5e:c0:a1:b2:71/);
+			const handsets = page.getByRole('region', { name: 'Handsets' });
+			const second = handsets.locator('li[data-slot="2"]');
+			await second.getByRole('button', { name: 'Give an extension' }).click();
+			const sheet = dialog(page, /^Handset/);
+			await sheet.getByLabel(/^IPUI/).fill('0328 D3C9');
+			await sheet.getByLabel(/^Extension/).selectOption({ label: '272 Warehouse office' });
+			await sheet.getByRole('button', { name: 'Save' }).click();
+			await expect(sheet.getByText('The IPUI has 10 letters and digits.')).toBeVisible();
+			await expectNoAxeViolations(page);
+
+			await sheet.getByLabel(/^IPUI/).fill('0328 D3C9 18');
+			const put = nextRequest(page, 'PUT', /^\/api\/phones\/\d+\/handsets\/2$/);
+			await sheet.getByRole('button', { name: 'Save' }).click();
+			expect(bodyOf(await put)).toMatchObject({ ipui: '0328 D3C9 18' });
+			const asked = dialog(page, 'Confirm it is you');
+			await expect(asked.or(second.getByText('0328D3C918')).first()).toBeVisible();
+			if (await asked.isVisible()) await stepUp(page, e2ePassword());
+			await expect(second).toContainText('272 Warehouse office');
+			await expect(second).toContainText('0328D3C918');
+
+			// Handset 1 rings for the manager's own device, so only its IPUI changes
+			const first = handsets.locator('li[data-slot="1"]');
+			await first.getByRole('button', { name: 'Change' }).click();
+			await expect(sheet.getByLabel(/^Extension/)).toHaveCount(0);
+			await sheet.getByLabel(/^IPUI/).fill('0328d3c918');
+			await sheet.getByRole('button', { name: 'Save' }).click();
+			await expect(sheet.getByText('Another handset of this base has this IPUI.').first()).toBeVisible();
+			await sheet.getByLabel(/^IPUI/).fill('0328d3c919');
+			await sheet.getByRole('button', { name: 'Save' }).click();
+			await expect(first).toContainText('0328D3C919');
+			await expectNoAxeViolations(page);
+
+			// A manager that takes handsets in by their IPUI drops one taken off
+			await second.getByRole('button', { name: 'Remove' }).click();
+			const removing = dialog(page, 'Take handset 2 off 272?');
+			await expect(removing).toContainText(
+				'The base drops the handset the next time it fetches its settings.'
+			);
+			await removing.getByRole('button', { name: 'Remove' }).click();
+			await expect(second).toContainText('No extension');
+		} finally {
+			await s.ctx.delete(`/api/phones/${made.data.id}`, auth);
+			await write(s, 'DELETE', `/api/tokens/${token.item.id}`);
+			await s.ctx.dispose();
+			await deleteNumbers(baseURL!, numbers);
+		}
 	});
 });
 

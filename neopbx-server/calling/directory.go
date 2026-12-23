@@ -46,6 +46,9 @@ type Directory struct {
 	// loaded is closed and replaced after every attempt to read.
 	loaded  chan struct{}
 	lastErr error
+	// saved says lines were saved whose names are to be looked up
+	// (HostsSaved).
+	saved chan struct{}
 }
 
 var (
@@ -66,6 +69,12 @@ type snapshot struct {
 	devices    map[string]engine.Device
 	byNumber   map[string]string
 	routing    *engine.Routing
+	// unanswered are the host names the resolver gave no answer for.
+	unanswered []string
+	// sameHosts are the pairs of host names that agreed at a save, agreed
+	// those that do now.
+	sameHosts []hostPair
+	agreed    map[hostPair]bool
 	// For the configuration part.
 	model partModel
 }
@@ -87,7 +96,7 @@ type partModel struct {
 // read the tables again.
 func (s *Store) Directory() *Directory {
 	s.dirOnce.Do(func() {
-		s.dir = &Directory{s: s, load: s.load, want: 1, kick: make(chan struct{}, 1), loaded: make(chan struct{})}
+		s.dir = &Directory{s: s, load: s.load, want: 1, kick: make(chan struct{}, 1), loaded: make(chan struct{}), saved: make(chan struct{}, 1)}
 		s.OnChange(s.dir.Invalidate)
 	})
 	return s.dir
@@ -121,6 +130,7 @@ func (d *Directory) Run(ctx context.Context) {
 		d.running = false
 		d.mu.Unlock()
 	}()
+	go d.watchSameHosts(ctx)
 	backoff := time.Duration(0)
 	for {
 		d.mu.Lock()
@@ -165,6 +175,7 @@ func (d *Directory) refresh(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err == nil && gen > d.have {
+		noteSameHosts(d.snap.Load(), snap)
 		d.snap.Store(snap)
 		d.have = gen
 	}
@@ -373,6 +384,10 @@ func (s *Store) load(ctx context.Context) (*snapshot, error) {
 		snap, err = s.read(ctx, tx)
 		return err
 	})
+	if err == nil {
+		// After the transaction, which a slow resolver must not hold
+		s.joinSameHosts(ctx, snap)
+	}
 	return snap, err
 }
 
@@ -395,6 +410,12 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	r := &engine.Routing{Plan: plan, AreaCode: areaCode, MultiCompany: multi, Trunks: map[string]engine.Trunk{},
 		DIDs: map[string]engine.DID{}, DepartmentEmergency: map[string]engine.EmergencyRoute{}, Hours: s.schedules, Guard: s.Guard()}
 	snap.routing = r
+	if snap.sameHosts, err = sameHosts(ctx, q); err != nil {
+		return nil, err
+	}
+	if snap.unanswered, err = unansweredHosts(ctx, q); err != nil {
+		return nil, err
+	}
 
 	// The department of every record a call can reach, for the reach
 	// rule of multi-company mode: every record of a registered kind, and

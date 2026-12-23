@@ -24,7 +24,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
-	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -75,7 +75,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 		d.Mail.SetAttachmentSource(vm.MailSource, h.s.MailAttachment)
 	}
 	h.backups = backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})
-	h.s.SetArchive(vm.Archive{Target: h.archiveTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }})
+	h.s.SetArchive(copies.Targets{Target: h.backups.CopyTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }})
 	if d.Jobs != nil {
 		d.Job("voicemail housekeeping", h.housekeeping)
 	}
@@ -988,6 +988,10 @@ func (h *handlers) uploadGreeting(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "write the greeting", err)
 		return
 	}
+	source := vm.SourceUpload
+	if r.URL.Query().Get("recorded") == "true" {
+		source = vm.SourceMicrophone
+	}
 	var by int64
 	if p := authn.From(r); p != nil {
 		by = p.Account.ID
@@ -995,7 +999,7 @@ func (h *handlers) uploadGreeting(w http.ResponseWriter, r *http.Request) {
 	var old string
 	if !h.write(w, r, "store the greeting", func(tx *store.Tx) error {
 		var err error
-		if old, err = vm.PutGreeting(r.Context(), tx, b.ID, kind, folder, conv.Ext, vm.SourceUpload, conv.Encoded.DurationMS, by, h.s.Now()); err != nil {
+		if old, err = vm.PutGreeting(r.Context(), tx, b.ID, kind, folder, conv.Ext, source, conv.Encoded.DurationMS, by, h.s.Now()); err != nil {
 			return err
 		}
 		return audit(r, tx, "voicemail.greeting_uploaded", b, map[string]any{"kind": kind, "duration_ms": conv.Encoded.DurationMS, "replaced": old != ""})
@@ -1164,13 +1168,16 @@ func (h *handlers) recordGreeting(w http.ResponseWriter, r *http.Request) {
 // settingsOut are the settings with how the archive's last run went.
 type settingsOut struct {
 	vm.Settings
-	Archive vm.ArchiveStatus `json:"archive"`
+	Archive copies.Status `json:"archive"`
 }
 
-// archiveFailed stands for the archive's error for a reader without
+// archiveFailed and removalFailed stand for the errors for a reader without
 // backup.view from a system role: the error may name the target's path,
 // host or bucket, which only backup.view shows.
-const archiveFailed = "The last archive run failed."
+const (
+	archiveFailed = "The last archive run failed."
+	removalFailed = "Copies could not be removed."
+)
 
 func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set vm.Settings) {
 	st, err := vm.ReadArchiveStatus(r.Context(), h.d.Store, h.s.Now())
@@ -1181,23 +1188,10 @@ func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set vm
 	if st.Failed && !authn.Grants(r).HasSystem("backup.view") {
 		st.LastError = archiveFailed
 	}
+	if st.RemovalError != "" && !authn.Grants(r).HasSystem("backup.view") {
+		st.RemovalError = removalFailed
+	}
 	kit.OK(w, r, settingsOut{Settings: set, Archive: st})
-}
-
-// archiveTarget reads the settings of the archive's backup target: one
-// that is gone, off or whose secrets do not open is an error.
-func (h *handlers) archiveTarget(ctx context.Context, id int64) (target.Settings, error) {
-	t, err := h.backups.Target(ctx, id)
-	if err != nil {
-		return target.Settings{}, err
-	}
-	if !t.Enabled {
-		return target.Settings{}, errors.New("the archive's backup target is switched off")
-	}
-	if t.LastError == "secrets_unreadable" {
-		return target.Settings{}, errors.New("the secrets of the archive's backup target do not open with this server's secret")
-	}
-	return t.Settings, nil
 }
 
 func (h *handlers) getSettings(w http.ResponseWriter, r *http.Request) {
@@ -1267,7 +1261,7 @@ func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if set.ArchiveTargetID != "" {
 			id, _ := routeutil.ParseID(set.ArchiveTargetID)
-			if _, err := h.archiveTarget(r.Context(), id); err != nil {
+			if _, err := h.backups.CopyTarget(r.Context(), id); err != nil {
 				fail(w, r, "", vm.ErrArchiveTarget)
 				return
 			}

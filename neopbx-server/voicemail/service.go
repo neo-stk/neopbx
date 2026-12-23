@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
@@ -137,7 +138,7 @@ type Service struct {
 	greetings    map[string]greetingRequest
 	calls        CallPlacer
 	statuses     Statuses
-	archive      *Archive
+	archive      *copies.Targets
 
 	kick    chan struct{}
 	jobs    sync.WaitGroup

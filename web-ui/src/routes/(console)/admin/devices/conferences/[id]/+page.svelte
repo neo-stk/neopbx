@@ -402,7 +402,8 @@
 					/>
 					{#if live.locked}<Status tone="warning" label={t('conferences.locked_status')} />{/if}
 					{#if rec?.recording}<Status tone="danger" label={t('meet.recording_on')} />
-					{:else if rec?.announcing}<Status tone="warning" label={t('conferences.announcing_status')} />{/if}
+					{:else if rec?.announcing}<Status tone="warning" label={t('conferences.announcing_status')} />
+					{:else if rec?.halted}<Status tone="warning" label={t('conferences.recording_halted')} />{/if}
 				</div>
 			{/if}
 			{#if moderate && people.length}

@@ -156,6 +156,19 @@ func (h *handlers) setFavourites(w http.ResponseWriter, r *http.Request) {
 	}
 	if webChanged {
 		h.d.Calling.Changed()
+		h.tellSharedPhone(r, ext.ID)
 	}
 	h.answerFavourites(w, r, p.Account.ID)
+}
+
+// tellSharedPhone tells the shared phone an extension is logged in at that
+// the person's keys changed: their web caller's are what it shows.
+func (h *handlers) tellSharedPhone(r *http.Request, extension int64) {
+	if h.d.KeysChanged == nil {
+		return
+	}
+	var device int64
+	if err := h.d.Store.QueryRow(r.Context(), `SELECT device_id FROM hotdesk_devices WHERE extension_id = ?`, extension).Scan(&device); err == nil {
+		h.d.KeysChanged(r, device)
+	}
 }

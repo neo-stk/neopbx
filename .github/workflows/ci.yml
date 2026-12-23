@@ -518,6 +518,17 @@ jobs:
             exit 1
           fi
 
+      # Every report over a month of a year with 200,000 calls, without the
+      # race detector: it measures time. A pull request that makes a report
+      # slow on PostgreSQL shows here (#2734).
+      - name: Each report answers in a second on PostgreSQL
+        if: matrix.part == 'store'
+        working-directory: neopbx-server
+        env:
+          NEOPBX_TEST_POSTGRES_DSN: postgres://neopbx:neopbx@127.0.0.1:5432/neopbx_test?sslmode=disable
+          NEOPBX_TEST_REPORT_ROWS: '200000'
+        run: go test -count=1 -timeout 10m -v -run '^TestEveryReportAnswersInASecondOverAMillionCalls$/^postgres$' ./reports
+
   asterisk:
     needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'asterisk')

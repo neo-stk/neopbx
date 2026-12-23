@@ -3,8 +3,12 @@ package target
 import (
 	"bytes"
 	"context"
+	"crypto"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/xml"
@@ -16,10 +20,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -124,7 +131,21 @@ type sftpServer struct {
 
 func startSFTP(t *testing.T) *sftpServer {
 	t.Helper()
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	return startSFTPWith(t, newSigner(t, ssh.KeyAlgoED25519))
+}
+
+func newSigner(t *testing.T, kind string) ssh.Signer {
+	t.Helper()
+	var priv crypto.Signer
+	var err error
+	switch kind {
+	case ssh.KeyAlgoRSA:
+		priv, err = rsa.GenerateKey(rand.Reader, 2048)
+	case ssh.KeyAlgoECDSA256:
+		priv, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	default:
+		_, priv, err = ed25519.GenerateKey(rand.Reader)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,6 +153,12 @@ func startSFTP(t *testing.T) *sftpServer {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return signer
+}
+
+// startSFTPWith starts a server with these host keys.
+func startSFTPWith(t *testing.T, keys ...ssh.Signer) *sftpServer {
+	t.Helper()
 	cfg := &ssh.ServerConfig{
 		PasswordCallback: func(c ssh.ConnMetadata, pw []byte) (*ssh.Permissions, error) {
 			if c.User() == "backup" && string(pw) == "secret" {
@@ -140,7 +167,9 @@ func startSFTP(t *testing.T) *sftpServer {
 			return nil, errors.New("no")
 		},
 	}
-	cfg.AddHostKey(signer)
+	for _, k := range keys {
+		cfg.AddHostKey(k)
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +205,7 @@ func startSFTP(t *testing.T) *sftpServer {
 			}()
 		}
 	}()
-	return &sftpServer{addr: ln.Addr().String(), hostKey: signer.PublicKey(), root: root}
+	return &sftpServer{addr: ln.Addr().String(), hostKey: keys[0].PublicKey(), root: root}
 }
 
 func serveSFTP(conn net.Conn, cfg *ssh.ServerConfig, root string) {
@@ -252,6 +281,77 @@ func TestSFTPTarget(t *testing.T) {
 	s.HostKey = string(ssh.MarshalAuthorizedKey(otherSigner.PublicKey()))
 	if _, err := Open(ctx, s, Options{AllowLoopback: true}); !errors.Is(err, ErrHostKey) {
 		t.Errorf("open with another trusted key: %v", err)
+	}
+}
+
+// TestSFTPTakesEachHostKeyOfAServerThatHasSeveral, whichever kind the
+// server shows by itself, and no key that is not trusted.
+func TestSFTPTakesEachHostKeyOfAServerThatHasSeveral(t *testing.T) {
+	kinds := []string{ssh.KeyAlgoRSA, ssh.KeyAlgoECDSA256, ssh.KeyAlgoED25519}
+	var keys []ssh.Signer
+	for _, k := range kinds {
+		keys = append(keys, newSigner(t, k))
+	}
+	open := func(srv *sftpServer, hostKey string) error {
+		host, port, _ := net.SplitHostPort(srv.addr)
+		s := Settings{Kind: KindSFTP, Host: host, Port: mustAtoi(t, port), User: "backup", Password: "secret", HostKey: hostKey}
+		if err := s.Check(""); err != nil {
+			t.Fatal(err)
+		}
+		tg, err := Open(t.Context(), s, Options{AllowLoopback: true})
+		if err == nil {
+			tg.Close()
+		}
+		return err
+	}
+	line := func(k ssh.Signer) string { return string(ssh.MarshalAuthorizedKey(k.PublicKey())) }
+	all := startSFTPWith(t, keys...)
+	for i, kind := range kinds {
+		if err := open(all, line(keys[i])); err != nil {
+			t.Errorf("the server's own %s key: %v", kind, err)
+		}
+		// A key of the same kind that is not the server's
+		if err := open(all, line(newSigner(t, kind))); !errors.Is(err, ErrHostKey) {
+			t.Errorf("another %s key: %v", kind, err)
+		}
+		// The trusted kind is gone and the server has other keys: refused,
+		// with the key it shows now
+		one := startSFTPWith(t, keys[(i+1)%3])
+		var hk *HostKeyError
+		if err := open(one, line(keys[i])); !errors.As(err, &hk) || hk.Fingerprint != ssh.FingerprintSHA256(keys[(i+1)%3].PublicKey()) {
+			t.Errorf("a server without the trusted %s key: %v", kind, err)
+		}
+		if err := open(one, line(keys[i])+line(keys[(i+1)%3])); err != nil {
+			t.Errorf("the second trusted key: %v", err)
+		}
+	}
+	if err := open(all, ""); !errors.Is(err, ErrHostKey) {
+		t.Errorf("no trusted key: %v", err)
+	}
+}
+
+// TestTheTrustedHostKeyFieldTakesOnlyKeys: nothing in it stands for "any
+// key", and a line that cannot be read is refused instead of left out.
+func TestTheTrustedHostKeyFieldTakesOnlyKeys(t *testing.T) {
+	key, other := newSigner(t, ssh.KeyAlgoED25519), newSigner(t, ssh.KeyAlgoECDSA256)
+	line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key.PublicKey())))
+	second := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(other.PublicKey())))
+	check := func(hostKey string) error {
+		return (&Settings{Kind: KindSFTP, Host: "nas.fernhill.example", Port: 22, User: "backup", Password: "secret", HostKey: hostKey}).Check("")
+	}
+	for _, ok := range []string{"", line, line + "\r\n\r\n" + second, "# nas:22 SSH-2.0\nnas " + line} {
+		if err := check(ok); err != nil {
+			t.Errorf("%q is refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"*", " \n ", "# nothing", "@cert-authority * " + line, line + "\n*", line + "\n" + second[:40], "ssh-ed25519"} {
+		if err := check(bad); err == nil {
+			t.Errorf("%q is taken", bad)
+		}
+	}
+	got := Settings{HostKey: line + "\n" + second}.HostKeyFingerprints()
+	if want := []string{ssh.FingerprintSHA256(key.PublicKey()), ssh.FingerprintSHA256(other.PublicKey())}; !slices.Equal(got, want) {
+		t.Errorf("the fingerprints are %v, want %v", got, want)
 	}
 }
 
@@ -408,4 +508,109 @@ func keysOf(m map[string][]byte) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// Delete takes what a copy that was cut off left along with the file.
+func TestDeleteTakesWhatACutOffCopyLeft(t *testing.T) {
+	srv := startSFTP(t)
+	dir := t.TempDir()
+	host, port, _ := net.SplitHostPort(srv.addr)
+	names := regexp.MustCompile(`^x\.pdf$`)
+	for _, c := range []struct {
+		set    Settings
+		folder string
+	}{
+		{Settings{Kind: KindFolder, Path: dir}, filepath.Join(dir, "fax")},
+		{Settings{Kind: KindSFTP, Host: host, Port: mustAtoi(t, port), User: "backup", Password: "secret",
+			HostKey: string(ssh.MarshalAuthorizedKey(srv.hostKey))}, filepath.Join(srv.root, "fax")},
+	} {
+		tgt, err := OpenFiles(t.Context(), c.set, Options{AllowLoopback: true}, "fax", names)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tgt.Close()
+		left := filepath.Join(c.folder, ".x.pdf.partial")
+		if err := os.MkdirAll(c.folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(left, []byte("half"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := tgt.Delete(t.Context(), "x.pdf"); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: %v", c.set.Kind, err)
+		}
+		if _, err := os.Stat(left); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: the half copy stays: %v", c.set.Kind, err)
+		}
+	}
+}
+
+// An SFTP server that stops answering holds nobody longer than the context
+// (Delete) or the timeout (Open) allows.
+func TestAnSFTPServerThatHangsHoldsNobody(t *testing.T) {
+	srv := startSFTP(t)
+	// Everything goes through a pipe that can stop
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var stopped atomic.Bool
+	go func() {
+		for {
+			in, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			out, err := net.Dial("tcp", srv.addr)
+			if err != nil {
+				in.Close()
+				return
+			}
+			pass := func(to, from net.Conn) {
+				defer to.Close()
+				buf := make([]byte, 4096)
+				for {
+					n, err := from.Read(buf)
+					if err != nil {
+						return
+					}
+					if !stopped.Load() {
+						_, _ = to.Write(buf[:n])
+					}
+				}
+			}
+			go pass(in, out)
+			go pass(out, in)
+		}
+	}()
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	s := Settings{Kind: KindSFTP, Host: host, Port: mustAtoi(t, port), User: "backup", Password: "secret",
+		HostKey: string(ssh.MarshalAuthorizedKey(srv.hostKey))}
+	soon := func(what string, do func() error) {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() { done <- do() }()
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("%s: %v", what, err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s hangs", what)
+		}
+	}
+	tgt, err := Open(t.Context(), s, Options{AllowLoopback: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tgt.Close()
+	stopped.Store(true)
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	soon("Delete", func() error { return tgt.Delete(ctx, nameA) })
+	soon("Open", func() error {
+		_, err := Open(t.Context(), s, Options{AllowLoopback: true, Timeout: 200 * time.Millisecond})
+		return err
+	})
 }

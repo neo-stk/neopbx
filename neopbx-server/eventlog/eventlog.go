@@ -64,24 +64,37 @@ const (
 	CodeAsteriskLost      = "asterisk.lost"
 	// CodeAsteriskOutdated: the Asterisk the server talks to is an older
 	// build than it expects (details: build), once per start (P159).
-	CodeAsteriskOutdated     = "asterisk.outdated"
-	CodeTrunkUp              = "trunk.up"
-	CodeTrunkDown            = "trunk.down"
-	CodeCertificateRenewed   = "certificate.renewed"
-	CodeCertificateFailed    = "certificate.order_failed"
-	CodeCertificateWarning   = "certificate.warning"
+	CodeAsteriskOutdated   = "asterisk.outdated"
+	CodeTrunkUp            = "trunk.up"
+	CodeTrunkDown          = "trunk.down"
+	CodeCertificateRenewed = "certificate.renewed"
+	CodeCertificateFailed  = "certificate.order_failed"
+	CodeCertificateWarning = "certificate.warning"
+	// CodeCertificateExpiring: the certificate in use ends soon or has
+	// ended; CodeAuthorityExpiring the same for the directory connection's
+	// own authority (details: host, date).
+	CodeCertificateExpiring  = "certificate.expiring"
+	CodeAuthorityExpiring    = "certificate.authority_expiring"
 	CodeBackupFailed         = "backup.failed"
 	CodeAddressBlocked       = "security.address_blocked"
 	CodeScheduledReportFails = "reports.schedule_failed"
 	// The system parts (console/routes/sysadmin): updates, the disk and
 	// the standby server.
-	CodeUpdateAvailable    = "update.available"
-	CodeUpdateInstalled    = "update.installed"
-	CodeUpdateRolledBack   = "update.rolled_back"
-	CodeUpdateFailed       = "update.failed"
-	CodeStorageLow         = "storage.low"
-	CodeStorageFull        = "storage.full"
-	CodeStorageOK          = "storage.ok"
+	CodeUpdateAvailable  = "update.available"
+	CodeUpdateInstalled  = "update.installed"
+	CodeUpdateRolledBack = "update.rolled_back"
+	CodeUpdateFailed     = "update.failed"
+	CodeStorageLow       = "storage.low"
+	CodeStorageFull      = "storage.full"
+	CodeStorageOK        = "storage.ok"
+	// The clock check (timesync): the clock is further off than
+	// NEOPBX_NTP_MAX_SKEW_MS, and right again.
+	CodeClockWrong = "clock.wrong"
+	CodeClockOK    = "clock.ok"
+	// The recording storage is full, so new calls are not recorded, and has
+	// room again.
+	CodeRecordingFull      = "recording.storage_full"
+	CodeRecordingRoom      = "recording.storage_ok"
 	CodeFailoverSyncFailed = "failover.sync_failed"
 	CodeFailoverActiveDown = "failover.active_down"
 	CodeFailoverActiveBack = "failover.active_back"
@@ -128,6 +141,12 @@ var Codes = map[string][2]string{
 	CodeStorageLow:           {LevelWarning, SourceStorage},
 	CodeStorageFull:          {LevelError, SourceStorage},
 	CodeStorageOK:            {LevelInfo, SourceStorage},
+	CodeClockWrong:           {LevelWarning, SourceServer},
+	CodeClockOK:              {LevelInfo, SourceServer},
+	CodeRecordingFull:        {LevelError, SourceStorage},
+	CodeRecordingRoom:        {LevelInfo, SourceStorage},
+	CodeCertificateExpiring:  {LevelWarning, SourceCertificate},
+	CodeAuthorityExpiring:    {LevelWarning, SourceCertificate},
 	CodeFailoverSyncFailed:   {LevelError, SourceFailover},
 	CodeFailoverActiveDown:   {LevelWarning, SourceFailover},
 	CodeFailoverActiveBack:   {LevelInfo, SourceFailover},

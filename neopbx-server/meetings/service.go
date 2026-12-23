@@ -210,10 +210,26 @@ func (s *Service) MaxParticipants(ctx context.Context) int {
 	return s.intSetting(ctx, ConfigMaxParticipants, DefaultMaxParticipants)
 }
 
-// RetentionDays is how long recordings are kept, 0 for ever.
-func (s *Service) RetentionDays(ctx context.Context) int {
-	return s.intSetting(ctx, ConfigRetentionDays, DefaultRetentionDays)
+// RetentionDays is how long recordings are kept, 0 for ever. A setting that
+// cannot be read is an error, never the default: ExpireRecordings would
+// delete recordings that are to stay.
+func (s *Service) RetentionDays(ctx context.Context) (int, error) {
+	v, ok, err := s.db.GetConfig(ctx, ConfigRetentionDays)
+	if err != nil {
+		return 0, err
+	}
+	if !ok {
+		return DefaultRetentionDays, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, ErrRetentionSetting
+	}
+	return n, nil
 }
+
+// ErrRetentionSetting: the saved retention is no number of days.
+var ErrRetentionSetting = errors.New("the setting " + ConfigRetentionDays + " is no number of days")
 
 func (s *Service) intSetting(ctx context.Context, key string, def int) int {
 	v, ok, err := s.db.GetConfig(ctx, key)

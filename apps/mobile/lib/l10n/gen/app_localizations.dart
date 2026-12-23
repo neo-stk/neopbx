@@ -313,6 +313,30 @@ abstract class AppLocalizations {
   /// **'Call controls'**
   String get callControls;
 
+  /// Product key caller.door.camera
+  ///
+  /// In en, this message translates to:
+  /// **'Camera of {name}'**
+  String callDoorCamera(String name);
+
+  /// Product key api_errors.door_not_opened
+  ///
+  /// In en, this message translates to:
+  /// **'The door could not be opened. Try again.'**
+  String get callDoorNotOpened;
+
+  /// Product key caller.door.open
+  ///
+  /// In en, this message translates to:
+  /// **'Open the door'**
+  String get callDoorOpen;
+
+  /// Product key caller.door.opened
+  ///
+  /// In en, this message translates to:
+  /// **'Door opened'**
+  String get callDoorOpened;
+
   /// Product key caller.move.on_device
   ///
   /// In en, this message translates to:
@@ -4249,6 +4273,12 @@ abstract class AppLocalizations {
   /// **'The line was busy.'**
   String get faxErrorBusy;
 
+  /// Product key fax.error.call_limit
+  ///
+  /// In en, this message translates to:
+  /// **'A call limit of the sender\'s extension is reached.'**
+  String get faxErrorCallLimit;
+
   /// Product key fax.error.cancelled
   ///
   /// In en, this message translates to:
@@ -4728,6 +4758,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Busy'**
   String get faxReasonBusy;
+
+  /// Product key caller.fax.reason.call_limit
+  ///
+  /// In en, this message translates to:
+  /// **'Call limit reached'**
+  String get faxReasonCallLimit;
 
   /// Product key caller.fax.reason.failed
   ///
@@ -8052,6 +8088,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Said in the default prompt instead of the number.'**
   String get voicemailGreetingNameHint;
+
+  /// Product key voicemail.greeting_recorded_state
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get voicemailGreetingRecordedState;
 
   /// Product key voicemail.greeting_temporary
   ///

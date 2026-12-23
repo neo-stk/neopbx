@@ -3,6 +3,8 @@
 package calls_test
 
 import (
+	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -107,6 +109,80 @@ func TestARecordedConferenceCallsAPersonOutside(t *testing.T) {
 	}
 	if anyHeard(file, noticeTone) {
 		t.Error("the recording holds the notice: it started before the notice ended")
+	}
+	pbx.AssertIdle(pbx.Context())
+}
+
+// Bob has a recorded room on hold while the notice plays. When he comes
+// back he hears it, and no file holds his tone from before that (#2721).
+func TestWhoeverMissedTheRoomsNoticeOnHoldHearsItFirst(t *testing.T) {
+	t.Parallel()
+	src := &roomSource{room: engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1", Announce: engine.AnnounceNone}}
+	var svc *recordingSvc
+	pbx, svc := recordingPBXWith(t, []calls.Extension{
+		{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
+		{ID: "2", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
+	}, nil, nil, func(s *calls.Setup) {
+		s.Resolve, s.Engine = conferenceSetup(src).Resolve, func(p *calls.PBX, c *engine.Config) {
+			conferenceSetup(src).Engine(p, c)
+			c.Conferences.Companion = func() engine.ConferenceCompanion { return svc.Room() }
+		}
+	})
+	ctx := pbx.Context()
+	now := store.TimeValue(time.Now())
+	_, err := svc.db.Exec(ctx, `INSERT INTO conference_rooms (id, department_id, number, name, created_at, updated_at) VALUES (1, 1, '800', 'Weekly call', ?, ?)`, now, now)
+	must(t, err)
+	rule := recording.RuleRow{Name: "Weekly call", Enabled: true, AppliesTo: recording.AppliesConferenceRoom, TargetID: "1", Mode: recording.ModeAlways,
+		Announcement: recording.AnnounceNotice}
+	must(t, recording.CheckRule(ctx, svc.db, &rule))
+	_, err = recording.CreateRule(ctx, svc.db, rule, time.Now())
+	must(t, err)
+	must(t, svc.Reload(ctx))
+
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+	alice, err := a1.Dial(ctx, "800")
+	must(t, err)
+	must(t, alice.WaitAnswered(ctx))
+	bob, err := b1.Dial(ctx, "800")
+	must(t, err)
+	must(t, bob.WaitAnswered(ctx))
+	must(t, alice.Hears(ctx, noticeTone))
+	must(t, bob.Hold(ctx))
+	must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
+	time.Sleep(2 * time.Second)
+
+	must(t, bob.Resume(ctx))
+	must(t, bob.Hears(ctx, noticeTone))
+	must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
+	time.Sleep(2 * time.Second)
+	must(t, bob.Hangup(ctx))
+	must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return !s.Recording.Recording && len(s.Members) == 1 }))
+	must(t, alice.Hangup(ctx))
+
+	var rows []recording.Row
+	for deadline := time.Now().Add(60 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		rows, _, err = recording.List(context.Background(), svc.db, recording.Filter{Scope: "1=1", Limit: 10})
+		must(t, err)
+		if len(rows) == 2 && rows[0].State == recording.StateReady && rows[1].State == recording.StateReady {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("want two recordings, one before bob came back and one after: %+v", rows)
+		}
+		svc.Changed() // wakes the service's loop
+	}
+	slices.SortFunc(rows, func(a, b recording.Row) int { return a.StartedAt.Compare(b.StartedAt.Time) })
+	before, after := channels(t, svc, rows[0])[0], channels(t, svc, rows[1])[0]
+	if !anyHeard(before, a1.Tone()) || anyHeard(before, b1.Tone()) {
+		t.Error("the first file must hold alice and not bob, who had not heard the notice")
+	}
+	if !anyHeard(after, b1.Tone()) {
+		t.Error("the second file does not hold bob, who heard the notice")
+	}
+	for i, file := range [][]int16{before, after} {
+		if anyHeard(file, noticeTone) {
+			t.Errorf("file %d holds the notice", i+1)
+		}
 	}
 	pbx.AssertIdle(pbx.Context())
 }

@@ -21,6 +21,7 @@ import { choices } from '../../../src/lib/identity/choices.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 import SecurityPage from '../../../src/routes/(console)/admin/settings/security/+page.svelte';
+import DialogHost from '#lib/ui/DialogHost.svelte';
 import { fail, fakeServer, ok, type Reply } from '../public/fake-server.ts';
 import accountSettings from '../../fixtures/accounts/account-settings.json';
 import departments from '../../fixtures/accounts/departments.json';
@@ -102,6 +103,31 @@ describe('Lists on Sign-in and security', () => {
 		expect(screen.getByText(/Your address: 127\.0\.0\.1\./)).toBeInTheDocument();
 		expect(screen.getByText(/Automatic SIP blocks are off/)).toBeInTheDocument();
 		expect(screen.queryByRole('table', { name: 'Blocked and allowed addresses' })).toBeNull();
+	});
+
+	test('removes the picked addresses at once, and every entry of a source', async () => {
+		serve();
+		const again = [{ body: addresses }, { body: addresses }, { body: addresses }];
+		server.reply('GET /api/security/addresses', ...again);
+		server.reply('GET /api/security/status', { body: status }, { body: status }, { body: status });
+		server.reply('POST /api/security/addresses/remove', ok({ removed: 2 }), ok({ removed: 1 }));
+		render(SecurityPage);
+		render(DialogHost);
+		const user = userEvent.setup();
+		const [a, b] = addresses.data.items;
+		await user.click(await screen.findByRole('checkbox', { name: `Select ${a!.address}` }));
+		await user.click(screen.getByRole('checkbox', { name: `Select ${b!.address}` }));
+		await user.click(screen.getByRole('button', { name: 'Remove…' }));
+		await user.click(await screen.findByRole('button', { name: 'Remove' }));
+		await waitFor(() =>
+			expect(server.posted('POST /api/security/addresses/remove')).toEqual([{ ids: [a!.id, b!.id] }])
+		);
+		await user.selectOptions(screen.getByRole('combobox', { name: 'Source' }), 'sip_password');
+		await user.click(await screen.findByRole('button', { name: /^Remove all/ }));
+		await user.click(await screen.findByRole('button', { name: 'Remove' }));
+		await waitFor(() =>
+			expect(server.posted('POST /api/security/addresses/remove')[1]).toEqual({ source: 'sip_password' })
+		);
 	});
 
 	test('says so when no address is on the list, and when the list fails', async () => {

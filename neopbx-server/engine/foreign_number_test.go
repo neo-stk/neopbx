@@ -101,6 +101,32 @@ func TestACallForAnotherCompanysNumberGoesToItsOwnLine(t *testing.T) {
 			line("2", func(tr *Trunk) { tr.Servers = append(tr.Servers, "PROXY.example") })(r)
 		}, rings: "bob", line: "2"},
 
+		// The other company's line names the same server otherwise (#2728)
+		{name: "a number of another company, one provider under two names", on: "1", called: "04066969002", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.SameAs = []string{"2"} })(r)
+		}, rings: "bob", line: "2"},
+		{name: "a number nobody has, one provider under two names", on: "1", called: "03023125777", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.SameAs = []string{"2"} })(r)
+		}},
+		{name: "a number of another company, the names lead elsewhere now", on: "1", called: "04066969002", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
+		}},
+		{name: "the account of another company, the names lead elsewhere now", on: "1", called: "s", to: "account2", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
+		}},
+		{name: "a number nobody has, the names lead elsewhere now", on: "1", called: "03023125777", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
+		}},
+		{name: "a number of this line, the names lead elsewhere now", on: "1", called: "03023125001", change: func(r *Routing) {
+			apart(r)
+			line("1", func(tr *Trunk) { tr.MayBeSame = []string{"2"} })(r)
+		}, rings: "alice"},
+
 		// This company's calls take the default
 		{name: "a number of another line of the same company", on: "1", called: "03023125301", rings: "alice"},
 		{name: "the main number of another line of the same company", on: "1", called: "03023125300", rings: "alice"},
@@ -190,6 +216,7 @@ func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 		to        string
 		after     time.Duration
 		apart     bool // line 2 is at another provider
+		mayBe     bool // it was at the same one, and its name leads elsewhere now
 		rings     bool
 	}{
 		{name: "the direct number shown", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002", rings: true},
@@ -198,6 +225,10 @@ func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 			called: "s", to: "account2", rings: true},
 		{name: "the number's line at another provider", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002",
 			apart: true, rings: true},
+		{name: "the account called, the names of the two lines lead elsewhere now", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969000"},
+			called: "s", to: "account2", apart: true, mayBe: true, rings: true},
+		{name: "the number called, the names of the two lines lead elsewhere now", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"},
+			called: "04066969002", apart: true, mayBe: true, rings: true},
 		{name: "after the hour", emergency: EmergencyRoute{TrunkID: "2", CallerID: "+494066969002"}, called: "04066969002", after: 61 * time.Minute},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -213,6 +244,9 @@ func TestAnEmergencyCallBackOnAnotherCompanysLineIsNotRefused(t *testing.T) {
 				two.Inbound = false
 				if !c.apart {
 					two.Domain = one.Domain
+				}
+				if c.mayBe {
+					one.MayBeSame, two.MayBeSame = []string{"2"}, []string{"1"}
 				}
 				r.Trunks["1"], r.Trunks["2"] = one, two
 				did := r.DIDs["+494066969002"]

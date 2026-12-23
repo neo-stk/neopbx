@@ -93,7 +93,10 @@ type Leg struct {
 	outsideOverBridge bool
 	call              *Call
 	bridge            asterisk.BridgeID
-	index             int // position in the call record's Legs
+	// absorbed says the leg's tones stay out of the bridge, because a door
+	// station is in it (door.go).
+	absorbed bool
+	index    int // position in the call record's Legs
 	// cameOn is the line whose endpoint the channel is on, when the call
 	// is another line's (Trunk): a provider that did not say which (#2708).
 	cameOn string
@@ -124,6 +127,9 @@ type Leg struct {
 	// held is set while the leg's phone holds the call (SIP re-INVITE
 	// with sendonly or inactive, ChannelHold).
 	held bool
+	// unheldAt is when the phone last took the call off hold, by
+	// Asterisk's clock.
+	unheldAt time.Time
 	// heldBack is set on the call a phone's transfer replaced while the
 	// engine waits before it hangs it up (hangUpReplacedLater): the
 	// call's clean-up leaves it alone meanwhile. heldBackTimer is that
@@ -216,7 +222,7 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 	case asterisk.ChannelHold:
 		l.held = true
 	case asterisk.ChannelUnhold:
-		l.held = false
+		l.held, l.unheldAt = false, ev.At.At
 	}
 	c.syncLeg(l)
 }
@@ -426,8 +432,13 @@ type Call struct {
 	// companions run next to the application once the call is answered
 	// (Companion); companionsDue asks for their Changed after this step,
 	// companionsAsked says Config.Companions was asked.
-	companions      []Companion
-	companionsDue   bool
+	companions    []Companion
+	companionsDue bool
+	// steered: somebody else sent the call on for one of its people
+	// (steer), so no phone number on it opens a door.
+	steered bool
+	// tonesOut counts the door codes on their way (openDoor).
+	tonesOut        int
 	companionsAsked bool
 	// stopsOut counts the recording stops whose answer is not in
 	// (StopRecordingLater); stopWaiters run when it is back at zero.
@@ -583,6 +594,16 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	}
 	c.setCaller(dev, from)
 	e.readSIPCallID(c.caller)
+	if !e.mayPlace(dev, from, ch.Dialplan.Extension) {
+		if e.isHelpLine(ch.Dialplan.Extension, dev) {
+			c.markHelpLine()
+		} else {
+			c.rec.To = Party{Number: ch.Dialplan.Extension}
+		}
+		c.publish(LiveCallStarted)
+		c.Refuse(OutcomeBarred, asterisk.CauseRejected, PromptBarred)
+		return
+	}
 	pctx, pcancel := e.command()
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
@@ -599,6 +620,33 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	}
 	c.publish(LiveCallStarted)
 	e.routeNumber(c, dev, from, ch.Dialplan.Extension, false)
+}
+
+// mayPlace reports whether the device may dial the number at all
+// (Device.Only): an emergency number always, and what cannot be looked up
+// goes on, so the failsafe sees it.
+func (e *Engine) mayPlace(dev Device, from Extension, number string) bool {
+	if dev.Only == "" {
+		return true
+	}
+	ctx, cancel := e.command()
+	defer cancel()
+	r, err := e.routing(ctx)
+	if err != nil {
+		return true
+	}
+	if _, ok := r.EmergencyNumber(number, from.DepartmentID, dev); ok {
+		return true
+	}
+	// As dialled, then without a phone's send key, as routeNumber reads it
+	dialled, _, _ := numbering.SplitDialled(number)
+	for _, n := range []string{number, dialled} {
+		dest, err := e.cfg.Directory.ResolveNumber(ctx, n)
+		if err == nil && dest.Kind == dev.Only || err != nil && !errors.Is(err, ErrUnknown) {
+			return true
+		}
+	}
+	return false
 }
 
 // sipCallIDVar is the channel function that gives the Call-ID of the
@@ -1605,7 +1653,7 @@ func (c *Call) ensureBridgeWith(proxy bool) error {
 	id := asterisk.BridgeID(c.ID)
 	err := c.Do("create bridge", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "call " + c.ID,
-			DTMFEvents: c.e.cfg.BridgeDTMF, ProxyMedia: proxy})
+			DTMFEvents: c.e.cfg.BridgeDTMF || c.e.cfg.Doors != nil, ProxyMedia: proxy})
 		return err
 	})
 	if errors.Is(err, asterisk.ErrConflict) && c.rec.Emergency {
@@ -1629,9 +1677,10 @@ func (c *Call) addToBridge(l *Leg) error {
 		return nil
 	}
 	id := l.Channel
-	err := c.Do("add to bridge", func(ctx context.Context, p asterisk.Port) error {
-		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{})
-	})
+	err := c.seatForDoor(l)
+	if err == nil {
+		err = c.seatIn(l, c.bridge, c.deafDoor(l))
+	}
 	if err != nil && c.bridgeUnread && !errors.Is(err, asterisk.ErrNotFound) {
 		c.Logger().Error("could not see whether an emergency call taken over at the start is connected; it is left as it is", "channel", id, "err", err)
 		err = nil

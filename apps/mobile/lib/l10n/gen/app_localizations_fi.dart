@@ -112,6 +112,20 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callControls => 'Puhelun painikkeet';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Ovea ei voitu avata. Yritä uudelleen.';
+
+  @override
+  String get callDoorOpen => 'Avaa ovi';
+
+  @override
+  String get callDoorOpened => 'Ovi avattu';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Puhelu laitteessa $device';
   }
@@ -2331,6 +2345,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get faxErrorBusy => 'Linja oli varattu.';
 
   @override
+  String get faxErrorCallLimit => 'Lähettäjän alanumeron puheluraja on täynnä.';
+
+  @override
   String get faxErrorCancelled => 'Faksi peruttiin.';
 
   @override
@@ -2613,6 +2630,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Varattu';
+
+  @override
+  String get faxReasonCallLimit => 'Puheluraja täynnä';
 
   @override
   String get faxReasonFailed => 'Epäonnistui';
@@ -4428,6 +4448,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get voicemailGreetingNameHint => 'Sanotaan oletustiedotteessa numeron sijaan.';
+
+  @override
+  String get voicemailGreetingRecordedState => 'Nauhoitettu';
 
   @override
   String get voicemailGreetingTemporary => 'Tilapäinen';

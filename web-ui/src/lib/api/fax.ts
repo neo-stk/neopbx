@@ -181,7 +181,19 @@ export const FaxSettings = v.object({
 	forward: v.picklist(['any', 'domains', 'off']),
 	forward_domains: v.array(v.string()),
 	forward_addresses: v.number(),
-	forwards_per_hour: v.number()
+	forwards_per_hour: v.number(),
+	/** The backup target faxes are copied to, from which age, and how the last run went */
+	archive_target_id: v.string(),
+	archive_after_days: v.number(),
+	archive_keep: v.boolean(),
+	archive: v.object({
+		last_run_at: v.nullable(v.string()),
+		failed: v.boolean(),
+		last_error: v.string(),
+		waiting: v.number(),
+		copies_not_removed: v.number(),
+		removal_error: v.string()
+	})
 });
 export type FaxSettings = v.InferOutput<typeof FaxSettings>;
 

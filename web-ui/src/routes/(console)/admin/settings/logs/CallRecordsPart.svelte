@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { ApiError } from '#lib/api/client.ts';
+	import { getCallingSettings } from '#lib/api/callrules.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import {
 		getCallRecordOutput,
@@ -15,6 +16,7 @@
 		type CallRecordOutput,
 		type CallRecordSettings
 	} from '#lib/api/logs.ts';
+	import { spelledUnit } from '#lib/home/home.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { CALL_RECORD_ERROR_KEY, moveField, settingsOf } from '#lib/logs/call-records.ts';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -40,6 +42,8 @@
 	let form = $state<CallRecordSettings | null>(null);
 	let loadError = $state<string | null>(null);
 	let departments = $state.raw<Department[]>([]);
+	/** How many days the journal keeps a call: 0 for ever, null while not known */
+	let journalDays = $state<number | null>(null);
 	const writable = $derived(canWrite('server.config'));
 
 	const messageOf = (err: unknown, fallback: string) =>
@@ -65,7 +69,18 @@
 			(d) => (departments = d),
 			() => (departments = [])
 		);
+		getCallingSettings().then(
+			(s) => (journalDays = s.journal_retention_days),
+			() => (journalDays = null)
+		);
 	});
+
+	/** Names the journal's days too, so a time that is shorter than it shows */
+	const keepHint = $derived(
+		journalDays
+			? `${t('call_records.keep_hint')} ${t('settings.calling.journal_title')}: ${spelledUnit(journalDays, 'day')}`
+			: t('call_records.keep_hint')
+	);
 
 	const unused = $derived((output?.available_fields ?? []).filter((f) => !form?.fields.includes(f)));
 
@@ -257,6 +272,16 @@
 									max={102400}
 									value={form?.max_total_mb}
 									oninput={(e) => form && (form.max_total_mb = Number(e.currentTarget.value))}
+								/>{/snippet}
+						</Field>
+						<Field label={t('call_records.keep')} hint={keepHint} width="medium">
+							{#snippet children(f)}<Input
+									{...f}
+									type="number"
+									min={0}
+									max={36500}
+									value={form?.keep_days}
+									oninput={(e) => form && (form.keep_days = Number(e.currentTarget.value))}
 								/>{/snippet}
 						</Field>
 					</div>

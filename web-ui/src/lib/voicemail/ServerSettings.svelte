@@ -13,7 +13,6 @@
 		DELIVERIES,
 		getSettings,
 		getUsage,
-		purgeMessages,
 		saveSettings,
 		type Settings,
 		type Delivery,
@@ -22,9 +21,8 @@
 	import { formatBytes, formatPercent } from '#lib/i18n/format.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { withStepUp } from '#lib/people/step-up.svelte.ts';
-	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
-	import { can, canWrite } from '#lib/state/session.svelte.ts';
-	import Button from '#lib/ui/Button.svelte';
+	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -33,10 +31,7 @@
 	import SettingRow from '#lib/ui/settings/SettingRow.svelte';
 	import SettingsBody from '#lib/ui/settings/SettingsBody.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
-	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
-	import { toast } from '#lib/ui/toasts.svelte.ts';
-	import { ICONS } from '#lib/util/display.ts';
 	import { DELIVERY_KEY, serverChange, serverProblem, serverValues, type ServerValues } from './voicemail.ts';
 
 	const draft = new SettingsDraft<ServerValues>(serverValues(null), {
@@ -92,32 +87,6 @@
 			} catch {
 				targets = [];
 			}
-		}
-	}
-
-	let purging = $state(false);
-
-	async function purge() {
-		const ok = await confirm({
-			title: t('voicemail.purge_title'),
-			message: t('voicemail.purge_text'),
-			check: { label: t('voicemail.purge_check'), required: true },
-			confirmLabel: t('voicemail.purge_confirm'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
-		purging = true;
-		try {
-			const { messages } = await withStepUp(() => purgeMessages());
-			toast.success(
-				t(pluralKey('voicemail.purge_done_one', 'voicemail.purge_done_other', messages), { count: messages })
-			);
-			usage = await getUsage();
-		} catch (err) {
-			toast.error(err instanceof Error && err.message ? err.message : t('voicemail.action_failed'));
-		} finally {
-			purging = false;
 		}
 	}
 
@@ -342,13 +311,6 @@
 			>
 				{#snippet control(f)}{@render number('warn_percent', f, 1, 100)}{/snippet}
 			</SettingRow>
-			{#if canWrite('voicemail.edit')}
-				<div class="purge">
-					<Button class="vm-purge" icon={ICONS.delete} busy={purging} onclick={() => void purge()}
-						>{t('voicemail.purge')}</Button
-					>
-				</div>
-			{/if}
 		</SettingsGroup>
 
 		{#if canArchive}
@@ -357,12 +319,23 @@
 				title={t('voicemail.srv_archive_title')}
 				consequence={t('voicemail.srv_hourly')}
 			>
-				{#if archive?.failed}
-					<FormStatus
-						tone="error"
-						message={t('voicemail.srv_archive_failed', { error: archive.last_error })}
-					/>
-				{/if}
+				<div class="archive-state">
+					{#if archive?.failed}
+						<FormStatus
+							tone="error"
+							message={t('voicemail.srv_archive_failed', { error: archive.last_error })}
+						/>
+					{/if}
+					{#if archive?.copies_not_removed}
+						<FormStatus
+							tone="error"
+							message={t('voicemail.srv_archive_copies_stay', {
+								count: archive.copies_not_removed,
+								error: archive.removal_error
+							})}
+						/>
+					{/if}
+				</div>
 				<SettingRow
 					id="vm-srv-archive-target"
 					label={t('voicemail.srv_archive_target')}
@@ -405,7 +378,8 @@
 <StepUpHost />
 
 <style>
-	.purge {
-		margin-block-start: var(--space-4);
+	/* In line with the text of the rows below */
+	.archive-state {
+		padding-inline: var(--space-3);
 	}
 </style>

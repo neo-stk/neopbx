@@ -62,7 +62,7 @@ func newLampServer(t *testing.T, b bridges.Bridge, exts []calls.Extension) *lamp
 		b := *l.bridge.Load()
 		return bridges.Sharing{Bridges: []bridges.Bridge{b}, ServerID: string(b.Mode),
 			Passwords: map[string]string{b.TrunkID(): bridgePassword}}, nil
-	}, l.Port)
+	}, l.Port, bridges.MemoryInStore(db))
 	l.pres.OnEntries(l.share.SetEntries)
 	return l
 }
@@ -272,5 +272,130 @@ func TestAsteriskLimitsTheTextsOfABridge(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+	berlin.AssertIdle(ctx)
+}
+
+// A text inside a call has the same limits (#2727): it goes on to the
+// call's other side, over a bridge too. The call stays up.
+func TestAsteriskLimitsTheTextsInACall(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{Extensions: []calls.Extension{
+		{ID: "alice", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1", SRTP: true}}},
+		{ID: "bob", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
+	}})
+	ctx := pbx.Context()
+	out, err := pbx.Phone("a1").Dial(ctx, "202")
+	must(t, err)
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	if code, err := out.SendText(ctx, strings.Repeat("a", 4100)); err != nil || code != 413 {
+		t.Errorf("a text that is too long: %d, %v; want 413", code, err)
+	}
+	const sent = 300
+	begin, taken := time.Now(), 0
+	for n := range sent {
+		switch code, err := out.SendText(ctx, fmt.Sprintf("text %d", n)); {
+		case err != nil:
+			t.Fatal(err)
+		case code == 202:
+			taken++
+		case code != 503:
+			t.Fatalf("text %d was answered with %d", n, code)
+		}
+	}
+	if most := int(100 + 20*time.Since(begin).Seconds() + 1); taken < 90 || taken > most || most >= sent {
+		t.Errorf("%d of %d texts were taken, want at most %d", taken, sent, most)
+	}
+	must(t, out.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, in.HearsOnly(ctx, pbx.Phone("a1").Tone()))
+	must(t, out.Hangup(ctx))
+	if _, err := pbx.WaitEnded(ctx, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// Texts inside a call and the lamps' texts, which are outside of calls, do not
+// use up each other's allowance on a bridge (#2762): while a phone floods a
+// call with texts every lamp state arrives at once, and while lamp states
+// flood the bridge a text inside the call still arrives.
+func TestTextsInACallLeaveTheLampsOfABridgeAlone(t *testing.T) {
+	t.Parallel()
+	var lamps atomic.Int64
+	hamburg, berlin := startBridgedAs(t, nil, nil, func(s *calls.Setup) {
+		s.Observe = func(ev asterisk.Event) {
+			if m, ok := ev.(asterisk.TextMessage); ok && m.Endpoint == "trk-b1" && strings.HasPrefix(m.Body, "lamp ") {
+				lamps.Add(1)
+			}
+		}
+	})
+	ctx := berlin.Context()
+	out, err := hamburg.Phone("h1").Dial(ctx, "8301")
+	must(t, err)
+	in, err := berlin.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	reaches := func(what string, want int, count func() int) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for count() < want {
+			if time.Now().After(deadline) {
+				t.Errorf("%d of %d %s arrived", count(), want, what)
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	lamp := func(n int) {
+		var wg sync.WaitGroup
+		for w := range 10 {
+			wg.Go(func() {
+				for i := range n / 10 {
+					must(t, hamburg.ARI().SendMessage(ctx, "trk-b1", "sip:neopbx@neopbx.invalid", fmt.Sprintf("lamp %d of %d", i, w)))
+				}
+			})
+		}
+		wg.Wait()
+	}
+	inCall := func(word string) func() int {
+		return func() int { return strings.Count(berlin.Phone("b1").Log(), word) }
+	}
+
+	refused := 0
+	for n := range 300 {
+		code, err := out.SendText(ctx, fmt.Sprintf("flood %d", n))
+		must(t, err)
+		if code == 503 {
+			refused++
+		}
+	}
+	if refused == 0 {
+		t.Error("the flood inside the call was no flood")
+	}
+	reaches("texts of the flood", 80, inCall("flood "))
+	lamp(90)
+	reaches("lamp states", 90, func() int { return int(lamps.Load()) })
+
+	// The other way round, once the call may send again
+	time.Sleep(2 * time.Second)
+	lamp(400)
+	for n := range 20 {
+		if code, err := out.SendText(ctx, fmt.Sprintf("again %d", n)); err != nil || code != 202 {
+			t.Fatalf("a text inside the call: %d, %v", code, err)
+		}
+	}
+	reaches("texts inside the call", 20, inCall("again "))
+	if n := lamps.Load(); n >= 490 {
+		t.Errorf("all %d lamp states arrived, so they were no flood", n)
+	}
+	must(t, out.HearsOnly(ctx, berlin.Phone("b1").Tone()))
+	must(t, out.Hangup(ctx))
+	if _, err := berlin.WaitEnded(ctx, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	hamburg.AssertIdle(ctx)
 	berlin.AssertIdle(ctx)
 }

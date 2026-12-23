@@ -87,7 +87,7 @@ export type MessagePage = v.InferOutput<typeof MessagePage>;
 export const Greeting = v.object({
 	box_id: v.string(),
 	kind: v.picklist(GREETING_KINDS),
-	source: v.picklist(['upload', 'phone']),
+	source: v.picklist(['upload', 'microphone', 'phone']),
 	duration_ms: v.number(),
 	created_at: v.string()
 });
@@ -116,7 +116,9 @@ export const Settings = v.object({
 		last_run_at: v.nullable(v.string()),
 		failed: v.boolean(),
 		last_error: v.string(),
-		waiting: v.number()
+		waiting: v.number(),
+		copies_not_removed: v.number(),
+		removal_error: v.string()
 	})
 });
 export type Settings = v.InferOutput<typeof Settings>;
@@ -285,11 +287,18 @@ export function listGreetings(boxId: string, signal?: AbortSignal): Promise<Gree
 	);
 }
 
-export function uploadGreeting(boxId: string, kind: GreetingKind, file: File): Promise<Greeting> {
+/** recorded: the file was recorded just now, with the microphone. */
+export function uploadGreeting(
+	boxId: string,
+	kind: GreetingKind,
+	file: File,
+	recorded = false
+): Promise<Greeting> {
 	const form = new FormData();
 	form.append('file', file);
 	return api(wrapped(Greeting), `/api/voicemail/boxes/${id(boxId)}/greetings/${kind}`, {
 		method: 'PUT',
+		query: recorded ? { recorded } : undefined,
 		body: form
 	});
 }

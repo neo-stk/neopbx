@@ -299,6 +299,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: d.error ?? '',
 				actionLabel: t('home.att_voicemail_archive_action')
 			};
+		case 'fax_archive_failed':
+			return {
+				title: t('home.att_fax_archive_title'),
+				detail: d.error ?? '',
+				actionLabel: t('home.att_fax_archive_action')
+			};
 		case 'voicemail_wrong_pins':
 			return {
 				title: t('home.att_voicemail_pins_title'),
@@ -358,6 +364,24 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				: t('home.att_cert_expiring_detail');
 			return { title, detail, actionLabel: t('home.att_cert_action') };
 		}
+		case 'directory_certificate_expiring':
+			return {
+				title: t(d.ended === 'true' ? 'home.att_directory_cert_ended' : 'home.att_directory_cert_title'),
+				detail: t('home.att_directory_cert_detail', { host: d.host ?? '' }),
+				actionLabel: t('home.att_directory_held_action')
+			};
+		case 'recording_storage_full':
+			return {
+				title: t('home.att_recording_full_title'),
+				detail: t(d.reason === 'disk' ? 'home.att_recording_full_disk' : 'home.att_recording_full_quota'),
+				actionLabel: t('home.att_recording_full_action')
+			};
+		case 'clock_wrong':
+			return {
+				title: t('home.att_clock_title'),
+				detail: t('home.att_clock_detail', { seconds: formatNumber(Number(d.seconds ?? 0)) }),
+				actionLabel: t('home.att_disk_action')
+			};
 		case 'mail_failing': {
 			const failed = parseCount(d.failed);
 			const retrying = parseCount(d.retrying);
@@ -700,16 +724,19 @@ export function activityLine(item: HomeActivityItem): { title: string; sub: stri
  * The Formats setting's region counts when its language is the page's.
  */
 export function spelledDuration(seconds: number): string {
+	const minutes = Math.max(1, Math.round((Number.isFinite(seconds) ? seconds : 0) / 60));
+	if (minutes < 60) return spelledUnit(minutes, 'minute');
+	const hours = Math.floor(minutes / 60);
+	const rest = minutes % 60;
+	return rest ? `${spelledUnit(hours, 'hour')} ${spelledUnit(rest, 'minute')}` : spelledUnit(hours, 'hour');
+}
+
+/** A number of units written out in the page's language: "365 days" (en), "365 Tage" (de) */
+export function spelledUnit(n: number, unit: 'minute' | 'hour' | 'day'): string {
 	const formats = formatLocale();
 	const lang = i18n.lang || 'en';
 	const base = (tag: string) => tag.split('-')[0]?.toLowerCase() ?? '';
 	const locale =
 		base(formats) === base(lang) ? formats : (LANGUAGE_FORMATS[lang] ?? LANGUAGE_FORMATS[base(lang)] ?? lang);
-	const unit = (n: number, name: string) =>
-		formatNumber(n, { locale, style: 'unit', unit: name, unitDisplay: 'long', maximumFractionDigits: 0 });
-	const minutes = Math.max(1, Math.round((Number.isFinite(seconds) ? seconds : 0) / 60));
-	if (minutes < 60) return unit(minutes, 'minute');
-	const hours = Math.floor(minutes / 60);
-	const rest = minutes % 60;
-	return rest ? `${unit(hours, 'hour')} ${unit(rest, 'minute')}` : unit(hours, 'hour');
+	return formatNumber(n, { locale, style: 'unit', unit, unitDisplay: 'long', maximumFractionDigits: 0 });
 }

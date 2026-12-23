@@ -294,6 +294,7 @@ export async function accountsAnswer(
 				file_name: 'calls',
 				max_file_mb: 10,
 				max_total_mb: 1000,
+				keep_days: 0,
 				host: '',
 				port: 0,
 				tls: true,

@@ -111,6 +111,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callControls => '通话控制';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name 的摄像头';
+  }
+
+  @override
+  String get callDoorNotOpened => '无法开门。请重试。';
+
+  @override
+  String get callDoorOpen => '开门';
+
+  @override
+  String get callDoorOpened => '门已打开';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '正在你的 $device 上通话';
   }
@@ -2291,6 +2305,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get faxErrorBusy => '线路忙。';
 
   @override
+  String get faxErrorCallLimit => '发送者的分机已达到呼叫限制。';
+
+  @override
   String get faxErrorCancelled => '传真已取消。';
 
   @override
@@ -2573,6 +2590,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get faxReasonBusy => '占线';
+
+  @override
+  String get faxReasonCallLimit => '已达呼叫限制';
 
   @override
   String get faxReasonFailed => '失败';
@@ -4349,6 +4369,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voicemailGreetingNameHint => '在默认提示音中代替号码播报。';
 
   @override
+  String get voicemailGreetingRecordedState => '已录制';
+
+  @override
   String get voicemailGreetingTemporary => '临时';
 
   @override
@@ -4691,6 +4714,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callControls => '通話控制';
+
+  @override
+  String callDoorCamera(String name) {
+    return '$name 的攝影機';
+  }
+
+  @override
+  String get callDoorNotOpened => '無法開門。請重試。';
+
+  @override
+  String get callDoorOpen => '開門';
+
+  @override
+  String get callDoorOpened => '門已開啟';
 
   @override
   String callElsewhereOnDevice(String device) {
@@ -6873,6 +6910,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get faxErrorBusy => '線路忙碌。';
 
   @override
+  String get faxErrorCallLimit => '寄件者的分機已達到通話限制。';
+
+  @override
   String get faxErrorCancelled => '傳真已取消。';
 
   @override
@@ -7155,6 +7195,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxReasonBusy => '忙線';
+
+  @override
+  String get faxReasonCallLimit => '已達通話限制';
 
   @override
   String get faxReasonFailed => '失敗';
@@ -8929,6 +8972,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get voicemailGreetingNameHint => '在預設提示音中代替號碼念出。';
+
+  @override
+  String get voicemailGreetingRecordedState => '已錄製';
 
   @override
   String get voicemailGreetingTemporary => '暫時';

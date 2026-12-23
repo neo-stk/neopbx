@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1610,16 +1611,31 @@ func optional(t httpx.Time) *httpx.Time {
 
 // RetentionDays is how many days the journal keeps a call: the saved
 // setting, else DefaultRetentionDays; 0 keeps every call.
-func RetentionDays(ctx context.Context, q store.Querier) int {
+// A setting that cannot be read is an error, never the default: who
+// deletes by it would delete calls that are to stay.
+func RetentionDays(ctx context.Context, q store.Querier) (int, error) {
 	v, err := config(ctx, q, KeyRetentionDays)
-	if err != nil || v == "" {
-		return DefaultRetentionDays
+	if err != nil {
+		return 0, err
 	}
-	var n int
-	if _, err := fmt.Sscan(v, &n); err != nil || n < 0 {
-		return DefaultRetentionDays
+	if v == "" {
+		return DefaultRetentionDays, nil
 	}
-	return n
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, ErrRetentionSetting
+	}
+	return n, nil
+}
+
+// ErrRetentionSetting: the saved retention of the journal is no number of
+// days.
+var ErrRetentionSetting = errors.New("the setting " + KeyRetentionDays + " is no number of days")
+
+// Retention is RetentionDays as a time; 0 keeps every call.
+func Retention(ctx context.Context, q store.Querier) (time.Duration, error) {
+	n, err := RetentionDays(ctx, q)
+	return time.Duration(n) * 24 * time.Hour, err
 }
 
 // JournalRule is the housekeeping rule of the call journal: calls older
@@ -1627,7 +1643,12 @@ func RetentionDays(ctx context.Context, q store.Querier) int {
 func JournalRule(db *store.DB) housekeeping.Rule {
 	return housekeeping.Rule{Name: "call journal", Table: "calls", Column: "started_at", Key: "id",
 		Keep: func(ctx context.Context) time.Duration {
-			return time.Duration(RetentionDays(ctx, db)) * 24 * time.Hour
+			keep, err := Retention(ctx, db)
+			if err != nil {
+				logging.Logf("calling", "WARN: no old calls deleted, the journal's retention could not be read: %v", err)
+				return 0
+			}
+			return keep
 		}}
 }
 

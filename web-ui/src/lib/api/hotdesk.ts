@@ -19,6 +19,7 @@ export const HotDeskDevice = v.object({
 	home_extension: v.string(),
 	department_id: v.string(),
 	logout_time: v.string(),
+	idle_calls: v.picklist(['emergency', 'all']),
 	extension_id: v.nullable(v.string()),
 	extension: v.string(),
 	extension_name: v.string(),
@@ -27,6 +28,8 @@ export const HotDeskDevice = v.object({
 	updated_at: v.string()
 });
 export type HotDeskDevice = v.InferOutput<typeof HotDeskDevice>;
+/** What a shared phone calls while nobody is logged in */
+export type IdleCalls = HotDeskDevice['idle_calls'];
 export const HotDeskDevicePage = pageOf(HotDeskDevice);
 export type HotDeskDevicePage = v.InferOutput<typeof HotDeskDevicePage>;
 
@@ -46,7 +49,8 @@ export const ExtensionChoice = v.looseObject({
 	id: v.string(),
 	number: v.string(),
 	name: v.string(),
-	department_id: v.string()
+	department_id: v.string(),
+	account_name: v.string()
 });
 export type ExtensionChoice = v.InferOutput<typeof ExtensionChoice>;
 
@@ -68,8 +72,11 @@ export function listDesks(
 	return api(wrapped(HotDeskDevicePage), '/api/hotdesk/devices', { query: { ...query }, signal });
 }
 
-export function shareDevice(id: string, logoutTime: string): Promise<HotDeskDevice> {
-	return api(wrapped(HotDeskDevice), device(id), { method: 'PUT', body: { logout_time: logoutTime } });
+export function shareDevice(id: string, logoutTime: string, idleCalls: IdleCalls): Promise<HotDeskDevice> {
+	return api(wrapped(HotDeskDevice), device(id), {
+		method: 'PUT',
+		body: { logout_time: logoutTime, idle_calls: idleCalls }
+	});
 }
 
 export function unshareDevice(id: string): Promise<unknown> {

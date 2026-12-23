@@ -56,6 +56,9 @@ type modelView struct {
 	// SharedSIPSettings marks a DECT base with one transport and
 	// encryption setting for all its handsets: their devices follow it.
 	SharedSIPSettings bool `json:"shared_sip_settings,omitempty"`
+	// HandsetIPUI marks a DECT base that takes its handsets in by their
+	// IPUI, which NeoPBX writes into its file.
+	HandsetIPUI bool `json:"handset_ipui,omitempty"`
 	// Settings are those of a phone's own settings the model's files
 	// carry (prov.Service.Carries).
 	Settings []string `json:"settings"`
@@ -65,7 +68,7 @@ func (h *handlers) modelViewOf(m *prov.Model) modelView {
 	d := h.svc.Drivers[m.VendorID]
 	v := modelView{ID: m.ID, Vendor: m.VendorID, Name: m.Name, Family: m.Family, Lines: m.Lines, LineKeys: m.LineKeys,
 		Expansion: m.Expansion, KeyCapacity: m.KeyCapacity(), Codecs: m.Codecs, TLSVersions: m.TLSVersions, SRTP: m.SRTP,
-		Files: []string{}, TestedFirmware: m.TestedFirmware, DECTHandsets: m.DECTHandsets, SharedSIPSettings: m.SharesSIPSettings(),
+		Files: []string{}, TestedFirmware: m.TestedFirmware, DECTHandsets: m.DECTHandsets, SharedSIPSettings: m.SharesSIPSettings(), HandsetIPUI: m.HandsetIPUI,
 		Settings: h.svc.Carries(m)}
 	if m.MinFirmware != "" {
 		fw := m.MinFirmware

@@ -49,8 +49,8 @@
 		canRun: boolean;
 		canRestore: boolean;
 		onstatus?: (st: BackupStatus) => void;
-		/** What shows between the notices and the list (the schedule and the targets) */
-		between?: Snippet;
+		/** What shows between the notices and the list (the schedule and the targets); it tells of a restore it started */
+		between?: Snippet<[(op: BackupOperation) => void]>;
 	}
 
 	let { canRun, canRestore, onstatus, between }: Props = $props();
@@ -248,7 +248,7 @@
 	{/if}
 {/if}
 
-{@render between?.()}
+{@render between?.(started)}
 
 <SettingsGroup id="backups-list" title={t('backups.list_title')} level={3}>
 	{#snippet actions()}

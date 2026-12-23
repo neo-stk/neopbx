@@ -4,8 +4,10 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
 
 func auditCount(t *testing.T, db *store.DB, action string) int {
@@ -175,6 +177,64 @@ func TestThePasswordRulesApplyToNewPasswords(t *testing.T) {
 			want(t, 200, "a change to a good password")
 		if weak := owner.do("GET", "/api/security/weak-passwords", nil).want(t, 200, "weak passwords").items(); len(weak) != 0 {
 			t.Fatalf("still flagged after the change: %+v", weak)
+		}
+	})
+}
+
+// A bulk remove takes the picked entries or a whole source, all or none,
+// and never the allow entry that keeps the admin in.
+func TestManyAddressesGoAtOnceWithoutLockingTheAdminOut(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup() // from 192.0.2.10
+		const path = "/api/security/addresses/remove"
+		if a := owner.do("POST", path, map[string]any{"source": "manual"}); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("without a step-up: %d %s", a.status, a.raw)
+		}
+		owner.stepUp(ownerPassword)
+		add := func(action, address string) string {
+			t.Helper()
+			return owner.do("POST", "/api/security/addresses", map[string]any{"action": action, "address": address}).want(t, 201, address).data()["id"].(string)
+		}
+		total := func() float64 {
+			t.Helper()
+			return owner.do("GET", "/api/security/addresses", nil).want(t, 200, "list").data()["total"].(float64)
+		}
+		own := add("allow", "192.0.2.10")
+		network := add("block", "192.0.2.0/24")
+		a, b := add("block", "198.51.100.7"), add("block", "198.51.100.8")
+		err := db.InTx(context.Background(), func(tx *store.Tx) error {
+			for _, address := range []string{"203.0.113.5", "203.0.113.6"} {
+				if _, err := security.CreateEntry(context.Background(), tx, time.Now(), security.NewEntry{Action: security.ActionBlock, Address: address,
+					Source: security.SourceSIPPassword}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, body := range []map[string]any{{}, {"ids": []string{a}, "source": "manual"}, {"source": "weather"}} {
+			if a := owner.do("POST", path, body); a.status != 400 || a.code() != "security_selection_invalid" {
+				t.Errorf("%v: %d %s", body, a.status, a.raw)
+			}
+		}
+		owner.do("POST", path, map[string]any{"ids": []string{own, a}}).want(t, 409, "the allow entry that keeps the owner in")
+		owner.do("POST", path, map[string]any{"source": "manual"}).want(t, 200, "a source with the allow entry and the block it is for")
+		if n := total(); n != 2 {
+			t.Fatalf("%v entries stay, want the 2 automatic ones", n)
+		}
+		// One that is gone already does not stop the rest
+		if got := owner.do("POST", path, map[string]any{"source": "sip_password"}).want(t, 200, "a source").data()["removed"]; got != float64(2) {
+			t.Errorf("removed %v", got)
+		}
+		c := add("block", "198.51.100.9")
+		if got := owner.do("POST", path, map[string]any{"ids": []string{b, network, c}}).want(t, 200, "ids").data()["removed"]; got != float64(1) || total() != 0 {
+			t.Errorf("removed %v, %v stay", got, total())
+		}
+		if n := auditCount(t, db, "security.addresses_removed"); n != 3 {
+			t.Errorf("%d audit entries, want 3", n)
 		}
 	})
 }

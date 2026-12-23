@@ -95,7 +95,18 @@ export const OwnCall = v.object({
 	started_at: v.string(),
 	answered_at: v.nullable(v.string()),
 	kind: v.optional(v.picklist(['voice', 'fax'])),
-	fax: v.optional(v.nullable(CallFax))
+	fax: v.optional(v.nullable(CallFax)),
+	/** The door station on the call when you may open it, also while it rings (docs/doors.md) */
+	door: v.optional(
+		v.nullable(
+			v.object({
+				extension_id: v.string(),
+				name: v.string(),
+				can_open: v.boolean(),
+				camera: v.boolean()
+			})
+		)
+	)
 });
 export type OwnCall = v.InferOutput<typeof OwnCall>;
 export const OwnCallPage = pageOf(OwnCall);

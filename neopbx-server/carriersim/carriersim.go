@@ -538,13 +538,22 @@ func (s *Sim) render() (map[string][]byte, error) {
 	if number := s.data.ExtraRegistrationDID; number != "" && !numbering.ValidE164(number) {
 		return nil, errors.New("carriersim: the extra registration number must be in E.164")
 	}
-	entries, err := etc.ReadDir("etc")
+	return renderFiles(etc, "etc", s.data, nil)
+}
+
+// renderFiles fills in the templates of a folder, without the files skip
+// names.
+func renderFiles(from embed.FS, dir string, data any, skip func(name string) bool) (map[string][]byte, error) {
+	entries, err := from.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string][]byte{}
 	for _, e := range entries {
-		text, err := etc.ReadFile(path.Join("etc", e.Name()))
+		if skip != nil && skip(e.Name()) {
+			continue
+		}
+		text, err := from.ReadFile(path.Join(dir, e.Name()))
 		if err != nil {
 			return nil, err
 		}
@@ -553,7 +562,7 @@ func (s *Sim) render() (map[string][]byte, error) {
 			return nil, fmt.Errorf("carriersim: %s: %w", e.Name(), err)
 		}
 		var b bytes.Buffer
-		if err := tpl.Execute(&b, s.data); err != nil {
+		if err := tpl.Execute(&b, data); err != nil {
 			return nil, fmt.Errorf("carriersim: %s: %w", e.Name(), err)
 		}
 		out[e.Name()] = b.Bytes()
@@ -837,19 +846,23 @@ func (s *Sim) Hangup(ctx context.Context, key string) error {
 }
 
 func (s *Sim) ari(ctx context.Context, method, p string, body []byte) error {
+	return ariRequest(ctx, s.http, s.ast.IP, s.data.ARIPassword, method, p, body)
+}
+
+func ariRequest(ctx context.Context, client *http.Client, ip, password, method, p string, body []byte) error {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, "http://"+s.ast.IP+":8088/ari"+p, rd)
+	req, err := http.NewRequestWithContext(ctx, method, "http://"+ip+":8088/ari"+p, rd)
 	if err != nil {
 		return err
 	}
-	req.SetBasicAuth("carrier", s.data.ARIPassword)
+	req.SetBasicAuth("carrier", password)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := s.http.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("carriersim: ARI %s %s: %w", method, p, err)
 	}

@@ -358,9 +358,12 @@ class _GreetingSlotCard extends StatelessWidget {
     final c = context.neo;
     final l10n = context.l10n;
     final recorded = item != null;
-    final stateLine = recorded
-        ? '${item!.source == 'phone' ? l10n.voicemailGreetingByPhone : l10n.voicemailGreetingUploadedState}, ${formatVoicemailDuration(item!.duration)}'
-        : l10n.voicemailGreetingDefault;
+    final source = switch (item?.source) {
+      'phone' => l10n.voicemailGreetingByPhone,
+      'microphone' => l10n.voicemailGreetingRecordedState,
+      _ => l10n.voicemailGreetingUploadedState,
+    };
+    final stateLine = recorded ? '$source, ${formatVoicemailDuration(item!.duration)}' : l10n.voicemailGreetingDefault;
 
     return Container(
       key: Key('voicemail_greeting_slot_${kind.wire}'),

@@ -60,7 +60,8 @@ func (c *Call) ExtensionInEmergencyCall(extensionID string) bool {
 // Unlike Connect, the application stays in charge and the bridge may hold
 // any number of legs. The bridge Join makes sends its audio through
 // Asterisk's core: in a native bridge of two, Asterisk would pass a
-// listen-only leg's audio on (#142).
+// listen-only leg's audio on (#142). The legs' tones reach the engine and
+// nobody in the bridge: a paged door station opens on none (#1197).
 func (c *Call) Join(leg *Leg, listenOnly bool) error {
 	if err := c.Answer(); err != nil {
 		return err
@@ -70,7 +71,7 @@ func (c *Call) Join(leg *Leg, listenOnly bool) error {
 	}
 	id := leg.Channel
 	return c.Do("add to bridge", func(ctx context.Context, p asterisk.Port) error {
-		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{Mute: listenOnly})
+		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{Mute: listenOnly, AbsorbDTMF: true})
 	})
 }
 

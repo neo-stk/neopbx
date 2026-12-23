@@ -202,6 +202,140 @@ func TestADeletedAccountLeavesNoCopiesInTheVoicemailArchive(t *testing.T) {
 	})
 }
 
+// A copy that cannot be removed shows in the settings with the reason until
+// it is gone, also after the archive is switched off, and only backup.view
+// reads the reason. It does not keep the others back.
+func TestACopyThatCannotBeRemovedShowsInTheVoicemailSettings(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		_, box := vmExtension(t, s, owner, "201", "Ben", defaultDepartment(t, owner), "")
+		dir := t.TempDir()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+			want(t, 201, "target").data()["id"].(string)
+		token := owner.do("POST", "/api/tokens", map[string]any{"name": "Settings", "permissions": []string{"server.config"}}).
+			want(t, 201, "token").data()["token"].(string)
+		limited := s.client("192.0.2.189")
+		limited.headers["Authorization"] = "Bearer " + token
+		owner.do("PATCH", "/api/voicemail/settings", map[string]any{"archive_target_id": tgt}).want(t, 200, "settings")
+		run := func() {
+			t.Helper()
+			if _, err := s.srv.Deps().Voicemail.Housekeeping(t.Context(), nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		state := func(c *client) (float64, string) {
+			t.Helper()
+			st := c.do("GET", "/api/voicemail/settings", nil).want(t, 200, "settings").data()["archive"].(map[string]any)
+			return st["copies_not_removed"].(float64), st["removal_error"].(string)
+		}
+		first := leaveMessage(t, s, box, "+493023125017")
+		run()
+		stuck := copies(t, dir)[0]
+		second := leaveMessage(t, s, box, "+493023125018")
+		run()
+		// A folder with a file in it stands where the first copy was
+		if err := os.Remove(stuck); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(stuck, "in the way"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("DELETE", "/api/voicemail/messages/"+first, nil).want(t, 200, "delete")
+		owner.do("DELETE", "/api/voicemail/messages/"+second, nil).want(t, 200, "delete")
+		if n, why := state(owner); n != 0 || why != "" {
+			t.Errorf("before the run: %v %q", n, why)
+		}
+		run()
+		if got := copies(t, dir); len(got) != 0 {
+			t.Errorf("the other copy stays too: %v", got)
+		}
+		if n, why := state(owner); n != 1 || !strings.Contains(why, filepath.Base(stuck)) {
+			t.Errorf("the settings say %v %q", n, why)
+		}
+		if n, why := state(limited); n != 1 || why == "" || strings.Contains(why, filepath.Base(stuck)) {
+			t.Errorf("without backup.view: %v %q", n, why)
+		}
+		owner.do("PATCH", "/api/voicemail/settings", map[string]any{"archive_target_id": ""}).want(t, 200, "archive off")
+		if n, _ := state(owner); n != 1 {
+			t.Errorf("with the archive off: %v", n)
+		}
+		if err := os.RemoveAll(stuck); err != nil {
+			t.Fatal(err)
+		}
+		run()
+		if n, why := state(owner); n != 0 || why != "" {
+			t.Errorf("once it could be removed: %v %q", n, why)
+		}
+	})
+}
+
+// Messages whose recording is gone from the server never get a copy: they
+// go for their age all the same, and more of them than one run copies do
+// not keep the others from theirs. While the whole folder is away, such as
+// a drive that is not mounted, nothing goes.
+func TestVoicemailWithoutItsRecordingExpiresAndHoldsUpNoCopy(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		_, box := vmExtension(t, s, owner, "201", "Ben", defaultDepartment(t, owner), "")
+		dir := t.TempDir()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": dir}).
+			want(t, 201, "target").data()["id"].(string)
+		owner.do("PATCH", "/api/voicemail/settings", map[string]any{"archive_target_id": tgt, "archive_keep": true}).want(t, 200, "settings")
+		run := func() {
+			t.Helper()
+			if _, err := s.srv.Deps().Voicemail.Housekeeping(t.Context(), nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		left := func() (n int) {
+			t.Helper()
+			if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM voicemail_messages`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		leaveMessage(t, s, box, "+493023125017")
+		if _, err := db.Exec(t.Context(), `UPDATE voicemail_messages SET file = 'voicemail/messages/1/abcdef012345.wav'`); err != nil {
+			t.Fatal(err)
+		}
+		for range 9 { // 512 messages, more than archiveBatch
+			if _, err := db.Exec(t.Context(), `INSERT INTO voicemail_messages (box_id, caller_number, received_at, duration_ms, size_bytes, file)
+				SELECT box_id, caller_number, received_at, duration_ms, size_bytes, file FROM voicemail_messages`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		leaveMessage(t, s, box, "+493023125018")
+		run()
+		if got := copies(t, dir); len(got) != 1 || left() != 513 {
+			t.Fatalf("%d copies, %d messages", len(got), left())
+		}
+
+		owner.do("PATCH", "/api/voicemail/settings", map[string]any{"retention_days": 1}).want(t, 200, "retention")
+		if _, err := db.Exec(t.Context(), `UPDATE voicemail_messages SET received_at = ?`, "2026-12-01T08:00:00.000Z"); err != nil {
+			t.Fatal(err)
+		}
+		folder := filepath.Join(s.srv.Deps().Config.MediaDir, "voicemail", "messages")
+		if err := os.Rename(folder, folder+"-away"); err != nil {
+			t.Fatal(err)
+		}
+		run()
+		if n := left(); n != 512 { // the one with its copy went
+			t.Errorf("without the folder %d messages are left", n)
+		}
+		if err := os.Rename(folder+"-away", folder); err != nil {
+			t.Fatal(err)
+		}
+		run()
+		if n := left(); n != 0 {
+			t.Errorf("%d messages without a recording stay past their time", n)
+		}
+	})
+}
+
 // Admin home names a mailbox whose PIN somebody keeps trying, to who may
 // see it, while it is locked.
 func TestAdminHomeNamesAMailboxWhosePINSomebodyTries(t *testing.T) {

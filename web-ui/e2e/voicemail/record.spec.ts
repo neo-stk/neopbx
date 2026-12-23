@@ -46,7 +46,7 @@ test('records a greeting with the microphone, listens to it and saves it', async
 	await d.getByRole('button', { name: 'Save' }).click();
 	await sent;
 	await expectToast(page, 'The greeting For a while was saved.');
-	await expect(row).toContainText('Uploaded');
+	await expect(row).toContainText('Recorded');
 	const box = new URL((await sent).url()).pathname;
 	const audio = await page.request.get(`${box}/audio`);
 	expect(audio.status()).toBe(200);
@@ -108,8 +108,9 @@ test('deleting all messages asks twice, and the archive needs a backup target', 
 	page.on('request', (r) => {
 		if (r.url().endsWith('/api/voicemail/purge')) purges.push(r.url());
 	});
-	await open(page, '/admin/incoming-calls/voicemail?tab=settings', /^(Incoming calls|Shared voicemail)$/);
-	await page.getByRole('button', { name: 'Delete all messages…' }).click();
+	await open(page, '/admin/incoming-calls/voicemail', /^(Incoming calls|Shared voicemail)$/);
+	await page.getByRole('button', { name: 'More', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Delete all messages…' }).click();
 	const d = page
 		.getByRole('alertdialog', { name: 'Delete all voicemail messages?' })
 		.or(dialog(page, 'Delete all voicemail messages?'));
@@ -120,6 +121,8 @@ test('deleting all messages asks twice, and the archive needs a backup target', 
 	await expectNoAxeViolations(page);
 	await d.getByRole('button', { name: 'Cancel' }).click();
 	expect(purges).toEqual([]);
+	await open(page, '/admin/incoming-calls/voicemail?tab=settings', /^(Incoming calls|Shared voicemail)$/);
+	await expect(page.getByRole('button', { name: 'Delete all messages…' })).toHaveCount(0);
 	await expect(page.getByRole('combobox', { name: 'Archive to' })).toHaveValue('');
 	await expect(page.getByRole('spinbutton', { name: 'Archive after (days)' })).toHaveCount(0);
 });

@@ -291,6 +291,12 @@ form; the simulator turns them into E.164 before it looks at them, and records t
 `SendFax` sends a TIFF to NeoPBX the way a fax machine of the outside world does, over T.38 or as
 audio ([fax.md](fax.md)).
 
+`carriersim.StartAdapter` starts a third Asterisk that plays an analogue adapter registered as a
+device of NeoPBX, with a fax machine on its phone port. The machine speaks audio only, over a wire
+that carries no T.38, and the adapter turns the audio into T.38 towards NeoPBX and back
+(`FAXOPT(gateway)`), or refuses T.38 with `AudioOnly`. `Adapter.SendFax` dials a number on the
+machine, `WaitFax` waits for a fax sent or `Received`, `ReadFile` gets the pages.
+
 ### What a test does with it
 
 ```go
@@ -337,9 +343,11 @@ result. The dialplan writes them as `SIMREC` lines to `carrier.log`, and `Record
 | `calls/faxcalls/progress_test.go`, `service_test.go` | with `Setup.FaxSessions` (the manager interface with the server's own user): three pages out and in over T.38 and as audio report each stage and page in order, cancel mid-page ends the call with the page that went over, and through the fax service a busy fax machine gives the retry state before the fax goes out, and a cancelled fax keeps its page and is not tried again ([fax.md](fax.md#progress)) |
 | `calls/faxcalls/faxlisten_test.go`, `faxlisten_dest_test.go`, `faxlisten_more_test.go` | fax detection next to the call: a number that listens rings Alice's phone as fast as one that does not (the medians of three calls each, within a second) while the caller hears ringing in the answered call, a fax stops the ringing phone and a ring group as answered elsewhere and lands page by page, an answered voice call stays a call with audio and keys both ways, a ringback tone and a steady 1100 Hz tone, a person takes a call from the fax peer as a fax and someone not on it cannot ([fax.md](fax.md#fax-detection)) |
 | `calls/faxcalls/faxlisten_missed_test.go` | the fax peer hangs up right after the calling tone took the call from Alice's ringing phone: her phone stopped as answered elsewhere and the call is her missed call (`missed`); a voice call nobody answers on a listening number hears the congestion tone after the ring time and ends as not answered with cause 19 ([fax.md](fax.md#a-detected-fax-that-brings-no-page-is-a-missed-call)) |
+| `calls/faxcalls/adapter_test.go` | a fax machine behind an analogue adapter in T.38 gateway mode: its page into a fax box and to the simulator's fax machine, the simulator's page to the machine, each over T.38 and compared page by page, and the machine behind an adapter without T.38 into a fax box as audio ([fax.md](fax.md)) |
 | `calls/faxcalls/faxvoicemail_test.go` | a page from the fax peer to a listening number whose destination is a voicemail box that records at once (no sound pack): the fax lands, and the box and Asterisk's recording folder stay empty ([fax.md](fax.md#fax-calls-are-not-recorded)) |
 | `calls/faxcalls/fax_printed_test.go` | two documents printed to the desktop app's fax printer and joined into one fax, sent from NeoPBX to the simulator over T.38 and as audio and compared page by page with the printer's pages ([desktop-fax.md](desktop-fax.md)) |
 | `calls/parkconf_test.go` | a phone parks a call by transfer and another takes it by dialling the slot, a parked call comes back to the parker's phone, three phones in a conference room hear each other and a muted person goes quiet, a room's PIN, a shared desk phone that logs in by code and PIN and then rings for the extension ([parking.md](parking.md), [conferences.md](conferences.md), [hot-desking.md](hot-desking.md)) |
+| `calls/door_test.go` | a farm phone plays a door station: a listed person's key opens it with the code as telephone events and as SIP INFO, the keys and the code others press do not reach the station, the recording holds silence meanwhile and the code is nowhere in it, also when the call is held and opened again; a phone outside opens it only as the number a listed person sent the door on to; keys in a conference room do not reach a station in it ([doors.md](doors.md)) |
 | `calls/failsafe_test.go` | with the engine stopped: an emergency call reaches the emergency trunk with the device's or the server's caller ID and audio both ways, other numbers are refused, inbound calls through either trunk ring the fallback with audio |
 | `calls/bulk_registration_test.go` | a line signs in for a block of numbers at a registrar that takes nothing else, calls to two numbers of the block reach their extensions, a call out shows a number of the block; an ordinary registration is refused there (#211) |
 | `calls/block_lines_test.go` | two blocks of numbers as two lines at the same address, the second from Plusnet's template: each call comes over its block's line and goes out over it (#104) |

@@ -258,6 +258,11 @@ func TestVoicemailGreetingsAndSettings(t *testing.T) {
 		if up.status != 200 || up.data()["kind"] != "busy" || up.data()["source"] != "upload" {
 			t.Fatalf("upload %d %s", up.status, up.raw)
 		}
+		// One recorded with a microphone says so (#2730)
+		mic := owner.uploadWith("PUT", "/api/voicemail/boxes/"+box+"/greetings/busy?recorded=true", "file", "busy.wav", voicemailTone(2))
+		if mic.status != 200 || mic.data()["source"] != "microphone" {
+			t.Errorf("a recorded greeting %d %s", mic.status, mic.raw)
+		}
 		if got := owner.uploadWith("PUT", "/api/voicemail/boxes/"+box+"/greetings/busy", "file", "notes.txt", []byte("hello")); got.status != 400 || got.code() != "voicemail_recording_format" {
 			t.Errorf("a text file: %d %s", got.status, got.raw)
 		}

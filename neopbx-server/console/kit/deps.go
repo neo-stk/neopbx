@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
+	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 	"github.com/neodeskapp/neopbx/neopbx-server/transcripts"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 	"github.com/neodeskapp/neopbx/neopbx-server/widget"
@@ -122,6 +123,11 @@ type Deps struct {
 	// provisioning routes, nil without them.
 	KeysChanged func(r *http.Request, device int64)
 
+	// DoorChanged tells the phone records of a door station's extension to
+	// fetch their files after its door changed (#1197); set by the
+	// provisioning routes, nil without them.
+	DoorChanged func(r *http.Request, extension int64)
+
 	// SharedBases are the models of DECT bases with one SIP setting for
 	// all their handsets (provisioning.Model.SharesSIPSettings), whose
 	// handsets' devices do what the base's does (#2616); set by the
@@ -131,6 +137,10 @@ type Deps struct {
 	// Certs holds the server's certificate (package certs). nil in tests
 	// that do not need it.
 	Certs *certs.Manager
+
+	// Clock checks the server's clock against NTP (package timesync). nil
+	// while NEOPBX_TIMESYNC is off; its State then is timesync.StateOff.
+	Clock *timesync.Service
 
 	// Media is the media folder: sound packs, prompt sets and recordings,
 	// music on hold. nil on a server without a store.

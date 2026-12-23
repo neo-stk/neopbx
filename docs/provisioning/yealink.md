@@ -56,3 +56,6 @@ NeoPBX provisions these phones: [provisioning.md](../provisioning.md).
 | W73P | W7 | 85 (DECT) | 10 | 0 | 10 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | W76P | W7 | 85 (DECT) | 10 | 0 | 10 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | W79P | W7 | 85 (DECT) | 10 | 0 | 10 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| W75DM | W7 | 83 and 85 (DECT multi-cell) | 20 | 0 | 20 DECT handsets | g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| W80DM | W8 | 83 and 85 (DECT multi-cell) | 100 | 0 | 100 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |
+| W90DM | W9 | 83 and 85 (DECT multi-cell) | 250 | 0 | 250 DECT handsets | opus, g722, pcma, pcmu, g729 | 1.2 | yes | no |

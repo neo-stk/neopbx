@@ -107,7 +107,8 @@ var Areas = []Area{
 		Folder: func(cfg *config.Config) string { return filepath.Join(cfg.MediaDir, media.CustomDir) }},
 	{Key: "call_journal", Table: "calls",
 		Retention: func(ctx context.Context, db *store.DB) (Retention, error) {
-			return Retention{Days: calling.RetentionDays(ctx, db), Known: true}, nil
+			days, err := calling.RetentionDays(ctx, db)
+			return Retention{Days: days, Known: true}, err
 		}},
 	{Key: "event_log", Table: "event_log",
 		Retention: func(ctx context.Context, db *store.DB) (Retention, error) {

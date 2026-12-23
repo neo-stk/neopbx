@@ -111,6 +111,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callControls => '通話の操作';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name のカメラ';
+  }
+
+  @override
+  String get callDoorNotOpened => 'ドアを開けられませんでした。もう一度お試しください。';
+
+  @override
+  String get callDoorOpen => 'ドアを開ける';
+
+  @override
+  String get callDoorOpened => 'ドアを開けました';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '$device で通話中';
   }
@@ -2293,6 +2307,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get faxErrorBusy => '回線が話し中でした。';
 
   @override
+  String get faxErrorCallLimit => '送信者の内線の通話制限に達しました。';
+
+  @override
   String get faxErrorCancelled => 'ファクスはキャンセルされました。';
 
   @override
@@ -2575,6 +2592,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get faxReasonBusy => '話し中';
+
+  @override
+  String get faxReasonCallLimit => '通話制限に到達';
 
   @override
   String get faxReasonFailed => '失敗';
@@ -4349,6 +4369,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voicemailGreetingNameHint => '既定のアナウンスで番号の代わりに読み上げられます。';
+
+  @override
+  String get voicemailGreetingRecordedState => '録音済み';
 
   @override
   String get voicemailGreetingTemporary => '一時的';

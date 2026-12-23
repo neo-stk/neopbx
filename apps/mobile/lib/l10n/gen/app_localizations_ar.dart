@@ -111,6 +111,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callControls => 'عناصر التحكم في المكالمة';
 
   @override
+  String callDoorCamera(String name) {
+    return 'كاميرا $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'تعذّر فتح الباب. حاول مرة أخرى.';
+
+  @override
+  String get callDoorOpen => 'افتح الباب';
+
+  @override
+  String get callDoorOpened => 'فُتح الباب';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'في مكالمة على $device';
   }
@@ -2312,6 +2326,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get faxErrorBusy => 'كان الخط مشغولًا.';
 
   @override
+  String get faxErrorCallLimit => 'تم بلوغ أحد حدود المكالمات لتحويلة المُرسِل.';
+
+  @override
   String get faxErrorCancelled => 'أُلغي الفاكس.';
 
   @override
@@ -2594,6 +2611,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'مشغول';
+
+  @override
+  String get faxReasonCallLimit => 'تم بلوغ حد المكالمات';
 
   @override
   String get faxReasonFailed => 'فشل';
@@ -4394,6 +4414,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get voicemailGreetingNameHint => 'يُقال في الإعلان الافتراضي بدلًا من الرقم.';
+
+  @override
+  String get voicemailGreetingRecordedState => 'مسجلة';
 
   @override
   String get voicemailGreetingTemporary => 'مؤقتة';

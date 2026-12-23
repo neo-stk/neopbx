@@ -81,6 +81,10 @@ type Device struct {
 	// department allows video calls between colleagues (#396): a talking
 	// call between two such devices may carry video (CallSnapshot.Video).
 	Video bool
+	// Only, when set, is the one kind of destination the device may call
+	// besides emergency numbers: a shared phone nobody is logged in at
+	// reaches the hot desking code alone (#454).
+	Only DestinationKind
 }
 
 // EndpointPrefix starts the PJSIP endpoint name of every device.

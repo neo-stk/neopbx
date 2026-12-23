@@ -2,6 +2,7 @@ package eventlog
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -12,11 +13,23 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 )
 
 // BackupFailed is the bus event of a failed backup (the backups part
 // publishes it with trigger, backup_id and error).
 const BackupFailed events.Type = "backup_failed"
+
+// The bus events of a recording storage that is full or has room again
+// (recording.EventStorageFull and EventStorageFixed).
+const (
+	RecordingStorageFull  events.Type = "recording.storage_full"
+	RecordingStorageFixed events.Type = "recording.storage_ok"
+)
+
+// ClockChecked is the bus event of every clock check, with the
+// timesync.Status as its payload.
+const ClockChecked events.Type = "clock_checked"
 
 // Watcher writes the events of the server's own parts.
 type Watcher struct {
@@ -24,6 +37,9 @@ type Watcher struct {
 	Bus *events.Bus
 	// Certs is the certificate manager, nil without one.
 	Certs *certs.Manager
+	// Authority is the directory connection's own certificate authority:
+	// its host and end, ok false without one. nil watches none.
+	Authority func(ctx context.Context) (host string, notAfter time.Time, ok bool)
 	// Version is the running build.
 	Version string
 	// Now is the clock; nil is time.Now.
@@ -36,6 +52,10 @@ type Watcher struct {
 	linked    *bool
 	cert      certState
 	certKnown bool
+	// clockWrong says the last check that got an answer found the clock wrong.
+	clockWrong bool
+	// recordingFull says the recording storage was full at its last event.
+	recordingFull bool
 }
 
 type certState struct {
@@ -164,9 +184,41 @@ func (w *Watcher) Observe(ctx context.Context, ev events.Event) {
 		}
 	case security.EventAddressBlocked:
 		w.write(ctx, CodeAddressBlocked, map[string]string{"address": ev.Data["address"], "reason": ev.Data["source"]})
+	case ClockChecked:
+		if st, ok := ev.Payload.(timesync.Status); ok {
+			w.observeClock(ctx, st)
+		}
+	case RecordingStorageFull:
+		// The recordings say it again every day while it lasts
+		if !w.recordingFull {
+			w.recordingFull = true
+			w.write(ctx, CodeRecordingFull, map[string]string{"reason": ev.Data["reason"]})
+		}
+	case RecordingStorageFixed:
+		w.recordingFull = false
+		w.write(ctx, CodeRecordingRoom, nil)
 	case BackupFailed:
 		w.write(ctx, CodeBackupFailed, map[string]string{"trigger": ev.Data["trigger"], "backup_id": ev.Data["backup_id"], "error": ev.Data["error"]})
 	}
+}
+
+// observeClock writes when the clock goes wrong and when it is right again.
+// A check without an answer says nothing about the clock.
+func (w *Watcher) observeClock(ctx context.Context, st timesync.Status) {
+	state := st.State()
+	if state != timesync.StateOK && state != timesync.StateWrong {
+		return
+	}
+	wrong := state == timesync.StateWrong
+	if wrong == w.clockWrong {
+		return
+	}
+	w.clockWrong = wrong
+	if !wrong {
+		w.write(ctx, CodeClockOK, nil)
+		return
+	}
+	w.write(ctx, CodeClockWrong, map[string]string{"seconds": st.OffsetSeconds(), "server": st.NTPServer})
 }
 
 // checkCerts writes a renewal, a failed order and a new warning of the
@@ -176,7 +228,12 @@ func (w *Watcher) checkCerts(ctx context.Context) {
 		return
 	}
 	st := w.Certs.Status()
+	w.checkEnds(ctx, st)
 	now := certState{lastSuccess: st.ACME.LastSuccessAt, failures: st.ACME.Failures, warning: st.Warning}
+	if now.warning == certs.WarningExpiring {
+		// checkEnds writes it
+		now.warning = ""
+	}
 	if !w.certKnown {
 		w.cert, w.certKnown = now, true
 		if now.warning != "" {
@@ -197,6 +254,88 @@ func (w *Watcher) checkCerts(ctx context.Context) {
 	}
 	if now.warning != "" && now.warning != prev.warning {
 		w.write(ctx, CodeCertificateWarning, w.certDetails(st))
+	}
+}
+
+// keyEndsTold is the server_config row of what checkEnds wrote last, so a
+// restart does not write it again.
+const keyEndsTold = "certs.expiry_told"
+
+// endReminders are when the end of a certificate is written again after the
+// first warning: a week before, a day before, and once it has ended.
+var endReminders = []time.Duration{7 * 24 * time.Hour, 24 * time.Hour, 0}
+
+// endTold is the reminder written last for one certificate: its end, which
+// a renewal changes, and how long before it.
+type endTold struct {
+	NotAfter time.Time     `json:"not_after"`
+	Left     time.Duration `json:"left_ns"`
+}
+
+// endStage is the reminder due with left until the end, false while the
+// first warning is not due yet.
+func endStage(left, warn time.Duration) (time.Duration, bool) {
+	if warn <= 0 || left > warn {
+		return 0, false
+	}
+	stage := warn
+	for _, r := range endReminders {
+		if r < stage && left <= r {
+			stage = r
+		}
+	}
+	return stage, true
+}
+
+// checkEnds writes, for every certificate the server uses and for the
+// directory's own authority, when its end comes near: at the warning days
+// and at each of endReminders. The alerts mail it from there.
+func (w *Watcher) checkEnds(ctx context.Context, st certs.Status) {
+	type watched struct {
+		key, code, host string
+		notAfter        time.Time
+		warn            time.Duration
+	}
+	var all []watched
+	// A self-signed certificate renews itself, and one that has ended is out
+	// of use: the source's own certificate then is the one to name
+	if a := st.Active; a != nil && st.ActiveSource != certs.SourceSelfSigned {
+		all = append(all, watched{"server", CodeCertificateExpiring, w.certDetails(st)["host"], a.NotAfter, st.WarnWithin})
+	} else if st.WarnDays > 0 {
+		for _, s := range st.Sources {
+			if s.Source == st.Source && s.Source != certs.SourceSelfSigned && s.Certificate != nil && s.ErrorCode == certs.ProblemExpired {
+				all = append(all, watched{"server", CodeCertificateExpiring, w.certDetails(st)["host"], s.Certificate.NotAfter, 1})
+			}
+		}
+	}
+	if w.Authority != nil {
+		if host, end, ok := w.Authority(ctx); ok {
+			all = append(all, watched{"directory", CodeAuthorityExpiring, host, end, time.Duration(st.WarnDays) * 24 * time.Hour})
+		}
+	}
+	told := map[string]endTold{}
+	raw, _, err := w.DB.GetConfig(ctx, keyEndsTold)
+	if err != nil {
+		return
+	}
+	_ = json.Unmarshal([]byte(raw), &told)
+	changed := false
+	for _, c := range all {
+		stage, due := endStage(c.notAfter.Sub(w.now()), c.warn)
+		if last, ok := told[c.key]; !due || ok && last.NotAfter.Equal(c.notAfter) && last.Left <= stage {
+			continue
+		}
+		told[c.key] = endTold{NotAfter: c.notAfter, Left: stage}
+		changed = true
+		w.write(ctx, c.code, map[string]string{"host": c.host, "date": c.notAfter.UTC().Format("2006-01-02")})
+	}
+	if !changed {
+		return
+	}
+	if raw, err := json.Marshal(told); err == nil {
+		if err := w.DB.SetConfig(ctx, keyEndsTold, string(raw)); err != nil && ctx.Err() == nil {
+			logging.Logf("eventlog", "WARN: keep which certificate ends were written: %v", err)
+		}
 	}
 }
 
