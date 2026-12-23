@@ -7,6 +7,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 // Somebody logs in at a shared phone while the store is read in the
@@ -53,5 +54,37 @@ func TestALoginByPhoneHoldsUntilAReadingHasIt(t *testing.T) {
 	}
 	if got := at(); got != "" || len(f.s.pending) != 0 {
 		t.Errorf("logged in as %q once the logout is in the store, held %v", got, f.s.pending)
+	}
+}
+
+// A login is saved and the database does not say so in time: Asterisk's
+// configuration is not made from the reading before it, which would leave the
+// phone with whoever had it until the next change.
+func TestAsterisksConfigurationIsNotMadeFromAnOldReading(t *testing.T) {
+	f := newFixture(t, storetest.Migrated(t))
+	ctx, stop := context.WithCancel(f.ctx)
+	done := make(chan struct{})
+	go func() { f.s.KeepCurrent(ctx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	if _, err := f.s.fresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	free := make(chan struct{})
+	restore := f.db.SetQueryHook(func(ctx context.Context, _ string) {
+		select {
+		case <-free:
+		case <-ctx.Done():
+		}
+	})
+	f.s.Invalidate()
+	fctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	if err := f.s.Part().Fill(fctx, &pbx.Model{}); err == nil {
+		t.Error("the configuration was made without the last change")
+	}
+	close(free)
+	restore()
+	if err := f.s.Part().Fill(ctx, &pbx.Model{}); err != nil {
+		t.Errorf("once the database answers: %v", err)
 	}
 }

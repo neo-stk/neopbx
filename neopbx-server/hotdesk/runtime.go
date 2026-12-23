@@ -560,7 +560,12 @@ func (s *Store) Part() Part { return Part{s: s} }
 
 // Fill moves the logged-in phones to their people.
 func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
-	snap, err := p.s.fresh(ctx)
+	// Not an older reading: Asterisk would keep who was logged in before until
+	// the next change. After an error the configuration is made again.
+	if _, err := p.s.cache.Fresh(ctx); err != nil {
+		return err
+	}
+	snap, err := p.s.load(ctx)
 	if err != nil {
 		return err
 	}
