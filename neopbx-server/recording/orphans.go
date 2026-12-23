@@ -71,7 +71,7 @@ func (s *Service) writeWaiting(ctx context.Context) {
 			start, end := m.m.span()
 			p := s.pendingFor(m.m.ID)
 			p.start, p.end, p.noRow = &start, &end, true
-		case roomLimit, note:
+		case roomLimit, note, LostMessage:
 			s.handle(ctx, m)
 		}
 	}
@@ -89,6 +89,7 @@ func (s *Service) writeWaiting(ctx context.Context) {
 			failed(id, err)
 		}
 	}
+	s.tellLost(ctx)
 }
 
 // ensureRow writes the row of a span a former server started, if it has
@@ -159,7 +160,7 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 		}
 		if err == nil {
 			err = s.o.Store.InTx(ctx, func(tx *store.Tx) error {
-				if err := insert(ctx, tx, m, s.o.Now()); err != nil || limit == 0 {
+				if err := insert(ctx, tx, m, s.keepUntil(m), s.o.Now()); err != nil || limit == 0 {
 					return err
 				}
 				return writeLimit(ctx, tx, roomLimit{ID: id, LimitMS: limit})

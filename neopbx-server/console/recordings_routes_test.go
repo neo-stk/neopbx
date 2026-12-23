@@ -79,6 +79,10 @@ func TestRecordingRulesKeepDepartmentsApart(t *testing.T) {
 			t.Errorf("queue rule %v", qr)
 		}
 		mara.do("PATCH", "/api/recording-rules/"+own, map[string]any{"retention_days": 120}).want(t, 200, "update")
+		if a := mara.do("DELETE", "/api/recording-rules/"+own, nil); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("a rule that keeps longer deleted without a step-up: %d %s", a.status, a.raw)
+		}
+		mara.stepUp("mara-password")
 		mara.do("DELETE", "/api/recording-rules/"+own, nil).want(t, 200, "delete")
 		log := owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit")
 		for _, action := range []string{"recording_rule.created", "recording_rule.updated", "recording_rule.deleted"} {

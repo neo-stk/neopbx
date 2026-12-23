@@ -182,6 +182,7 @@
         },
         {
          "config": {
+          "hide_key": false,
           "max_invalid": 3,
           "options": [
            "1",
@@ -352,6 +353,7 @@
         },
         {
          "config": {
+          "hide_key": false,
           "max_invalid": 3,
           "options": [
            "1",

@@ -15422,7 +15422,7 @@
           "name": "enabled",
           "in": "body",
           "type": "bool",
-          "help": "whether the rule applies"
+          "help": "whether the rule applies; one that keeps longer than the setting goes off only in the browser"
         }
       ],
       "examples": [
@@ -15431,7 +15431,7 @@
     },
     {
       "name": "recording-rules delete",
-      "summary": "Delete a recording rule; its recordings stay.",
+      "summary": "Delete a recording rule; its recordings stay. One that keeps longer than the setting only in the browser.",
       "route": "DELETE /api/recording-rules/{id}",
       "permission": "recording.edit",
       "args": [
@@ -15688,6 +15688,13 @@
           "type": "int",
           "help": "days a recording is kept when its rule says nothing; 0 keeps it; less only in the browser",
           "field": "retention_days"
+        },
+        {
+          "name": "message-retention-days",
+          "in": "body",
+          "type": "int",
+          "help": "the same for messages callers leave in call flows",
+          "field": "message_retention_days"
         },
         {
           "name": "quota-bytes",

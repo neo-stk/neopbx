@@ -82,10 +82,11 @@ func Templates() []Template {
 			{ID: "mail", Type: TypeEmail, X: 320, Y: 500, Config: cfg(EmailConfig{To: "office@example.com",
 				Subject: "Message from {{caller.number}}", Body: "{{caller.name}} ({{caller.number}}) left a message.", Recording: "message"})},
 			{ID: "thanks", Type: TypeDisconnect, X: 320, Y: 660, Config: cfg(DisconnectConfig{Prompts: items("flow.recorded", "general.goodbye")})},
+			{ID: "not_kept", Type: TypeDisconnect, X: 600, Y: 500, Config: cfg(DisconnectConfig{Prompts: items("flow.not_available", "general.goodbye")})},
 		},
 		Edges: []Edge{{From: "start", Port: "next", To: "open"}, {From: "open", Port: "match", To: "office"},
 			{From: "open", Port: "no_match", To: "record"}, {From: "record", Port: "recorded", To: "mail"},
-			{From: "record", Port: "empty", To: "thanks"}, {From: "mail", Port: "sent", To: "thanks"}, {From: "mail", Port: "failed", To: "thanks"}},
+			{From: "record", Port: "empty", To: "thanks"}, {From: "record", Port: "not_kept", To: "not_kept"}, {From: "mail", Port: "sent", To: "thanks"}, {From: "mail", Port: "failed", To: "thanks"}},
 	}
 	// The company's office hours, then the office, or a message by mail;
 	// the office hours, the destination and the address are the person's
@@ -102,11 +103,12 @@ func Templates() []Template {
 			{ID: "mail", Type: TypeEmail, X: 320, Y: 640, Config: cfg(EmailConfig{
 				Subject: "Message from {{caller.number}}", Body: "{{caller.name}} ({{caller.number}}) left a message.", Recording: "message"})},
 			{ID: "thanks", Type: TypeDisconnect, X: 320, Y: 800, Config: cfg(DisconnectConfig{Prompts: items("flow.recorded", "general.goodbye")})},
+			{ID: "not_kept", Type: TypeDisconnect, X: 600, Y: 640, Config: cfg(DisconnectConfig{Prompts: items("flow.not_available", "general.goodbye")})},
 		},
 		Edges: []Edge{{From: "start", Port: "next", To: "hours"}, {From: "hours", Port: "open", To: "team"},
 			{From: "hours", Port: "closed", To: "closed"}, {From: "hours", Port: "break", To: "closed"},
 			{From: "hours", Port: "holiday", To: "closed"}, {From: "closed", Port: "next", To: "record"},
-			{From: "record", Port: "recorded", To: "mail"}, {From: "record", Port: "empty", To: "thanks"},
+			{From: "record", Port: "recorded", To: "mail"}, {From: "record", Port: "empty", To: "thanks"}, {From: "record", Port: "not_kept", To: "not_kept"},
 			{From: "mail", Port: "sent", To: "thanks"}, {From: "mail", Port: "failed", To: "thanks"}},
 	}
 	// Holidays and closed days say so and hang up; open hours go on.

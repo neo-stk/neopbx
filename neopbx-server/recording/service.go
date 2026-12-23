@@ -135,6 +135,7 @@ type Service struct {
 	queue   []any
 	wake    chan struct{}
 	pend    map[string]*pending
+	lost    []LostMessage   // not in the event log yet (tellLost)
 	early   map[string]bool // tracks that finished before their span was known
 	status  StorageStatus
 	alerted time.Time
@@ -543,6 +544,7 @@ func (s *Service) drain(ctx context.Context) {
 			s.maybeFinish(ctx, id, p)
 		}
 	}
+	s.tellLost(ctx)
 }
 
 func (s *Service) handle(ctx context.Context, m any) {
@@ -598,6 +600,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 		s.maybeFinish(ctx, m.ID, p)
 	case keepMessage:
 		s.keepMessage(ctx, m)
+	case LostMessage:
+		if len(s.lost) < maxLost {
+			s.lost = append(s.lost, m)
+		}
 	case dropTrack:
 		s.dropMessageCopy(ctx, m.track)
 	case trackDone:
@@ -641,24 +647,56 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 				delete(s.pend, id)
 				s.recovered = false
 				s.log.Error("a recording has no entry in the database; it is looked for in Asterisk's folder until the database takes one", "recording", id, "err", err)
+				s.notKept(p)
 				p.answer(err)
 			}
 			return
 		}
 	}
 	delete(s.pend, id)
-	retention := -1
+	var keep *time.Time
 	var start time.Time
 	if p.start != nil {
-		retention, start = p.start.RetentionDays, p.start.At
+		start = p.start.At
+		until := s.keepUntil(*p.start)
+		keep = &until
 	}
-	err := s.makeFile(ctx, id, p.end.Tracks, retention, start, p.end.At, p.end.LimitMS, p.keepCopy)
+	err := s.makeFile(ctx, id, p.end.Tracks, keep, start, p.end.At, p.end.LimitMS, p.keepCopy)
 	if err != nil {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
+		s.notKept(p)
 	}
 	s.CheckStorage(ctx)
 	p.answer(err)
+}
+
+// notKept notes that a span's file did not come out, when it was a message.
+func (s *Service) notKept(p *pending) {
+	if p.start != nil && p.start.Reason == ReasonFlowMessage {
+		s.MessageLost(LostMessage{CallID: p.start.CallID, Flow: p.start.To.Name, Why: MessageNotKept, At: p.start.At})
+	}
+}
+
+// keepUntil is when the recording of a span goes: after its rule's own days,
+// else after the setting's for its kind, zero for never.
+func (s *Service) keepUntil(m started) time.Time {
+	days := m.RetentionDays
+	if days == 0 {
+		days = s.settings().DaysFor(m.Reason)
+	}
+	if days == 0 {
+		return time.Time{}
+	}
+	return m.At.AddDate(0, 0, days)
+}
+
+// orNull is a time for the store, NULL when it is zero.
+func orNull(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return store.TimeValue(t)
 }
 
 // rowGiveUp is how long after its end a recording without a row waits for
@@ -691,10 +729,10 @@ func errorCode(err error) string {
 
 // makeFile fetches a span's tracks from Asterisk, joins them into one
 // file in the media folder (encrypted when the setting says so) and marks
-// the recording ready. retention -1 keeps what the row has; limitMS > 0
+// the recording ready. keep says until when it stays, nil for what the row has; limitMS > 0
 // cuts the file at that length; keepCopy leaves Asterisk's
 // recordings, unless the row is gone.
-func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, retention int, start, end time.Time, limitMS int64, keepCopy bool) error {
+func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, keep *time.Time, start, end time.Time, limitMS int64, keepCopy bool) error {
 	port := s.recordings()
 	if port == nil {
 		return errors.New("recording: no link to Asterisk")
@@ -763,22 +801,12 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, r
 	if err != nil {
 		return err
 	}
-	var keep any
-	if retention >= 0 {
-		days := retention
-		if days == 0 {
-			days = set.RetentionDays
-		}
-		if days > 0 {
-			keep = store.TimeValue(at.AddDate(0, 0, days))
-		}
-	}
 	q := `UPDATE recordings SET state = ?, error = '', file = ?, size_bytes = ?, sha256 = ?, channels = ?, stereo = ?,
 		encrypted = ?, duration_ms = ?, location = ?`
 	args := []any{StateReady, rel, size, sum, channels, boolInt(channels == 2), boolInt(encrypt), duration, LocationLocal}
-	if retention >= 0 {
+	if keep != nil {
 		q += `, keep_until = ?`
-		args = append(args, keep)
+		args = append(args, orNull(*keep))
 	}
 	if !end.IsZero() {
 		q += `, ended_at = COALESCE(ended_at, ?)`
@@ -872,7 +900,7 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 // kept, cut where their stop was asked for (limit_ms), or marked failed.
 func (s *Service) recover(ctx context.Context) bool {
 	done := s.adoptOrphans(ctx)
-	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id,
+	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id, reason, call_id, to_name, keep_until,
 		COALESCE((SELECT u.retention_days FROM recording_rules u WHERE u.id = recordings.rule_id), 0) FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
@@ -884,8 +912,11 @@ func (s *Service) recover(ctx context.Context) bool {
 		limit  int64
 		state  string
 		dept   sql.NullString
-		// retention is the days of the rule that started it, 0 for the
-		// setting
+		// reason, call and to are for a message that is lost.
+		reason, call, to string
+		// keep is until when the row says it stays; without it retention,
+		// the days of the rule that started it, 0 for the setting, counts
+		keep      httpx.Time
 		retention int
 	}
 	var list []left
@@ -893,13 +924,18 @@ func (s *Service) recover(ctx context.Context) bool {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.retention) == nil {
+		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.reason, &l.call, &l.to, &l.keep, &l.retention) == nil {
 			_ = json.Unmarshal([]byte(tracks), &l.tracks)
 			l.at = at.Time
 			list = append(list, l)
 		}
 	}
 	rows.Close()
+	lost := func(l left) {
+		if l.reason == ReasonFlowMessage {
+			s.MessageLost(LostMessage{CallID: l.call, Flow: l.to, Why: MessageNotKept, At: l.at})
+		}
+	}
 	for _, l := range list {
 		if _, waiting := s.pend[l.id]; waiting {
 			// A span of this process: it finishes the usual way.
@@ -907,6 +943,7 @@ func (s *Service) recover(ctx context.Context) bool {
 		}
 		if s.recordings() == nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
+			lost(l)
 			continue
 		}
 		if s.anyLive(ctx, l.tracks) {
@@ -920,7 +957,12 @@ func (s *Service) recover(ctx context.Context) bool {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
 		// A span that ended while the call went on keeps its cut
-		err := s.makeFile(ctx, l.id, tracks, l.retention, l.at, time.Time{}, l.limit, false)
+		var keep *time.Time
+		if l.keep.IsZero() {
+			until := s.keepUntil(started{Reason: l.reason, At: l.at, RetentionDays: l.retention})
+			keep = &until
+		}
+		err := s.makeFile(ctx, l.id, tracks, keep, l.at, time.Time{}, l.limit, false)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false
@@ -928,6 +970,7 @@ func (s *Service) recover(ctx context.Context) bool {
 		}
 		if err != nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
+			lost(l)
 		} else if l.state == StateRecording && l.limit > 0 {
 			// Nobody ended it: the limit is a room's (watchHold)
 			s.writeNote(ctx, noteCut(l.id, l.dept.String, l.limit))
@@ -1290,7 +1333,7 @@ func (s *Service) writeInStep(write func(ctx context.Context) error) error {
 // insertRow writes the row of a span that starts and its parties, together
 // or not at all. A row that is there already stays as it is.
 func (s *Service) insertRow(ctx context.Context, m started) error {
-	return s.o.Store.InTx(ctx, func(tx *store.Tx) error { return insert(ctx, tx, m, s.o.Now()) })
+	return s.o.Store.InTx(ctx, func(tx *store.Tx) error { return insert(ctx, tx, m, s.keepUntil(m), s.o.Now()) })
 }
 
 // saveStart writes the row of a span that starts, in the engine's step

@@ -463,6 +463,9 @@
         "additionalProperties": false,
         "description": "The settings of a menu component.",
         "properties": {
+         "hide_key": {
+          "type": "boolean"
+         },
          "max_invalid": {
           "maximum": 10,
           "minimum": 0,
