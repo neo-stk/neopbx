@@ -65,8 +65,8 @@ type Targets struct {
 	ServerID func(ctx context.Context) (string, error)
 }
 
-// Open opens the feature's folder on the target id. Close it. A folder on
-// this server that does not hold the copies the database names is ErrAway.
+// Open opens the feature's folder on the target id. Close it. One that does
+// not hold the copies the database names is ErrAway.
 func (k Kind) Open(ctx context.Context, db *store.DB, a *Targets, id int64, now time.Time) (target.Target, error) {
 	if a == nil || a.Target == nil || a.ServerID == nil {
 		return nil, errors.New("the server has no backup targets")
