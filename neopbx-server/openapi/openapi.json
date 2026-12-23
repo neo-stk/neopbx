@@ -85145,6 +85145,7 @@
               "certificate_expiring",
               "directory_certificate_expiring",
               "recording_storage_full",
+              "call_flow_messages_lost",
               "clock_wrong",
               "mail_failing",
               "update_ready",
@@ -88103,6 +88104,9 @@
         "additionalProperties": false,
         "description": "The settings of a menu component.",
         "properties": {
+          "hide_key": {
+            "type": "boolean"
+          },
           "max_invalid": {
             "maximum": 10,
             "minimum": 0,

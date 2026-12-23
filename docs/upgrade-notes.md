@@ -3,6 +3,18 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Messages from call flows are kept for 30 days of their own (migration 0125)
+
+Messages callers leave in a call flow show up under Recordings. They stay for 30 days, whatever
+**Keep recordings for (days)** says, also when that keeps recordings for ever. Set another time under Settings,
+Recordings, **Keep messages from call flows for (days)**, or with a recording rule's own days. If you ran a
+development version that kept them as long as recordings, the update sets their end to 30 days after they were
+recorded, and later where a rule's own days say so. None goes earlier than that. Older ones go at the next
+hourly run.
+
+A call flow's record step has a new output, **Could not be recorded**. Published flows work as before until you
+connect it.
+
 ## A standby needs room for the largest backup
 
 A standby stops the download of a backup larger than `NEOPBX_BACKUP_UPLOAD_MAX_BYTES` (20 GiB). If the

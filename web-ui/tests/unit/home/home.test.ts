@@ -61,6 +61,18 @@ describe('attentionCopy describes each condition', () => {
 	const cases: { item: HomeAttentionItem; title: string; detail: string; action: string }[] = [
 		{
 			item: {
+				kind: 'call_flow_messages_lost',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/logs?log=events&search=recording.message',
+				details: {}
+			},
+			title: '2 messages from callers were lost',
+			detail: 'The event log says why.',
+			action: 'Open the event log'
+		},
+		{
+			item: {
 				kind: 'phone_login_pending',
 				severity: 'warning',
 				count: 2,

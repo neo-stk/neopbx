@@ -135,6 +135,7 @@ type Service struct {
 	queue   []any
 	wake    chan struct{}
 	pend    map[string]*pending
+	lost    []LostMessage   // not in the event log yet (tellLost)
 	early   map[string]bool // tracks that finished before their span was known
 	status  StorageStatus
 	alerted time.Time
@@ -535,6 +536,7 @@ func (s *Service) drain(ctx context.Context) {
 			s.maybeFinish(ctx, id, p)
 		}
 	}
+	s.tellLost(ctx)
 }
 
 func (s *Service) handle(ctx context.Context, m any) {
@@ -585,6 +587,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 		s.maybeFinish(ctx, m.ID, p)
 	case keepMessage:
 		s.keepMessage(ctx, m)
+	case LostMessage:
+		if len(s.lost) < maxLost {
+			s.lost = append(s.lost, m)
+		}
 	case dropTrack:
 		s.dropMessageCopy(ctx, m.track)
 	case trackDone:
@@ -627,6 +633,7 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 			if s.o.Now().Sub(p.endedAt) > rowGiveUp {
 				delete(s.pend, id)
 				s.log.Error("a recording has no entry in the database; its audio stays with Asterisk", "recording", id, "err", err)
+				s.notKept(p)
 				p.answer(err)
 			}
 			return
@@ -644,9 +651,17 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	if err != nil {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
+		s.notKept(p)
 	}
 	s.CheckStorage(ctx)
 	p.answer(err)
+}
+
+// notKept notes that a span's file did not come out, when it was a message.
+func (s *Service) notKept(p *pending) {
+	if p.start != nil && p.start.Reason == ReasonFlowMessage {
+		s.MessageLost(LostMessage{CallID: p.start.CallID, Flow: p.start.To.Name, Why: MessageNotKept, At: p.start.At})
+	}
 }
 
 // keepUntil is when the recording of a span goes: after its rule's own days,
@@ -870,7 +885,7 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 // the states recording or processing are made from the tracks Asterisk
 // kept, cut where their stop was asked for (limit_ms), or marked failed.
 func (s *Service) recover(ctx context.Context) bool {
-	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
+	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id, reason, call_id, to_name FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
 	}
@@ -881,19 +896,26 @@ func (s *Service) recover(ctx context.Context) bool {
 		limit  int64
 		state  string
 		dept   sql.NullString
+		// reason, call and to are for a message that is lost.
+		reason, call, to string
 	}
 	var list []left
 	for rows.Next() {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept) == nil {
+		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.reason, &l.call, &l.to) == nil {
 			_ = json.Unmarshal([]byte(tracks), &l.tracks)
 			l.at = at.Time
 			list = append(list, l)
 		}
 	}
 	rows.Close()
+	lost := func(l left) {
+		if l.reason == ReasonFlowMessage {
+			s.MessageLost(LostMessage{CallID: l.call, Flow: l.to, Why: MessageNotKept, At: l.at})
+		}
+	}
 	done := true
 	for _, l := range list {
 		if _, waiting := s.pend[l.id]; waiting {
@@ -902,6 +924,7 @@ func (s *Service) recover(ctx context.Context) bool {
 		}
 		if s.recordings() == nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
+			lost(l)
 			continue
 		}
 		if s.anyLive(ctx, l.tracks) {
@@ -923,6 +946,7 @@ func (s *Service) recover(ctx context.Context) bool {
 		}
 		if err != nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
+			lost(l)
 		} else if l.state == StateRecording && l.limit > 0 {
 			// Nobody ended it: the limit is a room's (watchHold)
 			s.writeNote(ctx, noteCut(l.id, l.dept.String, l.limit))

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 )
 
 // ReasonFlowMessage is a message a caller left at a call flow's record
@@ -46,6 +47,44 @@ const (
 	MessageStorageFull = "storage_full" // the storage has no room
 	MessageNoNotice    = "notice_failed"
 )
+
+// MessageNotKept is a message whose recording or file did not work.
+const MessageNotKept = "not_kept"
+
+// LostMessage is a message a caller left, or was about to leave, that is not
+// there because something on the server failed (#2828). One the rules or the
+// caller refused is not lost.
+type LostMessage struct {
+	CallID, Flow string
+	// Why is MessageStorageFull, MessageNoNotice or MessageNotKept.
+	Why string
+	At  time.Time
+}
+
+// lostCodes are the events that tell the administrators.
+var lostCodes = map[string]string{MessageStorageFull: eventlog.CodeMessageNoRoom, MessageNoNotice: eventlog.CodeMessageNoNotice,
+	MessageNotKept: eventlog.CodeMessageLost}
+
+// maxLost bounds the lost messages that wait for their event.
+const maxLost = 1000
+
+// MessageLost writes a lost message into the event log, which Admin home
+// counts. It only queues.
+func (s *Service) MessageLost(m LostMessage) { s.enqueue(m) }
+
+// tellLost writes the events of lost messages. What the database refuses
+// waits for the next time: a message whose row it refused is lost because
+// of that.
+func (s *Service) tellLost(ctx context.Context) {
+	for len(s.lost) > 0 {
+		m := s.lost[0]
+		if err := eventlog.Write(ctx, s.o.Store, lostCodes[m.Why], map[string]string{"flow": m.Flow, "call_id": m.CallID}, m.At); err != nil {
+			s.log.Warn("could not write a lost message into the event log; it is tried again", "call", m.CallID, "err", err)
+			return
+		}
+		s.lost = s.lost[1:]
+	}
+}
 
 // ErrMessagePending is a message that is not saved yet when the wait for it
 // ends. It is neither kept nor lost: the service goes on with it.

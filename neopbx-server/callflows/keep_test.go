@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
@@ -80,6 +81,48 @@ func (h *recorded) mails() []string {
 	h.mailer.mu.Lock()
 	defer h.mailer.mu.Unlock()
 	return slices.Clone(h.mailer.sent)
+}
+
+// events lists the event log's codes of lost messages, once the service got
+// to one more at the end of its queue.
+func (h *recorded) events() (out []string) {
+	h.t.Helper()
+	h.settle()
+	h.svc.MessageLost(recording.LostMessage{CallID: "mark", Why: recording.MessageNotKept, At: h.clk.Now()})
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		list, _, err := eventlog.List(context.Background(), h.db, eventlog.Filter{Codes: eventlog.MessageLostCodes}, 10, 0)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		out = nil
+		marked := false
+		for _, e := range list {
+			if e.Details["call_id"] == "mark" {
+				marked = true
+				continue
+			}
+			if e.Details["flow"] != "After hours" || e.Details["call_id"] != "c1" {
+				h.t.Errorf("the event's details %v", e.Details)
+			}
+			out = append(out, e.Code)
+		}
+		if marked {
+			return out
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatal("the service does not get to its queue")
+		}
+	}
+}
+
+// withNotKept is messageFlow whose record step has its own way on for a
+// message that was not kept.
+func withNotKept() Document {
+	d := messageFlow("message")
+	c, _ := json.Marshal(DisconnectConfig{Prompts: []Item{{Prompt: "flow.not_available"}, {Prompt: "ivr.welcome"}}})
+	d.Nodes = append(d.Nodes, Node{ID: "sorry", Type: TypeDisconnect, Config: c})
+	d.Edges = append(d.Edges, Edge{From: "rec", Port: "not_kept", To: "sorry"})
+	return d
 }
 
 func messageFlow(rec string) Document {
@@ -188,6 +231,7 @@ func TestTheRecordingRulesHoldForAMessage(t *testing.T) {
 		first  string
 		kept   int
 		why    string
+		event  string
 	}{
 		{name: "heard the notice", doc: messageFlow("message"), rules: []recording.RuleRow{notice}, act: func(h *recorded) {},
 			first: "recording.notice_key", kept: 1},
@@ -198,7 +242,7 @@ func TestTheRecordingRulesHoldForAMessage(t *testing.T) {
 		{name: "no yes to the flow's question", doc: askedFlow(), act: func(h *recorded) { h.advance(20 * time.Second) },
 			first: "2100", why: "objected"},
 		{name: "storage full", doc: messageFlow("message"), change: func(s *recording.Settings) { s.QuotaBytes = 1 },
-			act: func(h *recorded) {}, why: recording.MessageStorageFull},
+			act: func(h *recorded) {}, why: recording.MessageStorageFull, event: eventlog.CodeMessageNoRoom},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := storetest.Migrated(t)
@@ -250,6 +294,10 @@ func TestTheRecordingRulesHoldForAMessage(t *testing.T) {
 			if why != tc.why {
 				t.Errorf("the call says %q, want %q", why, tc.why)
 			}
+			// The administrators hear of what failed, not of who objected
+			if got := strings.Join(h.events(), " "); got != tc.event {
+				t.Errorf("events %q, want %q", got, tc.event)
+			}
 			for _, m := range h.mails() {
 				if tc.kept == 0 && strings.Count(m, "|") > 2 {
 					t.Errorf("a mail with a recording: %q", m)
@@ -286,6 +334,125 @@ func TestANoticeThatFailsRecordsNothing(t *testing.T) {
 	}) {
 		t.Errorf("the call does not say why: %+v", h.record("c1").Segments)
 	}
+	if got := h.events(); !slices.Equal(got, []string{eventlog.CodeMessageNoNotice}) {
+		t.Errorf("events %q", got)
+	}
+}
+
+// Asterisk ends the notice as failed too when the caller hangs up while it
+// plays: nothing is lost then.
+func TestHangingUpInTheNoticeLosesNoMessage(t *testing.T) {
+	h := newRecorded(t, storetest.Migrated(t), messageFlow("message"), nil, recording.RuleRow{Name: "All", AppliesTo: recording.AppliesServer,
+		Direction: recording.DirectionAll, Mode: recording.ModeOnDemand, Announcement: recording.AnnounceNotice})
+	h.callIn()
+	if err := h.eng.WithCall(context.Background(), "c1", func(c *engine.Call) error {
+		a := c.App().(*app)
+		a.Event(c, c.Caller(), asterisk.PlaybackFinished{Playback: asterisk.Playback{ID: a.playback, State: asterisk.PlaybackFailed}})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.trunk.HangUp()
+	if got := h.events(); len(got) != 0 {
+		t.Errorf("events %q", got)
+	}
+}
+
+// A message that could not be recorded takes the step's own output where the
+// flow connects it (#2828), and the flow speaks: here for a full storage, and
+// for a caller who objected, who hears only that they are not recorded.
+func TestAMessageThatIsNotKeptTakesItsOwnOutput(t *testing.T) {
+	notice := recording.RuleRow{Name: "All", AppliesTo: recording.AppliesServer, Direction: recording.DirectionAll,
+		Mode: recording.ModeOnDemand, Announcement: recording.AnnounceNoticeKey, ObjectionKey: "5"}
+	for _, tc := range []struct {
+		name  string
+		rules []recording.RuleRow
+		quota int64
+		key   string
+		said  []string
+	}{
+		{name: "storage full", quota: 1, said: []string{"1400+1000"}},
+		{name: "objected", rules: []recording.RuleRow{notice}, key: "5", said: []string{"recording.notice_key", "2200", "1000"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := storetest.Migrated(t)
+			if tc.quota > 0 {
+				if _, err := db.Exec(context.Background(), `INSERT INTO recordings (id, call_id, reason, started_at, state, size_bytes, created_at)
+					VALUES ('aaaaaaaaaaaaaaaa', 'old', 'rule', '2027-01-01T00:00:00.000Z', 'failed', 100, '2027-01-01T00:00:00.000Z')`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h := newRecorded(t, db, withNotKept(), func(s *recording.Settings) { s.QuotaBytes = tc.quota }, tc.rules...)
+			withSorry := maps.Clone(tones)
+			withSorry["recording.objected"] = 2200
+			h.rt.Speaker = ToneSpeaker{Dir: "/t", Tones: withSorry}
+			h.svc.CheckStorage(context.Background())
+			h.callIn()
+			if tc.key != "" {
+				h.trunk.SendDTMF(tc.key)
+			}
+			h.advance(12 * time.Second)
+			if got := h.plays(); !slices.Equal(got, tc.said) {
+				t.Errorf("the caller heard %q, want %q", got, tc.said)
+			}
+			if got := steps(h.record("c1")); !slices.Contains(got, "record:rec=not_kept") {
+				t.Errorf("steps %q", got)
+			}
+			h.clean()
+		})
+	}
+}
+
+// busyRecorder is a recording part that is busy until free is closed.
+type busyRecorder struct {
+	Recorder
+	free chan struct{}
+}
+
+func (b busyRecorder) KeepMessage(ctx context.Context, m recording.Message) error {
+	select {
+	case <-b.free:
+	case <-ctx.Done():
+	}
+	return b.Recorder.KeepMessage(ctx, m)
+}
+
+// A caller does not wait for a recording part that is busy (#2830): the flow
+// goes on, the message is saved beside the call, and the mail goes out with
+// it once it is.
+func TestACallerDoesNotWaitForABusyRecorder(t *testing.T) {
+	defer func(d time.Duration) { keepWait = d }(keepWait)
+	keepWait = 10 * time.Millisecond
+	h := newRecorded(t, storetest.Migrated(t), messageFlow("message"), nil)
+	busy := busyRecorder{h.svc, make(chan struct{})}
+	h.rt.Recorder = busy
+	h.callIn()
+	h.advance(9 * time.Second)
+	h.trunk.SendDTMF("#")
+	began := time.Now()
+	for !strings.Contains(strings.Join(h.plays(), " "), "recording:") {
+		if time.Since(began) > 10*time.Second {
+			t.Fatalf("the caller waits; they heard %q", h.plays())
+		}
+		if err := h.eng.Sync(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := h.mails(); len(got) != 0 {
+		t.Errorf("mails before the message is saved: %q", got)
+	}
+	close(busy.free)
+	h.rt.Wait()
+	rows := h.kept()
+	if len(rows) != 1 || rows[0].State != recording.StateReady {
+		t.Fatalf("%+v", rows)
+	}
+	if got := h.mails(); len(got) != 1 || !strings.HasSuffix(got[0], "|"+rows[0].ID) {
+		t.Errorf("mails %q", got)
+	}
+	h.trunk.HangUp()
+	h.settle()
 }
 
 // slowRecorder is a recording part that has not saved a message in time.

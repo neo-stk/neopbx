@@ -84,6 +84,9 @@ type app struct {
 	plan recording.MessagePlan
 	// announcing is set while the notice before a message plays.
 	announcing bool
+	// objection is set when the caller of the step that ends now did not want
+	// to be recorded.
+	objection bool
 	// pending is set when the message of the step that ends now is not
 	// saved yet.
 	pending bool
@@ -574,14 +577,21 @@ func (a *app) leave(c *engine.Call, port, detail string) {
 		a.fail(c, fmt.Errorf("node %q has no edge from %q", a.node.ID, port))
 		return
 	}
-	a.closeStep(c, port)
+	result := port
+	if m, ok := a.node.Config.(*MenuConfig); ok && m.HideKey && slices.Contains(m.Options, port) {
+		result = ResultKeyHidden
+	}
+	a.closeStep(c, result)
 	if _, ok := a.node.Config.(*RecordConfig); ok {
 		none := ""
-		if port == "empty" || a.pending {
+		switch {
+		case a.objection:
+			none = noMessageObjected
+		case port != "recorded" || a.pending:
 			none = "1"
 		}
 		c.SetValue(valueNoMessage, none)
-		a.pending = false
+		a.pending, a.objection = false, false
 	}
 	a.st = stIdle
 	a.goTo(c, next)
@@ -859,7 +869,7 @@ func (a *app) startRecording(c *engine.Call, req asterisk.RecordRequest) {
 	req.IfExists = "overwrite"
 	if err := c.StartRecording(c.Caller(), req); err != nil {
 		c.Logger().Warn("the flow could not record", "flow", a.ref.ID, "err", err)
-		a.recordingDone(c, "", 0)
+		a.recordingFailed(c)
 		return
 	}
 	a.recording, a.st, a.recordStart = req.Name, stRecording, c.Now()
@@ -905,6 +915,7 @@ func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			if ev.Playback.State != asterisk.PlaybackDone {
 				// Nobody heard it to the end: nothing is recorded
 				a.next = nil
+				a.lostIfHere(c, recording.MessageNoNotice)
 				a.notRecorded(c, recording.MessageNoNotice)
 				return
 			}
@@ -930,7 +941,7 @@ func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		if ev.Recording.Name != a.recording {
 			return
 		}
-		a.recordingDone(c, "", 0)
+		a.recordingFailed(c)
 	}
 }
 
@@ -1791,13 +1802,27 @@ func (a *app) email(c *engine.Call, cfg *EmailConfig) {
 		a.leave(c, "failed", "no mail")
 		return
 	}
-	callID := c.ID
+	callID, message, log := c.ID, savingOf(c, attach), c.Logger()
 	a.async2(c, 10*time.Second, func(ctx context.Context) any {
 		if why := a.admit(ctx, MessageMail, to, callID); why != "" {
 			return refusal(why)
 		}
-		return mailer.Send(ctx, Mail{To: to, Subject: subject, Body: parts[2], Recording: attach, CallID: callID,
-			DepartmentID: a.run.Flow.DepartmentID})
+		m := Mail{To: to, Subject: subject, Body: parts[2], Recording: attach, CallID: callID, DepartmentID: a.run.Flow.DepartmentID}
+		if !message.onItsWay() {
+			return mailer.Send(ctx, m)
+		}
+		// The message is not saved yet: the mail waits for it, not the caller
+		a.r.pending.Add(1)
+		go func() {
+			defer a.r.pending.Done()
+			<-message.done
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if err := mailer.Send(ctx, m); err != nil {
+				log.Error("the mail of a call flow with a message was not queued", "flow", a.ref.ID, "err", err)
+			}
+		}()
+		return nil
 	}, func(c *engine.Call, res any) {
 		if why, ok := res.(refusal); ok {
 			a.refused(c, MessageMail, string(why))
@@ -2157,22 +2182,24 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 		// Only a recording the caller said something into counts: silence
 		// until the limit, or a caller who waited and hung up, is no message
 		quiet, need := float64(cmp.Or(cfg.QuietLevel, DefaultQuietLevel)), time.Duration(cmp.Or(cfg.HeardMS, DefaultHeardMS))*time.Millisecond
-		keep, wait := a.keeper(c, name, d), 2*time.Minute
+		keep, hear, wait := a.keeper(c, name, d), 25*time.Second, 2*time.Minute
 		if a.afterCall == "" {
-			// A caller does not wait longer: the message is saved later, and
-			// nobody tells them that it was or was not (messagePending)
-			wait = 25 * time.Second
+			// A caller does not wait longer: the message is saved beside the
+			// call, and nobody tells them that it was or was not
+			// (messagePending)
+			hear, wait = hearWait, keepWait
 		}
 		a.async2(c, 30*time.Second, func(ctx context.Context) any {
 			if keep != nil {
 				// A caller who hangs up now left the message all the same
 				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), wait)
+				ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), hear)
 				defer cancel()
 			}
 			h := a.heardIn(ctx, c, name, d, quiet)
 			if keep != nil && (h.err != nil || h.heard >= need) {
-				h.lost = keep(ctx)
+				h.saving = a.save(keep)
+				h.lost = h.saving.wait(wait)
 			}
 			return h
 		}, func(c *engine.Call, res any) {
@@ -2190,9 +2217,10 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 				now := c.Now()
 				c.AppendSegment(engine.Segment{Kind: segmentRecording, Result: messagePending, StartedAt: now, EndedAt: now})
 				a.pending = true
+				setSaving(c, messageIn(name), h.saving)
 			} else if h.lost != nil {
 				c.Logger().Error("call flow message not kept", "recording", name, "err", h.lost)
-				a.notRecorded(c, "not_kept")
+				a.notRecorded(c, recording.MessageNotKept)
 				return
 			}
 			if err := a.set(c, cfg.Variable, expr.Str(name)); err != nil {
@@ -2335,8 +2363,10 @@ func (a *app) waiting(c *engine.Call) {
 type heardResult struct {
 	heard time.Duration
 	err   error
-	// lost is why the recording part did not keep the message.
-	lost error
+	// lost is why the recording part did not keep the message, which saving
+	// hands over.
+	lost   error
+	saving *saving
 }
 
 // heardIn reads a finished recording from Asterisk and measures how long

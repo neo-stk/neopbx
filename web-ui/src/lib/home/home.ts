@@ -410,6 +410,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t(d.reason === 'disk' ? 'home.att_recording_full_disk' : 'home.att_recording_full_quota'),
 				actionLabel: t('home.att_recording_full_action')
 			};
+		case 'call_flow_messages_lost':
+			return {
+				title: tn('home.att_messages_lost_title_one', 'home.att_messages_lost_title_other', item.count),
+				detail: t('home.att_messages_lost_detail'),
+				actionLabel: t('home.att_messages_lost_action')
+			};
 		case 'clock_wrong':
 			return {
 				title: t('home.att_clock_title'),

@@ -31,6 +31,7 @@ export const ATTENTION_KINDS = [
 	'certificate_expiring',
 	'directory_certificate_expiring',
 	'recording_storage_full',
+	'call_flow_messages_lost',
 	'clock_wrong',
 	'mail_failing',
 	'update_ready',

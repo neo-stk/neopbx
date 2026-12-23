@@ -38,6 +38,9 @@ func (a *app) recordMessage(c *engine.Call, prompts []Item) {
 	}
 	a.plan = a.r.Recorder.PlanMessage(c, strconv.FormatInt(a.run.Flow.DepartmentID, 10))
 	if a.plan.Refused != "" {
+		if a.plan.Refused != recording.MessageRefused {
+			a.lost(c, a.plan.Refused)
+		}
 		a.notRecorded(c, a.plan.Refused)
 		return
 	}
@@ -47,6 +50,7 @@ func (a *app) recordMessage(c *engine.Call, prompts []Item) {
 	}
 	id, err := c.Play(c.Caller(), a.plan.Notice...)
 	if err != nil {
+		a.lostIfHere(c, recording.MessageNoNotice)
 		a.notRecorded(c, recording.MessageNoNotice)
 		return
 	}
@@ -93,13 +97,132 @@ func (a *app) objected(c *engine.Call) {
 	a.notRecorded(c, "objected")
 }
 
+// portNotKept is a record step's output for a message that could not be
+// recorded (#2828). A flow that does not connect it goes on as after silence.
+const portNotKept = "not_kept"
+
+// keepWait is how long a caller waits at most to hear that their message was
+// saved; after that the flow goes on and it is saved beside the call (#2830).
+// hearWait bounds the check for silence before it. Variables for the tests.
+var (
+	keepWait = 2 * time.Second
+	hearWait = 5 * time.Second
+)
+
+// saving is a message on its way into the recording part; err is there once
+// done is closed.
+type saving struct {
+	done chan struct{}
+	err  error
+}
+
+// save hands a message over beside the call.
+func (a *app) save(keep func(context.Context) error) *saving {
+	s := &saving{done: make(chan struct{})}
+	a.r.pending.Add(1)
+	go func() {
+		defer a.r.pending.Done()
+		defer close(s.done)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		s.err = keep(ctx)
+	}()
+	return s
+}
+
+// wait waits for it for at most d.
+func (s *saving) wait(d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-s.done:
+		return s.err
+	case <-t.C:
+		return recording.ErrMessagePending
+	}
+}
+
+// onItsWay reports whether the message is still being saved.
+func (s *saving) onItsWay() bool {
+	if s == nil {
+		return false
+	}
+	select {
+	case <-s.done:
+		return false
+	default:
+		return true
+	}
+}
+
+// savingOf is the message id while it may still be on its way, else nil.
+func savingOf(c *engine.Call, id string) *saving {
+	m, _ := c.Value(valueSaving).(map[string]*saving)
+	return m[id]
+}
+
+func setSaving(c *engine.Call, id string, s *saving) {
+	m, _ := c.Value(valueSaving).(map[string]*saving)
+	if m == nil {
+		m = map[string]*saving{}
+		c.SetValue(valueSaving, m)
+	}
+	m[id] = s
+}
+
+// lost tells the administrators of a message that is not there.
+func (a *app) lost(c *engine.Call, why string) {
+	if a.r.Recorder != nil {
+		a.r.Recorder.MessageLost(recording.LostMessage{CallID: c.ID, Flow: a.run.Flow.Name, Why: why, At: c.Now()})
+	}
+}
+
+// lostIfHere is lost for something Asterisk could not do. That happens too
+// when the caller hangs up at that moment, so it counts only when the call
+// goes on for a while.
+func (a *app) lostIfHere(c *engine.Call, why string) {
+	at := c.Now()
+	c.OnEnd(func(c *engine.Call) {
+		if c.Now().Sub(at) > 2*time.Second {
+			a.lost(c, why)
+		}
+	})
+}
+
+// recordingFailed leaves a record step whose recording Asterisk did not
+// make.
+func (a *app) recordingFailed(c *engine.Call) {
+	if _, ok := a.node.Config.(*RecordConfig); ok {
+		a.lostIfHere(c, recording.MessageNotKept)
+		if _, ok := a.node.Next[portNotKept]; ok {
+			a.recording = ""
+			a.waited()
+			a.notRecorded(c, recording.MessageNotKept)
+			return
+		}
+	}
+	a.recordingDone(c, "", 0)
+}
+
 // notRecorded leaves a record step that kept no message, and says why in
-// the call's record and to the caller, who would believe they left one.
+// the call's record and to the caller, who would believe they left one. A
+// flow with an output for it speaks for itself; that the caller's objection
+// holds is said either way.
 func (a *app) notRecorded(c *engine.Call, why string) {
 	now := c.Now()
 	c.AppendSegment(engine.Segment{Kind: segmentRecording, Result: why, StartedAt: now, EndedAt: now})
-	leave := func(c *engine.Call) { a.leave(c, "empty", "not recorded: "+why) }
-	if a.afterCall != "" || c.Ended() {
+	port := "empty"
+	_, own := a.node.Next[portNotKept]
+	if own {
+		port = portNotKept
+	}
+	leave := func(c *engine.Call) {
+		a.leave(c, port, "not recorded: "+why)
+	}
+	if why == "objected" {
+		a.objection = true
+	}
+	if a.afterCall != "" || c.Ended() || own && why != "objected" {
 		leave(c)
 		return
 	}
@@ -112,12 +235,16 @@ func (a *app) notRecorded(c *engine.Call, why string) {
 
 // withoutThanks leaves out the sentence that a message was recorded when
 // the call's last record step kept none, or none yet: a ready flow says it
-// either way.
+// either way. A caller who objected heard that they are not recorded, and not
+// that the service is not available.
 func withoutThanks(c *engine.Call, items []SayItem) []SayItem {
-	if c.StringValue(valueNoMessage) == "" {
+	why := c.StringValue(valueNoMessage)
+	if why == "" {
 		return items
 	}
-	return slices.DeleteFunc(slices.Clone(items), func(it SayItem) bool { return it.Prompt == "flow.recorded" })
+	return slices.DeleteFunc(slices.Clone(items), func(it SayItem) bool {
+		return it.Prompt == "flow.recorded" || why == noMessageObjected && it.Prompt == "flow.not_available"
+	})
 }
 
 // keeper returns what hands the message just recorded to the recording

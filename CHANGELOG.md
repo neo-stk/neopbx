@@ -125,6 +125,11 @@
 - With several companies, a line's page names the other lines that count as the same provider, and says
   since when one no longer does (#2761).
 
+- A call flow's record step has an output for a message that could not be recorded, for example to put the
+  caller through to a person. Admin home and the event log tell when messages are lost (#2828).
+- A menu in a call flow can keep the key a caller pressed out of the call's record, the webhook and the
+  exports (#2829).
+
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
   queues no longer wake the phone app, and browsers without an open tab get no push. Until now only a
@@ -263,8 +268,8 @@
   another is refused.
 - Messages callers leave in a call flow are recordings now: people who may listen to the department's
   recordings find them under Recordings, with the notices, encryption, archive and storage limit of every
-  recording. They are kept as long as recordings (90 days by default) instead of 30 days; see the upgrade
-  notes (#546).
+  recording (#546). They are kept for 30 days as before, with a setting of their own; see the upgrade notes
+  (#2827).
 
 ### Fixed
 - Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
@@ -465,6 +470,10 @@
   every sign-in (#2494).
 - The desktop app removes the download folders (`neopbx-update-*`) that earlier updates left in the
   temp folder, on Windows about 30 MB each (#2503).
+- After leaving a message in a call flow, a caller hears the next step within two seconds, also while the
+  server is busy saving it; they could wait up to 30 seconds in silence (#2830).
+- A recording whose file was made after a restart of the server is deleted when its time is over, like every
+  other. It stayed for ever (#2827).
 - A caller whose message a call flow could not keep hears that, and no longer that it was recorded (#546).
 - What a caller says at a call flow's speech input is deleted once it was turned into text; it stayed on
   the server for 30 days (#546).
