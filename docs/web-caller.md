@@ -448,6 +448,7 @@ the extension the person called from
 | The device was removed or switched off | The device that called, and what the extension has now |
 | The extension is somebody else's, the person has another one | The device that called, every device at the person's new extension, and the new holder's devices |
 | The extension is somebody else's, the person has none | The device that called, and the new holder's devices |
+| The extension is somebody else's, who is on an emergency call now | The person's devices as above, and nothing of the new holder's |
 | The extension was deleted or switched off | The device that called, and every device the person has at another extension. When nobody answers, the call goes where the number leads now |
 | The person's account was switched off, or they signed out on that device | The extension's devices. The app or browser that called keeps its connection for the emergency call alone, and nothing wakes it later |
 

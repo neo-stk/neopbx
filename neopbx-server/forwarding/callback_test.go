@@ -402,3 +402,59 @@ func TestAnEmergencyCallBackRingsThePersonAtTheirNewExtension(t *testing.T) {
 	h.carrier.HangUp()
 	h.assertClean()
 }
+
+// The call back is for the person who made the first call, whatever whoever
+// has their extension now does: Carol is on an emergency call of her own and
+// is left alone, and Alice's old and new devices ring (#2882). When nobody of
+// Alice's takes it, Carol's busy rule follows, as it does for every other
+// call to her and for the call back once Alice is on an emergency call too.
+func TestAnEmergencyCallBackPassesTheNewHolderWhoIsOnAnEmergencyCall(t *testing.T) {
+	h := newHarness(t)
+	h.hasNow = map[string][]string{"alice": {"bob"}}
+	a2 := h.device(h.alice, "a2", fake.Behaviour{})
+	h.state("alice", func(st *forwarding.State) {
+		st.MobileNumber = "+4915123125000"
+		st.Exceptions = []forwarding.Exception{{ID: 1, Destination: *to("extension", "carol")}}
+		profile(st, forwarding.Available, func(p *forwarding.Profile) { p.RingMobile = true; p.Forward.Busy.External = to("extension", "carol") })
+	})
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(5 * time.Second)
+	h.a1.HangUp()
+	h.settle()
+	h.dir.RemoveDevice("a1")
+	x := h.alice
+	x.Name, x.HandedAt = "Carol", h.clk.Now()
+	h.dir.AddExtension(x)
+	h.advance(time.Minute)
+	a2.Dial("112")
+	h.advance(5 * time.Second)
+	dials := len(h.carrier.Dials())
+
+	callIn := func() {
+		h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+		h.settle()
+	}
+	callIn()
+	if !h.a1.Ringing() || !h.b1.Ringing() || a2.Ringing() || h.c1.Ringing() || len(h.carrier.Dials()) != dials {
+		t.Fatalf("rings: the old device %v, the new one %v, the new holder %v, their exception %v, %d outside calls",
+			h.a1.Ringing(), h.b1.Ringing(), a2.Ringing(), h.c1.Ringing(), len(h.carrier.Dials())-dials)
+	}
+	for i := 0; i < 120 && !h.c1.Ringing(); i++ {
+		h.advance(time.Second)
+	}
+	if h.a1.Ringing() || h.b1.Ringing() || a2.Ringing() || !h.c1.Ringing() {
+		t.Fatalf("after the ring time: the old device %v, the new one %v, the new holder %v, their busy rule %v",
+			h.a1.Ringing(), h.b1.Ringing(), a2.Ringing(), h.c1.Ringing())
+	}
+	h.c1.HangUp()
+	h.settle()
+	h.b1.Dial("112")
+	h.a1.Dial("112")
+	h.advance(5 * time.Second)
+	callIn()
+	if h.a1.Ringing() || h.b1.Ringing() || a2.Ringing() || !h.c1.Ringing() {
+		t.Fatalf("everybody is on an emergency call: the old device rings %v, the new one %v, the new holder %v, their busy rule %v",
+			h.a1.Ringing(), h.b1.Ringing(), a2.Ringing(), h.c1.Ringing())
+	}
+}

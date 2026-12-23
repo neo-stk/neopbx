@@ -247,6 +247,16 @@ func (c *Call) DevicesToRing(ctx context.Context, extensionID string) ([]Device,
 	return c.devicesToRing(ctx, extensionID, true)
 }
 
+// CallBackDevices are the devices of DevicesToRing that are not the
+// extension's: those of the people who made an emergency call from it. They
+// ring for the emergency service calling back also while whoever has the
+// extension now is on an emergency call of their own and is left alone
+// (#2882).
+func (c *Call) CallBackDevices(ctx context.Context, extensionID string) ([]Device, error) {
+	all, err := c.devicesToRing(ctx, extensionID, true)
+	return slices.DeleteFunc(all, func(d Device) bool { return c.calledBackAt[d.ID] != extensionID }), err
+}
+
 func (c *Call) devicesToRing(ctx context.Context, extensionID string, elsewhere bool) ([]Device, error) {
 	devices, err := c.Directory().Devices(ctx, extensionID)
 	if err != nil || len(c.e.emergencyDevices) == 0 || !c.MayBeCallBack() {
@@ -257,7 +267,7 @@ func (c *Call) devicesToRing(ctx context.Context, extensionID string, elsewhere 
 	var more []Device
 	add := func(d Device) {
 		same := func(x Device) bool { return x.ID == d.ID }
-		if !c.ringsDevice(d.ID) && !slices.ContainsFunc(out, same) && !slices.ContainsFunc(more, same) {
+		if !c.ringsDevice(d.ID) && !c.e.deviceInEmergencyCall(d.ID) && !slices.ContainsFunc(out, same) && !slices.ContainsFunc(more, same) {
 			more = append(more, d)
 		}
 	}
@@ -331,6 +341,16 @@ func (c *Call) goneExtensionOf(number string) string {
 		}
 	}
 	return last.dev.ExtensionID
+}
+
+// deviceInEmergencyCall reports whether the device is on an emergency call.
+func (e *Engine) deviceInEmergencyCall(id string) bool {
+	for _, c := range e.calls {
+		if !c.ended && c.rec.Emergency && slices.ContainsFunc(c.legs, func(l *Leg) bool { return !l.Gone && l.Device.ID == id }) {
+			return true
+		}
+	}
+	return false
 }
 
 // ringsDevice reports whether the call rings the device now.
