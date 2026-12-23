@@ -113,10 +113,8 @@ func TestTheNumbersNameHidesAHiddenCaller(t *testing.T) {
 		h := newRoutingHarness(t, salesNumber(ShowNameBefore))
 		names := newSlowNames("Clara Fernhill")
 		withNames(h, names, time.Minute)
-		id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, nil)
-		if err := h.ast.SetVariable(t.Context(), id, "CALLERID(num-pres)", tc.pres); err != nil {
-			t.Fatal(err)
-		}
+		h.carrierA.CallInWith("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, nil,
+			map[string]string{"CALLERID(num-pres)": tc.pres})
 		h.settle()
 		if got := h.a1.ShownCaller(); got.Name != tc.name || got.Number != tc.number {
 			t.Errorf("%s: a1 shows %+v", tc.pres, got)

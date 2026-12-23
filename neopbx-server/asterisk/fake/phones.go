@@ -2,6 +2,7 @@ package fake
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -149,7 +150,18 @@ func (p *Phone) Dials() []Dialled {
 // extension and the caller as Asterisk read it. headers are the SIP
 // headers the engine may read (PJSIP_HEADER(read,<name>)). It returns the
 // channel's id.
+//
+// The engine reads the call as soon as it is announced: what a test wants
+// the call to have goes into CallInWith, or FailNextCallsVariables, not
+// into a change after CallIn.
 func (p *Phone) CallIn(called string, caller asterisk.Party, headers map[string]string) asterisk.ChannelID {
+	return p.CallInWith(called, caller, headers, nil)
+}
+
+// CallInWith is CallIn with channel variables the call has before it is
+// announced, such as what Asterisk read about the caller's privacy
+// (CALLERID(num-pres)).
+func (p *Phone) CallInWith(called string, caller asterisk.Party, headers, vars map[string]string) asterisk.ChannelID {
 	f := p.f
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -170,6 +182,7 @@ func (p *Phone) CallIn(called string, caller asterisk.Party, headers map[string]
 	for name, v := range headers {
 		c.vars["PJSIP_HEADER(read,"+name+")"] = v
 	}
+	maps.Copy(c.vars, vars)
 	f.channels[c.ID] = c
 	p.channels = append(p.channels, c.ID)
 	if f.nextFailVars > 0 {
