@@ -64,6 +64,14 @@ func TestAHangUpDuringARecordingKeepsTheMessage(t *testing.T) {
 			if seg := h.flowSegment(h.record("c1")); seg.Result != "left" || seg.Detail != tc.path {
 				t.Errorf("segment %s %q", seg.Result, seg.Detail)
 			}
+			// The steps after the hang-up are in the saved record too
+			want := []string{"start:start=next", "record:rec=left"}
+			if tc.mails != nil {
+				want = []string{"start:start=next", "record:rec=recorded", "email:mail=sent"}
+			}
+			if got := steps(h.record("c1")); !slices.Equal(got, want) {
+				t.Errorf("steps %q, want %q", got, want)
+			}
 			h.clean()
 		})
 	}

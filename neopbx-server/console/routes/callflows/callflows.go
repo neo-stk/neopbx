@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -104,18 +105,64 @@ func Register(d *kit.Deps, a *authn.Service, flows *callflows.Store) {
 	d.Router.Delete("/api/call-flows/{id}/secrets/{name}", h.deleteSecret, edit)
 }
 
-// mayText reports whether the person may send texts in a department:
-// adding or changing a flow's SMS step, or publishing a flow that has
-// one, needs it besides callflow.edit (P99). It is the permission that
-// lets a person text a number from the chat (chat.view).
-func mayText(r *http.Request, departmentID int64) bool {
-	return authn.Grants(r).HasIn(chat.PermAgent, departmentID)
+// stepRule is a permission some steps of a flow need besides
+// callflow.edit, since they send something out of the phone system in the
+// name of the flow's department.
+type stepRule struct {
+	permission string
+	// has reports whether a document has such a step, changes whether after
+	// has one that before lacks or has with other settings.
+	has     func(callflows.Document) bool
+	changes func(before, after callflows.Document) bool
+	// is reports whether a node is such a step, and reason the sentence
+	// that names it on a publish.
+	is      func(callflows.Node) bool
+	problem *callflows.Problem
+	reason  string
 }
 
-func (h *handlers) smsRestriction(w http.ResponseWriter, r *http.Request, departmentID int64) (string, bool) {
-	if mayText(r, departmentID) {
-		return "", true
+var (
+	// textRule: an SMS step needs the permission that lets a person text a
+	// number from the chat (P99).
+	textRule = &stepRule{permission: chat.PermAgent, has: callflows.HasTexts, changes: callflows.ChangesTexts,
+		is:      func(n callflows.Node) bool { return n.Type == callflows.TypeSendSMS },
+		problem: callflows.ErrTextNotAllowed, reason: "api_errors.call_flow_sms_publish_permission"}
+	// recordingRule: a mail step that sends a recording along needs the
+	// permission to listen to the department's recordings (#545).
+	recordingRule = &stepRule{permission: "recording.view", has: callflows.MailsRecordings, changes: callflows.ChangesRecordingMails,
+		is:      callflows.MailsRecording,
+		problem: callflows.ErrRecordingMailNotAllowed, reason: "api_errors.call_flow_recording_mail_publish_permission"}
+	stepRules = []*stepRule{textRule, recordingRule}
+)
+
+func (x *stepRule) held(r *http.Request, departmentID int64) bool {
+	return authn.Grants(r).HasIn(x.permission, departmentID)
+}
+
+// refusedStep is the first rule the person lacks the permission for in a
+// department and that applies, nil when there is none.
+func refusedStep(r *http.Request, departmentID int64, applies func(x *stepRule) bool) *stepRule {
+	for _, x := range stepRules {
+		if !x.held(r, departmentID) && applies(x) {
+			return x
+		}
 	}
+	return nil
+}
+
+// lacking are the rules the person lacks the permission for in a
+// department.
+func lacking(r *http.Request, departmentID int64) []*stepRule {
+	var out []*stepRule
+	for _, x := range stepRules {
+		if !x.held(r, departmentID) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func (h *handlers) departmentName(w http.ResponseWriter, r *http.Request, departmentID int64) (string, bool) {
 	department, found, err := access.GetDepartment(r.Context(), h.d.Store, departmentID)
 	if err != nil {
 		routeutil.Internal(w, r, "flow department", err)
@@ -128,51 +175,85 @@ func (h *handlers) smsRestriction(w http.ResponseWriter, r *http.Request, depart
 	return department.Name, true
 }
 
-func smsReason(r *http.Request, department string, doc callflows.Document) string {
-	if department == "" {
-		return ""
+// required fills in where the person lacks the permission for texts and
+// for mails with a recording: the department's name, or "".
+func (h *handlers) required(w http.ResponseWriter, r *http.Request, departmentID int64) (texts, recordings string, ok bool) {
+	rules := lacking(r, departmentID)
+	if len(rules) == 0 {
+		return "", "", true
 	}
-	for _, node := range doc.Nodes {
-		if node.Type != callflows.TypeSendSMS {
-			continue
+	name, ok := h.departmentName(w, r, departmentID)
+	for _, x := range rules {
+		if x == textRule {
+			texts = name
+		} else {
+			recordings = name
 		}
-		name := strings.TrimSpace(node.Label)
-		if name == "" {
-			name = node.ID
+	}
+	return texts, recordings, ok
+}
+
+// stepReason names the first step of a document that rules keep the person
+// from publishing, "" for none.
+func stepReason(r *http.Request, department string, doc callflows.Document, rules []*stepRule) string {
+	for _, x := range rules {
+		for _, node := range doc.Nodes {
+			if !x.is(node) {
+				continue
+			}
+			name := strings.TrimSpace(node.Label)
+			if name == "" {
+				name = node.ID
+			}
+			return kit.T(r, x.reason, kit.Vars{"step": name, "department": department})
 		}
-		return kit.T(r, "api_errors.call_flow_sms_publish_permission", kit.Vars{"step": name, "department": department})
 	}
 	return ""
 }
 
-func (h *handlers) mayPublishTexts(w http.ResponseWriter, r *http.Request, departmentID int64, doc callflows.Document) bool {
-	if mayText(r, departmentID) || !callflows.HasTexts(doc) {
+func (h *handlers) mayPublishSteps(w http.ResponseWriter, r *http.Request, departmentID int64, doc callflows.Document) bool {
+	x := refusedStep(r, departmentID, func(x *stepRule) bool { return x.has(doc) })
+	if x == nil {
 		return true
 	}
-	department, ok := h.smsRestriction(w, r, departmentID)
+	department, ok := h.departmentName(w, r, departmentID)
 	if !ok {
 		return false
 	}
-	problem := callflows.ErrTextNotAllowed
-	kit.FailCode(w, r, problem.Status, smsReason(r, department, doc), problem.Code)
+	kit.FailCode(w, r, x.problem.Status, stepReason(r, department, doc, []*stepRule{x}), x.problem.Code)
 	return false
 }
 
-// hasTexts reports whether a flow's draft or published version has an
-// SMS step.
-func (h *handlers) hasTexts(ctx context.Context, f callflows.Flow) (bool, error) {
+// mayChangeSteps answers whether the person may save after over before.
+func mayChangeSteps(w http.ResponseWriter, r *http.Request, departmentID int64, before, after callflows.Document) bool {
+	if x := refusedStep(r, departmentID, func(x *stepRule) bool { return x.changes(before, after) }); x != nil {
+		fail(w, r, "", x.problem)
+		return false
+	}
+	return true
+}
+
+// documents are what a flow holds: its draft and its published version.
+func (h *handlers) documents(ctx context.Context, f callflows.Flow) ([]callflows.Document, error) {
 	draft, err := callflows.Draft(ctx, h.d.Store, f.ID)
-	if err != nil {
-		return false, err
-	}
-	if callflows.HasTexts(draft) {
-		return true, nil
-	}
-	if f.PublishedVersion == 0 {
-		return false, nil
+	if err != nil || f.PublishedVersion == 0 {
+		return []callflows.Document{draft}, err
 	}
 	doc, _, err := callflows.GetVersion(ctx, h.d.Store, f.ID, f.PublishedVersion)
-	return err == nil && callflows.HasTexts(doc), err
+	return []callflows.Document{draft, doc}, err
+}
+
+// refusedMove is the rule that keeps the person from moving a flow to a
+// department, for a step of its draft or its published version.
+func (h *handlers) refusedMove(r *http.Request, f callflows.Flow, departmentID int64) (*stepRule, error) {
+	if len(lacking(r, departmentID)) == 0 {
+		return nil, nil
+	}
+	docs, err := h.documents(r.Context(), f)
+	if err != nil {
+		return nil, err
+	}
+	return refusedStep(r, departmentID, func(x *stepRule) bool { return slices.ContainsFunc(docs, x.has) }), nil
 }
 
 func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
@@ -347,10 +428,13 @@ func audit(r *http.Request, tx *store.Tx, f callflows.Flow, action string, detai
 // its secrets.
 type Detail struct {
 	callflows.Flow
-	SMSPermissionRequiredIn string             `json:"sms_permission_required_in,omitempty"`
-	Draft                   callflows.Document `json:"draft"`
-	Findings                []Finding          `json:"findings"`
-	SecretNames             []string           `json:"secret_names"`
+	SMSPermissionRequiredIn string `json:"sms_permission_required_in,omitempty"`
+	// RecordingPermissionRequiredIn names the department in which the
+	// person may not have a mail step send a recording along.
+	RecordingPermissionRequiredIn string             `json:"recording_permission_required_in,omitempty"`
+	Draft                         callflows.Document `json:"draft"`
+	Findings                      []Finding          `json:"findings"`
+	SecretNames                   []string           `json:"secret_names"`
 }
 
 func (h *handlers) detail(w http.ResponseWriter, r *http.Request, id int64, status int) {
@@ -373,11 +457,12 @@ func (h *handlers) detail(w http.ResponseWriter, r *http.Request, id int64, stat
 	_, fs := callflows.Check(draft, env)
 	var doc callflows.Document
 	_ = json.Unmarshal(draft.JSON(), &doc)
-	restricted, ok := h.smsRestriction(w, r, f.DepartmentID)
+	texts, recordings, ok := h.required(w, r, f.DepartmentID)
 	if !ok {
 		return
 	}
-	out := Detail{Flow: f, Draft: doc, Findings: findings(r, fs), SecretNames: env.Secrets, SMSPermissionRequiredIn: restricted}
+	out := Detail{Flow: f, Draft: doc, Findings: findings(r, fs), SecretNames: env.Secrets, SMSPermissionRequiredIn: texts,
+		RecordingPermissionRequiredIn: recordings}
 	if status == http.StatusCreated {
 		kit.Created(w, r, out)
 		return
@@ -455,6 +540,10 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		doc = t
+		if !recordingRule.held(r, f.DepartmentID) {
+			// The ready flow still mails who called, without the recording
+			doc = callflows.WithoutRecordingMails(doc)
+		}
 	case len(in.Document) > 0:
 		d, err := callflows.ParseDocument(in.Document)
 		if err != nil {
@@ -463,8 +552,8 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		}
 		doc = d
 	}
-	if callflows.HasTexts(doc) && !mayText(r, f.DepartmentID) {
-		fail(w, r, "", callflows.ErrTextNotAllowed)
+	if x := refusedStep(r, f.DepartmentID, func(x *stepRule) bool { return x.has(doc) }); x != nil {
+		fail(w, r, "", x.problem)
 		return
 	}
 	var id int64
@@ -505,14 +594,14 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "callflow.edit")
 		return
 	}
-	if f.DepartmentID != from && !mayText(r, f.DepartmentID) {
-		texts, err := h.hasTexts(r.Context(), f)
+	if f.DepartmentID != from {
+		x, err := h.refusedMove(r, f, f.DepartmentID)
 		if err != nil {
 			routeutil.Internal(w, r, "draft", err)
 			return
 		}
-		if texts {
-			fail(w, r, "", callflows.ErrTextNotAllowed)
+		if x != nil {
+			fail(w, r, "", x.problem)
 			return
 		}
 	}
@@ -576,14 +665,13 @@ func (h *handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !mayText(r, f.DepartmentID) {
+	if len(lacking(r, f.DepartmentID)) > 0 {
 		before, err := callflows.Draft(r.Context(), h.d.Store, f.ID)
 		if err != nil {
 			routeutil.Internal(w, r, "draft", err)
 			return
 		}
-		if callflows.ChangesTexts(before, d) {
-			fail(w, r, "", callflows.ErrTextNotAllowed)
+		if !mayChangeSteps(w, r, f.DepartmentID, before, d) {
 			return
 		}
 	}
@@ -682,7 +770,7 @@ func (h *handlers) publish(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "draft", err)
 		return
 	}
-	if !h.mayPublishTexts(w, r, f.DepartmentID, draft) {
+	if !h.mayPublishSteps(w, r, f.DepartmentID, draft) {
 		return
 	}
 	var version int
@@ -731,7 +819,7 @@ func (h *handlers) rollback(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "read", err)
 		return
 	}
-	if !h.mayPublishTexts(w, r, f.DepartmentID, doc) {
+	if !h.mayPublishSteps(w, r, f.DepartmentID, doc) {
 		return
 	}
 	var version int
@@ -761,7 +849,7 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !mayText(r, f.DepartmentID) {
+	if len(lacking(r, f.DepartmentID)) > 0 {
 		before, err := callflows.Draft(r.Context(), h.d.Store, f.ID)
 		if err != nil {
 			routeutil.Internal(w, r, "draft", err)
@@ -772,8 +860,7 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, "read", err)
 			return
 		}
-		if callflows.ChangesTexts(before, doc) {
-			fail(w, r, "", callflows.ErrTextNotAllowed)
+		if !mayChangeSteps(w, r, f.DepartmentID, before, doc) {
 			return
 		}
 	}
@@ -797,13 +884,13 @@ func (h *handlers) versions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	department, ok := h.smsRestriction(w, r, f.DepartmentID)
-	if !ok {
-		return
-	}
 	var restriction func(callflows.Document) string
-	if department != "" {
-		restriction = func(doc callflows.Document) string { return smsReason(r, department, doc) }
+	if rules := lacking(r, f.DepartmentID); len(rules) > 0 {
+		department, ok := h.departmentName(w, r, f.DepartmentID)
+		if !ok {
+			return
+		}
+		restriction = func(doc callflows.Document) string { return stepReason(r, department, doc, rules) }
 	}
 	items, total, err := callflows.Versions(r.Context(), h.d.Store, f.ID, limit, offset, restriction)
 	if err != nil {
@@ -835,11 +922,13 @@ func (h *handlers) version(w http.ResponseWriter, r *http.Request) {
 	}
 	var canon callflows.Document
 	_ = json.Unmarshal(doc.JSON(), &canon)
-	department, ok := h.smsRestriction(w, r, f.DepartmentID)
-	if !ok {
-		return
+	if rules := lacking(r, f.DepartmentID); len(rules) > 0 {
+		department, ok := h.departmentName(w, r, f.DepartmentID)
+		if !ok {
+			return
+		}
+		ver.SMSUnavailable = stepReason(r, department, doc, rules)
 	}
-	ver.SMSUnavailable = smsReason(r, department, doc)
 	kit.OK(w, r, VersionDetail{Version: ver, Document: canon})
 }
 
@@ -978,8 +1067,9 @@ type checkBody struct {
 
 // CheckResult is the findings of a document.
 type CheckResult struct {
-	Findings                []Finding `json:"findings"`
-	SMSPermissionRequiredIn string    `json:"sms_permission_required_in,omitempty"`
+	Findings                      []Finding `json:"findings"`
+	SMSPermissionRequiredIn       string    `json:"sms_permission_required_in,omitempty"`
+	RecordingPermissionRequiredIn string    `json:"recording_permission_required_in,omitempty"`
 }
 
 func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
@@ -997,7 +1087,10 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, flowID := int64(0), int64(0)
+	// Where a step of the document or of the flow needs a permission the
+	// person lacks
 	var restricted int64
+	var has func(x *stepRule) bool
 	if in.FlowID != "" {
 		id, ok := routeutil.ParseID(in.FlowID)
 		if !ok {
@@ -1019,15 +1112,13 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 				fail(w, r, "", calling.ErrDepartmentInvalid)
 				return
 			}
-			if target != dept && !mayText(r, target) {
-				texts, err := h.hasTexts(r.Context(), f)
+			if target != dept {
+				docs, err := h.documents(r.Context(), f)
 				if err != nil {
 					routeutil.Internal(w, r, "draft", err)
 					return
 				}
-				if texts {
-					restricted = target
-				}
+				restricted, has = target, func(x *stepRule) bool { return slices.ContainsFunc(docs, x.has) }
 			}
 		}
 	} else if in.DepartmentID != "" {
@@ -1060,15 +1151,20 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 	// yet; those findings stay, so the person sees what to add.
 	_, fs := callflows.Check(d, env)
 	out := CheckResult{Findings: findings(r, fs)}
-	if flowID == 0 && !mayText(r, dept) && callflows.HasTexts(d) {
-		restricted = dept
+	if flowID == 0 {
+		restricted, has = dept, func(x *stepRule) bool { return x.has(d) }
 	}
 	if restricted != 0 {
-		department, ok := h.smsRestriction(w, r, restricted)
+		texts, recordings, ok := h.required(w, r, restricted)
 		if !ok {
 			return
 		}
-		out.SMSPermissionRequiredIn = department
+		if has(textRule) {
+			out.SMSPermissionRequiredIn = texts
+		}
+		if has(recordingRule) {
+			out.RecordingPermissionRequiredIn = recordings
+		}
 	}
 	kit.OK(w, r, out)
 }

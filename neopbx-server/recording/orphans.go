@@ -66,6 +66,11 @@ func (s *Service) writeWaiting(ctx context.Context) {
 			if err := s.ensureRow(ctx, m.started); err != nil {
 				failed(m.ID, err)
 			}
+		case keepMessage:
+			// The next start makes its file (recover)
+			start, end := m.m.span()
+			p := s.pendingFor(m.m.ID)
+			p.start, p.end, p.noRow = &start, &end, true
 		case roomLimit, note:
 			s.handle(ctx, m)
 		}

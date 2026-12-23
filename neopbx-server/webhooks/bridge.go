@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 // auditCursorKey is the server_config key of the last audit entry the
@@ -54,6 +56,8 @@ func (s *Service) Bridge(ctx context.Context, bus *events.Bus, o BridgeOptions) 
 	defer bus.Unsubscribe(queueSub)
 	faxSub := bus.SubscribeBuffered(fax.BusType, 1024)
 	defer bus.Unsubscribe(faxSub)
+	recordingSub := bus.SubscribeBuffered(recording.EventReady, 1024)
+	defer bus.Unsubscribe(recordingSub)
 	records := make(chan recordWanted, 1024)
 	go s.followRecords(ctx, records, o.RecordDelay)
 	tick := time.NewTicker(o.AuditEvery)
@@ -87,10 +91,49 @@ func (s *Service) Bridge(ctx context.Context, bus *events.Bus, o BridgeOptions) 
 			if e, ok := ev.Payload.(fax.Event); ok {
 				s.Emit(ctx, e.Type, strconv.FormatInt(e.Fax.DepartmentID, 10), e.Fax)
 			}
+		case ev, ok := <-recordingSub.Ch:
+			if !ok {
+				return
+			}
+			s.fromRecording(ctx, ev.Data["recording_id"])
 		case <-tick.C:
 			s.FollowAudit(ctx)
 		}
 	}
+}
+
+// fromRecording emits recording.ready for a recording whose file is ready,
+// in the department the recording belongs to.
+func (s *Service) fromRecording(ctx context.Context, id string) {
+	if !s.wants(ctx, TypeRecordingReady) {
+		return
+	}
+	row, err := recording.Get(ctx, s.o.DB, id)
+	if errors.Is(err, recording.ErrRecordingNotFound) {
+		// deleted meanwhile
+		return
+	}
+	help := false
+	if err == nil {
+		help, err = calling.HelpLineCall(ctx, s.o.DB, row.CallID, row.From.Number, row.To.Number)
+	}
+	if err != nil {
+		if ctx.Err() == nil {
+			logging.Logf("webhooks", "ERROR: read recording %s: %v", id, err)
+		}
+		return
+	}
+	e := RecordingReady{RecordingID: row.ID, CallID: row.CallID, ConferenceRoomID: row.ConferenceRoomID, Direction: row.Direction,
+		HelpLine: help, From: row.From, To: row.To, Reason: row.Reason, StartedAt: row.StartedAt, EndedAt: row.EndedAt,
+		DurationMS: row.DurationMS}
+	if help {
+		for _, p := range []*recording.CallParty{&e.From, &e.To} {
+			if p.ExtensionID == "" {
+				p.Number, p.Name = "", ""
+			}
+		}
+	}
+	s.Emit(ctx, TypeRecordingReady, row.DepartmentID, e)
 }
 
 type recordWanted struct {

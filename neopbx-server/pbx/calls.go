@@ -31,6 +31,15 @@ func (s *Service) MakeCall(ctx context.Context, req engine.CallRequest) (string,
 	return s.eng.MakeCall(ctx, req)
 }
 
+// PickUp picks up a ringing call from an extension's own devices
+// (engine.PickUp).
+func (s *Service) PickUp(ctx context.Context, req engine.PickupRequest) (engine.PickedCall, error) {
+	if s == nil {
+		return engine.PickedCall{}, ErrOff
+	}
+	return s.eng.PickUp(ctx, req)
+}
+
 // HangUp ends a live call (engine.HangUp).
 func (s *Service) HangUp(ctx context.Context, id string, opts ...engine.ControlOption) error {
 	if s == nil {

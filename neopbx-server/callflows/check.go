@@ -99,6 +99,11 @@ const (
 	// agreement (P100).
 	FindRecordWithoutYes = "record_without_yes"
 	FindConsentQuestion  = "consent_question"
+	// FindMailRecording: a mail sends a recording, but its variable is of
+	// no record step. FindMailRecipient: the mail with a recording goes to
+	// an address that is not typed out (#545).
+	FindMailRecording = "mail_recording_invalid"
+	FindMailRecipient = "mail_recording_recipient"
 )
 
 // FindingCodes lists every code, so a test can check each has its
@@ -108,7 +113,8 @@ var FindingCodes = []string{FindFormat, FindNoStart, FindManyStarts, FindTooMany
 	FindVariableType, FindTooManyVars, FindEdgeFrom, FindEdgeTo, FindEdgePort, FindEdgeTwice, FindPortOpen,
 	FindUnreachable, FindLoop, FindQuickLoop, FindLimits, FindTimeZone, FindLanguage, FindLanguageSounds, FindSelfTransfer, FindFlowRound, FindPrompt, FindPromptVar, FindItem,
 	FindDestination, FindSchedule, FindExtension, FindProvider, FindSecret, FindKey, FindBranch, FindTime, FindDate,
-	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion}
+	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion,
+	FindMailRecording, FindMailRecipient}
 
 // Env is what the check asks the server: whether the prompts,
 // destinations, schedules, extensions and secrets a document names

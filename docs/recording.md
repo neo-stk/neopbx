@@ -238,6 +238,8 @@ start again, and on-demand recording answers `call_is_fax`
   was and hears `recording.not_stopped`. Hanging up the old device while the move waits leaves
   the call to the move. An emergency call's move never waits. A recording by a rule or on demand
   goes on across the move as one recording.
+- A message a caller leaves at a call flow's `record` step is a recording with the reason
+  `call_flow_message` ([call-flows.md](call-flows.md#messages-callers-leave)).
 - A supervisor who barges in is recorded only if the rules record them, taken alone, without
   asking ([supervisor.md](supervisor.md)). A barge the recording refuses is told to the supervisor
   only.

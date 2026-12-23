@@ -194,6 +194,61 @@ func textSteps(d Document) map[string]SendSMSConfig {
 	return out
 }
 
+// recordingMails lists the mail steps of a document that send a recording
+// along, by node id.
+func recordingMails(d Document) map[string]EmailConfig {
+	out := map[string]EmailConfig{}
+	for _, n := range d.Nodes {
+		if cfg, ok := recordingMail(n); ok {
+			out[n.ID] = cfg
+		}
+	}
+	return out
+}
+
+func recordingMail(n Node) (EmailConfig, bool) {
+	var cfg EmailConfig
+	if n.Type == TypeEmail {
+		_ = json.Unmarshal(n.Config, &cfg)
+	}
+	return cfg, cfg.Recording != ""
+}
+
+// MailsRecording reports whether a step is a mail that sends a recording
+// along.
+func MailsRecording(n Node) bool { _, ok := recordingMail(n); return ok }
+
+// MailsRecordings reports whether a document has a mail step that sends a
+// recording along.
+func MailsRecordings(d Document) bool { return len(recordingMails(d)) > 0 }
+
+// ChangesRecordingMails reports whether after has a mail step with a
+// recording that before lacks, or has with other settings.
+func ChangesRecordingMails(before, after Document) bool {
+	had := recordingMails(before)
+	for id, cfg := range recordingMails(after) {
+		if old, ok := had[id]; !ok || old != cfg {
+			return true
+		}
+	}
+	return false
+}
+
+// WithoutRecordingMails is d with no mail sending a recording along: a
+// ready flow for someone who may not listen to the department's
+// recordings.
+func WithoutRecordingMails(d Document) Document {
+	mails := recordingMails(d)
+	d.Nodes = slices.Clone(d.Nodes)
+	for i, n := range d.Nodes {
+		if cfg, ok := mails[n.ID]; ok {
+			cfg.Recording = ""
+			d.Nodes[i].Config, _ = json.Marshal(cfg)
+		}
+	}
+	return d
+}
+
 // HasTexts reports whether a document has an SMS step.
 func HasTexts(d Document) bool { return len(textSteps(d)) > 0 }
 

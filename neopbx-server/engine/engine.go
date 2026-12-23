@@ -290,6 +290,8 @@ type Engine struct {
 	// endWatchers run when any call ends (OnCallEnd), moveWatchers after
 	// each move (OnMove).
 	endWatchers []func(*Call)
+	// pickups are the calls that ring a picker's own devices, by id (PickUp).
+	pickups map[string]*pickupCall
 	// connectWatchers run after each connect (OnConnect).
 	connectWatchers []func()
 	// busyWatchers run after a step in which an extension became busy or

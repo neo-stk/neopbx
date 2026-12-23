@@ -44599,6 +44599,72 @@
         }
       }
     },
+    "/api/calls/pickup": {
+      "post": {
+        "operationId": "pickUpCall",
+        "tags": ["calls"],
+        "summary": "Pick up a call that rings at a colleague",
+        "description": "Your own devices ring and show the caller; the one that answers takes the call, and the colleague's devices stop. Names the call by its id, or an extension: the call that has rung longest there. With neither it is the call that has rung longest anywhere you may pick up. Who may pick up what is the rule of the pickup code (GET /api/departments/{id}/presence), and an API token picks up as its account does, on its account's own devices only. When someone else answers first or the caller gives up, your devices stop. 403 pickup_refused, token_not_for_self; 409 nothing_to_pick_up, no_device_online; 503 asterisk_unavailable.",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "call_id": { "type": "string", "description": "The ringing call, from GET /api/calls/live." },
+                  "ringing_extension_id": {
+                    "type": "string",
+                    "description": "The extension the call rings at, when you do not name the call."
+                  },
+                  "device_id": { "type": "string", "description": "Only this device of yours rings; all of them when left out." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Your devices ring.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["id", "call_id"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "The call that rings your devices; end it to give the pickup up."
+                        },
+                        "call_id": { "type": "string", "description": "The ringing call the device that answers takes." }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/doors": {
       "get": {
         "operationId": "listDoors",
@@ -87638,6 +87704,10 @@
             "type": "string",
             "description": "The department where the editor needs permission to send texts to import this document or move the saved draft and published flow. Absent when allowed."
           },
+          "recording_permission_required_in": {
+            "type": "string",
+            "description": "The department where the editor needs permission to listen to recordings to import this document, or move the saved draft and published flow, with a mail step that sends a recording along. Absent when allowed."
+          },
           "findings": {
             "type": "array",
             "items": {
@@ -87792,6 +87862,9 @@
         "description": "The settings of an email component.",
         "properties": {
           "body": {
+            "type": "string"
+          },
+          "recording": {
             "type": "string"
           },
           "subject": {
@@ -88445,6 +88518,10 @@
           "sms_permission_required_in": {
             "type": "string",
             "description": "The department where this editor lacks permission to send texts. Omitted when allowed."
+          },
+          "recording_permission_required_in": {
+            "type": "string",
+            "description": "The department where this editor lacks permission to listen to recordings, so no mail step of the flow may be set to send one along. Omitted when allowed."
           },
           "secret_names": {
             "type": "array",
@@ -89538,7 +89615,7 @@
           },
           "sms_unavailable": {
             "type": "string",
-            "description": "Why this editor cannot publish this version's text step. Omitted when allowed."
+            "description": "Why this editor cannot publish this version: its text step, or its mail step that sends a recording along. Omitted when allowed."
           }
         }
       },
@@ -89571,7 +89648,7 @@
           },
           "sms_unavailable": {
             "type": "string",
-            "description": "Why this editor cannot publish this version's text step. Omitted when allowed."
+            "description": "Why this editor cannot publish this version: its text step, or its mail step that sends a recording along. Omitted when allowed."
           },
           "document": {
             "$ref": "#/components/schemas/CallFlowDocument"
@@ -90953,7 +91030,8 @@
               "rule",
               "on_demand",
               "call_flow",
-              "recovered"
+              "recovered",
+              "call_flow_message"
             ],
             "description": "Why it was recorded; recovered: the server stopped before it saved the entry and found the audio again, so this is not known."
           },
@@ -92347,6 +92425,7 @@
               "supervision",
               "route_points",
               "voicemail",
+              "recordings",
               "fax",
               "chat",
               "reports",

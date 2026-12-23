@@ -90,6 +90,7 @@ export const CallFlowPage = pageOf(CallFlow);
 export const CallFlowDetail = v.object({
 	...flowMembers,
 	sms_permission_required_in: v.optional(v.string()),
+	recording_permission_required_in: v.optional(v.string()),
 	draft: FlowDocument,
 	findings: v.array(Finding),
 	secret_names: v.array(v.string())
@@ -162,7 +163,8 @@ export const TemplatePage = pageOf(Template);
 
 export const CheckResult = v.object({
 	findings: v.array(Finding),
-	sms_permission_required_in: v.optional(v.string())
+	sms_permission_required_in: v.optional(v.string()),
+	recording_permission_required_in: v.optional(v.string())
 });
 
 export const TraceEvent = v.object({

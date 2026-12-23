@@ -102,7 +102,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `go_back` | logic | | Hands the call back to the flow that ran this one with `sub_flow`; a flow nobody ran fails here and its fallback takes the call |
 | `http_request` | tools | `ok`, `error` | Asks another system over HTTP and keeps values from its JSON answer |
 | `lookup` | tools | `found`, `not_found` | Finds the caller's name and company: `phonebook` in the company phonebook, `providers` with the server's lookup providers of the flow's department ([lookup.md](lookup.md)), the first in their order that knows the number, each with its own address guard and cache; they get only a number in E.164, other text takes `not_found` |
-| `email` | tools | `sent`, `failed` | Sends a mail through the mail queue ([mail.md](mail.md)) |
+| `email` | tools | `sent`, `failed` | Sends a mail through the mail queue ([mail.md](mail.md)); `recording` names the variable of a record step whose message goes along as a WAV file ([below](#messages-callers-leave)) |
 | `send_sms` | tools | `sent`, `failed` | Queues an SMS through the chat part's outbox ([chat.md](chat.md)): to the caller by default, from the number called when it takes SMS, else from the first SMS number of the flow's department. It goes into the open conversation with the number, or into a closed one that waits for nobody; an answer opens a conversation as any other. A contact who sent STOP, a number turned off, the channel off and emergency numbers take `failed`. The call goes on at once; the provider is asked by the outbox |
 | `chat_post` | tools | `sent`, `failed` | Writes a message into the team chat of the flow's department, with the flow's name as its author; the members are told as for any message |
 | `webhook_event` | tools | `next` | Queues the webhook event `call_flow.event` ([webhooks.md](webhooks.md)) with the step's name for it, the call, and the values of the variables the step names, for the webhooks of the flow's department and of the whole server |
@@ -243,14 +243,62 @@ loads the published version through a cache that a publish clears, and enters th
 - The call's journal gets a segment `call_flow` with the flow as target, the result (`transfer`,
   `disconnect`, `error`, `limit`, `loop_limit`, `not_published`, `left`) and the path of node ids as
   detail ([calling.md](calling.md)).
-- Recordings are kept in Asterisk's recording folder under `callflows/` and removed after 30 days
-  by a job. A flow plays back only the recordings it made itself.
+- Each step is a segment of its own, `call_flow_node`: the flow as target, the step's type and id as
+  detail (`menu:main`), when the call entered and left it, and the output it left by as result (`1` for a
+  menu's key, `valid` for an entry), or how the flow ended there (`left` when the caller hung up). A record
+  step names the recording it kept. A segment never holds what a caller typed into an `input` step. One
+  call keeps its first 200 steps, then one segment without a detail and with the result `steps_cut`; after a restart the interrupted step goes on in its segment. The segments
+  are in `GET /api/calls/{id}` and the webhook event `call.record`; the call page does not list them.
+- A flow plays back only the recordings it made itself.
 
 HTTP requests go through the server's SSRF guard. By default they reach only public addresses over
 HTTPS. The settings `callflow.allowed_networks` (addresses or networks such as `10.20.0.0/16`, at
 most 50) and `callflow.allow_http` open more; they need `server.config` and a step-up from browser
 sessions (`GET` and `PATCH /api/call-flows/settings`). Answers are read up to the node's byte limit
 and cut there.
+
+### Messages callers leave
+
+What a caller says at a `record` step becomes a recording of the recording part
+([recording.md](recording.md)) with the reason `call_flow_message`. It belongs to the flow's department,
+so people with `recording.view` there find it under Recordings, and an extension that left it sees its own.
+Encryption, retention, archive, storage limit, transcripts and the webhook event `recording.ready` are
+those of every recording.
+
+The recording rules for the caller apply before the step records:
+
+- A rule with a notice plays it first, once per call. With an objection key the caller can refuse; with a
+  key to agree, only that key lets the step record.
+- Nothing is recorded for an extension whose rule keeps others from recording it, for a caller whose last
+  answer to the flow's own recording question was no yes, on a call to a help line, on an emergency call, on
+  a fax, while the recording storage is full, when the notice does not play to its end, or when the file
+  could not be kept. The caller hears `recording.objected` or `flow.not_available`, the step takes `empty`,
+  and a `recording` segment says why (`objected`, `refused`, `storage_full`, `notice_failed`, `not_kept`).
+- After a record step that kept nothing, also because the caller said nothing, the prompt `flow.recorded`
+  ("Your message has been recorded") is left out, whichever step says it.
+- A rule with the mode `never` without protection does not stop a message: it is about conversations, and
+  the caller speaks after the beep on purpose.
+
+A message goes through the queue of every recording: when the database takes no row, it is tried again for up
+to an hour, and nothing hears of the message before its row and file are there. A caller waits at most 25
+seconds for that. Then the step takes `recorded`, a `recording` segment says `pending`, the caller hears neither
+that the message was recorded nor that it was not, and a mail goes out without the file and says so.
+
+Asterisk's copy stays until the call ends, so the flow can play the message back, and goes then. An hourly
+job removes copies a stopped server left after a day. What `speech_input` hears is deleted as soon as it was
+turned into text.
+
+A mail step can send the message along. The audio then leaves the server by mail, so:
+
+- setting, changing or publishing such a step, importing a flow with one or moving it to another department
+  needs `recording.view` in the flow's department besides `callflow.edit`; otherwise the request answers 403
+  `call_flow_recording_mail_not_allowed`. A ready flow made by someone without it starts without the file.
+- the recipient is one address typed into the step, never a variable (`mail_recording_recipient`), and the
+  variable is one a record step fills (`mail_recording_invalid`).
+- only a message of the same call and the flow's department goes along. The mail queue keeps a reference and
+  reads the file when the mail goes out; a message deleted before that is not sent.
+- a file over the limit for voicemail mails (Voicemail, settings, 10 MB by default) stays on the server, and
+  the mail says so. So does one for which there is no message.
 
 ### Across a restart
 
@@ -552,10 +600,8 @@ pictures live there, not in this repository.
 
 - A local text-to-speech engine: text items need the online service (#603).
 - Parallel branches (#543) and steps to log agents in or out of a queue (#544).
-- Mail attachments, such as a recording sent with the `email` component (#545).
-- Recordings through the recording part, with its retention and encryption (#546).
 - Power and predictive dialers (#547), call processing scripts per trunk or extension, route
   points and a holiday script type (#548).
-- Journal segments per node; the path is in the flow's one segment (#549).
+- Reports on the steps of a flow; the figures in the designer count its calls.
 - Deleting a flow or another destination leaves published flows that name it as they are; their
   transfer fails at call time and takes the fallback (#592).

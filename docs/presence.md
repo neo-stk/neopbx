@@ -118,6 +118,15 @@ closes with `picked_up`. A pickup that finds nothing is a call of its own that e
 The rule is checked before the engine looks for a ringing call, so a refused pickup ends the same
 way whether or not a call rings there, and tells nothing about the other extension.
 
+A person who got an extension picks up nothing that rang there before they had it, by code or through the
+API.
+
+Through the API `POST /api/calls/pickup` does the same from one's own devices
+([call-control.md](call-control.md#picking-up-a-call)).
+
+A call back from an emergency service follows the same rule: the people it rings, and whoever may pick up
+there. An outgoing emergency call rings no extension, so nobody can pick it up.
+
 Who may pick up is a rule of the target's department (`department_presence.pickup`):
 
 - `department` (the default): every extension of the department, and people whose role brings

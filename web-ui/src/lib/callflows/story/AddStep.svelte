@@ -12,6 +12,7 @@
 	import SearchField from '#lib/ui/SearchField.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { ADD_KEY, textOf, TYPE_ABOUT_KEY } from '../labels.ts';
+	import { typeReason, type Restricted } from '../restricted.ts';
 	import type { Choice } from '../story.ts';
 
 	interface Props {
@@ -19,12 +20,12 @@
 		/** Steps already in the flow that the way may go on at */
 		targets: readonly { value: string; label: string }[];
 		canPaste: boolean;
-		smsReason?: string;
+		restricted?: Restricted;
 		onpick: (c: Choice) => void;
 		onclose: () => void;
 	}
 
-	let { catalogue, targets, canPaste, smsReason = '', onpick, onclose }: Props = $props();
+	let { catalogue, targets, canPaste, restricted = {}, onpick, onclose }: Props = $props();
 
 	const GROUPS: readonly { key: string; types: readonly string[] }[] = [
 		{
@@ -76,7 +77,7 @@
 		<h3 class="add-group">{t(g.key)}</h3>
 		<ul class="add-list">
 			{#each g.types as type (type)}
-				{@const reason = type === 'send_sms' ? smsReason : ''}
+				{@const reason = typeReason(restricted, type)}
 				<li>
 					<button
 						type="button"

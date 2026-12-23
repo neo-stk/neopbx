@@ -25,10 +25,10 @@ type mailBox struct {
 	sent []string
 }
 
-func (m *mailBox) Send(_ context.Context, to, subject, body string) error {
+func (m *mailBox) Send(_ context.Context, x callflows.Mail) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.sent = append(m.sent, to+"|"+subject+"|"+body)
+	m.sent = append(m.sent, x.To+"|"+x.Subject+"|"+x.Body)
 	return nil
 }
 
