@@ -70,6 +70,9 @@ func TestNoRecordingGoesWhileTheDriveWithTheRecordingsIsAway(t *testing.T) {
 	if r, err := Get(ctx, h.db, deleted.ID); err != nil || r.DeleteFailedAt == nil {
 		t.Errorf("the one deleted by hand does not say that it waits: %+v, %v", r, err)
 	}
+	if r, err := Get(ctx, h.db, expired.ID); err != nil || r.DeleteFailedAt != nil {
+		t.Errorf("the expired one counts as a deletion that failed: %+v, %v", r, err)
+	}
 	if err := os.RemoveAll(drive); err != nil {
 		t.Fatal(err)
 	}
