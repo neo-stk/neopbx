@@ -130,7 +130,7 @@ A backup without a signature was made before backups were signed, or was changed
 Without a passphrase, nothing says it is this server's: the page warns, names the newest signed
 backup on the target (`newest_signed_at`), and the restore asks for the backup's name, or its id when
 it has none (`confirm`). A backup in the server's folder may have been uploaded from anywhere: without
-a signature and a passphrase (`signed` is false) its restore warns and asks for the name too. An encrypted backup needs no signature, since its passphrase protects the
+a passphrase and a signature this server can check (`signed` is false) its restore warns and asks for the name too. An encrypted backup needs no signature, since its passphrase protects the
 payload; the payload holds the time it was made, and one whose manifest says another time, or does
 not name a part that is in it, is refused.
 

@@ -246,7 +246,7 @@
   a recording, a voicemail message or a fax counts as removed, and none is made beside the drive (#2790).
 - Fewer days for the call journal take a signed-in person who confirms their password. An API token can only
   raise them (`calling_retention_token`, #2791).
-- Restoring an uploaded backup without a signature warns and asks for its name, and wrong passphrases of
+- Restoring an uploaded backup without a passphrase or a signature this server can check warns and asks for its name, and wrong passphrases of
   backups on the server count in the limit of five. A standby's download ends at
   `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`, the certificate directory cannot send the server on to plain http, and
   the clock check takes only the answer to its own question (#2786).

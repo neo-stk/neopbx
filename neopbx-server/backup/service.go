@@ -500,7 +500,8 @@ func (s *Service) StartRestore(ctx context.Context, req RestoreRequest, actor au
 	if err := CheckRestoreTarget(ctx, s.env); err != nil {
 		return nil, err
 	}
-	if err := info.Manifest.confirmed(req.Confirm); err != nil {
+	signed := Signed(s.env, info.Manifest)
+	if err := info.Manifest.confirmed(signed, req.Confirm); err != nil {
 		return nil, err
 	}
 	if info.Manifest.Encrypted {
@@ -512,7 +513,7 @@ func (s *Service) StartRestore(ctx context.Context, req RestoreRequest, actor au
 	if err != nil {
 		return nil, err
 	}
-	op.BackupID, op.Unsigned = info.Manifest.ID, !info.Manifest.Signed()
+	op.BackupID, op.Unsigned = info.Manifest.ID, !signed
 	snapshot := *op
 	s.wg.Add(1)
 	go func() {

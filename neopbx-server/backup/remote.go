@@ -61,14 +61,17 @@ func (m *Manifest) ConfirmName() string {
 	return m.ID
 }
 
-// Signed says that something vouches for the backup: its signature, which
-// a restore checks, or its passphrase.
-func (m *Manifest) Signed() bool { return m.Encrypted || m.Signature != "" }
+// Signed says that something vouches for the backup: its passphrase, or a
+// signature with a secret this server has, which a restore checks. One with
+// another secret says nothing, as the backup may bring that secret itself.
+func Signed(env Env, m *Manifest) bool {
+	return m.Encrypted || m.Signature != "" && secretFor(env, m) != ""
+}
 
 // confirmed refuses a backup nothing vouches for, unless somebody typed its
 // name.
-func (m *Manifest) confirmed(typed string) error {
-	if !m.Signed() && strings.TrimSpace(typed) != m.ConfirmName() {
+func (m *Manifest) confirmed(signed bool, typed string) error {
+	if !signed && strings.TrimSpace(typed) != m.ConfirmName() {
 		return ErrUnsigned
 	}
 	return nil
@@ -182,7 +185,7 @@ func (s *Service) remoteHead(ctx context.Context, tg target.Target, name string,
 	if err := checkSignature(secret, m); err != nil {
 		return nil, err
 	}
-	b := &RemoteBackup{Manifest: m, Opens: OpensServerKey, Signed: m.Signed(),
+	b := &RemoteBackup{Manifest: m, Opens: OpensServerKey, Signed: Signed(s.env, m),
 		checked: secret != "" && m.Signature != ""}
 	if !m.Encrypted {
 		if secret == "" {
@@ -418,7 +421,7 @@ func (s *Service) StartRemoteRestore(ctx context.Context, req RemoteRestoreReque
 	if err := checkVersion(s.env, b.Manifest); err != nil {
 		return nil, err
 	}
-	if err := b.Manifest.confirmed(req.Confirm); err != nil {
+	if err := b.Manifest.confirmed(b.Signed, req.Confirm); err != nil {
 		return nil, err
 	}
 	if err := s.roomFor(b.Manifest); err != nil {

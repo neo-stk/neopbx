@@ -198,3 +198,27 @@ func TestATargetFolderGivesOnlyFiles(t *testing.T) {
 		os.Remove(filepath.Join(dir, name))
 	}
 }
+
+// A signature with a secret this server does not have says nothing about a
+// backup, which may bring that secret itself: it asks for its name too.
+func TestASignatureThisServerCannotCheckAsksForTheName(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	here, there := newRemoteInstall(t), newRemoteInstall(t)
+	made := there.made("")
+	put(t, here.cfg().BackupDir, made.Path)
+	if Signed(here.env, made.Manifest) || !Signed(there.env, made.Manifest) {
+		t.Error("only the server that made it can check its signature")
+	}
+	id := made.Manifest.ID
+	secret, _ := there.cfg().LoadSecret()
+	if _, err := here.s.StartRestore(ctx, RestoreRequest{ID: id, Secret: secret}, auditlog.Actor{}); !errors.Is(err, ErrUnsigned) {
+		t.Errorf("without its name: %v", err)
+	}
+	if _, err := here.s.StartRestore(ctx, RestoreRequest{ID: id, Secret: secret, Confirm: made.Manifest.ConfirmName()}, auditlog.Actor{Name: "olivia"}); err != nil {
+		t.Fatal(err)
+	}
+	if op := here.ended(); op.State != "restarting" || !op.Unsigned {
+		t.Errorf("operation %+v", op)
+	}
+}

@@ -215,7 +215,8 @@ type Backup struct {
 	// SecretMatches says this server's secret is the one the backup's
 	// database needs, so a backup without keys restores here.
 	SecretMatches bool `json:"secret_matches"`
-	// Signed: a signature or the passphrase vouches for the backup.
+	// Signed: a signature this server can check or the passphrase vouches
+	// for the backup.
 	Signed bool `json:"signed"`
 }
 
@@ -230,7 +231,7 @@ func (h *handlers) backupOf(in backup.Info) Backup {
 		ID: m.ID, Name: m.Name, Kind: m.Kind, CreatedAt: httpx.TimeOf(m.CreatedAt), ProductVersion: m.ProductVersion,
 		SchemaVersion: m.SchemaVersion, Database: m.Database.Dialect, Encrypted: m.Encrypted,
 		Contents: append([]string{}, m.Contents...), LeftOut: []leftOutGroup{}, SizeBytes: in.SizeBytes,
-		FilesCount: m.FilesCount, FilesBytes: m.FilesBytes, Signed: m.Signed(),
+		FilesCount: m.FilesCount, FilesBytes: m.FilesBytes, Signed: backup.Signed(backup.Env{Config: h.d.Config}, m),
 	}
 	for _, l := range m.LeftOut {
 		b.LeftOut = append(b.LeftOut, leftOutGroup{Group: l.Group, Reason: l.Reason})
