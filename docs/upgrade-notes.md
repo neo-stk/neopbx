@@ -11,6 +11,13 @@ targets when you restore it. Admin home says how many there are, and **Settings*
 faxes and prompts on its own disk that still have no entry. The first start after this update is where the server
 begins to notice a database that was put back by hand; one put back before it is not noticed.
 
+## Voicemail, faxes and meeting recordings while their drive is away
+
+Only if one of them is on a drive of its own. What comes while the drive is away now waits in `voicemail-waiting`,
+`fax-waiting` or `meeting-recordings-waiting` in the data folder, and the server moves it once the drive is back.
+What an earlier version wrote while the drive was away is still below its mount point: unmount the drive, copy the
+folder from there, mount the drive and put the files into the same folders on it.
+
 ## Copies of recordings get a folder for each server
 
 Only with an archive for call recordings. New copies go into `recordings/<server id>/` on the target. Older ones

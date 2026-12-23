@@ -98,8 +98,8 @@ The rules:
 ### Files without an entry
 
 A restored database is older than the server's folders and its backup targets: voicemail, faxes,
-recordings, prompts and chat files made after the backup are there, and nothing in the database names
-them. The server deletes none of it for that reason (`neopbx-server/backup/found`):
+recordings of calls and meetings, prompts, music and chat files made after the backup are there, and nothing in
+the database names them. The server deletes none of it for that reason (`neopbx-server/backup/found`):
 
 - **It notices.** A mark that counts up is kept in the database and in `DATA_DIR/database-mark.json`; it
   moves every ten minutes and when the server starts and stops. A restore of the server's own never
@@ -115,10 +115,11 @@ them. The server deletes none of it for that reason (`neopbx-server/backup/found
 - **It lists.** Once an hour the server looks through its folders and all enabled backup targets.
   **Settings**, **Backup and updates** shows **Files without an entry** (`GET /api/backups/found-files`), and Admin
   home names them for `backup.view`. Of the copies on a target only those from the lost time are listed;
-  copies an archive kept on purpose from before are not.
+  copies an archive kept on purpose from before are not. Of the copies of call recordings only those this server made are
+  listed ([recording.md](recording.md#retention-archive-encryption-backups)).
 - **An admin decides.** With `backup.restore`, signed in and after the step-up, never with an API token:
-  take a file back or delete it for good, on the server and on its target. Deleting a recording needs
-  `recording.delete` too.
+  take a file back or delete it for good, on the server and on its target. Deleting a recording
+  of a call or a meeting needs `recording.delete` too.
 
 | File | What says whose it is | Its new entry |
 |---|---|---|
@@ -130,7 +131,10 @@ them. The server deletes none of it for that reason (`neopbx-server/backup/found
 | A recording, on the server or as a copy | Nothing, or its call when the journal still has it | "Found without its call"; no transcript, as nobody can say whether it was an emergency call |
 | A recording that waits for its drive (`recordings-waiting` in the data folder, [recording.md](recording.md)) | As for a recording | The same; it moves to the drive like the others. While the drive is away only these are looked for |
 | A copy of a recording whose file is gone from the server, as after a move to the archive | The recording's id | The entry it has names the copy again |
-| Greetings, prompts, chat files | Nothing | None: only to delete |
+| Voicemail, faxes and meeting recordings that wait for their drive (`voicemail-waiting`, `fax-waiting`, `meeting-recordings-waiting`) | As for the others of their kind | The same. While the drive is away only these are looked for |
+| A meeting recording | The meeting's id in its name | Without who started it, and without its length |
+| A fax Asterisk received and the server had not read yet | Nothing | None: only to delete |
+| Greetings, prompts, music, chat files | Nothing | None: only to delete |
 
 A mailbox or fax box made after the backup gets nothing: its id may have been another person's. When the restored database is another server's (its id is in the mark), the files on this
 server's disk get no entry at all.
@@ -138,7 +142,7 @@ server's disk get no entry at all.
 | | Deleted | Kept |
 |---|---|---|
 | For 30 days after the server noticed | nothing without an entry | all of it, on the server and on the targets |
-| After that | voicemail, greetings, faxes and prompts on the server's disk that still have no entry, within the hour (prompts at the next start) | recordings, chat files and all copies on targets, until somebody deletes them |
+| After that | voicemail, greetings, faxes and prompts on the server's disk that still have no entry, within the hour (prompts at the next start) | recordings of calls and meetings, music, chat files and all copies on targets, until somebody deletes them |
 | What an admin deletes | the file and its copy, once the audit log names them | a file that has an entry, also the copy of a recording whose own file is gone: take it back first |
 
 A look at a target that does not answer changes nothing, and the page names it. Files that Asterisk
