@@ -1355,8 +1355,9 @@ func (s *Service) writeInStep(write func(ctx context.Context) error) error {
 }
 
 // saveCall saves a call's journal before its people hear what it says: that
-// the recording is paused or goes on, or that somebody objected. The next
-// server reads it there when the snapshot is older (catchUp).
+// the recording is paused or goes on, or that somebody objected, when Asterisk
+// did not take the word of it (keepWord). The next server reads it there when the
+// snapshot is older (catchUp).
 func (s *Service) saveCall(c *engine.Call) {
 	if err := s.writeInStep(c.SaveNow()); err != nil {
 		c.Logger().Warn("could not save the call before its people hear how it is recorded; the journal tries again", "err", err)

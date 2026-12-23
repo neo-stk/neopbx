@@ -18,7 +18,7 @@ import (
 // notice again nor starts a second recording, and the one file covers the
 // whole call (#2016). The snapshot goes to Asterisk after the recording's row
 // and the call's journal are saved, so it may be older than they are: then
-// they count (#2878).
+// they count, and before both what the people on the call were told (word, #2878).
 
 // takeoverState is the recorder's part of the adoption snapshot. It does
 // not grow with the call: the pauses so far are read back from the
@@ -143,6 +143,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	r.announced, r.stopped, r.objected = s.Announced, s.Stopped, s.Objected
 	r.autoTried, r.flowTried, r.carryPause = s.AutoTried, s.FlowTried, s.CarryPause
 	r.calledBack = asterisk.ChannelID(s.CalledBack)
+	r.takeWord(c)
 	if h := s.Held; h != nil {
 		r.held = &heldStart{reason: h.Reason, by: h.By, ruleID: h.RuleID, account: h.Account}
 	}
@@ -162,13 +163,21 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		return
 	}
 	ts := s.Span
-	switch r.svc.spanOfCall(ts, c.ID) {
+	is := r.svc.spanOfCall(ts, c.ID)
+	// The database may not have the stop yet: catchUp gives the row its end
+	late := is == spanRuns && r.word != nil && r.word.Stopped && r.word.Recording == ts.ID
+	if late {
+		is = spanOver
+	}
+	switch is {
 	case spanForeign:
 		c.Logger().Warn("the recording in the call's snapshot is not the call's; it is not taken over")
 		return
 	case spanOver:
 		c.Logger().Warn("the recording in the call's snapshot was to stop or is deleted; it is not taken over", "recording", ts.ID)
-		r.refused = ts.ID
+		if !late {
+			r.refused = ts.ID
+		}
 		for _, tt := range ts.Tracks {
 			if tt.Asked && !tt.Done {
 				r.stopLater(c, tt.Name)
@@ -179,14 +188,13 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		}
 		return
 	}
-	sp := &span{id: ts.ID, segment: ts.Segment, pauseSeg: ts.PauseSeg, paused: ts.Paused, pausedAt: ts.PausedAt,
-		start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention, unsaved: ts.Unsaved}
-	if i, seg := lastPause(c, sp.id); i >= 0 {
-		sp.paused = seg.Result != pauseResumed
-		sp.pauseSeg, sp.pausedAt = -1, time.Time{}
-		if sp.paused {
-			sp.pauseSeg, sp.pausedAt = i, seg.StartedAt
-		}
+	sp := &span{id: ts.ID, segment: ts.Segment, start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention, unsaved: ts.Unsaved}
+	silent := false
+	sp.paused, sp.pausedAt, sp.pauseSeg, silent = r.pausedNow(c, ts)
+	if w := r.word; w != nil && w.Quiet.After(c.Now()) {
+		// A door's code may still go out: silent until it is over
+		r.secret, r.quiet = true, w.Quiet
+		c.TonesUntil(w.Quiet)
 	}
 	parties := c.Parties()
 	for _, tt := range ts.Tracks {
@@ -223,12 +231,17 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 			t.started = t.askedAt
 			// Silent already when the former server heard of the start
 			r.svc.mute(t.name, false)
-			if sp.paused {
+			if sp.paused || r.secret {
 				r.svc.mute(t.name, true)
 			}
-		case t.asked && !sp.paused:
-			// Resumed since the snapshot, or silent for a pause nobody was
-			// told of, or for a door's code, which is out by now
+		case t.asked && sp.paused && !silent && !r.secret:
+			// The former server may have stopped right before the mute; one
+			// that is muted twice is heard again
+			r.svc.mute(t.name, false)
+			r.svc.mute(t.name, true)
+		case t.asked && !sp.paused && !r.secret:
+			// Resumed since the snapshot, or silent for a door's code, which
+			// is out by now
 			r.svc.mute(t.name, false)
 		case !t.asked && t.snoop != "":
 			// Its RecordingStarted comes to this server, which mutes it
@@ -307,6 +320,7 @@ func (r *recorder) catchUp(c *engine.Call) {
 		return
 	}
 	r.caughtUp = true
+	r.takeWord(c)
 	var last engine.Segment
 	for _, seg := range c.Record().Segments {
 		if seg.Kind == "recording" {
@@ -349,7 +363,11 @@ func (r *recorder) catchUp(c *engine.Call) {
 			continue
 		}
 		c.Logger().Warn("ended a recording of the call that began right before the restart", "recording", m.ID)
-		e := ended{ID: m.ID, At: c.Now(), Result: "parties_changed", LimitMS: max(1, c.Now().Sub(m.At).Milliseconds())}
+		at := c.Now()
+		if w := r.word; w != nil && w.Stopped && w.Recording == m.ID {
+			at = w.At
+		}
+		e := ended{ID: m.ID, At: at, Result: "parties_changed", LimitMS: max(1, at.Sub(m.At).Milliseconds())}
 		for _, name := range m.Tracks {
 			r.stopLater(c, name)
 			e.Tracks = append(e.Tracks, trackInfo{Name: name})

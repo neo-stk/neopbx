@@ -17,7 +17,8 @@ import (
 )
 
 // dyingPort is the link of a server that dies: while dead is set, Asterisk gets
-// neither its stops nor the calls' snapshots any more.
+// neither its stops nor the calls' snapshots any more, and the database none of
+// the calls' journal.
 type dyingPort struct {
 	asterisk.Port
 	dead *atomic.Bool
@@ -38,14 +39,27 @@ func (p dyingPort) Hangup(ctx context.Context, id asterisk.ChannelID, cause aste
 }
 
 func (p dyingPort) SetGlobalVariable(ctx context.Context, name, value string) error {
-	if p.dead.Load() {
+	if p.dead.Load() && strings.HasPrefix(name, "NPBX_ADOPT") {
 		return nil
 	}
 	return p.Port.SetGlobalVariable(ctx, name, value)
 }
 
-// A server that dies after it saved what somebody asked for, and before the
-// call's snapshot said so, leaves a call the next one treats as its people were
+type dyingJournal struct {
+	engine.Journal
+	engine.JournalReader
+	dead *atomic.Bool
+}
+
+func (j dyingJournal) Save(ctx context.Context, rec engine.CallRecord) error {
+	if j.dead.Load() {
+		return nil
+	}
+	return j.Journal.Save(ctx, rec)
+}
+
+// A server that dies right after somebody asked for something, before the
+// journal and the call's snapshot say so, leaves a call the next one treats as its people were
 // told: a stopped recording ends at the stop, and a paused one holds nothing
 // more, although Asterisk went on (#2878).
 func TestAStopAndAPauseHoldWhenTheServerDiesRightAfter(t *testing.T) {
@@ -65,6 +79,9 @@ func TestAStopAndAPauseHoldWhenTheServerDiesRightAfter(t *testing.T) {
 			run := setup.RunInEngine
 			setup.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
 				cfg.Asterisk = dyingPort{cfg.Asterisk, &dead}
+				if r, ok := cfg.Journal.(engine.JournalReader); ok {
+					cfg.Journal = dyingJournal{cfg.Journal, r, &dead}
+				}
 				return run(cfg)
 			}
 			pbx := calls.Start(t, setup)
@@ -126,4 +143,52 @@ func TestAStopAndAPauseHoldWhenTheServerDiesRightAfter(t *testing.T) {
 			pbx.AssertIdle(ctx)
 		})
 	}
+}
+
+// Alice pauses the recording while the code of the door goes out: nothing of
+// what follows is in the file, neither the code nor what the two say.
+func TestAPauseWhileADoorsCodeGoesOutKeepsTheRestOut(t *testing.T) {
+	t.Parallel()
+	const code = "7391"
+	pbx, svc := recordingPBXWith(t, []calls.Extension{
+		{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
+		{ID: "2", Number: "211", Name: "Front door", Devices: []calls.Device{{ID: "d1"}}},
+	}, []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways, AllowControl: true}}, nil, func(s *calls.Setup) {
+		s.Engine = func(_ *calls.PBX, c *engine.Config) {
+			c.Doors = func(ext string) (engine.Door, bool) {
+				return engine.Door{ExtensionID: "2", Code: code, Key: "#", People: map[string]bool{"1": true}}, ext == "2"
+			}
+		}
+	})
+	ctx := pbx.Context()
+	alice, station := pbx.Phone("a1"), pbx.Phone("d1")
+	bell, err := station.Dial(ctx, "201")
+	must(t, err)
+	in, err := alice.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	waitSegment(t, pbx, "recording")
+	talk(t, pbx, in, bell, alice.Tone(), station.Tone(), 2*time.Second)
+	if _, err := pbx.Engine().OpenDoor(ctx, "c1", "1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Control(ctx, pbx.Engine().WithCall, "c1", recording.ActionPause, "1", 0); err != nil {
+		t.Fatal(err)
+	}
+	must(t, bell.WaitDTMF(ctx, code))
+	time.Sleep(6 * time.Second)
+	must(t, in.Hangup(ctx))
+	must(t, bell.WaitEnded(ctx))
+	for i, ch := range channels(t, svc, waitReady(t, svc, "c1")) {
+		tail := ch[max(0, len(ch)-48000):] // six seconds
+		for _, f := range []float64{alice.Tone(), station.Tone(), 697, 770, 852, 1209, 1336, 1477} {
+			if anyHeard(tail, f) {
+				t.Errorf("channel %d holds a tone of %v Hz after the pause", i, f)
+			}
+		}
+		if !anyHeard(ch[:min(len(ch), 16000)], alice.Tone()) && !anyHeard(ch[:min(len(ch), 16000)], station.Tone()) {
+			t.Errorf("channel %d holds nothing from before it", i)
+		}
+	}
+	pbx.AssertIdle(ctx)
 }

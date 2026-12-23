@@ -170,6 +170,12 @@ type recorder struct {
 	// over. caughtUp is set once catchUp ran.
 	refused  string
 	caughtUp bool
+	// word is what a former server kept in Asterisk, worded that there is
+	// something to remove at the end of the call.
+	word             *word
+	wordRead, worded bool
+	// quiet is until when a door's code may go out.
+	quiet time.Time
 }
 
 // restartAfterStop is a start Changed put off until the stops are answered.
@@ -608,6 +614,9 @@ func (r *recorder) startSpan(c *engine.Call) {
 		sp.tracks = []*trackState{t}
 	}
 	r.span = sp
+	if r.secret || r.worded {
+		r.keepWord(c)
+	}
 	m := r.startedSpan(c, sp, parties)
 	r.svc.saveStart(&m)
 	sp.unsaved = !m.saved
@@ -729,14 +738,27 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	}
 }
 
+// maxTones is longer than the longest code of a door takes.
+const maxTones = 4 * time.Second
+
 // SecretTones implements engine.ToneGuard: while the code of a door goes
 // out, the recording holds silence. Its length and time line stay, and a
 // recording that is paused stays muted after it.
 func (r *recorder) SecretTones(c *engine.Call, sending bool) {
-	if r.secret == sending {
+	before := r.secret
+	if before == sending && !sending {
 		return
 	}
-	r.secret = sending
+	r.secret, r.quiet = sending, time.Time{}
+	if sending {
+		r.quiet = c.Now().Add(maxTones)
+	}
+	if r.span != nil {
+		r.keepWord(c)
+	}
+	if before == sending {
+		return // silent already
+	}
 	c.SnapshotChanged()
 	if r.span == nil || r.span.paused {
 		return
@@ -842,7 +864,9 @@ func (r *recorder) object(c *engine.Call, leg *engine.Leg) {
 	_ = c.StopPlaybackFor(p.playback)
 	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: leg.Device.ExtensionID,
 		TrunkID: leg.Trunk, EndedAt: c.Now()})
-	r.svc.saveCall(c)
+	if !r.keepWord(c) {
+		r.svc.saveCall(c)
+	}
 	if media, err := r.svc.notice(c.DepartmentID(), "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
@@ -875,6 +899,9 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		r.stopped = false
 		r.objected = false
 		r.carryPause = false
+		if r.worded {
+			r.keepWord(c)
+		}
 		r.begin(c, ReasonOnDemand, ext, account, "")
 		return nil
 	case ActionStop:
@@ -898,10 +925,13 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 	case ActionStop:
 		r.stopped = true
 		r.carryPause = false
+		kept := r.keepWord(c)
 		r.endSpan(c, "stopped")
+		if !kept {
+			r.svc.saveCall(c)
+		}
 		r.retryStuck(c)
 		if len(r.stopping) == 0 && len(r.stuck) == 0 {
-			r.svc.saveCall(c)
 			r.play(c, "recording.stopped")
 			return nil
 		}
@@ -911,13 +941,16 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 			return nil
 		}
 		r.span.paused, r.span.pausedAt = true, c.Now()
+		kept := r.keepWord(c)
 		for _, t := range r.span.tracks {
 			if !t.started.IsZero() && !r.secret { // silent already while a door's code goes out
 				r.svc.mute(t.name, true)
 			}
 		}
-		r.span.pauseSeg = c.AddSpan(engine.Segment{Kind: "recording_paused", RecordingID: r.span.id, ExtensionID: ext})
-		r.svc.saveCall(c)
+		r.span.pauseSeg = c.AddSpan(engine.Segment{Kind: "recording_paused", RecordingID: r.span.id, ExtensionID: ext, StartedAt: r.span.pausedAt})
+		if !kept {
+			r.svc.saveCall(c)
+		}
 		r.play(c, "recording.paused")
 		r.svc.publish(c, "recording.paused", r.span.id)
 	case ActionResume:
@@ -940,6 +973,9 @@ func (r *recorder) controlHeld(c *engine.Call, action string) error {
 	switch action {
 	case ActionStop:
 		r.held, r.carryPause, r.stopped = nil, false, true
+		if !r.keepWord(c) {
+			r.svc.saveCall(c)
+		}
 		r.play(c, "recording.stopped")
 	case ActionResume:
 		r.held, r.carryPause = nil, false
@@ -974,7 +1010,7 @@ func (r *recorder) mayGoOn(c *engine.Call, reason, by string) bool {
 	return r.decision.MayStart(by)
 }
 
-// resume ends a pause. The journal has it before the tracks are heard again: a
+// resume ends a pause. The word says so before the tracks are heard again: a
 // server that stops in between leaves them silent, and the next one unmutes
 // them (Resume), so one that is paused for the journal is silent for sure.
 func (r *recorder) resume(c *engine.Call) {
@@ -983,7 +1019,9 @@ func (r *recorder) resume(c *engine.Call) {
 	sp.pauses = append(sp.pauses, Pause{FromMS: sp.pausedAt.Sub(sp.start).Milliseconds(), ToMS: now.Sub(sp.start).Milliseconds()})
 	c.UpdateSpan(sp.pauseSeg, func(s *engine.Segment) { s.EndedAt, s.Result = now, "resumed" })
 	sp.paused, sp.pauseSeg = false, -1
-	r.svc.saveCall(c)
+	if !r.keepWord(c) {
+		r.svc.saveCall(c)
+	}
 	for _, t := range sp.tracks {
 		if !t.started.IsZero() && !r.secret {
 			r.svc.mute(t.name, false)
@@ -1124,6 +1162,9 @@ func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
 }
 
 func (r *recorder) End(c *engine.Call) {
+	if r.worded {
+		dropWord(c, wordPrefix)
+	}
 	if r.pending != nil {
 		r.pending = nil
 	}

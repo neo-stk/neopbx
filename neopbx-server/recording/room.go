@@ -736,7 +736,10 @@ func (r *roomRecorder) Moving(l *engine.LiveRoom, _ *engine.Call, done func(ok b
 // Left forgets a person and ends their recording segment.
 func (r *roomRecorder) Left(l *engine.LiveRoom, c *engine.Call) {
 	delete(r.waiting, c.ID)
-	delete(r.objected, c.ID)
+	if r.objected[c.ID] {
+		delete(r.objected, c.ID)
+		dropWord(c, roomWordPrefix)
+	}
 	if r.missed[c.ID] && l.Blind() && r.span != nil {
 		// They may have come back, and spoken, before they left
 		r.again = true
@@ -784,7 +787,9 @@ func (r *roomRecorder) object(c *engine.Call) {
 		ext = leg.Device.ExtensionID
 	}
 	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: ext, EndedAt: c.Now()})
-	r.svc.saveCall(c)
+	if !r.svc.keepWord(c, roomWordPrefix, word{At: c.Now(), Objected: true}) {
+		r.svc.saveCall(c)
+	}
 }
 
 // Event follows the announcements and the recording.
@@ -1019,9 +1024,12 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	for _, id := range s.Objected {
 		r.objected[id] = true
 	}
-	// The calls' journals may be newer than the snapshot (#2878)
+	// The calls' journals and words may be newer than the snapshot (#2878)
 	why := ""
 	for _, c := range l.Calls() {
+		if w := readWord(c, roomWordPrefix); w != nil && w.Objected {
+			r.objected[c.ID] = true
+		}
 		for _, seg := range c.Record().Segments {
 			if seg.Kind == "recording" && seg.Result == "objected" {
 				r.objected[c.ID] = true
