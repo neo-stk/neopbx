@@ -1,7 +1,8 @@
 <!--
   Phonebook (/phone/contacts) in the caller's Quiet design: three books
   in the address (?tab=colleagues|personal|company), Quiet search and rows,
-  Call or Pick up, Quiet add/edit sheet, actions menu sheet, delete
+  the lookup providers' contacts under each book for people who may search
+  them (docs/lookup.md), Call or Pick up, Quiet add/edit sheet, actions menu sheet, delete
   confirmation sheet, and CSV/vCard import & export.
 -->
 <script lang="ts">
@@ -32,6 +33,7 @@
 	import { viewport } from '#lib/caller/viewport.svelte.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { ERROR_KEY } from '#lib/softphone/labels.ts';
@@ -39,6 +41,7 @@
 	import { can } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { firstNumber, KIND_KEY } from '#lib/webcaller/contacts.ts';
+	import { LookupSearch, lookupProviders } from '#lib/webcaller/lookupsearch.svelte.ts';
 
 	type Tab = 'colleagues' | 'personal' | 'company';
 	const tab = $derived<Tab>(
@@ -61,6 +64,16 @@
 	}
 
 	let search = $state('');
+
+	/* The lookup providers */
+	const found = new LookupSearch();
+	$effect(() => {
+		lookupProviders.load();
+		found.set(search);
+		return () => found.stop();
+	});
+	/** Nothing in the book, and nothing from a provider either */
+	const nothing = $derived(!found.busy && !found.results.length);
 
 	/** Calls from the device of Call from and goes to the phone; ui.dial says why when it cannot */
 	async function dial(number: string) {
@@ -294,9 +307,11 @@
 				onretry={() => void caller.loadColleagues()}
 			/>
 		{:else if colleagues.length === 0}
-			<p class="quiet">
-				{search ? t('webcaller.contacts.no_match') : t('webcaller.contacts.no_colleagues')}
-			</p>
+			{#if !search || nothing}
+				<p class="quiet">
+					{search ? t('webcaller.contacts.no_match') : t('webcaller.contacts.no_colleagues')}
+				</p>
+			{/if}
 		{:else}
 			<ul class="rows" aria-label={t('webcaller.contacts.colleagues')}>
 				{#each colleagues as c (c.extension_id)}
@@ -355,13 +370,15 @@
 	{:else if bookState === 'error'}
 		<ListState state="error" message={bookError} onretry={() => void loadBook()} />
 	{:else if entries.length === 0}
-		<p class="quiet">
-			{search
-				? t('webcaller.contacts.no_match')
-				: scope === 'company'
-					? t('webcaller.contacts.empty_company')
-					: t('webcaller.contacts.empty_personal')}
-		</p>
+		{#if !search || nothing}
+			<p class="quiet">
+				{search
+					? t('webcaller.contacts.no_match')
+					: scope === 'company'
+						? t('webcaller.contacts.empty_company')
+						: t('webcaller.contacts.empty_personal')}
+			</p>
+		{/if}
 	{:else}
 		<ul
 			class="rows"
@@ -409,6 +426,58 @@
 			</p>
 		{/if}
 	{/if}
+
+	{#each found.results as r (r.provider.id)}
+		<section aria-labelledby="np-found-{r.provider.id}">
+			<h2 class="group" id="np-found-{r.provider.id}">{r.provider.name}</h2>
+			{#if r.failed}
+				<p class="quiet">{t('webcaller.contacts.provider_failed', { provider: r.provider.name })}</p>
+			{/if}
+			{#if r.contacts.length}
+				<ul class="rows found" aria-label={r.provider.name}>
+					{#each r.contacts as c (c.id)}
+						{@const name = c.name || c.company}
+						{@const n = c.numbers[0]}
+						<li class="row">
+							<Avatar {name} />
+							<div class="copy">
+								<strong>{name}</strong>
+								<span class="sub num"
+									>{joinParts([
+										...(c.company && c.company !== name ? [c.company] : []),
+										...c.numbers.map((x) => formatPhone(x))
+									])}</span
+								>
+							</div>
+							<div class="row-actions">
+								{#if n}
+									<button
+										type="button"
+										class="round-btn"
+										disabled={!ready}
+										aria-label={t('webcaller.favourites.call_name', { name })}
+										onclick={() => void dial(n)}
+									>
+										<Glyph name="call" size={20} />
+									</button>
+								{/if}
+								{#if c.open_url}
+									<a
+										class="icon-btn"
+										href={c.open_url}
+										target="_blank"
+										rel="noopener noreferrer"
+										aria-label={t('webcaller.contact.open', { provider: c.provider_name })}
+										><Icon name="open_in_new" /></a
+									>
+								{/if}
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+	{/each}
 </section>
 
 <ContactSheet bind:open={sheetOpen} {scope} entry={editing} anchor={sheetAnchor} onsaved={saved} />
@@ -649,6 +718,16 @@
 		margin: var(--np-space-3) 0 0;
 		padding: 0;
 		list-style: none;
+	}
+	.group {
+		margin: var(--np-space-5) 0 0;
+		color: var(--np-ink-2);
+		font-size: var(--np-size-1);
+		font-weight: 500;
+		line-height: var(--np-line-1);
+	}
+	.found {
+		margin-top: 0;
 	}
 	.row {
 		display: grid;

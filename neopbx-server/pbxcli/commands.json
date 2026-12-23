@@ -23164,7 +23164,8 @@
             "none",
             "api_key",
             "bearer",
-            "basic"
+            "basic",
+            "oauth2"
           ]
         },
         {
@@ -23192,8 +23193,14 @@
           "name": "secret",
           "in": "body",
           "type": "string",
-          "help": "the API key, token or password; \"\" removes it",
+          "help": "the API key, token, password or OAuth 2 client secret; \"\" removes it",
           "secret": true
+        },
+        {
+          "name": "oauth",
+          "in": "body",
+          "type": "json",
+          "help": "the OAuth 2 settings as JSON: grant, client_id, authorize_url, token_url, scopes, client_auth (docs/lookup.md)"
         },
         {
           "name": "allowed-networks",
@@ -23238,7 +23245,8 @@
         }
       ],
       "examples": [
-        "printf '%s' \"$NEODESK_TOKEN\" | neopbx lookup add --name NeoDesk --template neodesk --base-url https://desk.example.com --secret-stdin"
+        "printf '%s' \"$NEODESK_TOKEN\" | neopbx lookup add --name NeoDesk --template neodesk --base-url https://desk.example.com --secret-stdin",
+        "printf '%s' \"$CRM_SECRET\" | neopbx lookup add --name CRM --template rest_json --base-url https://crm.example.com/api --auth-kind oauth2 --oauth '{\"grant\":\"client_credentials\",\"client_id\":\"neopbx\",\"token_url\":\"https://crm.example.com/oauth/token\"}' --secret-stdin"
       ]
     },
     {
@@ -23283,7 +23291,8 @@
             "none",
             "api_key",
             "bearer",
-            "basic"
+            "basic",
+            "oauth2"
           ]
         },
         {
@@ -23311,8 +23320,14 @@
           "name": "secret",
           "in": "body",
           "type": "string",
-          "help": "the API key, token or password; \"\" removes it",
+          "help": "the API key, token, password or OAuth 2 client secret; \"\" removes it",
           "secret": true
+        },
+        {
+          "name": "oauth",
+          "in": "body",
+          "type": "json",
+          "help": "the OAuth 2 settings as JSON: grant, client_id, authorize_url, token_url, scopes, client_auth (docs/lookup.md)"
         },
         {
           "name": "allowed-networks",
@@ -23419,6 +23434,47 @@
       "examples": [
         "neopbx lookup test 1 --number '+49 30 23125700'",
         "neopbx lookup test 1 --number 03023125700 --value requests"
+      ]
+    },
+    {
+      "name": "lookup sign-out",
+      "summary": "Forget the server's OAuth 2 sign-in at a lookup provider.",
+      "description": "Calls get no name from the provider until somebody signs in again in the console.",
+      "route": "DELETE /api/lookup/providers/{id}/sign-in",
+      "permission": "integration.edit",
+      "destructive": true,
+      "args": [
+        {
+          "name": "id",
+          "help": "the provider's id, from neopbx lookup list"
+        }
+      ],
+      "examples": [
+        "neopbx lookup sign-out 2 --yes"
+      ]
+    },
+    {
+      "name": "lookup redirect-url",
+      "summary": "Show the redirect address to register at a provider with OAuth 2.",
+      "route": "GET /api/lookup/redirect-url",
+      "permission": "integration.view",
+      "examples": [
+        "neopbx lookup redirect-url"
+      ]
+    },
+    {
+      "name": "lookup search-providers",
+      "summary": "List the lookup providers you can search and add contacts at.",
+      "route": "GET /api/lookup/search/providers",
+      "permission": "lookup.search",
+      "columns": [
+        "id",
+        "name",
+        "can_search",
+        "can_add_contact"
+      ],
+      "examples": [
+        "neopbx lookup search-providers"
       ]
     },
     {
@@ -25442,6 +25498,14 @@
     {
       "route": "GET /api/auth/oidc/callback",
       "reason": "The identity provider calls it during a browser sign-in; nobody calls it by hand."
+    },
+    {
+      "route": "POST /api/lookup/providers/{id}/sign-in",
+      "reason": "Starts a sign-in at a lookup provider that the browser's session finishes: Sign in on Lookup providers in the console. A provider with client credentials needs none."
+    },
+    {
+      "route": "GET /api/lookup/callback",
+      "reason": "The lookup provider sends the browser there during a sign-in; nobody calls it by hand."
     },
     {
       "route": "GET /api/auth/oidc/step-up",

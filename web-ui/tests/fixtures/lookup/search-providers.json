@@ -1,0 +1,16 @@
+{
+	"success": true,
+	"data": {
+		"items": [
+			{
+				"id": "1",
+				"name": "NeoDesk",
+				"can_search": true,
+				"can_add_contact": false
+			}
+		],
+		"total": 1,
+		"limit": 1,
+		"offset": 0
+	}
+}

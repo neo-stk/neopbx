@@ -630,7 +630,7 @@ func TestANewContactIsMadeAtTheProviderAndFoundAfterwards(t *testing.T) {
 	if c, _ := f.s.Providers(ctx, []int64{support}, nobody); c == nil || c.Display() != "Pia Krause" {
 		t.Errorf("after: %+v", c)
 	}
-	found, err := f.s.Search(ctx, []int64{support}, "krause", 5)
+	found, _, err := f.s.Search(ctx, []int64{support}, "krause", 5)
 	if err != nil || len(found) != 1 || found[0].ID != "c-10" {
 		t.Errorf("search %+v, %v", found, err)
 	}
@@ -655,7 +655,7 @@ func TestErrorsNeverHoldTheSecret(t *testing.T) {
 		AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 1000, Mapping: tpl.Mapping}
 	p.SealedSecret, _ = f.s.SealSecret("k-secret-123", url)
 	p = f.save(p)
-	c, err := f.s.conn(p)
+	c, err := f.s.conn(p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

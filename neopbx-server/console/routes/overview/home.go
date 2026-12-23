@@ -42,6 +42,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
@@ -273,6 +274,11 @@ const (
 	// they can be sent again) or its target has taken none for a while
 	// (#536). Details waiting, dropped and error, the reason (cdr.Err...).
 	AttentionCallRecords = "call_records_not_written"
+	// AttentionLookupSignIn: lookup providers that are on and wait for an
+	// admin to sign in at them, because the provider refused to renew the
+	// sign-in or nobody signed in yet (#594); calls get no name from them
+	// until then. Details names, and name for one.
+	AttentionLookupSignIn = "lookup_sign_in_needed"
 )
 
 // Setup step keys.
@@ -807,6 +813,19 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		if item != nil {
 			attention = append(attention, *item)
+		}
+		waiting, err := lookup.SignInsWaiting(ctx, h.d.Store)
+		if err != nil {
+			routeutil.Internal(w, r, "home lookup providers", err)
+			return
+		}
+		if len(waiting) > 0 {
+			details := map[string]string{"names": strings.Join(waiting, ", ")}
+			if len(waiting) == 1 {
+				details["name"] = waiting[0]
+			}
+			attention = append(attention, AttentionItem{Kind: AttentionLookupSignIn, Severity: SeverityWarning, Count: len(waiting),
+				Href: "/admin/settings/integrations#caller-lookup", Details: details})
 		}
 	}
 

@@ -3,20 +3,26 @@
   server asks who a number belongs to, NeoDesk first (docs/lookup.md). The
   list is in the order the server asks them; a row names the provider and
   its address, the departments that use it, whether it answers or why not,
-  and its last lookup. Add provider opens the sheet. The row menu tests a
+  and its last lookup. A provider with OAuth 2 that waits for a sign-in has
+  Sign in, which leaves for the provider and comes back here with the
+  outcome (?lookup_sign_in=). Add provider opens the sheet. The row menu tests a
   number, edits, moves the provider up or down, switches it off or on and
   deletes. Changes ask for the password again (step-up); the server checks
   every request.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import {
 		deleteLookupProvider,
+		endLookupSignIn,
 		listLookupProviders,
 		listLookupTemplates,
 		orderLookupProviders,
+		startLookupSignIn,
 		updateLookupProvider,
 		type LookupProvider,
 		type LookupTemplate
@@ -28,8 +34,12 @@
 		STATE_TONE,
 		TEMPLATE_KEY,
 		lastErrorKey,
+		missesNumbers,
 		moved,
-		providerState
+		needsSignIn,
+		providerState,
+		refusedKey,
+		signInFailureKey
 	} from '#lib/lookup/providers.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -141,6 +151,38 @@
 		void run(() => deleteLookupProvider(p.id), t('lookup.deleted_done', { name: p.name }));
 	}
 
+	async function signIn(p: LookupProvider) {
+		try {
+			location.assign(await withStepUp(() => startLookupSignIn(p.id)));
+		} catch (err) {
+			const msg = failureText(err, t('lookup.action_failed'));
+			if (msg) toast.error(msg);
+		}
+	}
+
+	async function signOut(p: LookupProvider) {
+		const ok = await confirm({
+			title: t('user_menu.sign_out'),
+			message: t('lookup.sign_out_confirm', { name: p.name }),
+			confirmLabel: t('user_menu.sign_out'),
+			danger: true
+		});
+		if (ok) void run(() => endLookupSignIn(p.id), t('lookup.signed_out_done', { name: p.name }));
+	}
+
+	/** Back from a provider: says how it went and takes it out of the address */
+	onMount(() => {
+		const outcome = page.url.searchParams.get('lookup_sign_in');
+		if (!outcome || !allowed) return;
+		const failed = signInFailureKey(outcome);
+		if (failed) toast.error(t(failed));
+		else toast.success(t('lookup.signed_in_done'));
+		const u = new URL(page.url.href);
+		u.searchParams.delete('lookup_sign_in');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(u, { replace: true, reset: false });
+	});
+
 	const columns = $derived<Column<LookupProvider>[]>([
 		{ id: 'name', label: t('lookup.name'), cell: nameCell, primary: true, minWidth: '14rem' },
 		{ id: 'departments', label: t('lookup.departments'), cell: deptCell },
@@ -158,14 +200,21 @@
 
 {#snippet nameCell(p: LookupProvider)}{p.name}<span class="cell-sub"
 		>{t(TEMPLATE_KEY[p.template] ?? 'lookup.template_custom')}</span
-	><span class="cell-sub mono">{p.base_url}</span>{/snippet}
+	><span class="cell-sub mono">{p.base_url}</span>{#if missesNumbers(p)}<span class="cell-sub"
+			>{t('lookup.numbers_missing')}</span
+		>{/if}{/snippet}
 {#snippet deptCell(p: LookupProvider)}{departmentNames(p)}{#if p.log_calls}<span class="cell-sub"
 			>{t('lookup.logs_calls')}</span
 		>{/if}{/snippet}
 {#snippet stateCell(p: LookupProvider)}{@const s = providerState(p)}<Status
 		tone={STATE_TONE[s]}
 		label={t(STATE_KEY[s])}
-	/>{#if p.enabled && p.status.last_error}<span class="cell-sub">{t(lastErrorKey(p.status.last_error))}</span
+	/>{#if s === 'refused' && p.oauth}<span class="cell-sub"
+			>{t(refusedKey(p.oauth), { reason: p.oauth.error })}</span
+		>{:else if p.enabled && s !== 'signed_out' && p.status.last_error}<span class="cell-sub"
+			>{t(lastErrorKey(p.status.last_error))}</span
+		>{/if}{#if canEdit && p.enabled && needsSignIn(p.oauth)}<span class="cell-action"
+			><Button class="act-sign-in" onclick={() => void signIn(p)}>{t('auth.sign_in')}</Button></span
 		>{/if}{/snippet}
 {#snippet lastCell(p: LookupProvider)}<Time
 		value={p.status.last_lookup_at}
@@ -181,6 +230,16 @@
 			<MenuItem class="act-edit" icon={ICONS.edit} onselect={() => (editing = p)}
 				>{t('lookup.edit_menu')}</MenuItem
 			>
+			{#if p.oauth?.grant === 'authorization_code' && p.oauth.state !== 'signed_out'}
+				{#if p.oauth.state === 'signed_in'}
+					<MenuItem class="act-sign-in-again" icon="login" onselect={() => void signIn(p)}
+						>{t('mobile.settings.sign_in_again')}</MenuItem
+					>
+				{/if}
+				<MenuItem class="act-sign-out" icon="logout" onselect={() => void signOut(p)}
+					>{t('user_menu.sign_out')}</MenuItem
+				>
+			{/if}
 			{#if i > 0}
 				<MenuItem class="act-up" icon="expand_less" onselect={() => move(p, -1)}
 					>{t('lookup.move_up')}</MenuItem
@@ -270,5 +329,15 @@
 	}
 	.lookup-table :global(td.col-nowrap) {
 		white-space: nowrap;
+	}
+	.lookup-table :global(td.col-nowrap .cell-sub) {
+		max-width: 18rem;
+		white-space: normal;
+	}
+	.lookup-table :global(.cell-action) {
+		display: block;
+		margin-top: var(--space-1);
+		/* The word lines up with the state above it */
+		margin-inline-start: calc(var(--control-pad-x) * -1);
 	}
 </style>
