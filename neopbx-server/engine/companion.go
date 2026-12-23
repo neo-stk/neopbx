@@ -340,6 +340,9 @@ func (e *Engine) stepDone() {
 			continue
 		}
 		c.companionsDue = false
+		if err := c.seatForDoor(nil); err != nil {
+			c.Logger().Warn("could not let the parties' tones through after a door station left", "err", err)
+		}
 		if !c.companionsAsked {
 			c.companionsAsked = true
 			if e.cfg.Companions != nil {

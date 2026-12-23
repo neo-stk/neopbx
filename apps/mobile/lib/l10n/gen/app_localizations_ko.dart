@@ -111,6 +111,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callControls => '통화 조작';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name 카메라';
+  }
+
+  @override
+  String get callDoorNotOpened => '문을 열 수 없습니다. 다시 시도하세요.';
+
+  @override
+  String get callDoorOpen => '문 열기';
+
+  @override
+  String get callDoorOpened => '문을 열었습니다';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '$device에서 통화 중';
   }

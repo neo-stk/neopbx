@@ -112,6 +112,20 @@ class AppLocalizationsId extends AppLocalizations {
   String get callControls => 'Kontrol panggilan';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Pintu tidak dapat dibuka. Coba lagi.';
+
+  @override
+  String get callDoorOpen => 'Buka pintu';
+
+  @override
+  String get callDoorOpened => 'Pintu dibuka';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Dalam panggilan di $device Anda';
   }

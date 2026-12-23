@@ -112,6 +112,20 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callControls => 'कॉल नियंत्रण';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name का कैमरा';
+  }
+
+  @override
+  String get callDoorNotOpened => 'दरवाज़ा नहीं खुल सका। फिर से कोशिश करें।';
+
+  @override
+  String get callDoorOpen => 'दरवाज़ा खोलें';
+
+  @override
+  String get callDoorOpened => 'दरवाज़ा खुल गया';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'आपके $device पर कॉल चल रही है';
   }

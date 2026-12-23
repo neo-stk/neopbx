@@ -59,6 +59,9 @@ type Service struct {
 	// (Rules.Linked); set by the routes, which have the mail
 	linked func(ctx context.Context, tx *store.Tx, a authn.Account, provider string, ended lifecycle.Ended) error
 
+	// onAccounts runs after a check turned accounts off or on (OnAccounts)
+	onAccounts func()
+
 	// pictures takes the picture of a sign-in beside it
 	pictures *pictures.Service
 
@@ -181,6 +184,11 @@ func (s *Service) Housekeeping(h *housekeeping.Service) {
 		Keep: func(context.Context) time.Duration { return time.Millisecond }})
 }
 
+// OnAccounts sets what runs after RunEntryChecks turned accounts off or on:
+// what holds the state of people, such as the doors they may open, reads it
+// again. Set it before the job runs.
+func (s *Service) OnAccounts(fn func()) { s.onAccounts = fn }
+
 // RunEntryChecks asks the directory for the entries of the directory
 // accounts every EntryInterval (CheckEntries), and for their photos every
 // PhotoInterval (RefreshPhotos).
@@ -206,6 +214,9 @@ func (s *Service) RunEntryChecks(ctx context.Context) {
 				s.log("WARN: directory entries: %v", err)
 			case got.Held:
 				s.log("WARN: the directory says too many of the %d entries of the directory accounts are gone; nothing was disabled", got.Accounts)
+			}
+			if s.onAccounts != nil && len(got.Disabled)+len(got.Enabled) > 0 {
+				s.onAccounts()
 			}
 			if len(got.Disabled) > 0 {
 				s.log("Disabled %d directory accounts whose entry is gone: %v", len(got.Disabled), got.Disabled)

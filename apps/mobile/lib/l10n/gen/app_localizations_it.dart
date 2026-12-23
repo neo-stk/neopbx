@@ -112,6 +112,20 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callControls => 'Comandi della chiamata';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Telecamera di $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Impossibile aprire la porta. Riprova.';
+
+  @override
+  String get callDoorOpen => 'Apri la porta';
+
+  @override
+  String get callDoorOpened => 'Porta aperta';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'In chiamata sul tuo $device';
   }

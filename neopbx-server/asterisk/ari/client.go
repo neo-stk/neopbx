@@ -680,6 +680,12 @@ func (c *Client) do(ctx context.Context, op, method, path string, q url.Values, 
 			c.log.Debug("Asterisk closed the connection under a request; sending it again", "op", op, "err", err)
 			continue
 		}
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			// Its text names the whole address, and the query may hold a
+			// door's code
+			err = ue.Err
+		}
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrUnavailable, Err: err}
 	}
 	defer resp.Body.Close()

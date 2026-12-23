@@ -83,6 +83,8 @@ type Phone struct {
 	// phone that is no DECT base. The store fills in the names like it
 	// does for the phone's device.
 	Handsets []Handset
+	// IPUI is the DECT hardware ID of handset 1 (Handset.IPUI).
+	IPUI string
 	// Keys are the phone's programmable keys.
 	Keys []Key
 	// Settings change the server's defaults for this phone.
@@ -140,6 +142,9 @@ type Handset struct {
 	// Slot is the handset's number on the base, from 2.
 	Slot     int
 	DeviceID string
+	// IPUI is the handset's DECT hardware ID, "" for none: a base with
+	// Model.HandsetIPUI registers the handset by it.
+	IPUI string
 	// DepartmentID, DeviceName, ExtensionNumber and ExtensionName describe
 	// the device; the store fills them in.
 	DepartmentID                               int64
@@ -167,6 +172,9 @@ type LastFetch struct {
 	Firmware string
 	// Certified says the fetch carried a verified factory certificate.
 	Certified bool
+	// IPUIs are the handsets the file told a multi-cell manager to take in,
+	// so the next one can tell it to drop those that are gone.
+	IPUIs []string
 }
 
 // PhoneSettings are a phone's own settings; zero values keep the server's.
@@ -246,8 +254,26 @@ type Device struct {
 	// names; none takes DefaultCodecs.
 	Codecs []string
 	// Keys are the device's programmable keys (the presence part's
-	// device_keys). When there are any they replace the phone's own.
+	// device_keys). When there are any they replace the phone's own. On a
+	// shared phone with a person logged in they are that person's.
 	Keys []Key
+	// Shared is set on a phone people take turns at (hot desking). Name,
+	// Extension, Language and Keys are those of the person logged in, or
+	// of the device's own extension while nobody is.
+	Shared *Shared
+	// DoorCode is the code the station opens on when the extension is a
+	// door station with one (package doors), "" else.
+	DoorCode string
+}
+
+// Shared is what a shared phone's file needs besides the person's.
+type Shared struct {
+	// Person says somebody is logged in; PersonDepartment is the
+	// department of their extension.
+	Person           bool
+	PersonDepartment int64
+	// Code logs in and out, "" while hot desking has no dial code.
+	Code string
 }
 
 // PhoneFilter narrows a list of phones.
@@ -334,6 +360,7 @@ func clonePhone(p Phone) Phone {
 	p.Settings.Paging = slices.Clone(p.Settings.Paging)
 	if p.LastFetch != nil {
 		lf := *p.LastFetch
+		lf.IPUIs = slices.Clone(lf.IPUIs)
 		p.LastFetch = &lf
 	}
 	return p

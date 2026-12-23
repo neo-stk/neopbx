@@ -13,17 +13,18 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/conferences"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/parking"
 	"github.com/neodeskapp/neopbx/neopbx-server/pinhash"
 )
 
 // PINFile holds the PINs devseed gave the rooms and the hot desking
-// people, one "<what> <pin>" per line. Nothing prints it.
+// people, and the code of the door, one "<what> <pin>" per line. Nothing prints it.
 const PINFile = "dialled_pins"
 
-// seedParkingConferences adds parking slots, conference rooms and shared
-// desk phones of Fernhill IT and Support.
+// seedParkingConferences adds parking slots, conference rooms, shared desk
+// phones and a door station of Fernhill IT and Support.
 func seedParkingConferences(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	d := s.departments
 	id := func(n int64) string { return fmt.Sprint(n) }
@@ -109,7 +110,7 @@ func seedParkingConferences(ctx context.Context, s *seeder, tx *store.Tx) (strin
 		if err != nil {
 			return "", err
 		}
-		if _, err := desks.Enable(ctx, tx, dev, ""); err != nil {
+		if _, err := desks.Enable(ctx, tx, dev, "", ""); err != nil {
 			return "", err
 		}
 		phones = append(phones, dev)
@@ -126,6 +127,23 @@ func seedParkingConferences(ctx context.Context, s *seeder, tx *store.Tx) (strin
 	}
 	if _, err := desks.Login(ctx, tx, phones[0], s.extensions["300"]); err != nil {
 		return "", err
+	}
+	// The door phone (211) opens with # for Anna, Jonas and Mira
+	gates := doors.For(s.calling)
+	if err := gates.UseSecret(s.serverSecret); err != nil {
+		return "", err
+	}
+	station, err := calling.GetExtension(ctx, tx, s.extensions["211"])
+	if err != nil {
+		return "", err
+	}
+	open, err := pin("door 211")
+	if err != nil {
+		return "", err
+	}
+	if _, err := gates.Save(ctx, tx, station, doors.Change{Code: &open, CameraURL: ptr("http://192.168.20.41/snapshot/view0.jpg"),
+		People: &[]int64{s.extensions["200"], s.extensions["201"], s.extensions["300"]}}); err != nil {
+		return "", fmt.Errorf("door 211: %w", err)
 	}
 	var lines string
 	for what, p := range pins {

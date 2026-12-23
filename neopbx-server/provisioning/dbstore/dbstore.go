@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
@@ -68,7 +69,7 @@ func FetchRule() housekeeping.Rule {
 const phoneColumns = `p.id, p.mac, p.model, p.device_id, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
 	COALESCE(e.number, ''), COALESCE(e.name, ''), p.keys, p.settings, p.token_generation,
 	p.window_until, p.window_address, p.known_addresses, p.admin_password, p.redirect, p.last_fetch_at,
-	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.certified_mac, p.created_at, p.updated_at`
+	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.last_fetch_ipuis, p.certified_mac, p.ipui, p.created_at, p.updated_at`
 
 const phoneFrom = ` FROM phones p LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id`
 
@@ -78,9 +79,9 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	var device sql.NullInt64
 	var keys, settings, known, sealed string
 	var window, lastAt, created, updated httpx.Time
-	var lastAddr, lastUA, lastFW string
+	var lastAddr, lastUA, lastFW, lastIPUIs string
 	if err := row.Scan(&id, &p.MAC, &p.Model, &device, &p.DepartmentID, &p.DeviceName, &p.ExtensionNumber, &p.ExtensionName, &keys, &settings, &p.TokenGeneration,
-		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &p.CertifiedMAC, &created, &updated); err != nil {
+		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &lastIPUIs, &p.CertifiedMAC, &p.IPUI, &created, &updated); err != nil {
 		return p, err
 	}
 	p.ID = strconv.FormatInt(id, 10)
@@ -105,7 +106,7 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	}
 	p.WindowUntil = window.Time
 	if !lastAt.IsZero() {
-		p.LastFetch = &prov.LastFetch{At: lastAt.Time, Address: lastAddr, UserAgent: lastUA, Firmware: lastFW}
+		p.LastFetch = &prov.LastFetch{At: lastAt.Time, Address: lastAddr, UserAgent: lastUA, Firmware: lastFW, IPUIs: strings.Fields(lastIPUIs)}
 	}
 	p.CreatedAt, p.UpdatedAt = created.Time, updated.Time
 	p.Version = p.UpdatedAt
@@ -160,7 +161,7 @@ func (s *Store) fillHandsets(ctx context.Context, phones []*prov.Phone) error {
 		byID[n] = p
 		args = append(args, n)
 	}
-	rows, err := s.db.Query(ctx, `SELECT h.phone_id, h.slot, h.device_id, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
+	rows, err := s.db.Query(ctx, `SELECT h.phone_id, h.slot, h.device_id, h.ipui, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
 		COALESCE(e.number, ''), COALESCE(e.name, '') FROM phone_handsets h LEFT JOIN devices d ON d.id = h.device_id
 		LEFT JOIN extensions e ON e.id = d.extension_id
 		WHERE h.phone_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(args)), ",")+`) ORDER BY h.phone_id, h.slot`, args...)
@@ -171,7 +172,7 @@ func (s *Store) fillHandsets(ctx context.Context, phones []*prov.Phone) error {
 	for rows.Next() {
 		var phone, device int64
 		var h prov.Handset
-		if err := rows.Scan(&phone, &h.Slot, &device, &h.DepartmentID, &h.DeviceName, &h.ExtensionNumber, &h.ExtensionName); err != nil {
+		if err := rows.Scan(&phone, &h.Slot, &device, &h.IPUI, &h.DepartmentID, &h.DeviceName, &h.ExtensionNumber, &h.ExtensionName); err != nil {
 			return err
 		}
 		h.DeviceID = strconv.FormatInt(device, 10)
@@ -252,17 +253,18 @@ type values struct {
 	windowAddress, redirect string
 	created, updated        any
 	tokenGeneration         int
-	mac, model              string
+	mac, model, ipui        string
 	handsets                []handsetValue
 }
 
 type handsetValue struct {
 	slot   int
 	device int64
+	ipui   string
 }
 
 func (s *Store) valuesOf(p prov.Phone) (values, error) {
-	v := values{mac: p.MAC, model: p.Model, tokenGeneration: p.TokenGeneration, windowAddress: p.WindowAddress, redirect: p.Redirect}
+	v := values{mac: p.MAC, model: p.Model, ipui: p.IPUI, tokenGeneration: p.TokenGeneration, windowAddress: p.WindowAddress, redirect: p.Redirect}
 	if p.DeviceID != "" {
 		n, ok := parseID(p.DeviceID)
 		if !ok {
@@ -275,7 +277,7 @@ func (s *Store) valuesOf(p prov.Phone) (values, error) {
 		if !ok {
 			return v, prov.ErrNotFound
 		}
-		v.handsets = append(v.handsets, handsetValue{slot: h.Slot, device: n})
+		v.handsets = append(v.handsets, handsetValue{slot: h.Slot, device: n, ipui: h.IPUI})
 	}
 	keys := p.Keys
 	if keys == nil {
@@ -360,7 +362,7 @@ func writeHandsets(ctx context.Context, tx *store.Tx, id int64, v values) error 
 		return err
 	}
 	for _, h := range v.handsets {
-		if _, err := tx.Exec(ctx, `INSERT INTO phone_handsets (phone_id, slot, device_id) VALUES (?, ?, ?)`, id, h.slot, h.device); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO phone_handsets (phone_id, slot, device_id, ipui) VALUES (?, ?, ?, ?)`, id, h.slot, h.device, h.ipui); err != nil {
 			return err
 		}
 	}
@@ -379,10 +381,10 @@ func (s *Store) CreatePhone(ctx context.Context, p prov.Phone) (prov.Phone, erro
 			return err
 		}
 		id, err = tx.Insert(ctx, `INSERT INTO phones (mac, model, device_id, keys, settings, token_generation, window_until,
-			window_address, known_addresses, admin_password, redirect, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			window_address, known_addresses, admin_password, redirect, ipui, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			v.mac, v.model, v.device, v.keys, v.settings, v.tokenGeneration, v.window, v.windowAddress, v.known, v.sealed,
-			v.redirect, v.created, v.updated)
+			v.redirect, v.ipui, v.created, v.updated)
 		if err != nil {
 			return err
 		}
@@ -439,9 +441,9 @@ func (s *Store) ChangePhoneInTx(ctx context.Context, tx *store.Tx, p prov.Phone,
 		return err
 	}
 	_, err = tx.Exec(ctx, `UPDATE phones SET mac = ?, model = ?, device_id = ?, keys = ?, settings = ?, token_generation = ?,
-			window_until = ?, window_address = ?, known_addresses = ?, admin_password = ?, redirect = ?, updated_at = ? WHERE id = ?`,
+			window_until = ?, window_address = ?, known_addresses = ?, admin_password = ?, redirect = ?, ipui = ?, updated_at = ? WHERE id = ?`,
 		v.mac, v.model, v.device, v.keys, v.settings, v.tokenGeneration, v.window, v.windowAddress, v.known, v.sealed,
-		v.redirect, v.updated, id)
+		v.redirect, v.ipui, v.updated, id)
 	if err != nil {
 		return err
 	}
@@ -501,9 +503,9 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE phones SET known_addresses = ?, last_fetch_at = ?, last_fetch_address = ?,
-			last_fetch_user_agent = ?, last_fetch_firmware = ?, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
+			last_fetch_user_agent = ?, last_fetch_firmware = ?, last_fetch_ipuis = ?, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
 			served_endpoint = ? WHERE id = ?`,
-			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, certified, served[strconv.FormatInt(n, 10)], n)
+			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, strings.Join(last.IPUIs, " "), certified, served[strconv.FormatInt(n, 10)], n)
 		return err
 	})
 }
@@ -601,14 +603,27 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	if err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: %w", n, err)
 	}
+	shared, person, err := s.sharedPhone(ctx, n)
+	if err != nil {
+		return prov.Device{}, fmt.Errorf("device %d: hot desking: %w", n, err)
+	}
+	extension := d.ExtensionID
+	if person != 0 {
+		extension = person
+	}
 	var name, number, language string
 	var extEnabled int
 	if err := s.db.QueryRow(ctx, `SELECT e.name, e.number, COALESCE(a.language, ''), e.enabled
-		FROM extensions e LEFT JOIN accounts a ON a.id = e.account_id WHERE e.id = ?`, d.ExtensionID).
+		FROM extensions e LEFT JOIN accounts a ON a.id = e.account_id WHERE e.id = ?`, extension).
 		Scan(&name, &number, &language, &extEnabled); err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: extension: %w", n, err)
 	}
-	keys, err := presence.Keys(ctx, s.db, n)
+	var keys []presence.Key
+	if person != 0 {
+		keys, err = s.personKeys(ctx, person)
+	} else {
+		keys, err = presence.Keys(ctx, s.db, n)
+	}
 	if err != nil {
 		return prov.Device{}, err
 	}
@@ -630,7 +645,7 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	if err != nil {
 		return prov.Device{}, fmt.Errorf("device %d: media: %w", n, err)
 	}
-	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
+	return prov.Device{ID: id, Shared: shared, DoorCode: doors.For(s.calling).Code(strconv.FormatInt(d.ExtensionID, 10)), DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
 		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind,
 		Transport: ep.Transport, SRTP: ep.SRTP, Codecs: codecsOf(ep.Codecs), Keys: keysOf(keys, number, statusCodes)}, nil
 }

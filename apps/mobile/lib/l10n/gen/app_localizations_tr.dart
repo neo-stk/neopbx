@@ -111,6 +111,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callControls => 'Arama denetimleri';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name kamerası';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Kapı açılamadı. Yeniden dene.';
+
+  @override
+  String get callDoorOpen => 'Kapıyı aç';
+
+  @override
+  String get callDoorOpened => 'Kapı açıldı';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '$device üzerinde aramada';
   }

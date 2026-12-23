@@ -39,6 +39,8 @@ type takeoverState struct {
 	Stopping []string `json:"stopping,omitempty"`
 	// Restart: new parties wait for the old recording's stop.
 	Restart bool `json:"restart,omitempty"`
+	// Secret: the tracks are silent because a door's code goes out.
+	Secret bool `json:"secret,omitempty"`
 }
 
 type heldState struct {
@@ -89,7 +91,7 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 	}
 	s := takeoverState{Reason: r.reason, RuleID: r.ruleID, By: r.by, Account: r.account, Announced: r.announced,
 		Stopped: r.stopped, Objected: r.objected, AutoTried: r.autoTried, FlowTried: r.flowTried, CarryPause: r.carryPause,
-		CalledBack: string(r.calledBack)}
+		CalledBack: string(r.calledBack), Secret: r.secret}
 	if r.restart != nil {
 		// New parties wait for the old recording's stop: the new server
 		// decides about them as at an answer
@@ -202,6 +204,10 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 			// Its RecordingStarted comes to this server, which mutes it
 			// when the span is paused.
 			r.recordSnoop(c, t)
+		case s.Secret && !sp.paused:
+			// The server that sent a door's code is gone with the end of
+			// its silence, and the code is out by now
+			r.svc.mute(t.name, false)
 		}
 	}
 	// The journal's segments of the span: open again, or new when the

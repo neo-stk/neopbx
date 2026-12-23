@@ -113,6 +113,20 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callControls => 'Gespreksknoppen';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Camera van $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'De deur kon niet worden geopend. Probeer het opnieuw.';
+
+  @override
+  String get callDoorOpen => 'Deur openen';
+
+  @override
+  String get callDoorOpened => 'Deur geopend';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'In gesprek op je $device';
   }

@@ -111,6 +111,20 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callControls => 'Ovládání hovoru';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Dveře se nepodařilo otevřít. Zkuste to znovu.';
+
+  @override
+  String get callDoorOpen => 'Otevřít dveře';
+
+  @override
+  String get callDoorOpened => 'Dveře otevřeny';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Hovor na zařízení $device';
   }

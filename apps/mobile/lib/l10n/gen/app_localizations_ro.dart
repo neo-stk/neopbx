@@ -113,6 +113,20 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callControls => 'Comenzile apelului';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Camera pentru $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Ușa nu a putut fi deschisă. Încearcă din nou.';
+
+  @override
+  String get callDoorOpen => 'Deschide ușa';
+
+  @override
+  String get callDoorOpened => 'Ușă deschisă';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Într-un apel pe $device';
   }

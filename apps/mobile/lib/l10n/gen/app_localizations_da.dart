@@ -112,6 +112,20 @@ class AppLocalizationsDa extends AppLocalizations {
   String get callControls => 'Opkaldsknapper';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera for $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Døren kunne ikke åbnes. Prøv igen.';
+
+  @override
+  String get callDoorOpen => 'Åbn døren';
+
+  @override
+  String get callDoorOpened => 'Døren er åbnet';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'I et opkald på din $device';
   }
