@@ -88,11 +88,14 @@ UDP sockets on the loopback interface that Asterisk sees as phones behind NAT.
 A wrong or used code answers 400 `site_code_invalid`; the route is limited per address like the
 sign-in. Pairing writes the audit entry `site.paired` with the gateway's host name and address.
 
-**Trust in the server.** The gateway checks the server's certificate against the system's roots
-and the server name. A server with a self-signed certificate or one from its own CA is accepted
-when the SHA-256 of its public key matches a pin: the console's install line carries `--pin
-sha256:<hex>` of the current certificate, and the server sends its current pins over the tunnel
-whenever its certificate changes, so a renewal does not cut the gateway off while it is connected.
+**Trust in the server.** The gateway checks the server's certificate against the system's roots and
+the server name. A refused certificate is logged and shown by `neopbx-sbc status` with its reason
+(another name, an unknown authority, expired). No setting turns the check off, and both ways to the
+server are TLS: the gateway falls back from QUIC to the WebSocket over HTTPS and to nothing else. A
+server with a self-signed certificate or one from its own CA is accepted when the SHA-256 of its
+public key matches a pin: the console's install line carries `--pin sha256:<hex>` of the current
+certificate, and the server sends its current pins over the tunnel whenever its certificate changes,
+so a renewal does not cut the gateway off while it is connected.
 
 ### Frames
 
@@ -137,8 +140,9 @@ The gateway forwards SIP messages as they are. It is a relay at the transport le
 proxy with its own transactions or a B2BUA: Asterisk does registration, authentication, dialogs
 and retransmission timers, and the phones keep their own.
 
-- **On the LAN** the gateway listens on UDP 5060 (setting `sip_port`). A flow is one phone's
-  address and port; its id is that text (`192.168.1.20:5060`).
+- **On the LAN** the gateway listens on port 5060 over UDP and TCP (setting `sip_port`). A flow is
+  one phone's address and port; its id is that text (`192.168.1.20:5060`), with `/tcp` after it for
+  a TCP connection ([Phones on TCP](#phones-on-tcp)).
 - **On the server** each flow gets its own UDP socket on the loopback interface, bound to the
   site's address (below), and sends to Asterisk's SIP port. Asterisk sees each phone as a phone
   behind NAT: with `force_rport` it answers to that socket, with `rewrite_contact` it stores that
@@ -151,6 +155,25 @@ the same as for a phone on the internet. Toward the phones the gateway also poin
 of a message from Asterisk at its own LAN address and SIP port, so a phone sends the later requests
 of a dialog (ACK, BYE, re-INVITE) to the gateway instead of Asterisk's own address, which the office
 cannot reach. A REGISTER's answer keeps its Contacts: they are the phone's own bindings.
+
+### Phones on TCP
+
+A phone set to TCP registers at the same port. Its connection is a flow like a UDP address, and
+from the tunnel on nothing differs: the server's relay and Asterisk see UDP. The gateway names the
+right transport in the first Via both ways (`TCP` toward the phone, `UDP` toward the server) and
+adds `transport=tcp` to the Contacts it writes for the phone.
+
+| Case | What the phone or the caller gets |
+|---|---|
+| The connection ends without a call | The phone connects and registers again, as TCP phones do |
+| The connection ends during a call | The audio goes on, since it does not run over that connection. Once the phone has connected again, the call's later messages (the hang-up, a hold) reach it on the new connection |
+| A new call for a phone whose connection ended | `480 Temporarily Unavailable` at once, so other devices ring and voicemail answers without a wait |
+| The tunnel is down | `503 Service Unavailable`, as on UDP |
+| A phone that stops reading | Its connection is closed; the site's other phones are not held up |
+| Something that is no SIP, a message over 64 KB, more than 32 connections from one address or 1024 in all | The connection is closed |
+| Another program holds the TCP port | The gateway logs `SIP over TCP is off` and serves the phones on UDP |
+
+Provisioned phones of a site use UDP.
 
 ### The trust rule
 
@@ -395,7 +418,7 @@ fixed limit, and the status counts phones and calls.
 - `sites/stack_test.go`: the whole path in one process against a fake Asterisk, over QUIC and over
   the WebSocket: pairing with a pin, registration, a call's SIP and audio, provisioning through the
   gateway with a device certificate the server checks, the tunnel cut and back, a device of another
-  site refused before Asterisk.
+  site refused before Asterisk; and a phone on TCP whose connection ends during a call.
 - `sites/e2e_calls_test.go` (tag `calls`, run by `.github/test-stack/run.sh`): the server's end in
   the test process next to the sandbox's Asterisk, a gateway on 127.0.0.2 and two phones of the farm
   on 127.0.0.3. Asterisk runs in its own container and cannot reach the office addresses, so the
@@ -403,7 +426,8 @@ fixed limit, and the status counts phones and calls.
   connections pass. Registration through the gateway; calls from the office to a phone at the
   server, back, and between the two office phones, each with audio checked by frequency both ways;
   the tunnel cut and a call to the office once it is back; a phone of the office that speaks for a
-  device of another site, refused before Asterisk.
+  device of another site, refused before Asterisk. The same runs with phones on TCP and a tunnel over
+  the WebSocket.
 - `install/sbc/test.sh`: the install script and the unit on Debian and Ubuntu in a container that
   boots systemd.
 - `web-ui/e2e/sites/sites.spec.ts`: the pages against the seeded server.
@@ -413,7 +437,10 @@ fixed limit, and the status counts phones and calls.
 
 - Audio between two phones of a site stays in the office (#635).
 - Two gateways for one site with failover (HOST-08, #636).
-- SIP over TCP or TLS between phones and the gateway on the LAN (#637).
+- SIP over TLS between phones and the gateway on the LAN (#637): the gateway has no certificate that
+  phones trust for its LAN address.
+- Calls while the tunnel is down, emergency calls over a line of the site included: the gateway
+  answers `503` and has no line of its own.
 - The apps' own tunnel (CLI-28) and phones that run the gateway (PHN-30).
 - A test of the gateway's plug and play answer, and the end-to-end test through a NAT that allows
   only outbound connections (#638).

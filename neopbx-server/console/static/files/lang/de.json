@@ -11794,7 +11794,7 @@
     "saved": "Gespeichert. Ein verbundenes Gateway hat die neuen Einstellungen jetzt.",
     "settings_title": "Einstellungen des Gateways",
     "sip_port": "SIP-Port",
-    "sip_port_hint": "Telefone melden sich auf diesem UDP-Port am Gateway an.",
+    "sip_port_hint": "Telefone melden sich auf diesem Port am Gateway an, über UDP oder TCP.",
     "site_failed": "Der Standort konnte nicht geladen werden.",
     "state_connected": "Verbunden",
     "state_disconnected": "Nicht verbunden",

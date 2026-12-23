@@ -19,6 +19,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -466,3 +467,145 @@ func TestTheGatewayFallsBackToTheWebSocketAndAnswers503WhileDown(t *testing.T) {
 		t.Fatalf("while down the phone got %d", m.Status)
 	}
 }
+
+// tcpPhone is a phone's TCP connection to the gateway from 127.0.0.3.
+type tcpPhone struct {
+	t *testing.T
+	c net.Conn
+	r *bufio.Reader
+}
+
+func dialPhone(t *testing.T, o *office) *tcpPhone {
+	t.Helper()
+	d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, 3)}}
+	c, err := d.Dial("tcp", net.JoinHostPort(o.gatewayIP.String(), fmt.Sprint(o.sipPort)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return &tcpPhone{t: t, c: c, r: bufio.NewReader(c)}
+}
+
+func (p *tcpPhone) send(s string) {
+	p.t.Helper()
+	if _, err := io.WriteString(p.c, s); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// read reads one message without a body.
+func (p *tcpPhone) read() *sbc.Message {
+	p.t.Helper()
+	p.c.SetReadDeadline(time.Now().Add(10 * time.Second))
+	head := ""
+	for !strings.HasSuffix(head, "\r\n\r\n") {
+		line, err := p.r.ReadString('\n')
+		if err != nil {
+			p.t.Fatalf("the phone got %q, then %v", head, err)
+		}
+		head += line
+	}
+	m, err := sbc.ParseMessage([]byte(head))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return m
+}
+
+func (p *tcpPhone) register(user, callID string) string {
+	return fmt.Sprintf("REGISTER sip:pbx.test SIP/2.0\r\nVia: SIP/2.0/TCP %s;branch=z9hG4bK%s;rport\r\nFrom: <sip:%s@pbx.test>;tag=1\r\n"+
+		"To: <sip:%s@pbx.test>\r\nCall-ID: %s\r\nCSeq: 1 REGISTER\r\nContact: <sip:%s@%s;transport=tcp>\r\nContent-Length: 0\r\n\r\n",
+		p.c.LocalAddr(), callID, user, user, callID, user, p.c.LocalAddr())
+}
+
+// TestAPhoneOnTCPRegistersAndIsCalledThroughTheGateway: a phone set to TCP
+// registers through the gateway like one on UDP, Asterisk's requests reach
+// it on its connection and name TCP, its answers reach Asterisk as on UDP.
+// When the connection ends, a call that is up goes on over the phone's new
+// connection, and a new call to the old one is refused at once. While the
+// tunnel is down it gets 503 (#637).
+func TestAPhoneOnTCPRegistersAndIsCalledThroughTheGateway(t *testing.T) {
+	st := newStack(t, true)
+	o := st.office(t)
+	user := fmt.Sprintf("dev-%d", o.mine)
+	ph := dialPhone(t, o)
+	ph.send("\r\n\r\n") // a keep-alive, answered with one empty line
+	if b, err := ph.r.Peek(2); err != nil || string(b) != "\r\n" {
+		t.Fatalf("the keep-alive got %q, %v", b, err)
+	}
+	ph.r.Discard(2)
+	// Two messages in one write
+	ph.send(ph.register(user, "tcp-1") + ph.register(user, "tcp-2"))
+	var flow netip.AddrPort
+	for _, id := range []string{"tcp-1", "tcp-2"} {
+		req, from := st.asteriskRead(t)
+		flow = from
+		if req.CallID() != id || !strings.HasPrefix(req.Header("Via"), "SIP/2.0/UDP ") {
+			t.Fatalf("Asterisk got %s with Via %q", req.CallID(), req.Header("Via"))
+		}
+		st.asterisk.WriteToUDPAddrPort([]byte(reply(req, 200, "Contact: <sip:"+user+"@x>;expires=60\r\n", "")), from)
+		if m := ph.read(); m.Status != 200 || !strings.HasPrefix(m.Header("Via"), "SIP/2.0/TCP ") {
+			t.Fatalf("the phone got %d with Via %q", m.Status, m.Header("Via"))
+		}
+	}
+	var lan string
+	waitFor(t, "the phone is listed", func() bool {
+		return st.db.QueryRow(st.ctx, `SELECT lan_address FROM site_phones WHERE device_id = ?`, o.mine).Scan(&lan) == nil
+	})
+	if lan != ph.c.LocalAddr().String() {
+		t.Errorf("listed at %q, want %s", lan, ph.c.LocalAddr())
+	}
+
+	ask := func(method, callID, toTag string) {
+		t.Helper()
+		fmt.Fprintf(writerTo{st.asterisk, flow}, "%s sip:%s@x SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:5060;branch=z9hG4bK%s\r\nFrom: <sip:203@pbx.test>;tag=a\r\n"+
+			"To: <sip:%s@pbx.test>%s\r\nCall-ID: %s\r\nCSeq: 1 %s\r\nContact: <sip:asterisk@127.0.0.1:5060>\r\nContent-Length: 0\r\n\r\n",
+			method, user, callID, user, toTag, callID, method)
+	}
+	ask("INVITE", "call-1", "")
+	in := ph.read()
+	want := fmt.Sprintf("<sip:asterisk@%s:%d;transport=tcp>", o.gatewayIP, o.sipPort)
+	if in.Method != "INVITE" || !strings.HasPrefix(in.Header("Via"), "SIP/2.0/TCP ") || in.Header("Contact") != want {
+		t.Fatalf("the phone got %s with Via %q and Contact %q, want %s", in.Method, in.Header("Via"), in.Header("Contact"), want)
+	}
+	ph.send(reply(in, 200, "", ""))
+	if m, from := st.asteriskRead(t); m.Status != 200 || from != flow || !strings.HasPrefix(m.Header("Via"), "SIP/2.0/UDP ") {
+		t.Fatalf("Asterisk got %d from %s with Via %q", m.Status, from, m.Header("Via"))
+	}
+
+	// The connection ends during the call
+	ph.c.Close()
+	waitFor(t, "the gateway sees the connection end", func() bool { return o.gw.Status().Stats.Phones == 0 })
+	ask("INVITE", "call-2", "")
+	if m, from := st.asteriskRead(t); m.Status != 480 || m.CallID() != "call-2" || from != flow {
+		t.Fatalf("a call to a closed connection got %d (%s)", m.Status, m.CallID())
+	}
+	again := dialPhone(t, o)
+	again.send(again.register(user, "tcp-3"))
+	if req, from := st.asteriskRead(t); req.CallID() != "tcp-3" || from == flow {
+		t.Fatalf("the new connection's request: %s from %s", req.CallID(), from)
+	}
+	ask("BYE", "call-1", ";tag=ast")
+	if m := again.read(); m.Method != "BYE" || m.CallID() != "call-1" {
+		t.Fatalf("the phone's new connection got %s of %s", m.Method, m.CallID())
+	}
+
+	o.site.Enabled = false
+	if err := st.tx(func(tx *store.Tx) error { _, err := Update(st.ctx, tx, o.site); return err }); err != nil {
+		t.Fatal(err)
+	}
+	st.svc.Drop(o.site.ID)
+	waitFor(t, "the gateway sees the tunnel down", func() bool { return !o.gw.Status().Connected })
+	again.send(again.register(user, "tcp-4"))
+	if m := again.read(); m.Status != 503 || m.CallID() != "tcp-4" {
+		t.Fatalf("while down the phone got %d", m.Status)
+	}
+}
+
+// writerTo writes each message to one address.
+type writerTo struct {
+	c  *net.UDPConn
+	to netip.AddrPort
+}
+
+func (w writerTo) Write(b []byte) (int, error) { return w.c.WriteToUDPAddrPort(b, w.to) }

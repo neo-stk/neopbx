@@ -11794,7 +11794,7 @@
     "saved": "Saved. A connected gateway has the new settings now.",
     "settings_title": "Gateway settings",
     "sip_port": "SIP port",
-    "sip_port_hint": "Phones register at the gateway on this UDP port.",
+    "sip_port_hint": "Phones register at the gateway on this port, over UDP or TCP.",
     "site_failed": "The site could not be loaded.",
     "state_connected": "Connected",
     "state_disconnected": "Not connected",

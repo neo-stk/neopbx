@@ -11794,7 +11794,7 @@
     "saved": "已儲存。已連線的閘道現在使用新設定。",
     "settings_title": "閘道設定",
     "sip_port": "SIP 連接埠",
-    "sip_port_hint": "電話透過此 UDP 連接埠向閘道註冊。",
+    "sip_port_hint": "電話透過此連接埠以 UDP 或 TCP 向閘道註冊。",
     "site_failed": "無法載入據點。",
     "state_connected": "已連線",
     "state_disconnected": "未連線",

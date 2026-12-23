@@ -11794,7 +11794,7 @@
     "saved": "Opgeslagen. Een verbonden gateway heeft de nieuwe instellingen nu.",
     "settings_title": "Gateway-instellingen",
     "sip_port": "SIP-poort",
-    "sip_port_hint": "Telefoons melden zich op deze UDP-poort aan bij de gateway.",
+    "sip_port_hint": "Telefoons melden zich op deze poort aan bij de gateway, via UDP of TCP.",
     "site_failed": "De locatie kon niet worden geladen.",
     "state_connected": "Verbonden",
     "state_disconnected": "Niet verbonden",

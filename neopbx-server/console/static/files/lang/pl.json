@@ -11798,7 +11798,7 @@
     "saved": "Zapisano. Połączona bramka ma już nowe ustawienia.",
     "settings_title": "Ustawienia bramki",
     "sip_port": "Port SIP",
-    "sip_port_hint": "Telefony rejestrują się w bramce na tym porcie UDP.",
+    "sip_port_hint": "Telefony rejestrują się w bramce na tym porcie przez UDP lub TCP.",
     "site_failed": "Nie udało się wczytać lokalizacji.",
     "state_connected": "Połączona",
     "state_disconnected": "Niepołączona",

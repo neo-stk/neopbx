@@ -11794,7 +11794,7 @@
     "saved": "Sparat. En ansluten gateway har nu de nya inställningarna.",
     "settings_title": "Gatewayinställningar",
     "sip_port": "SIP-port",
-    "sip_port_hint": "Telefonerna registrerar sig hos gatewayen på den här UDP-porten.",
+    "sip_port_hint": "Telefonerna registrerar sig hos gatewayen på den här porten, via UDP eller TCP.",
     "site_failed": "Platsen kunde inte läsas in.",
     "state_connected": "Ansluten",
     "state_disconnected": "Inte ansluten",

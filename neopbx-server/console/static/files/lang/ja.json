@@ -11794,7 +11794,7 @@
     "saved": "保存しました。接続中のゲートウェイには新しい設定が反映されています。",
     "settings_title": "ゲートウェイの設定",
     "sip_port": "SIPポート",
-    "sip_port_hint": "電話機はこのUDPポートでゲートウェイに登録します。",
+    "sip_port_hint": "電話機はこのポートでUDPまたはTCPを使ってゲートウェイに登録します。",
     "site_failed": "拠点を読み込めませんでした。",
     "state_connected": "接続中",
     "state_disconnected": "未接続",

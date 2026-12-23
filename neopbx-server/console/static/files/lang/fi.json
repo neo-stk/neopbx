@@ -11794,7 +11794,7 @@
     "saved": "Tallennettu. Yhdistetyllä yhdyskäytävällä on nyt uudet asetukset.",
     "settings_title": "Yhdyskäytävän asetukset",
     "sip_port": "SIP-portti",
-    "sip_port_hint": "Puhelimet rekisteröityvät yhdyskäytävään tässä UDP-portissa.",
+    "sip_port_hint": "Puhelimet rekisteröityvät yhdyskäytävään tässä portissa UDP:n tai TCP:n kautta.",
     "site_failed": "Toimipistettä ei voitu ladata.",
     "state_connected": "Yhdistetty",
     "state_disconnected": "Ei yhdistetty",

@@ -11794,7 +11794,7 @@
     "saved": "Mentve. A csatlakozott átjáró már az új beállításokat használja.",
     "settings_title": "Az átjáró beállításai",
     "sip_port": "SIP-port",
-    "sip_port_hint": "A telefonok ezen az UDP-porton regisztrálnak az átjárón.",
+    "sip_port_hint": "A telefonok ezen a porton regisztrálnak az átjárón, UDP-n vagy TCP-n.",
     "site_failed": "A telephelyet nem sikerült betölteni.",
     "state_connected": "Csatlakozva",
     "state_disconnected": "Nincs csatlakozva",

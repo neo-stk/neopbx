@@ -11794,7 +11794,7 @@
     "saved": "Gemt. En forbundet gateway har nu de nye indstillinger.",
     "settings_title": "Gateway-indstillinger",
     "sip_port": "SIP-port",
-    "sip_port_hint": "Telefoner registrerer sig hos gatewayen på denne UDP-port.",
+    "sip_port_hint": "Telefoner registrerer sig hos gatewayen på denne port via UDP eller TCP.",
     "site_failed": "Lokationen kunne ikke indlæses.",
     "state_connected": "Forbundet",
     "state_disconnected": "Ikke forbundet",

@@ -11794,7 +11794,7 @@
     "saved": "Lagret. En tilkoblet gateway har nå de nye innstillingene.",
     "settings_title": "Gateway-innstillinger",
     "sip_port": "SIP-port",
-    "sip_port_hint": "Telefonene registrerer seg hos gatewayen på denne UDP-porten.",
+    "sip_port_hint": "Telefonene registrerer seg hos gatewayen på denne porten, over UDP eller TCP.",
     "site_failed": "Lokasjonen kunne ikke lastes inn.",
     "state_connected": "Tilkoblet",
     "state_disconnected": "Ikke tilkoblet",

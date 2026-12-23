@@ -11794,7 +11794,7 @@
     "saved": "已保存。已连接的网关现在使用新设置。",
     "settings_title": "网关设置",
     "sip_port": "SIP 端口",
-    "sip_port_hint": "电话通过此 UDP 端口向网关注册。",
+    "sip_port_hint": "电话通过此端口以 UDP 或 TCP 向网关注册。",
     "site_failed": "无法加载站点。",
     "state_connected": "已连接",
     "state_disconnected": "未连接",

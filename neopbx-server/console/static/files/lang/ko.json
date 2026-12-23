@@ -11794,7 +11794,7 @@
     "saved": "저장했습니다. 연결된 게이트웨이에 새 설정이 적용되었습니다.",
     "settings_title": "게이트웨이 설정",
     "sip_port": "SIP 포트",
-    "sip_port_hint": "전화기는 이 UDP 포트로 게이트웨이에 등록합니다.",
+    "sip_port_hint": "전화기는 이 포트로 UDP 또는 TCP를 통해 게이트웨이에 등록합니다.",
     "site_failed": "지사를 불러오지 못했습니다.",
     "state_connected": "연결됨",
     "state_disconnected": "연결 안 됨",

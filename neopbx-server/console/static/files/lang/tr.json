@@ -11794,7 +11794,7 @@
     "saved": "Kaydedildi. Bağlı bir ağ geçidi yeni ayarları artık kullanıyor.",
     "settings_title": "Ağ geçidi ayarları",
     "sip_port": "SIP portu",
-    "sip_port_hint": "Telefonlar ağ geçidine bu UDP portunda kaydolur.",
+    "sip_port_hint": "Telefonlar ağ geçidine bu portta UDP veya TCP ile kaydolur.",
     "site_failed": "Şube yüklenemedi.",
     "state_connected": "Bağlı",
     "state_disconnected": "Bağlı değil",

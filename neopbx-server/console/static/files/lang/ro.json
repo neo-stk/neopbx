@@ -11796,7 +11796,7 @@
     "saved": "Salvat. Un gateway conectat are acum noile setări.",
     "settings_title": "Setările gateway-ului",
     "sip_port": "Port SIP",
-    "sip_port_hint": "Telefoanele se înregistrează la gateway pe acest port UDP.",
+    "sip_port_hint": "Telefoanele se înregistrează la gateway pe acest port, prin UDP sau TCP.",
     "site_failed": "Sediul nu a putut fi încărcat.",
     "state_connected": "Conectat",
     "state_disconnected": "Neconectat",

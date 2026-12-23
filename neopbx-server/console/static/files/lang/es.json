@@ -11794,7 +11794,7 @@
     "saved": "Guardado. Una pasarela conectada ya tiene los nuevos ajustes.",
     "settings_title": "Ajustes de la pasarela",
     "sip_port": "Puerto SIP",
-    "sip_port_hint": "Los teléfonos se registran en la pasarela en este puerto UDP.",
+    "sip_port_hint": "Los teléfonos se registran en la pasarela en este puerto, por UDP o TCP.",
     "site_failed": "No se ha podido cargar la sede.",
     "state_connected": "Conectada",
     "state_disconnected": "No conectada",

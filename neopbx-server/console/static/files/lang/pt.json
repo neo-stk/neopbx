@@ -11794,7 +11794,7 @@
     "saved": "Salvo. Um gateway conectado já tem as novas configurações.",
     "settings_title": "Configurações do gateway",
     "sip_port": "Porta SIP",
-    "sip_port_hint": "Os telefones se registram no gateway nesta porta UDP.",
+    "sip_port_hint": "Os telefones se registram no gateway nesta porta, por UDP ou TCP.",
     "site_failed": "Não foi possível carregar o site.",
     "state_connected": "Conectado",
     "state_disconnected": "Não conectado",

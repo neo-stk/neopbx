@@ -11794,7 +11794,7 @@
     "saved": "Tersimpan. Gateway yang terhubung sudah memakai pengaturan baru.",
     "settings_title": "Pengaturan gateway",
     "sip_port": "Port SIP",
-    "sip_port_hint": "Telepon mendaftar ke gateway di port UDP ini.",
+    "sip_port_hint": "Telepon mendaftar ke gateway di port ini, lewat UDP atau TCP.",
     "site_failed": "Kantor cabang tidak bisa dimuat.",
     "state_connected": "Terhubung",
     "state_disconnected": "Tidak terhubung",

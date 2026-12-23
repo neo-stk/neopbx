@@ -11796,7 +11796,7 @@
     "saved": "Uloženo. Připojená brána už má nové nastavení.",
     "settings_title": "Nastavení brány",
     "sip_port": "Port SIP",
-    "sip_port_hint": "Telefony se registrují u brány na tomto portu UDP.",
+    "sip_port_hint": "Telefony se registrují u brány na tomto portu přes UDP nebo TCP.",
     "site_failed": "Pobočku se nepodařilo načíst.",
     "state_connected": "Připojena",
     "state_disconnected": "Nepřipojena",

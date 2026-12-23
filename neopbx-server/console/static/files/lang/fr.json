@@ -11794,7 +11794,7 @@
     "saved": "Enregistré. Une passerelle connectée a maintenant les nouveaux réglages.",
     "settings_title": "Réglages de la passerelle",
     "sip_port": "Port SIP",
-    "sip_port_hint": "Les téléphones s'enregistrent auprès de la passerelle sur ce port UDP.",
+    "sip_port_hint": "Les téléphones s'enregistrent auprès de la passerelle sur ce port, en UDP ou en TCP.",
     "site_failed": "Le site n'a pas pu être chargé.",
     "state_connected": "Connectée",
     "state_disconnected": "Non connectée",

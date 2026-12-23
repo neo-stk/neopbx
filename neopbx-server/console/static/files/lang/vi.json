@@ -11794,7 +11794,7 @@
     "saved": "Đã lưu. Cổng đang kết nối đã có thiết lập mới.",
     "settings_title": "Thiết lập cổng",
     "sip_port": "Cổng SIP",
-    "sip_port_hint": "Điện thoại đăng ký với cổng trên cổng UDP này.",
+    "sip_port_hint": "Điện thoại đăng ký với cổng trên cổng này, qua UDP hoặc TCP.",
     "site_failed": "Không tải được chi nhánh.",
     "state_connected": "Đã kết nối",
     "state_disconnected": "Chưa kết nối",
