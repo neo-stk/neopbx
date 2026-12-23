@@ -79048,6 +79048,7 @@
               "",
               "registered",
               "reached",
+              "not_checked",
               "rejected",
               "not_registered",
               "unreachable",
@@ -79127,7 +79128,7 @@
               "no_engine",
               "testing"
             ],
-            "description": "up: the provider took the sign-in, or answers for a line that does not sign in; down: the sign-in failed or the provider does not answer; off: the line is turned off; waiting: the phone engine has said nothing about it yet; no_engine: the phone engine is off or not connected; testing: a connection test of the line runs (the line keeps carrying calls, and its state and since stay as they were)."
+            "description": "up: the provider took the sign-in, or, for a line that does not sign in, answers or is not checked; down: the sign-in failed or the provider does not answer; off: the line is turned off; waiting: the phone engine has said nothing about it yet; no_engine: the phone engine is off or not connected; testing: a connection test of the line runs (the line keeps carrying calls, and its state and since stay as they were)."
           },
           "reason": {
             "type": "string",
@@ -79135,6 +79136,7 @@
               "",
               "registered",
               "reached",
+              "not_checked",
               "rejected",
               "not_registered",
               "unreachable",
@@ -79142,7 +79144,7 @@
               "engine_off",
               "engine_lost"
             ],
-            "description": "Why: registered or reached for up; rejected (the provider refused the sign-in), not_registered (no answer to it), unreachable, or host_is_local (the line's host name now leads to this server itself, so the line is left out until it no longer does) for down; engine_off or engine_lost for no_engine."
+            "description": "Why: registered, reached or not_checked (the line does not sign in and its template turns the checks off, so nothing says whether the provider answers) for up; rejected (the provider refused the sign-in), not_registered (no answer to it), unreachable, or host_is_local (the line's host name now leads to this server itself, so the line is left out until it no longer does) for down; engine_off or engine_lost for no_engine."
           },
           "since": {
             "type": [

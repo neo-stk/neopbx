@@ -340,6 +340,16 @@ type Service struct {
 	// leftOut holds the trunks the last written apply left out, with the
 	// refused address their host name led to (#112).
 	leftOut atomic.Pointer[map[string]netip.Addr]
+	// refused holds the host names the lines in leftOut are out for, by
+	// trunk id. Only applies touch it, and they run one at a time.
+	refused map[string][]string
+	// noSource holds Trunk.NoSource of the last written apply, by trunk
+	// id, in the same way.
+	noSource map[string][]string
+	// silent holds the lines' names the last written apply got no answer
+	// for; watchNames looks them up again (#2810).
+	silent     atomic.Pointer[[]string]
+	namesWatch chan struct{}
 	// testing counts the connection tests running on each trunk, by
 	// endpoint name (HoldTrunk).
 	testMu  sync.Mutex
@@ -468,13 +478,14 @@ func New(o Options) (*Service, error) {
 		o.Journal = newRecentJournal(1000)
 	}
 	s := &Service{
-		o:        o,
-		clock:    o.Clock,
-		dir:      newDirectory(),
-		changed:  make(chan struct{}, 1),
-		requests: make(chan applyRequest),
-		linkUp:   make(chan struct{}, 1),
-		files:    make(chan struct{}, 1),
+		o:          o,
+		clock:      o.Clock,
+		dir:        newDirectory(),
+		changed:    make(chan struct{}, 1),
+		namesWatch: make(chan struct{}, 1),
+		requests:   make(chan applyRequest),
+		linkUp:     make(chan struct{}, 1),
+		files:      make(chan struct{}, 1),
 	}
 	s.st.since = o.Clock.Now()
 	s.st.online = map[string]bool{}
@@ -554,6 +565,7 @@ func (s *Service) Start(ctx context.Context) {
 	run(func() { _ = s.o.Link.Run(ctx) })
 	run(func() { s.tap.run(ctx) })
 	run(func() { s.watchRegistrations(ctx) })
+	run(func() { s.watchNames(ctx) })
 	run(func() {
 		if err := s.eng.Run(ctx); err != nil {
 			logging.Logf("pbx", "ERROR: the call engine stopped: %v", err)
@@ -951,6 +963,41 @@ func (s *Service) LeftOut() map[string]netip.Addr {
 	return nil
 }
 
+// nameRecheck is how long after an apply the names it got no answer for are
+// looked up again, and how often while none answers.
+const nameRecheck = 15 * time.Second
+
+// watchNames looks the lines' names up again the last apply got no answer
+// for, and applies again once one answers: a line whose name leads to this
+// server is left out then (#2810). It looks up beside the loop, so a name
+// that never answers holds up no apply more than its own lookup there.
+func (s *Service) watchNames(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.namesWatch:
+		}
+		for {
+			t := s.clock.NewTimer(nameRecheck)
+			select {
+			case <-ctx.Done():
+				t.Stop()
+				return
+			case <-t.C():
+			}
+			names := *s.silent.Load()
+			if len(names) == 0 {
+				break
+			}
+			if astconf.AnyAnswers(ctx, names, s.o.Lookup) && ctx.Err() == nil {
+				s.Changed()
+				break
+			}
+		}
+	}
+}
+
 func (s *Service) loginFailure(err error) (ApplyResult, error) {
 	s.retryLogins()
 	logging.Logf("pbx", "WARN: login change pending: %s", err)
@@ -980,13 +1027,31 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	// hold back every change (#112). The line's state says why, and it
 	// comes back at the first apply that finds the name right again.
 	leftOut := map[string]netip.Addr{}
+	refused := map[string][]string{}
 	wasOut := s.LeftOut()
 	lookup := astconf.Remember(s.o.Lookup)
-	for _, p := range astconf.TrunkNameProblems(ctx, model.Asterisk, lookup) {
+	problems := astconf.TrunkNameProblems(ctx, model.Asterisk, lookup)
+	unanswered := astconf.Unanswered(ctx, model.Asterisk.Trunks, lookup)
+	for _, p := range problems {
+		refused[p.TrunkID] = append(refused[p.TrunkID], p.Name)
 		if _, seen := leftOut[p.TrunkID]; !seen {
 			leftOut[p.TrunkID] = p.Address
 			if _, was := wasOut[p.TrunkID]; !was {
 				logging.Logf("pbx", "WARN: trunk %s is left out of Asterisk's configuration: %s %s", p.TrunkID, p.Field, p.Problem)
+			}
+		}
+	}
+	var silent []string
+	for id, names := range unanswered {
+		silent = append(silent, names...)
+		// A line that is out for a name stays out while nothing says that
+		// the name leads elsewhere now (#2810)
+		for _, name := range names {
+			if slices.Contains(s.refused[id], name) {
+				refused[id] = append(refused[id], name)
+				if _, seen := leftOut[id]; !seen {
+					leftOut[id] = wasOut[id]
+				}
 			}
 		}
 	}
@@ -1002,7 +1067,20 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		}
 		model.Asterisk = astconf.WithoutTrunks(model.Asterisk, out)
 	}
+	slices.Sort(silent)
+	silent = slices.Compact(silent)
 	model.Asterisk = astconf.WithTrunkSources(ctx, model.Asterisk, lookup)
+	noSource := map[string][]string{}
+	for i := range model.Asterisk.Trunks {
+		t := &model.Asterisk.Trunks[i]
+		for _, name := range unanswered[t.ID] {
+			// The same for a proxy that is no source of the line's calls
+			if slices.Contains(s.noSource[t.ID], name) && !slices.Contains(t.NoSource, name) {
+				t.NoSource = append(t.NoSource, name)
+			}
+		}
+		noSource[t.ID] = t.NoSource
+	}
 	// A line on its second server registers there (#213)
 	model.Asterisk.Trunks = s.noteSecondServers(model.Asterisk.Trunks)
 	// and the failsafe tries it there first, as the engine does
@@ -1122,6 +1200,8 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.st.applied, s.st.revision = files, rev
 	s.st.emergency = emergencyStatus(model.Asterisk)
 	s.leftOut.Store(&leftOut)
+	s.refused, s.noSource = refused, noSource
+	s.silent.Store(&silent)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
 	s.st.writesTLS = model.Asterisk.System.TLS.Enabled
 	s.st.natMediaWarning = model.Asterisk.System.NATMayAdvertisePrivateMedia()
@@ -1159,6 +1239,12 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		s.aclRetry = s.clock.Now().Add(aclRecheck)
 		s.cmu.Unlock()
 		logging.Logf("pbx", "The address list's reload of res_pjsip.so waits until no call is up")
+	}
+	if len(silent) > 0 {
+		select {
+		case s.namesWatch <- struct{}{}:
+		default:
+		}
 	}
 	s.recheckRestart()
 	if len(res.Changes) > 0 || res.CustomCreated {

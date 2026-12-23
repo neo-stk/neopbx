@@ -6314,6 +6314,7 @@
     "reason_engine_lost": "The phone engine is not connected",
     "reason_engine_off": "The phone engine is off on this server",
     "reason_host_is_local": "The line's host name now leads to this server itself",
+    "reason_not_checked": "The line does not sign in, and nothing checks whether the provider answers",
     "reason_not_registered": "No answer to the sign-in",
     "reason_rejected": "The provider refused the sign-in",
     "reason_unreachable": "The provider does not answer",

@@ -57,6 +57,60 @@ func TestACallerInAFlowStaysInItAcrossARestart(t *testing.T) {
 	h.clean()
 }
 
+// flowOnPlaced enters flow 1 on a call the server placed.
+type flowOnPlaced struct {
+	placeholder
+	rt *Runtime
+}
+
+func (p flowOnPlaced) Enter(c *engine.Call) {
+	if app, err := p.rt.Resolve(c, engine.Ref{Kind: Kind, ID: "1"}); err == nil {
+		c.Enter(app)
+	}
+}
+
+type placeholder struct{}
+
+func (placeholder) Name() string                                    { return "placed_flow" }
+func (placeholder) Event(*engine.Call, *engine.Leg, asterisk.Event) {}
+func (placeholder) Timer(*engine.Call, string)                      {}
+func (placeholder) Leave(*engine.Call)                              {}
+
+// A person whose phone the server rang still goes through a bridge before
+// a flow records them when the server restarted in between (#2787).
+func TestAPersonTheServerCalledGoesThroughABridgeAlsoAfterARestart(t *testing.T) {
+	f := newFlow().variable("message", "string", "").
+		node("start", TypeStart, StartConfig{}).
+		node("menu", TypeMenu, MenuConfig{Prompts: prompt("ivr.option_sales"), Options: []string{"1"}, TimeoutSeconds: 30, MaxInvalid: 2}).
+		node("rec", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Variable: "message", MaxSeconds: 30}).
+		node("bye", TypeDisconnect, bye()).
+		edge("start", "next", "menu").edge("menu", "1", "rec").edge("menu", "timeout", "bye").edge("menu", "invalid", "bye").
+		edge("rec", "recorded", "bye").edge("rec", "empty", "bye")
+	h := newHarness(t, f.Document)
+	if _, err := h.eng.MakeCall(t.Context(), engine.CallRequest{ExtensionID: "bob", Number: "700", Own: true, Then: flowOnPlaced{rt: h.rt}}); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	h.bob.Answer()
+	h.advance(time.Second)
+	h.restart()
+	h.advance(time.Second)
+	h.bob.SendDTMF("1")
+	h.advance(10 * time.Second)
+	var steps []string
+	for _, a := range h.ast.Actions() {
+		if verb, _, _ := strings.Cut(a, " "); verb == "bridge-add" || verb == "bridge-remove" || verb == "record" {
+			steps = append(steps, verb)
+		}
+	}
+	if got := strings.Join(steps, " "); got != "bridge-add bridge-remove record" {
+		t.Errorf("steps %q", got)
+	}
+	h.bob.HangUp()
+	h.settle()
+	h.clean()
+}
+
 // A call in a step that does something only once (here a request that is
 // out) is not handed over: it ends at a restart as before (#2016).
 func TestACallInARequestStepEndsAtARestart(t *testing.T) {

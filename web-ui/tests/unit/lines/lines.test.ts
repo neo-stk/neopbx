@@ -62,6 +62,12 @@ describe('a line in words', () => {
 			'warning',
 			'The phone engine is not connected'
 		],
+		[
+			{ state: 'up', reason: 'not_checked' },
+			'Not checked',
+			'neutral',
+			'The line does not sign in, and nothing checks whether the provider answers'
+		],
 		[{ state: 'waiting', reason: '' }, 'Waiting for the phone engine', 'waiting', ''],
 		[{ state: 'testing', reason: '' }, 'Testing', 'waiting', '']
 	])('%o is %s', (s, label, tone, reason) => {

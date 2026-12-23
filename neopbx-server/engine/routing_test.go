@@ -391,6 +391,36 @@ func TestOutboundSkipsATrunkThatIsNotRegistered(t *testing.T) {
 	h.assertClean()
 }
 
+// An emergency call the server places for a person goes to the next line at
+// once when the first is out, and their phone takes no way through a bridge
+// first, as before a recording (#2787, #2810).
+func TestAPlacedEmergencyCallPassesALineThatIsOut(t *testing.T) {
+	h := newRoutingHarness(t, func(r *Routing) {
+		// A line that is out has no endpoint in Asterisk
+		out := r.Trunks["1"]
+		out.ID = "9"
+		r.Trunks["9"] = out
+		r.Emergency.TrunkID = "9"
+	})
+	if _, err := h.eng.MakeCall(t.Context(), CallRequest{ExtensionID: h.alice.ID, Number: "112", Own: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	h.a1.Answer()
+	h.settle()
+	if n := len(h.carrierA.Dials()) + len(h.carrierB.Dials()); n != 1 {
+		t.Fatalf("the lines that are in were dialled %d times", n)
+	}
+	for _, a := range h.ast.Actions() {
+		if strings.HasPrefix(a, "bridge-remove") || strings.HasPrefix(a, "record") {
+			t.Errorf("an emergency call: %s", a)
+		}
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
+}
+
 func TestBlockedRefusedAndBarredNumbersNeverReachATrunk(t *testing.T) {
 	h := newRoutingHarness(t, func(r *Routing) {
 		r.Blocked = []Block{{Pattern: "+494066969666", Direction: "outbound"}}
