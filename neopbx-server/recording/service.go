@@ -207,6 +207,9 @@ type started struct {
 	// RoomID is the conference room a recording of a room holds; it has no
 	// call and no parties of its own.
 	RoomID string
+	// LimitMS is where a room's file ends should nobody end it, 0 for
+	// nowhere (roomLimit).
+	LimitMS int64
 	// saved: the row was written when the span started (saveStart).
 	saved bool
 }
@@ -593,10 +596,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 			// Its end may be written once more (lateRow)
 			p.end.Cut.Reason = CutHalted
 			if p.end.Cut.From.IsZero() {
-				p.end.Cut.From = p.end.At
+				p.end.Cut.From = m.From
 			}
 		}
-		if err := writeHalted(ctx, s.o.Store, m.ID); err != nil {
+		if err := writeHalted(ctx, s.o.Store, m); err != nil {
 			s.log.Error("could not save why a room's recording ended", "recording", m.ID, "err", err)
 		}
 	case note:

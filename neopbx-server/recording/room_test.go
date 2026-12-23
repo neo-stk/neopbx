@@ -1145,13 +1145,172 @@ func TestAHaltDuringTheNoticeMarksTheRecordingBeforeIt(t *testing.T) {
 		w.settle()
 		w.settle()
 	}
-	if s, _ := w.state(); !s.Halted || s.Cut.Reason != CutHalted {
+	s, _ := w.state()
+	if !s.Halted || s.Cut.Reason != CutHalted {
 		t.Fatalf("after three times: %+v", s)
 	}
 	w.advance(5 * time.Second)
 	if rows := w.recordings(); len(rows) != 1 || rows[0].Cut == nil || rows[0].Cut.Reason != CutHalted {
 		t.Errorf("the recording before the notice: %+v", rows)
+	} else if d := rows[0].Cut.From.Sub(s.Cut.From).Abs(); d > time.Second {
+		t.Errorf("the recording says that it ends %v away from where the room's page says", d)
 	}
+}
+
+// A moderator stopped a recording and starts again, and bob misses the
+// notice of that one for the third time: the stopped recording ended before,
+// for another reason, and does not say that it was ended for him.
+func TestAHaltDoesNotMarkARecordingAModeratorStoppedBefore(t *testing.T) {
+	rule := roomRule(ModeAlways, AnnounceNotice)
+	rule.AllowControl = true
+	w := newRoomWorld(t, rule)
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.missNotice(w.b)
+	w.missNotice(w.b)
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "after bob's second notice")
+	if err := w.control(ActionStop); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(5 * time.Second)
+	if err := w.control(ActionStart); err != nil {
+		t.Fatal(err)
+	}
+	w.b.Hold()
+	w.settle()
+	w.b.Resume()
+	w.settle()
+	w.settle()
+	if s, _ := w.state(); !s.Halted || s.Cut.Reason != "" {
+		t.Errorf("after bob's third time: %+v", s)
+	}
+	w.advance(5 * time.Second)
+	for _, r := range w.recordings() {
+		if r.Cut != nil {
+			t.Errorf("a recording that ended before says %+v", r.Cut)
+		}
+	}
+}
+
+// The server stops between the end of a recording for missed notices and the
+// snapshot that says so: the recording's row does, and nothing is recorded
+// until a moderator allows it.
+func TestAHaltHoldsAcrossARestartWithAnOlderSnapshot(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.advance(10 * time.Second)
+	w.wantRecorded(true, "before the restart")
+	id, now := w.recordings()[0].ID, w.clk.Now()
+	if err := writeEnd(t.Context(), w.db, ended{ID: id, At: now, LimitMS: 3000, Cut: Cut{Reason: CutHalted, From: now}}); err != nil {
+		t.Fatal(err)
+	}
+	w.restartRoom()
+	w.advance(10 * time.Second)
+	if s, _ := w.state(); s.Recording || s.Announcing || !s.Halted || !s.MayStart || s.Cut.Recording != id {
+		t.Errorf("after the restart: %+v", s)
+	}
+}
+
+// The notice cannot play when a moderator records again: they can try once
+// more, also where a rule lets nobody control the recording.
+func TestAModeratorTriesAgainWhenTheNoticeCouldNotPlay(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	w.halt()
+	notice := w.svc.o.Notice
+	w.svc.o.Notice = func(string, string) ([]string, error) { return nil, nil }
+	if err := w.control(ActionStart); !errors.Is(err, ErrNoticeFailed) {
+		t.Fatalf("without a notice: %v", err)
+	}
+	w.wantRecorded(false, "nobody heard a notice")
+	w.svc.o.Notice = notice
+	if s, _ := w.state(); !s.MayStart {
+		t.Fatalf("a moderator cannot try again: %+v", s)
+	}
+	if err := w.control(ActionStart); err != nil {
+		t.Fatal(err)
+	}
+	w.wantRecorded(false, "before the notice is over")
+	w.advance(5 * time.Second)
+	w.wantRecorded(true, "after the notice")
+}
+
+// A moderator undoes missed notices, never an objection: whoever objects to
+// the notice they hear then is not recorded, whatever the moderator does, and
+// the recording goes on only once they left and everybody heard it again.
+func TestRecordingAgainDoesNotOverruleAnObjection(t *testing.T) {
+	rule := roomRule(ModeAlways, AnnounceNoticeKey)
+	rule.AllowControl = true
+	w := newRoomWorld(t, rule)
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.c.Dial("800")
+	w.settle()
+	w.halt()
+	if err := w.control(ActionStart); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	w.c.SendDTMF(DefaultObjectionKey)
+	w.advance(10 * time.Second)
+	before := len(w.recordings())
+	if s, _ := w.state(); s.Recording || s.Announcing || s.MayStart {
+		t.Errorf("carol objected: %+v", s)
+	}
+	if err := w.control(ActionStart); !errors.Is(err, ErrNotAllowed) {
+		t.Errorf("a moderator records carol: %v", err)
+	}
+	w.restartRoom()
+	w.advance(10 * time.Second)
+	if err := w.control(ActionStart); !errors.Is(err, ErrNotAllowed) {
+		t.Errorf("after a restart: %v", err)
+	}
+	if n := len(w.recordings()); n != before {
+		t.Errorf("%d recordings with carol in the room", n-before)
+	}
+	w.c.HangUp()
+	w.settle()
+	if s, _ := w.state(); s.Recording || !s.Announcing {
+		t.Errorf("carol left, the others hear the notice first: %+v", s)
+	}
+	w.advance(10 * time.Second)
+	w.wantRecorded(true, "carol left")
+}
+
+// The moment somebody had the room on hold is saved with the recording's row:
+// a server that saves nothing after it and does not see them come back still
+// keeps nothing of them when everybody leaves meanwhile.
+func TestNothingOfWhoMissedTheNoticeIsKeptWhenTheirMomentIsNotSaved(t *testing.T) {
+	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
+	w.a.Dial("800")
+	w.b.Dial("800")
+	w.settle()
+	if _, err := w.db.Exec(t.Context(), `CREATE TRIGGER no_limit BEFORE UPDATE OF limit_ms ON recordings BEGIN SELECT RAISE(ABORT, 'no'); END`); err != nil {
+		t.Fatal(err)
+	}
+	w.b.Hold()
+	w.advance(20 * time.Second)
+	w.wantRecorded(true, "bob is on hold")
+	w.down()
+	if _, err := w.db.Exec(t.Context(), `DROP TRIGGER no_limit`); err != nil {
+		t.Fatal(err)
+	}
+	w.b.Resume()
+	w.clk.Advance(30 * time.Second)
+	w.a.HangUp()
+	w.b.HangUp()
+	w.clk.Advance(time.Second)
+	w.back()
+	if err := w.ast.StopRecording(context.Background(), NamePrefix+w.recordings()[0].ID+"-m"); err != nil {
+		t.Fatal(err)
+	}
+	w.svc.recover(context.Background())
+	w.wantFirst(1, "no moment was saved")
 }
 
 // A moderator records again after the recording was ended for bob, also

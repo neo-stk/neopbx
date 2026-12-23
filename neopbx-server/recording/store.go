@@ -792,15 +792,15 @@ func insert(ctx context.Context, q store.Querier, m started, keep, now time.Time
 	if _, err := q.Exec(ctx, `INSERT INTO recordings (id, call_id, department_id, direction, emergency, from_number, from_name,
 		from_extension_id, to_number, to_name, to_extension_id, trunk_id, reason, rule_id, started_by_extension_id,
 		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers, conference_room_id,
-		queue_ids, no_transcript, keep_until)
+		queue_ids, no_transcript, keep_until, limit_ms)
 		VALUES (?, ?, (SELECT id FROM departments WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?,
-		(SELECT id FROM conference_rooms WHERE id = ?), ?, ?, ?)
+		(SELECT id FROM conference_rooms WHERE id = ?), ?, ?, ?, ?)
 		ON CONFLICT (id) DO NOTHING`,
 		m.ID, m.CallID, nullID(m.DepartmentID), m.Direction, boolInt(m.Emergency), m.From.Number, m.From.Name, m.From.ExtensionID,
 		m.To.Number, m.To.Name, m.To.ExtensionID, m.TrunkID, m.Reason, rule, m.StartedBy, account, store.TimeValue(m.At),
 		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent), nullID(m.RoomID),
-		string(queues), boolInt(m.NoTranscript), orNull(keep)); err != nil {
+		string(queues), boolInt(m.NoTranscript), orNull(keep), m.LimitMS); err != nil {
 		return fmt.Errorf("recording %s: %w", m.ID, err)
 	}
 	for _, ext := range m.Extensions {
