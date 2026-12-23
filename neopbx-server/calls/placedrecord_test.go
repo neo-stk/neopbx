@@ -84,3 +84,36 @@ func TestAFlowRecordsAllOfAPersonTheServerCalled(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// A voicemail message left through click to call holds all the person said,
+// and # ends it (#2787).
+func TestAMessageLeftThroughClickToCallIsWhole(t *testing.T) {
+	o := startVoicemail(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	for i, id := range []string{"c1", "c2"} {
+		_, err := o.pbx.Engine().MakeCall(ctx, engine.CallRequest{ExtensionID: "1", Number: "*4202", Own: true})
+		must(t, err)
+		call, err := o.pbx.Phone("a1").WaitCall(ctx)
+		must(t, err)
+		must(t, call.Answer(ctx))
+		must(t, call.WaitAnswered(ctx))
+		// The phone sends its tone all along; without a sound pack the
+		// recording begins at once
+		time.Sleep(4 * time.Second)
+		must(t, call.SendDTMF(ctx, "#"))
+		time.Sleep(time.Second)
+		must(t, call.Hangup(ctx))
+		rec, err := o.pbx.WaitEnded(ctx, id)
+		must(t, err)
+		if len(rec.Legs) != 1 {
+			t.Errorf("%s: %d legs in the journal, want the person's alone: %+v", id, len(rec.Legs), rec.Legs)
+		}
+		for _, m := range o.waitMessages(t, ctx, i+1)[:1] {
+			if m.DurationMS < 3300 || m.DurationMS > 5000 {
+				t.Errorf("%s: the message of four seconds has %d ms", id, m.DurationMS)
+			}
+		}
+	}
+	o.pbx.AssertIdle(ctx)
+}
