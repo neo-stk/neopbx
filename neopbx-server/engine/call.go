@@ -425,6 +425,12 @@ type Call struct {
 	// nameShown is set once an application chose the caller's name
 	// (ShowCallerAs); a lookup that answers later leaves it.
 	nameShown bool
+	// lineNames are the names of the queue and the number the call is for,
+	// while it rings (ringName).
+	lineNames lineNames
+	// callerPresentation says whether the caller may be shown, once read
+	// (callerHides).
+	callerPresentation string
 	// values are what features and applications keep on the call (Value,
 	// SetValue): the caller's language, the menus it went through;
 	// visited and forwards are its forwards so far (Forward).
@@ -1094,9 +1100,15 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		StartedAt: now,
 	}
 	c.addLeg(l)
-	shown := c.shownCaller(dev)
+	shown, named := c.ringName(dev, c.shownCaller(dev))
 	if as != nil {
-		shown = *as
+		shown, named = *as, false
+	}
+	if named {
+		// Without the caller's channel to take it from, Asterisk writes
+		// From out of the connected line
+		dialVars["CONNECTEDLINE(num)"], dialVars["CONNECTEDLINE(name)"] = shown.Number, shown.Name
+		dialVars["CONNECTEDLINE(pres)"] = "allowed"
 	}
 	backstop := time.Duration(0)
 	if timeout > 0 {
@@ -1110,7 +1122,7 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		if p := c.legShownAs(*as); p != nil {
 			caller = p.Channel
 		}
-	} else if c.caller != nil && c.caller != l {
+	} else if c.caller != nil && c.caller != l && !named {
 		caller = c.caller.Channel
 	}
 	req := asterisk.OriginateRequest{
@@ -1591,6 +1603,7 @@ func (c *Call) Connect(leg *Leg) {
 	c.pickedUp = false
 	c.cancelTimers()
 	now := c.e.now()
+	c.lineNames = lineNames{}
 	leg.Result = LegAnswered
 	c.syncLeg(leg)
 	if pickedUp {

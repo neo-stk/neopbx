@@ -141,6 +141,7 @@
       "name": "Second line",
       "number": "+493023125201",
       "schedule_id": "",
+      "show_name": "off",
       "trunk_id": "{trunk}",
       "updated_at": "<time>"
      },
@@ -187,6 +188,7 @@
       "name": "Second line",
       "number": "+493023125201",
       "schedule_id": "",
+      "show_name": "off",
       "trunk_id": "{trunk}",
       "updated_at": "<time>"
      },

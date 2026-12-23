@@ -73,6 +73,23 @@ the voicemail boxes, which mostly have no number of their own, so a
 destination kind a later feature adds (ring group, queue, voicemail) shows up in every picker
 once it reserves numbers.
 
+## The number's name on ringing phones
+
+`show_name` of a DID and of a queue (**On ringing phones**: `off`, `before` or `after`, off by
+default) puts its name with the caller's on the devices that ring (`engine/linename.go`): "Sales: Max
+Weber", "Max Weber (Sales)", or "Sales" alone for a caller without a name. So a person who takes
+calls for several numbers or queues sees which one the caller rang.
+
+- The name goes out in the display name of the call's From header, and in the connected line when
+  the caller's name arrives while the phone rings, so every maker's phone can show it. The number
+  stays the caller's, so calling back works, and the call log keeps the caller's own name.
+- A queue with the setting shows its own name instead of the number's while the call waits in it.
+- Only devices of the number's or queue's own department show it, so no name reaches another
+  department or company.
+- A help line, an emergency call and a call that may be the emergency service calling back show
+  nothing added.
+- Once a phone answers, it shows the caller alone.
+
 ## Call rules
 
 - **Outbound**: the rules in the order the engine tries them, each as a line ("Numbers starting

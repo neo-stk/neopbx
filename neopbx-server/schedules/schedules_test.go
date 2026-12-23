@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 var berlin = func() *time.Location {
@@ -155,6 +157,14 @@ func TestPublicHolidaySetsFollowTheirRules(t *testing.T) {
 	has("gb-eaw", 2027, "2027-12-28", "Boxing Day")    // and 26 a Sunday
 	has("gb-eaw", 2022, "2022-12-27", "Christmas Day") // 25 a Sunday, 26 is Boxing Day
 	has("nl", 2025, "2025-04-26", "King's Day")        // 27 April 2025 is a Sunday
+	has("ie", 2027, "2027-02-01", "St. Brigid's Day")  // the first Monday of February
+	has("ie", 2030, "2030-02-01", "St. Brigid's Day")  // 1 February is a Friday
+	hasNot("ie", 2030, "2030-02-04")
+	hasNot("ie", 2022, "2022-02-07")
+	has("dk", 2023, "2023-05-05", "Great Prayer Day") // abolished from 2024
+	hasNot("dk", 2024, "2024-04-26")
+	has("pl", 2025, "2025-12-24", "Christmas Eve")
+	hasNot("pl", 2024, "2024-12-24")
 	// 1 January 2022 is a Saturday: the day off is 31 December 2021, in
 	// the year it falls in, and the office is closed then.
 	has("us", 2021, "2021-12-31", "New Year's Day")
@@ -186,6 +196,69 @@ func TestEverySetHasASourceAndEveryGermanStateIsThere(t *testing.T) {
 		days, _ := SetDates("de-"+st, 2026, "de")
 		if len(days) < 9 {
 			t.Errorf("de-%s has %d holidays in 2026", st, len(days))
+		}
+	}
+}
+
+// Every country a server can be in has a nationwide set, which new office
+// hours start with (#2672).
+func TestEveryCountryAServerCanBeInHasPublicHolidays(t *testing.T) {
+	for _, country := range numbering.Countries() {
+		s, ok := GetSet(strings.ToLower(country))
+		if !ok || s.Country != country || s.Region != "" {
+			t.Errorf("%s has no nationwide holiday set", country)
+			continue
+		}
+		if days, _ := SetDates(s.ID, 2026, "en"); len(days) < 6 {
+			t.Errorf("%s has %d holidays in 2026", country, len(days))
+		}
+	}
+}
+
+// The days of the sets as the official lists print them, movable feasts and
+// moved days included.
+func TestHolidaySetsMatchTheOfficialLists(t *testing.T) {
+	for _, tc := range []struct {
+		set  string
+		year int
+		want string
+	}{
+		// emploi.belgique.be
+		{"be", 2027, "01-01 03-29 05-01 05-06 05-17 07-21 08-15 11-01 11-11 12-25"},
+		// zákon č. 245/2000 Sb.
+		{"cz", 2027, "01-01 03-26 03-29 05-01 05-08 07-05 07-06 09-28 10-28 11-17 12-24 12-25 12-26"},
+		// Finansministeriet, CIR1H nr 9594 af 18/06/2026
+		{"dk", 2027, "01-01 03-25 03-26 03-28 03-29 05-06 05-16 05-17 12-25 12-26"},
+		// BOE-A-2025-21667, the days with a star in every column, and
+		// 1 November and 6 December, which are Sundays in 2026
+		{"es", 2026, "01-01 01-06 04-03 05-01 08-15 10-12 11-01 12-06 12-08 12-25"},
+		// Organisation of Working Time Act 1997
+		{"ie", 2026, "01-01 02-02 03-17 04-06 05-04 06-01 08-03 10-26 12-25 12-26"},
+		// Arbeitsgesetz LR 822.10, Art. 18
+		{"li", 2026, "01-01 01-06 04-06 05-01 05-14 05-25 06-04 08-15 09-08 11-01 12-08 12-25 12-26"},
+		// Dz.U. 2025 poz. 296
+		{"pl", 2026, "01-01 01-06 04-05 04-06 05-01 05-03 05-24 06-04 08-15 11-01 11-11 12-24 12-25 12-26"},
+		// gov.uk/bank-holidays.json, without the one-off holidays
+		{"gb-sct", 2023, "01-02 01-03 04-07 05-01 05-29 08-07 11-30 12-25 12-26"},
+		{"gb-sct", 2026, "01-01 01-02 04-03 05-04 05-25 08-03 11-30 12-25 12-28"},
+		{"gb-sct", 2028, "01-03 01-04 04-14 05-01 05-29 08-07 11-30 12-25 12-26"},
+		{"gb-nir", 2026, "01-01 03-17 04-03 04-06 05-04 05-25 07-13 08-31 12-25 12-28"},
+		{"gb-nir", 2027, "01-01 03-17 03-26 03-29 05-03 05-31 07-12 08-30 12-27 12-28"},
+		{"gb-eaw", 2027, "01-01 03-26 03-29 05-03 05-31 08-30 12-27 12-28"},
+		// what every part of the kingdom keeps
+		{"gb", 2026, "01-01 04-03 05-04 05-25 12-25 12-28"},
+	} {
+		days, err := SetDates(tc.set, tc.year, "en")
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		var got []string
+		for _, d := range days {
+			got = append(got, d.Date[5:])
+		}
+		if s := strings.Join(got, " "); s != tc.want {
+			t.Errorf("%s %d:\n got %s\nwant %s", tc.set, tc.year, s, tc.want)
 		}
 	}
 }

@@ -532,7 +532,7 @@
 								</Field>
 							{/if}
 							{#if carries.includes('phonebook')}
-								<Field label={t('phones.phonebook_url')}>
+								<Field label={t('phones.phonebook_url')} hint={t('phones.phonebook_url_hint')}>
 									{#snippet children(f)}<Input
 											{...f}
 											autocomplete="off"

@@ -415,7 +415,10 @@ func (c *grandstreamConfig) desktopDirectory(p *Profile, own grandstreamDialect,
 				mode = "EnabledUseHTTPS"
 			}
 			c.set("phonebook.download.mode", mode)
-			c.set("phonebook.download.server", pb.URL)
+			// "host[:port]/dir", without the protocol, which the mode names,
+			// and without phonebook.xml, which the phone looks for by itself
+			// (GXP Series XML Phonebook Guide)
+			c.set("phonebook.download.server", strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(pb.URL, "https://"), "http://"), "/"+PhonebookFile))
 			minutes := pb.RefreshSeconds / 60
 			if own.bookMinutes != nil && (pb.RefreshSeconds%60 != 0 || !contains(own.bookMinutes, minutes)) {
 				warn("the Grandstream phone book refreshes every %s minutes only", strings.Trim(fmt.Sprint(own.bookMinutes[1:]), "[]"))

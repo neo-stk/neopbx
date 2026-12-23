@@ -32,6 +32,14 @@ An API token gets 403 `retention_token` for more changes of recording rules: als
 rule that keeps them longer, such as a new rule for a department without days of its own while the rule for the
 whole server has more than the setting. Make such changes in the console.
 
+## Desk phones can load the phonebook
+
+Only with Yealink or Grandstream desk phones. They can load NeoPBX's phonebook by themselves now: the colleagues and
+contacts their person sees, and on a phone whose extension has no account those of its department, for everybody who
+walks past it. On a server that was set up before this version this is off. To use it, turn on **Phones load the
+phonebook** in the provisioning settings (**Admin**, **Devices**, **Desk phones**). Phones with a phonebook address of
+your own keep it. For Grandstream phones that address now goes out without `https://` in front, as their guide asks.
+
 ## Messages from call flows are kept for 30 days of their own (migration 0125)
 
 Messages callers leave in a call flow show up under Recordings. They stay for 30 days, whatever

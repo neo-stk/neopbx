@@ -1,0 +1,155 @@
+{
+  "id": "cz",
+  "country": "CZ",
+  "name": {
+    "en": "Czechia",
+    "cs": "Česko"
+  },
+  "sources": [
+    "Zákon č. 245/2000 Sb., o státních svátcích, § 1 to § 3, https://ppropo.mpsv.cz/zakon_245_2000"
+  ],
+  "holidays": [
+    {
+      "key": "new_year",
+      "name": {
+        "en": "New Year's Day",
+        "cs": "Nový rok"
+      },
+      "rule": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    {
+      "key": "good_friday",
+      "name": {
+        "en": "Good Friday",
+        "cs": "Velký pátek"
+      },
+      "rule": {
+        "easter": -2,
+        "from": 2016
+      }
+    },
+    {
+      "key": "easter_monday",
+      "name": {
+        "en": "Easter Monday",
+        "cs": "Velikonoční pondělí"
+      },
+      "rule": {
+        "easter": 1
+      }
+    },
+    {
+      "key": "labour_day",
+      "name": {
+        "en": "Labour Day",
+        "cs": "Svátek práce"
+      },
+      "rule": {
+        "month": 5,
+        "day": 1
+      }
+    },
+    {
+      "key": "victory_day",
+      "name": {
+        "en": "Victory Day",
+        "cs": "Den vítězství"
+      },
+      "rule": {
+        "month": 5,
+        "day": 8
+      }
+    },
+    {
+      "key": "cyril_methodius",
+      "name": {
+        "en": "Saints Cyril and Methodius Day",
+        "cs": "Den slovanských věrozvěstů Cyrila a Metoděje"
+      },
+      "rule": {
+        "month": 7,
+        "day": 5
+      }
+    },
+    {
+      "key": "jan_hus",
+      "name": {
+        "en": "Jan Hus Day",
+        "cs": "Den upálení mistra Jana Husa"
+      },
+      "rule": {
+        "month": 7,
+        "day": 6
+      }
+    },
+    {
+      "key": "statehood",
+      "name": {
+        "en": "Czech Statehood Day",
+        "cs": "Den české státnosti"
+      },
+      "rule": {
+        "month": 9,
+        "day": 28
+      }
+    },
+    {
+      "key": "independence",
+      "name": {
+        "en": "Independent Czechoslovak State Day",
+        "cs": "Den vzniku samostatného československého státu"
+      },
+      "rule": {
+        "month": 10,
+        "day": 28
+      }
+    },
+    {
+      "key": "freedom",
+      "name": {
+        "en": "Struggle for Freedom and Democracy Day",
+        "cs": "Den boje za svobodu a demokracii a Mezinárodní den studentstva"
+      },
+      "rule": {
+        "month": 11,
+        "day": 17
+      }
+    },
+    {
+      "key": "christmas_eve",
+      "name": {
+        "en": "Christmas Eve",
+        "cs": "Štědrý den"
+      },
+      "rule": {
+        "month": 12,
+        "day": 24
+      }
+    },
+    {
+      "key": "christmas",
+      "name": {
+        "en": "Christmas Day",
+        "cs": "1. svátek vánoční"
+      },
+      "rule": {
+        "month": 12,
+        "day": 25
+      }
+    },
+    {
+      "key": "st_stephen",
+      "name": {
+        "en": "St. Stephen's Day",
+        "cs": "2. svátek vánoční"
+      },
+      "rule": {
+        "month": 12,
+        "day": 26
+      }
+    }
+  ]
+}

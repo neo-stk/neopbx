@@ -104,6 +104,7 @@
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
+        "show_name": "off",
         "sla_seconds": 20,
         "stats_reset": "weekly",
         "strategy": "skills_ring_all",

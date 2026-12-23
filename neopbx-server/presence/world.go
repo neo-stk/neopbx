@@ -58,12 +58,8 @@ type World struct {
 func Load(ctx context.Context, q store.Querier) (*World, error) {
 	w := &World{DepartmentNames: map[int64]string{}, SharedTo: map[int64][]int64{}, Pickup: map[int64]string{}, Extensions: map[int64]Ext{},
 		ByNumber: map[string]int64{}, Devices: map[int64]Dev{}, grants: map[int64]*access.Grants{}}
-	var err error
-	if w.MultiCompany, err = access.MultiCompany(ctx, q); err != nil {
+	if err := w.loadReach(ctx, q); err != nil {
 		return nil, err
-	}
-	if w.Published, err = access.PublishedDepartments(ctx, q); err != nil {
-		return nil, fmt.Errorf("read published departments: %w", err)
 	}
 	if err := eachRow(ctx, q, `SELECT id, name FROM departments ORDER BY id`, func(s scanner) error {
 		var id int64
@@ -74,14 +70,6 @@ func Load(ctx context.Context, q store.Querier) (*World, error) {
 		return err
 	}); err != nil {
 		return nil, fmt.Errorf("read departments: %w", err)
-	}
-	if err := eachRow(ctx, q, `SELECT department_id, viewer_department_id FROM presence_shares ORDER BY department_id`, func(s scanner) error {
-		var d, v int64
-		err := s.Scan(&d, &v)
-		w.SharedTo[v] = append(w.SharedTo[v], d)
-		return err
-	}); err != nil {
-		return nil, fmt.Errorf("read shares: %w", err)
 	}
 	if err := eachRow(ctx, q, `SELECT department_id, pickup FROM department_presence`, func(s scanner) error {
 		var d int64
@@ -132,6 +120,37 @@ func Load(ctx context.Context, q store.Querier) (*World, error) {
 }
 
 type scanner interface{ Scan(...any) error }
+
+// loadReach reads what decides which departments an account's directory
+// reaches besides its grants.
+func (w *World) loadReach(ctx context.Context, q store.Querier) error {
+	var err error
+	if w.MultiCompany, err = access.MultiCompany(ctx, q); err != nil {
+		return err
+	}
+	if w.Published, err = access.PublishedDepartments(ctx, q); err != nil {
+		return fmt.Errorf("read published departments: %w", err)
+	}
+	if err := eachRow(ctx, q, `SELECT department_id, viewer_department_id FROM presence_shares ORDER BY department_id`, func(s scanner) error {
+		var d, v int64
+		err := s.Scan(&d, &v)
+		w.SharedTo[v] = append(w.SharedTo[v], d)
+		return err
+	}); err != nil {
+		return fmt.Errorf("read shares: %w", err)
+	}
+	return nil
+}
+
+// DirectoryOf is World.DirectoryOf for one account, without the rest of the
+// world.
+func DirectoryOf(ctx context.Context, q store.Querier, g *access.Grants) (Seen, error) {
+	w := &World{SharedTo: map[int64][]int64{}}
+	if err := w.loadReach(ctx, q); err != nil {
+		return Seen{}, err
+	}
+	return w.DirectoryOf(g), nil
+}
 
 func eachRow(ctx context.Context, q store.Querier, query string, fn func(scanner) error) error {
 	rows, err := q.Query(ctx, query)

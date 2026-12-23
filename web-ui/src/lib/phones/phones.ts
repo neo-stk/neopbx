@@ -80,6 +80,7 @@ export const REASON_KEY: Record<FetchReason, string> = {
 	identity_changed: 'phones.reason_identity_changed',
 	untrusted_proxy: 'phones.reason_untrusted_proxy',
 	tls_refused: 'phones.reason_tls_refused',
+	phonebook: 'phones.reason_phonebook',
 	error: 'phones.reason_error'
 };
 

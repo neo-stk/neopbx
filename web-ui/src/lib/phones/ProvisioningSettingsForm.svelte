@@ -3,7 +3,7 @@
   server at (empty takes the phones' own HTTPS port on the public host),
   the SIP host, the transport of new phones and the lowest TLS version, the first-contact
   rule and the window, device certificates, the resync interval, SIP PnP,
-  what an extension key does during a call, log servers outside the network,
+  what an extension key does during a call, the phonebook, log servers outside the network,
   the hosts phones load firmware from and the Yealink RPS account. One save (PATCH /api/provisioning/settings);
   a browser session proves the password first (decision P26). A warning
   shows when phones came through a proxy NEOPBX_TRUST_PROXY does not name.
@@ -51,6 +51,7 @@
 		pnp_interface: string;
 		key_transfer: ProvisioningSettings['key_transfer'];
 		syslog_outside: boolean;
+		phonebook: boolean;
 		firmware_hosts: string;
 		rps_key_id: string;
 		rps_secret: string;
@@ -69,6 +70,7 @@
 		pnp_interface: '',
 		key_transfer: '',
 		syslog_outside: false,
+		phonebook: true,
 		firmware_hosts: '',
 		rps_key_id: '',
 		rps_secret: ''
@@ -90,6 +92,7 @@
 			pnp_interface: s.pnp_interface,
 			key_transfer: s.key_transfer,
 			syslog_outside: s.syslog_outside,
+			phonebook: s.phonebook,
 			firmware_hosts: s.firmware_hosts.join('\n'),
 			rps_key_id: s.yealink_rps.access_key_id,
 			rps_secret: ''
@@ -140,6 +143,7 @@
 			pnp_interface: v.pnp_interface.trim(),
 			key_transfer: v.key_transfer,
 			syslog_outside: v.syslog_outside,
+			phonebook: v.phonebook,
 			firmware_hosts: v.firmware_hosts.split(/[\s,]+/).filter(Boolean)
 		};
 		if (v.rps_key_id.trim() !== current.yealink_rps.access_key_id || v.rps_secret) {
@@ -259,6 +263,12 @@
 							bind:value={values.key_transfer}
 						/>{/snippet}
 				</Field>
+				<Switch
+					label={t('phones.phonebook_own')}
+					hint={t('phones.phonebook_own_hint')}
+					disabled={!writable}
+					bind:checked={values.phonebook}
+				/>
 			</FormSection>
 			<FormSection title={t('phones.section_security')}>
 				<Field label={t('phones.first_contact')} hint={t('phones.first_contact_hint')} width="host">

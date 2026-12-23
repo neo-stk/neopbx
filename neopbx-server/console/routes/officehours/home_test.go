@@ -19,7 +19,7 @@ func TestNewOfficeHoursTakeTheServersHolidays(t *testing.T) {
 	if got := h.homeSets(r); !slices.Equal(got, []string{"de"}) || h.homeCountry(r) != "DE" {
 		t.Fatalf("a new server: %v %s", got, h.homeCountry(r))
 	}
-	for country, want := range map[string]string{"AT": "at", "CH": "ch"} {
+	for country, want := range map[string]string{"AT": "at", "GB": "gb", "PL": "pl"} {
 		if err := db.SetConfig(r.Context(), calling.KeyCountry, country); err != nil {
 			t.Fatal(err)
 		}

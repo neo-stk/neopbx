@@ -1,0 +1,76 @@
+{
+  "id": "gb",
+  "country": "GB",
+  "name": {
+    "en": "United Kingdom, days every part keeps"
+  },
+  "sources": [
+    "Banking and Financial Dealings Act 1971, Schedule 1, and GOV.UK: Bank holidays, https://www.gov.uk/bank-holidays. One-off bank holidays (coronations, jubilees) are not included"
+  ],
+  "holidays": [
+    {
+      "key": "new_year",
+      "name": {
+        "en": "New Year's Day"
+      },
+      "rule": {
+        "month": 1,
+        "day": 1,
+        "observed": "next_weekday"
+      }
+    },
+    {
+      "key": "good_friday",
+      "name": {
+        "en": "Good Friday"
+      },
+      "rule": {
+        "easter": -2
+      }
+    },
+    {
+      "key": "early_may",
+      "name": {
+        "en": "Early May bank holiday"
+      },
+      "rule": {
+        "month": 5,
+        "weekday": "monday",
+        "nth": 1
+      }
+    },
+    {
+      "key": "spring",
+      "name": {
+        "en": "Spring bank holiday"
+      },
+      "rule": {
+        "month": 5,
+        "weekday": "monday",
+        "nth": -1
+      }
+    },
+    {
+      "key": "christmas",
+      "name": {
+        "en": "Christmas Day"
+      },
+      "rule": {
+        "month": 12,
+        "day": 25,
+        "observed": "next_weekday"
+      }
+    },
+    {
+      "key": "boxing_day",
+      "name": {
+        "en": "Boxing Day"
+      },
+      "rule": {
+        "month": 12,
+        "day": 26,
+        "observed": "next_weekday"
+      }
+    }
+  ]
+}

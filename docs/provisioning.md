@@ -1322,7 +1322,7 @@ audit log names the old and the new target.
   over TLS needs a certificate that names its address, or `syslog_outside`. Otherwise the API answers 400 `syslog_address`. `syslog_outside` in the provisioning
   settings (`server.config`, off by default) allows others.
 - A target that is saved but not allowed now stays out of the file, and the preview says so.
-- Without a log server or phone book in NeoPBX the file switches it off, so one removed here does not
+- Without a log server, and without a phonebook to load, the file switches it off, so one removed here does not
   live on in the phone, and one typed on the phone itself is gone after the next fetch. Each maker's
   file says it with the value its guide gives as the default (Yealink `static.syslog.enable = 0`,
   an empty `remote_phonebook.data.1.url` and `features.remote_phonebook.enable = 0`; Snom an empty
@@ -1330,6 +1330,41 @@ audit log names the old and the new target.
   download mode Disabled; Mitel `0.0.0.0`; Algo `log.method = local`; Avaya, Cisco, Mediatrix and
   Panasonic an empty server). A log server whose name has no address at that moment is left out
   instead, so the phone keeps the one it has.
+
+## The phonebook
+
+The files of Yealink and Grandstream phones name `phonebook.xml` in the phone's own folder
+(`/provisioning/<id>/<token>/phonebook.xml`, `provisioning/phonebook.go`), and the server writes it
+in the maker's format (`YealinkIPPhoneDirectory`, Grandstream's `AddressBook`). What is in it:
+[phonebook.md](phonebook.md#on-desk-phones).
+
+- A Yealink phone gets an address of its own for each person, `phonebook-<extension>-<account>-<department>.xml`,
+  so after a login or another person on the extension it loads another list. The server ignores the ids
+  and answers the list of now. While the phone may show nothing (a shared phone nobody is logged in at, an
+  account that is off) its file switches the remote phonebook off. Desk phones of firmware 83 to 86 also load
+  it again whenever somebody opens it (`features.remote_phonebook.enter_update_enable`); the DECT and Android
+  guides name no such setting.
+- A Grandstream phone copies the list into its own contacts, where only the next load replaces it. Its file
+  names the folder, the phone adds `phonebook.xml` itself, and while it may show nothing it gets an empty list.
+- The request passes every check of a file with a password: the token of the phone's URL, HTTPS, the
+  model and the MAC address of the user agent, the device certificate, and the first-contact rules. A
+  new URL for the phone ends the old address of the phonebook too. There is no phonebook on the MAC
+  path. A request with the right token that names another model or MAC address, or shows a certificate that
+  is not the phone's, counts towards the lockout of its address as for every file; one with another
+  program or without the certificate does not, because phones may load the phonebook that way.
+- A phone loads it at most ten times a minute, then the answer is 429. The limit of the address
+  counts as for every file.
+- The audit log (`phone.config_fetched` with the file) has an entry when another list went out, or the
+  same to another address or program, and the fetch log (reason `phonebook`) one more an hour. It does not change what the phone's page shows as its last fetch.
+- Phones ask again every six hours, shared phones as often as the maker allows: Yealink every hour,
+  Grandstream every five minutes, its GXV33xx every two hours. What a phone loaded stays on it until then.
+- The job `shared-phones` tells a phone to fetch its files after a login or logout, and within a minute after a
+  change of its extension (another person, another department, turned off).
+- `phonebook` in the provisioning settings (**Phones load the phonebook**) turns it on
+  and off: on for a new server, off on one from before (migration 0126). A phone with a phonebook address of its own keeps that one, and door stations get none.
+- Not confirmed on a real phone: that Yealink and Grandstream phones ask for the phonebook with the
+  same user agent as for their files, and whether a phone reloads it at once when its files change. If a Grandstream
+  phone does not, a shared one shows the last person's list for up to five minutes after a logout.
 
 ## Phones found on the network
 
