@@ -195,6 +195,7 @@ func TestAMoveToAnotherDepartmentThatKeepsCallsForLess(t *testing.T) {
 	}
 	long, short := rule("1", AppliesDepartment, "10", 3650, ModeAlways), rule("2", AppliesDepartment, "20", 100, ModeAlways)
 	line := func(id, target string, days int, mode string) Rule { return rule(id, AppliesTrunk, target, days, mode) }
+	outbound := func(r Rule) Rule { r.Direction = DirectionOutbound; return r }
 	lines := Moved{TrunkID: "7", ToTrunkID: "8", From: "10", To: "10"}
 	both := Moved{TrunkID: "7", ToTrunkID: "8", From: "10", To: "20"}
 	extension, queue, number := Moved{ExtensionID: "1", From: "10", To: "20"}, Moved{QueueID: "5", From: "10", To: "20"}, Moved{TrunkID: "7", From: "10", To: "20"}
@@ -228,6 +229,8 @@ func TestAMoveToAnotherDepartmentThatKeepsCallsForLess(t *testing.T) {
 		{"to a line without a rule, and whoever answers has a short one",
 			[]Rule{line("3", "7", 400, ModeAlways), short, rule("5", AppliesServer, "", 5000, ModeAlways)}, nil, lines, &Kept{400, 100}, false},
 		{"to a line without a rule, with rules for extensions", []Rule{line("3", "7", 50, ModeAlways), own}, nil, lines, nil, true},
+		{"to a line that keeps the calls of a queue as long", []Rule{line("3", "7", 100, ModeAlways), line("4", "8", 100, ModeAlways),
+			outbound(rule("5", AppliesQueue, "5", 400, ModeAlways)), rule("6", AppliesServer, "", 5000, ModeAlways)}, nil, lines, nil, false},
 		{"line and department together", []Rule{line("3", "7", 400, ModeAlways), short}, nil, both, &Kept{400, 90}, true},
 		{"line and department together, the new line's rule hides both", []Rule{line("4", "8", 5000, ModeAlways), long, short}, nil, both, nil, false},
 		{"line and department together, from a department that keeps longer", []Rule{line("4", "8", 200, ModeAlways), long, short}, nil, both, &Kept{3650, 200}, false},
@@ -271,6 +274,19 @@ func TestHundredsOfRulesAreComparedQuickly(t *testing.T) {
 	}
 	if took := time.Since(begin); took > 5*time.Second {
 		t.Errorf("four changes of %d rules took %v", len(rules), took)
+	}
+	begin = time.Now()
+	line := rules[3]
+	for i := range rules {
+		if rules[i].AppliesTo == AppliesTrunk && rules[i].RetentionDays < line.RetentionDays {
+			line = rules[i]
+		}
+	}
+	if k, less, _ := MoveKeepsLess(rules, rules, Moved{TrunkID: rules[3].TargetID, ToTrunkID: line.TargetID, From: "1", To: "1"}, 90); !less || k.After != line.RetentionDays {
+		t.Errorf("a number on another line: %v %+v, want %d days", less, k, line.RetentionDays)
+	}
+	if took := time.Since(begin); took > 2*time.Second {
+		t.Errorf("a number on another line with %d rules took %v", len(rules), took)
 	}
 }
 
@@ -327,5 +343,9 @@ func ruleMoves(t *testing.T, db *store.DB) {
 			t.Fatal(err)
 		}
 		want("30", "after the update")
+	}
+	var audited int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'recording_rule.updated' AND details LIKE '%"department_id_before":"20"%'`).Scan(&audited); err != nil || audited != 2 {
+		t.Errorf("%d audit entries, want one for each rule (%v)", audited, err)
 	}
 }

@@ -194,6 +194,12 @@ func targets(applies string, was, is ruleIndex) []string {
 // charge is the rules in charge of a party before and after the change.
 type charge struct{ was, is *Rule }
 
+// same reports whether the same rule is in charge of the party after the change
+// as before.
+func (c charge) same() bool {
+	return c.was == c.is || c.was != nil && c.is != nil && *c.was == *c.is
+}
+
 // eachCall goes through the calls r can be in charge of, one for each way the
 // other rules may meet it: by direction, line and queue, alone and with a second
 // party. Of three parties and queues two already show every difference, as the
@@ -372,17 +378,23 @@ func MoveKeepsLess(before, after []Rule, m Moved, setting int) (worst Kept, less
 	if m.ExtensionID == "" && m.QueueID == "" && m.ToTrunkID != m.TrunkID {
 		toTrunk = m.ToTrunkID
 	}
-	var seconds []Party
+	// The parties a call is about: what moves, and with another line each other one
+	type mover struct{ from, to Party }
+	var seconds []mover
+	stays := func(extension, department string) {
+		p := Party{ExtensionID: extension, DepartmentID: department}
+		seconds = append(seconds, mover{p, p})
+	}
 	if m.QueueID != "" {
 		for i := range places {
 			places[i].QueueIDs = []string{m.QueueID}
 		}
 	} else if m.ExtensionID != "" || toTrunk != "" {
 		for _, q := range targets(AppliesQueue, was, is) {
-			places = append(places, Facts{TrunkID: elsewhere, QueueIDs: []string{q}})
+			places = append(places, Facts{TrunkID: cmp.Or(m.TrunkID, elsewhere), QueueIDs: []string{q}})
 		}
 		for _, d := range append(targets(AppliesDepartment, was, is), elsewhere, m.From, m.To) {
-			seconds = append(seconds, Party{ExtensionID: "second", DepartmentID: d})
+			stays("second", d)
 		}
 		for _, e := range append(targets(AppliesExtension, was, is), was.moved(is)...) {
 			rules := was.byTarget[AppliesExtension+" "+e]
@@ -390,15 +402,14 @@ func MoveKeepsLess(before, after []Rule, m Moved, setting int) (worst Kept, less
 				rules = is.byTarget[AppliesExtension+" "+e]
 			}
 			if e != m.ExtensionID {
-				seconds = append(seconds, Party{ExtensionID: e, DepartmentID: rules[0].DepartmentID})
+				stays(e, rules[0].DepartmentID)
 			}
 		}
 	}
-	// The parties a call is about: what moves, and with another line each other one
-	type mover struct{ from, to Party }
 	movers := []mover{{Party{ExtensionID: m.ExtensionID, DepartmentID: m.From}, Party{ExtensionID: m.ExtensionID, DepartmentID: m.To}}}
 	if toTrunk != "" {
-		for _, p := range seconds {
+		for _, x := range seconds {
+			p := x.from
 			p.ExtensionID = cmp.Or(strings.TrimPrefix(p.ExtensionID, "second"), "first")
 			movers = append(movers, mover{p, p})
 		}
@@ -412,15 +423,41 @@ func MoveKeepsLess(before, after []Rule, m Moved, setting int) (worst Kept, less
 			if toTrunk != "" {
 				now.TrunkID = toTrunk
 			}
-			for _, x := range movers {
-				a := charge{was.winner(then, x.from), is.winner(now, x.to)}
-				if alone := [2]charge{a}; !done[alone] {
-					done[alone] = true
-					then.Parties, now.Parties = []Party{x.from}, []Party{x.to}
-					look(then, now, rulesOf(a.was), rulesOf(a.is))
+			// Parties with the same rules in charge are one (eachCall), and a call
+			// of which none has another one after the move stays as it was: only
+			// pairs with one that has are looked at
+			distinct := func(list []mover) (parties []mover, charges []charge) {
+				seen := map[charge]bool{}
+				for _, x := range list {
+					if c := (charge{was.winner(then, x.from), is.winner(now, x.to)}); !seen[c] {
+						seen[c] = true
+						parties, charges = append(parties, x), append(charges, c)
+					}
 				}
-				for _, p := range seconds {
-					b := charge{was.winner(then, p), is.winner(now, p)}
+				return parties, charges
+			}
+			firsts, as := distinct(movers)
+			others, bs := distinct(seconds)
+			var every, changed []int
+			for j, b := range bs {
+				every = append(every, j)
+				if !b.same() {
+					changed = append(changed, j)
+				}
+			}
+			for i, x := range firsts {
+				a := as[i]
+				with := changed
+				if !a.same() {
+					with = every
+					if alone := [2]charge{a}; !done[alone] {
+						done[alone] = true
+						then.Parties, now.Parties = []Party{x.from}, []Party{x.to}
+						look(then, now, rulesOf(a.was), rulesOf(a.is))
+					}
+				}
+				for _, j := range with {
+					b, p := bs[j], others[j].from
 					if p.ExtensionID == x.from.ExtensionID || done[[2]charge{a, b}] {
 						continue
 					}
