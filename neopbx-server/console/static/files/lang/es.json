@@ -6315,6 +6315,7 @@
     "reason_engine_lost": "El motor telefónico no está conectado",
     "reason_engine_off": "El motor telefónico está apagado en este servidor",
     "reason_host_is_local": "El nombre de host de la línea lleva ahora a este mismo servidor",
+    "reason_not_checked": "La línea no se registra y nada comprueba si el proveedor responde",
     "reason_not_registered": "Sin respuesta al registro",
     "reason_rejected": "El proveedor rechazó el registro",
     "reason_unreachable": "El proveedor no responde",

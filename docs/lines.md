@@ -12,6 +12,7 @@ Connect a line done once a line is `up`; a line that is only switched on is not 
 |---|---|---|---|
 | `up` | `registered` | Registered | the provider took the line's sign-in |
 | `up` | `reached` | Connected | the line does not sign in and the provider answers Asterisk's checks |
+| `up` | `not_checked` | Not checked | the line does not sign in and its provider's template turns Asterisk's checks (OPTIONS) off: it carries calls, and nothing says whether the provider answers |
 | `down` | `rejected` | Down: the provider refused the sign-in | Asterisk's registration says Rejected and the provider answers Asterisk's checks (user name or password) |
 | `down` | `unreachable` | Down: the provider does not answer | the provider is not reached, with or without a sign-in; Asterisk also says Rejected when it gave up on a provider that never answered or whose name does not resolve |
 | `down` | `not_registered` | Down: no answer to the sign-in | the registration lapsed and nothing says the provider is unreachable |

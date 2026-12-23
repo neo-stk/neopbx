@@ -567,6 +567,7 @@
 	{#if !trunk || !status}
 		{t('lines.state_loading')}
 	{:else if status.state === 'up'}
+		{#if words.reasonKey}<span>{t(words.reasonKey)}.</span>{/if}
 		{#if status.since}<span
 				>{t(sinceKey('lines.up_since', status.since_at_least))}
 				<Time value={status.since} relative={false} kind={sinceKind(status.since)} />.</span

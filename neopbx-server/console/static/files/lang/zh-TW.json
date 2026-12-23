@@ -6315,6 +6315,7 @@
     "reason_engine_lost": "電話引擎未連線",
     "reason_engine_off": "此伺服器上的電話引擎已關閉",
     "reason_host_is_local": "線路的主機名稱現在指向本伺服器本身",
+    "reason_not_checked": "這條線路不註冊，也沒有任何東西檢查服務商是否回應",
     "reason_not_registered": "註冊沒有回應",
     "reason_rejected": "服務商拒絕了註冊",
     "reason_unreachable": "服務商沒有回應",

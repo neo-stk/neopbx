@@ -6315,6 +6315,7 @@
     "reason_engine_lost": "Mesin telepon tidak terhubung",
     "reason_engine_off": "Mesin telepon mati di server ini",
     "reason_host_is_local": "Nama host saluran kini mengarah ke server ini sendiri",
+    "reason_not_checked": "Saluran tidak masuk dan tidak ada yang memeriksa apakah penyedia menjawab",
     "reason_not_registered": "Tidak ada jawaban untuk masuk",
     "reason_rejected": "Penyedia menolak masuk",
     "reason_unreachable": "Penyedia tidak menjawab",

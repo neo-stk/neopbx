@@ -6315,6 +6315,7 @@
     "reason_engine_lost": "Die Telefonanlage ist nicht verbunden",
     "reason_engine_off": "Die Telefonanlage ist auf diesem Server aus",
     "reason_host_is_local": "Der Hostname der Leitung führt jetzt zu diesem Server selbst",
+    "reason_not_checked": "Die Leitung meldet sich nicht an, und nichts prüft, ob der Anbieter antwortet",
     "reason_not_registered": "Keine Antwort auf die Anmeldung",
     "reason_rejected": "Der Anbieter hat die Anmeldung abgelehnt",
     "reason_unreachable": "Der Anbieter antwortet nicht",
