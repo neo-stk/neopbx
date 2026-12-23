@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -114,6 +115,16 @@ func TestTheScoreOfACallReachesTheWebhooksThatTakeIt(t *testing.T) {
 		got, err := GetDelivery(ctx, db, clerk, on.id(), deliveryNumber(d))
 		if err != nil || !got.BodyHidden || got.Request.Body != "" {
 			t.Errorf("a clerk reads the score: %+v %v", got, err)
+		}
+		// The log outlives the recording, so it never has the score, nor the
+		// signature of the body that had it
+		var body, headers, answer string
+		if err := db.QueryRow(ctx, `SELECT request_body, request_headers, response_body FROM webhook_deliveries WHERE id = ?`, deliveryNumber(d)).
+			Scan(&body, &headers, &answer); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(body, `"id":"c1"`) || strings.Contains(body+answer, ScoreMember) || strings.Contains(headers, HeaderSignature) {
+			t.Errorf("the log keeps %s, %s and %s", body, headers, answer)
 		}
 		if _, err := r.s.Redeliver(ctx, clerk, on.id(), deliveryNumber(d)); !errors.Is(err, ErrScoresNotAllowed) {
 			t.Errorf("a clerk sends the score again: %v", err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -73,6 +74,24 @@ func (s *Service) withScore(ctx context.Context, w Webhook, ev Event, attempts i
 	data := append(json.RawMessage{}, ev.Data[:len(ev.Data)-1]...)
 	ev.Data = append(data, `,"`+ScoreMember+`":`+strconv.Itoa(score)+`}`...)
 	return ev, department, false
+}
+
+// forget takes the score out of what the delivery log keeps of an attempt:
+// the log outlives the recording, and the score goes with that. plain is the
+// event without it. The signature goes too, because it is of the body that
+// was sent, and so does an answer that repeats the score.
+func (s *Service) forget(a *attemptResult, deliveryID int64, plain Event) {
+	if a.body != "" {
+		body, err := json.Marshal(s.payload(deliveryID, plain))
+		if err != nil {
+			body = nil
+		}
+		a.body = string(body)
+	}
+	delete(a.reqHeaders, HeaderSignature)
+	if strings.Contains(a.respBody, ScoreMember) {
+		a.respBody = ""
+	}
 }
 
 // holdBack leaves a locked delivery for later. It is no attempt.

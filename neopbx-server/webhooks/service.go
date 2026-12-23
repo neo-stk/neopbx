@@ -606,7 +606,10 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 				return
 			}
 			a = s.send(ctx, w, id, ev)
-			a.scoreDept = dept
+			if dept != 0 {
+				s.forget(&a, id, e.ev)
+				a.scoreDept = dept
+			}
 		}
 	}
 	if ctx.Err() != nil && !a.ok {
@@ -621,14 +624,19 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 	}
 }
 
+// payload is the body of an event's delivery.
+func (s *Service) payload(deliveryID int64, ev Event) Payload {
+	return Payload{Version: PayloadVersion, DeliveryID: strconv.FormatInt(deliveryID, 10), Event: ev,
+		Server: Server{Name: s.o.ServerName(), URL: strings.TrimSuffix(s.o.BaseURL(), "/")}}
+}
+
 // send makes one request of an event to a webhook.
 func (s *Service) send(ctx context.Context, w Webhook, deliveryID int64, ev Event) attemptResult {
 	secret, err := s.o.Sealer.Open(w.sealed)
 	if err != nil {
 		return attemptResult{err: "the webhook's secret cannot be opened"}
 	}
-	p := Payload{Version: PayloadVersion, DeliveryID: strconv.FormatInt(deliveryID, 10), Event: ev,
-		Server: Server{Name: s.o.ServerName(), URL: strings.TrimSuffix(s.o.BaseURL(), "/")}}
+	p := s.payload(deliveryID, ev)
 	body, err := json.Marshal(p)
 	if err != nil {
 		return attemptResult{err: "the event cannot be encoded", final: true}
