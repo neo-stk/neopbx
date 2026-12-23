@@ -1,0 +1,252 @@
+package voicemail
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+)
+
+// Found lists the messages and greetings a restored database does not know
+// (package found). A message's file names its mailbox by id, its copy by
+// number; who called is not known any more.
+func (s *Service) Found() found.Source { return foundFiles{s} }
+
+type foundFiles struct{ s *Service }
+
+func (foundFiles) Kinds() []string { return []string{found.KindVoicemail, found.KindGreeting} }
+
+var reToken = regexp.MustCompile(`^[0-9a-f]{8,64}$`)
+
+// token is what a message's file and its copy have in common.
+func token(name string) string {
+	name = strings.TrimSuffix(path.Base(filepath.ToSlash(name)), ".wav")
+	return name[strings.LastIndex(name, "-")+1:]
+}
+
+func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.TargetRef) (out []found.Item, not []found.NotLooked, err error) {
+	s := f.s
+	if away, err := s.FilesAway(ctx); err != nil || away {
+		return nil, []found.NotLooked{{Kind: found.KindVoicemail}}, err
+	}
+	known, err := s.namedFiles(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	tokens := map[string]bool{}
+	for file := range known {
+		tokens[token(file)] = true
+	}
+	now := s.o.Now()
+	messages := map[string]*found.Item{}
+	var order []string
+	add := func(it found.Item) *found.Item {
+		tok := strings.TrimPrefix(it.ID, found.KindVoicemail+":")
+		if messages[tok] == nil {
+			messages[tok] = &it
+			order = append(order, tok)
+		}
+		return messages[tok]
+	}
+	rel := func(p string) string {
+		r, _ := filepath.Rel(s.o.MediaDir, p)
+		return filepath.ToSlash(r)
+	}
+	root := filepath.Join(s.o.MediaDir, Folder)
+	if err := found.Walk(filepath.Join(root, "messages"), now, false, func(p string, info fs.FileInfo) {
+		file := rel(p)
+		if !strings.HasSuffix(file, ".wav") || tokens[token(file)] {
+			return
+		}
+		box, _ := strconv.ParseInt(path.Base(path.Dir(file)), 10, 64)
+		add(found.Item{ID: found.KindVoicemail + ":" + token(file), Kind: found.KindVoicemail, File: file, SizeBytes: info.Size(),
+			MadeAt: httpx.TimeOf(info.ModTime()), OnServer: true, Box: box})
+	}); err != nil {
+		return nil, nil, err
+	}
+	for _, t := range targets {
+		list, err := archive.List(ctx, s.o.DB, s.archiveTargets(), t.ID, now)
+		if err != nil {
+			not = append(not, found.NotLooked{Kind: found.KindVoicemail, Target: t.Name})
+			continue
+		}
+		for _, o := range list {
+			at, number, ok := copyName(o.Name)
+			if !ok || tokens[token(o.Name)] || !g.Lost(at) {
+				continue
+			}
+			it := add(found.Item{ID: found.KindVoicemail + ":" + token(o.Name), Kind: found.KindVoicemail})
+			it.AddCopy(t, o.Name, o.SizeBytes)
+			// The name says when it came better than the file does
+			it.MadeAt = httpx.TimeOf(at)
+			if it.Box == 0 && number != "" {
+				if it.Box, err = boxByNumber(ctx, s.o.DB, number); err != nil {
+					return nil, nil, err
+				}
+			}
+		}
+	}
+	for _, tok := range order {
+		it := messages[tok]
+		if !reToken.MatchString(tok) {
+			// Nothing this server wrote
+		} else if b, err := f.box(ctx, s.o.DB, g, it.Box); err == nil {
+			it.CanAdopt, it.Into = true, strings.TrimSpace(b.Number+" "+b.Name)
+		} else if !errors.Is(err, found.ErrNoOwner) {
+			return nil, nil, err
+		}
+		out = append(out, *it)
+	}
+	err = found.Walk(filepath.Join(root, "greetings"), now, true, func(p string, info fs.FileInfo) {
+		if file := rel(p); !known[file] {
+			out = append(out, found.Item{ID: found.KindGreeting + ":" + path.Base(file), Kind: found.KindGreeting, File: file,
+				SizeBytes: found.Size(p), MadeAt: httpx.TimeOf(info.ModTime()), OnServer: true})
+		}
+	})
+	return out, not, err
+}
+
+// copyName reads the name archiveName made.
+func copyName(name string) (at time.Time, number string, ok bool) {
+	parts := strings.Split(name, "-")
+	if len(parts) != 5 {
+		return at, "", false
+	}
+	at, err := time.Parse("20060102-150405", parts[1]+"-"+parts[2])
+	return at, parts[3], err == nil
+}
+
+func boxByNumber(ctx context.Context, q store.Querier, number string) (int64, error) {
+	var id int64
+	err := q.QueryRow(ctx, `SELECT b.id`+boxFrom+` WHERE COALESCE(e.number, n.number, '') = ? ORDER BY b.id LIMIT 1`, number).Scan(&id)
+	if isNoRows(err) {
+		return 0, nil
+	}
+	return id, err
+}
+
+// box is the mailbox a message goes back to: one from before the restored
+// database, as a later one may have the id or the number of one that was
+// lost, and with it somebody else's messages.
+func (f foundFiles) box(ctx context.Context, q store.Querier, g found.Gap, id int64) (Box, error) {
+	if id == 0 {
+		return Box{}, found.ErrNoOwner
+	}
+	b, err := GetBox(ctx, q, id)
+	if errors.Is(err, ErrBoxNotFound) || err == nil && b.CreatedAt.After(g.Before()) {
+		return Box{}, found.ErrNoOwner
+	}
+	return b, err
+}
+
+func (f foundFiles) Adopt(ctx context.Context, g found.Gap, it found.Item) error {
+	s := f.s
+	if it.Kind != found.KindVoicemail {
+		return found.ErrNoOwner
+	}
+	targetID, copied := it.Copied()
+	var data []byte
+	var err error
+	file := it.File
+	if it.OnServer {
+		p, perr := s.mediaPath(file)
+		if perr != nil {
+			return perr
+		}
+		data, err = os.ReadFile(p)
+	} else {
+		file = Folder + "/messages/" + idText(it.Box) + "/" + token(it.Copy) + ".wav"
+		data, err = archive.Fetch(ctx, s.o.DB, s.archiveTargets(), targetID, it.Copy, s.o.Now())
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return found.ErrGone
+	}
+	if err != nil {
+		return err
+	}
+	d, ok := wavDuration(data)
+	if !ok {
+		return found.ErrUnreadable
+	}
+	if !it.OnServer {
+		if err := s.writeFile(file, data); err != nil {
+			return err
+		}
+	}
+	err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+		if has, err := named(ctx, tx, token(file)); err != nil || has {
+			return errors.Join(err, gone(has))
+		}
+		b, err := f.box(ctx, tx, g, it.Box)
+		if err != nil {
+			return err
+		}
+		id, err := insertMessage(ctx, tx, Message{BoxID: b.ID, ReceivedAt: it.MadeAt, DurationMS: d.Milliseconds(), SizeBytes: int64(len(data)), file: file})
+		if err != nil || !copied {
+			return err
+		}
+		return archive.Adopted(ctx, tx, id, targetID, it.Copy, s.o.Now())
+	})
+	if err != nil && !it.OnServer && !errors.Is(err, found.ErrGone) {
+		s.removeFile(file)
+	}
+	if err == nil {
+		s.Changed()
+	}
+	return err
+}
+
+func gone(is bool) error {
+	if is {
+		return found.ErrGone
+	}
+	return nil
+}
+
+// named reports whether a message has the file with this token.
+func named(ctx context.Context, q store.Querier, tok string) (bool, error) {
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM voicemail_messages WHERE file LIKE ?`, "%/"+tok+".wav").Scan(&n)
+	return n > 0, err
+}
+
+func (f foundFiles) Remove(ctx context.Context, it found.Item) error {
+	s := f.s
+	if it.Kind == found.KindGreeting {
+		known, err := s.namedFiles(ctx)
+		if err != nil || known[it.File] {
+			return errors.Join(err, gone(err == nil))
+		}
+	} else if tok := strings.TrimPrefix(it.ID, found.KindVoicemail+":"); reToken.MatchString(tok) {
+		if has, err := named(ctx, s.o.DB, tok); err != nil || has {
+			return errors.Join(err, gone(has))
+		}
+	}
+	if id, ok := it.Copied(); ok {
+		if err := archive.RemoveOne(ctx, s.o.DB, s.archiveTargets(), id, it.Copy, s.o.Now()); err != nil {
+			return err
+		}
+	}
+	if !it.OnServer {
+		return nil
+	}
+	p, err := s.mediaPath(it.File)
+	if err != nil {
+		return err
+	}
+	if err := os.RemoveAll(p); err != nil {
+		return fmt.Errorf("remove %s: %w", it.File, err)
+	}
+	return nil
+}

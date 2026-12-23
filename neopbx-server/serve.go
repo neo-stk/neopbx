@@ -237,6 +237,10 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	restored := afterRestore(ctx, cfg, db)
+	if err := lookForOlderDatabase(ctx, cfg, db, restored); err != nil {
+		log.Printf("FATAL: look whether the database is older than its files: %v", err)
+		return exitFailed
+	}
 	// What a restore could not delete of the data it replaced (#2583);
 	// nothing waits for it
 	go backup.DropOldSchemas(ctx, cfg)

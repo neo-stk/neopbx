@@ -104,6 +104,7 @@ func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	d.Router.Get("/api/backup-targets/{id}/backups", h.remoteBackups, restore)
 	d.Router.Post("/api/backup-targets/{id}/backups/{backup}/restore", h.remoteRestore, restore,
 		routeutil.RestoreNeedsConsole(a, "api_errors.restore_needs_console", "restore_needs_console"))
+	h.registerFound(d, view, restore)
 	d.Router.Get("/api/backups/{id}", h.get, view)
 	d.Router.Delete("/api/backups/{id}", h.delete, run)
 	d.Router.Get("/api/backups/{id}/download", h.download, run, a.StepUpForSessions)

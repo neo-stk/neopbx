@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -520,7 +521,7 @@ func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
 				if c.age {
 					f.now = f.now.Add(25 * 24 * time.Hour)
 					set(func(x *Settings) { x.ArchiveTargetID = idText(ids[1]) })
-					if n, err := f.s.expire(f.ctx, f.s.Settings(), f.now); err != nil || n != 1 {
+					if n, err := f.s.expire(f.ctx, f.s.Settings(), f.now, found.Gap{}, false); err != nil || n != 1 {
 						t.Fatalf("%d expired, %v", n, err)
 					}
 				} else {

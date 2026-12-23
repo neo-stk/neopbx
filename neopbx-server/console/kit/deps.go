@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/cdr"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"net/http"
@@ -152,6 +153,10 @@ type Deps struct {
 	Secret string
 	// Recording records calls (package recording). Nil without a store.
 	Recording *recording.Service
+	// Found is what the server has on its disk and its backup targets and a
+	// restored database does not know (package found). The backup routes
+	// make it. Nil without a store.
+	Found *found.Service
 	// CallRecords writes the ended calls to a file or a socket (package
 	// cdr); nil without a store.
 	CallRecords *cdr.Service
