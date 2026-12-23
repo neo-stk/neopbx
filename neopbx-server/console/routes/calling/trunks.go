@@ -539,7 +539,6 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 			out.LastErrorAt = routeutil.TimeOrNil(s.LastFailureAt)
 		}
 	}
-	var err error
 	if out.NamesUnanswered, err = h.s.Directory().NamesUnanswered(r.Context(), t); err != nil {
 		routeutil.Internal(w, r, "read the line's names", err)
 		return
