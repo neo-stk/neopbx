@@ -44,6 +44,8 @@ export const Extension = v.object({
 	/** Left out of the lists people pick colleagues from */
 	hide_in_phonebook: v.boolean(),
 	recording_mail: v.boolean(),
+	/** The prompt set it hears and its voicemail speaks with, '' for its department's */
+	prompt_set_id: v.string(),
 	devices: v.number(),
 	created_at: Time,
 	updated_at: Time,
@@ -204,6 +206,7 @@ export interface ExtensionFields {
 	ring_seconds?: number;
 	hide_in_phonebook?: boolean;
 	recording_mail?: boolean;
+	prompt_set_id?: string;
 }
 
 export type NewExtension = ExtensionFields & { number: string; name: string };

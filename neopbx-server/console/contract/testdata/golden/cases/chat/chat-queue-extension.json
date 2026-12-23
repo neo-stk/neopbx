@@ -48,6 +48,7 @@
         "number": "301",
         "outbound_caller_id": "",
         "outbound_calls": "all",
+        "prompt_set_id": "",
         "recording_mail": false,
         "ring_seconds": 0,
         "show_number": "department",

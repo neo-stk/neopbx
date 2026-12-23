@@ -385,8 +385,9 @@ func (s *Service) Reload(ctx context.Context) error {
 	return nil
 }
 
-// notice resolves a prompt of the recording group to media.
-func (s *Service) notice(key, objectionKey string) ([]string, error) {
+// notice resolves a prompt of the recording group to media, as the
+// department (a call's or a room's) says it.
+func (s *Service) notice(department, key, objectionKey string) ([]string, error) {
 	if s.o.Notice != nil {
 		return s.o.Notice(key, objectionKey)
 	}
@@ -401,7 +402,7 @@ func (s *Service) notice(key, objectionKey string) ([]string, error) {
 	if key == "recording.notice_key" || key == "recording.ask_key" {
 		vars = map[string]prompts.Value{"key": prompts.Key(objectionKey)}
 	}
-	p := prompts.Player{Library: s.o.Library, Languages: prompts.Languages("", "", "", lang)}
+	p := prompts.Player{Library: s.o.Library, Languages: prompts.Languages("", "", "", lang), Department: department}
 	return p.Media(prompts.Say(key, vars))
 }
 

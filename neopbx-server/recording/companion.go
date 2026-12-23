@@ -519,7 +519,7 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 		r.startSpan(c)
 		return
 	}
-	media, err := r.svc.notice(key, r.decision.ObjectionKey)
+	media, err := r.svc.notice(c.DepartmentID(), key, r.decision.ObjectionKey)
 	if err != nil || len(media) == 0 {
 		if key == "recording.started" {
 			r.startSpan(c)
@@ -821,7 +821,7 @@ func (r *recorder) object(c *engine.Call, leg *engine.Leg) {
 	_ = c.StopPlaybackFor(p.playback)
 	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: leg.Device.ExtensionID,
 		TrunkID: leg.Trunk, EndedAt: c.Now()})
-	if media, err := r.svc.notice("recording.objected", ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(c.DepartmentID(), "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
 	r.svc.publish(c, "recording.objected", "")
@@ -967,7 +967,7 @@ func (r *recorder) play(c *engine.Call, key string) {
 	if c.Bridge() == "" {
 		return
 	}
-	if media, err := r.svc.notice(key, ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(c.DepartmentID(), key, ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
 }

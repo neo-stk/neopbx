@@ -980,6 +980,8 @@
     "phone_not_found": "Questo telefono non esiste.",
     "phone_not_ready": "Il telefono ha bisogno di un dispositivo attivo prima di essere configurato.",
     "phone_number_invalid": "Scrivi il numero in E.164, con il più e il prefisso del paese, come +493023125000.",
+    "phone_recording_not_found": "Non c'è nessuna registrazione fatta al telefono. Registra di nuovo.",
+    "phone_recordings_busy": "In questo momento ci sono troppe registrazioni al telefono. Riprova tra qualche minuto.",
     "phone_syslog_address": "Questo server dei log è fuori dalle reti del server, o il suo nome è sconosciuto. Le impostazioni di provisioning possono consentire server dei log esterni.",
     "phone_unreachable": "Asterisk non conosce il dispositivo di questo telefono. Controlla che il telefono sia registrato.",
     "phonebook_department_missing": "Scegli il reparto nella cui rubrica va.",
@@ -1019,6 +1021,7 @@
     "prompt_media_unavailable": "Il server non può scrivere nella cartella dei file multimediali. Il log del server indica il motivo.",
     "prompt_recording_not_found": "Questo set di annunci non ha una registrazione propria per questo annuncio.",
     "prompt_set_default": "Il set di annunci predefinito non può essere eliminato.",
+    "prompt_set_invalid": "Questo set di annunci non esiste o appartiene a un'altra azienda.",
     "prompt_set_name_invalid": "Un set di annunci richiede un nome da 1 a {max} caratteri.",
     "prompt_set_name_taken": "Questo reparto ha già un set di annunci con questo nome.",
     "prompt_set_not_found": "Questo set di annunci non esiste.",
@@ -6864,6 +6867,8 @@
     "overrides_failed": "Impossibile caricare l'elenco.",
     "overrides_loading": "Caricamento…",
     "overrides_title": "Dispositivi e trunk con impostazioni proprie",
+    "phone_failed": "Non è stato registrato nulla. Riprova.",
+    "phone_recording": "Registrazione in corso. Premi # o riaggancia quando hai finito.",
     "record_again": "Registra di nuovo",
     "record_failed": "La registrazione non è riuscita. Riprova.",
     "record_save": "Salva",
@@ -9134,6 +9139,20 @@
     "value_hint_queue_login": "Il numero della coda, o vuoto per tutte. La spia è accesa finché l'agente è connesso; con tutte, finché è connesso ad almeno una.",
     "value_hint_speed_dial": "Un numero interno o esterno, o un codice come *20*.",
     "value_hint_status": "Lo stato da attivare, ad esempio dnd o away."
+  },
+  "prompt_sets": {
+    "add": "Aggiungi set di annunci",
+    "all_topics": "Tutti gli argomenti",
+    "delete_title": "Elimina set di annunci",
+    "delete_used": "Eliminare {name} e le sue registrazioni? In uso: {uses}.",
+    "group_say": "Numeri, date e orari",
+    "load_failed": "Impossibile caricare gli annunci.",
+    "name_placeholder": "Voce per le festività",
+    "of_department": "Il set del reparto",
+    "own_recordings": "Registrazioni proprie",
+    "search": "Cerca annunci",
+    "topic": "Argomento",
+    "used_default": "Tutto ciò che non ha un proprio set di annunci"
   },
   "providers": {
     "fields": {

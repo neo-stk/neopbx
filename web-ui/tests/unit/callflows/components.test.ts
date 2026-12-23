@@ -58,6 +58,7 @@ describe('SMS permission', () => {
 		number_range_end: '',
 		hide_number: false,
 		video_calls: true,
+		prompt_set_id: '',
 		members: 0,
 		created_at: '',
 		updated_at: ''

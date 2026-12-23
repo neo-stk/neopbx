@@ -980,6 +980,8 @@
     "phone_not_found": "この電話機はありません。",
     "phone_not_ready": "電話機を設定するには有効なデバイスが必要です。",
     "phone_number_invalid": "番号は E.164 形式で、プラスと国番号を付けて書いてください（例: +493023125000）。",
+    "phone_recording_not_found": "電話で録音したものはありません。もう一度録音してください。",
+    "phone_recordings_busy": "現在、電話での録音が多すぎます。数分後にもう一度お試しください。",
     "phone_syslog_address": "このログサーバーはサーバーのネットワークの外にあるか、名前が不明です。プロビジョニング設定で外部のログサーバーを許可できます。",
     "phone_unreachable": "Asterisk はこの電話機のデバイスを知りません。電話機が登録されているか確認してください。",
     "phonebook_department_missing": "どの部署の電話帳に入れるか選んでください。",
@@ -1019,6 +1021,7 @@
     "prompt_media_unavailable": "サーバーがメディアフォルダーに書き込めません。サーバーログに理由が記録されています。",
     "prompt_recording_not_found": "この音声ガイダンスセットには、このガイダンス用の独自録音がありません。",
     "prompt_set_default": "既定の音声ガイダンスセットは削除できません。",
+    "prompt_set_invalid": "この音声ガイダンスセットは存在しないか、別の会社のものです。",
     "prompt_set_name_invalid": "音声ガイダンスセットの名前は 1〜{max} 文字にしてください。",
     "prompt_set_name_taken": "この部署には同じ名前の音声ガイダンスセットがすでにあります。",
     "prompt_set_not_found": "この音声ガイダンスセットは存在しません。",
@@ -6864,6 +6867,8 @@
     "overrides_failed": "一覧を読み込めませんでした。",
     "overrides_loading": "読み込み中…",
     "overrides_title": "独自の設定を持つデバイスとトランク",
+    "phone_failed": "何も録音されませんでした。もう一度お試しください。",
+    "phone_recording": "録音中です。終わったら # を押すか、電話を切ってください。",
     "record_again": "もう一度録音",
     "record_failed": "録音できませんでした。もう一度お試しください。",
     "record_save": "保存",
@@ -9134,6 +9139,20 @@
     "value_hint_queue_login": "キューの番号。空欄ならすべてのキュー。ログイン中はランプが点灯します。すべてのキューの場合は、1つ以上にログインしている間です。",
     "value_hint_speed_dial": "内線または外線の番号、または *20* などのコード。",
     "value_hint_status": "切り替え先のステータス。たとえば dnd や away。"
+  },
+  "prompt_sets": {
+    "add": "音声ガイダンスセットを追加",
+    "all_topics": "すべてのトピック",
+    "delete_title": "音声ガイダンスセットを削除",
+    "delete_used": "{name} とその録音を削除しますか?使用中: {uses}。",
+    "group_say": "数字、日付、時刻",
+    "load_failed": "音声ガイダンスを読み込めませんでした。",
+    "name_placeholder": "祝日の声",
+    "of_department": "部署のセット",
+    "own_recordings": "独自の録音",
+    "search": "音声ガイダンスを検索",
+    "topic": "トピック",
+    "used_default": "独自の音声ガイダンスセットがないものすべて"
   },
   "providers": {
     "fields": {

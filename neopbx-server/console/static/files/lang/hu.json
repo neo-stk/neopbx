@@ -980,6 +980,8 @@
     "phone_not_found": "Ez a telefon nem létezik.",
     "phone_not_ready": "A telefonhoz engedélyezett eszköz kell, mielőtt beállítható.",
     "phone_number_invalid": "Írd a számot E.164 formában, pluszjellel és országkóddal, például +493023125000.",
+    "phone_recording_not_found": "Nincs telefonon készült felvétel. Vegye fel újra.",
+    "phone_recordings_busy": "Jelenleg túl sok felvétel készül telefonon. Próbálja újra néhány perc múlva.",
     "phone_syslog_address": "Ez a naplószerver a szerver hálózatain kívül van, vagy a neve ismeretlen. A kiépítési beállítások engedélyezhetik a külső naplószervereket.",
     "phone_unreachable": "Az Asterisk nem ismeri a telefon eszközét. Ellenőrizd, hogy a telefon regisztrálva van-e.",
     "phonebook_department_missing": "Válaszd ki az osztályt, amelynek telefonkönyvébe kerül.",
@@ -1019,6 +1021,7 @@
     "prompt_media_unavailable": "A szerver nem tud írni a médiamappájába. A szervernapló mutatja az okát.",
     "prompt_recording_not_found": "Ennek a bemondáskészletnek nincs saját felvétele ehhez a bemondáshoz.",
     "prompt_set_default": "Az alapértelmezett bemondáskészlet nem törölhető.",
+    "prompt_set_invalid": "Ez a bemondáskészlet nem létezik, vagy másik cégé.",
     "prompt_set_name_invalid": "A bemondáskészlet neve 1 és {max} karakter közötti legyen.",
     "prompt_set_name_taken": "Ebben a részlegben már van ilyen nevű bemondáskészlet.",
     "prompt_set_not_found": "Ez a bemondáskészlet nem létezik.",
@@ -6864,6 +6867,8 @@
     "overrides_failed": "A listát nem sikerült betölteni.",
     "overrides_loading": "Betöltés…",
     "overrides_title": "Saját beállítású eszközök és trunkok",
+    "phone_failed": "Nem készült felvétel. Próbálja újra.",
+    "phone_recording": "Felvétel folyamatban. Ha kész, nyomja meg a # gombot, vagy tegye le.",
     "record_again": "Felvétel újra",
     "record_failed": "A felvétel nem sikerült. Próbáld újra.",
     "record_save": "Mentés",
@@ -9134,6 +9139,20 @@
     "value_hint_queue_login": "A sor száma, vagy üres minden sorhoz. A lámpa világít, amíg az ügynök be van jelentkezve; minden sornál, amíg legalább egybe be van jelentkezve.",
     "value_hint_speed_dial": "Belső vagy külső szám, vagy kód, például *20*.",
     "value_hint_status": "Az állapot, amelyre vált, például dnd vagy away."
+  },
+  "prompt_sets": {
+    "add": "Bemondáskészlet hozzáadása",
+    "all_topics": "Minden téma",
+    "delete_title": "Bemondáskészlet törlése",
+    "delete_used": "Törli a következőt a felvételeivel együtt: {name}? Használatban: {uses}.",
+    "group_say": "Számok, dátumok és időpontok",
+    "load_failed": "A bemondásokat nem sikerült betölteni.",
+    "name_placeholder": "Ünnepi hang",
+    "of_department": "Az osztály készlete",
+    "own_recordings": "Saját felvételek",
+    "search": "Bemondások keresése",
+    "topic": "Téma",
+    "used_default": "Minden, aminek nincs saját bemondáskészlete"
   },
   "providers": {
     "fields": {

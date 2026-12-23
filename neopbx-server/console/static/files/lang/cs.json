@@ -980,6 +980,8 @@
     "phone_not_found": "Tento telefon neexistuje.",
     "phone_not_ready": "Telefon potřebuje povolené zařízení, než ho lze nastavit.",
     "phone_number_invalid": "Zapiš číslo v E.164, s plusem a kódem země, např. +493023125000.",
+    "phone_recording_not_found": "Žádná nahrávka z telefonu není. Nahrajte ji znovu.",
+    "phone_recordings_busy": "Právě vzniká příliš mnoho nahrávek po telefonu. Zkuste to znovu za několik minut.",
     "phone_syslog_address": "Tento server protokolu je mimo sítě serveru, nebo je jeho název neznámý. Nastavení zřizování může servery protokolu mimo síť povolit.",
     "phone_unreachable": "Asterisk nezná zařízení tohoto telefonu. Ověřte, že je telefon registrovaný.",
     "phonebook_department_missing": "Vyberte oddělení, do jehož seznamu záznam patří.",
@@ -1019,6 +1021,7 @@
     "prompt_media_unavailable": "Server nemůže zapisovat do složky médií. Příčinu najdete v záznamu serveru.",
     "prompt_recording_not_found": "Tato sada hlášení nemá pro toto hlášení vlastní nahrávku.",
     "prompt_set_default": "Výchozí sadu hlášení nelze smazat.",
+    "prompt_set_invalid": "Tato sada hlášení neexistuje nebo patří jiné firmě.",
     "prompt_set_name_invalid": "Sada hlášení potřebuje název o délce 1 až {max} znaků.",
     "prompt_set_name_taken": "Toto oddělení už sadu hlášení s tímto názvem má.",
     "prompt_set_not_found": "Tato sada hlášení neexistuje.",
@@ -6864,6 +6867,8 @@
     "overrides_failed": "Seznam se nepodařilo načíst.",
     "overrides_loading": "Načítání…",
     "overrides_title": "Zařízení a trunky s vlastním nastavením",
+    "phone_failed": "Nic se nenahrálo. Zkuste to znovu.",
+    "phone_recording": "Nahrává se. Až skončíte, stiskněte # nebo zavěste.",
     "record_again": "Nahrát znovu",
     "record_failed": "Nahrávání se nezdařilo. Zkuste to znovu.",
     "record_save": "Uložit",
@@ -9134,6 +9139,20 @@
     "value_hint_queue_login": "Číslo fronty, nebo prázdné pro všechny fronty. Kontrolka svítí, dokud je agent přihlášen; u všech, dokud je přihlášen alespoň do jedné.",
     "value_hint_speed_dial": "Interní nebo externí číslo, nebo kód jako *20*.",
     "value_hint_status": "Stav, na který se přepne, například dnd nebo away."
+  },
+  "prompt_sets": {
+    "add": "Přidat sadu hlášení",
+    "all_topics": "Všechna témata",
+    "delete_title": "Smazat sadu hlášení",
+    "delete_used": "Smazat {name} i s nahrávkami? Používá se: {uses}.",
+    "group_say": "Čísla, data a časy",
+    "load_failed": "Hlášení se nepodařilo načíst.",
+    "name_placeholder": "Sváteční hlas",
+    "of_department": "Sada oddělení",
+    "own_recordings": "Vlastní nahrávky",
+    "search": "Hledat hlášení",
+    "topic": "Téma",
+    "used_default": "Vše bez vlastní sady hlášení"
   },
   "providers": {
     "fields": {

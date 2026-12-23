@@ -1,6 +1,7 @@
 <!--
-  Announcements and music on hold (prompt.view). First the admins' own
-  announcements (AnnouncementList); then the classes callers hear
+  Announcements, prompt sets and music on hold (prompt.view). First the
+  admins' own announcements (AnnouncementList) and the prompt sets
+  (PromptSetList); then the classes callers hear
   while they wait (docs/media.md). The music packs bring their classes;
   admins make their own and fill them with WAV or MP3 files, which the
   server converts. A class plays its files shuffled or in order. The
@@ -44,6 +45,7 @@
 	import AnnouncementList from './AnnouncementList.svelte';
 	import ClassSheet from './ClassSheet.svelte';
 	import CreateClassDialog from './CreateClassDialog.svelte';
+	import PromptSetList from './PromptSetList.svelte';
 
 	const allowed = can('prompt.view');
 	const canEdit = canWrite('prompt.edit');
@@ -217,6 +219,8 @@
 		<section class="section" aria-label={t('server.nav.announcements')}>
 			<AnnouncementList {departments} {canEdit} bind:creating={announcing} />
 		</section>
+
+		<PromptSetList {departments} />
 
 		<section class="section" aria-labelledby="music-classes">
 			<div class="section-head">

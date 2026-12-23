@@ -59,8 +59,8 @@ type Library struct {
 	packs  map[string]*pack.Installed // prompt pack by language
 	music  []*pack.Installed
 	custom map[CustomKey]string // path without extension
-	// standard is the set of a request that names none, 0 for none.
-	standard int64
+	// sets says which prompt set speaks for a request.
+	sets Sets
 	// announcements are the admins' own, by id.
 	announcements map[string]Announcement
 	// changed are called after the packs or the recordings changed.
@@ -118,28 +118,62 @@ func (l *Library) SetPacks(list []*pack.Installed) {
 }
 
 // SetCustom replaces the custom recordings.
-func (l *Library) SetCustom(m map[CustomKey]string) { l.setCustom(m, 0) }
+func (l *Library) SetCustom(m map[CustomKey]string) { l.SetRecordings(m, Sets{}) }
 
-// SetRecordings replaces the custom recordings and names the default set,
-// whose recordings play in every request that names no set.
-func (l *Library) SetRecordings(m map[CustomKey]string, standard int64) { l.setCustom(m, standard) }
+// Sets says which prompt set speaks for a request that names none, and
+// whose the sets are.
+type Sets struct {
+	// Standard is the default set, 0 for none.
+	Standard int64
+	// Departments and Extensions are the sets they chose, by their id.
+	Departments map[string]int64
+	Extensions  map[string]int64
+	// MultiCompany plays a set only for the department it belongs to
+	// (Owners), however it came to be named; the default set then speaks
+	// for nobody who did not choose it.
+	MultiCompany bool
+	// Owners is the department of every set there is, by the set's id.
+	Owners map[int64]string
+}
 
-// StopStandard ends the default set: what names no set plays the packs
-// alone, until SetRecordings names one again.
-func (l *Library) StopStandard() {
+// pick is the set that speaks for a request: the one it names, its
+// extension's, its department's, then the default set; 0 for the packs
+// alone. A set that was deleted (one Owners does not know) gives way to the
+// next one, also while a menu or a queue still names it from memory.
+func (s Sets) pick(req Request) int64 {
+	for _, set := range []int64{req.Set, s.Extensions[req.Extension], s.Departments[req.Department]} {
+		owner, known := s.Owners[set]
+		if set == 0 || !known && s.Owners != nil {
+			continue
+		}
+		if !s.MultiCompany || req.Department != "" && owner == req.Department {
+			return set
+		}
+	}
+	if s.MultiCompany {
+		return 0
+	}
+	return s.Standard
+}
+
+// SeparateCompanies plays from now on no company's set to another's
+// callers, before anything is read again.
+func (l *Library) SeparateCompanies() {
 	l.mu.Lock()
-	l.standard = 0
+	l.sets.MultiCompany = true
 	l.mu.Unlock()
 	l.notify()
 }
 
-func (l *Library) setCustom(m map[CustomKey]string, standard int64) {
+// SetRecordings replaces the custom recordings and says which set speaks
+// for whom. The library keeps the maps of sets.
+func (l *Library) SetRecordings(m map[CustomKey]string, sets Sets) {
 	c := make(map[CustomKey]string, len(m))
 	for k, v := range m {
 		c[k] = v
 	}
 	l.mu.Lock()
-	l.custom, l.standard = c, standard
+	l.custom, l.sets = c, sets
 	l.mu.Unlock()
 	l.notify()
 }
@@ -243,9 +277,15 @@ type Request struct {
 	Items []Item
 	// Languages in order of preference (see Languages).
 	Languages []string
-	// Set is the prompt set whose custom recordings win; 0 for the default
-	// set (SetRecordings).
+	// Set is the prompt set whose custom recordings win; 0 for the one of
+	// the extension, the department or the server (Sets).
 	Set int64
+	// Department is whose prompts play: the menu's, the queue's, the box's
+	// or the call's department.
+	Department string
+	// Extension is the extension that hears the prompts or that they are
+	// about, "" for none.
+	Extension string
 	// Company is the department whose announcements may play, set in
 	// multi-company mode; "" plays every department's.
 	Company string
@@ -265,11 +305,9 @@ var ErrNoSound = errors.New("prompts: no language has every sound")
 // that suits the caller best and never keeps the prompts around it from
 // playing.
 func (l *Library) Media(req Request) ([]string, string, error) {
-	if req.Set == 0 {
-		l.mu.RLock()
-		req.Set = l.standard
-		l.mu.RUnlock()
-	}
+	l.mu.RLock()
+	req.Set = l.sets.pick(req)
+	l.mu.RUnlock()
 	var problems []string
 	for _, lang := range req.Languages {
 		media, missing, err := l.mediaIn(req, lang)

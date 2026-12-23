@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 346 |
-| done | 134 |
+| planned | 342 |
+| done | 138 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -23,11 +23,11 @@ it names exist and pass.
 | 0 | Foundation | 20 | 2 |
 | 1 | Core calling | 78 | 33 |
 | 2 | Web caller | 22 | 7 |
-| 3 | Groups and call centre | 73 | 32 |
+| 3 | Groups and call centre | 73 | 33 |
 | 4 | Voicemail, recording, fax | 31 | 11 |
 | 5 | Desk phones | 34 | 3 |
 | 6 | Reports and logs | 29 | 22 |
-| 7 | Security and system | 40 | 7 |
+| 7 | Security and system | 40 | 10 |
 | 8 | Chat and messaging | 26 | 0 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 5 |
@@ -65,7 +65,7 @@ it names exist and pass.
 | EXT-21 | Boss and secretary screening | planned | 3 |  |  |
 | EXT-22 | Forwarding evaluation order | planned | 3 | `go:TestExceptionsByCallerAndHours` | Exceptions come before the status rules now; Boss-Secretary and allowed direct callers come with EXT-21. |
 | EXT-23 | Missed call email | planned | 1 |  |  |
-| EXT-24 | Per-user language and prompt set | planned | 7 |  |  |
+| EXT-24 | Per-user language and prompt set | done | 7 | `go:TestADepartmentAQueueAndAnExtensionChooseTheirPromptSet`<br>`go:TestWhichSetSpeaks` | The language is the mailbox's; the prompt set is picked on the extension (docs/prompts.md). |
 | EXT-25 | Per-user recording mode | planned | 4 | `go:TestDecideFollowsTheRules`<br>`go:TestAlwaysRuleRecordsTheCallInStereo`<br>`go:TestNeverAndNoRuleRecordNothing`<br>`go:TestRecordingRulesKeepDepartmentsApart`<br>`e2e:adds a rule for an extension, turns it off and deletes it` | Recording rules per extension, queue, trunk, department and server (always, on demand, never; all, external, inbound, outbound, internal, emergency) are built in docs/recording.md; waits for the website docs page. |
 | EXT-26 | Recording rights per user | done | 4 | `go:TestRecordingsAreSeenByTheirPartiesAndTheirDepartment`<br>`e2e:sees only the recordings of calls of their own extension, and cannot delete`<br>`go:TestANewRecordingIsMailedToThePeopleWhoAskedForIt`<br>`e2e:the link of the mail about a new recording opens it only after the sign-in, and only their own` | Own recordings without a permission, recording.view and recording.delete per department, and a mail with a link to each new recording (#414). The transcript stays in the console. |
 | EXT-27 | Recording protection | planned | 4 | `go:TestProtectedExtensionIsNotRecordedByOthers`<br>`go:TestDecideFollowsTheRules` | An extension rule with protect keeps others from recording the extension; waits for the website docs page. |
@@ -287,7 +287,7 @@ it names exist and pass.
 | IVR-05 | Hours destinations | planned | 3 | `go:TestOutsideItsHoursTheMenuSendsTheCallOnWithoutAGreeting`<br>`go:TestABreakAndAHolidayTakeTheirOwnDestinationOrTheClosedOne` | Closed, break and holiday destinations on menus, DIDs and inbound rules. |
 | IVR-06 | SMS forward from IVR number | planned | 8 |  |  |
 | IVR-07 | Call by name | done | 4 | `go:TestOneNameThatFitsIsCalled`<br>`go:TestSeveralNamesAreReadOut`<br>`go:TestNobodyIsFoundWhoIsHiddenOrInAnotherCompany`<br>`go:TestSpelledDigitsAreNeverDialledAsANumber`<br>`go:TestAnOutsideCallerDialsByName`<br>`e2e:a menu plays it and dials by name` | A key of a menu (docs/ivr.md). |
-| IVR-08 | Prompt recording | planned | 3 | `go:TestUploadsAreConvertedToEightKilohertzMono`<br>`e2e:a greeting recording is uploaded, plays and is removed`<br>`go:TestAHolidaysAnnouncementTheMenusPromptSetAndAnMP3Greeting` | WAV and MP3 uploads; recording by phone or browser not yet (#234). |
+| IVR-08 | Prompt recording | done | 3 | `go:TestUploadsAreConvertedToEightKilohertzMono`<br>`e2e:a greeting recording is uploaded, plays and is removed`<br>`go:TestAHolidaysAnnouncementTheMenusPromptSetAndAnMP3Greeting`<br>`go:TestATakeByPhoneWaitsForTheAccountThatAsked`<br>`go:TestAPromptRecordedByPhoneIsWhatThePersonSaid`<br>`e2e:it is recorded with the microphone, reading the words`<br>`e2e:it is recorded by phone, and changes only when it is saved` | WAV and MP3 uploads, recording in the browser and by phone, for prompts, announcements and menu greetings. |
 | IVR-09 | IVR types | planned | 9 |  |  |
 | IVR-10 | Department menu | planned | 3 | `go:TestClosedOfficeHoursSendAnOutsideCallerPastTheMenu` | A menu with a greeting and no keys follows office hours to its closed destination. |
 | IVR-11 | Office hours | planned | 3 | `go:TestStateFollowsHoursBreaksAndTheTimeZone`<br>`e2e:the week grid takes a break on Saturday and saves it with the holidays` | Schedules with weekly hours, breaks, time zone and department hours (docs/office-hours.md). |
@@ -307,8 +307,8 @@ it names exist and pass.
 | IVR-25 | Library of ready-made scripts | planned | 9 | `go:TestReadyMadeFlowsCheckCleanButForWhatThePersonChooses`<br>`e2e:a new flow from the ready-made menu opens in the designer and is deleted` | Ready-made flows: short welcome, menu, order status and messages after hours. |
 | IVR-26 | AI call scripts | planned | 10 |  | Needs a realtime voice agent on a media worker (#600). |
 | IVR-27 | Route points | planned | 9 | `go:TestAnApplicationRoutesAWaitingCall`<br>`go:TestACallNobodyRoutesGoesToTheFallback`<br>`go:TestAnApplicationRoutesACallAtARoutePoint` | Route points hold calls for an outside application, which routes or rejects them through the API (docs/call-control.md). |
-| IVR-28 | Prompt sets | planned | 7 | `go:TestPromptsFromInstalledPacks`<br>`go:TestMediaResolvesInOneLanguageWithCustomRecordingsFirst`<br>`go:TestPromptReachesThePhone` | Sound packs per language (English, German) and prompt sets with recordings are in the API and command line (docs/prompts.md); console page and per-department choice open. |
-| IVR-29 | Custom prompts library | done | 3 | `go:TestPromptSetsAndRecordings`<br>`go:TestAnnouncementsArePickedByName`<br>`go:TestAnnouncementsStayInTheirDepartmentAndCompany`<br>`go:TestAnAnnouncementPlaysTheRecordingThatFits`<br>`e2e:one is added with its recording, and gets another language` | Announcements with a name, for queues, menus, call flows and holidays (docs/prompts.md); recording by phone is #234. |
+| IVR-28 | Prompt sets | done | 7 | `go:TestPromptsFromInstalledPacks`<br>`go:TestMediaResolvesInOneLanguageWithCustomRecordingsFirst`<br>`go:TestPromptReachesThePhone`<br>`go:TestWhichSetSpeaks`<br>`go:TestAMenuSpeaksWithItsDepartmentsPromptSet`<br>`go:TestADepartmentAQueueAndAnExtensionChooseTheirPromptSet`<br>`e2e:a set is added and gets a recording from a file` | Sound packs per language and prompt sets with own recordings (docs/prompts.md), chosen per menu, queue, extension and department, in multi-company mode per company. |
+| IVR-29 | Custom prompts library | done | 3 | `go:TestPromptSetsAndRecordings`<br>`go:TestAnnouncementsArePickedByName`<br>`go:TestAnnouncementsStayInTheirDepartmentAndCompany`<br>`go:TestAnAnnouncementPlaysTheRecordingThatFits`<br>`e2e:one is added with its recording, and gets another language` | Announcements with a name, for queues, menus, call flows and holidays (docs/prompts.md). |
 | IVR-30 | Exchange Unified Messaging voice menu | deferred by owner | none |  | Voicemail menus are built without a Microsoft Exchange link. |
 
 ## Voicemail (VM)
@@ -581,7 +581,7 @@ it names exist and pass.
 | SYS-17 | Email server | planned | 7 | `e2e:shows the seeded mail server and outbox, and a test mail arrives`<br>`go:TestMailQueueRetriesAndSurvivesARestart`<br>`go:TestMailSettingsKeepThePasswordAndSendATestMail` | SMTP settings, a queue with retries, the test mail and the security notices are built; the docs page is open. |
 | SYS-18 | Email templates | done | 7 | `go:TestATextMayUseOnlyTheVariablesOfItsDefault`<br>`go:TestAnOverrideWinsOnlyInItsLanguage`<br>`go:TestAChangedMailTextGoesOutInItsLanguageOnly`<br>`web:a variable the default does not have blocks the save; a good change sends only that text`<br>`e2e:a changed mail text shows in the preview, is saved and taken back` | Every mail's texts per language with their variables and a preview, on one layout (System › Mail texts, docs/system.md). |
 | SYS-19 | Language and time zone | planned | 0 |  |  |
-| SYS-20 | Prompt sets | planned | 7 | `go:TestPromptsFromInstalledPacks` | Installed packs and prompt sets are in the API and command line (docs/prompts.md); switching the set per department and the console page are open. |
+| SYS-20 | Prompt sets | done | 7 | `go:TestPromptsFromInstalledPacks`<br>`go:TestADepartmentAQueueAndAnExtensionChooseTheirPromptSet`<br>`e2e:a department speaks with it until it is deleted` | Incoming calls, Announcements, Prompt sets (docs/prompts.md). |
 | SYS-21 | Music on hold settings | planned | 1 | `go:TestUploadedClassPlaysItsFilesInOrder`<br>`go:TestMusicOnHoldThroughTheAPI`<br>`go:TestHoldPlaysTheUploadedClassOfTheHoldingPhone`<br>`e2e:a class made with its order of play takes an uploaded file` | Classes from packs and uploads, shuffled or in order, the default class and a class per department are built (docs/media.md). |
 | SYS-22 | Parameters | done | 7 | `go:TestParametersNameTheSourceAndHideSecrets`<br>`go:TestTheAdvancedSettingsSearchAndNameTheSource`<br>`web:lists the settings with their source and sends the search to the server`<br>`e2e:the advanced settings find a setting and say where its value comes from` | Read-only list of every documented setting with its value, source and whether it needs a restart (System › Advanced); environment settings change in the env file. |
 | SYS-23 | Network settings | planned | 1 |  | STUN, TURN over UDP, TCP and TLS with credentials from a shared secret for web callers and apps, and the ICE host candidates are on Settings › Media (docs/media.md); the server's NAT settings are on Settings › Network. |

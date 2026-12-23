@@ -108,7 +108,7 @@ func (s *Service) PlanMessage(c *engine.Call, departmentID string) MessagePlan {
 	if key == "" {
 		return p
 	}
-	media, err := s.notice(key, d.ObjectionKey)
+	media, err := s.notice(departmentID, key, d.ObjectionKey)
 	if err != nil || len(media) == 0 {
 		// A notice the law asks for that cannot play: no recording
 		c.Logger().Warn("the recording notice did not resolve; the message is not recorded", "prompt", key, "err", err)

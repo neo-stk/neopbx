@@ -980,6 +980,8 @@
     "phone_not_found": "Deze telefoon bestaat niet.",
     "phone_not_ready": "De telefoon heeft een actief apparaat nodig voordat hij ingericht kan worden.",
     "phone_number_invalid": "Schrijf het nummer in E.164, met een plus en de landcode, zoals +493023125000.",
+    "phone_recording_not_found": "Er is geen opname via de telefoon. Neem opnieuw op.",
+    "phone_recordings_busy": "Er worden nu te veel opnamen via de telefoon gemaakt. Probeer het over een paar minuten opnieuw.",
     "phone_syslog_address": "Deze logserver ligt buiten de netwerken van de server, of de naam is onbekend. In de provisioninginstellingen kun je logservers daarbuiten toestaan.",
     "phone_unreachable": "Asterisk kent het apparaat van deze telefoon niet. Controleer of de telefoon is aangemeld.",
     "phonebook_department_missing": "Kies de afdeling in wiens telefoonboek dit komt.",
@@ -1019,6 +1021,7 @@
     "prompt_media_unavailable": "De server kan niet naar zijn mediamap schrijven. In het serverlog staat waarom.",
     "prompt_recording_not_found": "Deze meldingenset heeft geen eigen opname voor deze melding.",
     "prompt_set_default": "De standaard meldingenset kan niet worden verwijderd.",
+    "prompt_set_invalid": "Deze meldingenset bestaat niet of hoort bij een ander bedrijf.",
     "prompt_set_name_invalid": "Een meldingenset heeft een naam van 1 tot {max} tekens nodig.",
     "prompt_set_name_taken": "Deze afdeling heeft al een meldingenset met deze naam.",
     "prompt_set_not_found": "Deze meldingenset bestaat niet.",
@@ -6864,6 +6867,8 @@
     "overrides_failed": "De lijst kon niet worden geladen.",
     "overrides_loading": "Laden…",
     "overrides_title": "Apparaten en trunks met eigen instellingen",
+    "phone_failed": "Er is niets opgenomen. Probeer het opnieuw.",
+    "phone_recording": "Bezig met opnemen. Druk op # of hang op als je klaar bent.",
     "record_again": "Opnieuw opnemen",
     "record_failed": "De opname is niet gelukt. Probeer het opnieuw.",
     "record_save": "Opslaan",
@@ -9134,6 +9139,20 @@
     "value_hint_queue_login": "Het nummer van de wachtrij, of leeg voor alle. Het lampje brandt zolang de agent is aangemeld; bij alle, zolang die bij minstens één is aangemeld.",
     "value_hint_speed_dial": "Een intern of extern nummer, of een code zoals *20*.",
     "value_hint_status": "De status waarnaar wordt gewisseld, zoals dnd of away."
+  },
+  "prompt_sets": {
+    "add": "Meldingenset toevoegen",
+    "all_topics": "Alle onderwerpen",
+    "delete_title": "Meldingenset verwijderen",
+    "delete_used": "{name} en de opnamen verwijderen? In gebruik: {uses}.",
+    "group_say": "Getallen, datums en tijden",
+    "load_failed": "De meldingen konden niet worden geladen.",
+    "name_placeholder": "Feestdagenstem",
+    "of_department": "De set van de afdeling",
+    "own_recordings": "Eigen opnamen",
+    "search": "Meldingen zoeken",
+    "topic": "Onderwerp",
+    "used_default": "Alles zonder eigen meldingenset"
   },
   "providers": {
     "fields": {

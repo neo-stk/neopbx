@@ -37,9 +37,11 @@ type Prompt struct {
 	Vars map[string]int64
 	// Key is a keypad key the prompt names ("press 2").
 	Key string
-	// Department is the queue's, for an announcement of its own, which in
-	// multi-company mode plays only in its company.
+	// Department is the queue's, whose prompt set speaks and whose
+	// announcements play; "" takes the call's.
 	Department string
+	// Set is the prompt set of the queue, 0 for its department's.
+	Set int64
 }
 
 // Announcer plays prompts. The prompt resolver of the prompts part is one

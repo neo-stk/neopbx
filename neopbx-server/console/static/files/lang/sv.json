@@ -980,6 +980,8 @@
     "phone_not_found": "Den här telefonen finns inte.",
     "phone_not_ready": "Telefonen behöver en aktiv enhet innan den kan konfigureras.",
     "phone_number_invalid": "Skriv numret i E.164 med plus och landskod, till exempel +493023125000.",
+    "phone_recording_not_found": "Det finns ingen inspelning från telefonen. Spela in igen.",
+    "phone_recordings_busy": "Just nu görs för många inspelningar via telefon. Försök igen om några minuter.",
     "phone_syslog_address": "Den här loggservern ligger utanför serverns nätverk, eller så är namnet okänt. Provisioneringsinställningarna kan tillåta loggservrar utanför.",
     "phone_unreachable": "Asterisk känner inte till den här telefonens enhet. Kontrollera att telefonen är registrerad.",
     "phonebook_department_missing": "Välj avdelningen vars telefonbok det ska in i.",
@@ -1019,6 +1021,7 @@
     "prompt_media_unavailable": "Servern kan inte skriva till sin mediamapp. Serverloggen visar varför.",
     "prompt_recording_not_found": "Den här meddelandeuppsättningen har ingen egen inspelning för det här meddelandet.",
     "prompt_set_default": "Standarduppsättningen med meddelanden kan inte tas bort.",
+    "prompt_set_invalid": "Meddelandeuppsättningen finns inte eller tillhör ett annat företag.",
     "prompt_set_name_invalid": "En meddelandeuppsättning behöver ett namn på 1 till {max} tecken.",
     "prompt_set_name_taken": "Den här avdelningen har redan en meddelandeuppsättning med det här namnet.",
     "prompt_set_not_found": "Den här meddelandeuppsättningen finns inte.",
@@ -6864,6 +6867,8 @@
     "overrides_failed": "Listan kunde inte läsas in.",
     "overrides_loading": "Läser in…",
     "overrides_title": "Enheter och trunkar med egna inställningar",
+    "phone_failed": "Inget spelades in. Försök igen.",
+    "phone_recording": "Spelar in. Tryck på # eller lägg på när du är klar.",
     "record_again": "Spela in igen",
     "record_failed": "Inspelningen fungerade inte. Försök igen.",
     "record_save": "Spara",
@@ -9134,6 +9139,20 @@
     "value_hint_queue_login": "Köns nummer, eller tomt för alla köer. Lampan lyser så länge agenten är inloggad; för alla köer, så länge agenten är inloggad i minst en.",
     "value_hint_speed_dial": "Ett internt eller externt nummer, eller en kod som *20*.",
     "value_hint_status": "Statusen att byta till, till exempel dnd eller away."
+  },
+  "prompt_sets": {
+    "add": "Lägg till meddelandeuppsättning",
+    "all_topics": "Alla ämnen",
+    "delete_title": "Ta bort meddelandeuppsättning",
+    "delete_used": "Ta bort {name} och dess inspelningar? Används av: {uses}.",
+    "group_say": "Tal, datum och klockslag",
+    "load_failed": "Meddelandena kunde inte läsas in.",
+    "name_placeholder": "Helgröst",
+    "of_department": "Avdelningens uppsättning",
+    "own_recordings": "Egna inspelningar",
+    "search": "Sök meddelanden",
+    "topic": "Ämne",
+    "used_default": "Allt utan en egen meddelandeuppsättning"
   },
   "providers": {
     "fields": {

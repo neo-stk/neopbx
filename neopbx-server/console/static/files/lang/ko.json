@@ -980,6 +980,8 @@
     "phone_not_found": "이 전화기는 없습니다.",
     "phone_not_ready": "전화기를 설정하려면 사용 중인 장치가 필요합니다.",
     "phone_number_invalid": "번호를 E.164 형식으로 더하기 기호와 국가 코드를 붙여 쓰세요. 예: +493023125000",
+    "phone_recording_not_found": "전화로 만든 녹음이 없습니다. 다시 녹음하세요.",
+    "phone_recordings_busy": "지금 전화 녹음이 너무 많습니다. 몇 분 후에 다시 시도하세요.",
     "phone_syslog_address": "이 로그 서버는 서버의 네트워크 밖에 있거나 이름을 알 수 없습니다. 프로비저닝 설정에서 외부 로그 서버를 허용할 수 있습니다.",
     "phone_unreachable": "Asterisk가 이 전화기의 장치를 모릅니다. 전화기가 등록되었는지 확인하세요.",
     "phonebook_department_missing": "항목을 넣을 부서를 선택하세요.",
@@ -1019,6 +1021,7 @@
     "prompt_media_unavailable": "서버가 미디어 폴더에 쓸 수 없습니다. 서버 로그에서 원인을 확인하세요.",
     "prompt_recording_not_found": "이 안내 멘트 세트에는 해당 멘트의 자체 녹음이 없습니다.",
     "prompt_set_default": "기본 안내 멘트 세트는 삭제할 수 없습니다.",
+    "prompt_set_invalid": "이 안내 멘트 세트는 없거나 다른 회사의 것입니다.",
     "prompt_set_name_invalid": "안내 멘트 세트 이름은 1자에서 {max}자 사이여야 합니다.",
     "prompt_set_name_taken": "이 부서에 같은 이름의 안내 멘트 세트가 이미 있습니다.",
     "prompt_set_not_found": "이 안내 멘트 세트가 없습니다.",
@@ -6864,6 +6867,8 @@
     "overrides_failed": "목록을 불러오지 못했습니다.",
     "overrides_loading": "불러오는 중…",
     "overrides_title": "자체 설정이 있는 기기와 트렁크",
+    "phone_failed": "녹음된 내용이 없습니다. 다시 시도하세요.",
+    "phone_recording": "녹음 중입니다. 끝나면 #을 누르거나 전화를 끊으세요.",
     "record_again": "다시 녹음",
     "record_failed": "녹음하지 못했습니다. 다시 시도하세요.",
     "record_save": "저장",
@@ -9134,6 +9139,20 @@
     "value_hint_queue_login": "대기열 번호. 비워 두면 모든 대기열입니다. 상담원이 로그인한 동안 램프가 켜집니다. 모든 대기열이면 하나 이상에 로그인한 동안입니다.",
     "value_hint_speed_dial": "내부 또는 외부 번호, 또는 *20* 같은 코드.",
     "value_hint_status": "바꿀 상태. 예: dnd 또는 away."
+  },
+  "prompt_sets": {
+    "add": "안내 멘트 세트 추가",
+    "all_topics": "모든 주제",
+    "delete_title": "안내 멘트 세트 삭제",
+    "delete_used": "{name} 및 해당 녹음을 삭제할까요? 사용 중: {uses}.",
+    "group_say": "숫자, 날짜 및 시간",
+    "load_failed": "안내 멘트를 불러올 수 없습니다.",
+    "name_placeholder": "휴일 음성",
+    "of_department": "부서의 세트",
+    "own_recordings": "자체 녹음",
+    "search": "안내 멘트 검색",
+    "topic": "주제",
+    "used_default": "자체 안내 멘트 세트가 없는 모든 항목"
   },
   "providers": {
     "fields": {

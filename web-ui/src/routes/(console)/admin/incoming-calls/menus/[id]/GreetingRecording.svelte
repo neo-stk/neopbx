@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { greetingPath, removeGreeting, uploadGreeting, type IVRMenu } from '#lib/api/ivr.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import RecordMenu from '#lib/media/RecordMenu.svelte';
 	import { link } from '#lib/nav.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -33,15 +34,19 @@
 
 	const saved = $derived(menu.greetings.find((g) => g.language === language));
 
+	async function save(file: File) {
+		onchanged(await uploadGreeting(menu.id, language, file));
+		stamp = Date.now();
+		files = null;
+		line = { message: t('ivr.recording_uploaded'), tone: 'ok' };
+	}
+
 	async function upload() {
 		const file = files?.[0];
 		if (!file) return;
 		busy = true;
 		try {
-			onchanged(await uploadGreeting(menu.id, language, file));
-			stamp = Date.now();
-			files = null;
-			line = { message: t('ivr.recording_uploaded'), tone: 'ok' };
+			await save(file);
 		} catch (err) {
 			line = { message: failureText(err, t('ivr.upload_failed')) ?? '', tone: 'error' };
 		} finally {
@@ -97,6 +102,7 @@
 			disabled={!files?.length}
 			onclick={() => void upload()}>{t('ivr.upload')}</Button
 		>
+		<RecordMenu size="sm" disabled={busy} onsave={save} />
 	{:else if canEdit}
 		<p class="muted">{t('ivr.recording_after_save')}</p>
 	{/if}

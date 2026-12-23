@@ -9,6 +9,7 @@ package ivrmenus
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -203,6 +204,16 @@ func (h *handlers) answer(w http.ResponseWriter, r *http.Request, id int64, crea
 	kit.OK(w, r, m)
 }
 
+// mayNamePromptSet refuses a menu's new prompt set when the account may not
+// see it, in the words of a set that does not exist.
+func mayNamePromptSet(r *http.Request, tx *store.Tx, set, was string) error {
+	err := routeutil.MayNamePromptSet(r, tx, set, was)
+	if errors.Is(err, calling.ErrPromptSetInvalid) {
+		return ivr.ErrPromptSetInvalid
+	}
+	return err
+}
+
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	var in fields
 	if !kit.Bind(w, r, &in) {
@@ -227,6 +238,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
+		if err := mayNamePromptSet(r, tx, m.PromptSetID, ""); err != nil {
+			return err
+		}
 		var err error
 		if id, err = h.s.Create(r.Context(), tx, m); err != nil {
 			return err
@@ -254,7 +268,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	from := m.DepartmentID
+	from, spoke := m.DepartmentID, m.PromptSetID
 	if err := in.apply(&m); err != nil {
 		fail(w, r, "", err)
 		return
@@ -264,6 +278,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if err := mayNamePromptSet(r, tx, m.PromptSetID, spoke); err != nil {
+			return err
+		}
 		if err := h.s.Update(r.Context(), tx, m); err != nil {
 			return err
 		}
