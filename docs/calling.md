@@ -711,7 +711,8 @@ A call from a trunk:
    The engine decides that once, before anything else reads the caller (`engine/callerprivacy.go`),
    from the presentation Asterisk keeps (`Privacy` next to P-Asserted-Identity), a `Privacy` header
    with `id`, `user` or `header`, an anonymous From (the user `anonymous`, a host of `.invalid` or
-   the display name Anonymous) and `Remote-Party-ID` with `privacy=full` or `uri`. The record, the
+   the display name Anonymous), `Remote-Party-ID` with `privacy=full` or `uri` and the user `anonymous`
+   in either identity header. The record, the
    live call, the lookup, webhooks, exports and the phones then have neither number nor name, and
    the inbound rules read the caller as `anonymous`, never as the number. Nobody can see the number
    later either: it is not kept. A fax still shows the station ID the sender's machine transmits,

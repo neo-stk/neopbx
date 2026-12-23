@@ -184,7 +184,8 @@ func callerEntry(w *confWriter) {
 // two people who the other is. Asterisk hides a caller itself when
 // Privacy: id comes with P-Asserted-Identity; here are the other ways the
 // engine reads too (engine.hidesNumber): any Privacy that is not about
-// something else, an anonymous From and Remote-Party-ID. The number stays
+// something else, an anonymous From, Remote-Party-ID and a caller Asterisk
+// itself knows as "anonymous", from whichever header. The number stays
 // with the channel for the blocks alone. What a caller sends goes into the
 // expressions through FILTER; \x3b, \x3e and \x2d are ";", ">" and "-".
 //
@@ -206,7 +207,8 @@ func hiddenCaller(w *confWriter) {
 	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("%s" %s)}]?hidden)`,
 		`sips?:anonymous([^a-z0-9.<>:@-][^<>@]*)?@|sips?:([^<>@]*@)?[a-z0-9.-]*[.]invalid[.]?([^a-z0-9.@<-]|$)|^anonymous<`,
 		header("From", `a-z0-9.@:<\x3b\x3e\x2d`)))
-	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("privacy=full|privacy=uri" %s)}]?hidden:enter)`, header("Remote-Party-ID", "a-z=")))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("^anonymous=|privacy=full|privacy=uri" %s=%s)}]?hidden:enter)`,
+		"${FILTER(a-z0-9,${TOLOWER(${CALLERID(num)})})}", header("Remote-Party-ID", "a-z=")))
 	w.dialplan(" same => n(hidden),Set(CALLERID(pres)=prohib)")
 	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" = "1"]?enter)`, BridgeVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=1)", CallerHiddenVar))
