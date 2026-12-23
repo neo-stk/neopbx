@@ -283,7 +283,13 @@ func SamePlace(a, b Settings) bool { return a.Kind == b.Kind && a.plain() == b.p
 // plain is Place with one spelling for each place. Place itself is stored
 // with the copies (package copies), so its form stays as it is.
 func (s Settings) plain() string {
-	host := func(h string) string { return strings.TrimSuffix(strings.ToLower(strings.Trim(h, "[]")), ".") }
+	host := func(h string) string {
+		h = strings.TrimSuffix(strings.ToLower(strings.Trim(h, "[]")), ".")
+		if a, err := netip.ParseAddr(h); err == nil {
+			return a.Unmap().String()
+		}
+		return h
+	}
 	switch s.Kind {
 	case KindSFTP:
 		s.Host = host(s.Host)

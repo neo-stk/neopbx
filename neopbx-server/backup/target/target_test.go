@@ -635,6 +635,9 @@ func TestTheSamePlaceIsRecognised(t *testing.T) {
 		{sftp("nas.example", 22, "pbx", "/srv/a/../b"), sftp("nas.example", 22, "pbx", "/srv/b"), true},
 		{sftp("nas.example", 22, "pbx", "srv"), sftp("nas.example", 22, "pbx", "/srv"), false},
 		{sftp("nas.example", 22, "pbx", "/srv"), sftp("nas.example", 2222, "pbx", "/srv"), false},
+		{sftp("2001:db8::1", 22, "pbx", "/srv"), sftp("[2001:DB8:0:0::1]", 22, "pbx", "/srv"), true},
+		{sftp("192.0.2.1", 22, "pbx", "/srv"), sftp("::ffff:192.0.2.1", 22, "pbx", "/srv"), true},
+		{s3("https://[2001:db8::1]:9000", "pbx", ""), s3("https://[2001:db8:0::1]:9000", "pbx", ""), true},
 		// Each account may see folders of its own
 		{sftp("nas.example", 22, "pbx", "/srv"), sftp("nas.example", 22, "other", "/srv"), false},
 		{s3("https://s3.example.net", "pbx", "a"), s3("https://S3.example.net:443/", "pbx", "/a/"), true},
