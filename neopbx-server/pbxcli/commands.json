@@ -23296,7 +23296,7 @@
           "name": "oauth",
           "in": "body",
           "type": "json",
-          "help": "the OAuth 2 settings as JSON: grant, client_id, authorize_url, token_url, scopes, client_auth (docs/lookup.md)"
+          "help": "the OAuth 2 settings as JSON: grant, client_id, authorize_url, token_url, scopes, client_auth, issuer, revoke_url, redirect_key (docs/lookup.md)"
         },
         {
           "name": "allowed-networks",
@@ -23325,6 +23325,13 @@
           "type": "int",
           "help": "how long an answer is kept, 0 to 3600",
           "field": "cache_seconds"
+        },
+        {
+          "name": "search-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many searches one person may make there in an hour, 10 to 5000",
+          "field": "search_limit"
         },
         {
           "name": "log-calls",
@@ -23423,7 +23430,7 @@
           "name": "oauth",
           "in": "body",
           "type": "json",
-          "help": "the OAuth 2 settings as JSON: grant, client_id, authorize_url, token_url, scopes, client_auth (docs/lookup.md)"
+          "help": "the OAuth 2 settings as JSON: grant, client_id, authorize_url, token_url, scopes, client_auth, issuer, revoke_url, redirect_key (docs/lookup.md)"
         },
         {
           "name": "allowed-networks",
@@ -23452,6 +23459,13 @@
           "type": "int",
           "help": "how long an answer is kept, 0 to 3600",
           "field": "cache_seconds"
+        },
+        {
+          "name": "search-limit",
+          "in": "body",
+          "type": "int",
+          "help": "how many searches one person may make there in an hour, 10 to 5000",
+          "field": "search_limit"
         },
         {
           "name": "log-calls",
@@ -23535,7 +23549,7 @@
     {
       "name": "lookup sign-out",
       "summary": "Forget the server's OAuth 2 sign-in at a lookup provider.",
-      "description": "Calls get no name from the provider until somebody signs in again in the console.",
+      "description": "The provider is told as well; revocation says whether that worked. Calls get no name from it until somebody signs in again in the console.",
       "route": "DELETE /api/lookup/providers/{id}/sign-in",
       "permission": "integration.edit",
       "destructive": true,
@@ -23551,7 +23565,8 @@
     },
     {
       "name": "lookup redirect-url",
-      "summary": "Show the redirect address to register at a provider with OAuth 2.",
+      "summary": "Make the redirect address to register at a new provider with OAuth 2.",
+      "description": "Give its redirect_key to neopbx lookup add with --oauth. The address of a provider that is there is in neopbx lookup get.",
       "route": "GET /api/lookup/redirect-url",
       "permission": "integration.view",
       "examples": [
@@ -23583,7 +23598,7 @@
           "name": "q",
           "in": "query",
           "type": "string",
-          "help": "two to 100 characters of a name or company",
+          "help": "two to 100 characters of a name or company, with two letters or digits",
           "required": true
         },
         {
@@ -25600,7 +25615,7 @@
       "reason": "Starts a sign-in at a lookup provider that the browser's session finishes: Sign in on Lookup providers in the console. A provider with client credentials needs none."
     },
     {
-      "route": "GET /api/lookup/callback",
+      "route": "GET /api/lookup/callback/{key}",
       "reason": "The lookup provider sends the browser there during a sign-in; nobody calls it by hand."
     },
     {

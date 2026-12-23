@@ -34,7 +34,8 @@
     "kind": "json",
     "json": {
      "data": {
-      "deleted": true
+      "deleted": true,
+      "revocation": "none"
      },
      "success": true
     }

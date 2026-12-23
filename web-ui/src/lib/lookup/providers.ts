@@ -12,7 +12,8 @@ import type {
 	LookupOAuthInput,
 	LookupProvider,
 	LookupProviderInput,
-	LookupTemplate
+	LookupTemplate,
+	Revocation
 } from '#lib/api/lookup.ts';
 
 export type ProviderState = 'working' | 'failing' | 'unused' | 'off' | 'signed_out' | 'refused';
@@ -52,7 +53,13 @@ export function refusedKey(o: Pick<LookupOAuth, 'error'>): string {
 export function signInFailureKey(outcome: string): string {
 	if (outcome === 'done') return '';
 	if (outcome === 'ended') return 'lookup.sign_in_ended';
+	if (outcome === 'other_provider') return 'lookup.sign_in_other_provider';
 	return lastErrorKey(outcome);
+}
+
+/** Whether an ended sign-in may go on at the provider, because it was not told or did not confirm. */
+export function mayGoOn(r: Revocation | undefined): boolean {
+	return r === 'failed' || r === 'no_address';
 }
 
 export const STATE_KEY: Readonly<Record<ProviderState, string>> = {
@@ -126,6 +133,10 @@ export interface ProviderForm {
 	oauth_token_url: string;
 	oauth_scopes: string;
 	oauth_client_auth: LookupOAuth['client_auth'];
+	oauth_issuer: string;
+	oauth_revoke_url: string;
+	/** The key of a new provider's redirect address */
+	oauth_redirect_key: string;
 	/** Empty keeps the stored secret on a change */
 	secret: string;
 	/** Set to remove the stored secret */
@@ -134,6 +145,7 @@ export interface ProviderForm {
 	networks: string;
 	timeout_ms: string;
 	cache_seconds: string;
+	search_limit: string;
 	log_calls: boolean;
 	enabled: boolean;
 	/** The mapping as JSON */
@@ -159,7 +171,10 @@ const oauthForm = (o: LookupOAuth | null) => ({
 	oauth_authorize_url: o?.authorize_url ?? '',
 	oauth_token_url: o?.token_url ?? '',
 	oauth_scopes: o?.scopes ?? '',
-	oauth_client_auth: o?.client_auth ?? ('basic' as const)
+	oauth_client_auth: o?.client_auth ?? ('basic' as const),
+	oauth_issuer: o?.issuer ?? '',
+	oauth_revoke_url: o?.revoke_url ?? '',
+	oauth_redirect_key: ''
 });
 
 /** The form of a provider, or of a new one from a template. */
@@ -180,6 +195,7 @@ export function formOf(p: LookupProvider | null, template?: LookupTemplate): Pro
 			networks: p.allowed_networks.join('\n'),
 			timeout_ms: String(p.timeout_ms),
 			cache_seconds: String(p.cache_seconds),
+			search_limit: String(p.search_limit),
 			log_calls: p.log_calls,
 			enabled: p.enabled,
 			mapping: mappingText(p.mapping)
@@ -200,6 +216,7 @@ export function formOf(p: LookupProvider | null, template?: LookupTemplate): Pro
 		networks: '',
 		timeout_ms: '2000',
 		cache_seconds: '300',
+		search_limit: '200',
 		log_calls: false,
 		enabled: true,
 		mapping: template ? mappingText(template.mapping) : ''
@@ -211,6 +228,8 @@ export type FormProblem =
 	| 'url_required'
 	| 'timeout_range'
 	| 'cache_range'
+	| 'search_limit_range'
+	| 'revoke_host'
 	| 'mapping_json'
 	| 'secret_required'
 	| 'client_id_required'
@@ -228,6 +247,9 @@ export function checkForm(
 	if (!Number.isInteger(timeout) || timeout < 200 || timeout > 10000) out.timeout_ms = 'timeout_range';
 	const cache = Number(f.cache_seconds);
 	if (!Number.isInteger(cache) || cache < 0 || cache > 3600) out.cache_seconds = 'cache_range';
+	const searches = Number(f.search_limit);
+	if (!Number.isInteger(searches) || searches < 10 || searches > 5000)
+		out.search_limit = 'search_limit_range';
 	if (f.mapping.trim() && parseMapping(f.mapping) === null) out.mapping = 'mapping_json';
 	const oauth = f.auth_kind === 'oauth2';
 	const browser = f.oauth_grant === 'authorization_code';
@@ -235,6 +257,9 @@ export function checkForm(
 		if (!f.oauth_client_id.trim()) out.oauth_client_id = 'client_id_required';
 		if (!isURL(f.oauth_token_url)) out.oauth_token_url = 'url_required';
 		if (browser && !isURL(f.oauth_authorize_url)) out.oauth_authorize_url = 'url_required';
+		if (f.oauth_issuer.trim() && !isURL(f.oauth_issuer)) out.oauth_issuer = 'url_required';
+		if (f.oauth_revoke_url.trim() && hostOf(f.oauth_revoke_url) !== hostOf(f.oauth_token_url))
+			out.oauth_revoke_url = 'revoke_host';
 	}
 	// A new address carries no secret over: the server binds it to the host
 	// it goes to, and with OAuth 2 to the one its tokens go to as well.
@@ -298,6 +323,7 @@ export function payloadOf(f: ProviderForm, editing: LookupProvider | null): Look
 		department_ids: [...f.department_ids],
 		timeout_ms: Number(f.timeout_ms),
 		cache_seconds: Number(f.cache_seconds),
+		search_limit: Number(f.search_limit),
 		log_calls: f.log_calls
 	};
 	if (f.auth_kind === 'oauth2') {
@@ -307,7 +333,10 @@ export function payloadOf(f: ProviderForm, editing: LookupProvider | null): Look
 			authorize_url: f.oauth_grant === 'authorization_code' ? f.oauth_authorize_url.trim() : '',
 			token_url: f.oauth_token_url.trim(),
 			scopes: f.oauth_scopes.trim().split(/\s+/).join(' '),
-			client_auth: f.oauth_client_auth
+			client_auth: f.oauth_client_auth,
+			issuer: f.oauth_issuer.trim(),
+			revoke_url: f.oauth_revoke_url.trim(),
+			...(f.oauth_redirect_key ? { redirect_key: f.oauth_redirect_key } : {})
 		} satisfies LookupOAuthInput;
 	}
 	const mapping = f.mapping.trim() ? parseMapping(f.mapping) : null;

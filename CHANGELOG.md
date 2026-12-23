@@ -11,6 +11,12 @@
 - Lookup providers sign in with OAuth 2: an admin signs in at the provider once in the browser, or the
   server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
   so, and calls go on without a name (#594).
+- Every lookup provider with OAuth 2 has a redirect address of its own, and a sign-in counts only when its
+  answer comes from the provider it started at. The provider's form shows the address to register (#2849).
+- Signing out of a lookup provider, deleting it or changing its client ends the access at the provider too,
+  when it has a revocation address. If the provider does not confirm, the console says so (#2851).
+- One person may search a lookup provider 200 times an hour. The number is a setting of the provider. Looking
+  up the names of callers is never limited (#2850).
 - The web caller's search finds the contacts of your lookup providers, for people with the right
   `lookup.search`, and a caller nobody knows can be added there, from the call screen or a recent call.
   Everybody who may search a provider sees all contacts its account can read (#595). A provider with a

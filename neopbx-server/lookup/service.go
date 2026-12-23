@@ -75,6 +75,9 @@ type Service struct {
 	// oauth holds the OAuth 2 tokens by provider id, under oauthMu.
 	oauthMu sync.Mutex
 	oauth   map[int64]*oauthState
+
+	// searches counts who searched which provider how often, under mu.
+	searches map[searchKey]*searchCount
 }
 
 type cacheKey struct {
@@ -130,6 +133,7 @@ func New(o Options) (*Service, error) {
 		cache: map[cacheKey]cacheEntry{}, inflight: map[cacheKey]*flight{}, status: map[int64]*Status{},
 		journal: make(chan journalJob, 1000), logged: map[string]bool{},
 		tokenSealer: tokenSealer, oauth: map[int64]*oauthState{},
+		searches: map[searchKey]*searchCount{},
 	}, nil
 }
 
@@ -515,28 +519,41 @@ func (s *Service) Test(ctx context.Context, p Provider, e164 string) TestResult 
 	return out
 }
 
-// Search finds contacts by a text at the providers of the departments
-// that can search, at most limit from each, and names the providers that
-// did not answer.
-func (s *Service) Search(ctx context.Context, departments []int64, query string, limit int) ([]Contact, []int64, error) {
-	return s.SearchScope(ctx, access.Scope{IDs: departments}, query, limit)
+// Found is what a search found.
+type Found struct {
+	Contacts []Contact
+	// Asked is how many providers were searched.
+	Asked int
+	// Failed are those of them that did not answer.
+	Failed []int64
+	// Limited were not asked, because the person searched them too often.
+	Limited []Limited
 }
 
-// SearchScope finds contacts by a text at the providers that serve scope
-// and can search, at most limit from each, and names the providers that
-// did not answer.
-func (s *Service) SearchScope(ctx context.Context, scope access.Scope, query string, limit int) ([]Contact, []int64, error) {
-	list, err := s.ForScope(ctx, scope)
+// SearchScope finds contacts by a text for person at the providers that
+// serve scope and can search, at most limit from each.
+func (s *Service) SearchScope(ctx context.Context, person int64, scope access.Scope, query string, limit int) (Found, error) {
+	served, err := s.ForScope(ctx, scope)
 	if err != nil {
-		return nil, nil, err
+		return Found{}, err
 	}
+	var out Found
+	var list []Provider
+	for _, p := range served {
+		if p.Mapping.Search == nil {
+			continue
+		}
+		if l, ok := s.countSearch(person, p); ok {
+			list = append(list, p)
+		} else {
+			out.Limited = append(out.Limited, l)
+		}
+	}
+	out.Asked = len(list)
 	plan := s.plan(ctx)
 	results, bad := make([][]Contact, len(list)), make([]bool, len(list))
 	var wg sync.WaitGroup
 	for i, p := range list {
-		if p.Mapping.Search == nil {
-			continue
-		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -551,15 +568,13 @@ func (s *Service) SearchScope(ctx context.Context, scope access.Scope, query str
 		}()
 	}
 	wg.Wait()
-	var out []Contact
-	var failed []int64
 	for i, r := range results {
-		out = append(out, r...)
+		out.Contacts = append(out.Contacts, r...)
 		if bad[i] {
-			failed = append(failed, list[i].ID)
+			out.Failed = append(out.Failed, list[i].ID)
 		}
 	}
-	return out, failed, nil
+	return out, nil
 }
 
 // NewContact is what a person gives for a contact made at a provider.

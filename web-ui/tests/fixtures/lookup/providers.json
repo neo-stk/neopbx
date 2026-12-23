@@ -19,6 +19,7 @@
 				"department_ids": [],
 				"timeout_ms": 2000,
 				"cache_seconds": 300,
+				"search_limit": 200,
 				"log_calls": false,
 				"mapping": {
 					"number_formats": ["e164"],
@@ -90,6 +91,7 @@
 				"department_ids": ["3"],
 				"timeout_ms": 1500,
 				"cache_seconds": 120,
+				"search_limit": 200,
 				"log_calls": true,
 				"mapping": {
 					"number_formats": ["e164", "national"],

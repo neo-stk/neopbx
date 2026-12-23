@@ -27,8 +27,10 @@ import {
 	refusedKey,
 	signInFailureKey
 } from '../../../src/lib/lookup/providers.ts';
-import { byProvider } from '../../../src/lib/webcaller/lookupsearch.svelte.ts';
+import { byProvider, limitNotices } from '../../../src/lib/webcaller/lookupsearch.svelte.ts';
 import { contactOf, deviceState, hasDetails, isUnknown } from '../../../src/lib/webcaller/contact.ts';
+import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import page from '../../fixtures/lookup/providers.json';
 import lookup from '../../fixtures/lookup/phonebook-lookup.json';
 
@@ -43,6 +45,9 @@ const oauth: LookupOAuth = {
 	token_url: 'https://login.example.com/token',
 	scopes: 'contacts.read',
 	client_auth: 'basic',
+	issuer: '',
+	revoke_url: '',
+	redirect_url: 'https://pbx.fernhill.example/api/lookup/callback/k1',
 	state: 'signed_in',
 	signed_in_at: '2026-12-23T08:00:00.000Z',
 	signed_in_by: 'olivia',
@@ -78,6 +83,7 @@ describe('a provider in words', () => {
 	test('the outcome of a sign-in has its text', () => {
 		expect(signInFailureKey('done')).toBe('');
 		expect(signInFailureKey('ended')).toBe('lookup.sign_in_ended');
+		expect(signInFailureKey('other_provider')).toBe('lookup.sign_in_other_provider');
 		expect(signInFailureKey('sign_in_refused')).toBe('lookup.failure.sign_in_refused');
 		expect(signInFailureKey('<b>')).toBe('lookup.failure.unreachable');
 	});
@@ -135,6 +141,20 @@ describe('the sheet', () => {
 			cache_seconds: 300
 		});
 		expect(body.mapping?.lookup.path).toBe(neodesk.mapping.lookup.path);
+	});
+
+	test('only a new provider names the key of its redirect address', () => {
+		const f = { ...formOf(signedIn), oauth_scopes: 'contacts.write' };
+		expect(payloadOf(f, signedIn).oauth).not.toHaveProperty('redirect_key');
+		const fresh = { ...formOf(null), auth_kind: 'oauth2' as const, oauth_redirect_key: 'k1' };
+		expect(payloadOf(fresh, null).oauth).toMatchObject({ redirect_key: 'k1' });
+	});
+
+	test('a revocation address stays on the host of the token address', () => {
+		const f = { ...formOf(signedIn), oauth_revoke_url: 'https://other.example.com/revoke' };
+		expect(checkForm(f, signedIn).oauth_revoke_url).toBe('revoke_host');
+		f.oauth_revoke_url = 'https://login.example.com/revoke';
+		expect(checkForm(f, signedIn).oauth_revoke_url).toBeUndefined();
 	});
 
 	test('the checks name what is wrong', () => {
@@ -231,6 +251,16 @@ describe('the contact of a call', () => {
 			['1', 1, false],
 			['3', 0, true]
 		]);
+	});
+
+	test('a provider somebody searched too often says when to try again', () => {
+		const p = { id: '1', name: 'CRM', can_search: true, can_add_contact: false };
+		const at = (id: string, retry_after_seconds: number) => ({ id, retry_after_seconds });
+		setStrings('en', 'ltr', en as unknown as Parameters<typeof setStrings>[2]);
+		expect(limitNotices([p], [at('1', 61), at('9', 5)])).toEqual([
+			'You have searched CRM too often. Try again in 2 min.'
+		]);
+		expect(limitNotices([p], [at('1', 5)])[0]).toContain('in 1 min.');
 	});
 
 	test('only a provider gives a contact', () => {

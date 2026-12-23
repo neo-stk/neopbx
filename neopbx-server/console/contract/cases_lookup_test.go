@@ -45,7 +45,7 @@ func init() {
 				"secret": "contract-api-key", "log_calls": true, "timeout_ms": 1000},
 			Roles: owner, Headers: bearer, NoCookies: true, Capture: map[string]string{"provider": "data.id"},
 		},
-		contract.Case{Name: "redirect-url", Path: "/api/lookup/redirect-url", Volatile: []string{"data.redirect_url"}},
+		contract.Case{Name: "redirect-url", Path: "/api/lookup/redirect-url", Volatile: []string{"data.redirect_url", "data.redirect_key"}},
 		contract.Case{
 			Name: "create-oauth-without-client", Method: "POST", Path: "/api/lookup/providers",
 			Body:  map[string]any{"name": "Contract OAuth", "template": "rest_json", "base_url": "https://127.0.0.1:9", "auth_kind": "oauth2"},
@@ -55,7 +55,8 @@ func init() {
 			Name: "create-oauth", Method: "POST", Path: "/api/lookup/providers",
 			Body: map[string]any{"name": "Contract OAuth", "template": "rest_json", "base_url": "https://127.0.0.1:9", "auth_kind": "oauth2",
 				"secret": "contract-client-secret", "enabled": false, "oauth": map[string]any{"grant": "authorization_code", "client_id": "neopbx",
-					"authorize_url": "https://127.0.0.1:9/authorize", "token_url": "https://127.0.0.1:9/token", "scopes": "contacts.read"}},
+					"authorize_url": "https://127.0.0.1:9/authorize", "token_url": "https://127.0.0.1:9/token", "scopes": "contacts.read",
+					"issuer": "https://127.0.0.1:9", "revoke_url": "https://127.0.0.1:9/revoke", "redirect_key": "contract"}},
 			Roles: owner, Headers: bearer, NoCookies: true, Capture: map[string]string{"oauth": "data.id"},
 		},
 		contract.Case{Name: "sign-in-before-step-up", Method: "POST", Path: "/api/lookup/providers/{oauth}/sign-in"},
@@ -68,7 +69,7 @@ func init() {
 			Roles: owner, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{
-			Name: "callback-without-a-sign-in", Path: "/api/lookup/callback",
+			Name: "callback-of-a-provider-without-a-sign-in", Path: "/api/lookup/callback/contract",
 			Query: url.Values{"state": {"made-up"}, "code": {"made-up"}}, Roles: owner,
 		},
 		contract.Case{

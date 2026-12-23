@@ -27,6 +27,7 @@
     "x-frame-options": "DENY"
    },
    "volatile": [
+    "data.redirect_key",
     "data.redirect_url"
    ],
    "body": {
@@ -63,6 +64,7 @@
     "x-frame-options": "DENY"
    },
    "volatile": [
+    "data.redirect_key",
     "data.redirect_url"
    ],
    "body": {
@@ -97,12 +99,14 @@
     "x-frame-options": "DENY"
    },
    "volatile": [
+    "data.redirect_key",
     "data.redirect_url"
    ],
    "body": {
     "kind": "json",
     "json": {
      "data": {
+      "redirect_key": "<volatile>",
       "redirect_url": "<volatile>"
      },
      "success": true

@@ -35,7 +35,7 @@ func seedLookup(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	url := os.Getenv(envNeoDeskURL)
 	nd, _ := lookup.Shipped(lookup.TemplateNeoDesk)
 	desk := lookup.Provider{Name: "NeoDesk", Template: nd.ID, Enabled: url != "", BaseURL: "https://desk.fernhill.example",
-		AuthKind: nd.AuthKind, AllowedNetworks: []string{}, Departments: []int64{}, TimeoutMS: 2000,
+		AuthKind: nd.AuthKind, AllowedNetworks: []string{}, Departments: []int64{}, TimeoutMS: 2000, SearchLimit: lookup.DefaultSearchLimit,
 		CacheSeconds: lookup.DefaultCacheSeconds, Mapping: nd.Mapping}
 	token := "made-up-token-of-the-seed"
 	if url != "" {
@@ -52,7 +52,7 @@ func seedLookup(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	crmTpl, _ := lookup.Shipped(lookup.TemplateRESTJSON)
 	crm := lookup.Provider{Name: "Fernhill CRM", Template: crmTpl.ID, Enabled: false, BaseURL: "https://crm.fernhill.example/api",
 		AuthKind: crmTpl.AuthKind, AuthHeader: crmTpl.AuthHeader, AllowedNetworks: []string{},
-		Departments: []int64{s.departments["Sales"]}, TimeoutMS: 1500, CacheSeconds: 120, LogCalls: true, Mapping: crmTpl.Mapping}
+		Departments: []int64{s.departments["Sales"]}, TimeoutMS: 1500, CacheSeconds: 120, SearchLimit: lookup.DefaultSearchLimit, LogCalls: true, Mapping: crmTpl.Mapping}
 	if crm.SealedSecret, err = svc.SealSecret("made-up-crm-key", crm.BaseURL); err != nil {
 		return "", err
 	}
