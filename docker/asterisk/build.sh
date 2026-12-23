@@ -104,6 +104,10 @@ apply message-limits.patch
 # that was taken away sees nobody's state from then on (#2859).
 apply end-subscriptions.patch
 
+# A caller the dial plan marked as hidden stays so until the call ends,
+# whatever the line sends about them during the call (#2933).
+apply hidden-caller.patch
+
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes
 # write the same library (#1864).

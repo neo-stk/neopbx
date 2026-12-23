@@ -449,10 +449,11 @@ func TestRealAsterisk(t *testing.T) {
 		mustContain(t, "dialplan "+ctx, c.cli("dialplan show "+ctx), "'"+ctx+"' created by 'pbx_config'")
 	}
 	// Asterisk took the entry's steps that hide a caller as they are written
-	// (#2909); calls/hidden_entry_test.go runs them
+	// (#2909, #2933); calls/hidden_entry_test.go runs them
 	entry := c.cli("dialplan show s@" + TrunkContext)
 	for _, step := range []string{`[caller]`, `^(none|session|history|critical)*$`, `[.]invalid[.]?([^a-z0-9.@<-]|$)|^anonymous<`,
-		`privacy=full|privacy=uri`, `[hidden]`, `Set(CALLERID(pres)=prohib)`} {
+		`privacy=full|privacy=uri`, `[hidden]`, `Set(CALLERID(pres)=prohib)`,
+		`GotoIf($["${NPBX_BRIDGE}" = "1"]?enter)`, `Set(NPBX_CALLER_HIDDEN=1)`} {
 		mustContain(t, "line entry", entry, step)
 	}
 	mustContain(t, "rtp", c.cli("rtp show settings"), "10082", "10999")

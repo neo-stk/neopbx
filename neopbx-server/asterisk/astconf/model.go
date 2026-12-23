@@ -121,6 +121,15 @@ const (
 	// DoorStationVar is set on the endpoint of a door station's device
 	// (Device.DoorStation).
 	DoorStationVar = "NPBX_DOOR_STATION"
+	// BridgeVar is set on the endpoint of a bridge to another NeoPBX
+	// server (Trunk.Bridge).
+	BridgeVar = "NPBX_BRIDGE"
+	// CallerHiddenVar marks the call of a caller who withholds their
+	// number. Only the trunk entry of the dial plan sets it (hiddenCaller),
+	// and Asterisk keeps the channel's caller as they are from then on
+	// (docker/asterisk/hidden-caller.patch, #2933). It has no "_" in front, so
+	// no other channel of the call inherits it.
+	CallerHiddenVar = "NPBX_CALLER_HIDDEN"
 	// MaxEmergencyHops is how many trunks an emergency route may name: far
 	// more than any server has lines (lines have no limit of their own),
 	// so the failsafe keeps every line the engine's order has (#1997).
@@ -546,6 +555,8 @@ type Trunk struct {
 	// objects are "trk-<ID>".
 	ID   string
 	Mode TrunkMode
+	// Bridge: the other side is another NeoPBX server, no provider.
+	Bridge bool
 	// Host is the registrar or peer: a host name or an IP address.
 	Host string
 	// Port is the provider's port. Zero means the transport's default (or

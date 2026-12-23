@@ -711,7 +711,8 @@ A call from a trunk:
    The engine decides that once, before anything else reads the caller (`engine/callerprivacy.go`),
    from the presentation Asterisk keeps (`Privacy` next to P-Asserted-Identity), a `Privacy` header
    with `id`, `user` or `header`, an anonymous From (the user `anonymous`, a host of `.invalid` or
-   the display name Anonymous) and `Remote-Party-ID` with `privacy=full` or `uri`. The record, the
+   the display name Anonymous), `Remote-Party-ID` with `privacy=full` or `uri` and the user `anonymous`
+   in either identity header. The record, the
    live call, the lookup, webhooks, exports and the phones then have neither number nor name, and
    the inbound rules read the caller as `anonymous`, never as the number. Nobody can see the number
    later either: it is not kept. A fax still shows the station ID the sender's machine transmits,
@@ -732,6 +733,13 @@ A call from a trunk:
    what it tells the last two people of a conference room about each other. The number stays with the
    channel, where the blocks read it. The cases both readings are tested with are in
    `engine/hiddencases`.
+
+   The same step marks the call with the channel variable `NPBX_CALLER_HIDDEN`. From then on Asterisk
+   (build level 7, `docker/asterisk/hidden-caller.patch`) leaves the channel's caller as they are until the
+   call ends, whatever the provider sends about them in a later request or answer of the call, with the
+   server up and down. Only the trunk entry sets the mark, and no other channel of the call inherits it:
+   who is on the other legs shows as ever. A call over a bridge gets no mark. The server with the line
+   keeps its caller hidden, and when the call goes on to somebody else over there, phones here show them.
 
    The engine then takes the number and the name off the channel too (`Call.hide`) and lets Asterisk
    say `anonymous`, so a phone that showed somebody else shows that.
