@@ -81,6 +81,19 @@ func TestClickToCallToAnEmergencyNumberDoesNotWaitForTheDatabase(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 	}
 
+	// Asterisk loads the new device: it answers late meanwhile, and only the
+	// database is to stand still here
+	_, err = s.svc.Apply(ctx)
+	must(t, err)
+	for quick := 0; quick < 5; time.Sleep(100 * time.Millisecond) {
+		asked := time.Now()
+		if _, err := s.pbx.Asterisk.CLI(ctx, "pjsip show endpoint dev-"+strconv.FormatInt(device, 10)); err != nil || time.Since(asked) > 500*time.Millisecond {
+			quick = 0
+			continue
+		}
+		quick++
+	}
+
 	free := make(chan struct{})
 	release := sync.OnceFunc(func() { close(free) })
 	defer release()
