@@ -6323,6 +6323,7 @@
     "reason_engine_lost": "Telefonmotoren er ikke forbundet",
     "reason_engine_off": "Telefonmotoren er slået fra på denne server",
     "reason_host_is_local": "Linjens værtsnavn fører nu til denne server selv",
+    "reason_not_checked": "Linjen tilmelder sig ikke, og intet tjekker, om udbyderen svarer",
     "reason_not_registered": "Intet svar på tilmeldingen",
     "reason_rejected": "Udbyderen afviste tilmeldingen",
     "reason_unreachable": "Udbyderen svarer ikke",

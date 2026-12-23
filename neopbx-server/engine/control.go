@@ -77,6 +77,7 @@ func (a *clickToCall) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		c.caller = leg
 		c.precall = false
 		leg.Role = RoleCaller
+		leg.placed = true
 		c.syncLeg(leg)
 		c.app = nil
 		c.setCaller(leg.Device, a.extension)

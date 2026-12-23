@@ -6323,6 +6323,7 @@
     "reason_engine_lost": "A telefonmotor nincs csatlakoztatva",
     "reason_engine_off": "A telefonmotor ki van kapcsolva ezen a szerveren",
     "reason_host_is_local": "A vonal gépneve most erre a szerverre mutat",
+    "reason_not_checked": "A vonal nem jelentkezik be, és semmi sem ellenőrzi, hogy a szolgáltató válaszol-e",
     "reason_not_registered": "Nincs válasz a bejelentkezésre",
     "reason_rejected": "A szolgáltató elutasította a bejelentkezést",
     "reason_unreachable": "A szolgáltató nem válaszol",

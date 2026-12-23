@@ -406,6 +406,14 @@
   every sign-in (#2494).
 - The desktop app removes the download folders (`neopbx-update-*`) that earlier updates left in the
   temp folder, on Windows about 30 MB each (#2503).
+- A call flow that calls your phone and records you, and a voicemail message left through click to call, hold
+  everything you say. About half was missing (#2787).
+- Calls go on while the disk of the database stalls at the start or end of a recording (#2803).
+- A line whose provider name got no answer when the configuration was written is checked again every 15
+  seconds, and taken out when the name leads to this server (#2810).
+- A line that does not sign in and whose provider is not checked says "Not checked" instead of waiting for the
+  phone engine (#2568).
+- The apps wait less for a renewal of the sign-in that another copy of the app started and did not finish (#2660).
 
 ### Upgrading from 1.0.0
 1.0.0 names the registry path from before the organisation's rename (`ghcr.io/neodeskapp`), which

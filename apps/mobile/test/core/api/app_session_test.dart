@@ -1414,6 +1414,43 @@ void main(List<String> args) {
       expect(await next.runExclusive('sys-1', () async => 'taken over'), 'taken over');
     });
 
+    test('when the other process is suspended, and does not wait long for it (#2660)', () async {
+      final other = await otherProcess('sys-1', 1, 'hold');
+      addTearDown(() => end(other));
+      expect(await said(other), 'holds');
+      Future<Duration> giveUp({required Duration ahead}) async {
+        final waiting = FileSessionRefreshLock(
+          () async => dir.path,
+          leaseDuration: const Duration(seconds: 2),
+          acquireTimeout: const Duration(seconds: 3),
+          clock: () => DateTime.now().add(ahead),
+          oneProcess: false,
+        );
+        final waited = Stopwatch()..start();
+        await expectLater(waiting.runExclusive('sys-1', () async {}), throwsA(isA<ApiException>()));
+        return waited.elapsed;
+      }
+
+      expect(await giveUp(ahead: const Duration(minutes: 5)), lessThan(const Duration(seconds: 2)));
+
+      // One that runs renews its lease, also when the clock jumped ahead
+      final held = dir.listSync().whereType<File>().firstWhere((f) => f.path.endsWith('.1.lock'));
+      final renewal = Timer.periodic(
+        const Duration(milliseconds: 100),
+        (_) => held.setLastModifiedSync(DateTime.now()),
+      );
+      addTearDown(renewal.cancel);
+      expect(await giveUp(ahead: const Duration(minutes: 5)), greaterThan(const Duration(seconds: 3)));
+    });
+
+    test('and takes over in half the lease from an isolate of its own process that ended (#2660)', () async {
+      final hash = sha256.convert(utf8.encode('sys-1')).toString().substring(0, 24);
+      File('${dir.path}${Platform.pathSeparator}refresh_$hash.1.lock').writeAsStringSync('$pid');
+      final waited = Stopwatch()..start();
+      await owner(lease: const Duration(seconds: 2)).runExclusive('sys-1', () => hold(Duration.zero));
+      expect(waited.elapsedMilliseconds, inInclusiveRange(900, 1900));
+    });
+
     test('as another process sees while this one holds it (#2660)', () async {
       late final Future<void> second;
       await owner().runExclusive('sys-1', () async {

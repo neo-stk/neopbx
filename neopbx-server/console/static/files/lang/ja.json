@@ -6323,6 +6323,7 @@
     "reason_engine_lost": "電話エンジンに接続していません",
     "reason_engine_off": "このサーバーでは電話エンジンがオフです",
     "reason_host_is_local": "回線のホスト名が、このサーバー自身を指すようになっています",
+    "reason_not_checked": "この回線はサインインせず、プロバイダーが応答するかを確かめる仕組みもありません",
     "reason_not_registered": "サインインに応答がありません",
     "reason_rejected": "プロバイダーがサインインを拒否しました",
     "reason_unreachable": "プロバイダーが応答しません",

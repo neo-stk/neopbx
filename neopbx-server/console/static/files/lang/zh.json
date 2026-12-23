@@ -6323,6 +6323,7 @@
     "reason_engine_lost": "电话引擎未连接",
     "reason_engine_off": "此服务器上的电话引擎已关闭",
     "reason_host_is_local": "线路的主机名现在指向本服务器自身",
+    "reason_not_checked": "这条线路不注册，也没有任何东西检查运营商是否应答",
     "reason_not_registered": "注册没有应答",
     "reason_rejected": "运营商拒绝了注册",
     "reason_unreachable": "运营商没有应答",
