@@ -200,7 +200,7 @@
        "public_key": "<volatile>",
        "show_caller": false
       },
-      "web_device_id": "<id>"
+      "web_device_id": null
      },
      "success": true
     }
@@ -312,7 +312,7 @@
        "public_key": "<volatile>",
        "show_caller": false
       },
-      "web_device_id": "<id>"
+      "web_device_id": null
      },
      "success": true
     }

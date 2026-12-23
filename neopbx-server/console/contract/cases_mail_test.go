@@ -25,7 +25,7 @@ func init() {
 		},
 		contract.Case{
 			Name: "outbox", Path: "/api/settings/mail/outbox", Query: url.Values{"limit": {"5"}},
-			Volatile: []string{"data.items", "data.total"},
+			Volatile: []string{"data.items", "data.total"}, VolatileHeaders: []string{"?Content-Encoding", "?Vary"},
 		},
 		contract.Case{
 			Name: "test-mail", Method: "POST", Path: "/api/settings/mail/test",

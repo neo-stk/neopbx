@@ -12,6 +12,8 @@
 #                          stop the server as an update does (SIGTERM),
 #                          wait the seconds (0), start it again on the same
 #                          port and data, and print its address
+#   up.sh reset <name>     put its data back to the seed and start it again
+#                          on the same port (SQLite only)
 #   up.sh url <name>       print its address
 #   up.sh secrets <name>   print its secrets folder
 #   up.sh mail <name>      print the folder its mails go to
@@ -44,7 +46,7 @@ set -euo pipefail
 cmd="${1:-}"
 name="${2:-}"
 if [ -z "$cmd" ] || [ -z "$name" ]; then
-    sed -n '2,40p' "$0"
+    sed -n '2,42p' "$0"
     exit 2
 fi
 if ! [[ "$name" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]]; then
@@ -134,6 +136,32 @@ stop() {
     docker rm -f -v "$pg" >/dev/null 2>&1 || true
     rm -rf "$dir"
     release_ports
+}
+
+# Starts the stopped server again with the same settings, data and port and
+# prints its address
+run_again() {
+    (
+        set -a
+        # shellcheck disable=SC1091
+        . "$dir/env"
+        set +a
+        cd "$dir"
+        nohup setsid "$(cat "$dir/bin")/neopbx-server" >>"$dir/logs/server.log" 2>&1 </dev/null &
+        echo $! >"$dir/pid"
+    )
+    url="$(cat "$dir/url")"
+    for _ in $(seq 1 300); do
+        if curl -sf -o /dev/null "$url/api/health"; then
+            echo "$url"
+            return 0
+        fi
+        running || break
+        sleep 0.1
+    done
+    echo "up.sh: the server did not start again:" >&2
+    tail -n 30 "$dir/logs/server.log" >&2 || true
+    return 1
 }
 
 case "$cmd" in
@@ -293,6 +321,10 @@ case "$cmd" in
             if [ "${STACK_SEED:-1}" != "0" ]; then
                 "$bin/devseed" mark >>"$dir/logs/seed.log" 2>&1
                 "$bin/devseed" seed "$dir/secrets" >>"$dir/logs/seed.log" 2>&1
+                # What reset puts back
+                if [ "${STACK_DB:-sqlite}" != "postgres" ]; then
+                    (cd "$dir" && tar -cf seed.tar --exclude=./logs --exclude=./feed --exclude='./*.pid' --exclude=./seed.tar .)
+                fi
             fi
             cd "$dir"
             echo "$bin" >"$dir/bin"
@@ -327,6 +359,21 @@ case "$cmd" in
     stop)
         stop
         ;;
+    reset)
+        if ! [ -f "$dir/seed.tar" ]; then
+            echo "up.sh: $name has no seed to go back to (a seeded SQLite stack has one)" >&2
+            exit 1
+        fi
+        # Nothing it wrote is kept, so it need not stop in order
+        if running; then
+            pid="$(cat "$dir/pid")"
+            kill -KILL "$pid" 2>/dev/null || true
+            while kill -0 "$pid" 2>/dev/null; do sleep 0.05; done
+        fi
+        rm -rf "$dir/data" "$dir/mail" "$dir/spool" "$dir/offsite"
+        tar -xf "$dir/seed.tar" -C "$dir"
+        run_again
+        ;;
     restart)
         # An update's restart (#2311): the same server, data and port, so the
         # apps and the SIP keeper find it again
@@ -345,27 +392,7 @@ case "$cmd" in
             exit 1
         fi
         sleep "${3:-0}"
-        (
-            set -a
-            # shellcheck disable=SC1091
-            . "$dir/env"
-            set +a
-            cd "$dir"
-            nohup setsid "$(cat "$dir/bin")/neopbx-server" >>"$dir/logs/server.log" 2>&1 </dev/null &
-            echo $! >"$dir/pid"
-        )
-        url="$(cat "$dir/url")"
-        for _ in $(seq 1 120); do
-            if curl -sf -o /dev/null "$url/api/health"; then
-                echo "$url"
-                exit 0
-            fi
-            running || break
-            sleep 0.25
-        done
-        echo "up.sh: the server did not start again:" >&2
-        tail -n 30 "$dir/logs/server.log" >&2 || true
-        exit 1
+        run_again
         ;;
     url)
         cat "$dir/url"
@@ -384,7 +411,7 @@ case "$cmd" in
         done
         ;;
     *)
-        sed -n '2,40p' "$0"
+        sed -n '2,42p' "$0"
         exit 2
         ;;
 esac

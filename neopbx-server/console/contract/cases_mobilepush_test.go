@@ -30,7 +30,7 @@ func init() {
 		contract.Case{Name: "turn-off", Path: settings, Method: "PATCH", Headers: bearer, NoCookies: true, Body: map[string]any{"mode": "off"}, Roles: admin},
 		contract.Case{Name: "extension", Path: "/api/webcaller/me", Roles: admin, Capture: map[string]string{"mobile_extension": "data.extension.id"}, Volatile: []string{"?data.push.public_key"}},
 		contract.Case{Name: "create-phone", Path: "/api/devices", Method: "POST", Headers: bearer, NoCookies: true, Roles: admin, Body: map[string]any{"extension_id": "{mobile_extension}", "kind": "app", "transport": "ws", "name": "Contract phone"},
-			Capture: map[string]string{"mobile_device": "data.id"}, CaptureSecret: map[string]string{"mobile_sip": "data.sip_password"}, Volatile: []string{"data.created_at", "data.updated_at"}},
+			Capture: map[string]string{"mobile_device": "data.id"}, CaptureSecret: map[string]string{"mobile_sip": "data.sip_password"}, Volatile: []string{"data.created_at", "data.updated_at", "data.sip_username"}},
 		contract.Case{Name: "register-phone", Path: device, Method: "PUT", Roles: admin, Body: registration, Headers: deviceSIP},
 		contract.Case{Name: "pending", Path: device + "/pending", Roles: admin, Headers: deviceAuth, NoCookies: true},
 		contract.Case{Name: "pending-head", Method: "HEAD", Path: device + "/pending", Roles: admin, Headers: deviceAuth, NoCookies: true},

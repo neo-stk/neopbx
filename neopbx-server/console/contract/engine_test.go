@@ -339,6 +339,11 @@ func TestSettingsReadTheEnvironment(t *testing.T) {
 	if _, err := LoadSettings(env(map[string]string{"CONTRACT_URL": "http://h:1", "CONTRACT_SECRETS_DIR": "/s", "CONTRACT_REWRITE": "x"})); err == nil {
 		t.Error("CONTRACT_REWRITE without CONTRACT_RECORD")
 	}
+	for _, part := range []string{"0/4", "5/4", "x"} {
+		if _, err := LoadSettings(env(map[string]string{"CONTRACT_URL": "http://h:1", "CONTRACT_SECRETS_DIR": "/s", "CONTRACT_RESET": "x", "CONTRACT_PART": part})); err == nil {
+			t.Errorf("CONTRACT_PART %s", part)
+		}
+	}
 	s, err := LoadSettings(env(map[string]string{"CONTRACT_URL": "http://h:1/", "CONTRACT_SECRETS_DIR": "/s", "CONTRACT_RECORD": "1", "CONTRACT_REWRITE": "cases/users/.*"}))
 	if err != nil {
 		t.Fatal(err)

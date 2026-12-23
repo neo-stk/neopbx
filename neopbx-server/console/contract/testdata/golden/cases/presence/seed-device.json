@@ -64,6 +64,22 @@
         "emergency_caller_id": "",
         "enabled": true,
         "extension_id": "{ext202}",
+        "id": "{ext300}",
+        "kind": "web",
+        "last_seen_at": null,
+        "name": "Web caller",
+        "sip_username": "dev-5",
+        "transport": "ws",
+        "updated_at": "<time>"
+       },
+       {
+        "client_kind": "",
+        "created_at": "<time>",
+        "credential_expires_at": null,
+        "department_id": "{depext200}",
+        "emergency_caller_id": "",
+        "enabled": true,
+        "extension_id": "{ext202}",
         "id": "<id>",
         "kind": "app",
         "last_seen_at": null,
@@ -75,7 +91,7 @@
       ],
       "limit": 50,
       "offset": 0,
-      "total": 2
+      "total": 3
      },
      "success": true
     }

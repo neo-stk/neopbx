@@ -31,6 +31,7 @@ CI builds once this way for both runs. Leave it out for screenshots of a product
 .github/test-stack/up.sh mail main                        # the folder its mails go to
 .github/test-stack/up.sh logs main                        # the end of the logs, without secrets
 .github/test-stack/up.sh restart main 3                   # stops the server as an update does, 3 s down
+.github/test-stack/up.sh reset main                       # puts its data back to the seed (SQLite only)
 .github/test-stack/up.sh stop main                        # stops it and removes its data
 ```
 

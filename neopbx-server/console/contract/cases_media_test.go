@@ -65,6 +65,11 @@ func init() {
 			},
 		},
 		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{media_token_id}", Roles: admin},
+		// The owner changes and puts back in a browser, after a step-up
+		contract.Case{
+			Name: "owner-step-up", Method: "POST", Path: "/api/auth/step-up", As: "owner",
+			Body: map[string]any{"password": "{secret:e2e_password}"},
+		},
 		contract.Case{Name: "device", Method: "PUT", Path: "/api/media/devices/{device}", Body: map[string]any{"dtmf": "inband"}},
 		contract.Case{
 			Name: "device-empty", Method: "PUT", Path: "/api/media/devices/{device}", Body: map[string]any{},
