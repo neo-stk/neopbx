@@ -47,12 +47,14 @@ class RecentScreen extends ConsumerWidget {
         );
       },
       data: (data) {
-        if (data.noExtension) {
+        // Someone without calls of their own may still hear a department's.
+        final recordings = ref.watch(hasRecordingsProvider).value ?? false;
+        if (data.noExtension && !recordings) {
           return TabPage(
             child: EmptyState(icon: NeoIcons.recent, title: l10n.recentEmptyTitle, text: l10n.recentNoExtension),
           );
         }
-        if (data.items.isEmpty) {
+        if (data.items.isEmpty && !recordings) {
           return TabPage(
             child: EmptyState(
               icon: NeoIcons.recent,

@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/platform/recording_audio.dart';
+import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_state.dart';
-import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/recent/recent_models.dart';
 import 'package:neopbx/features/recent/recent_providers.dart';
 import 'package:neopbx/features/recent/recent_repository.dart';
@@ -113,6 +113,13 @@ void main() {
   testWidgets('Recent leads to the recordings only when there is one', (tester) async {
     await _openRecent(tester, _Recordings([]));
     expect(find.byKey(_button), findsNothing);
+  });
+
+  testWidgets('someone without calls of their own still reaches the recordings they may hear', (tester) async {
+    await _openRecent(tester, _Recordings([_entry('C', own: false)]), recent: FakeRecentRepository.empty());
+    await tester.tap(find.byKey(_button));
+    await tester.pumpAndSettle();
+    expect(find.text('Praxis C to Clara Fernhill'), findsOneWidget);
   });
 
   testWidgets('a recording plays in the list; Delete shows where the server allows it', (tester) async {
