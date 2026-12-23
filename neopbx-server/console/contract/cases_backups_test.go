@@ -39,6 +39,7 @@ func init() {
 			Body: map[string]any{"ids": []string{"voicemail:00112233445566778899aabb"}}},
 		contract.Case{Name: "found-files-remove-without-step-up", Method: "POST", Path: "/api/backups/found-files/remove", Roles: readers,
 			Body: map[string]any{"ids": []string{"voicemail:00112233445566778899aabb"}}},
+		contract.Case{Name: "target-take-over-without-step-up", Method: "POST", Path: "/api/backup-targets/1/take-over", Roles: readers},
 		contract.Case{Name: "schedule", Path: "/api/backups/schedule"},
 		contract.Case{
 			Name: "schedule-save", Method: "PUT", Path: "/api/backups/schedule", Roles: admin,
@@ -188,6 +189,8 @@ func init() {
 			Roles: owner, Headers: ownerBearer, NoCookies: true},
 		contract.Case{Name: "found-files-remove-by-token", Method: "POST", Path: "/api/backups/found-files/remove",
 			Roles: owner, Headers: ownerBearer, NoCookies: true, Body: map[string]any{"ids": []string{"voicemail:00112233445566778899aabb"}}},
+		contract.Case{Name: "target-take-over-by-token", Method: "POST", Path: "/api/backup-targets/1/take-over",
+			Roles: owner, Headers: ownerBearer, NoCookies: true},
 		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_token_id}", Roles: owner},
 		contract.Case{
 			// The owner: a system admin's passphrase is refused before its length

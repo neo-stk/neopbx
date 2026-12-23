@@ -121,6 +121,7 @@
          "database",
          "fax",
          "keys",
+         "music",
          "voicemail"
         ],
         "created_at": "<time>",
@@ -147,6 +148,7 @@
         "contents": [
          "database",
          "fax",
+         "music",
          "voicemail"
         ],
         "created_at": "<time>",

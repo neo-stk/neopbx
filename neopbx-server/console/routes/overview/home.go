@@ -223,6 +223,11 @@ const (
 	// that came while their drive was away, which the server moves there once
 	// it is back (#2888). Details error, why the last one could not be moved.
 	AttentionFilesWaiting = "files_waiting"
+	// AttentionMeetingsLost: meeting recordings of the last 7 days whose file is
+	// nowhere, and AttentionMeetingsCut those the server ended because its own
+	// disk was nearly full (#2925).
+	AttentionMeetingsLost = "meeting_recordings_lost"
+	AttentionMeetingsCut  = "meeting_recordings_cut"
 	// AttentionTargetsSamePlace: backup targets at the same place, from before
 	// that was refused (#2874), one item for each place. Details targets.
 	AttentionTargetsSamePlace = "backup_targets_same_place"
@@ -1431,6 +1436,16 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		}
 		if err := count(h.meetings.Waiting); err != nil {
 			return nil, err
+		}
+		lost, cut, err := h.meetings.Trouble(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range []AttentionItem{{Kind: AttentionMeetingsLost, Count: lost}, {Kind: AttentionMeetingsCut, Count: cut}} {
+			if it.Count > 0 {
+				it.Severity, it.Href, it.Details = SeverityWarning, "/admin/settings/backup#system-storage", map[string]string{}
+				out = append(out, it)
+			}
 		}
 	}
 	if waiting.Count > 0 {

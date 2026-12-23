@@ -119,6 +119,7 @@
         "last_error": null,
         "last_upload_at": null,
         "name": "Fernhill NAS",
+        "other_server_since": null,
         "password_set": false,
         "path": "<volatile>",
         "path_style": false,

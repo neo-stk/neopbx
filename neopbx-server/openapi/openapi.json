@@ -18334,6 +18334,50 @@
         }
       }
     },
+    "/api/backup-targets/{id}/take-over": {
+      "post": {
+        "operationId": "takeOverBackupTarget",
+        "tags": ["backups"],
+        "summary": "Go on with this server on a backup target",
+        "description": "Two servers can have one id, such as a copy of the whole install for tests, or a backup restored on a second machine. As soon as one of them notices the other on a target (`other_server_since`), it removes no copy and no backup there. This says that the server that answers goes on; the other one notices that at its next look and removes nothing until somebody says so there. Only a signed-in person after a step-up (403 `step_up_required`); an API token gets 403 `backup_target_needs_console`. 502 `backup_target_failed` when the target does not answer. The audit log names who said it. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The target.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/BackupTarget" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/backup-targets/{id}/backups": {
       "get": {
         "operationId": "listTargetBackups",
@@ -77002,7 +77046,7 @@
           "contents": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "The groups in it: database, keys, settings_file, asterisk_custom, prompts and those of later features."
+            "description": "The groups in it: database, keys, settings_file, asterisk_custom, prompts, music, recordings, meeting_recordings and those of later features."
           },
           "left_out": {
             "type": "array",
@@ -77515,7 +77559,8 @@
           "updated_at",
           "last_upload_at",
           "last_error",
-          "same_place_as"
+          "same_place_as",
+          "other_server_since"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77553,6 +77598,11 @@
             "type": "array",
             "description": "The names of the other targets at the same place, from before a second one there was refused. They share their files: delete all but one.",
             "items": { "type": "string" }
+          },
+          "other_server_since": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the server noticed another one with the same id on the target, such as a copy of the whole install; null for none. Neither removes anything there until an administrator says which one goes on (POST /api/backup-targets/{id}/take-over)."
           }
         }
       },
@@ -86334,6 +86384,8 @@
               "files_away",
               "recordings_waiting",
               "files_waiting",
+              "meeting_recordings_lost",
+              "meeting_recordings_cut",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",
@@ -86362,6 +86414,7 @@
               "backup_target_away",
               "backup_target_moved",
               "backup_targets_same_place",
+              "backup_target_other_server",
               "standby_sync_failed",
               "voicemail_wrong_pins",
               "phone_identity_changed"

@@ -4,8 +4,9 @@
   the last copy went. Add target and Edit open TargetSheet; Test connects
   and counts the backups there. An SFTP server whose host key is not
   trusted yet shows its fingerprint, and Trust this key saves it. Restore
-  from here… lists the target's backups and restores one. Remove…
-  asks first; the files on the target stay.
+  from here… lists the target's backups and restores one. A target that
+  another server with the same id uses says so, and This server goes on
+  here… ends that. Remove… asks first; the files on the target stay.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -13,6 +14,7 @@
 	import {
 		deleteBackupTarget,
 		listBackupTargets,
+		takeOverBackupTarget,
 		testBackupTarget,
 		updateBackupTarget,
 		type BackupOperation,
@@ -20,7 +22,7 @@
 		type RemoteBackup
 	} from '#lib/api/backups.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
-	import { failureText } from '#lib/people/step-up.svelte.ts';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { canWritePanel } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
@@ -110,6 +112,24 @@
 		}
 	}
 
+	async function takeOver(tg: BackupTarget) {
+		const ok = await confirm({
+			title: t('backups.target_take_over_title'),
+			message: t('backups.target_take_over_text', { name: tg.name }),
+			confirmLabel: t('backups.target_take_over_confirm'),
+			confirmIcon: ICONS.approve
+		});
+		if (!ok) return;
+		try {
+			await withStepUp(() => takeOverBackupTarget(tg.id));
+			toast.success(t('backups.target_taken_over', { name: tg.name }));
+			void load();
+		} catch (err) {
+			const why = failureText(err, t('backups.target_take_over_failed'));
+			if (why) toast.error(why);
+		}
+	}
+
 	async function remove(tg: BackupTarget) {
 		const ok = await confirm({
 			title: t('backups.target_remove_title'),
@@ -151,6 +171,8 @@
 							<span class="mono">{targetPlace(tg)}</span>
 							{#if tg.same_place_as.length}<span class="same-place"
 									>{t('backups.target_same_place', { names: tg.same_place_as.join(', ') })}</span
+								>{/if}
+							{#if tg.other_server_since}<span class="other-server">{t('backups.target_other_server')}</span
 								>{/if}{/snippet}
 						{#snippet end()}<Status
 								tone={s.tone}
@@ -172,6 +194,14 @@
 										haspopup="dialog"
 										onselect={() => (listing = tg)}>{t('backups.remote_menu')}</MenuItem
 									>
+									{#if tg.other_server_since}
+										<MenuItem
+											class="act-take-over"
+											icon={ICONS.approve}
+											haspopup="dialog"
+											onselect={() => void takeOver(tg)}>{t('backups.target_take_over')}</MenuItem
+										>
+									{/if}
 									<MenuItem class="act-remove" icon={ICONS.delete} danger onselect={() => void remove(tg)}
 										>{t('backups.target_remove_menu')}</MenuItem
 									>
@@ -218,7 +248,8 @@
 {/if}
 
 <style>
-	.same-place {
+	.same-place,
+	.other-server {
 		display: block;
 		color: var(--warning);
 	}

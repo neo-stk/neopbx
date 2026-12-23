@@ -54,6 +54,7 @@
       "last_error": null,
       "last_upload_at": null,
       "name": "Offsite S3",
+      "other_server_since": null,
       "password_set": false,
       "path": "",
       "path_style": false,

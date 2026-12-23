@@ -111,8 +111,15 @@ function diskDetail(d: Record<string, string>): string {
 const FILES_AWAY_TITLE: Record<string, string> = {
 	recordings: 'home.att_files_recordings_title',
 	fax: 'home.att_files_fax_title',
-	meetings: 'home.att_files_meetings_title'
+	meetings: 'home.att_files_meetings_title',
+	'voicemail/greetings': 'home.att_files_greetings_title',
+	custom: 'home.att_files_prompts_title',
+	moh: 'home.att_files_music_title',
+	chat: 'home.att_files_chat_title'
 };
+
+/** Folders in the media folder that take uploads, which the server refuses while their drive is away */
+const UPLOAD_FOLDERS = ['voicemail/greetings', 'custom', 'moh', 'chat'];
 
 /** Plain title, detail sentence and action label for an attention item */
 export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
@@ -379,6 +386,24 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_same_place_detail'),
 				actionLabel: t('home.att_backup_action')
 			};
+		case 'backup_target_other_server':
+			return {
+				title: t('home.att_target_other_title', { targets: d.targets ?? '' }),
+				detail: t('home.att_target_other_detail'),
+				actionLabel: t('home.att_backup_action')
+			};
+		case 'meeting_recordings_lost':
+			return {
+				title: tn('home.att_meeting_lost_title_one', 'home.att_meeting_lost_title_other', item.count),
+				detail: t('home.att_meeting_lost_detail'),
+				actionLabel: t('home.att_disk_action')
+			};
+		case 'meeting_recordings_cut':
+			return {
+				title: tn('home.att_meeting_cut_title_one', 'home.att_meeting_cut_title_other', item.count),
+				detail: t('home.att_meeting_cut_detail'),
+				actionLabel: t('home.att_disk_action')
+			};
 		case 'standby_sync_failed':
 			return {
 				title: t('home.att_standby_sync_title'),
@@ -634,10 +659,14 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 		case 'files_away':
 			return {
 				title: t(FILES_AWAY_TITLE[d.area ?? d.folder ?? ''] ?? 'home.att_files_voicemail_title'),
-				detail: t(d.area === 'meetings' ? 'home.att_files_meetings_detail' : 'home.att_files_detail', {
-					folder: d.folder ?? '',
-					file: d.file ?? ''
-				}),
+				detail: t(
+					d.area === 'meetings'
+						? 'home.att_files_meetings_detail'
+						: UPLOAD_FOLDERS.includes(d.folder ?? '')
+							? 'home.att_files_upload_detail'
+							: 'home.att_files_detail',
+					{ folder: d.folder ?? '', file: d.file ?? '' }
+				),
 				actionLabel: t('home.att_disk_action')
 			};
 		case 'recordings_waiting':

@@ -50,6 +50,7 @@
       "last_error": null,
       "last_upload_at": null,
       "name": "Chat archive off",
+      "other_server_since": null,
       "password_set": false,
       "path": "/srv/neopbx-chat-off",
       "path_style": false,
