@@ -5,6 +5,10 @@ import (
 	"math/rand/v2"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
 // Kept for less than before is what a call would show, whichever rule it was
@@ -190,6 +194,9 @@ func TestAMoveToAnotherDepartmentThatKeepsCallsForLess(t *testing.T) {
 		return r
 	}
 	long, short := rule("1", AppliesDepartment, "10", 3650, ModeAlways), rule("2", AppliesDepartment, "20", 100, ModeAlways)
+	line := func(id, target string, days int, mode string) Rule { return rule(id, AppliesTrunk, target, days, mode) }
+	lines := Moved{TrunkID: "7", ToTrunkID: "8", From: "10", To: "10"}
+	both := Moved{TrunkID: "7", ToTrunkID: "8", From: "10", To: "20"}
 	extension, queue, number := Moved{ExtensionID: "1", From: "10", To: "20"}, Moved{QueueID: "5", From: "10", To: "20"}, Moved{TrunkID: "7", From: "10", To: "20"}
 	back := func(m Moved) Moved { m.From, m.To = m.To, m.From; return m }
 	own := rule("3", AppliesExtension, "1", 200, ModeAlways)
@@ -213,6 +220,17 @@ func TestAMoveToAnotherDepartmentThatKeepsCallsForLess(t *testing.T) {
 		{"its own rule stays with the old company", []Rule{own}, []Rule{}, extension, &Kept{200, 90}, true},
 		{"the queue's own rule", []Rule{long, short, rule("3", AppliesQueue, "5", 200, ModeAlways)}, nil, queue, nil, false},
 		{"the line's own rule", []Rule{long, short, rule("3", AppliesTrunk, "7", 200, ModeAlways)}, nil, number, nil, false},
+		{"to a line without a rule", []Rule{line("3", "7", 400, ModeAlways)}, nil, lines, &Kept{400, 90}, true},
+		{"to a line whose rule keeps for less", []Rule{line("3", "7", 400, ModeAlways), line("4", "8", 200, ModeAlways)}, nil, lines, &Kept{400, 200}, false},
+		{"to a line whose rule never records", []Rule{line("3", "7", 400, ModeAlways), line("4", "8", 400, ModeNever)}, nil, lines, nil, true},
+		{"to a line whose rule keeps longer", []Rule{line("3", "7", 100, ModeAlways), line("4", "8", 200, ModeAlways)}, nil, lines, nil, false},
+		// Its calls may ring in any department, whose rule the line's no longer hides
+		{"to a line without a rule, and whoever answers has a short one",
+			[]Rule{line("3", "7", 400, ModeAlways), short, rule("5", AppliesServer, "", 5000, ModeAlways)}, nil, lines, &Kept{400, 100}, false},
+		{"to a line without a rule, with rules for extensions", []Rule{line("3", "7", 50, ModeAlways), own}, nil, lines, nil, true},
+		{"line and department together", []Rule{line("3", "7", 400, ModeAlways), short}, nil, both, &Kept{400, 90}, true},
+		{"line and department together, the new line's rule hides both", []Rule{line("4", "8", 5000, ModeAlways), long, short}, nil, both, nil, false},
+		{"line and department together, from a department that keeps longer", []Rule{line("4", "8", 200, ModeAlways), long, short}, nil, both, &Kept{3650, 200}, false},
 		{"one rule for everybody", []Rule{rule("1", AppliesServer, "", 3650, ModeAlways)}, nil, extension, nil, false},
 	} {
 		if c.after == nil {
@@ -253,5 +271,61 @@ func TestHundredsOfRulesAreComparedQuickly(t *testing.T) {
 	}
 	if took := time.Since(begin); took > 5*time.Second {
 		t.Errorf("four changes of %d rules took %v", len(rules), took)
+	}
+}
+
+// The rule of an extension and of a queue goes with it to its new department,
+// whose people then see and change it; so do once those of what moved before
+// (#2898).
+func TestARuleMovesWithWhatItIsFor(t *testing.T) { storetest.EachMigrated(t, ruleMoves) }
+
+func ruleMoves(t *testing.T, db *store.DB) {
+	svc, err := New(Options{Store: db, MediaDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	at := httpx.ISOTime(start)
+	for _, q := range []string{
+		`INSERT INTO departments (id, name, created_at, updated_at) VALUES (20, 'Sales', '` + at + `', '` + at + `'), (30, 'Support', '` + at + `', '` + at + `')`,
+		`INSERT INTO extensions (id, number, department_id, name, created_at, updated_at) VALUES (5, '205', 20, 'Emma Example', '` + at + `', '` + at + `')`,
+		`INSERT INTO queues (id, number, name, strategy, escalation, department_id, created_at, updated_at) VALUES (6, '806', 'Support', 'ring_all', '', 20, '` + at + `', '` + at + `')`,
+	} {
+		if _, err := db.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids := map[string]string{}
+	for applies, target := range map[string]string{AppliesExtension: "5", AppliesQueue: "6"} {
+		row := RuleRow{Name: applies, Enabled: true, AppliesTo: applies, TargetID: target, Mode: ModeAlways, RetentionDays: 400}
+		if err := CheckRule(ctx, db, &row); err != nil {
+			t.Fatal(err)
+		}
+		row, err := CreateRule(ctx, db, row, start)
+		if err != nil || row.DepartmentID != "20" {
+			t.Fatal(row, err)
+		}
+		ids[applies] = row.ID
+	}
+	want := func(dept, when string) {
+		t.Helper()
+		for applies, id := range ids {
+			if r, err := GetRule(ctx, db, id); err != nil || r.DepartmentID != dept {
+				t.Errorf("%s: the rule of the %s is in department %s, want %s (%v)", when, applies, r.DepartmentID, dept, err)
+			}
+		}
+	}
+	// As an earlier version left them
+	for _, table := range []string{"extensions", "queues"} {
+		if _, err := db.Exec(ctx, `UPDATE `+table+` SET department_id = 30`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want("20", "before")
+	for range 2 {
+		if err := svc.rulesFollow(ctx); err != nil {
+			t.Fatal(err)
+		}
+		want("30", "after the update")
 	}
 }
