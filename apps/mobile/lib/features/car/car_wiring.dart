@@ -130,6 +130,7 @@ final _meetingsProvider = FutureProvider<_Meetings>((ref) async {
     }
   }
 
+  final ownRooms = await soft(connection.api.listMyConferenceRooms(limit: 50));
   final rooms = await soft(connection.api.listConferenceRooms(limit: 50));
   final channels = await soft(connection.api.listDiscordChannels(limit: 50));
   final own = await soft(connection.api.listMeetings(upcoming: 'true', limit: 20));
@@ -143,11 +144,11 @@ final _meetingsProvider = FutureProvider<_Meetings>((ref) async {
   ];
   final me = await soft(connection.api.getBootstrap());
   return _Meetings(
+    ownRooms: ownRooms?.items ?? const [],
     rooms: rooms?.items ?? const [],
     channels: channels?.items ?? const [],
     meetings: meetings,
     accountId: me?.user.id ?? '',
-    extensionId: status.extensionId,
     extensionNumber: status.number,
   );
 });
@@ -159,19 +160,22 @@ final _contactsProvider = FutureProvider<List<ContactRecord>>((ref) async {
 
 class _Meetings {
   const _Meetings({
+    this.ownRooms = const [],
     this.rooms = const [],
     this.channels = const [],
     this.meetings = const [],
     this.accountId = '',
-    this.extensionId = '',
     this.extensionNumber = '',
   });
 
+  /// The rooms the person moderates, which everyone may list (#940).
+  final List<api.MyConferenceRoom> ownRooms;
+
+  /// The rooms conference.view shows.
   final List<api.ConferenceRoom> rooms;
   final List<api.DiscordChannel> channels;
   final List<api.Meeting> meetings;
   final String accountId;
-  final String extensionId;
   final String extensionNumber;
 }
 
@@ -285,7 +289,7 @@ final carStateProvider = Provider<CarState>((ref) {
     playingVoicemailId: (playback != null && playback.isPlaying && (playback.sourceKey?.startsWith('msg:') ?? false))
         ? playback.sourceKey!.substring(4)
         : null,
-    rooms: [for (final r in meetings.rooms) carRoomOf(r, extensionId: meetings.extensionId)],
+    rooms: carRooms(meetings.ownRooms, meetings.rooms),
     channels: [
       for (final c in meetings.channels)
         if (c.connected) carChannelOf(c),
@@ -326,21 +330,27 @@ final carStateProvider = Provider<CarState>((ref) {
   );
 });
 
-/// A conference room as the car offers it: joined with one tap only when the
-/// call will ask for no PIN. Its moderators join without one; everyone else is
-/// asked as soon as the room has any PIN (a room with only a moderator's PIN
-/// asks too, and takes # alone), and the driver types nothing.
+/// The conference rooms the car offers: first those the person moderates
+/// ([own]), then the others the phone system lists for them ([listed]).
+/// Joined with one tap only when the call will ask for no PIN: a room's
+/// moderators join without one; everyone else is asked as soon as the room
+/// has any PIN (a room with only a moderator's PIN asks too, and takes #
+/// alone), and the driver types nothing.
 @visibleForTesting
-CarRoom carRoomOf(api.ConferenceRoom r, {required String extensionId}) {
-  final moderator = extensionId.isNotEmpty && r.moderatorExtensionIds.contains(extensionId);
-  final asksPin = r.hasParticipantPin || r.hasModeratorPin;
-  return CarRoom(
-    id: r.id,
-    name: r.name,
-    number: r.number,
-    people: r.participants,
-    canJoin: !r.locked && (moderator || !asksPin),
-  );
+List<CarRoom> carRooms(List<api.MyConferenceRoom> own, List<api.ConferenceRoom> listed) {
+  final moderated = {for (final r in own) r.id};
+  return [
+    for (final r in own) CarRoom(id: r.id, name: r.name, number: r.number, people: r.participants, canJoin: !r.locked),
+    for (final r in listed)
+      if (!moderated.contains(r.id))
+        CarRoom(
+          id: r.id,
+          name: r.name,
+          number: r.number,
+          people: r.participants,
+          canJoin: !r.locked && !r.hasParticipantPin && !r.hasModeratorPin,
+        ),
+  ];
 }
 
 /// Whether the car may join [m] by phone: the server calls the person's own
@@ -572,7 +582,8 @@ class CarService {
       case SetQueue(:final queueId, :final loggedIn):
         await _ref.read(teamProvider.notifier).setQueueLogin(queueId, loggedIn: loggedIn, errorMessage: '');
       case JoinRoom(:final roomId):
-        final room = (_ref.read(_meetingsProvider).value?.rooms ?? const []).where((r) => r.id == roomId).firstOrNull;
+        final known = _ref.read(_meetingsProvider).value ?? const _Meetings();
+        final room = carRooms(known.ownRooms, known.rooms).where((r) => r.id == roomId).firstOrNull;
         if (room != null) await _ref.read(callStarterProvider).call(room.number);
       case JoinMeeting(:final meetingId):
         await _joinMeeting(meetingId);

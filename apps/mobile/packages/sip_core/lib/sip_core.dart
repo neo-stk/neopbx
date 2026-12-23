@@ -46,22 +46,29 @@ enum SipMediaNat { none, stun, turn, ice }
 
 enum SipAudioRole { input, output, ringer }
 
+/// Why the engine refused a server's certificate (TLS and WSS). It checks
+/// every certificate; nothing turns that off.
+enum SipCertificateProblem {
+  /// It is another server's.
+  name,
+
+  /// It has run out, or is not valid yet.
+  expired,
+
+  /// An authority the system (or [SipEngineConfig.caFile]) does not know
+  /// issued it.
+  authority,
+  other,
+}
+
 class SipEngineConfig {
-  const SipEngineConfig({
-    this.userAgent,
-    this.caFile,
-    this.verifyServer = true,
-    this.listen,
-    this.loopback = false,
-    this.extra,
-  });
+  const SipEngineConfig({this.userAgent, this.caFile, this.listen, this.loopback = false, this.extra});
 
   final String? userAgent;
 
   /// A PEM file of the authorities to trust in place of the system's. Null
   /// trusts the system's.
   final String? caFile;
-  final bool verifyServer;
 
   /// "address:port" to bind; null: any.
   final String? listen;
@@ -177,7 +184,8 @@ class SipEvent {
   /// 1 incoming, 2 outgoing.
   final int direction;
 
-  /// The DTMF key (as a character code), the new messages.
+  /// The DTMF key (as a character code), the new messages, the
+  /// [certificateProblem].
   final int value;
 
   /// The old messages.
@@ -192,6 +200,16 @@ class SipEvent {
   /// Why a call ended or a registration failed, a message-summary or
   /// dialog-info body.
   final String text;
+
+  /// Why the server's certificate was refused, when that is what made the
+  /// registration or call fail.
+  SipCertificateProblem? get certificateProblem {
+    if (type != SipEventType.registerFailed && type != SipEventType.callClosed) return null;
+    if (value < 1) return null;
+    return value <= SipCertificateProblem.values.length
+        ? SipCertificateProblem.values[value - 1]
+        : SipCertificateProblem.other;
+  }
 
   /// The DTMF key of a [SipEventType.callDtmf] event.
   String get key => String.fromCharCode(value);
@@ -440,7 +458,6 @@ void _start(SipEngineConfig config) => _withArena((arena) {
   c.ref
     ..userAgent = _str(arena, config.userAgent)
     ..caFile = _str(arena, config.caFile)
-    ..verifyServer = config.verifyServer ? 1 : 0
     ..listen = _str(arena, config.listen)
     ..loopback = config.loopback ? 1 : 0
     ..extra = _str(arena, config.extra);

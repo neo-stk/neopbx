@@ -69,9 +69,19 @@ elseif(UNIX)
 	target_link_options(sipcore PRIVATE "LINKER:--exclude-libs,ALL")
 endif()
 
-add_executable(sipcore-cli cli/main.c cli/selftest.c)
-target_include_directories(sipcore-cli PRIVATE include)
-target_link_libraries(sipcore-cli PRIVATE sipcore Threads::Threads)
+# The self-test's WebSocket server brings its own libre (cli/wssserver.c).
+add_executable(sipcore-cli cli/main.c cli/selftest.c cli/wssserver.c)
+target_include_directories(sipcore-cli PRIVATE include ${RE_INCLUDE})
+target_compile_definitions(sipcore-cli PRIVATE ${defs})
+target_link_libraries(sipcore-cli PRIVATE sipcore ${RE_LIB} OpenSSL::SSL
+	OpenSSL::Crypto Threads::Threads ${RE_LIBS})
+if(APPLE)
+	target_link_libraries(sipcore-cli PRIVATE "-framework CoreFoundation"
+		"-framework SystemConfiguration" resolv)
+elseif(WIN32)
+	target_link_libraries(sipcore-cli PRIVATE ws2_32 iphlpapi winmm crypt32
+		dbghelp bcrypt)
+endif()
 if(APPLE)
 	set_target_properties(sipcore-cli PROPERTIES INSTALL_RPATH "@loader_path")
 elseif(UNIX)

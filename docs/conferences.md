@@ -88,6 +88,11 @@ hear that person and the person still hears them.
 
 ### Moderators in the console and the API
 
+`GET /api/me/conference-rooms` lists the rooms the signed-in person's extension moderates, for the
+apps: number, name, opening times, how many people are in and whether it is locked. It needs no
+permission, says nothing about PINs, and in multi-company mode holds only rooms of the person's own
+company.
+
 `/api/conference-rooms/{id}/participants` answers who is in the room, their role, whether they are
 muted and whether they speak now, and `can_moderate`. People with conference.moderate in the
 room's department, and the people of its moderator extensions, mute and unmute one person or every

@@ -2240,6 +2240,17 @@ class AppLocalizationsHi extends AppLocalizations {
   String get errorAddressBlocked => 'आपके पते से आने वाले अनुरोध ब्लॉक हैं।';
 
   @override
+  String get errorCertificateAuthority =>
+      'यह डिवाइस इस पते का प्रमाणपत्र जारी करने वाले प्राधिकरण पर भरोसा नहीं करता, इसलिए ऐप नहीं जुड़ता.';
+
+  @override
+  String get errorCertificateExpired =>
+      'इस पते के प्रमाणपत्र की अवधि समाप्त हो गई है या अभी शुरू नहीं हुई है, इसलिए ऐप नहीं जुड़ता.';
+
+  @override
+  String get errorCertificateName => 'इस पते का प्रमाणपत्र किसी दूसरे सर्वर का है, इसलिए ऐप नहीं जुड़ता.';
+
+  @override
   String get errorNetwork => 'सर्वर तक नहीं पहुँच सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।';
 
   @override
@@ -3396,6 +3407,35 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get record => 'रिकॉर्ड करें';
+
+  @override
+  String get recordingsActionFailed => 'यह नहीं हुआ। फिर से कोशिश करें।';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from से $to';
+  }
+
+  @override
+  String get recordingsDelete => 'हटाएँ';
+
+  @override
+  String get recordingsDeleteConfirm => 'रिकॉर्डिंग सर्वर और आर्काइव दोनों से हट जाती है। इसे वापस नहीं किया जा सकता।';
+
+  @override
+  String get recordingsDeleteTitle => 'यह रिकॉर्डिंग हटाएँ?';
+
+  @override
+  String get recordingsEmpty => 'अभी तक कोई कॉल रिकॉर्ड नहीं हुई है।';
+
+  @override
+  String get recordingsLoadFailed => 'रिकॉर्डिंग लोड नहीं हो सकीं।';
+
+  @override
+  String get recordingsNotPlayable => 'इस रिकॉर्डिंग में चलाने के लिए कोई फ़ाइल नहीं है।';
+
+  @override
+  String get recordingsTitle => 'रिकॉर्डिंग';
 
   @override
   String get recoveryCode => 'रिकवरी कोड';

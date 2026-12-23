@@ -20,6 +20,7 @@ import '../features/gallery/gallery_screen.dart';
 import '../features/push/phone_checks.dart';
 import '../features/recent/recent_detail_screen.dart';
 import '../features/recent/recent_screen.dart';
+import '../features/recordings/recordings_screen.dart';
 import '../features/settings/first_run_screen.dart';
 import '../features/settings/forwarding_screen.dart';
 import '../features/settings/licences_screen.dart';
@@ -155,6 +156,8 @@ List<RouteBase> _tabSubRoutes(HomeTab tab) => switch (tab) {
     ),
   ],
   HomeTab.recent => [
+    // Before :id, which would take it
+    GoRoute(path: 'recordings', builder: (context, state) => const RecordingsScreen()),
     GoRoute(
       path: ':id',
       builder: (context, state) => RecentDetailScreen(callId: Uri.decodeComponent(state.pathParameters['id']!)),

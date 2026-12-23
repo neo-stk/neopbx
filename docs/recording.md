@@ -368,6 +368,5 @@ cd ../web-ui && npx vitest run tests/unit/recordings && npx playwright test e2e/
 
 - Asking callers of a queue to opt in (3CX's "ask to opt in"); the objection key is the opt-out.
 - Archiving a selection of recordings.
-- A record button in the web caller and the apps (they use `POST /api/calls/{id}/recording`).
 - The notice is played into the bridge once both parties are in it, not to each party before it
   joins; the recording still starts only after it.

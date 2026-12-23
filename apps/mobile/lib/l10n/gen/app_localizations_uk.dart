@@ -2242,6 +2242,18 @@ class AppLocalizationsUk extends AppLocalizations {
   String get errorAddressBlocked => 'Запити з вашої адреси заблоковано.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Цей пристрій не довіряє центру, який видав сертифікат цієї адреси, тому застосунок не під’єднується.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Термін дії сертифіката цієї адреси закінчився або ще не почався, тому застосунок не під’єднується.';
+
+  @override
+  String get errorCertificateName =>
+      'Сертифікат за цією адресою належить іншому серверу, тому застосунок не під’єднується.';
+
+  @override
   String get errorNetwork => 'Не вдалося зв\'язатися із сервером. Перевірте з\'єднання й спробуйте ще раз.';
 
   @override
@@ -3401,6 +3413,35 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get record => 'Записати';
+
+  @override
+  String get recordingsActionFailed => 'Не вдалося. Спробуйте ще раз.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from до $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Видалити';
+
+  @override
+  String get recordingsDeleteConfirm => 'Запис буде видалено на сервері та в архіві. Це не можна скасувати.';
+
+  @override
+  String get recordingsDeleteTitle => 'Видалити цей запис?';
+
+  @override
+  String get recordingsEmpty => 'Ще жоден виклик не записано.';
+
+  @override
+  String get recordingsLoadFailed => 'Не вдалося завантажити записи.';
+
+  @override
+  String get recordingsNotPlayable => 'Цей запис не має файлу для відтворення.';
+
+  @override
+  String get recordingsTitle => 'Записи';
 
   @override
   String get recoveryCode => 'Код відновлення';

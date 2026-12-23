@@ -9044,6 +9044,84 @@
         }
       }
     },
+    "/api/me/conference-rooms": {
+      "get": {
+        "operationId": "listMyConferenceRooms",
+        "tags": [
+          "conferences"
+        ],
+        "summary": "List the conference rooms you moderate",
+        "description": "The rooms your own extension moderates, by number, with how many people are in each. A moderator joins without a PIN; the answer never says whether a room has one. In multi-company mode only rooms of your own company. Needs no permission. 404 extension_not_found without an extension.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MyConferenceRoomPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/me/parked": {
       "get": {
         "operationId": "listMyParkedCalls",
@@ -72060,6 +72138,74 @@
         },
         "description": "How a room is recorded now."
       },
+      "MyConferenceRoom": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "name",
+          "opens_at",
+          "closes_at",
+          "participants",
+          "locked"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "An id: digits as text."
+          },
+          "number": {
+            "type": "string",
+            "description": "The room's internal number."
+          },
+          "name": {
+            "type": "string"
+          },
+          "opens_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds, null for none."
+          },
+          "closes_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds, null for none."
+          },
+          "participants": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many people are in the room now."
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "A moderator locked the room: nobody new gets in."
+          }
+        },
+        "description": "A conference room the signed-in person moderates."
+      },
+      "MyConferenceRoomPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyConferenceRoom"
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "ConferenceRoomPage": {
         "allOf": [
           {
@@ -79076,6 +79222,7 @@
               "",
               "registered",
               "reached",
+              "not_checked",
               "rejected",
               "not_registered",
               "unreachable",
@@ -79155,7 +79302,7 @@
               "no_engine",
               "testing"
             ],
-            "description": "up: the provider took the sign-in, or answers for a line that does not sign in; down: the sign-in failed or the provider does not answer; off: the line is turned off; waiting: the phone engine has said nothing about it yet; no_engine: the phone engine is off or not connected; testing: a connection test of the line runs (the line keeps carrying calls, and its state and since stay as they were)."
+            "description": "up: the provider took the sign-in, or, for a line that does not sign in, answers or is not checked; down: the sign-in failed or the provider does not answer; off: the line is turned off; waiting: the phone engine has said nothing about it yet; no_engine: the phone engine is off or not connected; testing: a connection test of the line runs (the line keeps carrying calls, and its state and since stay as they were)."
           },
           "reason": {
             "type": "string",
@@ -79163,6 +79310,7 @@
               "",
               "registered",
               "reached",
+              "not_checked",
               "rejected",
               "not_registered",
               "unreachable",
@@ -79170,7 +79318,7 @@
               "engine_off",
               "engine_lost"
             ],
-            "description": "Why: registered or reached for up; rejected (the provider refused the sign-in), not_registered (no answer to it), unreachable, or host_is_local (the line's host name now leads to this server itself, so the line is left out until it no longer does) for down; engine_off or engine_lost for no_engine."
+            "description": "Why: registered, reached or not_checked (the line does not sign in and its template turns the checks off, so nothing says whether the provider answers) for up; rejected (the provider refused the sign-in), not_registered (no answer to it), unreachable, or host_is_local (the line's host name now leads to this server itself, so the line is left out until it no longer does) for down; engine_off or engine_lost for no_engine."
           },
           "since": {
             "type": [

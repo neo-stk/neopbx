@@ -116,6 +116,14 @@ test('keys go both ways: RFC 4733 from the browser, tones from the phone', async
 	// the phone plays its keys in the audio and the browser hears them.
 	await far.do('dtmf-inband', { keys: '47*' });
 	await browserHeardKeys(page, id, '47*');
+	// The page is busy while the keys come: the check loses none (#2797)
+	await Promise.all([
+		page.evaluate(() => {
+			for (const end = performance.now() + 1500; performance.now() < end;);
+		}),
+		far.do('dtmf-inband', { keys: '58#' })
+	]);
+	await browserHeardKeys(page, id, '47*58#');
 	// A block lost in the middle of a tone is no second key; a key pressed
 	// twice with the phone's gap is two (#479)
 	const count = (blocks: string[]) =>

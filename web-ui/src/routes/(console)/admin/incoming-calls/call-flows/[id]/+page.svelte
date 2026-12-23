@@ -217,7 +217,10 @@
 	// last edit; a slow answer never overwrites a newer one.
 	let checkTimer: ReturnType<typeof setTimeout> | undefined;
 	let checkGen = 0;
-	$effect(() => {
+	$effect(checkSoon);
+	onDestroy(cancelCheck);
+
+	function checkSoon() {
 		const doc = editor.doc;
 		if (!flow || !editor.dirty) return;
 		clearTimeout(checkTimer);
@@ -234,8 +237,12 @@
 				}
 			);
 		}, 500);
-	});
-	onDestroy(() => clearTimeout(checkTimer));
+	}
+
+	function cancelCheck() {
+		clearTimeout(checkTimer);
+		checkGen++;
+	}
 
 	const errors = $derived(findings.filter((f) => f.severity === 'error'));
 	const names = $derived(makeNames({ prompts, destinations, schedules, extensions }));
@@ -473,6 +480,8 @@
 			}))
 		)
 			return;
+		// A check still waiting would ask about a flow that is gone
+		cancelCheck();
 		try {
 			await deleteFlow(flow.id);
 			editor.markSaved(editor.doc);
@@ -481,6 +490,7 @@
 			await goto(link('/admin/incoming-calls/call-flows'));
 		} catch (err) {
 			say(err instanceof ApiError ? err.message : t('callflows.action_failed'), false);
+			checkSoon();
 		}
 	}
 

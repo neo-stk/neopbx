@@ -117,7 +117,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     SignInProblem.serverTooOld => l10n.addErrorServerTooOld,
     SignInProblem.appTooOld => l10n.addErrorAppTooOld,
     SignInProblem.network => l10n.addErrorNetwork,
-    SignInProblem.certificate => l10n.addErrorCertificate,
+    SignInProblem.certificate => certificateText(l10n, s.certificate),
     SignInProblem.refused => s.serverMessage.isEmpty ? l10n.signInErrorUnknown : s.serverMessage,
     SignInProblem.mustEnrol => l10n.signInMustEnrol,
     SignInProblem.passkeyNoCredential => isDesktopPlatform ? l10n.desktopPasskeyNone : l10n.signInPasskeyNone,

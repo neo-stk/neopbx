@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -46,6 +47,38 @@ func TestDecideNamesTheStateAndWhy(t *testing.T) {
 		}
 		if c.known && got.CallsUp != 2 {
 			t.Errorf("%s: calls %d", c.name, got.CallsUp)
+		}
+	}
+}
+
+// An address line whose template turns OPTIONS off has no state anybody
+// measures: it is on and not checked, not waiting for the phone engine (#2568).
+func TestAnAddressLineWithoutChecksIsNotChecked(t *testing.T) {
+	trunk := func(template, variant string, g calling.GenericSettings) calling.Trunk {
+		return calling.Trunk{ID: 5, Enabled: true, TemplateID: template, Variant: variant, Transport: "tls", Settings: g, MainNumber: "+493023125000",
+			Inputs: calling.TrunkInputs{Login: "551234567890", AuthLogin: "551234567890"}}
+	}
+	for name, c := range map[string]struct {
+		line calling.Trunk
+		want bool
+	}{
+		"address, checks off":  {trunk("telekom-deutschlandlan", "fixed-ip", calling.GenericSettings{}), true},
+		"address, checked":     {trunk(calling.GenericTemplate, "", calling.GenericSettings{Mode: "address", Host: "sip.example.net"}), false},
+		"signs in, checks off": {trunk("telekom-deutschlandlan", "registration", calling.GenericSettings{}), false},
+	} {
+		if _, _, err := calling.TrunkConfig(c.line, "test-only", nil); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := unchecked(c.line); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	since := httpx.TimeOf(time.Now())
+	for state, want := range map[string]string{StateWaiting: StateUp, StateUp: StateUp, StateDown: StateUp,
+		StateOff: StateOff, StateNoEngine: StateNoEngine, StateTesting: StateTesting} {
+		got := notChecked(State{State: state, Reason: ReasonUnreachable, Since: &since})
+		if got.State != want || (want == StateUp) != (got.Reason == ReasonNotChecked && got.Since == nil) {
+			t.Errorf("%s becomes %+v", state, got)
 		}
 	}
 }
