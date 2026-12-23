@@ -239,6 +239,9 @@ type pending struct {
 	end     *ended
 	done    map[string]bool
 	endedAt time.Time
+	// late: the queue wrote the row, not the engine's step. noRow: it could
+	// not either (lateRow).
+	late, noRow bool
 }
 
 // New makes the service. It does nothing in the background until Run.
@@ -513,6 +516,8 @@ func (s *Service) drain(ctx context.Context) {
 	for id, p := range s.pend {
 		if p.end != nil && now.Sub(p.endedAt) > 30*time.Second {
 			s.finish(ctx, id, p)
+		} else if p.noRow {
+			s.maybeFinish(ctx, id, p)
 		}
 	}
 }
@@ -520,13 +525,14 @@ func (s *Service) drain(ctx context.Context) {
 func (s *Service) handle(ctx context.Context, m any) {
 	switch m := m.(type) {
 	case started:
+		p := s.pendingFor(m.ID)
 		if !m.saved {
 			if err := s.insertRow(ctx, m); err != nil {
-				s.log.Error("could not save a recording", "err", err)
+				s.log.Error("could not save a recording; it is tried again once it ended", "recording", m.ID, "err", err)
+				p.noRow = true
 			}
 		}
-		p := s.pendingFor(m.ID)
-		p.start = &m
+		p.start, p.late = &m, !m.saved
 		for _, t := range m.Tracks {
 			if s.early[t] {
 				delete(s.early, t)
@@ -555,7 +561,8 @@ func (s *Service) handle(ctx context.Context, m any) {
 	case ended:
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()
-		if !m.saved {
+		// An end the engine wrote found no row when the queue made it
+		if !m.saved || p.late {
 			if err := writeEnd(ctx, s.o.Store, m); err != nil {
 				s.log.Error("could not save the end of a recording", "recording", m.ID, "err", err)
 			}
@@ -596,6 +603,15 @@ func (s *Service) maybeFinish(ctx context.Context, id string, p *pending) {
 
 // finish makes the file of a span and drops it from the waiting list.
 func (s *Service) finish(ctx context.Context, id string, p *pending) {
+	if p.noRow {
+		if err := s.lateRow(ctx, p); err != nil {
+			if s.o.Now().Sub(p.endedAt) > rowGiveUp {
+				delete(s.pend, id)
+				s.log.Error("a recording has no entry in the database; its audio stays with Asterisk", "recording", id, "err", err)
+			}
+			return
+		}
+	}
 	delete(s.pend, id)
 	retention := -1
 	var start time.Time
@@ -607,6 +623,21 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
 	}
 	s.CheckStorage(ctx)
+}
+
+// rowGiveUp is how long after its end a recording without a row waits for
+// the database to take one.
+const rowGiveUp = time.Hour
+
+// lateRow writes the row of an ended span the database refused so far, with
+// its end. Until it is there no file is made, which nothing would delete.
+func (s *Service) lateRow(ctx context.Context, p *pending) error {
+	err := s.insertRow(ctx, *p.start)
+	if err == nil {
+		err = writeEnd(ctx, s.o.Store, *p.end)
+	}
+	p.noRow = err != nil
+	return err
 }
 
 // ErrNoAudio is a span whose recordings Asterisk does not have.
@@ -716,23 +747,35 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, r
 		q += `, ended_at = COALESCE(ended_at, ?)`
 		args = append(args, store.TimeValue(end))
 	}
-	if _, err := s.o.Store.Exec(ctx, q+` WHERE id = ?`, append(args, id)...); err != nil {
+	res, err := s.o.Store.Exec(ctx, q+` WHERE id = ?`, append(args, id)...)
+	if err != nil {
 		os.Remove(final)
 		return err
 	}
-	for _, name := range fetched {
-		dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		if err := port.DeleteStoredRecording(dctx, name); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-			s.log.Warn("could not remove Asterisk's copy of a track", "track", name, "err", err)
-		}
-		cancel()
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		// Deleted before its file was made: nothing of it stays
+		os.Remove(final)
+		s.dropTracks(ctx, port, fetched)
+		return nil
 	}
+	s.dropTracks(ctx, port, fetched)
 	if s.o.Bus != nil {
 		s.o.Bus.Publish(events.Event{Type: EventReady, Data: map[string]string{"recording_id": id}})
 	}
 	s.transcribe(id)
 	s.Ready(ctx, id)
 	return nil
+}
+
+// dropTracks removes Asterisk's copies of tracks.
+func (s *Service) dropTracks(ctx context.Context, port asterisk.Recordings, names []string) {
+	for _, name := range names {
+		dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		if err := port.DeleteStoredRecording(dctx, name); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			s.log.Warn("could not remove Asterisk's copy of a track", "track", name, "err", err)
+		}
+		cancel()
+	}
 }
 
 // writeFinal moves or encrypts the merged file to its place and returns
