@@ -117,13 +117,19 @@ describe('Admin Home page', () => {
 		});
 		getConsoleHomeMock.mockResolvedValueOnce({
 			...base,
-			attention: [away('voicemail'), away('fax'), moved('Office NAS'), moved('Cellar NAS')]
+			attention: [
+				away('recordings'),
+				away('voicemail'),
+				away('fax'),
+				moved('Office NAS'),
+				moved('Cellar NAS')
+			]
 		} as unknown as ConsoleHome);
 		const Page = (await import('../../../src/routes/(console)/admin/+page.svelte')).default;
 		render(Page);
 
 		await screen.findByRole('heading', { name: 'Needs attention' });
-		expect(document.querySelectorAll('.attention-list > li')).toHaveLength(4);
+		expect(document.querySelectorAll('.attention-list > li')).toHaveLength(5);
 	});
 
 	test('renders one line when there are no attention items', async () => {

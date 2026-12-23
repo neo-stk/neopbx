@@ -356,7 +356,7 @@ func TestARecordingDeletedWhileItIsArchivedLeavesNoCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	deleted := make(chan error, 1)
-	_, err = h.svc.archive(ctx, slowTarget{open, func(copying context.Context) {
+	_, _, err = h.svc.archive(ctx, slowTarget{open, func(copying context.Context) {
 		go func() { deleted <- h.svc.Remove(ctx, r) }()
 		select {
 		case <-copying.Done():
@@ -412,7 +412,7 @@ func TestACopyLeftBehindIsInTheAuditLog(t *testing.T) {
 		if failing {
 			stuck.put = errors.New("no answer")
 		}
-		done, err := h.svc.archive(ctx, stuck, r, 4, ArchiveCopy, func(_ context.Context, action string, d map[string]any) {
+		done, _, err := h.svc.archive(ctx, stuck, r, 4, ArchiveCopy, func(_ context.Context, action string, d map[string]any) {
 			said = append(said, fmt.Sprint(action, " ", d["recording_id"], " ", d["target_id"], " ", d["file"]))
 		})
 		if done || err != nil {

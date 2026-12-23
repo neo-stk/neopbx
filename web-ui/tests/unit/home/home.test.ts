@@ -328,6 +328,21 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'recordings_not_archived',
+				severity: 'warning',
+				count: 3,
+				href: '/admin/settings/backup',
+				details: {
+					oldest_at: new Date(Date.now() - 80.5 * 86_400_000).toISOString(),
+					error: 'No space left on device'
+				}
+			},
+			title: '3 recordings could not be archived',
+			detail: 'The oldest is 80 days old. The server tries again every hour. No space left on device',
+			action: 'Open backups'
+		},
+		{
+			item: {
 				kind: 'recordings_not_deleted',
 				severity: 'warning',
 				count: 2,
@@ -349,6 +364,19 @@ describe('attentionCopy describes each condition', () => {
 			title: 'A backup target is away',
 			detail:
 				'The folder of NAS does not hold the copies the server expects. No copy is made or removed there until its drive is back. If the place is meant to start empty, create the empty file /mnt/nas/recordings/.neopbx-files.',
+			action: 'Open backups'
+		},
+		{
+			item: {
+				kind: 'backup_target_away',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup',
+				details: { targets: 'NAS', backups: 'true', files: '/mnt/nas/.neopbx-files' }
+			},
+			title: 'A backup target is away',
+			detail:
+				'The folder of NAS does not hold the copies the server expects. No copy is made or removed there until its drive is back. The server keeps its own scheduled backups until then. If the place is meant to start empty, create the empty file /mnt/nas/.neopbx-files.',
 			action: 'Open backups'
 		},
 		{
@@ -695,6 +723,19 @@ describe('attentionCopy describes each condition', () => {
 			detail:
 				'The server could not read the recordings of prompts and announcements. It tries again each time this page opens.',
 			action: 'Open announcements'
+		},
+		{
+			item: {
+				kind: 'files_away',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#system-storage',
+				details: { folder: 'recordings', file: '.neopbx-files' }
+			},
+			title: 'The files of call recordings are missing',
+			detail:
+				'The folder recordings in the media folder does not hold the files the server expects. Check whether its drive is mounted. Until the files are back, nothing in it is deleted for its age. If the files are lost for good, create an empty file named .neopbx-files in that folder.',
+			action: 'Open system'
 		},
 		{
 			item: {

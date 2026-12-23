@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,5 +154,62 @@ func TestACopyIsNamedWhereItIsAfterItsTargetWasMoved(t *testing.T) {
 	}
 	if c, err := h.svc.CopyOf(ctx, other.ID); err != nil || c.Place != second {
 		t.Errorf("the copy is %+v, %v, want it in %s", c, err, second)
+	}
+}
+
+// Recordings that cannot be archived while others go through are kept for
+// Admin home, with the oldest one's age and why, until they go through or
+// the archive is off (#2834).
+func TestRecordingsThatCannotBeArchivedAreCounted(t *testing.T) {
+	folder := t.TempDir()
+	h := newHarness(t, nil, func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = "4", 30 })
+	h.svc.o.Target = func(context.Context, int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: folder}, nil
+	}
+	ctx := t.Context()
+	if err := h.db.InTx(ctx, func(tx *store.Tx) error { return SaveSettings(ctx, tx, h.svc.settings(), start) }); err != nil {
+		t.Fatal(err)
+	}
+	check := func(what string, archived, count int, oldest time.Time, why string) {
+		t.Helper()
+		if n, err := h.svc.RunArchive(ctx, nil); n != archived || err != nil {
+			t.Errorf("%s: archived %d, %v, want %d", what, n, err, archived)
+		}
+		got, err := ReadNotArchived(ctx, h.db)
+		if err != nil || got.Count != count || !got.OldestAt.Equal(oldest) || !strings.Contains(got.Error, why) || (why == "") != (got.Error == "") {
+			t.Errorf("%s: %+v, %v, want %d from %s for %q", what, got, err, count, oldest, why)
+		}
+	}
+	addReady(t, h, "0000000000000221", start.AddDate(0, 0, -90), nil)
+	if n, err := h.svc.RunRetention(ctx, nil); n != 0 || err != nil {
+		t.Fatalf("the retention deleted %d, %v", n, err)
+	}
+	check("one that works", 1, 0, time.Time{}, "")
+	// Folders with something in them stand where the copies go
+	for i, id := range []string{"0000000000000222", "0000000000000223"} {
+		addReady(t, h, id, start.AddDate(0, 0, -80+i), nil)
+		if err := os.MkdirAll(filepath.Join(folder, Dir, id+".wav", "x"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lost := addReady(t, h, "0000000000000224", start.AddDate(0, 0, -70), nil)
+	if err := os.Remove(filepath.Join(h.media, lost.File)); err != nil {
+		t.Fatal(err)
+	}
+	addReady(t, h, "0000000000000225", start.AddDate(0, 0, -60), nil)
+	check("three that do not", 1, 3, start.AddDate(0, 0, -80), "0000000000000222")
+	for _, id := range []string{"0000000000000222", "0000000000000223"} {
+		if err := os.RemoveAll(filepath.Join(folder, Dir, id+".wav")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("one that is lost", 2, 1, start.AddDate(0, 0, -70), "missing on the server")
+	set := h.svc.settings()
+	set.ArchiveTargetID = ""
+	if err := h.db.InTx(ctx, func(tx *store.Tx) error { return SaveSettings(ctx, tx, set, start) }); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ReadNotArchived(ctx, h.db); err != nil || got.Count != 0 {
+		t.Errorf("with the archive off: %+v, %v", got, err)
 	}
 }
