@@ -332,6 +332,44 @@ func (d *Directory) Holder(ctx context.Context, extensionID string, at time.Time
 	return 0, nil
 }
 
+// EmergencyNumber reports whether a number dialled from an extension of a
+// department is an emergency number, as the engine reads it: from any of the
+// extension's devices, also after an outside line that applies to them. Like
+// every answer of the directory it comes from memory.
+func (d *Directory) EmergencyNumber(ctx context.Context, extensionID, department, number string) (bool, error) {
+	snap, err := d.current(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, dev := range append(devicesOf(snap, extensionID), snap.routing.DepartmentDevice(department)) {
+		if _, ok := snap.routing.EmergencyNumber(number, department, dev); ok {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// OwnEmergency is the extension an account has when number is an emergency
+// number from there: a person who calls one waits for no database (#2937). ok is
+// false for any other number, and when the directory does not know.
+func (d *Directory) OwnEmergency(ctx context.Context, account int64, number string) (x engine.Extension, ok bool) {
+	snap, err := d.current(ctx)
+	if err != nil || account == 0 {
+		return x, false
+	}
+	for id, list := range snap.holders {
+		if !slices.ContainsFunc(list, func(h holder) bool { return h.account == account && h.until == nil }) {
+			continue
+		}
+		if x, ok = snap.extensions[idText(id)]; !ok {
+			continue
+		}
+		emergency, err := d.EmergencyNumber(ctx, x.ID, x.DepartmentID, number)
+		return x, emergency && err == nil
+	}
+	return engine.Extension{}, false
+}
+
 // HasNow lists the other extensions a person has now who had the given one at
 // that time, by id: whom the emergency service calls back at the number they
 // called from (engine.Config.HasNow).

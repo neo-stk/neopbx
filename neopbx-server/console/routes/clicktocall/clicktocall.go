@@ -378,16 +378,6 @@ var dialable = sync.OnceValue(func() *regexp.Regexp {
 	return regexp.MustCompile(`^(?:` + strings.Join(alt, "|") + `)?[0-9*#]{1,32}$`)
 })
 
-// emergencyNumber reports whether a cleaned number reads as an emergency
-// number for a caller of the department, also behind the outside lines
-// of the rules that apply to them, as the engine reads it. A plan or rules
-// that cannot be read count as one, so the call is placed and the engine
-// decides.
-func (h *handlers) emergencyNumber(r *http.Request, number string, department int64) bool {
-	ok, err := calling.EmergencyNumberFor(r.Context(), h.d.Store, number, department)
-	return ok || err != nil
-}
-
 // DialCode reports whether a cleaned number is a dial code rather than a
 // phone number: it begins with * or #, after the code that hides or shows
 // the caller's number if it starts with one ("#31#+49112" and "112#" are
@@ -463,6 +453,22 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	// Whatever the caller's plan and outside lines read as an emergency
+	// number is placed as one, before any other check can refuse it
+	// (P152): "*9112" with an outside line *9 is 112, not a dial code. It is
+	// read from memory, as the engine does, and waits for no database (#2937).
+	if p := authn.From(r); actsForSelf(p) && h.d.Calling != nil {
+		if x, ok := h.d.Calling.Directory().OwnEmergency(ctx, p.Account.ID, number); ok {
+			if id, ok := h.place(w, r, x.ID, in.DeviceID, number); ok {
+				dept, _ := routeutil.ParseID(x.DepartmentID)
+				routeutil.AuditBeside(r, h.d, "call.started", id, func(ctx context.Context, tx *store.Tx) error {
+					return auditlog.Write(ctx, tx, authn.Actor(r), started(ctx, tx, id, dept, x.Number, number))
+				})
+				kit.Created(w, r, callStarted{ID: id})
+			}
+			return
+		}
+	}
 	x, found, err := ownExtension(r, h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "extension", err)
@@ -474,10 +480,7 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	// Whatever the caller's plan and outside lines read as an emergency
-	// number is placed as one, before any other check can refuse it
-	// (P152): "*9112" with an outside line *9 is 112, not a dial code.
-	if !h.emergencyNumber(r, number, x.DepartmentID) && DialCode(number) {
+	if DialCode(number) && !h.emergencyNumber(ctx, x, number) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.click_to_call_dial_code", "click_to_call_dial_code")
 		return
 	}
@@ -496,32 +499,57 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if h.d.PBX == nil {
-		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.pbx_asterisk_off", nil), "asterisk_off")
-		return
-	}
-	id, err := h.d.PBX.MakeCall(ctx, engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), DeviceID: in.DeviceID, Number: number,
-		Own: authn.SignedIn(r), Personal: true})
-	switch {
-	case errors.Is(err, engine.ErrNoDevice):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
-		return
-	case errors.Is(err, engine.ErrUnknown):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_extension", "no_extension")
-		return
-	case err != nil:
-		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
+	id, ok := h.place(w, r, routeutil.IDText(x.ID), in.DeviceID, number)
+	if !ok {
 		return
 	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "call.started", TargetType: "call", TargetID: id,
-			DepartmentID: x.DepartmentID, Details: calling.AuditNumber(ctx, tx, map[string]any{"extension": x.Number, "via": "click_to_call"}, number)})
+		return auditlog.Write(ctx, tx, authn.Actor(r), started(ctx, tx, id, x.DepartmentID, x.Number, number))
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "audit", err)
 		return
 	}
 	kit.Created(w, r, callStarted{ID: id})
+}
+
+// emergencyNumber reports whether a number reads as an emergency number from an
+// extension the directory does not have as the account's yet. When it cannot say,
+// the number counts as one: the call is placed and the engine decides.
+func (h *handlers) emergencyNumber(ctx context.Context, x calling.Extension, number string) bool {
+	if h.d.Calling == nil {
+		return true
+	}
+	ok, err := h.d.Calling.Directory().EmergencyNumber(ctx, routeutil.IDText(x.ID), routeutil.IDText(x.DepartmentID), number)
+	return ok || err != nil
+}
+
+// started is the audit entry of a call that was placed.
+func started(ctx context.Context, tx *store.Tx, id string, department int64, extension, number string) auditlog.Entry {
+	return auditlog.Entry{Action: "call.started", TargetType: "call", TargetID: id, DepartmentID: department,
+		Details: calling.AuditNumber(ctx, tx, map[string]any{"extension": extension, "via": "click_to_call"}, number)}
+}
+
+// place has the engine ring the extension's devices, or the one named, and dial
+// the number from there. ok is false when it answered the request already.
+func (h *handlers) place(w http.ResponseWriter, r *http.Request, extension, device, number string) (id string, ok bool) {
+	if h.d.PBX == nil {
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.pbx_asterisk_off", nil), "asterisk_off")
+		return "", false
+	}
+	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: extension, DeviceID: device, Number: number,
+		Own: authn.SignedIn(r), Personal: true})
+	switch {
+	case errors.Is(err, engine.ErrNoDevice):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
+	case errors.Is(err, engine.ErrUnknown):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_extension", "no_extension")
+	case err != nil:
+		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
+	default:
+		return id, true
+	}
+	return "", false
 }
 
 // refuseScopedToken answers token_not_for_self to a scoped token (#1051).
@@ -540,8 +568,13 @@ func refuseScopedToken(w http.ResponseWriter, r *http.Request) bool {
 // session, the phone app and a full token. A scoped token has no own
 // extension here, as everywhere else (#354).
 func ownExtension(r *http.Request, q store.Querier) (calling.Extension, bool, error) {
-	if p := authn.From(r); p != nil && p.Token != nil && p.Token.Purpose == admintoken.PurposeClickToCall {
-		return calling.ExtensionOfAccount(r.Context(), q, p.Account.ID)
+	p := authn.From(r)
+	if !actsForSelf(p) {
+		return calling.Extension{}, false, nil
 	}
-	return routeutil.OwnExtension(r, q)
+	return calling.ExtensionOfAccount(r.Context(), q, p.Account.ID)
+}
+
+func actsForSelf(p *authn.Principal) bool {
+	return p != nil && (p.Token != nil && p.Token.Purpose == admintoken.PurposeClickToCall || p.Grants.ActsForSelf())
 }

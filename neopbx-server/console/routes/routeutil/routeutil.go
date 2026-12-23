@@ -126,6 +126,26 @@ func AuditAfter(r *http.Request, d *kit.Deps, action, target string, write func(
 	}
 }
 
+// auditWait is how long an answer waits for AuditBeside.
+const auditWait = time.Second
+
+// AuditBeside is AuditAfter for an action whose answer must not wait for the
+// database, an emergency call: the entry is written beside the answer when that
+// takes longer than auditWait, also once the request is over.
+func AuditBeside(r *http.Request, d *kit.Deps, action, target string, write func(ctx context.Context, tx *store.Tx) error) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Minute)
+		defer cancel()
+		AuditAfter(r.WithContext(ctx), d, action, target, func(tx *store.Tx) error { return write(ctx, tx) })
+	}()
+	select {
+	case <-done:
+	case <-time.After(auditWait):
+	}
+}
+
 // Forbidden answers 403 permission_denied for a record the permission
 // does not reach, and names the permission; "" when no single one would do.
 func Forbidden(w http.ResponseWriter, r *http.Request, permission string) {
