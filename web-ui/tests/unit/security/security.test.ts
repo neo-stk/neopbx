@@ -25,6 +25,7 @@ import {
 	hasOwnLimits,
 	looksLikeAddress,
 	parseSecurityTab,
+	requestLimitLow,
 	securityHref,
 	toCallLimits,
 	toDepartmentLimits,
@@ -134,6 +135,21 @@ describe('the automatic blocks', () => {
 				'sip_address_requests_per_second'
 			])
 		).toEqual({ sip_phone_requests_per_second: 0, sip_address_requests_per_second: 100 });
+	});
+
+	test('take no limit of SIP requests between off and what an office needs', () => {
+		const low = (n: number) => [
+			requestLimitLow('sip_phone_requests_per_second', n),
+			requestLimitLow('sip_address_requests_per_second', n)
+		];
+		expect([0, 1, 9, 10, 19, 20].map(low)).toEqual([
+			[false, false],
+			[true, true],
+			[true, true],
+			[false, true],
+			[false, true],
+			[false, false]
+		]);
 	});
 
 	test('never send a negative number', () => {

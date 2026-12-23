@@ -205,6 +205,14 @@ export function toProtectionValues(s: SecuritySettings | null): ProtectionValues
 	};
 }
 
+/** The least limits of SIP requests that are not 0 (off), as the server takes them */
+const REQUEST_FLOOR = { sip_phone_requests_per_second: 10, sip_address_requests_per_second: 20 } as const;
+
+/** Whether a limit of SIP requests is below what an office needs to come back after an outage */
+export function requestLimitLow(field: keyof typeof REQUEST_FLOOR, value: number): boolean {
+	return value > 0 && value < REQUEST_FLOOR[field];
+}
+
 /** The request for the changed fields only */
 export function toProtectionChange(
 	v: ProtectionValues,

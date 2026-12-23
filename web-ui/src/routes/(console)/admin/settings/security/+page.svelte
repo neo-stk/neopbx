@@ -45,6 +45,7 @@
 	import {
 		REASON_KEY,
 		hasOwnLimits,
+		requestLimitLow,
 		toCallLimits,
 		toProtectionChange,
 		type LimitValues,
@@ -316,6 +317,15 @@
 		} finally {
 			ldapTesting = false;
 		}
+	}
+
+	/** Why a limit of SIP requests is refused, as the server says it */
+	function requestLimitError(
+		field: 'sip_phone_requests_per_second' | 'sip_address_requests_per_second'
+	): string {
+		return requestLimitLow(field, Number(draft.values[`prot_${field}`]))
+			? t('api_errors.security_request_limit_low')
+			: '';
 	}
 
 	/* ── Unified Save ── */
@@ -1344,6 +1354,7 @@
 								label={t('security.sip_phone_requests')}
 								help={t('security.requests_help')}
 								changed={draft.isChanged('prot_sip_phone_requests_per_second')}
+								error={requestLimitError('sip_phone_requests_per_second')}
 							>
 								{#snippet control(f)}{@render numInput(
 										'prot_sip_phone_requests_per_second',
@@ -1357,6 +1368,7 @@
 								id="sip-address-requests"
 								label={t('security.sip_address_requests')}
 								changed={draft.isChanged('prot_sip_address_requests_per_second')}
+								error={requestLimitError('sip_address_requests_per_second')}
 							>
 								{#snippet control(f)}{@render numInput(
 										'prot_sip_address_requests_per_second',

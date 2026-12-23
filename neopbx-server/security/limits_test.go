@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"slices"
 	"testing"
@@ -94,11 +95,18 @@ func TestTheRequestLimitLeavesTheLinesOut(t *testing.T) {
 	if d := DefaultSettings(); l.AddressPerSecond != d.SIPAddressRequests || l.PhonePerSecond != d.SIPPhoneRequests {
 		t.Errorf("limits %d and %d", l.AddressPerSecond, l.PhonePerSecond)
 	}
-	for n, ok := range map[int]bool{-1: false, 0: true, 1: true, astconf.MaxRequestsPerSecond: true, astconf.MaxRequestsPerSecond + 1: false} {
+	for _, c := range []struct {
+		phone, address int
+		low, ok        bool
+	}{
+		{0, 0, false, true}, {10, 20, false, true}, {astconf.MaxRequestsPerSecond, 20, false, true},
+		{1, 20, true, false}, {9, 20, true, false}, {10, 1, true, false}, {10, 19, true, false},
+		{-1, 20, false, false}, {astconf.MaxRequestsPerSecond + 1, 20, false, false},
+	} {
 		set := DefaultSettings()
-		set.SIPPhoneRequests = n
-		if (set.Check() == nil) != ok {
-			t.Errorf("a limit of %d: %v", n, set.Check())
+		set.SIPPhoneRequests, set.SIPAddressRequests = c.phone, c.address
+		if err := set.Check(); (err == nil) != c.ok || errors.Is(err, ErrRequestLimitLow) != c.low {
+			t.Errorf("%d a phone and %d an address: %v", c.phone, c.address, err)
 		}
 	}
 }

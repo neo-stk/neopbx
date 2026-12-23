@@ -13925,14 +13925,14 @@
           "name": "sip-address-requests-per-second",
           "in": "body",
           "type": "int",
-          "help": "SIP requests a second one address may send, registered phones not counted; 0 is no limit",
+          "help": "SIP requests a second one address may send, registered phones not counted; at least 20, or 0 for no limit",
           "field": "sip_address_requests_per_second"
         },
         {
           "name": "sip-phone-requests-per-second",
           "in": "body",
           "type": "int",
-          "help": "SIP requests a second one phone may send; 0 is no limit",
+          "help": "SIP requests a second one phone may send; at least 10, or 0 for no limit",
           "field": "sip_phone_requests_per_second"
         },
         {

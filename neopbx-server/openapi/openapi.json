@@ -40432,13 +40432,13 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 10000,
-                    "description": "SIP requests a second taken from one address before anything is checked, without those of registered phones; ten seconds' worth may come at once. 0 is no limit. Emergency calls and lines are never limited."
+                    "description": "SIP requests a second taken from one address before anything is checked, without those of registered phones; ten seconds' worth may come at once. 0 is no limit. 1 to 19 are refused (security_request_limit_low). Emergency calls and lines are never limited."
                   },
                   "sip_phone_requests_per_second": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 10000,
-                    "description": "The same for one phone: a SIP user at an address."
+                    "description": "The same for one phone: a SIP user at an address. 0 is no limit. 1 to 9 are refused (security_request_limit_low)."
                   },
                   "sip_window_seconds": {
                     "type": "integer",
@@ -85530,6 +85530,7 @@
               "certificate_expiring",
               "directory_certificate_expiring",
               "recording_storage_full",
+              "call_flow_messages_lost",
               "clock_wrong",
               "mail_failing",
               "update_ready",
@@ -85542,6 +85543,7 @@
               "rtp_too_small",
               "music_unreadable",
               "call_records_not_written",
+              "lookup_sign_in_needed",
               "recordings_behind",
               "recordings_without_call",
               "files_away",
@@ -85567,15 +85569,13 @@
               "voicemail_archive_failed",
               "fax_archive_failed",
               "recording_archive_failed",
+              "recordings_not_archived",
               "recordings_not_deleted",
               "backup_target_away",
               "backup_target_moved",
               "standby_sync_failed",
               "voicemail_wrong_pins",
-              "phone_identity_changed",
-              "call_flow_messages_lost",
-              "lookup_sign_in_needed",
-              "recordings_not_archived"
+              "phone_identity_changed"
             ]
           },
           "severity": {
@@ -86060,13 +86060,13 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 10000,
-            "description": "SIP requests a second taken from one address before anything is checked, without those of registered phones; ten seconds' worth may come at once. 0 is no limit. Emergency calls and lines are never limited."
+            "description": "SIP requests a second taken from one address before anything is checked, without those of registered phones; ten seconds' worth may come at once. 0 is no limit. 1 to 19 are refused (security_request_limit_low). Emergency calls and lines are never limited."
           },
           "sip_phone_requests_per_second": {
             "type": "integer",
             "minimum": 0,
             "maximum": 10000,
-            "description": "The same for one phone: a SIP user at an address."
+            "description": "The same for one phone: a SIP user at an address. 0 is no limit. 1 to 9 are refused (security_request_limit_low)."
           },
           "sip_window_seconds": {
             "type": "integer",

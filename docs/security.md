@@ -286,8 +286,8 @@ block reaches further: the console, the API and the web caller refuse the addres
 | `sip_bad_requests` | 20 | malformed or refused requests |
 | `sip_window_seconds` | 600 | the window the SIP failures count in |
 | `sip_block_seconds` | 86400 | how long a SIP block lasts; 0 until someone deletes it |
-| `sip_phone_requests_per_second` | 30 | SIP requests one phone may send before anything is checked; 0 is off ([below](#the-limit-of-sip-requests)) |
-| `sip_address_requests_per_second` | 100 | the same for everyone at an address together, registered phones not counted; 0 is off |
+| `sip_phone_requests_per_second` | 30 | SIP requests one phone may send before anything is checked, at least 10; 0 is off ([below](#the-limit-of-sip-requests)) |
+| `sip_address_requests_per_second` | 100 | the same for everyone at an address together, registered phones not counted, at least 20; 0 is off |
 | `web_failures`, `web_window_seconds`, `web_block_seconds` | 20, 900, 3600 | the same for sign-ins |
 | `trust_known_addresses` | on | spare an address a device registered or an account signed in from within 24 hours |
 | `notify_mail`, `notify_interval_seconds`, `notify_to` | on, 3600, empty | the mails below |
@@ -304,7 +304,9 @@ settings and `astconf` writes them into `neopbx_limits.conf`. It keeps working w
 down.
 
 Each source has room for ten seconds of its rate at once, so a phone that starts is not held up,
-and gains its rate a second after that.
+and gains its rate a second after that. A limit that is not 0 is at least 10 per phone and 20 per
+address: with less, an office takes very long to come back after an outage
+(`security_request_limit_low`).
 
 | Who | Counts against |
 |---|---|
@@ -344,7 +346,7 @@ Admin Home (`sip_requests_limited`) until two minutes after its last request ove
 that registered by its name and extension, anybody else by the address, since a sender that did not
 register can call itself anything. Without the manager interface the limit works and nothing is reported.
 
-An Asterisk of a build level below 3 has no such module ([asterisk-build.md](asterisk-build.md));
+An Asterisk of a build level below 4 has no such module ([asterisk-build.md](asterisk-build.md));
 nothing is limited there, and Admin Home says that the build is older than expected.
 
 ### Events, audit and notices
