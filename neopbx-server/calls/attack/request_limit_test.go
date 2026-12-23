@@ -58,12 +58,15 @@ func send(t *testing.T, ip, registrar, method string, perSecond int, user func(i
 	go func() {
 		defer wg.Done()
 		local := conn.LocalAddr().String()
+		next := time.Now()
 		for i := 0; ; {
-			// At random moments, so no sender is always the first after another
+			// At random moments, so no sender is always the first after another. Each
+			// follows from the one before, so a late timer costs no request
+			next = next.Add(time.Duration(rand.Int64N(2 * int64(time.Second) / int64(perSecond))))
 			select {
 			case <-done:
 				return
-			case <-time.After(time.Duration(rand.Int64N(2 * int64(time.Second) / int64(perSecond)))):
+			case <-time.After(time.Until(next)):
 			}
 			i++
 			u := user(i)
@@ -185,7 +188,7 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	}
 	hears("phone " + ip + " dev-a1")
 	sent, answered := stop()
-	if most := int64(phoneRate*burst + phoneRate*(int(time.Since(started).Seconds())+2)); sent < 1000 || answered == 0 || answered > most {
+	if most := int64(phoneRate*burst + phoneRate*(int(time.Since(started).Seconds())+2)); sent < 3*most || answered == 0 || answered > most {
 		t.Errorf("one phone's flood: %d of %d answered, want at most %d", answered, sent, most)
 	}
 
