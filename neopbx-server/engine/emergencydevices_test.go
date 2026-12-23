@@ -100,3 +100,97 @@ func TestOnlyADeviceThatWasTakenAwayJoinsTheCallBack(t *testing.T) {
 		t.Error("the call back rings a phone that is Bob's now")
 	}
 }
+
+// keptHarness is Alice's phone taken away after its emergency call, with her
+// outside number.
+func keptHarness(t *testing.T) *routingHarness {
+	t.Helper()
+	h := callBackHarness(t)
+	h.r.DIDs["+493023125002"] = DID{Number: "+493023125002", TrunkID: "1", DepartmentID: "d1", Destination: Ref{Kind: DestinationExtension, ID: "alice"}}
+	emergencyCall(t, h)
+	h.dir.RemoveDevice("a1")
+	return h
+}
+
+func (h *routingHarness) callBackAnswered() {
+	h.t.Helper()
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	if !h.a1.Answer() {
+		h.t.Fatal("the call back does not ring the phone that called")
+	}
+	h.advance(5 * time.Second)
+}
+
+// A device that was taken away hands no call on, neither the call back nor
+// the emergency call it was on when it went.
+func TestADeviceKeptForACallBackTransfersNothing(t *testing.T) {
+	for _, target := range []string{"202", "03023125099"} {
+		t.Run("the call back to "+target, func(t *testing.T) {
+			h := keptHarness(t)
+			h.carrierA.SetNumber(target, fake.Behaviour{})
+			h.callBackAnswered()
+			h.a1.Transfer(target)
+			h.advance(3 * time.Second)
+			if h.a1.Calls() != 1 || h.b1.Ringing() {
+				t.Error("it handed the call on")
+			}
+		})
+		t.Run("the emergency call to "+target, func(t *testing.T) {
+			h := callBackHarness(t)
+			h.carrierA.SetNumber(target, fake.Behaviour{})
+			h.a1.Dial("112")
+			h.advance(time.Minute)
+			h.dir.RemoveDevice("a1")
+			h.a1.Transfer(target)
+			h.advance(3 * time.Second)
+			if h.a1.Calls() != 1 || h.b1.Ringing() {
+				t.Error("it handed the call on")
+			}
+		})
+	}
+}
+
+// Once the extension is somebody else's, the calls of the device that was
+// taken away are not theirs: they cannot end or take them, and go on
+// getting their own calls.
+func TestTheNewHolderHasNoPartInTheCallsOfADeviceThatWasTakenAway(t *testing.T) {
+	h := keptHarness(t)
+	h.advance(time.Minute)
+	x := h.alice
+	x.Name, x.HandedAt = "Carol", h.clk.Now()
+	h.dir.AddExtension(x)
+	carol := Person{{ExtensionID: "alice", Since: x.HandedAt}}
+	h.advance(time.Minute)
+	theirs := func(what string) {
+		t.Helper()
+		calls, err := h.eng.OwnCalls(context.Background(), carol)
+		if err != nil || len(calls) != 0 {
+			t.Errorf("%s is the new holder's: %+v, %v", what, calls, err)
+		}
+		snaps, err := h.eng.Calls(context.Background())
+		if err != nil || len(snaps) != 1 {
+			t.Fatalf("%d calls, %v", len(snaps), err)
+		}
+		if snaps[0].PresentAs(carol) != "" || snaps[0].PartOf(carol) != "" {
+			t.Errorf("the new holder may end %s", what)
+		}
+		if snaps[0].From.Name == "Carol" {
+			t.Errorf("%s carries the new holder's name", what)
+		}
+	}
+	h.a1.Dial("112")
+	h.advance(5 * time.Second)
+	if h.a1.Calls() != 1 {
+		t.Fatal("it cannot call 112 again")
+	}
+	if d := h.carrierB.Dials(); len(d) != 2 || d[0].CallerID != d[1].CallerID {
+		t.Errorf("the second emergency call takes another line or number: %+v", d)
+	}
+	theirs("the second emergency call")
+	h.a1.HangUp()
+	h.settle()
+	// Its second emergency call leaves it the device it was
+	h.callBackAnswered()
+	theirs("the call back")
+}

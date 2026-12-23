@@ -150,7 +150,10 @@ func refusesWhileKept(kept int32, msg []byte) bool {
 		if kept == keptRemoved {
 			return false
 		}
-	case "SUBSCRIBE", "MESSAGE", "OPTIONS", "REFER", "NOTIFY", "INFO", "UPDATE":
+	case "SUBSCRIBE":
+		// Nor does it go on with a subscription it had
+		return true
+	case "MESSAGE", "OPTIONS", "REFER", "NOTIFY", "INFO", "UPDATE":
 	default:
 		// Answers, keep-alives, ACK, BYE, CANCEL, PRACK and REGISTER
 		return false
@@ -162,6 +165,13 @@ func refusesWhileKept(kept int32, msg []byte) bool {
 		}
 	}
 	return true
+}
+
+// hiddenWhileKept reports whether a kept socket keeps a message of Asterisk
+// from its client: the state of other phones and of the mailbox. Asterisk
+// ends a subscription whose NOTIFY nobody answers.
+func hiddenWhileKept(kept int32, msg []byte) bool {
+	return kept != keptNot && strings.HasPrefix(string(msg[:min(len(msg), 7)]), "NOTIFY ")
 }
 
 // forbidden is the answer 403 to a request of the client that is not passed

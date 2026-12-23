@@ -686,9 +686,10 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	}
 	deviceID := r.URL.Query().Get("device")
 	dev, err := p.socketDevice(r.Context(), ss, deviceID)
+	why := keptNot
 	if errors.Is(err, ErrNotYours) || errors.Is(err, ErrDisabled) {
 		if kept, ok := p.keptFor(r.Context(), deviceID, keeperOwner(ss)); ok {
-			dev, err = kept, nil
+			dev, why, err = kept, keptRemoved, nil
 		}
 	}
 	switch {
@@ -724,6 +725,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 		conn.SetStopClose(CloseRestartHeld, "the server restarts; the phone system connection is held")
 	}
 	l := p.add(dev, conn, ast, keeperSocket, keeperOwner(ss))
+	l.kept.CompareAndSwap(keptNot, why)
 	if keeperSocket != "" {
 		p.rememberKeeper(dev.ID, keeperOwner(ss), keeperSocket, l.n)
 	}
@@ -1021,6 +1023,9 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 					l.closeBrowser(CloseAsterisk, "the phone system closed the connection")
 				}
 				return
+			}
+			if hiddenWhileKept(l.kept.Load(), data) {
+				continue
 			}
 			p.metrics.Message("to_browser", len(data))
 			l.fwd.Lock()

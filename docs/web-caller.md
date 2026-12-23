@@ -407,17 +407,22 @@ it:
 - The call engine remembers which devices were on an emergency call, for the hour in which the
   emergency service may call back (`engine.EmergencyDevices`). A call that may be the call back
   (`Call.MayBeCallBack`) rings such a device at its old extension, next to the devices the extension
-  has now, and the device can call an emergency number again and nothing else.
+  has now. The device can call an emergency number again and nothing else, and it hands no call on.
+  Once the extension is somebody else's, the calls of such a device belong to no extension: the new
+  holder does not have them in their live calls or call log, and cannot end or take them.
 - The socket stays open for a device that was removed or switched off until that hour is over, and
   for one whose session ended until the call is over (`console/sipws/emergency.go`). The same session
   gets it back after a lost connection. The socket then carries the calls, their requests and the
-  registration; any other new request, and a new call after the session ended, gets 403. The
+  registration; any other new request, and a new call after the session ended, gets 403. It carries no
+  state of other phones or of the mailbox any more. The
   device's other calls end when the emergency call does.
 - The endpoint stays in Asterisk's configuration for as long, so the registration does too
-  (`pbx/emergency.go`).
+  (`pbx/emergency.go`). It has no mailbox and may subscribe to nothing.
 - The web caller and the apps end no emergency call for a final close or refused credentials. They
   stop calling with their error, leave the call its audio, and end for good once it is over. A page
-  whose session ended goes to the sign-in page after the call.
+  whose session ended goes to the sign-in page after the call. A person who signs out themselves
+  during an emergency call is signed out once it is over, and the browser asks before the page is
+  closed or loaded again.
 
 A server that restarts within that hour keeps the call, but not the socket and the endpoint of a
 device that was removed before the restart: the call goes on, and a call back then rings the

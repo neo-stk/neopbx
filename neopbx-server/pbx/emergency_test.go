@@ -59,6 +59,10 @@ func TestADeviceOnAnEmergencyCallStaysInAsterisk(t *testing.T) {
 	if !has("alice1") || has("bob1") {
 		t.Fatalf("during the call: alice %v, bob %v; want her phone alone", has("alice1"), has("bob1"))
 	}
+	// Nobody's state and none of the extension's messages reach it any more
+	if f := h.file(astconf.FilePJSIPDevices); strings.Contains(f, "mailboxes") || !strings.Contains(f, "subscribe_context = "+astconf.MessageContext) && !strings.Contains(f, "subscribe_context="+astconf.MessageContext) {
+		t.Errorf("it still watches the extension or others:\n%s", f)
+	}
 	alice.HangUp()
 	h.eventually("the end of the call", func() bool { return h.status().ActiveCalls == 0 })
 	apply()
@@ -75,6 +79,9 @@ type leavingPart struct{ gone atomic.Bool }
 func (p *leavingPart) Fill(ctx context.Context, m *Model) error {
 	if err := (part{}).Fill(ctx, m); err != nil {
 		return err
+	}
+	for i := range m.Asterisk.Devices {
+		m.Asterisk.Devices[i].Mailbox = "201@" + astconf.MailboxContext
 	}
 	if p.gone.Load() {
 		m.Asterisk.Devices, m.Devices = nil, nil

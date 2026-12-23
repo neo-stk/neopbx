@@ -27,6 +27,14 @@ func next(t *testing.T, c *websocket.Conn) string {
 	return string(b)
 }
 
+// toBrowser has Asterisk send a message to the browser.
+func toBrowser(t *testing.T, r *rig, msg string) {
+	t.Helper()
+	if err := r.ast.last().Write(context.Background(), websocket.MessageText, []byte(msg)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // staysOpen checks that the socket still carries an answer to Asterisk after
 // several checks of the session and the device.
 func staysOpen(t *testing.T, r *rig, c *websocket.Conn) {
@@ -75,15 +83,20 @@ func TestASocketStaysOpenForAnEmergencyCall(t *testing.T) {
 			if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") || !strings.Contains(got, "CSeq: 1 SUBSCRIBE\r\n") {
 				t.Fatalf("a new subscription was answered %q", got)
 			}
+			// Nor does one it had go on: it sees nobody's state any more
+			send(t, c, request("SUBSCRIBE", "<sip:201@pbx.example>;tag=b"))
+			if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") {
+				t.Fatalf("a subscription it had was answered %q", got)
+			}
+			toBrowser(t, r, request("NOTIFY", "<sip:dev-web1@pbx.example>;tag=a"))
 			invite := request("INVITE", "<sip:112@pbx.example>")
 			send(t, c, invite)
 			if tc.invite {
 				r.waitArrived(invite)
-				answer := "SIP/2.0 486 Busy Here\r\nCall-ID: k\r\nCSeq: 1 INVITE\r\n\r\n"
-				if err := r.ast.last().Write(context.Background(), websocket.MessageText, []byte(answer)); err != nil {
-					t.Fatal(err)
+				toBrowser(t, r, "SIP/2.0 486 Busy Here\r\nCall-ID: k\r\nCSeq: 1 INVITE\r\n\r\n")
+				if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 486 ") {
+					t.Fatalf("the browser got %q", got)
 				}
-				next(t, c)
 			} else if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") {
 				t.Fatalf("a new call was answered %q", got)
 			}
@@ -119,6 +132,11 @@ func TestAKeptDeviceReconnects(t *testing.T) {
 	c, status := r.dial("account-1", "web1")
 	if status != 101 {
 		t.Fatalf("status %d", status)
+	}
+	// Kept from its first message on, not from the first check
+	send(t, c, request("MESSAGE", "<sip:201@pbx.example>"))
+	if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") {
+		t.Fatalf("a message was answered %q", got)
 	}
 	staysOpen(t, r, c)
 	_ = c.CloseNow()

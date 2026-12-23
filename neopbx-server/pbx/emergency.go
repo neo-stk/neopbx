@@ -79,7 +79,8 @@ func onlyWhatIsThere(d astconf.Device, c astconf.Config) astconf.Device {
 	if !slices.ContainsFunc(c.MusicOnHold, func(m astconf.MusicOnHoldClass) bool { return m.Name == d.MusicOnHold }) {
 		d.MusicOnHold = ""
 	}
-	// It watches nobody any more
-	d.SubscribeScope = ""
+	// The state of other phones and the extension's messages are not its any
+	// more
+	d.WatchesNobody, d.SubscribeScope, d.Mailbox = true, "", ""
 	return d
 }

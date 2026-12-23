@@ -16,11 +16,12 @@ import (
 // the emergency service calling back rings it, and it can dial an emergency
 // number again and nothing else.
 
-// emergencyDevice is a device that was on an emergency call, and when it
-// was last on it.
+// emergencyDevice is a device that was on an emergency call: when its part of
+// it began, and when it was last on it.
 type emergencyDevice struct {
-	dev Device
-	at  time.Time
+	dev   Device
+	began time.Time
+	at    time.Time
 }
 
 // recent reports whether the emergency service may still call back.
@@ -47,13 +48,19 @@ func (c *Call) noteEmergencyDevices() {
 		if l.Gone && !l.EndedAt.IsZero() {
 			at = l.EndedAt
 		}
-		if known, ok := c.e.emergencyDevices[l.Device.ID]; ok && known.at.After(at) {
+		known, ok := c.e.emergencyDevices[l.Device.ID]
+		if ok && known.at.After(at) {
 			continue
+		}
+		note := emergencyDevice{dev: l.Device, began: l.began(), at: at}
+		if ok && l.Device.Only == onlyEmergency {
+			// Taken away already: it stays the device it was
+			note.dev, note.began = known.dev, known.began
 		}
 		if c.e.emergencyDevices == nil {
 			c.e.emergencyDevices = map[string]emergencyDevice{}
 		}
-		c.e.emergencyDevices[l.Device.ID] = emergencyDevice{dev: l.Device, at: at}
+		c.e.emergencyDevices[l.Device.ID] = note
 	}
 }
 
@@ -119,7 +126,7 @@ func (c *Call) DevicesToRing(ctx context.Context, extensionID string) ([]Device,
 			continue
 		}
 		if _, err := c.Directory().DeviceByResource(ctx, d.dev.Resource()); errors.Is(err, ErrUnknown) {
-			away = append(away, d.dev)
+			away = append(away, c.e.takenAway(d))
 		}
 	}
 	slices.SortFunc(away, func(a, b Device) int { return strings.Compare(a.ID, b.ID) })
@@ -127,18 +134,42 @@ func (c *Call) DevicesToRing(ctx context.Context, extensionID string) ([]Device,
 }
 
 // emergencyOnly is a device that was taken away after its emergency call: it
-// may call emergency numbers and nothing else. ok is false for any other
-// endpoint the directory does not know.
-func (e *Engine) emergencyOnly(resource string) (Device, bool) {
+// may call emergency numbers and nothing else, with the emergency line and
+// caller ID of extension. ok is false for any other endpoint the directory
+// does not know.
+func (e *Engine) emergencyOnly(resource string) (dev Device, extension string, ok bool) {
 	now := e.now()
 	for _, d := range e.emergencyDevices {
 		if d.dev.Resource() == resource && d.recent(now) {
-			dev := d.dev
-			dev.Only = onlyEmergency
-			return dev, true
+			return e.takenAway(d), d.dev.ExtensionID, true
 		}
 	}
-	return Device{}, false
+	return Device{}, "", false
+}
+
+// takenAway is the device as its calls carry it now. Once its extension is
+// somebody else's, its calls are of no extension: the new holder neither sees
+// them as their own nor ends or takes them.
+func (e *Engine) takenAway(d emergencyDevice) Device {
+	dev := d.dev
+	dev.Only = onlyEmergency
+	ctx, cancel := e.command()
+	defer cancel()
+	if x, err := e.cfg.Directory.Extension(ctx, dev.ExtensionID); err != nil || x.HandedAt.After(d.began) {
+		dev.ExtensionID = ""
+	}
+	return dev
+}
+
+// asItIsNow is the device of a leg with what it may do now: one that was
+// taken away since its call began hands that call to emergency numbers alone.
+func (e *Engine) asItIsNow(dev Device) Device {
+	ctx, cancel := e.command()
+	defer cancel()
+	if _, err := e.cfg.Directory.DeviceByResource(ctx, dev.Resource()); errors.Is(err, ErrUnknown) {
+		dev.Only = onlyEmergency
+	}
+	return dev
 }
 
 // onlyEmergency is a kind no destination has (Device.Only).
