@@ -755,11 +755,11 @@ func rewritePayload(t *testing.T, path string, change func(dir string)) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := pw.addTree("database", filepath.Join(dir, "database")); err != nil {
+	if err := pw.addTree("database", filepath.Join(dir, "database"), 0); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "files")); err == nil {
-		if err := pw.addTree("files", filepath.Join(dir, "files")); err != nil {
+		if err := pw.addTree("files", filepath.Join(dir, "files"), 0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1223,7 +1223,7 @@ func TestFilesDeletedDuringABackupDoNotFailIt(t *testing.T) {
 				t.Error(err)
 			}
 		}})}
-		err := p.addTree("files/sounds", dir)
+		err := p.addTree("files/sounds", dir, 0)
 		if away {
 			if err == nil {
 				t.Error("a folder that went away passed for deleted files")
