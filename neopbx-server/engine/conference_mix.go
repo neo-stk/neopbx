@@ -19,7 +19,7 @@ import (
 type confMix struct {
 	name   string
 	bridge asterisk.BridgeID
-	people map[string]bool // by call
+	people map[string]asterisk.ChannelID // the channel it listens to, by call
 	seq    int
 	asked  bool // Asterisk was asked to record the bridge
 	over   bool
@@ -30,7 +30,7 @@ type confMix struct {
 // RecordingFinished or RecordingFailed go to the companion's Event.
 func (l *LiveRoom) RecordPeople(name string, who []*Call) error {
 	l.EndPeople()
-	m := &confMix{name: name, bridge: asterisk.BridgeID("mix-" + name), people: map[string]bool{}}
+	m := &confMix{name: name, bridge: asterisk.BridgeID("mix-" + name), people: map[string]asterisk.ChannelID{}}
 	if err := l.Do("make a bridge to record", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: m.bridge, Type: asterisk.BridgeMixing, Name: "recording " + l.r.room.Number, DTMFEvents: true})
 		return err
@@ -46,17 +46,18 @@ func (l *LiveRoom) RecordPeople(name string, who []*Call) error {
 }
 
 // AlsoRecord adds a person to the recording RecordPeople started, unless they
-// are in it.
+// are in it. Whoever moved to another device is in it with that one from then on.
 func (l *LiveRoom) AlsoRecord(c *Call) {
 	e, m := l.e, l.r.mix
-	if m == nil || m.people[c.ID] || c.caller == nil || c.caller.Gone {
+	if m == nil || c.caller == nil || c.caller.Gone || m.people[c.ID] == c.caller.Channel {
 		return
 	}
-	m.people[c.ID] = true
+	of := c.caller.Channel
+	m.people[c.ID] = of
 	m.seq++
 	id := asterisk.ChannelID(fmt.Sprintf("%s-p%d", m.name, m.seq))
-	e.snoops[id] = &snoopRef{call: c, mix: m, room: l.r}
-	req := asterisk.SnoopRequest{ID: id, Channel: c.caller.Channel, Spy: asterisk.DirectionIn, Whisper: asterisk.DirectionNone, AppArgs: []string{"snoop", c.ID}}
+	e.snoops[id] = &snoopRef{call: c, mix: m, of: of, room: l.r}
+	req := asterisk.SnoopRequest{ID: id, Channel: of, Spy: asterisk.DirectionIn, Whisper: asterisk.DirectionNone, AppArgs: []string{"snoop", c.ID}}
 	l.beside(func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.Snoop(ctx, req)
 		return err
@@ -64,10 +65,17 @@ func (l *LiveRoom) AlsoRecord(c *Call) {
 		if err != nil {
 			// The next change in the room tries again
 			delete(e.snoops, id)
-			delete(m.people, c.ID)
+			m.forget(c, of)
 			l.Logger().Warn("could not add a person to the conference's recording", "call", c.ID, "err", err)
 		}
 	})
+}
+
+// forget has the next change in the room listen to a person again.
+func (m *confMix) forget(c *Call, of asterisk.ChannelID) {
+	if m.people[c.ID] == of {
+		delete(m.people, c.ID)
+	}
 }
 
 // EndPeople removes what RecordPeople made; the recording ends with it.
@@ -131,7 +139,12 @@ func (e *Engine) mixEvent(id asterisk.ChannelID, ref *snoopRef, ev asterisk.Even
 		err := l.Do("add a person to the recording", func(ctx context.Context, p asterisk.Port) error {
 			return p.AddToBridge(ctx, m.bridge, id, asterisk.BridgeOptions{})
 		})
-		if err != nil || m.asked {
+		if err != nil {
+			_ = l.Do("hang up snoop", func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, asterisk.CauseNormal) })
+			m.forget(ref.call, ref.of)
+			return
+		}
+		if m.asked {
 			return
 		}
 		m.asked = true
