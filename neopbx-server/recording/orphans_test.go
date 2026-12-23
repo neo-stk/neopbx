@@ -122,6 +122,26 @@ func TestARecordingWithoutAnEntryIsFoundAfterARestart(t *testing.T) {
 	}
 }
 
+// One found again from a call to a help line or an emergency call keeps that
+// it gets no transcript, also once the journal has forgotten the call.
+func TestAFoundRecordingKeepsThatItGetsNoTranscript(t *testing.T) {
+	for _, column := range []string{"help_line", "emergency"} {
+		h, accept := recordedWithoutRow(t)
+		id := h.span()
+		h.journalled(id)
+		accept()
+		if _, err := h.db.Exec(t.Context(), `UPDATE calls SET `+column+` = 1`); err != nil {
+			t.Fatal(err)
+		}
+		if !h.newService().recover(t.Context()) {
+			t.Fatal("not done")
+		}
+		if never, _ := h.marks(id); never != 1 {
+			t.Errorf("%s: the recording may get a transcript", column)
+		}
+	}
+}
+
 // Audio nobody can name a call for is listed too, so it can be heard and
 // deleted, and Home counts it.
 func TestARecordingWithoutItsCallIsListed(t *testing.T) {

@@ -227,7 +227,8 @@ func (s *Service) orphan(ctx context.Context, id string, tracks []string) (m sta
 	var dept int64
 	var at httpx.Time
 	var target, targetID string
-	err = s.o.Store.QueryRow(ctx, `SELECT c.id, c.department_id, c.direction, c.emergency, c.from_number, c.from_name, c.from_extension_id,
+	var helpLine int
+	err = s.o.Store.QueryRow(ctx, `SELECT c.id, c.department_id, c.direction, c.emergency, c.help_line, c.from_number, c.from_name, c.from_extension_id,
 		c.to_number, c.to_name, c.to_extension_id, c.trunk_id, s.extension_id, s.started_at,
 		COALESCE((SELECT r.target_kind FROM call_segments r WHERE r.call_id = c.id AND r.target_kind = ? AND r.started_at <= s.started_at
 			ORDER BY r.position DESC LIMIT 1), ''),
@@ -236,7 +237,7 @@ func (s *Service) orphan(ctx context.Context, id string, tracks []string) (m sta
 		FROM call_segments s JOIN calls c ON c.id = s.call_id
 		WHERE s.recording_id = ? AND s.kind = 'recording' ORDER BY s.started_at, c.id LIMIT 1`,
 		string(engine.DestinationConferenceRoom), string(engine.DestinationConferenceRoom), id).
-		Scan(&m.CallID, &dept, &m.Direction, &m.Emergency, &m.From.Number, &m.From.Name, &m.From.ExtensionID,
+		Scan(&m.CallID, &dept, &m.Direction, &m.Emergency, &helpLine, &m.From.Number, &m.From.Name, &m.From.ExtensionID,
 			&m.To.Number, &m.To.Name, &m.To.ExtensionID, &m.TrunkID, &m.StartedBy, &at, &target, &targetID)
 	if noRows(err) {
 		return m, false, nil
@@ -250,6 +251,7 @@ func (s *Service) orphan(ctx context.Context, id string, tracks []string) (m sta
 	if !at.IsZero() {
 		m.At = at.Time
 	}
+	m.NoTranscript = m.Emergency || m.Direction == DirectionEmergency || helpLine == 1
 	if target != "" {
 		// A room's recording has no call and no parties of its own
 		m.CallID, m.RoomID, m.Direction, m.Emergency = "", targetID, DirectionInternal, false

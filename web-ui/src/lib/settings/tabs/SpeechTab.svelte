@@ -81,6 +81,7 @@
 			text_generation: s?.text_generation ?? 'off',
 			summarize_voicemail: s?.summarize_voicemail ?? false,
 			summarize_recordings: s?.summarize_recordings ?? false,
+			score_sentiment: s?.score_sentiment ?? false,
 			summary_department_ids: [...(s?.summary_department_ids ?? [])],
 			summary_prompt: s?.summary_prompt ?? '',
 			text_to_speech: s?.text_to_speech ?? 'off',
@@ -117,6 +118,7 @@
 		text_generation: { label: t('speech.text_generation'), format: engineWord },
 		summarize_voicemail: { label: t('speech.summarize_voicemail') },
 		summarize_recordings: { label: t('speech.summarize_recordings') },
+		score_sentiment: { label: t('speech.score_sentiment') },
 		summary_department_ids: { label: t('speech.summary_departments') },
 		summary_prompt: {
 			label: t('speech.summary_prompt'),
@@ -445,7 +447,9 @@
 			<SettingRow
 				id="speech-transcribe-recordings"
 				label={t('speech.transcribe_recordings')}
-				help={t('speech.transcribe_recordings_help')}
+				help={saved?.recording_transcripts_differ
+					? `${t('speech.transcribe_recordings_help')} ${t('speech.transcripts_differ')}`
+					: t('speech.transcribe_recordings_help')}
 				checked={draft.values.transcribe_recordings}
 				changed={draft.isChanged('transcribe_recordings')}
 				onchange={(on) => draft.set('transcribe_recordings', on)}
@@ -639,6 +643,14 @@
 					checked={draft.values.summarize_recordings}
 					changed={draft.isChanged('summarize_recordings')}
 					onchange={(on) => draft.set('summarize_recordings', on)}
+				/>
+				<SettingRow
+					id="speech-score-sentiment"
+					label={t('speech.score_sentiment')}
+					help={t('speech.score_sentiment_help')}
+					checked={draft.values.score_sentiment}
+					changed={draft.isChanged('score_sentiment')}
+					onchange={(on) => draft.set('score_sentiment', on)}
 				/>
 				<SettingRow
 					id="speech-summary-departments"

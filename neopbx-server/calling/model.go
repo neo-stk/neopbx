@@ -72,12 +72,18 @@ var (
 	ErrOutboundCallsInvalid = invalid("outbound_calls_invalid")
 	ErrShowNumberInvalid    = invalid("show_number_invalid")
 	ErrExtensionRingInvalid = invalid("extension_ring_seconds_invalid")
-	ErrTrunkNotFound        = notFound("trunk_not_found")
-	ErrTrunkNameTaken       = conflict("trunk_name_taken")
-	ErrTrunkInvalid         = invalid("trunk_invalid")
-	ErrTrunkHostIsLocal     = invalid("trunk_host_is_local")
-	ErrTemplateNotFound     = notFound("template_not_found")
-	ErrTrunkInUse           = conflict("trunk_in_use")
+	// ErrRecordingTranscriptsInvalid: not one of TranscriptChoices (#602)
+	ErrRecordingTranscriptsInvalid = invalid("recording_transcripts_invalid")
+	// ErrRecordingTranscriptsOn: turning them on needs server.config, as
+	// the server's own switch does; ErrStepUp a password proved lately.
+	ErrRecordingTranscriptsOn error = &Problem{Status: http.StatusForbidden, Code: "recording_transcripts_on_denied"}
+	ErrStepUp                 error = &Problem{Status: http.StatusForbidden, Code: "step_up_required"}
+	ErrTrunkNotFound                = notFound("trunk_not_found")
+	ErrTrunkNameTaken               = conflict("trunk_name_taken")
+	ErrTrunkInvalid                 = invalid("trunk_invalid")
+	ErrTrunkHostIsLocal             = invalid("trunk_host_is_local")
+	ErrTemplateNotFound             = notFound("template_not_found")
+	ErrTrunkInUse                   = conflict("trunk_in_use")
 	// ErrEmergencyLineHidesCallerID: a line that sets the user in From
 	// without P-Asserted-Identity cannot carry the emergency caller ID,
 	// so it cannot be an emergency line (#921).
@@ -144,6 +150,9 @@ var Refusals = []error{
 	ErrOutboundCallsInvalid,
 	ErrShowNumberInvalid,
 	ErrExtensionRingInvalid,
+	ErrRecordingTranscriptsInvalid,
+	ErrRecordingTranscriptsOn,
+	ErrStepUp,
 	ErrTrunkNotFound,
 	ErrTrunkNameTaken,
 	ErrTrunkInvalid,
@@ -198,6 +207,9 @@ type Extension struct {
 	// RecordingMail sends the extension's person a mail about each new
 	// recording of their calls (EXT-26).
 	RecordingMail bool `json:"recording_mail"`
+	// RecordingTranscripts is whether the recordings of its calls get a
+	// transcript, one of TranscriptChoices (EXT-28, #602).
+	RecordingTranscripts string `json:"recording_transcripts"`
 	// PromptSetID is the prompt set the extension hears and its voicemail
 	// box speaks with; "" takes its department's (#231, EXT-24).
 	PromptSetID string     `json:"prompt_set_id"`

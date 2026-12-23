@@ -1546,6 +1546,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'speech',
+		'speech-score-sentiment',
+		'speech.score_sentiment',
+		'speech.summaries_title',
+		['speech.score_sentiment_help'],
+		'server.config'
+	],
+	[
+		'speech',
 		'speech-summary-departments',
 		'speech.summary_departments',
 		'speech.summaries_title',

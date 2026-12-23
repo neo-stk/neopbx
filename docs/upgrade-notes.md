@@ -18,6 +18,17 @@ rule's or the setting's days are over, like every recording.
 A call flow's record step has a new output, **Could not be recorded**. Published flows work as before until you
 connect it.
 
+## Recordings of emergency calls get no transcript
+
+Only if a recording rule records emergency calls and recordings are transcribed. From this version on such a
+recording gets no transcript, also not on request. Transcripts made before stay until their recordings are deleted.
+
+## Transcripts are made once the call is over
+
+Only if recordings are transcribed. A call that is transferred has several recordings; the transcript of an earlier
+one now waits for the end of the call. A call on which someone objected to being recorded gets no transcript, not
+even of a part recorded before.
+
 ## A standby needs room for the largest backup
 
 A standby stops the download of a backup larger than `NEOPBX_BACKUP_UPLOAD_MAX_BYTES` (20 GiB). If the

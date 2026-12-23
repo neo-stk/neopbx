@@ -14,6 +14,7 @@ import { bodyOf, dialog, nextRequest, open, stepUp } from '../people/actions.ts'
 import { e2ePassword } from '../roles.ts';
 import { sheet } from '../recordings/actions.ts';
 import { openMore } from '../settings/actions.ts';
+import { openQueues, queueMenu } from '../queues/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -87,6 +88,7 @@ test.describe('Transcripts', () => {
 			page.getByText('Then please switch it to the office network.', { exact: false })
 		).toBeVisible();
 		await expect(page.getByText(/It was on the guest network/)).toBeVisible();
+		await expect(page.getByText('Positive, 4 of 5')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Transcribe again' })).toBeVisible();
 		const secondLine = page.locator('.transcript-list button.tr-line').nth(1);
 		await secondLine.click();
@@ -198,5 +200,33 @@ test.describe('Settings › Speech', () => {
 		await expect(
 			page.getByText('Nothing leaves this server: no audio or text is sent to a service.')
 		).toBeVisible();
+	});
+});
+
+test.describe('Recording transcripts of a queue', () => {
+	test('are switched on after the step-up, the settings say that some differ, and go back', async ({
+		page
+	}) => {
+		const choose = async (label: string) => {
+			await openQueues(page);
+			await queueMenu(page, 'Support line', 'Edit');
+			const s = sheet(page, /Support line/);
+			await s.getByLabel('Recording transcripts').selectOption({ label });
+			const saved = page.waitForResponse(
+				(r) => r.request().method() === 'PATCH' && /\/api\/queues\/\d+$/.test(r.url()) && r.status() === 200
+			);
+			await s.getByRole('button', { name: 'Save', exact: true }).click();
+			await stepUpIfAsked(page);
+			await saved;
+			await expect(s).toBeHidden();
+		};
+		const differ = page.getByText('Some queues or extensions have their own setting.', { exact: false });
+		await choose('On');
+		await open(page, '/settings?tab=speech', 'Settings');
+		await expect(differ).toBeVisible();
+		await choose('As on the server');
+		await open(page, '/settings?tab=speech', 'Settings');
+		await expect(page.getByLabel('Transcribe recordings')).toBeVisible();
+		await expect(differ).toHaveCount(0);
 	});
 });

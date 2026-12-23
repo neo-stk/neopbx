@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 342 |
-| done | 138 |
+| planned | 338 |
+| done | 142 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -30,10 +30,10 @@ it names exist and pass.
 | 7 | Security and system | 40 | 10 |
 | 8 | Chat and messaging | 26 | 0 |
 | 9 | Call flows and API | 31 | 1 |
-| 10 | Speech and AI | 28 | 5 |
+| 10 | Speech and AI | 28 | 7 |
 | 11 | Video meetings | 26 | 5 |
 | 12 | Apps | 19 | 2 |
-| 13 | Integration and switching | 8 | 1 |
+| 13 | Integration and switching | 8 | 3 |
 | 14 | Remote sites and operations | 14 | 3 |
 | 15 | Release readiness | 1 | 0 |
 | none | deferred or not applicable | 38 | |
@@ -69,7 +69,7 @@ it names exist and pass.
 | EXT-25 | Per-user recording mode | planned | 4 | `go:TestDecideFollowsTheRules`<br>`go:TestAlwaysRuleRecordsTheCallInStereo`<br>`go:TestNeverAndNoRuleRecordNothing`<br>`go:TestRecordingRulesKeepDepartmentsApart`<br>`e2e:adds a rule for an extension, turns it off and deletes it` | Recording rules per extension, queue, trunk, department and server (always, on demand, never; all, external, inbound, outbound, internal, emergency) are built in docs/recording.md; waits for the website docs page. |
 | EXT-26 | Recording rights per user | done | 4 | `go:TestRecordingsAreSeenByTheirPartiesAndTheirDepartment`<br>`e2e:sees only the recordings of calls of their own extension, and cannot delete`<br>`go:TestANewRecordingIsMailedToThePeopleWhoAskedForIt`<br>`e2e:the link of the mail about a new recording opens it only after the sign-in, and only their own` | Own recordings without a permission, recording.view and recording.delete per department, and a mail with a link to each new recording (#414). The transcript stays in the console. |
 | EXT-27 | Recording protection | planned | 4 | `go:TestProtectedExtensionIsNotRecordedByOthers`<br>`go:TestDecideFollowsTheRules` | An extension rule with protect keeps others from recording the extension; waits for the website docs page. |
-| EXT-28 | Per-user transcription | planned | 10 |  | Recording transcripts are a server setting (speech.md); the per-extension switch is #602. |
+| EXT-28 | Per-user transcription | planned | 10 | `go:TestWhichRecordingsGetATranscript`<br>`go:TestATranscriptSwitchedOffWhileItWaitsIsNotMade`<br>`go:TestRecordingTranscriptsOfAQueueAndAnExtension`<br>`go:TestRecordingTranscriptsStayWithTheCompany`<br>`web:without server.config "On" is there only while it is set` | Recording transcripts per extension are built (speech.md); voicemail transcripts per extension are #2843. |
 | EXT-29 | View rights per user | planned | 3 | `go:TestAnExtensionSeesItsDepartmentThePublishedAndTheSharedOnes` | Presence visibility follows presence.view, published departments and per-department shares. |
 | EXT-30 | Hide in phonebook | done | 2 | `go:TestAHiddenExtensionIsInNoDirectory` | Hide in the phonebook on the extension (docs/phonebook.md). |
 | EXT-31 | Enable/disable extension | planned | 1 |  |  |
@@ -265,7 +265,7 @@ it names exist and pass.
 | QUE-26 | Chat assignment | planned | 8 |  |  |
 | QUE-27 | Shared voicemail box | planned | 4 |  |  |
 | QUE-28 | Web call link for queues and ring groups | planned | 11 |  |  |
-| QUE-29 | Per-queue transcription | planned | 10 |  | Recording transcripts are a server setting (speech.md); the per-queue switch is #602. |
+| QUE-29 | Per-queue transcription | done | 10 | `go:TestWhichRecordingsGetATranscript`<br>`go:TestATranscriptSwitchedOffWhileItWaitsIsNotMade`<br>`go:TestRecordingTranscriptsOfAQueueAndAnExtension`<br>`go:TestRecordingTranscriptsStayWithTheCompany`<br>`e2e:are switched on after the step-up, the settings say that some differ, and go back` | As on the server, on or off per queue; one off on a call wins (speech.md). |
 | QUE-30 | Abandoned calls follow-up | planned | 3 |  |  |
 | QUE-31 | Queue panel | planned | 3 |  | The queue monitor (callers, agent states, listen-in sessions) is built (docs/supervisor.md); the panel of the web caller is open. |
 | QUE-32 | Wallboard | done | 3 | `go:TestWallboardsAndTheirKioskLink`<br>`go:TestQueueSupervisorRoutesKeepDepartmentsApart`<br>`web:says who waits, the longest wait, the service level and the day in sentences`<br>`e2e:lists the seeded wallboards and opens one full size`<br>`e2e:a wallboard is made, its kiosk link shows only the board, and it is deleted`<br>`e2e:the wallboard follows the queue live` | Wallboards of one or more queues with a read-only kiosk link (docs/supervisor.md). |
@@ -457,11 +457,11 @@ it names exist and pass.
 | INT-10 | Google storage and speech | deferred by owner | none |  | S3-compatible storage and OpenAI-compatible speech endpoints are built instead. |
 | INT-11 | reCAPTCHA on sign-in | planned | 7 |  |  |
 | INT-12 | Named CRM integrations | deferred by owner | none |  | Generic lookup providers with templates are built instead. |
-| INT-13 | CRM lookup and screen pop | done | 13 | `go:TestALateCallerNameReachesTheRingingPhones`<br>`go:TestACallerNameThatNeverComesLeavesTheCallAlone`<br>`go:TestASlowProviderNeverHoldsUpTheAnswer`<br>`go:TestTheNeoDeskTemplateFindsAPersonWithDevices`<br>`go:TestLookupProvidersNeedTheIntegrationPermissionAndAStepUp`<br>`web:shows the computers of a NeoDesk contact during the call`<br>`e2e:can name the other party of an own recent call`<br>`e2e:can search NeoDesk for contacts and their devices`<br>`e2e:a test with a number finds a NeoDesk person and links their computers` | Lookup providers name callers on the phones, in the call log and in the web caller, with a link to the contact and NeoDesk computers (docs/lookup.md). |
-| INT-14 | CRM search | planned | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards` | GET /api/lookup/search and neopbx lookup search are built (docs/lookup.md); the web caller's contacts page does not search providers yet. |
-| INT-15 | CRM contact creation | planned | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards` | POST /api/lookup/providers/{id}/contacts and neopbx lookup create-contact are built (docs/lookup.md); no console button yet. |
+| INT-13 | CRM lookup and screen pop | done | 13 | `go:TestALateCallerNameReachesTheRingingPhones`<br>`go:TestACallerNameThatNeverComesLeavesTheCallAlone`<br>`go:TestASlowProviderNeverHoldsUpTheAnswer`<br>`go:TestTheNeoDeskTemplateFindsAPersonWithDevices`<br>`go:TestLookupProvidersNeedTheIntegrationPermissionAndAStepUp`<br>`web:shows the computers of a NeoDesk contact during the call`<br>`e2e:can name the other party of an own recent call`<br>`e2e:can search NeoDesk for contacts and their devices`<br>`e2e:a test with a number finds a NeoDesk person and links their computers`<br>`go:TestALookupProviderNeverHoldsACallUp`<br>`go:TestTheNeoDeskLinkFromEndToEnd` | Lookup providers name callers on the phones, in the call log and in the web caller, with a link to the contact and NeoDesk computers (docs/lookup.md). |
+| INT-14 | CRM search | done | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards`<br>`go:TestTheSearchOffersOnlyTheProvidersOfOnesDepartments`<br>`e2e:a receptionist finds the contacts of the provider and calls them`<br>`web:found contacts stand under their provider, and one that failed says so` | The web caller's phonebook search and the search in its top bar show the contacts of the lookup providers for people with lookup.search and phonebook.view (docs/lookup.md). |
+| INT-15 | CRM contact creation | done | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards`<br>`go:TestTheSearchOffersOnlyTheProvidersOfOnesDepartments`<br>`web:offers the providers that take contacts and sends the new one there`<br>`web:offers to add a caller nobody knows, but not one a provider knows` | Add to contacts, on the call screen for a caller nobody knows and in a recent call, offers the lookup providers that take contacts (docs/lookup.md). |
 | INT-16 | Call and chat journaling | planned | 13 | `go:TestEndedCallsAreLoggedAtTheProvider` | Calls are logged at providers with retries (docs/lookup.md); chat transcripts, summaries and sentiment come with chat and transcription. |
-| INT-17 | CRM template engine | planned | 13 | `go:TestPathsPickValuesFromJSON`<br>`go:TestPathsPickValuesFromXML`<br>`go:TestTemplatesEscapeValuesForWhereTheyStand`<br>`go:TestMappingsAreChecked`<br>`web:adds NeoDesk from its template with the token`<br>`e2e:adds a provider from the generic template after a step-up, moves it, switches it off and deletes it` | Templates as data with JSON and XML answers, API key, bearer and basic sign-in (docs/lookup.md); OAuth 2 sign-in is open. |
+| INT-17 | CRM template engine | planned | 13 | `go:TestPathsPickValuesFromJSON`<br>`go:TestPathsPickValuesFromXML`<br>`go:TestTemplatesEscapeValuesForWhereTheyStand`<br>`go:TestMappingsAreChecked`<br>`web:adds NeoDesk from its template with the token`<br>`e2e:adds a provider from the generic template after a step-up, moves it, switches it off and deletes it`<br>`go:TestAnAdminSignsInAtALookupProviderWithOAuth2`<br>`go:TestATokenIsRenewedBeforeItRunsOutWithoutALookupWaiting`<br>`go:TestARefusedRenewalWaitsForAnAdminAndHoldsNothingUp`<br>`go:TestTokensGoOnlyWhereTheyBelong`<br>`e2e:an admin adds a provider with OAuth 2 and signs in there`<br>`e2e:a refused renewal shows on the provider and on Admin home, and an admin signs out` | Templates as data with JSON and XML answers; API key, bearer, basic and OAuth 2 sign-in, by an admin in the browser or by the server itself (docs/lookup.md). Finding a contact by e-mail address is open (#2842). |
 | INT-18 | CRM contact caching | planned | 13 | `go:TestAnswersAreCachedForTheProvidersTime` | Answers are cached in memory per provider for a short time (docs/lookup.md); keeping matched contacts in the company phonebook is open. |
 | INT-19 | Data connectors | planned | 13 |  |  |
 | INT-20 | Grafana and Power BI dashboards | planned | 13 |  |  |
@@ -527,7 +527,7 @@ it names exist and pass.
 | AI-15 | Call screening display | planned | 10 |  | Belongs to the realtime voice agents (#600). |
 | AI-16 | Recording transcription | done | 10 | `go:TestAStereoRecordingKeepsWhoSaidWhat`<br>`go:TestTranscriptsFollowTheRightsOfTheirRecording`<br>`go:TestLocalEngineTranscribesEnglishAndGerman`<br>`web:shows who said what on each channel, how it was made, and the summary`<br>`e2e:the Call detail shows its clickable transcript under the player and highlights the jumped line` | Local whisper.cpp or any OpenAI-compatible service, language from the box or detected, stereo per channel, retries (speech.md). |
 | AI-17 | Call summaries | done | 10 | `go:TestSummariesFollowTheDepartments`<br>`web:refuses numbers out of their range and an instruction over 8000 characters`<br>`e2e:keeps to recordings when asked, names the speaker of each channel, and links to Call detail` | Summaries through text generation, off by default, per department, with an own prompt of up to 8000 characters and a reset (speech.md). |
-| AI-18 | Sentiment | planned | 10 |  | Not built; text generation could score a call next to its summary (#601). |
+| AI-18 | Sentiment | done | 10 | `go:TestTheSentimentScoreOfACall`<br>`go:TestTheSentimentReportAveragesAQueuesDay`<br>`web:shows the mood of a call that has a score, and nothing about it without one`<br>`e2e:the Call detail shows its clickable transcript under the player and highlights the jumped line` | A score from 1 to 5 next to the transcript and the average per queue and day in a report, off by default (speech.md); to the CRM: #2844. |
 | AI-19 | Diarization | done | 10 | `go:TestLocalEngineKeepsTheChannelsOfAStereoRecording`<br>`go:TestSplitChannelsKeepsEachPartyApart`<br>`web:joins the segments of one speaker in a row and names each channel of a stereo recording`<br>`e2e:keeps to recordings when asked, names the speaker of each channel, and links to Call detail` | Each channel of a stereo recording is transcribed on its own and named after its party (speech.md). |
 | AI-20 | Separate AI server | planned | 10 |  | The local speech engine is whisper.cpp as a helper process on the server itself, an optional download per architecture (speech.md); no separate AI server is needed. |
 | AI-21 | MCP server | planned | 9 | `go:TestMCPOverHTTP` | The MCP server runs on stdio (neopbx mcp) and over HTTP (POST /api/mcp). |

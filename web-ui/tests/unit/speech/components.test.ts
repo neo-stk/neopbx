@@ -75,6 +75,9 @@ function result(over: Partial<SpeechResult> = {}): SpeechResult {
 		summarized_at: null,
 		department_id: '1',
 		summary_available: false,
+		sentiment_score: null,
+		sentiment_state: 'none',
+		sentiment_error: '',
 		...over
 	};
 }
@@ -96,6 +99,18 @@ describe('TranscriptPanel', () => {
 		expect(screen.getByText(/Made on this server with base\./)).toBeTruthy();
 		expect(screen.getByText('Mira asks about the invoice.')).toBeTruthy();
 		expect(screen.getByRole('button', { name: s.make_summary_again })).toBeTruthy();
+	});
+
+	test('shows the mood of a call that has a score, and nothing about it without one', async () => {
+		server({
+			'GET /api/speech/recordings/7': () => json(result({ sentiment_score: 4, sentiment_state: 'done' })),
+			'GET /api/speech/recordings/8': () => json(result({ source_id: '8' }))
+		});
+		const { rerender } = render(TranscriptPanel, { source: 'recording', id: '7' });
+		expect(await screen.findByText('Positive, 4 of 5')).toBeTruthy();
+		await rerender({ source: 'recording', id: '8' });
+		await screen.findAllByRole('listitem');
+		expect(screen.queryByText(s.mood_title)).toBeNull();
 	});
 
 	test('a failed transcript says why, and asking again says it is being made', async () => {
@@ -152,6 +167,7 @@ function settings(over: Partial<SpeechSettings> = {}): SpeechSettings {
 		text_generation: 'off',
 		summarize_voicemail: false,
 		summarize_recordings: false,
+		score_sentiment: false,
 		summary_department_ids: [],
 		summary_prompt: '',
 		text_to_speech: 'off',
@@ -175,6 +191,7 @@ function settings(over: Partial<SpeechSettings> = {}): SpeechSettings {
 			retries: 2
 		},
 		api_key_set: true,
+		recording_transcripts_differ: false,
 		leaving: [],
 		...over
 	};

@@ -61,6 +61,7 @@ func TestEveryReportAnswersInASecondOverAMillionCalls(t *testing.T) {
 		if have == 0 {
 			began := time.Now()
 			fillYear(t, db, n, end)
+			scoreQueueCalls(t, db)
 			t.Logf("%d calls written in %s", n, time.Since(began).Round(time.Millisecond))
 			if keep := os.Getenv(PerfFileEnv); keep != "" && !db.IsPostgres() {
 				if err := db.CopySQLiteTo(ctx, keep); err != nil {
@@ -98,6 +99,22 @@ func TestEveryReportAnswersInASecondOverAMillionCalls(t *testing.T) {
 			}
 		}
 	})
+}
+
+// scoreQueueCalls gives every call an agent of a queue took a recording
+// with a sentiment score.
+func scoreQueueCalls(t *testing.T, db *store.DB) {
+	t.Helper()
+	for _, q := range []string{
+		`INSERT INTO recordings (id, call_id, reason, state, started_at, created_at)
+			SELECT 'r' || s.call_id, s.call_id, 'rule', 'ready', s.started_at, s.started_at FROM call_segments s WHERE s.kind = 'queue_offer' AND s.result = 'answered'`,
+		`INSERT INTO speech_results (recording_id, sentiment_score, created_at, updated_at)
+			SELECT id, 1 + LENGTH(id || call_id) % 5, created_at, created_at FROM recordings`,
+	} {
+		if _, err := db.Exec(context.Background(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // fillYear writes n calls over the year before end.

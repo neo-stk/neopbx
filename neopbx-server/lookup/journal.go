@@ -277,7 +277,7 @@ func (s *Service) journalTo(ctx context.Context, p Provider, vars Vars) {
 			}
 		}
 		var c *conn
-		if c, err = s.conn(p); err == nil {
+		if c, err = s.conn(p, nil); err == nil {
 			rctx, cancel := context.WithTimeout(ctx, time.Duration(p.TimeoutMS)*time.Millisecond)
 			_, err = c.do(rctx, *p.Mapping.Journal, vars)
 			cancel()

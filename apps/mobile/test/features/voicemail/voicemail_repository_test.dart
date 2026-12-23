@@ -334,6 +334,9 @@ class _FakeVoicemailServer {
           'summary_error': '',
           'department_id': '1',
           'summary_available': true,
+          'sentiment_score': null,
+          'sentiment_state': 'none',
+          'sentiment_error': '',
         },
       });
     }

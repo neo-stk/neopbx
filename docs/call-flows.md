@@ -291,7 +291,8 @@ The recording rules for the caller apply before the step records:
 
 A message goes through the queue of every recording: when the database takes no row, it is tried again for up
 to an hour, and nothing hears of the message before its row and file are there. A caller waits at most two
-seconds for that. Then the step takes `recorded`, a `recording` segment says `pending`, and the caller hears
+seconds for that. The check for silence before it takes about a tenth of a second, and at most five seconds when
+Asterisk does not hand over the recording. Then the step takes `recorded`, a `recording` segment says `pending`, and the caller hears
 neither that the message was recorded nor that it was not. The message is saved beside the call, and the segment
 then says `kept` or `not_kept`, also after the call; the webhook event `call.record` has what it said when the call
 ended. A mail step

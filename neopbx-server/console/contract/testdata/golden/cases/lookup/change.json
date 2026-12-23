@@ -67,6 +67,9 @@
         "id": "<id>",
         "last_name": "last_name",
         "name": "",
+        "numbers": [
+         "phone"
+        ],
         "open_url": "",
         "open_url_template": "{base_url}/contacts/{contact.id}"
        },
@@ -112,6 +115,7 @@
        }
       },
       "name": "Contract CRM 2",
+      "oauth": null,
       "position": 2,
       "secret_set": true,
       "status": {

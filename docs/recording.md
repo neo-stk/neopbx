@@ -363,6 +363,9 @@ mail has no link.
 
 ## The transcript seam
 
+Which recordings get a transcript, also per queue and per extension, is in
+[speech.md](speech.md#per-queue-and-per-extension).
+
 `recording.Service.SetTranscriber` takes the speech part's `Transcriber` ([speech.md](speech.md)).
 Once a recording is ready, the service tells it; the speech part reads the audio (each party on its
 own channel when the call was recorded in stereo) and stores the text and the state

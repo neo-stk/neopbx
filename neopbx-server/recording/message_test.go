@@ -181,6 +181,7 @@ func (h *harness) channelOf() asterisk.ChannelID {
 // database that comes back late (#2828).
 func TestALostMessageReachesTheEventLog(t *testing.T) {
 	h := newEngineHarness(t, nil, nil)
+	h.svc.SetTranscriber(noTranscripts{t})
 	lost := func() (calls []string) {
 		h.svc.Sync(t.Context())
 		h.svc.Sync(t.Context())
@@ -227,3 +228,9 @@ func TestALostMessageReachesTheEventLog(t *testing.T) {
 		t.Errorf("given up: %q", got)
 	}
 }
+
+// noTranscripts is a transcriber nothing may be queued with: a message that
+// never gets a file leaves no transcript waiting for it.
+type noTranscripts struct{ t *testing.T }
+
+func (n noTranscripts) Queue(r Row) { n.t.Errorf("a transcript was queued for %s, %s", r.ID, r.State) }
