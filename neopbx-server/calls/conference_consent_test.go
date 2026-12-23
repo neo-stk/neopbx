@@ -47,6 +47,12 @@ const (
 	answerFile = "/var/lib/neopbx/notice/answer"
 )
 
+// What a person hears who is left out of the room's recording.
+const (
+	leftOutTone = 1950
+	leftOutFile = "/var/lib/neopbx/notice/left-out"
+)
+
 // openRecordedRoom starts it with alice and bob in the room, who are about
 // to hear the notice.
 func openRecordedRoom(t *testing.T) *recordedRoom {
@@ -208,6 +214,32 @@ func (r *recordedRoom) miss(c *phonefarm.Call) {
 	must(r.t, c.Resume(r.ctx))
 }
 
+// toldAlone waits until bob heard that the room is recorded without him, and
+// checks that the others heard nothing of it (#2931).
+func (r *recordedRoom) toldAlone(others ...*phonefarm.Call) {
+	r.t.Helper()
+	must(r.t, r.bob.Hears(r.ctx, leftOutTone))
+	must(r.t, r.bob.StopsHearing(r.ctx, leftOutTone))
+	for i, c := range others {
+		// The last five seconds; what bob hears lasts three
+		blocks, rate := c.Received()
+		var heard []int16
+		for _, b := range blocks {
+			heard = append(heard, b.Samples...)
+		}
+		if len(heard) < 4*rate || anyHeard(heard, leftOutTone*8000/float64(rate)) {
+			r.t.Errorf("person %d heard in %d samples what only bob was to hear", i+1, len(heard))
+		}
+		with := 0
+		for _, b := range blocks {
+			if share(b.Samples, r.b1.Tone()*8000/float64(rate)) > 0.1 {
+				with++
+			}
+		}
+		r.t.Logf("person %d heard bob in %d of the last %d blocks", i+1, with, len(blocks))
+	}
+}
+
 // Bob comes back a second time without having heard the notice. The recording
 // goes on without him, at once and without a notice, for the rest of the
 // conference, also after he called in again. Alice goes on hearing him. What a
@@ -224,6 +256,7 @@ func TestWhoeverKeepsMissingTheNoticeIsInNoFile(t *testing.T) {
 	}
 	must(t, waitState(ctx, r.src, leftOut))
 	began := time.Now()
+	r.toldAlone(r.alice)
 	must(t, r.alice.HearsOnly(ctx, r.b1.Tone()))
 	time.Sleep(3 * time.Second)
 	c1 := r.pbx.Phone("c1")
@@ -242,6 +275,7 @@ func TestWhoeverKeepsMissingTheNoticeIsInNoFile(t *testing.T) {
 	r.bob, err = r.b1.Dial(ctx, "800")
 	must(t, err)
 	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return len(s.Members) == 3 && leftOut(s) }))
+	r.toldAlone(r.alice, carol) // again in his next call
 	must(t, r.alice.Hears(ctx, r.b1.Tone()))
 	time.Sleep(3 * time.Second)
 	lasted := time.Since(began)
@@ -251,8 +285,8 @@ func TestWhoeverKeepsMissingTheNoticeIsInNoFile(t *testing.T) {
 
 	rows, files := r.files(3)
 	for i, file := range files {
-		if !anyHeard(file, r.a1.Tone()) || anyHeard(file, r.b1.Tone()) {
-			t.Errorf("file %d must hold alice and not bob, who never heard the whole notice", i+1)
+		if !anyHeard(file, r.a1.Tone()) || anyHeard(file, r.b1.Tone()) || anyHeard(file, leftOutTone) {
+			t.Errorf("file %d must hold alice and not bob, who never heard the whole notice, nor what he was told", i+1)
 		}
 		if cut := rows[i].Cut; (cut != nil) != (i == 2) || cut != nil && cut.Reason != recording.CutLeftOut {
 			t.Errorf("file %d says %+v; only the third leaves somebody out", i+1, cut)

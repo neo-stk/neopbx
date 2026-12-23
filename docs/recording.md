@@ -127,6 +127,14 @@ asked again, and no new recording starts until it is answered. The recording kee
 of the rule that started it. What a caller said about recording in a call flow is in the call's
 snapshot from the moment they said it, so a "no" holds after a restart in every state of the call.
 
+A server that takes calls over reads nothing from the database in the engine's step, so no call waits for it
+because of another one (#2922). Before the engine begins it reads once which recordings run (`Service.Preload`)
+and what every open call did so far (`calling.Journal.OpenHistories`), and Asterisk's variables (below) say the
+rest. When the database did not answer by then, or knows nothing of a recording, the recording goes on and the
+question is asked beside the step (`recording/startrows.go`), again and again until it is answered: one that was
+stopped or deleted meanwhile ends then, and its file where its entry says. One that Asterisk has no variable of ends
+when the database does not answer within two seconds.
+
 The snapshot goes to Asterisk after the recording's entry and the call's journal are saved, so it may be
 older than they are. Then they count (#2878): a recording whose stop is saved is not taken over, Asterisk
 is asked to stop it, and its file ends at the stop; a pause stays a pause; and after an objection nothing is
@@ -147,7 +155,8 @@ to stop it. The database gets both beside the call's step, in order, so no call 
 that takes. A server that finds a recording whose entry does not say that it ended, or that has none, reads the
 variable: the entry gets the rule or person that started it, who talked, its pauses and its end. The variable goes
 once the entry has the end. Only when Asterisk does not take it the step writes the entry itself and waits two
-seconds at most.
+seconds at most. An emergency call never does, nor a transfer to an emergency number or a join with an emergency
+call: the number is dialled at once, and the entry gets the recording's end beside it (#2927).
 
 A track asked for in the few milliseconds before a restart, whose start (`RecordingStarted`) the
 old server never heard of, starts when it was asked for: the snapshot keeps that time, and a span

@@ -103,7 +103,7 @@ func (e *Engine) EmergencyMemory(ctx context.Context) ([]EmergencyMemory, error)
 // RecallEmergencies gives the engine what an earlier one remembered. It is
 // called before Run and returns the devices that still count. One that was on
 // its emergency call when the server stopped counts as on it until now, as
-// the call does in the journal (loadEmergencies).
+// the call does in the journal (readJournal).
 func (e *Engine) RecallEmergencies(list []EmergencyMemory) []EmergencyMemory {
 	now := e.now()
 	var out []EmergencyMemory

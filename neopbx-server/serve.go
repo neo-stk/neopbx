@@ -348,6 +348,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	statuses := forwarding.New(db, bus)
 	statuses.SetHours(calls.Schedules())
 	calls.OnChange(statuses.Changed)
+	registry.Add("statuses and dial codes", statuses.KeepCurrent)
 	// BLF and presence follow the engine's live state and write their
 	// hints into Asterisk's configuration after core calling's.
 	// Voicemail gives every extension a box, takes the messages and runs
@@ -480,6 +481,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	calls.OnChange(flows.Invalidate)
+	registry.Add("call flows", flows.KeepCurrent)
 	// A flow's queue check reads the queues' live numbers.
 	flowRuntime.QueueState = callflows.QueueStateOf(queueService.Manager)
 	flowRuntime.AgentLogin = queueService.Manager.AgentLogin
@@ -508,6 +510,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	}
 	defer discordService.Manager().Close()
 	calls.OnChange(discordService.Invalidate)
+	registry.Add("discord channels", discordService.KeepCurrent)
 	link, err := startPBX(ctx, cfg, db, bus, mc, certManager, calls, statuses, pres, sec, registry, mediaFolder.Library(), queueService, hub, vm, notifier, rec, feats, mediaFolder, faxes, sup, points, flowRuntime, meetingService, widgets, lookups, discordService, bundle)
 	if err != nil {
 		log.Printf("FATAL: the link to Asterisk: %v", err)

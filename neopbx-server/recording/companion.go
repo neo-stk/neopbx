@@ -190,6 +190,19 @@ type recorder struct {
 	wordRead, worded bool
 	// quiet is until when a door's code may go out.
 	quiet time.Time
+	// unsure is the span that was taken over before the database said whether it
+	// goes on, unsaved that its row was not written by the snapshot, wordless that
+	// Asterisk has no word of it, before what the journal said of it. checking: nothing begins before the answer is there. tookOver
+	// is when it was asked.
+	unsure                      string
+	unsaved, wordless, checking bool
+	before                      engine.Segment
+	// known are the recordings of a former server that were seen to: their rows
+	// may say for a while that they run.
+	known    []string
+	tookOver time.Time
+	// urgent: an emergency number is dialled once the span ended.
+	urgent bool
 }
 
 // restartAfterStop is a start Changed put off until the stops are answered.
@@ -308,8 +321,9 @@ func (r *recorder) BeforePartyChange(c *engine.Call, change engine.PartyChange) 
 		r.continuing = true
 	}
 	if r.span != nil {
+		r.urgent = change.Emergency
 		r.endSpan(c, "parties_changed")
-		r.continuing = true
+		r.urgent, r.continuing = false, true
 	}
 	if !change.Again {
 		r.retryStuck(c)
@@ -426,6 +440,9 @@ func (r *recorder) Changed(c *engine.Call) {
 	r.noteCalledBack(c)
 	r.decision = Decide(r.svc.rules(), r.facts(c))
 	r.catchUp(c)
+	if r.checking {
+		return // the answer brings it back
+	}
 	if r.pending != nil && r.pending.parties != partyKey(c) {
 		playback := r.pending.playback
 		r.pending = nil
@@ -634,7 +651,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 			return
 		}
 	}
-	if !kept {
+	if !kept && !sp.row.Emergency {
 		r.svc.saveStart(&sp.row)
 	}
 	r.span = sp
@@ -928,7 +945,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if !r.decision.MayStart(ext) || refused(c) || !r.bargeAllowed(c) {
 			return ErrNotAllowed
 		}
-		if r.busyStopping() {
+		if r.busyStopping() || r.checking {
 			// The last recording has not stopped: no second one next to it
 			return ErrStopFailed
 		}
@@ -1180,7 +1197,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		e.LimitMS = max(1, now.Sub(first).Milliseconds())
 	}
 	// The next server knows of the cut before anything else runs (P138b)
-	r.svc.keepEnd(c, sp.row, &e)
+	r.svc.keepEnd(c, sp.row, &e, r.urgent || c.Record().Emergency)
 	for _, t := range sp.tracks {
 		if t.asked && !t.done {
 			r.stopLater(c, t.name)

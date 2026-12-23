@@ -312,6 +312,12 @@ type Engine struct {
 	busyDue      bool
 	busy         map[string]bool
 	moveWatchers []func(c *Call, from, to *Leg)
+	// emergenciesUnread: the journal has not said yet which emergency calls
+	// the last window had (readJournal). histories are the journal's calls that
+	// were up, for the takeover; no other one is read once noHistory is set.
+	emergenciesUnread bool
+	histories         map[string]CallHistory
+	noHistory         bool
 	// emergencyWatchers run when a call becomes an emergency call
 	// (OnEmergency).
 	emergencyWatchers []func(*Call)
@@ -445,7 +451,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	e.runCtx = ctx
 	defer close(e.done)
 	defer e.stopTimers()
-	e.loadEmergencies(ctx)
+	e.readJournal(ctx)
 	e.scanBaseline()
 	e.scheduleOrphanScan()
 	events := e.port.Events()

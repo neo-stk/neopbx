@@ -97,11 +97,11 @@ func (s *Store) Part() Part { return Part{s: s} }
 // Fill adds the slots' hints.
 func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	p.s.Invalidate()
-	slots, _, _, err := p.s.load(ctx)
+	snap, err := p.s.cache.Fresh(ctx)
 	if err != nil {
 		return err
 	}
-	for _, slot := range slots {
+	for _, slot := range snap.slots {
 		m.Asterisk.Hints = append(m.Asterisk.Hints, astconf.Hint{Extension: slot.Number, CustomState: true, Department: slot.DepartmentID})
 	}
 	return nil

@@ -64,7 +64,10 @@ func (s *Service) writeWaiting(ctx context.Context) {
 				failed(m.ID, err)
 			}
 		case adopted:
-			if err := s.ensureRow(ctx, m.started); err != nil {
+			if m.asked {
+				continue // the next server asks
+			}
+			if _, err := s.ensureRow(ctx, m.started); err != nil {
 				failed(m.ID, err)
 			}
 		case keepMessage:
@@ -94,15 +97,18 @@ func (s *Service) writeWaiting(ctx context.Context) {
 }
 
 // ensureRow writes the row of a span a former server started, if it has
-// none.
-func (s *Service) ensureRow(ctx context.Context, m started) error {
-	var one int
-	err := s.o.Store.QueryRow(ctx, `SELECT 1 FROM recordings WHERE id = ?`, m.ID).Scan(&one)
+// none. finished says that its file was made already.
+func (s *Service) ensureRow(ctx context.Context, m started) (finished bool, err error) {
+	var state string
+	err = s.o.Store.QueryRow(ctx, `SELECT state FROM recordings WHERE id = ?`, m.ID).Scan(&state)
 	if !noRows(err) {
-		return err
+		return err == nil && state != StateRecording && state != StateProcessing, err
+	}
+	if gone, err := s.wasDeleted(ctx, m.ID); gone || err != nil {
+		return false, err
 	}
 	s.log.Warn("made the missing entry of a recording that goes on", "recording", m.ID, "call", m.CallID)
-	return s.insertRow(ctx, m)
+	return false, s.insertRow(ctx, m)
 }
 
 // storedRecordings is a port that lists the finished recordings Asterisk

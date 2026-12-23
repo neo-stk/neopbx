@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -22,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 )
 
 // Slot is a shared parking slot as the API answers it.
@@ -114,8 +114,13 @@ type Store struct {
 	db    *store.DB
 	now   func() time.Time
 
-	mu       sync.Mutex
-	dirty    bool
+	// cache is read again in the background after each change
+	// (KeepCurrent), so the engine never waits for the database.
+	cache *refresh.Cache[snapshot]
+}
+
+// snapshot is what the engine needs.
+type snapshot struct {
 	slots    []engine.ParkSlot
 	settings Settings
 	multi    bool
@@ -128,18 +133,20 @@ type storeKey struct{}
 // routes and the engine, so a write reaches the engine.
 func For(c *calling.Store) *Store {
 	return c.Shared(storeKey{}, func() any {
-		s := &Store{calls: c, db: c.DB(), now: time.Now, dirty: true}
+		s := &Store{calls: c, db: c.DB(), now: time.Now}
+		s.cache = refresh.New("parking", s.read)
 		c.OnChange(s.Invalidate)
 		return s
 	}).(*Store)
 }
 
-// Invalidate makes the engine's next question read the tables again.
-func (s *Store) Invalidate() {
-	s.mu.Lock()
-	s.dirty = true
-	s.mu.Unlock()
-}
+// Invalidate says the tables changed: KeepCurrent reads them again in the
+// background, or without it the next question does.
+func (s *Store) Invalidate() { s.cache.Invalidate() }
+
+// KeepCurrent keeps the engine's reading current until ctx ends; the server
+// runs it as a job.
+func (s *Store) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
 // Changed says a write was committed: the engine's cache, the directory
 // and Asterisk's configuration (the slots' hints) follow.
@@ -380,28 +387,28 @@ func departmentMusic(ctx context.Context, q store.Querier) (map[string]string, e
 	return out, rows.Err()
 }
 
-// load reads what the engine needs, once per write.
+// load is what the engine needs, from memory.
 func (s *Store) load(ctx context.Context) ([]engine.ParkSlot, Settings, bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.dirty {
-		return s.slots, s.settings, s.multi, nil
-	}
+	snap, err := s.cache.Get(ctx)
+	return snap.slots, snap.settings, snap.multi, err
+}
+
+func (s *Store) read(ctx context.Context) (snapshot, error) {
 	list, _, err := List(ctx, s.db, access.Scope{All: true}, 1_000_000, 0)
 	if err != nil {
-		return s.slots, s.settings, s.multi, err
+		return snapshot{}, err
 	}
 	settings, err := GetSettings(ctx, s.db)
 	if err != nil {
-		return s.slots, s.settings, s.multi, err
+		return snapshot{}, err
 	}
 	multi, err := access.MultiCompany(ctx, s.db)
 	if err != nil {
-		return s.slots, s.settings, s.multi, err
+		return snapshot{}, err
 	}
 	music, err := departmentMusic(ctx, s.db)
 	if err != nil {
-		return s.slots, s.settings, s.multi, err
+		return snapshot{}, err
 	}
 	slots := make([]engine.ParkSlot, 0, len(list))
 	for _, x := range list {
@@ -417,6 +424,5 @@ func (s *Store) load(ctx context.Context) ([]engine.ParkSlot, Settings, bool, er
 		}
 		slots = append(slots, es)
 	}
-	s.slots, s.settings, s.multi, s.dirty = slots, settings, multi, false
-	return slots, settings, multi, nil
+	return snapshot{slots, settings, multi}, nil
 }

@@ -14,7 +14,8 @@
   without having heard the announcement is left out of the recording for the rest of the conference, and it goes on
   for the others. The room's page names them, and the recording and the audit log say so. When the announcement was
   missed six times in a conference, the recording ends until a moderator allows it again. Everybody hears the
-  announcement then and is recorded, also whoever was left out before (#2895).
+  announcement then and is recorded, also whoever was left out before (#2895). Whoever is left out hears that the
+  conference is recorded without them, and nobody else does (#2931).
 - Yealink and Grandstream desk phones load the phonebook: the colleagues, company contacts and personal contacts
   their person sees. A shared phone shows those of whoever is logged in, without personal contacts. On for a new
   server; on one you update, **Phones load the phonebook** in the provisioning settings turns it on (#2664).
@@ -325,6 +326,10 @@
 ### Fixed
 - A slow disk of the database no longer holds calls while a recording starts or ends, and a recording that was
   stopped ends at the stop also when the server stops before anything was saved (#2897).
+- No call to an emergency number waits for the database, whether it is dialled directly or a recorded call is
+  transferred there. Other calls no longer wait either for what was changed in the settings to be read again (#2927).
+- A server that starts while the database is slow takes over all calls at once, and their recordings go on. Each
+  recorded call made all calls wait for up to nine seconds, and its recording ended (#2922).
 - A paused recording that cannot go on says so: the call hears that it stopped, the API answers 409
   `recording_resume_failed`, and nobody believes that they have a recording (#2899).
 - A conference room's recording keeps nobody who had not heard the announcement, also when nothing could be saved

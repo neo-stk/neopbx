@@ -20,7 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
@@ -96,13 +96,15 @@ type Store struct {
 	bus *events.Bus
 	now func() time.Time
 
-	mu     sync.Mutex
-	states map[string]State
-	codes  []engine.FeatureCode
-	dirty  bool
-	// byCode are the statuses dial codes set whose write has not
-	// committed yet: a reload of the cache keeps them (#369)
-	byCode map[string]Status
+	// cache is read again in the background after each change
+	// (KeepCurrent), so the engine never waits for the database.
+	cache *refresh.Cache[snapshot]
+
+	mu sync.Mutex
+	// byCode are the statuses people set by phone: they win over a reading
+	// from before their write (#369)
+	byCode map[string]heldStatus
+	holds  uint64 // counts them
 	// afterTickRead and beforeCodeWrite are test hooks: after Tick read
 	// the ended statuses, before a dial code's status is written.
 	afterTickRead, beforeCodeWrite func()
@@ -116,6 +118,19 @@ type Store struct {
 	hours engine.HoursSource
 }
 
+// snapshot is what the engine needs.
+type snapshot struct {
+	states map[string]State
+	codes  []engine.FeatureCode
+}
+
+// heldStatus is a status somebody set by phone. hold tells one from another,
+// since is the change that has it in the store, 0 while it is not committed.
+type heldStatus struct {
+	status      Status
+	hold, since uint64
+}
+
 var (
 	_ Source                = (*Store)(nil)
 	_ engine.DialCodeSource = (*Store)(nil)
@@ -123,7 +138,9 @@ var (
 
 // New returns the store. bus gets EventStatusChanged; nil drops it.
 func New(db *store.DB, bus *events.Bus) *Store {
-	return &Store{db: db, bus: bus, now: time.Now, dirty: true}
+	s := &Store{db: db, bus: bus, now: time.Now, byCode: map[string]heldStatus{}}
+	s.cache = refresh.New("forwarding", s.read)
+	return s
 }
 
 // SetSchedule turns the status schedule on or off (NEOPBX_STATUS_SCHEDULE).
@@ -148,82 +165,67 @@ func (s *Store) SetClock(now func() time.Time) { s.now = now }
 // OnChange adds a function Changed runs.
 func (s *Store) OnChange(fn func()) { s.onChange = append(s.onChange, fn) }
 
-// Changed empties the cache after a committed write.
+// KeepCurrent keeps the engine's reading current until ctx ends; the server
+// runs it as a job. Without it the next question after a change reads.
+func (s *Store) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
+
+// Changed says that a write was committed: the statuses and codes are read
+// again.
 func (s *Store) Changed() {
-	s.mu.Lock()
-	s.dirty = true
-	s.mu.Unlock()
+	s.cache.Invalidate()
 	for _, fn := range s.onChange {
 		fn()
 	}
 }
 
-func (s *Store) load(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.dirty && s.states != nil {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	var states map[string]State
-	var codes []engine.FeatureCode
+func (s *Store) read(ctx context.Context) (snapshot, error) {
+	var snap snapshot
 	err := s.db.InSnapshot(ctx, func(tx *store.Tx) error {
 		var err error
-		if states, err = readStates(ctx, tx); err != nil {
+		if snap.states, err = readStates(ctx, tx); err != nil {
 			return err
 		}
-		codes, err = readCodes(ctx, tx)
+		snap.codes, err = readCodes(ctx, tx)
 		return err
 	})
-	if err != nil {
-		if s.states != nil {
-			logging.Logf("forwarding", "WARN: the statuses could not be read again: %v", err)
-			return nil
-		}
-		return err
-	}
-	s.states, s.codes, s.dirty = states, codes, false
-	s.applyByCodeLocked()
-	return nil
+	return snap, err
 }
 
-// applyByCodeLocked puts the statuses dial codes set into the cache.
-func (s *Store) applyByCodeLocked() {
-	if s.states == nil {
-		return
-	}
-	for id, st := range s.byCode {
-		cur, ok := s.states[id]
-		if !ok {
-			cur = DefaultState(id)
-		}
-		cur.Status, cur.Until, cur.RevertTo = st, time.Time{}, ""
-		s.states[id] = cur
-	}
-}
-
-// State returns an extension's state for the engine.
+// State returns an extension's state for the engine, from memory.
 func (s *Store) State(ctx context.Context, extensionID string) (State, error) {
-	if err := s.load(ctx); err != nil {
+	snap, has, err := s.cache.Read(ctx)
+	if err != nil {
 		return State{}, err
 	}
+	st, ok := snap.states[extensionID]
+	if !ok {
+		st = DefaultState(extensionID)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if st, ok := s.states[extensionID]; ok {
-		return st, nil
+	if held, ok := s.byCode[extensionID]; ok {
+		if held.since != 0 && held.since <= has {
+			delete(s.byCode, extensionID)
+		} else {
+			st.Status, st.Until, st.RevertTo = held.status, time.Time{}, ""
+		}
 	}
-	return DefaultState(extensionID), nil
+	return st, nil
 }
 
-// FeatureCodes returns the codes that are on.
-func (s *Store) FeatureCodes(ctx context.Context) ([]engine.FeatureCode, error) {
-	if err := s.load(ctx); err != nil {
-		return nil, err
+// FreshState is State for what runs outside the engine: it includes every
+// change before it, unless the database does not answer.
+func (s *Store) FreshState(ctx context.Context, extensionID string) (State, error) {
+	if _, err := s.cache.FreshOrLast(ctx, 5*time.Second); err != nil {
+		return State{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.codes, nil
+	return s.State(ctx, extensionID)
+}
+
+// FeatureCodes returns the codes that are on, from memory.
+func (s *Store) FeatureCodes(ctx context.Context) ([]engine.FeatureCode, error) {
+	snap, err := s.cache.Get(ctx)
+	return snap.codes, err
 }
 
 func idText(id int64) string { return strconv.FormatInt(id, 10) }

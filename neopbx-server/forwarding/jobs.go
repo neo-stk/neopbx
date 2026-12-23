@@ -291,16 +291,16 @@ func (s *Store) SetStatusByMenu(ctx context.Context, extensionID int64, st Statu
 // runs what it returns after the write.
 func (s *Store) holdStatus(extensionID string, st Status) (saved func()) {
 	s.mu.Lock()
-	if s.byCode == nil {
-		s.byCode = map[string]Status{}
-	}
-	s.byCode[extensionID] = st
-	s.applyByCodeLocked()
+	s.holds++
+	n := s.holds
+	s.byCode[extensionID] = heldStatus{status: st, hold: n}
 	s.mu.Unlock()
 	return func() {
+		change := s.cache.Change()
 		s.mu.Lock()
-		if s.byCode[extensionID] == st {
-			delete(s.byCode, extensionID)
+		if held, ok := s.byCode[extensionID]; ok && held.hold == n {
+			held.since = change
+			s.byCode[extensionID] = held
 		}
 		s.mu.Unlock()
 		s.Changed()

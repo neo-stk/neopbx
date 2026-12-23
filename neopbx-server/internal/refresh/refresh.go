@@ -46,14 +46,20 @@ func New[T any](name string, load func(ctx context.Context) (T, error)) *Cache[T
 
 // Invalidate says the store changed: the next reading includes the
 // change.
-func (c *Cache[T]) Invalidate() {
+func (c *Cache[T]) Invalidate() { c.Change() }
+
+// Change is Invalidate that answers the change's number: a reading that Read
+// answers with this number or a higher one includes it.
+func (c *Cache[T]) Change() uint64 {
 	c.mu.Lock()
 	c.want++
+	n := c.want
 	c.mu.Unlock()
 	select {
 	case c.kick <- struct{}{}:
 	default:
 	}
+	return n
 }
 
 // Reads counts the readings so far.
@@ -143,6 +149,30 @@ func (c *Cache[T]) Get(ctx context.Context) (T, error) {
 	return *c.val.Load(), nil
 }
 
+// Read is Get with the number of the last change the reading includes.
+func (c *Cache[T]) Read(ctx context.Context) (T, uint64, error) {
+	v, err := c.Get(ctx)
+	if err != nil {
+		return v, 0, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return *c.val.Load(), c.have, nil
+}
+
+// FreshOrLast is Fresh that waits atMost and then answers the last reading:
+// for what runs outside the engine's loop and wants the newest there is.
+func (c *Cache[T]) FreshOrLast(ctx context.Context, atMost time.Duration) (T, error) {
+	fctx, cancel := context.WithTimeout(ctx, atMost)
+	defer cancel()
+	v, err := c.Fresh(fctx)
+	if last := c.val.Load(); err != nil && last != nil {
+		logging.Logf(c.name, "WARN: could not be read again, the last reading answers: %v", err)
+		return *last, nil
+	}
+	return v, err
+}
+
 // Fresh waits for a reading that includes every change before the call
 // (with Run going), or reads (without Run).
 func (c *Cache[T]) Fresh(ctx context.Context) (T, error) {
@@ -151,6 +181,12 @@ func (c *Cache[T]) Fresh(ctx context.Context) (T, error) {
 	c.mu.Unlock()
 	var zero T
 	if !running {
+		c.mu.Lock()
+		behind := c.have < target
+		c.mu.Unlock()
+		if !behind {
+			return *c.val.Load(), nil
+		}
 		if err := c.refresh(ctx); err != nil {
 			return zero, err
 		}

@@ -40,9 +40,11 @@ func (s *Service) keepSpan(d doer, m started, end *ended) bool {
 
 // keepEnd keeps the end of a recording whose stop is asked for next: a server
 // that stops right after still cuts the file there (P138b). Only when Asterisk
-// does not take it the call waits for the database, for a moment.
-func (s *Service) keepEnd(d doer, m started, e *ended) {
-	if !s.keepSpan(d, m, e) {
+// does not take it the call waits for the database, for a moment, and an
+// emergency never does (#2927): its end is written beside the step like every
+// other one.
+func (s *Service) keepEnd(d doer, m started, e *ended, emergency bool) {
+	if !s.keepSpan(d, m, e) && !emergency {
 		s.saveEnd(e)
 	}
 }

@@ -67,6 +67,19 @@ type JournalReader interface {
 	History(ctx context.Context, callID string) (legs []LegRecord, segments []Segment, ok bool, err error)
 }
 
+// CallHistory is what a call did so far, by the journal.
+type CallHistory struct {
+	Legs     []LegRecord
+	Segments []Segment
+}
+
+// JournalHistories is a JournalReader that gives back every call at once that
+// was up when the server before stopped. The engine asks it before it takes the
+// calls over, so none of them waits for the database (#2922).
+type JournalHistories interface {
+	OpenHistories(ctx context.Context) (map[string]CallHistory, error)
+}
+
 // adoptSnapshot is what a fresh engine needs to take a call over. Its size
 // does not grow with the call.
 type adoptSnapshot struct {
@@ -1380,11 +1393,14 @@ func (e *Engine) adoptRecordOf(s adoptSnapshot, legs []*Leg) (CallRecord, int) {
 	rec := CallRecord(s.Head)
 	rec.EndedAt, rec.Outcome, rec.EndedBy, rec.Cause = time.Time{}, "", "", 0
 	rec.Legs, rec.Segments = nil, nil
-	if r, ok := e.cfg.Journal.(JournalReader); ok {
+	if h, ok := e.histories[s.Call]; ok {
+		rec.Legs, rec.Segments = slices.Clone(h.Legs), slices.Clone(h.Segments)
+	} else if r, ok := e.cfg.Journal.(JournalReader); ok && !e.noHistory {
 		ctx, cancel := e.command()
 		hl, hs, found, err := r.History(ctx, s.Call)
 		cancel()
 		if err != nil {
+			e.noHistory = true // the next call does not wait for it too
 			e.log.Warn("could not read the history of an adopted call; it starts from the snapshot", "call", s.Call, "err", err)
 		} else if found {
 			rec.Legs, rec.Segments = hl, hs

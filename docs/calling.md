@@ -925,11 +925,17 @@ as "Why it went there".
   reads the tables in the background and swaps the new reading in when it is complete. The engine
   only ever reads the current reading, so no call waits for the database; while the database is
   slow or down, calls go on with the last good reading and Run tries again with a growing pause.
-- Office hours (`schedules.Store`), IVR menus (`ivr.Store`) and ring and paging groups
-  (`ringgroups.Store`) keep their readings the same way, through `internal/refresh.Cache`: each
-  change makes the job ("office hours", "ivr menus", "ring groups") read the tables again in the
-  background, and the engine answers from the last good reading (#383). Office hours read the
-  departments' time zones in one query.
+- Office hours (`schedules.Store`), IVR menus (`ivr.Store`), ring and paging groups
+  (`ringgroups.Store`, #383), statuses and dial codes (`forwarding.Store`), shared phones
+  (`hotdesk.Store`), park slots, conference rooms, published call flows and Discord channels (#2927)
+  keep their readings the same way, through `internal/refresh.Cache`: each change makes a job read the
+  tables again in the background, and the engine answers from the last good reading. Office hours read
+  the departments' time zones in one query. A login at a shared phone and a status set by phone count at
+  once, until a reading has them. The jobs start after the engine, so the server has each store read
+  once before the engine begins (`engineReads`), for ten seconds at most.
+- So a call to an emergency number asks the database nothing, however it is placed. One placed by a
+  transfer or a join does not wait for the entry of the recording it ends either
+  ([recording.md](recording.md)).
 - `Directory.Fresh` waits for a reading that includes every change made before it was called. The
   `pbx.Part` and the dry runs of the API use it, so Asterisk's configuration and the engine come
   from the same reading. Without Run (tests, tools) the directory reads the tables on demand.

@@ -50,6 +50,12 @@ func newCallFeatures(cfg *config.Config, calls *calling.Store, secret string, bu
 	}
 	f.desks.UseBus(bus)
 	f.speak = speaker(lib, cfg.DefaultLanguage)
+	// What the engine asks these stores is read again in the background after
+	// each change, so no call waits for the database, an emergency call least
+	// of all (#2927).
+	registry.Add("park slots", f.parking.KeepCurrent)
+	registry.Add("conference rooms", f.rooms.KeepCurrent)
+	registry.Add("hot desks", f.desks.KeepCurrent)
 	// Shared phones log out at their logout time.
 	registry.Add("hot desk logout", f.desks.RunAutoLogout)
 	// Scheduled rooms call their people when they open.

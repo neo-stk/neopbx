@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -22,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
@@ -102,9 +102,9 @@ type Store struct {
 	// that try a draft.
 	Runtime *Runtime
 
-	mu    sync.Mutex
-	cache map[int64]*Running
-	dirty bool
+	// cache is every flow, read again in the background after each change
+	// (KeepCurrent), so the engine never waits for the database.
+	cache *refresh.Cache[map[int64]*Running]
 }
 
 // Running is what the engine runs for a flow: its published version,
@@ -125,34 +125,30 @@ func New(db *store.DB, serverSecret string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db: db, sealer: sealer, now: time.Now, dirty: true}, nil
+	s := &Store{db: db, sealer: sealer, now: time.Now}
+	s.cache = refresh.New("callflows", s.load)
+	return s, nil
 }
 
 // DB is the database.
 func (s *Store) DB() *store.DB { return s.db }
 
-// Invalidate makes the engine's next question read the tables again.
-func (s *Store) Invalidate() {
-	s.mu.Lock()
-	s.dirty = true
-	s.mu.Unlock()
-}
+// Invalidate says the tables changed: KeepCurrent reads them again in the
+// background, or without it the next question does.
+func (s *Store) Invalidate() { s.cache.Invalidate() }
+
+// KeepCurrent keeps the engine's reading current until ctx ends; the server
+// runs it as a job.
+func (s *Store) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
 // Running returns a flow's published version for the engine, compiled,
 // from memory. ErrNotPublished when the flow has none.
 func (s *Store) Running(ctx context.Context, id int64) (*Running, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.dirty || s.cache == nil {
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		cache, err := s.load(ctx)
-		if err != nil {
-			return nil, err
-		}
-		s.cache, s.dirty = cache, false
+	flows, err := s.cache.Get(ctx)
+	if err != nil {
+		return nil, err
 	}
-	r, ok := s.cache[id]
+	r, ok := flows[id]
 	if !ok {
 		return nil, ErrNotFound
 	}
