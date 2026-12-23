@@ -4110,6 +4110,26 @@
       ]
     },
     {
+      "name": "backups found-files",
+      "summary": "List files a restored database does not know, on the server and its backup targets.",
+      "description": "To take them back in or delete them, open the console (Settings, Backup): that needs a signed-in person.",
+      "route": "GET /api/backups/found-files",
+      "permission": "backup.view",
+      "list": true,
+      "columns": [
+        "kind",
+        "made_at",
+        "size_bytes",
+        "target",
+        "into",
+        "can_adopt",
+        "file"
+      ],
+      "examples": [
+        "neopbx backups found-files --all"
+      ]
+    },
+    {
       "name": "backups status",
       "summary": "Show what runs, what ran last, the next scheduled run and the last restore.",
       "route": "GET /api/backups/status",
@@ -25175,6 +25195,14 @@
     {
       "route": "POST /api/backup-targets/{id}/backups/{backup}/restore",
       "reason": "A restore replaces every account and setting, so an API token cannot start one: restore in the console (Settings, Backup) or with neopbx-server restore on the server."
+    },
+    {
+      "route": "POST /api/backups/found-files/adopt",
+      "reason": "It gives people messages, faxes and recordings back after a restore, so an API token cannot do it: take them back in the console (Settings, Backup)."
+    },
+    {
+      "route": "POST /api/backups/found-files/remove",
+      "reason": "What it deletes may be the last copy, so an API token cannot do it: delete the files in the console (Settings, Backup)."
     },
     {
       "route": "POST /api/backups/{id}/restore",

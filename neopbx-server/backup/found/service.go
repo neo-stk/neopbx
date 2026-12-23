@@ -197,6 +197,11 @@ func (s *Service) scan(ctx context.Context) error {
 			logging.Logf("backup", "WARN: looking for files without an entry (%s): %v", src.Kinds()[0], err)
 			not = append(not, NotLooked{Kind: src.Kinds()[0]})
 		}
+		for i := range items {
+			if !g.Ours(items[i]) {
+				items[i].CanAdopt, items[i].Into = false, ""
+			}
+		}
 		out.Items, out.NotLooked = append(out.Items, items...), append(out.NotLooked, not...)
 	}
 	slices.SortStableFunc(out.Items, func(a, b Item) int { return b.MadeAt.Compare(a.MadeAt.Time) })

@@ -16,7 +16,7 @@ const BackupGroup = "recordings"
 // server secret, which is in a backup with a passphrase.
 func init() {
 	backup.Register(backup.Item{
-		Name: "call_recordings", Group: BackupGroup, Dir: true, Optional: true,
+		Name: "call_recordings", Group: BackupGroup, Dir: true, Optional: true, KeepNewer: true,
 		Path: func(cfg *config.Config) string {
 			if cfg.MediaDir == "" {
 				return ""

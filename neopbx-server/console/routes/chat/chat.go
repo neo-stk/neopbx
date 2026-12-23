@@ -46,7 +46,7 @@ import (
 // them.
 func init() {
 	backup.Register(backup.Item{
-		Name: "chat_files", Group: "chat", Dir: true,
+		Name: "chat_files", Group: "chat", Dir: true, KeepNewer: true,
 		Path: func(cfg *config.Config) string {
 			if cfg.MediaDir == "" {
 				return ""

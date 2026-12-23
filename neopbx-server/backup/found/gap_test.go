@@ -20,10 +20,10 @@ var day = time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
 func TestAStartNoticesADatabaseThatWasPutBack(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		dir := t.TempDir()
+		dir, server := t.TempDir(), "0011223344556677"
 		look := func(restored, now time.Time) *Gap {
 			t.Helper()
-			g, err := Look(ctx, db, dir, restored, now)
+			g, err := Look(ctx, db, dir, server, restored, now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -45,7 +45,7 @@ func TestAStartNoticesADatabaseThatWasPutBack(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := Tick(ctx, db, dir, day.AddDate(0, 0, 2)); err != nil {
+		if err := Tick(ctx, db, dir, server, day.AddDate(0, 0, 2)); err != nil {
 			t.Fatal(err)
 		}
 		if held(day.AddDate(0, 0, 2)) {
@@ -53,7 +53,7 @@ func TestAStartNoticesADatabaseThatWasPutBack(t *testing.T) {
 		}
 		// The database's mark went out, the folder's did not
 		ahead, _ := os.ReadFile(filepath.Join(dir, markFile))
-		if err := Tick(ctx, db, dir, day.AddDate(0, 0, 2)); err != nil {
+		if err := Tick(ctx, db, dir, server, day.AddDate(0, 0, 2)); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(dir, markFile), ahead, 0o600); err != nil {
@@ -90,6 +90,14 @@ func TestAStartNoticesADatabaseThatWasPutBack(t *testing.T) {
 		// Its own restore names the backup's time, also of one minutes ago
 		if g := look(now.Add(-time.Minute), now.Add(2*time.Hour)); g == nil || !g.From.Equal(day.Add(time.Hour)) {
 			t.Errorf("a second restore before anybody looked: %+v", g)
+		}
+		// Another server's database: nothing on this one's disk is its own
+		if g, _, _ := Held(ctx, db, now.Add(2*time.Hour)); g.Foreign || !g.Ours(Item{OnServer: true}) {
+			t.Error("the server's own database counts as another one's")
+		}
+		server = "8899aabbccddeeff"
+		if g := look(now, now.Add(3*time.Hour)); g == nil || g.Ours(Item{OnServer: true}) || !g.Ours(Item{Copy: "fax.pdf"}) {
+			t.Errorf("another server's database: %+v", g)
 		}
 		// A new data folder for a database that had one
 		dir = t.TempDir()

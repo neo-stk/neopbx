@@ -12,7 +12,7 @@ import (
 // the music they link to come back from the packs at the next start.
 func init() {
 	backup.Register(backup.Item{
-		Name: "prompt_recordings", Group: "prompts", Dir: true,
+		Name: "prompt_recordings", Group: "prompts", Dir: true, KeepNewer: true,
 		Path: func(cfg *config.Config) string {
 			if cfg.MediaDir == "" {
 				return ""

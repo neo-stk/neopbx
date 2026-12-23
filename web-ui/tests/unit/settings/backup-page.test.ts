@@ -20,6 +20,7 @@ import { session } from '../../../src/lib/state/session.svelte.ts';
 import BackupPage from '../../../src/routes/(console)/admin/settings/backup/+page.svelte';
 import { fail, fakeServer, ok } from '../public/fake-server.ts';
 import backups from '../../fixtures/backups/backups.json';
+import foundFiles from '../../fixtures/backups/found-files.json';
 import operation from '../../fixtures/backups/operation.json';
 import schedule from '../../fixtures/backups/schedule.json';
 import backupStatus from '../../fixtures/backups/status.json';
@@ -52,9 +53,16 @@ afterEach(() => {
 });
 
 /** The answers the page and its parts ask for once */
-function serve(over: { backups?: Parameters<typeof server.reply>[1]; status?: unknown } = {}) {
+function serve(
+	over: { backups?: Parameters<typeof server.reply>[1]; status?: unknown; found?: unknown } = {}
+) {
 	server.reply('GET /api/backups', over.backups ?? { body: backups });
 	server.reply('GET /api/backups/status', { body: over.status ?? backupStatus }, { body: backupStatus });
+	server.reply(
+		'GET /api/backups/found-files',
+		ok(over.found ?? { ...foundFiles, items: [], total: 0, not_looked_at: [] }),
+		ok({ ...foundFiles, items: [], total: 0, not_looked_at: [] })
+	);
 	server.reply('GET /api/backups/schedule', { body: schedule });
 	server.reply('GET /api/backup-targets', { body: targets }, { body: targets });
 	server.reply('GET /api/system/updates', { body: updates });
@@ -71,6 +79,32 @@ const bar = () => screen.findByRole('region', { name: 'Unsaved changes' });
 async function saveBar() {
 	await userEvent.click(within(await bar()).getByRole('button', { name: 'Save changes' }));
 }
+
+describe('Files a restored database does not know', () => {
+	test('are listed with whose they are, and taking them back asks for their ids', async () => {
+		serve({ found: foundFiles });
+		server.reply('POST /api/backups/found-files/adopt', ok({ done: 1, failed: [] }));
+		render(BackupPage);
+		const list = await screen.findByRole('list', { name: 'Files without an entry' });
+		expect(list).toHaveTextContent('For 201 Ben Example, On the server, Copy on NAS');
+		expect(screen.getByText('Could not be checked: Recordings, Offsite')).toBeInTheDocument();
+		// Only the file whose owner is known offers it
+		await userEvent.click(
+			within(list).getByRole('button', { name: /fax\/00112233445566778899aabbccddeeff/ })
+		);
+		expect(screen.queryByRole('menuitem', { name: 'Take back' })).toBeNull();
+		await userEvent.keyboard('{Escape}');
+		await userEvent.click(within(list).getByRole('button', { name: /voicemail\/messages/ }));
+		await userEvent.click(await screen.findByRole('menuitem', { name: 'Take back' }));
+		await waitFor(() =>
+			expect(server.sent.find((r) => r.method === 'POST')).toMatchObject({
+				body: { ids: ['voicemail:00112233445566778899aabb'] }
+			})
+		);
+		// None is left: the group goes
+		await waitFor(() => expect(screen.queryByRole('list', { name: 'Files without an entry' })).toBeNull());
+	});
+});
 
 describe('Backup and updates lists', () => {
 	test('shows the backups and targets as rows, not tables, with what each holds', async () => {

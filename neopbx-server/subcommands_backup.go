@@ -15,6 +15,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
@@ -593,7 +594,11 @@ func lookForOlderDatabase(ctx context.Context, cfg *config.Config, db *store.DB,
 	if res != nil {
 		from = res.Backup.CreatedAt
 	}
-	gap, err := found.Look(ctx, db, cfg.DataDir, from, time.Now())
+	id, err := bridges.ServerID(ctx, db)
+	if err != nil {
+		return err
+	}
+	gap, err := found.Look(ctx, db, cfg.DataDir, id, from, time.Now())
 	if gap != nil {
 		log.Printf("The database is from %s, older than this server's files: files without an entry are kept until %s and listed in Settings, Backup",
 			gap.From.UTC().Format(time.RFC3339), gap.Until.UTC().Format(time.RFC3339))

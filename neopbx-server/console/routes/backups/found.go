@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // maxFound is how many files one request takes in or removes: a recording's
@@ -62,7 +64,14 @@ func (h *handlers) registerFound(d *kit.Deps, view, restore kit.Middleware) {
 	d.Router.Post("/api/backups/found-files/remove", h.removeFound, restore, signedIn)
 	if d.Jobs != nil {
 		d.Job("files without an entry", d.Found.Run)
-		d.Job("database mark", func(ctx context.Context) { found.Run(ctx, d.Store, d.Config.DataDir) })
+		d.Job("database mark", func(ctx context.Context) {
+			id, err := bridges.ServerID(ctx, d.Store)
+			if err != nil {
+				logging.Logf("backup", "ERROR: read the server's id: %v; a database that is put back by hand is not noticed", err)
+				return
+			}
+			found.Run(ctx, d.Store, d.Config.DataDir, id)
+		})
 	}
 }
 

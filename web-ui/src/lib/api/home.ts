@@ -71,6 +71,7 @@ export const ATTENTION_KINDS = [
 	'recording_archive_failed',
 	'recordings_not_archived',
 	'recordings_not_deleted',
+	'files_without_entry',
 	'backup_target_away',
 	'backup_target_moved',
 	'standby_sync_failed',

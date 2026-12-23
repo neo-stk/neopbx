@@ -85,7 +85,7 @@ func newLostWorld(t *testing.T, db *store.DB) *lostWorld {
 // putBack tells the server at its start that the database is from ago.
 func (w *lostWorld) putBack(ago time.Duration) {
 	w.t.Helper()
-	if _, err := found.Look(w.t.Context(), w.db, w.t.TempDir(), w.clock.Now().Add(-ago), w.clock.Now()); err != nil {
+	if _, err := found.Look(w.t.Context(), w.db, w.t.TempDir(), "0011223344556677", w.clock.Now().Add(-ago), w.clock.Now()); err != nil {
 		w.t.Fatal(err)
 	}
 }
@@ -226,17 +226,34 @@ func TestARestoreKeepsAndListsTheFilesItsDatabaseDoesNotKnow(t *testing.T) {
 		if n, failed := change("remove", "voicemail:"+lostMessage, "recording:"+lostRec); n != 0 || !strings.Contains(failed, "found_file_gone") || there(message, rec) != 2 {
 			t.Errorf("%v with an entry were removed, %s", n, failed)
 		}
+		// One that got its entry after the last look stays too
+		again := []string{"voicemail:" + strings.Repeat("56", 12), "recording:8899aabbccddeeff"}
+		vmFile, recFile := "voicemail/messages/"+w.box+"/"+strings.Repeat("56", 12)+".wav", "recordings/2026/12/8899aabbccddeeff.wav"
+		raced := []string{w.file(w.media, vmFile, w.wav, 10*day), w.file(w.media, recFile, w.wav, 10*day)}
+		if items := w.list(); len(items) != 2 {
+			t.Fatalf("listed are %v", items)
+		}
+		at := store.TimeValue(w.clock.Now())
+		if _, err := db.Exec(ctx, `INSERT INTO voicemail_messages (box_id, received_at, duration_ms, size_bytes, file) VALUES (?, ?, 3000, 10, ?)`, vmID(t, w.box), at, vmFile); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO recordings (id, call_id, reason, started_at, state, file, created_at) VALUES ('8899aabbccddeeff', '', 'rule', ?, 'ready', ?, ?)`, at, recFile, at); err != nil {
+			t.Fatal(err)
+		}
+		if n, _ := change("remove", again...); n != 0 || there(raced...) != 2 {
+			t.Errorf("%v files that got an entry since the last look were removed, %d are left", n, there(raced...))
+		}
 		if len(w.list()) != 0 || says(w.owner) != nil {
 			t.Error("something is listed after all was taken in or removed")
 		}
 		var actions int
-		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action IN ('backup.files_adopted', 'backup.files_removed')`).Scan(&actions); err != nil || actions != 2 {
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action IN ('backup.files_adopted', 'backup.files_removed')`).Scan(&actions); err != nil || actions != 3 {
 			t.Errorf("%d audit entries, %v", actions, err)
 		}
 
 		// The time is over: what nobody took in goes as before
 		late := w.file(w.media, "voicemail/messages/"+w.box+"/"+strings.Repeat("ef", 12)+".wav", w.wav, 2*time.Hour)
-		if _, err := found.Look(ctx, db, t.TempDir(), w.clock.Now().Add(-60*day), w.clock.Now().Add(-31*day)); err != nil {
+		if _, err := found.Look(ctx, db, t.TempDir(), "0011223344556677", w.clock.Now().Add(-60*day), w.clock.Now().Add(-31*day)); err != nil {
 			t.Fatal(err)
 		}
 		w.housekeeping()

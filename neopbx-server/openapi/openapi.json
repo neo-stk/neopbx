@@ -17481,6 +17481,244 @@
         }
       }
     },
+    "/api/backups/found-files": {
+      "get": {
+        "operationId": "listFoundFiles",
+        "tags": [
+          "backups"
+        ],
+        "summary": "Files without an entry",
+        "description": "What the server has on its own disk and on its backup targets and a restored database does not know: voicemail messages and greetings, faxes, call recordings, prompt recordings and chat files made after the backup, newest first. The server notices at its start that its database is older than its files, also one put back by hand, and looks once an hour while something is left. Until `kept_until`, 30 days after it noticed, it deletes none of them by itself, and nothing taken back goes for its age; from then on voicemail, greetings, faxes and prompts on its own disk go within the hour. Copies on targets, recordings and chat files stay until somebody deletes them here. Empty when no restore left anything. Needs `backup.view`.",
+        "x-permission": "backup.view",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FoundFilePage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/backups/found-files/adopt": {
+      "post": {
+        "operationId": "adoptFoundFiles",
+        "tags": [
+          "backups"
+        ],
+        "summary": "Take files back in",
+        "description": "Makes the entries of files with `can_adopt`: a message goes to its mailbox as new and without its caller, a fax to its box without the other number, a recording into the list of recordings, with its call when the journal still has it. A copy on a target belongs to its entry again and goes with it. A mailbox or box made after the backup gets none. What is taken back does not go for its age before `kept_until`. Only a signed-in person after a step-up (403 `step_up_required`); an API token gets 403 `found_files_need_console`. The audit log names the files. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "The files, by the id of GET /api/backups/found-files."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FoundFilesChanged"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/backups/found-files/remove": {
+      "post": {
+        "operationId": "removeFoundFiles",
+        "tags": [
+          "backups"
+        ],
+        "summary": "Delete files without an entry",
+        "description": "Deletes the files for good, on the server and on their target. A file that has an entry by now stays (`found_file_gone`), and so does one whose target does not answer. The audit log names the files before the first one goes. Only a signed-in person after a step-up (403 `step_up_required`); an API token gets 403 `found_files_need_console`. Needs `backup.restore`, for recordings `recording.delete` from a system role too.",
+        "x-permission": "backup.restore",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "The files, by the id of GET /api/backups/found-files."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/FoundFilesChanged"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/backups/{id}": {
       "get": {
         "operationId": "getBackup",
@@ -76534,6 +76772,197 @@
         },
         "unevaluatedProperties": false
       },
+      "FoundFile": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "file",
+          "size_bytes",
+          "made_at",
+          "on_server",
+          "target_id",
+          "target",
+          "into",
+          "can_adopt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voicemail",
+              "greeting",
+              "fax",
+              "recording",
+              "prompt",
+              "chat_file"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "description": "The file in the media folder, else the name of the copy."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "on_server": {
+            "type": "boolean"
+          },
+          "target_id": {
+            "type": "string",
+            "description": "The backup target with a copy, empty for none."
+          },
+          "target": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "into": {
+            "type": "string",
+            "description": "The mailbox or fax box it goes back to, empty when nothing says it."
+          },
+          "can_adopt": {
+            "type": "boolean",
+            "description": "Whether the server can make its entry."
+          }
+        }
+      },
+      "FoundFilePage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "required": [
+          "database_from",
+          "noticed_at",
+          "kept_until",
+          "looked_at",
+          "not_looked_at"
+        ],
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FoundFile"
+            }
+          },
+          "database_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The moment the restored database is from; null without a restore, or when nobody can say."
+          },
+          "noticed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the server saw it."
+          },
+          "kept_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Until when the server deletes none of the files by itself."
+          },
+          "looked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The last look, null before the first."
+          },
+          "not_looked_at": {
+            "type": "array",
+            "description": "Places that did not answer at the last look.",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "target"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "voicemail",
+                    "greeting",
+                    "fax",
+                    "recording",
+                    "prompt",
+                    "chat_file"
+                  ]
+                },
+                "target": {
+                  "type": "string",
+                  "description": "The target's name, empty for the server's own folder."
+                }
+              }
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "FoundFilesChanged": {
+        "type": "object",
+        "required": [
+          "done",
+          "failed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "array",
+            "description": "The files that stayed as they were.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "code",
+                "error"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "found_file_gone",
+                    "found_file_unreadable",
+                    "found_file_no_owner",
+                    "found_file_failed"
+                  ]
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
       "RemoteBackup": {
         "type": "object",
         "description": "A backup on a target that this server can open.",
@@ -85643,6 +86072,7 @@
               "recording_archive_failed",
               "recordings_not_archived",
               "recordings_not_deleted",
+              "files_without_entry",
               "backup_target_away",
               "backup_target_moved",
               "standby_sync_failed",

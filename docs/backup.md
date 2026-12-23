@@ -95,6 +95,52 @@ The rules:
   one of them takes it from there without asking. Nothing removes these files: delete one when no
   backup without keys from before that restore is left, here or on a target.
 
+### Files without an entry
+
+A restored database is older than the server's folders and its backup targets: voicemail, faxes,
+recordings, prompts and chat files made after the backup are there, and nothing in the database names
+them. The server deletes none of it for that reason (`neopbx-server/backup/found`):
+
+- **It notices.** A mark that counts up is kept in the database and in `DATA_DIR/database-mark.json`; it
+  moves every ten minutes and when the server starts and stops. A start that finds the database's mark
+  behind the folder's, or a known database with a new data folder, or that has just swapped a backup in,
+  notes the time between the backup and now as lost. So a database that was put back by hand is noticed
+  too, from the first version with the mark on.
+- **It keeps.** A restore of this server's own backup that brings the folder of voicemail, faxes,
+  recordings, prompts or chat files moves what the old folder has and the backup does not into the new one
+  (`Item.KeepNewer`). For 30 days nothing deletes a file without an entry, and what is taken back does not
+  go for its age.
+- **It lists.** Once an hour the server looks through its folders and all enabled backup targets.
+  **Settings**, **Backup and updates** shows **Files without an entry** (`GET /api/backups/found-files`), and Admin
+  home names them for `backup.view`. Of the copies on a target only those from the lost time are listed;
+  copies an archive kept on purpose from before are not.
+- **An admin decides.** With `backup.restore`, signed in and after the step-up, never with an API token:
+  take a file back or delete it for good, on the server and on its target. Deleting a recording needs
+  `recording.delete` too.
+
+| File | What says whose it is | Its new entry |
+|---|---|---|
+| A voicemail message on the server | The mailbox's id in its path | New, without its caller |
+| Its copy on a target | The mailbox's number in the name | The same; the file comes back to the server |
+| A fax with a copy on a target | Direction, time and the box's id in the name | Without the other side's number |
+| A fax without a copy | Nothing | None: only to delete |
+| A recording, on the server or as a copy | Nothing, or its call when the journal still has it | "Found without its call"; no transcript, as nobody can say whether it was an emergency call |
+| A copy of a recording whose file is gone from the server, as after a move to the archive | The recording's id | The entry it has names the copy again |
+| Greetings, prompts, chat files | Nothing | None: only to delete |
+
+A mailbox or fax box made after the backup gets nothing: its id or number may have been another
+person's. When the restored database is another server's (its id is in the mark), the files on this
+server's disk get no entry at all.
+
+| | Deleted | Kept |
+|---|---|---|
+| For 30 days after the server noticed | nothing without an entry | all of it, on the server and on the targets |
+| After that | voicemail, greetings, faxes and prompts on the server's disk that still have no entry, within the hour (prompts at the next start) | recordings, chat files and all copies on targets, until somebody deletes them |
+| What an admin deletes | the file and its copy, once the audit log names them | a file that has an entry by now |
+
+A look at a target that does not answer changes nothing, and the page names it. Files that Asterisk
+still has of a call go the way of [recording.md](recording.md).
+
 ### From a target
 
 A new server restores straight from off-site storage: add the target, choose **Restore from
@@ -331,6 +377,8 @@ log, so restrict access to that log.
 | `DELETE /api/backups/{id}` | `neopbx backups delete` | backup.run |
 | `GET /api/backups/{id}/download` | `neopbx backups download -o FILE` | backup.run, and backup.restore for a backup with keys; step-up |
 | `POST /api/backups/upload` | (the raw file; `curl --data-binary`) | backup.restore, step-up |
+| `GET /api/backups/found-files` | `neopbx backups found-files` | backup.view |
+| `POST /api/backups/found-files/adopt`, `/remove` | (console only) | backup.restore, step-up, never an API token; recordings are deleted with recording.delete too |
 | `POST /api/backups/{id}/restore` | (console only; on the server `neopbx-server restore`) | backup.restore, step-up, never an API token |
 | `GET /api/backup-targets/{id}/backups` | `neopbx backups target-backups` | backup.restore |
 | `POST /api/backup-targets/{id}/backups/{backup}/restore` | none: only a signed-in person after a step-up | backup.restore |
@@ -362,6 +410,7 @@ entry (`backup.*`).
 ```sh
 cd neopbx-server
 go test ./backup/... ./cmd/devseed/
+go test -run 'Restore|Copies' ./console/ ./fax/
 go test -run 'Backup|LocalCommands' .
 NEOPBX_TEST_POSTGRES_DSN=postgres://... NEOPBX_TEST_POSTGRES_BIN_DIR=/path/to/pg/bin go test ./backup/ .
 ```

@@ -236,7 +236,8 @@ token does not), saved as JSON under `voicemail.settings`:
 `attach_max_bytes` (10 MiB), `default_delivery` (notify). The job "voicemail housekeeping" runs
 every hour: it deletes messages past the retention with their files (the audit entry
 `voicemail.messages_expired` names the box and how many went), removes abandoned boxes
-with neither an extension nor an account, removes unreferenced files older than an hour and
+with neither an extension nor an account, removes unreferenced files older than an hour (for 30 days after a restore none, see
+[backup.md](backup.md)) and
 sends the quota warning.
 
 ### Archive

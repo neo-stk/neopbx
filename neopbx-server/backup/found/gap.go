@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"time"
@@ -34,6 +35,9 @@ type Gap struct {
 	SeenAt time.Time `json:"seen_at"`
 	// Until is how long nothing is deleted.
 	Until time.Time `json:"until"`
+	// Foreign says the database is another server's: what is on this one's
+	// disk belongs to other people, so nobody gets it.
+	Foreign bool `json:"foreign,omitempty"`
 }
 
 // Holds reports whether files without an entry stay.
@@ -41,6 +45,10 @@ func (g Gap) Holds(now time.Time) bool { return now.Before(g.Until) }
 
 // Lost reports whether the database lost what was made at t.
 func (g Gap) Lost(t time.Time) bool { return t.After(g.From) && !t.After(g.SeenAt) }
+
+// Ours reports whether an item can get an entry: what lies on the disk of a
+// server that got another one's database is not that one's.
+func (g Gap) Ours(it Item) bool { return !g.Foreign || it.Copy != "" }
 
 // Before is the latest moment something can be from that the restored
 // database holds from before the gap: a mailbox made later may have the id
@@ -66,6 +74,8 @@ const (
 type mark struct {
 	Seq int64     `json:"seq"`
 	At  time.Time `json:"at"`
+	// Server is the id of the server the database belongs to.
+	Server string `json:"server"`
 }
 
 func dbMark(ctx context.Context, q store.Querier) (m mark, there bool, err error) {
@@ -93,15 +103,18 @@ func config(ctx context.Context, q store.Querier, key string) (string, error) {
 
 // Look notes at the server's start whether the database is older than the
 // server's data folder. restored is the moment of the backup the server put
-// in itself, zero for none. An error is the database's: then the server must
+// in itself, zero for none; serverID is the database's server. An error is the database's: then the server must
 // not go on, as it would delete what it does not know.
-func Look(ctx context.Context, db *store.DB, dataDir string, restored, now time.Time) (*Gap, error) {
+func Look(ctx context.Context, db *store.DB, dataDir, serverID string, restored, now time.Time) (*Gap, error) {
 	have, known, err := dbMark(ctx, db)
 	if err != nil {
 		return nil, err
 	}
-	older, from := false, have.At
+	older, from, last := false, have.At, mark{}
 	raw, ferr := os.ReadFile(filepath.Join(dataDir, markFile))
+	if ferr == nil && json.Unmarshal(raw, &last) != nil {
+		last = mark{Seq: math.MaxInt64}
+	}
 	switch {
 	case !restored.IsZero():
 		older, from = true, restored
@@ -110,8 +123,7 @@ func Look(ctx context.Context, db *store.DB, dataDir string, restored, now time.
 		// on a drive that went on
 		older = known
 	default:
-		var last mark
-		older = ferr != nil || json.Unmarshal(raw, &last) != nil || !known || have.Seq < last.Seq
+		older = ferr != nil || !known || have.Seq < last.Seq
 	}
 	if older {
 		if from.IsZero() {
@@ -120,23 +132,23 @@ func Look(ctx context.Context, db *store.DB, dataDir string, restored, now time.
 				return nil, err
 			}
 		}
-		g := Gap{From: from, SeenAt: now, Until: now.Add(KeepFor)}
+		g := Gap{From: from, SeenAt: now, Until: now.Add(KeepFor), Foreign: last.Server != "" && last.Server != serverID}
 		if old, open, err := Current(ctx, db); err != nil {
 			return nil, err
 		} else if open && old.From.Before(g.From) {
 			// Restored again before anybody looked
-			g.From = old.From
+			g.From, g.Foreign = old.From, g.Foreign || old.Foreign
 		}
 		raw, _ := json.Marshal(g)
 		if err := store.PutConfig(ctx, db, gapKey, string(raw), now); err != nil {
 			return nil, err
 		}
-		if err := tick(ctx, db, dataDir, now); err != nil {
+		if err := tick(ctx, db, dataDir, serverID, now); err != nil {
 			return &g, err
 		}
 		return &g, nil
 	}
-	return nil, tick(ctx, db, dataDir, now)
+	return nil, tick(ctx, db, dataDir, serverID, now)
 }
 
 func lastEntry(ctx context.Context, q store.Querier) (time.Time, error) {
@@ -164,16 +176,16 @@ func fileMark(dataDir string) (m mark) {
 
 // Tick moves the mark on, the database's first: the folder's is never ahead
 // of the database it belongs to.
-func Tick(ctx context.Context, db *store.DB, dataDir string, now time.Time) error {
-	return tick(ctx, db, dataDir, now)
+func Tick(ctx context.Context, db *store.DB, dataDir, serverID string, now time.Time) error {
+	return tick(ctx, db, dataDir, serverID, now)
 }
 
-func tick(ctx context.Context, db *store.DB, dataDir string, now time.Time) error {
+func tick(ctx context.Context, db *store.DB, dataDir, serverID string, now time.Time) error {
 	have, _, err := dbMark(ctx, db)
 	if err != nil {
 		return err
 	}
-	next := mark{Seq: max(have.Seq, fileMark(dataDir).Seq) + 1, At: now.UTC()}
+	next := mark{Seq: max(have.Seq, fileMark(dataDir).Seq) + 1, At: now.UTC(), Server: serverID}
 	raw, _ := json.Marshal(next)
 	if err := store.PutConfig(ctx, db, markKey, string(raw), now); err != nil {
 		return err
@@ -187,7 +199,7 @@ func tick(ctx context.Context, db *store.DB, dataDir string, now time.Time) erro
 }
 
 // Run moves the mark on until ctx ends, and once more then.
-func Run(ctx context.Context, db *store.DB, dataDir string) {
+func Run(ctx context.Context, db *store.DB, dataDir, serverID string) {
 	t := time.NewTicker(TickEvery)
 	defer t.Stop()
 	for {
@@ -195,10 +207,10 @@ func Run(ctx context.Context, db *store.DB, dataDir string) {
 		case <-ctx.Done():
 			last, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 			defer cancel()
-			_ = tick(last, db, dataDir, time.Now())
+			_ = tick(last, db, dataDir, serverID, time.Now())
 			return
 		case <-t.C:
-			_ = tick(ctx, db, dataDir, time.Now())
+			_ = tick(ctx, db, dataDir, serverID, time.Now())
 		}
 	}
 }
