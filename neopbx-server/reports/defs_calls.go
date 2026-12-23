@@ -66,7 +66,8 @@ func callsWith(extra, where string) string {
 var flags = strings.NewReplacer(condFax, "c.fax = 1", condMissedAsFax, "c.missed_as_fax = 1")
 
 // callWhere is the condition every call report starts from: calls that
-// started in the period and ended, no dial codes, in the reader's
+// started in the period and ended (in an hourly report those that ended in
+// it), no dial codes, in the reader's
 // departments, with the filters the report takes. dept names the column
 // the department filter and the scope apply to: "" for the call's, "-"
 // for none (the report scopes by another table).
@@ -74,7 +75,7 @@ func (q *query) callWhere(dept string) string {
 	if dept == "" {
 		dept = "c.department_id"
 	}
-	w := []string{q.period("c.started_at"), notCalls}
+	w := []string{q.callsIn("c"), notCalls}
 	if dept != "-" {
 		w = append(w, q.inScope(dept))
 		if q.p.Department != 0 {
@@ -217,7 +218,7 @@ func fillDirections(def **Definition) func(q *query, rows []Row) []Row {
 // them by what label makes of the reader's local time (an hour, a weekday,
 // a period).
 func (q *query) byLocalTime(def *Definition, label func(time.Time) Row) ([]Row, error) {
-	rows, err := q.readRows(callsWith(q.quarter("c.started_at")+` AS quarter, c.direction`, q.callWhere("")) +
+	rows, err := q.readRows(callsWith(q.quarter(q.callTime())+` AS quarter, c.direction`, q.callWhere("")) +
 		`SELECT quarter, ` + q.directionCounts() + `, ` + q.callMeasures() + ` FROM c GROUP BY quarter`)
 	if err != nil {
 		return nil, err
@@ -387,7 +388,7 @@ func init() {
 			sumCol("made", TypeCount), sumCol("talk_ms", TypeDurationMS),
 		},
 		rows: func(q *query) ([]Row, int, error) {
-			rows, err := q.readRows(`WITH p AS (SELECT ` + q.localDay("c.started_at") + ` AS period, c.from_extension_id, c.to_extension_id,
+			rows, err := q.readRows(`WITH p AS (SELECT ` + q.localDay(q.callTime()) + ` AS period, c.from_extension_id, c.to_extension_id,
 				c.answered_extension_id, c.talk_ms FROM calls c WHERE ` + q.callWhere("-") + ` AND ` + condVoice + `),
 			r AS (
 				SELECT period, from_extension_id AS ext, 1 AS made, 0 AS received, 0 AS answered, talk_ms AS talk FROM p WHERE from_extension_id <> ''
