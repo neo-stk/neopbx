@@ -2,6 +2,7 @@ package pbx
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -50,12 +51,14 @@ func emergencyHarness(t *testing.T, dir string, kept KeptDevices) (*harness, *le
 type memoryKept struct {
 	mu   sync.Mutex
 	list []KeptDevice
+	// unread is what reading it fails with
+	unread error
 }
 
 func (m *memoryKept) LoadKeptDevices(context.Context) ([]KeptDevice, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return slices.Clone(m.list), nil
+	return slices.Clone(m.list), m.unread
 }
 
 func (m *memoryKept) SaveKeptDevices(_ context.Context, list []KeptDevice) error {
@@ -86,6 +89,8 @@ func TestADeviceKeptForACallBackSurvivesARestart(t *testing.T) {
 		{"within the hour", 10 * time.Minute, false, true},
 		{"during the call", 10 * time.Minute, true, true},
 		{"after the hour", 61 * time.Minute, false, false},
+		// A backup made during the call, restored days later
+		{"days after a call that was up", 49 * time.Hour, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, store := t.TempDir(), &memoryKept{}
@@ -137,6 +142,42 @@ func TestADeviceKeptForACallBackSurvivesARestart(t *testing.T) {
 			}
 		})
 	}
+}
+
+// What the server cannot read, such as a backup's memory sealed with another
+// server's secret, brings no device back and does not stay in the database. A
+// time ahead of the clock keeps a device no longer than an hour (#2854).
+func TestAKeptDeviceComesBackOnlyFromAMemoryThatCanBeTrue(t *testing.T) {
+	entry := func(at time.Time) KeptDevice {
+		return KeptDevice{Memory: engine.EmergencyMemory{Device: engine.Device{ID: "gone1", ExtensionID: "alice"}, Began: at, At: at},
+			Asterisk: &astconf.Device{ID: "gone1", Extension: "201", Password: "kept-for-the-call-back", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}}}
+	}
+	t.Run("not readable", func(t *testing.T) {
+		store := &memoryKept{unread: errors.New("sealed with another secret")}
+		h, _ := emergencyHarness(t, t.TempDir(), store)
+		store.list = []KeptDevice{entry(h.clk.Now())}
+		h.start()
+		if strings.Contains(h.file(astconf.FilePJSIPDevices), "gone1") {
+			t.Error("a device came back")
+		}
+		h.eventually("the memory to go", func() bool {
+			store.mu.Lock()
+			defer store.mu.Unlock()
+			return len(store.list) == 0
+		})
+	})
+	t.Run("from the future", func(t *testing.T) {
+		store := &memoryKept{}
+		h, _ := emergencyHarness(t, t.TempDir(), store)
+		store.list = []KeptDevice{entry(h.clk.Now().Add(48 * time.Hour))}
+		h.start()
+		has := func() bool { return strings.Contains(h.file(astconf.FilePJSIPDevices), "gone1") }
+		if !has() {
+			t.Fatal("the device did not come back")
+		}
+		h.clk.Advance(61 * time.Minute)
+		h.eventually("the device to leave within the hour", func() bool { return !has() })
+	})
 }
 
 // endpointSection is everything the devices' file says about a device.

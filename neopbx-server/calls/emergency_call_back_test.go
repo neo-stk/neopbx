@@ -180,3 +180,40 @@ func TestAPhoneThatWasTakenAwaySeesNobodyAnyMore(t *testing.T) {
 	must(t, other.WaitEnded(ctx))
 	p.AssertIdle(ctx)
 }
+
+// When the hour is over the phone leaves Asterisk: what it had left there
+// ends, it calls nobody any more and nobody calls it (#2854).
+func TestAPhoneIsGoneFromAsteriskAfterTheHour(t *testing.T) {
+	t.Parallel()
+	p, operator := calledForHelp(t, func(s *calls.Setup) {
+		s.Extensions[0].Devices = append(s.Extensions[0].Devices, calls.Device{ID: "a2"})
+	})
+	ctx := p.Context()
+	a1, a2 := p.Phone("a1"), p.Phone("a2")
+	gone := subscribe(t, func() (*phonefarm.Subscription, error) { return a1.SubscribeDialog(ctx, "202") })
+	gone.dialog(ctx, "idle", dialogIs("terminated", "", false))
+	stays := subscribe(t, func() (*phonefarm.Subscription, error) { return a2.SubscribeDialog(ctx, "202") })
+	stays.dialog(ctx, "idle", dialogIs("terminated", "", false))
+
+	p.Directory.RemoveDevice("a1")
+	_, err := p.Reconfigure(ctx, func(c *astconf.Config) {
+		c.Devices = slices.DeleteFunc(slices.Clone(c.Devices), func(d astconf.Device) bool { return d.ID == "a1" })
+		for i := range c.Hints {
+			c.Hints[i].DeviceIDs = slices.DeleteFunc(slices.Clone(c.Hints[i].DeviceIDs), func(d string) bool { return d == "a1" })
+		}
+	})
+	must(t, err)
+	gone.next(ctx, "the end of the subscription", func(n phonefarm.Notification) bool { return strings.HasPrefix(n.State, "terminated") })
+	for _, number := range []string{"112", "202"} {
+		if out, err := a1.Dial(ctx, number); err == nil {
+			if err := out.WaitAnswered(ctx); err == nil {
+				t.Errorf("its call to %s went through", number)
+			}
+		}
+	}
+	must(t, stays.sub.Refresh(ctx))
+	back, err := operator.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	talksWith(t, ctx, operator, a2, back)
+	p.AssertIdle(ctx)
+}

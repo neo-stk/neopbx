@@ -31,6 +31,12 @@ func TestDevicesKeptForACallBackAreSealedAndLeaveNothing(t *testing.T) {
 		if err != nil || len(got) != 1 || got[0].Asterisk.Password != in.Asterisk.Password || got[0].Owner != in.Owner || !got[0].Memory.At.Equal(in.Memory.At) || got[0].Memory.Device != in.Memory.Device {
 			t.Fatalf("got %+v, %v", got, err)
 		}
+		// Another server, whose secret is another, reads nothing of a backup
+		if other, err := New(db, "another-server-secret-0123456789"); err != nil {
+			t.Fatal(err)
+		} else if got, err := other.LoadKeptDevices(f.ctx); err == nil || len(got) != 0 {
+			t.Errorf("another server's secret opens %d devices, %v", len(got), err)
+		}
 		if err := f.s.SaveKeptDevices(f.ctx, nil); err != nil {
 			t.Fatal(err)
 		}
