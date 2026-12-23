@@ -42,6 +42,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -84,6 +85,10 @@ const (
 	// keyArchiveSecondName is a day's file the last run wrote under a
 	// second name, because the target had a file of that day already.
 	keyArchiveSecondName = "chat.archive_second_name"
+	// keyArchiveLastFile, with the target's id behind it, is the last file
+	// written to a target: the one that has to be there while the folder
+	// has no marker (package copies).
+	keyArchiveLastFile = "chat.archive_last_file."
 )
 
 // ArchiveDir is the archive's folder on the target, next to the backups;
@@ -227,8 +232,14 @@ func nextDay(day time.Time) time.Time {
 // through (a day without messages writes no file); an error stops at the
 // day that failed, which the next run tries again.
 func (s *Service) RunArchive(ctx context.Context) (int, error) {
+	if s.o.Archive == nil {
+		return 0, nil
+	}
+	if err := s.lookAgain(ctx); err != nil {
+		return 0, err
+	}
 	st, err := ReadSettings(ctx, s.o.DB)
-	if err != nil || st.ArchiveTargetID == "" || s.o.Archive == nil {
+	if err != nil || st.ArchiveTargetID == "" {
 		return 0, err
 	}
 	a := s.o.Archive
@@ -253,10 +264,6 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 			return err
 		}
 		id, _ := strconv.ParseInt(st.ArchiveTargetID, 10, 64)
-		set, err := a.Target(ctx, id)
-		if err != nil {
-			return err
-		}
 		passphrase, err := a.Passphrase(ctx)
 		if err != nil {
 			return err
@@ -271,16 +278,6 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 				return err
 			}
 		}
-		if a.ServerID == nil {
-			return errors.New("the archive has no server id")
-		}
-		server, err := a.ServerID(ctx)
-		if err != nil {
-			return err
-		}
-		if server == "" || strings.ContainsAny(server, "/\\.") {
-			return fmt.Errorf("the server's id %q does not name a folder", server)
-		}
 		var since time.Time
 		if st.ArchiveTeamChats {
 			if v, ok, err := s.o.DB.GetConfig(ctx, keyArchiveTeamSince); err != nil {
@@ -289,7 +286,7 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 				since, _ = time.Parse(time.RFC3339Nano, v)
 			}
 		}
-		tg, err := target.OpenFiles(ctx, set, a.TargetOptions, ArchiveDir+"/"+server, archiveNames)
+		tg, err := s.openArchive(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -312,7 +309,7 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 				logging.Logf("chat", "WARN: the chat archive of %s was on the target already; wrote %s", day.Format(dayFormat), name)
 				second = name
 			}
-			if err := s.noteArchive(ctx, day, "", &second); err != nil {
+			if err := s.noteArchive(ctx, day, "", &second, st.ArchiveTargetID, name); err != nil {
 				return err
 			}
 			written++
@@ -320,7 +317,7 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 		return nil
 	}()
 	if err != nil && ctx.Err() == nil {
-		if nerr := s.noteArchive(ctx, time.Time{}, err.Error(), nil); nerr != nil {
+		if nerr := s.noteArchive(ctx, time.Time{}, err.Error(), nil, "", ""); nerr != nil {
 			logging.Logf("chat", "ERROR: note the archive's error: %v", nerr)
 		}
 	}
@@ -344,14 +341,68 @@ func (s *Service) firstArchiveDay(ctx context.Context, today time.Time) (time.Ti
 	return today, store.PutConfig(ctx, s.o.DB, keyArchiveThrough, today.AddDate(0, 0, -1).Format(dayFormat), s.now())
 }
 
+// openArchive opens the archive's folder on the target id. One that is not
+// the folder with the files written before is copies.ErrAway: a day written
+// beside them would count as archived, and retention would delete its chats
+// (#2812).
+func (s *Service) openArchive(ctx context.Context, id int64) (target.Target, error) {
+	a := s.o.Archive
+	set, err := a.Target(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if a.ServerID == nil {
+		return nil, errors.New("the archive has no server id")
+	}
+	server, err := a.ServerID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if server == "" || strings.ContainsAny(server, "/\\.") {
+		return nil, fmt.Errorf("the server's id %q does not name a folder", server)
+	}
+	p := copies.Place{TargetID: id, Sub: ArchiveDir + "/" + server, Names: archiveNames, Expected: func() ([]string, error) {
+		name, ok, err := s.o.DB.GetConfig(ctx, keyArchiveLastFile+strconv.FormatInt(id, 10))
+		if err != nil || !ok {
+			return nil, err
+		}
+		return []string{name}, nil
+	}}
+	return p.Open(ctx, s.o.DB, set, a.TargetOptions, s.now())
+}
+
+// lookAgain opens the folders of targets that were away, also one the
+// archive no longer writes to, so Admin home names it no longer than that.
+func (s *Service) lookAgain(ctx context.Context) error {
+	places, err := copies.AwayPlaces(ctx, s.o.DB)
+	if err != nil {
+		return err
+	}
+	for _, p := range places {
+		if p.Feature != ArchiveDir {
+			continue
+		}
+		if t, err := s.openArchive(ctx, p.TargetID); err == nil {
+			t.Close()
+		}
+	}
+	return nil
+}
+
 // noteArchive stores a run: a day written moves the mark and clears the
 // error, and second (when not nil) is the run's file under a second name;
-// an error keeps the mark.
-func (s *Service) noteArchive(ctx context.Context, day time.Time, failure string, second *string) error {
+// file is what the day wrote to the target, "" for a day without messages.
+// An error keeps the mark.
+func (s *Service) noteArchive(ctx context.Context, day time.Time, failure string, second *string, targetID, file string) error {
 	now := s.now()
 	return s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		if !day.IsZero() {
 			if err := store.PutConfig(ctx, tx, keyArchiveThrough, day.Format(dayFormat), now); err != nil {
+				return err
+			}
+		}
+		if file != "" {
+			if err := store.PutConfig(ctx, tx, keyArchiveLastFile+targetID, file, now); err != nil {
 				return err
 			}
 		}
