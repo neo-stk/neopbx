@@ -48,6 +48,9 @@ type Fake struct {
 	failReads map[asterisk.ChannelID]int
 	// failVars counts reads of a channel's variables that fail (FailVariableReads).
 	failVars map[asterisk.ChannelID]int
+	// nextFailVars and nextFailWrites are for the next call that comes in
+	// (FailNextCallsVariables): it has them before anyone hears of it.
+	nextFailVars, nextFailWrites int
 	// failWrites counts writes of a channel's variables that fail
 	// (FailVariableWrites).
 	failWrites map[asterisk.ChannelID]int
