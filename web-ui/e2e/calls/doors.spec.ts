@@ -118,18 +118,16 @@ test('the door rings with its camera, and Open the door sends its code to the st
 	// 40 px of Mini window, which this browser has and a phone does not
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ width: 390, height: 884 });
-	// The narrow layout settles a moment after the resize: the tab bar comes, then the sheet
-	// takes its new height
-	const hangUp = page.getByRole('button', { name: 'Hang up' });
+	// The page draws its narrow layout a moment after the resize and then loads the picture anew:
+	// measured before that, Hang up is still where the wide layout has it
 	const sections = page.getByRole('navigation', { name: 'Sections' });
-	await expect(async () => {
-		const end = await hangUp.boundingBox();
-		const tabs = await sections.boundingBox();
-		expect(end).not.toBeNull();
-		expect(tabs).not.toBeNull();
-		expect(end!.y + end!.height).toBeLessThanOrEqual(tabs!.y);
-	}).toPass({ timeout: 5000 });
+	await expect.poll(async () => (await sections.boundingBox())?.y ?? 0).toBeGreaterThan(442);
+	await expect(camera).toBeVisible();
+	const end = await page.getByRole('button', { name: 'Hang up' }).boundingBox();
+	const tabs = await sections.boundingBox();
+	expect(end!.y + end!.height).toBeLessThanOrEqual(tabs!.y);
 	await page.setViewportSize(size);
+	await expect.poll(async () => (await sections.boundingBox())?.y ?? 884).toBeLessThan(442);
 
 	await open.click();
 	await call.do('wait-dtmf', { keys: '2580' });
