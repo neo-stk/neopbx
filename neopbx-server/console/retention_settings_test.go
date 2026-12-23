@@ -452,6 +452,16 @@ func TestARuleTakesCallsFromALongerOneOnlyByASignedInPerson(t *testing.T) {
 			}
 			owner.do("DELETE", path+"/"+id, nil).want(t, 200, "clean up")
 		}
+		// The rule of an extension that moved to another department since: its
+		// calls go to that department's rule
+		other := owner.do("POST", "/api/departments", map[string]any{"name": "Moved to"}).want(t, 201, "department").data()["id"].(string)
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "377", "name": "Mover", "department_id": dept}).want(t, 201, "extension").data()["id"].(string)
+		id := owner.do("POST", path, rule(3650, map[string]any{"applies_to": "extension", "target_id": ext})).want(t, 201, "its rule").data()["id"].(string)
+		owner.do("POST", path, rule(100, map[string]any{"applies_to": "department", "department_id": other})).want(t, 201, "the other department's rule")
+		owner.do("PATCH", "/api/extensions/"+ext, map[string]any{"department_id": other}).want(t, 200, "move")
+		if a := script.do("DELETE", path+"/"+id, nil); a.status != 403 || a.code() != "retention_token" {
+			t.Errorf("the rule of an extension that moved, deleted by a token: %d %s", a.status, a.raw)
+		}
 	})
 }
 
