@@ -1,11 +1,13 @@
 <!--
   Add or edit a phonebook entry in the Quiet design: uses the caller's one
   Sheet (bottom sheet on a phone, popover beside its opener on a desktop).
-  Supports prefilling from an unknown recent call (`initial`) and switching
-  between personal and company books when allowed.
+  Supports prefilling from an unknown call (`initial`) and choosing where a
+  new contact goes: the personal book, the company's when allowed, and with
+  `onadded` a lookup provider that takes contacts (docs/lookup.md).
 -->
 <script lang="ts">
 	import { ApiError } from '#lib/api/client.ts';
+	import { createLookupContact, type LookupContact } from '#lib/api/lookup.ts';
 	import {
 		createPhonebookEntry,
 		NUMBER_KINDS,
@@ -17,6 +19,7 @@
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { KIND_KEY } from '#lib/webcaller/contacts.ts';
+	import { lookupProviders } from '#lib/webcaller/lookupsearch.svelte.ts';
 	import Btn from './Btn.svelte';
 	import Chips from './Chips.svelte';
 	import type { ContactPrefill } from './chat-peer.ts';
@@ -32,6 +35,8 @@
 		initial?: ContactPrefill | null;
 		anchor?: HTMLElement | null;
 		onsaved: (e: PhonebookEntry, created: boolean) => void;
+		/** Offers the lookup providers that take contacts; called when one took it */
+		onadded?: (c: LookupContact) => void;
 	}
 
 	let {
@@ -41,12 +46,22 @@
 		entry = null,
 		initial = null,
 		anchor = null,
-		onsaved
+		onsaved,
+		onadded
 	}: Props = $props();
 
 	const uid = `np-contact-${Math.random().toString(36).slice(2, 8)}`;
 
-	let chosenScope = $state<PhonebookScope>('personal');
+	/** A phonebook, or `at:` and the id of a provider */
+	let target = $state<string>('personal');
+	const providerId = $derived(target.startsWith('at:') ? target.slice(3) : '');
+	const targets = $derived([
+		{ value: 'personal', label: t('webcaller.contacts.personal') },
+		...(chooseScope ? [{ value: 'company', label: t('webcaller.contacts.company') }] : []),
+		...(onadded ? lookupProviders.writable.map((p) => ({ value: 'at:' + p.id, label: p.name })) : [])
+	]);
+	/** The kinds of number the target keeps: a provider takes one */
+	const kinds = $derived<readonly NumberKind[]>(providerId ? ['work'] : NUMBER_KINDS);
 	let first = $state('');
 	let last = $state('');
 	let company = $state('');
@@ -57,7 +72,7 @@
 
 	$effect(() => {
 		if (!open) return;
-		chosenScope = scope;
+		target = scope;
 		first = entry?.first_name ?? initial?.first_name ?? '';
 		last = entry?.last_name ?? initial?.last_name ?? '';
 		company = entry?.company ?? initial?.company ?? '';
@@ -72,9 +87,31 @@
 		error = '';
 	});
 
+	$effect(() => {
+		if (open && onadded) lookupProviders.load();
+	});
+
 	async function save() {
 		busy = true;
 		error = '';
+		if (providerId) {
+			try {
+				const added = await createLookupContact(providerId, {
+					number: numbers.work.trim(),
+					first_name: first,
+					last_name: last,
+					company,
+					email
+				});
+				open = false;
+				onadded?.(added);
+			} catch (err) {
+				error = err instanceof ApiError && err.message ? err.message : t('webcaller.contacts.save_failed');
+			} finally {
+				busy = false;
+			}
+			return;
+		}
 		const body = {
 			first_name: first,
 			last_name: last,
@@ -88,7 +125,7 @@
 		try {
 			const saved = entry
 				? await updatePhonebookEntry(entry.id, body)
-				: await createPhonebookEntry(chooseScope ? chosenScope : scope, body);
+				: await createPhonebookEntry(target === 'company' ? 'company' : 'personal', body);
 			open = false;
 			onsaved(saved, !entry);
 		} catch (err) {
@@ -123,15 +160,12 @@
 			void save();
 		}}
 	>
-		{#if !entry && chooseScope}
+		{#if !entry && (chooseScope || onadded) && targets.length > 1}
 			<Chips
-				label={t('webcaller.nav.contacts')}
-				options={[
-					{ value: 'personal' as PhonebookScope, label: t('webcaller.contacts.personal') },
-					{ value: 'company' as PhonebookScope, label: t('webcaller.contacts.company') }
-				]}
-				value={chosenScope}
-				onchange={(v) => (chosenScope = v)}
+				label={t('webcaller.contacts.add_to')}
+				options={targets}
+				value={target}
+				onchange={(v) => (target = v)}
 			/>
 		{/if}
 		<div class="field">
@@ -150,9 +184,9 @@
 			<label for="{uid}-email">{t('webcaller.contacts.email')}</label>
 			<input id="{uid}-email" type="email" bind:value={email} autocomplete="off" />
 		</div>
-		{#each NUMBER_KINDS as k (k)}
+		{#each kinds as k (k)}
 			<div class="field">
-				<label for="{uid}-{k}">{t(KIND_KEY[k])}</label>
+				<label for="{uid}-{k}">{providerId ? t('live_chat.prechat_phone') : t(KIND_KEY[k])}</label>
 				<input id="{uid}-{k}" type="tel" inputmode="tel" bind:value={numbers[k]} autocomplete="off" />
 			</div>
 		{/each}

@@ -1269,18 +1269,7 @@ func (p *Phone) handleReInvite(req *sip.Request, tx sip.ServerTransaction) {
 		c.target = ct.Address
 		c.mu.Unlock()
 	}
-	if h := req.GetHeader("P-Asserted-Identity"); h != nil {
-		var uri sip.Uri
-		params := sip.NewParams()
-		if name, err := sip.ParseAddressValue(h.Value(), &uri, &params); err == nil {
-			id := partyFrom(name, uri)
-			c.mu.Lock()
-			c.identity = &id
-			c.notifyLocked()
-			c.mu.Unlock()
-			c.logf("far side identity %s %q", id.User, id.DisplayName)
-		}
-	}
+	c.readIdentity(req)
 	res := sip.NewSDPResponseFromRequest(req, body)
 	contact := p.contact
 	res.AppendHeader(&contact)
@@ -1292,6 +1281,49 @@ func (p *Phone) handleReInvite(req *sip.Request, tx sip.ServerTransaction) {
 			res.AppendHeader(h)
 		}
 	}
+	_ = tx.Respond(res)
+}
+
+// readIdentity keeps the P-Asserted-Identity of a request in the call.
+func (c *Call) readIdentity(req *sip.Request) {
+	h := req.GetHeader("P-Asserted-Identity")
+	if h == nil {
+		return
+	}
+	var uri sip.Uri
+	params := sip.NewParams()
+	name, err := sip.ParseAddressValue(h.Value(), &uri, &params)
+	if err != nil {
+		return
+	}
+	id := partyFrom(name, uri)
+	c.mu.Lock()
+	c.identity = &id
+	c.notifyLocked()
+	c.mu.Unlock()
+	c.logf("far side identity %s %q", id.User, id.DisplayName)
+}
+
+// handleUpdate takes an UPDATE without a session description, which
+// changes who the far side says it is (Config.Updates).
+func (p *Phone) handleUpdate(req *sip.Request, tx sip.ServerTransaction) {
+	if !p.cfg.Updates {
+		respond(tx, req, sip.StatusMethodNotAllowed, "Method Not Allowed")
+		return
+	}
+	c := p.findCall(req)
+	if c == nil {
+		respond(tx, req, sip.StatusCallTransactionDoesNotExists, "Call/Transaction Does Not Exist")
+		return
+	}
+	if len(req.Body()) > 0 {
+		respond(tx, req, 488, "Not Acceptable Here")
+		return
+	}
+	c.readIdentity(req)
+	res := sip.NewResponseFromRequest(req, sip.StatusOK, "OK", nil)
+	contact := p.contact
+	res.AppendHeader(&contact)
 	_ = tx.Respond(res)
 }
 
@@ -1546,8 +1578,8 @@ func (c *Call) WaitDTMF(ctx context.Context, keys string) error {
 }
 
 // Identity is who the far side says it is now: the P-Asserted-Identity of
-// its newest re-INVITE (a connected line update after a transfer), else
-// Remote.
+// its newest re-INVITE or UPDATE (a connected line update after a transfer
+// or a lookup), else Remote.
 func (c *Call) Identity() Party {
 	c.mu.Lock()
 	id := c.identity
@@ -1563,5 +1595,17 @@ func (c *Call) Identity() Party {
 func (c *Call) WaitIdentity(ctx context.Context, user string) error {
 	return c.waitFor(ctx, "far side identity is not "+user, func() (bool, error) {
 		return c.identity != nil && c.identity.User == user, nil
+	})
+}
+
+// WaitShows waits until the phone shows the far side under name: from the
+// call's start, or from an update since.
+func (c *Call) WaitShows(ctx context.Context, name string) error {
+	first := c.Remote().DisplayName
+	return c.waitFor(ctx, "does not show the name "+name, func() (bool, error) {
+		if c.identity != nil {
+			return c.identity.DisplayName == name, nil
+		}
+		return first == name, nil
 	})
 }

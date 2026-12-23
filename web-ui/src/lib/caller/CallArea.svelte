@@ -9,9 +9,10 @@
 	import type { Snippet } from 'svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
-	import { contactOf } from '#lib/webcaller/contact.ts';
+	import { contactOf, isUnknown } from '#lib/webcaller/contact.ts';
 	import { sameNumber } from '#lib/softphone/owncalls.ts';
-	import { findChatPeer } from './chat-peer.ts';
+	import { findChatPeer, prefillContact } from './chat-peer.ts';
+	import ContactSheet from './ContactSheet.svelte';
 	import { callerFax } from './fax.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
@@ -20,6 +21,7 @@
 	import { secondNow } from './tick.svelte.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
 	import { openDoor } from '#lib/api/doors.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import type { OwnCall } from '#lib/api/owndevices.ts';
 	import type { CallFeatures, DoorView, VideoView } from './types.ts';
 	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
@@ -229,6 +231,16 @@
 			micBusy = false;
 		}
 	}
+
+	/** The caller somebody adds to the contacts; kept while the call goes on or ends */
+	let adding = $state.raw<{ number: string; name: string } | null>(null);
+	let addAnchor = $state<HTMLElement | null>(null);
+	let addOpen = $state(false);
+
+	function added(text: string) {
+		ui.say(text);
+		if (adding) void caller.lookupAgain(adding.number);
+	}
 </script>
 
 {#if current}
@@ -280,7 +292,15 @@
 			moveBack: () => currentMove && void ui.takeHere(currentMove.call_id, movedTo ?? ''),
 			mini: () => void mini.show(),
 			takeFax: () => void takeFax(),
-			openDoor: () => door && void open(door.call)
+			openDoor: () => door && void open(door.call),
+			addContact:
+				!conference && !faxView && isUnknown(caller.names[current.remote.number], current.remote.number)
+					? (a) => {
+							adding = { number: current.remote.number, name: current.remote.name };
+							addAnchor = a;
+							addOpen = true;
+						}
+					: undefined
 		}}
 		{takingFax}
 	/>
@@ -297,4 +317,17 @@
 		/>
 	{/each}
 	{#if column && children}{@render children()}{/if}
+{/if}
+
+{#if adding}
+	<ContactSheet
+		bind:open={addOpen}
+		scope="personal"
+		chooseScope={can('phonebook.edit')}
+		initial={prefillContact(adding.name === adding.number ? '' : adding.name, adding.number)}
+		anchor={addAnchor}
+		onsaved={(e) => added(t('webcaller.contacts.added', { name: e.display_name }))}
+		onadded={(c) =>
+			added(t('webcaller.contacts.added_at', { name: c.name || c.company, provider: c.provider_name }))}
+	/>
 {/if}

@@ -35,6 +35,9 @@ type Settings struct {
 	TextGeneration      string `json:"text_generation"`
 	SummarizeVoicemail  bool   `json:"summarize_voicemail"`
 	SummarizeRecordings bool   `json:"summarize_recordings"`
+	// ScoreSentiment scores the mood of recorded calls (#601), in the same
+	// departments as summaries.
+	ScoreSentiment bool `json:"score_sentiment"`
 	// SummaryDepartmentIDs are the departments whose voicemail and
 	// recordings get summaries. Empty means none: summaries are off until
 	// an admin names a department.
@@ -294,6 +297,12 @@ func (s Settings) Leaving() []Role {
 // recordings get summaries.
 func (s Settings) SummarizesDepartment(id string) bool {
 	return s.TextGeneration != EngineOff && slices.Contains(s.SummaryDepartmentIDs, id)
+}
+
+// ScoresDepartment reports whether a department's recorded calls get a
+// sentiment score.
+func (s Settings) ScoresDepartment(id string) bool {
+	return s.ScoreSentiment && s.SummarizesDepartment(id)
 }
 
 // String names the settings for logs, without the key.

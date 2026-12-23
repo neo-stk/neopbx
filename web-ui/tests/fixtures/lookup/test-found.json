@@ -9,6 +9,7 @@
 			"company": "Vogel Bau GmbH",
 			"email": "nora.vogel@vogel-bau.example",
 			"open_url": "http://127.0.0.1:40825/users/u12",
+			"numbers": ["+493023125700"],
 			"fields": [],
 			"devices": [
 				{

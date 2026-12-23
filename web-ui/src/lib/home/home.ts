@@ -557,6 +557,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_call_records_action')
 			};
 		}
+		case 'lookup_sign_in_needed':
+			return {
+				title: t('home.att_lookup_sign_in_title', { names: d.names ?? '' }),
+				detail: t('home.att_lookup_sign_in_detail'),
+				actionLabel: t('home.att_lookup_sign_in_action')
+			};
 		case 'recordings_behind':
 			return {
 				title: t('home.att_recordings_title'),

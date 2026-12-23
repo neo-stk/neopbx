@@ -5,7 +5,10 @@ import type { SpeechResult } from '../../../src/lib/api/speech.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
 const getTranscript = vi.fn();
-vi.mock('../../../src/lib/api/speech.ts', () => ({ getTranscript }));
+vi.mock('../../../src/lib/api/speech.ts', async (original) => ({
+	...(await original<object>()),
+	getTranscript
+}));
 
 const VoicemailDetail = (await import('../../../src/lib/caller/VoicemailDetail.svelte')).default;
 

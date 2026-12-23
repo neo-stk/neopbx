@@ -158,21 +158,34 @@ func Register(d *kit.Deps, a *authn.Service) {
 // whose audio or text goes to the service.
 type view struct {
 	sp.Settings
-	APIKeySet bool      `json:"api_key_set"`
-	Leaving   []sp.Role `json:"leaving"`
+	APIKeySet bool `json:"api_key_set"`
+	// RecordingTranscriptsDiffer: a queue or an extension has a setting of
+	// its own (#602).
+	RecordingTranscriptsDiffer bool      `json:"recording_transcripts_differ"`
+	Leaving                    []sp.Role `json:"leaving"`
 }
 
-func viewOf(set sp.Settings) view {
-	v := view{Settings: set, APIKeySet: set.Service.APIKey != "", Leaving: set.Leaving()}
+func (h *handlers) viewOf(r *http.Request, set sp.Settings) (view, error) {
+	differ, err := h.svc.Overrides(r.Context())
+	v := view{RecordingTranscriptsDiffer: differ, Settings: set, APIKeySet: set.Service.APIKey != "", Leaving: set.Leaving()}
 	v.Service.APIKey = ""
 	if v.Leaving == nil {
 		v.Leaving = []sp.Role{}
 	}
-	return v
+	return v, err
+}
+
+func (h *handlers) answerSettings(w http.ResponseWriter, r *http.Request, set sp.Settings) {
+	v, err := h.viewOf(r, set)
+	if err != nil {
+		routeutil.Internal(w, r, "settings", err)
+		return
+	}
+	kit.OK(w, r, v)
 }
 
 func (h *handlers) getSettings(w http.ResponseWriter, r *http.Request) {
-	kit.OK(w, r, viewOf(h.svc.Settings()))
+	h.answerSettings(w, r, h.svc.Settings())
 }
 
 // settingsIn is a change: what it leaves out keeps its value, nested
@@ -275,7 +288,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.svc.Apply(saved)
-	kit.OK(w, r, viewOf(saved))
+	h.answerSettings(w, r, saved)
 }
 
 // changes lists what a save changed, for the audit entry; the key only
@@ -294,6 +307,7 @@ func changes(a, b sp.Settings, keyChanged bool) map[string]any {
 	add("text_generation", a.TextGeneration, b.TextGeneration)
 	add("summarize_voicemail", a.SummarizeVoicemail, b.SummarizeVoicemail)
 	add("summarize_recordings", a.SummarizeRecordings, b.SummarizeRecordings)
+	add("score_sentiment", a.ScoreSentiment, b.ScoreSentiment)
 	add("text_to_speech", a.TextToSpeech, b.TextToSpeech)
 	add("local", a.Local, b.Local)
 	if strings.Join(a.SummaryDepartmentIDs, ",") != strings.Join(b.SummaryDepartmentIDs, ",") {
@@ -641,6 +655,14 @@ func failRequest(w http.ResponseWriter, r *http.Request, err error) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_no_transcript", "speech_no_transcript")
 	case errors.Is(err, transcripts.ErrDepartment):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_summaries_off", "speech_summaries_off")
+	case errors.Is(err, transcripts.ErrProtectedCall):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_call_protected", "speech_call_protected")
+	case errors.Is(err, transcripts.ErrSwitchedOff):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_transcripts_off", "speech_transcripts_off")
+	case errors.Is(err, transcripts.ErrObjected):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_call_objected", "speech_call_objected")
+	case errors.Is(err, transcripts.ErrCallUnknown):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_call_unknown", "speech_call_unknown")
 	case errors.Is(err, transcripts.ErrNotPlayable):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_not_playable", "speech_not_playable")
 	default:
@@ -666,7 +688,7 @@ func (h *handlers) requested(w http.ResponseWriter, r *http.Request, action, sou
 		result := transcripts.Result{
 			Source: source, SourceID: id, DepartmentID: strconv.FormatInt(dept, 10),
 			TranscriptState: recording.TranscriptPending, SummaryState: transcripts.SummaryNone,
-			Segments: []sp.Segment{}, Speakers: []transcripts.Speaker{},
+			SentimentState: transcripts.SummaryNone, Segments: []sp.Segment{}, Speakers: []transcripts.Speaker{},
 		}
 		httpx.WriteJSON(w, r, http.StatusAccepted, map[string]any{"success": true, "data": result})
 		return

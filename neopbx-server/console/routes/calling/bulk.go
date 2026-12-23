@@ -38,7 +38,7 @@ func refusal(err error, field string) error {
 // bulkUpdateExtensions changes several extensions at once (EXT-42, #330):
 // the department, whether they are on, the outside calls, whether they
 // show their number, the ring time, whether directories list them, whether
-// their people get mails about new recordings, what one
+// their people get mails about new recordings, the transcripts of their recordings, what one
 // status does with calls and the voicemail greeting (#2630). All or nothing in one transaction, each
 // extension saved as PATCH /api/extensions/{id} does, with one audit entry
 // that names everything that changed on it.
@@ -55,6 +55,8 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 		RingSeconds     *int     `json:"ring_seconds"`
 		HideInPhonebook *bool    `json:"hide_in_phonebook"`
 		RecordingMail   *bool    `json:"recording_mail"`
+		// RecordingTranscripts is server, on or off (#602)
+		RecordingTranscripts *string `json:"recording_transcripts"`
 		// Forwarding names a status and the parts of its profile that
 		// change; Greeting the greeting every box gets
 		Forwarding json.RawMessage `json:"forwarding"`
@@ -69,7 +71,8 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	change := extensionFields{DepartmentID: in.DepartmentID, Enabled: in.Enabled, OutboundCalls: in.OutboundCalls,
-		ShowNumber: in.ShowNumber, RingSeconds: in.RingSeconds, HideInPhonebook: in.HideInPhonebook, RecordingMail: in.RecordingMail}
+		ShowNumber: in.ShowNumber, RingSeconds: in.RingSeconds, HideInPhonebook: in.HideInPhonebook, RecordingMail: in.RecordingMail,
+		RecordingTranscripts: in.RecordingTranscripts}
 	more, ok := h.bulkMore(w, r, in.Forwarding, in.Greeting, in.Check)
 	if !ok {
 		return
@@ -77,6 +80,12 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 	if change == (extensionFields{}) && more.nothing() {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.bulk_no_change", "bulk_no_change")
 		return
+	}
+	if in.RecordingTranscripts != nil && *in.RecordingTranscripts == calling.TranscriptsOn {
+		if err := routeutil.MayTurnTranscriptsOn(r, h.a); err != nil {
+			problem(w, r, err)
+			return
+		}
 	}
 	g := authn.Grants(r)
 	if in.DepartmentID != nil {
@@ -110,7 +119,7 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 			if err := change.apply(&x); err != nil {
 				return name, refusal(err, "")
 			}
-			c, err := h.saveExtension(r, tx, x, from, &keys, func(x calling.Extension) (map[string]any, error) { return more.change(ctx, tx, x) })
+			c, err := h.saveExtension(r, tx, x, from, &keys, in.RecordingTranscripts, func(x calling.Extension) (map[string]any, error) { return more.change(ctx, tx, x) })
 			if err != nil {
 				return name, refusal(err, "")
 			}

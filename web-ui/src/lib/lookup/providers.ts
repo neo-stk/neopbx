@@ -8,33 +8,69 @@
 import type {
 	AuthKind,
 	LookupMapping,
+	LookupOAuth,
+	LookupOAuthInput,
 	LookupProvider,
 	LookupProviderInput,
 	LookupTemplate
 } from '#lib/api/lookup.ts';
 
-export type ProviderState = 'working' | 'failing' | 'unused' | 'off';
+export type ProviderState = 'working' | 'failing' | 'unused' | 'off' | 'signed_out' | 'refused';
 
-/** What a provider does now: answers, failed at its last lookup, was not asked yet, or is off. */
-export function providerState(p: Pick<LookupProvider, 'enabled' | 'status'>): ProviderState {
+/**
+ * What a provider does now: waits for a sign-in or was refused one (OAuth
+ * 2), answers, failed at its last lookup, was not asked yet, or is off.
+ */
+export function providerState(p: Pick<LookupProvider, 'enabled' | 'status' | 'oauth'>): ProviderState {
 	if (!p.enabled) return 'off';
+	if (p.oauth?.state === 'refused') return 'refused';
+	if (needsSignIn(p.oauth)) return 'signed_out';
 	if (p.status.last_error) return 'failing';
 	if (!p.status.last_lookup_at) return 'unused';
 	return 'working';
+}
+
+/** Whether an admin can sign in at the provider in the browser, and has not. */
+export function needsSignIn(o: LookupOAuth | null): boolean {
+	return o?.grant === 'authorization_code' && o.state !== 'signed_in';
+}
+
+/**
+ * Whether people find contacts at the provider but cannot call them: its
+ * mapping was stored before contacts had numbers, or leaves them out.
+ */
+export function missesNumbers(p: Pick<LookupProvider, 'mapping'>): boolean {
+	return p.mapping.search !== null && p.mapping.contact.numbers.length === 0;
+}
+
+/** The key of why a provider refused the sign-in; its {reason} is OAuth 2's error code. */
+export function refusedKey(o: Pick<LookupOAuth, 'error'>): string {
+	return o.error === 'expired' ? 'lookup.expired_detail' : 'lookup.refused_detail';
+}
+
+/** The text of a sign-in's outcome in the address (?lookup_sign_in=), "" for a success. */
+export function signInFailureKey(outcome: string): string {
+	if (outcome === 'done') return '';
+	if (outcome === 'ended') return 'lookup.sign_in_ended';
+	return lastErrorKey(outcome);
 }
 
 export const STATE_KEY: Readonly<Record<ProviderState, string>> = {
 	working: 'lookup.state_working',
 	failing: 'lookup.state_failing',
 	unused: 'lookup.state_unused',
-	off: 'lookup.state_off'
+	off: 'lookup.state_off',
+	signed_out: 'lookup.state_signed_out',
+	refused: 'lookup.state_refused'
 };
 
 export const STATE_TONE: Readonly<Record<ProviderState, string>> = {
 	working: 'good',
 	failing: 'danger',
 	unused: 'waiting',
-	off: 'neutral'
+	off: 'neutral',
+	signed_out: 'waiting',
+	refused: 'danger'
 };
 
 /** The texts of the failure codes the server answers (lookup.Fail*). */
@@ -46,7 +82,9 @@ export const FAILURE_KEY: Readonly<Record<string, string>> = {
 	answer_invalid: 'lookup.failure.answer_invalid',
 	answer_too_large: 'lookup.failure.answer_too_large',
 	secret_host: 'lookup.failure.secret_host',
-	redirect_refused: 'lookup.failure.redirect_refused'
+	redirect_refused: 'lookup.failure.redirect_refused',
+	sign_in_needed: 'lookup.failure.sign_in_needed',
+	sign_in_refused: 'lookup.failure.sign_in_refused'
 };
 
 /** The key of a failure code, the unreachable one for a code the page does not know. */
@@ -69,7 +107,8 @@ export const AUTH_KEY: Readonly<Record<AuthKind, string>> = {
 	none: 'lookup.auth_none',
 	api_key: 'lookup.auth_api_key',
 	bearer: 'lookup.auth_bearer',
-	basic: 'lookup.auth_basic'
+	basic: 'lookup.auth_basic',
+	oauth2: 'lookup.auth_oauth2'
 };
 
 /** The sheet's fields as text. */
@@ -81,6 +120,12 @@ export interface ProviderForm {
 	auth_header: string;
 	auth_query: string;
 	auth_username: string;
+	oauth_grant: LookupOAuth['grant'];
+	oauth_client_id: string;
+	oauth_authorize_url: string;
+	oauth_token_url: string;
+	oauth_scopes: string;
+	oauth_client_auth: LookupOAuth['client_auth'];
 	/** Empty keeps the stored secret on a change */
 	secret: string;
 	/** Set to remove the stored secret */
@@ -108,6 +153,15 @@ export function parseNetworks(text: string): string[] {
 		.filter(Boolean);
 }
 
+const oauthForm = (o: LookupOAuth | null) => ({
+	oauth_grant: o?.grant ?? ('authorization_code' as const),
+	oauth_client_id: o?.client_id ?? '',
+	oauth_authorize_url: o?.authorize_url ?? '',
+	oauth_token_url: o?.token_url ?? '',
+	oauth_scopes: o?.scopes ?? '',
+	oauth_client_auth: o?.client_auth ?? ('basic' as const)
+});
+
 /** The form of a provider, or of a new one from a template. */
 export function formOf(p: LookupProvider | null, template?: LookupTemplate): ProviderForm {
 	if (p) {
@@ -119,6 +173,7 @@ export function formOf(p: LookupProvider | null, template?: LookupTemplate): Pro
 			auth_header: p.auth_header,
 			auth_query: p.auth_query,
 			auth_username: p.auth_username,
+			...oauthForm(p.oauth),
 			secret: '',
 			clear_secret: false,
 			department_ids: [...p.department_ids],
@@ -138,6 +193,7 @@ export function formOf(p: LookupProvider | null, template?: LookupTemplate): Pro
 		auth_header: template?.auth_header ?? '',
 		auth_query: '',
 		auth_username: '',
+		...oauthForm(null),
 		secret: '',
 		clear_secret: false,
 		department_ids: [],
@@ -151,7 +207,14 @@ export function formOf(p: LookupProvider | null, template?: LookupTemplate): Pro
 }
 
 export type FormProblem =
-	'name_required' | 'url_required' | 'timeout_range' | 'cache_range' | 'mapping_json' | 'secret_required';
+	| 'name_required'
+	| 'url_required'
+	| 'timeout_range'
+	| 'cache_range'
+	| 'mapping_json'
+	| 'secret_required'
+	| 'client_id_required'
+	| 'client_secret_required';
 
 /** What is wrong with the form before it goes to the server, by field. */
 export function checkForm(
@@ -160,23 +223,43 @@ export function checkForm(
 ): Partial<Record<keyof ProviderForm, FormProblem>> {
 	const out: Partial<Record<keyof ProviderForm, FormProblem>> = {};
 	if (!f.name.trim()) out.name = 'name_required';
-	if (!/^https?:\/\/\S+$/i.test(f.base_url.trim())) out.base_url = 'url_required';
+	if (!isURL(f.base_url)) out.base_url = 'url_required';
 	const timeout = Number(f.timeout_ms);
 	if (!Number.isInteger(timeout) || timeout < 200 || timeout > 10000) out.timeout_ms = 'timeout_range';
 	const cache = Number(f.cache_seconds);
 	if (!Number.isInteger(cache) || cache < 0 || cache > 3600) out.cache_seconds = 'cache_range';
 	if (f.mapping.trim() && parseMapping(f.mapping) === null) out.mapping = 'mapping_json';
-	// A new address carries no secret over: the server binds it to the host.
-	const hostChanged = editing && editing.secret_set && hostOf(editing.base_url) !== hostOf(f.base_url);
+	const oauth = f.auth_kind === 'oauth2';
+	const browser = f.oauth_grant === 'authorization_code';
+	if (oauth) {
+		if (!f.oauth_client_id.trim()) out.oauth_client_id = 'client_id_required';
+		if (!isURL(f.oauth_token_url)) out.oauth_token_url = 'url_required';
+		if (browser && !isURL(f.oauth_authorize_url)) out.oauth_authorize_url = 'url_required';
+	}
+	// A new address carries no secret over: the server binds it to the host
+	// it goes to, and with OAuth 2 to the one its tokens go to as well.
+	// Neither does another way to sign in.
+	const before = editing?.oauth?.token_url ?? editing?.base_url ?? '';
+	const hostChanged =
+		editing &&
+		editing.secret_set &&
+		(hostOf(before) !== hostOf(oauth ? f.oauth_token_url : f.base_url) ||
+			hostOf(editing.base_url) !== hostOf(f.base_url) ||
+			(editing.auth_kind === 'oauth2') !== oauth);
+	// A client that signs a person in may be one without a secret
+	const optional = oauth && browser && !(editing?.secret_set && hostChanged);
 	if (
 		f.auth_kind !== 'none' &&
+		!optional &&
 		!f.secret &&
 		!f.clear_secret &&
 		(!editing || !editing.secret_set || hostChanged)
 	)
-		out.secret = 'secret_required';
+		out.secret = oauth ? 'client_secret_required' : 'secret_required';
 	return out;
 }
+
+const isURL = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
 /** The host of an address in lower case with its port, "" when it does not read. */
 export function hostOf(url: string): string {
@@ -217,6 +300,16 @@ export function payloadOf(f: ProviderForm, editing: LookupProvider | null): Look
 		cache_seconds: Number(f.cache_seconds),
 		log_calls: f.log_calls
 	};
+	if (f.auth_kind === 'oauth2') {
+		all.oauth = {
+			grant: f.oauth_grant,
+			client_id: f.oauth_client_id.trim(),
+			authorize_url: f.oauth_grant === 'authorization_code' ? f.oauth_authorize_url.trim() : '',
+			token_url: f.oauth_token_url.trim(),
+			scopes: f.oauth_scopes.trim().split(/\s+/).join(' '),
+			client_auth: f.oauth_client_auth
+		} satisfies LookupOAuthInput;
+	}
 	const mapping = f.mapping.trim() ? parseMapping(f.mapping) : null;
 	if (mapping) all.mapping = mapping;
 	if (f.clear_secret) all.secret = '';

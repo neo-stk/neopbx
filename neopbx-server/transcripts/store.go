@@ -60,6 +60,12 @@ type Result struct {
 	SummarizedAt     *httpx.Time `json:"summarized_at"`
 	DepartmentID     string      `json:"department_id"`
 	SummaryAvailable bool        `json:"summary_available"`
+	// SentimentScore is the mood of a recorded call from 1 (very negative)
+	// to 5 (very positive), nil without one; SentimentState is as
+	// SummaryState (#601).
+	SentimentScore *int   `json:"sentiment_score"`
+	SentimentState string `json:"sentiment_state"`
+	SentimentError string `json:"sentiment_error"`
 }
 
 // Speaker is one channel of a stereo recording.
@@ -77,6 +83,8 @@ type row struct {
 	summary, summaryState, summaryEngine               string
 	summaryModel, summaryError                         string
 	summarizedAt                                       httpx.Time
+	sentimentState, sentimentError                     string
+	sentimentScore                                     sql.NullInt64
 	found                                              bool
 }
 
@@ -106,10 +114,11 @@ func readRow(ctx context.Context, q store.Querier, source, id string) (row, erro
 	}
 	var r row
 	err := q.QueryRow(ctx, `SELECT language, segments, transcript_engine, transcript_model, transcript_error, transcribed_at,
-		processing_ms, audio_ms, summary, summary_state, summary_engine, summary_model, summary_error, summarized_at
+		processing_ms, audio_ms, summary, summary_state, summary_engine, summary_model, summary_error, summarized_at,
+		sentiment_state, sentiment_score, sentiment_error
 		FROM speech_results WHERE `+col+` = ?`, sourceKey(source, id)).Scan(&r.language, &r.segments, &r.engine, &r.model,
 		&r.transcriptError, &r.transcribedAt, &r.processingMS, &r.audioMS, &r.summary, &r.summaryState, &r.summaryEngine,
-		&r.summaryModel, &r.summaryError, &r.summarizedAt)
+		&r.summaryModel, &r.summaryError, &r.summarizedAt, &r.sentimentState, &r.sentimentScore, &r.sentimentError)
 	if errors.Is(err, sql.ErrNoRows) {
 		return row{summaryState: SummaryNone}, nil
 	}
@@ -185,7 +194,7 @@ func saveTranscript(ctx context.Context, q store.Querier, key *recording.Key, so
 	}
 	col, _ := sourceColumn(source)
 	_, err = q.Exec(ctx, `UPDATE speech_results SET language = ?, segments = ?, transcript_engine = ?, transcript_model = ?,
-		transcript_error = '', transcribed_at = ?, processing_ms = ?, audio_ms = ?, updated_at = ? WHERE `+col+` = ?`,
+		transcript_error = '', `+clearSentiment+`, transcribed_at = ?, processing_ms = ?, audio_ms = ?, updated_at = ? WHERE `+col+` = ?`,
 		t.Language, segments, engine, model, store.TimeValue(now), processing.Milliseconds(), audioMS, store.TimeValue(now),
 		sourceKey(source, id))
 	return err
@@ -198,7 +207,7 @@ func saveTranscriptError(ctx context.Context, q store.Querier, source, id, reaso
 	}
 	col, _ := sourceColumn(source)
 	_, err := q.Exec(ctx, `UPDATE speech_results SET transcript_error = ?, transcript_engine = ?, segments = '[]', language = '',
-		updated_at = ? WHERE `+col+` = ?`, reason, engine, store.TimeValue(now), sourceKey(source, id))
+		`+clearSentiment+`, updated_at = ? WHERE `+col+` = ?`, reason, engine, store.TimeValue(now), sourceKey(source, id))
 	return err
 }
 
@@ -242,6 +251,17 @@ func pendingSummaries(ctx context.Context, q store.Querier) ([][2]string, error)
 	return out, rows.Err()
 }
 
+// pendingScores lists the recordings whose sentiment score was queued and
+// not made, for the restart.
+func pendingScores(ctx context.Context, q store.Querier) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT recording_id FROM speech_results WHERE sentiment_state = ? AND recording_id IS NOT NULL ORDER BY id LIMIT ?`,
+		SummaryPending, MaxQueue)
+	if err != nil {
+		return nil, err
+	}
+	return texts(rows, nil)
+}
+
 // speed is the CPU time the local engine took for the audio of its last
 // jobs: processing per audio, 0 when it has none yet.
 func speed(ctx context.Context, q store.Querier) (float64, int, error) {
@@ -274,6 +294,14 @@ func (r row) fill(out *Result) {
 		r.summaryEngine, r.summaryModel, r.summaryError
 	if out.SummaryState == "" {
 		out.SummaryState = SummaryNone
+	}
+	out.SentimentState, out.SentimentError = r.sentimentState, r.sentimentError
+	if out.SentimentState == "" {
+		out.SentimentState = SummaryNone
+	}
+	if r.sentimentScore.Valid {
+		n := int(r.sentimentScore.Int64)
+		out.SentimentScore = &n
 	}
 	if !r.transcribedAt.IsZero() {
 		t := r.transcribedAt

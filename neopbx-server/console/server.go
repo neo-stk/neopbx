@@ -465,6 +465,10 @@ func New(o Options) (*Server, error) {
 			return nil, err
 		}
 		o.Jobs.Add("lookup journal", lookups.Run)
+		o.Jobs.Add("lookup sign-ins", lookups.RunSignIns)
+	}
+	if lookups != nil {
+		lookups.Housekeeping(house)
 	}
 	d := &kit.Deps{
 		Router:       kit.NewRouter(),

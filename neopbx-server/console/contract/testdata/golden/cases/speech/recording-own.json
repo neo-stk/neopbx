@@ -85,6 +85,9 @@
         "words": []
        }
       ],
+      "sentiment_error": "",
+      "sentiment_score": null,
+      "sentiment_state": "none",
       "source": "recording",
       "source_id": "<id>",
       "speakers": [],
