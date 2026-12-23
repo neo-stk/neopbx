@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -63,19 +65,28 @@ func (l *LiveRoom) AlsoRecord(c *Call) {
 		return err
 	}, func(err error) {
 		if err != nil {
-			// The next change in the room tries again
 			delete(e.snoops, id)
-			m.forget(c, of)
+			l.forget(m, c, of)
 			l.Logger().Warn("could not add a person to the conference's recording", "call", c.ID, "err", err)
 		}
 	})
 }
 
-// forget has the next change in the room listen to a person again.
-func (m *confMix) forget(c *Call, of asterisk.ChannelID) {
-	if m.people[c.ID] == of {
-		delete(m.people, c.ID)
+// mixRetry is when a person whose listening channel failed gets another one.
+const mixRetry = 2 * time.Second
+
+// forget has a person listened to again a moment later: the room says that they
+// are recorded.
+func (l *LiveRoom) forget(m *confMix, c *Call, of asterisk.ChannelID) {
+	if m.people[c.ID] != of {
+		return
 	}
+	delete(m.people, c.ID)
+	l.After(mixRetry, func() {
+		if l.r.mix == m && slices.ContainsFunc(l.r.members, func(a *confApp) bool { return a.call == c }) {
+			l.AlsoRecord(c)
+		}
+	})
 }
 
 // EndPeople removes what RecordPeople made; the recording ends with it.
@@ -85,6 +96,9 @@ func (l *LiveRoom) EndPeople() {
 		return
 	}
 	l.r.mix, m.over = nil, true
+	if !m.asked {
+		delete(l.e.media, recordingKey(m.name)) // nothing tells of its end
+	}
 	var ids []asterisk.ChannelID
 	for id, ref := range l.e.snoops {
 		if ref.mix == m {
@@ -141,7 +155,7 @@ func (e *Engine) mixEvent(id asterisk.ChannelID, ref *snoopRef, ev asterisk.Even
 		})
 		if err != nil {
 			_ = l.Do("hang up snoop", func(ctx context.Context, p asterisk.Port) error { return p.Hangup(ctx, id, asterisk.CauseNormal) })
-			m.forget(ref.call, ref.of)
+			l.forget(m, ref.call, ref.of)
 			return
 		}
 		if m.asked {

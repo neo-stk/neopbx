@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1244,6 +1245,56 @@ func TestAConferenceHeldUpTooOftenIsNotRecordedAnyMore(t *testing.T) {
 	w.advance(time.Second)
 	if in := w.recordedPhones(); len(in) != 3 || slices.Contains(in, "b1") || w.said("recording.notice")+w.said("recording.notice_key") != notices+1 {
 		t.Errorf("bob missed it once more: the file holds %v", in)
+	}
+}
+
+// refusesSnoops is an Asterisk that makes no listening channel, or none that
+// goes into a bridge, as often as asked not to.
+type refusesSnoops struct {
+	asterisk.Port
+	snoops, bridges atomic.Int32
+}
+
+func (p *refusesSnoops) Snoop(ctx context.Context, req asterisk.SnoopRequest) (asterisk.Channel, error) {
+	if p.snoops.Add(-1) >= 0 {
+		return asterisk.Channel{}, errors.New("refused")
+	}
+	return p.Port.Snoop(ctx, req)
+}
+
+func (p *refusesSnoops) AddToBridge(ctx context.Context, b asterisk.BridgeID, ch asterisk.ChannelID, o asterisk.BridgeOptions) error {
+	if strings.HasPrefix(string(b), "mix-") && p.bridges.Add(-1) >= 0 {
+		return errors.New("refused")
+	}
+	return p.Port.AddToBridge(ctx, b, ch, o)
+}
+
+// Asterisk does not add a person to a recording that leaves somebody out: it is
+// asked again until they are in it, whatever else happens in the room.
+func TestWhoeverIsNotAddedToTheRecordingIsAddedLater(t *testing.T) {
+	for _, x := range []struct {
+		snoops, bridges int32
+		people          int
+	}{{snoops: 3, people: 2}, {bridges: 3, people: 2}, {snoops: 1000}} {
+		p := &refusesSnoops{}
+		w := newRoomWorldWith(t, func(c *engine.Config) { p.Port, c.Asterisk = c.Asterisk, p }, roomRule(ModeAlways, AnnounceNotice))
+		w.a.Dial("800")
+		w.b.Dial("800")
+		w.c.Dial("800")
+		w.settle()
+		w.missNotice(w.b)
+		p.snoops.Store(x.snoops)
+		p.bridges.Store(x.bridges)
+		w.missNotice(w.b)
+		w.advance(5 * time.Second)
+		if in := w.recordedPhones(); len(in) != x.people || slices.Contains(in, "b1") {
+			t.Errorf("%+v: the recording holds %v", x, in)
+		}
+		w.a.HangUp()
+		w.b.HangUp()
+		w.c.HangUp()
+		w.advance(5 * time.Second)
+		w.assertClean()
 	}
 }
 
