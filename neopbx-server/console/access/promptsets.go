@@ -60,6 +60,17 @@ func PromptSetText(set int64) string {
 	return strconv.FormatInt(set, 10)
 }
 
+// RepairPromptSets clears the choices of another company's prompt set that
+// were made before the choice was checked: callers never heard such a set,
+// but the record could not be saved with it. The server runs it as it starts.
+func RepairPromptSets(ctx context.Context, db *store.DB) error {
+	multi, err := MultiCompany(ctx, db)
+	if err != nil || !multi {
+		return err
+	}
+	return db.InTx(ctx, func(tx *store.Tx) error { return forgetOthersPromptSets(ctx, tx) })
+}
+
 // forgetOthersPromptSets clears every choice of another department's
 // prompt set: with several companies each speaks with its own sets only.
 func forgetOthersPromptSets(ctx context.Context, tx *store.Tx) error {

@@ -288,7 +288,10 @@ By phone, `POST /api/prompts/phone-recording` (prompt.edit) rings the account's 
 speaks after the tone, up to 5 minutes, and presses # or hangs up. The server keeps the recording in memory
 for 15 minutes, for that account alone, one per account and 20 in all (package `voicemail`, `takes.go`). It
 changes no prompt: the page plays it and uploads it when the person saves it. No number or dial code leads
-there, so nobody can record a prompt by calling in.
+there, so nobody can record a prompt by calling in. **Cancel** in the dialog, or `DELETE` on the same path,
+ends the call and drops the recording. A server that stops during a recording by phone leaves its file in
+Asterisk's folder: the next one removes it once it is connected, and looks again a minute later and every
+hour (`voicemail/leftovers.go`, greetings recorded by phone too).
 
 ### Announcements
 
@@ -340,7 +343,7 @@ call plays `error.call_failed`, `error.number_blocked`, `error.not_in_service` o
 | `GET /api/prompts/sets/{id}/sounds/{sound}/original?language=` | `neopbx prompts original` | prompt.view |
 | `GET /api/announcements`, `POST`, `GET /{id}`, `PATCH`, `DELETE` | `neopbx announcements ...` | prompt.view, prompt.edit |
 | `GET`, `PUT` (multipart field `file`), `DELETE` `/api/announcements/{id}/recordings/{language}` | `neopbx announcements listen`, `upload`, `remove-recording` | prompt.view, prompt.edit |
-| `POST`, `GET /api/prompts/phone-recording` | `neopbx prompts record`, `recording` | prompt.edit, the account's own |
+| `POST`, `GET`, `DELETE /api/prompts/phone-recording` | `neopbx prompts record`, `recording`, `record-cancel` | prompt.edit, the account's own |
 | `GET /api/prompts/phone-recording/audio` | `neopbx prompts recording-audio` | prompt.edit, the account's own |
 
 A set prompt.view does not reach answers 404. Every change writes an audit entry:

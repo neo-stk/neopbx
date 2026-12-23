@@ -20507,6 +20507,33 @@
           "409": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
+      },
+      "delete": {
+        "operationId": "cancelPhoneRecording",
+        "tags": ["prompts"],
+        "summary": "Cancel the recording you make by phone",
+        "description": "Ends the call when the phone still rings or records, and drops what it recorded. 404 `phone_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": { "success": { "const": true } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
       }
     },
     "/api/prompts/phone-recording/audio": {

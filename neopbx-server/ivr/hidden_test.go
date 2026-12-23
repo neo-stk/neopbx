@@ -83,6 +83,17 @@ func TestNoMenuSpeaksWithAnotherCompanysPromptSet(t *testing.T) {
 			if err != nil || (b.PromptSetID == "") != multi {
 				t.Errorf("multi %v: the other department's set %q %v", multi, b.PromptSetID, err)
 			}
+			// The start of a server clears it for good, and only then the menu
+			// can be saved (#2802)
+			if err := access.RepairPromptSets(ctx, db); err != nil {
+				t.Fatal(err)
+			}
+			for id, want := range map[int64]bool{own: true, others: !multi} {
+				var kept bool
+				if err := db.QueryRow(ctx, `SELECT prompt_set_id IS NOT NULL FROM ivr_menus WHERE id = ?`, id).Scan(&kept); err != nil || kept != want {
+					t.Errorf("multi %v: menu %d keeps its set: %v, want %v (%v)", multi, id, kept, want, err)
+				}
+			}
 		}
 	})
 }
