@@ -1083,6 +1083,7 @@ func TestWhoeverKeepsMissingTheNoticeIsLeftOut(t *testing.T) {
 		t.Errorf("the recording holds %v, want alice and carol", in)
 	}
 	w.wantAudited("recording.left_out", `"extension_id":"2"`)
+	w.wantTold("b1", 1, "after he was left out")
 	// Neither a hold nor another call of his does anything to it
 	id := w.running()
 	for range 2 {
@@ -1101,6 +1102,7 @@ func TestWhoeverKeepsMissingTheNoticeIsLeftOut(t *testing.T) {
 	if s, n := w.state(); n != 3 || len(s.LeftOut) != 1 || w.running() != id || w.said("recording.notice") != notices {
 		t.Errorf("bob called in again: %+v with %d people, recording %s, before %s", s, n, w.running(), id)
 	}
+	w.wantTold("b1", 2, "after two holds and another call")
 	// Dave hears the notice at the door and is in the recording
 	w.d.Dial("800")
 	w.advance(6 * time.Second)
@@ -1123,6 +1125,29 @@ func TestWhoeverKeepsMissingTheNoticeIsLeftOut(t *testing.T) {
 	w.advance(5 * time.Second)
 	if s, _ := w.state(); !s.Recording || len(s.LeftOut) != 0 {
 		t.Errorf("the next conference: %+v", s)
+	}
+}
+
+// wantTold checks how often it was said that the conference is recorded without
+// somebody, each time to this phone alone.
+func (w *roomWorld) wantTold(phone string, times int, when string) {
+	w.t.Helper()
+	var to []string
+	for _, a := range w.ast.Actions() {
+		if strings.HasPrefix(a, "play") && strings.Contains(a, "sound:recording.left_out") {
+			to = append(to, a)
+		}
+	}
+	if len(to) != times {
+		w.t.Errorf("%s: told %d times, want %d: %q", when, len(to), times, to)
+	}
+	for i, a := range to {
+		// "play <id> channel:<channel> <media>"; a room's would go to a bridge
+		id, one := strings.CutPrefix(strings.Fields(a)[2], "channel:")
+		ch, err := w.ast.Channel(w.t.Context(), asterisk.ChannelID(id))
+		if !one || err == nil && !strings.HasPrefix(ch.Name, "PJSIP/"+engine.EndpointPrefix+phone+"-") || err != nil && i == len(to)-1 {
+			w.t.Errorf("%s: %q does not go to %s alone (%v)", when, a, phone, err)
+		}
 	}
 }
 
@@ -1179,6 +1204,7 @@ func TestARecordingWithoutSomebodyBeginsAnewAfterARestart(t *testing.T) {
 	if in := w.recordedPhones(); w.running() == first || len(in) != 2 || slices.Contains(in, "b1") {
 		t.Errorf("after the notice the recording holds %v", in)
 	}
+	w.wantTold("b1", 1, "across the restart")
 	w.a.HangUp()
 	w.b.HangUp()
 	w.c.HangUp()

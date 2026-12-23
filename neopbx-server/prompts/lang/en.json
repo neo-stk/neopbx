@@ -214,6 +214,7 @@
  "recording.paused": "The recording is paused.",
  "recording.resumed": "The recording continues.",
  "recording.not_stopped": "The recording could not be stopped. Please try again in a moment.",
+ "recording.left_out": "This conference is being recorded without you.",
  "say.number.0": "zero",
  "say.number.1": "one",
  "say.number.2": "two",

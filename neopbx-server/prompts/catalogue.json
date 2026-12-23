@@ -1379,6 +1379,11 @@
    "about": "To both sides when a recording could not be stopped: a stop someone asked for, or before another person joins the call."
   },
   {
+   "id": "recording.left_out",
+   "group": "recording",
+   "about": "To one person in a conference that is recorded without them, as they missed the notice more than once. Nobody else hears it."
+  },
+  {
    "id": "tone.beep",
    "group": "tone",
    "about": "Before a recording starts.",

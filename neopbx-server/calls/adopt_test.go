@@ -479,7 +479,8 @@ func recordingRestartSetup(t *testing.T, rules []recording.RuleRow, settings fun
 	setup = forwardingSetup(t, forwarding.NewMemorySource())
 	setup.Destinations = nil
 	setup.Uploads = []sandbox.Upload{{Dir: "/var/lib", Files: map[string][]byte{
-		"neopbx/notice/notice.wav": sandbox.ToneWAV([]float64{noticeTone}, 3*time.Second)}}}
+		"neopbx/notice/notice.wav":   sandbox.ToneWAV([]float64{noticeTone}, 3*time.Second),
+		"neopbx/notice/left-out.wav": sandbox.ToneWAV([]float64{leftOutTone}, 3*time.Second)}}}
 	setup.Observe = func(ev asterisk.Event) {
 		mu.Lock()
 		s := cur
@@ -495,10 +496,14 @@ func recordingRestartSetup(t *testing.T, rules []recording.RuleRow, settings fun
 				if key == "recording.notice" || key == "recording.notice_key" {
 					return []string{"sound:" + noticeFile}, nil
 				}
+				if key == "recording.left_out" {
+					return []string{"sound:" + leftOutFile}, nil
+				}
 				return nil, nil
 			}})
 		must(t, err)
 		must(t, s.Reload(ctx))
+		must(t, s.Preload(ctx))
 		s.CheckStorage(ctx)
 		s.SetPort(cfg.Recordings)
 		dests := engine.NewDestinations(20 * time.Second)

@@ -79,6 +79,9 @@ type roomRecorder struct {
 	halted bool
 	out    map[string]bool
 	outNow []string
+	// told are the calls of those of them who heard that they are left out
+	// (tellLeftOut).
+	told map[string]bool
 	// tell: a moderator recorded again after a halt. For the rest of the
 	// conference nobody is recorded before they heard a notice, also where
 	// the rules ask for none.
@@ -168,7 +171,7 @@ type roomEntrant struct {
 // Room is the engine's Conferences.Companion.
 func (s *Service) Room() engine.ConferenceCompanion {
 	return &roomRecorder{svc: s, waiting: map[string]*roomEntrant{}, objected: map[string]bool{}, missed: map[string]bool{},
-		turns: map[string]int{}, out: map[string]bool{}}
+		turns: map[string]int{}, out: map[string]bool{}, told: map[string]bool{}}
 }
 
 // person collects what the rules look at for a person's call.
@@ -243,8 +246,34 @@ func (r *roomRecorder) Changed(l *engine.LiveRoom) {
 			l.AlsoRecord(c)
 		}
 	}
+	r.tellLeftOut(l)
 	if !r.State().Same(before) {
 		l.StateChanged()
+	}
+}
+
+// tellLeftOut tells whoever is in the room and not in its recording that they
+// are not, once for as long as they stay: as they are left out, or as they come
+// into a room that is recorded without them. Only they hear it, and neither the
+// room nor the recording waits for it (#2931).
+func (r *roomRecorder) tellLeftOut(l *engine.LiveRoom) {
+	if r.span == nil {
+		return
+	}
+	for _, c := range l.Calls() {
+		if r.told[c.ID] || !r.leftOut(c) || l.OnHold(c) {
+			continue
+		}
+		media, err := r.svc.notice(l.Room().DepartmentID, "recording.left_out", "")
+		if err == nil && len(media) > 0 {
+			if _, err := l.Play(c, media...); err != nil {
+				continue // the next change in the room tries again
+			}
+		} else {
+			l.Logger().Warn("a person could not hear that the conference is recorded without them", "call", c.ID, "err", err)
+		}
+		r.told[c.ID] = true
+		l.StateChanged() // the next server need not say it again
 	}
 }
 
@@ -926,6 +955,7 @@ func (r *roomRecorder) Moving(l *engine.LiveRoom, _ *engine.Call, done func(ok b
 // Left forgets a person and ends their recording segment.
 func (r *roomRecorder) Left(l *engine.LiveRoom, c *engine.Call) {
 	delete(r.waiting, c.ID)
+	delete(r.told, c.ID)
 	if r.objected[c.ID] {
 		delete(r.objected, c.ID)
 		dropWord(c, roomWordPrefix)
@@ -1000,6 +1030,7 @@ func (r *roomRecorder) Event(l *engine.LiveRoom, ev asterisk.Event) {
 				return
 			}
 			r.startSpan(l)
+			r.tellLeftOut(l)
 			l.StateChanged()
 			return
 		}
@@ -1121,7 +1152,7 @@ func (r *roomRecorder) control(l *engine.LiveRoom, action, ext string, account i
 // starts anew, only the room's: who misses it once more is left out at once.
 func (r *roomRecorder) recordAgain() {
 	r.halted = false
-	r.out, r.outNow = map[string]bool{}, nil
+	r.out, r.outNow, r.told = map[string]bool{}, nil, map[string]bool{}
 	r.halts = 0
 	r.tell = true
 	if !r.decision.OnDemand {
@@ -1180,6 +1211,7 @@ type roomTakeover struct {
 	Turns    map[string]int `json:"restarts,omitempty"`
 	Halts    int            `json:"halts,omitempty"`
 	Out      []string       `json:"out,omitempty"`
+	Told     []string       `json:"told,omitempty"`
 	Halted   bool           `json:"halted,omitempty"`
 	Stopped  bool           `json:"stopped,omitempty"`
 	Failed   bool           `json:"failed,omitempty"`
@@ -1228,7 +1260,7 @@ func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
 		s.Missed = append(s.Missed, id)
 	}
 	slices.Sort(s.Missed)
-	s.Out = slices.Sorted(maps.Keys(r.out))
+	s.Out, s.Told = slices.Sorted(maps.Keys(r.out)), slices.Sorted(maps.Keys(r.told))
 	if p := r.pending; p != nil {
 		s.Pending = &roomPendState{Reason: p.reason, By: p.by, Account: p.account}
 	}
@@ -1259,6 +1291,9 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	r.halts = s.Halts
 	for _, key := range s.Out {
 		r.out[key] = true
+	}
+	for _, id := range s.Told {
+		r.told[id] = true
 	}
 	for _, id := range s.Objected {
 		r.objected[id] = true
