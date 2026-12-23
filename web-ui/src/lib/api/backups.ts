@@ -146,7 +146,8 @@ export const BackupTarget = v.object({
 	created_at: v.string(),
 	updated_at: v.string(),
 	last_upload_at: TimeOrNull,
-	last_error: v.nullable(v.string())
+	last_error: v.nullable(v.string()),
+	same_place_as: v.array(v.string())
 });
 export type BackupTarget = v.InferOutput<typeof BackupTarget>;
 export type TargetKind = BackupTarget['kind'];

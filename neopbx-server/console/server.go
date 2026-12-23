@@ -598,7 +598,7 @@ func New(o Options) (*Server, error) {
 			o.Fax.SetReceivedPush(o.Notifier.FaxReceived)
 		}
 	}
-	chatGroup := registerRoutes(d, auth, phones, o.Push, o.MobilePush, o.Notifier, flows)
+	chatGroup := registerRoutes(d, auth, phones, o.Push, o.MobilePush, o.Notifier, flows, o.Meetings)
 	meetingroutes.Register(d, auth, o.Meetings)
 	discordroutes.Register(d, auth, o.Discord)
 	bindMCP, err := startWebhooks(d, auth, &o)
