@@ -464,11 +464,6 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 	st := lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.Of(t)
 	out.State, out.Reason, out.Since, out.SinceAtLeast = st.State, st.Reason, st.Since, st.SinceAtLeast
 	out.Server, out.ServerSince = st.Server, st.ServerSince
-	var namesErr error
-	if out.NamesUnanswered, namesErr = h.s.Directory().NamesUnanswered(r.Context(), t); namesErr != nil {
-		routeutil.Internal(w, r, "read the line's names", namesErr)
-		return
-	}
 	// A template builds the address from the account's fields, which only
 	// trunk.edit of a system role reads (hideLogin)
 	if at, err := lineAddress(t); err == nil {
@@ -497,6 +492,11 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 			out.CallsUp, out.LastError = s.Calls, s.LastFailure
 			out.LastErrorAt = routeutil.TimeOrNil(s.LastFailureAt)
 		}
+	}
+	var err error
+	if out.NamesUnanswered, err = h.s.Directory().NamesUnanswered(r.Context(), t); err != nil {
+		routeutil.Internal(w, r, "read the line's names", err)
+		return
 	}
 	kit.OK(w, r, out)
 }

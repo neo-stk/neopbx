@@ -419,9 +419,9 @@ func noteSameHosts(before, now *snapshot) {
 	}
 }
 
-// watchSameHosts looks up the names of saved lines, and reads the tables
-// again when the names' addresses changed, as DNS changes without anybody
-// saving a line. One goroutine does both, so lookups never pile up.
+// watchSameHosts reads the tables again when the names' addresses changed,
+// as DNS changes without anybody saving a line. It also looks up the names of
+// saved lines: one goroutine does both, so lookups never pile up.
 func (d *Directory) watchSameHosts(ctx context.Context) {
 	tick := time.NewTicker(sameHostsEvery)
 	defer tick.Stop()
