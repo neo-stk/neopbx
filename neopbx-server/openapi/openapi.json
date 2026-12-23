@@ -20343,7 +20343,7 @@
         "operationId": "uploadAnnouncementRecording",
         "tags": ["prompts"],
         "summary": "Upload a recording of an announcement",
-        "description": "The form field file, WAV or MP3, becomes the announcement's recording in the language, converted like a prompt: trimmed, levelled and written in every format Asterisk plays. An earlier one is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`, `announcement_language_invalid`; 413 `prompt_upload_too_large`.",
+        "description": "The form field file, WAV or MP3, becomes the announcement's recording in the language, converted like a prompt: trimmed, levelled and written in every format Asterisk plays. An earlier one is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`, `announcement_language_invalid`; 413 `prompt_upload_too_large`; 409 `prompt_drive_away` while the drive with them is away.",
         "x-permission": "prompt.edit",
         "security": [
           { "session": [] },
@@ -20404,6 +20404,9 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -21150,7 +21153,7 @@
         "operationId": "uploadPromptRecording",
         "tags": ["prompts"],
         "summary": "Upload a recording of a sound",
-        "description": "The form field file becomes the set's recording of the sound in the language: read as WAV or MP3 by its content, trimmed of silence at both ends, levelled to the prompts' loudness and written in every format Asterisk plays. The original is kept. An earlier recording of the sound is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`; 413 `prompt_upload_too_large`.",
+        "description": "The form field file becomes the set's recording of the sound in the language: read as WAV or MP3 by its content, trimmed of silence at both ends, levelled to the prompts' loudness and written in every format Asterisk plays. The original is kept. An earlier recording of the sound is replaced. 400 `prompt_upload_missing`, `prompt_upload_format`, `prompt_upload_too_long`, `prompt_upload_silent`; 413 `prompt_upload_too_large`; 409 `prompt_drive_away` while the drive with them is away.",
         "x-permission": "prompt.edit",
         "security": [
           { "session": [] },
@@ -21218,6 +21221,9 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -37734,7 +37740,7 @@
           "voicemail"
         ],
         "summary": "Upload a greeting",
-        "description": "The form field file, WAV or MP3 up to 20 MiB and 10 minutes, converted like a prompt: trimmed, levelled, written in every format Asterisk plays. A temporary greeting switches the temporary greeting on. Writes voicemail.greeting_uploaded. 400 `voicemail_upload_missing`, `voicemail_recording_format`, `voicemail_recording_silent`, `voicemail_recording_too_long`.",
+        "description": "The form field file, WAV or MP3 up to 20 MiB and 10 minutes, converted like a prompt: trimmed, levelled, written in every format Asterisk plays. A temporary greeting switches the temporary greeting on. Writes voicemail.greeting_uploaded. 400 `voicemail_upload_missing`, `voicemail_recording_format`, `voicemail_recording_silent`, `voicemail_recording_too_long`; 409 `voicemail_greeting_drive_away` while the drive with them is away.",
         "security": [
           {
             "session": []
@@ -37831,6 +37837,9 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "413": {
@@ -44370,7 +44379,7 @@
           "extensions"
         ],
         "summary": "Change several extensions at once",
-        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door). Moving extensions to another department whose recording rules keep their calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`; 409 `voicemail_greeting_drive_away`. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door). Moving extensions to another department whose recording rules keep their calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "extension.edit",
         "security": [
           {

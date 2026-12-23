@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
 
 // An upload while its drive is away is refused with a sentence of its own and
@@ -79,5 +80,49 @@ func TestUploadsAreRefusedWhileTheirDriveIsAway(t *testing.T) {
 				t.Errorf("%s once it is back: %d %s, away are %v", k.folder, a.status, a.raw, away())
 			}
 		}
+	})
+}
+
+// A greeting that waits for its drive is not copied to other mailboxes, which
+// would write below the mount point (#2917).
+func TestABulkChangeCopiesNoGreetingWhileTheirDriveIsAway(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		dir := t.TempDir()
+		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": dir})
+		owner := s.setup()
+		dept := defaultDepartment(t, owner)
+		from, box := vmExtension(t, s, owner, "201", "Ben", dept, "")
+		to, _ := vmExtension(t, s, owner, "202", "Mia", dept, "")
+		for range 2 { // the second one marks the folder
+			owner.upload("/api/voicemail/boxes/"+box+"/greetings/unavailable", "file", "greeting.wav", speechWAV(16000)).want(t, 200, "greeting")
+		}
+		// As one spoken on the phone meanwhile: its files are in the data folder
+		var folder string
+		if err := db.QueryRow(t.Context(), `SELECT folder FROM voicemail_greetings`).Scan(&folder); err != nil {
+			t.Fatal(err)
+		}
+		waits := voicemail.GreetingsWaitingDir + "/" + filepath.Base(folder)
+		drive, data := filepath.Join(dir, voicemail.GreetingsFolder), s.srv.deps.Config.DataDir
+		if err := errors.Join(os.MkdirAll(filepath.Join(data, voicemail.GreetingsWaitingDir), 0o750), os.CopyFS(filepath.Join(data, waits), os.DirFS(filepath.Join(dir, folder))),
+			os.Rename(drive, drive+"-off"), os.Mkdir(drive, 0o750)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE voicemail_greetings SET folder = ?`, waits); err != nil {
+			t.Fatal(err)
+		}
+		copyIt := func() answer {
+			return owner.do("POST", "/api/extensions/bulk/update", map[string]any{"ids": []string{to},
+				"greeting": map[string]any{"kind": "unavailable", "from_extension_id": from}})
+		}
+		if a := copyIt(); a.status != 409 || a.code() != "voicemail_greeting_drive_away" {
+			t.Errorf("while the drive is away: %d %s", a.status, a.raw)
+		}
+		if below, _ := os.ReadDir(drive); len(below) != 0 {
+			t.Errorf("below the mount point are %v", below)
+		}
+		if err := errors.Join(os.Remove(drive), os.Rename(drive+"-off", drive)); err != nil {
+			t.Fatal(err)
+		}
+		copyIt().want(t, 200, "once it is back")
 	})
 }

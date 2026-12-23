@@ -186,7 +186,8 @@ minutes, trimmed, levelled to the prompts' loudness and written in every format 
 the server knows; when they answer they speak after the tone.
 
 While the drive with the folder `voicemail/greetings` is away (`voicemail/greetings_waiting.go`, #2917), an upload is
-refused with 409 `voicemail_greeting_drive_away`: whoever sends it reads why. A greeting spoken on the phone waits in
+refused with 409 `voicemail_greeting_drive_away`: whoever sends it reads why. So is a bulk change that gives mailboxes the
+greeting of another one. A greeting spoken on the phone waits in
 `voicemail-greetings-waiting` in the data folder and moves to the drive within a minute after that is back. It opens in the
 console meanwhile; callers hear the standard greeting, as they do for every greeting on that drive. Whether the
 drive is there says a file `.neopbx-files` in the folder, as for the messages ([Archive](#archive)).
