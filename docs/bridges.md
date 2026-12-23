@@ -179,7 +179,9 @@ clocks may differ is left out, so states count again after both servers' clocks 
 line in the log that says why, at most one a minute. A bridge by address from before its code carried a
 password, or one both admins typed in without a code, has no password in common and shows no lamps: remove
 it on both servers and pair them again with a new code. The bridge's form says so while it has no password. Asterisk refuses a text longer than 4,096 bytes with its headers and hands on at most 100
-texts of one endpoint at once and 20 a second after that (`message-limits.patch`), those inside a call included. Of those the server
+texts of one endpoint at once and 20 a second after that (`message-limits.patch`). Texts inside a call have
+the same limits and a count of their own, so a phone that floods a call with them does not delay the
+lamps. Of those outside of calls the server
 takes at most 500 numbers a bridge, and at most 50 states a second after a first 1,500. More is dropped before it
 is read, with one line in the log a minute. A state nobody repeats for three minutes goes away, and all
 of a bridge's states go as soon as Asterisk sees its line down.

@@ -2,6 +2,7 @@ package calling
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -1117,7 +1118,15 @@ func (h *handlers) readSettings(r *http.Request) (settingsAnswer, error) {
 	if err != nil {
 		return settingsAnswer{}, err
 	}
-	return settingsAnswer{Country: e.Country, AreaCode: e.AreaCode, JournalRetentionDays: calling.RetentionDays(r.Context(), h.d.Store),
+	days, err := calling.RetentionDays(r.Context(), h.d.Store)
+	if errors.Is(err, calling.ErrRetentionSetting) {
+		// Shown as the default, so a new number can be saved over it
+		days, err = calling.DefaultRetentionDays, nil
+	}
+	if err != nil {
+		return settingsAnswer{}, err
+	}
+	return settingsAnswer{Country: e.Country, AreaCode: e.AreaCode, JournalRetentionDays: days,
 		InboundFallbackExtensionID: fb}, nil
 }
 
@@ -1183,8 +1192,10 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if err := h.s.SetConfig(r.Context(), tx, calling.KeyRetentionDays, strconv.Itoa(cur.JournalRetentionDays)); err != nil {
-			return err
+		if in.JournalRetentionDays != nil {
+			if err := h.s.SetConfig(r.Context(), tx, calling.KeyRetentionDays, strconv.Itoa(cur.JournalRetentionDays)); err != nil {
+				return err
+			}
 		}
 		if err := h.s.SetConfig(r.Context(), tx, calling.KeyFallbackExtension, cur.InboundFallbackExtensionID); err != nil {
 			return err

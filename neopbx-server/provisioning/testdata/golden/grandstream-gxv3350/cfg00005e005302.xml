@@ -16,6 +16,7 @@
     <item name="account.1.sip.validate.certificationChain">Yes</item>
     <item name="account.1.audio.srtpMode">EnabledButNotForced</item>
     <item name="account.1.call.autoAnswer">No</item>
+    <item name="account.1.call.callLog">All</item>
     <item name="account.1.codec.choice.1">G_722</item>
     <item name="account.1.codec.choice.2">PCMA</item>
     <item name="account.1.codec.choice.3">PCMU</item>
@@ -38,6 +39,7 @@
     <item name="account.2.sip.validate.certificationChain">Yes</item>
     <item name="account.2.audio.srtpMode">EnabledButNotForced</item>
     <item name="account.2.call.autoAnswer">Yes</item>
+    <item name="account.2.call.callLog">All</item>
     <item name="account.2.codec.choice.1">G_722</item>
     <item name="account.2.codec.choice.2">PCMA</item>
     <item name="account.2.codec.choice.3">PCMU</item>

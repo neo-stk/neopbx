@@ -27,6 +27,8 @@ import {
 	CallFilters,
 	CallLeg,
 	CallPage,
+	CallTraceStep,
+	CallTraceStepPage,
 	CallSegment,
 	LiveCall,
 	LiveCallPage,
@@ -114,6 +116,7 @@ import {
 	Widget,
 	WidgetPage
 } from '../../src/lib/api/livechat.ts';
+import { Door, DoorPage } from '../../src/lib/api/doors.ts';
 import { HotDeskDevice, HotDeskDevicePage, HotDeskSettings, HotDeskUser } from '../../src/lib/api/hotdesk.ts';
 import { ImpersonationStatus } from '../../src/lib/api/impersonation.ts';
 import {
@@ -264,6 +267,7 @@ import {
 	SSHStatus,
 	Standby,
 	StandbyState,
+	ServerClock,
 	StorageArea,
 	StorageDisk,
 	StorageReport,
@@ -694,6 +698,8 @@ const PAIRS: [string, unknown, string][] = [
 	['CallLeg', CallLeg, 'CallLeg'],
 	['CallSegment', CallSegment, 'CallSegment'],
 	['CallPage', CallPage, 'CallPage'],
+	['CallTraceStep', CallTraceStep, 'CallTraceStep'],
+	['CallTraceStepPage', CallTraceStepPage, 'CallTraceStepPage'],
 	['CallFilters', CallFilters, 'CallFilters'],
 	['LiveCall', LiveCall, 'LiveCall'],
 	['LiveCallPage', LiveCallPage, 'LiveCallPage'],
@@ -804,6 +810,8 @@ const PAIRS: [string, unknown, string][] = [
 	['Callee', Callee, 'ConferenceCallee'],
 	['LiveRecording', LiveRecording, 'ConferenceLiveRecording'],
 	['ConferenceSettings', ConferenceSettings, 'ConferenceSettings'],
+	['Door', Door, 'Door'],
+	['DoorPage', DoorPage, 'DoorPage'],
 	['HotDeskDevice', HotDeskDevice, 'HotDeskDevice'],
 	['HotDeskDevicePage', HotDeskDevicePage, 'HotDeskDevicePage'],
 	['HotDeskSettings', HotDeskSettings, 'HotDeskSettings'],
@@ -828,6 +836,7 @@ const PAIRS: [string, unknown, string][] = [
 	['ParameterPage', ParameterPage, 'ParameterPage'],
 	['Standby', Standby, 'Standby'],
 	['StandbyState', StandbyState, 'StandbyState'],
+	['ServerClock', ServerClock, 'Clock'],
 	['StorageArea', StorageArea, 'StorageArea'],
 	['StorageDisk', StorageDisk, 'StorageDisk'],
 	['StorageReport', StorageReport, 'StorageReport'],
@@ -891,7 +900,9 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'BackupSchedule',
 		'BackupTarget',
 		'BackupTargetPage',
-		'BackupTargetTest'
+		'BackupTargetTest',
+		'RemoteBackup',
+		'RemoteBackupPage'
 	],
 	'bridges.ts': ['Bridge', 'BridgePage', 'BridgeWithCode', 'BridgeStatus'],
 	'callflows.ts': [

@@ -81,6 +81,11 @@ const (
 	// FailsafeInboundContext rings the fallback destination for inbound
 	// calls when Stasis fails.
 	FailsafeInboundContext = "neopbx-failsafe-inbound"
+	// FailsafeLoopContext tells a call the fallback's outside number sent
+	// back here from a new one, and marks the calls to it (#111).
+	FailsafeLoopContext = "neopbx-failsafe-loop"
+	// FailsafeMarkHeader is the SIP header of that mark.
+	FailsafeMarkHeader = "X-NeoPBX-Failsafe"
 	// ServerWaitContext holds a device's call the failsafe would refuse
 	// for a second, ringing, and hands it to the call engine again
 	// (#2357): the

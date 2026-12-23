@@ -109,6 +109,12 @@ every parameter that is not obvious:
   which is not on Yealink's site; the copy cited is a third party's, so the W70B's accounts and their
   parameters, `handset.X.name` and the common file `y000000000146.cfg` are unconfirmed against
   Yealink until the guide turns up there (#1316).
+  For the multi-cell managers: the Administrator's Guide for W80 DECT IP Multi-Cell System V83.80 and
+  V85.10, two copies outside Yealink's site, and Yealink Support's pages Account Registration (W90DM)
+  and System Setup (W75DM, W80DM, W90DM), which confirm the IPUI, account and template parameters and
+  how a file removes a handset. The W75DM's and
+  W90DM's User-Agent is unconfirmed: the guide shows `Yealink W80B` for the W80DM, so each manager is
+  known by its own name and its base station's (`user_agent_also`).
 - Snom: the Service Hub pages for Auto Provisioning, the configuration file tags, every setting
   used, the function key index ranges and types, the codecs of firmware 10.1.226.13, the deskphone
   comparison list, TLS Support and SIP Plug & Play. For the DECT bases: the Provisioning Guide M900,
@@ -163,6 +169,7 @@ set of that line (`yealinkSettingSets`):
 | 83 on Android (`83-android`) | T56A, T58V | `lang.gui`, `lang.wui` | Arabic, Czech | Opus, one iLBC setting |
 | 86 without Opus (`86-noopus`) | T44U, T44W, T34W | `lang.gui`, `lang.wui` | none | no Opus (their datasheets) |
 | 85 (DECT, `85-dect`) | W70B, W73P, W76P, W79P | `lang.wui` only | Arabic, Czech, Chinese | Opus, one iLBC setting, no G.723 |
+| 83 and 85 (DECT multi-cell, `multicell`) | W75DM, W80DM, W90DM | `lang.wui` only | Arabic, Czech, Chinese | as `85-dect`; the W75DM without Opus (its datasheet) |
 
 The Android phones follow their own guides: V86.11 for the T58A, T58W and CP965, V83.25 for the T56A
 and T58V. The T58A and T58V name themselves T58 and share their common file, so only the model an
@@ -381,7 +388,8 @@ Grandstream partner redirection require the corresponding contract before a clie
   codec list replacement, SIP NOTIFY authentication, paging and module key behavior on the
   intended firmware before rolling out across models. Country tones use individual tone settings,
   and device user passwords have no separate profile field. DECT handset files, GDS door
-  controls and per-family fields omitted by the preview stay on the device.
+  controls other than the code that opens the door ([doors.md](doors.md)) and per-family fields omitted by the
+  preview stay on the device.
 - Grandstream model coverage. GXP17xx appears in the historical firmware section. DP755 uses a
   separate account layout and its 1.0.3.27 template specifies a 32-character password limit.
   NeoPBX issues 40-character SIP passwords. GRP260x Lite, HT V1, HT813, HT841/881 and earlier GDS
@@ -790,9 +798,26 @@ belongs to handset N: the driver writes handset N's line as account N and sets
 alone, so a handset rings on and calls out with its own extension only. Every account without a
 handset is off with its login, names and password emptied (a base keeps what a file leaves out), and a handset without one gets a blank `handset.N.name`, which shows the base's own
 "Handset N". The base has no `lang.gui` (only `lang.wui`, whose languages leave out Arabic, Czech and
-Chinese) and no auto answer per account; its firmware line is `85-dect`. The multi-cell W80 and W90
-systems work differently (#1279).
+Chinese) and no auto answer per account; its firmware line is `85-dect`.
 
+The Yealink multi-cell systems (W75, W80, W90) are set up on their DECT manager, the W75DM, W80DM or
+W90DM with 20, 100 or 250 handsets and as many accounts. The base stations find the manager
+themselves; their sync and placement stay on it. The manager gets one file, `<mac>.cfg`, with
+everything in it (`multicell.cfg.tmpl`): Yealink's guide names the common file of the W80DM alone, and a
+setting in the MAC file wins over it. An account does not carry the SIP server but names one of ten
+server templates (`account.N.sip_server.template`, `template.N.sip_server.1.*`), so the driver writes one
+template for each transport the handsets' devices have. Account N belongs to handset N, and the manager
+takes the handset in by its IPUI, its DECT hardware ID of 10 letters and digits (`handset.N.ipui`,
+`handset.N.reg.enable = 1`): `handset_ipui` in `vendor.json` marks such a model, `ipui` of
+`PUT /api/phones/{id}/handsets/{slot}` sets it, for handset 1 too, and `phones.ipui` and
+`phone_handsets.ipui` hold it. Each IPUI is on one handset of the system. A handset without one gets its
+account and the warning `ipui_missing`; it works once it is registered on the manager under its number.
+A handset taken off in NeoPBX, or whose IPUI is cleared or replaced, is dropped by the manager:
+`phones.last_fetch_ipuis` holds the IPUIs of the last file the manager fetched, and the next file names those
+that are gone in `operation.handset.unregister_list` ("Delete Handsets" on Yealink Support's page System Setup
+of the W75DM, W80DM and W90DM), 46 at most, the rest in the file after it. A file fetched after that names them no
+more, so a handset without an IPUI can be paired by hand.
+Accounts nobody has are off and emptied, their handset settings are left alone.
 The Snom M300, M400, M700 and M900 hold one account per handset: account N on handset N
 (`subscr_sip_hs_idx`), and the M300 also gets handset N's bit in
 `subscr_sip_ua_subscribed_hs`. Every account without a handset is written off with its login,

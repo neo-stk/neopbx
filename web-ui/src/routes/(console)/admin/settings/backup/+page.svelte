@@ -23,6 +23,7 @@
 		getAlerts,
 		getUpdates,
 		getStandby,
+		getClock,
 		getStorage,
 		measureStorage,
 		saveAlerts,
@@ -35,6 +36,7 @@
 		type AlertSettings,
 		type AlertTopicKey,
 		type Standby,
+		type ServerClock,
 		type StorageArea,
 		type StorageDisk,
 		type StorageReport,
@@ -55,12 +57,15 @@
 		ACTIVE_TONE,
 		AREA_KEY,
 		CHANNEL_KEY,
+		CLOCK_KEY,
+		CLOCK_TONE,
 		DISK_KEY,
 		DISK_TONE,
 		TOPIC_KEY,
 		looksLikeAddress,
 		parseAddresses,
 		retentionSaid,
+		secondsOff,
 		standbySummary
 	} from '#lib/system/system.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -156,6 +161,7 @@
 	let targets = $state.raw<BackupTarget[]>([]);
 	let updates = $state.raw<UpdateStatus | null>(null);
 	let storage = $state.raw<StorageReport | null>(null);
+	let clock = $state.raw<ServerClock | null>(null);
 	let alerts = $state.raw<AlertSettings | null>(null);
 	let standby = $state.raw<Standby | null>(null);
 	let loaded = $state(false);
@@ -179,12 +185,15 @@
 			}
 			if (hasConfig) {
 				tasks.push(
-					Promise.all([getUpdates(), getStorage(), getAlerts(), getStandby()]).then(([up, st, al, sb]) => {
-						updates = up;
-						storage = st;
-						alerts = al;
-						standby = sb;
-					})
+					Promise.all([getUpdates(), getStorage(), getAlerts(), getStandby(), getClock()]).then(
+						([up, st, al, sb, cl]) => {
+							updates = up;
+							storage = st;
+							alerts = al;
+							standby = sb;
+							clock = cl;
+						}
+					)
 				);
 			}
 			await Promise.all(tasks);
@@ -513,7 +522,7 @@
 					canRestore={canBackupRestore}
 					onstatus={(st) => (backupStatus = st)}
 				>
-					{#snippet between()}
+					{#snippet between(started)}
 						{#if schedule}
 							<SettingsGroup
 								id="backup-schedule"
@@ -723,7 +732,7 @@
 							</Disclosure>
 						{/if}
 
-						<TargetsGroup level={3} onchanged={(list) => (targets = list)} />
+						<TargetsGroup level={3} onchanged={(list) => (targets = list)} onstarted={started} />
 					{/snippet}
 				</RecentBackupsBlock>
 			{/if}
@@ -777,6 +786,19 @@
 					level={4}
 				>
 					<div class="disclosure-body">
+						{#if clock}
+							<SettingsGroup id="system-clock" title={t('system.clock.title')} level={3}>
+								<div class="group-body clock">
+									<Status
+										tone={CLOCK_TONE[clock.state]}
+										label={t(CLOCK_KEY[clock.state], { seconds: formatNumber(secondsOff(clock)) })}
+									/>
+									{#if clock.time_server}<span class="mono" dir="ltr">{clock.time_server}</span>{/if}
+									{#if clock.checked_at}<Time value={clock.checked_at} />{/if}
+								</div>
+							</SettingsGroup>
+						{/if}
+
 						{#if storage}
 							<div id="system-storage" class="sub-block">
 								<SettingsGroup id="storage-disks" title={t('system.storage.disks_title')} level={3}>
@@ -1300,6 +1322,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
+	}
+	.clock {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-3);
 	}
 	.disk-head {
 		display: flex;

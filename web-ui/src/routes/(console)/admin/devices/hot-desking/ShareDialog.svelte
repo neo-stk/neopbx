@@ -1,10 +1,10 @@
 <!--
-  Share a desk phone (device.edit), or change a shared phone's logout time.
-  Two fields at most, so a dialog.
+  Share a desk phone (device.edit), or change a shared phone's logout time
+  and what it calls while nobody is logged in.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { shareDevice, type DeviceChoice, type HotDeskDevice } from '#lib/api/hotdesk.ts';
+	import { shareDevice, type DeviceChoice, type HotDeskDevice, type IdleCalls } from '#lib/api/hotdesk.ts';
 	import { logoutTimeValid } from '#lib/callfeatures/hotdesk.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -31,14 +31,23 @@
 		...devices.map((d) => ({ value: d.id, label: d.name }))
 	]);
 
+	const idleOptions = $derived([
+		{ value: 'emergency', label: t('hotdesk.idle_emergency') },
+		{ value: 'all', label: t('hotdesk.idle_all') }
+	]);
+
 	const form = createForm({
-		initial: untrack(() => ({ device_id: desk?.device_id ?? '', logout_time: desk?.logout_time ?? '' })),
+		initial: untrack(() => ({
+			device_id: desk?.device_id ?? '',
+			logout_time: desk?.logout_time ?? '',
+			idle_calls: desk?.idle_calls ?? ('emergency' as IdleCalls)
+		})),
 		validate: (v) => ({
 			device_id: v.device_id ? undefined : t('hotdesk.device_required'),
 			logout_time: logoutTimeValid(v.logout_time.trim()) ? undefined : t('api_errors.logout_time_invalid')
 		}),
 		submit: async (v) => {
-			const saved = await shareDevice(v.device_id, v.logout_time.trim());
+			const saved = await shareDevice(v.device_id, v.logout_time.trim(), v.idle_calls);
 			onsaved(saved, adding);
 			onclose();
 		}
@@ -46,7 +55,7 @@
 </script>
 
 <Dialog
-	title={adding ? t('hotdesk.share_title') : t('hotdesk.logout_time_title', { name: desk?.name ?? '' })}
+	title={adding ? t('hotdesk.share_title') : t('hotdesk.settings_title', { name: desk?.name ?? '' })}
 	{onclose}
 	beforeclose={() => !form.busy}
 >
@@ -73,6 +82,13 @@
 			width="short"
 		>
 			{#snippet children(f)}<Input {...f} type="time" bind:value={form.values.logout_time} />{/snippet}
+		</Field>
+		<Field label={t('hotdesk.idle_calls')} width="medium">
+			{#snippet children(f)}<Select
+					{...f}
+					options={idleOptions}
+					bind:value={form.values.idle_calls}
+				/>{/snippet}
 		</Field>
 		<FormStatus message={form.status.state === 'error' ? form.status.message : ''} tone="error" />
 	</form>

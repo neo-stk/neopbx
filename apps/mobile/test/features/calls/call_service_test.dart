@@ -571,6 +571,7 @@ class _FakeApiCaller implements ApiCaller {
   /// The person's fax boxes by id, for a fax call's screen.
   Map<String, String> faxBoxes = <String, String>{};
   ApiException? takeFaxError;
+  ApiException? openDoorError;
   List<Map<String, Object?>> liveCalls = <Map<String, Object?>>[];
   Map<String, String> phonebookNames = <String, String>{};
 
@@ -684,6 +685,10 @@ class _FakeApiCaller implements ApiCaller {
     }
     if (method == 'POST' && path.startsWith('/api/calls/') && path.endsWith('/fax')) {
       if (takeFaxError != null) throw takeFaxError!;
+      return null;
+    }
+    if (method == 'POST' && path.startsWith('/api/calls/') && path.endsWith('/door/open')) {
+      if (openDoorError != null) throw openDoorError!;
       return null;
     }
     if (method == 'POST' && path.startsWith('/api/calls/') && path.endsWith('/add')) return null;
@@ -3213,6 +3218,56 @@ void main() {
       service.takeAsFax();
       await _pumpMicrotasks();
       expect(api.requests.where((r) => r.method == 'POST' && r.path == '/api/calls/srv-fax-1/fax'), hasLength(1));
+    });
+
+    test('a door on the call opens once per press, and a refusal is said (#1197)', () async {
+      final door = {'extension_id': '21', 'name': 'Front door', 'can_open': true, 'camera': true};
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [
+          {...ownCall(id: 'srv-door-1', number: '211'), 'door': door},
+        ];
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      await service.call('211');
+      await _pumpMicrotasks();
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+      await _pumpMicrotasks();
+      expect(service.current?.door?.name, 'Front door');
+      expect(service.current?.door?.state, CallDoorState.shut);
+      service.openDoor();
+      service.openDoor();
+      await _pumpMicrotasks();
+      final opened = api.requests.where((r) => r.method == 'POST' && r.path == '/api/calls/srv-door-1/door/open');
+      expect(opened, hasLength(1));
+      expect(service.current?.door?.state, CallDoorState.opened);
+    });
+
+    test('a door that does not open says why (#1197)', () async {
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..openDoorError = const ApiException(ApiFailure.refused, status: 409, message: 'No code is set for this door.')
+        ..ownCalls = [
+          {
+            ...ownCall(id: 'srv-door-2', number: '211'),
+            'door': {'extension_id': '21', 'name': 'Front door', 'can_open': true, 'camera': false},
+          },
+        ];
+      callers['fernhill'] = api;
+      final said = <CallNotice>[];
+      final sub = service.notices.listen(said.add);
+      await sync([_system('fernhill')]);
+      await service.call('211');
+      await _pumpMicrotasks();
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+      await _pumpMicrotasks();
+      service.openDoor();
+      await _pumpMicrotasks();
+      expect(service.current?.door?.state, CallDoorState.shut);
+      expect(said.where((n) => n.kind == CallNoticeKind.doorNotOpened).single.detail, 'No code is set for this door.');
+      await sub.cancel();
     });
 
     test('a colleague in do not disturb is added to a possible call-back by the phone system (#2690)', () async {

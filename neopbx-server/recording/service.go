@@ -3,11 +3,14 @@ package recording
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,6 +21,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -541,6 +545,12 @@ func (s *Service) handle(ctx context.Context, m any) {
 				p.done[t] = true
 			}
 		}
+	case roomLimit:
+		if err := writeLimit(ctx, s.o.Store, m); err != nil && !errors.Is(err, ErrRecordingNotFound) {
+			s.log.Error("could not save the limit of a room's recording", "recording", m.ID, "err", err)
+		}
+	case note:
+		s.writeNote(ctx, m)
 	case ended:
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()
@@ -778,7 +788,7 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 // the states recording or processing are made from the tracks Asterisk
 // kept, cut where their stop was asked for (limit_ms), or marked failed.
 func (s *Service) recover(ctx context.Context) bool {
-	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
+	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
 	}
@@ -787,13 +797,15 @@ func (s *Service) recover(ctx context.Context) bool {
 		tracks []string
 		at     time.Time
 		limit  int64
+		state  string
+		dept   sql.NullString
 	}
 	var list []left
 	for rows.Next() {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at, &l.limit) == nil {
+		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept) == nil {
 			_ = json.Unmarshal([]byte(tracks), &l.tracks)
 			l.at = at.Time
 			list = append(list, l)
@@ -829,6 +841,9 @@ func (s *Service) recover(ctx context.Context) bool {
 		}
 		if err != nil {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
+		} else if l.state == StateRecording && l.limit > 0 {
+			// Nobody ended it: the limit is a room's (watchHold)
+			s.writeNote(ctx, noteCut(l.id, l.dept.String, l.limit))
 		}
 	}
 	return done
@@ -1103,27 +1118,62 @@ func (s *Service) openArchive(ctx context.Context, id string) (target.Target, er
 	return target.OpenFiles(ctx, set, s.o.TargetOptions, Dir, fileName)
 }
 
-// Remove deletes a recording: its file on the server, its copy in the
-// archive, its row.
+// Remove deletes a recording: its copy in the archive, its file on the
+// server, its row. The copy goes first: when it cannot, the recording
+// stays as it is and the error is ErrArchiveCopy, so nothing lives on that
+// nobody sees.
 func (s *Service) Remove(ctx context.Context, row Row) error {
-	if row.File != "" && row.Location != LocationArchive {
-		if err := os.Remove(filepath.Join(s.o.MediaDir, filepath.Clean("/"+row.File))); err != nil && !errors.Is(err, os.ErrNotExist) {
+	for {
+		if err := s.removeCopy(ctx, row); err != nil {
+			return err
+		}
+		if row.File != "" {
+			// Also of a recording moved to the archive: a server that
+			// stopped at that moment left the file here
+			if err := os.Remove(filepath.Join(s.o.MediaDir, filepath.Clean("/"+row.File))); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+		if gone, err := Delete(ctx, s.o.Store, row); err != nil {
+			return err
+		} else if gone {
+			break
+		}
+		// Archived since the row was read: that copy goes too
+		var err error
+		if row, err = Get(ctx, s.o.Store, row.ID); err != nil {
 			return err
 		}
 	}
-	if row.ArchiveName != "" && row.Location != LocationLocal {
-		if t, err := s.openArchive(ctx, row.ArchiveTargetID); err == nil {
-			if err := t.Delete(ctx, row.ArchiveName); err != nil {
-				s.log.Warn("could not remove a recording from the archive", "recording", row.ID, "err", err)
-			}
-			t.Close()
-		}
-	}
-	if err := Delete(ctx, s.o.Store, row.ID); err != nil {
-		return err
-	}
 	s.CheckStorage(ctx)
 	return nil
+}
+
+// removeCopy removes a recording's copy from the archive. One that is not
+// there is gone, and so are, for the server, the copies on a target
+// somebody deleted, which keeps its files.
+func (s *Service) removeCopy(ctx context.Context, row Row) error {
+	if row.ArchiveName == "" {
+		return nil
+	}
+	t, err := s.openArchive(ctx, row.ArchiveTargetID)
+	if errors.Is(err, backup.ErrTargetNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
+	}
+	defer t.Close()
+	err = t.Delete(ctx, row.ArchiveName)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if ue := (*url.Error)(nil); errors.As(err, &ue) {
+		// An S3 target opens without a connection: no answer shows here.
+		// A refusal is one file's and says nothing about the others.
+		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
+	}
+	return fmt.Errorf("%w: %w", ErrArchiveCopy, err)
 }
 
 // transcribe tells the transcriber about a ready recording, when there

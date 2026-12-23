@@ -233,6 +233,20 @@ export const StorageReport = v.object({
 });
 export type StorageReport = v.InferOutput<typeof StorageReport>;
 
+/** The clock check's last result (docs/system.md) */
+export const ServerClock = v.object({
+	state: v.picklist(['ok', 'wrong', 'unknown', 'off']),
+	/** The time server's clock minus this server's; null while none answered */
+	offset_ms: v.nullable(v.number()),
+	max_offset_ms: v.number(),
+	time_server: v.nullable(v.string()),
+	checked_at: v.nullable(v.string())
+});
+export type ServerClock = v.InferOutput<typeof ServerClock>;
+
+export function getClock(signal?: AbortSignal): Promise<ServerClock> {
+	return api(wrapped(ServerClock), '/api/system/clock', { signal });
+}
 export function getStorage(signal?: AbortSignal): Promise<StorageReport> {
 	return api(wrapped(StorageReport), '/api/system/storage', { signal });
 }
@@ -249,6 +263,8 @@ export const ALERT_TOPICS = [
 	'trunk_down',
 	'asterisk',
 	'disk',
+	'recording_storage',
+	'clock',
 	'certificate',
 	'backup_failed',
 	'attack',

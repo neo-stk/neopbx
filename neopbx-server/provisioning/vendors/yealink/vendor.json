@@ -18,7 +18,11 @@
     {"title": "Administrator's Guide for VP59 & SIP-T58 & CP96X IP Phones (T58A, T58W, CP965: accounts, line keys, EXP50, codecs, TLS)", "version": "86.11, August 2021", "url": "https://support.yealink.com/docs/26889d543eec4d02bc431bd59e3634f5"},
     {"title": "Administrator's Guide for SIP-T58V/T58A/T56A/CP960 IP Phones (T56A, T58V), a copy at ManualsLib", "version": "83.25", "url": "https://www.manualslib.com/manual/1534585/Yealink-T5-Series.html"},
     {"title": "Yealink SIP IP Phones Auto Provisioning Guide (common file names of the T58V/A and T56A)", "version": "81.73", "url": "https://support-cdn.yealink.com/attachment/upload/attachment/2017-9-20/3/69be1ab8-91d3-46d7-b6f8-e2c7abe35272/Yealink+SIP+IP+Phones+Auto+Provisioning+Guide_V81_73.pdf"},
-    {"title": "Yealink SIP-T56A product page and datasheet (16 accounts, 27 DSS keys)", "version": "read 2026-12-22", "url": "https://www.yealink.com/en/product-resource/ip-phone-t56a"}
+    {"title": "Yealink SIP-T56A product page and datasheet (16 accounts, 27 DSS keys)", "version": "read 2026-12-22", "url": "https://www.yealink.com/en/product-resource/ip-phone-t56a"},
+    {"title": "Administrator's Guide for W80 DECT IP Multi-Cell System (accounts and handsets 1 to 100, handset.X.ipui, handset.X.reg.enable, account.X.sip_server.template, template.X.sip_server.Y), a copy outside Yealink's site", "version": "85.10, May 2022", "url": "https://sip-store.ru/modules/FilesInProduct/Files/Yealink_W80B_Administrator_Guide.pdf"},
+    {"title": "Administrator's Guide for W80 DECT IP Multi-Cell System (the common CFG file of the W80DM, y000000000103.cfg; the User-Agent \"Yealink W80B 103.83.254.58\"), a copy outside Yealink's site", "version": "83.80, June 2020", "url": "https://media.eetgroup.com/documents/Doc_25741861.pdf"},
+    {"title": "Yealink Support, W90DM / W90B: Account Registration (accounts of the W75DM 20, W80DM 100, W90DM 250, one per handset; the SIP server templates)", "version": "page of 2026-10-21", "url": "https://support.yealink.com/docs/w90dm-w90b/account-registration/31cbe87dc17b464e943e86c376dba58e"},
+    {"title": "Yealink Support, W75DM / W75B: System Setup (handset.X.ipui, handset.X.reg.enable) and Yealink W75 Datasheet (20 handsets, codecs without Opus, TLS 1.0 and 1.2, SRTP)", "version": "pages of 2026", "url": "https://support.yealink.com/docs/w75dm-w75b/system-setup/27bbea440fcd4071a4163c12c4e488e7"}
   ],
   "client_ca": [],
   "unconfirmed": ["user_agent_mac", "bootstrap_reboot", "device_ca_missing", "self_signed_trust", "redirect_answers", "pnp_next_to_asterisk"],
@@ -201,6 +205,15 @@
      "tls_versions": ["1.2"], "srtp": true, "firmware": "85-dect", "vars": {"common_file": "y000000000146.cfg"}},
     {"id": "yealink-w79p", "name": "W79P", "family": "W7", "user_agent_model": "W70B", "lines": 10, "line_keys": 0,
      "expansion": null, "dect_handsets": 10, "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
-     "tls_versions": ["1.2"], "srtp": true, "firmware": "85-dect", "vars": {"common_file": "y000000000146.cfg"}}
+     "tls_versions": ["1.2"], "srtp": true, "firmware": "85-dect", "vars": {"common_file": "y000000000146.cfg"}},
+    {"id": "yealink-w75dm", "name": "W75DM", "family": "W7", "user_agent_model": "W75DM", "user_agent_also": ["W75B"], "lines": 20, "line_keys": 0,
+     "expansion": null, "dect_handsets": 20, "handset_ipui": true, "codecs": ["g722", "pcma", "pcmu", "g729"],
+     "tls_versions": ["1.2"], "srtp": true, "firmware": "multicell", "vars": {}},
+    {"id": "yealink-w80dm", "name": "W80DM", "family": "W8", "user_agent_model": "W80B", "user_agent_also": ["W80DM"], "lines": 100, "line_keys": 0,
+     "expansion": null, "dect_handsets": 100, "handset_ipui": true, "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+     "tls_versions": ["1.2"], "srtp": true, "firmware": "multicell", "vars": {}},
+    {"id": "yealink-w90dm", "name": "W90DM", "family": "W9", "user_agent_model": "W90DM", "user_agent_also": ["W90B"], "lines": 250, "line_keys": 0,
+     "expansion": null, "dect_handsets": 250, "handset_ipui": true, "codecs": ["opus", "g722", "pcma", "pcmu", "g729"],
+     "tls_versions": ["1.2"], "srtp": true, "firmware": "multicell", "vars": {}}
   ]
 }

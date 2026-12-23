@@ -28,6 +28,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
@@ -86,6 +87,7 @@ const (
 	readStatus = iota
 	writeStatus
 	readForwarding
+	writeForwarding
 )
 
 // extension reads the extension in the path and checks the request may
@@ -121,7 +123,7 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 		ok = has("presence.view", "extension.view", "status.edit", "extension.edit")
 	case readForwarding:
 		ok = has("status.edit", "extension.view", "extension.edit")
-	case writeStatus:
+	case writeStatus, writeForwarding:
 		ok = has("status.edit", "extension.edit")
 	}
 	if !ok && !sees {
@@ -136,6 +138,12 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need int) (
 		ok = sees && need == readStatus
 	}
 	switch {
+	case ok && need == writeForwarding:
+		if err := doors.MayForward(r.Context(), h.d.Store, x.ID); err != nil {
+			fail(w, r, "read", err)
+			return x, false
+		}
+		return x, true
 	case ok:
 		return x, true
 	case sees:
@@ -339,7 +347,7 @@ type forwardingBody struct {
 }
 
 func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
-	x, ok := h.extension(w, r, writeStatus)
+	x, ok := h.extension(w, r, writeForwarding)
 	if !ok {
 		return
 	}
@@ -606,7 +614,7 @@ func (b exceptionBody) apply(x *forwarding.Exception) {
 }
 
 func (h *handlers) createException(w http.ResponseWriter, r *http.Request) {
-	ext, ok := h.extension(w, r, writeStatus)
+	ext, ok := h.extension(w, r, writeForwarding)
 	if !ok {
 		return
 	}
@@ -654,7 +662,7 @@ func (h *handlers) exception(w http.ResponseWriter, r *http.Request, ext calling
 }
 
 func (h *handlers) updateException(w http.ResponseWriter, r *http.Request) {
-	ext, ok := h.extension(w, r, writeStatus)
+	ext, ok := h.extension(w, r, writeForwarding)
 	if !ok {
 		return
 	}
@@ -689,7 +697,7 @@ func (h *handlers) updateException(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) deleteException(w http.ResponseWriter, r *http.Request) {
-	ext, ok := h.extension(w, r, writeStatus)
+	ext, ok := h.extension(w, r, writeForwarding)
 	if !ok {
 		return
 	}

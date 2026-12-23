@@ -463,7 +463,7 @@ func TestJournalWritesInBatchesAndKeepsTheNewestVersion(t *testing.T) {
 		if total != 1 || list[0].ID != "c1" {
 			t.Fatalf("sales sees %+v", list)
 		}
-		list, total, _ = ListCalls(f.ctx, db, access.Scope{}, CallFilter{Own: "3"}, 10, 0)
+		list, total, _ = ListCalls(f.ctx, db, access.Scope{}, CallFilter{Own: Own{Held: []Held{{ExtensionID: 3}}}}, 10, 0)
 		if total != 1 || list[0].ID != "c1" {
 			t.Fatalf("extension 3 sees %+v", list)
 		}
@@ -475,11 +475,26 @@ func TestJournalWritesInBatchesAndKeepsTheNewestVersion(t *testing.T) {
 		if len(list) != 2 || list[0].ID != "c2" {
 			t.Fatalf("newest first: %+v", list)
 		}
-		// The housekeeping rule deletes old calls with their legs.
-		hk := housekeeping.New(db)
+		// The housekeeping rule deletes old calls with their legs, and
+		// nothing while its setting cannot be read: the default may be
+		// shorter than what was set (#2756).
+		hk := housekeeping.NewAt(db, func() time.Time { return start.AddDate(3, 0, 0) })
 		hk.Add(JournalRule(db))
-		if _, err := db.Exec(f.ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, '1', ?)`,
-			KeyRetentionDays, store.TimeValue(time.Now())); err != nil {
+		if err := store.PutConfig(f.ctx, db, KeyRetentionDays, "ten years", start); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := hk.RunOnce(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, n, _ := ListCalls(f.ctx, db, access.Scope{All: true}, CallFilter{}, 10, 0); n != 2 {
+			t.Fatalf("%d calls left though the retention could not be read", n)
+		}
+		gone, cancel := context.WithCancel(f.ctx)
+		cancel()
+		if _, err := Retention(gone, db); err == nil {
+			t.Error("a database that does not answer is no error")
+		}
+		if err := store.PutConfig(f.ctx, db, KeyRetentionDays, "1", start); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := hk.RunOnce(f.ctx); err != nil {

@@ -89,18 +89,18 @@ func TestEmergencyNumbersAreNeverFeatureCodes(t *testing.T) {
 func TestForwardRefusesLoopsAndEndsAfterMaxForwards(t *testing.T) {
 	c := &Call{}
 	a, b := Ref{Kind: DestinationExtension, ID: "a"}, Ref{Kind: DestinationExtension, ID: "b"}
-	if r := c.Forward(a, b); r != "" {
+	if r := c.countForward(a, b); r != "" {
 		t.Fatalf("a to b: %q", r)
 	}
-	if r := c.Forward(b, a); r != ForwardLoop {
+	if r := c.countForward(b, a); r != ForwardLoop {
 		t.Fatalf("b back to a: %q", r)
 	}
 	for i := 0; i < MaxForwards-1; i++ {
-		if r := c.Forward(Ref{}, Ref{Kind: "external_number", ID: string(rune('0' + i))}); r != "" {
+		if r := c.countForward(Ref{}, Ref{Kind: "external_number", ID: string(rune('0' + i))}); r != "" {
 			t.Fatalf("forward %d: %q", i+2, r)
 		}
 	}
-	if r := c.Forward(Ref{}, Ref{Kind: "external_number", ID: "x"}); r != ForwardLimit || c.Forwards() != MaxForwards {
+	if r := c.countForward(Ref{}, Ref{Kind: "external_number", ID: "x"}); r != ForwardLimit || c.Forwards() != MaxForwards {
 		t.Fatalf("forward past the limit: %q after %d", r, c.Forwards())
 	}
 }

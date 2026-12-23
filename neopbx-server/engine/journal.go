@@ -164,6 +164,10 @@ type CallRecord struct {
 	Cause      asterisk.Cause
 	Legs       []LegRecord
 	Segments   []Segment
+	// Trace is what the engine decided about the call since this server
+	// has it (trace.go). It is in no webhook and no list: only the call's
+	// own trace answers it.
+	Trace []TraceStep
 	// OutsideFor is who the call's outside legs count for in the call
 	// limits against toll fraud: the extension's id, or "department:<id>"
 	// for a DID or rule that points outside; OutsideNumber is the outside
@@ -253,6 +257,7 @@ func (r CallRecord) clone() CallRecord {
 	}
 	c.Legs = append([]LegRecord(nil), r.Legs...)
 	c.Segments = append([]Segment(nil), r.Segments...)
+	c.Trace = append([]TraceStep(nil), r.Trace...)
 	return c
 }
 

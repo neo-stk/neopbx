@@ -24,6 +24,7 @@
     {"name": "lookup", "x-displayName": "Lookup providers", "description": "Other systems the server asks who a number belongs to, NeoDesk first: contacts, their devices, search, new contacts and the call journal."},
     {"name": "parking", "x-displayName": "Call parking", "description": "Shared parking slots: park calls by transfer, by code or through the API, retrieve them by dialling the slot, and the calls that wait on each slot."},
     {"name": "conferences", "x-displayName": "Conference rooms", "description": "Audio conference rooms with PINs, moderators, live participants and the moderator's actions."},
+    {"name": "doors", "x-displayName": "Door stations", "description": "Door stations: who may open the door from a call, the code it opens on, and its camera."},
     {"name": "hotdesk", "x-displayName": "Hot desking", "description": "Shared desk phones people log in at with a dial code and their PIN, and who may."},
     {
       "name": "system",
@@ -6392,7 +6393,7 @@
           "hotdesk"
         ],
         "summary": "Share a desk phone",
-        "description": "Makes a desk phone, adapter or SIP device a shared desk phone, or changes its logout time. 409 hotdesk_device_kind for a web caller or an app.",
+        "description": "Makes a desk phone, adapter or SIP device a shared desk phone, or changes its logout time and what it calls while nobody is logged in. The phone fetches its files again. 400 idle_calls_invalid for another rule. 409 hotdesk_device_kind for a web caller or an app.",
         "x-permission": "device.edit",
         "security": [
           {
@@ -6425,6 +6426,13 @@
                   "logout_time": {
                     "type": "string",
                     "description": "HH:MM, or empty for none."
+                  },
+                  "idle_calls": {
+                    "enum": [
+                      "emergency",
+                      "all"
+                    ],
+                    "description": "What the phone may call while nobody is logged in. Left out, a shared phone keeps what it has and a new one gets emergency."
                   }
                 }
               }
@@ -6550,7 +6558,7 @@
           "hotdesk"
         ],
         "summary": "Log an extension in at a shared phone",
-        "description": "The extension must be allowed to log in at shared phones (and in multi-company mode belong to the phone's company). A login at another phone ends there.",
+        "description": "The extension must be allowed to log in at shared phones (and in multi-company mode belong to the phone's company). A login at another phone ends there. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           {
@@ -6911,7 +6919,7 @@
           "hotdesk"
         ],
         "summary": "Change an extension's hot desking",
-        "description": "You set the PIN of your own extension; allowed and the PIN of others need extension.edit in the extension's department. A new PIN ends a lockout.",
+        "description": "You set the PIN of your own extension; allowed and the PIN of others need extension.edit in the extension's department. A new PIN ends a lockout. Setting another person's PIN for an extension of a door's list also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -17745,6 +17753,136 @@
         }
       }
     },
+    "/api/backup-targets/{id}/backups": {
+      "get": {
+        "operationId": "listTargetBackups",
+        "tags": ["backups"],
+        "summary": "The backups on a target",
+        "description": "Connects with the target's stored credentials and reads the manifest of each file, newest first. Only backups this server can open are listed: those made with its server secret or one it keeps from an earlier restore (`opens_with` `server_key`), and those that hold their keys (`passphrase`). `left_out` counts the others of this page; `limit`, `offset` and `total` count the target's backup files. 502 `backup_target_failed` or `backup_target_host_key` when the target does not answer or shows another host key. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
+            "description": "Files of a page."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 0, "default": 0 },
+            "description": "Files to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/RemoteBackupPage" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/backup-targets/{id}/backups/{backup}/restore": {
+      "post": {
+        "operationId": "restoreTargetBackup",
+        "tags": ["backups"],
+        "summary": "Restore a backup from a target",
+        "description": "Checks the backup on the target first: its manifest and version (422 `backup_newer`, `backup_database_kind`), its signature, its passphrase (422 `backup_passphrase_wrong`) and the free disk space (422 `backup_no_space`). Then the server fetches it into its backup folder in the background and restores it as `POST /api/backups/{id}/restore` does, with a safety backup first. A backup without a signature may have been changed on the target: 422 `backup_unsigned` unless `confirm` is its name, or its id when it has none. Five wrong passphrases end the tries for 15 minutes (429 `backup_passphrase_limited`); each is audited without the passphrase. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`. Needs `backup.restore`.",
+        "x-permission": "backup.restore",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "backup",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "passphrase": { "type": "string" },
+                  "confirm": {
+                    "type": "string",
+                    "description": "The backup's name, or its id when it has none, for a backup without a signature."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Started; poll GET /api/backups/status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/BackupOperation" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/provisioning/{id}/{token}/{file}": {
       "get": {
         "operationId": "getPhoneFile",
@@ -18433,7 +18571,7 @@
         "operationId": "createPhone",
         "tags": ["phones"],
         "summary": "Add a desk phone",
-        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98).",
+        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) `phone_invalid` (a key or setting the model cannot carry; the text names the field), `firmware_address` (a firmware URL that is not on this server, nor over https at the phone's maker or on a host of `firmware_hosts`, or carries a login), `syslog_address` (a log server outside the server's networks while `syslog_outside` is off, or a name that does not resolve) or `key_target_hidden` (a blf or intercom key whose number is no extension the caller sees in the phone's company; an unknown number gets the same answer, #2557); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18551,7 +18689,7 @@
         "operationId": "updatePhone",
         "tags": ["phones"],
         "summary": "Change a desk phone",
-        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). The errors of POST /api/phones, and 404 `phone_not_found`. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
+        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). The errors of POST /api/phones, and 404 `phone_not_found`. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18694,12 +18832,12 @@
         "operationId": "setPhoneHandset",
         "tags": ["phones"],
         "summary": "Give a DECT handset an extension",
-        "description": "Puts an existing device (`device_id`) or a new desk phone device on an extension (`new_device`) on handset `slot` of a DECT base. The device must be in the base's department (400 `handset_department`), of a kind a phone may use (400 `device_kind`) and on no other phone or handset (409 `device_taken`). Its SIP password goes into the base's files, so it counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98) and a browser session needs a step-up first (403 `step_up_required`). Another device in place of the handset's old one gives the base a new URL. 404 `handset_not_found` for a slot the model lacks or a phone that is no DECT base, 409 `phone_not_ready` for a base without a device. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base.",
+        "description": "Puts an existing device (`device_id`) or a new desk phone device on an extension (`new_device`) on handset `slot` of a DECT base. The device must be in the base's department (400 `handset_department`), of a kind a phone may use (400 `device_kind`) and on no other phone or handset (409 `device_taken`). Its SIP password goes into the base's files, so it counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98) and a browser session needs a step-up first (403 `step_up_required`). Another device in place of the handset's old one gives the base a new URL. On a base that takes handsets in by it (`handset_ipui` of the model) `ipui` binds the handset; alone it keeps the device, needs no step-up and also works for handset 1 (400 `ipui_invalid`, 409 `ipui_taken`). 404 `handset_not_found` for a slot the model lacks or a phone that is no DECT base, 409 `phone_not_ready` for a base without a device. 409 `handset_encryption` when a handset of a DECT base with one setting for all its handsets would encrypt audio differently from the base. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The phone's id." },
-          { "name": "slot", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" }, "description": "The handset's number on the base, from 2." },
+          { "name": "slot", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" }, "description": "The handset's number on the base, from 2; 1 for its IPUI alone." },
           { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
@@ -18710,6 +18848,7 @@
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
+                  "ipui": { "type": "string", "maxLength": 20, "description": "The handset's IPUI: 10 letters and digits, spaces are left out; empty removes it." },
                   "device_id": { "type": "string", "description": "An existing device of the base's department." },
                   "new_device": {
                     "type": "object",
@@ -18787,7 +18926,7 @@
         "operationId": "getPhoneProvisioning",
         "tags": ["phones"],
         "summary": "How the phone finds its files",
-        "description": "The phone's own URL, the MAC path for DHCP option 66, the window, the known addresses, the phone's admin login and what a phone set up by hand needs, without any SIP password: those come one at a time from POST /api/devices/{id}/password/reveal (decision P91). The answer holds the URL and the admin password; reading it is written to the audit log. The URL opens the phone's file, so it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). 409 `no_server_address` until the provisioning settings have a base URL.",
+        "description": "The phone's own URL, the MAC path for DHCP option 66, the window, the known addresses, the phone's admin login and what a phone set up by hand needs, without any SIP password: those come one at a time from POST /api/devices/{id}/password/reveal (decision P91). The answer holds the URL and the admin password; reading it is written to the audit log. The URL opens the phone's file, so it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). 409 `no_server_address` until the provisioning settings have a base URL. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18832,7 +18971,7 @@
         "operationId": "getPhoneProvisioningQR",
         "tags": ["phones"],
         "summary": "The phone's URL as a QR code",
-        "description": "An SVG image. The URL opens the phone's files: show it only to who sets the phone up. Reading it is written to the audit log and counts like GET /api/phones/{id}/provisioning (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not.",
+        "description": "An SVG image. The URL opens the phone's files: show it only to who sets the phone up. Reading it is written to the audit log and counts like GET /api/phones/{id}/provisioning (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18869,7 +19008,7 @@
         "operationId": "rotatePhoneURL",
         "tags": ["phones"],
         "summary": "Give the phone a new URL",
-        "description": "The old URL stops working at once, also when the account is past its hourly SIP login limit; the new one is answered within the limit, counted like GET /api/phones/{id}/provisioning (429 `password_reveal_limited` after the rotation, decision P98). The phone needs the new URL (by hand, a redirect service, or the MAC path in its window). The answer holds the new URL and the phone's secrets: a browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not.",
+        "description": "The old URL stops working at once, also when the account is past its hourly SIP login limit; the new one is answered within the limit, counted like GET /api/phones/{id}/provisioning (429 `password_reveal_limited` after the rotation, decision P98). The phone needs the new URL (by hand, a redirect service, or the MAC path in its window). The answer holds the new URL and the phone's secrets: a browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18951,7 +19090,7 @@
         "operationId": "openPhoneWindow",
         "tags": ["phones"],
         "summary": "Open the phone's provisioning window",
-        "description": "For the window time of the settings the phone gets its files from any address, and the addresses it uses are remembered. Opening it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (#579).",
+        "description": "For the window time of the settings the phone gets its files from any address, and the addresses it uses are remembered. Opening it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (#579). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -20846,7 +20985,7 @@
         "operationId": "updateExtension",
         "tags": ["extensions"],
         "summary": "Change an extension",
-        "description": "A new number or department moves its reservation.",
+        "description": "A new number or department moves its reservation. Giving an extension of a door's list to a person, or moving a door station to another department, also needs door.edit in the door's department (403 extension_opens_door).",
         "x-permission": "extension.edit",
         "security": [
           { "session": [] },
@@ -21030,7 +21169,7 @@
         "operationId": "createDevice",
         "tags": ["extensions"],
         "summary": "Add a device",
-        "description": "The server makes the SIP password (40 hex digits) and answers it this once. An account adds at most 100 devices an hour (429 `device_add_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "The server makes the SIP password (40 hex digits) and answers it this once. An account adds at most 100 devices an hour (429 `device_add_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -21247,7 +21386,7 @@
           "extensions"
         ],
         "summary": "Make new SIP passwords for the devices of several extensions",
-        "description": "Every device of the extensions gets a new password, except web callers and apps on the ws transport, which get short-lived credentials from the server. All or nothing: an extension the caller cannot see answers 404 `extension_not_found` without naming it, one it may not change 403, and nothing changes. Each device counts against the hourly SIP login limit of the acting account (429 `password_reveal_limited`), is audited as `device.password_regenerated` without the password, and a provisioned phone that uses it is told to fetch its file again. The answer carries each password this once. A browser session needs a step-up first (403 `step_up_required`). At most 100 extensions.",
+        "description": "Every device of the extensions gets a new password, except web callers and apps on the ws transport, which get short-lived credentials from the server. All or nothing: an extension the caller cannot see answers 404 `extension_not_found` without naming it, one it may not change 403, and nothing changes. Each device counts against the hourly SIP login limit of the acting account (429 `password_reveal_limited`), is audited as `device.password_regenerated` without the password, and a provisioned phone that uses it is told to fetch its file again. The answer carries each password this once. A browser session needs a step-up first (403 `step_up_required`). At most 100 extensions. For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           {
@@ -21340,7 +21479,7 @@
         "operationId": "regenerateDevicePassword",
         "tags": ["extensions"],
         "summary": "Make a new SIP password",
-        "description": "The old one stops working when Asterisk's configuration is applied, within seconds. Counts against the same hourly limit of the acting account as Show password (429 `password_reveal_limited`, decision P91). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "The old one stops working when Asterisk's configuration is applied, within seconds. Counts against the same hourly limit of the acting account as Show password (429 `password_reveal_limited`, decision P91). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -21428,7 +21567,7 @@
         "operationId": "revealDevicePassword",
         "tags": ["extensions"],
         "summary": "Show a device's SIP password",
-        "description": "A browser session needs a step-up within the last minutes (step_up_required); an API token may read it without. One account gets at most 30 SIP passwords an hour, Show password and New password together, through its sessions and its API tokens; during \"sign in as\" the admin who acts counts. More get 429 password_reveal_limited and an audit entry device.password_reveal_refused (decision P91).",
+        "description": "A browser session needs a step-up within the last minutes (step_up_required); an API token may read it without. One account gets at most 30 SIP passwords an hour, Show password and New password together, through its sessions and its API tokens; during \"sign in as\" the admin who acts counts. More get 429 password_reveal_limited and an audit entry device.password_reveal_refused (decision P91). For an extension of a door's list this also needs door.edit in the door's department (403 extension_opens_door), unless it is your own.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -26344,6 +26483,19 @@
         ],
         "parameters": [
           {
+            "name": "own",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then."
+          },
+          {
             "name": "extension_id",
             "in": "query",
             "required": false,
@@ -26692,6 +26844,49 @@
                   "properties": {
                     "success": { "const": true },
                     "data": { "$ref": "#/components/schemas/Call" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/calls/{id}/trace": {
+      "get": {
+        "operationId": "getCallTrace",
+        "tags": ["calls"],
+        "summary": "Read why a call went where it went",
+        "description": "What the server decided about the call, oldest first: the rules that matched, the office hours, the lines tried and why one did not take the call, and where the call was sent. For calls of departments where call.view is held; for one's own call alone it answers 404. A rule, a line or a destination the caller may not see on its own page is hidden: its kind stays, its id and name are empty. A trace holds no number and no code, and on a call to a help line no outbound rule is named. Calls from before the server kept traces have none.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The call's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/CallTraceStepPage" }
                   }
                 }
               }
@@ -27817,7 +28012,7 @@
           "statuses"
         ],
         "summary": "Change an extension's forwarding settings",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, changed_meanwhile.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, forward_target_emergency, forward_target_help_line, status_profile_invalid, phone_number_invalid, changed_meanwhile. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28070,7 +28265,7 @@
           "statuses"
         ],
         "summary": "Add a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. It goes last. Codes: hours_invalid, pattern_invalid, forward_target_invalid, forward_target_emergency, forward_target_help_line, too_many_exceptions.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. It goes last. Codes: hours_invalid, pattern_invalid, forward_target_invalid, forward_target_emergency, forward_target_help_line, too_many_exceptions. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28179,7 +28374,7 @@
           "statuses"
         ],
         "summary": "Change a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -28292,7 +28487,7 @@
           "statuses"
         ],
         "summary": "Delete a forwarding exception",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "security": [
           {
             "session": []
@@ -35571,6 +35766,19 @@
         ],
         "parameters": [
           {
+            "name": "own",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then."
+          },
+          {
             "name": "extension_id",
             "in": "query",
             "required": false,
@@ -39455,6 +39663,65 @@
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
+        }
+      }
+    },
+    "/api/security/addresses/remove": {
+      "post": {
+        "operationId": "removeSecurityAddresses",
+        "tags": ["security"],
+        "summary": "Remove many entries of the address list",
+        "description": "Either `ids` (at most 500) or `source`, which takes every entry of that source. All go or none: 409 `security_locks_you_out` when the selection holds the allow entry that keeps the request's own address open. An id that is gone already is not counted. A browser session needs a step-up; an API token with `server.config` does not. Writes one audit entry, `security.addresses_removed`.",
+        "x-permission": "server.config",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "ids": { "type": "array", "maxItems": 500, "items": { "type": "string" } },
+                  "source": { "enum": ["manual", "local", "sip_password", "sip_unknown_user", "sip_bad_request", "web_sign_in"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["removed"],
+                      "additionalProperties": false,
+                      "properties": { "removed": { "type": "integer" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
     },
@@ -43365,7 +43632,7 @@
           "extensions"
         ],
         "summary": "Change several extensions at once",
-        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`.",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -44253,12 +44520,262 @@
         }
       }
     },
+    "/api/doors": {
+      "get": {
+        "operationId": "listDoors",
+        "tags": ["doors"],
+        "summary": "List the door stations",
+        "description": "The door stations of the departments extension.view reaches, by number. The code and the password of the camera are never answered.",
+        "x-permission": "extension.view",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "parameters": [
+          { "name": "extension_id", "in": "query", "schema": { "type": "string" }, "description": "Only this extension: an empty list when it is no door station." },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 500, "default": 50 }, "description": "How many to answer." },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 }, "description": "How many to skip." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/DoorPage" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/doors/{extension_id}": {
+      "get": {
+        "operationId": "getDoor",
+        "tags": ["doors"],
+        "summary": "Show a door station",
+        "description": "404 door_not_found for an extension that is no door station.",
+        "x-permission": "extension.view",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "parameters": [
+          {
+            "name": "extension_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The id of the door station's extension."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Door" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "put": {
+        "operationId": "saveDoor",
+        "tags": ["doors"],
+        "summary": "Make an extension a door station",
+        "description": "Makes an extension without a person a door station, or changes one; a field left out keeps what the door has. A browser session needs a step-up. 400 door_code_invalid, door_key_invalid, door_tones_invalid, door_camera_invalid, door_person_invalid (an extension you may not see, of another company, or the door itself); 409 door_has_person for a person's extension.",
+        "x-permission": "door.edit",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "parameters": [
+          {
+            "name": "extension_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The id of the door station's extension."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "code": { "type": "string", "writeOnly": true, "description": "What the station opens on: 1 to 8 of 0-9, * and #; empty removes it." },
+                  "open_key": { "type": "string", "description": "The key a person presses in the call: 0-9, * or #. # for a new door." },
+                  "tones": { "enum": ["rfc4733", "info"], "description": "How the station gets the code: telephone events in the audio stream (the default), or SIP INFO." },
+                  "outside": { "type": "boolean", "description": "Whether the phone number a listed person's call goes on to, their mobile or a transfer of theirs, may open the door with the key too. Off for a new door." },
+                  "camera_url": { "type": "string", "maxLength": 512, "description": "Where the server fetches the camera's picture, a JPEG, PNG or MJPEG stream: https, or http inside the server's networks. Empty for no camera. Another host drops the saved password." },
+                  "camera_user": { "type": "string", "maxLength": 128 },
+                  "camera_password": { "type": "string", "maxLength": 128, "writeOnly": true, "description": "Empty removes it." },
+                  "people": { "type": "array", "items": { "type": "string" }, "description": "The ids of the extensions whose people may open the door and see its camera. People already listed whom you may not see stay." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Door" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "operationId": "removeDoor",
+        "tags": ["doors"],
+        "summary": "Stop an extension being a door station",
+        "description": "The extension stays, without the code, the people and the camera. A browser session needs a step-up.",
+        "x-permission": "door.edit",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "parameters": [
+          {
+            "name": "extension_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The id of the door station's extension."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": { "success": { "const": true } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/calls/{id}/door/open": {
+      "post": {
+        "operationId": "openCallDoor",
+        "tags": ["doors"],
+        "summary": "Open the door on a call",
+        "description": "Sends the door's code to the station. Only on your own answered call with the door station, and only when the door lists your extension; anything else is 404 call_not_found. A scoped token gets 403 token_not_for_self. 409 call_not_answered, call_on_hold while you hold the call, door_no_code or asterisk_off; 429 door_too_fast within three seconds of your last opening, or after six in a minute; 502 door_not_opened when Asterisk did not take it. Every opening is in the audit log.",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The call's id, from GET /api/me/calls."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": { "success": { "const": true } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/calls/{id}/door/picture": {
+      "get": {
+        "operationId": "getCallDoorPicture",
+        "tags": ["doors"],
+        "summary": "Show the camera of the door on a call",
+        "description": "The camera's picture of this second, while your own call with the door station rings or is up and the door lists your extension; anything else is 404. The server fetches it, at most once a second for everybody. 429 door_picture_too_fast for more than three a second; 502 door_camera_failed.",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The call's id, from GET /api/me/calls."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture.",
+            "content": {
+              "image/jpeg": { "schema": { "type": "string", "format": "binary" } },
+              "image/png": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/api/calls/{id}/dtmf": {
       "post": {
         "operationId": "sendCallDTMF",
         "tags": ["calls"],
         "summary": "Send DTMF into a call",
-        "description": "The other parties of an answered call hear the digits, as when the extension's phone sends them. One's own extension, or another with call.control in its department and in the call's. 400 dtmf_invalid (0-9, A-D, * and #, at most 40); 409 call_party_not_found, call_not_answered, call_is_emergency for someone else's emergency call.",
+        "description": "The other parties of an answered call hear the digits, as when the extension's phone sends them. One's own extension, or another with call.control in its department and in the call's. 400 dtmf_invalid (0-9, A-D, * and #, at most 40); 409 call_party_not_found, call_not_answered, call_is_emergency for someone else's emergency call, not_possible_for_this_call when a door station is on the call (openCallDoor opens it).",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           {
@@ -45822,7 +46339,7 @@
           "recordings"
         ],
         "summary": "Delete several recordings",
-        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
+        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46065,7 +46582,7 @@
           "recordings"
         ],
         "summary": "Delete a recording",
-        "description": "Its file on the server and in the archive go too. Needs recording.delete in the recording's department.",
+        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 recording_archive_copy_failed. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46117,6 +46634,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -52138,7 +52658,7 @@
           "logs"
         ],
         "summary": "Change the call record output",
-        "description": "Members left out keep their value. A browser session needs a step-up first. A change of where the records go (`mode` to or from `socket`, `host`, `port`, `tls`, `ca_certificate`, `allow_plain`) from an API token answers 403 `call_records_target_token`. Calls that end while the output is on go out; switching it off forgets those that still wait.",
+        "description": "Members left out keep their value. A browser session needs a step-up first. A change of where the records go (`mode` to or from `socket`, `host`, `port`, `tls`, `ca_certificate`, `allow_plain`) from an API token answers 403 `call_records_target_token`, and one that deletes files sooner (fewer days by `keep_days`, or a smaller `max_total_mb`) 403 `call_records_keep_token`. Calls that end while the output is on go out; switching it off forgets those that still wait.",
         "x-permission": "server.config",
         "security": [
           {
@@ -52202,6 +52722,12 @@
                     "minimum": 10,
                     "maximum": 102400,
                     "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+                  },
+                  "keep_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 36500,
+                    "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
                   },
                   "host": {
                     "type": "string"
@@ -52338,6 +52864,12 @@
                     "minimum": 10,
                     "maximum": 102400,
                     "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+                  },
+                  "keep_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 36500,
+                    "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
                   },
                   "host": {
                     "type": "string"
@@ -66933,6 +67465,40 @@
         }
       }
     },
+    "/api/system/clock": {
+      "get": {
+        "operationId": "getClock",
+        "tags": ["system"],
+        "summary": "Read the server's clock check",
+        "description": "What the last check against a time server found. The server checks every hour, and every five minutes while the clock is wrong.",
+        "x-permission": "server.config",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Clock" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/system/storage": {
       "get": {
         "operationId": "getStorage",
@@ -71551,7 +72117,8 @@
           "recording",
           "announcing",
           "may_start",
-          "may_stop"
+          "may_stop",
+          "halted"
         ],
         "additionalProperties": false,
         "properties": {
@@ -71569,6 +72136,10 @@
           "may_stop": {
             "type": "boolean",
             "description": "The rules let a moderator stop it."
+          },
+          "halted": {
+            "type": "boolean",
+            "description": "The same person missed the announcement three times and came back, so the room is not recorded for the rest of the conference, also not when a moderator starts it (409 conference_recording_halted)."
           }
         },
         "description": "How a room is recorded now."
@@ -71694,6 +72265,60 @@
         },
         "description": "The people in a room now."
       },
+      "Door": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["extension_id", "number", "name", "department_id", "has_code", "open_key", "tones", "outside", "has_camera", "camera_url", "camera_user", "has_camera_password", "people", "other_people", "created_at", "updated_at"],
+        "properties": {
+          "extension_id": { "type": "string", "description": "An id: digits as text." },
+          "number": { "type": "string" },
+          "name": { "type": "string" },
+          "department_id": { "type": "string", "description": "An id: digits as text." },
+          "has_code": { "type": "boolean", "description": "Whether a code is set; the code itself is never answered." },
+          "open_key": { "type": "string", "description": "The key a person presses in the call." },
+          "tones": { "enum": ["rfc4733", "info"], "description": "How the station gets the code: telephone events in the audio stream, or SIP INFO." },
+          "outside": { "type": "boolean", "description": "Whether the phone number a listed person's call goes on to may open the door too." },
+          "has_camera": { "type": "boolean" },
+          "camera_url": { "type": "string", "description": "Empty without door.edit in the door's department." },
+          "camera_user": { "type": "string", "description": "Empty without door.edit in the door's department." },
+          "has_camera_password": { "type": "boolean" },
+          "people": {
+            "type": "array",
+            "description": "Who may open the door and see its camera.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["extension_id", "number", "name", "holder", "blocked"],
+              "properties": {
+                "extension_id": { "type": "string" },
+                "number": { "type": "string" },
+                "name": { "type": "string" },
+                "holder": {
+                  "type": "string",
+                  "description": "The person whose extension it is now, empty for nobody's. The door goes with the extension: whoever has it next opens the door too."
+                },
+                "blocked": {
+                  "enum": ["", "off", "holder"],
+                  "description": "Why the extension does not open the door now, empty when it does. off: it or its person's account is off. holder: it lost the person it was listed with; saving the door lets it open again."
+                }
+              }
+            }
+          },
+          "other_people": { "type": "integer", "description": "How many more are listed whom you may not see." },
+          "created_at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." },
+          "updated_at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." }
+        }
+      },
+      "DoorPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/Door" }
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "HotDeskDevice": {
         "type": "object",
         "required": [
@@ -71703,6 +72328,7 @@
           "home_extension",
           "department_id",
           "logout_time",
+          "idle_calls",
           "extension_id",
           "extension",
           "extension_name",
@@ -71733,6 +72359,13 @@
           "logout_time": {
             "type": "string",
             "description": "HH:MM in the department's time zone (else the server's): the phone logs out every day then; empty for none."
+          },
+          "idle_calls": {
+            "enum": [
+              "emergency",
+              "all"
+            ],
+            "description": "What the phone may call while nobody is logged in: emergency numbers and the hot desking code alone, or whatever its home extension may call."
           },
           "extension_id": {
             "type": [
@@ -71910,7 +72543,35 @@
               "off"
             ],
             "description": "Whether the server's ARI connection to Asterisk is up; `off` when the server runs without Asterisk (`NEOPBX_ASTERISK`). It does not change `status`: the server serves without Asterisk."
+          },
+          "clock": {
+            "enum": [
+              "ok",
+              "wrong",
+              "unknown",
+              "off"
+            ],
+            "description": "Whether the server's clock is right, as the last check against a time server found it; `unknown` while none answered, `off` while the check is off (`NEOPBX_TIMESYNC`). It does not change `status`. Older servers do not send it."
           }
+        }
+      },
+      "Clock": {
+        "type": "object",
+        "description": "The server's clock against a time server's.",
+        "required": ["state", "offset_ms", "max_offset_ms", "time_server", "checked_at"],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": ["ok", "wrong", "unknown", "off"],
+            "description": "`wrong`: further off than `max_offset_ms`. `unknown`: no time server answered yet. `off`: the check is off (`NEOPBX_TIMESYNC`)."
+          },
+          "offset_ms": {
+            "type": ["integer", "null"],
+            "description": "The time server's clock minus this server's: positive when this server's clock is behind. null while no time server answered."
+          },
+          "max_offset_ms": { "type": "integer", "description": "`NEOPBX_NTP_MAX_SKEW_MS`; 0 while the check is off." },
+          "time_server": { "type": ["string", "null"] },
+          "checked_at": { "type": ["string", "null"], "format": "date-time" }
         }
       },
       "Language": {
@@ -74420,7 +75081,8 @@
               "failures",
               "rate_limited",
               "next_attempt_at",
-              "renew_at"
+              "renew_at",
+              "renew_by_directory"
             ],
             "properties": {
               "directory": { "type": "string", "description": "The directory's address." },
@@ -74451,7 +75113,11 @@
               "renew_at": {
                 "type": ["string", "null"],
                 "format": "date-time",
-                "description": "When the ACME certificate is renewed: a third of its time before the end, a little earlier by a jitter."
+                "description": "When the ACME certificate is renewed: in the window its directory suggests (RFC 9773), or without one a third of its time before the end, a little earlier by a jitter."
+              },
+              "renew_by_directory": {
+                "type": "boolean",
+                "description": "The directory chose `renew_at`."
               }
             }
           },
@@ -75222,6 +75888,43 @@
         },
         "unevaluatedProperties": false
       },
+      "RemoteBackup": {
+        "type": "object",
+        "description": "A backup on a target that this server can open.",
+        "required": ["backup", "opens_with", "signed"],
+        "additionalProperties": false,
+        "properties": {
+          "backup": { "$ref": "#/components/schemas/Backup" },
+          "opens_with": {
+            "enum": ["server_key", "passphrase"],
+            "description": "`server_key`: this server's secret, or one it keeps from an earlier restore. `passphrase`: the backup is encrypted and holds its keys."
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "This server's signature or the passphrase vouches for the backup. false for a backup from before they were signed, or one changed on the target."
+          }
+        }
+      },
+      "RemoteBackupPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "required": ["left_out", "newest_signed_at"],
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/RemoteBackup" }
+          },
+          "left_out": {
+            "type": "integer",
+            "description": "Files of this page this server cannot open: it has no key for them, or they are damaged."
+          },
+          "newest_signed_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the newest backup with this server's signature on the target was made. null for none, and when every item of this page is signed."
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "BackupOperation": {
         "type": "object",
         "description": "A backup or restore the server runs in the background.",
@@ -75251,7 +75954,7 @@
           },
           "step": {
             "type": "string",
-            "description": "What runs: database, upload, retention, check, safety_backup, prepare, and speech while the backup waits for the conversion of recording transcripts (see speech)."
+            "description": "What runs: database, upload, retention, download (a backup from a target), check, safety_backup, prepare, and speech while the backup waits for the conversion of recording transcripts (see speech)."
           },
           "started_at": { "type": "string", "format": "date-time" },
           "finished_at": { "type": ["string", "null"], "format": "date-time" },
@@ -75670,6 +76373,7 @@
             "type": "string",
             "description": "The firmware a real phone of the model ran when NeoPBX set it up; empty for a model built from the vendor's documents alone."
           },
+          "handset_ipui": { "type": "boolean", "description": "A DECT base that takes its handsets in by their IPUI, which NeoPBX writes into its file; left out for any other phone." },
           "dect_handsets": {
             "type": "integer",
             "description": "How many handsets a DECT base pairs, each with its own extension (PUT /api/phones/{id}/handsets/{slot}); 0 for any other phone."
@@ -75704,7 +76408,8 @@
           "device_id": { "type": "string", "description": "An id: digits as text." },
           "device_name": { "type": "string" },
           "extension_number": { "type": "string" },
-          "extension_name": { "type": "string" }
+          "extension_name": { "type": "string" },
+          "ipui": { "type": "string", "pattern": "^[0-9A-Z]{10}$", "description": "The handset's DECT hardware ID on a base that takes handsets in by it (handset_ipui of the model); left out while there is none." }
         }
       },
       "PhoneKey": {
@@ -75974,6 +76679,7 @@
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
+          "ipui": { "type": "string", "pattern": "^[0-9A-Z]{10}$", "description": "The IPUI of handset 1 on a base that takes handsets in by it; left out while there is none." },
           "mac": { "type": "string", "pattern": "^[0-9a-f]{2}(:[0-9a-f]{2}){5}$" },
           "model": { "type": "string" },
           "vendor": { "type": "string" },
@@ -77150,6 +77856,18 @@
           "answered_at"
         ],
         "properties": {
+          "door": {
+            "type": ["object", "null"],
+            "description": "The door station on the call when you may open it, also while the call rings; null otherwise. An older server leaves it out.",
+            "additionalProperties": false,
+            "required": ["extension_id", "name", "can_open", "camera"],
+            "properties": {
+              "extension_id": { "type": "string" },
+              "name": { "type": "string" },
+              "can_open": { "type": "boolean", "description": "The call is answered and the door has a code (POST /api/calls/{id}/door/open)." },
+              "camera": { "type": "boolean", "description": "GET /api/calls/{id}/door/picture answers its picture." }
+            }
+          },
           "id": {
             "type": "string"
           },
@@ -78432,6 +79150,7 @@
           "since_at_least",
           "server",
           "server_since",
+          "names_unanswered",
           "host",
           "port",
           "transport",
@@ -78505,6 +79224,10 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "When the line moved to the server it is on; null when it has not moved since the server started, and for a line without a second server."
+          },
+          "names_unanswered": {
+            "type": "boolean",
+            "description": "In multi-company mode, true when the resolver gave no answer for a host name this line was compared by, so that it may not count as at the provider of a line under another name. False otherwise."
           },
           "host": {
             "type": "string",
@@ -80739,6 +81462,10 @@
             ],
             "description": "fax for a call that became a fax (received, detected, taken as a fax, sent from a fax box), voice for every other call."
           },
+          "own_extension_id": {
+            "type": "string",
+            "description": "One's own extension in the call: the one had when the call was. Missing in a call that is not one's own."
+          },
           "fax_box_id": {
             "type": "string",
             "description": "The fax box of a fax call, empty for a voice call."
@@ -80752,6 +81479,35 @@
         "properties": {
           "items": {
             "items": { "$ref": "#/components/schemas/Call" }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "CallTraceStep": {
+        "type": "object",
+        "required": ["at", "kind", "target_kind", "target_id", "target_name", "hidden", "result", "cause"],
+        "additionalProperties": false,
+        "properties": {
+          "at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." },
+          "kind": {
+            "type": "string",
+            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "forward"],
+            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, a forward."
+          },
+          "target_kind": { "type": "string", "description": "What the step names: trunk, inbound_rule, outbound_rule, schedule, or the kind of a destination; empty for none." },
+          "target_id": { "type": "string", "description": "Its id; empty when it is hidden or has none, such as an outside number." },
+          "target_name": { "type": "string" },
+          "hidden": { "type": "boolean", "description": "True for a target the caller may not see, or one that is gone." },
+          "result": { "type": "string", "description": "What came out of it in a word, such as used, no_line, closed, tried or not_registered; empty for a plain step." },
+          "cause": { "type": "integer", "description": "The Q.850 cause an outside line ended the call with; 0 for none." }
+        }
+      },
+      "CallTraceStepPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/CallTraceStep" }
           }
         },
         "unevaluatedProperties": false
@@ -84123,6 +84879,9 @@
               "disk_low",
               "certificate_expired",
               "certificate_expiring",
+              "directory_certificate_expiring",
+              "recording_storage_full",
+              "clock_wrong",
               "mail_failing",
               "update_ready",
               "emails_unconfirmed",
@@ -93145,6 +93904,7 @@
           "file_name",
           "max_file_mb",
           "max_total_mb",
+          "keep_days",
           "host",
           "port",
           "tls",
@@ -93202,6 +93962,12 @@
             "minimum": 10,
             "maximum": 102400,
             "description": "What all files may take; the oldest are deleted first. At least twice max_file_mb."
+          },
+          "keep_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 36500,
+            "description": "How many days a record stays in the files, for programs that need them longer than the call journal; 0 keeps it as long as the journal keeps the call. A file goes once every call in it is past that time, and holds the calls of at most a day."
           },
           "host": {
             "type": "string"
@@ -93646,7 +94412,7 @@
           },
           "error": {
             "type": "string",
-            "description": "Why the fax failed, arrived incomplete or waits for a retry, from a fixed list: busy, no_answer, unavailable, trunks_failed, number_not_allowed and number_unreachable (the sender's rules refuse the number, no line reaches it; the same words as the refusals fax_number_not_allowed and fax_number_unreachable before a fax is queued), recipient_emergency, recipient_internal, recipient_invalid, no_extension, not_a_fax (the number answered, but no fax machine), negotiation_failed, line_dropped (the line dropped at page pages_done + 1), transmission_failed, document_error, timeout, interrupted (the server restarted while the fax ran and its call ended meanwhile, before it was placed; it goes again), maybe_sent (the same after the call was placed: it may have reached the recipient, so it is not sent again on its own), sender_left (the sender may no longer send from the box), fax_failed (anything else Asterisk reported; detail has its word), and for a received fax incomplete, no_pages, too_large. Faxes from before this list may carry no_route, barred, blocked, refused, unknown_number, hung_up, cancelled or failed. Empty when it went well."
+            "description": "Why the fax failed, arrived incomplete or waits for a retry, from a fixed list: busy, no_answer, unavailable, trunks_failed, call_limit (a limit on the outside calls of the sender refused it), number_not_allowed and number_unreachable (the sender's rules refuse the number, no line reaches it; the same words as the refusals fax_number_not_allowed and fax_number_unreachable before a fax is queued), recipient_emergency, recipient_internal, recipient_invalid, no_extension, not_a_fax (the number answered, but no fax machine), negotiation_failed, line_dropped (the line dropped at page pages_done + 1), transmission_failed, document_error, timeout, interrupted (the server restarted while the fax ran and its call ended meanwhile, before it was placed; it goes again), maybe_sent (the same after the call was placed: it may have reached the recipient, so it is not sent again on its own), sender_left (the sender may no longer send from the box), fax_failed (anything else Asterisk reported; detail has its word), and for a received fax incomplete, no_pages, too_large. Faxes from before this list may carry no_route, barred, blocked, refused, unknown_number, hung_up, cancelled or failed. Empty when it went well."
           },
           "detail": {
             "type": "string",
@@ -100558,6 +101324,8 @@
               "trunk_down",
               "asterisk",
               "disk",
+              "recording_storage",
+              "clock",
               "certificate",
               "backup_failed",
               "attack",

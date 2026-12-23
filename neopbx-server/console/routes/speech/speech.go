@@ -500,15 +500,6 @@ func (h *handlers) speak(w http.ResponseWriter, r *http.Request) {
 
 // ---- Transcripts ----
 
-// ownExtension is the signed-in account's extension, 0 for none.
-func (h *handlers) ownExtension(r *http.Request) (int64, *time.Time) {
-	x, found, err := routeutil.OwnExtension(r, h.d.Store)
-	if err != nil || !found {
-		return 0, nil
-	}
-	return x.ID, x.AccountSince
-}
-
 func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	limit, offset, ok := kit.PageParams(w, r, 50, 200)
 	if !ok {
@@ -521,8 +512,17 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g := authn.Grants(r)
-	ownExt, ownSince := h.ownExtension(r)
-	sc := transcripts.Scope{OwnExtension: ownExt, OwnSince: ownSince}
+	own, err := routeutil.OwnCalls(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own recordings", err)
+		return
+	}
+	x, _, err := routeutil.OwnExtension(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own extension", err)
+		return
+	}
+	sc := transcripts.Scope{Own: own, OwnExtension: x.ID}
 	if principal := authn.From(r); principal != nil && g.ActsForSelf() {
 		sc.OwnAccount = principal.Account.ID
 	}

@@ -169,6 +169,10 @@
       "summary": "Audio conference rooms, who is in them, and the moderator's actions."
     },
     {
+      "name": "doors",
+      "summary": "Door stations: who may open the door from a call, the code it opens on, and its camera."
+    },
+    {
       "name": "hot-desking",
       "summary": "Shared desk phones people log in at with a dial code and their PIN."
     },
@@ -422,6 +426,15 @@
         }
       ],
       "changes_access": true
+    },
+    {
+      "name": "server clock",
+      "summary": "Show whether the server's clock is right, against a time server.",
+      "route": "GET /api/system/clock",
+      "permission": "server.config",
+      "examples": [
+        "neopbx server clock"
+      ]
     },
     {
       "name": "server app-settings",
@@ -4426,6 +4439,31 @@
       ]
     },
     {
+      "name": "backups target-backups",
+      "summary": "List the backups on a target that this server can open.",
+      "description": "Backups of other servers without their keys are left out; left_out counts them. Restoring one takes a signed-in person in the console.",
+      "route": "GET /api/backup-targets/{id}/backups",
+      "permission": "backup.restore",
+      "args": [
+        {
+          "name": "id",
+          "help": "the target's id, from neopbx backups target-list"
+        }
+      ],
+      "list": true,
+      "columns": [
+        "backup.id",
+        "backup.name",
+        "backup.product_version",
+        "backup.size_bytes",
+        "opens_with",
+        "signed"
+      ],
+      "examples": [
+        "neopbx backups target-backups 1"
+      ]
+    },
+    {
       "name": "backups target-change",
       "summary": "Change a backup target; settings you leave out stay as they are.",
       "route": "PATCH /api/backup-targets/{id}",
@@ -4773,7 +4811,7 @@
     },
     {
       "name": "phones handset",
-      "summary": "Give a handset of a DECT base an extension.",
+      "summary": "Give a handset of a DECT base an extension or its IPUI.",
       "description": "Handset 1 uses the base's own device. The device must be in the base's department and on no other phone or handset. Another device in place of the handset's old one gives the base a new URL.",
       "route": "PUT /api/phones/{id}/handsets/{slot}",
       "permission": "device.edit",
@@ -4784,7 +4822,7 @@
         },
         {
           "name": "slot",
-          "help": "the handset's number on the base, from 2"
+          "help": "the handset's number on the base, from 2; 1 for its IPUI alone"
         }
       ],
       "flags": [
@@ -4801,10 +4839,17 @@
           "type": "json",
           "help": "a new desk phone device for the handset instead of --device-id, as JSON: {\"extension_id\":\"5\",\"name\":\"Warehouse\"}",
           "field": "new_device"
+        },
+        {
+          "name": "ipui",
+          "in": "body",
+          "type": "string",
+          "help": "the handset's IPUI, 10 letters and digits, on a Yealink multi-cell system; alone it keeps the handset's extension"
         }
       ],
       "examples": [
         "neopbx phones handset 7 2 --device-id 18",
+        "neopbx phones handset 7 2 --ipui 02A1B2C3D4",
         "neopbx phones handset 7 3 --new-device '{\"extension_id\":\"5\"}'"
       ]
     },
@@ -8404,6 +8449,13 @@
       ],
       "flags": [
         {
+          "name": "own",
+          "in": "query",
+          "type": "bool",
+          "help": "your own calls only, those of an extension you had included",
+          "field": "own"
+        },
+        {
           "name": "extension",
           "in": "query",
           "type": "string",
@@ -8472,6 +8524,13 @@
       "description": "Takes the filters of neopbx calls list and writes at most 100000 calls. Use -o to save the file. The export is written to the audit log.",
       "route": "GET /api/calls/export",
       "flags": [
+        {
+          "name": "own",
+          "in": "query",
+          "type": "bool",
+          "help": "your own calls only, those of an extension you had included",
+          "field": "own"
+        },
         {
           "name": "extension",
           "in": "query",
@@ -8575,6 +8634,30 @@
       ],
       "examples": [
         "neopbx calls show 3f2a9c1e0b7d4a55"
+      ]
+    },
+    {
+      "name": "calls trace",
+      "summary": "Show why a call went where it went.",
+      "description": "The rules that matched, the office hours, the lines tried and why one did not take the call, oldest first. A rule, line or destination you may not see is marked hidden.",
+      "route": "GET /api/calls/{id}/trace",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls list"
+        }
+      ],
+      "columns": [
+        "at",
+        "kind",
+        "target_kind",
+        "target_name",
+        "hidden",
+        "result",
+        "cause"
+      ],
+      "examples": [
+        "neopbx calls trace 3f2a9c1e0b7d4a55"
       ]
     },
     {
@@ -13151,6 +13234,140 @@
       ]
     },
     {
+      "name": "doors list",
+      "summary": "List the door stations and who may open them.",
+      "route": "GET /api/doors",
+      "permission": "extension.view",
+      "list": true,
+      "columns": [
+        "extension_id",
+        "number",
+        "name",
+        "open_key",
+        "has_code",
+        "has_camera"
+      ],
+      "flags": [
+        {
+          "name": "extension",
+          "in": "query",
+          "type": "string",
+          "help": "only this extension's id",
+          "field": "extension_id"
+        }
+      ],
+      "examples": [
+        "neopbx doors list"
+      ]
+    },
+    {
+      "name": "doors show",
+      "summary": "Show a door station.",
+      "route": "GET /api/doors/{extension_id}",
+      "permission": "extension.view",
+      "args": [
+        {
+          "name": "extension_id",
+          "help": "the id of the door station's extension, from neopbx extensions list"
+        }
+      ],
+      "examples": [
+        "neopbx doors show 21"
+      ]
+    },
+    {
+      "name": "doors set",
+      "summary": "Make an extension without a person a door station, or change one. Give only what changes.",
+      "route": "PUT /api/doors/{extension_id}",
+      "permission": "door.edit",
+      "args": [
+        {
+          "name": "extension_id",
+          "help": "the id of the door station's extension, from neopbx extensions list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "code",
+          "in": "body",
+          "type": "string",
+          "help": "what the station opens on, 1 to 8 of 0-9, * and #; empty removes it",
+          "secret": true
+        },
+        {
+          "name": "open-key",
+          "in": "body",
+          "type": "string",
+          "help": "the key people press in the call: 0-9, * or #",
+          "field": "open_key"
+        },
+        {
+          "name": "tones",
+          "in": "body",
+          "type": "string",
+          "help": "how the station gets the code: rfc4733 (telephone events, the default) or info (SIP INFO)",
+          "enum": [
+            "rfc4733",
+            "info"
+          ]
+        },
+        {
+          "name": "outside",
+          "in": "body",
+          "type": "bool",
+          "help": "whether the phone number a listed person's call goes on to may open the door too"
+        },
+        {
+          "name": "camera-url",
+          "in": "body",
+          "type": "string",
+          "help": "where the server fetches the camera's picture; empty for no camera",
+          "field": "camera_url"
+        },
+        {
+          "name": "camera-user",
+          "in": "body",
+          "type": "string",
+          "help": "the camera's login",
+          "field": "camera_user"
+        },
+        {
+          "name": "camera-password",
+          "in": "body",
+          "type": "string",
+          "help": "the password of the camera's login; empty removes it",
+          "field": "camera_password",
+          "secret": true
+        },
+        {
+          "name": "people",
+          "in": "body",
+          "type": "list",
+          "help": "the ids of the extensions whose people may open the door"
+        }
+      ],
+      "examples": [
+        "neopbx doors set 21 --code-stdin < code.txt --people 4,7",
+        "neopbx doors set 21 --camera-url http://192.168.1.20/snapshot.jpg"
+      ]
+    },
+    {
+      "name": "doors remove",
+      "summary": "Make a door station an ordinary extension again.",
+      "route": "DELETE /api/doors/{extension_id}",
+      "permission": "door.edit",
+      "args": [
+        {
+          "name": "extension_id",
+          "help": "the id of the door station's extension, from neopbx extensions list"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx doors remove 21 --yes"
+      ]
+    },
+    {
       "name": "hot-desking list",
       "summary": "List the shared desk phones and who is logged in.",
       "route": "GET /api/hotdesk/devices",
@@ -13184,7 +13401,7 @@
     },
     {
       "name": "hot-desking share",
-      "summary": "Make a desk phone a shared desk phone, or change its logout time.",
+      "summary": "Make a desk phone a shared desk phone, or change its logout time and what it calls while nobody is logged in.",
       "route": "PUT /api/hotdesk/devices/{device_id}",
       "permission": "device.edit",
       "args": [
@@ -13200,10 +13417,22 @@
           "type": "string",
           "help": "HH:MM: the phone logs out every day then; empty for none",
           "field": "logout_time"
+        },
+        {
+          "name": "idle-calls",
+          "in": "body",
+          "type": "string",
+          "help": "what it may call while nobody is logged in: emergency (emergency numbers alone, for a new shared phone) or all (what its home extension may call)",
+          "field": "idle_calls",
+          "enum": [
+            "emergency",
+            "all"
+          ]
         }
       ],
       "examples": [
-        "neopbx hot-desking share 12 --logout-time 18:00"
+        "neopbx hot-desking share 12 --logout-time 18:00",
+        "neopbx hot-desking share 12 --idle-calls all"
       ]
     },
     {
@@ -13526,6 +13755,41 @@
       "changes_access": true,
       "examples": [
         "neopbx security remove 12 --yes"
+      ]
+    },
+    {
+      "name": "security remove-many",
+      "summary": "Remove many entries at once: some by id, or every entry of a source.",
+      "description": "Give either --ids or --source. A selection with the allow entry that keeps the address this command connects from open is refused, and nothing is removed.",
+      "route": "POST /api/security/addresses/remove",
+      "permission": "server.config",
+      "flags": [
+        {
+          "name": "ids",
+          "in": "body",
+          "type": "list",
+          "help": "the entries' ids, at most 500"
+        },
+        {
+          "name": "source",
+          "in": "body",
+          "type": "string",
+          "help": "every entry of this source",
+          "enum": [
+            "manual",
+            "local",
+            "sip_password",
+            "sip_unknown_user",
+            "sip_bad_request",
+            "web_sign_in"
+          ]
+        }
+      ],
+      "destructive": true,
+      "changes_access": true,
+      "examples": [
+        "neopbx security remove-many --source sip_password --yes",
+        "neopbx security remove-many --ids 12,13 --yes"
       ]
     },
     {
@@ -14627,6 +14891,34 @@
       ],
       "examples": [
         "neopbx my-calls list"
+      ]
+    },
+    {
+      "name": "my-calls open-door",
+      "summary": "Open the door of the door station on one of your calls.",
+      "route": "POST /api/calls/{id}/door/open",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx my-calls list"
+        }
+      ],
+      "examples": [
+        "neopbx my-calls open-door 8b77f6ec61610162"
+      ]
+    },
+    {
+      "name": "my-calls door-picture",
+      "summary": "Download the picture of the camera of the door on one of your calls (use --output).",
+      "route": "GET /api/calls/{id}/door/picture",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx my-calls list"
+        }
+      ],
+      "examples": [
+        "neopbx my-calls door-picture 8b77f6ec61610162 --output door.jpg"
       ]
     },
     {
@@ -21419,6 +21711,13 @@
           "field": "max_total_mb"
         },
         {
+          "name": "keep-days",
+          "in": "body",
+          "type": "int",
+          "help": "days a record stays in the files; 0 for as long as the call journal keeps the call",
+          "field": "keep_days"
+        },
+        {
           "name": "host",
           "in": "body",
           "type": "string",
@@ -21517,6 +21816,13 @@
           "type": "int",
           "help": "what all files may take; the oldest are deleted first",
           "field": "max_total_mb"
+        },
+        {
+          "name": "keep-days",
+          "in": "body",
+          "type": "int",
+          "help": "days a record stays in the files; 0 for as long as the call journal keeps the call",
+          "field": "keep_days"
         },
         {
           "name": "host",
@@ -24651,6 +24957,10 @@
     {
       "route": "PUT /api/system/ssh",
       "reason": "Switching SSH on on the VM image gives root on the machine, so an API token cannot do it: switch it on in the console (Settings, Backup and updates, Updates, SSH). neopbx ssh off switches it off."
+    },
+    {
+      "route": "POST /api/backup-targets/{id}/backups/{backup}/restore",
+      "reason": "A restore replaces every account and setting, so an API token cannot start one: restore in the console (Settings, Backup) or with neopbx-server restore on the server."
     },
     {
       "route": "POST /api/backups/{id}/restore",

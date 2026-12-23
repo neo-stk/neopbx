@@ -45,11 +45,15 @@ type health struct {
 	// Asterisk is "connected", "disconnected" or "off". The server serves
 	// without Asterisk, so it does not change the status.
 	Asterisk string `json:"asterisk"`
+	// Clock is "ok", "wrong", "unknown" (no time server answered yet) or
+	// "off" (NEOPBX_TIMESYNC). A wrong clock does not change the status:
+	// a restart would not set it right.
+	Clock string `json:"clock"`
 }
 
 // health answers GET /api/health: 200 when the database answers, 503 when
-// it does not. It names the state of the link to Asterisk and nothing more
-// about it.
+// it does not. It names the state of the link to Asterisk and the clock's
+// state and nothing more about them.
 func (h *handlers) health(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), healthTimeout)
 	defer cancel()
@@ -69,7 +73,7 @@ func (h *handlers) health(w http.ResponseWriter, r *http.Request) {
 			asterisk = "connected"
 		}
 	}
-	kit.OK(w, r, health{Status: "ok", Product: "neopbx", Version: h.d.Version, StoreReachable: true, Asterisk: asterisk})
+	kit.OK(w, r, health{Status: "ok", Product: "neopbx", Version: h.d.Version, StoreReachable: true, Asterisk: asterisk, Clock: h.d.Clock.State()})
 }
 
 // openAPI answers GET /api/openapi.json: the description with the running

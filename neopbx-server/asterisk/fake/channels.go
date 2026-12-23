@@ -184,6 +184,13 @@ func (f *Fake) sendDigitsLocked(c *channel, digits string) {
 	for _, d := range digits {
 		f.emitLocked(asterisk.ChannelDTMF{At: f.at(), Channel: c.Channel, Digit: string(d), Duration: 100 * time.Millisecond})
 	}
+	if b, ok := f.bridges[c.bridge]; ok && b.Type != asterisk.BridgeHolding && !c.bridgeDeaf {
+		for _, id := range b.Channels {
+			if o, ok := f.channels[id]; ok && o != c && o.phone != nil {
+				o.phone.received += digits
+			}
+		}
+	}
 }
 
 // Channel returns a channel.

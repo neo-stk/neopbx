@@ -249,7 +249,8 @@ Every play from the start, every download, every delete and every change of rule
 writes an audit entry: `recording.played`, `recording.downloaded`, `recording.deleted`,
 `recording.started`, `recording.paused`, `recording.resumed`, `recording.stopped` (through the API),
 `recording_rule.created`, `recording_rule.updated`, `recording_rule.deleted`,
-`recording.settings_updated`, and from the jobs `recording.expired` and `recording.archived`.
+`recording.settings_updated`, from the jobs `recording.expired` and `recording.archived`, and from the
+recorder of a conference room `recording.cut` and `recording.halted` ([conferences.md](conferences.md)).
 
 ## Mails about new recordings
 
@@ -268,14 +269,22 @@ mail has no link.
 
 - **Retention.** A recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). The hourly job deletes expired recordings, their files on
-  the server and in the archive, in batches of 200.
+  the server and in the archive, in batches of 200. One whose copy in the archive cannot be removed
+  stays, holds none of the others back and is tried again an hour later.
 - **Archive.** With an archive target (a backup target: folder, SFTP or S3) and days, the hourly
   job copies older recordings to the target's folder `recordings/`, or moves them (the file leaves
   the server, and playing fetches it back). The backup part's target interface is used through
-  `target.OpenFiles`, which takes recordings' names and never touches the backups on the target.
+  `target.OpenFiles`, which takes recordings' names and never touches the backups on the target. One
+  that cannot be archived holds none of the others back and is tried again an hour later. When a
+  recording is deleted while it is being archived and its copy cannot be removed, no entry names that
+  copy any more; the audit log does (`recording.archive_copy_left`, with the target and the file).
   The archive's target cannot be deleted while the setting names it (409
   `backup_target_used_by_recordings_archive`) or while recordings moved there are kept only there
-  (409 `backup_target_holds_recordings`); copied recordings do not keep it.
+  (409 `backup_target_holds_recordings`); copied recordings do not keep it. Deleting a recording
+  removes its copy first. While that fails, because the target does not answer or refuses, nothing is
+  deleted: the entry and the file on the server stay, the answer is 502
+  `recording_archive_copy_failed`, or `failed` when several are deleted, and the server's log has the
+  reason. Only a copy on a backup target that was deleted stays there, as its other files do.
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional
   data, so a player can jump into the middle (HTTP ranges) and a changed or cut file fails. Older

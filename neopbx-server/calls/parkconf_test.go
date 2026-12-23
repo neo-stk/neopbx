@@ -300,7 +300,7 @@ func TestASharedDeskPhoneRingsForWhoLoggedIn(t *testing.T) {
 			exts = append(exts, calls.Extension{ID: strconv.FormatInt(ext, 10), Number: x.number, Name: x.name,
 				Devices: []calls.Device{{ID: id, Password: password}}})
 		}
-		if _, err := desks.Enable(ctx0, tx, mustInt(devOf["d"]), ""); err != nil {
+		if _, err := desks.Enable(ctx0, tx, mustInt(devOf["d"]), "", ""); err != nil {
 			return err
 		}
 		yes, pin := true, "582946"

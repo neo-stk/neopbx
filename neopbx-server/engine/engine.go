@@ -167,6 +167,14 @@ type Config struct {
 	// Companions picks what runs next to an answered call, such as call
 	// recording (Companion). Nil means nothing.
 	Companions Companions
+	// Doors answers whether an extension is a door station, and its door
+	// (door.go). The engine asks from its loop: it answers from memory. Nil
+	// means there are none. Set, it makes the calls' bridges as BridgeDTMF
+	// does: a native bridge would carry every key to the station.
+	Doors func(extensionID string) (Door, bool)
+	// DoorOpened hears of every opening by a key in the call, from the
+	// loop. OpenDoor's caller knows of its own.
+	DoorOpened func(DoorOpening)
 	// BridgeDTMF makes the calls' bridges pass the parties' DTMF to the
 	// engine, for dial codes during a call (recording's). It keeps media
 	// out of native RTP bridging, which would carry the digits past
@@ -195,6 +203,8 @@ type Engine struct {
 	clock clock.Clock
 	log   *slog.Logger
 	sink  Sink
+	// doorTimes are the openings of each door in the last minute
+	doorTimes map[string][]doorUse
 	// seen is the last routing data read with a number plan
 	// (helpline.go): calls the failsafe takes are judged by it.
 	seen atomic.Pointer[Routing]
@@ -650,6 +660,12 @@ func (e *Engine) handle(ev asterisk.Event) {
 		return
 	case asterisk.ConnectionRestored:
 		e.connected = true
+		for _, r := range e.confs().rooms {
+			// Before the calls that ended meanwhile leave their rooms. A
+			// notice may have ended too: no answer to a key waits for it
+			r.unseen, r.notice = true, ""
+			e.forgetGreetings(r)
+		}
 		e.scanBaseline()
 		e.sink.Publish(LiveEvent{Type: LiveAsteriskRestored, At: e.now()})
 		if !e.adopted {
@@ -785,6 +801,9 @@ func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 		}
 		return
 	}
+	if d, ok := ev.(asterisk.ChannelDTMF); ok {
+		c.doorKey(leg, d.Digit)
+	}
 	if c.app != nil {
 		c.app.Event(c, leg, ev)
 	}
@@ -818,9 +837,16 @@ func (e *Engine) mediaEvent(key string, final bool, ev asterisk.Event) {
 	if final {
 		delete(e.media, key)
 	}
-	if ref.room != nil {
-		if ref.room.companion != nil {
-			ref.room.companion.Event(e.liveRoom(ref.room), ev)
+	if r := ref.room; r != nil {
+		over := final && r.notice != "" && key == playbackKey(r.notice)
+		if over {
+			r.notice = ""
+		}
+		if r.companion != nil {
+			r.companion.Event(e.liveRoom(r), ev)
+		}
+		if over {
+			e.noticeEnded(r)
 		}
 		return
 	}

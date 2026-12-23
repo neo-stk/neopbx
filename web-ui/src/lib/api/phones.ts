@@ -83,9 +83,12 @@ export const Phone = v.object({
 			device_id: v.string(),
 			device_name: v.string(),
 			extension_number: v.string(),
-			extension_name: v.string()
+			extension_name: v.string(),
+			ipui: v.optional(v.string())
 		})
 	),
+	// Handset 1's IPUI on a base that takes handsets in by it (handset_ipui)
+	ipui: v.optional(v.string()),
 	keys: v.array(PhoneKey),
 	settings: PhoneSettings,
 	redirect: v.string(),
@@ -225,6 +228,8 @@ export const PhoneModel = v.object({
 	dect_handsets: v.number(),
 	// A DECT base with one transport and encryption for all its handsets
 	shared_sip_settings: v.optional(v.boolean()),
+	// A DECT base that takes its handsets in by their IPUI
+	handset_ipui: v.optional(v.boolean()),
 	// The phone's own settings NeoPBX writes into the model's files
 	settings: v.array(v.picklist(['phonebook', 'firmware', 'syslog', 'vlan', 'lldp', 'paging', 'key_transfer']))
 });
@@ -410,12 +415,13 @@ export function resyncPhone(id: string, reboot: boolean): Promise<Phone> {
  * Gives handset `slot` of a DECT base an extension: an existing device of
  * the base's department, or a new desk phone device on an extension. Its
  * SIP password goes into the base's files, so a browser session steps up.
- * `version` as for updatePhone.
+ * `version` as for updatePhone. On a base that takes handsets in by it,
+ * `ipui` binds the handset; alone it keeps the device, also for handset 1.
  */
 export function setHandset(
 	id: string,
 	slot: number,
-	input: { device_id: string } | { new_device: { extension_id: string; name?: string } },
+	input: { device_id?: string; new_device?: { extension_id: string; name?: string }; ipui?: string },
 	version: string
 ): Promise<Phone> {
 	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, {

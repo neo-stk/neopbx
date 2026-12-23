@@ -73,6 +73,12 @@ test('the storage tab lists the disks and each kind of data with its retention',
 	await expect(page.getByText(/The second limit must be from 1 to 49/).first()).toBeVisible();
 });
 
+test('the system settings say what the clock check found', async ({ page }) => {
+	await openTab(page, 'standby', 'Standby');
+	// The test stack checks no clock
+	await expect(page.locator('#system-clock').getByText('Not checked')).toBeVisible();
+});
+
 test('a test notification goes to the seeded extra address', async ({ page }) => {
 	await openTab(page, 'alerts', 'Notifications');
 	await expect(page.getByLabel('More addresses')).toHaveValue('it-alerts@fernhill.example');

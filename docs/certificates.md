@@ -91,6 +91,12 @@ Renewal and failures:
 - A certificate is renewed when a third of its time is left (30 days for Let's Encrypt's 90), a
   little earlier by a jitter of up to a thirtieth of its time that comes from its fingerprint, so
   servers spread their renewals and a restart keeps the date.
+- When the directory offers renewal information (RFC 9773), the server asks it when to renew, as
+  often as its Retry-After says (every six hours without one, between a minute and a day), picks a
+  time inside the suggested window by chance and renews then, also when the window moves forward
+  after a revocation. While the directory does not answer, the earlier of that time and the rule
+  above counts. A window that does not fit the certificate leaves the rule above. A new
+  certificate is not replaced again within 48 hours, or a third of its time.
 - A failed order holds the next one back for an hour, then two, four and so on up to a day. Let's
   Encrypt allows five failed validations per account, name and hour.
 - A rate limit holds every order back as long as the directory's Retry-After says, three hours
@@ -158,9 +164,16 @@ owned by the server with Asterisk's group and the setgid bit.
 ## Warnings and metrics
 
 `NEOPBX_CERT_WARN_DAYS` (21, saved: `certs.warn_days`) is how long before its end the certificate
-in use raises a warning. The status then says `warning: expiring`; the log gets a warning once a
-day. The notification in the console's bell and a mail to the admins hang on the same place
-(`certs.Notifier`) and come with the notifications and mail parts.
+in use raises a warning. An ACME certificate warns with a quarter of its time left at the
+earliest, because it renews itself with a third left; without that a short-lived one would warn
+all the time. The status then says `warning: expiring`, Admin home shows it, and the log gets a
+warning once a day.
+
+The event log gets `certificate.expiring` at the warning days, a week and a day before the end, and
+once the certificate has ended; the system notifications mail it ([system.md](system.md)). Web,
+SIP over TLS, the phones' files, sites and bridges all use this one certificate. The certificate
+authority saved for the directory connection is watched the same way
+(`certificate.authority_expiring`): once it ends, nobody signs in through the directory.
 
 | Metric | What it is |
 |---|---|

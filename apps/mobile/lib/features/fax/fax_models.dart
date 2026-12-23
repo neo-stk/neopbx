@@ -407,6 +407,7 @@ const faxRetryReasons = {
   'no_answer',
   'unavailable',
   'trunks_failed',
+  'call_limit',
   'negotiation_failed',
   'line_dropped',
   'transmission_failed',

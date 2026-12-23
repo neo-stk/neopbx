@@ -22,6 +22,7 @@ import {
 	BackupPage,
 	BackupSchedule,
 	BackupStatus,
+	RemoteBackupPage,
 	BackupTarget,
 	BackupTargetPage,
 	BackupTargetTest
@@ -117,6 +118,7 @@ const CASES: [string, string, string, v.GenericSchema][] = [
 	['certificates-uploaded', 'post', '/api/certificates/upload', CertificateStatus],
 	['backups/backups', 'get', '/api/backups', BackupPage],
 	['backups/backup', 'get', '/api/backups/{id}', Backup],
+	['backups/remote-backups', 'get', '/api/backup-targets/{id}/backups', RemoteBackupPage],
 	['backups/status', 'get', '/api/backups/status', BackupStatus],
 	['backups/operation', 'post', '/api/backups', BackupOperation],
 	['backups/schedule', 'get', '/api/backups/schedule', BackupSchedule],

@@ -857,6 +857,7 @@ func (m *Manager) overflow(cl *caller, ref engine.Ref, why string) {
 		c.GiveUp(engine.OutcomeNoAnswer, causeNoAnswer)
 		return
 	}
+	c.Trace(engine.TraceDestination, ref, "")
 	c.Enter(app)
 }
 

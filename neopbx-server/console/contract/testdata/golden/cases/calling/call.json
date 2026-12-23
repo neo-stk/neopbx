@@ -119,6 +119,7 @@
       "missed_as_fax": false,
       "outbound_rule_id": "",
       "outcome": "answered",
+      "own_extension_id": "<id>",
       "ring_ms": 4200,
       "segments": [
        {

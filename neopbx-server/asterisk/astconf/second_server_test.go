@@ -129,7 +129,6 @@ func TestASecondServerIsCheckedLikeTheFirst(t *testing.T) {
 func TestAnEmergencyHopAtTheSecondServer(t *testing.T) {
 	cfg := sampleConfig()
 	cfg.System.IPv6Address = ""
-	cfg.Modules = append(cfg.Modules, "res_pjsip_header_funcs")
 	for i := range cfg.Trunks {
 		switch cfg.Trunks[i].ID {
 		case "t1":

@@ -57,6 +57,8 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 	d.Router.Get("/api/settings/updates", h.getUpdateSettings, view)
 	d.Router.Put("/api/settings/updates", h.saveUpdateSettings, view, step)
 
+	d.Router.Get("/api/system/clock", h.getClock, view)
+
 	d.Router.Get("/api/system/storage", h.getStorage, view)
 	d.Router.Post("/api/system/storage/measure", h.measureStorage, view)
 	d.Router.Get("/api/settings/storage", h.getStorageSettings, view)
