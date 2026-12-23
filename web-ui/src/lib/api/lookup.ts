@@ -44,6 +44,8 @@ export type LookupRequest = v.InferOutput<typeof LookupRequest>;
 export const LookupMapping = v.object({
 	number_formats: v.array(v.picklist(NUMBER_FORMATS)),
 	lookup: LookupRequest,
+	/** Who an e-mail address belongs to; null for none */
+	lookup_email: v.nullable(LookupRequest),
 	contact: v.object({
 		id: v.string(),
 		name: v.string(),
@@ -195,6 +197,8 @@ export const LookupSearchProviderPage = pageOf(LookupSearchProvider);
 
 export const LookupTest = v.object({
 	number: v.string(),
+	/** The address asked about, "" for a number */
+	email: v.string(),
 	found: v.boolean(),
 	contact: v.nullable(LookupContact),
 	requests: v.array(
@@ -275,8 +279,11 @@ export function orderLookupProviders(ids: string[]): Promise<LookupProviderPage>
 	return api(wrapped(LookupProviderPage), '/api/lookup/providers/order', { method: 'PUT', body: { ids } });
 }
 
-export function testLookupProvider(id: string, number: string): Promise<LookupTest> {
-	return api(wrapped(LookupTest), `${path(id)}/test`, { method: 'POST', body: { number } });
+export function testLookupProvider(
+	id: string,
+	who: { number: string } | { email: string }
+): Promise<LookupTest> {
+	return api(wrapped(LookupTest), `${path(id)}/test`, { method: 'POST', body: who });
 }
 
 const Deleted = v.object({ deleted: v.literal(true), revocation: Revocation });

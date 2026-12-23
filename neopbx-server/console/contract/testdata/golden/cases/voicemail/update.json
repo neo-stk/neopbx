@@ -130,6 +130,7 @@
       "temporary_greeting": false,
       "temporary_until": null,
       "total_messages": 0,
+      "transcripts": "server",
       "updated_at": "<time>"
      },
      "success": true

@@ -1,5 +1,5 @@
 // Package lookup holds the routes of the lookup providers (docs/lookup.md):
-// the providers an admin sets up, their test with a number, their order,
+// the providers an admin sets up, their test with a number or an e-mail address, their order,
 // the shipped templates, and for every signed-in person the search of the
 // providers and making a contact at one.
 //
@@ -97,6 +97,9 @@ var problems = []struct {
 	{lookup.ErrNumberFormats, "lookup_number_formats_invalid", http.StatusBadRequest},
 	{lookup.ErrContactMap, "lookup_contact_invalid", http.StatusBadRequest},
 	{lookup.ErrFieldMap, "lookup_field_invalid", http.StatusBadRequest},
+	{lookup.ErrEmailUnmapped, "lookup_email_unmapped", http.StatusBadRequest},
+	{lookup.ErrNoEmailLookup, "lookup_no_email", http.StatusConflict},
+	{lookup.ErrAddress, "email_invalid", http.StatusBadRequest},
 	{lookup.ErrPlaceholder, "lookup_placeholder_unknown", http.StatusBadRequest},
 	{lookup.ErrPath, "lookup_path_invalid", http.StatusBadRequest},
 	{lookup.ErrNotFound, "lookup_provider_not_found", http.StatusNotFound},
@@ -217,7 +220,7 @@ func normalized(m lookup.Mapping) lookup.Mapping {
 		m.NumberFormats = []string{}
 	}
 	fix(&m.Lookup)
-	for _, r := range []**lookup.Request{&m.Search, &m.Create, &m.Journal} {
+	for _, r := range []**lookup.Request{&m.LookupEmail, &m.Search, &m.Create, &m.Journal} {
 		if *r != nil {
 			c := **r
 			fix(&c)
@@ -766,6 +769,7 @@ func ContactOf(c *lookup.Contact) *ContactView {
 func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Number string `json:"number"`
+		Email  string `json:"email"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -774,16 +778,26 @@ func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	n, _, ok := h.e164(r, in.Number)
-	if !ok {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.lookup_number_invalid", "lookup_number_invalid")
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	res := h.d.Lookup.Test(ctx, p, n)
+	var n string
+	var res lookup.TestResult
+	if in.Number == "" && in.Email != "" {
+		var err error
+		if res, err = h.d.Lookup.TestEmail(ctx, p, in.Email); err != nil {
+			fail(w, r, "test", err)
+			return
+		}
+	} else {
+		if n, _, ok = h.e164(r, in.Number); !ok {
+			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.lookup_number_invalid", "lookup_number_invalid")
+			return
+		}
+		in.Email = ""
+		res = h.d.Lookup.Test(ctx, p, n)
+	}
 	kit.OK(w, r, map[string]any{
-		"number": n, "found": res.Contact != nil, "contact": ContactOf(res.Contact), "requests": res.Requests,
+		"number": n, "email": strings.TrimSpace(in.Email), "found": res.Contact != nil, "contact": ContactOf(res.Contact), "requests": res.Requests,
 		"duration_ms": res.DurationMS, "error": res.Error,
 	})
 }

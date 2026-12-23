@@ -43,6 +43,7 @@
      "data": {
       "contact": null,
       "duration_ms": 0,
+      "email": "",
       "error": "address_refused",
       "found": false,
       "number": "+493023125700",

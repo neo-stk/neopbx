@@ -5,20 +5,37 @@
   the visitor's browser, so it is shown as text; the page is a link only
   when it lies on one of the widget's own sites (page_on_site). The chat
   page shows it next to a visitor's conversation, the Live chat page in
-  the visitor's sheet.
+  the visitor's sheet. When the visitor gave an e-mail address, the contact
+  a lookup provider has for it follows below (docs/lookup.md).
 -->
 <script lang="ts">
-	import type { Visitor } from '#lib/api/livechat.ts';
+	import { conversationContact, type Visitor } from '#lib/api/livechat.ts';
+	import type { LookupContact } from '#lib/api/lookup.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Facts, { type Fact } from '#lib/ui/Facts.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
+	import ContactPanel from '#lib/webcaller/ContactPanel.svelte';
 	import { VISITOR_STATE_KEY, VISITOR_STATE_TONE, visitorState } from './widgets.ts';
 
 	let { visitor }: { visitor: Visitor } = $props();
 
-	const state = $derived(visitorState(visitor));
+	let contact = $state.raw<LookupContact | null>(null);
+	const conversation = $derived(visitor.email ? visitor.conversation_id : '');
+	$effect(() => {
+		contact = null;
+		if (!conversation) return;
+		const ctrl = new AbortController();
+		conversationContact(conversation, ctrl.signal).then(
+			(c) => (contact = c),
+			// The visitor's own facts stand without it
+			() => {}
+		);
+		return () => ctrl.abort();
+	});
+
+	const status = $derived(visitorState(visitor));
 	const items = $derived<Fact[]>([
 		{ label: t('live_chat.fact_state'), value: stateValue },
 		{ label: t('live_chat.fact_name'), value: visitor.name, empty: t('live_chat.not_given') },
@@ -45,8 +62,8 @@
 </script>
 
 {#snippet stateValue()}<Status
-		tone={VISITOR_STATE_TONE[state]}
-		label={t(VISITOR_STATE_KEY[state])}
+		tone={VISITOR_STATE_TONE[status]}
+		label={t(VISITOR_STATE_KEY[status])}
 	/>{/snippet}
 {#snippet emailValue()}<ValueCopy
 		value={visitor.email}
@@ -64,8 +81,20 @@
 		>{:else}<span class="visitor-page-text">{visitor.page_url}</span>{/if}{/snippet}
 
 <Facts {items} label={t('live_chat.facts_label')} />
+{#if contact}
+	<div class="visitor-contact">
+		<h3>{contact.name || contact.company}</h3>
+		<ContactPanel {contact} />
+	</div>
+{/if}
 
 <style>
+	.visitor-contact {
+		margin-top: var(--space-5);
+	}
+	h3 {
+		font-size: var(--text-md);
+	}
 	.visitor-page,
 	.visitor-page-text {
 		overflow-wrap: anywhere;

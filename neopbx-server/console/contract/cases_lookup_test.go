@@ -95,6 +95,10 @@ func init() {
 			Body: map[string]any{"number": "hello"}, Roles: owner, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{
+			Name: "test-no-email-lookup", Method: "POST", Path: "/api/lookup/providers/{provider}/test",
+			Body: map[string]any{"email": "pia@fernhill-it.example"}, Roles: owner, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
 			Name: "order-incomplete", Method: "PUT", Path: "/api/lookup/providers/order",
 			Body: map[string]any{"ids": []string{"{provider}"}}, Roles: owner, Headers: bearer, NoCookies: true,
 		},

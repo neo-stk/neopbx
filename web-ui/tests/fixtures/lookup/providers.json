@@ -33,6 +33,7 @@
 						"answer": "json",
 						"items": "data.items"
 					},
+					"lookup_email": null,
 					"contact": {
 						"id": "id",
 						"name": "name",
@@ -106,6 +107,7 @@
 						"answer": "json",
 						"items": "contacts"
 					},
+					"lookup_email": null,
 					"contact": {
 						"id": "id",
 						"name": "",

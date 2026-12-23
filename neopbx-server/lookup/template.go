@@ -11,7 +11,7 @@ import (
 )
 
 // Mapping says how a provider is asked and how its answers read: the
-// requests (lookup by number, and optionally search, create and the call
+// requests (lookup by number, and optionally by e-mail address, search, create and the call
 // journal) and where a contact's values are in an answer. It is data: an
 // admin copies a shipped template and changes it, or writes one.
 type Mapping struct {
@@ -21,6 +21,10 @@ type Mapping struct {
 	NumberFormats []string `json:"number_formats"`
 	// Lookup asks "who is this number". It is required.
 	Lookup Request `json:"lookup"`
+	// LookupEmail asks who an e-mail address belongs to, for a website
+	// visitor who gave one; nil for none. The mapping must name where a
+	// contact's own address is (Contact.Email).
+	LookupEmail *Request `json:"lookup_email"`
 	// Contact reads a contact out of an element of an answer's items.
 	Contact ContactMap `json:"contact"`
 	// Search finds contacts by a text people type; nil for none.
@@ -103,6 +107,7 @@ type DeviceMap struct {
 // The values each request may name.
 var (
 	lookupVars  = []string{"number", "number_e164", "number_digits"}
+	emailVars   = []string{"email"}
 	searchVars  = []string{"query"}
 	createVars  = []string{"number", "number_e164", "number_digits", "first_name", "last_name", "company", "email"}
 	journalVars = []string{"number", "number_e164", "number_digits", "contact.id", "contact.name", "call.id", "call.direction",
@@ -121,6 +126,7 @@ var (
 	ErrNumberFormats = errors.New("lookup: unknown number format")
 	ErrContactMap    = errors.New("lookup: the contact needs an id path and a name, first name, last name or company path")
 	ErrFieldMap      = errors.New("lookup: a field needs a label and a path")
+	ErrEmailUnmapped = errors.New("lookup: a lookup by e-mail address needs the path of the contact's address")
 )
 
 // MaxNumbers limits the phone numbers of a contact.
@@ -157,12 +163,15 @@ func (m Mapping) Check() error {
 	for _, r := range []struct {
 		req  *Request
 		vars []string
-	}{{m.Search, searchVars}, {m.Create, createVars}, {m.Journal, journalVars}} {
+	}{{m.LookupEmail, emailVars}, {m.Search, searchVars}, {m.Create, createVars}, {m.Journal, journalVars}} {
 		if r.req != nil {
 			if err := r.req.check(r.vars); err != nil {
 				return err
 			}
 		}
+	}
+	if m.LookupEmail != nil && m.Contact.Email == "" {
+		return ErrEmailUnmapped
 	}
 	return m.Contact.check()
 }
@@ -339,6 +348,7 @@ func Templates() []ShippedTemplate {
 			Mapping: Mapping{
 				NumberFormats: []string{string(numbering.FormatE164), string(numbering.FormatNational)},
 				Lookup:        Request{Method: http.MethodGet, Path: "/contacts?phone={number}", Answer: FormatJSON, Items: "contacts"},
+				LookupEmail:   &Request{Method: http.MethodGet, Path: "/contacts?email={email}", Answer: FormatJSON, Items: "contacts"},
 				Search:        &Request{Method: http.MethodGet, Path: "/contacts?search={query}", Answer: FormatJSON, Items: "contacts"},
 				Create: &Request{Method: http.MethodPost, Path: "/contacts", ContentType: "application/json", Answer: FormatJSON,
 					Body: `{"first_name":"{first_name}","last_name":"{last_name}","company":"{company}","email":"{email}","phone":"{number_e164}"}`},

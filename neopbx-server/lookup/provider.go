@@ -506,6 +506,25 @@ func (c *conn) lookup(ctx context.Context, plan *numbering.Plan, e164 string) (*
 	return nil, nil
 }
 
+// lookupEmail asks the provider who has an e-mail address, and reads the
+// first contact of the answer.
+func (c *conn) lookupEmail(ctx context.Context, address string) (*Contact, error) {
+	r := c.p.Mapping.LookupEmail
+	if r == nil {
+		return nil, nil
+	}
+	v, err := c.do(ctx, *r, Vars{"email": address})
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range list(v, r.Items) {
+		if ct, ok := c.read(it); ok {
+			return &ct, nil
+		}
+	}
+	return nil, nil
+}
+
 // search finds the contacts that match a text, at most limit.
 func (c *conn) search(ctx context.Context, query string, limit int) ([]Contact, error) {
 	r := c.p.Mapping.Search

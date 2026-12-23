@@ -20,7 +20,8 @@ const api = vi.hoisted(() => ({
 	blockWaitingVisitors: vi.fn(),
 	listBusyWidgets: vi.fn(),
 	createWidget: vi.fn(),
-	updateWidget: vi.fn()
+	updateWidget: vi.fn(),
+	conversationContact: vi.fn()
 }));
 vi.mock('../../../src/lib/api/livechat.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/livechat.ts')>()),
@@ -81,6 +82,32 @@ describe('VisitorFacts', () => {
 		expect(fact('Name').textContent).toContain('<img src=x onerror=alert(1)>Pia');
 		expect(fact('Rating').textContent).toContain('Good: <b>fast</b>');
 		expect(fact('Browser').textContent).toContain('Firefox, Linux');
+	});
+
+	test('the contact of the address the visitor gave shows below, for a chat', async () => {
+		api.conversationContact.mockResolvedValue({
+			provider_id: '2',
+			provider_name: 'CRM',
+			id: '7',
+			name: 'Pia Winter',
+			company: 'Winter Bau',
+			email: 'pia@fernhill.example',
+			open_url: 'https://crm.example/contacts/7',
+			numbers: [],
+			fields: [],
+			devices: []
+		});
+		render(VisitorFacts, { props: { visitor: { ...visitor, conversation_id: '40' } } });
+		expect(await screen.findByRole('heading', { name: 'Pia Winter' })).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /CRM/ })).toHaveAttribute(
+			'href',
+			'https://crm.example/contacts/7'
+		);
+		expect(api.conversationContact.mock.calls[0]?.[0]).toBe('40');
+		cleanup();
+		api.conversationContact.mockClear();
+		render(VisitorFacts, { props: { visitor: { ...visitor, conversation_id: '40', email: '' } } });
+		expect(api.conversationContact).not.toHaveBeenCalled();
 	});
 
 	test('the address shows only when the server sent it (#1032)', () => {

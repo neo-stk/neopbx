@@ -147,6 +147,7 @@ func init() {
 		contract.Case{Name: "visitor", Path: "/api/live-chat/visitors/{visitor}", Volatile: []string{"data.active", "data.last_seen_at"}},
 		contract.Case{Name: "visitor-missing", Path: "/api/live-chat/visitors/999999999", Roles: owner},
 		contract.Case{Name: "conversation-visitor-missing", Path: "/api/live-chat/conversations/999999999/visitor"},
+		contract.Case{Name: "conversation-contact-missing", Path: "/api/live-chat/conversations/999999999/contact"},
 		contract.Case{Name: "busy", Path: "/api/live-chat/busy"},
 		contract.Case{Name: "end-visitor-ended", Method: "POST", Path: "/api/live-chat/visitors/{visitor}/end", Volatile: []string{"data.active"}},
 		contract.Case{Name: "blocks-empty", Path: "/api/live-chat/blocks"},

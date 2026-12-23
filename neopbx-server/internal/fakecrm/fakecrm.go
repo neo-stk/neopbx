@@ -330,10 +330,10 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		answer(w, http.StatusCreated, map[string]any{"contacts": []Contact{c}})
 		return
 	}
-	phone, search := r.URL.Query().Get("phone"), strings.ToLower(r.URL.Query().Get("search"))
+	phone, email, search := r.URL.Query().Get("phone"), r.URL.Query().Get("email"), strings.ToLower(r.URL.Query().Get("search"))
 	found := []Contact{}
 	for _, c := range s.contacts {
-		if phone != "" && c.Phone == phone || search != "" && strings.Contains(strings.ToLower(c.FirstName+" "+c.LastName+" "+c.Company), search) {
+		if phone != "" && c.Phone == phone || email != "" && strings.EqualFold(c.Email, email) || search != "" && strings.Contains(strings.ToLower(c.FirstName+" "+c.LastName+" "+c.Company), search) {
 			found = append(found, c)
 		}
 	}

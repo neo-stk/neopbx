@@ -23550,7 +23550,7 @@
     },
     {
       "name": "lookup test",
-      "summary": "Ask a lookup provider about a number, with every request it took.",
+      "summary": "Ask a lookup provider about a number or an e-mail address, with every request it took.",
       "description": "Skips the cache and works on a provider that is off.",
       "route": "POST /api/lookup/providers/{id}/test",
       "permission": "integration.edit",
@@ -23565,12 +23565,18 @@
           "name": "number",
           "in": "body",
           "type": "string",
-          "help": "the number as people dial it",
-          "required": true
+          "help": "the number as people dial it"
+        },
+        {
+          "name": "email",
+          "in": "body",
+          "type": "string",
+          "help": "an e-mail address instead, for a mapping with lookup_email"
         }
       ],
       "examples": [
         "neopbx lookup test 1 --number '+49 30 23125700'",
+        "neopbx lookup test 1 --email pia@fernhill-it.example",
         "neopbx lookup test 1 --number 03023125700 --value requests"
       ]
     },
@@ -24172,6 +24178,20 @@
       ],
       "examples": [
         "neopbx live-chat conversation-visitor 40"
+      ]
+    },
+    {
+      "name": "live-chat conversation-contact",
+      "summary": "Show who the lookup providers know under a visitor's e-mail address.",
+      "route": "GET /api/live-chat/conversations/{id}/contact",
+      "args": [
+        {
+          "name": "id",
+          "help": "the conversation's id"
+        }
+      ],
+      "examples": [
+        "neopbx live-chat conversation-contact 40"
       ]
     },
     {
