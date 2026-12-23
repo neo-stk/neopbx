@@ -64,6 +64,8 @@ const queueEntries = {
 	missed_calls_logout: v.number(),
 	music_class: v.string(),
 	language: v.string(),
+	/** '' for its department's */
+	prompt_set_id: v.string(),
 	intro_prompt: v.string(),
 	intro_full: v.boolean(),
 	position_interval_seconds: v.number(),

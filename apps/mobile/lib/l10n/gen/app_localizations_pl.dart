@@ -113,6 +113,20 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callControls => 'Przyciski rozmowy';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Nie udało się otworzyć drzwi. Spróbuj ponownie.';
+
+  @override
+  String get callDoorOpen => 'Otwórz drzwi';
+
+  @override
+  String get callDoorOpened => 'Drzwi otwarte';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'W rozmowie na urządzeniu: $device';
   }
@@ -2234,6 +2248,18 @@ class AppLocalizationsPl extends AppLocalizations {
   String get errorAddressBlocked => 'Żądania z Twojego adresu są zablokowane.';
 
   @override
+  String get errorCertificateAuthority =>
+      'To urządzenie nie ufa urzędowi, który wystawił certyfikat tego adresu, więc aplikacja się nie łączy.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certyfikat tego adresu wygasł lub jeszcze nie obowiązuje, więc aplikacja się nie łączy.';
+
+  @override
+  String get errorCertificateName =>
+      'Certyfikat pod tym adresem należy do innego serwera, więc aplikacja się nie łączy.';
+
+  @override
   String get errorNetwork => 'Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.';
 
   @override
@@ -3396,6 +3422,35 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get record => 'Nagrywaj';
+
+  @override
+  String get recordingsActionFailed => 'To się nie udało. Spróbuj ponownie.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from do $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Usuń';
+
+  @override
+  String get recordingsDeleteConfirm => 'Nagranie zostanie usunięte z serwera i z archiwum. Tego nie można cofnąć.';
+
+  @override
+  String get recordingsDeleteTitle => 'Usunąć to nagranie?';
+
+  @override
+  String get recordingsEmpty => 'Żadna rozmowa nie została jeszcze nagrana.';
+
+  @override
+  String get recordingsLoadFailed => 'Nie udało się wczytać nagrań.';
+
+  @override
+  String get recordingsNotPlayable => 'To nagranie nie ma pliku do odtworzenia.';
+
+  @override
+  String get recordingsTitle => 'Nagrania';
 
   @override
   String get recoveryCode => 'Kod odzyskiwania';

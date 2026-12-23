@@ -67,6 +67,9 @@ func Register(d *kit.Deps, m *media.Service) {
 	d.Router.Delete("/api/prompts/sets/{id}/sounds/{sound}", h.revert, edit)
 	d.Router.Get("/api/prompts/sets/{id}/sounds/{sound}/original", h.original, view)
 	h.registerAnnouncements()
+	d.Router.Post("/api/prompts/phone-recording", h.recordByPhone, edit)
+	d.Router.Get("/api/prompts/phone-recording", h.phoneRecording, edit)
+	d.Router.Get("/api/prompts/phone-recording/audio", h.phoneRecordingAudio, edit)
 }
 
 // ---- Languages, packs, groups ----
@@ -249,6 +252,52 @@ func setError(w http.ResponseWriter, r *http.Request, err error) bool {
 	return true
 }
 
+// SetView is a prompt set with what names it. A record of a department the
+// account does not see is named by its kind alone.
+type SetView struct {
+	media.Set
+	Uses []media.Use `json:"uses"`
+}
+
+func setViews(r *http.Request, q store.Querier, list ...media.Set) ([]SetView, error) {
+	uses, err := media.SetUses(r.Context(), q)
+	if err != nil {
+		return nil, err
+	}
+	g := authn.Grants(r)
+	out := make([]SetView, 0, len(list))
+	for _, s := range list {
+		v := SetView{Set: s, Uses: []media.Use{}}
+		for _, u := range uses[s.ID] {
+			if !g.HasIn(PermView, u.DepartmentID) {
+				u.ID, u.Name, u.DepartmentID = "", "", 0
+			}
+			v.Uses = append(v.Uses, u)
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// answerSet answers the set as it is now.
+func (h *handlers) answerSet(w http.ResponseWriter, r *http.Request, id int64, created bool) {
+	s, err := media.GetSet(r.Context(), h.d.Store, id)
+	if err != nil {
+		routeutil.Internal(w, r, "read the prompt set", err)
+		return
+	}
+	v, err := setViews(r, h.d.Store, s)
+	if err != nil {
+		routeutil.Internal(w, r, "read what names the prompt set", err)
+		return
+	}
+	if created {
+		kit.Created(w, r, v[0])
+		return
+	}
+	kit.OK(w, r, v[0])
+}
+
 func (h *handlers) listSets(w http.ResponseWriter, r *http.Request) {
 	limit, offset, ok := kit.PageParams(w, r, 50, 500)
 	if !ok {
@@ -260,12 +309,17 @@ func (h *handlers) listSets(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list the prompt sets", err)
 		return
 	}
-	kit.OK(w, r, kit.Page[media.Set]{Items: items, Total: total, Limit: limit, Offset: offset})
+	views, err := setViews(r, h.d.Store, items...)
+	if err != nil {
+		routeutil.Internal(w, r, "read what names the prompt sets", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[SetView]{Items: views, Total: total, Limit: limit, Offset: offset})
 }
 
 func (h *handlers) getSet(w http.ResponseWriter, r *http.Request) {
 	if s, ok := h.set(w, r, PermView); ok {
-		kit.OK(w, r, s)
+		h.answerSet(w, r, s.ID, false)
 	}
 }
 
@@ -325,12 +379,7 @@ func (h *handlers) createSet(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	s, err := media.GetSet(ctx, h.d.Store, id)
-	if err != nil {
-		routeutil.Internal(w, r, "read the prompt set", err)
-		return
-	}
-	kit.Created(w, r, s)
+	h.answerSet(w, r, id, true)
 }
 
 func (h *handlers) updateSet(w http.ResponseWriter, r *http.Request) {
@@ -361,12 +410,7 @@ func (h *handlers) updateSet(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s, err := media.GetSet(ctx, h.d.Store, s.ID)
-	if err != nil {
-		routeutil.Internal(w, r, "read the prompt set", err)
-		return
-	}
-	kit.OK(w, r, s)
+	h.answerSet(w, r, s.ID, false)
 }
 
 func (h *handlers) deleteSet(w http.ResponseWriter, r *http.Request) {

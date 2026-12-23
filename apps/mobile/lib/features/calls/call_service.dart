@@ -2074,6 +2074,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
     // 1. Newly arrived incoming call.
     if (prev == null && snap.direction == ce.CallDirection.incoming && snap.state == ce.CallState.ringingIn) {
+      // Whether a door rings, whose camera shows before the answer.
+      unawaited(_refreshSlotOwnState(slot.system.id));
       _handleIncomingSnapshot(slot, snap, key, meta);
     }
 
@@ -2997,6 +2999,71 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
   }
 
+  /// The door of the person's call, with what this phone did to it.
+  CallDoor? _doorOf(api.OwnCall? own) {
+    final door = own?.door;
+    if (own == null || door == null) return null;
+    return CallDoor(
+      callId: own.id,
+      name: door.name,
+      canOpen: door.canOpen,
+      camera: door.camera,
+      state: _doorCall == own.id ? _doorState : CallDoorState.shut,
+    );
+  }
+
+  String? _doorCall;
+  CallDoorState _doorState = CallDoorState.shut;
+
+  void _setDoor(String callId, CallDoorState state) {
+    _doorCall = callId;
+    _doorState = state;
+    _rebuildAndEmit();
+  }
+
+  @override
+  void openDoor() {
+    final primary = _primaryCall();
+    if (primary == null) return;
+    final door = _doorOf(_ownServerCall(primary.slot, primary.snapshot));
+    if (door == null || !door.canOpen || door.state != CallDoorState.shut) return;
+    unawaited(_openDoor(primary.slot, door.callId));
+  }
+
+  Future<void> _openDoor(_SystemSlot slot, String callId) async {
+    _setDoor(callId, CallDoorState.opening);
+    try {
+      await slot.connection.api.openCallDoor(id: callId);
+    } on ApiException catch (e) {
+      _setDoor(callId, CallDoorState.shut);
+      _emitNotice(CallNotice(kind: CallNoticeKind.doorNotOpened, detail: e.message.isEmpty ? null : e.message));
+      return;
+    } on Object {
+      _setDoor(callId, CallDoorState.shut);
+      _emitNotice(const CallNotice(kind: CallNoticeKind.doorNotOpened));
+      return;
+    }
+    _setDoor(callId, CallDoorState.opened);
+    // The server takes the next opening three seconds later.
+    Timer(const Duration(milliseconds: 3200), () {
+      if (!_disposed && _doorCall == callId) _setDoor(callId, CallDoorState.shut);
+    });
+  }
+
+  @override
+  Future<Uint8List?> doorPicture(String callId) async {
+    for (final slot in _slots.values) {
+      if (!slot.ownCalls.any((c) => c.id == callId)) continue;
+      try {
+        final answer = await slot.connection.api.getCallDoorPicture(id: callId);
+        return answer.ok ? answer.body : null;
+      } on Object {
+        return null;
+      }
+    }
+    return null;
+  }
+
   /// The person's own call on the server that is [snap] on this device, from
   /// the last `GET /api/me/calls`; null when it cannot be told.
   /// The person's call this phone placed as [snap], by the Call-ID of the
@@ -3366,6 +3433,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         conference == null;
     return CallViewState(
       fax: fax,
+      door: _doorOf(own),
       takeFaxAllowed: takeFaxAllowed,
       mayBeCallBack: own?.mayBeCallback ?? false,
       party: conference != null && conference.length == 1 ? CallParty(name: conference.single) : party,

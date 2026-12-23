@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -31,25 +30,29 @@ type monitorStarted struct {
 	CallID string `json:"call_id"`
 }
 
-func (h *handlers) visibleMonitorTarget(r *http.Request, own string) bool {
+func (h *handlers) visibleMonitorTarget(r *http.Request) bool {
 	calls, err := h.d.PBX.Calls(r.Context())
+	if err != nil {
+		return false
+	}
+	person, err := routeutil.Person(r, h.d.Store)
 	if err != nil {
 		return false
 	}
 	for _, call := range calls {
 		if call.ID == r.PathValue("id") {
-			return callVisible(authn.Grants(r), own, call)
+			return callVisible(authn.Grants(r), person, call)
 		}
 	}
 	return false
 }
 
-func (h *handlers) monitorTargetFailed(w http.ResponseWriter, r *http.Request, own string, err error) {
+func (h *handlers) monitorTargetFailed(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, supervisor.ErrNotAllowed), errors.Is(err, supervisor.ErrEmergency),
 		errors.Is(err, engine.ErrMonitorRefused), errors.Is(err, engine.ErrNotAnswered), errors.Is(err, engine.ErrNotParty),
 		errors.Is(err, engine.ErrNotPossibleForThisCall), errors.Is(err, engine.ErrFaxCall):
-		if !h.visibleMonitorTarget(r, own) {
+		if !h.visibleMonitorTarget(r) {
 			callNotFound(w, r)
 			return
 		}
@@ -90,7 +93,7 @@ func (h *handlers) startMonitor(w http.ResponseWriter, r *http.Request) {
 		err = supervisor.MayListen(r.Context(), h.d.Store, g, x.ID, t)
 	}
 	if err != nil {
-		h.monitorTargetFailed(w, r, own, err)
+		h.monitorTargetFailed(w, r, err)
 		return
 	}
 	id, err := h.s.Monitor.Start(r.Context(), monitor.StartRequest{SupervisorExtensionID: own, DeviceID: in.DeviceID, Mode: mode,
@@ -143,8 +146,8 @@ func (h *handlers) party(ctx context.Context, id string) sessionParty {
 
 // maySee reports whether the person sees a session: their own, or
 // call.listen in the department of the call listened to.
-func maySee(r *http.Request, s monitor.Session, own string) bool {
-	if own != "" && s.SupervisorExtensionID == own {
+func maySee(r *http.Request, s monitor.Session, person engine.Person) bool {
+	if mayManage(s, person) {
 		return true
 	}
 	dept, ok := routeutil.ParseID(s.DepartmentID)
@@ -153,21 +156,21 @@ func maySee(r *http.Request, s monitor.Session, own string) bool {
 
 // mayManage reports whether the person may change or end a session: only
 // the supervisor who started it. Another supervisor who sees it may not
-// switch it to barge, which would make them audible to the caller (#564).
-func mayManage(_ *http.Request, s monitor.Session, own string) bool {
-	return own != "" && s.SupervisorExtensionID == own
+// switch it to barge, which would make them audible to the caller (#564),
+// nor may whoever has the supervisor's extension by now (#2777).
+func mayManage(s monitor.Session, person engine.Person) bool {
+	return person.Had(s.SupervisorExtensionID, s.Began)
 }
 
-// visibleSessions lists the sessions the person may see, and their own
-// extension ("" for none).
-func (h *handlers) visibleSessions(r *http.Request) ([]monitor.Session, string, error) {
+// visibleSessions lists the sessions the person may see, and who they are.
+func (h *handlers) visibleSessions(r *http.Request) ([]monitor.Session, engine.Person, error) {
 	list, err := h.s.Monitor.Sessions(r.Context())
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
-	own := ""
-	if x, found, err := h.own(r); err == nil && found {
-		own = idText(x.ID)
+	own, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		return nil, nil, err
 	}
 	var out []monitor.Session
 	for _, s := range list {
@@ -178,11 +181,11 @@ func (h *handlers) visibleSessions(r *http.Request) ([]monitor.Session, string, 
 	return out, own, nil
 }
 
-func (h *handlers) sessionOut(r *http.Request, s monitor.Session, own string) sessionOut {
+func (h *handlers) sessionOut(r *http.Request, s monitor.Session, own engine.Person) sessionOut {
 	ctx := r.Context()
 	return sessionOut{CallID: s.CallID, Mode: string(s.Mode), Supervisor: h.party(ctx, s.SupervisorExtensionID),
 		TargetCallID: s.TargetCallID, Party: h.party(ctx, s.TargetExtensionID), DepartmentID: s.DepartmentID,
-		StartedAt: httpx.TimeOf(s.StartedAt), Own: mayManage(r, s, own)}
+		StartedAt: httpx.TimeOf(s.StartedAt), Own: mayManage(s, own)}
 }
 
 func (h *handlers) sessions(w http.ResponseWriter, r *http.Request) {
@@ -205,28 +208,28 @@ func (h *handlers) sessions(w http.ResponseWriter, r *http.Request) {
 
 // session finds a session the person may change: one they see answers
 // 403 monitor_not_own unless they started it.
-func (h *handlers) session(w http.ResponseWriter, r *http.Request) (monitor.Session, string, bool) {
+func (h *handlers) session(w http.ResponseWriter, r *http.Request) (monitor.Session, engine.Person, bool) {
 	list, own, err := h.visibleSessions(r)
 	if errors.Is(err, monitor.ErrNotRunning) || errors.Is(err, engine.ErrStopped) {
 		off(w, r)
-		return monitor.Session{}, "", false
+		return monitor.Session{}, nil, false
 	}
 	if err != nil {
 		routeutil.Internal(w, r, "sessions", err)
-		return monitor.Session{}, "", false
+		return monitor.Session{}, nil, false
 	}
 	for _, s := range list {
 		if s.CallID != r.PathValue("id") {
 			continue
 		}
-		if !mayManage(r, s, own) {
+		if !mayManage(s, own) {
 			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.monitor_not_own", "monitor_not_own")
 			return s, own, false
 		}
 		return s, own, true
 	}
 	callNotFound(w, r)
-	return monitor.Session{}, "", false
+	return monitor.Session{}, nil, false
 }
 
 type modeIn struct {
@@ -372,6 +375,11 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 	if hasOwn {
 		ownID = idText(own.ID)
 	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
+	}
 	g := authn.Grants(r)
 	var call *engine.CallSnapshot
 	for i := range calls {
@@ -387,8 +395,9 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 	// The shared rule (decision P144): the call is seen by its audience,
 	// and the person it rings for now sends it on as their own; whoever
 	// handed it on has no part in it any more
-	mine := mayDivertOwn(*call, ownID)
-	if !g.HasIn("call.view", dept) && (ownID == "" || !slices.Contains(call.Audience(), ownID)) {
+	ringing := call.RingsForAs(person)
+	mine := ringing != ""
+	if !g.HasIn("call.view", dept) && call.PartOf(person) == "" {
 		callNotFound(w, r)
 		return
 	}
@@ -397,7 +406,11 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by := ownID
-	if in.ExtensionID != "" && in.ExtensionID != ownID {
+	if mine {
+		by = ringing
+	}
+	var opts []engine.ControlOption
+	if in.ExtensionID != "" && in.ExtensionID != by {
 		id, ok := routeutil.ParseID(in.ExtensionID)
 		if !ok {
 			fail(w, r, "", calling.ErrExtensionNotFound)
@@ -408,13 +421,13 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, "", calling.ErrExtensionNotFound)
 			return
 		}
-		by = in.ExtensionID
+		by, opts = in.ExtensionID, append(opts, engine.ForAnother())
 	}
 	if by == "" {
 		fail(w, r, "", calling.ErrExtensionNotFound)
 		return
 	}
-	if err := h.d.PBX.Engine().Divert(r.Context(), call.ID, in.Number, by); err != nil {
+	if err := h.d.PBX.Engine().Divert(r.Context(), call.ID, in.Number, by, opts...); err != nil {
 		engineFailed(w, r, err)
 		return
 	}
@@ -426,11 +439,4 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, nil)
-}
-
-// mayDivertOwn reports whether the call rings for the extension now, so
-// it may pick it up or send it elsewhere as its own (POST
-// /api/calls/{id}/divert, the switchboard's and the board's may_divert).
-func mayDivertOwn(c engine.CallSnapshot, ownID string) bool {
-	return ownID != "" && slices.Contains(c.RingsFor(), ownID)
 }

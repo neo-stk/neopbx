@@ -125,6 +125,8 @@ type recorder struct {
 	announced  bool
 	continuing bool
 	objected   bool
+	// secret: a door's code goes out, the tracks are silent (SecretTones)
+	secret bool
 	// calledBack is the channel of the person a queue's callback called
 	// back: on such a call only their key agrees to the recording (#416).
 	calledBack asterisk.ChannelID
@@ -517,7 +519,7 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 		r.startSpan(c)
 		return
 	}
-	media, err := r.svc.notice(key, r.decision.ObjectionKey)
+	media, err := r.svc.notice(c.DepartmentID(), key, r.decision.ObjectionKey)
 	if err != nil || len(media) == 0 {
 		if key == "recording.started" {
 			r.startSpan(c)
@@ -688,7 +690,7 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			t.started = e.At.At
 			c.SnapshotChanged()
 		}
-		if r.span.paused {
+		if r.span.paused || r.secret {
 			r.svc.mute(t.name, true)
 		}
 	case asterisk.RecordingFinished:
@@ -705,6 +707,22 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			t.done = true
 			c.SnapshotChanged()
 			c.Logger().Warn("a recording failed", "recording", e.Recording.Name, "cause", e.Recording.Cause)
+		}
+	}
+}
+
+// SecretTones implements engine.ToneGuard: while the code of a door goes
+// out, the recording holds silence. Its length and time line stay, and a
+// recording that is paused stays muted after it.
+func (r *recorder) SecretTones(c *engine.Call, sending bool) {
+	r.secret = sending
+	c.SnapshotChanged()
+	if r.span == nil || r.span.paused {
+		return
+	}
+	for _, t := range r.span.tracks {
+		if !t.started.IsZero() && !t.done {
+			r.svc.mute(t.name, sending)
 		}
 	}
 }
@@ -803,7 +821,7 @@ func (r *recorder) object(c *engine.Call, leg *engine.Leg) {
 	_ = c.StopPlaybackFor(p.playback)
 	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: leg.Device.ExtensionID,
 		TrunkID: leg.Trunk, EndedAt: c.Now()})
-	if media, err := r.svc.notice("recording.objected", ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(c.DepartmentID(), "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
 	r.svc.publish(c, "recording.objected", "")
@@ -936,7 +954,7 @@ func (r *recorder) resume(c *engine.Call) {
 	sp := r.span
 	now := c.Now()
 	for _, t := range sp.tracks {
-		if !t.started.IsZero() {
+		if !t.started.IsZero() && !r.secret {
 			r.svc.mute(t.name, false)
 		}
 	}
@@ -949,7 +967,7 @@ func (r *recorder) play(c *engine.Call, key string) {
 	if c.Bridge() == "" {
 		return
 	}
-	if media, err := r.svc.notice(key, ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(c.DepartmentID(), key, ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
 }

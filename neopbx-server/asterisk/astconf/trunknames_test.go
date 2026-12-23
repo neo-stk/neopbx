@@ -3,9 +3,12 @@ package astconf
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/netip"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 )
 
 // A trunk's host or match name that resolves to an address Validate
@@ -20,9 +23,13 @@ func TestCheckTrunkNamesRefusesNamesThatLeadToTheServer(t *testing.T) {
 		"http.example.net":    {"192.0.2.80"},
 		"carrier.example.net": {"203.0.113.20"},
 	}
+	// Names are looked up side by side, so the list has a lock.
+	var mu sync.Mutex
 	var asked []string
 	lookup := func(_ context.Context, name string) ([]netip.Addr, error) {
+		mu.Lock()
 		asked = append(asked, name)
+		mu.Unlock()
 		got, ok := answers[name]
 		if !ok {
 			return nil, errors.New("no such host")
@@ -110,4 +117,28 @@ func TestWithoutTrunksLeavesAConfigThatRenders(t *testing.T) {
 	if len(cfg.Trunks) != before || cfg.Emergency.Route[0].TrunkID != "t1" || cfg.Devices[0].EmergencyRoute[0].TrunkID != "t1" {
 		t.Error("the original changed")
 	}
+}
+
+// A name that answers is found behind more names without an answer than are
+// looked up at a time (#2810).
+func TestAnyAnswersReachesANameBehindManyDeadOnes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		names := []string{}
+		for i := range 2 * namesAtOnce {
+			names = append(names, fmt.Sprintf("a%03d.example.net", i))
+		}
+		lookup := func(ctx context.Context, name string) ([]netip.Addr, error) {
+			if name == "z.example.net" && ctx.Err() == nil {
+				return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+			}
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		if AnyAnswers(t.Context(), names, lookup) {
+			t.Error("names without an answer answer")
+		}
+		if !AnyAnswers(t.Context(), append(names, "z.example.net"), lookup) {
+			t.Error("the name that answers was not reached")
+		}
+	})
 }

@@ -19,8 +19,11 @@ type Item struct {
 	// prompts (dial by name).
 	Extension       string
 	KeyYes, KeyNext string
-	// Set is the menu's prompt set, whose recordings win; 0 for none.
+	// Set is the menu's prompt set, whose recordings win; 0 for its
+	// department's.
 	Set int64
+	// Department is the menu's department.
+	Department string
 	// Company is the department whose announcements may play
 	// (engine.Call.CompanyOf).
 	Company string
@@ -171,7 +174,7 @@ func (p PromptSpeaker) Media(languages []string, items []Item) ([]string, error)
 			set = it.Set
 		}
 		media, _, err := p.Library.Media(prompts.Request{Items: []prompts.Item{prompts.Say(it.Prompt, vars)},
-			Languages: languages, Set: set, Company: it.Company, Now: time.Now()})
+			Languages: languages, Set: set, Department: it.Department, Company: it.Company, Now: time.Now()})
 		if err != nil {
 			continue
 		}

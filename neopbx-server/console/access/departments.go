@@ -32,10 +32,13 @@ type Department struct {
 	// VideoCalls lets its people make video calls with each other in the
 	// web caller ("Video calls between colleagues", #396). Nil, on a new
 	// department, means on; every department read from the store has it.
-	VideoCalls *bool      `json:"video_calls"`
-	Members    int        `json:"members"`
-	CreatedAt  httpx.Time `json:"created_at"`
-	UpdatedAt  httpx.Time `json:"updated_at"`
+	VideoCalls *bool `json:"video_calls"`
+	// PromptSetID is the prompt set its calls speak with; "" takes the
+	// default set, in multi-company mode the sound packs (#231).
+	PromptSetID string     `json:"prompt_set_id"`
+	Members     int        `json:"members"`
+	CreatedAt   httpx.Time `json:"created_at"`
+	UpdatedAt   httpx.Time `json:"updated_at"`
 }
 
 // VideoCallsOn says whether the department's people may make video calls
@@ -131,6 +134,9 @@ func SetMultiCompany(ctx context.Context, tx *store.Tx, on bool) error {
 		if len(pairs) > 0 {
 			return &MultiCompanyRefusal{Err: ErrRangesOverlap, Names: pairs}
 		}
+		if err := forgetOthersPromptSets(ctx, tx); err != nil {
+			return err
+		}
 	}
 	err := store.PutConfig(ctx, tx, MultiCompanyKey, value, time.Now())
 	return err
@@ -142,16 +148,18 @@ func numberRange(d Department) string {
 }
 
 const departmentColumns = `d.id, d.name, d.is_default, d.language, d.time_zone, d.published,
-	d.number_range_start, d.number_range_end, d.hide_number, d.video_calls,
+	d.number_range_start, d.number_range_end, d.hide_number, d.video_calls, COALESCE(d.prompt_set_id, 0),
 	(SELECT COUNT(*) FROM memberships m WHERE m.department_id = d.id), d.created_at, d.updated_at`
 
 func scanDepartment(s interface{ Scan(...any) error }) (Department, error) {
 	var d Department
 	var def, pub, hide, video int
+	var set int64
 	err := s.Scan(&d.ID, &d.Name, &def, &d.Language, &d.TimeZone, &pub, &d.NumberRangeStart, &d.NumberRangeEnd,
-		&hide, &video, &d.Members, &d.CreatedAt, &d.UpdatedAt)
+		&hide, &video, &set, &d.Members, &d.CreatedAt, &d.UpdatedAt)
 	on := video == 1
 	d.IsDefault, d.Published, d.HideNumber, d.VideoCalls = def == 1, pub == 1, hide == 1, &on
+	d.PromptSetID = PromptSetText(set)
 	return d, err
 }
 
@@ -247,6 +255,9 @@ func checkDepartment(ctx context.Context, tx *store.Tx, d Department) error {
 	if taken > 0 {
 		return ErrDepartmentNameTaken
 	}
+	if _, err := CheckPromptSet(ctx, tx, d.PromptSetID, d.ID); err != nil {
+		return err
+	}
 	if d.NumberRangeStart != "" || d.NumberRangeEnd != "" {
 		if !digits.MatchString(d.NumberRangeStart) || !digits.MatchString(d.NumberRangeEnd) ||
 			len(d.NumberRangeStart) != len(d.NumberRangeEnd) || d.NumberRangeStart > d.NumberRangeEnd {
@@ -295,9 +306,9 @@ func CreateDepartment(ctx context.Context, tx *store.Tx, d Department) (int64, e
 	}
 	now := store.TimeValue(time.Now())
 	return tx.Insert(ctx, `INSERT INTO departments (name, is_default, language, time_zone, published,
-		number_range_start, number_range_end, hide_number, video_calls, created_at, updated_at) VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		number_range_start, number_range_end, hide_number, video_calls, prompt_set_id, created_at, updated_at) VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		strings.TrimSpace(d.Name), d.Language, d.TimeZone, boolInt(d.Published), d.NumberRangeStart, d.NumberRangeEnd,
-		boolInt(d.HideNumber), boolInt(d.VideoCallsOn()), now, now)
+		boolInt(d.HideNumber), boolInt(d.VideoCallsOn()), PromptSetValue(d.PromptSetID), now, now)
 }
 
 // UpdateDepartment saves a department's fields.
@@ -306,9 +317,9 @@ func UpdateDepartment(ctx context.Context, tx *store.Tx, d Department) error {
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE departments SET name = ?, language = ?, time_zone = ?, published = ?,
-		number_range_start = ?, number_range_end = ?, hide_number = ?, video_calls = ?, updated_at = ? WHERE id = ?`,
+		number_range_start = ?, number_range_end = ?, hide_number = ?, video_calls = ?, prompt_set_id = ?, updated_at = ? WHERE id = ?`,
 		strings.TrimSpace(d.Name), d.Language, d.TimeZone, boolInt(d.Published), d.NumberRangeStart, d.NumberRangeEnd,
-		boolInt(d.HideNumber), boolInt(d.VideoCallsOn()), store.TimeValue(time.Now()), d.ID)
+		boolInt(d.HideNumber), boolInt(d.VideoCallsOn()), PromptSetValue(d.PromptSetID), store.TimeValue(time.Now()), d.ID)
 	return err
 }
 

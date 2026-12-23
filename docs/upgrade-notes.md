@@ -27,6 +27,23 @@ looks whether the target holds the earlier copies.
   oldest ones are missing and Admin home may say that the target is away. Nothing is lost, but nothing more is
   archived there until you create the empty file Admin home names.
 
+## Extensions that open a door need the right to set up doors
+
+Only once you set up a door station. Nobody needs to do anything at the update: there are no doors yet. After that,
+whoever may open a door is a matter of who has an extension on its list. So giving such an extension to another
+person, setting up a phone for it, showing its SIP login, logging it in at a shared phone for somebody and setting
+its PIN need the new right `door.edit` as well, for managers too. Only the owner and the system administrator have
+it. If a manager should set up phones for people on a door's list, give the manager role **Set up doors and who may
+open them** under Roles.
+
+## Shared desk phones keep calling while nobody is logged in
+
+Only with shared desk phones (**Admin**, **Devices**, **Hot desking**). A phone you share after the update calls
+emergency numbers and the hot desking code alone while nobody is logged in. Phones shared before the update still
+call whatever the extension they belong to may, so anybody who walks past can call at your cost. To change that,
+open the phone's **Settings…** on the Hot desking page, set **While nobody is logged in** to **Emergency calls
+only** and save, once for each phone.
+
 ## Backups on a target are signed
 
 Backups made from this version on carry a signature of the server, and **Restore from here…** in a

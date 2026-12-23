@@ -698,6 +698,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'files_away',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#system-storage',
+				details: { folder: 'fax', file: '.neopbx-files' }
+			},
+			title: 'The documents of faxes are missing',
+			detail:
+				'The folder fax in the media folder does not hold the files the server expects. Check whether its drive is mounted. Until the files are back, nothing in it is deleted for its age. If the files are lost for good, create an empty file named .neopbx-files in that folder.',
+			action: 'Open system'
+		},
+		{
+			item: {
 				kind: 'mail_failing',
 				severity: 'critical',
 				count: 3,

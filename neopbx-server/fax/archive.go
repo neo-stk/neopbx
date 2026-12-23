@@ -170,6 +170,33 @@ func (s *Service) archiveFaxes(ctx context.Context, set Settings) (int, error) {
 	return n, failed
 }
 
+// filesMarkedKey remembers in server_config that the folder of the
+// documents has its marker (copies.Here).
+const filesMarkedKey = "fax.files_marked"
+
+// FilesAway reports whether the documents are not where the server keeps
+// them, as on a drive that is not mounted.
+func (s *Service) FilesAway(ctx context.Context) (bool, error) {
+	here, err := s.filesHere(ctx, false)
+	return !here && err == nil, err
+}
+
+func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
+	if s.o.MediaDir == "" {
+		return true, nil
+	}
+	return copies.Here(ctx, s.o.DB, filesMarkedKey, filepath.Join(s.o.MediaDir, Dir), mark, s.now(), func() ([]string, error) {
+		tokens, err := folders(ctx, s.o.DB, `SELECT file FROM faxes WHERE file <> '' AND file_bytes > 0 AND status NOT IN ('receiving', 'connecting') ORDER BY id LIMIT ?`, copies.HereSample)
+		var files []string
+		for _, t := range tokens {
+			if f := s.folder(t); f != "" {
+				files = append(files, filepath.Join(f, pdfName))
+			}
+		}
+		return files, err
+	})
+}
+
 // documentMissing reports a fax whose PDF is gone from the server.
 func (s *Service) documentMissing(token string) bool {
 	folder := s.folder(token)

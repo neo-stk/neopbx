@@ -13,6 +13,7 @@ import (
 	forwardroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
@@ -224,6 +225,9 @@ func (m *bulkMore) nothing() bool { return len(m.fields) == 0 && m.greeting == n
 func (m *bulkMore) change(ctx context.Context, tx *store.Tx, x calling.Extension) (map[string]any, error) {
 	details := map[string]any{}
 	if len(m.fields) > 0 {
+		if err := doors.MayForward(ctx, tx, x.ID); err != nil {
+			return nil, err
+		}
 		f, err := forwarding.GetForwarding(ctx, tx, x.ID)
 		if err != nil {
 			return nil, err

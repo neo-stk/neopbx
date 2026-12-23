@@ -948,6 +948,8 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   private var ended: NSObjectProtocol?
   private var playing: (path: String, loop: Bool, uid: String?)?
   private var watch: Timer?
+  /// A call recording or a voicemail, from memory (desktop_audio_channel.dart), beside the ring
+  private var memory: AVAudioPlayer?
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let plugin = DesktopSoundPlugin()
@@ -974,11 +976,57 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     case "stop":
       stop()
       result(nil)
+    case "playPcm":
+      guard let args = call.arguments as? [String: Any], let pcm = args["pcm"] as? FlutterStandardTypedData,
+            let rate = args["rate"] as? Int, let channels = args["channels"] as? Int
+      else {
+        result(FlutterError(code: "bad_arguments", message: nil, details: nil))
+        return
+      }
+      memory?.stop()
+      memory = nil
+      guard !pcm.data.isEmpty else {
+        result(nil)
+        return
+      }
+      do {
+        let player = try AVAudioPlayer(data: Self.wav(pcm.data, rate: rate, channels: channels))
+        guard player.play() else { throw NSError(domain: "org.neopbx.app.desktop_sound", code: -4) }
+        memory = player
+        result(nil)
+      } catch {
+        result(FlutterError(code: "play_failed", message: "\(error)", details: (error as NSError).code))
+      }
+    case "stopPcm":
+      memory?.stop()
+      memory = nil
+      result(nil)
     case "devices":
       result(Self.devices().map { ["id": $0.uid, "name": $0.name, "input": Self.hasInput($0.id)] })
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  /// 16-bit samples as a WAV file in memory, which AVAudioPlayer reads.
+  private static func wav(_ pcm: Data, rate: Int, channels: Int) -> Data {
+    var out = Data()
+    func text(_ s: String) { out.append(contentsOf: s.utf8) }
+    func number<T: FixedWidthInteger>(_ n: T) { withUnsafeBytes(of: n.littleEndian) { out.append(contentsOf: $0) } }
+    text("RIFF")
+    number(UInt32(36 + pcm.count))
+    text("WAVEfmt ")
+    number(UInt32(16))
+    number(UInt16(1))
+    number(UInt16(channels))
+    number(UInt32(rate))
+    number(UInt32(rate * channels * 2))
+    number(UInt16(channels * 2))
+    number(UInt16(16))
+    text("data")
+    number(UInt32(pcm.count))
+    out.append(pcm)
+    return out
   }
 
   /// Plays [path] on the output with [uid] (nil: the default); true when it

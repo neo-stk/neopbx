@@ -113,6 +113,20 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callControls => 'Comenzile apelului';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Camera pentru $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Ușa nu a putut fi deschisă. Încearcă din nou.';
+
+  @override
+  String get callDoorOpen => 'Deschide ușa';
+
+  @override
+  String get callDoorOpened => 'Ușă deschisă';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Într-un apel pe $device';
   }
@@ -2233,6 +2247,18 @@ class AppLocalizationsRo extends AppLocalizations {
   String get errorAddressBlocked => 'Cererile de la adresa ta sunt blocate.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Acest dispozitiv nu are încredere în autoritatea care a emis certificatul acestei adrese, așa că aplicația nu se conectează.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certificatul acestei adrese a expirat sau nu este încă valid, așa că aplicația nu se conectează.';
+
+  @override
+  String get errorCertificateName =>
+      'Certificatul de la această adresă aparține altui server, așa că aplicația nu se conectează.';
+
+  @override
   String get errorNetwork => 'Serverul nu poate fi accesat. Verifică conexiunea și încearcă din nou.';
 
   @override
@@ -3398,6 +3424,35 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get record => 'Înregistrează';
+
+  @override
+  String get recordingsActionFailed => 'Nu a mers. Încearcă din nou.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from către $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Șterge';
+
+  @override
+  String get recordingsDeleteConfirm => 'Înregistrarea se șterge de pe server și din arhivă. Nu se poate anula.';
+
+  @override
+  String get recordingsDeleteTitle => 'Ștergi această înregistrare?';
+
+  @override
+  String get recordingsEmpty => 'Niciun apel nu a fost încă înregistrat.';
+
+  @override
+  String get recordingsLoadFailed => 'Înregistrările nu au putut fi încărcate.';
+
+  @override
+  String get recordingsNotPlayable => 'Această înregistrare nu are fișier de redat.';
+
+  @override
+  String get recordingsTitle => 'Înregistrări';
 
   @override
   String get recoveryCode => 'Cod de recuperare';

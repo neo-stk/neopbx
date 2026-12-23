@@ -313,6 +313,30 @@ abstract class AppLocalizations {
   /// **'Call controls'**
   String get callControls;
 
+  /// Product key caller.door.camera
+  ///
+  /// In en, this message translates to:
+  /// **'Camera of {name}'**
+  String callDoorCamera(String name);
+
+  /// Product key api_errors.door_not_opened
+  ///
+  /// In en, this message translates to:
+  /// **'The door could not be opened. Try again.'**
+  String get callDoorNotOpened;
+
+  /// Product key caller.door.open
+  ///
+  /// In en, this message translates to:
+  /// **'Open the door'**
+  String get callDoorOpen;
+
+  /// Product key caller.door.opened
+  ///
+  /// In en, this message translates to:
+  /// **'Door opened'**
+  String get callDoorOpened;
+
   /// Product key caller.move.on_device
   ///
   /// In en, this message translates to:
@@ -4057,6 +4081,24 @@ abstract class AppLocalizations {
   /// **'Requests from your address are blocked.'**
   String get errorAddressBlocked;
 
+  /// Product key mobile.add.error_certificate_authority
+  ///
+  /// In en, this message translates to:
+  /// **'This device does not trust the authority that issued the certificate of this address, so the app does not connect.'**
+  String get errorCertificateAuthority;
+
+  /// Product key mobile.add.error_certificate_expired
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate of this address has expired or is not valid yet, so the app does not connect.'**
+  String get errorCertificateExpired;
+
+  /// Product key mobile.add.error_certificate_name
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate at this address belongs to another server, so the app does not connect.'**
+  String get errorCertificateName;
+
   /// Product key errors.network
   ///
   /// In en, this message translates to:
@@ -6174,6 +6216,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Record'**
   String get record;
+
+  /// Product key recordings.action_failed
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Try again.'**
+  String get recordingsActionFailed;
+
+  /// Product key recordings.sheet_title
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String recordingsBetween(String from, String to);
+
+  /// Product key recordings.delete
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get recordingsDelete;
+
+  /// Product key recordings.delete_confirm
+  ///
+  /// In en, this message translates to:
+  /// **'The recording is deleted on the server and in the archive. This cannot be undone.'**
+  String get recordingsDeleteConfirm;
+
+  /// Product key recordings.delete_title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this recording?'**
+  String get recordingsDeleteTitle;
+
+  /// Product key recordings.empty
+  ///
+  /// In en, this message translates to:
+  /// **'No call has been recorded yet.'**
+  String get recordingsEmpty;
+
+  /// Product key recordings.list_failed
+  ///
+  /// In en, this message translates to:
+  /// **'The recordings could not be loaded.'**
+  String get recordingsLoadFailed;
+
+  /// Product key recordings.not_playable
+  ///
+  /// In en, this message translates to:
+  /// **'This recording has no file to play.'**
+  String get recordingsNotPlayable;
+
+  /// Product key server.nav.recordings
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings'**
+  String get recordingsTitle;
 
   /// Product key auth.recovery_code
   ///

@@ -139,34 +139,16 @@ func (h *handlers) ownExtension(r *http.Request) (calling.Extension, bool) {
 
 // actor resolves the extension that acts on a call (park, retrieve): one's
 // own when asked is empty, another's with call.control in its department.
-func (h *handlers) actor(w http.ResponseWriter, r *http.Request, asked string) (calling.Extension, bool) {
-	own, isOwn := h.ownExtension(r)
-	if asked == "" {
-		if !isOwn {
-			if !routeutil.RefuseTokenNotForSelf(w, r) {
-				fail(w, r, "", calling.ErrExtensionNotFound)
-			}
-			return calling.Extension{}, false
-		}
-		return own, true
-	}
-	id, ok := routeutil.ParseID(asked)
-	if !ok {
-		fail(w, r, "", calling.ErrExtensionNotFound)
-		return calling.Extension{}, false
-	}
-	if isOwn && own.ID == id {
-		return own, true
-	}
-	x, err := calling.GetExtension(r.Context(), h.d.Store, id)
+// own says that the person acts for themselves (routeutil.CallActor).
+func (h *handlers) actor(w http.ResponseWriter, r *http.Request, asked string, calls ...engine.CallSnapshot) (person engine.Person, x calling.Extension, own, ok bool) {
+	person, x, own, err := routeutil.CallActor(r, h.d.Store, asked, calls...)
 	if err != nil {
-		fail(w, r, "read", err)
-		return calling.Extension{}, false
+		if asked != "" || !errors.Is(err, calling.ErrExtensionNotFound) || !routeutil.RefuseTokenNotForSelf(w, r) {
+			fail(w, r, "read", err)
+		}
+		return person, x, own, false
 	}
-	if !reach(w, r, "call.view", "call.control", x.DepartmentID, calling.ErrExtensionNotFound) {
-		return calling.Extension{}, false
-	}
-	return x, true
+	return person, x, own, own || reach(w, r, "call.view", "call.control", x.DepartmentID, calling.ErrExtensionNotFound)
 }
 
 // engineFailed answers a refusal of the engine.

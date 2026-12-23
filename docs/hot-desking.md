@@ -17,10 +17,15 @@ The code:
 
 A desk phone, an analogue adapter or a SIP device of any extension can be shared; a web caller
 or an app belongs to its person and cannot. The extension it belongs to is its home: while nobody
-is logged in, the phone rings for that extension and calls as it. Give the shared phones an
-extension of their own (the seed's "Hot desk", 290) and bar its outside calls if an idle phone
-should only reach colleagues and emergency numbers; emergency calls always go out, with the
-phone's own emergency caller ID, also while someone is logged in.
+is logged in, the phone rings for that extension. Give the shared phones an extension of their own
+(the seed's "Hot desk", 290).
+
+What the phone calls while nobody is logged in is `idle_calls`: `emergency`, the default of a new
+shared phone, reaches emergency numbers and the hot desking code alone; `all` reaches whatever the
+home extension may call. Phones shared before this setting existed keep `all`. The engine applies it
+before pickup, dial codes and routing (`engine.Device.Only`), and to a transfer the idle phone asks
+for. Emergency calls always go out, with the phone's own emergency caller ID, also while someone is
+logged in.
 
 A shared phone may have a daily logout time (`HH:MM` in its department's time zone, else the
 server's). The job "hot desk logout" logs every phone out whose logout time has come since its
@@ -55,7 +60,7 @@ Admins also log people in and out from the console or the API (`/login`, `/logou
 
 ## How the phone follows the person
 
-The phone's PJSIP endpoint stays `dev-<id>` with its own login: nothing on the phone changes. What
+The phone's PJSIP endpoint stays `dev-<id>` with its own login. What
 changes is the mapping from device to extension:
 
 - **In the engine.** `hotdesk.Store.Directory` wraps the engine's directory: the phone's device
@@ -66,14 +71,51 @@ changes is the mapping from device to extension:
 - **In the live state.** The live hub ([live-events.md](live-events.md)) reads devices through the
   same directory, so the live calls and presence count the phone for the person logged in. A
   device's registration is read again at its next registration event.
+- **For a call that is up.** It stays with the extension that was logged in when it began, also after a
+  logout, the next login or a restart of the server: that person sees and controls it from the console and
+  their apps, and whoever logs in next does not ([calling.md](calling.md)). The handset itself still talks,
+  holds, transfers and hangs up.
 - **In Asterisk.** `hotdesk.Part` (after core calling's and presence's parts) gives the phone's
   endpoint the person's caller ID name and number, message lamp and BLF scope, and moves the device
   from its home extension's hint into the person's.
-- **On the phone's keys.** After every login and logout the server publishes the bus event
-  `hotdesk_changed` (`device_id`, `extension_id`, `department_id`, `by`: phone, api, automatic,
-  roaming or company_move). Provisioning listens to it to push the logged-in person's keys (the
-  seam; see "What is not there yet"). The live event `hotdesk.changed` ([live-events.md](live-events.md)) carries the
-  same to the console, and the Hot desking page loads again on it.
+  Presence's part gives it the lamps of the extensions that person may see, also when they have no
+  device of their own.
+- **On the phone.** Its files hold the person's name, extension, language and keys
+  ("What the phone's files hold" below), and it is told to fetch them after every login and logout.
+
+After every login and logout the server publishes the bus event `hotdesk_changed` (`device_id`,
+`extension_id`, `department_id`, `by`: phone, api, automatic, roaming or company_move). The live event
+`hotdesk.changed` ([live-events.md](live-events.md)) carries the same to the console, and the Hot
+desking page loads again on it.
+
+## What the phone's files hold
+
+The phone signs in with its own SIP login whoever uses it: no person's SIP password is ever in a
+shared phone's file. The rest is built at every fetch from who is logged in then
+(`provisioning/dbstore/hotdesk.go`, [provisioning.md](provisioning.md)):
+
+| | Somebody is logged in | Nobody is |
+|---|---|---|
+| Line | Their extension and name | "Hot desk" and the home extension's number |
+| Language | Theirs | The phone's |
+| Keys | Those of their own desk phone, else their web caller's, which holds their favourites | The home device's, else the phone's own |
+| Login key | "Log out" on the first key that is no line key | "Log in" there |
+
+Both login keys dial the hot desking code; the keys from there on move up by one. A key to an
+extension the person may not see is empty. The keys an admin set on the shared phone itself are not
+the person's, so they are not shown to them.
+
+Every key of the phone and of every expansion module it can have is written, the unused ones as
+empty, so a key of the person before does not stay. A shared phone keeps no list of its calls where
+the model's file can say so: Yealink's `features.save_call_history` and Grandstream's Call Log. The
+other models get the warning `history_stays`.
+
+The job `shared-phones` tells the phone with a SIP NOTIFY: at once, after a login or logout by dial
+code six seconds later, when that call is over, and again every minute, up to ten times, until it
+fetched its files after the change. A phone that is not registered is told once it is back. Like a
+change of keys it opens no provisioning window. A change of the person's keys tells the phone too.
+The preview of the files (`GET /api/phones/{id}/config`) leaves out the keys of a person whose
+devices the reader may not see.
 
 ## The API
 
@@ -93,15 +135,9 @@ Every change writes an audit entry: `hotdesk.device_added`, `hotdesk.device_upda
 ## The console
 
 The page Hot desking (`/admin/devices/hot-desking`, under **Admin › Devices**) lists the shared phones with who is logged in since when and
-their logout time, live. Admins share a phone, change its logout time, log someone in or out, and
+their logout time, live. Admins share a phone, change its logout time and what it calls while idle, log someone in or out, and
 change the dial code there. On Status and forwarding (`/phone/status`) every person whose extension may log in at shared
 phones sets their own PIN; the page says when wrong PINs locked the extension out.
-
-## What is not there yet
-
-- Provisioning does not listen to `hotdesk_changed` yet: a phone keeps the keys of its own profile
-  after a login.
-- An idle shared phone does not show its own display text; it shows its home extension.
 
 ## Tests
 
@@ -109,6 +145,8 @@ phones sets their own PIN; the page says when wrong PINs locked the extension ou
 cd neopbx-server
 go test ./hotdesk/ ./pinhash/
 go test -run HotDesking ./console/
+go test -run TestASharedPhone ./console/ ./presence/ ./provisioning/dbstore/
+go test -run TestAnIdleSharedPhone ./engine/
 go test -tags calls -run TestASharedDeskPhoneRingsForWhoLoggedIn ./calls/
 ```
 

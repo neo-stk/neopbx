@@ -191,6 +191,9 @@ type channel struct {
 	muted       asterisk.Direction
 	// bridgeMute: added to its bridge with BridgeOptions.Mute
 	bridgeMute bool
+	// bridgeDeaf: added with BridgeOptions.AbsorbDTMF, its digits reach
+	// nobody else in the bridge
+	bridgeDeaf bool
 	moh        string
 	ringing    bool // the far end hears ringing from us (Ring)
 	snoopOf    asterisk.ChannelID
@@ -715,7 +718,7 @@ func causeText(c asterisk.Cause) string {
 
 func (f *Fake) leaveBridgeLocked(c *channel) {
 	b, ok := f.bridges[c.bridge]
-	c.bridge, c.bridgeMute = "", false
+	c.bridge, c.bridgeMute, c.bridgeDeaf = "", false, false
 	if !ok {
 		return
 	}

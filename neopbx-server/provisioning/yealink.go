@@ -28,7 +28,18 @@ func newYealinkDriver(v *Vendor) (Driver, error) {
 	return &yealinkDriver{td}, nil
 }
 
+// yealinkMultiCell is the DECT manager of a multi-cell system (W75DM,
+// W80DM, W90DM): accounts name a SIP server template and belong to the
+// handset of the same number, which its IPUI registers. All of it goes into
+// <mac>.cfg, which every firmware fetches: Yealink names the common file of
+// the W80DM and W90DM alone (y000000000103.cfg), and a setting in the MAC
+// file wins over it.
+func yealinkMultiCell(m *Model) bool { return m.Firmware == "multicell" }
+
 func (d *yealinkDriver) Files(m *Model, mac string) []FileSpec {
+	if yealinkMultiCell(m) {
+		return []FileSpec{{Name: mac + ".cfg", Kind: FileConfig, Template: "multicell.cfg.tmpl", Secret: true, ContentType: "text/plain; charset=utf-8"}}
+	}
 	return []FileSpec{
 		// The common file holds the phone's admin password, so it is
 		// secret too.
@@ -143,6 +154,12 @@ var yealinkSettingSets = map[string]yealinkSettingSet{
 	// languages without Arabic, Czech and Chinese
 	"85-dect": {NoLangGUI: true, NoAutoAnswer: true, ClearUnused: true, Guide: "Administrator's Guide for DECT IP Phones V85.30", NoLanguages: []string{"Arabic", "Czech", "Chinese_S", "Chinese_T"},
 		Codecs: []string{"opus", "g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "ilbc"}},
+	// W75DM, W80DM and W90DM: Administrator's Guide for W80 DECT IP
+	// Multi-Cell System V83.80 and V85.10, and Yealink Support, W90DM/W90B
+	// Account Registration
+	"multicell": {NoLangGUI: true, NoAutoAnswer: true, ClearUnused: true, Guide: "Administrator's Guide for the W80 DECT IP Multi-Cell System V85.10",
+		NoLanguages: []string{"Arabic", "Czech", "Chinese_S", "Chinese_T"},
+		Codecs:      []string{"opus", "g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "ilbc"}},
 	// T40P, T40G, T23P, T23G, T21P E2, T19P E2: Opus, no G.723
 	"84": {NoLanguages: []string{"Arabic", "Czech"},
 		Codecs: []string{"opus", "g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}},
@@ -166,7 +183,16 @@ type yealinkAccount struct {
 	N int
 	Line
 	Port, Transport, SRTP, Expires int
-	Codecs                         []yealinkCodecSetting
+	// Template is the SIP server template of a multi-cell system's account
+	Template int
+	Codecs   []yealinkCodecSetting
+}
+
+// yealinkTemplate is a SIP server template of a multi-cell system: one for
+// each transport the handsets' devices have (template.X, X 1 to 10).
+type yealinkTemplate struct {
+	N, Port, Transport int
+	Name               string
 }
 
 type yealinkCodecSetting struct {
@@ -190,6 +216,8 @@ type yealinkData struct {
 	ModelName, MACColons                       string
 	Accounts                                   []yealinkAccount
 	UnusedAccounts                             []int
+	Gone                                       string // the handsets a multi-cell manager drops
+	Templates                                  []yealinkTemplate
 	Handsets                                   []yealinkHandset
 	NoLangGUI, NoAutoAnswer, ClearUnused       bool
 	TimeZoneOffset, TimeZoneName               string
@@ -202,6 +230,7 @@ type yealinkData struct {
 	PhonebookRefresh                           int
 	NTP1, NTP2                                 string
 	KeyTransfer                                int
+	WritesCallHistory                          bool
 	FirmwareURL, PhoneURL, CommonFile, MACFile string
 }
 
@@ -282,6 +311,11 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 			prio[c] = j + 1
 		}
 		for _, c := range set.Codecs {
+			if c == CodecOpus && yealinkMultiCell(m) && !m.Supports(c) {
+				// The W75DM shares the settings of the larger managers but
+				// has no Opus (its datasheet)
+				continue
+			}
 			s := yealinkCodecSetting{Name: c}
 			if n, ok := prio[c]; ok {
 				s.Enable, s.Priority = 1, n
@@ -296,7 +330,10 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 			d.UnusedAccounts = append(d.UnusedAccounts, n)
 		}
 	}
-	for h := 1; h <= min(m.DECTHandsets, m.Lines); h++ {
+	if yealinkMultiCell(m) {
+		d.multiCell(p, warn)
+	}
+	for h := 1; h <= min(m.DECTHandsets, m.Lines) && !yealinkMultiCell(m); h++ {
 		hs := yealinkHandset{N: h}
 		for _, a := range d.Accounts {
 			if a.N == h {
@@ -374,6 +411,7 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 			d.PhonebookRefresh = 21600
 		}
 	}
+	d.WritesCallHistory = writesCallHistory(m)
 	if writesKeyTransfer(m) {
 		// transfer.dsskey_deal_type: 1 Attended Transfer, 2 Blind Transfer
 		d.KeyTransfer = map[string]int{KeyTransferAttended: 1, KeyTransferBlind: 2}[p.KeyTransfer]
@@ -382,4 +420,28 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 		d.FirmwareURL = p.Firmware.URL
 	}
 	return d, nil
+}
+
+// multiCell gives each account its server template and names the handsets
+// the manager cannot take in by itself.
+func (d *yealinkData) multiCell(p *Profile, warn func(string, ...any)) {
+	d.Gone = strings.Join(p.GoneIPUIs, ",")
+	names := []string{"udp", "tcp", "tls"}
+	for i, a := range d.Accounts {
+		at := slices.IndexFunc(d.Templates, func(t yealinkTemplate) bool { return t.Transport == a.Transport && t.Port == a.Port })
+		if at < 0 {
+			at = len(d.Templates)
+			d.Templates = append(d.Templates, yealinkTemplate{N: at + 1, Port: a.Port, Transport: a.Transport, Name: "NeoPBX " + names[a.Transport]})
+		}
+		d.Accounts[i].Template = d.Templates[at].N
+		if a.IPUI == "" {
+			warnCode(warn, WarnIPUIMissing, a.N)
+		}
+		if a.AutoAnswer {
+			warn("the %s cannot answer calls by itself on handset %d", d.ModelName, a.N)
+		}
+	}
+	if len(p.Paging) > 0 {
+		warn("the %s plays no multicast paging", d.ModelName)
+	}
 }

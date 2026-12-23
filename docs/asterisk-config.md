@@ -208,9 +208,12 @@ The names the call engine relies on (decision P8):
   (`trunk_host_is_local`). At an apply, the trunk is left out (no endpoint, registration, DIDs,
   emergency hop or inbound fallback number) and everything else applies; the line shows as down
   with the reason `host_is_local` ([lines.md](lines.md)) and comes back at the first apply that
-  finds the name right again. A name that does not resolve within three seconds passes, and
-  Asterisk resolves names again when it loads them, so this check guards against mistakes and
-  can't promise what DNS answers later.
+  finds the name right again. A name without an answer within three seconds passes: the line is
+  written and works as Asterisk resolves the name. The server looks such a name up again every 15
+  seconds, beside the applies, and applies again once an answer comes, so a line whose name leads to
+  this server is taken out then (#2810). A line that is out for a name stays out while that name gets
+  no answer. Asterisk resolves names again when it loads them, so this check guards against mistakes
+  and can't promise what DNS answers later.
 - The From user is looked at before the address (`endpoint_identifier_order = username,ip` in
   `pjsip.conf`). A request that names a device gets that device's challenge, also when it comes
   from a trunk's address. Asterisk sorts its identifiers when their modules load, so this order
@@ -352,7 +355,33 @@ where the dialplan sends it.
 - From a trunk (`neopbx-failsafe-inbound`): the call rings the fallback destination, the listed
   devices together and an outside number through a trunk, for the set time. Without a fallback the
   call is refused with cause 34 at once: a call from outside never waits for the server, since
-  a ringing call holds one of the line's channels. Before it rings, the failsafe checks the server's blocks of inbound
+  a ringing call holds one of the line's channels. The configuration can name an outside number for
+  the fallback; nothing in the console, the API or the command line sets one yet. Such a number may
+  forward back here (a mobile that forwards to the office), so a call to it goes through a guard first
+  (`neopbx-failsafe-loop`, #111):
+  - A call that carries this server's mark, the header `X-NeoPBX-Failsafe` it puts on the calls it
+    places, is its own call coming back and is refused as busy (cause 17). The mark only ever refuses.
+    It is 20 random digits, made once per server and kept in `server_config` under
+    `calling.failsafe_mark`; the configuration writes it into `extensions.conf`, where Asterisk has it
+    while the server is down. It says nothing about the server.
+  - Another server's mark, or a header with anything else in it, says nothing here (#2778): the call is
+    treated as one without a mark, so it rings the fallback like any caller. Two servers that are both
+    down and forward to each other are held apart by the next two rules.
+  - A call from a number the failsafe is ringing the outside number for right now may be its own call
+    from a provider that drops the mark, or a second person who calls from the same number. It does not
+    go out again: it rings the fallback's devices only, or is busy when the fallback has none. The called
+    number does not count, since the outside number forwards to whichever number of yours it was given.
+    A caller with a number is never held back by somebody else's calls.
+  - Callers without a number cannot be told apart. One is never held back for another, but at most five
+    of them ring the outside number at once; one more rings the devices only, or is busy without any.
+
+  The calls up are entries in Asterisk's database (family `neopbx-failsafe`), removed when the call
+  ends and void after the ring time and 15 seconds, so a caller who tries again and a person who calls
+  back go out as ever, and a crash leaves nothing that holds anybody. No emergency number and no call
+  from a device goes through the guard. A control room that calls back while the server is down is held
+  only while an earlier call from its own number still rings the same fallback.
+
+  Before it rings, the failsafe checks the server's blocks of inbound
   callers (`InboundFallback.Blocks`, the blocks without a department whose direction is inbound or
   both). A blocked caller gets one NOTICE line in the log, without the number, and is refused with
   cause 21, as the engine refuses one. The failsafe reads the caller number Asterisk took for the

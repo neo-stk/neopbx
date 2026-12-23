@@ -50,6 +50,9 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 		}
 	}
 	if d.Jobs != nil {
+		if d.Calling != nil {
+			id.OnAccounts(d.Calling.Changed)
+		}
 		d.Job("directory entries", id.RunEntryChecks)
 		d.Job("provider people", id.RunPeopleChecks)
 		d.Job("directory sync", id.RunSyncs)

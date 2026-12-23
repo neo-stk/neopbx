@@ -172,6 +172,9 @@ type Queue struct {
 	Music string
 	// Language is the language of the prompts; "" is the server's.
 	Language string
+	// PromptSet is the prompt set the queue speaks with, 0 for its
+	// department's.
+	PromptSet int64
 	// Intro is a prompt played when the caller enters; IntroFull holds
 	// back every offer until it has played.
 	Intro     string
@@ -278,4 +281,10 @@ func MatchCaller(patterns []string, number string) bool {
 		}
 	}
 	return false
+}
+
+// says is a prompt as the queue says it: with its department and its set.
+func (q Queue) says(p Prompt) Prompt {
+	p.Department, p.Set = q.DepartmentID, q.PromptSet
+	return p
 }

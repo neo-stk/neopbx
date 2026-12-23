@@ -82,6 +82,7 @@
 			"department.view",
 			"device.edit",
 			"device.view",
+			"door.edit",
 			"extension.delete",
 			"extension.edit",
 			"extension.view",

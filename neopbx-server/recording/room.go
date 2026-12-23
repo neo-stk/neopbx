@@ -257,7 +257,7 @@ func (r *roomRecorder) sayStopped(l *engine.LiveRoom, done func(ok bool)) {
 		if !ok {
 			key = "recording.not_stopped"
 		}
-		if media, err := r.svc.notice(key, ""); err == nil && len(media) > 0 && len(l.Calls()) > 0 {
+		if media, err := r.svc.notice(l.Room().DepartmentID, key, ""); err == nil && len(media) > 0 && len(l.Calls()) > 0 {
 			_, _ = l.Play(nil, media...)
 		}
 		done(ok)
@@ -434,7 +434,7 @@ func (r *roomRecorder) announce(l *engine.LiveRoom) {
 		r.startSpan(l)
 		return
 	}
-	media, err := r.svc.notice(key, d.ObjectionKey)
+	media, err := r.svc.notice(l.Room().DepartmentID, key, d.ObjectionKey)
 	var id asterisk.PlaybackID
 	if err == nil && len(media) > 0 {
 		id, err = l.Play(nil, media...)
@@ -655,7 +655,7 @@ func (r *roomRecorder) admit(l *engine.LiveRoom, x *roomEntrant) {
 		return
 	}
 	x.playback, x.objection, x.level = "", "", announceLevel(d.Announcement)
-	media, err := r.svc.notice(key, d.ObjectionKey)
+	media, err := r.svc.notice(l.Room().DepartmentID, key, d.ObjectionKey)
 	if err == nil && len(media) > 0 {
 		x.playback, err = l.Play(c, media...)
 	}
@@ -755,7 +755,7 @@ func (r *roomRecorder) Key(l *engine.LiveRoom, c *engine.Call, digit string) boo
 	}
 	r.object(c)
 	r.drop(l, "objected")
-	if media, err := r.svc.notice("recording.objected", ""); err == nil && len(media) > 0 {
+	if media, err := r.svc.notice(l.Room().DepartmentID, "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = l.Play(nil, media...)
 	}
 	l.StateChanged()
@@ -1067,9 +1067,7 @@ type roomLimit struct {
 // saveLimit writes a limit in the engine's step, so it holds whenever the
 // server stops. The queue writes it once more: an older one may wait there.
 func (s *Service) saveLimit(m roomLimit) {
-	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
-	defer cancel()
-	if err := writeLimit(ctx, s.o.Store, m); err != nil {
+	if err := s.writeInStep(func(ctx context.Context) error { return writeLimit(ctx, s.o.Store, m) }); err != nil {
 		s.log.Warn("could not save the limit of a room's recording; the queue tries again", "recording", m.ID, "err", err)
 	}
 	s.enqueue(m)

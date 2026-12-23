@@ -27,8 +27,8 @@ func (c *Call) waiting() bool {
 // resolved like one byExtensionID dials, with its rights, and the call
 // leaves where it waited. A divert to the receptionist's own number is
 // how the switchboard picks a call up. Emergency calls are never
-// diverted.
-func (e *Engine) Divert(ctx context.Context, callID, number, byExtensionID string) error {
+// diverted. ForAnother says that whoever asks is not the extension's person.
+func (e *Engine) Divert(ctx context.Context, callID, number, byExtensionID string, opts ...ControlOption) error {
 	out := make(chan error, 1)
 	if !e.post(func() {
 		c, ok := e.calls[callID]
@@ -36,7 +36,7 @@ func (e *Engine) Divert(ctx context.Context, callID, number, byExtensionID strin
 			out <- ErrCallNotFound
 			return
 		}
-		err := c.divert(number, byExtensionID)
+		err := c.steer(opts, func() error { return c.divert(number, byExtensionID) })
 		e.saveDirty()
 		out <- err
 	}) {
@@ -268,8 +268,8 @@ func (e *Engine) DeclineRinging(ctx context.Context, callID, extensionID string)
 // and nothing else: the person the call rings for (after a transfer, or in
 // a group or a queue) declines their part, and the call goes on as when
 // they let it ring out. ErrNotParty when none of their devices rings.
-func (e *Engine) HangUpRinging(ctx context.Context, callID, extensionID string) error {
-	out := make(chan error, 1)
+func (e *Engine) HangUpRinging(ctx context.Context, callID, extensionID string, opts ...ControlOption) error {
+	rule, out := controlRuleOf(opts), make(chan error, 1)
 	if !e.post(func() {
 		c, ok := e.calls[callID]
 		if !ok || c.ended {
@@ -278,7 +278,7 @@ func (e *Engine) HangUpRinging(ctx context.Context, callID, extensionID string) 
 		}
 		var ringing []*Leg
 		for _, l := range c.legs {
-			if !l.Gone && l.Role == RoleCallee && l.State != LegUp && l.Device.ExtensionID == extensionID {
+			if !l.Gone && l.Role == RoleCallee && l.State != LegUp && l.Device.ExtensionID == extensionID && rule.mine(l) {
 				ringing = append(ringing, l)
 			}
 		}

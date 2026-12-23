@@ -55,6 +55,12 @@ func (c *Call) SetValue(key string, v any) {
 // when the target lies in another company than the call's or than the
 // record that forwards it (MayReachVia).
 func (c *Call) Forward(from, to Ref) string {
+	why := c.countForward(from, to)
+	c.Trace(TraceForward, to, why)
+	return why
+}
+
+func (c *Call) countForward(from, to Ref) string {
 	if c.visited == nil {
 		c.visited = map[Ref]bool{}
 	}

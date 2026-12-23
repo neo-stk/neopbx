@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -22,6 +24,10 @@ import (
 // directory is the engine's memory directory with the routing the hub
 // asks for.
 type directory struct{ *engine.MemoryDirectory }
+
+func (directory) Holder(_ context.Context, id string, _ time.Time) (int64, error) {
+	return strconv.ParseInt(id, 10, 64)
+}
 
 func (directory) Routing(context.Context) (*engine.Routing, error) { return &engine.Routing{}, nil }
 
@@ -140,18 +146,13 @@ func newLoadRun(tb testing.TB) *loadRun {
 	all := func(live.Call) bool { return true }
 	r.owner = &viewer{calls: map[string]live.Call{}, hub: hub, sees: all}
 	r.manage = &viewer{calls: map[string]live.Call{}, hub: hub, sees: func(c live.Call) bool { return c.DepartmentID == "1" }}
-	r.user = &viewer{calls: map[string]live.Call{}, hub: hub, sees: func(c live.Call) bool {
-		for _, x := range c.Extensions() {
-			if x == "1000" {
-				return true
-			}
-		}
-		return false
-	}}
+	r.user = &viewer{calls: map[string]live.Call{}, hub: hub, sees: func(c live.Call) bool { return slices.Contains(c.Accounts(), 1000) }}
 	ownerGrants := access.TestGrants(map[int64][]string{1: {"call.view"}, 2: {"call.view"}})
 	r.push.AddForTest(r.owner.send, ownerGrants, "")
 	r.push.AddForTest(r.manage.send, access.TestGrants(map[int64][]string{1: {"call.view"}}), "")
-	r.push.AddForTest(r.user.send, access.TestGrants(nil), "1000")
+	user := access.TestGrants(nil)
+	user.AccountID = 1000
+	r.push.AddForTest(r.user.send, user, "1000")
 	// Callers dial ten at a time; the 200th call starts after five seconds.
 	for i, ph := range callers {
 		if i > 0 && i%10 == 0 {

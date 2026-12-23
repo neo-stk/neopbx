@@ -111,6 +111,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callControls => 'Call controls';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Camera of $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'The door could not be opened. Try again.';
+
+  @override
+  String get callDoorOpen => 'Open the door';
+
+  @override
+  String get callDoorOpened => 'Door opened';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'In a call on your $device';
   }
@@ -2221,6 +2235,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorAddressBlocked => 'Requests from your address are blocked.';
 
   @override
+  String get errorCertificateAuthority =>
+      'This device does not trust the authority that issued the certificate of this address, so the app does not connect.';
+
+  @override
+  String get errorCertificateExpired =>
+      'The certificate of this address has expired or is not valid yet, so the app does not connect.';
+
+  @override
+  String get errorCertificateName =>
+      'The certificate at this address belongs to another server, so the app does not connect.';
+
+  @override
   String get errorNetwork => 'Could not reach the server. Check your connection and try again.';
 
   @override
@@ -3378,6 +3404,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get record => 'Record';
+
+  @override
+  String get recordingsActionFailed => 'That did not work. Try again.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Delete';
+
+  @override
+  String get recordingsDeleteConfirm =>
+      'The recording is deleted on the server and in the archive. This cannot be undone.';
+
+  @override
+  String get recordingsDeleteTitle => 'Delete this recording?';
+
+  @override
+  String get recordingsEmpty => 'No call has been recorded yet.';
+
+  @override
+  String get recordingsLoadFailed => 'The recordings could not be loaded.';
+
+  @override
+  String get recordingsNotPlayable => 'This recording has no file to play.';
+
+  @override
+  String get recordingsTitle => 'Recordings';
 
   @override
   String get recoveryCode => 'Recovery code';

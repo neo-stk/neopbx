@@ -81,12 +81,20 @@ func (s *Scheduler) Run(ctx context.Context) {
 	}
 }
 
+// An hourly report waits settle after the full hour, so a call that ended
+// right before it is in the journal, and a server that was away makes up for
+// the hours of catchUp it missed, one at each look.
+const (
+	settle  = 30 * time.Second
+	catchUp = 24 * time.Hour
+)
+
 // RunDue sends every enabled schedule whose time has come and sets its
 // next time. It returns how many it sent or tried.
 func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
 	now := s.now()
 	rows, err := s.DB.Query(ctx, `SELECT id FROM report_schedules WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ?
-		ORDER BY next_run_at, id LIMIT 100`, store.TimeValue(now))
+		AND (frequency <> ? OR next_run_at <= ?) ORDER BY next_run_at, id LIMIT 100`, store.TimeValue(now), Hourly, store.TimeValue(now.Add(-settle)))
 	if err != nil {
 		return 0, err
 	}
@@ -110,12 +118,16 @@ func (s *Scheduler) RunDue(ctx context.Context) (int, error) {
 		}
 		// The next time is set first, so a report that fails is not
 		// tried again every half minute.
-		next := sched.NextRun(now, sched.Location(s.zone()))
+		at := now
+		if sched.Frequency == Hourly && sched.NextRunAt != nil && now.Sub(sched.NextRunAt.Time) < catchUp {
+			at = sched.NextRunAt.Time
+		}
+		next := sched.NextRun(at, sched.Location(s.zone()))
 		if _, err := s.DB.Exec(ctx, `UPDATE report_schedules SET next_run_at = ?, last_run_at = ? WHERE id = ?`,
 			store.TimeValue(next), store.TimeValue(now), id); err != nil {
 			return 0, err
 		}
-		if _, err := s.Send(ctx, sched, "schedule"); err != nil {
+		if _, err := s.send(ctx, sched, "schedule", at); err != nil {
 			logging.Logf("reports", "WARN: scheduled report %d: %v", id, err)
 		}
 	}
@@ -134,12 +146,17 @@ type recipientAccount struct {
 // code: owner_gone, owner_no_permission, mail_not_configured,
 // no_recipients, report_failed.
 func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (ScheduleRun, error) {
+	return s.send(ctx, sched, kind, s.now())
+}
+
+// send is Send for the period before at.
+func (s *Scheduler) send(ctx context.Context, sched Schedule, kind string, at time.Time) (ScheduleRun, error) {
 	now := s.now()
 	run := ScheduleRun{ScheduleID: sched.ID, Kind: kind, Status: RunSent}
-	first, last := sched.RunPeriod(now, sched.Location(s.zone()))
+	first, last := sched.RunPeriod(at, sched.Location(s.zone()))
 	run.PeriodFrom.Time, run.PeriodTo.Time = first, last.AddDate(0, 0, 1)
 	if sched.Frequency == Hourly {
-		run.PeriodFrom.Time, run.PeriodTo.Time = RunHour(now, sched.Location(s.zone()))
+		run.PeriodFrom.Time, run.PeriodTo.Time = RunHour(at, sched.Location(s.zone()))
 	}
 	def, ok := Get(sched.ReportID)
 	fail := func(status, code string) {
@@ -196,7 +213,7 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 	var mails []pbxmail.Mail
 	if run.Status == RunSent {
 		for _, a := range accounts {
-			m, rows, empty, err := s.render(ctx, sched, def, scope, a, now)
+			m, rows, empty, err := s.render(ctx, sched, def, scope, a, at)
 			if err != nil {
 				logging.Logf("reports", "WARN: scheduled report %d for account %d: %v", sched.ID, a.id, err)
 				fail(RunFailed, "report_failed")

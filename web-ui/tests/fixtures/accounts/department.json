@@ -11,6 +11,7 @@
 		"number_range_end": "399",
 		"hide_number": false,
 		"video_calls": true,
+		"prompt_set_id": "",
 		"members": 4,
 		"created_at": "2026-12-05T02:47:25.669Z",
 		"updated_at": "2026-12-05T02:47:25.669Z"

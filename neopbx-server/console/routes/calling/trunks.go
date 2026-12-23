@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -288,18 +289,13 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
-	same, err := h.s.SameHosts(r.Context(), t)
-	if err != nil {
-		routeutil.Internal(w, r, "create", err)
-		return
-	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
 		if id, err = h.s.CreateTrunk(r.Context(), tx, t, password); err != nil {
 			return err
 		}
-		if err := h.s.SaveSameHosts(r.Context(), tx, same); err != nil {
+		if err := h.s.LookUpHosts(r.Context(), tx, id); err != nil {
 			return err
 		}
 		if _, err := h.s.CreateDIDs(r.Context(), tx, in.Numbers, calling.DID{TrunkID: id, DepartmentID: dept}); err != nil {
@@ -310,6 +306,7 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	h.s.HostsSaved()
 	h.answerTrunk(w, r, id, http.StatusCreated)
 }
 
@@ -385,16 +382,11 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
-	same, err := h.s.SameHosts(r.Context(), t)
-	if err != nil {
-		routeutil.Internal(w, r, "update", err)
-		return
-	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
 		if err := h.s.UpdateTrunk(r.Context(), tx, t, in.Password); err != nil {
 			return err
 		}
-		if err := h.s.SaveSameHosts(r.Context(), tx, same); err != nil {
+		if err := h.s.LookUpHosts(r.Context(), tx, t.ID); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "trunk.updated", TargetType: "trunk", TargetID: idText(t.ID),
@@ -402,6 +394,7 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	h.s.HostsSaved()
 	h.answerTrunk(w, r, t.ID, http.StatusOK)
 }
 
@@ -448,6 +441,9 @@ type trunkStatus struct {
 	// server is on, as lines.State does (#213).
 	Server      string      `json:"server"`
 	ServerSince *httpx.Time `json:"server_since"`
+	// NamesUnanswered is, in multi-company mode, whether the resolver gave
+	// no answer for a name of the line's servers.
+	NamesUnanswered bool `json:"names_unanswered"`
 	// Host, Port and Transport are the provider's address the line uses.
 	Host      string `json:"host"`
 	Port      int    `json:"port"`
@@ -455,6 +451,46 @@ type trunkStatus struct {
 	// Registers is whether the line signs in at the provider, so that
 	// Test connection signs it in again.
 	Registers bool `json:"registers"`
+	// SameProvider are the other lines at the line's provider the reader
+	// may see, in multi-company mode.
+	SameProvider []providerMate `json:"same_provider"`
+}
+
+type providerMate struct {
+	TrunkID string `json:"trunk_id"`
+	Name    string `json:"name"`
+	// Agrees is false for a line that no longer counts as the same
+	// provider, Since when the server saw that; nil when it was so as the
+	// server started.
+	Agrees bool        `json:"agrees"`
+	Since  *httpx.Time `json:"since"`
+}
+
+// providerMates are the lines at the provider of t. A line the reader does
+// not see is not named, nor that there is one.
+func (h *handlers) providerMates(r *http.Request, t calling.Trunk) ([]providerMate, error) {
+	out := []providerMate{}
+	mates, err := h.s.Directory().ProviderMates(r.Context(), idText(t.ID))
+	if err != nil || len(mates) == 0 {
+		return out, err
+	}
+	for _, m := range mates {
+		id, err := strconv.ParseInt(m.TrunkID, 10, 64)
+		if err != nil {
+			return out, err
+		}
+		o, err := calling.GetTrunk(r.Context(), h.d.Store, id)
+		if errors.Is(err, calling.ErrTrunkNotFound) {
+			continue
+		}
+		if err != nil {
+			return out, err
+		}
+		if calling.TrunkVisible(o, authn.Grants(r).Scope("trunk.view"), true) {
+			out = append(out, providerMate{TrunkID: m.TrunkID, Name: o.Name, Agrees: m.Agrees, Since: routeutil.TimeOrNil(m.Since)})
+		}
+	}
+	return out, nil
 }
 
 // trunkStatus answers what Asterisk and the engine know of a trunk:
@@ -469,6 +505,11 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 	st := lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.Of(t)
 	out.State, out.Reason, out.Since, out.SinceAtLeast = st.State, st.Reason, st.Since, st.SinceAtLeast
 	out.Server, out.ServerSince = st.Server, st.ServerSince
+	var err error
+	if out.SameProvider, err = h.providerMates(r, t); err != nil {
+		routeutil.Internal(w, r, "read the lines of the provider", err)
+		return
+	}
 	// A template builds the address from the account's fields, which only
 	// trunk.edit of a system role reads (hideLogin)
 	if at, err := lineAddress(t); err == nil {
@@ -497,6 +538,10 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 			out.CallsUp, out.LastError = s.Calls, s.LastFailure
 			out.LastErrorAt = routeutil.TimeOrNil(s.LastFailureAt)
 		}
+	}
+	if out.NamesUnanswered, err = h.s.Directory().NamesUnanswered(r.Context(), t); err != nil {
+		routeutil.Internal(w, r, "read the line's names", err)
+		return
 	}
 	kit.OK(w, r, out)
 }

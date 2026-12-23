@@ -19,6 +19,7 @@
 	import type { MusicDepartment } from '#lib/api/media.ts';
 	import { formatDuration } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import RecordMenu from '#lib/media/RecordMenu.svelte';
 	import { link } from '#lib/nav.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
 	import { session } from '#lib/state/session.svelte.ts';
@@ -124,6 +125,11 @@
 		if (file && a) await run(() => uploadRecording(a.id, language, file));
 	}
 
+	/** A recording just made replaces the language's like an upload */
+	async function save(file: File) {
+		if (current) show(await uploadRecording(current.id, language, file));
+	}
+
 	async function remove(of: string) {
 		const a = current;
 		if (!a) return;
@@ -220,7 +226,7 @@
 			{/if}
 			{#if editable}
 				{@render picker()}
-				<div>
+				<div class="add">
 					<Button
 						class="upload-recording"
 						icon={ICONS.upload}
@@ -228,6 +234,7 @@
 						disabled={!files?.length}
 						onclick={() => void add()}>{t('music.upload')}</Button
 					>
+					<RecordMenu disabled={busy} onsave={(file) => save(file)} />
 				</div>
 			{/if}
 		</FormSection>
@@ -270,6 +277,11 @@
 	.muted {
 		color: var(--text-muted);
 		font-size: var(--text-sm);
+	}
+	.add {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	.recording audio {
 		flex-basis: 100%;

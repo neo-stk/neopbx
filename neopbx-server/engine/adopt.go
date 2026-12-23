@@ -219,19 +219,23 @@ type adoptFlags struct {
 	// CallBack is what a server before adoptLeg.CallBack wrote: the
 	// caller may be the emergency service calling back.
 	CallBack bool `json:"call_back,omitempty"`
+	Steered  bool `json:"steered,omitempty"`
 }
 
 type adoptLeg struct {
-	Channel   string         `json:"channel"`
-	Role      LegRole        `json:"role"`
-	Index     int            `json:"index"`
-	DeviceID  string         `json:"device,omitempty"`
-	Trunk     string         `json:"trunk,omitempty"`
-	Number    string         `json:"number,omitempty"`
-	E164      string         `json:"e164,omitempty"`
-	Anonymous bool           `json:"anonymous,omitempty"`
-	Emergency bool           `json:"emergency,omitempty"`
-	CallBack  bool           `json:"call_back,omitempty"`
+	Channel   string  `json:"channel"`
+	Role      LegRole `json:"role"`
+	Index     int     `json:"index"`
+	DeviceID  string  `json:"device,omitempty"`
+	Extension string  `json:"extension,omitempty"` // whose device it was: a shared phone may be someone else's by now
+	Trunk     string  `json:"trunk,omitempty"`
+	Number    string  `json:"number,omitempty"`
+	E164      string  `json:"e164,omitempty"`
+	Anonymous bool    `json:"anonymous,omitempty"`
+	Emergency bool    `json:"emergency,omitempty"`
+	CallBack  bool    `json:"call_back,omitempty"`
+	// Placed: a phone the server rang that was in no bridge yet (Leg.placed)
+	Placed    bool           `json:"placed,omitempty"`
 	OnTrunk   bool           `json:"on_trunk,omitempty"`
 	CameOn    string         `json:"came_on,omitempty"`
 	TrunkDept string         `json:"trunk_dept,omitempty"`
@@ -345,7 +349,7 @@ func (c *Call) keepForAdoption() {
 	s := adoptSnapshot{
 		V: adoptVersion, Call: c.ID, State: state, Head: adoptRecord(head), Seg: c.segment, Seq: c.seq, Holds: c.holds,
 		Flags: adoptFlags{Personal: c.personal, HandedOn: c.handedOn, HelpLine: c.helpLine, NameShown: c.nameShown,
-			CallerFor: c.callerFor, ShownNumber: c.shownNumber},
+			CallerFor: c.callerFor, ShownNumber: c.shownNumber, Steered: c.steered},
 		Limit: c.limitFor, LimitEnds: c.limitEnds, EmergFrom: c.emergencyFrom,
 		Recording: c.StringValue(ValueRecording),
 	}
@@ -402,8 +406,8 @@ func (c *Call) keepForAdoption() {
 			s.Bridges = append(s.Bridges, string(l.bridge))
 		}
 		s.Legs = append(s.Legs, adoptLeg{
-			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Trunk: l.Trunk,
-			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Emergency: l.emergency, CallBack: l.calledBack, OnTrunk: l.onTrunk, CameOn: l.cameOn,
+			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Extension: l.Device.ExtensionID, Trunk: l.Trunk,
+			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Emergency: l.emergency, CallBack: l.calledBack, Placed: l.placed, OnTrunk: l.onTrunk, CameOn: l.cameOn,
 			TrunkDept: l.trunkDept, Seat: l.seat, Held: l.held, State: l.State, Result: l.Result, Cause: l.Cause,
 			Started: l.StartedAt, Ringing: l.RingingAt, Answered: l.AnsweredAt, Outside: l.outside,
 		})
@@ -989,7 +993,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 
 	c := &Call{ID: s.Call, e: e, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
 		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, nameShown: s.Flags.NameShown,
-		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, limitFor: s.Limit, emergencyFrom: s.EmergFrom}
+		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, limitFor: s.Limit, emergencyFrom: s.EmergFrom}
 	if s.Bridge != "" && slices.Contains(app.Bridges, asterisk.BridgeID(s.Bridge)) {
 		c.bridge, c.bridgeAlive = asterisk.BridgeID(s.Bridge), true
 	}
@@ -1338,6 +1342,9 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 			return nil, "a device is no longer known"
 		}
 		l.Device = dev
+		if sl.Extension != "" {
+			l.Device.ExtensionID = sl.Extension
+		}
 	}
 	return l, ""
 }
@@ -1348,7 +1355,7 @@ func legOfSnapshot(sl adoptLeg) *Leg {
 	return &Leg{
 		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
 		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered, outside: sl.Outside,
-		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, calledBack: sl.CallBack, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
+		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, calledBack: sl.CallBack, placed: sl.Placed, onTrunk: sl.OnTrunk, cameOn: sl.CameOn, trunkDept: sl.TrunkDept,
 		seat: sl.Seat, held: sl.Held, index: sl.Index,
 	}
 }

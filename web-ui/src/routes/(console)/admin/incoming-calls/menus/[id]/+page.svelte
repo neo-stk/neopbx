@@ -17,12 +17,7 @@
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import {
-		allAnnouncements,
-		allPromptSets,
-		type Announcement,
-		type PromptSet
-	} from '#lib/api/announcements.ts';
+	import { allAnnouncements, type Announcement } from '#lib/api/announcements.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import { announcementPrompts, promptText } from '#lib/callflows/names.ts';
 	import {
@@ -62,6 +57,7 @@
 	import { failureText } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
+	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -91,7 +87,6 @@
 	let boxes = $state.raw<DestinationOption[]>([]);
 	let schedules = $state.raw<Schedule[]>([]);
 	let announcements = $state.raw<Announcement[]>([]);
-	let promptSets = $state.raw<PromptSet[]>([]);
 
 	interface Values {
 		name: string;
@@ -230,10 +225,6 @@
 				(a) => (announcements = a),
 				() => (announcements = [])
 			);
-			allPromptSets(ctrl.signal).then(
-				(s) => (promptSets = s),
-				() => (promptSets = [])
-			);
 		}
 		if (can('officehours.view'))
 			allSchedules(ctrl.signal).then(
@@ -284,15 +275,6 @@
 	/** A prompt the list lacks stays selectable as it is, so opening the page changes nothing */
 	const withOwn = (options: { value: string; label: string }[], own: string) =>
 		options.some((o) => o.value === own) ? options : [...options, { value: own, label: own }];
-	/** An empty choice plays the default set, so that set has one entry: the empty one, or its own where the menu names it */
-	const setOptions = $derived.by(() => {
-		const standard = promptSets.find((s) => s.plays_unnamed);
-		const named = !!standard && form.values.prompt_set_id === standard.id;
-		return [
-			...(named ? [] : [{ value: '', label: standard?.name ?? t('ivr.prompt_set_none') }]),
-			...promptSets.filter((s) => named || s !== standard).map((s) => ({ value: s.id, label: s.name }))
-		];
-	});
 	const optionError = (o: IVROption) => {
 		switch (optionProblem(o, form.values.options)) {
 			case 'key':
@@ -592,16 +574,7 @@
 								bind:value={form.values.language}
 							/>{/snippet}
 					</Field>
-					{#if form.values.prompt_set_id || promptSets.some((s) => !s.is_default || s.recordings)}
-						<Field label={t('audit.target_prompt_set')} width="medium">
-							{#snippet children(f)}<Select
-									{...f}
-									class="prompt-set"
-									options={withOwn(setOptions, form.values.prompt_set_id)}
-									bind:value={form.values.prompt_set_id}
-								/>{/snippet}
-						</Field>
-					{/if}
+					<PromptSetField inherits department={menu.department_id} bind:value={form.values.prompt_set_id} />
 					<Checkbox
 						label={t('ivr.direct_dial')}
 						hint={t('ivr.direct_dial_hint')}

@@ -9,6 +9,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_caller.dart';
 import '../../core/api/app_api_caller.dart';
 import '../../core/api/app_session.dart';
+import '../../core/api/certificate_problem.dart';
 import '../../core/api/dpop.dart';
 import '../../core/api/generated/neopbx_api.g.dart';
 import '../../core/api/server_address.dart';
@@ -177,6 +178,7 @@ class SignInState {
     this.inBrowser = false,
     this.problem,
     this.serverMessage = '',
+    this.certificate,
     this.problemProvider = '',
     this.username = '',
     this.signedOutReason = AppSignOutReason.none,
@@ -212,6 +214,9 @@ class SignInState {
   final bool inBrowser;
   final SignInProblem? problem;
   final String serverMessage;
+
+  /// Why, for [SignInProblem.certificate].
+  final CertificateProblem? certificate;
 
   /// The provider a provider problem is about.
   final String problemProvider;
@@ -253,6 +258,7 @@ class SignInState {
     SignInProblem? problem,
     bool clearProblem = false,
     String? serverMessage,
+    CertificateProblem? certificate,
     String? problemProvider,
     String? username,
     AppSignOutReason? signedOutReason,
@@ -276,6 +282,7 @@ class SignInState {
     inBrowser: inBrowser,
     problem: clearProblem ? null : (problem ?? this.problem),
     serverMessage: clearProblem ? '' : (serverMessage ?? this.serverMessage),
+    certificate: clearProblem || problem != null ? certificate : this.certificate,
     problemProvider: clearProblem ? '' : (problemProvider ?? this.problemProvider),
     username: username ?? this.username,
     signedOutReason: signedOutReason ?? this.signedOutReason,
@@ -510,7 +517,11 @@ class SignInFlow extends Notifier<SignInState> {
     }
     return switch (e.failure) {
       ApiFailure.network => state.copyWith(busy: false, problem: SignInProblem.network),
-      ApiFailure.certificate => state.copyWith(busy: false, problem: SignInProblem.certificate),
+      ApiFailure.certificate => state.copyWith(
+        busy: false,
+        problem: SignInProblem.certificate,
+        certificate: e.certificate,
+      ),
       ApiFailure.plainHttp => state.copyWith(busy: false, problem: SignInProblem.plainHttp),
       ApiFailure.badAnswer => state.copyWith(
         busy: false,

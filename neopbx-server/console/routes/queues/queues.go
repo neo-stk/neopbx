@@ -214,6 +214,7 @@ type fields struct {
 	MissedCallsLogout       *int              `json:"missed_calls_logout"`
 	MusicClass              *string           `json:"music_class"`
 	Language                *string           `json:"language"`
+	PromptSetID             *string           `json:"prompt_set_id"`
 	IntroPrompt             *string           `json:"intro_prompt"`
 	IntroFull               *bool             `json:"intro_full"`
 	PositionIntervalSeconds *int              `json:"position_interval_seconds"`
@@ -271,6 +272,7 @@ func (f fields) apply(x *queuestore.Queue) error {
 	set(&x.MissedCallsLogout, f.MissedCallsLogout)
 	set(&x.MusicClass, f.MusicClass)
 	set(&x.Language, f.Language)
+	set(&x.PromptSetID, f.PromptSetID)
 	set(&x.IntroPrompt, f.IntroPrompt)
 	set(&x.IntroFull, f.IntroFull)
 	set(&x.PositionIntervalSeconds, f.PositionIntervalSeconds)
@@ -357,6 +359,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
 			return err
 		}
+		if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, ""); err != nil {
+			return err
+		}
 		var err error
 		if id, err = h.s.Store.Create(r.Context(), tx, x); err != nil {
 			return err
@@ -397,6 +402,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
 				return err
 			}
+		}
+		if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, old.PromptSetID); err != nil {
+			return err
 		}
 		if err := h.s.Store.Update(r.Context(), tx, x); err != nil {
 			return err

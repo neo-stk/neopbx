@@ -3,7 +3,6 @@ package calling
 import (
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -59,8 +58,13 @@ func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string
 		routeutil.Internal(w, r, "live", err)
 		return engine.CallSnapshot{}, false
 	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return engine.CallSnapshot{}, false
+	}
 	for _, c := range calls {
-		if c.ID == id && h.mayRead(r, c.DepartmentID, c.Audience()...) {
+		if c.ID == id && (h.mayRead(r, c.DepartmentID) || c.PartOf(person) != "") {
 			return c, true
 		}
 	}
@@ -68,36 +72,18 @@ func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string
 	return engine.CallSnapshot{}, false
 }
 
-// actor resolves the extension that acts and checks the person may act
-// for it. It answers and reports false when not.
-func (h *handlers) actor(w http.ResponseWriter, r *http.Request, asked string) (calling.Extension, bool) {
-	own, isOwn := h.ownExtension(r)
-	if asked == "" {
-		if !isOwn {
-			if !routeutil.RefuseTokenNotForSelf(w, r) {
-				problem(w, r, calling.ErrExtensionNotFound)
-			}
-			return calling.Extension{}, false
-		}
-		return own, true
-	}
-	id, ok := routeutil.ParseID(asked)
-	if !ok {
-		problem(w, r, calling.ErrExtensionNotFound)
-		return calling.Extension{}, false
-	}
-	if isOwn && own.ID == id {
-		return own, true
-	}
-	x, err := calling.GetExtension(r.Context(), h.d.Store, id)
+// actor resolves the extension that acts on the calls and checks the person
+// may act for it; own says that they act for themselves
+// (routeutil.CallActor). It answers and reports false when not.
+func (h *handlers) actor(w http.ResponseWriter, r *http.Request, asked string, calls []engine.CallSnapshot) (person engine.Person, x calling.Extension, own, ok bool) {
+	person, x, own, err := routeutil.CallActor(r, h.d.Store, asked, calls...)
 	if err != nil {
-		fail(w, r, "read", err)
-		return calling.Extension{}, false
+		if asked != "" || !errors.Is(err, calling.ErrExtensionNotFound) || !routeutil.RefuseTokenNotForSelf(w, r) {
+			fail(w, r, "read", err)
+		}
+		return person, x, own, false
 	}
-	if !reach(w, r, "call.view", "call.control", x.DepartmentID, calling.ErrExtensionNotFound) {
-		return calling.Extension{}, false
-	}
-	return x, true
+	return person, x, own, own || reach(w, r, "call.view", "call.control", x.DepartmentID, calling.ErrExtensionNotFound)
 }
 
 // controlFailed answers an engine refusal.
@@ -159,10 +145,10 @@ func controlFailed(w http.ResponseWriter, r *http.Request, err error) {
 // notListening adds engine.NotListening for a person who acts for x on
 // calls they are not on and may not listen in on, by the rule of listening
 // in (supervisor.MayListen). It answers and reports false on an error.
-func (h *handlers) notListening(w http.ResponseWriter, r *http.Request, own, x calling.Extension, calls []engine.CallSnapshot,
+func (h *handlers) notListening(w http.ResponseWriter, r *http.Request, person engine.Person, own, x calling.Extension, calls []engine.CallSnapshot,
 	opts []engine.ControlOption) ([]engine.ControlOption, bool) {
 	for _, c := range calls {
-		if slices.Contains(c.OnCall(), idText(own.ID)) {
+		if c.OnCallAs(person) != "" {
 			continue
 		}
 		err := supervisor.MayListen(r.Context(), h.d.Store, authn.Grants(r), own.ID, engine.Target{Emergency: c.Emergency,
@@ -201,12 +187,14 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 		}
 		calls = append(calls, other)
 	}
-	x, ok := h.actor(w, r, in.ExtensionID)
+	person, x, mine, ok := h.actor(w, r, in.ExtensionID, calls)
 	if !ok {
 		return
 	}
 	var opts []engine.ControlOption
-	if own, isOwn := h.ownExtension(r); !isOwn || own.ID != x.ID {
+	if mine {
+		opts = append(opts, engine.As(person))
+	} else {
 		// Someone else's part: call.control reaches every call it touches,
 		// and the engine refuses an emergency call
 		for _, c := range calls {
@@ -217,9 +205,9 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 			}
 		}
 		opts = append(opts, engine.ForAnother())
-		if isOwn {
+		if own, isOwn := h.ownExtension(r); isOwn {
 			var ok bool
-			if opts, ok = h.notListening(w, r, own, x, calls, opts); !ok {
+			if opts, ok = h.notListening(w, r, person, own, x, calls, opts); !ok {
 				return
 			}
 		}
@@ -431,14 +419,18 @@ func (h *handlers) takeAsFax(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "own fax box", err)
 		return
 	}
-	if err := h.d.PBX.TakeAsFax(r.Context(), call.ID, idText(own.ID), box); err != nil {
+	person, x, _, ok := h.actor(w, r, "", []engine.CallSnapshot{call})
+	if !ok {
+		return
+	}
+	if err := h.d.PBX.TakeAsFax(r.Context(), call.ID, idText(x.ID), box, engine.As(person)); err != nil {
 		controlFailed(w, r, err)
 		return
 	}
 	dept, _ := routeutil.ParseID(call.DepartmentID)
 	routeutil.AuditAfter(r, h.d, "call.taken_as_fax", call.ID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.taken_as_fax", TargetType: "call", TargetID: call.ID, DepartmentID: dept,
-			Details: map[string]any{"extension": own.Number, "fax_box": box.ID}})
+			Details: map[string]any{"extension": x.Number, "fax_box": box.ID}})
 	})
 	kit.OK(w, r, nil)
 }

@@ -29,8 +29,7 @@ func (h *harness) variable(ch asterisk.ChannelID, name string) string {
 func TestPagePutsEveryDeviceIntoOneBridgeListenOnly(t *testing.T) {
 	h := newHarness(t)
 	caller := h.user("1", "201", fake.Behaviour{})[0]
-	h.user("2", "202", autoAnswering, autoAnswering)
-	h.user("3", "203", autoAnswering)
+	paged := append(h.user("2", "202", autoAnswering, autoAnswering), h.user("3", "203", autoAnswering)...)
 	h.pagingGroup(PagingGroup{ID: 5, DepartmentID: 1, Number: "650", Name: "Warehouse", Members: members(2, 3)})
 	caller.Dial("650")
 	h.advance(time.Second)
@@ -57,6 +56,15 @@ func TestPagePutsEveryDeviceIntoOneBridgeListenOnly(t *testing.T) {
 	rec := h.call("c1")
 	if rec.AnsweredAt.IsZero() || rec.To.Name != "Warehouse" {
 		t.Fatalf("answered at %v, callee %q", rec.AnsweredAt, rec.To.Name)
+	}
+	// What the caller presses stays out of the page: a paged door station
+	// would open on its code (#1197)
+	caller.SendDTMF("7391")
+	h.advance(time.Second)
+	for i, p := range paged {
+		if got := p.ReceivedDTMF(); got != "" {
+			t.Errorf("paged device %d heard the caller's keys %q", i, got)
+		}
 	}
 	caller.HangUp()
 	h.advance(time.Second)

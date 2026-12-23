@@ -264,8 +264,16 @@ stays on the server.
 - A message `retention_days` deletes takes its copy too, unless `archive_keep` is on. Fewer days, or
   switching it off, take a signed-in person ([reports.md](reports.md#retention)). Then the
   copies stay on the target, and a message waits past its time until it has its copy.
-  One whose recording is missing on the server never gets one: it goes at its time, unless the whole
-  folder `voicemail/messages` is missing, such as on a drive that is not mounted.
+  One whose recording is missing on the server never gets one: it goes at its time.
+- Nothing goes for its age while the drive with the files is away. The server writes the file
+  `.neopbx-files` into the folder `voicemail/messages` once and looks for it before the retention runs. In a
+  folder without it, the oldest of the recordings the database names and most of the 100 oldest have to be
+  there, and all 100, at least one, once the server has written the file before: then it is written, which
+  is also how an install from before gets it. Else the drive counts as away, also when something new has made the
+  folder again on the empty mount point, and Admin home says so. When the files are lost for good, or a
+  backup without them was restored, create an empty file `.neopbx-files` in that folder: then what is
+  past its age goes again. Before you mount a drive over a folder that has the file, empty the folder,
+  or the server cannot tell when the drive is away.
 - Switching the archive off, or moving it to another target, takes a signed-in person after a step-up; an
   API token gets 403 `retention_token`. Switched off, the messages without a copy never get one: the
   settings page says how many before, and `voicemail.settings_updated` has the number (`without_copy`).

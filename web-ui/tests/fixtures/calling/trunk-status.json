@@ -16,9 +16,14 @@
 		"since_at_least": false,
 		"server": "",
 		"server_since": null,
+		"names_unanswered": false,
 		"host": "sip.ipfonie.de",
 		"port": 0,
 		"transport": "udp",
-		"registers": true
+		"registers": true,
+		"same_provider": [
+			{ "trunk_id": "2", "name": "Sales line", "agrees": true, "since": null },
+			{ "trunk_id": "3", "name": "Workshop line", "agrees": false, "since": "2026-12-22T09:14:00.000Z" }
+		]
 	}
 }

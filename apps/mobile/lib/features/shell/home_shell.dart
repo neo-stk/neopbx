@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/app_session.dart';
+import '../../core/api/certificate_problem.dart';
 import '../../core/phone_systems/phone_system.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
@@ -347,7 +348,17 @@ String phoneSystemReachabilityText(AppLocalizations l10n, AppReachabilityBlock b
   AppReachabilityKind.addressBlocked => l10n.errorAddressBlocked,
   AppReachabilityKind.rateLimited => l10n.errorRateLimited,
   AppReachabilityKind.serverError => l10n.errorServer,
+  AppReachabilityKind.certificate => certificateText(l10n, block.certificate),
   AppReachabilityKind.signInAfterCall => l10n.signInSessionAfterCall,
+};
+
+/// Why the app does not connect to a server whose certificate the platform
+/// refused.
+String certificateText(AppLocalizations l10n, CertificateProblem? problem) => switch (problem) {
+  CertificateProblem.expired => l10n.errorCertificateExpired,
+  CertificateProblem.name => l10n.errorCertificateName,
+  CertificateProblem.authority => l10n.errorCertificateAuthority,
+  null => l10n.addErrorCertificate,
 };
 
 /// One sentence explaining why a phone system was signed out, or null when

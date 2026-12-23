@@ -17,7 +17,7 @@ dev=/data/local/tmp/sipcore-trust
 adb shell rm -rf "$dev"
 adb shell mkdir -p "$dev/trust"
 adb push "$prefix/bin/sipcore-cli" "$prefix/bin/libsipcore.so" "$dev/" > /dev/null
-adb push "$work/server.pem" "$work/wrong-name.pem" "$dev/trust/" > /dev/null
+adb push "$work/server.pem" "$work/wrong-name.pem" "$work/expired.pem" "$dev/trust/" > /dev/null
 adb shell chmod 755 "$dev/sipcore-cli"
 cli=(adb shell "cd $dev && LD_LIBRARY_PATH=. ./sipcore-cli")
 

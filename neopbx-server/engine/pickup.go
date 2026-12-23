@@ -157,7 +157,7 @@ func (e *Engine) pickUp(c *Call, from Extension, directed bool, targets []Extens
 	switch {
 	case directed && len(targets) == 1:
 		if ok[targets[0].ID] {
-			target = e.ringingAt(targets[0].ID, from.ID)
+			target = e.ringingAt(targets[0].ID, from)
 		} else {
 			refused = true
 		}
@@ -175,14 +175,18 @@ func (e *Engine) pickUp(c *Call, from Extension, directed bool, targets []Extens
 }
 
 // ringingAt returns the call that has rung longest at a device of the
-// extension userID, leaving out calls the picker made itself.
-func (e *Engine) ringingAt(userID, pickerID string) *Call {
+// extension userID, leaving out calls the picker made itself and, at the
+// picker's own extension, those that rang there for who had it before
+// (#2777).
+func (e *Engine) ringingAt(userID string, picker Extension) *Call {
+	pickerID := picker.ID
+	before := func(at time.Time) bool { return userID == pickerID && at.Before(picker.HandedAt) }
 	var best *Call
 	var bestKey ringKey
 	for _, t := range e.order {
 		if userID == pickerID && !t.ended && !t.precall && t.state != CallTalking && t.state != CallEnded && t.app != nil && t.rec.From.ExtensionID != pickerID {
 			for _, device := range t.wakeDevices {
-				if device.ExtensionID == userID {
+				if device.ExtensionID == userID && !before(t.wokenAt) {
 					if k := (ringKey{waiting: true, since: t.rec.StartedAt}); best == nil || k.before(bestKey) {
 						best, bestKey = t, k
 					}
@@ -193,7 +197,7 @@ func (e *Engine) ringingAt(userID, pickerID string) *Call {
 			continue
 		}
 		for _, l := range t.legs {
-			if ringingLeg(l) && l.Device.ExtensionID == userID {
+			if ringingLeg(l) && l.Device.ExtensionID == userID && !before(l.StartedAt) {
 				if k := keyOf(l); best == nil || k.before(bestKey) {
 					best, bestKey = t, k
 				}

@@ -23,6 +23,7 @@
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
 	import { loadPrompts, type Prompt } from '#lib/callflows/names.ts';
 	import PromptOrder from '#lib/media/PromptOrder.svelte';
 	import { queuePromptChoices } from '#lib/media/prompts.ts';
@@ -111,7 +112,7 @@
 				id ? getQueue(id) : Promise.resolve(null),
 				searchExtensions('').catch(() => ({ items: [] as ExtensionChoice[] })),
 				allQueues(),
-				allSchedules().catch(() => [] as Schedule[])
+				can('officehours.view') ? allSchedules().catch(() => [] as Schedule[]) : []
 			]);
 			queue = q;
 			schedules = sc;
@@ -444,6 +445,11 @@
 								bind:value={form.values.language}
 							/>{/snippet}
 					</Field>
+					<PromptSetField
+						inherits
+						department={queue?.department_id ?? ''}
+						bind:value={form.values.prompt_set_id}
+					/>
 				</div>
 				<Field
 					label={t('queues.intro_prompt')}

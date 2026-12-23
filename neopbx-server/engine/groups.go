@@ -34,19 +34,30 @@ func (c *Call) DeviceInCall(deviceID string) bool {
 }
 
 // ExtensionInEmergencyCall reports whether one of the extension's devices
-// takes part in an emergency call that goes on. Paging and intercom never
+// takes part in an emergency call that goes on, or its person does with an
+// extension they had when it began (#2838). Paging and intercom never
 // reach such an extension, whatever their settings say, nor does any
 // other call (package forwarding).
 func (c *Call) ExtensionInEmergencyCall(extensionID string) bool {
 	if extensionID == "" {
 		return false
 	}
+	var who Person
+	asked := false
 	for _, other := range c.e.calls {
 		if other == c || other.ended || !other.rec.Emergency {
 			continue
 		}
+		if !asked {
+			asked = true
+			ctx, cancel := c.e.command()
+			if x, err := c.Directory().Extension(ctx, extensionID); err == nil {
+				who = x.Person
+			}
+			cancel()
+		}
 		for _, l := range other.legs {
-			if !l.Gone && l.Device.ExtensionID == extensionID {
+			if !l.Gone && (l.Device.ExtensionID == extensionID || who.Had(l.Device.ExtensionID, l.began())) {
 				return true
 			}
 		}
@@ -60,7 +71,8 @@ func (c *Call) ExtensionInEmergencyCall(extensionID string) bool {
 // Unlike Connect, the application stays in charge and the bridge may hold
 // any number of legs. The bridge Join makes sends its audio through
 // Asterisk's core: in a native bridge of two, Asterisk would pass a
-// listen-only leg's audio on (#142).
+// listen-only leg's audio on (#142). The legs' tones reach the engine and
+// nobody in the bridge: a paged door station opens on none (#1197).
 func (c *Call) Join(leg *Leg, listenOnly bool) error {
 	if err := c.Answer(); err != nil {
 		return err
@@ -70,7 +82,7 @@ func (c *Call) Join(leg *Leg, listenOnly bool) error {
 	}
 	id := leg.Channel
 	return c.Do("add to bridge", func(ctx context.Context, p asterisk.Port) error {
-		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{Mute: listenOnly})
+		return p.AddToBridge(ctx, c.bridge, id, asterisk.BridgeOptions{Mute: listenOnly, AbsorbDTMF: true})
 	})
 }
 

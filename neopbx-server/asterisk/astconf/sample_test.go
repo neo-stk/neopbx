@@ -165,6 +165,7 @@ func sampleConfig() Config {
 		DeviceIDs:   []string{"d1a2", "w9c8"},
 		Number:      "+491713920023",
 		TrunkID:     "t1",
+		Mark:        "40718263955104827361",
 		RingSeconds: 45,
 	}
 	cfg.Hints = []Hint{
@@ -193,7 +194,7 @@ func sampleRequiredModules() []string {
 		"pbx_config", "res_ari", "res_fax", "res_fax_spandsp", "res_format_attr_h264", "res_format_attr_vp8", "res_http_websocket", "res_musiconhold", "res_mwi_external",
 		"res_pjsip", "res_pjsip_authenticator_digest", "res_pjsip_caller_id",
 		"res_pjsip_dialog_info_body_generator", "res_pjsip_endpoint_identifier_ip",
-		"res_pjsip_endpoint_identifier_user", "res_pjsip_exten_state", "res_pjsip_mwi",
+		"res_pjsip_endpoint_identifier_user", "res_pjsip_exten_state", "res_pjsip_header_funcs", "res_pjsip_mwi",
 		"res_pjsip_mwi_body_generator", "res_pjsip_nat",
 		"res_pjsip_outbound_authenticator_digest", "res_pjsip_outbound_registration",
 		"res_pjsip_pidf_body_generator", "res_pjsip_pubsub", "res_pjsip_registrar",
