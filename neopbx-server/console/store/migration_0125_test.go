@@ -10,9 +10,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
-// Messages recorded under the recordings' setting take the messages' 30 days,
-// also those kept for ever; a rule's own days stay, but none goes before 30
-// days, and no other recording changes (#2827).
+// No message goes earlier than before the update, also none that was kept for
+// ever. One the recordings' setting would delete before 30 days stays that
+// long; a rule's own days hold, and no other recording changes (#2827).
 func TestMigration0125GivesMessagesTheirRetention(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		ctx := t.Context()
@@ -39,8 +39,9 @@ func TestMigration0125GivesMessagesTheirRetention(t *testing.T) {
 			id, reason string
 			days, want int // 0 is for ever
 		}{
-			{"setting", "call_flow_message", 90, 30}, {"forever", "call_flow_message", 0, 30}, {"rule", "call_flow_message", 200, 200},
-			{"short", "call_flow_message", 7, 30}, {"call", "rule", 90, 90}, {"kept", "rule", 0, 0}, {"gone soon", "rule", 7, 7},
+			{"setting", "call_flow_message", 90, 90}, {"forever", "call_flow_message", 0, 0}, {"rule", "call_flow_message", 200, 200},
+			{"short setting", "call_flow_message", 14, 30}, {"short rule", "call_flow_message", 7, 7},
+			{"call", "rule", 90, 90}, {"kept", "rule", 0, 0}, {"gone soon", "rule", 14, 14}, {"found again", "recovered", 14, 14},
 		}
 		for _, c := range cases {
 			var keep any
@@ -71,7 +72,7 @@ func TestMigration0125GivesMessagesTheirRetention(t *testing.T) {
 		if db.Dialect() == store.SQLite {
 			// Compared as text by the clean-up
 			var raw string
-			if err := db.QueryRow(ctx, `SELECT CAST(keep_until AS TEXT) FROM recordings WHERE id = 'setting'`).Scan(&raw); err != nil || raw != httpx.ISOTime(start.AddDate(0, 0, 30)) {
+			if err := db.QueryRow(ctx, `SELECT CAST(keep_until AS TEXT) FROM recordings WHERE id = 'short setting'`).Scan(&raw); err != nil || raw != httpx.ISOTime(start.AddDate(0, 0, 30)) {
 				t.Errorf("written as %q (%v)", raw, err)
 			}
 		}
