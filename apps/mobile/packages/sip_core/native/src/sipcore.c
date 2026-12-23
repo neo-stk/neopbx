@@ -400,6 +400,8 @@ static void bevent_handler(enum bevent_ev ev, struct bevent *event, void *arg)
 	/* A new try: what an earlier one was refused for is over. */
 	if (type == SIPCORE_EVENT_REGISTERING)
 		trust_forget(server_of(ua, NULL));
+	else if (type == SIPCORE_EVENT_CALL_OUTGOING)
+		trust_forget(server_of(ua, call));
 
 	event_for_call(&e, type, call);
 	if (!call && ua)
