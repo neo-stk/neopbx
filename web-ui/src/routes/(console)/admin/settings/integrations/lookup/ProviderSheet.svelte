@@ -13,7 +13,7 @@
 	import {
 		AUTH_KINDS,
 		createLookupProvider,
-		lookupRedirectURL,
+		lookupRedirect,
 		updateLookupProvider,
 		type LookupProvider,
 		type LookupTemplate
@@ -57,6 +57,8 @@
 		url_required: 'lookup.url_required',
 		timeout_range: 'lookup.timeout_range',
 		cache_range: 'lookup.cache_range',
+		search_limit_range: 'lookup.search_limit_range',
+		revoke_host: 'api_errors.lookup_oauth_revoke_url_invalid',
 		mapping_json: 'lookup.mapping_json',
 		secret_required: 'lookup.secret_required',
 		client_id_required: 'identity.client_id_required',
@@ -96,17 +98,23 @@
 		{ value: 'body', label: t('lookup.oauth_client_auth_body') }
 	]);
 
-	let redirectURL = $state('');
+	/** The provider's own redirect address, or one made for a new provider */
+	let redirectURL = $state(untrack(() => provider?.oauth?.redirect_url ?? ''));
+	const oldRedirect = $derived(inBrowser && !!provider?.oauth?.old_redirect);
 	$effect(() => {
 		if (!inBrowser || untrack(() => redirectURL)) return;
 		const ctrl = new AbortController();
-		lookupRedirectURL(ctrl.signal).then(
-			(u) => (redirectURL = u),
+		lookupRedirect(ctrl.signal).then(
+			(r) => {
+				redirectURL = r.redirect_url;
+				form.values.oauth_redirect_key = r.redirect_key;
+			},
 			() => {}
 		);
 		return () => ctrl.abort();
 	});
 
+	const canSearch = $derived(!!parseMapping(form.values.mapping)?.search);
 	const canJournal = $derived(!!parseMapping(form.values.mapping)?.journal);
 
 	function pickTemplate(id: string) {
@@ -214,7 +222,16 @@
 					<div class="redirect">
 						<span class="redirect-label">{t('identity.redirect_url')}</span>
 						{#if redirectURL}<ValueCopy value={redirectURL} label={t('identity.redirect_url')} />{/if}
-						<p class="note">{t('identity.redirect_hint')}</p>
+						<p class="note">
+							{t(oldRedirect ? 'lookup.old_redirect_hint' : 'identity.redirect_hint')}
+						</p>
+						{#if oldRedirect}
+							<Checkbox
+								label={t('lookup.old_redirect_done')}
+								checked={!form.values.oauth_old_redirect}
+								onchange={(e) => (form.values.oauth_old_redirect = !e.currentTarget.checked)}
+							/>
+						{/if}
 					</div>
 				{/if}
 				<Field label={t('identity.client_id')} error={form.errors.oauth_client_id} required>
@@ -317,6 +334,21 @@
 						bind:value={form.values.cache_seconds}
 					/>{/snippet}
 			</Field>
+			{#if canSearch}
+				<Field
+					label={t('lookup.search_limit')}
+					hint={t('lookup.search_limit_hint')}
+					error={form.errors.search_limit}
+					width="short"
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							type="number"
+							inputmode="numeric"
+							bind:value={form.values.search_limit}
+						/>{/snippet}
+				</Field>
+			{/if}
 			{#if canJournal}
 				<Checkbox
 					label={t('lookup.log_calls')}
@@ -338,6 +370,32 @@
 							{...f}
 							options={clientAuthOptions}
 							bind:value={form.values.oauth_client_auth}
+						/>{/snippet}
+				</Field>
+				<Field
+					label={t('identity.issuer_url')}
+					hint={t('lookup.oauth_issuer_hint')}
+					error={form.errors.oauth_issuer}
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							type="url"
+							inputmode="url"
+							spellcheck="false"
+							bind:value={form.values.oauth_issuer}
+						/>{/snippet}
+				</Field>
+				<Field
+					label={t('lookup.oauth_revoke_url')}
+					hint={t('lookup.oauth_revoke_hint')}
+					error={form.errors.oauth_revoke_url}
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							type="url"
+							inputmode="url"
+							spellcheck="false"
+							bind:value={form.values.oauth_revoke_url}
 						/>{/snippet}
 				</Field>
 			{/if}

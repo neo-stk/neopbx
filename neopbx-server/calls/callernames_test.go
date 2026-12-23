@@ -46,7 +46,7 @@ func TestALookupProviderNeverHoldsACallUp(t *testing.T) {
 			p := lookup.Provider{Name: "CRM", Template: tpl.ID, Enabled: true, BaseURL: crm.URL + "/api", AuthKind: lookup.AuthOAuth2,
 				OAuth: &lookup.OAuth{Grant: lookup.GrantClientCredentials, ClientID: fakecrm.ClientID, TokenURL: crm.URL + "/token",
 					ClientAuth: lookup.ClientAuthBasic},
-				AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 8000, Mapping: tpl.Mapping, Departments: []int64{}}
+				AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 8000, SearchLimit: lookup.DefaultSearchLimit, Mapping: tpl.Mapping, Departments: []int64{}}
 			p.SealedSecret, err = lk.SealSecret(fakecrm.ClientSecret, p.SecretURL())
 			must(t, err)
 			must(t, p.Check())

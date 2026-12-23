@@ -294,20 +294,61 @@ describe('ProviderSheet', () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async () =>
-				json({ success: true, data: { redirect_url: 'https://pbx.fernhill.example/api/lookup/callback' } })
+				json({
+					success: true,
+					data: { redirect_url: 'https://pbx.fernhill.example/api/lookup/callback/k1', redirect_key: 'k1' }
+				})
 			)
 		);
 		render(ProviderSheet, { templates, departments: [], onclose: () => {}, onsaved: () => {} });
 		await fireEvent.change(screen.getByLabelText('How the server signs in'), { target: { value: 'oauth2' } });
-		expect(await screen.findByText('https://pbx.fernhill.example/api/lookup/callback')).toBeInTheDocument();
+		expect(
+			await screen.findByText('https://pbx.fernhill.example/api/lookup/callback/k1')
+		).toBeInTheDocument();
 		expect(screen.getByLabelText(/^Authorization endpoint/)).toBeInTheDocument();
 		await fireEvent.change(screen.getByLabelText('Who signs in'), {
 			target: { value: 'client_credentials' }
 		});
 		expect(screen.queryByLabelText(/^Authorization endpoint/)).toBeNull();
-		expect(screen.queryByText('https://pbx.fernhill.example/api/lookup/callback')).toBeNull();
+		expect(screen.queryByText('https://pbx.fernhill.example/api/lookup/callback/k1')).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
 		expect(await screen.findByText('Enter the client secret.')).toBeInTheDocument();
+	});
+
+	test('a provider with the shared address shows its own and asks whether it is registered', async () => {
+		const fetch = vi.fn(async () => json({ success: true, data: providers[0] }));
+		vi.stubGlobal('fetch', fetch);
+		const provider = {
+			...providers[0]!,
+			auth_kind: 'oauth2' as const,
+			oauth: {
+				grant: 'authorization_code' as const,
+				client_id: 'neopbx',
+				authorize_url: 'https://login.example.com/authorize',
+				token_url: 'https://login.example.com/token',
+				scopes: '',
+				client_auth: 'basic' as const,
+				issuer: '',
+				revoke_url: '',
+				redirect_url: 'https://pbx.fernhill.example/api/lookup/callback/1',
+				old_redirect: true,
+				state: 'signed_in' as const,
+				signed_in_at: null,
+				signed_in_by: 'olivia',
+				error: '',
+				error_at: null
+			}
+		};
+		const onsaved = vi.fn();
+		render(ProviderSheet, { provider, templates, departments: [], onclose: () => {}, onsaved });
+		expect(screen.getByText(provider.oauth.redirect_url)).toBeInTheDocument();
+		await fireEvent.click(
+			screen.getByRole('checkbox', { name: 'The new redirect URI is entered at the provider' })
+		);
+		await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(onsaved).toHaveBeenCalled());
+		const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+		expect(JSON.parse(String(init.body))).toMatchObject({ oauth: { old_redirect: false } });
 	});
 
 	test('a change sends only what changed and keeps the stored secret', async () => {

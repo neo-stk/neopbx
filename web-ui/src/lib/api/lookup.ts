@@ -15,14 +15,14 @@
  *   POST   /api/lookup/providers/{id}/test      ask about a number
  *   POST   /api/lookup/providers/{id}/sign-in   start the OAuth 2 sign-in (step-up)
  *   DELETE /api/lookup/providers/{id}/sign-in   forget it (step-up)
- *   GET    /api/lookup/redirect-url             the address to register there
+ *   GET    /api/lookup/redirect-url             an address for a new provider
  *   GET    /api/lookup/search/providers         where one can search and add contacts
  *   GET    /api/lookup/search                   contacts by a text
  *   POST   /api/lookup/providers/{id}/contacts  a new contact
  */
 
 import * as v from 'valibot';
-import { Ok, api, wrapped } from './client.ts';
+import { api, wrapped } from './client.ts';
 import { pageOf } from './users.ts';
 
 export const AUTH_KINDS = ['none', 'api_key', 'bearer', 'basic', 'oauth2'] as const;
@@ -98,6 +98,14 @@ export const LookupOAuth = v.object({
 	token_url: v.string(),
 	scopes: v.string(),
 	client_auth: v.picklist(['basic', 'body']),
+	/** How the provider names itself, "" when not set */
+	issuer: v.string(),
+	/** Where a sign-in is ended, "" when not set */
+	revoke_url: v.string(),
+	/** The provider's own redirect address */
+	redirect_url: v.string(),
+	/** Sign-ins still name the address all providers shared before */
+	old_redirect: v.boolean(),
 	state: v.picklist(['signed_in', 'signed_out', 'refused']),
 	signed_in_at: v.nullable(v.string()),
 	signed_in_by: v.string(),
@@ -106,6 +114,10 @@ export const LookupOAuth = v.object({
 	error_at: v.nullable(v.string())
 });
 export type LookupOAuth = v.InferOutput<typeof LookupOAuth>;
+
+/** Whether a provider was told that its sign-in ended */
+const Revocation = v.picklist(['none', 'done', 'failed', 'no_address']);
+export type Revocation = v.InferOutput<typeof Revocation>;
 
 export const LookupProvider = v.object({
 	id: v.string(),
@@ -125,6 +137,10 @@ export const LookupProvider = v.object({
 	department_ids: v.array(v.string()),
 	timeout_ms: v.number(),
 	cache_seconds: v.number(),
+	/** Searches of one person in an hour */
+	search_limit: v.number(),
+	/** Only in the answer of a change and of a sign-out */
+	revocation: v.optional(Revocation),
 	log_calls: v.boolean(),
 	mapping: LookupMapping,
 	status: LookupStatus,
@@ -162,7 +178,9 @@ export type LookupContact = v.InferOutput<typeof LookupContact>;
 export const LookupContactPage = v.object({
 	...pageOf(LookupContact).entries,
 	/** The providers that did not answer */
-	failed_provider_ids: v.array(v.string())
+	failed_provider_ids: v.array(v.string()),
+	/** Those left out, because the person searched them too often */
+	limited_providers: v.array(v.object({ id: v.string(), retry_after_seconds: v.number() }))
 });
 export type LookupContactPage = v.InferOutput<typeof LookupContactPage>;
 
@@ -195,8 +213,22 @@ export type LookupTest = v.InferOutput<typeof LookupTest>;
 
 /** The OAuth 2 settings a create or a change sends */
 export type LookupOAuthInput = Partial<
-	Pick<LookupOAuth, 'grant' | 'client_id' | 'authorize_url' | 'token_url' | 'scopes' | 'client_auth'>
->;
+	Pick<
+		LookupOAuth,
+		| 'grant'
+		| 'client_id'
+		| 'authorize_url'
+		| 'token_url'
+		| 'scopes'
+		| 'client_auth'
+		| 'issuer'
+		| 'revoke_url'
+		| 'old_redirect'
+	>
+> & {
+	/** From lookupRedirect(), for a provider that comes to OAuth 2 */
+	redirect_key?: string;
+};
 
 /** What a create or a change sends; a change sends only what changed. */
 export interface LookupProviderInput {
@@ -215,6 +247,7 @@ export interface LookupProviderInput {
 	department_ids?: string[];
 	timeout_ms?: number;
 	cache_seconds?: number;
+	search_limit?: number;
 	log_calls?: boolean;
 	mapping?: LookupMapping;
 }
@@ -240,8 +273,9 @@ export function updateLookupProvider(id: string, body: LookupProviderInput): Pro
 	return api(wrapped(LookupProvider), path(id), { method: 'PATCH', body });
 }
 
-export function deleteLookupProvider(id: string): Promise<unknown> {
-	return api(Ok, path(id), { method: 'DELETE' });
+/** Removes a provider and answers whether it was told that its sign-in ended. */
+export function deleteLookupProvider(id: string): Promise<Revocation> {
+	return api(wrapped(Deleted), path(id), { method: 'DELETE' }).then((x) => x.revocation);
 }
 
 export function orderLookupProviders(ids: string[]): Promise<LookupProviderPage> {
@@ -252,12 +286,14 @@ export function testLookupProvider(id: string, number: string): Promise<LookupTe
 	return api(wrapped(LookupTest), `${path(id)}/test`, { method: 'POST', body: { number } });
 }
 
-const RedirectURL = v.object({ redirect_url: v.string() });
+const Deleted = v.object({ deleted: v.literal(true), revocation: Revocation });
+const Redirect = v.object({ redirect_url: v.string(), redirect_key: v.string() });
+export type LookupRedirect = v.InferOutput<typeof Redirect>;
 const AuthorizeURL = v.object({ authorize_url: v.string() });
 
-/** The address to register at a provider with OAuth 2. */
-export function lookupRedirectURL(signal?: AbortSignal): Promise<string> {
-	return api(wrapped(RedirectURL), '/api/lookup/redirect-url', { signal }).then((x) => x.redirect_url);
+/** The address to register at a new provider with OAuth 2, another one each time. */
+export function lookupRedirect(signal?: AbortSignal): Promise<LookupRedirect> {
+	return api(wrapped(Redirect), '/api/lookup/redirect-url', { signal });
 }
 
 /** Starts the sign-in at a provider and answers the address the browser goes to. */

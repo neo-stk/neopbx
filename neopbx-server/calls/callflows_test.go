@@ -811,7 +811,7 @@ func TestCallFlowLooksTheCallerUpWithTheLookupProviders(t *testing.T) {
 			sealed, err := lk.SealSecret("nd-token", nd.URL)
 			must(t, err)
 			p := lookup.Provider{Name: "NeoDesk", Template: tpl.ID, Enabled: true, BaseURL: nd.URL, AuthKind: tpl.AuthKind,
-				AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 2000, CacheSeconds: 300, Mapping: tpl.Mapping,
+				AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 2000, CacheSeconds: 300, SearchLimit: lookup.DefaultSearchLimit, Mapping: tpl.Mapping,
 				Departments: []int64{}, SealedSecret: sealed}
 			must(t, p.Check())
 			must(t, db.InTx(context.Background(), func(tx *store.Tx) error {
