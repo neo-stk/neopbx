@@ -27,7 +27,10 @@ type Place struct {
 	TargetID int64
 	// Sub is the folder on the target; its first part names the feature. ""
 	// is the target's own folder, which holds the Backups.
-	Sub   string
+	Sub string
+	// Part tells the places of a feature with more than one on a target
+	// apart, "" for the only one or the first.
+	Part  string
 	Names *regexp.Regexp
 	// Expected answers the names of up to HereSample copies that have to be
 	// there, the oldest.
@@ -37,19 +40,23 @@ type Place struct {
 // Backups is the feature of the target's own folder.
 const Backups = "backups"
 
-// key is a key of the place in server_config: backup_target.<id>.<feature>.<what>.
+// key is a key of the place in server_config:
+// backup_target.<id>.<feature>.<what>, or .<feature>.<part>.<what>.
 func (p Place) key(what string) string {
 	feature, _, _ := strings.Cut(p.Sub, "/")
 	if feature == "" {
 		feature = Backups
 	}
+	if p.Part != "" {
+		feature += "." + p.Part
+	}
 	return awayPrefix + strconv.FormatInt(p.TargetID, 10) + "." + feature + "." + what
 }
 
 // Found is where the copies of a feature were when they were last found on a
-// target, "" when nobody looked yet.
-func Found(ctx context.Context, db *store.DB, targetID int64, feature string) (string, error) {
-	place, _, err := db.GetConfig(ctx, Place{TargetID: targetID, Sub: feature}.key(placeKey))
+// target, "" when nobody looked yet. part is Place.Part.
+func Found(ctx context.Context, db *store.DB, targetID int64, feature, part string) (string, error) {
+	place, _, err := db.GetConfig(ctx, Place{TargetID: targetID, Sub: feature, Part: part}.key(placeKey))
 	return place, err
 }
 

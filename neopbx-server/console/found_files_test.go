@@ -291,7 +291,9 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(5*day)+"-201-"+strings.Repeat("78", 12)+".wav", w.wav, 5*day)
 		pdf := []byte("%PDF-1.4\n1 0 obj<</Type /Page /A 1>>endobj 2 0 obj<</Type /Page /A 1>>endobj")
 		faxCopy := w.file(w.nas, "fax/"+id+"/fax-"+at(5*day)+"-out-box"+idString(w.faxBox)+"-"+lostFax+".pdf", pdf, 5*day)
-		w.file(w.nas, "recordings/"+lostRec+".wav", w.wav, 5*day)
+		w.file(w.nas, "recordings/"+id+"/"+lostRec+".wav", w.wav, 5*day)
+		// In the folder all servers shared, which no list of this one names
+		w.file(w.nas, "recordings/0123456789abcdef.wav", w.wav, 5*day)
 		moved := "8899aabbccddeeff"
 		w.file(w.nas, "recordings/"+moved+".wav", w.wav, 5*day)
 		if _, err := db.Exec(ctx, `INSERT INTO recordings (id, call_id, reason, started_at, state, file, size_bytes, duration_ms, channels, created_at)

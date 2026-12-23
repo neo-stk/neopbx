@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
@@ -204,6 +206,7 @@ func (s *Service) runArchive(ctx context.Context, audit Audit) (archived int, st
 	if err := s.lookAgain(ctx); err != nil {
 		return 0, stayed, err
 	}
+	s.noteSharedCopies(ctx)
 	if set.ArchiveTargetID == "" || set.ArchiveAfterDays <= 0 {
 		return 0, stayed, nil
 	}
@@ -211,7 +214,11 @@ func (s *Service) runArchive(ctx context.Context, audit Audit) (archived int, st
 	targetID, _ := strconv.ParseInt(set.ArchiveTargetID, 10, 64)
 	// Opened without a recording to copy too, so a target that is gone shows
 	// before the first one needs it
-	t, err := s.openArchive(ctx, set.ArchiveTargetID)
+	dir, err := s.ownCopies(ctx)
+	if err != nil {
+		return 0, stayed, err
+	}
+	t, err := s.openArchive(ctx, set.ArchiveTargetID, dir)
 	if err != nil {
 		return 0, stayed, err
 	}
@@ -232,7 +239,7 @@ func (s *Service) runArchive(ctx context.Context, audit Audit) (archived int, st
 				break
 			}
 			began := time.Now()
-			done, failed, err := s.archive(ctx, t, r, targetID, set.ArchiveMode, audit)
+			done, failed, err := s.archive(ctx, t, r, targetID, dir, set.ArchiveMode, audit)
 			if err != nil {
 				return len(ids), stayed, err
 			}
@@ -272,14 +279,15 @@ func (s *Service) lookAgain(ctx context.Context) error {
 		if p.Feature != Dir {
 			continue
 		}
-		if t, err := s.openArchive(ctx, idText(p.TargetID)); err == nil {
+		if t, err := s.openArchive(ctx, idText(p.TargetID), strings.TrimPrefix(strings.TrimPrefix(p.Folder, Dir), "/")); err == nil {
 			t.Close()
 		}
 	}
 	return nil
 }
 
-// archive copies or moves one recording to the target. The row names the
+// archive copies or moves one recording to the target t, which is open at the
+// folder dir. The row names the
 // copy before it is written, so a copy whose end nobody saw (the server
 // stopped, the target answered too late) goes with its recording; location
 // says that it is complete. A deletion of the recording stops the copy and
@@ -287,7 +295,7 @@ func (s *Service) lookAgain(ctx context.Context) error {
 // stops. failed is why the copy did not work; done is also false for a
 // recording that is being deleted, and for one that waits for the drive with
 // the recordings.
-func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID int64, mode string, audit Audit) (done bool, failed, err error) {
+func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID int64, dir, mode string, audit Audit) (done bool, failed, err error) {
 	copying, stop := context.WithCancel(ctx)
 	defer stop()
 	release, ok := s.hold(r.ID, stop)
@@ -296,13 +304,15 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 		return false, nil, nil
 	}
 	local := s.path(r.File)
-	name := filepath.Base(r.File)
+	file := filepath.Base(r.File)
+	name := path.Join(dir, file)
 	// Before an earlier copy goes, which may be the last of it
 	if there, failed, err := s.fileThere(ctx, local); !there {
 		return false, failed, err
 	}
-	if r.ArchiveName != "" && r.ArchiveTargetID != idText(targetID) {
-		// What an earlier try may have left on another target
+	if r.ArchiveName != "" && (r.ArchiveTargetID != idText(targetID) || r.ArchiveName != name) {
+		// What an earlier try may have left on another target, or in the
+		// folder of all servers
 		if err := s.removeCopy(ctx, r); err != nil {
 			return false, err, nil
 		}
@@ -310,7 +320,7 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 	if there, err := s.update(ctx, `archive_target_id = ?, archive_name = ? WHERE id = ?`, targetID, name, r.ID); err != nil || !there {
 		return false, nil, err
 	}
-	if err := t.Put(copying, name, local); err != nil {
+	if err := t.Put(copying, file, local); err != nil {
 		if _, gerr := Get(ctx, s.o.Store, r.ID); errors.Is(gerr, ErrRecordingNotFound) {
 			// The copy may be there all the same
 			s.dropCopy(ctx, t, r.ID, name, targetID, audit)
@@ -347,7 +357,8 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 // dropCopy removes the copy of a recording that was deleted while it was
 // archived. No entry names a copy that stays, so the audit log does.
 func (s *Service) dropCopy(ctx context.Context, t target.Target, id, name string, targetID int64, audit Audit) {
-	err := t.Delete(ctx, name)
+	_, file := splitCopy(name)
+	err := t.Delete(ctx, file)
 	if err == nil || errors.Is(err, os.ErrNotExist) {
 		return
 	}

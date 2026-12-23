@@ -278,7 +278,8 @@ are on (`backup_targets_same_place`, #2874), to who has `backup.view`. So what a
 is removed only once the message or fax that has a copy of the same name is deleted.
 
 Other parts write to the same targets, each in a folder of its own that the backups' list and
-retention leave alone: archived call recordings ([recording.md](recording.md)) and the daily chat
+retention leave alone: archived call recordings in `recordings/<server id>/`, and older ones
+in `recordings/` ([recording.md](recording.md)), and the daily chat
 archive in `chat-archive/<server id>/` ([chat.md](chat.md#archive)), which is encrypted with the
 schedule's passphrase like the backups. An archive saved while the schedule had a passphrase stops
 when the passphrase is removed, until Chat settings is saved again.

@@ -11,6 +11,13 @@ targets when you restore it. Admin home says how many there are, and **Settings*
 faxes and prompts on its own disk that still have no entry. The first start after this update is where the server
 begins to notice a database that was put back by hand; one put back before it is not noticed.
 
+## Copies of recordings get a folder for each server
+
+Only with an archive for call recordings. New copies go into `recordings/<server id>/` on the target. Older ones
+stay in `recordings/`, still play and go with their recording. Within the first minutes after the update the server
+writes `copies-in-recordings.txt` into its folder, which says which of the older ones are its own. After a restore it
+lists only those under **Files without an entry**, so let the archive run once before you restore an old backup.
+
 ## No key reaches a door station while the server is down
 
 Only with door stations. While the server is down, a caller Asterisk connects with a station can talk but opens no
