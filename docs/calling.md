@@ -816,8 +816,9 @@ department, who ended it, time); `GET /api/calls/export` writes the same as CSV.
 calls of their own extensions without a permission, and `call.view` adds the calls of the
 departments it reaches. `own=true` leaves only one's own, which the web caller and the phone app list.
 
-A call is a person's own when it was made from, to or answered by an extension that was theirs when
-the extension joined the call: when it placed the call, when one of its devices answered, or, when none did,
+A call is a person's own when it was made from, to or answered by an extension that was theirs, or when
+they talked in it, as in a call handed on to them (#2837); a page is only heard and does not count. The
+extension counts from when it joined the call: when it placed the call, when one of its devices answered, or, when none did,
 when they began to ring or the call started (#2098, #2777). `extension_holders` keeps who had which extension from when to when, written
 in the transaction that changes the person; `calling.Own` makes the condition of it. So when an
 extension goes to someone else, the previous person keeps their calls, also with another extension,

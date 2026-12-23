@@ -376,7 +376,8 @@ this way: it stays up as long as Asterisk keeps it. When the server hangs up:
   4404), a broken rule (1008, 1009). The web caller and the apps end their calls on each of these.
   A call it dialled just before may not be with the call engine yet: the engine gets the Call-ID of
   each INVITE nobody answered and hangs the call up as soon as it arrives
-  ([#2599](https://github.com/neo-stk/neopbx/issues/2599)).
+  ([#2599](https://github.com/neo-stk/neopbx/issues/2599)). A device on an emergency call is the
+  exception, see [below](#an-emergency-call-when-the-device-or-the-session-ends).
 - After 5 seconds without a new socket of the device, when the web caller closed with 4014: its page
   unloads with a call up (the tab or the window closed, a reload).
 - After 30 seconds without one, when a browser's socket closed with 1001. That is no proof that the
@@ -395,6 +396,32 @@ call. Neither does a browser's 1000, since the web caller hangs up itself before
 
 The registration's `qualify_frequency` of 60 seconds finds a browser that went away without
 closing its socket; `remove_unavailable` then drops the contact.
+
+### An emergency call when the device or the session ends
+
+Whoever is on an emergency call keeps it until they or the emergency service end it, also when their
+device is removed or switched off meanwhile, their extension goes to somebody else or their session
+ends ([#2840](https://github.com/neo-stk/neopbx/issues/2840)). The server and the client each hold
+it:
+
+- The call engine remembers which devices were on an emergency call, for the hour in which the
+  emergency service may call back (`engine.EmergencyDevices`). A call that may be the call back
+  (`Call.MayBeCallBack`) rings such a device at its old extension, next to the devices the extension
+  has now, and the device can call an emergency number again and nothing else.
+- The socket stays open for a device that was removed or switched off until that hour is over, and
+  for one whose session ended until the call is over (`console/sipws/emergency.go`). The same session
+  gets it back after a lost connection. The socket then carries the calls, their requests and the
+  registration; any other new request, and a new call after the session ended, gets 403. The
+  device's other calls end when the emergency call does.
+- The endpoint stays in Asterisk's configuration for as long, so the registration does too
+  (`pbx/emergency.go`).
+- The web caller and the apps end no emergency call for a final close or refused credentials. They
+  stop calling with their error, leave the call its audio, and end for good once it is over. A page
+  whose session ended goes to the sign-in page after the call.
+
+A server that restarts within that hour keeps the call, but not the socket and the endpoint of a
+device that was removed before the restart: the call goes on, and a call back then rings the
+extension's present devices.
 
 ## The softphone library
 
