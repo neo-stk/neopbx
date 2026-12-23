@@ -3,6 +3,14 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Desk phones can load the phonebook
+
+Only with Yealink or Grandstream desk phones. They can load NeoPBX's phonebook by themselves now: the colleagues and
+contacts their person sees, and on a phone whose extension has no account those of its department, for everybody who
+walks past it. On a server that was set up before this version this is off. To use it, turn on **Phones load the
+phonebook** in the provisioning settings (**Admin**, **Devices**, **Desk phones**). Phones with a phonebook address of
+your own keep it. For Grandstream phones that address now goes out without `https://` in front, as their guide asks.
+
 ## Recordings of emergency calls get no transcript
 
 Only if a recording rule records emergency calls and recordings are transcribed. From this version on such a

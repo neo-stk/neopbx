@@ -18674,7 +18674,7 @@
                   },
                   "phonebook": {
                     "type": "boolean",
-                    "description": "Phones that can load a phonebook (Yealink and Grandstream) load the server's from their own URL: the colleagues and contacts their person sees, no personal contacts on a phone people take turns at. On by default. A phone with a phonebook address of its own keeps that one."
+                    "description": "Phones that can load a phonebook (Yealink and Grandstream) load the server's from their own URL: the colleagues and contacts their person sees, no personal contacts on a phone people take turns at. On by default on a new server, off on one that was updated from a version without it. A phone with a phonebook address of its own keeps that one."
                   },
                   "syslog_outside": {
                     "type": "boolean",
@@ -77799,7 +77799,7 @@
           },
           "phonebook": {
             "type": "boolean",
-            "description": "Phones that can load a phonebook (Yealink and Grandstream) load the server's from their own URL: the colleagues and contacts their person sees, no personal contacts on a phone people take turns at. On by default. A phone with a phonebook address of its own keeps that one."
+            "description": "Phones that can load a phonebook (Yealink and Grandstream) load the server's from their own URL: the colleagues and contacts their person sees, no personal contacts on a phone people take turns at. On by default on a new server, off on one that was updated from a version without it. A phone with a phonebook address of its own keeps that one."
           },
           "syslog_outside": {
             "type": "boolean",

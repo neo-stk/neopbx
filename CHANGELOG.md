@@ -1,6 +1,13 @@
 ## [Unreleased]
 
 ### Added
+- Yealink and Grandstream desk phones load the phonebook: the colleagues, company contacts and personal contacts
+  their person sees. A shared phone shows those of whoever is logged in, without personal contacts. On for a new
+  server; on one you update, **Phones load the phonebook** in the provisioning settings turns it on (#2664).
+- A queue and a number can show their name before or after the caller's on ringing phones of their department
+  (**On ringing phones**, off by default) (#2663).
+- Public holidays of Belgium, Czechia, Denmark, Ireland, Liechtenstein, Poland, Spain, Scotland and Northern
+  Ireland. New office hours of a server in one of these countries or the United Kingdom start with them (#2672).
 - Lookup providers sign in with OAuth 2: an admin signs in at the provider once in the browser, or the
   server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
   so, and calls go on without a name (#594).

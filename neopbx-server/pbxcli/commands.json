@@ -5275,7 +5275,7 @@
           "name": "phonebook",
           "in": "body",
           "type": "bool",
-          "help": "phones that can load a phonebook load the server's (on by default)",
+          "help": "phones that can load a phonebook load the server's (on by default on a new server)",
           "field": "phonebook"
         },
         {

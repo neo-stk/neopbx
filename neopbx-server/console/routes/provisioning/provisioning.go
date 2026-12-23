@@ -279,7 +279,7 @@ func loadSettings(ctx context.Context, d *kit.Deps) (prov.Settings, error) {
 		set.Country = c
 	}
 	if raw := saved[keySettings]; raw != "" {
-		s := savedSettings{Phonebook: true}
+		var s savedSettings
 		if err := json.Unmarshal([]byte(raw), &s); err != nil {
 			logging.Logf("provisioning", "WARN: the saved provisioning settings do not read: %v", err)
 		} else {
@@ -306,7 +306,8 @@ type savedSettings struct {
 	PnPInterface       string `json:"pnp_interface"`
 	KeyTransfer        string `json:"key_transfer"`
 	SyslogOutside      bool   `json:"syslog_outside"`
-	// Phonebook is on in settings saved before it was there
+	// Phonebook is off in settings saved before it was there: an update
+	// hands nobody's contacts to phones
 	Phonebook bool `json:"phonebook"`
 	// FirmwareHosts answers a list, never null
 	FirmwareHosts []string `json:"firmware_hosts"`
