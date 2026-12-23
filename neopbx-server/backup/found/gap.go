@@ -21,6 +21,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // KeepFor is how long after a restore the server deletes no file without an
@@ -103,18 +104,29 @@ func config(ctx context.Context, q store.Querier, key string) (string, error) {
 
 // Look notes at the server's start whether the database is older than the
 // server's data folder. restored is the moment of the backup the server put
-// in itself, zero for none; serverID is the database's server. An error is the database's: then the server must
-// not go on, as it would delete what it does not know.
+// in itself, zero for none; serverID is the database's server. An error is the
+// database's: then the server must not go on, as it would delete what it
+// does not know.
 func Look(ctx context.Context, db *store.DB, dataDir, serverID string, restored, now time.Time) (*Gap, error) {
 	have, known, err := dbMark(ctx, db)
 	if err != nil {
 		return nil, err
 	}
+	// A clock that is not set yet would end the time the files are kept
+	// before it began
+	latest := func(t time.Time) {
+		if t.After(now) {
+			now = t
+		}
+	}
+	latest(have.At)
+	latest(restored)
 	older, from, last := false, have.At, mark{}
 	raw, ferr := os.ReadFile(filepath.Join(dataDir, markFile))
 	if ferr == nil && json.Unmarshal(raw, &last) != nil {
 		last = mark{Seq: math.MaxInt64}
 	}
+	latest(last.At)
 	switch {
 	case !restored.IsZero():
 		older, from = true, restored
@@ -143,12 +155,19 @@ func Look(ctx context.Context, db *store.DB, dataDir, serverID string, restored,
 		if err := store.PutConfig(ctx, db, gapKey, string(raw), now); err != nil {
 			return nil, err
 		}
-		if err := tick(ctx, db, dataDir, serverID, now); err != nil {
-			return &g, err
-		}
+		start(ctx, db, dataDir, serverID, now)
 		return &g, nil
 	}
-	return nil, tick(ctx, db, dataDir, serverID, now)
+	start(ctx, db, dataDir, serverID, now)
+	return nil, nil
+}
+
+// start moves the mark on at the server's start. One that cannot be saved
+// stops no phone system: the next one tries again.
+func start(ctx context.Context, db *store.DB, dataDir, serverID string, now time.Time) {
+	if err := tick(ctx, db, dataDir, serverID, now); err != nil {
+		logging.Logf("backup", "WARN: the database's mark was not saved: %v", err)
+	}
 }
 
 func lastEntry(ctx context.Context, q store.Querier) (time.Time, error) {
@@ -191,11 +210,22 @@ func tick(ctx context.Context, db *store.DB, dataDir, serverID string, now time.
 		return err
 	}
 	path := filepath.Join(dataDir, markFile)
-	if err := os.WriteFile(path+".tmp", raw, 0o600); err != nil {
+	if err := writeSynced(path+".tmp", raw); err != nil {
 		return nil // the next one tries again; behind is safe
 	}
 	_ = os.Rename(path+".tmp", path)
 	return nil
+}
+
+// writeSynced writes a file that a power cut leaves whole: a mark that does
+// not read counts as one ahead of the database.
+func writeSynced(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	return errors.Join(err, f.Sync(), f.Close())
 }
 
 // Run moves the mark on until ctx ends, and once more then.

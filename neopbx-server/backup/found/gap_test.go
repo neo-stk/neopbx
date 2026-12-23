@@ -91,6 +91,10 @@ func TestAStartNoticesADatabaseThatWasPutBack(t *testing.T) {
 		if g := look(now.Add(-time.Minute), now.Add(2*time.Hour)); g == nil || !g.From.Equal(day.Add(time.Hour)) {
 			t.Errorf("a second restore before anybody looked: %+v", g)
 		}
+		// A clock that is not set yet does not end the time before it began
+		if g := look(now.Add(-time.Minute), time.Date(1970, 1, 1, 0, 1, 0, 0, time.UTC)); g == nil || g.Until.Before(now.Add(KeepFor)) {
+			t.Errorf("a start before the clock was set keeps the files until %v", g)
+		}
 		// Another server's database: nothing on this one's disk is its own
 		if g, _, _ := Held(ctx, db, now.Add(2*time.Hour)); g.Foreign || !g.Ours(Item{OnServer: true}) {
 			t.Error("the server's own database counts as another one's")

@@ -86,6 +86,18 @@ func TestARestoreKeepsTheFilesMadeAfterItsBackup(t *testing.T) {
 	a.open()
 	check("after a crash", a, true)
 
+	// What the last restore could not move is not the next one's to delete
+	later(a)
+	left := filepath.Join(a.dir, "data/messages"+oldSuffix)
+	writeFile(t, filepath.Join(left, "1/stuck.wav"), "later")
+	if _, err := a.restore(info.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	check("after files that could not be moved", a, true)
+	if kept, _ := filepath.Glob(filepath.Join(a.dir, "data/messages"+keptSuffix+"*/1/stuck.wav")); len(kept) != 1 {
+		t.Errorf("the files the last restore could not move are gone: %v", kept)
+	}
+
 	b := newInstall(t, "sqlite")
 	later(b)
 	if _, err := b.restore(info.Path, StageOptions{Passphrase: testPassphrase}); err != nil {

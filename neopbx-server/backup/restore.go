@@ -34,6 +34,9 @@ const (
 const (
 	stagedSuffix = ".neopbx-restore"
 	oldSuffix    = ".neopbx-before-restore"
+	// keptSuffix and a time name an old folder whose files could not all be
+	// moved, once the next restore needs its place.
+	keptSuffix = ".neopbx-kept-"
 )
 
 // Errors of a backup a restore refuses.
@@ -443,6 +446,12 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 				continue
 			}
 		}
+		if left := target + oldSuffix; it.KeepNewer && present(left) {
+			// The last restore could not move all of it (keepNewer)
+			if err := os.Rename(left, target+keptSuffix+p.PreparedAt.Format("20060102-150405")); err != nil {
+				return fail(fmt.Errorf("keep %s: %w", left, err))
+			}
+		}
 		if err := stagePart(it.Name, src, target); err != nil {
 			return fail(err)
 		}
@@ -720,7 +729,15 @@ func TakeResult(dataDir string) (*Result, error) {
 
 // LastResult is the last restore the server applied, nil for none.
 func LastResult(dataDir string) *Result {
-	for _, name := range []string{lastFile + ".pending", lastFile} {
+	return readResult(dataDir, lastFile+".pending", lastFile)
+}
+
+// PendingResult is the restore the last start applied and TakeResult has
+// not taken yet, nil for none.
+func PendingResult(dataDir string) *Result { return readResult(dataDir, lastFile+".pending") }
+
+func readResult(dataDir string, names ...string) *Result {
+	for _, name := range names {
 		raw, err := os.ReadFile(filepath.Join(restoreDir(dataDir), name))
 		if err != nil {
 			continue
@@ -782,7 +799,7 @@ func swapFiles(p *Plan, dataDir string) error {
 // keepNewer moves the files the backup does not have from the old folders of
 // a committed restore into the new ones, where they are listed as files
 // without an entry (package found). Stopped in between, it goes on at the
-// next start. A folder whose files cannot be moved stays where it is, with
+// next start. A folder whose files cannot all be moved stays where it is, with
 // its name in the log, and the server starts all the same.
 func keepNewer(p *Plan) error {
 	for i := range p.Parts {
@@ -795,19 +812,21 @@ func keepNewer(p *Plan) error {
 		}
 		if err := moveMissing(pt.Target+oldSuffix, pt.Target); err != nil {
 			pt.keepOld = true
-			log.Printf("ERROR: the files made after the backup stay in %s: %v. Move those that %s does not have there by hand", pt.Target+oldSuffix, err, pt.Target)
+			log.Printf("ERROR: files made after the backup stay in %s: %v. Move those that %s does not have there by hand", pt.Target+oldSuffix, err, pt.Target)
 		}
 	}
 	return nil
 }
 
 // moveMissing moves what the folder from has and the folder to does not,
-// but for hidden files: markers, and files that were being written.
+// but for hidden files: markers, and files that were being written. One that
+// cannot be moved does not keep the others back.
 func moveMissing(from, to string) error {
 	entries, err := os.ReadDir(from)
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, e := range entries {
 		if strings.HasPrefix(e.Name(), ".") {
 			continue
@@ -815,18 +834,14 @@ func moveMissing(from, to string) error {
 		src, dst := filepath.Join(from, e.Name()), filepath.Join(to, e.Name())
 		switch info, err := os.Lstat(dst); {
 		case errors.Is(err, fs.ErrNotExist):
-			if err := os.Rename(src, dst); err != nil {
-				return err
-			}
+			errs = append(errs, os.Rename(src, dst))
 		case err != nil:
-			return err
+			errs = append(errs, err)
 		case e.IsDir() && info.IsDir():
-			if err := moveMissing(src, dst); err != nil {
-				return err
-			}
+			errs = append(errs, moveMissing(src, dst))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // rollback puts back what a swap moved, in reverse order. It goes by the

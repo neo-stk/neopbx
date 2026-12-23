@@ -576,6 +576,10 @@ func TestNoFaxGoesRightAfterARestore(t *testing.T) {
 		}
 		restored := func(at time.Time) {
 			t.Helper()
+			// A start in the past: the mark of the one before is ahead of it
+			if err := db.DeleteConfig(f.ctx, "backup.database_mark"); err != nil {
+				t.Fatal(err)
+			}
 			if _, err := found.Look(f.ctx, db, t.TempDir(), "s1", at.AddDate(0, 0, -20), at); err != nil {
 				t.Fatal(err)
 			}
