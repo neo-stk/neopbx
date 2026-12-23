@@ -181,8 +181,8 @@ A recording is paused once Asterisk has silenced it, never before (#2889). When 
 answer, the recording stops: its file ends where the pause was asked for, the call hears `recording.stopped`
 (`recording.not_stopped` when the stop fails too), and the API answers 409 `recording_pause_failed` with an
 audit entry `recording.stopped`. The same happens when a track that starts during a pause is not silenced, and
-when the code of a door goes out and the recording cannot be silenced for it. Nothing starts it again but a
-person.
+when the code of a door goes out and the recording cannot be silenced for it, and when a server that takes a
+paused recording over cannot silence it again. Nothing starts it again but a person.
 
 ### Dial codes and the API
 

@@ -231,15 +231,14 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		case t.asked && t.started.IsZero() && !t.askedAt.IsZero():
 			t.started = t.askedAt
 			// Silent already when the former server heard of the start
-			r.svc.mute(t.name, false)
-			if (sp.paused || r.secret) && !r.svc.mute(t.name, true) {
+			unmuted := r.svc.mute(t.name, false)
+			if (sp.paused || r.secret) && (!unmuted || !r.svc.mute(t.name, true)) {
 				loud = true
 			}
 		case t.asked && sp.paused && !silent && !r.secret:
 			// The former server may have stopped right before the mute; one
-			// that is muted twice is heard again
-			r.svc.mute(t.name, false)
-			if !r.svc.mute(t.name, true) {
+			// that is muted twice is heard again, so not when the unmute failed
+			if !r.svc.mute(t.name, false) || !r.svc.mute(t.name, true) {
 				loud = true
 			}
 		case t.asked && !sp.paused && !r.secret:
