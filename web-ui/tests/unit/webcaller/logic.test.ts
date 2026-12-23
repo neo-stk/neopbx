@@ -171,6 +171,15 @@ describe('history from one extension', () => {
 		expect(historyRow(call({}), '1').line).toBe('');
 	});
 
+	test('a call handed on to the person is incoming and not marked as answered elsewhere (#2837)', () => {
+		const handedOn = call({
+			answered_at: '2026-12-05T09:00:05.000Z',
+			answered_extension_id: '1',
+			own_extension_id: '3'
+		});
+		expect(historyRow(handedOn, '3')).toMatchObject({ kind: 'incoming', name: 'Ben Kohl', elsewhere: false });
+	});
+
 	test('a call the fax took from the ringing phones without a page is missed, and says so', () => {
 		const faxed = call({ answered_at: '2026-12-05T09:00:05.000Z', missed_as_fax: true });
 		expect(historyRow(faxed, '1')).toMatchObject({ kind: 'missed', asFax: true, elsewhere: false });

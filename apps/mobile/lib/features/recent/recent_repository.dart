@@ -340,7 +340,9 @@ class ServerRecentRepository implements RecentRepository {
         answered &&
         call.answeredExtensionId.isNotEmpty &&
         ownExtId.isNotEmpty &&
-        call.answeredExtensionId != ownExtId;
+        call.answeredExtensionId != ownExtId &&
+        // Else the call was handed on to the person, who talked in it
+        call.toExtensionId == ownExtId;
 
     // Resolve line (trunk or DID), queue (from segments) and device (own leg or top-level).
     var lineName = '';

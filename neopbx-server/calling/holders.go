@@ -207,13 +207,36 @@ func joinedSince(extension string) string {
 	return `COALESCE((SELECT MAX(` + legBegan("jl") + `) FROM call_legs jl WHERE jl.call_id = c.id AND jl.extension_id = ` + extension + `), c.started_at)`
 }
 
-// callSQL is SQL for calls c the person called from, was called at or
-// answered.
+// callSQL is SQL for calls c the person called from, was called at,
+// answered or talked in, such as one handed on to them (#2837).
 func (o Own) callSQL() (string, []any) {
-	return o.SQL(callBegan, "c.department_id", func(id int64) (string, []any) {
+	named, args := o.SQL(callBegan, "c.department_id", func(id int64) (string, []any) {
 		x := idText(id)
 		return "c.from_extension_id = ? OR c.to_extension_id = ? OR c.answered_extension_id = ?", []any{x, x, x}
 	})
+	if o.None() {
+		return named, args
+	}
+	talked, a := o.SQL(talkedIn, "c.department_id", func(id int64) (string, []any) { return talkedIn(Held{ExtensionID: id}) })
+	return "(" + named + " OR " + talked + ")", append(args, a...)
+}
+
+// talkedLeg is SQL for a leg of call_legs whose device talked: it called or
+// was answered. A page is heard, not talked in, so its phones do not count.
+func talkedLeg(leg string) string {
+	return `((` + leg + `.role = 'caller' OR ` + leg + `.answered_at IS NOT NULL)
+		AND NOT EXISTS (SELECT 1 FROM call_segments ps WHERE ps.call_id = ` + leg + `.call_id AND ps.target_kind = '` + pagingGroupKind + `'))`
+}
+
+// pagingGroupKind is ringgroups.KindPagingGroup.
+const pagingGroupKind = "paging_group"
+
+// talkedIn is that the extension talked in call c from a time on when it was
+// the person's.
+func talkedIn(h Held) (string, []any) {
+	leg, a := h.during(legBegan("tl"))
+	return `EXISTS (SELECT 1 FROM call_legs tl WHERE tl.call_id = c.id AND tl.extension_id = ? AND ` + leg + ` AND ` + talkedLeg("tl") + `)`,
+		append([]any{idText(h.ExtensionID)}, a...)
 }
 
 // RecordingJoinedSQL is when an extension joined the call of recording r, as
@@ -244,30 +267,42 @@ func (o Own) nameOwn(ctx context.Context, q store.Querier, calls []Call) error {
 		ids = append(ids, c.ID)
 	}
 	ph, args := inStringPlaceholders(ids)
-	rows, err := q.Query(ctx, `SELECT call_id, extension_id, `+legBegan("nl")+` FROM call_legs nl WHERE extension_id <> '' AND call_id IN (`+ph+`)`, args...)
+	rows, err := q.Query(ctx, `SELECT call_id, extension_id, `+legBegan("nl")+`, CASE WHEN `+talkedLeg("nl")+` THEN 1 ELSE 0 END
+		FROM call_legs nl WHERE extension_id <> '' AND call_id IN (`+ph+`) ORDER BY call_id, position`, args...)
 	if err != nil {
 		return fmt.Errorf("read who joined the calls: %w", err)
 	}
 	defer rows.Close()
 	joined := map[[2]string][]time.Time{}
+	talked := map[string][]talk{}
 	for rows.Next() {
 		var call, extension string
 		var at httpx.Time
-		if err := rows.Scan(&call, &extension, &at); err != nil {
+		var spoke int
+		if err := rows.Scan(&call, &extension, &at, &spoke); err != nil {
 			return err
 		}
 		joined[[2]string{call, extension}] = append(joined[[2]string{call, extension}], at.Time)
+		if spoke == 1 {
+			talked[call] = append(talked[call], talk{extension, at.Time})
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
 	for i := range calls {
-		calls[i].OwnExtensionID = o.extensionOf(calls[i], joined)
+		calls[i].OwnExtensionID = o.extensionOf(calls[i], joined, talked[calls[i].ID])
 	}
 	return nil
 }
 
-func (o Own) extensionOf(c Call, joined map[[2]string][]time.Time) string {
+// talk is an extension that talked in a call from a time on.
+type talk struct {
+	extension string
+	at        time.Time
+}
+
+func (o Own) extensionOf(c Call, joined map[[2]string][]time.Time, talked []talk) string {
 	for _, x := range []string{c.FromExtensionID, c.ToExtensionID, c.AnsweredExtensionID} {
 		times := joined[[2]string{c.ID, x}]
 		if len(times) == 0 {
@@ -276,6 +311,13 @@ func (o Own) extensionOf(c Call, joined map[[2]string][]time.Time) string {
 		for _, h := range o.Held {
 			if x != "" && idText(h.ExtensionID) == x && slices.ContainsFunc(times, h.has) {
 				return x
+			}
+		}
+	}
+	for _, t := range talked {
+		for _, h := range o.Held {
+			if idText(h.ExtensionID) == t.extension && h.has(t.at) {
+				return t.extension
 			}
 		}
 	}
