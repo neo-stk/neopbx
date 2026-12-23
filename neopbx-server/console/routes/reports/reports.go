@@ -262,6 +262,9 @@ func (h *handlers) run(w http.ResponseWriter, r *http.Request) {
 	if def.ID == "call_minutes_by_destination" {
 		out.Note = x.T("server.reports.no_prices", nil)
 	}
+	if def.ID == "queue_sentiment" {
+		out.Note = x.T("server.reports.sentiment_average", nil)
+	}
 	kit.OK(w, r, out)
 }
 

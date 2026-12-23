@@ -4,14 +4,21 @@ package ari
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 )
+
+// The sandbox Asterisk's address and its phones' password; empty with an
+// Asterisk of one's own (NEOPBX_TEST_ARI_URL).
+var sandboxAsteriskIP, redirectPassword string
 
 // TestMain runs the integration tests against the Asterisk that
 // NEOPBX_TEST_ARI_URL names, or else starts NeoPBX's Asterisk image in the
@@ -57,6 +64,13 @@ func startSandboxAsterisk() (func(), error) {
 	}
 	cfg.System.HTTP.Address = ip
 	cfg.System.HTTP.AllowPrivateAddress = true
+	// Two phones for TestRealRedirect.
+	redirectPassword = strings.ReplaceAll(rand.Text(), "=", "")
+	for i, id := range []string{"a1", "b1"} {
+		cfg.Devices = append(cfg.Devices, astconf.Device{ID: id, Extension: strconv.Itoa(201 + i), Password: redirectPassword,
+			Transport: astconf.TransportUDP, Codecs: []string{"ulaw"}})
+	}
+	sandboxAsteriskIP = ip
 	cfg.MusicOnHold = []astconf.MusicOnHoldClass{{Name: "default", Directory: "/var/lib/neopbx/moh/default"}}
 	files, err := astconf.Render(cfg)
 	if err != nil {

@@ -28,6 +28,7 @@ import (
 
 type handlers struct {
 	d *kit.Deps
+	a *authn.Service
 	s *queuestore.Service
 }
 
@@ -36,7 +37,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	if d.Queues == nil {
 		return
 	}
-	h := &handlers{d: d, s: d.Queues}
+	h := &handlers{d: d, a: a, s: d.Queues}
 	if d.Mail != nil {
 		d.Queues.SetMailer(&queuestore.MailSender{Mail: d.Mail, I18n: d.I18n, DefaultLanguage: d.DefaultLanguage,
 			BaseURL: func(ctx context.Context) string {
@@ -199,48 +200,51 @@ type agentIn struct {
 
 // fields are the members a create or a change may send.
 type fields struct {
-	Number                  *string           `json:"number"`
-	DepartmentID            *string           `json:"department_id"`
-	Name                    *string           `json:"name"`
-	Strategy                *string           `json:"strategy"`
-	Escalation              *string           `json:"escalation"`
-	EscalationSeconds       *int              `json:"escalation_seconds"`
-	RingSeconds             *int              `json:"ring_seconds"`
-	MaxWaitSeconds          *int              `json:"max_wait_seconds"`
-	MaxCallers              *int              `json:"max_callers"`
-	WrapUpSeconds           *int              `json:"wrap_up_seconds"`
-	Priority                *int              `json:"priority"`
-	SLASeconds              *int              `json:"sla_seconds"`
-	MissedCallsLogout       *int              `json:"missed_calls_logout"`
-	MusicClass              *string           `json:"music_class"`
-	Language                *string           `json:"language"`
-	PromptSetID             *string           `json:"prompt_set_id"`
-	IntroPrompt             *string           `json:"intro_prompt"`
-	IntroFull               *bool             `json:"intro_full"`
-	PositionIntervalSeconds *int              `json:"position_interval_seconds"`
-	AnnounceWait            *bool             `json:"announce_wait"`
-	ComfortPrompts          *[]string         `json:"comfort_prompts"`
-	ComfortIntervalSeconds  *int              `json:"comfort_interval_seconds"`
-	ComfortRandom           *bool             `json:"comfort_random"`
-	Callback                *string           `json:"callback"`
-	CallbackAfterSeconds    *int              `json:"callback_after_seconds"`
-	CallbackKey             *string           `json:"callback_key"`
-	CallbackOnTimeout       *bool             `json:"callback_on_timeout"`
-	LeavePrompts            *bool             `json:"leave_prompts"`
-	FollowupDays            *int              `json:"followup_days"`
-	ScheduleID              *string           `json:"schedule_id"`
-	SupervisorMails         *[]string         `json:"supervisor_mails"`
-	RingMobiles             *bool             `json:"ring_mobiles"`
-	ShowName                *string           `json:"show_name"`
-	ChatLimit               *int              `json:"chat_limit"`
-	ChatDuringCalls         *bool             `json:"chat_during_calls"`
-	CallbackPrefix          *string           `json:"callback_prefix"`
-	PriorityCallers         *[]string         `json:"priority_callers"`
-	TimeoutDestination      calling.DestPatch `json:"timeout_destination"`
-	FullDestination         calling.DestPatch `json:"full_destination"`
-	NoAgentsDestination     calling.DestPatch `json:"no_agents_destination"`
-	StatsReset              *string           `json:"stats_reset"`
-	Agents                  *[]agentIn        `json:"agents"`
+	Number                  *string   `json:"number"`
+	DepartmentID            *string   `json:"department_id"`
+	Name                    *string   `json:"name"`
+	Strategy                *string   `json:"strategy"`
+	Escalation              *string   `json:"escalation"`
+	EscalationSeconds       *int      `json:"escalation_seconds"`
+	RingSeconds             *int      `json:"ring_seconds"`
+	MaxWaitSeconds          *int      `json:"max_wait_seconds"`
+	MaxCallers              *int      `json:"max_callers"`
+	WrapUpSeconds           *int      `json:"wrap_up_seconds"`
+	Priority                *int      `json:"priority"`
+	SLASeconds              *int      `json:"sla_seconds"`
+	MissedCallsLogout       *int      `json:"missed_calls_logout"`
+	MusicClass              *string   `json:"music_class"`
+	Language                *string   `json:"language"`
+	PromptSetID             *string   `json:"prompt_set_id"`
+	IntroPrompt             *string   `json:"intro_prompt"`
+	IntroFull               *bool     `json:"intro_full"`
+	PositionIntervalSeconds *int      `json:"position_interval_seconds"`
+	AnnounceWait            *bool     `json:"announce_wait"`
+	ComfortPrompts          *[]string `json:"comfort_prompts"`
+	ComfortIntervalSeconds  *int      `json:"comfort_interval_seconds"`
+	ComfortRandom           *bool     `json:"comfort_random"`
+	Callback                *string   `json:"callback"`
+	CallbackAfterSeconds    *int      `json:"callback_after_seconds"`
+	CallbackKey             *string   `json:"callback_key"`
+	CallbackOnTimeout       *bool     `json:"callback_on_timeout"`
+	LeavePrompts            *bool     `json:"leave_prompts"`
+	FollowupDays            *int      `json:"followup_days"`
+	ScheduleID              *string   `json:"schedule_id"`
+	SupervisorMails         *[]string `json:"supervisor_mails"`
+	RingMobiles             *bool     `json:"ring_mobiles"`
+	ShowName                *string   `json:"show_name"`
+	ChatLimit               *int      `json:"chat_limit"`
+	ChatDuringCalls         *bool     `json:"chat_during_calls"`
+	// RecordingTranscripts of an existing queue is saved by
+	// calling.SetTranscripts
+	RecordingTranscripts *string           `json:"recording_transcripts"`
+	CallbackPrefix       *string           `json:"callback_prefix"`
+	PriorityCallers      *[]string         `json:"priority_callers"`
+	TimeoutDestination   calling.DestPatch `json:"timeout_destination"`
+	FullDestination      calling.DestPatch `json:"full_destination"`
+	NoAgentsDestination  calling.DestPatch `json:"no_agents_destination"`
+	StatsReset           *string           `json:"stats_reset"`
+	Agents               *[]agentIn        `json:"agents"`
 }
 
 func set[T any](dst *T, v *T) {
@@ -293,6 +297,7 @@ func (f fields) apply(x *queuestore.Queue) error {
 	set(&x.ShowName, f.ShowName)
 	set(&x.ChatLimit, f.ChatLimit)
 	set(&x.ChatDuringCalls, f.ChatDuringCalls)
+	set(&x.RecordingTranscripts, f.RecordingTranscripts)
 	set(&x.CallbackPrefix, f.CallbackPrefix)
 	set(&x.PriorityCallers, f.PriorityCallers)
 	set(&x.StatsReset, f.StatsReset)
@@ -356,6 +361,12 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "queue.edit")
 		return
 	}
+	if x.RecordingTranscripts == calling.TranscriptsOn {
+		if err := routeutil.MayTurnTranscriptsOn(r, h.a); err != nil {
+			fail(w, r, "", err)
+			return
+		}
+	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
@@ -368,8 +379,12 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		if id, err = h.s.Store.Create(r.Context(), tx, x); err != nil {
 			return err
 		}
+		details := map[string]any{"number": x.Number, "name": x.Name, "strategy": x.Strategy}
+		if x.RecordingTranscripts != calling.TranscriptsServer {
+			details["recording_transcripts"] = x.RecordingTranscripts
+		}
 		return audit(r, tx, auditlog.Entry{Action: "queue.created", TargetType: "queue", TargetID: idText(id),
-			DepartmentID: x.DepartmentID, Details: map[string]any{"number": x.Number, "name": x.Name, "strategy": x.Strategy}})
+			DepartmentID: x.DepartmentID, Details: details})
 	}) {
 		return
 	}
@@ -405,14 +420,28 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
+		before, err := calling.Transcripts(r.Context(), tx, "queues", x.ID)
+		if err != nil {
+			return err
+		}
 		if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, old.PromptSetID); err != nil {
 			return err
 		}
 		if err := h.s.Store.Update(r.Context(), tx, x); err != nil {
 			return err
 		}
+		details := map[string]any{"number": x.Number, "name": x.Name}
+		if in.RecordingTranscripts != nil {
+			if err := calling.SetTranscripts(r.Context(), tx, "queues", x.ID, *in.RecordingTranscripts,
+				func() error { return routeutil.MayTurnTranscriptsOn(r, h.a) }); err != nil {
+				return err
+			}
+		}
+		if err := calling.TranscriptsChanged(r.Context(), tx, "queues", x.ID, before, details); err != nil {
+			return err
+		}
 		return audit(r, tx, auditlog.Entry{Action: "queue.updated", TargetType: "queue", TargetID: idText(x.ID),
-			DepartmentID: x.DepartmentID, Details: map[string]any{"number": x.Number, "name": x.Name}})
+			DepartmentID: x.DepartmentID, Details: details})
 	}) {
 		return
 	}

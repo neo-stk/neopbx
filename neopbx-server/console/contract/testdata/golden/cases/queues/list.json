@@ -163,6 +163,7 @@
          "+4930231255*"
         ],
         "prompt_set_id": "",
+        "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
@@ -276,6 +277,7 @@
         "priority": 0,
         "priority_callers": [],
         "prompt_set_id": "",
+        "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
@@ -433,6 +435,7 @@
          "+4930231255*"
         ],
         "prompt_set_id": "",
+        "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
@@ -509,6 +512,7 @@
         "priority": 0,
         "priority_callers": [],
         "prompt_set_id": "",
+        "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",

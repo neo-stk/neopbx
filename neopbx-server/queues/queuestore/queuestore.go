@@ -177,6 +177,9 @@ type Queue struct {
 	// chats to agents on a call or in wrap-up too.
 	ChatLimit       int  `json:"chat_limit"`
 	ChatDuringCalls bool `json:"chat_during_calls"`
+	// RecordingTranscripts is whether the recordings of the queue's calls
+	// get a transcript, one of calling.TranscriptChoices (#602).
+	RecordingTranscripts string `json:"recording_transcripts"`
 
 	TimeoutDestination  *calling.Destination `json:"timeout_destination"`
 	FullDestination     *calling.Destination `json:"full_destination"`
@@ -207,7 +210,7 @@ func Defaults() Queue {
 		Strategy: string(queues.RingAll), Escalation: string(queues.EscalateAvailability), EscalationSeconds: 30, ShowName: string(engine.ShowNameOff),
 		RingSeconds: 20, Callback: string(queues.CallbackOff), CallbackAfterSeconds: 120, CallbackKey: "2",
 		StatsReset: string(queues.ResetDaily), ComfortPrompts: []string{}, PriorityCallers: []string{}, Agents: []Agent{},
-		LeavePrompts: true, FollowupDays: 7, ChatLimit: DefaultChatLimit,
+		LeavePrompts: true, FollowupDays: 7, ChatLimit: DefaultChatLimit, RecordingTranscripts: calling.TranscriptsServer,
 		SupervisorMails: []string{string(queues.NoticeCallbackFailed), string(queues.NoticeAgentLoggedOut)},
 	}
 }
@@ -256,6 +259,9 @@ func check(x *Queue) error {
 	}
 	if !inRange(x.ChatLimit, 0, MaxChatLimit) {
 		return ErrChatLimitInvalid
+	}
+	if !slices.Contains(calling.TranscriptChoices, x.RecordingTranscripts) {
+		return calling.ErrRecordingTranscriptsInvalid
 	}
 	if x.MusicClass != "" && !reMusic.MatchString(x.MusicClass) {
 		return ErrMusicInvalid
@@ -340,7 +346,7 @@ const columns = `q.id, q.number, q.department_id, q.name, q.strategy, q.escalati
 	q.music_class, q.language, q.intro_prompt, q.intro_full, q.position_interval_seconds, q.announce_wait,
 	q.comfort_prompts, q.comfort_interval_seconds, q.comfort_random, q.callback, q.callback_after_seconds,
 	q.callback_key, q.callback_on_timeout, q.callback_prefix, q.priority_callers, q.timeout_kind, q.timeout_id,
-	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.schedule_id, q.hours_closed, q.supervisor_mails, q.ring_mobiles, q.show_name, q.chat_limit, q.chat_during_calls, COALESCE(q.prompt_set_id, 0), q.stats_reset, q.created_at, q.updated_at`
+	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.schedule_id, q.hours_closed, q.supervisor_mails, q.ring_mobiles, q.show_name, q.chat_limit, q.chat_during_calls, q.recording_transcripts, COALESCE(q.prompt_set_id, 0), q.stats_reset, q.created_at, q.updated_at`
 
 func scan(r interface{ Scan(...any) error }) (Queue, error) {
 	var x Queue
@@ -352,7 +358,7 @@ func scan(r interface{ Scan(...any) error }) (Queue, error) {
 		&x.RingSeconds, &x.MaxWaitSeconds, &x.MaxCallers, &x.WrapUpSeconds, &x.Priority, &x.SLASeconds,
 		&x.MissedCallsLogout, &x.MusicClass, &x.Language, &x.IntroPrompt, &introFull, &x.PositionIntervalSeconds,
 		&announce, &comfort, &x.ComfortIntervalSeconds, &random, &x.Callback, &x.CallbackAfterSeconds,
-		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.ScheduleID, &closed, &mails, &mobiles, &x.ShowName, &x.ChatLimit, &chatCalls, &set, &x.StatsReset,
+		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.ScheduleID, &closed, &mails, &mobiles, &x.ShowName, &x.ChatLimit, &chatCalls, &x.RecordingTranscripts, &set, &x.StatsReset,
 		&x.CreatedAt, &x.UpdatedAt)
 	if err != nil {
 		return x, err
@@ -621,6 +627,9 @@ func noLoop(ctx context.Context, q store.Querier, self int64, next string) error
 
 // Create makes a queue and takes its number.
 func (s *Store) Create(ctx context.Context, tx *store.Tx, x Queue) (int64, error) {
+	if x.RecordingTranscripts == "" {
+		x.RecordingTranscripts = calling.TranscriptsServer
+	}
 	if err := checkAll(ctx, tx, &x); err != nil {
 		return 0, err
 	}
@@ -633,14 +642,14 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Queue) (int64, error
 		music_class, language, intro_prompt, intro_full, position_interval_seconds, announce_wait, comfort_prompts,
 		comfort_interval_seconds, comfort_random, callback, callback_after_seconds, callback_key, callback_on_timeout,
 		callback_prefix, priority_callers, timeout_kind, timeout_id, full_kind, full_id, no_agents_kind, no_agents_id,
-		leave_prompts, followup_days, schedule_id, supervisor_mails, ring_mobiles, show_name, chat_limit, chat_during_calls, prompt_set_id, stats_reset, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		leave_prompts, followup_days, schedule_id, supervisor_mails, ring_mobiles, show_name, chat_limit, chat_during_calls, recording_transcripts, prompt_set_id, stats_reset, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), boolInt(x.RingMobiles), x.ShowName, x.ChatLimit, boolInt(x.ChatDuringCalls), access.PromptSetValue(x.PromptSetID), x.StatsReset, now, now)
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), boolInt(x.RingMobiles), x.ShowName, x.ChatLimit, boolInt(x.ChatDuringCalls), x.RecordingTranscripts, access.PromptSetValue(x.PromptSetID), x.StatsReset, now, now)
 	if err != nil {
 		return 0, err
 	}
@@ -658,6 +667,17 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Queue) error {
 	old, err := Get(ctx, tx, x.ID)
 	if err != nil {
 		return err
+	}
+	if x.DepartmentID != old.DepartmentID {
+		multi, err := access.MultiCompany(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if multi {
+			if err := calling.TranscriptsLeaveCompany(ctx, tx, "queues", x.ID); err != nil {
+				return err
+			}
+		}
 	}
 	if err := checkAll(ctx, tx, &x); err != nil {
 		return err

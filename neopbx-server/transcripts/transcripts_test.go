@@ -88,12 +88,17 @@ func (f *toneSTT) Transcribe(ctx context.Context, req speech.TranscribeRequest) 
 type fakeText struct {
 	mu     sync.Mutex
 	inputs []string
+	// score answers a request for a sentiment score
+	score string
 }
 
 func (f *fakeText) Generate(ctx context.Context, req speech.GenerateRequest) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.inputs = append(f.inputs, req.System+"|"+req.Input)
+	if req.System == sentimentPrompt {
+		return f.score, nil
+	}
 	return "The caller asks for a call back.", nil
 }
 

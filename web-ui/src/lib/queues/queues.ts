@@ -14,6 +14,7 @@ import type {
 	QueueLiveSummary,
 	Strategy
 } from '#lib/api/queues.ts';
+import { type RecordingTranscripts } from '#lib/api/speech.ts';
 import type { ShowName } from '#lib/callrules/show-name.ts';
 
 /** Literal keys, so the language test finds them */
@@ -207,6 +208,7 @@ export interface QueueForm {
 	show_name: ShowName;
 	chat_limit: number;
 	chat_during_calls: boolean;
+	recording_transcripts: RecordingTranscripts;
 	schedule_id: string;
 	supervisor_mails: string[];
 	priority_callers: string;
@@ -271,6 +273,7 @@ export function formFrom(q: Queue | null): QueueForm {
 		show_name: q?.show_name ?? 'off',
 		chat_limit: q?.chat_limit ?? 3,
 		chat_during_calls: q?.chat_during_calls ?? false,
+		recording_transcripts: q?.recording_transcripts ?? 'server',
 		schedule_id: q?.schedule_id ?? '',
 		supervisor_mails: [...(q?.supervisor_mails ?? ['callback_failed', 'agent_logged_out'])],
 		priority_callers: (q?.priority_callers ?? []).join(', '),
@@ -345,6 +348,7 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		show_name: f.show_name,
 		chat_limit: f.chat_limit,
 		chat_during_calls: f.chat_during_calls,
+		recording_transcripts: f.recording_transcripts,
 		schedule_id: f.schedule_id,
 		supervisor_mails: SUPERVISOR_MAILS.filter((k) => f.supervisor_mails.includes(k)),
 		priority_callers: splitList(f.priority_callers),

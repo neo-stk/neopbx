@@ -66,6 +66,16 @@ type Phone struct {
 	// transferStates is what the engine reported about the phone's
 	// transfers.
 	transferStates []asterisk.TransferState
+	// redirectedTo is where the engine sent the phone's calls (Redirect).
+	redirectedTo []string
+}
+
+// RedirectedTo lists where the phone's calls were redirected (SIP 302), in
+// order: an endpoint such as "dev-ab12" or a SIP address.
+func (p *Phone) RedirectedTo() []string {
+	p.f.mu.Lock()
+	defer p.f.mu.Unlock()
+	return append([]string(nil), p.redirectedTo...)
 }
 
 // Dialled is one call the engine sent through a trunk.
