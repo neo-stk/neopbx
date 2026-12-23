@@ -633,18 +633,41 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		}
 	}
 	delete(s.pend, id)
-	retention := -1
+	var keep *time.Time
 	var start time.Time
 	if p.start != nil {
-		retention, start = p.start.RetentionDays, p.start.At
+		start = p.start.At
+		until := s.keepUntil(*p.start)
+		keep = &until
 	}
-	err := s.makeFile(ctx, id, p.end.Tracks, retention, start, p.end.At, p.end.LimitMS, p.keepCopy)
+	err := s.makeFile(ctx, id, p.end.Tracks, keep, start, p.end.At, p.end.LimitMS, p.keepCopy)
 	if err != nil {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
 	}
 	s.CheckStorage(ctx)
 	p.answer(err)
+}
+
+// keepUntil is when the recording of a span goes: after its rule's own days,
+// else after the setting's for its kind, zero for never.
+func (s *Service) keepUntil(m started) time.Time {
+	days := m.RetentionDays
+	if days == 0 {
+		days = s.settings().DaysFor(m.Reason)
+	}
+	if days == 0 {
+		return time.Time{}
+	}
+	return m.At.AddDate(0, 0, days)
+}
+
+// orNull is a time for the store, NULL when it is zero.
+func orNull(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return store.TimeValue(t)
 }
 
 // rowGiveUp is how long after its end a recording without a row waits for
@@ -677,10 +700,10 @@ func errorCode(err error) string {
 
 // makeFile fetches a span's tracks from Asterisk, joins them into one
 // file in the media folder (encrypted when the setting says so) and marks
-// the recording ready. retention -1 keeps what the row has; limitMS > 0
+// the recording ready. keep says until when it stays, nil for what the row has; limitMS > 0
 // cuts the file at that length; keepCopy leaves Asterisk's
 // recordings, unless the row is gone.
-func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, retention int, start, end time.Time, limitMS int64, keepCopy bool) error {
+func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, keep *time.Time, start, end time.Time, limitMS int64, keepCopy bool) error {
 	port := s.recordings()
 	if port == nil {
 		return errors.New("recording: no link to Asterisk")
@@ -749,22 +772,12 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, r
 	if err != nil {
 		return err
 	}
-	var keep any
-	if retention >= 0 {
-		days := retention
-		if days == 0 {
-			days = set.RetentionDays
-		}
-		if days > 0 {
-			keep = store.TimeValue(at.AddDate(0, 0, days))
-		}
-	}
 	q := `UPDATE recordings SET state = ?, error = '', file = ?, size_bytes = ?, sha256 = ?, channels = ?, stereo = ?,
 		encrypted = ?, duration_ms = ?, location = ?`
 	args := []any{StateReady, rel, size, sum, channels, boolInt(channels == 2), boolInt(encrypt), duration, LocationLocal}
-	if retention >= 0 {
+	if keep != nil {
 		q += `, keep_until = ?`
-		args = append(args, keep)
+		args = append(args, orNull(*keep))
 	}
 	if !end.IsZero() {
 		q += `, ended_at = COALESCE(ended_at, ?)`
@@ -902,7 +915,7 @@ func (s *Service) recover(ctx context.Context) bool {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
 		// A span that ended while the call went on keeps its cut
-		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{}, l.limit, false)
+		err := s.makeFile(ctx, l.id, tracks, nil, l.at, time.Time{}, l.limit, false)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false
@@ -1270,7 +1283,7 @@ func (s *Service) writeInStep(write func(ctx context.Context) error) error {
 // insertRow writes the row of a span that starts and its parties, together
 // or not at all. A row that is there already stays as it is.
 func (s *Service) insertRow(ctx context.Context, m started) error {
-	return s.o.Store.InTx(ctx, func(tx *store.Tx) error { return insert(ctx, tx, m, s.o.Now()) })
+	return s.o.Store.InTx(ctx, func(tx *store.Tx) error { return insert(ctx, tx, m, s.keepUntil(m), s.o.Now()) })
 }
 
 // saveStart writes the row of a span that starts, in the engine's step

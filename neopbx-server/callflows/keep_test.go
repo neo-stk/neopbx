@@ -101,7 +101,7 @@ func messageFlow(rec string) Document {
 // the mail queue (#545).
 func TestAMessageBecomesARecording(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		h := newRecorded(t, db, messageFlow("message"), func(s *recording.Settings) { s.Encrypt, s.RetentionDays = true, 14 })
+		h := newRecorded(t, db, messageFlow("message"), func(s *recording.Settings) { s.Encrypt, s.RetentionDays, s.MessageRetentionDays = true, 0, 14 })
 		h.callIn()
 		h.advance(3 * time.Second)
 		h.advance(6 * time.Second)
@@ -156,6 +156,20 @@ func TestAMessageBecomesARecording(t *testing.T) {
 		}
 		h.clean()
 	})
+}
+
+// A recording rule's own days win over the messages' setting (#2827).
+func TestARulesDaysHoldForAMessage(t *testing.T) {
+	h := newRecorded(t, storetest.Migrated(t), messageFlow("message"), nil, recording.RuleRow{Name: "All", AppliesTo: recording.AppliesServer,
+		Direction: recording.DirectionAll, Mode: recording.ModeNever, RetentionDays: 60})
+	h.callIn()
+	h.advance(9 * time.Second)
+	h.trunk.HangUp()
+	h.settle()
+	rows := h.kept()
+	if len(rows) != 1 || rows[0].KeepUntil == nil || rows[0].KeepUntil.Sub(rows[0].StartedAt.Time).Round(24*time.Hour) != 60*24*time.Hour {
+		t.Errorf("%+v", rows)
+	}
 }
 
 // The recording rules hold for a message (#546): a notice they ask for

@@ -15630,6 +15630,13 @@
           "field": "retention_days"
         },
         {
+          "name": "message-retention-days",
+          "in": "body",
+          "type": "int",
+          "help": "the same for messages callers leave in call flows",
+          "field": "message_retention_days"
+        },
+        {
           "name": "quota-bytes",
           "in": "body",
           "type": "int",

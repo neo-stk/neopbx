@@ -12,6 +12,7 @@
 package recordings
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -357,7 +358,8 @@ var errForbidden = errors.New("forbidden")
 var errAnswered = errors.New("answered")
 
 // ruleKeep is the change of a rule's days, where 0 stands for the server's
-// setting.
+// settings: the recordings' in the audit log, and the messages' too when it
+// is about whether something goes sooner.
 func ruleKeep(ctx context.Context, q store.Querier, before, after int) (authn.Keep, error) {
 	if before == after {
 		return authn.KeepDays("retention_days", before, after), nil
@@ -366,13 +368,12 @@ func ruleKeep(ctx context.Context, q store.Querier, before, after int) (authn.Ke
 	if err != nil {
 		return authn.Keep{}, err
 	}
-	days := func(n int) int {
-		if n == 0 {
-			return s.RetentionDays
-		}
-		return n
+	keep := func(setting int) authn.Keep {
+		return authn.KeepDays("retention_days", cmp.Or(before, setting), cmp.Or(after, setting))
 	}
-	return authn.KeepDays("retention_days", days(before), days(after)), nil
+	out := keep(s.RetentionDays)
+	out.Less = out.Less || keep(s.MessageRetentionDays).Less
+	return out, nil
 }
 
 func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
@@ -674,6 +675,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Stereo           *bool   `json:"stereo"`
 		RetentionDays    *int    `json:"retention_days"`
+		MessageDays      *int    `json:"message_retention_days"`
 		QuotaBytes       *int64  `json:"quota_bytes"`
 		MinFreeBytes     *int64  `json:"min_free_bytes"`
 		Encrypt          *bool   `json:"encrypt"`
@@ -693,12 +695,15 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read settings", err)
 		return
 	}
-	before := s.RetentionDays
+	before := s
 	if in.Stereo != nil {
 		s.Stereo = *in.Stereo
 	}
 	if in.RetentionDays != nil {
 		s.RetentionDays = *in.RetentionDays
+	}
+	if in.MessageDays != nil {
+		s.MessageRetentionDays = *in.MessageDays
 	}
 	if in.QuotaBytes != nil {
 		s.QuotaBytes = *in.QuotaBytes
@@ -736,15 +741,17 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	keep := authn.KeepDays("retention_days", before, s.RetentionDays)
-	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
+	keep := []authn.Keep{authn.KeepDays("retention_days", before.RetentionDays, s.RetentionDays),
+		authn.KeepDays("message_retention_days", before.MessageRetentionDays, s.MessageRetentionDays)}
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
 		return
 	}
-	details := map[string]any{"stereo": s.Stereo, "retention_days": s.RetentionDays, "quota_bytes": s.QuotaBytes,
+	details := map[string]any{"stereo": s.Stereo, "retention_days": s.RetentionDays,
+		"message_retention_days": s.MessageRetentionDays, "quota_bytes": s.QuotaBytes,
 		"min_free_bytes": s.MinFreeBytes, "encrypt": s.Encrypt, "archive_target_id": s.ArchiveTargetID,
 		"archive_after_days": s.ArchiveAfterDays, "archive_mode": s.ArchiveMode, "toggle_code": s.ToggleCode,
 		"pause_code": s.PauseCode}
-	authn.KeepAudit(details, keep)
+	authn.KeepAudit(details, keep...)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		if err := recording.SaveSettings(r.Context(), tx, s, h.now()); err != nil {
 			return err

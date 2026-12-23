@@ -94,12 +94,13 @@ func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 				"leave_out": []string{}, "target_ids": []string{}}
 		}
 		settings := map[string]keepSetting{
-			"PATCH /api/calling/settings journal_retention_days": {more: 900, less: 30, forever: true},
-			"PATCH /api/voicemail/settings retention_days":       {more: 900, less: 30, forever: true, stepUp: true},
-			"PATCH /api/voicemail/settings archive_keep":         {more: true, less: false, stepUp: true},
-			"PATCH /api/fax/settings retention_days":             {more: 900, less: 30, forever: true, stepUp: true},
-			"PATCH /api/fax/settings archive_keep":               {more: true, less: false, stepUp: true},
-			"PATCH /api/recordings/settings retention_days":      {more: 900, less: 30, forever: true, stepUp: true},
+			"PATCH /api/calling/settings journal_retention_days":    {more: 900, less: 30, forever: true},
+			"PATCH /api/voicemail/settings retention_days":          {more: 900, less: 30, forever: true, stepUp: true},
+			"PATCH /api/voicemail/settings archive_keep":            {more: true, less: false, stepUp: true},
+			"PATCH /api/fax/settings retention_days":                {more: 900, less: 30, forever: true, stepUp: true},
+			"PATCH /api/fax/settings archive_keep":                  {more: true, less: false, stepUp: true},
+			"PATCH /api/recordings/settings retention_days":         {more: 900, less: 30, forever: true, stepUp: true},
+			"PATCH /api/recordings/settings message_retention_days": {more: 900, less: 20, forever: true, stepUp: true},
 			"POST /api/recording-rules retention_days": {more: 3650, less: 7,
 				with: map[string]any{"name": "Another", "applies_to": "server", "mode": "always"}},
 			"PATCH /api/recording-rules/{id} retention_days":    {path: "/api/recording-rules/" + rule, more: 3650, less: 7},
@@ -282,6 +283,31 @@ func (s settingsRows) write(t *testing.T, db *store.DB, next settingsRows) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// A recording rule's days hold for the messages of call flows too, whose
+// setting is another one: a rule that keeps recordings longer and messages
+// shorter than before is one that keeps something for less (#2827).
+func TestARuleKeepsMessagesForLess(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		script := s.client("192.0.2.81")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		owner.do("PATCH", "/api/recordings/settings", map[string]any{"retention_days": 10}).want(t, 200, "settings")
+		rule := func(days int) map[string]any {
+			return map[string]any{"name": "All", "applies_to": "server", "mode": "always", "retention_days": days}
+		}
+		if a := script.do("POST", "/api/recording-rules", rule(20)); a.status != 403 || a.code() != "retention_token" {
+			t.Errorf("a token's rule: %d %s", a.status, a.raw)
+		}
+		id := script.do("POST", "/api/recording-rules", rule(0)).want(t, 201, "a rule without days").data()["id"].(string)
+		if a := script.do("PATCH", "/api/recording-rules/"+id, map[string]any{"retention_days": 20}); a.status != 403 || a.code() != "retention_token" {
+			t.Errorf("a token's change: %d %s", a.status, a.raw)
+		}
+		script.do("PATCH", "/api/recording-rules/"+id, map[string]any{"retention_days": 40}).want(t, 200, "longer for both")
+	})
 }
 
 // Emptying the event log deletes for good too (#2820).

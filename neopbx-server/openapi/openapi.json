@@ -46392,6 +46392,10 @@
                     "type": "integer",
                     "description": "Days a recording is kept when its rule says nothing; 0 keeps it."
                   },
+                  "message_retention_days": {
+                    "type": "integer",
+                    "description": "Days a message a caller leaves in a call flow is kept when its rule says nothing; 0 keeps it."
+                  },
                   "quota_bytes": {
                     "type": "integer",
                     "description": "What recordings may take; 0 is no cap."
@@ -91211,6 +91215,7 @@
         "required": [
           "stereo",
           "retention_days",
+          "message_retention_days",
           "quota_bytes",
           "min_free_bytes",
           "encrypt",
@@ -91230,6 +91235,10 @@
           "retention_days": {
             "type": "integer",
             "description": "Days a recording is kept when its rule says nothing; 0 keeps it."
+          },
+          "message_retention_days": {
+            "type": "integer",
+            "description": "Days a message a caller leaves in a call flow is kept when its rule says nothing; 0 keeps it."
           },
           "quota_bytes": {
             "type": "integer",
