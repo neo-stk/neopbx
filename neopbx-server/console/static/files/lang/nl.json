@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "HTTPS-instellingen openen",
     "att_plain_http_detail": "Met HTTPS aan antwoordt poort {port} nog steeds met gewone HTTP op het netwerk, dus een aanmelding daar is niet versleuteld. NEOPBX_PLAIN_HOST=127.0.0.1 in het instellingenbestand houdt hem op deze machine.",
     "att_plain_http_title": "De console antwoordt ook zonder TLS",
+    "att_recording_archive_title": "Opnamen worden niet gearchiveerd",
     "att_recording_full_action": "Opname-instellingen openen",
     "att_recording_full_disk": "De schijf heeft te weinig vrije ruimte.",
     "att_recording_full_quota": "De opnamen gebruiken alle ruimte die ervoor is ingesteld.",

@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "فتح إعدادات HTTPS",
     "att_plain_http_detail": "مع تشغيل HTTPS ما زال المنفذ {port} يجيب بـ HTTP العادي على الشبكة، لذا لا يُشفَّر تسجيل الدخول عبره. يبقيه NEOPBX_PLAIN_HOST=127.0.0.1 في ملف الإعدادات على هذا الجهاز.",
     "att_plain_http_title": "لوحة التحكم تجيب أيضًا دون TLS",
+    "att_recording_archive_title": "لا تتم أرشفة التسجيلات",
     "att_recording_full_action": "افتح إعدادات التسجيل",
     "att_recording_full_disk": "المساحة الحرة على القرص قليلة جدًا.",
     "att_recording_full_quota": "تشغل التسجيلات كل المساحة المخصصة لها.",

@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "Ouvrir les paramètres HTTPS",
     "att_plain_http_detail": "Avec HTTPS, le port {port} répond toujours en HTTP simple sur le réseau : une connexion par là n'est pas chiffrée. NEOPBX_PLAIN_HOST=127.0.0.1 dans le fichier de paramètres le garde sur cette machine.",
     "att_plain_http_title": "La console répond aussi sans TLS",
+    "att_recording_archive_title": "Les enregistrements ne sont pas archivés",
     "att_recording_full_action": "Ouvrir les réglages des enregistrements",
     "att_recording_full_disk": "Le disque n'a pas assez d'espace libre.",
     "att_recording_full_quota": "Les enregistrements occupent tout l'espace prévu pour eux.",

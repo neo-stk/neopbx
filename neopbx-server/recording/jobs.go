@@ -100,7 +100,48 @@ func (s *Service) rows(ctx context.Context, where string, args ...any) ([]Row, e
 // RunArchive copies or moves the recordings older than the setting's days
 // to the archive target. It returns how many it archived. One that cannot
 // be archived stays for the next run and does not keep the others back.
+// Why a run stopped is kept for Admin home (ReadArchiveFailure).
 func (s *Service) RunArchive(ctx context.Context, audit Audit) (int, error) {
+	n, err := s.runArchive(ctx, audit)
+	if ctx.Err() != nil {
+		return n, err
+	}
+	why := ""
+	if err != nil {
+		r := []rune(err.Error())
+		why = string(r[:min(len(r), 500)])
+	}
+	have, _, gerr := s.o.Store.GetConfig(ctx, keyArchiveError)
+	if gerr == nil && have != why {
+		gerr = store.PutConfig(ctx, s.o.Store, keyArchiveError, why, s.o.Now())
+	}
+	return n, errors.Join(err, gerr)
+}
+
+// keyArchiveError is why the last run of the archive stopped, "" for one that
+// went through.
+const keyArchiveError = "recording.archive_last_error"
+
+// ReadArchiveFailure answers why the last run of the archive stopped, and how
+// many recordings wait for their copy; "" while the archive works or is off.
+func ReadArchiveFailure(ctx context.Context, q store.Querier, now time.Time) (why string, waiting int, err error) {
+	why, _, err = readConfig(ctx, q, keyArchiveError)
+	if err != nil || why == "" {
+		return "", 0, err
+	}
+	set, err := LoadSettings(ctx, q)
+	if err != nil || set.ArchiveTargetID == "" || set.ArchiveAfterDays <= 0 {
+		return "", 0, err
+	}
+	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM recordings r WHERE `+archiveDueSQL,
+		StateReady, LocationLocal, store.TimeValue(now.AddDate(0, 0, -set.ArchiveAfterDays))).Scan(&waiting)
+	return why, waiting, err
+}
+
+// archiveDueSQL picks the recordings r the archive takes.
+const archiveDueSQL = `r.state = ? AND r.location = ? AND r.started_at < ? AND r.delete_failed_at IS NULL`
+
+func (s *Service) runArchive(ctx context.Context, audit Audit) (int, error) {
 	set := s.settings()
 	if err := s.lookAgain(ctx); err != nil {
 		return 0, err
@@ -120,7 +161,7 @@ func (s *Service) RunArchive(ctx context.Context, audit Audit) (int, error) {
 	var ids []string
 	var lost time.Duration // what the ones that failed took
 	for stay := 0; len(ids) < batch && lost < retentionTime; {
-		list, err := s.rows(ctx, `r.state = ? AND r.location = ? AND r.started_at < ? AND r.delete_failed_at IS NULL ORDER BY r.started_at, r.id LIMIT ? OFFSET ?`,
+		list, err := s.rows(ctx, archiveDueSQL+` ORDER BY r.started_at, r.id LIMIT ? OFFSET ?`,
 			StateReady, LocationLocal, store.TimeValue(cutoff), batch-len(ids), stay)
 		if err != nil {
 			return len(ids), err

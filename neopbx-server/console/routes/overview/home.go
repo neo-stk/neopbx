@@ -228,6 +228,10 @@ const (
 	// AttentionFaxArchiveFailed: the last run of the fax archive did not
 	// copy everything.
 	AttentionFaxArchiveFailed = "fax_archive_failed"
+	// AttentionRecordingArchiveFailed: the last run of the recordings' archive
+	// stopped, so no recording is copied or moved. Count is the recordings
+	// that wait, details error why for backup.view.
+	AttentionRecordingArchiveFailed = "recording_archive_failed"
 	// AttentionRecordingsNotDeleted: call recordings that somebody deleted,
 	// or that expired, and that could not go (#2789); the server tries again
 	// every hour. Details error, why the last one stayed, only for
@@ -886,7 +890,7 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 7e. Backup targets without the copies the server expects (backup.view).
-	// The archives of voicemail and faxes that fail for it have no item of
+	// The archives of voicemail, faxes and recordings that fail for it have no item of
 	// their own; the one of the chat says how many days are missing
 	away := map[string]bool{}
 	if g.HasSystem("backup.view") {
@@ -957,6 +961,19 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			item := AttentionItem{Kind: AttentionFaxArchiveFailed, Severity: SeverityWarning, Count: st.Waiting, Href: "/admin/settings/mail#fax-archive"}
 			if g.HasSystem("backup.view") {
 				item.Details = map[string]string{"error": st.LastError}
+			}
+			attention = append(attention, item)
+		}
+		// And the recordings' archive
+		why, waiting, err := recording.ReadArchiveFailure(ctx, h.d.Store, now)
+		if err != nil {
+			routeutil.Internal(w, r, "home recording archive", err)
+			return
+		}
+		if why != "" && !away[recording.Dir] {
+			item := AttentionItem{Kind: AttentionRecordingArchiveFailed, Severity: SeverityWarning, Count: waiting, Href: "/admin/settings/recording"}
+			if g.HasSystem("backup.view") {
+				item.Details = map[string]string{"error": why}
 			}
 			attention = append(attention, item)
 		}
@@ -1042,7 +1059,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingsNotDeleted, AttentionTargetAway, AttentionTargetMoved, AttentionStandbySyncFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotDeleted, AttentionTargetAway, AttentionTargetMoved, AttentionStandbySyncFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5

@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "Abrir configurações de HTTPS",
     "att_plain_http_detail": "Com HTTPS ligado, a porta {port} ainda responde HTTP simples na rede, então um login por ela não é criptografado. NEOPBX_PLAIN_HOST=127.0.0.1 no arquivo de configurações a mantém nesta máquina.",
     "att_plain_http_title": "O console também responde sem TLS",
+    "att_recording_archive_title": "As gravações não estão a ser arquivadas",
     "att_recording_full_action": "Abrir as definições de gravação",
     "att_recording_full_disk": "O disco tem muito pouco espaço livre.",
     "att_recording_full_quota": "As gravações ocupam todo o espaço definido para elas.",

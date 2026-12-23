@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "HTTPS 設定を開く",
     "att_plain_http_detail": "HTTPS がオンでも、ポート {port} はネットワーク上で平文の HTTP に応答しているため、そこからのサインインは暗号化されません。設定ファイルに NEOPBX_PLAIN_HOST=127.0.0.1 を書くと、このマシン内だけになります。",
     "att_plain_http_title": "コンソールは TLS なしでも応答しています",
+    "att_recording_archive_title": "録音がアーカイブされていません",
     "att_recording_full_action": "録音の設定を開く",
     "att_recording_full_disk": "ディスクの空きが少なすぎます。",
     "att_recording_full_quota": "録音が、割り当てられた容量をすべて使っています。",

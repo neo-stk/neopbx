@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "Öppna HTTPS-inställningar",
     "att_plain_http_detail": "Med HTTPS på svarar port {port} fortfarande med vanlig HTTP i nätverket, så en inloggning där är inte krypterad. NEOPBX_PLAIN_HOST=127.0.0.1 i inställningsfilen håller den på den här maskinen.",
     "att_plain_http_title": "Konsolen svarar också utan TLS",
+    "att_recording_archive_title": "Inspelningar arkiveras inte",
     "att_recording_full_action": "Öppna inspelningsinställningarna",
     "att_recording_full_disk": "Disken har för lite ledigt utrymme.",
     "att_recording_full_quota": "Inspelningarna använder allt utrymme som är avsatt för dem.",

@@ -316,6 +316,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'recording_archive_failed',
+				severity: 'warning',
+				count: 3,
+				href: '/admin/settings/recording',
+				details: { error: 'S3 answered 403 AccessDenied' }
+			},
+			title: 'Recordings are not being archived',
+			detail: 'S3 answered 403 AccessDenied',
+			action: 'Open recording settings'
+		},
+		{
+			item: {
 				kind: 'recordings_not_deleted',
 				severity: 'warning',
 				count: 2,

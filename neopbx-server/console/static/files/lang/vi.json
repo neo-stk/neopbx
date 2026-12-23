@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "Mở cài đặt HTTPS",
     "att_plain_http_detail": "Khi bật HTTPS, cổng {port} vẫn trả lời HTTP thường trên mạng, nên đăng nhập qua đó không được mã hóa. NEOPBX_PLAIN_HOST=127.0.0.1 trong tệp cài đặt giữ nó trên máy này.",
     "att_plain_http_title": "Bảng điều khiển cũng trả lời không qua TLS",
+    "att_recording_archive_title": "Bản ghi âm không được lưu trữ",
     "att_recording_full_action": "Mở cài đặt ghi âm",
     "att_recording_full_disk": "Ổ đĩa còn quá ít dung lượng trống.",
     "att_recording_full_quota": "Các bản ghi âm chiếm hết dung lượng dành cho chúng.",

@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "Otevřít nastavení HTTPS",
     "att_plain_http_detail": "Se zapnutým HTTPS port {port} dál odpovídá prostým HTTP v síti, takže přihlášení přes něj není šifrované. NEOPBX_PLAIN_HOST=127.0.0.1 v souboru nastavení ho ponechá na tomto stroji.",
     "att_plain_http_title": "Konzole odpovídá i bez TLS",
+    "att_recording_archive_title": "Nahrávky se nearchivují",
     "att_recording_full_action": "Otevřít nastavení nahrávání",
     "att_recording_full_disk": "Na disku je příliš málo volného místa.",
     "att_recording_full_quota": "Nahrávky zabírají všechno místo, které je pro ně určené.",

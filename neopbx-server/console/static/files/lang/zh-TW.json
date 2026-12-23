@@ -5422,6 +5422,7 @@
     "att_plain_http_action": "開啟 HTTPS 設定",
     "att_plain_http_detail": "開啟 HTTPS 後，連接埠 {port} 仍在網路上以一般 HTTP 回應，從那裡登入不會加密。在設定檔中寫入 NEOPBX_PLAIN_HOST=127.0.0.1 可讓它只在本機回應。",
     "att_plain_http_title": "主控台也在不經 TLS 地回應",
+    "att_recording_archive_title": "錄音未能封存",
     "att_recording_full_action": "開啟錄音設定",
     "att_recording_full_disk": "磁碟可用空間太少。",
     "att_recording_full_quota": "錄音已占滿為其設定的空間。",
