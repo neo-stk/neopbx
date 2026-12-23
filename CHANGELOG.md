@@ -124,7 +124,6 @@
   in `GET /api/calls/{id}` and the webhook event `call.record`. What a caller typed is never in it (#549).
 - With several companies, a line's page names the other lines that count as the same provider, and says
   since when one no longer does (#2761).
-
 - A call flow's record step has an output for a message that could not be recorded, for example to put the
   caller through to a person. Admin home and the event log tell when messages are lost (#2828).
 - A menu in a call flow can keep the key a caller pressed out of the call's record, the webhook and the

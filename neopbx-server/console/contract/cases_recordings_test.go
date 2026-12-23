@@ -77,6 +77,10 @@ func init() {
 			Body: map[string]any{"retention_days": 90, "stereo": true}, Volatile: []string{"data.storage.free_bytes"},
 			Headers: recordingBearer, NoCookies: true,
 		},
+		contract.Case{
+			Name: "settings-messages-shorter-token", Method: "PATCH", Path: "/api/recordings/settings", Roles: contract.Roles("owner"),
+			Body: map[string]any{"message_retention_days": 20}, Headers: recordingBearer, NoCookies: true,
+		},
 		contract.Case{Name: "settings-token-revoke", Method: "DELETE", Path: "/api/tokens/{recording_token_id}", Roles: contract.Roles("owner")},
 		contract.Case{Name: "call-state", Path: "/api/calls/nope/recording"},
 		contract.Case{Name: "call-start", Method: "POST", Path: "/api/calls/nope/recording", Body: map[string]any{"action": "start"}},

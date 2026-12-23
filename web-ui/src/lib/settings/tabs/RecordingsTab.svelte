@@ -184,7 +184,10 @@
 		| 'retention_days'
 		| 'message_retention_days'
 		| 'archive_after_days'
-		| 'quota_mb' | 'min_free_mb' | 'toggle_code' | 'pause_code',
+		| 'quota_mb'
+		| 'min_free_mb'
+		| 'toggle_code'
+		| 'pause_code',
 	f: {
 		id: string;
 		describedby: string | undefined;
