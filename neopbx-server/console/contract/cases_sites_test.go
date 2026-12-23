@@ -65,7 +65,6 @@ func init() {
 		},
 		contract.Case{Name: "phones", Path: "/api/sites/{site}/phones"},
 		contract.Case{Name: "discovered", Path: "/api/sites/{site}/discovered"},
-		// The owner's session stepped up in an earlier group and gets a code.
 		contract.Case{Name: "code-without-step-up", Method: "POST", Path: "/api/sites/{site}/code", Volatile: codeParts},
 		contract.Case{
 			Name: "token", Method: "POST", Path: "/api/tokens",

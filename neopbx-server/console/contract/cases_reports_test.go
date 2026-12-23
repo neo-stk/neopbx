@@ -73,6 +73,14 @@ func init() {
 		contract.Case{Name: "log-settings", Path: "/api/settings/logs"},
 		contract.Case{Name: "log-settings-without-step-up", Method: "PUT", Path: "/api/settings/logs",
 			Body: map[string]any{"event_retention_days": 30}},
+		contract.Case{
+			Name: "step-up", Method: "POST", Path: "/api/auth/step-up", Roles: contract.Roles("owner"),
+			Body: map[string]any{"password": "{secret:e2e_password}"},
+		},
+		contract.Case{Name: "log-settings-set", Method: "PUT", Path: "/api/settings/logs", Roles: contract.Roles("owner"),
+			Body: map[string]any{"event_retention_days": 30}},
+		contract.Case{Name: "log-settings-back", Method: "PUT", Path: "/api/settings/logs", Roles: contract.Roles("owner"),
+			Body: map[string]any{"event_retention_days": 90}},
 
 		// The call record output is off on a new server and stays off: a
 		// session without a step-up changes, tests and sends nothing

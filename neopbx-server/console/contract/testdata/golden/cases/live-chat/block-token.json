@@ -41,7 +41,7 @@
        "created_at": "<time>",
        "expires_at": null,
        "full": false,
-       "id": "{block_token_id}",
+       "id": "<id>",
        "last_used_at": null,
        "last_used_ip": "",
        "name": "Live chat blocks",

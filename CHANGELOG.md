@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Added
+- A recording of a conference room says where and why it ends early, and so does the room's page. When a
+  recording ended because someone missed the announcement three times, a moderator can allow recording again:
+  everybody hears the announcement first (#2795).
 - Yealink and Grandstream desk phones load the phonebook: the colleagues, company contacts and personal contacts
   their person sees. A shared phone shows those of whoever is logged in, without personal contacts. On for a new
   server; on one you update, **Phones load the phonebook** in the provisioning settings turns it on (#2664).
@@ -310,6 +313,9 @@
 - Moving an extension, a queue or a number to a department whose rules keep its recordings for less, or do not
   record, needs a signed-in person who confirms the password. API tokens get `retention_token` (#2891).
 - A recording that cannot be paused stops, and the call hears that it stopped (#2889).
+- Cancel while you record a prompt by phone ends the call. A server restart leaves no recording by phone in
+  Asterisk's folder, and a menu that still named another company's prompt set can be saved again (#2802).
+- In the desktop app a faster voicemail keeps the voice's pitch, and the player offers no earpiece (#2808).
 - When the emergency service calls back within the hour, it also reaches a device that was removed after
   the emergency call if the server restarted since, and a softphone an administrator had set up whose
   extension went to somebody else (#2854).

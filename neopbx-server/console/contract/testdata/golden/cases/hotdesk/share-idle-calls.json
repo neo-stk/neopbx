@@ -5,7 +5,10 @@
   "path": "/api/hotdesk/devices/{desk}",
   "body": {
    "idle_calls": "colleagues"
-  }
+  },
+  "notes": [
+   "a body against the schema: a rule the server does not know"
+  ]
  },
  "answers": [
   {

@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+
+import 'time_stretch.dart';
 
 /// Plays 16-bit PCM from memory on the computer's own output.
 abstract interface class PcmOutput {
@@ -172,14 +175,28 @@ class DesktopAudioChannel extends MethodChannel {
   Future<void> _play() async {
     final wav = _wav;
     if (wav == null) throw PlatformException(code: 'not_loaded');
-    final since = _since = _now();
+    var since = _since = _now();
     try {
-      await _output.start(wav.from(_at), sampleRate: (wav.sampleRate * _speed).round(), channels: wav.channels);
+      final (rate, channels, speed) = (wav.sampleRate, wav.channels, _speed);
+      var pcm = wav.from(_at);
+      if (speed != 1) {
+        // The system players know no speed: the samples get shorter and keep
+        // their pitch. A long message takes a moment, so not in the window's
+        // own isolate; the clock starts when it is done.
+        pcm = await _stretched(pcm, rate, channels, speed);
+        if (!identical(_since, since)) return;
+        since = _since = _now();
+      }
+      await _output.start(pcm, sampleRate: rate, channels: channels);
     } on Object {
       if (identical(_since, since)) _since = null;
       rethrow;
     }
   }
+
+  /// Static, so that nothing of the player goes to the other isolate.
+  static Future<Uint8List> _stretched(Uint8List pcm, int rate, int channels, double speed) =>
+      Isolate.run(() => stretchPcm(pcm, sampleRate: rate, channels: channels, speed: speed));
 
   Future<void> _halt() async {
     if (_since == null) return;

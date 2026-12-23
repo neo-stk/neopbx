@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
@@ -333,6 +334,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	calling.SetEmergencyRingDefault(cfg.EmergencyRingSeconds)
 	if err := calls.SeedRefusedRanges(ctx); err != nil {
 		log.Printf("WARN: the refused number ranges: %v", err)
+	}
+	if err := access.RepairPromptSets(ctx, db); err != nil {
+		log.Printf("WARN: the chosen prompt sets: %v", err)
 	}
 	statuses := forwarding.New(db, bus)
 	statuses.SetHours(calls.Schedules())

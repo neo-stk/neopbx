@@ -69,6 +69,7 @@ func Register(d *kit.Deps, m *media.Service) {
 	h.registerAnnouncements()
 	d.Router.Post("/api/prompts/phone-recording", h.recordByPhone, edit)
 	d.Router.Get("/api/prompts/phone-recording", h.phoneRecording, edit)
+	d.Router.Delete("/api/prompts/phone-recording", h.cancelPhoneRecording, edit)
 	d.Router.Get("/api/prompts/phone-recording/audio", h.phoneRecordingAudio, edit)
 }
 

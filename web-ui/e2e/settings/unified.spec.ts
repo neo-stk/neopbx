@@ -346,6 +346,7 @@ test.describe('Multi-panel permission isolation in rebuilt Settings sections', (
 				role: 'user'
 			});
 			userId = created.user.id;
+			await ownerSteppedUp(baseURL!);
 			await write(owner, 'PUT', `/api/users/${userId}/system-role`, { role: roleKey });
 
 			const s = await signInApi(baseURL!, username, e2ePassword());
@@ -424,6 +425,7 @@ test.describe('Multi-panel permission isolation in rebuilt Settings sections', (
 				role: 'user'
 			});
 			userId = created.user.id;
+			await ownerSteppedUp(baseURL!);
 			await write(owner, 'PUT', `/api/users/${userId}/system-role`, { role: roleKey });
 
 			const s = await signInApi(baseURL!, username, e2ePassword());

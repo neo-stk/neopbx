@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -124,6 +125,12 @@ func (rec *recording) build() (*Golden, error) {
 		masked, err := maskVolatile(answer, marks)
 		if err != nil {
 			return nil, err
+		}
+		for _, name := range rec.VolatileHeaders {
+			if name, ok := strings.CutPrefix(name, "?"); ok {
+				masked.Headers = maps.Clone(masked.Headers)
+				delete(masked.Headers, strings.ToLower(name))
+			}
 		}
 		perRole[role] = GoldenAnswer{
 			Status: masked.Status, Failed: masked.Failed, Redirects: masked.Redirects, Headers: masked.Headers, Body: masked.Body,

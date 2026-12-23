@@ -38,6 +38,7 @@
    },
    "volatile": [
     "data.created_at",
+    "data.sip_username",
     "data.updated_at"
    ],
    "body": {
@@ -58,7 +59,7 @@
       "sip_password": "{secret:mobile_sip}",
       "sip_port": 0,
       "sip_server": "<client-ip>",
-      "sip_username": "dev-25",
+      "sip_username": "<volatile>",
       "transport": "ws",
       "updated_at": "<volatile>"
      },

@@ -189,7 +189,7 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -375,8 +375,8 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "call_id": null,
@@ -405,8 +405,8 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "call_id": null,
@@ -632,7 +632,7 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -692,8 +692,8 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "call_id": null,
@@ -722,8 +722,8 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "call_id": null,
@@ -998,7 +998,7 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -1058,8 +1058,8 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "call_id": null,
@@ -1100,8 +1100,8 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "call_id": null,
@@ -1462,7 +1462,7 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -1522,8 +1522,8 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "call_id": null,
@@ -1564,8 +1564,8 @@
           "wrap_up_until": null
          }
         ],
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "call_id": null,
