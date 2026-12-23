@@ -45979,7 +45979,7 @@
           "recordings"
         ],
         "summary": "Add a recording rule",
-        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
+        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Every call the rule can take counts: one that a rule with more days, or the server's setting, kept longer before is kept for less. Without days of its own a rule keeps for the server's setting.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46197,7 +46197,7 @@
           "recordings"
         ],
         "summary": "Change a recording rule",
-        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with. Switching off a rule whose days are more than the setting's, and changing what it applies to, is keeping less too.",
+        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Every call the rule can take counts: one that a rule with more days, or the server's setting, kept longer before is kept for less. Without days of its own a rule keeps for the server's setting. The same holds for switching a rule on or off, for moving it and for changing what it applies to.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46358,7 +46358,7 @@
           "recordings"
         ],
         "summary": "Delete a recording rule",
-        "description": "Recordings it made stay, without their rule, as long as before. A rule whose days are more than the server's setting keeps new ones for less once it is gone: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "Recordings it made stay, without their rule, as long as before. When its calls are kept for less once it is gone, by the rule that takes them then or by the server's setting, a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "recording.edit",
         "security": [
           {
