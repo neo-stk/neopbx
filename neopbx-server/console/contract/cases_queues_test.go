@@ -57,7 +57,7 @@ func init() {
 			Body: map[string]any{"chat_limit": 101}, BadBody: "a chat limit above 100",
 		},
 		contract.Case{
-			Name: "show-name", Method: "PATCH", Path: "/api/queues/{queue}", Roles: contract.Roles("owner"),
+			Name: "show-name", PlainIDs: true, Method: "PATCH", Path: "/api/queues/{queue}", Roles: contract.Roles("owner"),
 			Body: map[string]any{"show_name": "before"},
 		},
 		contract.Case{

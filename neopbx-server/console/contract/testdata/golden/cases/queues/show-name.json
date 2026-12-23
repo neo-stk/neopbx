@@ -37,7 +37,7 @@
      "data": {
       "agents": [
        {
-        "extension_id": "{ext301}",
+        "extension_id": "<id>",
         "logged_in": true,
         "name": "Ben Schulz",
         "number": "301",
@@ -61,7 +61,7 @@
       "escalation_seconds": 30,
       "followup_days": 7,
       "full_destination": null,
-      "id": "{ext301}",
+      "id": "<id>",
       "intro_full": false,
       "intro_prompt": "",
       "language": "",
@@ -90,7 +90,7 @@
        "agent_logged_out"
       ],
       "timeout_destination": {
-       "id": "{ext301}",
+       "id": "<id>",
        "kind": "extension"
       },
       "updated_at": "<time>",
