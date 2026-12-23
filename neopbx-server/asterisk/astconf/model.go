@@ -203,6 +203,9 @@ type Config struct {
 	// ACL is the address list every SIP request passes before anything
 	// else (pjsip_acl.conf, docs/security.md).
 	ACL ACL
+	// RequestLimit is how many SIP requests an address and a phone may
+	// send (neopbx_limits.conf, limits.go).
+	RequestLimit RequestLimit
 	// Modules lists the Asterisk modules to load, with or without ".so".
 	// modules.conf turns autoload off and loads exactly these. The modules
 	// the generated files need are written as "require", so Asterisk stops

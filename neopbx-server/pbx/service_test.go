@@ -524,6 +524,24 @@ func TestAFailedReloadIsReported(t *testing.T) {
 	}
 }
 
+// An Asterisk from before the module that limits SIP requests does not know
+// it (404): nothing is owed and nothing is reported (#409).
+func TestAnOlderAsteriskWithoutTheRequestLimitTakesTheRest(t *testing.T) {
+	h := newHarness(t)
+	h.start()
+	h.connect(time.Now())
+	h.link.mu.Lock()
+	h.link.reloadErr[astconf.ModuleLimits] = &asterisk.Error{Op: "reload module", Kind: asterisk.ErrNotFound, Status: 404}
+	h.link.mu.Unlock()
+	h.change(func(m *Model) { m.Asterisk.RequestLimit.PhonePerSecond = 30 })
+	if st := h.status(); st.Config.LastError != nil {
+		t.Errorf("last error %+v", st.Config.LastError)
+	}
+	if !strings.Contains(h.file(astconf.FileLimits), "phone_per_second = 30") {
+		t.Error("the limit was not written")
+	}
+}
+
 // A module that did not reload is reloaded again without another change:
 // a reload is never left owed, so a failsafe change (its emergency
 // numbers) reaches Asterisk once it reloads again.

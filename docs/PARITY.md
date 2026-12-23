@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 337 |
-| done | 143 |
+| planned | 336 |
+| done | 144 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -27,7 +27,7 @@ it names exist and pass.
 | 4 | Voicemail, recording, fax | 31 | 11 |
 | 5 | Desk phones | 34 | 3 |
 | 6 | Reports and logs | 29 | 22 |
-| 7 | Security and system | 40 | 10 |
+| 7 | Security and system | 40 | 11 |
 | 8 | Chat and messaging | 26 | 0 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 7 |
@@ -540,7 +540,7 @@ it names exist and pass.
 | ID | Feature | Status | Phase | Tests | Note |
 |---|---|---|---|---|---|
 | SEC-01 | IP blocklist | done | 7 | `go:TestRepeatedWrongSIPPasswordsBlockTheAddress`<br>`go:TestASIPScannerIsBlockedAndARealPhoneKeepsCalling`<br>`go:TestTheAddressListCannotLockTheAdminOut`<br>`web:sends the block with its reason and end, and checks the address first`<br>`e2e:blocks a network with an end and removes it again`<br>`go:TestAnAutomaticBlockDoesNotReadTheListAgain`<br>`go:TestALargeListIsCheckedByPrefix`<br>`go:TestManyAddressesGoAtOnceWithoutLockingTheAdminOut`<br>`e2e:removes several addresses at once` | Address list for SIP (Asterisk ACL) and the console, automatic blocks from security events and sign-ins, bulk remove of picked entries or a whole source (#410). |
-| SEC-02 | Anti-hacking tuning | planned | 7 | `go:TestFailuresSpreadWiderThanTheWindowDoNotBlock`<br>`go:TestFailedSignInsBlockAnAddressForTheWholeConsole`<br>`web:shows the thresholds in minutes and saves the change in seconds`<br>`e2e:saves a threshold and puts it back` | Thresholds, windows and block times for SIP and the web (Security › Automatic blocks); request rate barriers open (#409). |
+| SEC-02 | Anti-hacking tuning | done | 7 | `go:TestFailuresSpreadWiderThanTheWindowDoNotBlock`<br>`go:TestFailedSignInsBlockAnAddressForTheWholeConsole`<br>`web:shows the thresholds in minutes and saves the change in seconds`<br>`e2e:saves a threshold and puts it back`<br>`go:TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls`<br>`go:TestEveryWayToDialAnEmergencyNumberPassesTheRequestLimit`<br>`go:TestTheRequestLimitLeavesTheLinesOut`<br>`go:TestHomeNamesWhoSendsTooManySIPRequests` | Thresholds, windows and block times for SIP and the web, and a limit of SIP requests per address and per phone before any sign-in, which never holds an emergency call back (#409). |
 | SEC-03 | Shared list of attacker addresses | planned | 7 | `go:TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne`<br>`e2e:adds a feed that is off and removes it` | Generic form: address feeds fetched from an https address the admin names (3CX's shared list is its own service). |
 | SEC-04 | Console restrictions | planned | 7 | `go:TestTheAllowListLocksTheConsole`<br>`go:TestConsoleAllowFromClear` | The console allow list of Settings › Sign-in with its lock-out guard; the address list also refuses blocked addresses before sign-in. |
 | SEC-05 | 2FA | planned | 0 | `e2e:a passkey is added on Your account and then signs in alone`<br>`e2e:after the password the passkey is the second step`<br>`e2e:removing a passkey asks first, then a step-up that the passkey answers alone`<br>`go:TestPasskeySignsInWithAndWithoutAPassword`<br>`go:TestTheMandatorySecondFactorCountsAPasskey`<br>`go:TestTheEnvironmentCanRequireASecondFactor` | TOTP and passkeys are built: second factor, sign-in without a password, step-up; the docs page is open. |
@@ -630,7 +630,7 @@ it names exist and pass.
 | HOST-04 | Proxmox auto-deployment | planned | 14 |  |  |
 | HOST-05 | Cloud marketplaces | planned | 14 |  |  |
 | HOST-06 | Hardware sizing | planned | 15 |  |  |
-| HOST-07 | Session border controller for remote sites | planned | 14 | `go:TestAPhoneBehindTheGatewayRegistersCallsAndFetchesItsFiles`<br>`go:TestCallsThroughTheGatewayCarryAudioBothWays`<br>`go:TestTheRelayPassesOnlyItsSitesDevicesToAsterisk`<br>`go:TestSitePairsAGatewayThroughTheAPI`<br>`web:adds a site with the default gateway settings`<br>`e2e:lists the seeded sites with their gateway and devices; axe finds nothing`<br>`e2e:a site shows its gateway, devices, the phones seen and those found by plug and play` | Remote sites with the neopbx-sbc gateway (docs/sbc.md): one outbound tunnel, phones on the LAN without port forwarding, provisioning passed through. Not done until audio between two office phones stays in the office (#635) and an end-to-end test runs through a real NAT that lets the gateway only connect out (#638); the current end-to-end test uses loopback addresses. |
+| HOST-07 | Session border controller for remote sites | planned | 14 | `go:TestAPhoneBehindTheGatewayRegistersCallsAndFetchesItsFiles`<br>`go:TestCallsThroughTheGatewayCarryAudioBothWays`<br>`go:TestCallsThroughTheGatewayOverTCP`<br>`go:TestAPhoneOnTCPRegistersAndIsCalledThroughTheGateway`<br>`go:TestTheRelayPassesOnlyItsSitesDevicesToAsterisk`<br>`go:TestSitePairsAGatewayThroughTheAPI`<br>`web:adds a site with the default gateway settings`<br>`e2e:lists the seeded sites with their gateway and devices; axe finds nothing`<br>`e2e:a site shows its gateway, devices, the phones seen and those found by plug and play` | Remote sites with the neopbx-sbc gateway (docs/sbc.md): one outbound tunnel, phones on the LAN without port forwarding, provisioning passed through. Not done until audio between two office phones stays in the office (#635) and an end-to-end test runs through a real NAT that lets the gateway only connect out (#638); the current end-to-end test uses loopback addresses. |
 | HOST-08 | Session border controller cluster | planned | 14 |  |  |
 | HOST-09 | Session border controller remote settings | done | 14 | `go:TestSitePairsAGatewayThroughTheAPI`<br>`web:an edit sends the changed settings to the site`<br>`e2e:adds a site after a wrong port is named at its field`<br>`e2e:a pairing code comes with the line that installs and pairs the gateway` | The site's gateway settings (ports, plug and play, log level) are set in the console and reach a connected gateway at once (docs/sbc.md). |
 | HOST-10 | Tunnel | done | 14 | `go:TestLinkOverQUICWithAPinnedCertificate`<br>`go:TestLinkOverAWebSocket`<br>`go:TestTheGatewayFallsBackToTheWebSocketAndAnswers503WhileDown`<br>`go:TestBackoffGrowsWithAShareOfChance` | QUIC on UDP 443 with audio as datagrams, a WebSocket on the console's HTTPS port where UDP is blocked, reconnect with backoff (docs/sbc.md). |

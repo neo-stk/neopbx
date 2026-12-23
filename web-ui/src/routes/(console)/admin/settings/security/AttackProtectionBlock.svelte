@@ -354,6 +354,9 @@
 			if (source) parts.push(t(source));
 			parts.push(tn('security.event_attempts_one', 'security.event_attempts_other', e.attempts));
 			if (e.username) parts.push(t('security.event_user', { name: e.username }));
+		} else if (e.kind === 'limited') {
+			parts.push(t('security.event_left_out', { count: formatNumber(e.attempts) }));
+			if (e.username) parts.push(t('security.event_user', { name: e.username }));
 		} else if (e.kind === 'feed_fetched') {
 			parts.push(t('security.event_feed_entries', { count: formatNumber(e.attempts) }));
 		} else if (e.kind === 'feed_failed') {

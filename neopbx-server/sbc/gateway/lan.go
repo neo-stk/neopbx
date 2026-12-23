@@ -15,7 +15,7 @@ import (
 )
 
 // lanSide is what the gateway serves on the office's network: SIP on one
-// UDP port, the media sessions, the provisioning ports and plug and play.
+// port over UDP and TCP, the media sessions, the provisioning ports and plug and play.
 type lanSide struct {
 	g *Gateway
 
@@ -23,6 +23,8 @@ type lanSide struct {
 	settings  sbc.Settings
 	applied   bool
 	sip       *net.UDPConn
+	sipTCP    net.Listener
+	tcpPhones tcpPhones
 	media     *sbc.Media
 	provHTTPS net.Listener
 	provHTTP  net.Listener
@@ -65,6 +67,11 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 			s.sip.Close()
 			s.sip = nil
 		}
+		if s.sipTCP != nil {
+			s.sipTCP.Close()
+			s.sipTCP = nil
+			s.tcpPhones.closeAll()
+		}
 		c, err := listenUDPShared(netip.AddrPortFrom(s.bind(), uint16(set.SIPPort)))
 		if err != nil {
 			return fail(err)
@@ -72,6 +79,17 @@ func (s *lanSide) apply(ctx context.Context, set sbc.Settings) error {
 		s.sip = c
 		go s.sipLoop(c)
 		s.g.log().Infof("phones register at %s:%d", s.g.LAN, set.SIPPort)
+	}
+	if s.sipTCP == nil {
+		// Another program on the TCP port must not keep the phones on UDP
+		// from calling: the gateway says so and runs without TCP
+		ln, err := net.Listen("tcp", netip.AddrPortFrom(s.bind(), uint16(set.SIPPort)).String())
+		if err != nil {
+			s.g.log().Errorf("SIP over TCP is off: %v", err)
+		} else {
+			s.sipTCP = ln
+			go s.tcpLoop(ln)
+		}
 	}
 	if s.media == nil || old.MediaPorts != set.MediaPorts {
 		lo, hi, err := sbc.ParsePortRange(set.MediaPorts)
@@ -145,11 +163,12 @@ func (s *lanSide) close() {
 	if s.media != nil {
 		s.media.Close()
 	}
-	for _, ln := range []net.Listener{s.provHTTPS, s.provHTTP} {
+	for _, ln := range []net.Listener{s.provHTTPS, s.provHTTP, s.sipTCP} {
 		if ln != nil {
 			ln.Close()
 		}
 	}
+	s.tcpPhones.closeAll()
 	if s.pnpStop != nil {
 		s.pnpStop()
 	}
@@ -232,32 +251,40 @@ func (s *lanSide) sipLoop(c *net.UDPConn) {
 		if msg.Request && msg.Method == "SUBSCRIBE" && strings.HasPrefix(strings.ToLower(msg.Header("Event")), "ua-profile") {
 			continue // plug and play, answered by its own socket
 		}
-		flow := from.String()
-		s.mu.Lock()
-		s.flows[flow] = time.Now()
-		m := s.media
-		s.mu.Unlock()
-		l := s.g.current()
-		if l == nil {
-			if msg.Request && msg.Method != "ACK" {
-				_, _ = c.WriteToUDPAddrPort(sbc.Response(msg, 503, "Service Unavailable"), from)
-			}
-			continue
+		s.fromPhone(from.String(), msg, func(answer []byte) { _, _ = c.WriteToUDPAddrPort(answer, from) })
+	}
+}
+
+// fromPhone passes a phone's message into the tunnel; answer sends the
+// phone what the gateway says itself.
+func (s *lanSide) fromPhone(flow string, msg *sbc.Message, answer func([]byte)) {
+	s.mu.Lock()
+	s.flows[flow] = time.Now()
+	m := s.media
+	s.mu.Unlock()
+	l := s.g.current()
+	if l == nil {
+		if msg.Request && msg.Method != "ACK" {
+			answer(sbc.Response(msg, 503, "Service Unavailable"))
 		}
-		s.g.log().Debugf("from %s: %s", flow, msg.Redacted())
-		m.Learn(msg)
-		m.Follow(msg)
-		if err := l.WriteFrame(sbc.SIPFrame(flow, msg.Bytes())); err != nil {
-			s.g.log().Errorf("pass a message of %s: %v", flow, err)
-		}
+		return
+	}
+	s.g.log().Debugf("from %s: %s", flow, msg.Redacted())
+	if _, tcp, _ := sbc.ParseFlow(flow); tcp {
+		msg.SetViaTransport("UDP")
+	}
+	m.Learn(msg)
+	m.Follow(msg)
+	if err := l.WriteFrame(sbc.SIPFrame(flow, msg.Bytes())); err != nil {
+		s.g.log().Errorf("pass a message of %s: %v", flow, err)
 	}
 }
 
 // toPhone sends a message from the server to the phone of the flow, with
 // its SDP pointed at the gateway's media sockets.
 func (s *lanSide) toPhone(flow string, raw []byte) {
-	to, err := netip.ParseAddrPort(flow)
-	if err != nil {
+	to, tcp, ok := sbc.ParseFlow(flow)
+	if !ok {
 		return
 	}
 	c := s.sipNow()
@@ -265,7 +292,8 @@ func (s *lanSide) toPhone(flow string, raw []byte) {
 	if c == nil || m == nil {
 		return
 	}
-	if msg, err := sbc.ParseMessage(raw); err == nil {
+	msg, err := sbc.ParseMessage(raw)
+	if err == nil {
 		m.Rewrite(msg)
 		m.Follow(msg)
 		// The phone sends a dialog's later requests to the gateway, not to
@@ -276,11 +304,35 @@ func (s *lanSide) toPhone(flow string, raw []byte) {
 			port := s.settings.SIPPort
 			s.mu.Unlock()
 			msg.PointContactsAt(netip.AddrPortFrom(s.g.LAN, uint16(port)).String())
+			if tcp {
+				msg.SetContactTransport("tcp")
+			}
+		}
+		if tcp {
+			msg.SetViaTransport("TCP")
 		}
 		s.g.log().Debugf("to %s: %s", flow, msg.Redacted())
 		raw = msg.Bytes()
 	}
-	_, _ = c.WriteToUDPAddrPort(raw, to)
+	if !tcp {
+		_, _ = c.WriteToUDPAddrPort(raw, to)
+		return
+	}
+	if err != nil {
+		return
+	}
+	inCall := !msg.Request || strings.Contains(strings.ToLower(msg.Header("To")), ";tag=")
+	if p := s.tcpPhones.find(flow, inCall); p != nil && p.send(raw) {
+		return
+	}
+	// The phone's connection is gone. A caller hears that at once instead
+	// of waiting until Asterisk gives up.
+	if msg.Request && msg.Method != "ACK" {
+		msg.SetViaTransport("UDP")
+		if l := s.g.current(); l != nil {
+			_ = l.WriteFrame(sbc.SIPFrame(flow, sbc.Response(msg, 480, "Temporarily Unavailable")))
+		}
+	}
 }
 
 // provLoop passes each provisioning connection through the tunnel as it

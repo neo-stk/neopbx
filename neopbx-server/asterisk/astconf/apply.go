@@ -53,6 +53,7 @@ var fileOwners = map[string]owner{
 	FileIndications:    {module: "indications"},
 	FilePJSIPACL:       {module: "res_pjsip.so"},
 	FileManager:        {module: "manager"},
+	FileLimits:         {module: ModuleLimits},
 }
 
 // The static files change only with a new NeoPBX version, which restarts
@@ -223,7 +224,7 @@ func NeedsRestart(file string) bool {
 // endpoint that is not there yet.
 var reloadOrder = []string{
 	"logger", "cdr", "cel", "indications", "http", "manager", "res_ari.so", "res_rtp_asterisk.so",
-	"res_musiconhold.so", "res_pjsip.so", "pbx_config.so",
+	"res_musiconhold.so", ModuleLimits, "res_pjsip.so", "pbx_config.so",
 }
 
 // ReloadOrder returns the modules in the order Apply reloads them in.

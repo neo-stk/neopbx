@@ -1415,7 +1415,7 @@ func (s *Service) onConnect(ctx context.Context) {
 				if m == "res_pjsip.so" {
 					break
 				}
-				if err := s.o.Link.ReloadModule(ictx, m); err != nil {
+				if err := s.reloadLink(ictx, m); err != nil {
 					logging.Logf("pbx", "WARN: reload %s after the reconnect: %v", m, err)
 					continue
 				}
@@ -1510,6 +1510,17 @@ type reloader struct {
 	recheck   func(context.Context) bool
 }
 
+// reloadLink reloads a module over ARI. An Asterisk from before the module
+// that limits SIP requests (LevelRequestLimit) does not know it, and there
+// is nothing to reload.
+func (s *Service) reloadLink(ctx context.Context, name string) error {
+	err := s.o.Link.ReloadModule(ctx, name)
+	if name == astconf.ModuleLimits && errors.Is(err, asterisk.ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
 func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 	if name == "res_pjsip.so" && !r.holdPJSIP && r.recheck != nil && r.recheck(ctx) {
 		r.holdPJSIP = true
@@ -1525,7 +1536,7 @@ func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 		return errGeneration
 	}
 	if r.s.Connected() {
-		err := r.s.o.Link.ReloadModule(ctx, name)
+		err := r.s.reloadLink(ctx, name)
 		if err == nil {
 			return nil
 		}
@@ -1546,7 +1557,7 @@ func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 		r.skipped = append(r.skipped, name)
 		return nil
 	}
-	if err == nil && !reloaded(out) {
+	if err == nil && !reloaded(out) && !(name == astconf.ModuleLimits && strings.Contains(strings.ToLower(out), "no such module")) {
 		err = fmt.Errorf("module reload %s not confirmed", name)
 	}
 	if err != nil {

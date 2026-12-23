@@ -136,6 +136,17 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_opus_missing_detail'),
 				actionLabel: t('home.att_engine_action')
 			};
+		case 'sip_requests_limited':
+			return {
+				title:
+					item.count > 1
+						? t('home.att_sip_limited_title_many')
+						: d.phone
+							? t('home.att_sip_limited_title_phone', { phone: d.phone, extension: d.extension ?? '' })
+							: t('home.att_sip_limited_title', { address: d.address ?? '' }),
+				detail: t('home.att_sip_limited_detail'),
+				actionLabel: t('home.att_sip_limited_action')
+			};
 		case 'phone_engine_down':
 			return {
 				title: t('home.att_engine_down_title'),

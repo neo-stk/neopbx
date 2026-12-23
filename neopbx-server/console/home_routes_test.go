@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	iclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
@@ -1517,10 +1519,12 @@ func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
 	}{
 		{"Asterisk 24.0.0 built by neopbx @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx",
 			`{"expected":false,"level":0,"recipe":null,"user":"neopbx"}`},
+		{"Asterisk 24.0.0 built by neopbx level 3 24.0.0-ef0f2ab45c3c @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx level 3 24.0.0-ef0f2ab45c3c",
+			`{"expected":false,"level":3,"recipe":"24.0.0-ef0f2ab45c3c","user":"neopbx level 3 24.0.0-ef0f2ab45c3c"}`},
 		{"No such command 'core show version'", true, "",
 			`{"expected":false,"level":0,"recipe":null,"user":null}`},
-		{"Asterisk 24.0.0 built by neopbx level 3 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
-			`{"expected":true,"level":3,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 3 24.0.0-b8bd3c992d89"}`},
+		{"Asterisk 24.0.0 built by neopbx level 4 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
+			`{"expected":true,"level":4,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 4 24.0.0-b8bd3c992d89"}`},
 	} {
 		eachDB(t, func(t *testing.T, db *store.DB) {
 			s := newConnectedHomeServerWith(t, db, &versionControl{version: c.version})
@@ -1605,4 +1609,60 @@ func TestHomeNamesAnEmergencyLineThatCannotCarryTheCallerID(t *testing.T) {
 	if row := homeAttentionMap(t, h)[overview.AttentionEmergencyCallerID]; row != nil {
 		t.Fatalf("the item stayed: %v", row)
 	}
+}
+
+// TestHomeNamesWhoSendsTooManySIPRequests: while an address or a phone is
+// over the limit of SIP requests, Admin Home names it, a phone of the
+// server by its name and extension once it registered: anybody else may only
+// call itself so. The item goes when the flood ends (#409).
+func TestHomeNamesWhoSendsTooManySIPRequests(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		var mu sync.Mutex
+		now := time.Now()
+		sec := security.New(security.Options{DB: db, Now: func() time.Time { mu.Lock(); defer mu.Unlock(); return now }})
+		s := newServerWith(t, db, nil, func(o *Options) { o.Security = sec })
+		owner := s.setup()
+		stamp := store.TimeValue(now)
+		ext, err := db.Insert(ctx, `INSERT INTO extensions (number, department_id, name, created_at, updated_at)
+			VALUES ('201', (SELECT MIN(id) FROM departments), 'Ada', ?, ?)`, stamp, stamp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dev, err := db.Insert(ctx, `INSERT INTO devices (extension_id, name, kind, sip_password, created_at, updated_at)
+			VALUES (?, 'Desk phone', 'phone', 'sealed', ?, ?)`, ext, stamp, stamp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		item := func() map[string]any {
+			return homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())[overview.AttentionSIPRequestsLimited]
+		}
+		registered := false
+		flood := func(user, limit string) {
+			sec.HandleRequestLimit(ctx, security.LimitReport{Address: "203.0.113.9", User: user, Limit: limit, Registered: registered, Dropped: 10})
+		}
+		wait := func(d time.Duration) { mu.Lock(); now = now.Add(d); mu.Unlock() }
+		flood(fmt.Sprintf("dev-%d", dev), security.LimitPhone)
+		if got := item(); got != nil {
+			t.Errorf("shown at once: %v", got)
+		}
+		wait(time.Minute)
+		flood(fmt.Sprintf("dev-%d", dev), security.LimitPhone)
+		got := item()
+		if got == nil || got["severity"] != overview.SeverityWarning || got["count"] != float64(1) {
+			t.Fatalf("home: %v", got)
+		}
+		if d := got["details"].(map[string]any); d["address"] != "203.0.113.9" || d["phone"] != nil || d["extension"] != nil {
+			t.Errorf("details of a sender that did not register: %v", d)
+		}
+		registered = true
+		flood(fmt.Sprintf("dev-%d", dev), security.LimitPhone)
+		if d := item()["details"].(map[string]any); d["address"] != "203.0.113.9" || d["phone"] != "Desk phone" || d["extension"] != "201" {
+			t.Errorf("details: %v", d)
+		}
+		wait(time.Hour)
+		if got := item(); got != nil {
+			t.Errorf("shown after the flood: %v", got)
+		}
+	})
 }

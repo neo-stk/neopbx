@@ -122,6 +122,7 @@ func Validate(cfg Config) error {
 	c := &checker{}
 	c.system(cfg.System)
 	c.acl(cfg.ACL, cfg.System.HTTP)
+	c.requestLimit(cfg.RequestLimit)
 	c.guests(cfg.Guests)
 
 	moh := map[string]bool{}

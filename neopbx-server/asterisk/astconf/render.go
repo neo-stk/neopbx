@@ -30,6 +30,7 @@ const (
 	FileIndications    = "indications.conf"
 	FilePJSIPACL       = "pjsip_acl.conf"
 	FileManager        = "manager.conf"
+	FileLimits         = "neopbx_limits.conf"
 )
 
 // staticFiles are written so that every module NeoPBX's Asterisk build
@@ -106,6 +107,7 @@ func Render(cfg Config) (Files, error) {
 		FileIndications:    renderIndications,
 		FilePJSIPACL:       renderACL,
 		FileManager:        renderManager,
+		FileLimits:         renderLimits,
 	} {
 		b, err := fn(cfg).bytes()
 		if err != nil {
