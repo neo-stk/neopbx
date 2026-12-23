@@ -95,6 +95,30 @@ func TestRecordingsAnEarlierVersionCutOffGetAnEnd(t *testing.T) {
 			t.Fatal(err)
 		}
 		check("at the next start")
+		// The log keeps a year: from a time it does not tell of, nobody knows
+		// whether recordings were to stay for ever
+		if _, err := db.Exec(ctx, `DELETE FROM audit_log WHERE at < ?`, store.TimeValue(day(-190))); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			k, err := readKeepHistory(ctx, tx)
+			if err != nil {
+				return err
+			}
+			for _, c := range []struct {
+				at     time.Time
+				reason string
+				rule   string
+				want   int
+			}{{day(-250), ReasonFlow, "", 0}, {day(-160), ReasonFlow, "", 0}, {day(-100), ReasonRule, "1", 365}, {day(-1), ReasonFlow, "", 30}} {
+				if got := k.daysAt(c.at, c.reason, c.rule); got != c.want {
+					t.Errorf("after the log lost its start, %v by %s: %d days, want %d", c.at, c.reason, got, c.want)
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
 		var entries int
 		if err := h.db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'recording.dated' AND details LIKE '%"count":6%'`).Scan(&entries); err != nil || entries != 1 {
 			t.Errorf("%d audit entries with six recordings (%v)", entries, err)

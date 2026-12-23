@@ -128,6 +128,15 @@ asked again, and no new recording starts until it is answered. The recording kee
 of the rule that started it. What a caller said about recording in a call flow is in the call's
 snapshot from the moment they said it, so a "no" holds after a restart in every state of the call.
 
+The snapshot goes to Asterisk after the recording's entry and the call's journal are saved, so it may be
+older than they are. Then they count (#2878): a recording whose stop is saved is not taken over, Asterisk
+is asked to stop it, and its file ends at the stop; a pause stays a pause; and after an objection nothing is
+recorded and nobody is asked again. The journal is saved before the call hears that its recording is paused,
+goes on or will not be made. A recording that began after the last snapshot is ended, as nobody could stop or
+pause it, and the recording goes on in a new one after the announcement, as after a change of parties. When
+the database does not say how a recording ended, it counts as stopped. A conference room's stop and an
+objection in it hold the same way.
+
 A track asked for in the few milliseconds before a restart, whose start (`RecordingStarted`) the
 old server never heard of, starts when it was asked for: the snapshot keeps that time, and a span
 paused at the restart mutes the track then. A snoop channel of a stereo track that entered the
@@ -277,7 +286,8 @@ writes an audit entry: `recording.played`, `recording.downloaded`, `recording.de
 `recording.started`, `recording.paused`, `recording.resumed`, `recording.stopped` (through the API),
 `recording_rule.created`, `recording_rule.updated`, `recording_rule.deleted`,
 `recording.settings_updated`, `recording.delete_failed`, `recording.archive_copy_left`, from the jobs
-`recording.expired`, `recording.archived` and `recording.deleted` (a deletion that failed before), and
+`recording.expired`, `recording.archived`, `recording.dated` ([below](#retention-archive-encryption-backups)) and
+`recording.deleted` (a deletion that failed before), and
 from the recorder of a conference room `recording.cut` and `recording.halted`
 ([conferences.md](conferences.md)).
 
@@ -297,11 +307,24 @@ mail has no link.
 ## Retention, archive, encryption, backups
 
 - **Retention.** Fewer days for the setting or a rule take a signed-in person
-  ([reports.md](reports.md#retention)). A recording keeps `keep_until`: its start plus the rule's days, else the
+  ([reports.md](reports.md#retention)). So does every change of the rules after which some call would be
+  kept for less than before: a rule that takes calls from one that keeps them longer, by being more specific or
+  by standing before it, also when it is only moved or switched on, and a rule that leaves its calls to one with
+  fewer days (#2861, #2866). The server compares the rules before and after the change for every kind of call
+  they cover (`recording/keepless.go`). What a call is kept for is what the rule in charge of it says, also while
+  that rule records nothing, so a change in several steps is no way around. The audit entry has both numbers. A
+  recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). Messages from call flows have a setting of their own, 30 days by
   default, and do not follow the recordings' one; a rule's own days hold for them too.
   The end is set when the recording starts: another setting or rule holds for new recordings only. One whose file
-  could not be made (`failed`) goes at its end too, with what Asterisk still has of it. The hourly job deletes expired recordings, their files on
+  could not be made (`failed`) goes at its end too, with what Asterisk still has of it. Recordings that an
+  earlier version finished after a stop of the server had no end. The first hourly job after the update gives
+  them one (`recording/undated.go`, #2860): what their rule or the setting said when they were made, counted
+  from their start, and no earlier than a week after the update. What applied then is in the audit log. When
+  the rule of one is not known any more, the longest of the rules there were counts. One that was made while
+  recordings were kept for ever stays without an end, and so do a message from a call flow and one from a time
+  the audit log, which keeps a year, does not tell of. The audit entry
+  `recording.dated` has how many got one. The hourly job deletes expired recordings, their files on
   the server and in the archive, in batches of 200, and tries the deletions again that failed. One
   that cannot go stays and holds none of the others back.
 - **Archive.** With an archive target (a backup target: folder, SFTP or S3) and days, the hourly
@@ -337,13 +360,23 @@ mail has no link.
   deletion answers 409 `recording_files_away` and is done once the drive is back. The file `.neopbx-files` in
   the folder says that it is there. It is written, looked for and made by hand as for voicemail
   ([voicemail.md](voicemail.md#archive)); Admin home says **The files of call recordings are missing**.
+- **Recordings made while the drive is away** (`recording/waiting.go`, #2873) go into `recordings-waiting` in the
+  data folder, not below the mount point, where the drive would cover them. They play, are archived and can be
+  deleted by hand from there; none goes for its age until the drive is back. Admin home says how many wait
+  (`recordings_waiting`). The server looks every minute whether the drive is back and moves them. The file on
+  the server's disk goes only after the copy on the drive was read back with the right size and SHA-256. One that
+  cannot be moved stays, Admin home says why, and it holds none of the others back. While the drive is away, the
+  free space to keep (**Storage**) counts for the disk with the data folder: below it no new call is recorded.
+  A backup holds them with the other recordings.
 - **A target without the copies the server expects** (`backup/copies/folder.go`). The server looks at the
   place before it copies or removes anything there. If it is not the one with the copies, that is a
   fault of the target: no copy counts as removed, none is written there, and Admin home names the target
   until the hourly job finds the copies again. Voicemail, faxes and the chat archive do the same.
   - A folder, on the server or on an SFTP server, gets the file `.neopbx-files` with its first copy. When a
     folder that had it lacks it and not every copy the server expects is there, its drive is away, also
-    when the server expects no copy in it and when it goes away during a run.
+    when the server expects no copy in it and when it goes away during a run. Where a first copy was tried
+    and none ever arrived, nothing is missing: the target is not away, and the archive's own item on Admin
+    home says why the copy failed (#2863).
   - In S3 storage a bucket that is missing, or a prefix with nothing below it while the server expects
     copies, is the same fault. No marker is written there.
   - The copies belong to the place they were made in: the server, account and folder of an SFTP target, the

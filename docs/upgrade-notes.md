@@ -3,6 +3,35 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Some old recordings get a deletion date
+
+A recording that a stop or an update of the server cut off had no deletion date in earlier versions and stayed
+for ever. Within the first hour after the update each gets the date its rule or the setting gave it when it was
+made, but at least a week from then. To keep one, download it in that week. Recordings made while you kept them for
+ever stay, and so do messages from call flows without a date and those of whose time the audit log, which keeps a
+year, no longer tells. The audit log says how many got a date
+(`recording.dated`).
+
+## Call recordings while their drive is away
+
+Only if the call recordings are on a drive of their own. New ones made while it is away now wait in the folder
+`recordings-waiting` of the data folder, and the server moves them once the drive is back. Those an earlier
+version made while the drive was away are still below its mount point: unmount the drive, copy the folder
+`recordings` from there, mount the drive and put the files into the same folders on it.
+
+## Meeting recordings on a drive of their own
+
+The folder with the meeting recordings gets the file `.neopbx-files` within the first hour, when the oldest
+recording and most of the 100 oldest are there. From then on nothing in it is deleted while its drive is away. If
+Admin home says that the files of meeting recordings are missing although the drive is there, some files are lost:
+create an empty file named `.neopbx-files` in the folder.
+
+## Scripts that change recording rules
+
+An API token gets 403 `retention_token` for more changes of recording rules: also for one that takes calls from a
+rule that keeps them longer, such as a new rule for a department without days of its own while the rule for the
+whole server has more than the setting. Make such changes in the console.
+
 ## Messages from call flows are kept for 30 days of their own (migration 0125)
 
 Messages callers leave in a call flow show up under Recordings. They stay for 30 days, whatever

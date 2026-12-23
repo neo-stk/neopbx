@@ -31,10 +31,15 @@ type keepChange struct {
 }
 
 // keepHistory is how long the settings and the rules kept recordings, and
-// since when. The audit log has every change, as it is never emptied.
+// since when, from the audit log.
 type keepHistory struct {
 	changes []keepChange // oldest first
 	rules   map[string]ruleNow
+	setting int // now
+	// since is the oldest entry of the log, which keeps a year; whole says
+	// that none is gone from it yet.
+	since time.Time
+	whole bool
 }
 
 type ruleNow struct {
@@ -44,8 +49,8 @@ type ruleNow struct {
 
 // dateCutOff runs once. A recording without an end that was made while
 // recordings were kept for ever stays so, and so does a message from a call
-// flow (#2827). When the rule of one is not known any more, the longest of the
-// rules there were counts.
+// flow (#2827) and one whose time the audit log cannot tell. When the rule of
+// one is not known any more, the longest of the rules there were counts.
 func (s *Service) dateCutOff(ctx context.Context) error {
 	if _, done, err := s.o.Store.GetConfig(ctx, cutOffDatedKey); err != nil || done {
 		return err
@@ -114,6 +119,17 @@ func (s *Service) dateCutOff(ctx context.Context) error {
 
 func readKeepHistory(ctx context.Context, tx *store.Tx) (keepHistory, error) {
 	h := keepHistory{rules: map[string]ruleNow{}}
+	set, err := LoadSettings(ctx, tx)
+	if err != nil {
+		return h, err
+	}
+	h.setting = set.RetentionDays
+	var first int64
+	var since httpx.Time
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(MIN(id), 0), MIN(at) FROM audit_log`).Scan(&first, &since); err != nil {
+		return h, err
+	}
+	h.since, h.whole = since.Time, first <= 1
 	rows, err := tx.Query(ctx, `SELECT at, action, target_id, details FROM audit_log
 		WHERE action IN ('recording.settings_updated', 'recording_rule.created', 'recording_rule.updated', 'recording_rule.deleted') ORDER BY at, id`)
 	if err != nil {
@@ -160,44 +176,59 @@ func readKeepHistory(ctx context.Context, tx *store.Tx) (keepHistory, error) {
 }
 
 // daysAt is how many days a recording made at that moment was to be kept, 0
-// for ever.
+// for ever and when the log does not say.
 func (h keepHistory) daysAt(at time.Time, reason, rule string) int {
-	setting := DefaultSettings().RetentionDays
+	if !h.whole && at.Before(h.since) {
+		return 0
+	}
+	setting, saved := h.setting, false
 	rules := map[string]int{}
 	for id, r := range h.rules {
 		if !r.created.After(at) {
 			rules[id] = r.days
 		}
 	}
-	changed := map[string]bool{}
+	told := map[string]bool{} // rules whose days then the log has
+	unknown := false          // a rule was another one then, and the log does not say which
 	for _, c := range h.changes {
-		if c.at.After(at) {
-			// The rule is another one by now
-			changed[c.rule] = changed[c.rule] || c.action == "recording_rule.updated"
+		later := c.at.After(at)
+		switch c.action {
+		case "recording.settings_updated":
+			switch {
+			case !later && c.known:
+				setting, saved = c.days, true
+			case later && !saved && h.whole:
+				setting, saved = DefaultSettings().RetentionDays, true
+			case later && !saved:
+				setting, saved = 0, true // nobody knows: it stays
+			}
+		case "recording_rule.created", "recording_rule.updated":
+			_, there := rules[c.rule]
+			switch {
+			case !later && c.known:
+				rules[c.rule], told[c.rule] = c.days, true
+			case later && there && !told[c.rule]:
+				unknown = true
+			}
+		case "recording_rule.deleted":
+			if !later {
+				delete(rules, c.rule)
+			} else if !told[c.rule] {
+				unknown = true
+			}
 		}
 	}
-	for _, c := range h.changes {
-		if c.at.After(at) {
-			break
-		}
-		switch {
-		case c.action == "recording.settings_updated":
-			if c.known {
-				setting = c.days
-			}
-		case c.action == "recording_rule.deleted":
-			delete(rules, c.rule)
-		case c.known:
-			if now, there := h.rules[c.rule]; !there || changed[c.rule] || now.days == c.days {
-				rules[c.rule] = c.days
-			}
-		}
-	}
-	if days, ok := rules[rule]; ok && reason == ReasonRule {
+	if days, ok := rules[rule]; ok && reason == ReasonRule && told[rule] {
 		return cmp.Or(days, setting) // one without days leaves it to the setting
 	}
 	if setting == 0 || reason == ReasonFlow {
 		return setting
+	}
+	if unknown {
+		return 0
+	}
+	if days, ok := rules[rule]; ok && reason == ReasonRule {
+		return cmp.Or(days, setting) // as it is still
 	}
 	out := setting
 	for _, days := range rules {
