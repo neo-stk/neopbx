@@ -259,6 +259,7 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 		updated_at = ?, last_error = '' WHERE id = ?`, name, st.Kind, boolInt(enabled), settings, secrets, store.TimeValue(s.clock.Now()), id); err != nil {
 		return TargetRow{}, err
 	}
+	s.watchAway(ctx) // one that was off is looked at again
 	return s.Target(ctx, id)
 }
 

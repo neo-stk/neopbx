@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -169,7 +168,7 @@ func TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest(t *testing.T) {
 	if list[0].Manifest.CreatedAt.Format(time.RFC3339) != "2026-12-08T02:30:00Z" {
 		t.Errorf("the newest backup is from %s", list[0].Manifest.CreatedAt)
 	}
-	copies, _ := os.ReadDir(offsite)
+	copies, _ := filepath.Glob(filepath.Join(offsite, "*.tar"))
 	if len(copies) != 2 {
 		t.Errorf("the target holds %d copies, want 2", len(copies))
 	}

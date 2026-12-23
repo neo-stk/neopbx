@@ -312,8 +312,8 @@ const Marker = ".neopbx-files"
 // markerText is what the server's own marker says.
 const markerText = "NeoPBX keeps files here. Leave this one: without it the server takes the drive for missing.\n"
 
-// Files is a target of files other than backups (OpenFiles), with what tells
-// whether it is the place that holds them.
+// Files is a target with what tells whether it is the place that holds its
+// files (OpenFiles, OpenBackups).
 type Files interface {
 	Target
 	// Has reports whether the file, a copy or Marker, is there and how
@@ -340,6 +340,16 @@ func Open(ctx context.Context, s Settings, o Options) (Target, error) {
 		return openS3(s, o)
 	}
 	return nil, bad("kind", "folder, sftp or s3")
+}
+
+// OpenBackups is Open for the backups on a target, with what tells whether it
+// is the place that holds them.
+func OpenBackups(ctx context.Context, s Settings, o Options) (Files, error) {
+	t, err := Open(ctx, s, o)
+	if err != nil {
+		return nil, err
+	}
+	return t.(Files), nil
 }
 
 // backupName is the form of a backup's file name.

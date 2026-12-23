@@ -244,7 +244,8 @@ const (
 	// not hold the copies the server expects, as when its drive is away
 	// (#2790), so none is removed or made there. Count is the targets,
 	// details targets names them and files the empty files that say a folder
-	// is new on purpose (#2816).
+	// is new on purpose (#2816); backups is true when scheduled backups are
+	// copied to one of them, which the server then keeps itself (#2823).
 	AttentionTargetAway = "backup_target_away"
 	// AttentionTargetMoved: a backup target was pointed at another server,
 	// bucket or folder, and the copies made before are not there (#2817).
@@ -2467,10 +2468,12 @@ func (h *homeHandlers) chatArchiveAttention(ctx context.Context, now time.Time, 
 func targetsAway(places []copies.AwayPlace) []AttentionItem {
 	var out []AttentionItem
 	var names, files []string
+	backups := false
 	moved := map[int64]int{} // the target's item in out
 	for _, p := range places {
-		file := strings.TrimSuffix(p.Place, "/") + "/" + p.Folder + "/" + copies.Marker
+		file := copies.Path(p.Place, p.Folder, copies.Marker)
 		if p.Was == "" {
+			backups = backups || p.Feature == copies.Backups
 			files = append(files, file)
 			if !slices.Contains(names, p.Target) {
 				names = append(names, p.Target)
@@ -2486,8 +2489,11 @@ func targetsAway(places []copies.AwayPlace) []AttentionItem {
 			Details: map[string]string{"target": p.Target, "place": p.Place, "was": p.Was, "files": file}})
 	}
 	if len(names) > 0 {
-		out = append(out, AttentionItem{Kind: AttentionTargetAway, Severity: SeverityCritical, Count: len(names), Href: "/admin/settings/backup",
-			Details: map[string]string{"targets": joinTop(names, 3), "files": strings.Join(files, ", ")}})
+		details := map[string]string{"targets": joinTop(names, 3), "files": strings.Join(files, ", ")}
+		if backups {
+			details["backups"] = "true"
+		}
+		out = append(out, AttentionItem{Kind: AttentionTargetAway, Severity: SeverityCritical, Count: len(names), Href: "/admin/settings/backup", Details: details})
 	}
 	return out
 }
