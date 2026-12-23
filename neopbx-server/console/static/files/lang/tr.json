@@ -1215,6 +1215,7 @@
     "site_settings_invalid": "Ağ geçidinin bir ayarı aralık dışında. Portlar 1 ile 65535 arasındadır ve birbirinden farklıdır; ses portları 20000-20999 gibi bir aralıktır.",
     "speech_call_objected": "Bu aramada biri kaydedilmeye itiraz etti, bu yüzden dökümü çıkarılmaz.",
     "speech_call_protected": "Acil aramaların ve yardım hattı aramalarının dökümü çıkarılmaz.",
+    "speech_call_unknown": "Bu kaydın hangi aramaya ait olduğu bilinmiyor, bu yüzden dökümü çıkarılmaz.",
     "speech_cpu_unsupported": "Bu sunucunun işlemcisi yerel konuşma motorunu çalıştıramaz.",
     "speech_engine_not_ready": "Bunun için hazır bir konuşma motoru yok. Konuşma ayarlarını kontrol edin.",
     "speech_install_running": "Konuşma motorunun kurulumu sürüyor. Bitmesini bekleyin.",

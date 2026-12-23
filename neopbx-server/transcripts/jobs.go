@@ -190,7 +190,8 @@ func (s *Service) AskSummary(ctx context.Context, source, id, department string)
 		if err != nil {
 			return false, err
 		}
-		if _, err := s.allowed(ctx, s.o.Store, row); errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrObjected) {
+		if _, err := s.allowed(ctx, s.o.Store, row); errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrObjected) ||
+			errors.Is(err, ErrCallUnknown) {
 			return false, err
 		}
 	}

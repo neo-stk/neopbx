@@ -27,6 +27,9 @@ var (
 	// ErrObjected says someone on the call objected to being recorded: the
 	// parts recorded before that get no transcript either.
 	ErrObjected = errors.New("transcripts: someone on the call objected to being recorded")
+	// ErrCallUnknown says the recording was found again without its call:
+	// nobody can say whether it may have a transcript.
+	ErrCallUnknown = errors.New("transcripts: the call of the recording is not known")
 	// errCallGoesOn says it is not known yet: the call is not over.
 	errCallGoesOn = errors.New("transcripts: the call still goes on")
 )
@@ -34,7 +37,8 @@ var (
 // allowed says whether a recording gets a transcript by itself (auto), or
 // why it gets none, also not on request (err). An emergency call, a call to
 // a help line and a call on which someone objected to being recorded never
-// do. Then one "off" of a queue or an extension of the call, also one from
+// do, and neither does a recording that was found again without its call
+// (recording.ReasonRecovered). Then one "off" of a queue or an extension of the call, also one from
 // before or after the recording, wins over every "on"; one "on" of a queue
 // the call had gone through or of an extension that talks in the recording
 // wins over the server's setting, and that decides the rest. While the call
@@ -43,6 +47,9 @@ var (
 func (s *Service) allowed(ctx context.Context, q store.Querier, row recording.Row) (auto bool, err error) {
 	if row.Emergency || row.Direction == recording.DirectionEmergency {
 		return false, ErrProtectedCall
+	}
+	if row.Reason == recording.ReasonRecovered && row.CallID == "" && row.ConferenceRoomID == "" {
+		return false, ErrCallUnknown
 	}
 	var never int
 	var rawQueues string
@@ -228,7 +235,8 @@ func texts(rows *sql.Rows, out []string) ([]string, error) {
 
 // refuses reports whether err says that a recording gets no transcript.
 func refuses(err error) bool {
-	return errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrSwitchedOff) || errors.Is(err, ErrObjected)
+	return errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrSwitchedOff) || errors.Is(err, ErrObjected) ||
+		errors.Is(err, ErrCallUnknown)
 }
 
 // Overrides reports whether any queue or extension has a setting of its

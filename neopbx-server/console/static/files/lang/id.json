@@ -1215,6 +1215,7 @@
     "site_settings_invalid": "Salah satu pengaturan gateway di luar rentang. Port bernilai 1 sampai 65535 dan berbeda satu sama lain; port audio berupa rentang seperti 20000-20999.",
     "speech_call_objected": "Seseorang dalam panggilan ini menolak direkam, jadi panggilan ini tidak ditranskripsikan.",
     "speech_call_protected": "Panggilan darurat dan panggilan ke saluran bantuan tidak ditranskripsikan.",
+    "speech_call_unknown": "Tidak diketahui rekaman ini dari panggilan mana, jadi rekaman ini tidak ditranskripsikan.",
     "speech_cpu_unsupported": "Prosesor server ini tidak dapat menjalankan mesin suara lokal.",
     "speech_engine_not_ready": "Tidak ada mesin suara yang siap untuk ini. Periksa pengaturan suara.",
     "speech_install_running": "Pemasangan mesin suara sedang berjalan. Tunggu sampai selesai.",

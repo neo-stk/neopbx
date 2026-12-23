@@ -661,6 +661,8 @@ func failRequest(w http.ResponseWriter, r *http.Request, err error) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_transcripts_off", "speech_transcripts_off")
 	case errors.Is(err, transcripts.ErrObjected):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_call_objected", "speech_call_objected")
+	case errors.Is(err, transcripts.ErrCallUnknown):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_call_unknown", "speech_call_unknown")
 	case errors.Is(err, transcripts.ErrNotPlayable):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_not_playable", "speech_not_playable")
 	default:

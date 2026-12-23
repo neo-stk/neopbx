@@ -1215,6 +1215,7 @@
     "site_settings_invalid": "Un réglage de la passerelle est hors limites. Les ports vont de 1 à 65535 et diffèrent entre eux ; les ports audio sont une plage comme 20000-20999.",
     "speech_call_objected": "Une personne de cet appel a refusé l'enregistrement, il n'a donc pas de transcription.",
     "speech_call_protected": "Les appels d'urgence et les appels à des lignes d'aide n'ont pas de transcription.",
+    "speech_call_unknown": "On ne sait pas de quel appel provient cet enregistrement, il n'a donc pas de transcription.",
     "speech_cpu_unsupported": "Le processeur de ce serveur ne peut pas exécuter le moteur vocal local.",
     "speech_engine_not_ready": "Aucun moteur vocal n'est prêt pour cela. Vérifiez les réglages vocaux.",
     "speech_install_running": "Une installation du moteur vocal est en cours. Attendez qu'elle se termine.",

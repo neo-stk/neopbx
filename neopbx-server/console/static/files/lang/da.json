@@ -1215,6 +1215,7 @@
     "site_settings_invalid": "En indstilling for gatewayen er uden for området. Porte går fra 1 til 65535 og er forskellige; lydportene er et område som 20000-20999.",
     "speech_call_objected": "En person i dette opkald sagde nej til optagelse, så det får ingen transskription.",
     "speech_call_protected": "Nødopkald og opkald til hjælpelinjer får ingen transskription.",
+    "speech_call_unknown": "Det vides ikke, hvilket opkald optagelsen hører til, så den får ingen transskription.",
     "speech_cpu_unsupported": "Denne servers processor kan ikke køre den lokale talemotor.",
     "speech_engine_not_ready": "Ingen talemotor er klar til dette. Tjek taleindstillingerne.",
     "speech_install_running": "En installation af talemotoren er i gang. Vent, til den er færdig.",

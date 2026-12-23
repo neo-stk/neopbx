@@ -68,6 +68,7 @@ func TestWhichRecordingsGetATranscript(t *testing.T) {
 			oldQueue   bool   // the queue is only in the journal
 			extensions []string
 			protect    string
+			recovered  string // found again: "alone", or with its "call"
 			auto       bool
 			err        error
 		}{
@@ -83,6 +84,12 @@ func TestWhichRecordingsGetATranscript(t *testing.T) {
 			{name: "an emergency call", server: true, queue: "on", protect: "call", err: ErrProtectedCall},
 			{name: "a call to a help line", server: true, extensions: []string{"on"}, protect: "help line", err: ErrProtectedCall},
 			{name: "marked by the recorder", server: true, protect: "mark", err: ErrProtectedCall},
+			{name: "found again without its call", server: true, queue: "on", extensions: []string{"on"}, recovered: "alone", err: ErrCallUnknown},
+			{name: "found again with its call", server: true, recovered: "call", auto: true},
+			{name: "found again, an emergency call", server: true, protect: "call", recovered: "call", err: ErrProtectedCall},
+			{name: "found again, a call to a help line", server: true, protect: "help line", recovered: "call", err: ErrProtectedCall},
+			{name: "found again, someone objected", server: true, protect: "objection", recovered: "call", err: ErrObjected},
+			{name: "found again, an extension off", server: true, extensions: []string{"off"}, recovered: "call", err: ErrSwitchedOff},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				set := e.svc.Settings()
@@ -107,6 +114,15 @@ func TestWhichRecordingsGetATranscript(t *testing.T) {
 				bit := func(v string) int { return map[bool]int{true: 1}[tc.protect == v] }
 				e.journal(id, bit("call"), bit("help line"), queue)
 				e.exec(`UPDATE recordings SET emergency = ?, no_transcript = ? WHERE id = ?`, bit("recording"), bit("mark"), id)
+				if tc.protect == "objection" {
+					e.segment("call-"+id, 1, "recording", "", "", "", "objected", "")
+				}
+				if tc.recovered != "" {
+					e.exec(`UPDATE recordings SET reason = ? WHERE id = ?`, recording.ReasonRecovered, id)
+				}
+				if tc.recovered == "alone" {
+					e.exec(`UPDATE recordings SET call_id = '' WHERE id = ?`, id)
+				}
 
 				auto, err := e.svc.allowed(e.ctx, e.db, e.row(id))
 				if auto != tc.auto || !errors.Is(err, tc.err) {
@@ -124,10 +140,10 @@ func TestWhichRecordingsGetATranscript(t *testing.T) {
 						t.Fatalf("a request gives %v, want %v", err, tc.err)
 					}
 				}
-				if tc.err == ErrProtectedCall {
+				if tc.err == ErrProtectedCall || tc.err == ErrCallUnknown {
 					// Nor does a transcript from before go to the text service.
 					e.exec(`UPDATE recordings SET transcript = 'from before', transcript_state = 'done' WHERE id = ?`, id)
-					if err := e.svc.RequestSummary(e.ctx, SourceRecording, id, "1"); !errors.Is(err, ErrProtectedCall) {
+					if err := e.svc.RequestSummary(e.ctx, SourceRecording, id, "1"); !errors.Is(err, tc.err) {
 						t.Fatalf("a request for a summary gives %v", err)
 					}
 				}
@@ -293,6 +309,35 @@ func TestAWaitingTranscriptFollowsTheSettingAcrossARestart(t *testing.T) {
 		if s, _ := e.recordingState(id); s != want {
 			t.Errorf("state %q, want %q", s, want)
 		}
+	}
+}
+
+// A transcript and a score that wait while the recording is found again
+// without its call are not made, and nothing goes to the text service.
+func TestNothingThatWaitsIsMadeOfARecordingWithoutItsCall(t *testing.T) {
+	e := newEnv(t, storetest.Migrated(t), nil)
+	set := e.svc.Settings()
+	set.TranscribeRecordings, set.ScoreSentiment = true, true
+	// fake-text is no engine the settings know: set it past Check.
+	set.TextGeneration, set.SummaryDepartmentIDs = "fake-text", []string{"1"}
+	e.svc.Apply(set)
+	e.text.score = "5"
+	waiting, scored := e.recording(1), e.recording(1)
+	e.exec(`UPDATE recordings SET reason = ?, call_id = ''`, recording.ReasonRecovered)
+	e.exec(`UPDATE recordings SET transcript_state = 'pending' WHERE id = ?`, waiting)
+	e.exec(`UPDATE recordings SET transcript = 'from before', transcript_state = 'done' WHERE id = ?`, scored)
+	now := store.TimeValue(time.Now())
+	e.exec(`INSERT INTO speech_results (recording_id, sentiment_state, transcribed_at, created_at, updated_at) VALUES (?, 'pending', ?, ?, ?)`, scored, now, now, now)
+	if err := e.svc.recover(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.until("an empty queue", func() bool { q, _ := e.svc.QueueList(); return len(q) == 0 })
+	if s, text := e.recordingState(waiting); s != recording.TranscriptNone || text != "" {
+		t.Errorf("the waiting one has state %q, transcript %q", s, text)
+	}
+	r, err := e.svc.Result(e.ctx, SourceRecording, scored)
+	if err != nil || r.SentimentScore != nil || r.SentimentState != SummaryNone || len(e.text.inputs) != 0 {
+		t.Errorf("the score: %+v, %v, sent %q", r, err, e.text.inputs)
 	}
 }
 

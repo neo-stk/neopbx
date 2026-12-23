@@ -146,15 +146,17 @@ server decides in this order (`transcripts/allowed.go`):
    and whoever asks (409 `speech_call_protected`).
 2. A call on which someone objected to being recorded gets none either, not even of a part recorded
    before (409 `speech_call_objected`).
-3. One `off` of any queue or extension of the call, before, during or after the recording: no
+3. A recording found again without its call (reason `recovered`) gets none, as nobody can say which of
+   these rules hold for it (409 `speech_call_unknown`). One whose call is known follows them.
+4. One `off` of any queue or extension of the call, before, during or after the recording: no
    transcript, also not on demand (409 `speech_transcripts_off`). The extensions of a call are its
    caller, everyone who was called or talked, a supervisor who barged in, and whoever a colleague
    picked it up from or who forwarded it. A phone that only rang along in a group or a queue is not
    one. A party an attended transfer brought in brings the queues of the call they came from. For the
    recording of a conference room the calls of everyone who was in it count.
-4. One `on` among the queues the call went through before the recording started and the extensions
+5. One `on` among the queues the call went through before the recording started and the extensions
    that talk in it: the recording gets a transcript, also while the server's setting is off.
-5. Otherwise the server's setting decides. While that is off, a transcript can still be asked for.
+6. Otherwise the server's setting decides. While that is off, a transcript can still be asked for.
 
 A message a caller leaves at a call flow's `record` step ([call-flows.md](call-flows.md)) is a recording and
 follows the same order.

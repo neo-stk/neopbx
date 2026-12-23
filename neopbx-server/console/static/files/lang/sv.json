@@ -1215,6 +1215,7 @@
     "site_settings_invalid": "En inställning för gatewayen ligger utanför intervallet. Portar går från 1 till 65535 och skiljer sig åt; ljudportarna är ett intervall som 20000-20999.",
     "speech_call_objected": "Någon i samtalet sa nej till inspelning, så det får ingen transkription.",
     "speech_call_protected": "Nödsamtal och samtal till stödlinjer får ingen transkription.",
+    "speech_call_unknown": "Det är inte känt vilket samtal inspelningen hör till, så den får ingen transkription.",
     "speech_cpu_unsupported": "Processorn i den här servern kan inte köra den lokala talmotorn.",
     "speech_engine_not_ready": "Ingen talmotor är redo för detta. Kontrollera talinställningarna.",
     "speech_install_running": "En installation av talmotorn pågår. Vänta tills den är klar.",

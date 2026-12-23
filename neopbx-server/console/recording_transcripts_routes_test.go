@@ -98,6 +98,23 @@ func TestRecordingTranscriptsOfAQueueAndAnExtension(t *testing.T) {
 	})
 }
 
+// A recording found again without its call answers why it gets no
+// transcript.
+func TestARecordingWithoutItsCallGetsNoTranscript(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		addRecording(t, s, "00000000000000f1", defaultDepartment(t, owner))
+		if _, err := db.Exec(t.Context(), `UPDATE recordings SET reason = 'recovered', call_id = ''`); err != nil {
+			t.Fatal(err)
+		}
+		readyLocalEngine(t, s, "words")
+		if a := owner.do("POST", "/api/speech/recordings/00000000000000f1/transcribe", map[string]any{}); a.status != 409 || a.code() != "speech_call_unknown" {
+			t.Errorf("%d %s", a.status, a.raw)
+		}
+	})
+}
+
 // On was set for the company a queue or an extension leaves: in the new
 // one it follows the server again, and off stays (#602).
 func TestRecordingTranscriptsStayWithTheCompany(t *testing.T) {

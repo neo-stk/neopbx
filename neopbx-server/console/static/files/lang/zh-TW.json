@@ -1215,6 +1215,7 @@
     "site_settings_invalid": "閘道的某項設定超出範圍。連接埠為 1 到 65535 且彼此不同；音訊連接埠是一個範圍，例如 20000-20999。",
     "speech_call_objected": "此通話中有人拒絕錄音，因此不會有逐字稿。",
     "speech_call_protected": "緊急通話和求助專線的通話不會有逐字稿。",
+    "speech_call_unknown": "不知道這段錄音屬於哪通電話，因此不會有逐字稿。",
     "speech_cpu_unsupported": "這台伺服器的處理器無法執行本機語音引擎。",
     "speech_engine_not_ready": "沒有可用於此的語音引擎。請檢查語音設定。",
     "speech_install_running": "正在安裝語音引擎，請等待完成。",
