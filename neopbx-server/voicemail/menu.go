@@ -409,7 +409,29 @@ func (m *menu) spoken(number string) string {
 	return number
 }
 
+// playMessage plays the message, after its file is back on the server when only
+// its copy in the archive is left.
 func (m *menu) playMessage(c *engine.Call, envelope bool) {
+	msg := m.list[m.idx]
+	if !m.s.onlyInArchive(msg) {
+		m.playFile(c, envelope)
+		return
+	}
+	m.s.background(c, 20*time.Second, func(ctx context.Context) error {
+		f, err := m.s.ReadMessageFile(ctx, msg)
+		if err != nil {
+			return err
+		}
+		return f.Close()
+	}, func(c *engine.Call, err error) {
+		if err != nil {
+			c.Logger().Warn("voicemail could not read a message's copy", "message", msg.ID, "err", err)
+		}
+		m.playFile(c, envelope)
+	})
+}
+
+func (m *menu) playFile(c *engine.Call, envelope bool) {
 	msg := m.list[m.idx]
 	var parts []any
 	if envelope {

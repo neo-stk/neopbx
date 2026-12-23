@@ -93,6 +93,14 @@ func writeFolder(dir string, files map[string][]byte) error {
 	if err := os.Mkdir(dir, 0o2750); err != nil {
 		return err
 	}
+	return writeInto(dir, files)
+}
+
+// writeInto is writeFolder for a folder that may be there.
+func writeInto(dir string, files map[string][]byte) error {
+	if err := os.MkdirAll(dir, 0o2750); err != nil {
+		return err
+	}
 	for name, data := range files {
 		tmp := filepath.Join(dir, "."+name+".tmp")
 		if err := os.WriteFile(tmp, data, 0o640); err != nil {
@@ -122,8 +130,9 @@ func (s *Service) removeFolder(token string) error {
 	return nil
 }
 
-// Document reads the PDF of a fax.
-func (s *Service) Document(f Fax) ([]byte, error) {
+// Document reads the PDF of a fax, also one that is gone from the server and
+// has a copy in the archive (fromCopy).
+func (s *Service) Document(ctx context.Context, f Fax) ([]byte, error) {
 	if s.folder(f.file) == "" || !f.HasDocument {
 		return nil, ErrNoDocument
 	}
@@ -132,7 +141,7 @@ func (s *Service) Document(f Fax) ([]byte, error) {
 		data, err = os.ReadFile(s.document(f.file)) // it moved to its drive meanwhile
 	}
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, ErrNoDocument
+		return s.fromCopy(ctx, f)
 	}
 	return data, err
 }

@@ -658,7 +658,7 @@ func (h *handlers) document(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	data, err := h.s.Document(f)
+	data, err := h.s.Document(r.Context(), f)
 	if err != nil {
 		fail(w, r, "read document", err)
 		return

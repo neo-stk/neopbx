@@ -182,7 +182,7 @@ func (s *Service) attachment(ctx context.Context, id string) (mail.Attachment, b
 	if err != nil {
 		return mail.Attachment{}, false, err
 	}
-	pdf, err := s.Document(f)
+	pdf, err := s.Document(ctx, f)
 	if errors.Is(err, ErrNoDocument) || (err == nil && (len(pdf) == 0 || len(pdf) > maxAttachBytes)) {
 		return mail.Attachment{}, false, nil
 	}
@@ -246,7 +246,7 @@ func (s *Service) mailReport(ctx context.Context, f Fax) error {
 	if err != nil {
 		return err
 	}
-	pdf, _ := s.Document(f)
+	pdf, _ := s.Document(ctx, f)
 	lang := s.language(r.lang)
 	to := f.RemoteNumber
 	if f.RemoteName != "" {

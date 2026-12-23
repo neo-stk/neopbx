@@ -69,22 +69,27 @@ type Targets struct {
 // Open opens the feature's folder on the target id. Close it. One that does
 // not hold the copies the database names is ErrAway.
 func (k Kind) Open(ctx context.Context, db *store.DB, a *Targets, id int64, now time.Time) (target.Target, error) {
-	if a == nil || a.Target == nil || a.ServerID == nil {
-		return nil, errors.New("the server has no backup targets")
-	}
-	set, err := a.Target(ctx, id)
+	set, sub, err := k.place(ctx, a, id)
 	if err != nil {
 		return nil, err
+	}
+	p := Place{TargetID: id, Sub: sub, Names: k.Names, Expected: func() ([]string, error) { return k.expected(ctx, db, id) }}
+	return p.Open(ctx, db, set, a.Options, now)
+}
+
+// place reads the settings of the target id and the feature's folder on it.
+func (k Kind) place(ctx context.Context, a *Targets, id int64) (set target.Settings, sub string, err error) {
+	if a == nil || a.Target == nil || a.ServerID == nil {
+		return set, "", errors.New("the server has no backup targets")
+	}
+	if set, err = a.Target(ctx, id); err != nil {
+		return set, "", err
 	}
 	server, err := a.ServerID(ctx)
-	if err != nil {
-		return nil, err
+	if err == nil && (server == "" || strings.ContainsAny(server, "/\\.")) {
+		err = fmt.Errorf("the server's id %q does not name a folder", server)
 	}
-	if server == "" || strings.ContainsAny(server, "/\\.") {
-		return nil, fmt.Errorf("the server's id %q does not name a folder", server)
-	}
-	p := Place{TargetID: id, Sub: k.Dir + "/" + server, Names: k.Names, Expected: func() ([]string, error) { return k.expected(ctx, db, id) }}
-	return p.Open(ctx, db, set, a.Options, now)
+	return set, k.Dir + "/" + server, err
 }
 
 // expected names the oldest copies on the target id: of rows, and of deleted

@@ -308,7 +308,7 @@ func TestAReceivedFaxBecomesAPDFAndGoesOutByMail(t *testing.T) {
 		if got.Status != StatusReceived || got.Pages != 2 || got.RateBPS != 9600 || !got.T38 || !got.ECM || got.Error != "" || !got.HasDocument {
 			t.Fatalf("received fax %+v", got)
 		}
-		pdf, err := f.s.Document(got)
+		pdf, err := f.s.Document(f.ctx, got)
 		if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-")) || !bytes.Contains(pdf, []byte("/Count 2")) {
 			t.Fatalf("document: %v", err)
 		}
@@ -469,7 +469,7 @@ func TestASubmittedFaxIsQueuedSentAndReported(t *testing.T) {
 		if _, err := os.Stat(req.File); !os.IsNotExist(err) {
 			t.Error("the TIFF stayed after the fax was sent")
 		}
-		if _, err := f.s.Document(got); err != nil {
+		if _, err := f.s.Document(f.ctx, got); err != nil {
 			t.Errorf("the PDF went: %v", err)
 		}
 		mails := f.sinkMails()

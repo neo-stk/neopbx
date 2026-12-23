@@ -24,7 +24,7 @@ import (
 
 var archive = copies.Kind{
 	Dir:   "fax",
-	Names: regexp.MustCompile(`^fax-[0-9]{8}-[0-9]{6}-(in|out)-box[0-9]{1,19}-[0-9a-f]{32}\.pdf$`),
+	Names: regexp.MustCompile(`^fax-[0-9]{8}-[0-9]{6}-(in|out)-box[0-9]{1,19}-(sha[0-9a-f]{64}-)?[0-9a-f]{32}\.pdf$`),
 	Table: "faxes", Removals: "fax_archive_removals", Config: "fax",
 }
 
@@ -102,11 +102,11 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 }
 
 // archiveName is the name of a fax's copy: when it ended, its direction,
-// its box's id and its token, which is random, so a server restored from a
-// backup never writes over a copy it does not know. It names neither the
-// numbers nor the document.
-func archiveName(f Fax) string {
-	return "fax-" + f.FinishedAt.UTC().Format("20060102-150405") + "-" + f.Direction + "-box" + idText(f.BoxID) + "-" + f.file + ".pdf"
+// its box's id, the hash of the document (copies.HashPart) and its token, which
+// is random, so a server restored from a backup never writes over a copy it does
+// not know. It names neither the numbers nor the document.
+func archiveName(f Fax, hash string) string {
+	return "fax-" + f.FinishedAt.UTC().Format("20060102-150405") + "-" + f.Direction + "-box" + idText(f.BoxID) + "-" + hash + "-" + f.file + ".pdf"
 }
 
 func (s *Service) archiveFaxes(ctx context.Context, set Settings) (int, error) {
@@ -143,7 +143,11 @@ func (s *Service) archiveFaxes(ctx context.Context, set Settings) (int, error) {
 				continue
 			}
 			tried++
-			did, err := archive.Put(ctx, s.o.DB, t, id, f.ID, archiveName(f), s.document(f.file), s.now())
+			did := false
+			hash, err := copies.HashPart(ctx, s.document(f.file))
+			if err == nil {
+				did, err = archive.Put(ctx, s.o.DB, t, id, f.ID, archiveName(f, hash), s.document(f.file), s.now())
+			}
 			if ctx.Err() != nil {
 				return n, ctx.Err()
 			}

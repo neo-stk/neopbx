@@ -526,13 +526,18 @@ func (s *Service) removeFile(rel string) {
 	}
 }
 
-// ReadMessageFile opens a message's recording for the API.
-func (s *Service) ReadMessageFile(m Message) (*os.File, error) {
+// ReadMessageFile opens a message's recording for the API, also one that is
+// gone from the server and has a copy in the archive (fromCopy).
+func (s *Service) ReadMessageFile(ctx context.Context, m Message) (*os.File, error) {
 	p, err := s.mediaPath(m.file)
 	if err != nil {
 		return nil, err
 	}
-	return os.Open(p)
+	f, err := os.Open(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return s.fromCopy(ctx, m, p)
+	}
+	return f, err
 }
 
 // Register adds the destination kinds to the engine's registry and keeps

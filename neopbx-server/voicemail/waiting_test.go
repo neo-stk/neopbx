@@ -52,7 +52,7 @@ func TestAMessageLeftWhileTheDriveIsAwayMovesThereOnceItIsBack(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := h.svc.ReadMessageFile(m)
+		f, err := h.svc.ReadMessageFile(h.ctx, m)
 		if err != nil {
 			t.Fatalf("%s: %v", when, err)
 		}

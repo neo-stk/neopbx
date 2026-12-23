@@ -353,7 +353,7 @@ func (s *Service) FinishTranscript(ctx context.Context, id int64, text, state st
 		if err != nil {
 			return err
 		}
-		data, err := s.readMessage(m)
+		data, err := s.readMessage(ctx, m)
 		if err != nil {
 			logging.Logf("voicemail", "WARN: the mail about message %d: %v", id, err)
 			return nil
@@ -394,8 +394,8 @@ func (s *Service) FinishTranscript(ctx context.Context, id int64, text, state st
 }
 
 // readMessage reads a message's file.
-func (s *Service) readMessage(m Message) ([]byte, error) {
-	f, err := s.ReadMessageFile(m)
+func (s *Service) readMessage(ctx context.Context, m Message) ([]byte, error) {
+	f, err := s.ReadMessageFile(ctx, m)
 	if err != nil {
 		return nil, err
 	}

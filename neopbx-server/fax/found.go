@@ -28,7 +28,7 @@ type foundFaxes struct{ s *Service }
 func (foundFaxes) Kinds() []string { return []string{found.KindFax} }
 
 var (
-	reCopy = regexp.MustCompile(`^fax-([0-9]{8}-[0-9]{6})-(in|out)-box([0-9]{1,19})-([0-9a-f]{32})\.pdf$`)
+	reCopy = regexp.MustCompile(`^fax-([0-9]{8}-[0-9]{6})-(in|out)-box([0-9]{1,19})-(?:sha[0-9a-f]{64}-)?([0-9a-f]{32})\.pdf$`)
 	rePage = regexp.MustCompile(`/Type\s*/Page[^s]`)
 )
 
@@ -90,6 +90,21 @@ func (f foundFaxes) Find(ctx context.Context, g found.Gap, targets []found.Targe
 			}
 			it := add(token)
 			it.File, it.SizeBytes, it.MadeAt, it.OnServer = filepath.Base(dir)+"/"+token, found.Size(path), httpx.TimeOf(info.ModTime()), true
+		}); err != nil {
+			return nil, nil, err
+		}
+	}
+	// One Asterisk received whose entry was lost before the server read it
+	if s.o.SpoolDir != "" {
+		if err := found.Walk(filepath.Join(s.o.SpoolDir, Dir), s.now(), false, func(path string, info fs.FileInfo) {
+			token, ok := strings.CutSuffix(filepath.Base(path), ".tif")
+			if !ok || !reToken.MatchString(token) || known[token] {
+				return
+			}
+			it := add(token)
+			if it.SizeBytes += info.Size(); !it.OnServer {
+				it.File, it.MadeAt, it.OnServer = Dir+"/"+token+".tif", httpx.TimeOf(info.ModTime()), true
+			}
 		}); err != nil {
 			return nil, nil, err
 		}
@@ -225,6 +240,11 @@ func (f foundFaxes) Remove(ctx context.Context, it found.Item) error {
 	}
 	if !it.OnServer {
 		return nil
+	}
+	if s.o.SpoolDir != "" && reToken.MatchString(token) {
+		if err := os.Remove(s.spoolFile(token)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return s.removeFolder(token)
 }

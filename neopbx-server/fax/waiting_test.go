@@ -37,7 +37,7 @@ func TestAFaxThatComesWhileTheDriveIsAwayMovesThereOnceItIsBack(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if pdf, err := f.s.Document(x); err != nil || len(pdf) != 13 {
+			if pdf, err := f.s.Document(f.ctx, x); err != nil || len(pdf) != 13 {
 				t.Errorf("%s: %d bytes, %v", when, len(pdf), err)
 			}
 			return x.file

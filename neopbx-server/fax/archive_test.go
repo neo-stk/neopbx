@@ -2,6 +2,8 @@ package fax
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +18,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
+
+// nameOfCopy is the name of the copy of a fax document adds.
+func nameOfCopy(x Fax) string {
+	sum := sha256.Sum256([]byte("%PDF-1.4 test"))
+	return archiveName(x, "sha"+hex.EncodeToString(sum[:]))
+}
 
 // document adds a fax that ended days ago, with its files.
 func (f *fixture) document(b Box, status string, days int) int64 {
@@ -171,7 +179,7 @@ func TestNoCopyOutlivesADeletedFax(t *testing.T) {
 				return err
 			}
 			defer to.Close()
-			_, err = archive.Put(f.ctx, db, lateTarget{to, before, late}, tgt, id, archiveName(x), filepath.Join(f.s.folder(x.file), pdfName), f.now)
+			_, err = archive.Put(f.ctx, db, lateTarget{to, before, late}, tgt, id, nameOfCopy(x), filepath.Join(f.s.folder(x.file), pdfName), f.now)
 			return err
 		}
 		remove := func(id int64) error {
@@ -403,7 +411,7 @@ func TestACopyOfAFaxThatCannotBeRemovedIsNoted(t *testing.T) {
 		run()
 		f.tx(func(tx *store.Tx) error { _, err := DeleteFax(f.ctx, tx, id); return err })
 		run()
-		if _, err := os.Stat(filepath.Join(dir, archiveName(x))); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(dir, nameOfCopy(x))); !os.IsNotExist(err) {
 			t.Errorf("the copy behind the others stays: %v", err)
 		}
 		state("after the run", copies.Batch, "fax-20261201")
@@ -489,7 +497,7 @@ func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
 						t.Fatal(err)
 					}
 					defer to.Close()
-					if _, err := archive.Put(f.ctx, db, lateTarget{to, nil, late}, targetID, id, archiveName(x), filepath.Join(f.s.folder(x.file), pdfName), f.now); (err != nil) != (late != nil) {
+					if _, err := archive.Put(f.ctx, db, lateTarget{to, nil, late}, targetID, id, nameOfCopy(x), filepath.Join(f.s.folder(x.file), pdfName), f.now); (err != nil) != (late != nil) {
 						t.Fatal(err)
 					}
 				}
@@ -501,9 +509,9 @@ func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
 				} else {
 					put(ids[1], nil)
 				}
-				good := filepath.Join(paths[ids[1]], "fax", "server1", archiveName(x))
+				good := filepath.Join(paths[ids[1]], "fax", "server1", nameOfCopy(x))
 				if c.back {
-					good = filepath.Join(paths[ids[0]], "fax", "server1", archiveName(x))
+					good = filepath.Join(paths[ids[0]], "fax", "server1", nameOfCopy(x))
 				}
 				remove := func() {
 					t.Helper()

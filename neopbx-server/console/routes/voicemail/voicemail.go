@@ -840,7 +840,7 @@ func (h *handlers) messageAudio(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	f, err := h.s.ReadMessageFile(m)
+	f, err := h.s.ReadMessageFile(r.Context(), m)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			routeutil.Fail(w, r, http.StatusNotFound, "api_errors.voicemail_file_missing", "voicemail_file_missing")

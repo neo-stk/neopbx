@@ -20,7 +20,7 @@ import (
 
 var archive = copies.Kind{
 	Dir:   "voicemail",
-	Names: regexp.MustCompile(`^voicemail-[0-9]{8}-[0-9]{6}-[0-9]{0,16}-(box[0-9]{1,19}-)?[0-9a-f]{8,64}\.wav$`),
+	Names: regexp.MustCompile(`^voicemail-[0-9]{8}-[0-9]{6}-[0-9]{0,16}-(box[0-9]{1,19}-)?(sha[0-9a-f]{64}-)?[0-9a-f]{8,64}\.wav$`),
 	Table: "voicemail_messages", Removals: "voicemail_archive_removals", Config: "voicemail",
 }
 
@@ -73,11 +73,11 @@ func ReadArchiveStatus(ctx context.Context, q store.Querier, now time.Time) (cop
 
 // archiveName is the name of a message's copy: when it came, the mailbox's
 // number for people and its id, which says whose it is after a restore
-// (Found), and the name of its file, which is random, so a server restored
-// from a backup never writes over a copy it does not know. It names no
-// caller.
-func archiveName(m Message, number string) string {
-	return "voicemail-" + m.ReceivedAt.UTC().Format("20060102-150405") + "-" + number + "-box" + idText(m.BoxID) + "-" + path.Base(m.file)
+// (Found), the hash of its file (copies.HashPart) and the file's name, which is
+// random, so a server restored from a backup never writes over a copy it does
+// not know. It names no caller.
+func archiveName(m Message, number, hash string) string {
+	return "voicemail-" + m.ReceivedAt.UTC().Format("20060102-150405") + "-" + number + "-box" + idText(m.BoxID) + "-" + hash + "-" + path.Base(m.file)
 }
 
 // RunArchive copies the messages that are due to the target. One that
@@ -136,9 +136,12 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 			}
 			tried++
 			local, err := s.mediaPath(m.file)
-			did := false
+			did, hash := false, ""
 			if err == nil {
-				did, err = archive.Put(ctx, s.o.DB, t, id, m.ID, archiveName(m, b.Number), local, s.o.Now())
+				hash, err = copies.HashPart(ctx, local)
+			}
+			if err == nil {
+				did, err = archive.Put(ctx, s.o.DB, t, id, m.ID, archiveName(m, b.Number, hash), local, s.o.Now())
 			}
 			if ctx.Err() != nil {
 				return n, ctx.Err()
