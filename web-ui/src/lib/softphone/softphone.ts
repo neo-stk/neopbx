@@ -742,9 +742,9 @@ export class Softphone {
 				this.endFor(creds);
 				return;
 			}
-			// Another device than the one an emergency call is on: that one
-			// stays with the server for the call (#2840)
-			if (creds.device_id !== this.creds?.device_id && this.emergencyCallUp()) return;
+			// Another device than the one an emergency call was on: that one
+			// stays with the server for the call and the call back (#2840)
+			if (creds.device_id !== this.creds?.device_id && (this.emergencyCallUp() || !afterRefusal)) return;
 			const changed = creds.password !== this.creds?.password;
 			this.creds = creds;
 			this.scheduleRefresh(creds);
@@ -1549,11 +1549,12 @@ export class Softphone {
 	 * server closes the SIP socket with the session, so a hang-up still on
 	 * its way would leave the far end connected. Resolves once the
 	 * hang-ups were answered, or after maxMs. A call that rings here is
-	 * left alone: it goes on ringing on the person's other devices.
+	 * left alone: it goes on ringing on the person's other devices. So is
+	 * an emergency call, for which the sign-out waits.
 	 */
 	async endCalls(maxMs = 5000): Promise<void> {
 		const ua = this.ua;
-		const calls = this.liveCalls().filter((c) => c.state !== 'ringing_in');
+		const calls = this.liveCalls().filter((c) => c.state !== 'ringing_in' && !c.emergency);
 		if (!ua || calls.length === 0) return;
 		for (const c of calls) this.hangup(c.id);
 		let timer: ReturnType<typeof setTimeout> | undefined;

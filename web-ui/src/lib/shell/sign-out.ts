@@ -6,6 +6,7 @@
 
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { link } from '#lib/nav.ts';
+import { whenPageMayLeave } from '#lib/state/keep-page.ts';
 import { clearSession } from '#lib/state/session.svelte.ts';
 import { confirm } from '#lib/ui/dialogs.svelte.ts';
 import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -34,6 +35,9 @@ export async function signOut(): Promise<void> {
 	// The server closes the web caller's socket with the session: its
 	// calls end first, while their hang-ups can still go out
 	await Promise.allSettled([...beforeSignOut].map((fn) => fn()));
+	// An emergency call goes on until one of its parties ends it, and the
+	// session with it (#2840)
+	await new Promise<void>((go) => whenPageMayLeave(go));
 	let next: string;
 	try {
 		// A session from a provider that signs out there too continues at the provider

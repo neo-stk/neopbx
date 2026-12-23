@@ -51,9 +51,11 @@ export class SoftphoneState {
 			this.snapshot = s;
 			if (s.calls.some((c) => c.state !== 'ended')) this.release ??= keepPage();
 			else this.letGo();
-			if (this.phone.emergencyCallUp()) this.releaseEmergency ??= keepForEmergency();
+			const emergency = this.phone.emergencyCallUp();
+			this.guardUnload(s.hangups_waiting > 0 || emergency);
+			// Last: the page may leave right then
+			if (emergency) this.releaseEmergency ??= keepForEmergency();
 			else this.letEmergencyGo();
-			this.guardHangups(s.hangups_waiting > 0);
 		});
 	}
 
@@ -63,9 +65,10 @@ export class SoftphoneState {
 	/**
 	 * While a hang-up waits for the server (#2356), closing or reloading
 	 * the tab would drop it and leave the other side connected: the
-	 * browser asks the person first.
+	 * browser asks the person first. So it does while an emergency call is
+	 * up here, which ends with the page.
 	 */
-	private guardHangups(on: boolean) {
+	private guardUnload(on: boolean) {
 		if (on === (this.unguard !== null) || typeof window === 'undefined') return;
 		if (!on) {
 			this.unguard?.();
@@ -107,7 +110,7 @@ export class SoftphoneState {
 		this.phone.stop();
 		this.unsubscribe?.();
 		this.unsubscribe = null;
-		this.guardHangups(false);
+		this.guardUnload(false);
 		this.letGo();
 		this.letEmergencyGo();
 	}

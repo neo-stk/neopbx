@@ -262,6 +262,44 @@ void main() {
       }
     });
 
+    // The credentials are asked for again while the call is up: the server
+    // has another device for the person by then, or none
+    test('an emergency call goes on over credentials of another device or none', () {
+      for (final other in <bool>[true, false]) {
+        fakeAsync((async) {
+          final h = _TestHarness(
+            clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+          );
+          unawaited(h.engine.start());
+          async.flushMicrotasks();
+          h.server.outgoingInviteStatus = 200;
+          h.server.outgoingInviteReason = 'OK';
+          late String emergency;
+          unawaited(h.engine
+              .dial('112', microphoneOptional: true)
+              .then((v) => emergency = v));
+          async.flushMicrotasks();
+          if (other) {
+            h.credentials
+              ..deviceId = 'dev-web-2'
+              ..username = 'dev-web-2'
+              ..password = 'secret-2';
+          } else {
+            h.credentials.nextError = const CallEngineException(
+              CallEngineErrorCode.deviceRemoved,
+              'no device',
+            );
+          }
+          async.elapse(const Duration(hours: 7, minutes: 15));
+          expect(h.credentials.fetchCount, 2);
+          expect(h.engine.state.callById(emergency)!.isLive, isTrue);
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      }
+    });
+
     test('reconnects with exponential backoff and refetches credentials after 2 failures',
         () {
       fakeAsync((async) {

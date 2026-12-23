@@ -51,6 +51,14 @@ describe('sign-out (#1834)', () => {
 		expect(done).toBe(true);
 	});
 
+	test('leaves an emergency call to its parties (#2840)', async () => {
+		await registered();
+		await phone.call('202');
+		await phone.call('112');
+		await phone.endCalls();
+		expect(phone.snapshot().calls.map((c) => c.state)).toEqual(['ended', 'dialing']);
+	});
+
 	test('waits at most the limit for the answers', async () => {
 		vi.useFakeTimers();
 		await registered();
@@ -168,6 +176,15 @@ describe('registration', () => {
 		await settle();
 		expect(ua.stopped).toBe(true);
 		expect(r.uas).toHaveLength(2);
+	});
+
+	test('new credentials of another device wait while the server keeps this one for the call back', async () => {
+		vi.useFakeTimers();
+		await registered();
+		r.credentials = [{ ...CREDS, device_id: 'dev-new', password: 'pw-new' }];
+		await vi.advanceTimersByTimeAsync(24 * 3600 * 1000);
+		expect(r.uas).toHaveLength(1);
+		expect(r.ua().passwords).not.toContain('pw-new');
 	});
 
 	test('an ordinary call ends with its device while the emergency call goes on', async () => {
