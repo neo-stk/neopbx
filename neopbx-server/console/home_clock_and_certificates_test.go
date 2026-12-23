@@ -44,6 +44,11 @@ func TestAdminHomeNamesAnEndingAuthorityAndAFullRecordingStorage(t *testing.T) {
 		if _, err := db.Exec(ctx, `UPDATE recordings SET size_bytes = ?`, 2<<20); err != nil {
 			t.Fatal(err)
 		}
+		// One found again after a stop, of a call nobody can name (#2836)
+		if _, err := db.Exec(ctx, `INSERT INTO recordings (id, call_id, reason, started_at, state, created_at)
+			VALUES ('00000000000000f2', '', 'recovered', ?, 'ready', ?)`, store.TimeValue(s.clock.Now()), store.TimeValue(s.clock.Now())); err != nil {
+			t.Fatal(err)
+		}
 		if st := s.srv.deps.Recording.CheckStorage(ctx); !st.Full {
 			t.Fatalf("storage %+v", st)
 		}
@@ -57,6 +62,11 @@ func TestAdminHomeNamesAnEndingAuthorityAndAFullRecordingStorage(t *testing.T) {
 		if full := att[overview.AttentionRecordingStorageFull]; full == nil || full["severity"] != "critical" || full["details"].(map[string]any)["reason"] != "quota" {
 			t.Errorf("the recording storage: %v", full)
 		}
+		if lost := att[overview.AttentionRecordingsWithoutCall]; lost == nil || lost["count"] != float64(1) {
+			t.Errorf("a recording without its call: %v", lost)
+		}
+		list := owner.do("GET", "/api/recordings", nil).want(t, 200, "recordings").data()
+		newSchemaCheck(t).want(list, "RecordingPage")
 		s.clock.Add(10 * 24 * time.Hour)
 		again := s.login("olivia", ownerPassword, "192.0.2.10")
 		ca = homeAttentionMap(t, again.do("GET", "/api/console/home", nil).want(t, 200, "home later").data())[overview.AttentionDirectoryCertificate]

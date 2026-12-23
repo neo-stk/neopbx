@@ -101,6 +101,10 @@ func TestARecordingWithoutAnEntryIsFoundAfterARestart(t *testing.T) {
 	if r.ID != id || r.CallID != "c1" || r.State != StateReady || r.Reason != ReasonRecovered || r.From.Number != "201" || r.To.Number != "202" || r.DurationMS < 4000 {
 		t.Errorf("row %+v", r)
 	}
+	// The retention applies to it as to any other
+	if r.KeepUntil == nil {
+		t.Error("nothing ever deletes it")
+	}
 	var parties int
 	if err := h.db.QueryRow(t.Context(), `SELECT COUNT(*) FROM recording_parties WHERE recording_id = ? AND extension_id IN (1, 2)`, id).Scan(&parties); err != nil || parties != 2 {
 		t.Errorf("%d parties, %v; want the two who talked", parties, err)

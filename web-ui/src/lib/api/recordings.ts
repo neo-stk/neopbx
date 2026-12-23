@@ -30,7 +30,7 @@ export const Recording = v.object({
 	from: RecordingParty,
 	to: RecordingParty,
 	trunk_id: v.string(),
-	reason: v.picklist(['rule', 'on_demand', 'call_flow']),
+	reason: v.picklist(['rule', 'on_demand', 'call_flow', 'recovered']),
 	rule_id: v.string(),
 	started_by_extension_id: v.string(),
 	/** Whose yes in a call flow the recording rests on (reason call_flow) */

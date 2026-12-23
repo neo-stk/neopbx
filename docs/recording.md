@@ -133,6 +133,23 @@ old server never heard of, starts when it was asked for: the snapshot keeps that
 paused at the restart mutes the track then. A snoop channel of a stereo track that entered the
 application during the restart gets its recording from the new server.
 
+### An entry the database did not take
+
+The entry of a recording that starts while the database does not answer waits in the server's memory
+(#2803). A server that stops writes what waits first, for at most 6 seconds. When it cannot, the
+audio is in Asterisk's folder without an entry, and the next server looks for it 15 seconds after its
+start, and again until Asterisk and the database have answered (`recording/orphans.go`, #2836):
+
+- A recording whose call or conference room the journal names (its segment carries the recording's
+  id) gets an entry with who talked, where the call came from and its department, so the same people
+  may hear it as any other.
+- One whose call is not known either gets an entry without them, from the time it was found. Only
+  people who may hear every department's recordings see it, and Home says so until it is deleted.
+- Both have the reason `recovered`, since the rule or person that started them is not known, and the
+  retention of the settings. The log names each.
+- A recording that is still written is left alone until it ends. A call that goes on over the restart
+  keeps its recording, and the new server writes the missing entry.
+
 ### Pausing
 
 A pause mutes every track of the span (`POST /recordings/live/{name}/mute`). Asterisk's recorder

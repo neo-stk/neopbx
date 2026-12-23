@@ -841,7 +841,8 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 // kept, cut where their stop was asked for (limit_ms), or marked failed.
 func (s *Service) recover(ctx context.Context) bool {
 	done := s.adoptOrphans(ctx)
-	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
+	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id,
+		COALESCE((SELECT u.retention_days FROM recording_rules u WHERE u.id = recordings.rule_id), 0) FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
 	}
@@ -852,13 +853,16 @@ func (s *Service) recover(ctx context.Context) bool {
 		limit  int64
 		state  string
 		dept   sql.NullString
+		// retention is the days of the rule that started it, 0 for the
+		// setting
+		retention int
 	}
 	var list []left
 	for rows.Next() {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept) == nil {
+		if rows.Scan(&l.id, &tracks, &at, &l.limit, &l.state, &l.dept, &l.retention) == nil {
 			_ = json.Unmarshal([]byte(tracks), &l.tracks)
 			l.at = at.Time
 			list = append(list, l)
@@ -885,7 +889,7 @@ func (s *Service) recover(ctx context.Context) bool {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
 		// A span that ended while the call went on keeps its cut
-		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{}, l.limit)
+		err := s.makeFile(ctx, l.id, tracks, l.retention, l.at, time.Time{}, l.limit)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false
