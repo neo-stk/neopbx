@@ -27,7 +27,7 @@ import (
 // hosts they are for. They are renewed before they run out, one renewal at
 // a time for each provider, outside the lookup that noticed: a lookup
 // waits for one at most as long as for any request, and a call never
-// waits for a lookup.
+// waits for a lookup. What ends a sign-in is in revoke.go.
 
 // The grants.
 const (
@@ -47,12 +47,19 @@ var (
 	ErrOAuthClient = errors.New("lookup: OAuth 2 needs a grant and a client ID, and client credentials a secret")
 	ErrOAuthURL    = errors.New("lookup: an OAuth 2 address must be an https URL")
 	ErrOAuthScopes = errors.New("lookup: the scopes do not read")
+	ErrOAuthRevoke = errors.New("lookup: the revocation address must be an https URL on the host of the token address")
+	// ErrRedirect is a redirect address that is no new one of its own, or a
+	// way back to the address the providers shared before.
+	ErrRedirect = errors.New("lookup: the redirect address is not free")
 	// ErrNoSignIn is a provider nobody signs in at: another kind of
 	// sign-in, or client credentials.
 	ErrNoSignIn = errors.New("lookup: nobody signs in at this provider")
 	// ErrSignInEnded is an answer of a sign-in that is not waiting: used,
 	// too old, of another session, or of settings that changed since.
 	ErrSignInEnded = errors.New("lookup: the sign-in ended")
+	// ErrOtherProvider is an answer that is not from the provider the
+	// sign-in started at.
+	ErrOtherProvider = errors.New("lookup: the answer is not from the provider of the sign-in")
 )
 
 // SignInLifetime is how long a sign-in waits for the provider's answer.
@@ -90,6 +97,16 @@ type OAuth struct {
 	// Scopes are separated by spaces.
 	Scopes     string
 	ClientAuth string
+	// Issuer is how the provider names itself in its answers (iss, RFC
+	// 9207), "" when no admin said.
+	Issuer string
+	// RevokeURL is where a sign-in is ended (RFC 7009), "" for none.
+	RevokeURL string
+	// RedirectKey is the last part of the provider's own redirect address.
+	RedirectKey string
+	// OldRedirect: sign-ins still name the address all providers shared
+	// before, because the provider's own is not registered there yet.
+	OldRedirect bool
 
 	// Revision grows with every setting the tokens depend on and with
 	// every sign-in. It starts at the time in microseconds, so a provider
@@ -185,6 +202,9 @@ func (o OAuth) check(allowHTTP bool) error {
 	if o.ClientAuth != ClientAuthBasic && o.ClientAuth != ClientAuthBody {
 		return ErrOAuthClient
 	}
+	if o.RedirectKey != "" && !validRedirectKey(o.RedirectKey) {
+		return ErrRedirect
+	}
 	urls := []string{o.TokenURL}
 	if o.Grant == GrantAuthorizationCode {
 		urls = append(urls, o.AuthorizeURL)
@@ -194,10 +214,26 @@ func (o OAuth) check(allowHTTP bool) error {
 			return ErrOAuthURL
 		}
 	}
+	if o.Issuer != "" {
+		// An issuer is compared letter by letter and has no query (RFC 8414)
+		if u, err := ssrfguard.CheckURL(o.Issuer, allowHTTP); err != nil || len(o.Issuer) > 1000 || u.RawQuery != "" || u.Fragment != "" {
+			return ErrOAuthURL
+		}
+	}
+	if o.RevokeURL != "" && !o.revokesAt(o.RevokeURL, allowHTTP) {
+		return ErrOAuthRevoke
+	}
 	if len(o.Scopes) > 1000 || !printable(o.Scopes, " ") || strings.ContainsAny(o.Scopes, `"\`) {
 		return ErrOAuthScopes
 	}
 	return nil
+}
+
+// NewRedirectKey is a key for the redirect address of a new provider.
+func NewRedirectKey() string { return oidc.RandomText(16) }
+
+func validRedirectKey(s string) bool {
+	return len(s) <= 64 && printable(s, "") && url.PathEscape(s) == s && strings.Trim(s, ".") != ""
 }
 
 // printable reports whether s is printable ASCII or one of extra.
@@ -228,7 +264,7 @@ func sameSignIn(a, b Provider) bool {
 }
 
 const oauthColumns = `provider_id, grant_kind, client_id, authorize_url, token_url, scopes, client_auth, revision, tokens,
-	signed_in_at, signed_in_by, error, error_at`
+	signed_in_at, signed_in_by, error, error_at, issuer, revoke_url, redirect_key, old_redirect`
 
 // loadOAuth gives the providers their OAuth 2 settings.
 func loadOAuth(ctx context.Context, q store.Querier, list []Provider) error {
@@ -249,10 +285,12 @@ func loadOAuth(ctx context.Context, q store.Querier, list []Provider) error {
 	for rows.Next() {
 		var id int64
 		var o OAuth
+		var oldRedirect int
 		if err := rows.Scan(&id, &o.Grant, &o.ClientID, &o.AuthorizeURL, &o.TokenURL, &o.Scopes, &o.ClientAuth, &o.Revision,
-			&o.SealedTokens, &o.SignedInAt, &o.SignedInBy, &o.Error, &o.ErrorAt); err != nil {
+			&o.SealedTokens, &o.SignedInAt, &o.SignedInBy, &o.Error, &o.ErrorAt, &o.Issuer, &o.RevokeURL, &o.RedirectKey, &oldRedirect); err != nil {
 			return err
 		}
+		o.OldRedirect = oldRedirect != 0
 		if i, ok := index[id]; ok {
 			list[i].OAuth = &o
 		}
@@ -271,12 +309,26 @@ func saveOAuth(ctx context.Context, tx *store.Tx, old, p Provider, now time.Time
 	}
 	o := p.OAuth
 	if old.OAuth == nil {
+		key := o.RedirectKey
+		if key == "" {
+			key = NewRedirectKey()
+		}
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM lookup_provider_oauth WHERE redirect_key = ?`, key).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 || o.OldRedirect {
+			return ErrRedirect
+		}
 		_, err := tx.Exec(ctx, `INSERT INTO lookup_provider_oauth (provider_id, grant_kind, client_id, authorize_url, token_url, scopes,
-			client_auth, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, p.ID, o.Grant, o.ClientID, o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth,
-			now.UnixMicro())
+			client_auth, revision, issuer, revoke_url, redirect_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, p.ID, o.Grant, o.ClientID,
+			o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth, now.UnixMicro(), o.Issuer, o.RevokeURL, key)
 		return err
 	}
-	set := `grant_kind = ?, client_id = ?, authorize_url = ?, token_url = ?, scopes = ?, client_auth = ?`
+	if o.RedirectKey != old.OAuth.RedirectKey || o.OldRedirect && !old.OAuth.OldRedirect {
+		return ErrRedirect
+	}
+	set := `grant_kind = ?, client_id = ?, authorize_url = ?, token_url = ?, scopes = ?, client_auth = ?, issuer = ?, revoke_url = ?, old_redirect = ?`
 	switch {
 	case !sameSignIn(old, p):
 		set += `, revision = revision + 1, tokens = '', signed_in_at = NULL, signed_in_by = '', error = '', error_at = NULL`
@@ -284,7 +336,7 @@ func saveOAuth(ctx context.Context, tx *store.Tx, old, p Provider, now time.Time
 		set += `, revision = revision + 1, error = '', error_at = NULL`
 	}
 	_, err := tx.Exec(ctx, `UPDATE lookup_provider_oauth SET `+set+` WHERE provider_id = ?`,
-		o.Grant, o.ClientID, o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth, p.ID)
+		o.Grant, o.ClientID, o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth, o.Issuer, o.RevokeURL, boolInt(o.OldRedirect), p.ID)
 	return err
 }
 
@@ -498,6 +550,9 @@ func (s *Service) renewed(ctx context.Context, p Provider, st *oauthState, r *re
 	s.oauthMu.Unlock()
 	r.err = err
 	close(r.done)
+	if errors.Is(err, ErrSignInEnded) {
+		s.revokeLeftover(p, t)
+	}
 }
 
 // keep stores the tokens of a renewal, or that it was refused. It reports
@@ -573,52 +628,16 @@ func (s *Service) askToken(ctx context.Context, p Provider, form url.Values) (oa
 }
 
 func (s *Service) tokenRequest(ctx context.Context, p Provider, form url.Values) (oauthTokens, int, error) {
-	secret := ""
-	if p.SealedSecret != "" {
-		plain, err := s.sealer.Open(p.SealedSecret)
-		if err == nil {
-			secret, err = openSecret(plain, Host(p.OAuth.TokenURL))
-		}
-		if err != nil {
-			return oauthTokens{}, 0, &Failure{Code: FailSecret, Err: err}
-		}
-	}
 	if form.Get("scope") == "" {
 		form.Del("scope")
 	}
-	basic := secret != "" && p.OAuth.ClientAuth == ClientAuthBasic
-	if !basic {
-		form.Set("client_id", p.OAuth.ClientID)
-		if secret != "" {
-			form.Set("client_secret", secret)
-		}
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.OAuth.TokenURL, strings.NewReader(form.Encode()))
+	code, raw, err := s.clientPost(ctx, p, p.OAuth.TokenURL, form)
 	if err != nil {
-		return oauthTokens{}, 0, &Failure{Code: FailUnreachable, Err: ErrOAuthURL}
-	}
-	req.Header.Set("User-Agent", "NeoPBX lookup")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	if basic {
-		// Each half is form-encoded first (RFC 6749, section 2.3.1)
-		req.SetBasicAuth(url.QueryEscape(p.OAuth.ClientID), url.QueryEscape(secret))
-	}
-	res, err := s.tokenClient(p).Do(req)
-	if err != nil {
-		return oauthTokens{}, 0, classify(err)
-	}
-	defer res.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, maxTokenAnswer+1))
-	if err != nil {
-		return oauthTokens{}, res.StatusCode, classify(err)
-	}
-	if len(raw) > maxTokenAnswer {
-		return oauthTokens{}, res.StatusCode, &Failure{Code: FailTooLarge, Err: errors.New("lookup: the token answer is too large")}
+		return oauthTokens{}, code, err
 	}
 	var a tokenAnswer
 	readErr := json.Unmarshal(raw, &a)
-	switch code := res.StatusCode; {
+	switch {
 	case code == http.StatusBadRequest || code == http.StatusUnauthorized || code == http.StatusForbidden:
 		switch a.Error {
 		case "temporarily_unavailable", "server_error", "slow_down":
@@ -639,7 +658,53 @@ func (s *Service) tokenRequest(ctx context.Context, p Provider, form url.Values)
 	if n := a.lifetime(); n > 0 {
 		t.Expires = now + n
 	}
-	return t, res.StatusCode, nil
+	return t, code, nil
+}
+
+// clientPost sends form with the client's proof to the token address or to
+// one on its host, and answers the status and the body.
+func (s *Service) clientPost(ctx context.Context, p Provider, target string, form url.Values) (int, []byte, error) {
+	secret := ""
+	if p.SealedSecret != "" {
+		plain, err := s.sealer.Open(p.SealedSecret)
+		if err == nil {
+			secret, err = openSecret(plain, Host(target))
+		}
+		if err != nil {
+			return 0, nil, &Failure{Code: FailSecret, Err: err}
+		}
+	}
+	basic := secret != "" && p.OAuth.ClientAuth == ClientAuthBasic
+	if !basic {
+		form.Set("client_id", p.OAuth.ClientID)
+		if secret != "" {
+			form.Set("client_secret", secret)
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(form.Encode()))
+	if err != nil {
+		return 0, nil, &Failure{Code: FailUnreachable, Err: ErrOAuthURL}
+	}
+	req.Header.Set("User-Agent", "NeoPBX lookup")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if basic {
+		// Each half is form-encoded first (RFC 6749, section 2.3.1)
+		req.SetBasicAuth(url.QueryEscape(p.OAuth.ClientID), url.QueryEscape(secret))
+	}
+	res, err := s.tokenClient(p).Do(req)
+	if err != nil {
+		return 0, nil, classify(err)
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, maxTokenAnswer+1))
+	if err != nil {
+		return res.StatusCode, nil, classify(err)
+	}
+	if len(raw) > maxTokenAnswer {
+		return res.StatusCode, nil, &Failure{Code: FailTooLarge, Err: errors.New("lookup: the token answer is too large")}
+	}
+	return res.StatusCode, raw, nil
 }
 
 // StartSignIn stores a sign-in of the session at a provider and answers
@@ -676,17 +741,28 @@ func (s *Service) StartSignIn(ctx context.Context, p Provider, sessionID int64, 
 	return u.String(), nil
 }
 
-// FinishSignIn takes the provider's answer: the state the browser came
-// back with in the session that started, and the code ("" when the
-// provider said no). It trades the code for tokens and keeps them; audit
-// runs in the transaction that does. A sign-in that fails leaves the one
-// before as it is.
-func (s *Service) FinishSignIn(ctx context.Context, state string, sessionID int64, code, by string,
+// SignInAnswer is what the browser came back with.
+type SignInAnswer struct {
+	State string
+	// Code is "" when the provider said no.
+	Code string
+	// Path is the path of this server the browser came back to.
+	Path string
+	// Issuers are the values of iss (RFC 9207), nil without one.
+	Issuers []string
+}
+
+// FinishSignIn takes the provider's answer in the session that started the
+// sign-in. An answer that is not from the provider the sign-in started at
+// ends it before its code goes anywhere. Else it trades the code for tokens
+// and keeps them; audit runs in the transaction that does. A sign-in that
+// fails leaves the one before as it is.
+func (s *Service) FinishSignIn(ctx context.Context, a SignInAnswer, sessionID int64, by string,
 	audit func(*store.Tx, Provider) error) (Provider, error) {
 	var id, revision int64
 	var verifier, redirectURI string
 	var expires httpx.Time
-	hash := auth.HashToken(state)
+	hash := auth.HashToken(a.State)
 	err := s.db.QueryRow(ctx, `SELECT provider_id, revision, verifier, redirect_uri, expires_at FROM lookup_sign_ins
 		WHERE state_hash = ? AND session_id = ?`, hash, sessionID).Scan(&id, &revision, &verifier, &redirectURI, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -708,13 +784,16 @@ func (s *Service) FinishSignIn(ctx context.Context, state string, sessionID int6
 	if err != nil {
 		return Provider{}, err
 	}
-	if code == "" {
+	if err := s.fromProvider(ctx, p, a, redirectURI); err != nil {
+		return p, err
+	}
+	if a.Code == "" {
 		return p, &Failure{Code: FailSignInRefused, Err: errors.New("access_denied")}
 	}
 	if verifier, err = s.tokenSealer.Open(verifier); err != nil {
 		return p, err
 	}
-	t, _, err := s.askToken(ctx, p, url.Values{"grant_type": {GrantAuthorizationCode}, "code": {code}, "redirect_uri": {redirectURI},
+	t, _, err := s.askToken(ctx, p, url.Values{"grant_type": {GrantAuthorizationCode}, "code": {a.Code}, "redirect_uri": {redirectURI},
 		"code_verifier": {verifier}})
 	if err != nil {
 		return p, err
@@ -735,22 +814,55 @@ func (s *Service) FinishSignIn(ctx context.Context, state string, sessionID int6
 		}
 		return audit(tx, p)
 	})
-	if err == nil {
-		s.Invalidate()
+	if err != nil {
+		s.revokeLeftover(p, t)
+		return p, err
 	}
-	return p, err
+	s.Invalidate()
+	return p, nil
+}
+
+// fromProvider refuses an answer that is not from p: one that came to
+// another address than the sign-in named, because every provider sends the
+// browser to its own, or one that names another issuer (RFC 9207).
+func (s *Service) fromProvider(ctx context.Context, p Provider, a SignInAnswer, redirectURI string) error {
+	if a.Path == "" || !strings.HasSuffix(redirectURI, a.Path) {
+		return ErrOtherProvider
+	}
+	if len(a.Issuers) > 1 {
+		return ErrOtherProvider
+	}
+	if len(a.Issuers) == 0 {
+		if p.OAuth.Issuer == "" {
+			return nil
+		}
+		// One that says it always names itself has to
+		if m, err := s.metadata(ctx, p); err == nil && m.NamesIssuer {
+			return ErrOtherProvider
+		}
+		return nil
+	}
+	if p.OAuth.Issuer != "" {
+		if a.Issuers[0] != p.OAuth.Issuer {
+			return ErrOtherProvider
+		}
+		return nil
+	}
+	list, err := All(ctx, s.db)
+	if err != nil {
+		return err
+	}
+	for _, x := range list {
+		if x.ID != p.ID && x.OAuth != nil && x.OAuth.Issuer != "" && x.OAuth.Issuer == a.Issuers[0] {
+			return ErrOtherProvider
+		}
+	}
+	return nil
 }
 
 // LogSignIn writes why a sign-in failed into the server's log.
 func (s *Service) LogSignIn(id int64, err error) {
 	s.log.Warn("lookup: a sign-in at a provider failed", "provider", id, "err", err)
-}
-
-// SignOut forgets a provider's tokens.
-func SignOut(ctx context.Context, tx *store.Tx, id int64) error {
-	_, err := tx.Exec(ctx, `UPDATE lookup_provider_oauth SET tokens = '', signed_in_at = NULL, signed_in_by = '', error = '',
-		error_at = NULL, revision = revision + 1 WHERE provider_id = ?`, id)
-	return err
 }
 
 // RunSignIns renews the tokens of the providers that are on before they

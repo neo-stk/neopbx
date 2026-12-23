@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakecrm"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeneodesk"
@@ -26,7 +27,7 @@ func (f *fixture) crm(c *fakecrm.Server, grant string, change ...func(*Provider)
 	f.t.Helper()
 	tpl, _ := Shipped(TemplateRESTJSON)
 	p := Provider{Name: "CRM", Template: tpl.ID, Enabled: true, BaseURL: c.URL + "/api", AuthKind: AuthOAuth2,
-		AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 2000, Mapping: tpl.Mapping, Departments: []int64{},
+		AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 2000, SearchLimit: DefaultSearchLimit, Mapping: tpl.Mapping, Departments: []int64{},
 		OAuth: &OAuth{Grant: grant, ClientID: fakecrm.ClientID, AuthorizeURL: c.URL + "/authorize", TokenURL: c.URL + "/token",
 			Scopes: "contacts.read contacts.write", ClientAuth: ClientAuthBasic}}
 	for _, fn := range change {
@@ -45,17 +46,47 @@ func (f *fixture) crm(c *fakecrm.Server, grant string, change ...func(*Provider)
 // code is the state and code the provider sends the browser back with.
 func (f *fixture) code(authorizeURL string) (state, code string) {
 	f.t.Helper()
-	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	q := f.back(authorizeURL).Query()
+	return q.Get("state"), q.Get("code")
+}
+
+// back is where the browser ends up when it opens a provider's address.
+func (f *fixture) back(authorizeURL string) *url.URL {
+	f.t.Helper()
+	c := &http.Client{CheckRedirect: func(r *http.Request, _ []*http.Request) error {
+		if strings.HasPrefix(r.URL.String(), callback) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
 	res, err := c.Get(authorizeURL)
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	res.Body.Close()
 	loc, err := res.Location()
-	if err != nil || !strings.HasPrefix(loc.String(), callback+"?") {
+	if err != nil || !strings.HasPrefix(loc.String(), callback) {
 		f.t.Fatalf("sent back to %v %v (%d)", loc, err, res.StatusCode)
 	}
-	return loc.Query().Get("state"), loc.Query().Get("code")
+	return loc
+}
+
+// own is a provider's redirect address, given is what the browser brings
+// back from u, and answer the same for a state and a code of its own.
+func own(p Provider) string { return callback + "/" + p.OAuth.RedirectKey }
+
+func given(u *url.URL) SignInAnswer {
+	q := u.Query()
+	return SignInAnswer{State: q.Get("state"), Code: q.Get("code"), Path: u.Path, Issuers: q["iss"]}
+}
+
+func answer(p Provider, state, code string) SignInAnswer {
+	return SignInAnswer{State: state, Code: code, Path: strings.TrimPrefix(own(p), "https://pbx.example.com")}
+}
+
+func (f *fixture) search(q string) ([]Contact, []int64, error) {
+	found, err := f.s.SearchScope(context.Background(), 1, access.Scope{IDs: []int64{support}}, q, 10)
+	return found.Contacts, found.Failed, err
 }
 
 func noAudit(*store.Tx, Provider) error { return nil }
@@ -63,12 +94,12 @@ func noAudit(*store.Tx, Provider) error { return nil }
 func (f *fixture) signIn(p Provider) Provider {
 	f.t.Helper()
 	ctx := context.Background()
-	u, err := f.s.StartSignIn(ctx, p, 7, callback)
+	u, err := f.s.StartSignIn(ctx, p, 7, own(p))
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	state, code := f.code(u)
-	if _, err := f.s.FinishSignIn(ctx, state, 7, code, "owner", noAudit); err != nil {
+	if _, err := f.s.FinishSignIn(ctx, answer(p, state, code), 7, "owner", noAudit); err != nil {
 		f.t.Fatal(err)
 	}
 	return f.get(p.ID)
@@ -140,12 +171,12 @@ func TestASignInBelongsToItsSessionAndWorksOnce(t *testing.T) {
 	if got := f.who(pia); got != "" || c.Lookups() != 0 {
 		t.Fatalf("before the sign-in: %q, %d requests", got, c.Lookups())
 	}
-	u, err := f.s.StartSignIn(ctx, p, 7, callback)
+	u, err := f.s.StartSignIn(ctx, p, 7, own(p))
 	if err != nil {
 		t.Fatal(err)
 	}
 	q, _ := url.Parse(u)
-	if v := q.Query(); v.Get("redirect_uri") != callback || v.Get("code_challenge") == "" || v.Get("code_challenge_method") != "S256" ||
+	if v := q.Query(); v.Get("redirect_uri") != own(p) || v.Get("code_challenge") == "" || v.Get("code_challenge_method") != "S256" ||
 		v.Get("scope") != "contacts.read contacts.write" || strings.Contains(u, "secret") {
 		t.Errorf("authorization address %s", u)
 	}
@@ -155,14 +186,14 @@ func TestASignInBelongsToItsSessionAndWorksOnce(t *testing.T) {
 		state   string
 		session int64
 	}{{state, 8}, {"made-up", 7}} {
-		if _, err := f.s.FinishSignIn(ctx, x.state, x.session, code, "eve", noAudit); !errors.Is(err, ErrSignInEnded) {
+		if _, err := f.s.FinishSignIn(ctx, answer(p, x.state, code), x.session, "eve", noAudit); !errors.Is(err, ErrSignInEnded) {
 			t.Errorf("session %d with state %q: %v", x.session, x.state, err)
 		}
 	}
-	if _, err := f.s.FinishSignIn(ctx, state, 7, code, "owner", noAudit); err != nil {
+	if _, err := f.s.FinishSignIn(ctx, answer(p, state, code), 7, "owner", noAudit); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.s.FinishSignIn(ctx, state, 7, code, "owner", noAudit); !errors.Is(err, ErrSignInEnded) {
+	if _, err := f.s.FinishSignIn(ctx, answer(p, state, code), 7, "owner", noAudit); !errors.Is(err, ErrSignInEnded) {
 		t.Errorf("the second time: %v", err)
 	}
 	if got := f.who(pia); got != "Pia Krause" {
@@ -176,20 +207,20 @@ func TestASignInBelongsToItsSessionAndWorksOnce(t *testing.T) {
 		t.Error("the tokens are stored in clear")
 	}
 	// One that waited too long, and one from before a change of the client
-	late, _ := f.s.StartSignIn(ctx, p, 7, callback)
+	late, _ := f.s.StartSignIn(ctx, p, 7, own(p))
 	state, code = f.code(late)
 	f.now = f.now.Add(SignInLifetime)
-	if _, err := f.s.FinishSignIn(ctx, state, 7, code, "owner", noAudit); !errors.Is(err, ErrSignInEnded) {
+	if _, err := f.s.FinishSignIn(ctx, answer(p, state, code), 7, "owner", noAudit); !errors.Is(err, ErrSignInEnded) {
 		t.Errorf("too late: %v", err)
 	}
-	old, _ := f.s.StartSignIn(ctx, p, 7, callback)
+	old, _ := f.s.StartSignIn(ctx, p, 7, own(p))
 	state, code = f.code(old)
 	p.OAuth.Scopes = "contacts.read"
 	p = f.save(p)
 	if p.OAuth.State() != SignedOut {
 		t.Errorf("other scopes keep the sign-in: %+v", p.OAuth)
 	}
-	if _, err := f.s.FinishSignIn(ctx, state, 7, code, "owner", noAudit); !errors.Is(err, ErrSignInEnded) {
+	if _, err := f.s.FinishSignIn(ctx, answer(p, state, code), 7, "owner", noAudit); !errors.Is(err, ErrSignInEnded) {
 		t.Errorf("after a change: %v", err)
 	}
 }
@@ -401,7 +432,10 @@ func TestARenewalThatIsAnsweredAfterASignOutIsNotKept(t *testing.T) {
 	f.now = f.now.Add(2 * time.Hour)
 	c.DelayTokens(300 * time.Millisecond)
 	f.s.keepSignedIn(context.Background())
-	if err := f.db.InTx(context.Background(), func(tx *store.Tx) error { return SignOut(context.Background(), tx, p.ID) }); err != nil {
+	if err := f.db.InTx(context.Background(), func(tx *store.Tx) error {
+		_, err := SignOut(context.Background(), tx, p.ID)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f.s.Invalidate()
@@ -418,12 +452,12 @@ func TestAContactHasItsNumbers(t *testing.T) {
 	f, c := newFixture(t), fakecrm.Start(fakecrm.Contact{ID: "1", LastName: "Krause", Phone: "030 23125702"}, fakecrm.Contact{ID: "2", LastName: "Krauser", Phone: "none"})
 	defer c.Close()
 	f.crm(c, GrantClientCredentials)
-	list, failed, err := f.s.Search(context.Background(), []int64{support}, "kraus", 10)
+	list, failed, err := f.search("kraus")
 	if err != nil || len(failed) != 0 || len(list) != 2 || len(list[0].Numbers) != 1 || list[0].Numbers[0] != pia || len(list[1].Numbers) != 0 {
 		t.Errorf("found %+v %v", list, err)
 	}
 	c.EndSessions(false)
-	if list, failed, err := f.s.Search(context.Background(), []int64{support}, "kraus", 10); err != nil || len(list) != 0 || len(failed) != 1 {
+	if list, failed, err := f.search("kraus"); err != nil || len(list) != 0 || len(failed) != 1 {
 		t.Errorf("a provider that fails: %+v %v %v", list, failed, err)
 	}
 }
@@ -458,7 +492,7 @@ func TestAProviderThatComesBackToOAuthStartsAnew(t *testing.T) {
 					t.Errorf("before the new sign-in: %q, %d requests", got, other.Lookups())
 				}
 				// One more code, so its tokens differ from the first CRM's
-				u, _ := f.s.StartSignIn(context.Background(), p, 7, callback)
+				u, _ := f.s.StartSignIn(context.Background(), p, 7, own(p))
 				f.code(u)
 				f.signIn(p)
 			}
@@ -473,7 +507,7 @@ func TestAContactTheAnswerRepeatsIsFoundOnce(t *testing.T) {
 	f, c := newFixture(t), fakecrm.Start(fakecrm.Pia, fakecrm.Pia, fakecrm.Contact{ID: "k8", LastName: "Krauser"})
 	defer c.Close()
 	f.crm(c, GrantClientCredentials)
-	list, _, err := f.s.Search(context.Background(), []int64{support}, "kraus", 10)
+	list, _, err := f.search("kraus")
 	if err != nil || len(list) != 2 || list[0].ID != "k7" || list[1].ID != "k8" {
 		t.Errorf("found %+v %v", list, err)
 	}

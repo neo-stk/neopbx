@@ -55,7 +55,7 @@ func (f *fixture) neoDesk(name, baseURL, token string, change ...func(*Provider)
 	f.t.Helper()
 	tpl, _ := Shipped(TemplateNeoDesk)
 	p := Provider{Name: name, Template: tpl.ID, Enabled: true, BaseURL: baseURL, AuthKind: tpl.AuthKind,
-		AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 2000, CacheSeconds: 300, Mapping: tpl.Mapping, Departments: []int64{}}
+		AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 2000, CacheSeconds: 300, SearchLimit: DefaultSearchLimit, Mapping: tpl.Mapping, Departments: []int64{}}
 	if token != "" {
 		sealed, err := f.s.SealSecret(token, baseURL)
 		if err != nil {
@@ -81,7 +81,8 @@ func (f *fixture) save(p Provider) Provider {
 			p.ID = id
 			return err
 		}
-		return Update(ctx, tx, p, f.now)
+		_, err := Update(ctx, tx, p, f.now)
+		return err
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -286,7 +287,7 @@ func TestTheAddressGuardRefusesPrivateAddresses(t *testing.T) {
 	defer nd.Close()
 	// https required without allowed networks.
 	tpl, _ := Shipped(TemplateNeoDesk)
-	p := Provider{Name: "x", Template: tpl.ID, Enabled: true, BaseURL: nd.URL, AuthKind: AuthBearer, TimeoutMS: 2000, Mapping: tpl.Mapping}
+	p := Provider{Name: "x", Template: tpl.ID, Enabled: true, BaseURL: nd.URL, AuthKind: AuthBearer, TimeoutMS: 2000, SearchLimit: DefaultSearchLimit, Mapping: tpl.Mapping}
 	if err := p.Check(); !errors.Is(err, ErrBaseURL) {
 		t.Errorf("http without networks: %v", err)
 	}
@@ -329,7 +330,7 @@ func TestTheTestShowsRequestsWithoutTheSecret(t *testing.T) {
 	}))
 	defer api.Close()
 	p := Provider{Name: "XML", Template: TemplateCustom, Enabled: true, BaseURL: api.URL, AuthKind: AuthAPIKey, AuthQuery: "apikey",
-		AllowedNetworks: []string{"127.0.0.1/32"}, TimeoutMS: 1000, CacheSeconds: 0,
+		AllowedNetworks: []string{"127.0.0.1/32"}, TimeoutMS: 1000, SearchLimit: DefaultSearchLimit, CacheSeconds: 0,
 		Mapping: Mapping{NumberFormats: []string{"e164", "national"},
 			Lookup:  Request{Method: http.MethodGet, Path: "/find?tel={number}", Answer: FormatXML, Items: "result.contact"},
 			Contact: ContactMap{ID: "@id", FirstName: "first", LastName: "last", Company: "org", Fields: []FieldMap{{Label: "Customer", Path: "no"}}}}}
@@ -630,7 +631,7 @@ func TestANewContactIsMadeAtTheProviderAndFoundAfterwards(t *testing.T) {
 	if c, _ := f.s.Providers(ctx, []int64{support}, nobody); c == nil || c.Display() != "Pia Krause" {
 		t.Errorf("after: %+v", c)
 	}
-	found, _, err := f.s.Search(ctx, []int64{support}, "krause", 5)
+	found, _, err := f.search("krause")
 	if err != nil || len(found) != 1 || found[0].ID != "c-10" {
 		t.Errorf("search %+v, %v", found, err)
 	}

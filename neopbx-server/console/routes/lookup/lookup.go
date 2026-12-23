@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -55,6 +56,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Delete("/api/lookup/providers/{id}/sign-in", h.signOut, edit, a.StepUpForSessions)
 	d.Router.Get("/api/lookup/redirect-url", h.redirectURL, view)
 	d.Router.Get(CallbackPath, h.callback)
+	d.Router.Get(CallbackPath+"/{key}", h.callback)
 	search := d.RequirePermission("lookup.search")
 	d.Router.Get("/api/lookup/search", h.search, search)
 	d.Router.Get("/api/lookup/search/providers", h.searchProviders, search)
@@ -75,9 +77,12 @@ var problems = []struct {
 	{lookup.ErrOAuthClient, "lookup_oauth_client_invalid", http.StatusBadRequest},
 	{lookup.ErrOAuthURL, "lookup_oauth_url_invalid", http.StatusBadRequest},
 	{lookup.ErrOAuthScopes, "lookup_oauth_scopes_invalid", http.StatusBadRequest},
+	{lookup.ErrOAuthRevoke, "lookup_oauth_revoke_url_invalid", http.StatusBadRequest},
+	{lookup.ErrRedirect, "lookup_oauth_redirect_invalid", http.StatusBadRequest},
 	{lookup.ErrNoSignIn, "lookup_no_sign_in", http.StatusConflict},
 	{lookup.ErrNetworks, "lookup_networks_invalid", http.StatusBadRequest},
 	{lookup.ErrLimits, "lookup_limits_invalid", http.StatusBadRequest},
+	{lookup.ErrSearches, "lookup_search_limit_invalid", http.StatusBadRequest},
 	{lookup.ErrTemplate, "lookup_template_unknown", http.StatusBadRequest},
 	{lookup.ErrSecretHost, "lookup_secret_host", http.StatusBadRequest},
 	{lookup.ErrDepartments, "lookup_departments_invalid", http.StatusBadRequest},
@@ -132,6 +137,10 @@ type oauthView struct {
 	TokenURL     string      `json:"token_url"`
 	Scopes       string      `json:"scopes"`
 	ClientAuth   string      `json:"client_auth"`
+	Issuer       string      `json:"issuer"`
+	RevokeURL    string      `json:"revoke_url"`
+	RedirectURL  string      `json:"redirect_url"`
+	OldRedirect  bool        `json:"old_redirect"`
 	State        string      `json:"state"`
 	SignedInAt   *httpx.Time `json:"signed_in_at"`
 	SignedInBy   string      `json:"signed_in_by"`
@@ -139,12 +148,13 @@ type oauthView struct {
 	ErrorAt      *httpx.Time `json:"error_at"`
 }
 
-func oauthOf(o *lookup.OAuth) *oauthView {
+func oauthOf(o *lookup.OAuth, server string) *oauthView {
 	if o == nil {
 		return nil
 	}
 	return &oauthView{Grant: o.Grant, ClientID: o.ClientID, AuthorizeURL: o.AuthorizeURL, TokenURL: o.TokenURL, Scopes: o.Scopes,
-		ClientAuth: o.ClientAuth, State: o.State(), SignedInAt: ptr(o.SignedInAt), SignedInBy: o.SignedInBy, Error: o.Error, ErrorAt: ptr(o.ErrorAt)}
+		ClientAuth: o.ClientAuth, Issuer: o.Issuer, RevokeURL: o.RevokeURL, RedirectURL: callbackURL(server, o.RedirectKey),
+		OldRedirect: o.OldRedirect && o.Grant == lookup.GrantAuthorizationCode, State: o.State(), SignedInAt: ptr(o.SignedInAt), SignedInBy: o.SignedInBy, Error: o.Error, ErrorAt: ptr(o.ErrorAt)}
 }
 
 // providerView is a provider as the API answers it: never its secret.
@@ -165,6 +175,7 @@ type providerView struct {
 	DepartmentIDs   []string       `json:"department_ids"`
 	TimeoutMS       int            `json:"timeout_ms"`
 	CacheSeconds    int            `json:"cache_seconds"`
+	SearchLimit     int            `json:"search_limit"`
 	LogCalls        bool           `json:"log_calls"`
 	Mapping         lookup.Mapping `json:"mapping"`
 	Status          statusView     `json:"status"`
@@ -172,7 +183,9 @@ type providerView struct {
 	UpdatedAt       httpx.Time     `json:"updated_at"`
 }
 
-func (h *handlers) view(p lookup.Provider) providerView {
+// view is p as the API answers it to a request that reached this server at
+// the address server.
+func (h *handlers) view(p lookup.Provider, server string) providerView {
 	depts := make([]string, 0, len(p.Departments))
 	for _, d := range p.Departments {
 		depts = append(depts, routeutil.IDText(d))
@@ -181,8 +194,8 @@ func (h *handlers) view(p lookup.Provider) providerView {
 	return providerView{
 		ID: routeutil.IDText(p.ID), Name: p.Name, Template: p.Template, Enabled: p.Enabled, Position: p.Position, BaseURL: p.BaseURL,
 		AuthKind: p.AuthKind, AuthHeader: p.AuthHeader, AuthQuery: p.AuthQuery, AuthUsername: p.AuthUsername,
-		SecretSet: p.SealedSecret != "", OAuth: oauthOf(p.OAuth), AllowedNetworks: p.AllowedNetworks, DepartmentIDs: depts, TimeoutMS: p.TimeoutMS,
-		CacheSeconds: p.CacheSeconds, LogCalls: p.LogCalls, Mapping: normalized(p.Mapping),
+		SecretSet: p.SealedSecret != "", OAuth: oauthOf(p.OAuth, server), AllowedNetworks: p.AllowedNetworks, DepartmentIDs: depts, TimeoutMS: p.TimeoutMS,
+		CacheSeconds: p.CacheSeconds, SearchLimit: p.SearchLimit, LogCalls: p.LogCalls, Mapping: normalized(p.Mapping),
 		Status: statusView{
 			LastLookupAt: ptr(st.LastLookupAt), LastError: st.LastError, LastErrorAt: ptr(st.LastErrorAt),
 			LastJournalAt: ptr(st.LastJournalAt), LastJournalError: st.LastJournalError, LastJournalErrorAt: ptr(st.LastJournalFailAt),
@@ -244,9 +257,14 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list", err)
 		return
 	}
+	server, err := h.serverURL(r)
+	if err != nil {
+		routeutil.Internal(w, r, "list", err)
+		return
+	}
 	out := make([]providerView, 0, len(list))
 	for _, p := range list {
-		out = append(out, h.view(p))
+		out = append(out, h.view(p, server))
 	}
 	kit.OK(w, r, kit.Page[providerView]{Items: out, Total: total, Limit: limit, Offset: offset})
 }
@@ -268,7 +286,12 @@ func (h *handlers) provider(w http.ResponseWriter, r *http.Request) (lookup.Prov
 
 func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	if p, ok := h.provider(w, r); ok {
-		kit.OK(w, r, h.view(p))
+		server, err := h.serverURL(r)
+		if err != nil {
+			routeutil.Internal(w, r, "provider", err)
+			return
+		}
+		kit.OK(w, r, h.view(p, server))
 	}
 }
 
@@ -290,6 +313,7 @@ type providerInput struct {
 	DepartmentIDs   *[]string       `json:"department_ids"`
 	TimeoutMS       *int            `json:"timeout_ms"`
 	CacheSeconds    *int            `json:"cache_seconds"`
+	SearchLimit     *int            `json:"search_limit"`
 	LogCalls        *bool           `json:"log_calls"`
 	Mapping         *lookup.Mapping `json:"mapping"`
 }
@@ -302,6 +326,13 @@ type oauthInput struct {
 	TokenURL     *string `json:"token_url"`
 	Scopes       *string `json:"scopes"`
 	ClientAuth   *string `json:"client_auth"`
+	Issuer       *string `json:"issuer"`
+	RevokeURL    *string `json:"revoke_url"`
+	// RedirectKey is one GET /api/lookup/redirect-url made, for a provider
+	// that comes to OAuth 2.
+	RedirectKey *string `json:"redirect_key"`
+	// OldRedirect false says the provider's own address is registered there.
+	OldRedirect *bool `json:"old_redirect"`
 }
 
 // apply puts what was sent onto p and names what changed. The audit entry
@@ -341,6 +372,13 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 			str("oauth.authorize_url", in.OAuth.AuthorizeURL, &o.AuthorizeURL)
 			str("oauth.token_url", in.OAuth.TokenURL, &o.TokenURL)
 			str("oauth.client_auth", in.OAuth.ClientAuth, &o.ClientAuth)
+			str("oauth.issuer", in.OAuth.Issuer, &o.Issuer)
+			str("oauth.revoke_url", in.OAuth.RevokeURL, &o.RevokeURL)
+			str("oauth.redirect_key", in.OAuth.RedirectKey, &o.RedirectKey)
+			if in.OAuth.OldRedirect != nil && *in.OAuth.OldRedirect != o.OldRedirect {
+				o.OldRedirect = *in.OAuth.OldRedirect
+				changed = append(changed, "oauth.old_redirect")
+			}
 			if in.OAuth.Scopes != nil {
 				scopes := strings.Join(strings.Fields(*in.OAuth.Scopes), " ")
 				str("oauth.scopes", &scopes, &o.Scopes)
@@ -379,6 +417,10 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 	if in.CacheSeconds != nil && *in.CacheSeconds != p.CacheSeconds {
 		p.CacheSeconds = *in.CacheSeconds
 		changed = append(changed, "cache_seconds")
+	}
+	if in.SearchLimit != nil && *in.SearchLimit != p.SearchLimit {
+		p.SearchLimit = *in.SearchLimit
+		changed = append(changed, "search_limit")
 	}
 	if in.LogCalls != nil && *in.LogCalls != p.LogCalls {
 		p.LogCalls = *in.LogCalls
@@ -435,7 +477,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		tplID = strings.TrimSpace(*in.Template)
 	}
 	p := lookup.Provider{Template: tplID, Enabled: true, AuthKind: lookup.AuthNone, TimeoutMS: lookup.DefaultTimeoutMS,
-		CacheSeconds: lookup.DefaultCacheSeconds, AllowedNetworks: []string{}, Departments: []int64{}}
+		CacheSeconds: lookup.DefaultCacheSeconds, SearchLimit: lookup.DefaultSearchLimit, AllowedNetworks: []string{}, Departments: []int64{}}
 	if tpl, ok := lookup.Shipped(tplID); ok {
 		p.AuthKind, p.AuthHeader, p.Mapping = tpl.AuthKind, tpl.AuthHeader, tpl.Mapping
 	} else if tplID != lookup.TemplateCustom {
@@ -466,15 +508,39 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) answer(w http.ResponseWriter, r *http.Request, id int64, status int) {
+	if v, ok := h.read(w, r, id); ok {
+		kit.JSON(w, r, status, struct {
+			Success bool         `json:"success"`
+			Data    providerView `json:"data"`
+		}{true, v})
+	}
+}
+
+// read is the view of a provider, answering itself when there is none.
+func (h *handlers) read(w http.ResponseWriter, r *http.Request, id int64) (providerView, bool) {
 	p, err := lookup.Get(r.Context(), h.d.Store, id)
 	if err != nil {
 		fail(w, r, "provider", err)
-		return
+		return providerView{}, false
 	}
-	kit.JSON(w, r, status, struct {
-		Success bool         `json:"success"`
-		Data    providerView `json:"data"`
-	}{true, h.view(p)})
+	server, err := h.serverURL(r)
+	if err != nil {
+		routeutil.Internal(w, r, "provider", err)
+		return providerView{}, false
+	}
+	return h.view(p, server), true
+}
+
+// answerEnded answers a provider after a change that may have ended its
+// sign-in, which the provider is told first.
+func (h *handlers) answerEnded(w http.ResponseWriter, r *http.Request, id int64, ended lookup.Ended) {
+	revocation := h.d.Lookup.Revoke(r.Context(), ended)
+	if v, ok := h.read(w, r, id); ok {
+		kit.OK(w, r, struct {
+			providerView
+			Revocation string `json:"revocation"`
+		}{v, revocation})
+	}
 }
 
 func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
@@ -498,8 +564,10 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	var ended lookup.Ended
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := lookup.Update(ctx, tx, p, h.now()); err != nil {
+		var err error
+		if ended, err = lookup.Update(ctx, tx, p, h.now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "lookup_provider.updated", TargetType: "lookup_provider",
@@ -510,7 +578,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Lookup.Invalidate()
-	h.answer(w, r, p.ID, http.StatusOK)
+	h.answerEnded(w, r, p.ID, ended)
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
@@ -519,8 +587,10 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	var ended lookup.Ended
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := lookup.Delete(ctx, tx, p.ID); err != nil {
+		var err error
+		if ended, err = lookup.Delete(ctx, tx, p.ID); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "lookup_provider.deleted", TargetType: "lookup_provider",
@@ -531,7 +601,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Lookup.Invalidate()
-	kit.OK(w, r, map[string]any{"deleted": true})
+	kit.OK(w, r, map[string]any{"deleted": true, "revocation": h.d.Lookup.Revoke(ctx, ended)})
 }
 
 func (h *handlers) order(w http.ResponseWriter, r *http.Request) {
@@ -647,7 +717,7 @@ func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if len([]rune(q)) < 2 || len(q) > 100 {
+	if letters(q) < 2 || len(q) > 100 {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.lookup_query_invalid", "lookup_query_invalid")
 		return
 	}
@@ -657,17 +727,21 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	list, failed, err := h.d.Lookup.SearchScope(ctx, searchScope(r), q, limit)
+	found, err := h.d.Lookup.SearchScope(ctx, searcher(r), searchScope(r), q, limit)
 	if err != nil {
 		routeutil.Internal(w, r, "search", err)
 		return
 	}
-	out := []ContactView{}
-	for i := range list {
-		out = append(out, *ContactOf(&list[i]))
+	limited, ok := h.limited(w, r, found)
+	if !ok {
+		return
 	}
-	bad := make([]string, 0, len(failed))
-	for _, id := range failed {
+	out := []ContactView{}
+	for i := range found.Contacts {
+		out = append(out, *ContactOf(&found.Contacts[i]))
+	}
+	bad := make([]string, 0, len(found.Failed))
+	for _, id := range found.Failed {
 		bad = append(bad, routeutil.IDText(id))
 	}
 	kit.OK(w, r, struct {
@@ -676,7 +750,68 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 		Limit  int           `json:"limit"`
 		Offset int           `json:"offset"`
 		Failed []string      `json:"failed_provider_ids"`
-	}{out, len(out), limit, 0, bad})
+		// Limited were left out, because the person searched them too often.
+		Limited []limitedView `json:"limited_providers"`
+	}{out, len(out), limit, 0, bad, limited})
+}
+
+// letters counts the letters and digits of a search: a provider may take
+// other characters for "anything".
+func letters(q string) int {
+	n := 0
+	for _, c := range q {
+		if unicode.IsLetter(c) || unicode.IsDigit(c) {
+			n++
+		}
+	}
+	return n
+}
+
+// searcher is who a search counts against: the person behind the request,
+// whichever session or token it comes with.
+func searcher(r *http.Request) int64 {
+	who := authn.From(r)
+	if who.Impersonator != nil {
+		return who.Impersonator.ID
+	}
+	return who.Account.ID
+}
+
+// limitedView is a provider a search left out.
+type limitedView struct {
+	ID         string `json:"id"`
+	RetryAfter int64  `json:"retry_after_seconds"`
+}
+
+// limited reads what a search left out for the limit per person. When that
+// is every provider it answers 429 itself. Somebody who goes on searching
+// gets an audit entry, one an hour and provider.
+func (h *handlers) limited(w http.ResponseWriter, r *http.Request, found lookup.Found) ([]limitedView, bool) {
+	out := []limitedView{}
+	var first int64
+	for _, l := range found.Limited {
+		if l.Tell {
+			if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+				return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "lookup_provider.search_limited", TargetType: "lookup_provider",
+					TargetID: routeutil.IDText(l.Provider.ID), Details: map[string]any{"name": l.Provider.Name, "search_limit": l.Provider.SearchLimit}})
+			}); err != nil {
+				routeutil.Internal(w, r, "audit", err)
+				return nil, false
+			}
+		}
+		wait := int64((l.Retry + time.Second - 1) / time.Second)
+		out = append(out, limitedView{ID: routeutil.IDText(l.Provider.ID), RetryAfter: wait})
+		if first == 0 || wait < first {
+			first = wait
+		}
+	}
+	if found.Asked > 0 || len(out) == 0 {
+		return out, true
+	}
+	w.Header().Set("Retry-After", strconv.FormatInt(first, 10))
+	kit.FailCode(w, r, http.StatusTooManyRequests, kit.T(r, "api_errors.lookup_search_limited", kit.Vars{"minutes": strconv.FormatInt((first+59)/60, 10)}),
+		"lookup_search_limited")
+	return nil, false
 }
 
 // searchScope is the departments whose providers a person may search and

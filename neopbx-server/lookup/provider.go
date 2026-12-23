@@ -52,6 +52,8 @@ type Provider struct {
 	// TimeoutMS limits each request; CacheSeconds keeps an answer.
 	TimeoutMS    int
 	CacheSeconds int
+	// SearchLimit is how many searches one person may make in an hour.
+	SearchLimit int
 	// LogCalls sends the journal request when a call ends.
 	LogCalls  bool
 	Mapping   Mapping
@@ -76,6 +78,7 @@ var (
 	ErrBaseURL  = errors.New("lookup: the address must be an https URL (http only with allowed networks)")
 	ErrAuth     = errors.New("lookup: the authentication is incomplete")
 	ErrNetworks = errors.New("lookup: an allowed network does not read")
+	ErrSearches = errors.New("lookup: the searches per person and hour are out of range")
 	ErrLimits   = errors.New("lookup: timeout or cache time out of range")
 	ErrTemplate = errors.New("lookup: unknown template")
 	// ErrSecretHost is a change of the provider's host without a new
@@ -134,6 +137,9 @@ func (p Provider) Check() error {
 	}
 	if p.TimeoutMS < MinTimeoutMS || p.TimeoutMS > MaxTimeoutMS || p.CacheSeconds < 0 || p.CacheSeconds > MaxCacheSeconds {
 		return ErrLimits
+	}
+	if p.SearchLimit < MinSearchLimit || p.SearchLimit > MaxSearchLimit {
+		return ErrSearches
 	}
 	return p.Mapping.Check()
 }
