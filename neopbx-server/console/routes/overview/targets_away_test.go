@@ -4,7 +4,9 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 )
 
 // Admin home names a target whose drive is away, and one by one those that
@@ -26,6 +28,25 @@ func TestTargetsWithoutTheirCopies(t *testing.T) {
 			"targets": "NAS", "backups": "true", "files": "/mnt/nas/.neopbx-files, /mnt/nas/fax/a1/.neopbx-files, /mnt/nas/recordings/.neopbx-files"}},
 	}
 	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// Targets that were at one place before a second one there was refused are
+// named together, one item for each place, unless only one of them is on
+// (#2874).
+func TestTargetsAtTheSamePlaceAreNamedTogether(t *testing.T) {
+	folder := func(id int64, name, path string, on bool) backup.TargetRow {
+		return backup.TargetRow{ID: id, Name: name, Enabled: on, Settings: target.Settings{Kind: target.KindFolder, Path: path}}
+	}
+	got := targetsAtOnePlace([]backup.TargetRow{
+		folder(1, "Cellar", "/mnt/a", true), folder(2, "Cloud", "/mnt/b", true), folder(3, "Garage", "/mnt/a/", true),
+		folder(4, "Office", "/mnt/b", true), folder(5, "Old", "/mnt/c", false), folder(6, "Roof", "/mnt/c", true), folder(7, "Shed", "/mnt/d", true),
+	})
+	item := func(targets string) AttentionItem {
+		return AttentionItem{Kind: "backup_targets_same_place", Severity: "warning", Count: 2, Href: "/admin/settings/backup", Details: map[string]string{"targets": targets}}
+	}
+	if want := []AttentionItem{item("Cellar, Garage"), item("Cloud, Office")}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

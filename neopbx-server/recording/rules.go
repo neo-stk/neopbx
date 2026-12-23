@@ -215,19 +215,21 @@ func (r Rule) appliesTo(f Facts, p Party) bool {
 // Sort puts rules into the order they are tried: the most specific first,
 // then by position, then by id.
 func Sort(rules []Rule) {
-	sort.SliceStable(rules, func(i, j int) bool {
-		a, b := rules[i], rules[j]
-		if a.rank() != b.rank() {
-			return a.rank() < b.rank()
-		}
-		if a.Position != b.Position {
-			return a.Position < b.Position
-		}
-		if len(a.ID) != len(b.ID) {
-			return len(a.ID) < len(b.ID)
-		}
-		return a.ID < b.ID
-	})
+	sort.SliceStable(rules, func(i, j int) bool { return before(rules[i], rules[j]) })
+}
+
+// before reports whether a is tried before b.
+func before(a, b Rule) bool {
+	if a.rank() != b.rank() {
+		return a.rank() < b.rank()
+	}
+	if a.Position != b.Position {
+		return a.Position < b.Position
+	}
+	if len(a.ID) != len(b.ID) {
+		return len(a.ID) < len(b.ID)
+	}
+	return a.ID < b.ID
 }
 
 func announceLevel(a string) int {

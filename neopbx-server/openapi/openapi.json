@@ -46057,7 +46057,7 @@
           "recordings"
         ],
         "summary": "Add a recording rule",
-        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
+        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Every call the rule can take counts: one that a rule with more days, or the server's setting, kept longer before is kept for less. Without days of its own a rule keeps for the server's setting.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46275,7 +46275,7 @@
           "recordings"
         ],
         "summary": "Change a recording rule",
-        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with. Switching off a rule whose days are more than the setting's, and changing what it applies to, is keeping less too.",
+        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Every call the rule can take counts: one that a rule with more days, or the server's setting, kept longer before is kept for less. Without days of its own a rule keeps for the server's setting. The same holds for switching a rule on or off, for moving it and for changing what it applies to.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46436,7 +46436,7 @@
           "recordings"
         ],
         "summary": "Delete a recording rule",
-        "description": "Recordings it made stay, without their rule, as long as before. A rule whose days are more than the server's setting keeps new ones for less once it is gone: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "Recordings it made stay, without their rule, as long as before. When its calls are kept for less once it is gone, by the rule that takes them then or by the server's setting, a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -57231,7 +57231,7 @@
           "meetings"
         ],
         "summary": "Delete a meeting",
-        "description": "Ends it first when it is live, and deletes its recordings with their files. A personal room stays (409 `meeting_personal_kept`), and so does a live meeting while a recording of it runs (409 `meeting_recording_running`). Writes `meeting.deleted`.",
+        "description": "Ends it first when it is live, and deletes its recordings with their files. A personal room stays (409 `meeting_personal_kept`), and so does a live meeting while a recording of it runs (409 `meeting_recording_running`). While the drive with the meeting recordings is away, one that has any stays (409 `meeting_files_away`). Writes `meeting.deleted`.",
         "security": [
           {
             "session": []
@@ -57972,7 +57972,7 @@
           "meetings"
         ],
         "summary": "Delete a recording",
-        "description": "The organiser and recording.delete in the meeting's department may. Writes `meeting.recording_deleted`. 409 `meeting_recording_running`.",
+        "description": "The organiser and recording.delete in the meeting's department may. Writes `meeting.recording_deleted`. 409 `meeting_recording_running`, or `meeting_files_away` while the drive with the meeting recordings is away: then nothing is deleted.",
         "security": [
           {
             "session": []
@@ -76871,7 +76871,8 @@
           "created_at",
           "updated_at",
           "last_upload_at",
-          "last_error"
+          "last_error",
+          "same_place_as"
         ],
         "additionalProperties": false,
         "properties": {
@@ -76904,6 +76905,11 @@
           "last_error": {
             "type": ["string", "null"],
             "description": "Why the last copy failed, null after a good one."
+          },
+          "same_place_as": {
+            "type": "array",
+            "description": "The names of the other targets at the same place, from before a second one there was refused. They share their files: delete all but one.",
+            "items": { "type": "string" }
           }
         }
       },
@@ -85677,6 +85683,7 @@
               "recordings_behind",
               "recordings_without_call",
               "files_away",
+              "recordings_waiting",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",
@@ -85702,6 +85709,7 @@
               "recordings_not_deleted",
               "backup_target_away",
               "backup_target_moved",
+              "backup_targets_same_place",
               "standby_sync_failed",
               "voicemail_wrong_pins",
               "phone_identity_changed"

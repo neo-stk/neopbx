@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 )
@@ -27,8 +28,8 @@ func (s *Service) FilesAway(ctx context.Context) (bool, error) {
 
 func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
 	return copies.Here(ctx, s.o.Store, filesMarkedKey, s.Dir(), mark, s.o.Now(), func() ([]string, error) {
-		rows, err := s.o.Store.Query(ctx, `SELECT file FROM recordings WHERE file <> '' AND state = ? AND location <> ? ORDER BY started_at, id LIMIT ?`,
-			StateReady, LocationArchive, copies.HereSample)
+		rows, err := s.o.Store.Query(ctx, `SELECT file FROM recordings WHERE file <> '' AND file NOT LIKE ? AND state = ? AND location <> ? ORDER BY started_at, id LIMIT ?`,
+			WaitingDir+"/%", StateReady, LocationArchive, copies.HereSample)
 		if err != nil {
 			return nil, err
 		}
@@ -45,9 +46,14 @@ func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
 	})
 }
 
-// path is where the file of a recording is on the server.
+// path is where the file of a recording is on the server: in the media folder,
+// or in the data folder while it waits for its drive (WaitingDir).
 func (s *Service) path(file string) string {
-	return filepath.Join(s.o.MediaDir, filepath.Clean("/"+file))
+	file = filepath.Clean("/" + file)
+	if file == "/"+WaitingDir || strings.HasPrefix(file, "/"+WaitingDir+"/") {
+		return filepath.Join(s.o.DataDir, file)
+	}
+	return filepath.Join(s.o.MediaDir, file)
 }
 
 // mayRemoveFile is ErrFilesAway for a recording whose file is not there only

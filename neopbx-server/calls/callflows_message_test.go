@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -158,6 +159,8 @@ func TestACallFlowMessageThatCannotBeKeptTakesItsOwnWay(t *testing.T) {
 	rt.Recorder = svc.Service
 	// A file where the recordings' folder belongs
 	must(t, os.WriteFile(svc.Dir(), nil, 0o600))
+	// Nor does the folder they wait in while that is away
+	must(t, os.WriteFile(filepath.Join(filepath.Dir(svc.Dir()), recording.WaitingDir), nil, 0o600))
 	files := map[string][]byte{}
 	for _, hz := range speaker.Frequencies() {
 		files[fmt.Sprintf("neopbx/flow-test/%d.wav", int(hz))] = sandbox.ToneWAV([]float64{hz}, time.Second)

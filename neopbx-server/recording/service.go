@@ -93,6 +93,9 @@ func Transcript(ctx context.Context, q store.Querier, id string, key *Key) (stri
 type Options struct {
 	Store    *store.DB
 	MediaDir string
+	// DataDir is the server's data folder, where recordings wait while the
+	// drive with the others is away; "" is MediaDir.
+	DataDir string
 	// Secret is the server secret, for encrypted recordings.
 	Secret string
 	// Library speaks the notices in Language (the server's default
@@ -271,6 +274,9 @@ func New(o Options) (*Service, error) {
 	if o.Store == nil || o.MediaDir == "" {
 		return nil, errors.New("recording: Store and MediaDir are required")
 	}
+	if o.DataDir == "" {
+		o.DataDir = o.MediaDir
+	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -415,7 +421,9 @@ func (s *Service) notice(department, key, objectionKey string) ([]string, error)
 	return p.Media(prompts.Say(key, vars))
 }
 
-// mute mutes or unmutes a live recording, from the engine's loop.
+// mute mutes or unmutes a live recording, from the engine's loop. Never mute
+// one that may be muted: Asterisk 24 then unmutes it. An unmute more does
+// nothing.
 func (s *Service) mute(name string, on bool) {
 	r := s.recordings()
 	if r == nil {
@@ -591,6 +599,12 @@ func (s *Service) handle(ctx context.Context, m any) {
 	case ended:
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()
+		for _, t := range m.Tracks {
+			if s.early[t.Name] {
+				delete(s.early, t.Name)
+				p.done[t.Name] = true
+			}
+		}
 		// An end the engine wrote found no row when the queue made it
 		if !m.saved || p.late {
 			if err := writeEnd(ctx, s.o.Store, m); err != nil {
@@ -731,13 +745,20 @@ func errorCode(err error) string {
 // file in the media folder (encrypted when the setting says so) and marks
 // the recording ready. keep says until when it stays, nil for what the row has; limitMS > 0
 // cuts the file at that length; keepCopy leaves Asterisk's
-// recordings, unless the row is gone.
+// recordings, unless the row is gone. While the drive with the recordings is
+// away the file goes into WaitingDir.
 func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, keep *time.Time, start, end time.Time, limitMS int64, keepCopy bool) error {
 	port := s.recordings()
 	if port == nil {
 		return errors.New("recording: no link to Asterisk")
 	}
-	tmp := filepath.Join(s.Dir(), ".tmp")
+	dir := Dir
+	if away, err := s.FilesAway(ctx); err != nil {
+		return err
+	} else if away {
+		dir = WaitingDir
+	}
+	tmp := filepath.Join(s.path(dir), ".tmp")
 	if err := os.MkdirAll(tmp, 0o750); err != nil {
 		return err
 	}
@@ -789,11 +810,11 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 	if at.IsZero() {
 		at = s.o.Now()
 	}
-	rel := filepath.Join(Dir, at.UTC().Format("2006"), at.UTC().Format("01"), id+".wav")
+	rel := filepath.Join(dir, at.UTC().Format("2006"), at.UTC().Format("01"), id+".wav")
 	if encrypt {
 		rel += encryptedEx
 	}
-	final := filepath.Join(s.o.MediaDir, rel)
+	final := s.path(rel)
 	if err := os.MkdirAll(filepath.Dir(final), 0o750); err != nil {
 		return err
 	}
@@ -1041,6 +1062,9 @@ func (s *Service) CheckStorage(ctx context.Context) StorageStatus {
 	if _, err := os.Stat(dir); err != nil {
 		dir = s.o.MediaDir
 	}
+	if away, err := s.FilesAway(ctx); away || err != nil {
+		dir = s.o.DataDir // where new ones wait
+	}
 	st := StorageStatus{Count: count, UsedBytes: used, QuotaBytes: set.QuotaBytes, FreeBytes: freeBytes(dir), MinFree: set.MinFreeBytes}
 	switch {
 	case set.QuotaBytes > 0 && used >= set.QuotaBytes:
@@ -1172,7 +1196,7 @@ func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, 
 	var cleanup string
 	if row.Location != LocationArchive && row.File != "" {
 		var err error
-		f, err = os.Open(filepath.Join(s.o.MediaDir, filepath.Clean("/"+row.File)))
+		f, err = os.Open(s.path(row.File))
 		if err != nil {
 			return nil, 0, err
 		}
@@ -1327,6 +1351,16 @@ func (s *Service) writeInStep(write func(ctx context.Context) error) error {
 		return err
 	case <-ctx.Done():
 		return errRowWriteLate
+	}
+}
+
+// saveCall saves a call's journal before its people hear what it says: that
+// the recording is paused or goes on, or that somebody objected, when Asterisk
+// did not take the word of it (keepWord). The next server reads it there when the
+// snapshot is older (catchUp).
+func (s *Service) saveCall(c *engine.Call) {
+	if err := s.writeInStep(c.SaveNow()); err != nil {
+		c.Logger().Warn("could not save the call before its people hear how it is recorded; the journal tries again", "err", err)
 	}
 }
 
