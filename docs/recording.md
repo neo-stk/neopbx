@@ -343,8 +343,12 @@ mail has no link.
   that rule records nothing, so a change in several steps is no way around. The audit entry has both numbers.
   Moving an extension, a queue or a number to another department counts the same way when the rules there keep
   its calls for less, or do not record calls that were recorded before (`recording.MoveKeepsLess`, #2891), one
-  at a time or several at once. The audit entry of the move then has `retention_days` or `recorded` with the
-  value before. A
+  at a time or several at once. So does moving a number to another line, alone or with its department: the rule
+  of a line keeps the calls of every number on it, whoever answers them (#2908). The audit entry of the move then
+  has `retention_days` or `recorded` with the value before. The rule of an extension or a queue goes with it to
+  its new department, so the people who may edit the recording rules there see and change it; rules of what moved
+  before an update to this version follow right after it (#2898). Between companies an extension leaves its rules
+  behind. A
   recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). Messages from call flows have a setting of their own, 30 days by
   default, and do not follow the recordings' one; a rule's own days hold for them too.

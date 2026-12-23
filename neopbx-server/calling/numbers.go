@@ -185,6 +185,18 @@ func move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number 
 	if old == departmentID {
 		return MoveEffect{}, nil
 	}
+	// The recording rule of an extension or a queue belongs to the department it
+	// is in, whose people see and change it (recording.CheckRule, #2898)
+	const follow = `UPDATE recording_rules SET department_id = ? WHERE `
+	switch kind {
+	case KindExtension:
+		_, err = tx.Exec(ctx, follow+`extension_id = ?`, departmentID, ownerID)
+	case "queue":
+		_, err = tx.Exec(ctx, follow+`queue_id = ?`, departmentID, strconv.FormatInt(ownerID, 10))
+	}
+	if err != nil {
+		return MoveEffect{}, err
+	}
 	return moved(ctx, tx, Destination{Kind: kind, ID: strconv.FormatInt(ownerID, 10)}, departmentID)
 }
 

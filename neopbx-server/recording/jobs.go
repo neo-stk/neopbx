@@ -389,6 +389,9 @@ func (s *Service) RunJobs(ctx context.Context, audit Audit) {
 		if n%60 != 0 {
 			continue
 		}
+		if err := s.rulesFollow(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("could not give recording rules the department of what they are for", "err", err)
+		}
 		if err := s.dateCutOff(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("could not date recordings an earlier version left without an end", "err", err)
 		}
