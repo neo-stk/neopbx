@@ -151,12 +151,15 @@ func (c *Call) bridgePathOut(localID string) string {
 // the limit and a number the bridge does not expose, and sends the call
 // to the internal number it is for. The caller's number gets the
 // bridge's prefix, so devices show a number they can dial back.
-func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing *Routing) {
+func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, from outsideCaller, t Trunk, routing *Routing) {
 	b := t.Bridge
 	c.caller.Trunk = t.ID
 	c.rec.TrunkID = t.ID
-	c.rec.CallerIDReceived = ch.Caller.Number
-	caller := ch.Caller.Number
+	caller := from.Number
+	if from.Hidden {
+		caller = "anonymous"
+	}
+	c.rec.CallerIDReceived = caller
 	shown, e164 := "anonymous", ""
 	switch {
 	case caller == "" || caller == "anonymous":
@@ -174,7 +177,7 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		// What the other side sent is no number this server can read
 		c.hideUnreadableCaller(ch.ID)
 	}
-	c.rec.From = Party{Number: shown, Name: ch.Caller.Name, TrunkID: t.ID}
+	c.rec.From = Party{Number: shown, Name: from.Name, TrunkID: t.ID}
 	if c.rec.Anonymous {
 		c.rec.From.Number = ""
 	}
@@ -279,7 +282,8 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	c.rec.DepartmentID = dept
 	c.caller.countOnTrunk(dept)
 	c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceTaken)
-	if routing.bridgeCallerBlocked(caller, dept) {
+	mayBeEmergency := (from.Hidden || from.Number == "") && c.emergencyCallBack()
+	if !mayBeEmergency && !from.Unsure && routing.bridgeCallerBlocked(caller, dept) {
 		c.Trace(TraceCallerBlock, Ref{}, string(DecideBlocked))
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
@@ -295,6 +299,9 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 func (r *Routing) bridgeCallerBlocked(caller, dept string) bool {
 	if strings.HasPrefix(caller, "+") {
 		return r.callerBlocked(caller, caller, numbering.FormatE164, dept)
+	}
+	if caller == "anonymous" {
+		caller = ""
 	}
 	return r.blocked(caller, "inbound", dept)
 }

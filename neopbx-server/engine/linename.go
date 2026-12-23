@@ -102,13 +102,17 @@ func (c *Call) ringName(dev Device, shown asterisk.Party) (asterisk.Party, bool)
 	return shown, true
 }
 
-// callerHides reports whether the caller withholds their number (Privacy:
-// id), which Asterisk keeps with the caller's channel; ok is false when it
-// does not say.
+// callerHides reports whether the caller withholds their number. For a
+// phone of ours Asterisk keeps that (Privacy: id) with the caller's channel;
+// ok is false when it does not say.
 func (c *Call) callerHides() (hidden, ok bool) {
 	if c.caller == nil {
 		// A call the server makes
 		return false, true
+	}
+	if c.caller.Trunk != "" {
+		// Decided when the call came in (Call.outsideCaller)
+		return c.caller.anonymous, true
 	}
 	if c.callerPresentation == "" {
 		ch := c.caller.Channel
