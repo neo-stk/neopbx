@@ -51,7 +51,11 @@ func (f *folder) Put(ctx context.Context, name, path string) error {
 		_ = os.Remove(tmp)
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(f.dir, name))
+	if err := os.Rename(tmp, filepath.Join(f.dir, name)); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 func (f *folder) List(ctx context.Context) ([]Object, error) {
