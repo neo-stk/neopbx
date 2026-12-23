@@ -20,18 +20,24 @@ var keepName = regexp.MustCompile(`retention|(^|_)keep(_|$)|(^|_)days($|_)|purge
 // keepsNothing are the members of such a name that delete nothing, each
 // with what it does.
 var keepsNothing = map[string]string{
-	"PATCH /api/certificates/settings warn_days":                 "when a warning comes",
-	"POST /api/settings/oidc/providers fresh_sign_in_days":       "how old a sign-in may be",
-	"PATCH /api/settings/oidc/providers/{id} fresh_sign_in_days": "how old a sign-in may be",
-	"POST /api/extensions/{id}/status-schedule days":             "days of the week",
-	"POST /api/queues followup_days":                             "how long a missed call is listed; its call stays",
-	"PATCH /api/queues/{id} followup_days":                       "how long a missed call is listed; its call stays",
-	"PATCH /api/voicemail/settings archive_after_days":           "when a copy is made",
-	"PATCH /api/recordings/settings archive_after_days":          "when a copy is made",
-	"PATCH /api/fax/settings archive_after_days":                 "when a copy is made",
-	"PATCH /api/chat/settings close_after_days":                  "when a chat is closed; it stays",
-	"POST /api/settings/call-records/test keep_days":             "a test that saves nothing",
-	"POST /api/settings/call-records/test max_total_mb":          "a test that saves nothing",
+	"PATCH /api/certificates/settings warn_days":                                 "when a warning comes",
+	"POST /api/settings/oidc/providers fresh_sign_in_days":                       "how old a sign-in may be",
+	"PATCH /api/settings/oidc/providers/{id} fresh_sign_in_days":                 "how old a sign-in may be",
+	"POST /api/extensions/{id}/status-schedule days":                             "days of the week",
+	"POST /api/extensions/{id}/forwarding/exceptions hours.days":                 "days of the week",
+	"PATCH /api/extensions/{id}/forwarding/exceptions/{exception_id} hours.days": "days of the week",
+	"POST /api/call-flows document.nodes.config.times.days":                      "days of the week",
+	"POST /api/call-flows/check document.nodes.config.times.days":                "days of the week",
+	"PUT /api/call-flows/{id}/draft document.nodes.config.times.days":            "days of the week",
+	"PATCH /api/media/settings ice_host_candidates.keep_local":                   "which address a browser hears",
+	"POST /api/queues followup_days":                                             "how long a missed call is listed; its call stays",
+	"PATCH /api/queues/{id} followup_days":                                       "how long a missed call is listed; its call stays",
+	"PATCH /api/voicemail/settings archive_after_days":                           "when a copy is made",
+	"PATCH /api/recordings/settings archive_after_days":                          "when a copy is made",
+	"PATCH /api/fax/settings archive_after_days":                                 "when a copy is made",
+	"PATCH /api/chat/settings close_after_days":                                  "when a chat is closed; it stays",
+	"POST /api/settings/call-records/test keep_days":                             "a test that saves nothing",
+	"POST /api/settings/call-records/test max_total_mb":                          "a test that saves nothing",
 }
 
 // keepSetting is a setting of how long something is kept.
@@ -166,7 +172,8 @@ func TestOnlyASignedInPersonKeepsAnythingForLess(t *testing.T) {
 }
 
 // keepMembers are the members of every request body named like a setting of
-// how long something is kept, as "PATCH /api/x member".
+// how long something is kept, as "PATCH /api/x member", also of the objects
+// and lists in it ("hours.days").
 func keepMembers(t *testing.T) []string {
 	t.Helper()
 	var doc struct {
@@ -179,22 +186,32 @@ func keepMembers(t *testing.T) []string {
 		t.Fatal(err)
 	}
 	var out []string
-	var walk func(route string, schema map[string]any)
-	walk = func(route string, schema map[string]any) {
+	var walk func(route, in string, schema map[string]any, refs ...string)
+	walk = func(route, in string, schema map[string]any, refs ...string) {
 		if ref, ok := schema["$ref"].(string); ok {
+			if slices.Contains(refs, ref) {
+				return // a schema that holds itself
+			}
+			refs = append(slices.Clone(refs), ref)
 			schema = doc.Components.Schemas[strings.TrimPrefix(ref, "#/components/schemas/")]
 		}
 		for _, k := range []string{"allOf", "oneOf", "anyOf"} {
 			list, _ := schema[k].([]any)
 			for _, x := range list {
-				walk(route, x.(map[string]any))
+				walk(route, in, x.(map[string]any), refs...)
 			}
 		}
 		props, _ := schema["properties"].(map[string]any)
-		for name := range props {
+		for name, v := range props {
 			if keepName.MatchString(name) {
-				out = append(out, route+" "+name)
+				out = append(out, route+" "+in+name)
 			}
+			if inner, ok := v.(map[string]any); ok {
+				walk(route, in+name+".", inner, refs...)
+			}
+		}
+		if items, ok := schema["items"].(map[string]any); ok {
+			walk(route, in, items, refs...)
 		}
 	}
 	for path, methods := range doc.Paths {
@@ -210,7 +227,7 @@ func keepMembers(t *testing.T) []string {
 				continue // parameters, a list
 			}
 			for _, c := range op.RequestBody.Content {
-				walk(strings.ToUpper(method)+" "+path, c.Schema)
+				walk(strings.ToUpper(method)+" "+path, "", c.Schema)
 			}
 		}
 	}
