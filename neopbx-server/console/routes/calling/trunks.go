@@ -288,18 +288,13 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
-	same, err := h.s.SameHosts(r.Context(), t)
-	if err != nil {
-		routeutil.Internal(w, r, "create", err)
-		return
-	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
 		if id, err = h.s.CreateTrunk(r.Context(), tx, t, password); err != nil {
 			return err
 		}
-		if err := h.s.SaveSameHosts(r.Context(), tx, same); err != nil {
+		if err := h.s.LookUpHosts(r.Context(), tx, id); err != nil {
 			return err
 		}
 		if _, err := h.s.CreateDIDs(r.Context(), tx, in.Numbers, calling.DID{TrunkID: id, DepartmentID: dept}); err != nil {
@@ -310,6 +305,7 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	h.s.HostsSaved()
 	h.answerTrunk(w, r, id, http.StatusCreated)
 }
 
@@ -385,16 +381,11 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
-	same, err := h.s.SameHosts(r.Context(), t)
-	if err != nil {
-		routeutil.Internal(w, r, "update", err)
-		return
-	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
 		if err := h.s.UpdateTrunk(r.Context(), tx, t, in.Password); err != nil {
 			return err
 		}
-		if err := h.s.SaveSameHosts(r.Context(), tx, same); err != nil {
+		if err := h.s.LookUpHosts(r.Context(), tx, t.ID); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "trunk.updated", TargetType: "trunk", TargetID: idText(t.ID),
@@ -402,6 +393,7 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	h.s.HostsSaved()
 	h.answerTrunk(w, r, t.ID, http.StatusOK)
 }
 
@@ -448,6 +440,9 @@ type trunkStatus struct {
 	// server is on, as lines.State does (#213).
 	Server      string      `json:"server"`
 	ServerSince *httpx.Time `json:"server_since"`
+	// NamesUnanswered is, in multi-company mode, whether the resolver gave
+	// no answer for a name of the line's servers.
+	NamesUnanswered bool `json:"names_unanswered"`
 	// Host, Port and Transport are the provider's address the line uses.
 	Host      string `json:"host"`
 	Port      int    `json:"port"`
@@ -469,6 +464,11 @@ func (h *handlers) trunkStatus(w http.ResponseWriter, r *http.Request) {
 	st := lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.Of(t)
 	out.State, out.Reason, out.Since, out.SinceAtLeast = st.State, st.Reason, st.Since, st.SinceAtLeast
 	out.Server, out.ServerSince = st.Server, st.ServerSince
+	var namesErr error
+	if out.NamesUnanswered, namesErr = h.s.Directory().NamesUnanswered(r.Context(), t); namesErr != nil {
+		routeutil.Internal(w, r, "read the line's names", namesErr)
+		return
+	}
 	// A template builds the address from the account's fields, which only
 	// trunk.edit of a system role reads (hideLogin)
 	if at, err := lineAddress(t); err == nil {

@@ -6202,6 +6202,7 @@
     "max_calls": "Gesprekken tegelijk",
     "max_calls_hint": "Leeg voor geen limiet",
     "more": "Meer",
+    "names_unanswered": "De servernamen van deze lijn konden niet worden opgezocht. Oproepen die hier binnenkomen voor het nummer van een andere lijn worden mogelijk geweigerd. Sla de lijn opnieuw op zodra het opzoeken van namen werkt.",
     "not_found_title": "Deze lijn bestaat niet",
     "numbers_empty": "Nog geen nummers op deze lijn.",
     "numbers_open": "Openen in Inkomende gesprekken",

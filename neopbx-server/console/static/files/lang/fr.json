@@ -6202,6 +6202,7 @@
     "max_calls": "Appels simultanés",
     "max_calls_hint": "Vide pour aucune limite",
     "more": "Plus",
+    "names_unanswered": "Les noms des serveurs de cette ligne n'ont pas pu être résolus. Les appels qui y arrivent pour le numéro d'une autre ligne peuvent être refusés. Enregistrez de nouveau la ligne quand la résolution des noms fonctionne.",
     "not_found_title": "Cette ligne n'existe pas",
     "numbers_empty": "Aucun numéro sur cette ligne pour l'instant.",
     "numbers_open": "Ouvrir dans Appels entrants",

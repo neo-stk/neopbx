@@ -6202,6 +6202,7 @@
     "max_calls": "Llamadas a la vez",
     "max_calls_hint": "Vacío para sin límite",
     "more": "Más",
+    "names_unanswered": "No se pudieron resolver los nombres de los servidores de esta línea, así que las llamadas que llegan por ella al número de otra línea pueden rechazarse. Guarda la línea de nuevo cuando funcione la resolución de nombres.",
     "not_found_title": "Esta línea no existe",
     "numbers_empty": "Aún no hay números en esta línea.",
     "numbers_open": "Abrir en Llamadas entrantes",

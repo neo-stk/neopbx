@@ -6202,6 +6202,7 @@
     "max_calls": "Połączenia naraz",
     "max_calls_hint": "Puste oznacza brak limitu",
     "more": "Więcej",
+    "names_unanswered": "Nie udało się odnaleźć adresów serwerów tej linii, więc połączenia przychodzące na nią na numer innej linii mogą być odrzucane. Zapisz linię ponownie, gdy wyszukiwanie nazw będzie działać.",
     "not_found_title": "Ta linia nie istnieje",
     "numbers_empty": "Na tej linii nie ma jeszcze numerów.",
     "numbers_open": "Otwórz w Połączeniach przychodzących",

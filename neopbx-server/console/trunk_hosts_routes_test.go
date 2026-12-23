@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	intclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -59,16 +61,92 @@ func TestATrunkNameThatLeadsToTheServerIsRefused(t *testing.T) {
 			}
 			return v
 		}
-		if got := pairs(); got != `[["sip.example.net","voip.example.org"]]` {
-			t.Errorf("after the second line: %s", got)
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { defer close(done); s.srv.Deps().Calling.Directory().Run(ctx) }()
+		t.Cleanup(func() { cancel(); <-done })
+		until := func(when, want string) {
+			t.Helper()
+			for deadline := time.Now().Add(20 * time.Second); pairs() != want; time.Sleep(20 * time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatalf("%s: %s, want %s", when, pairs(), want)
+				}
+			}
 		}
+		until("after the second line", `[["sip.example.net","voip.example.org"]]`)
 		owner.do("PATCH", "/api/trunks/"+other, map[string]any{"settings": map[string]any{"mode": "address", "host": "other.example.org"}}).want(t, 200, "another host")
-		if got := pairs(); got != `[["other.example.org","sip.example.net"]]` {
-			t.Errorf("after the change: %s", got)
-		}
+		until("after the change", `[["other.example.org","sip.example.net"]]`)
 		if a := owner.do("PATCH", "/api/trunks/"+id, map[string]any{"settings": map[string]any{"mode": "address", "host": "sip.example.net",
 			"match": []string{"loop.example.net"}}}); a.status != 400 || a.code() != "trunk_host_is_local" {
 			t.Fatalf("a provider address that leads to the server: %d %s", a.status, a.code())
+		}
+	})
+}
+
+// A save of a line does not wait for a resolver that gives no answer: the
+// names are looked up afterwards, and until then the line is at a provider of
+// its own (#2798).
+func TestASavedLineDoesNotWaitForItsNames(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		answers := make(chan struct{})
+		s := newServerWith(t, db, nil, func(o *Options) {
+			c, err := calling.New(o.Store, o.Secret)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.SetLookup(func(ctx context.Context, _ string) ([]netip.Addr, error) {
+				select {
+				case <-answers:
+					return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+			})
+			o.Calling = c
+		})
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		if err := db.InTx(context.Background(), func(tx *store.Tx) error { return access.SetMultiCompany(context.Background(), tx, true) }); err != nil {
+			t.Fatal(err)
+		}
+		save := func(method, path string, status int, body map[string]any) string {
+			t.Helper()
+			start := time.Now()
+			id := owner.do(method, path, body).want(t, status, "save").data()["id"].(string)
+			// A lookup is given up after 3 seconds
+			if took := time.Since(start); took > 2*time.Second {
+				t.Errorf("%s %s took %v", method, path, took)
+			}
+			return id
+		}
+		line := func(host string) map[string]any {
+			return map[string]any{"name": host, "template_id": "generic", "transport": "udp", "settings": map[string]any{"mode": "address", "host": host}}
+		}
+		first := save("POST", "/api/trunks", 201, line("sip.example.net"))
+		second := save("POST", "/api/trunks", 201, line("voip.example.org"))
+		save("PATCH", "/api/trunks/"+second, 200, map[string]any{"name": "Carrier too"})
+
+		dir := s.srv.Deps().Calling.Directory()
+		sameAs := func() []string {
+			t.Helper()
+			r, err := dir.Routing(context.Background())
+			if err != nil {
+				return nil
+			}
+			return r.Trunks[first].SameAs
+		}
+		if got := sameAs(); len(got) != 0 {
+			t.Errorf("before the lookup the line is at the provider of %v", got)
+		}
+		close(answers)
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { defer close(done); dir.Run(ctx) }()
+		t.Cleanup(func() { cancel(); <-done })
+		for deadline := time.Now().Add(20 * time.Second); !slices.Equal(sameAs(), []string{second}); time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("after the lookup the line is at the provider of %v, want %s", sameAs(), second)
+			}
 		}
 	})
 }

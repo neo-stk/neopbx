@@ -233,7 +233,8 @@
 ### Fixed
 - With several companies, two lines that name one provider's server by different host names count as the
   same provider while both names lead to the same addresses, so a call for the other company's number reaches
-  its own line (#2728).
+  its own line (#2728). The names are looked up after a line is saved, so a slow name lookup does not hold up
+  the save, and the line's page says when no answer came (#2798).
 - Someone whose phone had a recorded conference room on hold during the notice hears it when they come back,
   before they are recorded (#2721).
 - A US number blocked as an area code and a star without the 1, such as `3125550*`, now matches (#2701).
