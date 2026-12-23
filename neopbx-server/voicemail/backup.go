@@ -19,6 +19,10 @@ func init() {
 		Path: func(cfg *config.Config) string { return filepath.Join(cfg.DataDir, WaitingDir) },
 	})
 	backup.Register(backup.Item{
+		Name: "voicemail_greetings_waiting", Group: "voicemail", Dir: true, Optional: true, KeepNewer: true,
+		Path: func(cfg *config.Config) string { return filepath.Join(cfg.DataDir, GreetingsWaitingDir) },
+	})
+	backup.Register(backup.Item{
 		Name: "voicemail", Group: "voicemail", Dir: true, Optional: true, KeepNewer: true,
 		Path: func(cfg *config.Config) string {
 			if cfg.MediaDir == "" {

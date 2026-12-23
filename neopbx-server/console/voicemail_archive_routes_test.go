@@ -30,12 +30,12 @@ func vmExtension(t *testing.T, s *server, owner *client, number, name, dept, acc
 	return ext, idString(id)
 }
 
-// copies lists the files below dir.
+// copies lists the files below dir, but for the server's mark.
 func copies(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string
 	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
+		if err == nil && !d.IsDir() && !strings.HasPrefix(d.Name(), ".") && !strings.HasPrefix(p, filepath.Join(dir, "servers")) {
 			out = append(out, p)
 		}
 		return err

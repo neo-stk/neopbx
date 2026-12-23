@@ -70,14 +70,17 @@ func Register(d *kit.Deps, a *authn.Service, svc *meetings.Service) {
 	d.Job("meeting recordings", func(ctx context.Context) { expireRecordings(ctx, svc) })
 }
 
-// expireRecordings marks recordings the egress left behind as failed
-// every minute (#581) and deletes recordings past the retention setting,
+// expireRecordings looks after the recordings that run (#2925), marks those
+// the egress left behind as failed every minute (#581) and deletes recordings past the retention setting,
 // with their files, every hour.
 func expireRecordings(ctx context.Context, svc *meetings.Service) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	var last time.Time
 	for {
+		if err := svc.WatchRunning(ctx); err != nil && ctx.Err() == nil {
+			logging.Logf("meetings", "WARN: looking after the recordings that run: %v", err)
+		}
 		if _, err := svc.FailStuckRecordings(ctx, 0); err != nil && ctx.Err() == nil {
 			logging.Logf("meetings", "WARN: stuck recordings were not marked: %v", err)
 		}

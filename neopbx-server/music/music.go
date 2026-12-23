@@ -117,11 +117,14 @@ var (
 	ErrOrder        = invalid("music_order_invalid")
 	ErrTitle        = invalid("music_title_invalid")
 	ErrUnavailable  = &Problem{Status: http.StatusServiceUnavailable, Code: "music_media_unavailable"}
+	// ErrFilesAway: the drive with the uploaded music is away and would cover
+	// a new file once it is back.
+	ErrFilesAway = &Problem{Status: http.StatusConflict, Code: "music_drive_away"}
 )
 
 // Refusals lists every refusal, for the test that each has its text.
 var Refusals = []error{ErrNotFound, ErrFileNotFound, ErrName, ErrNameTaken, ErrSort, ErrPack, ErrInUse, ErrTooMany, ErrOrder,
-	ErrTitle, ErrUnavailable}
+	ErrTitle, ErrUnavailable, ErrFilesAway}
 
 var reName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
@@ -482,6 +485,11 @@ func (s *Service) AddFile(ctx context.Context, name, title string, data []byte, 
 	id, err := s.classID(ctx, s.DB, name)
 	if err != nil {
 		return File{}, err
+	}
+	if here, err := s.filesHere(ctx, true); err != nil {
+		return File{}, err
+	} else if !here {
+		return File{}, ErrFilesAway
 	}
 	enc, err := Convert(ctx, data)
 	if err != nil {

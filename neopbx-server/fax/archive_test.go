@@ -53,7 +53,7 @@ func TestTheRetentionAndTheCopiesOfFaxes(t *testing.T) {
 		_, b := f.sender()
 		dir := t.TempDir()
 		reachable := true
-		f.s.SetArchive(copies.Targets{
+		f.s.SetArchive(copies.Targets{DataDir: t.TempDir(),
 			Target: func(context.Context, int64) (target.Settings, error) {
 				if !reachable {
 					return target.Settings{}, os.ErrDeadlineExceeded
@@ -156,7 +156,7 @@ func TestNoCopyOutlivesADeletedFax(t *testing.T) {
 		f := newFixture(t, db)
 		_, b := f.sender()
 		dir := t.TempDir()
-		f.s.SetArchive(copies.Targets{
+		f.s.SetArchive(copies.Targets{DataDir: t.TempDir(),
 			Target: func(context.Context, int64) (target.Settings, error) {
 				return target.Settings{Kind: target.KindFolder, Path: dir}, nil
 			},
@@ -266,7 +266,7 @@ func TestNoCopyOutlivesADeletedFax(t *testing.T) {
 func (f *fixture) archived(change func(*Settings)) string {
 	f.t.Helper()
 	dir := f.t.TempDir()
-	f.s.SetArchive(copies.Targets{
+	f.s.SetArchive(copies.Targets{DataDir: f.t.TempDir(),
 		Target: func(context.Context, int64) (target.Settings, error) {
 			return target.Settings{Kind: target.KindFolder, Path: dir}, nil
 		},
@@ -454,7 +454,7 @@ func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
 				_, b := f.sender()
 				root := t.TempDir()
 				paths := map[int64]string{}
-				f.s.SetArchive(copies.Targets{
+				f.s.SetArchive(copies.Targets{DataDir: t.TempDir(),
 					Target: func(_ context.Context, id int64) (target.Settings, error) {
 						return target.Settings{Kind: target.KindFolder, Path: paths[id]}, nil
 					},

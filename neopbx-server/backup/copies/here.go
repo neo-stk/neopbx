@@ -76,3 +76,25 @@ func Here(ctx context.Context, db *store.DB, key, dir string, mark bool, now tim
 	}
 	return true, remember()
 }
+
+// HereQuery is Here for files that query names, the oldest first: it has one
+// column or more, takes HereSample as its last argument, and path makes a file
+// of a row.
+func HereQuery(ctx context.Context, db *store.DB, key, dir string, mark bool, now time.Time, query string, path func(scan func(...any) error) (string, error)) (bool, error) {
+	return Here(ctx, db, key, dir, mark, now, func() ([]string, error) {
+		rows, err := db.Query(ctx, query, HereSample)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var files []string
+		for rows.Next() {
+			f, err := path(rows.Scan)
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, f)
+		}
+		return files, rows.Err()
+	})
+}

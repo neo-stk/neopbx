@@ -27,7 +27,8 @@
 				"updated_at": "2026-12-05T15:59:45.407Z",
 				"last_upload_at": null,
 				"last_error": null,
-				"same_place_as": []
+				"same_place_as": [],
+				"other_server_since": null
 			}
 		],
 		"total": 1,

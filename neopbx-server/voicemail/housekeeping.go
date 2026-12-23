@@ -52,6 +52,9 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	if err != nil {
 		return res, err
 	}
+	if err := s.renameMoved(ctx); err != nil && ctx.Err() == nil {
+		logging.Logf("voicemail", "WARN: the copies of messages that were moved: %v", err)
+	}
 	// Before the retention, so what goes for its age has its copy
 	if res.Archived, err = s.RunArchive(ctx); err != nil {
 		logging.Logf("voicemail", "WARN: the archive: %v", err)
@@ -124,7 +127,7 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 		logging.Logf("voicemail", "WARN: removing copies of deleted messages from the archive: %v", err)
 	}
 	if !held {
-		if err := s.cleanWaiting(ctx); err != nil {
+		if err := errors.Join(s.cleanWaiting(ctx), s.cleanGreetings(ctx)); err != nil {
 			logging.Logf("voicemail", "WARN: looking through the messages that wait for their drive: %v", err)
 		}
 	}

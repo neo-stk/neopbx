@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,7 +59,7 @@ func oldCopy(t *testing.T, h *harness, set target.Settings, id string) Row {
 
 func putShared(t *testing.T, set target.Settings, id, local string) {
 	t.Helper()
-	shared, err := target.OpenFiles(t.Context(), set, target.Options{}, Dir, fileName)
+	shared, err := target.OpenFiles(t.Context(), set, target.Options{}, Dir, copyNames)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +173,7 @@ func TestServersOnOneTargetKeepTheirCopiesApart(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		put(list.String() + other + ".wav\n")
+		put(list.String() + other + ".wav 50 " + strings.Repeat("0", 64) + "\n")
 		lists(a, ids[a][1])
 		put(list.String())
 		lists(a, ids[a]...)

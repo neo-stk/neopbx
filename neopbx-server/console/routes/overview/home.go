@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/people"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/serversettings"
@@ -45,6 +46,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
+	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
@@ -207,8 +209,9 @@ const (
 	// Count is how many. It goes once they are deleted, by hand or when
 	// their time is over (#2836).
 	AttentionRecordingsWithoutCall = "recordings_without_call"
-	// AttentionFilesAway: the folder of the call recordings, of voicemail or
-	// of faxes does not hold the files the server expects, as with a drive
+	// AttentionFilesAway: the folder of the call recordings, of voicemail, of
+	// greetings, faxes, prompts, music on hold or chat files does not hold the
+	// files the server expects, as with a drive
 	// that is not mounted. Details folder and file, the marker, and area
 	// "meetings" for the recordings of meetings, whose folder is a path.
 	AttentionFilesAway = "files_away"
@@ -220,6 +223,11 @@ const (
 	// that came while their drive was away, which the server moves there once
 	// it is back (#2888). Details error, why the last one could not be moved.
 	AttentionFilesWaiting = "files_waiting"
+	// AttentionMeetingsLost: meeting recordings of the last 7 days whose file is
+	// nowhere, and AttentionMeetingsCut those the server ended because its own
+	// disk was nearly full (#2925).
+	AttentionMeetingsLost = "meeting_recordings_lost"
+	AttentionMeetingsCut  = "meeting_recordings_cut"
 	// AttentionTargetsSamePlace: backup targets at the same place, from before
 	// that was refused (#2874), one item for each place. Details targets.
 	AttentionTargetsSamePlace = "backup_targets_same_place"
@@ -299,6 +307,11 @@ const (
 	// One item a target; details target, place (where it points), was
 	// (where the copies were last) and files, as above.
 	AttentionTargetMoved = "backup_target_moved"
+	// AttentionTargetOtherServer: another server with this one's id uses a
+	// backup target, as a copy of the whole install or a backup restored on a
+	// second machine does (#2924), so none of the two removes anything there
+	// until an admin says which one goes on. Details targets.
+	AttentionTargetOtherServer = "backup_target_other_server"
 	// AttentionStandbySyncFailed: this standby server could not fetch or
 	// check the active server's backup at its last sync (#2815). Details
 	// error, and backup_created_at of the newest backup it checked.
@@ -1006,6 +1019,21 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			attention = append(attention, targetsAtOnePlace(list)...)
+			others, err := h.backups.OtherServers(ctx, list)
+			if err != nil {
+				routeutil.Internal(w, r, "home other servers", err)
+				return
+			}
+			var names []string
+			for _, t := range list {
+				if t.Enabled && !others[t.ID].IsZero() {
+					names = append(names, t.Name)
+				}
+			}
+			if len(names) > 0 {
+				attention = append(attention, AttentionItem{Kind: AttentionTargetOtherServer, Severity: SeverityCritical, Count: len(names),
+					Href: "/admin/settings/backup#backup-targets", Details: map[string]string{"targets": joinTop(names, 3)}})
+			}
 		}
 	}
 	// What a restore left without an entry (backup.view)
@@ -1199,7 +1227,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionStandbySyncFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5
@@ -1376,12 +1404,31 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		}
 	}
 	if h.d.Voicemail != nil {
-		if err := errors.Join(check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway), count(h.d.Voicemail.Waiting)); err != nil {
+		if err := errors.Join(check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway), check(voicemail.GreetingsFolder, h.d.Voicemail.GreetingsAway),
+			count(h.d.Voicemail.Waiting)); err != nil {
 			return nil, err
 		}
 	}
 	if h.d.Fax != nil {
 		if err := errors.Join(check(fax.Dir, h.d.Fax.FilesAway), count(h.d.Fax.Waiting)); err != nil {
+			return nil, err
+		}
+	}
+	if h.d.Media != nil {
+		if err := check(media.CustomDir, h.d.Media.FilesAway); ctx.Err() != nil {
+			return nil, ctx.Err()
+		} else if err != nil {
+			// Home says already that they cannot be read (AttentionRecordingsBehind)
+			logging.Logf("overview", "WARN: look for the uploaded prompts: %v", err)
+		}
+		if err := check(media.MOHDir, music.New(h.d.Store, h.d.Media).FilesAway); err != nil {
+			return nil, err
+		}
+	}
+	if h.d.Config != nil && h.d.Config.MediaDir != "" {
+		if err := check(chat.FilesFolder, func(ctx context.Context) (bool, error) {
+			return chat.FilesAway(ctx, h.d.Store, filepath.Join(h.d.Config.MediaDir, chat.FilesFolder), h.now())
+		}); err != nil {
 			return nil, err
 		}
 	}
@@ -1395,6 +1442,16 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		}
 		if err := count(h.meetings.Waiting); err != nil {
 			return nil, err
+		}
+		lost, cut, err := h.meetings.Trouble(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range []AttentionItem{{Kind: AttentionMeetingsLost, Count: lost}, {Kind: AttentionMeetingsCut, Count: cut}} {
+			if it.Count > 0 {
+				it.Severity, it.Href, it.Details = SeverityWarning, "/admin/settings/backup#system-storage", map[string]string{}
+				out = append(out, it)
+			}
 		}
 	}
 	if waiting.Count > 0 {

@@ -12,6 +12,8 @@ server itself. A restore puts the whole install back, on the same server or on a
 | `database` | SQLite: a copy made with `VACUUM INTO`, consistent while the server writes. PostgreSQL: `pg_dump` of the server's schema, plain SQL without owners and grants. | Always |
 | `asterisk_custom` | `NEOPBX_ASTERISK_CONFIG_DIR/custom/`, the files people add to Asterisk's configuration | Always, when Asterisk is on |
 | `prompts` | `NEOPBX_MEDIA_DIR/custom/`, the recordings admins uploaded for prompt sets; the sound packs come back from the packs at the next start | Always |
+| `music` | `NEOPBX_MEDIA_DIR/moh/`, the uploaded music on hold (#2916); the link to the default music pack is made at the next start | Always |
+| `meeting_recordings` | `NEOPBX_MEETINGS_RECORDINGS_DIR` and `DATA_DIR/meeting-recordings-waiting` (#2916). A file something wrote to in the last minute is a recording that still runs and is left out | Unless left out |
 | `keys` | The server secret (`DATA_DIR/secret`, or `NEOPBX_SECRET`), the ARI password, the certificates in `DATA_DIR/certs` | Only with a passphrase |
 | `settings_file` | The env file `NEOPBX_ENV_FILE` names, else the one `NEOPBX_SETTINGS_FILE` names: in the Docker install `.env`, which the server's container mounts read-only for backups. It holds the server's passwords and keys, as the database does | Only with a passphrase |
 | later groups | Folders that features register (`backup.Register`): recordings, voicemail. Groups marked optional can be left out. | As registered |
@@ -45,7 +47,9 @@ A restore runs in three steps:
    checked, the payload decrypted and unpacked into `DATA_DIR/restore/staged`, every file's checksum
    and the SQLite database's integrity checked. Nothing of the install changes.
 2. **Prepare.** Each part is copied next to its place on disk (`<path>.neopbx-restore`) and the plan
-   is written to `DATA_DIR/restore/plan.json`.
+   is written to `DATA_DIR/restore/plan.json`. A folder with people's files at which a drive is mounted cannot be
+   renamed: its part waits in `.neopbx-restore` inside it, and its files move into the folder once the restore is
+   committed, over damaged ones of the same name. What the folder has besides stays.
 3. **Swap.** With no server running, each part is swapped in with two renames (the old one becomes
    `<path>.neopbx-before-restore`), and PostgreSQL in one transaction: the current
    schema is renamed aside, the new one built, filled with the backup's data and marked with the
@@ -128,12 +132,13 @@ the database names them. The server deletes none of it for that reason (`neopbx-
 | Its copy from before the name had the id | The mailbox's number, which may be another person's by now | None: only to delete |
 | A fax with a copy on a target | Direction, time and the box's id in the name | Without the other side's number |
 | A fax without a copy | Nothing | None: only to delete |
-| A recording, on the server or as a copy | Nothing, or its call when the journal still has it | "Found without its call"; no transcript, as nobody can say whether it was an emergency call |
+| A recording, on the server or as a copy that is the file the server archived ([recording.md](recording.md#retention-archive-encryption-backups)) | Nothing, or its call when the journal still has it | "Found without its call"; no transcript, as nobody can say whether it was an emergency call |
 | A recording that waits for its drive (`recordings-waiting` in the data folder, [recording.md](recording.md)) | As for a recording | The same; it moves to the drive like the others. While the drive is away only these are looked for |
 | A copy of a recording whose file is gone from the server, as after a move to the archive | The recording's id | The entry it has names the copy again |
 | Voicemail, faxes and meeting recordings that wait for their drive (`voicemail-waiting`, `fax-waiting`, `meeting-recordings-waiting`) | As for the others of their kind | The same. While the drive is away only these are looked for |
 | A meeting recording | The meeting's id in its name | Without who started it, and without its length |
 | A fax Asterisk received and the server had not read yet | Nothing | None: only to delete |
+| A copy of a recording that is another file, or from before the server could tell | Nothing | None: only to delete |
 | Greetings, prompts, music, chat files | Nothing | None: only to delete |
 
 A mailbox or fax box made after the backup gets nothing: its id may have been another person's. When the restored database is another server's (its id is in the mark), the files on this
@@ -236,8 +241,8 @@ far back, such as from daily to hourly with the same number, takes a signed-in p
 are never removed by the schedule. On a target that several servers share, each counts and removes only the
 backups it made itself (#2915): the server reads the start of each scheduled backup there, whose manifest
 names the server's secret and is signed with it. One it cannot read stays. Those from before backups were
-signed go once enough signed ones are newer, or for their age. A copy of a whole install has the same secret,
-so give it a target of its own. A run that falls into a time the server was down is skipped, not
+signed go once enough signed ones are newer, or for their age. While another server with the
+same id uses the target, none is removed ([below](#two-servers-with-the-same-id)). A run that falls into a time the server was down is skipped, not
 made up.
 
 A target that is a folder or an SFTP server may be the empty mount point of a drive that is away. The
@@ -291,6 +296,37 @@ in `recordings/` ([recording.md](recording.md)), and the daily chat
 archive in `chat-archive/<server id>/` ([chat.md](chat.md#archive)), which is encrypted with the
 schedule's passphrase like the backups. An archive saved while the schedule had a passphrase stops
 when the passphrase is removed, until Chat settings is saved again.
+
+### Two servers with the same id
+
+A copy of a whole install, such as one for tests, and a backup restored on a second machine have the id and the
+secret of the first server. They write into the same folders of a target, and each takes the other's copies and
+backups for its own. So the server notices and removes nothing (`backup/copies/mark.go`, #2924):
+
+- Each server leaves a mark, a random word, in `servers/<server id>/mark` on the target. It replaces it once an hour,
+  before it copies and before it removes something. It keeps its last marks in `DATA_DIR/target-marks.json`, which
+  is in no backup.
+- When the mark on the target is none of its own, another server left it. From then on this one removes no copy and
+  no backup there, writes `backup.target_other_server` into the audit log and leaves a mark, by which the other one
+  notices too. Both still copy there.
+- Admin home names the target (`backup_target_other_server`), and so does its row under **Backup targets**
+  (`other_server_since`).
+- **This server goes on here…** in the target's menu (`POST /api/backup-targets/{id}/take-over`) says which one goes on:
+  with `backup.restore`, signed in and after the step-up, never with an API token (403
+  `backup_target_needs_console`). That one removes again, also what the other one made and its schedule would remove.
+  The other one removes nothing until somebody says the same there. Give it a target of its own.
+
+| | What happens |
+|---|---|
+| A restore on the same machine | Nothing: the data folder keeps the marks |
+| A restore on a new machine, also when a standby takes over | The new server asks at its first look. When the old one is gone for good, say that the new one goes on |
+| A database and data folder moved to a new machine together | Nothing |
+| The machine set back to an earlier snapshot | It does not know its later marks, so it asks too. Say that this server goes on |
+| A copy of a whole disk | It has the marks too. The two notice each other as soon as one of them has looked since: at the start of the copy, or within the hour when the copy starts less than an hour after it was made |
+| A target from before this version | The first server that looks leaves its mark. A second one finds it |
+
+A deletion that has to wait for this is tried again every hour: a recording stays and says so, copies of voicemail
+and faxes stay noted.
 
 A target that something still uses is not deleted. The delete answers 409 with a code that says
 what uses it, and the console shows the sentence that says where to change that:

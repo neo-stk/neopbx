@@ -339,6 +339,12 @@ func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwne
 	if err != nil {
 		return File{}, err
 	}
+	// Whoever sends it is there to hear that it did not work
+	if here, err := filesHere(ctx, s.o.DB, s.o.FilesDir, true, s.now()); err != nil {
+		return File{}, err
+	} else if !here {
+		return File{}, ErrFilesAway
+	}
 	scan := "skipped"
 	if sc := s.scanner(st); sc != nil {
 		infected, sig, err := sc.Scan(ctx, data)

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
@@ -41,6 +42,10 @@ type Item struct {
 	// the folder has and the backup does not: they came after it, and the
 	// restored database does not know them (package found, #2755).
 	KeepNewer bool
+	// Settled leaves out files that changed within this time: something else
+	// still writes them, and the half of one would replace the whole one in a
+	// restore.
+	Settled time.Duration
 }
 
 // The items every install has.

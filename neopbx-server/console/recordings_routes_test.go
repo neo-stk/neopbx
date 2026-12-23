@@ -3,7 +3,9 @@ package console
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"net/url"
 	"os"
@@ -12,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
@@ -121,10 +122,11 @@ func addRecording(t *testing.T, s *server, id, dept string, parties ...string) s
 		t.Fatal(err)
 	}
 	ctx := context.Background()
+	sum := sha256.Sum256(b.Bytes())
 	if _, err := s.db.Exec(ctx, `INSERT INTO recordings (id, call_id, department_id, direction, from_number, to_number, reason,
-		started_at, ended_at, duration_ms, state, file, size_bytes, channels, location, created_at)
+		started_at, ended_at, duration_ms, state, file, size_bytes, sha256, channels, location, created_at)
 		VALUES (?, 'c1', ?, 'inbound', '+493023125001', '201', 'rule', '2026-12-05T08:00:00.000Z', '2026-12-05T08:00:01.000Z',
-		1000, 'ready', ?, ?, 1, 'local', '2026-12-05T08:00:00.000Z')`, id, dept, rel, b.Len()); err != nil {
+		1000, 'ready', ?, ?, ?, 1, 'local', '2026-12-05T08:00:00.000Z')`, id, dept, rel, b.Len(), hex.EncodeToString(sum[:])); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range parties {
@@ -266,14 +268,14 @@ func TestRecordingSettingsAreCheckedAndAudited(t *testing.T) {
 	})
 }
 
-// copiesDir is the server's folder of recordings on a backup target.
-func copiesDir(t *testing.T, db *store.DB) string {
+// copyFile is the copy of a recording below the place of its backup target.
+func copyFile(t *testing.T, db *store.DB, id string) string {
 	t.Helper()
-	id, err := bridges.ServerID(t.Context(), db)
-	if err != nil {
-		t.Fatal(err)
+	var name string
+	if err := db.QueryRow(t.Context(), `SELECT archive_name FROM recordings WHERE id = ?`, id).Scan(&name); err != nil || name == "" {
+		t.Fatalf("the copy of %s: %q, %v", id, name, err)
 	}
-	return recording.Dir + "/" + id
+	return recording.Dir + "/" + name
 }
 
 // The archive reaches the backup targets of a running server: a recording
@@ -302,7 +304,7 @@ func TestArchiveMovesRecordingsToABackupTarget(t *testing.T) {
 		if _, err := os.Stat(local); !os.IsNotExist(err) {
 			t.Error("the moved recording is still on the server")
 		}
-		if _, err := os.Stat(filepath.Join(folder, copiesDir(t, db), "00000000000000d1.wav")); err != nil {
+		if _, err := os.Stat(filepath.Join(folder, copyFile(t, db, "00000000000000d1"))); err != nil {
 			t.Errorf("not in the archive: %v", err)
 		}
 		got := owner.do("GET", "/api/recordings/00000000000000d1/audio", nil).want(t, 200, "play from the archive")
@@ -312,7 +314,7 @@ func TestArchiveMovesRecordingsToABackupTarget(t *testing.T) {
 
 		// A copy that cannot be removed keeps the recording, and both ways
 		// to delete say so (#2758)
-		copied := filepath.Join(folder, copiesDir(t, db), "00000000000000d1.wav")
+		copied := filepath.Join(folder, copyFile(t, db, "00000000000000d1"))
 		if err := os.Rename(copied, copied+".bak"); err != nil {
 			t.Fatal(err)
 		}
@@ -370,7 +372,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 			t.Fatalf("archived %d: %v", n, err)
 		}
 		// Something that cannot be removed stands where the copy was
-		copied := filepath.Join(folder, copiesDir(t, db), id+".wav")
+		copied := filepath.Join(folder, copyFile(t, db, id))
 		if err := os.Remove(copied); err != nil {
 			t.Fatal(err)
 		}
@@ -378,7 +380,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 		path := "/api/recordings/" + id
-		file := copiesDir(t, db) + "/" + id + ".wav"
+		file, freeCopy := copyFile(t, db, id), copyFile(t, db, free)
 		if row := owner.do("GET", path, nil).want(t, 200, "row").data(); row["delete_failed_at"] != nil {
 			t.Errorf("before: %v", row["delete_failed_at"])
 		}
@@ -405,7 +407,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 			t.Errorf("the answer to give is %v", d)
 		}
 		// Only the answer that names this copy leaves it
-		for _, other := range []string{"true", folder + "/" + copiesDir(t, db) + "/" + free + ".wav", "NAS/" + file} {
+		for _, other := range []string{"true", folder + "/" + freeCopy, "NAS/" + file} {
 			if a := owner.do("DELETE", path+"?leave_copy="+url.QueryEscape(other), nil); a.status != 502 {
 				t.Errorf("leave %s: %d %s", other, a.status, a.raw)
 			}
@@ -449,7 +451,7 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 			}
 		}
 		// One whose copy can go leaves none
-		if a := owner.do("DELETE", "/api/recordings/"+free+"?leave_copy="+url.QueryEscape(folder+"/"+copiesDir(t, db)+"/"+free+".wav"), nil).want(t, 200, "delete"); strings.Contains(string(a.raw), "copy_left") {
+		if a := owner.do("DELETE", "/api/recordings/"+free+"?leave_copy="+url.QueryEscape(folder+"/"+freeCopy), nil).want(t, 200, "delete"); strings.Contains(string(a.raw), "copy_left") {
 			t.Errorf("a copy that could go: %s", a.raw)
 		}
 		if item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["recordings_not_deleted"]; item != nil {

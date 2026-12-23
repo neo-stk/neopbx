@@ -25328,6 +25328,10 @@
       "reason": "Switching SSH on on the VM image gives root on the machine, so an API token cannot do it: switch it on in the console (Settings, Backup and updates, Updates, SSH). neopbx ssh off switches it off."
     },
     {
+      "route": "POST /api/backup-targets/{id}/take-over",
+      "reason": "It decides which of two servers may remove backups and copies, so an API token cannot do it: say it in the console (Settings, Backup)."
+    },
+    {
       "route": "POST /api/backup-targets/{id}/backups/{backup}/restore",
       "reason": "A restore replaces every account and setting, so an API token cannot start one: restore in the console (Settings, Backup) or with neopbx-server restore on the server."
     },

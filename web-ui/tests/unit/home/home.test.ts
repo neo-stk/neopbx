@@ -879,6 +879,45 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'backup_target_other_server',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#backup-targets',
+				details: { targets: 'Office NAS' }
+			},
+			title: 'Another server uses Office NAS',
+			detail:
+				'It has the same id as this one, as a copy of a whole install or a restored backup has. Neither of the two removes anything there until you say which one goes on. Give the other one a target of its own.',
+			action: 'Open backups'
+		},
+		{
+			item: {
+				kind: 'files_away',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#system-storage',
+				details: { folder: 'voicemail/greetings', file: '.neopbx-files' }
+			},
+			title: 'The voicemail greetings are missing',
+			detail:
+				'The folder voicemail/greetings in the media folder does not hold the files the server expects. Check whether its drive is mounted. Nothing can be uploaded there until the files are back. If the files are lost for good, create an empty file named .neopbx-files in that folder.',
+			action: 'Open system'
+		},
+		{
+			item: {
+				kind: 'meeting_recordings_cut',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/backup#system-storage',
+				details: {}
+			},
+			title: '2 meeting recordings ended early',
+			detail:
+				'The server ended them, because its own disk was nearly full. They play up to there. Make room, or give the recordings a drive of their own.',
+			action: 'Open system'
+		},
+		{
+			item: {
 				kind: 'mail_failing',
 				severity: 'critical',
 				count: 3,

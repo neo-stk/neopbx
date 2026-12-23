@@ -180,7 +180,7 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 		return found.ErrGone
 	}
 	if errors.Is(err, copies.ErrChanged) {
-		return found.ErrUnreadable
+		return found.ErrChanged
 	}
 	if err != nil {
 		return err
