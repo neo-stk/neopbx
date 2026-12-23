@@ -268,7 +268,12 @@ test('starts and stops a recording where the rule allows it', async ({ page, bas
 
 test('says why and where a recording ended, and records again', async ({ page, baseURL }) => {
 	const id = await roomId(baseURL!, '850');
-	const cut = { reason: 'halted', from: '2026-12-23T09:30:01.000Z', to: '2026-12-23T09:31:05.000Z' };
+	const cut = {
+		reason: 'halted',
+		from: '2026-12-23T09:30:01.000Z',
+		to: '2026-12-23T09:31:05.000Z',
+		left_out: true
+	};
 	await cannedPeople(page, id, people(id, { recording: { halted: true, may_start: true, cut } }));
 	await page.route(new RegExp(`/api/conference-rooms/${id}/recording$`), (route) =>
 		route.fulfill({ json: { success: true, data: people(id, { recording: { announcing: true, cut } }) } })
