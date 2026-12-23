@@ -157,6 +157,7 @@
           "method": "GET",
           "path": "/api/integrations/neopbx/contacts?number={number}"
          },
+         "lookup_email": null,
          "number_formats": [
           "e164"
          ],
@@ -175,6 +176,7 @@
         "position": 0,
         "search_limit": 200,
         "secret_set": true,
+        "send_sentiment": false,
         "status": {},
         "template": "neodesk",
         "timeout_ms": 2000,
@@ -243,6 +245,15 @@
           "method": "GET",
           "path": "/contacts?phone={number}"
          },
+         "lookup_email": {
+          "answer": "json",
+          "body": "",
+          "content_type": "",
+          "headers": [],
+          "items": "contacts",
+          "method": "GET",
+          "path": "/contacts?email={email}"
+         },
          "number_formats": [
           "e164",
           "national"
@@ -262,6 +273,7 @@
         "position": 1,
         "search_limit": 200,
         "secret_set": true,
+        "send_sentiment": false,
         "status": {},
         "template": "rest_json",
         "timeout_ms": 1500,

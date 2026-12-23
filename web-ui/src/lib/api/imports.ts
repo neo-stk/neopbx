@@ -152,6 +152,7 @@ export interface ExtensionsChange {
 	hide_in_phonebook?: boolean;
 	recording_mail?: boolean;
 	recording_transcripts?: RecordingTranscripts;
+	voicemail_transcripts?: RecordingTranscripts;
 	/** What one status does with calls: only what is named changes. Voicemail without an id is each one's own box */
 	forwarding?: {
 		status: StatusValue;

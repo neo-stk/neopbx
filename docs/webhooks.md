@@ -24,6 +24,7 @@ The code:
 | `department_id` | The department whose events it gets; empty for every department |
 | `allowed_networks` | Private networks the address may lie in, like `10.20.0.0/16`; up to 20 |
 | `enabled` | Whether it gets deliveries |
+| `send_sentiment` | Whether `call.record` carries the [mood score](#the-mood-score) of a recorded call; off by default |
 | `paused_reason` | Why the server paused it: `failures` or `gone`; empty otherwise |
 
 A webhook of a department gets only the events of that department: a call's department is its
@@ -61,6 +62,30 @@ the webhook is in now.
 `call.record` names the call's recordings by their IDs only. An ID grants nothing: playing or
 fetching a recording needs `recording.view` over its department, or one's own extension in the call
 ([recording.md](recording.md)), so the event needs `call.view` alone.
+
+### The mood score
+
+Recorded calls can have a mood score from 1 to 5 ([speech.md](speech.md#sentiment-score)). With
+`send_sentiment` on, `call.record` has it as `sentiment_score`. It is personal data, and a delivery
+takes it off the server, so it is off by default and the console says so next to the switch.
+
+- The score is made after the call, from the transcript of its recording. The event of a call that
+  may still get one waits for it, 15 minutes at most, also across a restart, and then goes without.
+  It waits for this webhook alone: the others get the event at once, and `call.ended` is never late.
+- A call without a score has no `sentiment_score`, not `null` or 0. That holds for every emergency
+  call, call that may be the emergency service calling back, call to a help line and call on which someone objected to being recorded, and for a message
+  left in a call flow, which is not scored.
+- Only recordings of the departments the webhook reaches count, whichever department the call is of.
+- The score is read at each try and never stored with the event. Switching `send_sentiment` off stops
+  it for the deliveries that wait, and a delivery sent again after its recording is gone has none.
+- The delivery log keeps the body without the score and leaves out the signature, which is of the body
+  that was sent, and an answer that repeats `sentiment_score`.
+- The scores go by `recording.view`, which opens the transcripts they are made of. Turning the switch
+  on needs it in the webhook's department, or from the system role for a webhook of every department.
+  While it is on, so do a new address, other networks, another department, switching the webhook on,
+  a new secret and adding `call.record` (403 `sentiment_send_denied`). So does redelivering such a
+  delivery, and reading its bodies needs it in the department of the recording. Turning it off
+  needs only the integration permission.
 
 A webhook belongs to its department, not to the person who made it: it keeps its events when that
 person loses a permission, leaves the department or is deleted, and whoever has the integration

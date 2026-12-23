@@ -10,6 +10,7 @@
 import * as v from 'valibot';
 import { link } from '#lib/nav.ts';
 import { Ok, api, request, wrapped } from './client.ts';
+import { RECORDING_TRANSCRIPTS } from './speech.ts';
 import { pageOf } from './users.ts';
 
 export const DELIVERIES = ['none', 'notify', 'attach', 'attach_delete'] as const;
@@ -42,6 +43,7 @@ const boxEntries = {
 	operator: Destination,
 	max_messages: v.number(),
 	dial_out: v.boolean(),
+	transcripts: v.picklist(RECORDING_TRANSCRIPTS),
 	members: v.array(v.string()),
 	new_messages: v.number(),
 	total_messages: v.number(),

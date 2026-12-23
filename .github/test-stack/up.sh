@@ -407,7 +407,8 @@ case "$cmd" in
         for f in "$dir"/logs/*.log; do
             [ -f "$f" ] || continue
             echo "== $(basename "$f")"
-            tail -n 200 "$f" | grep -v -i -E 'password|secret|token' || true
+            # Every tab that closes writes a line of its own
+            grep -v -F 'console events: failed to get reader' "$f" | tail -n 200 | grep -v -i -E 'password|secret|token' || true
         done
         ;;
     *)

@@ -627,13 +627,21 @@ func (r *recorder) startSpan(c *engine.Call) {
 	r.svc.publish(c, "recording.started", sp.id)
 }
 
+// neverTranscribed reports whether the recordings of a call get no
+// transcript as it is now: an emergency call, a call to a help line, and one
+// that may be the emergency service calling back.
+func neverTranscribed(c *engine.Call) bool {
+	rec := c.Record()
+	return rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine() || c.MayBeCallBack()
+}
+
 // startedSpan is what the recording's row says of a span and its call.
 func (r *recorder) startedSpan(c *engine.Call, sp *span, parties []*engine.Leg) started {
 	rec := c.Record()
 	m := started{ID: sp.id, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
 		Emergency: rec.Emergency, TrunkID: rec.TrunkID, Reason: r.reason, RuleID: r.ruleID, StartedBy: r.by,
 		AccountID: r.account, At: sp.start, Stereo: sp.stereo, RetentionDays: sp.retention,
-		QueueIDs: r.svc.queuesOf(rec), NoTranscript: rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine(),
+		QueueIDs: r.svc.queuesOf(rec), NoTranscript: neverTranscribed(c),
 		From: CallParty{Number: rec.From.Number, Name: rec.From.Name, ExtensionID: rec.From.ExtensionID},
 		To:   CallParty{Number: rec.To.Number, Name: rec.To.Name, ExtensionID: rec.To.ExtensionID}}
 	if rec.AnsweredBy != nil && rec.AnsweredBy.ExtensionID != "" && m.To.ExtensionID == "" {
@@ -1090,7 +1098,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 			early(p.started)
 		}
 	}
-	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result, NoTranscript: c.Record().Emergency || c.HelpLine()}
+	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result, NoTranscript: neverTranscribed(c)}
 	for i, t := range sp.tracks {
 		if t.asked && !t.done {
 			r.stopLater(c, t.name)

@@ -77,13 +77,16 @@ var (
 	// ErrRecordingTranscriptsOn: turning them on needs server.config, as
 	// the server's own switch does; ErrStepUp a password proved lately.
 	ErrRecordingTranscriptsOn error = &Problem{Status: http.StatusForbidden, Code: "recording_transcripts_on_denied"}
-	ErrStepUp                 error = &Problem{Status: http.StatusForbidden, Code: "step_up_required"}
-	ErrTrunkNotFound                = notFound("trunk_not_found")
-	ErrTrunkNameTaken               = conflict("trunk_name_taken")
-	ErrTrunkInvalid                 = invalid("trunk_invalid")
-	ErrTrunkHostIsLocal             = invalid("trunk_host_is_local")
-	ErrTemplateNotFound             = notFound("template_not_found")
-	ErrTrunkInUse                   = conflict("trunk_in_use")
+	// The same for the transcripts of voicemail messages (#2843)
+	ErrVoicemailTranscriptsInvalid       = invalid("voicemail_transcripts_invalid")
+	ErrVoicemailTranscriptsOn      error = &Problem{Status: http.StatusForbidden, Code: "voicemail_transcripts_on_denied"}
+	ErrStepUp                      error = &Problem{Status: http.StatusForbidden, Code: "step_up_required"}
+	ErrTrunkNotFound                     = notFound("trunk_not_found")
+	ErrTrunkNameTaken                    = conflict("trunk_name_taken")
+	ErrTrunkInvalid                      = invalid("trunk_invalid")
+	ErrTrunkHostIsLocal                  = invalid("trunk_host_is_local")
+	ErrTemplateNotFound                  = notFound("template_not_found")
+	ErrTrunkInUse                        = conflict("trunk_in_use")
 	// ErrEmergencyLineHidesCallerID: a line that sets the user in From
 	// without P-Asserted-Identity cannot carry the emergency caller ID,
 	// so it cannot be an emergency line (#921).
@@ -154,6 +157,8 @@ var Refusals = []error{
 	ErrExtensionRingInvalid,
 	ErrRecordingTranscriptsInvalid,
 	ErrRecordingTranscriptsOn,
+	ErrVoicemailTranscriptsInvalid,
+	ErrVoicemailTranscriptsOn,
 	ErrStepUp,
 	ErrTrunkNotFound,
 	ErrTrunkNameTaken,
@@ -212,6 +217,9 @@ type Extension struct {
 	// RecordingTranscripts is whether the recordings of its calls get a
 	// transcript, one of TranscriptChoices (EXT-28, #602).
 	RecordingTranscripts string `json:"recording_transcripts"`
+	// VoicemailTranscripts is the same for the messages in its voicemail
+	// box, which keeps it (voicemail.SetTranscripts, #2843).
+	VoicemailTranscripts string `json:"voicemail_transcripts"`
 	// PromptSetID is the prompt set the extension hears and its voicemail
 	// box speaks with; "" takes its department's (#231, EXT-24).
 	PromptSetID string     `json:"prompt_set_id"`

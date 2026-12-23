@@ -147,6 +147,7 @@ export interface ProviderForm {
 	cache_seconds: string;
 	search_limit: string;
 	log_calls: boolean;
+	send_sentiment: boolean;
 	enabled: boolean;
 	/** The mapping as JSON */
 	mapping: string;
@@ -197,6 +198,7 @@ export function formOf(p: LookupProvider | null, template?: LookupTemplate): Pro
 			cache_seconds: String(p.cache_seconds),
 			search_limit: String(p.search_limit),
 			log_calls: p.log_calls,
+			send_sentiment: p.send_sentiment,
 			enabled: p.enabled,
 			mapping: mappingText(p.mapping)
 		};
@@ -218,6 +220,7 @@ export function formOf(p: LookupProvider | null, template?: LookupTemplate): Pro
 		cache_seconds: '300',
 		search_limit: '200',
 		log_calls: false,
+		send_sentiment: false,
 		enabled: true,
 		mapping: template ? mappingText(template.mapping) : ''
 	};
@@ -324,7 +327,8 @@ export function payloadOf(f: ProviderForm, editing: LookupProvider | null): Look
 		timeout_ms: Number(f.timeout_ms),
 		cache_seconds: Number(f.cache_seconds),
 		search_limit: Number(f.search_limit),
-		log_calls: f.log_calls
+		log_calls: f.log_calls,
+		send_sentiment: f.send_sentiment
 	};
 	if (f.auth_kind === 'oauth2') {
 		all.oauth = {

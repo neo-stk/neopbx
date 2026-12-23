@@ -101,27 +101,27 @@ type confCallee struct {
 // ConferenceCallIn calls a person into a room and returns the call's id
 // once they ring.
 func (e *Engine) ConferenceCallIn(ctx context.Context, roomID string, req ConferenceCall) (string, error) {
-	var id string
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() (string, error) {
 		if e.cfg.Conferences == nil {
-			return ErrUnknown
+			return "", ErrUnknown
 		}
 		room, err := e.conferenceRoom(roomID)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if req.Role == "" {
 			req.Role = ConferenceParticipant
 		}
 		if !room.open(e.now()) {
-			return ErrConferenceNotOpen
+			return "", ErrConferenceNotOpen
 		}
 		if e.confTaken(room.ID) >= room.size() {
 			if req.Scheduled {
 				e.confNotCalled(room, req, ErrConferenceFull)
 			}
-			return ErrConferenceFull
+			return "", ErrConferenceFull
 		}
+		var id string
 		if req.ExtensionID != "" {
 			id, err = e.inviteCall(room, req.ExtensionID, req.Role)
 		} else {
@@ -130,9 +130,8 @@ func (e *Engine) ConferenceCallIn(ctx context.Context, roomID string, req Confer
 		if err != nil && req.Scheduled {
 			e.confNotCalled(room, req, err)
 		}
-		return err
+		return id, err
 	})
-	return id, err
 }
 
 // confNotCalled shows a person a schedule could not call.

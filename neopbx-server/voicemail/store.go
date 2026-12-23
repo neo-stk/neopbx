@@ -144,7 +144,7 @@ const boxColumns = `b.id, b.kind, b.department_id, COALESCE(b.account_id, 0), b.
 	COALESCE(e.number, n.number, ''), ` + boxName + `,
 	b.enabled, b.take_unanswered, b.pin_hash, b.pin_failures, b.locked_until, b.skip_pin_own_device, b.play_caller_id, b.play_received_at,
 	b.language, b.temporary_greeting, b.temporary_until, b.delivery, b.mail_address,
-	b.operator_kind, b.operator_id, b.max_messages, b.dial_out, b.created_at, b.updated_at,
+	b.operator_kind, b.operator_id, b.max_messages, b.dial_out, b.transcripts, b.created_at, b.updated_at,
 	(SELECT COUNT(*) FROM voicemail_messages m WHERE m.box_id = b.id AND m.heard_at IS NULL),
 	(SELECT COUNT(*) FROM voicemail_messages m WHERE m.box_id = b.id),
 	(SELECT COALESCE(SUM(m.size_bytes), 0) FROM voicemail_messages m WHERE m.box_id = b.id)`
@@ -160,7 +160,7 @@ func scanBox(s interface{ Scan(...any) error }) (Box, error) {
 	var locked, until httpx.Time
 	err := s.Scan(&b.ID, &b.Kind, &b.DepartmentID, &b.AccountID, &ext, &b.Number, &b.Name, &enabled, &take, &b.pinHash, &b.failures, &locked,
 		&skip, &playCaller, &playAt, &b.Language, &temp, &until, &b.Delivery, &b.MailAddress,
-		&b.Operator.Kind, &b.Operator.ID, &b.MaxMessages, &dialOut, &b.CreatedAt, &b.UpdatedAt,
+		&b.Operator.Kind, &b.Operator.ID, &b.MaxMessages, &dialOut, &b.Transcripts, &b.CreatedAt, &b.UpdatedAt,
 		&b.NewMessages, &b.TotalMessages, &b.SizeBytes)
 	b.ExtensionID = ext
 	b.TakeUnanswered, b.DialOut = take == 1, dialOut == 1
@@ -587,6 +587,28 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, p Patch, languages []st
 	return err
 }
 
+// SetTranscripts changes whether the messages of a box get a transcript and
+// returns the value before. UpdateBox leaves it alone, so a save that does
+// not name it never brings an old value back. may is asked before a change.
+func SetTranscripts(ctx context.Context, tx *store.Tx, boxID int64, value string, may func() error, now time.Time) (string, error) {
+	if !contains(calling.TranscriptChoices, value) {
+		return "", calling.ErrVoicemailTranscriptsInvalid
+	}
+	var before string
+	err := tx.QueryRow(ctx, `SELECT transcripts FROM voicemail_boxes WHERE id = ?`, boxID).Scan(&before)
+	if isNoRows(err) {
+		return "", ErrBoxNotFound
+	}
+	if err != nil || before == value {
+		return before, err
+	}
+	if err := may(); err != nil {
+		return before, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE voicemail_boxes SET transcripts = ?, updated_at = ? WHERE id = ?`, value, store.TimeValue(now), boxID)
+	return before, err
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -887,13 +909,17 @@ func Unlock(ctx context.Context, q store.Querier, boxID int64, now time.Time) er
 
 // messageColumns are the columns scanMessage reads.
 const messageColumns = `m.id, m.box_id, m.call_id, m.caller_number, m.caller_name, m.caller_extension_id, m.received_at,
-	m.duration_ms, m.size_bytes, m.file, m.heard_at, m.forwarded_from_box_id, COALESCE(m.transcript, ''), m.transcript_status`
+	m.duration_ms, m.size_bytes, m.file, m.heard_at, m.forwarded_from_box_id, COALESCE(m.transcript, ''), m.transcript_status,
+	m.no_transcript, m.transcript_auto`
 
 func scanMessage(s interface{ Scan(...any) error }) (Message, error) {
 	var m Message
 	var heard httpx.Time
+	var never, auto int
 	err := s.Scan(&m.ID, &m.BoxID, &m.CallID, &m.CallerNumber, &m.CallerName, &m.CallerExtensionID, &m.ReceivedAt,
-		&m.DurationMS, &m.SizeBytes, &m.file, &heard, &m.ForwardedFromBoxID, &m.Transcript, &m.TranscriptStatus)
+		&m.DurationMS, &m.SizeBytes, &m.file, &heard, &m.ForwardedFromBoxID, &m.Transcript, &m.TranscriptStatus,
+		&never, &auto)
+	m.NoTranscript, m.TranscriptAuto = never == 1, auto == 1
 	m.HeardAt = timePtr(heard)
 	m.Heard = m.HeardAt != nil
 	return m, err
@@ -961,9 +987,10 @@ func insertMessage(ctx context.Context, q store.Querier, m Message) (int64, erro
 		from = *m.ForwardedFromBoxID
 	}
 	return q.Insert(ctx, `INSERT INTO voicemail_messages (box_id, call_id, caller_number, caller_name, caller_extension_id, received_at,
-		duration_ms, size_bytes, file, forwarded_from_box_id, transcript_status, mail_waits) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		duration_ms, size_bytes, file, forwarded_from_box_id, transcript_status, mail_waits, no_transcript, transcript_auto)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.BoxID, m.CallID, m.CallerNumber, m.CallerName, ext, store.TimeValue(m.ReceivedAt.Time), m.DurationMS, m.SizeBytes,
-		m.file, from, m.TranscriptStatus, boolInt(m.mailWaits))
+		m.file, from, m.TranscriptStatus, boolInt(m.mailWaits), boolInt(m.NoTranscript), boolInt(m.TranscriptAuto))
 }
 
 // setHeard marks a message heard or new.

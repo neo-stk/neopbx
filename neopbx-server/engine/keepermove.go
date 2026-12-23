@@ -40,12 +40,11 @@ type deferredDial struct {
 // DeviceMoved does not end ends after MoveWait; calling DeviceMoving again
 // starts that time anew, while each dial still waits at most MoveWait.
 func (e *Engine) DeviceMoving(ctx context.Context, deviceID string) (bool, error) {
-	var ok bool
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() (bool, error) {
 		// Without its connection the engine does not see the failsafe's
 		// calls, which ring devices with a plain Dial
 		if !e.connected || e.deviceInCall(deviceID) {
-			return nil
+			return false, nil
 		}
 		if e.keeperMoves == nil {
 			e.keeperMoves = map[string]*timer{}
@@ -56,22 +55,17 @@ func (e *Engine) DeviceMoving(ctx context.Context, deviceID string) (bool, error
 			e.log.Info("a moving device is not back on its new keeper in time; its dials go to the contact Asterisk has", "device", deviceID)
 			e.endMove(deviceID)
 		})
-		ok = true
-		return nil
+		return true, nil
 	})
-	return ok, err
 }
 
 // DeviceInCall reports whether the device has a leg in a call (up,
 // ringing, or dialled), a dial that waits for its move included. It
 // changes nothing.
 func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error) {
-	var in bool
-	err := e.inLoop(ctx, func() error {
-		in = e.deviceInCall(deviceID) || len(e.keeperWaits[deviceID]) > 0
-		return nil
+	return inLoop(ctx, e, func() (bool, error) {
+		return e.deviceInCall(deviceID) || len(e.keeperWaits[deviceID]) > 0, nil
 	})
-	return in, err
 }
 
 // HangUpDevice ends the device's part in every call it placed or
@@ -87,11 +81,11 @@ func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error
 // that nobody answered yet: a call of one of them that reaches the engine
 // only after this is hung up as soon as it is here (#2599).
 func (e *Engine) HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error) {
-	n := 0
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() (int, error) {
 		if deviceID == "" {
-			return nil
+			return 0, nil
 		}
+		n := 0
 		e.expectGone(deviceID, invites)
 		var failed error
 		for _, c := range e.calls {
@@ -116,9 +110,8 @@ func (e *Engine) HangUpDevice(ctx context.Context, deviceID string, invites []st
 				}
 			}
 		}
-		return failed
+		return n, failed
 	})
-	return n, err
 }
 
 // goneINVITEWait is how long an INVITE of a client that is gone may take

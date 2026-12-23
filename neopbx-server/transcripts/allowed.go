@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
 
 // Errors of a recording that gets no transcript, whoever asks.
@@ -24,6 +25,8 @@ var (
 	// ErrSwitchedOff says a queue or an extension of the call has
 	// recording transcripts off.
 	ErrSwitchedOff = errors.New("transcripts: a queue or an extension of the call has transcripts off")
+	// ErrBoxOff says the mailbox of the message has transcripts off.
+	ErrBoxOff = errors.New("transcripts: the mailbox has transcripts off")
 	// ErrObjected says someone on the call objected to being recorded: the
 	// parts recorded before that get no transcript either.
 	ErrObjected = errors.New("transcripts: someone on the call objected to being recorded")
@@ -236,14 +239,63 @@ func texts(rows *sql.Rows, out []string) ([]string, error) {
 // refuses reports whether err says that a recording gets no transcript.
 func refuses(err error) bool {
 	return errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrSwitchedOff) || errors.Is(err, ErrObjected) ||
-		errors.Is(err, ErrCallUnknown)
+		errors.Is(err, ErrCallUnknown) || errors.Is(err, ErrBoxOff)
+}
+
+// voicemailAllowed is allowed for a voicemail message (#2843): whether it
+// gets a transcript by itself, or why it gets none, also not on request. A
+// message of an emergency call, of a call back after one or of a help line
+// never does; then the mailbox it is in decides, and one that follows the
+// server has the server's setting.
+func (s *Service) voicemailAllowed(ctx context.Context, q store.Querier, m voicemail.Message, b voicemail.Box) (auto bool, err error) {
+	if m.NoTranscript || calling.IsEmergencyNumber(ctx, q, m.CallerNumber) {
+		return false, ErrProtectedCall
+	}
+	var emergency int
+	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM calls WHERE id = ? AND emergency = 1`, m.CallID).Scan(&emergency)
+	if err != nil {
+		return false, err
+	}
+	help, err := calling.HelpLineCall(ctx, q, m.CallID, m.CallerNumber)
+	if err != nil {
+		return false, err
+	}
+	if emergency > 0 || help {
+		return false, ErrProtectedCall
+	}
+	if b.Transcripts == calling.TranscriptsOff {
+		return false, ErrBoxOff
+	}
+	return s.boxAuto(b), nil
+}
+
+// boxAuto says whether the messages of a mailbox get a transcript by
+// themselves.
+func (s *Service) boxAuto(b voicemail.Box) bool {
+	return b.Transcripts == calling.TranscriptsOn || b.Transcripts != calling.TranscriptsOff && s.Settings().TranscribeVoicemail
+}
+
+// messageAllowed is voicemailAllowed with the message and its mailbox read
+// as they are now; the message may have moved.
+func (s *Service) messageAllowed(ctx context.Context, q store.Querier, id int64) (auto bool, err error) {
+	m, err := voicemail.GetMessage(ctx, q, id)
+	if err != nil {
+		return false, err
+	}
+	b, err := voicemail.GetBox(ctx, q, m.BoxID)
+	if err != nil {
+		return false, err
+	}
+	return s.voicemailAllowed(ctx, q, m, b)
 }
 
 // Overrides reports whether any queue or extension has a setting of its
-// own, for the settings page.
-func (s *Service) Overrides(ctx context.Context) (bool, error) {
-	var n int
-	err := s.o.Store.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM queues WHERE recording_transcripts <> ?) +
-		(SELECT COUNT(*) FROM extensions WHERE recording_transcripts <> ?)`, calling.TranscriptsServer, calling.TranscriptsServer).Scan(&n)
-	return n > 0, err
+// own for recordings, and any mailbox one for its messages, for the
+// settings page.
+func (s *Service) Overrides(ctx context.Context) (recordings, voicemail bool, err error) {
+	var n, boxes int
+	err = s.o.Store.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM queues WHERE recording_transcripts <> ?) +
+		(SELECT COUNT(*) FROM extensions WHERE recording_transcripts <> ?), (SELECT COUNT(*) FROM voicemail_boxes WHERE transcripts <> ?)`,
+		calling.TranscriptsServer, calling.TranscriptsServer, calling.TranscriptsServer).Scan(&n, &boxes)
+	return n > 0, boxes > 0, err
 }

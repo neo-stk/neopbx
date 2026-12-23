@@ -85,6 +85,7 @@
 			hide_in_phonebook: extension?.hide_in_phonebook ?? false,
 			recording_mail: extension?.recording_mail ?? false,
 			recording_transcripts: extension?.recording_transcripts ?? ('server' as RecordingTranscripts),
+			voicemail_transcripts: extension?.voicemail_transcripts ?? ('server' as RecordingTranscripts),
 			prompt_set_id: extension?.prompt_set_id ?? '',
 			enabled: extension?.enabled ?? true,
 			dids: [] as string[]
@@ -115,6 +116,7 @@
 				hide_in_phonebook: v.hide_in_phonebook,
 				recording_mail: v.recording_mail,
 				recording_transcripts: v.recording_transcripts,
+				voicemail_transcripts: v.voicemail_transcripts,
 				prompt_set_id: v.prompt_set_id,
 				enabled: v.enabled
 			};
@@ -471,6 +473,11 @@
 			<RecordingTranscriptsField
 				bind:value={form.values.recording_transcripts}
 				saved={extension?.recording_transcripts ?? null}
+			/>
+			<RecordingTranscriptsField
+				voicemail
+				bind:value={form.values.voicemail_transcripts}
+				saved={extension?.voicemail_transcripts ?? null}
 			/>
 			<Switch
 				label={t('extensions.enabled')}

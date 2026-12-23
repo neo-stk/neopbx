@@ -17,7 +17,7 @@ import { pageOf } from './users.ts';
 export const ROLES = ['speech_to_text', 'text_generation', 'text_to_speech'] as const;
 export type Role = (typeof ROLES)[number];
 
-/** Transcripts of the recordings of a queue or an extension: as the server is set, or its own */
+/** Transcripts of the recordings of a queue or an extension, or of the messages of a voicemail box: as the server is set, or its own */
 export const RECORDING_TRANSCRIPTS = ['server', 'on', 'off'] as const;
 export type RecordingTranscripts = (typeof RECORDING_TRANSCRIPTS)[number];
 
@@ -62,13 +62,23 @@ export const SpeechSettings = v.object({
 	api_key_set: v.boolean(),
 	/** A queue or an extension has its own setting for recording transcripts */
 	recording_transcripts_differ: v.boolean(),
+	/** A voicemail box has its own setting for its transcripts */
+	voicemail_transcripts_differ: v.boolean(),
 	leaving: v.array(v.picklist(ROLES))
 });
 export type SpeechSettings = v.InferOutput<typeof SpeechSettings>;
 
 /** A change of the settings: what it leaves out keeps its value, inside local and service too */
 export type SpeechSettingsChange = Partial<
-	Omit<SpeechSettings, 'local' | 'service' | 'api_key_set' | 'recording_transcripts_differ' | 'leaving'> & {
+	Omit<
+		SpeechSettings,
+		| 'local'
+		| 'service'
+		| 'api_key_set'
+		| 'recording_transcripts_differ'
+		| 'voicemail_transcripts_differ'
+		| 'leaving'
+	> & {
 		local: Partial<SpeechLocalSettings>;
 		service: Partial<SpeechServiceSettings>;
 		/** The service's key: left out keeps it, '' removes it */

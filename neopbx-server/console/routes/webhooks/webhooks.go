@@ -14,7 +14,9 @@
 // department, secret) and switching it on need the permission over every
 // event type it carried and carries, in the department it was in and the
 // one it goes to (P151, P151a, P151b). A test delivery carries sample data
-// and needs only the integration permission.
+// and needs only the integration permission. The mood scores of calls
+// (send_sentiment, #2844) go by recording.view in the same way
+// (webhooks.MayReadScores).
 package webhooks
 
 import (
@@ -96,6 +98,7 @@ func problem(w http.ResponseWriter, r *http.Request, where string, err error) {
 		{webhooks.ErrNetworks, http.StatusBadRequest, "networks_invalid"},
 		{webhooks.ErrDept, http.StatusBadRequest, "department_invalid"},
 		{webhooks.ErrEventsNotAllowed, http.StatusForbidden, "webhook_events_not_allowed"},
+		{webhooks.ErrScoresNotAllowed, http.StatusForbidden, "sentiment_send_denied"},
 	}
 	for _, c := range codes {
 		if errors.Is(err, c.err) {
@@ -154,6 +157,7 @@ type webhookIn struct {
 	DepartmentID    *string   `json:"department_id"`
 	AllowedNetworks *[]string `json:"allowed_networks"`
 	Enabled         *bool     `json:"enabled"`
+	SendSentiment   *bool     `json:"send_sentiment"`
 }
 
 // apply puts the members that were sent over an input.
@@ -173,6 +177,9 @@ func (in webhookIn) apply(w http.ResponseWriter, r *http.Request, base webhooks.
 	if in.Enabled != nil {
 		base.Enabled = *in.Enabled
 	}
+	if in.SendSentiment != nil {
+		base.SendSentiment = *in.SendSentiment
+	}
 	if in.DepartmentID != nil {
 		base.DepartmentID = 0
 		if *in.DepartmentID != "" {
@@ -189,7 +196,7 @@ func (in webhookIn) apply(w http.ResponseWriter, r *http.Request, base webhooks.
 
 func inputOf(hook webhooks.Webhook) webhooks.Input {
 	return webhooks.Input{Name: hook.Name, URL: hook.URL, Events: hook.Events, DepartmentID: hook.Department(),
-		AllowedNetworks: hook.AllowedNetworks, Enabled: hook.Enabled}
+		AllowedNetworks: hook.AllowedNetworks, Enabled: hook.Enabled, SendSentiment: hook.SendSentiment}
 }
 
 // WithSecret is a webhook with its secret, answered once: on create and
@@ -202,7 +209,7 @@ type WithSecret struct {
 // details are the members of a webhook the audit entry names.
 func details(hook webhooks.Webhook) map[string]any {
 	return map[string]any{"name": hook.Name, "url": redactURL(hook.URL), "events": hook.Events,
-		"department_id": hook.DepartmentID, "enabled": hook.Enabled}
+		"department_id": hook.DepartmentID, "enabled": hook.Enabled, "send_sentiment": hook.SendSentiment}
 }
 
 // redactURL leaves the query out of an address in the audit log: it can

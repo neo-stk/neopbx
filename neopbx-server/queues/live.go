@@ -262,7 +262,10 @@ func (m *Manager) Summaries(ctx context.Context) (map[string]LiveSummary, error)
 			out[id] = m.summary(q, busy, now)
 		}
 	})
-	return out, err
+	if err != nil {
+		return nil, err // the loop may still fill out
+	}
+	return out, nil
 }
 
 // Live returns one queue's live state. Any goroutine.
@@ -309,7 +312,7 @@ func (m *Manager) Live(ctx context.Context, queueID string) (LiveQueue, error) {
 		}
 	})
 	if err != nil {
-		return out, err
+		return LiveQueue{}, err // the loop may still fill out
 	}
 	if !found {
 		return out, ErrUnknownQueue
@@ -331,7 +334,10 @@ func (m *Manager) AgentQueues(ctx context.Context, ext string) (map[string]Agent
 			out[id] = AgentQueue{QueueID: id, LoggedIn: mb.loggedIn, State: m.agentState(q, mb, busy, now), Waiting: m.waitingIn(q)}
 		}
 	})
-	return out, err
+	if err != nil {
+		return nil, err // the loop may still fill out
+	}
+	return out, nil
 }
 
 // ResetCounters starts a queue's counters again. Any goroutine.

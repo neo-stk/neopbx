@@ -27,6 +27,7 @@ type fakeAsterisk struct {
 	closed atomic.Int32
 	mu     sync.Mutex
 	conns  []*websocket.Conn
+	ends   []chan struct{} // one for each of conns, closed when it ended
 }
 
 func newFakeAsterisk(t *testing.T) *fakeAsterisk {
@@ -37,8 +38,10 @@ func newFakeAsterisk(t *testing.T) *fakeAsterisk {
 			return
 		}
 		f.opened.Add(1)
+		end := make(chan struct{})
+		defer close(end)
 		f.mu.Lock()
-		f.conns = append(f.conns, c)
+		f.conns, f.ends = append(f.conns, c), append(f.ends, end)
 		f.mu.Unlock()
 		for {
 			_, data, err := c.Read(context.Background())
@@ -64,6 +67,13 @@ func (f *fakeAsterisk) say(t *testing.T, msg string) {
 	if err := c.Write(context.Background(), websocket.MessageText, []byte(msg)); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// newestEnd is closed when Asterisk's newest connection of now has ended.
+func (f *fakeAsterisk) newestEnd() <-chan struct{} {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.ends[len(f.ends)-1]
 }
 
 func startKeeper(t *testing.T, ast *fakeAsterisk, peer int, park time.Duration) (*Keeper, string) {
@@ -269,7 +279,9 @@ func TestAHeldConnectionGoesOnlyToTheSameSignIn(t *testing.T) {
 				return h.server == nil
 			})
 			ast.say(t, "waiting")
-			closed := ast.closed.Load()
+			// This connection's own end: the one before it may still be
+			// closing, so a count of all closes says nothing about it
+			heldEnd := ast.newestEnd()
 
 			c2, err := Dial(ctx, sock, "w1", other)
 			if err != nil {
@@ -284,7 +296,11 @@ func TestAHeldConnectionGoesOnlyToTheSameSignIn(t *testing.T) {
 			if ast.opened.Load() != opened+1 {
 				t.Fatal("the other sign-in took the held connection")
 			}
-			waitFor(t, "the held connection to close", func() bool { return ast.closed.Load() == closed+1 })
+			select {
+			case <-heldEnd:
+			case <-time.After(30 * time.Second): // only against a hang
+				t.Fatal("the held connection stays open")
+			}
 			_ = c2.Close(websocket.StatusNormalClosure, "")
 			waitFor(t, "the keeper to forget the device", func() bool { return k.Held() == 0 })
 		})

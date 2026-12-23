@@ -117,6 +117,8 @@ type roomSpan struct {
 	level     int
 	// segments are the journal segments of the people in the room, by call.
 	segments map[string]int
+	// never: someone in it may be the emergency service calling back.
+	never bool
 	// silent is the last moment at which whoever missed the notice surely
 	// still had the room on hold, checked the time of the last check; zero
 	// while nobody in the room missed it. The row keeps silent as the file's
@@ -550,7 +552,7 @@ func startedRoom(l *engine.LiveRoom, sp *roomSpan) started {
 	room := l.Room()
 	return started{ID: sp.id, DepartmentID: room.DepartmentID, Direction: DirectionInternal, Reason: sp.reason, RuleID: sp.rule, StartedBy: sp.by,
 		AccountID: sp.account, At: sp.start, Tracks: []string{sp.track}, From: CallParty{Number: room.Number, Name: room.Name}, RoomID: room.ID,
-		RetentionDays: sp.retention}
+		RetentionDays: sp.retention, NoTranscript: sp.never}
 }
 
 // noteSegments gives everyone in the room a recording segment in their
@@ -560,6 +562,11 @@ func (r *roomRecorder) noteSegments(l *engine.LiveRoom) {
 		return
 	}
 	for _, c := range l.Calls() {
+		if !r.span.never && neverTranscribed(c) {
+			// On the row at once: the next server may not see them in the room
+			r.span.never = true
+			r.svc.enqueue(roomNever{r.span.id})
+		}
 		if _, ok := r.span.segments[c.ID]; !ok {
 			r.span.segments[c.ID] = c.AddSpan(engine.Segment{Kind: "recording", RecordingID: r.span.id})
 		}
@@ -618,6 +625,7 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 			c.UpdateSpan(i, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
 		}
 	}
+	e.NoTranscript = sp.never
 	r.svc.saveEnd(&e)
 	r.svc.enqueue(e)
 	if !sp.done {
@@ -1059,6 +1067,7 @@ type roomSpanState struct {
 	Unsaved   bool           `json:"unsaved,omitempty"`
 	Level     int            `json:"level,omitempty"`
 	Segments  map[string]int `json:"segments,omitempty"`
+	Never     bool           `json:"never,omitempty"`
 }
 
 // TakeoverSnapshot is what a fresh server needs to go on with the
@@ -1079,7 +1088,7 @@ func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
 	}
 	if sp := r.span; sp != nil {
 		s.Span = &roomSpanState{ID: sp.id, Start: sp.start, AskedAt: sp.askedAt, Began: sp.began, Reason: sp.reason, By: sp.by,
-			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: sp.unsaved, Level: sp.level, Segments: sp.segments}
+			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: sp.unsaved, Level: sp.level, Segments: sp.segments, Never: sp.never}
 	}
 	b, err := json.Marshal(s)
 	if err != nil {
@@ -1153,7 +1162,7 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	}
 	sp := &roomSpan{id: ts.ID, track: NamePrefix + ts.ID + "-m", start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
 		reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule, retention: ts.Retention, unsaved: ts.Unsaved, level: ts.Level,
-		segments: map[string]int{}}
+		segments: map[string]int{}, never: ts.Never}
 	if sp.began.IsZero() {
 		sp.began = sp.askedAt
 	}
@@ -1233,6 +1242,16 @@ func (s *Service) saveLimit(m roomLimit) {
 		s.log.Warn("could not save the limit of a room's recording; the queue tries again", "recording", m.ID, "err", err)
 	}
 	s.enqueue(m)
+}
+
+// roomNever is the message that a running recording of a room gets no
+// transcript, whoever is in the room at its end.
+type roomNever struct{ ID string }
+
+// writeNever says so on the recording's row.
+func writeNever(ctx context.Context, q store.Querier, id string) error {
+	_, err := q.Exec(ctx, `UPDATE recordings SET no_transcript = 1 WHERE id = ?`, id)
+	return err
 }
 
 // roomHalted is the message that a room's recording that ended before was

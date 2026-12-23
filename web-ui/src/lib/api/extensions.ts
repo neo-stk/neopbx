@@ -46,6 +46,7 @@ export const Extension = v.object({
 	hide_in_phonebook: v.boolean(),
 	recording_mail: v.boolean(),
 	recording_transcripts: v.picklist(RECORDING_TRANSCRIPTS),
+	voicemail_transcripts: v.picklist(RECORDING_TRANSCRIPTS),
 	/** The prompt set it hears and its voicemail speaks with, '' for its department's */
 	prompt_set_id: v.string(),
 	devices: v.number(),
@@ -209,6 +210,7 @@ export interface ExtensionFields {
 	hide_in_phonebook?: boolean;
 	recording_mail?: boolean;
 	recording_transcripts?: RecordingTranscripts;
+	voicemail_transcripts?: RecordingTranscripts;
 	prompt_set_id?: string;
 }
 

@@ -1,5 +1,6 @@
 <!--
-  Ask a provider about a number (POST /api/lookup/providers/{id}/test): the
+  Ask a provider about a number, or an e-mail address when its mapping
+  looks those up (POST /api/lookup/providers/{id}/test): the
   contact it found with its computers, or why it found none, and every
   request it took with status and time. Works on a provider that is off.
 -->
@@ -21,6 +22,8 @@
 
 	let { provider, onclose }: { provider: LookupProvider; onclose: () => void } = $props();
 
+	const byEmail = $derived(!!provider.mapping.lookup_email);
+
 	let number = $state('');
 	let busy = $state(false);
 	let result = $state.raw<LookupTest | null>(null);
@@ -35,7 +38,11 @@
 		busy = true;
 		error = '';
 		try {
-			result = await testLookupProvider(provider.id, number.trim());
+			const who = number.trim();
+			result = await testLookupProvider(
+				provider.id,
+				byEmail && who.includes('@') ? { email: who } : { number: who }
+			);
 		} catch (err) {
 			result = null;
 			error = err instanceof ApiError && err.message ? err.message : t('lookup.action_failed');
@@ -56,18 +63,25 @@
 			const last = result.requests.at(-1);
 			return { tone: 'error' as const, text: failureText(result.error, last?.status ?? 0) };
 		}
-		return { tone: 'neutral' as const, text: t('lookup.test_not_found', { number: result.number }) };
+		return {
+			tone: 'neutral' as const,
+			text: t('lookup.test_not_found', { number: result.email || result.number })
+		};
 	});
 </script>
 
 <Dialog title={t('lookup.test_title', { name: provider.name })} {onclose}>
 	<form id="lookup-test" onsubmit={run} novalidate>
-		<Field label={t('lookup.test_number')} hint={t('lookup.test_number_hint')} error={error || undefined}>
+		<Field
+			label={byEmail ? t('lookup.test_who') : t('lookup.test_number')}
+			hint={t('lookup.test_number_hint')}
+			error={error || undefined}
+		>
 			{#snippet children(f)}<Input
 					{...f}
 					data-autofocus
-					type="tel"
-					inputmode="tel"
+					type={byEmail ? 'text' : 'tel'}
+					inputmode={byEmail ? 'text' : 'tel'}
 					bind:value={number}
 				/>{/snippet}
 		</Field>

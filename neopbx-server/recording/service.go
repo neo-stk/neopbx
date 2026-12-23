@@ -205,7 +205,7 @@ type started struct {
 	RetentionDays  int
 	// QueueIDs are the queues the call went through before the span.
 	QueueIDs []string
-	// NoTranscript: an emergency call or a call to a help line.
+	// NoTranscript: neverTranscribed of the call, or of one in the room.
 	NoTranscript bool
 	// RoomID is the conference room a recording of a room holds; it has no
 	// call and no parties of its own.
@@ -236,8 +236,8 @@ type ended struct {
 	// ends where it stopped, also when Asterisk stopped the tracks late
 	// or never. The row keeps it (limit_ms) for recover.
 	LimitMS int64
-	// NoTranscript: the call is an emergency call or a call to a help line
-	// by now.
+	// NoTranscript: neverTranscribed of the call by now, or of one that was
+	// in the room.
 	NoTranscript bool
 	// Cut says where and why a room's file ends early.
 	Cut Cut
@@ -601,6 +601,14 @@ func (s *Service) handle(ctx context.Context, m any) {
 	case roomLimit:
 		if err := writeLimit(ctx, s.o.Store, m); err != nil && !errors.Is(err, ErrRecordingNotFound) {
 			s.log.Error("could not save the limit of a room's recording", "recording", m.ID, "err", err)
+		}
+	case roomNever:
+		if p, ok := s.pend[m.ID]; ok && p.start != nil {
+			// The row may be made once more (noRow)
+			p.start.NoTranscript = true
+		}
+		if err := writeNever(ctx, s.o.Store, m.ID); err != nil {
+			s.log.Error("could not save that a room's recording gets no transcript", "recording", m.ID, "err", err)
 		}
 	case roomHalted:
 		if p, ok := s.pend[m.ID]; ok && p.end != nil {

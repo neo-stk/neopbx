@@ -260,6 +260,11 @@ func (s *Service) orphan(ctx context.Context, id string, tracks []string) (m sta
 		m.At = at.Time
 	}
 	m.NoTranscript = m.Emergency || m.Direction == DirectionEmergency || helpLine == 1
+	if !m.NoTranscript {
+		if m.NoTranscript, err = s.maybeCallBack(ctx, m.CallID); err != nil {
+			return m, false, err
+		}
+	}
 	if target != "" {
 		// A room's recording has no call and no parties of its own
 		m.CallID, m.RoomID, m.Direction, m.Emergency = "", targetID, DirectionInternal, false
@@ -288,6 +293,27 @@ func (s *Service) orphan(ctx context.Context, id string, tracks []string) (m sta
 		m.Extensions = append(m.Extensions, ext)
 	}
 	return m, true, rows.Err()
+}
+
+// maybeCallBack reports whether a call of the journal may have been the
+// emergency service calling back (engine.Call.MayBeCallBack). Which
+// departments an emergency call reached is known only while the engine
+// remembers it, so here one of any department counts.
+func (s *Service) maybeCallBack(ctx context.Context, callID string) (bool, error) {
+	var direction string
+	var from, until httpx.Time
+	err := s.o.Store.QueryRow(ctx, `SELECT direction, started_at, ended_at FROM calls WHERE id = ?`, callID).Scan(&direction, &from, &until)
+	if err != nil || direction != DirectionInbound {
+		return false, err
+	}
+	if until.IsZero() {
+		until = httpx.TimeOf(s.o.Now())
+	}
+	var n int
+	err = s.o.Store.QueryRow(ctx, `SELECT COUNT(*) FROM calls WHERE started_at >= ? AND started_at <= ? AND (emergency = 1 OR emergency_ms > 0)
+		AND (ended_at IS NULL OR ended_at >= ?)`, store.TimeValue(from.Add(-24*time.Hour)), store.TimeValue(until.Time),
+		store.TimeValue(from.Add(-engine.EmergencyCallBackWindow))).Scan(&n)
+	return n > 0, err
 }
 
 // WithoutCall counts the recordings that were found without their call and
