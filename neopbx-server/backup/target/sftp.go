@@ -295,7 +295,12 @@ func (t *sftpTarget) Has(ctx context.Context, name string) (int64, bool, error) 
 
 func (t *sftpTarget) Mark(ctx context.Context) error {
 	defer t.endWith(ctx)()
-	f, err := t.client.OpenFile(path.Join(t.dir, Marker), os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+	name, flags := path.Join(t.dir, Marker), os.O_WRONLY|os.O_CREATE|os.O_TRUNC
+	f, err := t.client.OpenFile(name, flags)
+	if errors.Is(err, fs.ErrPermission) && t.client.Remove(name) == nil {
+		// The empty one of an admin who made it as another account
+		f, err = t.client.OpenFile(name, flags)
+	}
 	if err != nil {
 		return err
 	}

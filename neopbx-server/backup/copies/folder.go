@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -127,7 +128,11 @@ func (f *placed) here(ctx context.Context) (is bool, was string, err error) {
 	if marker && (size == 0 || !moved) {
 		if size == 0 {
 			// Its word counts once; a folder that takes no marker keeps it
-			_ = f.Mark(ctx)
+			if f.Mark(ctx) == nil || !f.known || f.mounts() && !f.marked {
+				if err := f.audit(ctx, was); err != nil {
+					return false, "", err
+				}
+			}
 		}
 		return true, "", f.remember(ctx, f.mounts())
 	}
@@ -159,6 +164,17 @@ func (f *placed) here(ctx context.Context) (is bool, was string, err error) {
 		return false, was, nil
 	}
 	return true, "", f.settle(ctx)
+}
+
+// audit notes that an empty marker was found. Nobody signs in to make one, and
+// from then on copies that are not there count as removed.
+func (f *placed) audit(ctx context.Context, was string) error {
+	details := map[string]any{"place": f.at, "folder": f.p.Sub}
+	if was != "" {
+		details["previous_place"] = was
+	}
+	return auditlog.Write(ctx, f.db, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "backup.target_starts_empty",
+		TargetType: "backup_target", TargetID: strconv.FormatInt(f.p.TargetID, 10), Details: details})
 }
 
 // mounts: the place is a folder, whose drive may go away.

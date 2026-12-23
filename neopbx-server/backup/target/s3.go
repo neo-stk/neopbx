@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -265,22 +266,25 @@ func (t *s3Target) Delete(ctx context.Context, name string) error {
 // key lacks.
 func (t *s3Target) Has(ctx context.Context, name string) (int64, bool, error) {
 	key := t.key(name)
-	c, err := t.first(ctx, key)
-	if err != nil || c == nil || c.Key != key {
+	c, err := t.first(ctx, key, 1)
+	if err != nil || len(c) == 0 || c[0].Key != key {
 		return 0, false, err
 	}
-	return c.Size, true, nil
+	return c[0].Size, true, nil
 }
 
+// Holds does not count the object of the folder itself, which the consoles of
+// storages make with an empty folder.
 func (t *s3Target) Holds(ctx context.Context) (bool, error) {
-	c, err := t.first(ctx, t.key(""))
-	return c != nil, err
+	prefix := t.key("")
+	c, err := t.first(ctx, prefix, 2)
+	return slices.ContainsFunc(c, func(o s3Object) bool { return o.Key != prefix }), err
 }
 
-// first is the first object whose key begins with prefix, nil for none. The
-// list is sorted, so a key that is there comes before those it begins.
-func (t *s3Target) first(ctx context.Context, prefix string) (*s3Object, error) {
-	resp, err := t.do(ctx, http.MethodGet, t.objectURL("", url.Values{"list-type": {"2"}, "prefix": {prefix}, "max-keys": {"1"}}), nil, 0, emptyHash)
+// first is the first n objects whose key begins with prefix. The list is
+// sorted, so a key that is there comes before those it begins.
+func (t *s3Target) first(ctx context.Context, prefix string, n int) ([]s3Object, error) {
+	resp, err := t.do(ctx, http.MethodGet, t.objectURL("", url.Values{"list-type": {"2"}, "prefix": {prefix}, "max-keys": {strconv.Itoa(n)}}), nil, 0, emptyHash)
 	if err != nil {
 		return nil, err
 	}
@@ -291,10 +295,7 @@ func (t *s3Target) first(ctx context.Context, prefix string) (*s3Object, error) 
 	if err := xml.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&res); err != nil {
 		return nil, fmt.Errorf("read the list: %w", err)
 	}
-	if len(res.Contents) == 0 {
-		return nil, nil
-	}
-	return &res.Contents[0], nil
+	return res.Contents, nil
 }
 
 func (t *s3Target) Mark(ctx context.Context) error {

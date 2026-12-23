@@ -122,7 +122,13 @@ func has(info fs.FileInfo, err error) (int64, bool, error) {
 }
 
 func (f *folder) Mark(context.Context) error {
-	return os.WriteFile(filepath.Join(f.dir, Marker), []byte(markerText), 0o640)
+	path := filepath.Join(f.dir, Marker)
+	err := os.WriteFile(path, []byte(markerText), 0o640)
+	if errors.Is(err, fs.ErrPermission) && os.Remove(path) == nil {
+		// The empty one of an admin who made it as another account
+		err = os.WriteFile(path, []byte(markerText), 0o640)
+	}
+	return err
 }
 
 func (f *folder) Holds(context.Context) (bool, error) {

@@ -324,3 +324,44 @@ func TestAMissingBucketOrPrefixIsAFaultOfTheTarget(t *testing.T) {
 		}
 	})
 }
+
+// A bucket that was made again with its empty folders holds nothing: such a
+// folder is an object too (#2811).
+func TestABucketWithAnEmptyFolderHoldsNoCopies(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		s3 := targettest.NewS3(t, "one")
+		w := newPlaceWorld(t, db, s3.Settings)
+		w.mustPut("a.pdf", "b.pdf")
+		s3.Set("one", "fax/server1/a.pdf", nil)
+		s3.Set("one", "fax/server1/b.pdf", nil)
+		s3.Set("one", "fax/server1/", []byte{})
+		w.away("only the folder is there", "")
+	})
+}
+
+// An admin makes the empty marker as another account, which the server may
+// not write to. Its word counts once all the same, and the audit log keeps
+// that it was given, as nobody signs in for it (#2817).
+func TestAnEmptyMarkerOfAnotherAccountCountsOnceAndIsAudited(t *testing.T) {
+	eachFolder(t, func(w *placeWorld, drive string) {
+		w.mustPut("a.pdf")
+		w.move(drive, drive+"-off")
+		w.away("away", "")
+		marker := filepath.Join(drive, "fax", "server1", Marker)
+		w.write(marker, "")
+		if err := os.Chmod(marker, 0o444); err != nil {
+			w.Fatal(err)
+		}
+		w.here("the empty marker")
+		w.mustPut("b.pdf")
+		if st, err := os.Stat(marker); err != nil || st.Size() == 0 {
+			w.Errorf("the marker is still empty: %v, %v", st, err)
+		}
+		var n int
+		var details string
+		if err := w.db.QueryRow(w.Context(), `SELECT COUNT(*), MAX(details) FROM audit_log WHERE action = 'backup.target_starts_empty'`).Scan(&n, &details); err != nil ||
+			n != 1 || !strings.Contains(details, w.set.Place()) {
+			w.Errorf("%d audit entries: %s, %v", n, details, err)
+		}
+	})
+}

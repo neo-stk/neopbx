@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -184,8 +185,8 @@ func (s *S3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, k := range s.keys(name, r.URL.Query().Get("prefix")) {
 			res.Contents = append(res.Contents, object{k, len(bucket[k])})
 		}
-		if r.URL.Query().Get("max-keys") == "1" && len(res.Contents) > 1 {
-			res.Contents = res.Contents[:1]
+		if n, err := strconv.Atoi(r.URL.Query().Get("max-keys")); err == nil && len(res.Contents) > n {
+			res.Contents = res.Contents[:n]
 		}
 		_ = xml.NewEncoder(w).Encode(res)
 	}
