@@ -409,6 +409,7 @@ export interface DIDFields {
 	trunk_id?: string;
 	department_id?: string;
 	name?: string;
+	show_name?: DID['show_name'];
 	destination?: Destination | null;
 }
 
@@ -422,6 +423,7 @@ export interface DIDRangeFields {
 	trunk_id: string;
 	department_id?: string;
 	name?: string;
+	show_name?: DID['show_name'];
 	destination?: Destination | null;
 }
 

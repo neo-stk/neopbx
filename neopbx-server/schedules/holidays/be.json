@@ -1,0 +1,142 @@
+{
+  "id": "be",
+  "country": "BE",
+  "name": {
+    "en": "Belgium",
+    "nl": "België",
+    "fr": "Belgique",
+    "de": "Belgien"
+  },
+  "sources": [
+    "Arrêté royal du 18 avril 1974, article 1, and Service public fédéral Emploi: Jours fériés, https://emploi.belgique.be/fr/themes/jours-feries-et-conges/jours-feries. A holiday on a Saturday or Sunday gets a replacement day the employer chooses: add it to a schedule as its own holiday"
+  ],
+  "holidays": [
+    {
+      "key": "new_year",
+      "name": {
+        "en": "New Year's Day",
+        "nl": "Nieuwjaar",
+        "fr": "Jour de l'An",
+        "de": "Neujahr"
+      },
+      "rule": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    {
+      "key": "easter_monday",
+      "name": {
+        "en": "Easter Monday",
+        "nl": "Paasmaandag",
+        "fr": "Lundi de Pâques",
+        "de": "Ostermontag"
+      },
+      "rule": {
+        "easter": 1
+      }
+    },
+    {
+      "key": "labour_day",
+      "name": {
+        "en": "Labour Day",
+        "nl": "Dag van de Arbeid",
+        "fr": "Fête du travail",
+        "de": "Tag der Arbeit"
+      },
+      "rule": {
+        "month": 5,
+        "day": 1
+      }
+    },
+    {
+      "key": "ascension",
+      "name": {
+        "en": "Ascension Day",
+        "nl": "O.L.H. Hemelvaart",
+        "fr": "Ascension",
+        "de": "Christi Himmelfahrt"
+      },
+      "rule": {
+        "easter": 39
+      }
+    },
+    {
+      "key": "whit_monday",
+      "name": {
+        "en": "Whit Monday",
+        "nl": "Pinkstermaandag",
+        "fr": "Lundi de Pentecôte",
+        "de": "Pfingstmontag"
+      },
+      "rule": {
+        "easter": 50
+      }
+    },
+    {
+      "key": "national_day",
+      "name": {
+        "en": "Belgian National Day",
+        "nl": "Nationale feestdag",
+        "fr": "Fête nationale",
+        "de": "Nationalfeiertag"
+      },
+      "rule": {
+        "month": 7,
+        "day": 21
+      }
+    },
+    {
+      "key": "assumption",
+      "name": {
+        "en": "Assumption Day",
+        "nl": "O.L.V. Hemelvaart",
+        "fr": "Assomption",
+        "de": "Mariä Himmelfahrt"
+      },
+      "rule": {
+        "month": 8,
+        "day": 15
+      }
+    },
+    {
+      "key": "all_saints",
+      "name": {
+        "en": "All Saints' Day",
+        "nl": "Allerheiligen",
+        "fr": "Toussaint",
+        "de": "Allerheiligen"
+      },
+      "rule": {
+        "month": 11,
+        "day": 1
+      }
+    },
+    {
+      "key": "armistice",
+      "name": {
+        "en": "Armistice Day",
+        "nl": "Wapenstilstand",
+        "fr": "Armistice",
+        "de": "Waffenstillstand"
+      },
+      "rule": {
+        "month": 11,
+        "day": 11
+      }
+    },
+    {
+      "key": "christmas",
+      "name": {
+        "en": "Christmas Day",
+        "nl": "Kerstmis",
+        "fr": "Noël",
+        "de": "Weihnachten"
+      },
+      "rule": {
+        "month": 12,
+        "day": 25
+      }
+    }
+  ]
+}

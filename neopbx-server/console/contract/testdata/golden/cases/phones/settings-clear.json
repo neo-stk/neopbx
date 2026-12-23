@@ -45,6 +45,7 @@
       "first_contact": "window",
       "key_transfer": "",
       "mac_url": null,
+      "phonebook": true,
       "pnp": false,
       "pnp_interface": "",
       "pnp_state": "off",

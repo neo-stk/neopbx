@@ -383,6 +383,9 @@ func (f *Fake) Variable(ctx context.Context, id asterisk.ChannelID, name string)
 		return "", &asterisk.Error{Op: "get channel variable", Kind: asterisk.ErrFailed, Status: 500, Message: "Internal Server Error"}
 	}
 	v, ok := c.vars[name]
+	if !ok && name == "CALLERID(num-pres)" {
+		return "allowed_not_screened", nil
+	}
 	if !ok {
 		return "", &asterisk.Error{Op: "get channel variable", Kind: asterisk.ErrNotFound, Status: 404, Message: "Provided variable was not found"}
 	}

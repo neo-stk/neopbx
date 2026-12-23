@@ -127,7 +127,8 @@ func seedPhones(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 		}
 	}
 	settings, _ := json.Marshal(map[string]any{"base_url": "https://pbx.fernhill.example", "transport": "tls", "srtp": "optional",
-		"tls_min_version": "1.2", "first_contact": "window", "window_seconds": 86400, "client_certificates": "verify"})
+		"tls_min_version": "1.2", "first_contact": "window", "window_seconds": 86400, "client_certificates": "verify",
+		"phonebook": true})
 	if err := store.PutConfig(ctx, tx, "provisioning.settings", string(settings), now); err != nil {
 		return "", err
 	}

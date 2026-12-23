@@ -5272,6 +5272,13 @@
           "field": "key_transfer"
         },
         {
+          "name": "phonebook",
+          "in": "body",
+          "type": "bool",
+          "help": "phones that can load a phonebook load the server's (on by default on a new server)",
+          "field": "phonebook"
+        },
+        {
           "name": "syslog-outside",
           "in": "body",
           "type": "bool",
@@ -7301,6 +7308,13 @@
           "help": "a name for the number"
         },
         {
+          "name": "show-name",
+          "in": "body",
+          "type": "string",
+          "help": "where the number's name goes with the caller's on ringing devices: off, before or after (off by default)",
+          "field": "show_name"
+        },
+        {
           "name": "destination",
           "in": "body",
           "type": "json",
@@ -7380,6 +7394,13 @@
           "in": "body",
           "type": "string",
           "help": "a name for the numbers"
+        },
+        {
+          "name": "show-name",
+          "in": "body",
+          "type": "string",
+          "help": "where the number's name goes with the caller's on ringing devices: off, before or after (off by default)",
+          "field": "show_name"
         },
         {
           "name": "destination",
@@ -7549,6 +7570,13 @@
           "in": "body",
           "type": "string",
           "help": "a name for the number"
+        },
+        {
+          "name": "show-name",
+          "in": "body",
+          "type": "string",
+          "help": "where the number's name goes with the caller's on ringing devices: off, before or after (off by default)",
+          "field": "show_name"
         },
         {
           "name": "destination",
@@ -9057,6 +9085,13 @@
           "field": "followup_days"
         },
         {
+          "name": "show-name",
+          "in": "body",
+          "type": "string",
+          "help": "where the queue's name goes with the caller's on ringing devices: off, before or after (off by default)",
+          "field": "show_name"
+        },
+        {
           "name": "ring-mobiles",
           "in": "body",
           "type": "bool",
@@ -9393,6 +9428,13 @@
           "type": "int",
           "help": "days abandoned calls stay on the follow-up list, 0 for none (7 by default)",
           "field": "followup_days"
+        },
+        {
+          "name": "show-name",
+          "in": "body",
+          "type": "string",
+          "help": "where the queue's name goes with the caller's on ringing devices: off, before or after (off by default)",
+          "field": "show_name"
         },
         {
           "name": "ring-mobiles",

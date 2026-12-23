@@ -228,6 +228,7 @@ type yealinkData struct {
 	SyslogLevel                                int
 	Paging                                     []yealinkPaging
 	PhonebookRefresh                           int
+	PhonebookOnEntry                           bool
 	NTP1, NTP2                                 string
 	KeyTransfer                                int
 	WritesCallHistory                          bool
@@ -410,6 +411,7 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 		if d.PhonebookRefresh == 0 {
 			d.PhonebookRefresh = 21600
 		}
+		d.PhonebookOnEntry = pb.Own && refreshesPhonebookOnEntry(m)
 	}
 	d.WritesCallHistory = writesCallHistory(m)
 	if writesKeyTransfer(m) {

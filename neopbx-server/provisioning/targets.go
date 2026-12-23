@@ -266,6 +266,15 @@ func writesCallHistory(m *Model) bool {
 	return false
 }
 
+// refreshesPhonebookOnEntry reports whether a Yealink phone can load its
+// phonebook anew whenever somebody opens it
+// (features.remote_phonebook.enter_update_enable: V83.10 and V86.60, all
+// models). The DECT guide V85.30 has no such setting, and it is not
+// confirmed for the Android phones.
+func refreshesPhonebookOnEntry(m *Model) bool {
+	return contains([]string{"83", "84", "86", "86-noopus"}, m.Firmware)
+}
+
 // writesDoorCode reports whether the model's file sets the code its door
 // opens on during a call: the Grandstream door stations' P10457 (Remote
 // PIN to Open the Door) and P14858 (Enable DTMF Open Door), in the GDS3710

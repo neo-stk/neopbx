@@ -227,6 +227,8 @@ type Phonebook struct {
 	Name           string
 	URL            string
 	RefreshSeconds int
+	// Own is the server's phonebook (Service.phonebook).
+	Own bool
 }
 
 // Firmware is the firmware the phone should run.
@@ -495,7 +497,7 @@ func (p *Profile) Validate() error {
 		if err := checkURL("phonebook.url", pb.URL, 511); err != nil {
 			return err
 		}
-		if pb.RefreshSeconds != 0 && (pb.RefreshSeconds < 3600 || pb.RefreshSeconds > 1296000) {
+		if pb.RefreshSeconds != 0 && (pb.RefreshSeconds < 3600 && !(pb.Own && pb.RefreshSeconds >= minPhonebookRefresh) || pb.RefreshSeconds > 1296000) {
 			return invalid("phonebook.refresh_seconds", "is not between 3600 and 1296000")
 		}
 	}
