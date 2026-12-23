@@ -251,3 +251,63 @@ func TestAKeyDuringTheNoticeLeavesBobTheNotice(t *testing.T) {
 	must(t, r.alice.Hangup(ctx))
 	r.pbx.AssertIdle(ctx)
 }
+
+// The database takes no entry for the room's recording before the server
+// stops. The next server takes the recording over (#2855): it is listed, who
+// comes in hears the notice, a stop ends it, and nothing said after the stop
+// is in the file.
+func TestARoomsRecordingWithoutItsEntryGoesOnAcrossARestart(t *testing.T) {
+	t.Parallel()
+	r := openRecordedRoom(t)
+	ctx := r.ctx
+	db := r.svc().db
+	_, err := db.Exec(ctx, `CREATE TRIGGER no_entry BEFORE INSERT ON recordings BEGIN SELECT RAISE(ABORT, 'no entry'); END`)
+	must(t, err)
+	_, err = db.Exec(ctx, `UPDATE recording_rules SET allow_control = 1`)
+	must(t, err)
+	must(t, r.svc().Reload(ctx))
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
+	time.Sleep(4 * time.Second)
+	r.pbx.StopEngine()
+	list := func() []recording.Row {
+		rows, _, err := recording.List(ctx, db, recording.Filter{Scope: "1=1", Limit: 10})
+		must(t, err)
+		return rows
+	}
+	if rows := list(); len(rows) != 0 {
+		t.Fatalf("the entry was written: %+v", rows)
+	}
+	_, err = db.Exec(ctx, `DROP TRIGGER no_entry`)
+	must(t, err)
+	r.pbx.StartEngine()
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording && len(s.Members) == 2 }))
+	c1 := r.pbx.Phone("c1")
+	carol, err := c1.Dial(ctx, "800")
+	must(t, err)
+	must(t, carol.Hears(ctx, noticeTone))
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording && len(s.Members) == 3 }))
+	time.Sleep(3 * time.Second)
+	rows := list()
+	if len(rows) != 1 || rows[0].State != recording.StateRecording || rows[0].ConferenceRoomID != "1" {
+		t.Fatalf("listed while it runs: %+v", rows)
+	}
+	must(t, r.svc().ControlRoom(ctx, r.pbx.Engine(), "1", recording.ActionStop, "", 0))
+	stopped := time.Now()
+	if s := r.src.state().Recording; s.Recording || s.Announcing {
+		t.Errorf("after the stop: %+v", s)
+	}
+	time.Sleep(4 * time.Second)
+	must(t, carol.Hangup(ctx))
+	must(t, r.bob.Hangup(ctx))
+	must(t, r.alice.Hangup(ctx))
+	ready, files := r.files(1)
+	for _, p := range []interface{ Tone() float64 }{r.a1, r.b1, c1} {
+		if !anyHeard(files[0], p.Tone()) {
+			t.Errorf("the file does not hold the tone of %v Hz", p.Tone())
+		}
+	}
+	if want := stopped.Sub(ready[0].StartedAt.Time).Milliseconds(); ready[0].DurationMS < 7000 || ready[0].DurationMS > want {
+		t.Errorf("the file lasts %d ms, want it to end at the stop, %d ms after its start", ready[0].DurationMS, want)
+	}
+	r.pbx.AssertIdle(ctx)
+}
