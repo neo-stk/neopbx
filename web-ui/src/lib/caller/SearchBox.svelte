@@ -1,7 +1,7 @@
 <!--
   The desktop's search in the top bar: a combobox that opens with a click
   or Ctrl+K (the key caps show until it has the focus) and lists people,
-  numbers and recent calls under it. Arrow keys move through the results,
+  numbers, recent calls and what the lookup providers know under it. Arrow keys move through the results,
   Enter calls or opens the chosen one, Escape closes the list.
 -->
 <script lang="ts">
@@ -11,6 +11,8 @@
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { KIND_LABEL } from '#lib/webcaller/history.ts';
+	import { LookupSearch, lookupProviders } from '#lib/webcaller/lookupsearch.svelte.ts';
+	import { joinParts } from '#lib/i18n/parts.ts';
 	import Avatar from './Avatar.svelte';
 	import Glyph from './Glyph.svelte';
 	import { presenceOf } from './people.ts';
@@ -50,12 +52,20 @@
 		return () => clearTimeout(timer);
 	});
 
+	const found = new LookupSearch();
+	$effect(() => {
+		if (open) lookupProviders.load();
+		found.set(open ? query : '');
+		return () => found.stop();
+	});
+
 	const hits = $derived(
 		open
 			? searchAll(query, {
 					colleagues: caller.others,
 					favourites: caller.favourites,
 					entries,
+					contacts: found.results.flatMap((r) => r.contacts),
 					rows: recent.rows((id) => caller.colleagues.find((c) => c.extension_id === id)?.number ?? '')
 				})
 			: []
@@ -64,7 +74,8 @@
 	const GROUP: Record<SearchHit['group'], string> = {
 		numbers: 'caller.search.numbers',
 		people: 'caller.search.people',
-		recent: 'caller.search.recent'
+		recent: 'caller.search.recent',
+		providers: 'caller.search.providers'
 	};
 
 	function act(h: SearchHit) {
@@ -73,7 +84,9 @@
 		element?.blur();
 		if (h.group === 'numbers') oncall(h.number);
 		else if (h.group === 'people') oncall(h.number);
-		else onrecent(h.row.id);
+		else if (h.group === 'recent') onrecent(h.row.id);
+		else if (h.contact.numbers[0]) oncall(h.contact.numbers[0]);
+		else window.open(h.contact.open_url, '_blank', 'noopener,noreferrer');
 	}
 
 	function onkeydown(e: KeyboardEvent) {
@@ -142,6 +155,7 @@
 					<span class="icon">
 						{#if h.group === 'numbers'}<Glyph name="call" />
 						{:else if h.group === 'people'}<Avatar name={h.name} number={h.colleague?.number} size="s" />
+						{:else if h.group === 'providers'}<Avatar name={h.contact.name || h.contact.company} size="s" />
 						{:else}<Glyph name={h.row.kind} />{/if}
 					</span>
 					<span class="copy">
@@ -155,19 +169,30 @@
 										label={t(presenceOf(h.colleague).key)}
 									/>{:else}{formatPhone(h.number)}{/if}</span
 							>
+						{:else if h.group === 'providers'}
+							<strong>{h.contact.name || h.contact.company}</strong>
+							<span
+								>{joinParts([
+									h.contact.provider_name,
+									...(h.contact.numbers[0] ? [formatPhone(h.contact.numbers[0])] : [])
+								])}</span
+							>
 						{:else}
 							<strong>{h.row.name || formatPhone(h.row.number)}</strong>
 							<span>{t(KIND_LABEL[h.row.kind].key)}, {formatTime(h.row.at)}</span>
 						{/if}
 					</span>
 					<span class="end"
-						>{#if i === chosen}{h.group === 'recent' ? t('caller.search.open') : t('caller.dial.call')}<kbd
-								>{t('caller.key.enter')}</kbd
-							>{/if}</span
+						>{#if i === chosen}{h.group === 'recent' || (h.group === 'providers' && !h.contact.numbers.length)
+								? t('caller.search.open')
+								: t('caller.dial.call')}<kbd>{t('caller.key.enter')}</kbd>{/if}</span
 					>
 				</div>
 			{:else}
-				<p class="quiet">{t('caller.search.nothing')}</p>
+				{#if !found.busy}<p class="quiet">{t('caller.search.nothing')}</p>{/if}
+			{/each}
+			{#each found.results.filter((r) => r.failed) as r (r.provider.id)}
+				<p class="quiet">{t('webcaller.contacts.provider_failed', { provider: r.provider.name })}</p>
 			{/each}
 		</div>
 	{/if}

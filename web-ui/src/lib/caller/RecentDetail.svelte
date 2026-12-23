@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import type { ChatPersonResult } from '#lib/api/chat.ts';
+	import type { LookupContact } from '#lib/api/lookup.ts';
 	import type { PhonebookEntry } from '#lib/api/phonebook.ts';
 	import { listRecordings, audioHref, type Recording } from '#lib/api/recordings.ts';
 	import { formatClock, formatPhone } from '#lib/i18n/format.ts';
@@ -122,6 +123,12 @@
 		ui.say(t('webcaller.contacts.added', { name: entry.display_name }));
 	}
 
+	function contactAdded(c: LookupContact) {
+		const name = c.name || c.company;
+		savedName = name;
+		ui.say(t('webcaller.contacts.added_at', { name, provider: c.provider_name }));
+	}
+
 	const callKind = $derived(
 		row.asFax
 			? t('caller.recent.missed_fax')
@@ -200,6 +207,7 @@
 	initial={contactInitial}
 	anchor={contactAnchor}
 	onsaved={contactSaved}
+	onadded={contactAdded}
 />
 
 <style>
