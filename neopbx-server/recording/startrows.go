@@ -223,10 +223,10 @@ func (s *Service) answerAll() {
 		}
 		out := make(chan answers, 1)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		go func() {
+		go func(all []look) { // a copy: tell writes to it meanwhile
 			f, err := s.lookAll(ctx, all)
 			out <- answers{f, err}
-		}()
+		}(slices.Clone(all))
 		tell := func(err error) {
 			for i := range all {
 				if !all[i].late {
