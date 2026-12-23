@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
+	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 	"github.com/neodeskapp/neopbx/neopbx-server/transcripts"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 	"github.com/neodeskapp/neopbx/neopbx-server/widget"
@@ -136,6 +137,10 @@ type Deps struct {
 	// Certs holds the server's certificate (package certs). nil in tests
 	// that do not need it.
 	Certs *certs.Manager
+
+	// Clock checks the server's clock against NTP (package timesync). nil
+	// while NEOPBX_TIMESYNC is off; its State then is timesync.StateOff.
+	Clock *timesync.Service
 
 	// Media is the media folder: sound packs, prompt sets and recordings,
 	// music on hold. nil on a server without a store.

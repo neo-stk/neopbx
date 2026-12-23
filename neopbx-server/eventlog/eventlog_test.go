@@ -6,11 +6,13 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 )
 
 func codes(t *testing.T, db *store.DB, f Filter) []string {
@@ -269,5 +271,81 @@ func TestATrunkChangeKeepsWhetherTheProviderAnswered(t *testing.T) {
 	}
 	if len(list) != 1 || list[0].Details["reachable"] != "false" || list[0].Details["registration"] != "Rejected" {
 		t.Errorf("events %+v", list)
+	}
+}
+
+func TestTheWatcherWritesAWrongClockAndAFullRecordingStorageOnce(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	w := &Watcher{DB: db}
+	checked := httpx.TimeOf(time.Now())
+	clock := func(st timesync.Status) events.Event {
+		st.LastCheckAt = checked
+		return events.Event{Type: ClockChecked, Payload: st}
+	}
+	right := clock(timesync.Status{NTPServer: "ntp.example", Synced: true})
+	wrong := clock(timesync.Status{NTPServer: "ntp.example", OffsetMS: -312400})
+	silent := clock(timesync.Status{LastError: "no answer"})
+	full := events.Event{Type: RecordingStorageFull, Data: map[string]string{"reason": "quota"}}
+	for _, ev := range []events.Event{right, silent, wrong, silent, wrong, right, full, full, {Type: RecordingStorageFixed}} {
+		w.Observe(ctx, ev)
+	}
+	if got := codes(t, db, Filter{}); !eq(got, []string{CodeClockWrong, CodeClockOK, CodeRecordingFull, CodeRecordingRoom}) {
+		t.Errorf("events %v", got)
+	}
+	list, _, err := List(ctx, db, Filter{Codes: []string{CodeClockWrong}}, 1, 0)
+	if err != nil || len(list) != 1 || list[0].Details["seconds"] != "312.4" {
+		t.Errorf("the wrong clock: %+v %v", list, err)
+	}
+}
+
+// Every certificate the server uses is named before it ends, a week and a
+// day before, and once it has ended; a restart names none again, and a
+// renewed one starts over.
+func TestTheEndOfEachCertificateIsWrittenAtEachReminderOnce(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	start := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	now := start
+	end, ca := start.Add(40*24*time.Hour), start.Add(30*24*time.Hour)
+	newWatcher := func() *Watcher {
+		return &Watcher{DB: db, Now: func() time.Time { return now },
+			Authority: func(context.Context) (string, time.Time, bool) { return "dc.fernhill.example", ca, true }}
+	}
+	w := newWatcher()
+	at := func(day int) []string {
+		t.Helper()
+		if _, err := Purge(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+		now = start.Add(time.Duration(day) * 24 * time.Hour)
+		st := certs.Status{Source: certs.SourceUploaded, ActiveSource: certs.SourceUploaded, PublicHost: "pbx.fernhill.example",
+			WarnDays: 21, WarnWithin: 21 * 24 * time.Hour, Active: &certs.Info{NotAfter: end}}
+		if now.After(end) {
+			st.ActiveSource, st.Active = certs.SourceSelfSigned, &certs.Info{NotAfter: now.Add(300 * 24 * time.Hour)}
+			st.Sources = []certs.SourceStatus{{Source: certs.SourceUploaded, Certificate: &certs.Info{NotAfter: end}, ErrorCode: certs.ProblemExpired}}
+		}
+		w.checkEnds(ctx, st)
+		w.checkEnds(ctx, st)
+		return codes(t, db, Filter{})
+	}
+	for _, c := range []struct {
+		day  int
+		want []string
+	}{
+		{5, nil}, {9, []string{CodeAuthorityExpiring}}, {19, []string{CodeCertificateExpiring}}, {22, nil},
+		{23, []string{CodeAuthorityExpiring}}, {29, []string{CodeAuthorityExpiring}}, {31, []string{CodeAuthorityExpiring}},
+		{33, []string{CodeCertificateExpiring}}, {39, []string{CodeCertificateExpiring}}, {41, []string{CodeCertificateExpiring}}, {50, nil},
+	} {
+		if c.day == 22 {
+			w = newWatcher()
+		}
+		if got := at(c.day); !eq(got, c.want) {
+			t.Errorf("day %d wrote %v, want %v", c.day, got, c.want)
+		}
+	}
+	end = now.Add(10 * 24 * time.Hour)
+	if got := at(50); !eq(got, []string{CodeCertificateExpiring}) {
+		t.Errorf("another certificate wrote %v", got)
 	}
 }

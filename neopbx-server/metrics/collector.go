@@ -61,6 +61,8 @@ type Collector struct {
 	ast  *AsteriskMetrics
 	sip  *SIPSocketMetrics
 	tls  *TLSMetrics
+
+	clock *ClockMetrics
 }
 
 // New returns a Collector with the groups that s switches on.
@@ -81,6 +83,7 @@ func New(s Settings) *Collector {
 	})
 	info.Set(1)
 	c.reg.MustRegister(info)
+	c.clock = newClockMetrics(c.reg)
 	if s.Runtime {
 		c.reg.MustRegister(
 			collectors.NewGoCollector(),

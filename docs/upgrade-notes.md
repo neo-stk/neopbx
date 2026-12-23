@@ -20,6 +20,12 @@ call whatever the extension they belong to may, so anybody who walks past can ca
 open the phone's **Settings…** on the Hot desking page, set **While nobody is logged in** to **Emergency calls
 only** and save, once for each phone.
 
+## Backups on a target are signed
+
+Backups made from this version on carry a signature of the server, and **Restore from here…** in a
+target's menu restores one without a download. Backups made before have no signature: without a
+passphrase, the page warns before it restores one and asks for its name.
+
 ## Several companies at one provider: enter every number
 
 Only with several companies on one server that share a line or have lines at the same provider. A call that

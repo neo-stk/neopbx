@@ -54,6 +54,8 @@ func init() {
 		write(contract.Case{Name: "update-settings-save", Method: "PUT", Path: "/api/settings/updates", Body: map[string]any{"channel": "prerelease"}}),
 		write(contract.Case{Name: "update-settings-back", Method: "PUT", Path: "/api/settings/updates", Body: map[string]any{"channel": "stable"}}),
 
+		// The test stack checks no clock
+		{Name: "clock", Path: "/api/system/clock", Roles: admins},
 		// Storage: the sizes and the disks differ on every machine
 		{Name: "storage", Path: "/api/system/storage", Roles: admins, Volatile: []string{"data.measured_at", "data.disks", "data.areas"}},
 		write(contract.Case{Name: "storage-measure", Method: "POST", Path: "/api/system/storage/measure",

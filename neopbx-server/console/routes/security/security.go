@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +43,7 @@ func Register(d *kit.Deps, a *authn.Service, s *security.Service, limits *securi
 	d.Router.Get("/api/security/addresses", h.listAddresses, need)
 	d.Router.Post("/api/security/addresses", h.createAddress, need, step)
 	d.Router.Post("/api/security/addresses/check", h.checkAddress, need)
+	d.Router.Post("/api/security/addresses/remove", h.removeAddresses, need, step)
 	d.Router.Get("/api/security/addresses/{id}", h.getAddress, need)
 	d.Router.Patch("/api/security/addresses/{id}", h.updateAddress, need, step)
 	d.Router.Delete("/api/security/addresses/{id}", h.deleteAddress, need, step)
@@ -379,6 +381,88 @@ func (h *handlers) deleteAddress(w http.ResponseWriter, r *http.Request) {
 	}
 	h.s.Changed(ctx)
 	kit.OK(w, r, nil)
+}
+
+// maxAuditAddresses is how many removed addresses one audit entry names.
+const maxAuditAddresses = 100
+
+// removeAddresses answers POST /api/security/addresses/remove: the entries
+// of ids, or every entry of a source. All of them go or none: a selection
+// whose allow entries keep the request's own address reachable is refused.
+// An entry that is gone already is left out of the count.
+func (h *handlers) removeAddresses(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs    []string `json:"ids"`
+		Source string   `json:"source"`
+	}
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	sel := security.Selection{Source: in.Source}
+	for _, s := range in.IDs {
+		id, ok := routeutil.ParseID(s)
+		if !ok {
+			fail(w, r, "delete", security.ErrNotFound)
+			return
+		}
+		sel.IDs = append(sel.IDs, id)
+	}
+	if (len(sel.IDs) == 0) == (sel.Source == "") || len(sel.IDs) > security.MaxRemove ||
+		sel.Source != "" && !slices.Contains(security.Sources, sel.Source) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.security_selection_invalid", "security_selection_invalid")
+		return
+	}
+	ctx := r.Context()
+	picked, err := security.SelectEntries(ctx, h.d.Store, sel)
+	if err != nil {
+		routeutil.Internal(w, r, "delete", err)
+		return
+	}
+	gone, allows := map[string]bool{}, false
+	for _, e := range picked {
+		gone[e.ID] = true
+		allows = allows || e.Action == security.ActionAllow
+	}
+	if allows && h.locksOut(w, r, func(rules []security.Rule) []security.Rule {
+		return slices.DeleteFunc(rules, func(rule security.Rule) bool { return gone[rule.EntryID] })
+	}) {
+		return
+	}
+	addresses := []string{}
+	removed := 0
+	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		// Only what was checked above goes, so an allow entry somebody adds
+		// meanwhile stays
+		for _, e := range picked {
+			id, _ := routeutil.ParseID(e.ID)
+			err := security.DeleteEntry(ctx, tx, id)
+			if errors.Is(err, security.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if removed++; len(addresses) < maxAuditAddresses {
+				addresses = append(addresses, e.Address)
+			}
+		}
+		if removed == 0 {
+			return nil
+		}
+		details := map[string]any{"count": removed, "addresses": addresses}
+		if sel.Source != "" {
+			details["source"] = sel.Source
+		}
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "security.addresses_removed", TargetType: "security_address", Details: details})
+	})
+	if err != nil {
+		fail(w, r, "delete", err)
+		return
+	}
+	if removed > 0 {
+		h.s.Changed(ctx)
+	}
+	kit.OK(w, r, map[string]int{"removed": removed})
 }
 
 // CheckAnswer says what the list does with an address.
