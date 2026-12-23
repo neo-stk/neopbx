@@ -48,6 +48,21 @@ class _Output implements PcmOutput {
   Future<void> stop() async => stops++;
 }
 
+/// An output that takes its time to start.
+class _SlowOutput implements PcmOutput {
+  final started = Completer<void>();
+  int starts = 0, stops = 0;
+
+  @override
+  Future<void> start(Uint8List pcm, {required int sampleRate, required int channels}) {
+    starts++;
+    return started.future;
+  }
+
+  @override
+  Future<void> stop() async => stops++;
+}
+
 /// A player program that ends with [code] at once, or plays on (null).
 class _Program extends Fake implements Process {
   _Program(int? code) {
@@ -113,6 +128,26 @@ void main() {
     expect(output.played, hasLength(played), reason: 'nothing is left to play');
   });
 
+  test('a stop or a jump while the output still starts counts', () async {
+    final output = _SlowOutput();
+    final channel = DesktopAudioChannel('test', output: output);
+    await channel.invokeMethod<Object?>('load', {'bytes': _wav()});
+    Future<bool> playing() async =>
+        (await channel.invokeMethod<Map<Object?, Object?>>('position'))!['playing']! as bool;
+    unawaited(channel.invokeMethod<Object?>('play'));
+    await pumpEventQueue();
+    expect(await playing(), isTrue);
+    unawaited(channel.invokeMethod<Object?>('seek', {'positionMs': 1000}));
+    await pumpEventQueue();
+    expect(output.starts, 2, reason: 'it plays on from there');
+    expect(await playing(), isTrue);
+    await channel.invokeMethod<Object?>('stop');
+    expect(output.stops, 2);
+    output.started.complete();
+    await pumpEventQueue();
+    expect(await playing(), isFalse);
+  });
+
   test('audio that is no 16-bit WAV is an error, not silence', () async {
     final player = PlatformRecordingAudioPlayer(channel: DesktopAudioChannel('test', output: _Output()));
     addTearDown(player.dispose);
@@ -138,6 +173,17 @@ void main() {
     expect(works.heard, [1, 2, 3, 4]);
     await output.stop();
     expect(works.killed, isTrue);
+
+    // Stopped before the program runs: it plays nothing.
+    final late = _Program(null), start = Completer<Process>();
+    final slow = LinuxPcmOutput(start: (_, _) => start.future);
+    final starting = slow.start(Uint8List.fromList([1, 2]), sampleRate: 8000, channels: 1);
+    await pumpEventQueue();
+    await slow.stop();
+    start.complete(late);
+    await starting;
+    expect(late.killed, isTrue);
+    expect(late.heard, isEmpty);
 
     final none = LinuxPcmOutput(start: (p, _) async => throw ProcessException(p, const []));
     await expectLater(none.start(Uint8List(2), sampleRate: 8000, channels: 1), throwsA(isA<PlatformException>()));

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/api/api_caller.dart';
 import '../../core/api/generated/neopbx_api.g.dart' as api;
 import '../../core/phone_systems/connection.dart';
 
@@ -63,6 +64,8 @@ class ServerRecordingsRepository implements RecordingsRepository {
   Future<({List<RecordingEntry> items, int total})> list({required int limit, int offset = 0}) async {
     final server = connection?.api;
     if (server == null) return (items: const <RecordingEntry>[], total: 0);
+    // A right may have gone since: every list from the start asks again.
+    if (offset == 0) _deleteRights = null;
     final page = await server.listRecordings(limit: limit, offset: offset);
     if (page.items.isEmpty) return (items: const <RecordingEntry>[], total: page.total);
     final own = await (_ownExtension ??= _loadOwn(server));
@@ -87,7 +90,11 @@ class ServerRecordingsRepository implements RecordingsRepository {
   }
 
   @override
-  Future<void> delete(String id) async => connection?.api.deleteRecording(id: id);
+  Future<void> delete(String id) async {
+    final server = connection?.api;
+    if (server == null) throw const ApiException(ApiFailure.network, message: 'Not connected.');
+    await server.deleteRecording(id: id);
+  }
 
   Future<String> _loadOwn(api.NeoPbxApi server) async {
     try {

@@ -306,7 +306,7 @@ class HttpConnectionFactory implements ConnectionFactory {
     // events' socket and the calls' alike; the next one that opens clears it.
     Future<WebSocket> openSocket(String path, {Map<String, String>? query, List<String> protocols = const []}) async {
       try {
-        return await openAppSocket(
+        final socket = await openAppSocket(
           address,
           path,
           query: query,
@@ -314,6 +314,8 @@ class HttpConnectionFactory implements ConnectionFactory {
           authHeaders: socketAuthHeaders,
           client: http,
         );
+        if (manager.reachabilityBlock?.kind == AppReachabilityKind.certificate) manager.clearReachabilityBlock();
+        return socket;
       } on TlsException catch (e) {
         final refused = certificateException(e, http, address.uri.host);
         if (refused.certificate != null) {

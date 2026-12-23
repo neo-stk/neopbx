@@ -39,6 +39,10 @@ class LinuxPcmOutput implements PcmOutput {
   final Duration settle;
   Process? _process;
 
+  /// Counts every start and stop: a start that is still looking for its
+  /// player when it is stopped plays nothing.
+  int _turn = 0;
+
   static List<(String, List<String>)> players(int rate, int channels) => [
     ('paplay', ['--latency-msec=100', '--raw', '--format=s16le', '--rate=$rate', '--channels=$channels']),
     ('pw-cat', ['--playback', '--raw', '--format=s16', '--rate=$rate', '--channels=$channels', '-']),
@@ -48,22 +52,28 @@ class LinuxPcmOutput implements PcmOutput {
   @override
   Future<void> start(Uint8List pcm, {required int sampleRate, required int channels}) async {
     await stop();
+    final turn = _turn;
     for (final (program, arguments) in players(sampleRate, channels)) {
       final Process process;
       try {
         process = await _start(program, arguments);
       } on ProcessException {
+        if (turn != _turn) return;
         continue; // Not installed.
       }
-      _process = process;
       unawaited(process.stdout.drain<void>());
       unawaited(process.stderr.drain<void>());
       // The player ends before it read everything when it is stopped.
       unawaited(process.stdin.done.catchError((Object _) {}));
+      if (turn != _turn) {
+        process.kill();
+        return;
+      }
+      _process = process;
       process.stdin.add(pcm);
       unawaited(process.stdin.close().catchError((Object _) {}));
       final code = await process.exitCode.then<int?>((c) => c).timeout(settle, onTimeout: () => null);
-      if (code == null || code == 0 || !identical(_process, process)) return;
+      if (code == null || code == 0 || turn != _turn) return;
     }
     _process = null;
     throw PlatformException(code: 'audio_unavailable');
@@ -71,6 +81,7 @@ class LinuxPcmOutput implements PcmOutput {
 
   @override
   Future<void> stop() async {
+    _turn++;
     _process?.kill();
     _process = null;
   }
@@ -89,6 +100,9 @@ class DesktopAudioChannel extends MethodChannel {
   final DateTime Function() _now;
   _Wav? _wav;
   Duration _at = Duration.zero;
+
+  /// When the sound started at [_at]; null while nothing plays. Set before
+  /// the output answers, so a stop meanwhile reaches it.
   DateTime? _since;
   double _speed = 1;
 
@@ -115,7 +129,9 @@ class DesktopAudioChannel extends MethodChannel {
         _at = Duration.zero;
         return <Object?, Object?>{'durationMs': _length.inMilliseconds};
       case 'play':
-        if (_position >= _length) _at = Duration.zero;
+        final at = _position;
+        await _halt();
+        _at = at < _length ? at : Duration.zero;
         await _play();
       case 'pause':
         final at = _position;
@@ -156,8 +172,13 @@ class DesktopAudioChannel extends MethodChannel {
   Future<void> _play() async {
     final wav = _wav;
     if (wav == null) throw PlatformException(code: 'not_loaded');
-    await _output.start(wav.from(_at), sampleRate: (wav.sampleRate * _speed).round(), channels: wav.channels);
-    _since = _now();
+    final since = _since = _now();
+    try {
+      await _output.start(wav.from(_at), sampleRate: (wav.sampleRate * _speed).round(), channels: wav.channels);
+    } on Object {
+      if (identical(_since, since)) _since = null;
+      rethrow;
+    }
   }
 
   Future<void> _halt() async {
@@ -183,8 +204,9 @@ class _Wav {
         if (tag(at) == 'fmt ' && size >= 16) {
           final pcm16 = data.getUint16(body, Endian.little) == 1 && data.getUint16(body + 14, Endian.little) == 16;
           channels = data.getUint16(body + 2, Endian.little);
-          if (pcm16 && channels > 0) rate = data.getUint32(body + 4, Endian.little);
-        } else if (tag(at) == 'data' && rate != null && rate > 0) {
+          // More than any recording has would overflow the system players
+          if (pcm16 && channels > 0 && channels <= 8) rate = data.getUint32(body + 4, Endian.little);
+        } else if (tag(at) == 'data' && rate != null && rate > 0 && rate <= 192000) {
           return _Wav(Uint8List.sublistView(bytes, body, body + size), rate, channels);
         }
         at = body + size + (size & 1);
