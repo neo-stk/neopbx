@@ -756,7 +756,7 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 		}
 	}
 	e.NoTranscript = sp.never
-	r.svc.keepEnd(l, sp.row, &e)
+	r.svc.keepEnd(l, sp.row, &e, false)
 	r.svc.enqueue(e)
 	if !sp.done {
 		r.stop(l, sp.track)

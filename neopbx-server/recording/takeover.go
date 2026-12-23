@@ -410,7 +410,7 @@ func (r *recorder) catchUp(c *engine.Call) {
 			r.svc.enqueue(adopted{started: w.Start})
 		}
 		if m.Reason != "" {
-			r.svc.keepEnd(c, m, &e)
+			r.svc.keepEnd(c, m, &e, c.Record().Emergency)
 			r.svc.enqueue(e)
 		}
 		for _, name := range m.Tracks {

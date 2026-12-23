@@ -190,6 +190,8 @@ type recorder struct {
 	wordRead, worded bool
 	// quiet is until when a door's code may go out.
 	quiet time.Time
+	// urgent: an emergency number is dialled once the span ended.
+	urgent bool
 }
 
 // restartAfterStop is a start Changed put off until the stops are answered.
@@ -308,8 +310,9 @@ func (r *recorder) BeforePartyChange(c *engine.Call, change engine.PartyChange) 
 		r.continuing = true
 	}
 	if r.span != nil {
+		r.urgent = change.Emergency
 		r.endSpan(c, "parties_changed")
-		r.continuing = true
+		r.urgent, r.continuing = false, true
 	}
 	if !change.Again {
 		r.retryStuck(c)
@@ -634,7 +637,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 			return
 		}
 	}
-	if !kept {
+	if !kept && !sp.row.Emergency {
 		r.svc.saveStart(&sp.row)
 	}
 	r.span = sp
@@ -1180,7 +1183,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		e.LimitMS = max(1, now.Sub(first).Milliseconds())
 	}
 	// The next server knows of the cut before anything else runs (P138b)
-	r.svc.keepEnd(c, sp.row, &e)
+	r.svc.keepEnd(c, sp.row, &e, r.urgent || c.Record().Emergency)
 	for _, t := range sp.tracks {
 		if t.asked && !t.done {
 			r.stopLater(c, t.name)
