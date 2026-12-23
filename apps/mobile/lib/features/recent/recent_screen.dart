@@ -139,30 +139,24 @@ class _RecentListPane extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, 0, NeoSpace.s5, NeoSpace.s7),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: FilterChips<RecentFilter>(
-                    values: RecentFilter.values,
-                    selected: state.filter,
-                    labelOf: (f) => switch (f) {
-                      RecentFilter.all => l10n.recentAll,
-                      RecentFilter.missed => l10n.recentMissed,
-                      RecentFilter.incoming => l10n.recentIncoming,
-                      RecentFilter.outgoing => l10n.recentOutgoing,
-                    },
-                    onChanged: (f) => unawaited(ref.read(recentListProvider.notifier).setFilter(f)),
-                  ),
-                ),
-                if (ref.watch(hasRecordingsProvider).value ?? false)
-                  NeoIconButton(
-                    key: const ValueKey('recent-recordings'),
-                    icon: NeoIcons.recordings,
-                    label: l10n.recordingsTitle,
-                    onPressed: () => context.push('/recent/recordings'),
-                  ),
-              ],
+            FilterChips<RecentFilter>(
+              values: RecentFilter.values,
+              selected: state.filter,
+              labelOf: (f) => switch (f) {
+                RecentFilter.all => l10n.recentAll,
+                RecentFilter.missed => l10n.recentMissed,
+                RecentFilter.incoming => l10n.recentIncoming,
+                RecentFilter.outgoing => l10n.recentOutgoing,
+              },
+              onChanged: (f) => unawaited(ref.read(recentListProvider.notifier).setFilter(f)),
             ),
+            if (ref.watch(hasRecordingsProvider).value ?? false)
+              LineRow(
+                key: const ValueKey('recent-recordings'),
+                icon: NeoIcons.recordings,
+                label: l10n.recordingsTitle,
+                onPressed: () => context.push('/recent/recordings'),
+              ),
             if (items.isEmpty)
               EmptyState(
                 icon: NeoIcons.recent,

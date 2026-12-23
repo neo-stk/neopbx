@@ -183,7 +183,10 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
             : NeoIcons.recordings,
       ),
       title: title,
-      subtitleWidget: NumberLine(number: number, after: after),
+      // Both names of someone else's call, and why one does not play, whole.
+      wrap: other == null || r.state != 'ready',
+      subtitleWidget: number.isEmpty ? null : NumberLine(number: number, after: after),
+      subtitle: number.isEmpty ? after : null,
       trailing: Text(time, textDirection: TextDirection.ltr),
       selected: _open == r.id,
       semanticLabel: [

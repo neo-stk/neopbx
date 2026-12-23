@@ -40,7 +40,7 @@ class LinuxPcmOutput implements PcmOutput {
   Process? _process;
 
   static List<(String, List<String>)> players(int rate, int channels) => [
-    ('paplay', ['--raw', '--format=s16le', '--rate=$rate', '--channels=$channels']),
+    ('paplay', ['--latency-msec=100', '--raw', '--format=s16le', '--rate=$rate', '--channels=$channels']),
     ('pw-cat', ['--playback', '--raw', '--format=s16', '--rate=$rate', '--channels=$channels', '-']),
     ('aplay', ['-q', '-t', 'raw', '-f', 'S16_LE', '-r', '$rate', '-c', '$channels', '-']),
   ];
