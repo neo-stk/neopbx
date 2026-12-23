@@ -104,7 +104,7 @@ describe('national numbers in Italy and Luxembourg (#1264)', () => {
 		['a price', 'IT', '333 123 4567 €'],
 		['an order number', 'IT', 'Order 06 1234 5678'],
 		['a start no public number has', 'LU', 'Tél. 04796 1234'],
-		['too many digits', 'IT', 'Tel. 06 1234 5678 9012'],
+		['too many digits', 'IT', 'Tel. 06 1234 567890'],
 		['digits without a separator', 'IT', 'Codice 0612345678'],
 		['an emergency number', 'IT', 'Tel. 1 1 2'],
 		['a German number', 'LU', 'Tél. 030 23125000']
