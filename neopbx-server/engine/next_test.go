@@ -205,6 +205,58 @@ func TestAPlacedCallGoesThroughABridgeBeforeItIsRecorded(t *testing.T) {
 	})
 }
 
+// A call that goes on elsewhere while the person's phone is on its way
+// through the bridge is not recorded for the application it left, and the
+// next one can put the phone into the bridge to stay.
+func TestAPlacedCallThatMovesOnBeforeItsRecordingIsNotRecorded(t *testing.T) {
+	h := newHarness(t, func(cfg *Config) {
+		cfg.Route = func(c *Call, d Destination) Application { return &joinBridge{} }
+	})
+	alice := h.user("alice", "201", "Alice")
+	a1 := h.device(alice, "a1", fake.Behaviour{})
+	next := &joinBridge{join: true}
+	if _, err := h.eng.MakeCall(t.Context(), CallRequest{ExtensionID: "alice", Number: "*97", Own: true, Then: enterBoth{&recordUntilHash{name: "greeting-alice"}, next}}); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	a1.Answer()
+	h.advance(2 * bridgedLimit)
+	var steps []string
+	for _, a := range h.ast.Actions() {
+		if verb, _, _ := strings.Cut(a, " "); verb == "bridge-add" || verb == "bridge-remove" || verb == "record" {
+			steps = append(steps, verb)
+		}
+	}
+	if !slices.Equal(steps, []string{"bridge-add", "bridge-remove", "bridge-add"}) {
+		t.Errorf("steps %v, want the phone in the bridge at the end and no recording", steps)
+	}
+	a1.HangUp()
+	h.assertClean()
+}
+
+// enterBoth moves the call into one application and at once into the next,
+// before any event of Asterisk comes.
+type enterBoth struct{ first, next Application }
+
+func (enterBoth) Name() string                      { return "both" }
+func (a enterBoth) Enter(c *Call)                   { c.Enter(a.first); c.Enter(a.next) }
+func (enterBoth) Event(*Call, *Leg, asterisk.Event) {}
+func (enterBoth) Timer(*Call, string)               {}
+func (enterBoth) Leave(*Call)                       {}
+
+// joinBridge puts the caller into the call's bridge when join is set.
+type joinBridge struct{ join bool }
+
+func (*joinBridge) Name() string { return "join" }
+func (a *joinBridge) Enter(c *Call) {
+	if a.join && c.ensureBridge() == nil {
+		_ = c.addToBridge(c.caller)
+	}
+}
+func (*joinBridge) Event(*Call, *Leg, asterisk.Event) {}
+func (*joinBridge) Timer(*Call, string)               {}
+func (*joinBridge) Leave(*Call)                       {}
+
 // bridgeRefuser is an Asterisk that lets no channel into a bridge.
 type bridgeRefuser struct{ asterisk.Port }
 

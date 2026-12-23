@@ -55,6 +55,19 @@ func (c *Call) bridgedEvent(l *Leg, ev asterisk.Event) bool {
 	return false
 }
 
+// dropThroughBridge ends a leg's way through the bridge when the call goes
+// to another application: what it was for does not run, and the leg is out
+// of the bridge, so the next application puts it there when it needs to.
+func (c *Call) dropThroughBridge() {
+	for _, l := range c.legs {
+		if l.bridged != nil {
+			c.e.cancel(l.bridgedTimer)
+			l.bridged, l.bridgedTimer = nil, nil
+			_ = c.LeaveBridge(l)
+		}
+	}
+}
+
 func (c *Call) bridgeDone(l *Leg) {
 	then := l.bridged
 	if then == nil {

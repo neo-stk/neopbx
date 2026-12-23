@@ -1346,6 +1346,7 @@ func (c *Call) Enter(app Application) {
 		c.app = nil
 		old.Leave(c)
 	}
+	c.dropThroughBridge()
 	c.abortPendingAnswers(nil, false)
 	c.dropWaits()
 	c.cancelTimers()
