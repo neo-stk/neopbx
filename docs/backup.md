@@ -183,6 +183,16 @@ far back, such as from daily to hourly with the same number, takes a signed-in p
 are never removed by the schedule. A run that falls into a time the server was down is skipped, not
 made up.
 
+A target that is a folder or an SFTP server may be the empty mount point of a drive that is away. The
+server remembers which backups it copied to each (`backup/held.go`) and writes the file
+`.neopbx-files` next to them. When a folder that had the file lacks it, and not every one of those backups is
+there, the copy counts as failed, nothing is written there, and Admin home names the target. The server
+looks again every hour. Until a backup reaches the target again, it removes none of its own scheduled
+backups: what expires has its only copy on the drive that is away, or none. So watch the server's free space
+while a drive is away for long. When the folder is meant to start empty, create an empty file
+`.neopbx-files` in it. A target that was pointed at another place takes the next backup there without a
+question. An S3 target is not looked at: it has no drive that goes away.
+
 `NEOPBX_BACKUP_SCHEDULE=off` makes no backup at the schedule's times; the schedule and its next run
 still show, and backups by hand still work. The test stack sets it, so a run gives the same answers
 at every hour.
@@ -207,6 +217,12 @@ to public addresses, and to private ones inside the target's `allowed_networks`;
 addresses are always refused (package `ssrfguard`). An S3 endpoint over plain `http` is taken only
 with allowed networks. A copy goes to a temporary name first (folder, SFTP) and appears under its
 own name once it is complete.
+
+Two targets at one place would share their files, so a second one is refused with 409
+`backup_target_same_place`: the same folder; the same host, port, user and folder; or the same endpoint,
+bucket and prefix, however each is spelled. One place under two names, such as a share that is mounted and
+reached over SFTP, does not show there. So what a failed try of the voicemail or fax archive left on a target
+is removed only once the message or fax that has a copy of the same name is deleted.
 
 Other parts write to the same targets, each in a folder of its own that the backups' list and
 retention leave alone: archived call recordings ([recording.md](recording.md)) and the daily chat
