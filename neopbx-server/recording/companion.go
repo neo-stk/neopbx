@@ -138,6 +138,9 @@ type recorder struct {
 	objected   bool
 	// secret: a door's code goes out, the tracks are silent (SecretTones)
 	secret bool
+	// tellResumed: somebody resumed the recording meanwhile, and the call hears
+	// it once the recording is heard again.
+	tellResumed bool
 	// calledBack is the channel of the person a queue's callback called
 	// back: on such a call only their key agrees to the recording (#416).
 	calledBack asterisk.ChannelID
@@ -794,10 +797,16 @@ func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 	for _, t := range r.span.tracks {
 		if !t.started.IsZero() && !t.done {
 			if !r.svc.mute(t.name, sending) {
+				r.tellResumed = false
 				r.stopNow(c)
 				return
 			}
 		}
+	}
+	if r.tellResumed && !sending {
+		r.tellResumed = false
+		r.play(c, "recording.resumed")
+		r.svc.publish(c, "recording.resumed", r.span.id)
 	}
 }
 
@@ -959,6 +968,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if r.span.paused {
 			return nil
 		}
+		r.tellResumed = false
 		r.span.paused, r.span.pausedAt = true, c.Now()
 		kept := r.keepWord(c)
 		for _, t := range r.span.tracks {
@@ -985,8 +995,10 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 			r.stopNow(c)
 			return ErrResumeFailed
 		}
-		r.play(c, "recording.resumed")
-		r.svc.publish(c, "recording.resumed", r.span.id)
+		if r.tellResumed = r.secret; !r.tellResumed {
+			r.play(c, "recording.resumed")
+			r.svc.publish(c, "recording.resumed", r.span.id)
+		}
 	}
 	return nil
 }
@@ -1121,7 +1133,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 	if sp == nil {
 		return
 	}
-	r.span = nil
+	r.span, r.tellResumed = nil, false
 	r.carryPause = result == "parties_changed" && sp.paused
 	now := c.Now()
 	if sp.paused {

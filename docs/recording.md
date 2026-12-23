@@ -67,12 +67,11 @@ When the call is answered the recorder applies the rules (below). When they say 
    engine's loop (`engine.Call.StopRecordingLater`), and every other call goes on meanwhile.
    A stop Asterisk refuses is asked once more the same way. Either way the span ends in the
    journal at the moment the stop was asked for, and its file is cut there, measured from the
-   moment Asterisk started the file, so nothing it writes after that is kept. The cut goes into
-   the recording's row (`limit_ms`) in the same step that asks for the stop, before anything
-   else runs (the row itself is written in the step that starts the span), so a server that
-   stops right after, or restarts while Asterisk still writes, cuts the file there too. Only
-   when the database does not answer within two seconds does the service's queue write it
-   later. A track that never reported its start has no place in the
+   moment Asterisk started the file, so nothing it writes after that is kept. The cut goes
+   into the recording's variable in Asterisk in the step that asks for the stop, before anything
+   else runs (below, "Across a restart"), and into its row (`limit_ms`) beside it, so a server that
+   stops right after, or restarts while Asterisk still writes, cuts the file there too, and no
+   call waits for the database. A track that never reported its start has no place in the
    file and is left out. While the answer is out, and when the stop still fails:
    - A party who leaves: the others go on talking. No second recording starts next to the one
      Asterisk may still be writing; a new one starts only once the stop worked.

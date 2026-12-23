@@ -3,6 +3,7 @@ package recording
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -69,6 +70,10 @@ func TestAResumeAsteriskDoesNotCarryOutStopsTheRecording(t *testing.T) {
 			case tc.secret:
 				secret(true)
 				h.control(ActionResume)
+				h.settle()
+				if played(h, "recording.resumed") {
+					t.Error("the call hears that it goes on while it is silent for the code")
+				}
 				secret(false)
 			case tc.byKeys:
 				agent.SendDTMF(DefaultSettings().PauseCode)
@@ -81,7 +86,7 @@ func TestAResumeAsteriskDoesNotCarryOutStopsTheRecording(t *testing.T) {
 			if st, err := h.svc.CallState(t.Context(), h.eng.WithCall, "c1", "1"); err != nil || st.Recording || st.Paused {
 				t.Errorf("the state is %+v %v", st, err)
 			}
-			if !played(h, tc.says) || !tc.secret && played(h, "recording.resumed") {
+			if !played(h, tc.says) || played(h, "recording.resumed") {
 				t.Errorf("the call did not hear %s, or heard that it goes on: %v", tc.says, played(h, "recording.resumed"))
 			}
 			if !caller.TalksTo(agent) || len(stops.names) != started {
@@ -175,4 +180,42 @@ func TestAResumeThatIsNotCarriedOutAtATakeoverStopsTheRecording(t *testing.T) {
 		h.advance(40 * time.Second)
 		h.assertClean()
 	}
+}
+
+// A recording resumed while a door's code goes out is heard again after it: the
+// call hears that it goes on then, once.
+func TestAResumeDuringADoorsCodeIsToldAfterIt(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(set *Settings) { set.Stereo = false })
+	caller := h.callUp()
+	h.advance(5 * time.Second)
+	h.control(ActionPause)
+	secret := func(on bool) {
+		t.Helper()
+		if err := h.eng.WithCall(t.Context(), "c1", func(c *engine.Call) error {
+			c.Companion(CompanionName).(*recorder).SecretTones(c, on)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		secret(true)
+		if st, err := h.svc.CallState(t.Context(), h.eng.WithCall, "c1", "1"); err == nil && st.Paused {
+			h.control(ActionResume)
+		}
+		secret(false)
+		h.advance(time.Second)
+	}
+	told := 0
+	for _, a := range h.ast.Actions() {
+		if strings.HasPrefix(a, "play") && strings.Contains(a, "sound:recording.resumed") {
+			told++
+		}
+	}
+	if st, err := h.svc.CallState(t.Context(), h.eng.WithCall, "c1", "1"); err != nil || !st.Recording || st.Paused || told != 1 {
+		t.Errorf("the state is %+v %v, and the call heard %d times that it goes on", st, err, told)
+	}
+	caller.HangUp()
+	h.advance(5 * time.Second)
+	h.assertClean()
 }
