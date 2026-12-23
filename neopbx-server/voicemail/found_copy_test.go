@@ -100,8 +100,10 @@ func TestOnlyCopiesThisServerMadeGoBackToAMailbox(t *testing.T) {
 	for tok, from := range strays {
 		put(invented(from, tok), data)
 	}
-	// One beside the server's own copy of a message, which comes first in the list
-	put("voicemail-20261201-000000-0-box"+idText(other.ID)+"-"+token(genuine.file)+".wav", data)
+	// Beside the server's own copy of a message, one before and one after it in the list
+	for _, day := range []string{"20261201", "20261204"} {
+		put("voicemail-"+day+"-000000-0-box"+idText(other.ID)+"-"+token(genuine.file)+".wav", data)
+	}
 	// The server's name on another sound of the same length
 	sound := append([]byte(nil), data...)
 	sound[len(sound)-1] ^= 1
