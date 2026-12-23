@@ -24555,7 +24555,7 @@
           "trunks"
         ],
         "summary": "Change a DID",
-        "description": "An account whose permission does not reach every department may only put the DID on a trunk its department may use (trunk_not_assigned). Moving it to another department whose recording rules keep its calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
+        "description": "An account whose permission does not reach every department may only put the DID on a trunk its department may use (trunk_not_assigned). Moving it to another department or another trunk whose recording rules keep its calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "number.edit",
         "security": [
           {
@@ -72924,17 +72924,17 @@
         "properties": {
           "reason": {
             "type": "string",
-            "enum": ["notice_missed", "halted"],
-            "description": "notice_missed: someone who had not heard the announcement may have been heard after from, so the rest was cut. halted: the same person missed the announcement three times, so the recording ended."
+            "enum": ["notice_missed", "halted", "left_out"],
+            "description": "notice_missed: someone who had not heard the announcement may have been heard after from, so the rest was cut. halted: the announcement was missed too often, so the recording ended. left_out: someone who missed the announcement twice is not in the recording, which holds the others from its start to its end, and to is null."
           },
-          "from": { "type": "string", "format": "date-time", "description": "Where the file ends. RFC 3339 in UTC with milliseconds." },
+          "from": { "type": "string", "format": "date-time", "description": "Where the file ends; for left_out where it begins. RFC 3339 in UTC with milliseconds." },
           "to": {
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Until when the room was recorded and cut; null when nothing was cut, or when the server did not see the end."
           }
         },
-        "description": "Where and why the file of a recorded conference room ends early."
+        "description": "Where and why the file of a recorded conference room ends early, or that somebody is not in it."
       },
       "ConferenceLiveRecording": {
         "type": "object",
@@ -72944,6 +72944,7 @@
           "may_start",
           "may_stop",
           "halted",
+          "left_out",
           "cut"
         ],
         "additionalProperties": false,
@@ -72965,7 +72966,12 @@
           },
           "halted": {
             "type": "boolean",
-            "description": "The same person missed the announcement three times and came back, so the room is not recorded for the rest of the conference, unless a moderator starts it again (may_start, also where a rule records the room and nobody may stop it). Everybody then hears the announcement from the start before anything is recorded."
+            "description": "People came back without having heard the announcement six times, so the room is not recorded for the rest of the conference, unless a moderator starts it again (may_start, also where a rule records the room and nobody may stop it). Everybody then hears the announcement from the start before anything is recorded."
+          },
+          "left_out": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The call ids of the people in the room who missed the announcement twice. The recordings go on without them until the conference ends."
           },
           "cut": {
             "anyOf": [{ "$ref": "#/components/schemas/RecordingCut" }, { "type": "null" }],

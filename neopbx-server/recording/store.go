@@ -353,6 +353,21 @@ func CheckRule(ctx context.Context, q store.Querier, r *RuleRow) error {
 	return nil
 }
 
+// rulesFollow gives the rules of extensions and queues the department these are
+// in. A move takes the rule along; one before that, or in a restored backup, did
+// not (#2898).
+func (s *Service) rulesFollow(ctx context.Context) error {
+	return s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+		for _, of := range []string{`extensions x WHERE x.id = recording_rules.extension_id`, `queues x WHERE CAST(x.id AS TEXT) = recording_rules.queue_id`} {
+			if _, err := tx.Exec(ctx, `UPDATE recording_rules SET department_id = (SELECT x.department_id FROM `+of+`)
+				WHERE EXISTS (SELECT 1 FROM `+of+` AND (recording_rules.department_id IS NULL OR x.department_id <> recording_rules.department_id))`); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func firstErr(err, otherwise error) error {
 	if err != nil {
 		return err
@@ -535,9 +550,12 @@ const (
 	// CutNoticeMissed: someone who had not heard the notice may have been
 	// heard after it, so the rest was cut.
 	CutNoticeMissed = "notice_missed"
-	// CutHalted: the same person missed the notice three times, so the
-	// recording ended.
+	// CutHalted: people came back without having heard the notice too often, so
+	// the recording ended.
 	CutHalted = "halted"
+	// CutLeftOut: somebody who did so more than once is not in it. It is no cut:
+	// the others are in it to its end.
+	CutLeftOut = "left_out"
 )
 
 // Cut is where and why the file of a room ends early: at From. To is the end
@@ -807,18 +825,22 @@ func insert(ctx context.Context, q store.Querier, m started, keep, now time.Time
 	if m.AccountID > 0 {
 		account = m.AccountID
 	}
+	leftOut, leftFrom := "", any(nil)
+	if m.LeftOut {
+		leftOut, leftFrom = CutLeftOut, store.TimeValue(m.At)
+	}
 	if _, err := q.Exec(ctx, `INSERT INTO recordings (id, call_id, department_id, direction, emergency, from_number, from_name,
 		from_extension_id, to_number, to_name, to_extension_id, trunk_id, reason, rule_id, started_by_extension_id,
 		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers, conference_room_id,
-		queue_ids, no_transcript, keep_until, limit_ms)
+		queue_ids, no_transcript, keep_until, limit_ms, cut_reason, cut_from)
 		VALUES (?, ?, (SELECT id FROM departments WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?,
-		(SELECT id FROM conference_rooms WHERE id = ?), ?, ?, ?, ?)
+		(SELECT id FROM conference_rooms WHERE id = ?), ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO NOTHING`,
 		m.ID, m.CallID, nullID(m.DepartmentID), m.Direction, boolInt(m.Emergency), m.From.Number, m.From.Name, m.From.ExtensionID,
 		m.To.Number, m.To.Name, m.To.ExtensionID, m.TrunkID, m.Reason, rule, m.StartedBy, account, store.TimeValue(m.At),
 		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent), nullID(m.RoomID),
-		string(queues), boolInt(m.NoTranscript), orNull(keep), m.LimitMS); err != nil {
+		string(queues), boolInt(m.NoTranscript), orNull(keep), m.LimitMS, leftOut, leftFrom); err != nil {
 		return fmt.Errorf("recording %s: %w", m.ID, err)
 	}
 	for _, ext := range m.Extensions {

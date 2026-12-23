@@ -59,11 +59,20 @@ type ConferenceRecording struct {
 	// MayStart and MayStop say what a moderator can do about it now.
 	MayStart bool
 	MayStop  bool
-	// Halted: the same person made the notice start again too often, so the
-	// room is not recorded until a moderator records again.
+	// Halted: people came back without having heard the notice too often, so
+	// the room is not recorded until a moderator records again.
 	Halted bool
+	// LeftOut are the calls of the people in the room who are in no recording,
+	// as they came back so more than once.
+	LeftOut []string
 	// Cut is the last recording of this conference whose file ends early.
 	Cut RecordingCut
+}
+
+// Same reports whether two states say the same.
+func (s ConferenceRecording) Same(o ConferenceRecording) bool {
+	return s.Recording == o.Recording && s.Announcing == o.Announcing && s.MayStart == o.MayStart && s.MayStop == o.MayStop &&
+		s.Halted == o.Halted && s.Cut == o.Cut && slices.Equal(s.LeftOut, o.LeftOut)
 }
 
 // RecordingCut says where and why the file of a room's recording ends early:

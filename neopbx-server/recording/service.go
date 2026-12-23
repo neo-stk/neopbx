@@ -219,6 +219,8 @@ type started struct {
 	// LimitMS is where a room's file ends should nobody end it, 0 for
 	// nowhere (roomLimit).
 	LimitMS int64
+	// LeftOut: a room's file lacks somebody who was in it (CutLeftOut).
+	LeftOut bool
 	// saved: the row was written already (writeRows, saveStart), row tells the
 	// recorder.
 	saved bool
@@ -635,10 +637,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 	case roomHalted:
 		if p, ok := s.pend[m.ID]; ok && p.end != nil {
 			// Its end may be written once more (lateRow)
-			p.end.Cut.Reason = CutHalted
-			if p.end.Cut.From.IsZero() {
+			if p.end.Cut.From.IsZero() || p.end.Cut.Reason == CutLeftOut {
 				p.end.Cut.From = m.From
 			}
+			p.end.Cut.Reason = CutHalted
 		}
 		if err := writeHalted(ctx, s.o.Store, m); err != nil {
 			s.log.Error("could not save why a room's recording ended", "recording", m.ID, "err", err)

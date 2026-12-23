@@ -46,6 +46,7 @@ function people(
 			may_start: false,
 			may_stop: false,
 			halted: false,
+			left_out: [],
 			cut: null,
 			...over.recording
 		},
@@ -273,7 +274,7 @@ test('says why and where a recording ended, and records again', async ({ page, b
 		route.fulfill({ json: { success: true, data: people(id, { recording: { announcing: true, cut } }) } })
 	);
 	await open(page, `/conference-rooms/${id}`, 'Weekly team call');
-	await expect(page.getByText('Recording ended: someone missed the announcement three times')).toBeVisible();
+	await expect(page.getByText('Recording ended: the announcement was missed too often')).toBeVisible();
 	await expect(page.getByText(/^Cut from .*30:01.* to .*31:05/)).toBeVisible();
 	await expectNoAxeViolations(page);
 	const again = nextRequest(page, 'POST', new RegExp(`^/api/conference-rooms/${id}/recording$`));

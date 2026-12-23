@@ -37,10 +37,13 @@ import (
 var ErrRoomQuiet = errors.New("recording: nobody talks in the conference room yet")
 
 const (
-	// maxRestarts is how often one person makes the notice start again: the
-	// last time the recording stops instead, until a moderator records again
-	// (#2760, #2795).
-	maxRestarts = 3
+	// maxTurns is how often one person comes back without having heard the
+	// notice: the last time the recording goes on without them, for the rest of
+	// the conference (#2895).
+	maxTurns = 2
+	// maxHalts is how often all of them together do: then the recording stops,
+	// until a moderator records again (#2760, #2795).
+	maxHalts = 6
 	// holdCheck is how often the recorder makes sure that whoever missed the
 	// notice still has the room on hold.
 	holdCheck = 2 * time.Second
@@ -67,10 +70,16 @@ type roomRecorder struct {
 	// connection to Asterisk.
 	missed map[string]bool
 	again  bool
-	// restarts counts how often each person (personKey) made the notice
-	// start again; halted says that one did so maxRestarts times.
-	restarts map[string]int
-	halted   bool
+	// turns counts how often each person (personKey) came back without having
+	// heard the notice, halts how often the recording was held up for it. halted
+	// says that this was too often. out are the people in no recording of this
+	// conference any more: whoever is left out stays so, also when a moderator
+	// records again. outNow are their calls in the room.
+	turns  map[string]int
+	halts  int
+	halted bool
+	out    map[string]bool
+	outNow []string
 	// tell: a moderator recorded again after a halt. For the rest of the
 	// conference nobody is recorded before they heard a notice, also where
 	// the rules ask for none.
@@ -131,6 +140,8 @@ type roomSpan struct {
 	// end (limit_ms) in case nobody sees them come back.
 	silent, checked time.Time
 	watched         bool // checkHold runs
+	// people: it holds only those who are not left out (LiveRoom.RecordPeople).
+	people bool
 }
 
 // roomPending is a recording that waits for its announcement.
@@ -141,6 +152,8 @@ type roomPending struct {
 	playback  asterisk.PlaybackID
 	objection string
 	level     int
+	// quiet: everybody it records heard the notice already.
+	quiet bool
 }
 
 // roomEntrant is a person who hears the announcement before they enter.
@@ -156,7 +169,7 @@ type roomEntrant struct {
 // Room is the engine's Conferences.Companion.
 func (s *Service) Room() engine.ConferenceCompanion {
 	return &roomRecorder{svc: s, waiting: map[string]*roomEntrant{}, objected: map[string]bool{}, missed: map[string]bool{},
-		restarts: map[string]int{}}
+		turns: map[string]int{}, out: map[string]bool{}}
 }
 
 // person collects what the rules look at for a person's call.
@@ -217,10 +230,21 @@ func (r *roomRecorder) Changed(l *engine.LiveRoom) {
 		r.askAgain(l)
 	}
 	r.decision = r.decide(l, nil)
+	r.outNow = nil
+	for _, c := range l.Calls() {
+		if r.leftOut(c) {
+			r.outNow = append(r.outNow, c.ID)
+		}
+	}
 	r.follow(l)
 	r.watchHold(l)
 	r.noteSegments(l)
-	if r.State() != before {
+	if r.span != nil && r.span.people {
+		for _, c := range r.recorded(l) {
+			l.AlsoRecord(c)
+		}
+	}
+	if !r.State().Same(before) {
 		l.StateChanged()
 	}
 }
@@ -242,30 +266,57 @@ func personKey(c *engine.Call) string {
 	return "hidden"
 }
 
-// countRestart counts the people who make the notice start again now, and
-// reports whether one of them did so too often: then the recording stops
-// for the rest of the conference, and the room hears it.
-func (r *roomRecorder) countRestart(l *engine.LiveRoom) bool {
+// leftOut reports whether a person is in no recording of this conference.
+func (r *roomRecorder) leftOut(c *engine.Call) bool { return len(r.out) > 0 && r.out[personKey(c)] }
+
+// recorded are the people in the room a recording without those left out holds.
+// Whoever missed the notice is not in it before they heard one.
+func (r *roomRecorder) recorded(l *engine.LiveRoom) []*engine.Call {
+	return slices.DeleteFunc(l.Calls(), func(c *engine.Call) bool { return r.missed[c.ID] || r.leftOut(c) })
+}
+
+// countTurn counts the people who came back without having heard the notice.
+// Whoever did so maxTurns times is left out from now on. halted says that the
+// recording was held up too often: it stops for the rest of the conference, and
+// the room hears it. again says that somebody has to hear the notice before the
+// recording goes on.
+func (r *roomRecorder) countTurn(l *engine.LiveRoom) (halted, again bool) {
 	var by *engine.Call
+	again = r.again
+	note := func(action string, c *engine.Call, missed int) {
+		who := map[string]any{"call_id": c.ID, "missed": missed}
+		if kind, id, ok := strings.Cut(personKey(c), " "); ok {
+			who[map[string]string{"extension": "extension_id", "number": "number"}[kind]] = id
+		}
+		r.svc.enqueue(note{action: action, target: "conference_room", id: l.Room().ID, department: l.Room().DepartmentID, details: who})
+	}
 	for _, c := range l.Calls() {
-		if r.missed[c.ID] && !l.OnHold(c) {
-			key := personKey(c)
-			r.restarts[key]++
-			if r.restarts[key] >= maxRestarts && by == nil {
-				by = c
-			}
+		if !r.missed[c.ID] || l.OnHold(c) {
+			continue
+		}
+		by = c
+		key := personKey(c)
+		if r.turns[key]++; r.turns[key] < maxTurns {
+			again = true
+			continue
+		}
+		delete(r.missed, c.ID)
+		if !r.out[key] {
+			r.out[key] = true
+			r.outNow = append(r.outNow, c.ID)
+			l.Logger().Warn("the same person missed the recording notice more than once; the conference is recorded without them", "call", c.ID)
+			note("recording.left_out", c, r.turns[key])
 		}
 	}
 	if by == nil {
-		return false
+		return false, again
+	}
+	if r.halts++; r.halts < maxHalts {
+		return false, again
 	}
 	r.halted = true
-	l.Logger().Warn("the same person missed the recording notice too often; the conference is not recorded any more", "call", by.ID)
-	who := map[string]any{"call_id": by.ID, "missed": maxRestarts}
-	if kind, id, ok := strings.Cut(personKey(by), " "); ok {
-		who[map[string]string{"extension": "extension_id", "number": "number"}[kind]] = id
-	}
-	r.svc.enqueue(note{action: "recording.halted", target: "conference_room", id: l.Room().ID, department: l.Room().DepartmentID, details: who})
+	l.Logger().Warn("the recording notice was missed too often; the conference is not recorded any more", "call", by.ID)
+	note("recording.halted", by, r.halts)
 	if r.span == nil && r.last.Recording != "" {
 		// The file ended when the notice began again
 		if r.cut.Recording != r.last.Recording {
@@ -276,7 +327,7 @@ func (r *roomRecorder) countRestart(l *engine.LiveRoom) bool {
 	}
 	r.drop(l, "stopped")
 	r.sayStopped(l, func(bool) {})
-	return true
+	return true, false
 }
 
 // sayStopped tells the room, once Asterisk answered, whether its recording
@@ -422,7 +473,7 @@ func (r *roomRecorder) returned(l *engine.LiveRoom) bool {
 					r.back = at
 				}
 			}
-		case r.pending != nil && r.pending.playback != "":
+		case r.pending != nil && r.pending.playback != "" && !r.leftOut(c):
 			r.missed[c.ID] = true
 		}
 	}
@@ -448,34 +499,47 @@ func (r *roomRecorder) follow(l *engine.LiveRoom) {
 		// Someone's rules ask for more than the room has heard, or someone
 		// comes back from hold who missed it: the room hears the
 		// announcement before the recording goes on
-		if returned && r.countRestart(l) {
-			return
+		halted, again := false, true
+		if returned {
+			if halted, again = r.countTurn(l); halted {
+				return
+			}
 		}
-		reason, by := r.span.reason, r.span.by
+		was := r.span
 		r.endSpan(l, "parties_changed")
-		r.pending = &roomPending{reason: reason, by: by}
+		r.pending = &roomPending{reason: was.reason, by: was.by, account: was.account, quiet: !again && level <= was.level, level: was.level}
 	case r.pending != nil:
 		if !d.allowed(r.pending.reason) {
 			r.drop(l, "rule_changed")
 			return
 		}
 		if r.pending.playback != "" {
-			if level > r.pending.level || returned {
-				if returned && r.countRestart(l) {
+			again := false
+			if returned {
+				halted := false
+				if halted, again = r.countTurn(l); halted {
 					return
 				}
+			}
+			if level > r.pending.level || again {
 				l.StopPlayback(r.pending.playback)
 				r.pending.playback = ""
 				break
 			}
 			return
 		}
-	case d.Auto && !r.stopped && !r.failed && !r.halted:
+	case d.Auto && !r.stopped && !r.failed && !r.halted && r.anyone(l):
 		r.pending, r.last = &roomPending{reason: ReasonRule}, engine.RecordingCut{}
 	default:
 		return
 	}
 	r.announce(l)
+}
+
+// anyone reports whether a recording would hold somebody: not when everybody
+// has the room on hold or is left out.
+func (r *roomRecorder) anyone(l *engine.LiveRoom) bool {
+	return len(r.out) == 0 || slices.ContainsFunc(l.Calls(), func(c *engine.Call) bool { return !r.leftOut(c) && !l.OnHold(c) })
 }
 
 // announce plays the pending recording's announcement into the room once
@@ -488,6 +552,10 @@ func (r *roomRecorder) announce(l *engine.LiveRoom) {
 		return
 	}
 	d := r.decision
+	if p.quiet && !r.again && announceLevel(d.Announcement) <= p.level {
+		r.startSpan(l)
+		return
+	}
 	p.level, p.objection = announceLevel(d.Announcement), ""
 	r.again = false
 	for _, c := range l.Calls() {
@@ -518,7 +586,7 @@ func (r *roomRecorder) announce(l *engine.LiveRoom) {
 	}
 	p.playback = id
 	for _, c := range l.Calls() {
-		if l.OnHold(c) {
+		if l.OnHold(c) && !r.leftOut(c) {
 			r.missed[c.ID] = true
 		}
 	}
@@ -557,6 +625,10 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 		}
 	}
 	sp.track = NamePrefix + sp.id + roomTrack
+	who := r.recorded(l)
+	if sp.people = len(r.out) > 0; sp.people && len(who) == 0 {
+		return // nobody to record: the next change in the room decides again
+	}
 	sp.never = slices.ContainsFunc(l.Calls(), neverTranscribed)
 	sp.row = startedRoom(l, sp)
 	missed := r.missedBySome(l)
@@ -572,7 +644,13 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 		r.failed = true
 		return
 	}
-	if err := l.Record(sp.track); err != nil {
+	var err error
+	if sp.people {
+		err = l.RecordPeople(sp.track, who)
+	} else {
+		err = l.Record(sp.track)
+	}
+	if err != nil {
 		l.Logger().Warn("could not record the conference", "err", err)
 		if kept {
 			forgetSpan(l, sp.id)
@@ -600,7 +678,7 @@ func startedRoom(l *engine.LiveRoom, sp *roomSpan) started {
 	room := l.Room()
 	return started{ID: sp.id, row: sp.saved, DepartmentID: room.DepartmentID, Direction: DirectionInternal, Reason: sp.reason, RuleID: sp.rule, StartedBy: sp.by,
 		AccountID: sp.account, At: sp.start, Tracks: []string{sp.track}, From: CallParty{Number: room.Number, Name: room.Name}, RoomID: room.ID,
-		RetentionDays: sp.retention, NoTranscript: sp.never}
+		RetentionDays: sp.retention, NoTranscript: sp.never, LeftOut: sp.people}
 }
 
 // noteSegments gives everyone in the room a recording segment in their
@@ -616,7 +694,7 @@ func (r *roomRecorder) noteSegments(l *engine.LiveRoom) {
 			r.svc.keepSpan(l, r.span.row, nil)
 			r.svc.enqueue(roomNever{r.span.id})
 		}
-		if _, ok := r.span.segments[c.ID]; !ok {
+		if _, ok := r.span.segments[c.ID]; !ok && !r.leftOut(c) {
 			r.span.segments[c.ID] = c.AddSpan(engine.Segment{Kind: "recording", RecordingID: r.span.id})
 		}
 	}
@@ -661,7 +739,9 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 			e.Cut.Reason = CutNoticeMissed
 		}
 	}
-	if e.Cut.Reason != "" {
+	if sp.people && e.Cut.Reason == "" {
+		e.Cut = Cut{Reason: CutLeftOut, From: sp.start}
+	} else if e.Cut.Reason != "" {
 		r.cut = engine.RecordingCut{Recording: sp.id, Reason: e.Cut.Reason, From: e.Cut.From, To: e.Cut.To}
 	}
 	r.last = engine.RecordingCut{Recording: sp.id, From: sp.moment(end)}
@@ -679,6 +759,9 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 	r.svc.enqueue(e)
 	if !sp.done {
 		r.stop(l, sp.track)
+	}
+	if sp.people {
+		l.EndPeople()
 	}
 }
 
@@ -755,6 +838,10 @@ func (r *roomRecorder) admit(l *engine.LiveRoom, x *roomEntrant) {
 	d := r.decide(l, c)
 	if d.Blocked || !r.active() {
 		r.letInUnrecorded(l, x)
+		return
+	}
+	if r.leftOut(c) {
+		enter()
 		return
 	}
 	key := noticeKey(d.Announcement)
@@ -958,7 +1045,7 @@ func (r *roomRecorder) State() engine.ConferenceRecording {
 	s := engine.ConferenceRecording{Recording: r.span != nil, Announcing: r.pending != nil}
 	s.MayStop = (r.active() || r.stuck) && r.decision.OnDemand
 	s.MayStart = !r.active() && r.stopping == "" && (r.decision.OnDemand || r.mayAgain())
-	s.Halted, s.Cut = r.halted, r.cut
+	s.Halted, s.Cut, s.LeftOut = r.halted, r.cut, slices.Clone(r.outNow)
 	return s
 }
 
@@ -1029,11 +1116,11 @@ func (r *roomRecorder) control(l *engine.LiveRoom, action, ext string, account i
 
 // recordAgain lets the room be recorded after it was ended for someone who
 // kept missing the notice: everybody hears it from the start before
-// anything is recorded, also whoever hears an older one at the door, and
-// everybody's count starts anew.
+// anything is recorded, also whoever hears an older one at the door. Whoever is
+// left out stays so, and nobody's own count starts anew: only the room's does.
 func (r *roomRecorder) recordAgain() {
 	r.halted = false
-	clear(r.restarts)
+	r.halts = 0
 	r.tell = true
 	if !r.decision.OnDemand {
 		r.pending.reason, r.pending.by, r.pending.account = ReasonRule, "", 0
@@ -1088,7 +1175,9 @@ type roomTakeover struct {
 	Pending  *roomPendState `json:"pending,omitempty"`
 	Objected []string       `json:"objected,omitempty"`
 	Missed   []string       `json:"missed,omitempty"`
-	Restarts map[string]int `json:"restarts,omitempty"`
+	Turns    map[string]int `json:"restarts,omitempty"`
+	Halts    int            `json:"halts,omitempty"`
+	Out      []string       `json:"out,omitempty"`
 	Halted   bool           `json:"halted,omitempty"`
 	Stopped  bool           `json:"stopped,omitempty"`
 	Failed   bool           `json:"failed,omitempty"`
@@ -1121,12 +1210,13 @@ type roomSpanState struct {
 	Level     int            `json:"level,omitempty"`
 	Segments  map[string]int `json:"segments,omitempty"`
 	Never     bool           `json:"never,omitempty"`
+	People    bool           `json:"people,omitempty"`
 }
 
 // TakeoverSnapshot is what a fresh server needs to go on with the
 // recording: Asterisk keeps writing the same file across the restart.
 func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
-	s := roomTakeover{Stopped: r.stopped, Failed: r.failed, Stopping: r.stopping, Restarts: r.restarts, Halted: r.halted,
+	s := roomTakeover{Stopped: r.stopped, Failed: r.failed, Stopping: r.stopping, Turns: r.turns, Halts: r.halts, Halted: r.halted,
 		Last: r.last, Tell: r.tell, Cut: r.cut}
 	for id := range r.objected {
 		s.Objected = append(s.Objected, id)
@@ -1136,12 +1226,13 @@ func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
 		s.Missed = append(s.Missed, id)
 	}
 	slices.Sort(s.Missed)
+	s.Out = slices.Sorted(maps.Keys(r.out))
 	if p := r.pending; p != nil {
 		s.Pending = &roomPendState{Reason: p.reason, By: p.by, Account: p.account}
 	}
 	if sp := r.span; sp != nil {
 		s.Span = &roomSpanState{ID: sp.id, Track: sp.track, Start: sp.start, AskedAt: sp.askedAt, Began: sp.began, Reason: sp.reason, By: sp.by,
-			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: !sp.saved.Load(), Level: sp.level, Segments: sp.segments, Never: sp.never}
+			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: !sp.saved.Load(), Level: sp.level, Segments: sp.segments, Never: sp.never, People: sp.people}
 	}
 	b, err := json.Marshal(s)
 	if err != nil {
@@ -1160,8 +1251,12 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	if validSpanID(s.Last.Recording) {
 		r.last = s.Last
 	}
-	for key, n := range s.Restarts {
-		r.restarts[key] = n
+	for key, n := range s.Turns {
+		r.turns[key] = n
+	}
+	r.halts = s.Halts
+	for _, key := range s.Out {
+		r.out[key] = true
 	}
 	for _, id := range s.Objected {
 		r.objected[id] = true
@@ -1236,6 +1331,10 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		}
 		return
 	}
+	if ts.People {
+		r.endPeople(l, ts, track, w)
+		return
+	}
 	sp := &roomSpan{id: ts.ID, track: track, start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
 		reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule, retention: ts.Retention, saved: new(atomic.Bool), level: ts.Level,
 		segments: map[string]int{}, never: ts.Never}
@@ -1273,6 +1372,33 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	}
 	r.noteSegments(l)
 	l.Logger().Info("took over the running recording of the conference", "recording", sp.id)
+}
+
+// endPeople ends a recording that leaves somebody out, which no server takes
+// over: the channels it listens with are gone soon. It holds only people who
+// heard the notice, also from while no server ran. The next one begins once
+// everybody else heard it again.
+func (r *roomRecorder) endPeople(l *engine.LiveRoom, ts *roomSpanState, track string, w *spanWord) {
+	sp := &roomSpan{id: ts.ID, track: track, start: ts.Start, began: ts.Began, reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule,
+		retention: ts.Retention, never: ts.Never, saved: new(atomic.Bool), people: true, segments: map[string]int{}}
+	if sp.began.IsZero() {
+		sp.began = ts.AskedAt
+	}
+	for _, c := range l.Calls() {
+		if i, ok := ts.Segments[c.ID]; ok && i >= 0 && i < len(c.Record().Segments) && c.Record().Segments[i].RecordingID == sp.id {
+			sp.segments[c.ID] = i
+		}
+	}
+	sp.row = startedRoom(l, sp)
+	if w != nil {
+		sp.row = w.Start
+	}
+	r.svc.enqueue(adopted{started: sp.row})
+	again := r.again
+	r.span, r.again, r.back = sp, false, time.Time{}
+	r.endSpan(l, "parties_changed")
+	r.again = again
+	r.pending = &roomPending{reason: sp.reason, by: sp.by, account: sp.account}
 }
 
 // spanOfRoom checks a span from a snapshot: its id is one of the server's
@@ -1347,7 +1473,8 @@ type roomHalted struct {
 
 // writeHalted says so on the recording's row.
 func writeHalted(ctx context.Context, q store.Querier, m roomHalted) error {
-	_, err := q.Exec(ctx, `UPDATE recordings SET cut_reason = ?, cut_from = COALESCE(cut_from, ?) WHERE id = ?`, CutHalted, store.TimeValue(m.From), m.ID)
+	_, err := q.Exec(ctx, `UPDATE recordings SET cut_from = CASE WHEN cut_reason = ? OR cut_from IS NULL THEN ? ELSE cut_from END, cut_reason = ? WHERE id = ?`,
+		CutLeftOut, store.TimeValue(m.From), CutHalted, m.ID)
 	return err
 }
 

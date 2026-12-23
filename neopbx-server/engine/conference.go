@@ -218,6 +218,9 @@ type confRoom struct {
 	// unseen: the connection to Asterisk was lost since the companion
 	// last looked (LiveRoom.Unseen).
 	unseen bool
+	// mix is the recording of the room that leaves somebody out
+	// (LiveRoom.RecordPeople).
+	mix *confMix
 	// notice is what the companion plays into the room now. People hear all
 	// of it: what a key would say to one of them waits (answerKey).
 	notice asterisk.PlaybackID
@@ -235,13 +238,21 @@ func (e *Engine) confs() *confState {
 	return e.conf
 }
 
-// confBridge reports whether a bridge is a conference room's.
+// confBridge reports whether a bridge is a conference room's, or the one its
+// recording has.
 func (e *Engine) confBridge(id asterisk.BridgeID) bool {
 	if e.conf == nil {
 		return false
 	}
-	_, ok := e.conf.bridges[id]
-	return ok
+	if _, ok := e.conf.bridges[id]; ok {
+		return true
+	}
+	for _, r := range e.conf.rooms {
+		if r.mix != nil && r.mix.bridge == id {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Engine) registerConferences() {
@@ -897,6 +908,7 @@ func (e *Engine) closeRoom(r *confRoom) {
 	if r.companion != nil {
 		r.companion.Closed(e.liveRoom(r))
 	}
+	e.liveRoom(r).EndPeople()
 	// The conference is over: who did not come in, or left, is no news
 	for _, p := range slices.Clone(st.callees[r.room.ID]) {
 		if !p.joined && p.State != ConferenceRinging {

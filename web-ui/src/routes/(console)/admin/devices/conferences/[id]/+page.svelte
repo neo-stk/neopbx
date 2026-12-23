@@ -131,6 +131,12 @@
 		...(live?.calling ?? []).map((c) => ({ key: c.call_id, out: c }))
 	]);
 	const rec = $derived(live?.recording);
+	const leftOut = $derived(
+		people
+			.filter((p) => rec?.left_out.includes(p.call_id))
+			.map((p) => p.name || phoneText(p.number))
+			.join(', ')
+	);
 
 	/** Runs a moderator's action and says near the list that it worked or why not */
 	async function act(run: () => Promise<ConferenceLive | unknown>, done: string, failed: string) {
@@ -407,6 +413,7 @@
 					{:else if rec?.halted}<Status tone="warning" label={t('conferences.recording_halted')} />{/if}
 				</div>
 				{#if rec?.cut}<p class="cut"><CutText cut={rec.cut} why={!rec.halted} /></p>{/if}
+				{#if leftOut}<p class="cut">{t('conferences.left_out', { names: leftOut })}</p>{/if}
 			{/if}
 			{#if moderate && people.length}
 				<div class="room-actions">

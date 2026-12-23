@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
@@ -249,4 +250,45 @@ func TestTheMomentIsKeptBeforeWhoeverMissedTheNoticeComesIn(t *testing.T) {
 	if s, _ := w.state(); s.Recording || slices.ContainsFunc(w.ast.Actions(), func(a string) bool { return strings.HasPrefix(a, "record ") }) {
 		t.Errorf("recorded although nothing keeps where it is clean: %+v", s)
 	}
+}
+
+// The row of a room's recording that leaves somebody out says so from its start,
+// and says another reason once there is one; both databases take what the
+// recorder writes.
+func TestTheRowOfARoomSaysWhoIsNotInIt(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx, now := t.Context(), start
+		svc, err := New(Options{Store: db, MediaDir: t.TempDir(), Now: func() time.Time { return now }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO conference_rooms (id, department_id, number, name, created_at, updated_at)
+			VALUES (1, (SELECT MIN(id) FROM departments), '800', 'Weekly call', ?, ?)`, store.TimeValue(start), store.TimeValue(start)); err != nil {
+			t.Fatal(err)
+		}
+		cut := func(id, when, reason string, from time.Time) {
+			t.Helper()
+			r, err := Get(ctx, db, id)
+			if err != nil || r.Cut == nil || r.Cut.Reason != reason || !r.Cut.From.Equal(from) {
+				t.Errorf("%s: %+v %v, want %s from %v", when, r.Cut, err, reason, from)
+			}
+		}
+		if ms, err := svc.sureUntil(ctx, start); ms != 0 || err != nil {
+			t.Errorf("a database of an earlier version: %d %v", ms, err)
+		}
+		m := started{ID: newID(), RoomID: "1", Direction: DirectionInternal, Reason: ReasonRule, At: start, Tracks: []string{"x"}, LeftOut: true}
+		svc.enqueue(m)
+		svc.Sync(ctx)
+		cut(m.ID, "while it runs", CutLeftOut, start)
+		now = start.Add(20 * time.Second)
+		svc.Sync(ctx)
+		if ms, err := svc.sureUntil(ctx, start); ms != 18_000 || err != nil {
+			t.Errorf("sure for %d ms, %v; want all but the last check", ms, err)
+		}
+		e := ended{ID: m.ID, At: now, Cut: Cut{Reason: CutLeftOut, From: start}, Tracks: []trackInfo{{Name: "x"}}}
+		svc.enqueue(e)
+		svc.enqueue(roomHalted{ID: m.ID, From: now})
+		svc.Sync(ctx)
+		cut(m.ID, "ended for good right after", CutHalted, now)
+	})
 }

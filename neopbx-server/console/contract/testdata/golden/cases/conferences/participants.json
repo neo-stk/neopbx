@@ -102,6 +102,7 @@
        "announcing": false,
        "cut": null,
        "halted": false,
+       "left_out": [],
        "may_start": false,
        "may_stop": false,
        "recording": false
