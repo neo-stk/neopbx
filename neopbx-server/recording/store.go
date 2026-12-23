@@ -689,7 +689,8 @@ func Get(ctx context.Context, q store.Querier, id string) (Row, error) {
 	return list[0], nil
 }
 
-// insert writes the row of a recording that started.
+// insert writes the row of a recording that started. One that is there
+// already, from a write that came too late, stays as it is.
 func insert(ctx context.Context, q store.Querier, m started, now time.Time) error {
 	tracks, _ := json.Marshal(m.Tracks)
 	consent := []byte("[]")
@@ -709,7 +710,8 @@ func insert(ctx context.Context, q store.Querier, m started, now time.Time) erro
 		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers, conference_room_id)
 		VALUES (?, ?, (SELECT id FROM departments WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?,
-		(SELECT id FROM conference_rooms WHERE id = ?))`,
+		(SELECT id FROM conference_rooms WHERE id = ?))
+		ON CONFLICT (id) DO NOTHING`,
 		m.ID, m.CallID, nullID(m.DepartmentID), m.Direction, boolInt(m.Emergency), m.From.Number, m.From.Name, m.From.ExtensionID,
 		m.To.Number, m.To.Name, m.To.ExtensionID, m.TrunkID, m.Reason, rule, m.StartedBy, account, store.TimeValue(m.At),
 		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent), nullID(m.RoomID)); err != nil {

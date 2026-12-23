@@ -144,6 +144,8 @@ type Service struct {
 	ready       atomic.Pointer[func(ctx context.Context, id string)]
 	// recovered is set once the spans a stopped server left are handled.
 	recovered bool
+	// lateWrites counts the writes of writeInStep that still run.
+	lateWrites atomic.Int32
 }
 
 type alertBox struct {
@@ -516,7 +518,7 @@ func (s *Service) handle(ctx context.Context, m any) {
 	switch m := m.(type) {
 	case started:
 		if !m.saved {
-			if err := insert(ctx, s.o.Store, m, s.o.Now()); err != nil {
+			if err := s.insertRow(ctx, m); err != nil {
 				s.log.Error("could not save a recording", "err", err)
 			}
 		}
@@ -1157,6 +1159,42 @@ func (s *Service) transcribe(id string) {
 // writes a span's row in the step that starts or ends it.
 const rowWriteTimeout = 2 * time.Second
 
+// errRowWriteLate is a write in the engine's step that the database did
+// not finish in time, or that found a former one still running.
+var errRowWriteLate = errors.New("the database has not answered in time")
+
+// writeInStep runs write in the engine's step and waits rowWriteTimeout for
+// it at most. The context alone does not bound it: a commit waits for the
+// disk whatever its context says, and every call would wait with it
+// (#2803). While a write that came too late still runs, the next ones do
+// not wait at all. write must do no harm when the queue writes the same again.
+func (s *Service) writeInStep(write func(ctx context.Context) error) error {
+	if s.lateWrites.Load() > 0 {
+		return errRowWriteLate
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
+	s.lateWrites.Add(1)
+	done := make(chan error, 1)
+	go func() {
+		defer cancel()
+		err := write(ctx)
+		s.lateWrites.Add(-1)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return errRowWriteLate
+	}
+}
+
+// insertRow writes the row of a span that starts and its parties, together
+// or not at all. A row that is there already stays as it is.
+func (s *Service) insertRow(ctx context.Context, m started) error {
+	return s.o.Store.InTx(ctx, func(tx *store.Tx) error { return insert(ctx, tx, m, s.o.Now()) })
+}
+
 // saveStart writes the row of a span that starts, in the engine's step
 // that starts it, so that its end can be written the same way (saveEnd).
 // A write that fails is left to the queue.
@@ -1164,9 +1202,8 @@ func (s *Service) saveStart(m *started) {
 	if s.o.Store == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
-	defer cancel()
-	if err := insert(ctx, s.o.Store, *m, s.o.Now()); err != nil {
+	row := *m
+	if err := s.writeInStep(func(ctx context.Context) error { return s.insertRow(ctx, row) }); err != nil {
 		s.log.Warn("could not save a recording at its start; the queue tries again", "recording", m.ID, "err", err)
 		return
 	}
@@ -1181,9 +1218,8 @@ func (s *Service) saveEnd(m *ended) {
 	if s.o.Store == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
-	defer cancel()
-	if err := writeEnd(ctx, s.o.Store, *m); err != nil {
+	row := *m
+	if err := s.writeInStep(func(ctx context.Context) error { return writeEnd(ctx, s.o.Store, row) }); err != nil {
 		s.log.Warn("could not save the end of a recording at its stop; the queue tries again", "recording", m.ID, "err", err)
 		return
 	}
