@@ -39,8 +39,11 @@ func logged(t *testing.T, db *store.DB, id string) (out []string) {
 // than it waits (#2942). What the call did before is in the call log all the
 // same, as when the database had answered, and also after a second such restart.
 func TestTheCallLogKeepsWhatACallDidBeforeALateDatabase(t *testing.T) {
-	run := func(t *testing.T, hold bool) []string {
-		db := storetest.Migrated(t)
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) { keepsHistory(t, db) })
+}
+
+func keepsHistory(t *testing.T, db *store.DB) {
+	run := func(t *testing.T, call string, hold bool) []string {
 		clk := clock.NewManual(time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC))
 		ast := fake.New(clk, fake.Options{})
 		dir := engine.NewMemoryDirectory()
@@ -58,9 +61,8 @@ func TestTheCallLogKeepsWhatACallDidBeforeALateDatabase(t *testing.T) {
 		start := func() (stop func()) {
 			var err error
 			j = NewJournal(db)
-			n := 0
 			eng, err = engine.New(engine.Config{Asterisk: ast, Directory: dir, Journal: j, Clock: clk, RingTimeout: 30 * time.Second,
-				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), NewID: func() string { n++; return fmt.Sprintf("c%d", n) }})
+				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), NewID: func() string { return call }})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -93,7 +95,7 @@ func TestTheCallLogKeepsWhatACallDidBeforeALateDatabase(t *testing.T) {
 		a.Dial("202")
 		advance(3 * time.Second)
 		phone("2", "b2")
-		if _, err := eng.MoveCall(t.Context(), engine.MoveRequest{CallID: "c1", ExtensionID: "2", DeviceID: "b2"}); err != nil {
+		if _, err := eng.MoveCall(t.Context(), engine.MoveRequest{CallID: call, ExtensionID: "2", DeviceID: "b2"}); err != nil {
 			t.Fatal(err)
 		}
 		advance(3 * time.Second)
@@ -116,7 +118,7 @@ func TestTheCallLogKeepsWhatACallDidBeforeALateDatabase(t *testing.T) {
 			stop = start()
 			ast.Disconnect()
 			ast.Reconnect()
-			for eng.WithCall(t.Context(), "c1", func(*engine.Call) error { return nil }) != nil {
+			for eng.WithCall(t.Context(), call, func(*engine.Call) error { return nil }) != nil {
 				time.Sleep(time.Millisecond)
 			}
 			release()
@@ -128,13 +130,13 @@ func TestTheCallLogKeepsWhatACallDidBeforeALateDatabase(t *testing.T) {
 		a.HangUp()
 		settle()
 		stop()
-		return logged(t, db, "c1")
+		return logged(t, db, call)
 	}
-	want := run(t, false)
+	want := run(t, "c1", false)
 	if len(want) < 6 || !slices.Contains(want, "leg b1 moved") {
 		t.Fatalf("with a quick database: %q", want)
 	}
-	if got := run(t, true); !slices.Equal(got, want) {
+	if got := run(t, "c2", true); !slices.Equal(got, want) {
 		t.Errorf("the call log\n has  %q\n want %q", got, want)
 	}
 }
