@@ -6230,6 +6230,7 @@
     "reason_engine_lost": "Bộ máy điện thoại chưa kết nối",
     "reason_engine_off": "Bộ máy điện thoại đang tắt trên máy chủ này",
     "reason_host_is_local": "Tên máy chủ của đường dây giờ trỏ về chính máy chủ này",
+    "reason_not_checked": "Đường dây không đăng nhập và không có gì kiểm tra nhà cung cấp có phản hồi không",
     "reason_not_registered": "Không có phản hồi cho đăng nhập",
     "reason_rejected": "Nhà cung cấp từ chối đăng nhập",
     "reason_unreachable": "Nhà cung cấp không phản hồi",

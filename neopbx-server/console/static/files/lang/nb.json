@@ -6230,6 +6230,7 @@
     "reason_engine_lost": "Telefonmotoren er ikke tilkoblet",
     "reason_engine_off": "Telefonmotoren er av på denne serveren",
     "reason_host_is_local": "Linjens vertsnavn fører nå til denne serveren selv",
+    "reason_not_checked": "Linjen logger ikke på, og ingenting sjekker om leverandøren svarer",
     "reason_not_registered": "Ikke svar på påloggingen",
     "reason_rejected": "Leverandøren avviste påloggingen",
     "reason_unreachable": "Leverandøren svarer ikke",

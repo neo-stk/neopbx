@@ -6230,6 +6230,7 @@
     "reason_engine_lost": "De telefooncentrale is niet verbonden",
     "reason_engine_off": "De telefooncentrale staat uit op deze server",
     "reason_host_is_local": "De hostnaam van de lijn leidt nu naar deze server zelf",
+    "reason_not_checked": "De lijn meldt zich niet aan en niets controleert of de provider antwoordt",
     "reason_not_registered": "Geen antwoord op de aanmelding",
     "reason_rejected": "De provider weigerde de aanmelding",
     "reason_unreachable": "De provider antwoordt niet",

@@ -6230,6 +6230,7 @@
     "reason_engine_lost": "Telefon motoru bağlı değil",
     "reason_engine_off": "Bu sunucuda telefon motoru kapalı",
     "reason_host_is_local": "Hattın ana bilgisayar adı artık bu sunucunun kendisine çıkıyor",
+    "reason_not_checked": "Hat oturum açmıyor ve sağlayıcının yanıt verip vermediğini hiçbir şey kontrol etmiyor",
     "reason_not_registered": "Oturum açmaya yanıt yok",
     "reason_rejected": "Sağlayıcı oturum açmayı reddetti",
     "reason_unreachable": "Sağlayıcı yanıt vermiyor",

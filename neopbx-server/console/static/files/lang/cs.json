@@ -6230,6 +6230,7 @@
     "reason_engine_lost": "Telefonní jádro není připojené",
     "reason_engine_off": "Telefonní jádro je na tomto serveru vypnuté",
     "reason_host_is_local": "Název hostitele linky teď vede na tento server",
+    "reason_not_checked": "Linka se nepřihlašuje a nic neověřuje, zda poskytovatel odpovídá",
     "reason_not_registered": "Žádná odpověď na přihlášení",
     "reason_rejected": "Poskytovatel odmítl přihlášení",
     "reason_unreachable": "Poskytovatel neodpovídá",

@@ -208,9 +208,12 @@ The names the call engine relies on (decision P8):
   (`trunk_host_is_local`). At an apply, the trunk is left out (no endpoint, registration, DIDs,
   emergency hop or inbound fallback number) and everything else applies; the line shows as down
   with the reason `host_is_local` ([lines.md](lines.md)) and comes back at the first apply that
-  finds the name right again. A name that does not resolve within three seconds passes, and
-  Asterisk resolves names again when it loads them, so this check guards against mistakes and
-  can't promise what DNS answers later.
+  finds the name right again. A name without an answer within three seconds passes: the line is
+  written and works as Asterisk resolves the name. The server looks such a name up again every 15
+  seconds, beside the applies, and applies again once an answer comes, so a line whose name leads to
+  this server is taken out then (#2810). A line that is out for a name stays out while that name gets
+  no answer. Asterisk resolves names again when it loads them, so this check guards against mistakes
+  and can't promise what DNS answers later.
 - The From user is looked at before the address (`endpoint_identifier_order = username,ip` in
   `pjsip.conf`). A request that names a device gets that device's challenge, also when it comes
   from a trunk's address. Asterisk sorts its identifiers when their modules load, so this order

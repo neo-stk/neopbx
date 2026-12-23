@@ -6230,6 +6230,7 @@
     "reason_engine_lost": "전화 엔진이 연결되지 않았습니다",
     "reason_engine_off": "이 서버에서 전화 엔진이 꺼져 있습니다",
     "reason_host_is_local": "회선의 호스트 이름이 이제 이 서버 자체로 연결됩니다",
+    "reason_not_checked": "이 회선은 로그인하지 않고 공급자가 응답하는지 확인하는 것도 없습니다",
     "reason_not_registered": "로그인에 응답이 없습니다",
     "reason_rejected": "공급자가 로그인을 거부했습니다",
     "reason_unreachable": "공급자가 응답하지 않습니다",
