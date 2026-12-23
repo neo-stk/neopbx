@@ -14,11 +14,13 @@ import (
 
 // Recordings keeps the greetings admins upload, as files Asterisk plays:
 // 16-bit mono WAV at 8 kHz, one per menu and language, in a folder
-// Asterisk reads at the same path (the spool folder, shared between the
-// two containers).
+// Asterisk reads at the same path (GreetingsFolder in the media folder).
 type Recordings struct {
 	Dir string
 }
+
+// GreetingsFolder is that folder in the media folder.
+const GreetingsFolder = "menu-greetings"
 
 // The limits of an upload.
 const (
@@ -79,6 +81,11 @@ func (r *Recordings) Stage(ctx context.Context, menu int64, language string, upl
 	if err != nil {
 		return nil, err
 	}
+	return r.stage(out, r.Path(menu, language))
+}
+
+// stage writes the converted recording out next to path.
+func (r *Recordings) stage(out []byte, path string) (*Staged, error) {
 	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
 		return nil, err
 	}
@@ -86,7 +93,7 @@ func (r *Recordings) Stage(ctx context.Context, menu int64, language string, upl
 	if err != nil {
 		return nil, err
 	}
-	st := &Staged{tmp: tmp.Name(), path: r.Path(menu, language)}
+	st := &Staged{tmp: tmp.Name(), path: path}
 	if _, err := tmp.Write(out); err != nil {
 		tmp.Close()
 		st.Discard()
@@ -109,6 +116,42 @@ func (s *Staged) Commit() error { return os.Rename(s.tmp, s.path) }
 
 // Discard removes the staged file; the recording stays as it was.
 func (s *Staged) Discard() { _ = os.Remove(s.tmp) }
+
+// TakeOver moves the recordings of an earlier version from the folder old,
+// unless there is a newer one.
+func (r *Recordings) TakeOver(old string) error {
+	files, err := filepath.Glob(filepath.Join(old, "ivr-*.wav"))
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, from := range files {
+		to := filepath.Join(r.Dir, filepath.Base(from))
+		if _, err := os.Stat(to); errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, r.take(from, to))
+			continue
+		}
+		_ = os.Remove(from)
+	}
+	return errors.Join(errs...)
+}
+
+func (r *Recordings) take(from, to string) error {
+	b, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	st, err := r.stage(b, to)
+	if err != nil {
+		return err
+	}
+	if err := st.Commit(); err != nil {
+		st.Discard()
+		return err
+	}
+	_ = os.Remove(from)
+	return nil
+}
 
 // Read returns a recording's file.
 func (r *Recordings) Read(menu int64, language string) ([]byte, error) {

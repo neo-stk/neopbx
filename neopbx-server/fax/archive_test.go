@@ -2,8 +2,7 @@ package fax
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,8 +20,21 @@ import (
 
 // nameOfCopy is the name of the copy of a fax document adds.
 func nameOfCopy(x Fax) string {
-	sum := sha256.Sum256([]byte("%PDF-1.4 test"))
-	return archiveName(x, "sha"+hex.EncodeToString(sum[:]))
+	f, err := os.CreateTemp("", "fax-*.pdf")
+	if err != nil {
+		panic(err)
+	}
+	defer os.Remove(f.Name())
+	_, err = f.WriteString("%PDF-1.4 test")
+	name := ""
+	if err == nil {
+		name, err = archive.Name(context.Background(), &copies.Targets{Secret: "a server secret", ServerID: func(context.Context) (string, error) { return "server1", nil }},
+			f.Name(), func(hash string) string { return copyNameOf(x, hash) })
+	}
+	if err := errors.Join(err, f.Close()); err != nil {
+		panic(err)
+	}
+	return name
 }
 
 // document adds a fax that ended days ago, with its files.
@@ -53,7 +65,7 @@ func TestTheRetentionAndTheCopiesOfFaxes(t *testing.T) {
 		_, b := f.sender()
 		dir := t.TempDir()
 		reachable := true
-		f.s.SetArchive(copies.Targets{DataDir: t.TempDir(),
+		f.s.SetArchive(copies.Targets{Secret: "a server secret", DataDir: t.TempDir(),
 			Target: func(context.Context, int64) (target.Settings, error) {
 				if !reachable {
 					return target.Settings{}, os.ErrDeadlineExceeded
@@ -156,7 +168,7 @@ func TestNoCopyOutlivesADeletedFax(t *testing.T) {
 		f := newFixture(t, db)
 		_, b := f.sender()
 		dir := t.TempDir()
-		f.s.SetArchive(copies.Targets{DataDir: t.TempDir(),
+		f.s.SetArchive(copies.Targets{Secret: "a server secret", DataDir: t.TempDir(),
 			Target: func(context.Context, int64) (target.Settings, error) {
 				return target.Settings{Kind: target.KindFolder, Path: dir}, nil
 			},
@@ -266,7 +278,7 @@ func TestNoCopyOutlivesADeletedFax(t *testing.T) {
 func (f *fixture) archived(change func(*Settings)) string {
 	f.t.Helper()
 	dir := f.t.TempDir()
-	f.s.SetArchive(copies.Targets{DataDir: f.t.TempDir(),
+	f.s.SetArchive(copies.Targets{Secret: "a server secret", DataDir: f.t.TempDir(),
 		Target: func(context.Context, int64) (target.Settings, error) {
 			return target.Settings{Kind: target.KindFolder, Path: dir}, nil
 		},
@@ -454,7 +466,7 @@ func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
 				_, b := f.sender()
 				root := t.TempDir()
 				paths := map[int64]string{}
-				f.s.SetArchive(copies.Targets{DataDir: t.TempDir(),
+				f.s.SetArchive(copies.Targets{Secret: "a server secret", DataDir: t.TempDir(),
 					Target: func(_ context.Context, id int64) (target.Settings, error) {
 						return target.Settings{Kind: target.KindFolder, Path: paths[id]}, nil
 					},

@@ -1385,7 +1385,7 @@ func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, 
 		}
 		cleanup = f.Name()
 		p, err := getCopy(ctx, t, name, row.SizeBytes, f)
-		if err == nil && !p.is(row.SizeBytes, row.SHA256) {
+		if err == nil && !p.Is(row.SizeBytes, row.SHA256) {
 			err = ErrCopyChanged
 		}
 		if err != nil {

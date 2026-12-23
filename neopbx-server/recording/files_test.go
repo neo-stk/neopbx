@@ -175,7 +175,7 @@ func addReady(t *testing.T, h *harness, id string, started time.Time, keep *time
 
 // copied is the name of a recording's copy.
 func (h *harness) copied(r Row) string {
-	return h.svc.copyName(testServer, r.ID+".wav", proof{r.SizeBytes, r.SHA256})
+	return h.svc.copyName(testServer, r.ID+".wav", proof{Size: r.SizeBytes, Sum: r.SHA256})
 }
 
 func TestRetentionDeletesExpiredRecordings(t *testing.T) {

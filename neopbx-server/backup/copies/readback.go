@@ -17,15 +17,9 @@ import (
 )
 
 // The name of a copy has the SHA-256 of the file, so that the server can tell
-// a copy it reads back from another file (#2903): sha<64 hex digits>, before
-// the last part.
+// a copy it reads back from another file (#2903): sha<64 hex digits>, followed
+// by the server's code (Kind.Name).
 var hashPart = regexp.MustCompile(`-sha([0-9a-f]{64})-`)
-
-// HashPart is that part of a copy's name for the file at path.
-func HashPart(ctx context.Context, path string) (string, error) {
-	_, sum, err := Sum(ctx, path)
-	return "sha" + sum, err
-}
 
 // maxReadBack is the largest copy read into memory: a voicemail message of an
 // hour has 58 MB.

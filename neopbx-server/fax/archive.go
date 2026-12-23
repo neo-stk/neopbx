@@ -24,8 +24,8 @@ import (
 
 var archive = copies.Kind{
 	Dir:   "fax",
-	Names: regexp.MustCompile(`^fax-[0-9]{8}-[0-9]{6}-(in|out)-box[0-9]{1,19}-(sha[0-9a-f]{64}-)?[0-9a-f]{32}\.pdf$`),
-	Table: "faxes", Removals: "fax_archive_removals", Config: "fax",
+	Names: regexp.MustCompile(`^fax-[0-9]{8}-[0-9]{6}-(in|out)-box[0-9]{1,19}-(sha[0-9a-f]{64}-(code[0-9a-f]{64}-)?)?[0-9a-f]{32}\.pdf$|^` + regexp.QuoteMeta(copies.OlderFile) + `$`),
+	Table: "faxes", Removals: "fax_archive_removals", Size: "file_bytes", Config: "fax",
 }
 
 // ArchiveEvery is how often the archive runs.
@@ -93,6 +93,9 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 	if err := archive.Remove(ctx, s.o.DB, s.archive.Load(), s.now()); err != nil && ctx.Err() == nil {
 		logging.Logf("fax", "WARN: removing copies of deleted faxes from the archive: %v", err)
 	}
+	if err := archive.NoteOlder(ctx, s.o.DB, s.archive.Load(), s.now(), func(file string) (string, error) { return s.document(file), nil }); err != nil && ctx.Err() == nil {
+		logging.Logf("fax", "WARN: could not note which older copies of faxes are this server's; the next run tries again: %v", err)
+	}
 	set, err := LoadSettings(ctx, s.o.DB)
 	if err != nil || set.ArchiveTargetID == "" {
 		return 0, err
@@ -102,10 +105,14 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 }
 
 // archiveName is the name of a fax's copy: when it ended, its direction,
-// its box's id, the hash of the document (copies.HashPart) and its token, which
-// is random, so a server restored from a backup never writes over a copy it does
-// not know. It names neither the numbers nor the document.
-func archiveName(f Fax, hash string) string {
+// its box's id, the hash of the document with the server's code
+// (copies.Kind.Name) and its token, which is random, so a server restored from
+// a backup never writes over a copy it does not know. It names neither the numbers nor the document.
+func (s *Service) archiveName(ctx context.Context, f Fax) (string, error) {
+	return archive.Name(ctx, s.archive.Load(), s.document(f.file), func(hash string) string { return copyNameOf(f, hash) })
+}
+
+func copyNameOf(f Fax, hash string) string {
 	return "fax-" + f.FinishedAt.UTC().Format("20060102-150405") + "-" + f.Direction + "-box" + idText(f.BoxID) + "-" + hash + "-" + f.file + ".pdf"
 }
 
@@ -144,9 +151,9 @@ func (s *Service) archiveFaxes(ctx context.Context, set Settings) (int, error) {
 			}
 			tried++
 			did := false
-			hash, err := copies.HashPart(ctx, s.document(f.file))
+			name, err := s.archiveName(ctx, f)
 			if err == nil {
-				did, err = archive.Put(ctx, s.o.DB, t, id, f.ID, archiveName(f, hash), s.document(f.file), s.now())
+				did, err = archive.Put(ctx, s.o.DB, t, id, f.ID, name, s.document(f.file), s.now())
 			}
 			if ctx.Err() != nil {
 				return n, ctx.Err()

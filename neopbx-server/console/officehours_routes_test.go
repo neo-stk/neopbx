@@ -9,11 +9,13 @@ import (
 	"io/fs"
 	"mime/multipart"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -164,8 +166,8 @@ func (c *client) uploadWAV(method, path, field string, content []byte) answer {
 // saved, and only that file goes (#385).
 func TestAFailedGreetingUploadKeepsTheGreetingThereWas(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		spool := t.TempDir()
-		s := newServer(t, db, map[string]string{"NEOPBX_ASTERISK_SPOOL_DIR": spool})
+		media := t.TempDir()
+		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": media})
 		owner := s.setup()
 		id := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "500", "name": "Main menu"}).want(t, 201, "menu").data()["id"].(string)
 		path := "/api/ivr-menus/" + id + "/greetings/de/recording"
@@ -190,7 +192,7 @@ func TestAFailedGreetingUploadKeepsTheGreetingThereWas(t *testing.T) {
 		if got := owner.do("GET", path, nil); got.status != 200 || !bytes.Equal(got.raw, before.raw) {
 			t.Fatalf("after the failed upload: %d, %d bytes, want the %d there were", got.status, len(got.raw), len(before.raw))
 		}
-		_ = filepath.WalkDir(spool, func(p string, d fs.DirEntry, err error) error {
+		_ = filepath.WalkDir(media, func(p string, d fs.DirEntry, err error) error {
 			if err == nil && strings.HasPrefix(d.Name(), ".upload-") {
 				t.Errorf("a temporary file is left: %s", p)
 			}
@@ -201,8 +203,8 @@ func TestAFailedGreetingUploadKeepsTheGreetingThereWas(t *testing.T) {
 
 func TestIVRMenuRoutesKeepGreetingsAndReleaseWhatSendsCallsToADeletedMenu(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		spool := t.TempDir()
-		s := newServer(t, db, map[string]string{"NEOPBX_ASTERISK_SPOOL_DIR": spool})
+		media := t.TempDir()
+		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": media})
 		owner := s.setup()
 		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Reception"}).want(t, 201, "extension").data()["id"].(string)
 		menu := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "500", "name": "Main menu", "direct_dial": true,
@@ -222,6 +224,18 @@ func TestIVRMenuRoutesKeepGreetingsAndReleaseWhatSendsCallsToADeletedMenu(t *tes
 		up := owner.uploadWAV("PUT", "/api/ivr-menus/"+id+"/greetings/de/recording", "file", wav())
 		if up.status != 200 || !strings.Contains(string(up.raw), `"has_recording":true`) {
 			t.Fatalf("upload: %d %s", up.status, up.raw)
+		}
+		// Every backup holds it (#2948)
+		inBackup := false
+		for _, it := range backup.Items() {
+			if path := it.Path(s.srv.Deps().Config); it.Dir && !it.Optional && path != "" {
+				if _, err := os.Stat(filepath.Join(path, "ivr-"+id+"-de.wav")); err == nil {
+					inBackup = true
+				}
+			}
+		}
+		if !inBackup {
+			t.Error("no backup has the uploaded greeting")
 		}
 		got := owner.do("GET", "/api/ivr-menus/"+id+"/greetings/de/recording", nil)
 		if got.status != 200 || got.header.Get("Content-Type") != "audio/wav" || len(got.raw) != 44+2*4000 {

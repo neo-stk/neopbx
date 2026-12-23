@@ -16,14 +16,17 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 type handlers struct {
@@ -32,9 +35,22 @@ type handlers struct {
 	recordings *ivr.Recordings
 }
 
-// GreetingsDir is the folder of the uploaded greetings below Asterisk's
-// spool folder, which the server and Asterisk share at the same path.
-func GreetingsDir(spool string) string { return filepath.Join(spool, "greetings") }
+// GreetingsDir is the folder of the uploaded greetings in the media folder,
+// which the server writes and Asterisk reads.
+func GreetingsDir(cfg *config.Config) string {
+	if cfg.MediaDir == "" {
+		return ""
+	}
+	return filepath.Join(cfg.MediaDir, ivr.GreetingsFolder)
+}
+
+// The greetings are files next to their rows, so every backup holds them (#2948).
+func init() {
+	backup.Register(backup.Item{
+		Name: "menu_greetings", Group: "prompts", Dir: true, KeepNewer: true,
+		Path: GreetingsDir,
+	})
+}
 
 // Register adds the group's routes.
 func Register(d *kit.Deps, a *authn.Service) {
@@ -42,8 +58,14 @@ func Register(d *kit.Deps, a *authn.Service) {
 		return
 	}
 	h := &handlers{d: d, s: ivr.New(d.Store)}
-	if d.Config != nil {
-		h.recordings = &ivr.Recordings{Dir: GreetingsDir(d.Config.AsteriskSpoolDir)}
+	if d.Config != nil && d.Config.MediaDir != "" {
+		h.recordings = &ivr.Recordings{Dir: GreetingsDir(d.Config)}
+		if d.Config.AsteriskSpoolDir != "" {
+			// Where they were before
+			if err := h.recordings.TakeOver(filepath.Join(d.Config.AsteriskSpoolDir, "greetings")); err != nil {
+				logging.Logf("ivr", "WARN: uploaded greetings of menus could not be moved to %s: %v", h.recordings.Dir, err)
+			}
+		}
 	}
 	d.Router.Get("/api/ivr-menus", h.list, d.RequirePermission("ivr.view"))
 	d.Router.Post("/api/ivr-menus", h.create, d.RequirePermission("ivr.edit"))

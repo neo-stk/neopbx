@@ -16,12 +16,13 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 var archive = copies.Kind{
 	Dir:   "voicemail",
-	Names: regexp.MustCompile(`^voicemail-[0-9]{8}-[0-9]{6}-[0-9]{0,16}-(box[0-9]{1,19}-)?(sha[0-9a-f]{64}-)?[0-9a-f]{8,64}\.wav$`),
-	Table: "voicemail_messages", Removals: "voicemail_archive_removals", Config: "voicemail",
+	Names: regexp.MustCompile(`^voicemail-[0-9]{8}-[0-9]{6}-[0-9]{0,16}-(box[0-9]{1,19}-)?(sha[0-9a-f]{64}-(code[0-9a-f]{64}-)?)?[0-9a-f]{8,64}\.wav$|^` + regexp.QuoteMeta(copies.OlderFile) + `$`),
+	Table: "voicemail_messages", Removals: "voicemail_archive_removals", Size: "size_bytes", Config: "voicemail",
 }
 
 // TargetUseCode refuses deleting the backup target the archive writes to.
@@ -73,17 +74,22 @@ func ReadArchiveStatus(ctx context.Context, q store.Querier, now time.Time) (cop
 
 // archiveName is the name of a message's copy: when it came, the mailbox's
 // number for people and its id, which says whose it is after a restore
-// (Found), the hash of its file (copies.HashPart) and the file's name, which is
-// random, so a server restored from a backup never writes over a copy it does
-// not know. It names no caller.
-func archiveName(m Message, number, hash string) string {
-	return "voicemail-" + m.ReceivedAt.UTC().Format("20060102-150405") + "-" + number + "-box" + idText(m.BoxID) + "-" + hash + "-" + path.Base(m.file)
+// (Found), the hash of its file with the server's code (copies.Kind.Name) and
+// the file's name, which is random, so a server restored from a backup never
+// writes over a copy it does not know. It names no caller.
+func (s *Service) archiveName(ctx context.Context, m Message, number, local string) (string, error) {
+	return archive.Name(ctx, s.archiveTargets(), local, func(hash string) string {
+		return "voicemail-" + m.ReceivedAt.UTC().Format("20060102-150405") + "-" + number + "-box" + idText(m.BoxID) + "-" + hash + "-" + path.Base(m.file)
+	})
 }
 
 // RunArchive copies the messages that are due to the target. One that
 // cannot be copied does not keep the others back. The error it returns is
 // noted for the settings page and Admin home.
 func (s *Service) RunArchive(ctx context.Context) (int, error) {
+	if err := archive.NoteOlder(ctx, s.o.DB, s.archiveTargets(), s.o.Now(), s.mediaPath); err != nil && ctx.Err() == nil {
+		logging.Logf("voicemail", "WARN: could not note which older copies of messages are this server's; the next run tries again: %v", err)
+	}
 	set, err := LoadSettings(ctx, s.o.DB)
 	if err != nil || set.ArchiveTargetID == "" {
 		return 0, err
@@ -136,12 +142,12 @@ func (s *Service) archiveMessages(ctx context.Context, set Settings) (int, error
 			}
 			tried++
 			local, err := s.mediaPath(m.file)
-			did, hash := false, ""
+			did, name := false, ""
 			if err == nil {
-				hash, err = copies.HashPart(ctx, local)
+				name, err = s.archiveName(ctx, m, b.Number, local)
 			}
 			if err == nil {
-				did, err = archive.Put(ctx, s.o.DB, t, id, m.ID, archiveName(m, b.Number, hash), local, s.o.Now())
+				did, err = archive.Put(ctx, s.o.DB, t, id, m.ID, name, local, s.o.Now())
 			}
 			if ctx.Err() != nil {
 				return n, ctx.Err()

@@ -25,7 +25,7 @@ func (h *harness) onNAS() (nas string, targetID int64, names func() []string) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	h.svc.SetArchive(copies.Targets{DataDir: h.t.TempDir(), Target: func(context.Context, int64) (target.Settings, error) {
+	h.svc.SetArchive(copies.Targets{Secret: "a server secret", DataDir: h.t.TempDir(), Target: func(context.Context, int64) (target.Settings, error) {
 		return target.Settings{Kind: target.KindFolder, Path: nas}, nil
 	}, ServerID: func(context.Context) (string, error) { return "server1", nil }})
 	h.setSettings(func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = idText(id), 0 })
@@ -102,11 +102,10 @@ func TestTheCopyOfAMovedMessageNamesItsMailbox(t *testing.T) {
 	}
 
 	// The target takes no new copy: a folder with something in it is there
-	hash, err := copies.HashPart(h.ctx, filepath.Join(h.media, m.file))
+	renamed, err := h.svc.archiveName(h.ctx, m, to.Number, filepath.Join(h.media, m.file))
 	if err != nil {
 		t.Fatal(err)
 	}
-	renamed := archiveName(m, to.Number, hash)
 	blocked := filepath.Join(nas, "voicemail", "server1", renamed)
 	if err := os.MkdirAll(filepath.Join(blocked, "x"), 0o750); err != nil {
 		t.Fatal(err)

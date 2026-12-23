@@ -191,7 +191,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	}
 	dests.Register(ivr.Kind, &ivr.Resolver{
 		Menus: menus, Speaker: speaker,
-		Recordings:      &ivr.Recordings{Dir: ivrmenus.GreetingsDir(cfg.AsteriskSpoolDir)},
+		Recordings:      &ivr.Recordings{Dir: ivrmenus.GreetingsDir(cfg)},
 		Extensions:      calls.Directory().Extensions,
 		Hidden:          menus.Hidden,
 		RecordedName:    vm.RecordedName,

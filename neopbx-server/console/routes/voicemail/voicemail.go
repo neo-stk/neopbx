@@ -76,7 +76,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	}
 	h.backups = backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})
 	h.s.SetArchive(copies.Targets{Target: h.backups.CopyTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) },
-		DataDir: d.Config.DataDir})
+		DataDir: d.Config.DataDir, Secret: d.Secret})
 	if d.Jobs != nil {
 		d.Job("voicemail housekeeping", h.housekeeping)
 	}
