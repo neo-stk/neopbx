@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import RecordingTranscriptsField from '../../../src/lib/speech/RecordingTranscriptsField.svelte';
+import { transcriptOptions } from '../../../src/lib/speech/transcripts.svelte.ts';
 
 beforeEach(() => setStrings('en', 'ltr', en as unknown as Parameters<typeof setStrings>[2]));
 
@@ -22,4 +23,11 @@ test('switching off says what happens to the transcripts made so far', async () 
 	expect(screen.queryByText(en.speech.transcripts_off_hint)).toBeNull();
 	await rerender({ value: 'off', saved: 'server' });
 	expect(screen.getByText(en.speech.transcripts_off_hint)).toBeTruthy();
+});
+
+test('the owner of a mailbox keeps what it has or turns it off', () => {
+	const values = (saved: 'server' | 'on' | 'off') => transcriptOptions(saved, true).map((o) => o.value);
+	expect(values('server')).toEqual(['server', 'off']);
+	expect(values('on')).toEqual(['on', 'off']);
+	expect(values('off')).toEqual(['off']);
 });

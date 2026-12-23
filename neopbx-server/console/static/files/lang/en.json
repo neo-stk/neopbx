@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "No speech engine is ready for this. Check the speech settings.",
     "speech_install_running": "An install of the speech engine is running. Wait until it ends.",
     "speech_key_required": "Type the service's key again when you change its address. The stored key goes only to the address it was typed for.",
+    "speech_mailbox_off": "Transcripts are off for this mailbox.",
     "speech_model_not_found": "There is no such speech model.",
     "speech_no_transcript": "There is no transcript to summarise yet.",
     "speech_not_playable": "This recording has no audio to transcribe.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "The silence that ends a recording must be between 0 and 60 seconds.",
     "voicemail_target_invalid": "The message cannot go to this mailbox.",
     "voicemail_temporary_until_invalid": "The temporary greeting must end in the future.",
+    "voicemail_transcripts_invalid": "Choose the server's setting, on or off for the voicemail transcripts.",
+    "voicemail_transcripts_on_denied": "Only people who may change the server's settings can turn voicemail transcripts on.",
+    "voicemail_transcripts_own_denied": "You can only turn the transcripts of your mailbox off. An admin can turn them on again.",
     "voicemail_upload_missing": "Choose a WAV or MP3 file to upload.",
     "wallboard_name_invalid": "Enter a name of 1 to 80 characters without spaces at the start or end.",
     "wallboard_not_found": "This wallboard does not exist.",
@@ -12006,6 +12010,7 @@
     "made_language": "Language: {language}.",
     "made_local": "Made on this server with {model}.",
     "made_service": "Made by the online service with {model}.",
+    "mailboxes_differ": "Some mailboxes have their own setting.",
     "make_summary": "Summarise",
     "make_summary_again": "Summarise again",
     "make_transcript": "Transcribe",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Speaks texts made while a call runs. The prompts come from the sound packs and need nothing here.",
     "tts_title": "Text to speech",
     "unknown_caller": "Unknown caller",
-    "voice": "Voice"
+    "voice": "Voice",
+    "voicemail_off_hint": "Transcripts made so far stay until their messages are deleted.",
+    "voicemail_transcripts": "Voicemail transcripts"
   },
   "stepup": {
     "code": "Code from your app",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Messages",
     "tab_server_settings": "Settings",
     "tab_settings": "Settings",
+    "transcripts_own_hint": "Once they are off, only an admin can turn them on again.",
     "unknown_caller": "Unknown caller",
     "unlock": "End lockout",
     "unlocked": "The lockout ended."

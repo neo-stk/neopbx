@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "これに使える音声エンジンがありません。音声設定を確認してください。",
     "speech_install_running": "音声エンジンのインストール中です。終わるまでお待ちください。",
     "speech_key_required": "サービスのアドレスを変更するときはキーを再入力してください。保存済みのキーは、入力したときのアドレスにだけ送られます。",
+    "speech_mailbox_off": "このメールボックスでは文字起こしがオフになっています。",
     "speech_model_not_found": "その音声モデルはありません。",
     "speech_no_transcript": "要約できる文字起こしがまだありません。",
     "speech_not_playable": "この録音には文字起こしできる音声がありません。",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "録音を終了させる無音の長さは 0〜60 秒にしてください。",
     "voicemail_target_invalid": "メッセージをこのボックスに移せません。",
     "voicemail_temporary_until_invalid": "一時的なあいさつの終了日時は未来にしてください。",
+    "voicemail_transcripts_invalid": "ボイスメールの文字起こしには、サーバーの設定、オン、オフのいずれかを選んでください。",
+    "voicemail_transcripts_on_denied": "ボイスメールの文字起こしをオンにできるのは、サーバーの設定を変更できる人だけです。",
+    "voicemail_transcripts_own_denied": "自分のメールボックスの文字起こしはオフにすることだけができます。管理者がもう一度オンにできます。",
     "voicemail_upload_missing": "アップロードする WAV または MP3 ファイルを選んでください。",
     "wallboard_name_invalid": "前後に空白のない 1～80 文字の名前を入力してください。",
     "wallboard_not_found": "このウォールボードはありません。",
@@ -12006,6 +12010,7 @@
     "made_language": "言語：{language}。",
     "made_local": "このサーバーで {model} を使って作成しました。",
     "made_service": "オンラインサービスが {model} で作成しました。",
+    "mailboxes_differ": "一部のメールボックスには独自の設定があります。",
     "make_summary": "要約",
     "make_summary_again": "もう一度要約",
     "make_transcript": "文字起こし",
@@ -12149,7 +12154,9 @@
     "tts_desc": "通話中に作られたテキストを読み上げます。ガイダンスはサウンドパックから再生されるため、ここでの設定は不要です。",
     "tts_title": "音声合成",
     "unknown_caller": "不明な発信者",
-    "voice": "声"
+    "voice": "声",
+    "voicemail_off_hint": "これまでの文字起こしは、メッセージが削除されるまで残ります。",
+    "voicemail_transcripts": "ボイスメールの文字起こし"
   },
   "stepup": {
     "code": "アプリのコード",
@@ -13295,6 +13302,7 @@
     "tab_messages": "メッセージ",
     "tab_server_settings": "設定",
     "tab_settings": "設定",
+    "transcripts_own_hint": "オフにすると、もう一度オンにできるのは管理者だけです。",
     "unknown_caller": "不明な発信者",
     "unlock": "ロックを解除",
     "unlocked": "ロックを解除しました。"

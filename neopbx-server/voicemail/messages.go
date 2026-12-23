@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -28,6 +29,8 @@ type recorded struct {
 	callerName   string
 	callerExt    *int64
 	at           time.Time
+	// noTranscript: the message never gets a transcript.
+	noTranscript bool
 }
 
 // save stores a recorded message in the background: it does not need the
@@ -110,9 +113,10 @@ func (s *Service) saveRecorded(ctx context.Context, r recorded) (int64, error) {
 	tr := s.transcriber
 	push := s.push
 	s.mu.Unlock()
-	transcribe := tr != nil && tr.Takes(box)
+	m.NoTranscript = r.noTranscript || calling.IsHelpLine(ctx, s.o.DB, r.callerNumber) || calling.IsEmergencyNumber(ctx, s.o.DB, r.callerNumber)
+	transcribe := tr != nil && !m.NoTranscript && tr.Takes(box)
 	if transcribe {
-		m.TranscriptStatus = TranscriptPending
+		m.TranscriptStatus, m.TranscriptAuto = TranscriptPending, true
 		m.mailWaits = box.Delivery != DeliveryNone && box.Delivery != ""
 	}
 	err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
@@ -464,7 +468,7 @@ func (s *Service) CopyMessage(ctx context.Context, tx *store.Tx, m Message, to B
 	c.ID, c.BoxID, c.CallID, c.HeardAt, c.Heard = 0, to.ID, m.CallID, nil, false
 	from := m.BoxID
 	c.ForwardedFromBoxID = &from
-	c.Transcript, c.TranscriptStatus = "", ""
+	c.Transcript, c.TranscriptStatus, c.TranscriptAuto = "", "", false
 	c.file = Folder + "/messages/" + idText(to.ID) + "/" + randomToken(12) + ".wav"
 	if err := s.writeFile(c.file, data); err != nil {
 		return Message{}, "", err

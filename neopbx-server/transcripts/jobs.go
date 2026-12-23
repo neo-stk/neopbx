@@ -19,10 +19,10 @@ import (
 // voicemailSeam is the service as voicemail's Transcriber.
 type voicemailSeam struct{ s *Service }
 
-// Takes implements voicemail.Transcriber: voicemail transcripts are on
-// and the engine can run.
+// Takes implements voicemail.Transcriber: the mailbox, or the server for
+// one that follows it, has transcripts on and the engine can run.
 func (v voicemailSeam) Takes(b voicemail.Box) bool {
-	return v.s.Settings().TranscribeVoicemail && v.s.Ready(speech.RoleSpeechToText)
+	return v.s.boxAuto(b) && v.s.Ready(speech.RoleSpeechToText)
 }
 
 // Queue implements voicemail.Transcriber.
@@ -35,7 +35,7 @@ func (v voicemailSeam) Queue(m voicemail.Message, b voicemail.Box, language stri
 func (s *Service) queueVoicemail(m voicemail.Message, b voicemail.Box, boxLanguage string) {
 	lang := s.language(boxLanguage)
 	id := strconv.FormatInt(m.ID, 10)
-	if !s.add(&job{Kind: JobTranscript, Source: SourceVoicemail, SourceID: id, Language: lang, Priority: 0}) {
+	if !s.add(&job{Kind: JobTranscript, Source: SourceVoicemail, SourceID: id, Language: lang, Priority: 0, Auto: m.TranscriptAuto}) {
 		s.log.Warn("the speech queue is full; a voicemail message goes without a transcript", "message", m.ID)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -134,8 +134,11 @@ func (s *Service) AskTranscript(ctx context.Context, source, id string) (bool, e
 		if err != nil {
 			return false, err
 		}
+		if _, err := s.voicemailAllowed(ctx, s.o.Store, m, b); err != nil {
+			return false, err
+		}
 		ok, added, err := s.addMarked(&job{Kind: JobTranscript, Source: source, SourceID: id, Language: s.language(b.Language), Priority: 0}, func() error {
-			_, err := s.o.Store.Exec(ctx, `UPDATE voicemail_messages SET transcript_status = ? WHERE id = ?`, voicemail.TranscriptPending, n)
+			_, err := s.o.Store.Exec(ctx, `UPDATE voicemail_messages SET transcript_status = ?, transcript_auto = 0 WHERE id = ?`, voicemail.TranscriptPending, n)
 			return err
 		})
 		if err != nil {
@@ -192,6 +195,12 @@ func (s *Service) AskSummary(ctx context.Context, source, id, department string)
 		}
 		if _, err := s.allowed(ctx, s.o.Store, row); errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrObjected) ||
 			errors.Is(err, ErrCallUnknown) {
+			return false, err
+		}
+	}
+	if source == SourceVoicemail {
+		n, _ := strconv.ParseInt(id, 10, 64)
+		if _, err := s.messageAllowed(ctx, s.o.Store, n); err != nil && !errors.Is(err, ErrBoxOff) {
 			return false, err
 		}
 	}
@@ -289,6 +298,29 @@ func (s *Service) transcribeVoicemail(ctx context.Context, j *job) (string, erro
 		}
 		return engine, err
 	}
+	// Switched off since it was queued: no transcript, the mail that waits
+	// goes out, and a text from before stays as it was
+	may := func(q store.Querier) error {
+		auto, err := s.messageAllowed(ctx, q, n)
+		if err == nil && j.Auto && !auto {
+			return ErrBoxOff
+		}
+		return err
+	}
+	none := func() (string, error) {
+		state := voicemail.TranscriptNone
+		if m.Transcript != "" {
+			state = voicemail.TranscriptDone
+		}
+		return "", s.o.Voicemail.FinishTranscript(ctx, n, m.Transcript, state)
+	}
+	if err := may(s.o.Store); refuses(err) {
+		return none()
+	} else if errors.Is(err, voicemail.ErrMessageNotFound) {
+		return "", ErrGone
+	} else if err != nil {
+		return fail("", err)
+	}
 	eng, err := s.reg.Engine(s.Settings(), speech.RoleSpeechToText)
 	if err != nil {
 		return fail("", err)
@@ -313,7 +345,20 @@ func (s *Service) transcribeVoicemail(ctx context.Context, j *job) (string, erro
 			return fail(eng.Name, err)
 		}
 	}
-	if err := saveTranscript(ctx, s.o.Store, nil, SourceVoicemail, j.SourceID, t, eng.Name, eng.Model, time.Since(start), ch.DurationMS, s.o.Now()); err != nil {
+	err = s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+		// The engine may have taken minutes: ask again
+		if err := may(tx); err != nil {
+			return err
+		}
+		return saveTranscript(ctx, tx, nil, SourceVoicemail, j.SourceID, t, eng.Name, eng.Model, time.Since(start), ch.DurationMS, s.o.Now())
+	})
+	if refuses(err) {
+		return none()
+	}
+	if errors.Is(err, voicemail.ErrMessageNotFound) {
+		return "", ErrGone
+	}
+	if err != nil {
 		return eng.Name, err
 	}
 	if err := s.o.Voicemail.FinishTranscript(ctx, n, t.Text, voicemail.TranscriptDone); err != nil {

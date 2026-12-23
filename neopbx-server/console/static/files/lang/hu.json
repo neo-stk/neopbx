@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Ehhez nincs kész beszédmotor. Ellenőrizd a beszédbeállításokat.",
     "speech_install_running": "A beszédmotor telepítése folyamatban van. Várd meg, amíg befejeződik.",
     "speech_key_required": "A szolgáltatás címének módosításakor add meg újra a kulcsát. A mentett kulcs csak arra a címre megy, amelyhez megadták.",
+    "speech_mailbox_off": "Ennél a postafióknál az átiratok ki vannak kapcsolva.",
     "speech_model_not_found": "Nincs ilyen beszédmodell.",
     "speech_no_transcript": "Még nincs összefoglalható átirat.",
     "speech_not_playable": "Ebben a felvételben nincs átírható hang.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "A felvételt lezáró csendnek 0 és 60 másodperc között kell lennie.",
     "voicemail_target_invalid": "Az üzenet nem kerülhet ebbe a hangpostába.",
     "voicemail_temporary_until_invalid": "Az ideiglenes üdvözlésnek a jövőben kell véget érnie.",
+    "voicemail_transcripts_invalid": "A hangposta átirataihoz válaszd a szerver beállítását, a be vagy a ki értéket.",
+    "voicemail_transcripts_on_denied": "A hangposta átiratait csak az kapcsolhatja be, aki módosíthatja a szerver beállításait.",
+    "voicemail_transcripts_own_denied": "A saját postafiókod átiratait csak kikapcsolhatod. Újra egy rendszergazda kapcsolhatja be.",
     "voicemail_upload_missing": "Válassz egy feltöltendő WAV- vagy MP3-fájlt.",
     "wallboard_name_invalid": "Adj meg egy 1–80 karakteres nevet, az elején és a végén szóköz nélkül.",
     "wallboard_not_found": "Ez a falitábla nem létezik.",
@@ -12006,6 +12010,7 @@
     "made_language": "Nyelv: {language}.",
     "made_local": "Ezen a szerveren készült ezzel: {model}.",
     "made_service": "Az online szolgáltatás készítette ezzel: {model}.",
+    "mailboxes_differ": "Néhány postafióknak saját beállítása van.",
     "make_summary": "Összefoglalás",
     "make_summary_again": "Újbóli összefoglalás",
     "make_transcript": "Átírás",
@@ -12149,7 +12154,9 @@
     "tts_desc": "A hívás közben keletkező szövegeket olvassa fel. A bemondások a hangcsomagokból jönnek, ehhez itt nem kell semmi.",
     "tts_title": "Szövegfelolvasás",
     "unknown_caller": "Ismeretlen hívó",
-    "voice": "Hang"
+    "voice": "Hang",
+    "voicemail_off_hint": "Az eddigi átiratok megmaradnak, amíg az üzeneteiket nem törlik.",
+    "voicemail_transcripts": "Hangposta átiratai"
   },
   "stepup": {
     "code": "Kód az alkalmazásodból",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Üzenetek",
     "tab_server_settings": "Beállítások",
     "tab_settings": "Beállítások",
+    "transcripts_own_hint": "Kikapcsolás után csak egy rendszergazda kapcsolhatja be újra.",
     "unknown_caller": "Ismeretlen hívó",
     "unlock": "Zárolás feloldása",
     "unlocked": "A zárolás feloldva."

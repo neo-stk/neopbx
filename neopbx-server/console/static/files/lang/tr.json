@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Bunun için hazır bir konuşma motoru yok. Konuşma ayarlarını kontrol edin.",
     "speech_install_running": "Konuşma motorunun kurulumu sürüyor. Bitmesini bekleyin.",
     "speech_key_required": "Hizmetin adresini değiştirirken anahtarını yeniden yazın. Kayıtlı anahtar yalnızca yazıldığı adrese gönderilir.",
+    "speech_mailbox_off": "Bu posta kutusu için dökümler kapalı.",
     "speech_model_not_found": "Böyle bir konuşma modeli yok.",
     "speech_no_transcript": "Özetlenecek bir döküm henüz yok.",
     "speech_not_playable": "Bu kayıtta yazıya dökülecek ses yok.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Kaydı bitiren sessizlik 0 ile 60 saniye arasında olmalıdır.",
     "voicemail_target_invalid": "Mesaj bu posta kutusuna gidemez.",
     "voicemail_temporary_until_invalid": "Geçici karşılama gelecekte bitmelidir.",
+    "voicemail_transcripts_invalid": "Sesli mesaj dökümleri için sunucunun ayarını, açık veya kapalı seçeneğini seçin.",
+    "voicemail_transcripts_on_denied": "Sesli mesaj dökümlerini yalnızca sunucu ayarlarını değiştirebilen kişiler açabilir.",
+    "voicemail_transcripts_own_denied": "Posta kutunuzun dökümlerini yalnızca kapatabilirsiniz. Bir yönetici yeniden açabilir.",
     "voicemail_upload_missing": "Yüklenecek bir WAV veya MP3 dosyası seç.",
     "wallboard_name_invalid": "Başında veya sonunda boşluk olmayan 1 ile 80 karakter arası bir ad girin.",
     "wallboard_not_found": "Bu pano yok.",
@@ -12006,6 +12010,7 @@
     "made_language": "Dil: {language}.",
     "made_local": "Bu sunucuda {model} ile yapıldı.",
     "made_service": "Çevrimiçi hizmet tarafından {model} ile yapıldı.",
+    "mailboxes_differ": "Bazı posta kutularının kendi ayarı var.",
     "make_summary": "Özetle",
     "make_summary_again": "Yeniden özetle",
     "make_transcript": "Dök",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Arama sırasında oluşan metinleri seslendirir. Anonslar ses paketlerinden gelir ve burada bir şey gerektirmez.",
     "tts_title": "Metinden konuşmaya",
     "unknown_caller": "Bilinmeyen arayan",
-    "voice": "Ses"
+    "voice": "Ses",
+    "voicemail_off_hint": "Şimdiye kadar yapılan dökümler, mesajları silinene kadar kalır.",
+    "voicemail_transcripts": "Sesli mesaj dökümleri"
   },
   "stepup": {
     "code": "Uygulamandaki kod",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Mesajlar",
     "tab_server_settings": "Ayarlar",
     "tab_settings": "Ayarlar",
+    "transcripts_own_hint": "Kapatıldıktan sonra yalnızca bir yönetici yeniden açabilir.",
     "unknown_caller": "Bilinmeyen arayan",
     "unlock": "Kilidi bitir",
     "unlocked": "Kilit bitti."

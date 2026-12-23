@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Er is geen spraakengine klaar hiervoor. Controleer de spraakinstellingen.",
     "speech_install_running": "Er loopt een installatie van de spraakengine. Wacht tot die klaar is.",
     "speech_key_required": "Typ de sleutel van de dienst opnieuw als je het adres wijzigt. De opgeslagen sleutel gaat alleen naar het adres waarvoor hij is ingevoerd.",
+    "speech_mailbox_off": "Transcripties staan uit voor deze voicemailbox.",
     "speech_model_not_found": "Dit spraakmodel bestaat niet.",
     "speech_no_transcript": "Er is nog geen transcript om samen te vatten.",
     "speech_not_playable": "Deze opname heeft geen audio om te transcriberen.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "De stilte die een opname beëindigt moet tussen 0 en 60 seconden duren.",
     "voicemail_target_invalid": "Het bericht kan niet naar deze voicemailbox.",
     "voicemail_temporary_until_invalid": "De tijdelijke begroeting moet in de toekomst eindigen.",
+    "voicemail_transcripts_invalid": "Kies de instelling van de server, aan of uit voor de transcripties van voicemail.",
+    "voicemail_transcripts_on_denied": "Alleen wie de instellingen van de server mag wijzigen, kan transcripties van voicemail aanzetten.",
+    "voicemail_transcripts_own_denied": "Je kunt de transcripties van je voicemailbox alleen uitzetten. Een beheerder kan ze weer aanzetten.",
     "voicemail_upload_missing": "Kies een WAV- of MP3-bestand om te uploaden.",
     "wallboard_name_invalid": "Vul een naam in van 1 tot 80 tekens zonder spaties aan het begin of eind.",
     "wallboard_not_found": "Dit wallboard bestaat niet.",
@@ -12006,6 +12010,7 @@
     "made_language": "Taal: {language}.",
     "made_local": "Gemaakt op deze server met {model}.",
     "made_service": "Gemaakt door de onlinedienst met {model}.",
+    "mailboxes_differ": "Sommige voicemailboxen hebben een eigen instelling.",
     "make_summary": "Samenvatten",
     "make_summary_again": "Opnieuw samenvatten",
     "make_transcript": "Transcriberen",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Spreekt teksten uit die tijdens een gesprek ontstaan. De meldingen komen uit de geluidspakketten en hebben hier niets nodig.",
     "tts_title": "Tekst naar spraak",
     "unknown_caller": "Onbekende beller",
-    "voice": "Stem"
+    "voice": "Stem",
+    "voicemail_off_hint": "Transcripties die er al zijn, blijven tot hun berichten worden verwijderd.",
+    "voicemail_transcripts": "Transcripties van voicemail"
   },
   "stepup": {
     "code": "Code uit je app",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Berichten",
     "tab_server_settings": "Instellingen",
     "tab_settings": "Instellingen",
+    "transcripts_own_hint": "Als ze uit staan, kan alleen een beheerder ze weer aanzetten.",
     "unknown_caller": "Onbekende beller",
     "unlock": "Blokkering beëindigen",
     "unlocked": "De blokkering is beëindigd."

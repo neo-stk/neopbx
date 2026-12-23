@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Ingen talemotor er klar for dette. Sjekk taleinnstillingene.",
     "speech_install_running": "En installasjon av talemotoren pågår. Vent til den er ferdig.",
     "speech_key_required": "Skriv inn tjenestens nøkkel på nytt når du endrer adressen. Den lagrede nøkkelen sendes bare til adressen den ble skrevet inn for.",
+    "speech_mailbox_off": "Transkripsjoner er slått av for denne talepostkassen.",
     "speech_model_not_found": "Den talemodellen finnes ikke.",
     "speech_no_transcript": "Det finnes ennå ingen transkripsjon å oppsummere.",
     "speech_not_playable": "Dette opptaket har ingen lyd å transkribere.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Stillheten som avslutter et opptak, må være mellom 0 og 60 sekunder.",
     "voicemail_target_invalid": "Meldingen kan ikke gå til denne talepostkassen.",
     "voicemail_temporary_until_invalid": "Den midlertidige hilsenen må slutte i fremtiden.",
+    "voicemail_transcripts_invalid": "Velg serverens innstilling, på eller av for transkripsjoner av talepost.",
+    "voicemail_transcripts_on_denied": "Bare de som kan endre serverens innstillinger, kan slå på transkripsjoner av talepost.",
+    "voicemail_transcripts_own_denied": "Du kan bare slå av transkripsjonene for talepostkassen din. En administrator kan slå dem på igjen.",
     "voicemail_upload_missing": "Velg en WAV- eller MP3-fil å laste opp.",
     "wallboard_name_invalid": "Skriv inn et navn på 1 til 80 tegn uten mellomrom først eller sist.",
     "wallboard_not_found": "Denne tavlen finnes ikke.",
@@ -12006,6 +12010,7 @@
     "made_language": "Språk: {language}.",
     "made_local": "Laget på denne serveren med {model}.",
     "made_service": "Laget av nettjenesten med {model}.",
+    "mailboxes_differ": "Noen talepostkasser har sin egen innstilling.",
     "make_summary": "Oppsummer",
     "make_summary_again": "Oppsummer på nytt",
     "make_transcript": "Transkriber",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Leser opp tekster som lages mens en samtale pågår. Kunngjøringene kommer fra lydpakkene og trenger ingenting her.",
     "tts_title": "Tekst til tale",
     "unknown_caller": "Ukjent innringer",
-    "voice": "Stemme"
+    "voice": "Stemme",
+    "voicemail_off_hint": "Transkripsjoner som allerede finnes, blir værende til meldingene slettes.",
+    "voicemail_transcripts": "Transkripsjoner av talepost"
   },
   "stepup": {
     "code": "Kode fra appen din",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Meldinger",
     "tab_server_settings": "Innstillinger",
     "tab_settings": "Innstillinger",
+    "transcripts_own_hint": "Når de er av, kan bare en administrator slå dem på igjen.",
     "unknown_caller": "Ukjent innringer",
     "unlock": "Avslutt sperringen",
     "unlocked": "Sperringen ble avsluttet."

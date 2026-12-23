@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Chưa có công cụ giọng nói nào sẵn sàng cho việc này. Hãy kiểm tra cài đặt giọng nói.",
     "speech_install_running": "Đang cài đặt công cụ giọng nói. Hãy đợi đến khi xong.",
     "speech_key_required": "Hãy nhập lại khóa của dịch vụ khi bạn đổi địa chỉ. Khóa đã lưu chỉ được gửi đến địa chỉ mà nó được nhập cho.",
+    "speech_mailbox_off": "Bản chép lời đang tắt cho hộp thư thoại này.",
     "speech_model_not_found": "Không có mô hình giọng nói này.",
     "speech_no_transcript": "Chưa có bản chép lời để tóm tắt.",
     "speech_not_playable": "Bản ghi này không có âm thanh để chép lời.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Khoảng lặng kết thúc bản ghi phải từ 0 đến 60 giây.",
     "voicemail_target_invalid": "Tin nhắn không thể chuyển vào hộp thư này.",
     "voicemail_temporary_until_invalid": "Lời chào tạm thời phải kết thúc trong tương lai.",
+    "voicemail_transcripts_invalid": "Hãy chọn cài đặt của máy chủ, bật hoặc tắt cho bản chép lời của thư thoại.",
+    "voicemail_transcripts_on_denied": "Chỉ người được đổi cài đặt máy chủ mới có thể bật bản chép lời của thư thoại.",
+    "voicemail_transcripts_own_denied": "Bạn chỉ có thể tắt bản chép lời của hộp thư thoại của mình. Quản trị viên có thể bật lại.",
     "voicemail_upload_missing": "Chọn tệp WAV hoặc MP3 để tải lên.",
     "wallboard_name_invalid": "Nhập tên từ 1 đến 80 ký tự, không có khoảng trắng ở đầu hoặc cuối.",
     "wallboard_not_found": "Bảng tường này không tồn tại.",
@@ -12006,6 +12010,7 @@
     "made_language": "Ngôn ngữ: {language}.",
     "made_local": "Được làm trên máy chủ này bằng {model}.",
     "made_service": "Được dịch vụ trực tuyến làm bằng {model}.",
+    "mailboxes_differ": "Một số hộp thư thoại có cài đặt riêng.",
     "make_summary": "Tóm tắt",
     "make_summary_again": "Tóm tắt lại",
     "make_transcript": "Chép lời",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Đọc các văn bản tạo ra trong lúc gọi. Lời nhắc lấy từ gói âm thanh và không cần gì ở đây.",
     "tts_title": "Chuyển văn bản thành giọng nói",
     "unknown_caller": "Người gọi không xác định",
-    "voice": "Giọng"
+    "voice": "Giọng",
+    "voicemail_off_hint": "Các bản chép lời đã có vẫn còn cho đến khi tin nhắn của chúng bị xóa.",
+    "voicemail_transcripts": "Bản chép lời của thư thoại"
   },
   "stepup": {
     "code": "Mã từ ứng dụng của bạn",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Tin nhắn",
     "tab_server_settings": "Cài đặt",
     "tab_settings": "Cài đặt",
+    "transcripts_own_hint": "Khi đã tắt, chỉ quản trị viên mới có thể bật lại.",
     "unknown_caller": "Người gọi không xác định",
     "unlock": "Mở khóa",
     "unlocked": "Đã mở khóa."

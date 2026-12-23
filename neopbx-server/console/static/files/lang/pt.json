@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Nenhum motor de voz está pronto para isto. Verifique as configurações de voz.",
     "speech_install_running": "Uma instalação do motor de voz está em andamento. Aguarde até terminar.",
     "speech_key_required": "Digite novamente a chave do serviço ao mudar o endereço. A chave guardada só vai para o endereço para o qual foi digitada.",
+    "speech_mailbox_off": "As transcrições estão desativadas para esta caixa postal.",
     "speech_model_not_found": "Esse modelo de voz não existe.",
     "speech_no_transcript": "Ainda não há transcrição para resumir.",
     "speech_not_playable": "Esta gravação não tem áudio para transcrever.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "O silêncio que encerra uma gravação deve ter entre 0 e 60 segundos.",
     "voicemail_target_invalid": "A mensagem não pode ir para esta caixa postal.",
     "voicemail_temporary_until_invalid": "A saudação temporária deve terminar no futuro.",
+    "voicemail_transcripts_invalid": "Escolha a definição do servidor, ativado ou desativado para as transcrições do correio de voz.",
+    "voicemail_transcripts_on_denied": "Só quem pode alterar as definições do servidor pode ativar as transcrições do correio de voz.",
+    "voicemail_transcripts_own_denied": "Só pode desativar as transcrições da sua caixa postal. Um administrador pode voltar a ativá-las.",
     "voicemail_upload_missing": "Escolha um arquivo WAV ou MP3 para enviar.",
     "wallboard_name_invalid": "Insira um nome de 1 a 80 caracteres sem espaços no início ou no fim.",
     "wallboard_not_found": "Este painel não existe.",
@@ -12006,6 +12010,7 @@
     "made_language": "Idioma: {language}.",
     "made_local": "Feito neste servidor com {model}.",
     "made_service": "Feito pelo serviço online com {model}.",
+    "mailboxes_differ": "Algumas caixas postais têm a sua própria definição.",
     "make_summary": "Resumir",
     "make_summary_again": "Resumir de novo",
     "make_transcript": "Transcrever",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Diz os textos criados durante uma chamada. Os avisos vêm dos pacotes de som e não precisam de nada aqui.",
     "tts_title": "Texto para voz",
     "unknown_caller": "Chamador desconhecido",
-    "voice": "Voz"
+    "voice": "Voz",
+    "voicemail_off_hint": "As transcrições já feitas ficam até as suas mensagens serem eliminadas.",
+    "voicemail_transcripts": "Transcrições do correio de voz"
   },
   "stepup": {
     "code": "Código da sua aplicação",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Mensagens",
     "tab_server_settings": "Configurações",
     "tab_settings": "Configurações",
+    "transcripts_own_hint": "Depois de desativadas, só um administrador pode voltar a ativá-las.",
     "unknown_caller": "Chamador desconhecido",
     "unlock": "Encerrar bloqueio",
     "unlocked": "O bloqueio foi encerrado."

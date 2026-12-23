@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Pro tuto akci není připraven žádný řečový modul. Zkontrolujte nastavení řeči.",
     "speech_install_running": "Probíhá instalace řečového modulu. Počkejte, až skončí.",
     "speech_key_required": "Při změně adresy služby zadejte její klíč znovu. Uložený klíč se posílá jen na adresu, pro kterou byl zadán.",
+    "speech_mailbox_off": "Přepisy jsou pro tuto schránku vypnuté.",
     "speech_model_not_found": "Takový model řeči neexistuje.",
     "speech_no_transcript": "Zatím není žádný přepis ke shrnutí.",
     "speech_not_playable": "Tato nahrávka nemá zvuk k přepisu.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Ticho, které ukončí nahrávání, musí trvat 0 až 60 sekund.",
     "voicemail_target_invalid": "Zpráva nemůže jít do této schránky.",
     "voicemail_temporary_until_invalid": "Dočasný pozdrav musí skončit v budoucnu.",
+    "voicemail_transcripts_invalid": "Pro přepisy hlasové pošty vyberte nastavení serveru, zapnuto nebo vypnuto.",
+    "voicemail_transcripts_on_denied": "Přepisy hlasové pošty může zapnout jen ten, kdo smí měnit nastavení serveru.",
+    "voicemail_transcripts_own_denied": "Přepisy své schránky můžete jen vypnout. Znovu je může zapnout správce.",
     "voicemail_upload_missing": "Vyber soubor WAV nebo MP3 k nahrání.",
     "wallboard_name_invalid": "Zadej název o 1 až 80 znacích bez mezer na začátku a na konci.",
     "wallboard_not_found": "Tato nástěnka neexistuje.",
@@ -12008,6 +12012,7 @@
     "made_language": "Jazyk: {language}.",
     "made_local": "Vytvořeno na tomto serveru pomocí {model}.",
     "made_service": "Vytvořila online služba pomocí {model}.",
+    "mailboxes_differ": "Některé schránky mají vlastní nastavení.",
     "make_summary": "Shrnout",
     "make_summary_again": "Shrnout znovu",
     "make_transcript": "Přepsat",
@@ -12151,7 +12156,9 @@
     "tts_desc": "Čte texty, které vznikají během hovoru. Hlášky pocházejí ze zvukových balíčků a nic tu nepotřebují.",
     "tts_title": "Převod textu na řeč",
     "unknown_caller": "Neznámý volající",
-    "voice": "Hlas"
+    "voice": "Hlas",
+    "voicemail_off_hint": "Hotové přepisy zůstanou, dokud se jejich zprávy nesmažou.",
+    "voicemail_transcripts": "Přepisy hlasové pošty"
   },
   "stepup": {
     "code": "Kód z tvé aplikace",
@@ -13298,6 +13305,7 @@
     "tab_messages": "Zprávy",
     "tab_server_settings": "Nastavení",
     "tab_settings": "Nastavení",
+    "transcripts_own_hint": "Po vypnutí je může znovu zapnout jen správce.",
     "unknown_caller": "Neznámý volající",
     "unlock": "Ukončit zámek",
     "unlocked": "Zámek byl ukončen."

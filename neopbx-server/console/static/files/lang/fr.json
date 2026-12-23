@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Aucun moteur vocal n'est prêt pour cela. Vérifiez les réglages vocaux.",
     "speech_install_running": "Une installation du moteur vocal est en cours. Attendez qu'elle se termine.",
     "speech_key_required": "Saisissez à nouveau la clé du service si vous changez son adresse. La clé enregistrée ne va qu'à l'adresse pour laquelle elle a été saisie.",
+    "speech_mailbox_off": "Les transcriptions sont désactivées pour cette boîte vocale.",
     "speech_model_not_found": "Ce modèle vocal n'existe pas.",
     "speech_no_transcript": "Il n'y a pas encore de transcription à résumer.",
     "speech_not_playable": "Cet enregistrement n'a pas d'audio à transcrire.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Le silence qui arrête un enregistrement doit durer entre 0 et 60 secondes.",
     "voicemail_target_invalid": "Le message ne peut pas aller dans cette messagerie.",
     "voicemail_temporary_until_invalid": "L'annonce temporaire doit se terminer dans le futur.",
+    "voicemail_transcripts_invalid": "Choisissez le réglage du serveur, activé ou désactivé pour les transcriptions de la messagerie vocale.",
+    "voicemail_transcripts_on_denied": "Seules les personnes qui peuvent modifier les réglages du serveur peuvent activer les transcriptions de la messagerie vocale.",
+    "voicemail_transcripts_own_denied": "Vous pouvez seulement désactiver les transcriptions de votre boîte vocale. Un administrateur peut les réactiver.",
     "voicemail_upload_missing": "Choisis un fichier WAV ou MP3 à envoyer.",
     "wallboard_name_invalid": "Saisissez un nom de 1 à 80 caractères sans espace au début ni à la fin.",
     "wallboard_not_found": "Ce tableau mural n'existe pas.",
@@ -12006,6 +12010,7 @@
     "made_language": "Langue : {language}.",
     "made_local": "Réalisé sur ce serveur avec {model}.",
     "made_service": "Réalisé par le service en ligne avec {model}.",
+    "mailboxes_differ": "Certaines boîtes vocales ont leur propre réglage.",
     "make_summary": "Résumer",
     "make_summary_again": "Résumer à nouveau",
     "make_transcript": "Transcrire",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Prononce les textes produits pendant un appel. Les annonces viennent des packs sonores et ne demandent rien ici.",
     "tts_title": "Synthèse vocale",
     "unknown_caller": "Appelant inconnu",
-    "voice": "Voix"
+    "voice": "Voix",
+    "voicemail_off_hint": "Les transcriptions déjà faites restent jusqu'à la suppression de leurs messages.",
+    "voicemail_transcripts": "Transcriptions de la messagerie vocale"
   },
   "stepup": {
     "code": "Code de votre application",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Messages",
     "tab_server_settings": "Paramètres",
     "tab_settings": "Paramètres",
+    "transcripts_own_hint": "Une fois désactivées, seul un administrateur peut les réactiver.",
     "unknown_caller": "Appelant inconnu",
     "unlock": "Lever le blocage",
     "unlocked": "Le blocage a été levé."

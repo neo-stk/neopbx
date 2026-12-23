@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Tidak ada mesin suara yang siap untuk ini. Periksa pengaturan suara.",
     "speech_install_running": "Pemasangan mesin suara sedang berjalan. Tunggu sampai selesai.",
     "speech_key_required": "Ketik ulang kunci layanan saat Anda mengubah alamatnya. Kunci yang tersimpan hanya dikirim ke alamat tempat kunci itu diketik.",
+    "speech_mailbox_off": "Transkrip nonaktif untuk kotak suara ini.",
     "speech_model_not_found": "Model suara itu tidak ada.",
     "speech_no_transcript": "Belum ada transkrip untuk diringkas.",
     "speech_not_playable": "Rekaman ini tidak memiliki audio untuk ditranskripsi.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Jeda sunyi yang mengakhiri rekaman harus antara 0 dan 60 detik.",
     "voicemail_target_invalid": "Pesan tidak bisa masuk ke kotak ini.",
     "voicemail_temporary_until_invalid": "Salam sementara harus berakhir di masa depan.",
+    "voicemail_transcripts_invalid": "Pilih pengaturan server, aktif, atau nonaktif untuk transkrip pesan suara.",
+    "voicemail_transcripts_on_denied": "Hanya orang yang boleh mengubah pengaturan server yang dapat mengaktifkan transkrip pesan suara.",
+    "voicemail_transcripts_own_denied": "Anda hanya dapat menonaktifkan transkrip kotak suara Anda. Admin dapat mengaktifkannya lagi.",
     "voicemail_upload_missing": "Pilih berkas WAV atau MP3 untuk diunggah.",
     "wallboard_name_invalid": "Masukkan nama 1 sampai 80 karakter tanpa spasi di awal atau akhir.",
     "wallboard_not_found": "Papan dinding ini tidak ada.",
@@ -12006,6 +12010,7 @@
     "made_language": "Bahasa: {language}.",
     "made_local": "Dibuat di server ini dengan {model}.",
     "made_service": "Dibuat oleh layanan daring dengan {model}.",
+    "mailboxes_differ": "Beberapa kotak suara punya pengaturan sendiri.",
     "make_summary": "Ringkas",
     "make_summary_again": "Ringkas lagi",
     "make_transcript": "Transkripsikan",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Mengucapkan teks yang dibuat selama panggilan. Pesan suara berasal dari paket suara dan tidak perlu apa pun di sini.",
     "tts_title": "Teks ke suara",
     "unknown_caller": "Penelepon tak dikenal",
-    "voice": "Suara"
+    "voice": "Suara",
+    "voicemail_off_hint": "Transkrip yang sudah dibuat tetap ada sampai pesannya dihapus.",
+    "voicemail_transcripts": "Transkrip pesan suara"
   },
   "stepup": {
     "code": "Kode dari aplikasi kamu",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Pesan",
     "tab_server_settings": "Pengaturan",
     "tab_settings": "Pengaturan",
+    "transcripts_own_hint": "Setelah dinonaktifkan, hanya admin yang dapat mengaktifkannya lagi.",
     "unknown_caller": "Penelepon tidak dikenal",
     "unlock": "Akhiri penguncian",
     "unlocked": "Penguncian telah berakhir."

@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Mikään puhemoottori ei ole valmis tähän. Tarkista puheasetukset.",
     "speech_install_running": "Puhemoottorin asennus on käynnissä. Odota, kunnes se päättyy.",
     "speech_key_required": "Kirjoita palvelun avain uudelleen, kun muutat sen osoitetta. Tallennettu avain lähetetään vain osoitteeseen, jota varten se kirjoitettiin.",
+    "speech_mailbox_off": "Litteroinnit ovat pois päältä tässä vastaajassa.",
     "speech_model_not_found": "Tällaista puhemallia ei ole.",
     "speech_no_transcript": "Tiivistettävää litterointia ei vielä ole.",
     "speech_not_playable": "Tässä tallenteessa ei ole litteroitavaa ääntä.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Tallenteen lopettavan hiljaisuuden on oltava 0–60 sekuntia.",
     "voicemail_target_invalid": "Viestiä ei voi siirtää tähän vastaajaan.",
     "voicemail_temporary_until_invalid": "Väliaikaisen tervehdyksen on päätyttävä tulevaisuudessa.",
+    "voicemail_transcripts_invalid": "Valitse vastaajaviestien litteroinneille palvelimen asetus, päällä tai pois.",
+    "voicemail_transcripts_on_denied": "Vain palvelimen asetuksia muuttavat henkilöt voivat ottaa vastaajaviestien litteroinnit käyttöön.",
+    "voicemail_transcripts_own_denied": "Voit vain poistaa oman vastaajasi litteroinnit käytöstä. Ylläpitäjä voi ottaa ne taas käyttöön.",
     "voicemail_upload_missing": "Valitse ladattava WAV- tai MP3-tiedosto.",
     "wallboard_name_invalid": "Anna nimi, jossa on 1–80 merkkiä ilman välilyöntejä alussa tai lopussa.",
     "wallboard_not_found": "Tätä seinätaulua ei ole.",
@@ -12006,6 +12010,7 @@
     "made_language": "Kieli: {language}.",
     "made_local": "Tehty tällä palvelimella mallilla {model}.",
     "made_service": "Tehty verkkopalvelussa mallilla {model}.",
+    "mailboxes_differ": "Joillakin vastaajilla on oma asetus.",
     "make_summary": "Tiivistä",
     "make_summary_again": "Tiivistä uudelleen",
     "make_transcript": "Litteroi",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Lukee puhelun aikana syntyviä tekstejä. Kehotteet tulevat äänipaketeista eivätkä tarvitse täällä mitään.",
     "tts_title": "Tekstistä puheeksi",
     "unknown_caller": "Tuntematon soittaja",
-    "voice": "Ääni"
+    "voice": "Ääni",
+    "voicemail_off_hint": "Jo tehdyt litteroinnit säilyvät, kunnes niiden viestit poistetaan.",
+    "voicemail_transcripts": "Vastaajaviestien litteroinnit"
   },
   "stepup": {
     "code": "Sovelluksesi koodi",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Viestit",
     "tab_server_settings": "Asetukset",
     "tab_settings": "Asetukset",
+    "transcripts_own_hint": "Kun ne ovat pois päältä, vain ylläpitäjä voi ottaa ne taas käyttöön.",
     "unknown_caller": "Tuntematon soittaja",
     "unlock": "Lopeta lukitus",
     "unlocked": "Lukitus lopetettiin."

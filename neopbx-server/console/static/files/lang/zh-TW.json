@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "沒有可用於此的語音引擎。請檢查語音設定。",
     "speech_install_running": "正在安裝語音引擎，請等待完成。",
     "speech_key_required": "變更服務位址時請重新輸入金鑰。已儲存的金鑰只會傳送到輸入時的位址。",
+    "speech_mailbox_off": "此信箱已關閉逐字稿。",
     "speech_model_not_found": "沒有這個語音模型。",
     "speech_no_transcript": "目前還沒有可摘要的逐字稿。",
     "speech_not_playable": "此錄音沒有可轉寫的音訊。",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "結束錄音的靜音長度必須介於 0 到 60 秒之間。",
     "voicemail_target_invalid": "留言無法放到此信箱。",
     "voicemail_temporary_until_invalid": "臨時問候語必須在未來結束。",
+    "voicemail_transcripts_invalid": "請為語音信箱逐字稿選擇伺服器的設定、開啟或關閉。",
+    "voicemail_transcripts_on_denied": "只有可以變更伺服器設定的人才能開啟語音信箱逐字稿。",
+    "voicemail_transcripts_own_denied": "您只能關閉自己信箱的逐字稿。管理員可以重新開啟。",
     "voicemail_upload_missing": "請選擇要上傳的 WAV 或 MP3 檔案。",
     "wallboard_name_invalid": "請輸入 1 到 80 個字元的名稱，開頭和結尾不可有空格。",
     "wallboard_not_found": "此看板不存在。",
@@ -12006,6 +12010,7 @@
     "made_language": "語言：{language}。",
     "made_local": "在此伺服器上以 {model} 製作。",
     "made_service": "由線上服務以 {model} 製作。",
+    "mailboxes_differ": "部分信箱有自己的設定。",
     "make_summary": "摘要",
     "make_summary_again": "重新摘要",
     "make_transcript": "轉寫",
@@ -12149,7 +12154,9 @@
     "tts_desc": "朗讀通話進行中產生的文字。語音提示來自音效包，這裡不需設定。",
     "tts_title": "文字轉語音",
     "unknown_caller": "不明來電者",
-    "voice": "語音"
+    "voice": "語音",
+    "voicemail_off_hint": "已產生的逐字稿會保留到其留言被刪除為止。",
+    "voicemail_transcripts": "語音信箱逐字稿"
   },
   "stepup": {
     "code": "應用程式中的驗證碼",
@@ -13295,6 +13302,7 @@
     "tab_messages": "留言",
     "tab_server_settings": "設定",
     "tab_settings": "設定",
+    "transcripts_own_hint": "關閉後，只有管理員可以重新開啟。",
     "unknown_caller": "不明來電者",
     "unlock": "解除鎖定",
     "unlocked": "鎖定已解除。"

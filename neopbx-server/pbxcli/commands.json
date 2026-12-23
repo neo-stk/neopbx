@@ -5962,6 +5962,18 @@
           ]
         },
         {
+          "name": "voicemail-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its voicemail messages: as the server is set, on or off; on needs server.config",
+          "field": "voicemail_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -6097,6 +6109,18 @@
           "type": "string",
           "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
           "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "voicemail-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its voicemail messages: as the server is set, on or off; on needs server.config",
+          "field": "voicemail_transcripts",
           "enum": [
             "server",
             "on",
@@ -6305,6 +6329,18 @@
           "type": "string",
           "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
           "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "voicemail-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its voicemail messages: as the server is set, on or off; on needs server.config",
+          "field": "voicemail_transcripts",
           "enum": [
             "server",
             "on",
@@ -16096,6 +16132,17 @@
           "type": "bool",
           "field": "dial_out",
           "help": "the dial-in menu calls any number as the box's extension"
+        },
+        {
+          "name": "transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its messages: as the server is set, on or off; the box's owner only turns them off, on needs server.config",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
         },
         {
           "name": "members",

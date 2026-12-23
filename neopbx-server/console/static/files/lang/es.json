@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "No hay ningún motor de voz listo para esto. Revisa los ajustes de voz.",
     "speech_install_running": "Se está instalando el motor de voz. Espera a que termine.",
     "speech_key_required": "Escribe de nuevo la clave del servicio cuando cambies su dirección. La clave guardada solo se envía a la dirección para la que se escribió.",
+    "speech_mailbox_off": "Las transcripciones están desactivadas para este buzón.",
     "speech_model_not_found": "No existe ese modelo de voz.",
     "speech_no_transcript": "Todavía no hay una transcripción que resumir.",
     "speech_not_playable": "Esta grabación no tiene audio que transcribir.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "El silencio que termina una grabación debe durar entre 0 y 60 segundos.",
     "voicemail_target_invalid": "El mensaje no puede ir a este buzón.",
     "voicemail_temporary_until_invalid": "El saludo temporal debe terminar en el futuro.",
+    "voicemail_transcripts_invalid": "Elige el ajuste del servidor, activado o desactivado para las transcripciones del buzón de voz.",
+    "voicemail_transcripts_on_denied": "Solo quien puede cambiar los ajustes del servidor puede activar las transcripciones del buzón de voz.",
+    "voicemail_transcripts_own_denied": "Solo puedes desactivar las transcripciones de tu buzón. Un administrador puede volver a activarlas.",
     "voicemail_upload_missing": "Elige un archivo WAV o MP3 para subir.",
     "wallboard_name_invalid": "Escribe un nombre de 1 a 80 caracteres sin espacios al principio ni al final.",
     "wallboard_not_found": "Este panel no existe.",
@@ -12006,6 +12010,7 @@
     "made_language": "Idioma: {language}.",
     "made_local": "Hecho en este servidor con {model}.",
     "made_service": "Hecho por el servicio en línea con {model}.",
+    "mailboxes_differ": "Algunos buzones tienen su propio ajuste.",
     "make_summary": "Resumir",
     "make_summary_again": "Resumir de nuevo",
     "make_transcript": "Transcribir",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Pronuncia textos creados durante una llamada. Los avisos vienen de los paquetes de sonido y no necesitan nada aquí.",
     "tts_title": "Texto a voz",
     "unknown_caller": "Llamante desconocido",
-    "voice": "Voz"
+    "voice": "Voz",
+    "voicemail_off_hint": "Las transcripciones ya hechas se conservan hasta que se eliminen sus mensajes.",
+    "voicemail_transcripts": "Transcripciones del buzón de voz"
   },
   "stepup": {
     "code": "Código de tu app",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Mensajes",
     "tab_server_settings": "Ajustes",
     "tab_settings": "Ajustes",
+    "transcripts_own_hint": "Una vez desactivadas, solo un administrador puede volver a activarlas.",
     "unknown_caller": "Llamante desconocido",
     "unlock": "Terminar el bloqueo",
     "unlocked": "El bloqueo ha terminado."

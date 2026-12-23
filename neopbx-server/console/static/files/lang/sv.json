@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Ingen talmotor är redo för detta. Kontrollera talinställningarna.",
     "speech_install_running": "En installation av talmotorn pågår. Vänta tills den är klar.",
     "speech_key_required": "Skriv nyckeln till tjänsten igen när du ändrar dess adress. Den sparade nyckeln skickas bara till adressen den skrevs in för.",
+    "speech_mailbox_off": "Transkriptioner är avstängda för den här röstbrevlådan.",
     "speech_model_not_found": "Den talmodellen finns inte.",
     "speech_no_transcript": "Det finns ingen transkription att sammanfatta än.",
     "speech_not_playable": "Den här inspelningen har inget ljud att transkribera.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Tystnaden som avslutar en inspelning måste vara mellan 0 och 60 sekunder.",
     "voicemail_target_invalid": "Meddelandet kan inte gå till den här röstbrevlådan.",
     "voicemail_temporary_until_invalid": "Den tillfälliga hälsningen måste sluta i framtiden.",
+    "voicemail_transcripts_invalid": "Välj serverns inställning, på eller av för transkriptioner av röstmeddelanden.",
+    "voicemail_transcripts_on_denied": "Bara den som får ändra serverns inställningar kan slå på transkriptioner av röstmeddelanden.",
+    "voicemail_transcripts_own_denied": "Du kan bara stänga av transkriptionerna för din röstbrevlåda. En administratör kan slå på dem igen.",
     "voicemail_upload_missing": "Välj en WAV- eller MP3-fil att ladda upp.",
     "wallboard_name_invalid": "Ange ett namn på 1 till 80 tecken utan mellanslag i början eller slutet.",
     "wallboard_not_found": "Den här tavlan finns inte.",
@@ -12006,6 +12010,7 @@
     "made_language": "Språk: {language}.",
     "made_local": "Gjord på den här servern med {model}.",
     "made_service": "Gjord av onlinetjänsten med {model}.",
+    "mailboxes_differ": "Vissa röstbrevlådor har en egen inställning.",
     "make_summary": "Sammanfatta",
     "make_summary_again": "Sammanfatta igen",
     "make_transcript": "Transkribera",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Läser upp texter som skapas under ett samtal. Meddelandena kommer från ljudpaketen och behöver inget här.",
     "tts_title": "Text till tal",
     "unknown_caller": "Okänd uppringare",
-    "voice": "Röst"
+    "voice": "Röst",
+    "voicemail_off_hint": "Transkriptioner som redan finns blir kvar tills deras meddelanden tas bort.",
+    "voicemail_transcripts": "Transkriptioner av röstmeddelanden"
   },
   "stepup": {
     "code": "Kod från din app",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Meddelanden",
     "tab_server_settings": "Inställningar",
     "tab_settings": "Inställningar",
+    "transcripts_own_hint": "När de är av kan bara en administratör slå på dem igen.",
     "unknown_caller": "Okänd uppringare",
     "unlock": "Avsluta spärren",
     "unlocked": "Spärren har avslutats."

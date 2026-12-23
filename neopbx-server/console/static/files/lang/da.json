@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Ingen talemotor er klar til dette. Tjek taleindstillingerne.",
     "speech_install_running": "En installation af talemotoren er i gang. Vent, til den er færdig.",
     "speech_key_required": "Indtast tjenestens nøgle igen, når du ændrer dens adresse. Den gemte nøgle sendes kun til den adresse, den blev indtastet til.",
+    "speech_mailbox_off": "Transskriptioner er slået fra for denne telefonsvarer.",
     "speech_model_not_found": "Den talemodel findes ikke.",
     "speech_no_transcript": "Der er endnu ingen transskription at opsummere.",
     "speech_not_playable": "Denne optagelse har ingen lyd at transskribere.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Den stilhed, der afslutter en optagelse, skal være mellem 0 og 60 sekunder.",
     "voicemail_target_invalid": "Beskeden kan ikke gå til denne telefonsvarer.",
     "voicemail_temporary_until_invalid": "Den midlertidige hilsen skal slutte i fremtiden.",
+    "voicemail_transcripts_invalid": "Vælg serverens indstilling, til eller fra for transskriptioner af voicemail.",
+    "voicemail_transcripts_on_denied": "Kun personer, der må ændre serverens indstillinger, kan slå transskriptioner af voicemail til.",
+    "voicemail_transcripts_own_denied": "Du kan kun slå transskriptionerne for din telefonsvarer fra. En administrator kan slå dem til igen.",
     "voicemail_upload_missing": "Vælg en WAV- eller MP3-fil at uploade.",
     "wallboard_name_invalid": "Angiv et navn på 1 til 80 tegn uden mellemrum i starten eller slutningen.",
     "wallboard_not_found": "Denne tavle findes ikke.",
@@ -12006,6 +12010,7 @@
     "made_language": "Sprog: {language}.",
     "made_local": "Lavet på denne server med {model}.",
     "made_service": "Lavet af onlinetjenesten med {model}.",
+    "mailboxes_differ": "Nogle telefonsvarere har deres egen indstilling.",
     "make_summary": "Opsummer",
     "make_summary_again": "Opsummer igen",
     "make_transcript": "Transskriber",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Læser tekster op, der opstår under et opkald. Meddelelserne kommer fra lydpakkerne og kræver intet her.",
     "tts_title": "Tekst til tale",
     "unknown_caller": "Ukendt opkalder",
-    "voice": "Stemme"
+    "voice": "Stemme",
+    "voicemail_off_hint": "Transskriptioner, der allerede findes, bliver, indtil deres beskeder slettes.",
+    "voicemail_transcripts": "Transskriptioner af voicemail"
   },
   "stepup": {
     "code": "Kode fra din app",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Beskeder",
     "tab_server_settings": "Indstillinger",
     "tab_settings": "Indstillinger",
+    "transcripts_own_hint": "Når de er slået fra, kan kun en administrator slå dem til igen.",
     "unknown_caller": "Ukendt opkalder",
     "unlock": "Afslut spærring",
     "unlocked": "Spærringen blev afsluttet."

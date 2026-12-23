@@ -192,6 +192,7 @@ function settings(over: Partial<SpeechSettings> = {}): SpeechSettings {
 		},
 		api_key_set: true,
 		recording_transcripts_differ: false,
+		voicemail_transcripts_differ: false,
 		leaving: [],
 		...over
 	};

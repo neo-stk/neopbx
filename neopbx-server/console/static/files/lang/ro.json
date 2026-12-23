@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Niciun motor de vorbire nu este pregătit pentru asta. Verifică setările de vorbire.",
     "speech_install_running": "O instalare a motorului de vorbire rulează. Așteaptă să se termine.",
     "speech_key_required": "Introdu din nou cheia serviciului când îi schimbi adresa. Cheia salvată merge doar la adresa pentru care a fost introdusă.",
+    "speech_mailbox_off": "Transcrierile sunt oprite pentru această căsuță vocală.",
     "speech_model_not_found": "Acest model de vorbire nu există.",
     "speech_no_transcript": "Nu există încă o transcriere de rezumat.",
     "speech_not_playable": "Această înregistrare nu are sunet de transcris.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Liniștea care încheie o înregistrare trebuie să dureze între 0 și 60 de secunde.",
     "voicemail_target_invalid": "Mesajul nu poate merge în această căsuță.",
     "voicemail_temporary_until_invalid": "Salutul temporar trebuie să se încheie în viitor.",
+    "voicemail_transcripts_invalid": "Alege setarea serverului, pornit sau oprit pentru transcrierile mesageriei vocale.",
+    "voicemail_transcripts_on_denied": "Doar cine poate modifica setările serverului poate porni transcrierile mesageriei vocale.",
+    "voicemail_transcripts_own_denied": "Poți doar să oprești transcrierile căsuței tale vocale. Un administrator le poate porni din nou.",
     "voicemail_upload_missing": "Alege un fișier WAV sau MP3 de încărcat.",
     "wallboard_name_invalid": "Introdu un nume de 1 până la 80 de caractere, fără spații la început sau la sfârșit.",
     "wallboard_not_found": "Acest panou nu există.",
@@ -12008,6 +12012,7 @@
     "made_language": "Limbă: {language}.",
     "made_local": "Făcut pe acest server cu {model}.",
     "made_service": "Făcut de serviciul online cu {model}.",
+    "mailboxes_differ": "Unele căsuțe vocale au propria setare.",
     "make_summary": "Rezumă",
     "make_summary_again": "Rezumă din nou",
     "make_transcript": "Transcrie",
@@ -12151,7 +12156,9 @@
     "tts_desc": "Rostește textele create în timpul unui apel. Anunțurile vin din pachetele de sunete și nu au nevoie de nimic aici.",
     "tts_title": "Text în vorbire",
     "unknown_caller": "Apelant necunoscut",
-    "voice": "Voce"
+    "voice": "Voce",
+    "voicemail_off_hint": "Transcrierile deja făcute rămân până când mesajele lor sunt șterse.",
+    "voicemail_transcripts": "Transcrierile mesageriei vocale"
   },
   "stepup": {
     "code": "Codul din aplicația ta",
@@ -13298,6 +13305,7 @@
     "tab_messages": "Mesaje",
     "tab_server_settings": "Setări",
     "tab_settings": "Setări",
+    "transcripts_own_hint": "După oprire, doar un administrator le poate porni din nou.",
     "unknown_caller": "Apelant necunoscut",
     "unlock": "Încheie blocarea",
     "unlocked": "Blocarea s-a încheiat."

@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Nessun motore vocale è pronto per questo. Controlla le impostazioni vocali.",
     "speech_install_running": "È in corso un'installazione del motore vocale. Attendi che finisca.",
     "speech_key_required": "Digita di nuovo la chiave del servizio quando ne cambi l'indirizzo. La chiave salvata va solo all'indirizzo per cui è stata digitata.",
+    "speech_mailbox_off": "Le trascrizioni sono disattivate per questa casella.",
     "speech_model_not_found": "Questo modello vocale non esiste.",
     "speech_no_transcript": "Non c'è ancora una trascrizione da riassumere.",
     "speech_not_playable": "Questa registrazione non ha audio da trascrivere.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Il silenzio che termina una registrazione deve durare tra 0 e 60 secondi.",
     "voicemail_target_invalid": "Il messaggio non può andare in questa casella.",
     "voicemail_temporary_until_invalid": "Il saluto temporaneo deve finire nel futuro.",
+    "voicemail_transcripts_invalid": "Scegli l'impostazione del server, attivo o disattivo per le trascrizioni della segreteria.",
+    "voicemail_transcripts_on_denied": "Solo chi può modificare le impostazioni del server può attivare le trascrizioni della segreteria.",
+    "voicemail_transcripts_own_denied": "Puoi solo disattivare le trascrizioni della tua casella. Un amministratore può riattivarle.",
     "voicemail_upload_missing": "Scegli un file WAV o MP3 da caricare.",
     "wallboard_name_invalid": "Inserisci un nome da 1 a 80 caratteri senza spazi all'inizio o alla fine.",
     "wallboard_not_found": "Questo wallboard non esiste.",
@@ -12006,6 +12010,7 @@
     "made_language": "Lingua: {language}.",
     "made_local": "Creato su questo server con {model}.",
     "made_service": "Creato dal servizio online con {model}.",
+    "mailboxes_differ": "Alcune caselle hanno un'impostazione propria.",
     "make_summary": "Riepiloga",
     "make_summary_again": "Riepiloga di nuovo",
     "make_transcript": "Trascrivi",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Pronuncia i testi creati durante una chiamata. Gli annunci vengono dai pacchetti audio e non richiedono nulla qui.",
     "tts_title": "Sintesi vocale",
     "unknown_caller": "Chiamante sconosciuto",
-    "voice": "Voce"
+    "voice": "Voce",
+    "voicemail_off_hint": "Le trascrizioni già fatte restano finché i loro messaggi non vengono eliminati.",
+    "voicemail_transcripts": "Trascrizioni della segreteria"
   },
   "stepup": {
     "code": "Codice della tua app",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Messaggi",
     "tab_server_settings": "Impostazioni",
     "tab_settings": "Impostazioni",
+    "transcripts_own_hint": "Una volta disattivate, solo un amministratore può riattivarle.",
     "unknown_caller": "Chiamante sconosciuto",
     "unlock": "Termina il blocco",
     "unlocked": "Il blocco è terminato."

@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Dafür ist keine Sprach-Engine bereit. Prüfe die Spracheinstellungen.",
     "speech_install_running": "Eine Installation der Sprach-Engine läuft. Warte, bis sie fertig ist.",
     "speech_key_required": "Gib den Schlüssel des Dienstes erneut ein, wenn du seine Adresse änderst. Der gespeicherte Schlüssel geht nur an die Adresse, für die er eingegeben wurde.",
+    "speech_mailbox_off": "Für diese Mailbox sind Transkripte ausgeschaltet.",
     "speech_model_not_found": "Dieses Sprachmodell gibt es nicht.",
     "speech_no_transcript": "Es gibt noch kein Transkript, das zusammengefasst werden kann.",
     "speech_not_playable": "Diese Aufzeichnung hat keinen Ton, der transkribiert werden kann.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Die Stille, die eine Aufnahme beendet, muss zwischen 0 und 60 Sekunden liegen.",
     "voicemail_target_invalid": "Die Nachricht kann nicht in diese Mailbox.",
     "voicemail_temporary_until_invalid": "Die vorübergehende Ansage muss in der Zukunft enden.",
+    "voicemail_transcripts_invalid": "Wähle für die Transkripte der Voicemail die Einstellung des Servers, ein oder aus.",
+    "voicemail_transcripts_on_denied": "Nur wer die Einstellungen des Servers ändern darf, kann Transkripte der Voicemail einschalten.",
+    "voicemail_transcripts_own_denied": "Du kannst die Transkripte deiner Mailbox nur ausschalten. Ein Admin kann sie wieder einschalten.",
     "voicemail_upload_missing": "Wähle eine WAV- oder MP3-Datei zum Hochladen.",
     "wallboard_name_invalid": "Gib einen Namen mit 1 bis 80 Zeichen ohne Leerzeichen am Anfang oder Ende ein.",
     "wallboard_not_found": "Dieses Wallboard gibt es nicht.",
@@ -12006,6 +12010,7 @@
     "made_language": "Sprache: {language}.",
     "made_local": "Auf diesem Server mit {model} erstellt.",
     "made_service": "Vom Online-Dienst mit {model} erstellt.",
+    "mailboxes_differ": "Manche Mailboxen haben eine eigene Einstellung.",
     "make_summary": "Zusammenfassen",
     "make_summary_again": "Erneut zusammenfassen",
     "make_transcript": "Transkribieren",
@@ -12149,7 +12154,9 @@
     "tts_desc": "Spricht Texte, die während eines Anrufs entstehen. Die Ansagen kommen aus den Soundpaketen und brauchen hier nichts.",
     "tts_title": "Sprachausgabe",
     "unknown_caller": "Unbekannter Anrufer",
-    "voice": "Stimme"
+    "voice": "Stimme",
+    "voicemail_off_hint": "Bisherige Transkripte bleiben, bis ihre Nachrichten gelöscht werden.",
+    "voicemail_transcripts": "Transkripte der Voicemail"
   },
   "stepup": {
     "code": "Code aus deiner App",
@@ -13295,6 +13302,7 @@
     "tab_messages": "Nachrichten",
     "tab_server_settings": "Einstellungen",
     "tab_settings": "Einstellungen",
+    "transcripts_own_hint": "Einmal ausgeschaltet, kann sie nur ein Admin wieder einschalten.",
     "unknown_caller": "Unbekannter Anrufer",
     "unlock": "Sperre aufheben",
     "unlocked": "Die Sperre wurde aufgehoben."

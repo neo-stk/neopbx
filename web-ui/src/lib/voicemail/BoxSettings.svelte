@@ -8,7 +8,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { DELIVERIES, setPin, unlockBox, updateBox, type Box, type Delivery } from '#lib/api/voicemail.ts';
+	import type { RecordingTranscripts } from '#lib/api/speech.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { transcriptOptions } from '#lib/speech/transcripts.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -49,7 +51,8 @@
 			name: { label: t('voicemail.set_name') },
 			number: { label: t('voicemail.set_number') },
 			max_messages: { label: t('voicemail.set_max_messages') },
-			dial_out: { label: t('voicemail.set_dial_out') }
+			dial_out: { label: t('voicemail.set_dial_out') },
+			transcripts: { label: t('speech.voicemail_transcripts') }
 		}
 	);
 	$effect(() => draft.track());
@@ -84,6 +87,15 @@
 		draft.values.mail_address && !/^[^\s@]+@[^\s@]+$/.test(draft.values.mail_address.trim())
 			? t('api_errors.voicemail_mail_address_invalid')
 			: ''
+	);
+
+	const transcriptsHelp = $derived(
+		draft.values.transcripts !== 'off'
+			? undefined
+			: [
+					...(draft.isChanged('transcripts') ? [t('speech.voicemail_off_hint')] : []),
+					...(admin ? [] : [t('voicemail.transcripts_own_hint')])
+				].join(' ') || undefined
 	);
 
 	let pinOpen = $state(false);
@@ -182,6 +194,21 @@
 					width="medium"
 					value={draft.values.mail_address}
 					oninput={(e) => draft.set('mail_address', e.currentTarget.value)}
+				/>{/snippet}
+		</SettingRow>
+		<SettingRow
+			id="vm-transcripts"
+			label={t('speech.voicemail_transcripts')}
+			help={transcriptsHelp}
+			changed={draft.isChanged('transcripts')}
+		>
+			{#snippet control(f)}<Select
+					id={f.id}
+					describedby={f.describedby}
+					width="medium"
+					options={transcriptOptions(box.transcripts, !admin)}
+					value={draft.values.transcripts}
+					onchange={(e) => draft.set('transcripts', e.currentTarget.value as RecordingTranscripts)}
 				/>{/snippet}
 		</SettingRow>
 	</SettingsGroup>

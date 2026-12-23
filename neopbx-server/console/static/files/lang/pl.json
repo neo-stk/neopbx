@@ -1228,6 +1228,7 @@
     "speech_engine_not_ready": "Żaden silnik mowy nie jest do tego gotowy. Sprawdź ustawienia mowy.",
     "speech_install_running": "Trwa instalacja silnika mowy. Poczekaj, aż się zakończy.",
     "speech_key_required": "Wpisz ponownie klucz usługi, gdy zmieniasz jej adres. Zapisany klucz trafia tylko na adres, dla którego go wpisano.",
+    "speech_mailbox_off": "Transkrypcje są wyłączone dla tej skrzynki.",
     "speech_model_not_found": "Taki model mowy nie istnieje.",
     "speech_no_transcript": "Nie ma jeszcze transkrypcji do podsumowania.",
     "speech_not_playable": "To nagranie nie ma dźwięku do transkrypcji.",
@@ -1365,6 +1366,9 @@
     "voicemail_silence_invalid": "Cisza kończąca nagranie musi trwać od 0 do 60 sekund.",
     "voicemail_target_invalid": "Wiadomość nie może trafić do tej skrzynki.",
     "voicemail_temporary_until_invalid": "Tymczasowe powitanie musi kończyć się w przyszłości.",
+    "voicemail_transcripts_invalid": "Wybierz ustawienie serwera, włączone lub wyłączone dla transkrypcji poczty głosowej.",
+    "voicemail_transcripts_on_denied": "Transkrypcje poczty głosowej może włączyć tylko osoba, która może zmieniać ustawienia serwera.",
+    "voicemail_transcripts_own_denied": "Transkrypcje swojej skrzynki możesz tylko wyłączyć. Administrator może włączyć je ponownie.",
     "voicemail_upload_missing": "Wybierz plik WAV lub MP3 do przesłania.",
     "wallboard_name_invalid": "Podaj nazwę od 1 do 80 znaków bez spacji na początku i na końcu.",
     "wallboard_not_found": "Ta tablica nie istnieje.",
@@ -12010,6 +12014,7 @@
     "made_language": "Język: {language}.",
     "made_local": "Utworzono na tym serwerze za pomocą {model}.",
     "made_service": "Utworzyła usługa online za pomocą {model}.",
+    "mailboxes_differ": "Niektóre skrzynki mają własne ustawienie.",
     "make_summary": "Podsumuj",
     "make_summary_again": "Podsumuj ponownie",
     "make_transcript": "Transkrybuj",
@@ -12153,7 +12158,9 @@
     "tts_desc": "Odczytuje teksty tworzone w trakcie rozmowy. Komunikaty pochodzą z pakietów dźwięków i nie potrzebują tu niczego.",
     "tts_title": "Zamiana tekstu na mowę",
     "unknown_caller": "Nieznany rozmówca",
-    "voice": "Głos"
+    "voice": "Głos",
+    "voicemail_off_hint": "Gotowe transkrypcje zostają do czasu usunięcia ich wiadomości.",
+    "voicemail_transcripts": "Transkrypcje poczty głosowej"
   },
   "stepup": {
     "code": "Kod z twojej aplikacji",
@@ -13301,6 +13308,7 @@
     "tab_messages": "Wiadomości",
     "tab_server_settings": "Ustawienia",
     "tab_settings": "Ustawienia",
+    "transcripts_own_hint": "Po wyłączeniu tylko administrator może włączyć je ponownie.",
     "unknown_caller": "Nieznany dzwoniący",
     "unlock": "Zakończ blokadę",
     "unlocked": "Blokada została zakończona."
