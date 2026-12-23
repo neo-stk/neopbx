@@ -51,9 +51,7 @@ func (s *Service) seeRooms(ctx context.Context, at time.Time) {
 
 // firstSeen makes the key with the first recording of a room.
 func firstSeen(ctx context.Context, tx *store.Tx, at time.Time) error {
-	_, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING`,
-		roomsSeenKey, at.UTC().Format(time.RFC3339Nano), store.TimeValue(at))
-	return err
+	return store.AddConfig(ctx, tx, roomsSeenKey, at.UTC().Format(time.RFC3339Nano), at)
 }
 
 // sureUntil is the length up to which a room's recording that began at start is
