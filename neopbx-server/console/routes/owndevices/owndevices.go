@@ -344,34 +344,39 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	devices, x, found, err := calling.OwnDevices(r.Context(), h.d.Store, accountOf(r))
+	devices, _, found, err := calling.OwnDevices(r.Context(), h.d.Store, accountOf(r))
 	if err != nil {
 		routeutil.Internal(w, r, "own calls", err)
 		return
 	}
-	if !found {
-		noExtension(w, r)
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
 		return
 	}
 	names := map[string]string{}
 	for _, d := range devices {
 		names[routeutil.IDText(d.ID)] = d.Name
 	}
-	ext := routeutil.IDText(x.ID)
 	var list []engine.OwnCall
 	if h.d.Moves != nil {
-		list, err = h.d.Moves.OwnCalls(r.Context(), ext)
+		list, err = h.d.Moves.OwnCalls(r.Context(), person)
 		if err != nil && !errors.Is(err, engine.ErrStopped) {
 			routeutil.Internal(w, r, "own calls", err)
 			return
 		}
+	}
+	if !found && len(list) == 0 {
+		// A call of the extension they had stays theirs until it ends
+		noExtension(w, r)
+		return
 	}
 	items := []ownCall{}
 	for i, oc := range list {
 		if i < offset || len(items) >= limit {
 			continue
 		}
-		c := oc.Call
+		c, ext := oc.Call, oc.ExtensionID
 		v := ownCall{ID: c.ID, State: string(c.State), Direction: string(c.Direction), DeviceID: oc.DeviceID,
 			DeviceName: names[oc.DeviceID], SIPCallID: oc.SIPCallID, RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), Called: calledOf(c, ext), OnHold: c.Held,
 			Emergency: c.Emergency, HelpLine: c.HelpLine, MayBeCallback: c.CallBack, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
@@ -456,6 +461,11 @@ func (h *handlers) answerPending(w http.ResponseWriter, r *http.Request) {
 		moveFailed(w, r, pbx.ErrOff)
 		return
 	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "answer", err)
+		return
+	}
 	unlock := h.lockCall(r.PathValue("id"))
 	defer unlock()
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -464,6 +474,7 @@ func (h *handlers) answerPending(w http.ResponseWriter, r *http.Request) {
 		CallID:      r.PathValue("id"),
 		ExtensionID: routeutil.IDText(x.ID),
 		DeviceID:    routeutil.IDText(d.ID),
+		Person:      person,
 	})
 	if err != nil {
 		moveFailed(w, r, err)
@@ -511,7 +522,12 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request, take bool) {
 		noExtension(w, r)
 		return
 	}
-	req := engine.MoveRequest{CallID: r.PathValue("id"), ExtensionID: routeutil.IDText(x.ID), Take: take}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "move", err)
+		return
+	}
+	req := engine.MoveRequest{CallID: r.PathValue("id"), ExtensionID: routeutil.IDText(x.ID), Person: person, Take: take}
 	if mobile {
 		f, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
 		if err != nil {
@@ -644,12 +660,17 @@ func (h *handlers) lockCall(callID string) func() {
 
 // ownRingingCall finds a call currently ringing at the signed-in person's
 // extension. It answers false after writing the HTTP error.
-func (h *handlers) ownRingingCall(w http.ResponseWriter, r *http.Request, ext string) (engine.OwnCall, bool) {
+func (h *handlers) ownRingingCall(w http.ResponseWriter, r *http.Request) (engine.OwnCall, bool) {
 	if h.d.PBX == nil || h.d.Moves == nil {
 		moveFailed(w, r, pbx.ErrOff)
 		return engine.OwnCall{}, false
 	}
-	list, err := h.d.Moves.OwnCalls(r.Context(), ext)
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return engine.OwnCall{}, false
+	}
+	list, err := h.d.Moves.OwnCalls(r.Context(), person)
 	if err != nil {
 		moveFailed(w, r, err)
 		return engine.OwnCall{}, false
@@ -730,11 +751,11 @@ func (h *handlers) sendVoicemail(w http.ResponseWriter, r *http.Request) {
 	}
 	unlock := h.lockCall(r.PathValue("id"))
 	defer unlock()
-	ext := routeutil.IDText(x.ID)
-	oc, ok := h.ownRingingCall(w, r, ext)
+	oc, ok := h.ownRingingCall(w, r)
 	if !ok {
 		return
 	}
+	ext := oc.ExtensionID
 	dest := engine.Destination{
 		Kind: engine.DestinationKind(voicemail.KindVoicemail),
 		ID:   routeutil.IDText(box.ID),
@@ -808,11 +829,11 @@ func (h *handlers) replyCall(w http.ResponseWriter, r *http.Request) {
 	}
 	unlock := h.lockCall(r.PathValue("id"))
 	defer unlock()
-	ext := routeutil.IDText(x.ID)
-	oc, ok := h.ownRingingCall(w, r, ext)
+	oc, ok := h.ownRingingCall(w, r)
 	if !ok {
 		return
 	}
+	ext := oc.ExtensionID
 	if h.chat == nil {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.reply_unavailable", "reply_unavailable")
 		return

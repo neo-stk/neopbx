@@ -9,8 +9,9 @@ the live events the pages follow are in [live-events.md](live-events.md).
 
 | What | Without a permission | With a permission |
 |---|---|---|
-| Calls in the call log and the live calls | the calls of one's own extension | `call.view`: the calls of the departments it reaches |
+| Calls in the call log and the live calls | the calls of the extension one has, and those of one had while it was one's own | `call.view`: the calls of the departments it reaches |
 | Resolved names on `GET /api/calls/{id}` | names of one's own extension's devices, plus `queue_name` on queue segments for queues one's extension is an agent or supervisor of | `trunk.view` or `call.view` adds `trunk_name` for trunks open to its departments; `queue.view` or `queue.edit` adds `queue_name` in its departments; `device.view` or `device.edit` adds device names in its departments; callers who may not read the call get 404 |
+| Why a call went where it went (`GET /api/calls/{id}/trace`) | none, 404 | `call.view` in the call's department; each rule, trunk and destination is named only with the permission that shows it |
 | Ending a live call | one's own calls (API and command line) | `call.control`: any call of the departments it reaches, except an emergency call, which only the people on it end |
 | Devices on the overview | one's own extension's devices | `device.view`: the devices of its departments |
 | Trunks on the overview | none | `trunk.view`: the trunks the departments may use |
@@ -44,7 +45,10 @@ steps (ringing, talking, dialling out; later parts add queues and voicemail) and
 caller, each device that rang, the trunk), each as a line of words and a bar on one scale from the
 call's start. A leg of a web caller or phone app that sent its quality summary gets a section
 "Call quality": the level with its main reason, the score, the means, the worst ten seconds and the
-share of each level ([call-quality.md](call-quality.md)).
+share of each level ([call-quality.md](call-quality.md)). The technical details of the call's page
+list under "Why it went there" what the server decided: the rules, the office hours, the trunks tried and why one did not take the call
+([calling.md](calling.md#why-a-call-went-where-it-went)). It shows with `call.view` only, and not for calls
+from before the server kept it.
 
 **Export CSV** (the page's one primary action) writes the calls of the current filters into a CSV
 file, at most 100,000, and says how many it holds. The file is UTF-8 with a byte order mark, comma
@@ -91,8 +95,9 @@ trunk, the link) and every 30 seconds, unless live updates are paused.
 
 | Route | Command | What |
 |---|---|---|
-| `GET /api/calls` | `neopbx calls list` | the journal; filters `extension_id`, `direction`, `outcome`, `trunk_id`, `number`, `department_id`, `ended_by`, `from`, `to` |
+| `GET /api/calls` | `neopbx calls list` | the journal; filters `own`, `extension_id`, `direction`, `outcome`, `trunk_id`, `number`, `department_id`, `ended_by`, `from`, `to` |
 | `GET /api/calls/{id}` | `neopbx calls show` | a call with its legs (with the quality a device measured), segments and resolved trunk, queue and permitted device names |
+| `GET /api/calls/{id}/trace` | `neopbx calls trace` | why the call went where it went |
 | `GET /api/calls/export` | `neopbx calls export -o calls.csv` | the journal as CSV, the same filters |
 | `GET /api/calls/filters` | `neopbx calls filters` | departments, extensions and trunks the log can filter by |
 | `GET /api/calls/live` | `neopbx calls live` | the calls up now |

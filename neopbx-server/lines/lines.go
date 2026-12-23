@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -21,7 +22,7 @@ import (
 // The states of a line.
 const (
 	// StateUp: the provider took the line's sign-in, or, for a line that
-	// does not sign in, answers.
+	// does not sign in, answers or is not checked.
 	StateUp = "up"
 	// StateDown: the sign-in failed or the provider does not answer.
 	StateDown = "down"
@@ -42,6 +43,10 @@ const (
 	// Up
 	ReasonRegistered = "registered"
 	ReasonReached    = "reached"
+	// ReasonNotChecked: the line does not sign in and its provider's
+	// template turns Asterisk's checks (OPTIONS) off, so nothing says
+	// whether the provider answers (#2568).
+	ReasonNotChecked = "not_checked"
 	// Down
 	ReasonRejected      = "rejected"
 	ReasonNotRegistered = "not_registered"
@@ -180,6 +185,9 @@ func (r Reader) of(t calling.Trunk, eng Engine) State {
 	id := strconv.FormatInt(t.ID, 10)
 	lt, known := r.Live.TrunkOf(id)
 	s := Decide(id, t.Enabled, eng, lt, known)
+	if unchecked(t) {
+		s = notChecked(s)
+	}
 	if r.PBX != nil && s.State != StateOff && s.State != StateNoEngine {
 		if _, out := r.PBX.LeftOut()[id]; out {
 			s.State, s.Reason, s.Since, s.SinceAtLeast = StateDown, ReasonHostIsLocal, nil, false
@@ -191,6 +199,25 @@ func (r Reader) of(t calling.Trunk, eng Engine) State {
 		}
 	}
 	return s
+}
+
+// notChecked is the state of a line that is unchecked: what Asterisk says of
+// its endpoint, offline after a start and online after a reload, is no word
+// from the provider (#510).
+func notChecked(s State) State {
+	switch s.State {
+	case StateWaiting, StateUp, StateDown:
+		s.State, s.Reason, s.Since, s.SinceAtLeast = StateUp, ReasonNotChecked, nil, false
+	}
+	return s
+}
+
+// unchecked reports a line nothing says a state of: it does not sign in and
+// Asterisk sends its provider no checks.
+func unchecked(t calling.Trunk) bool {
+	// Any password: a template may ask for one
+	at, _, err := calling.TrunkConfig(t, "state-check", nil)
+	return err == nil && at.Mode == astconf.TrunkAddress && at.QualifySeconds < 0
 }
 
 // RefusesIncoming says whether the numbers of a line refuse their calls

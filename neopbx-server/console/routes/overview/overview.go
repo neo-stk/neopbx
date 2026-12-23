@@ -96,20 +96,20 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "overview", err)
 		return
 	}
-	ownID := ""
-	if hasOwn {
-		ownID = idText(own.ID)
-	}
-
 	if h.d.PBX != nil {
 		calls, err := h.d.PBX.Calls(ctx)
 		if err != nil && !errors.Is(err, engine.ErrStopped) {
 			routeutil.Internal(w, r, "overview", err)
 			return
 		}
+		person, err := routeutil.Person(r, h.d.Store)
+		if err != nil {
+			routeutil.Internal(w, r, "overview", err)
+			return
+		}
 		for _, c := range calls {
 			lc := live.CallOf(c, nil)
-			if sees(g, ownID, "call.view", lc.Department(), lc.Extensions()) {
+			if g.HasIn("call.view", lc.Department()) || c.PartOf(person) != "" {
 				out.CallsNow++
 			}
 		}
@@ -183,15 +183,4 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		out.Trunks = &ts
 	}
 	kit.OK(w, r, out)
-}
-
-// sees is livepush.Sees for a call: call.view in its department, or one's
-// own extension takes part.
-func sees(g *access.Grants, own, permission string, department int64, extensions []string) bool {
-	for _, x := range extensions {
-		if own != "" && x == own {
-			return true
-		}
-	}
-	return g.HasIn(permission, department)
 }

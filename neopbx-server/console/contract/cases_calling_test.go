@@ -209,6 +209,7 @@ func init() {
 			Body: map[string]any{"call_id": "does-not-exist"}, Roles: contract.Roles("user"),
 		},
 		contract.Case{Name: "call", Path: "/api/calls/seed0001"},
+		contract.Case{Name: "call-trace", Path: "/api/calls/seed0002/trace"},
 		contract.Case{Name: "calls-live", Path: "/api/calls/live"},
 		contract.Case{Name: "call-make", Method: "POST", Path: "/api/calls", Body: map[string]any{"extension_id": "{ext}", "number": "201"}},
 		contract.Case{

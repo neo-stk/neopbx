@@ -2144,12 +2144,17 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 		// Only a recording the caller said something into counts: silence
 		// until the limit, or a caller who waited and hung up, is no message
 		quiet, need := float64(cmp.Or(cfg.QuietLevel, DefaultQuietLevel)), time.Duration(cmp.Or(cfg.HeardMS, DefaultHeardMS))*time.Millisecond
-		keep := a.keeper(c, name, d)
+		keep, wait := a.keeper(c, name, d), 2*time.Minute
+		if a.afterCall == "" {
+			// A caller who waits hears that it was not kept before the step
+			// gives up
+			wait = 25 * time.Second
+		}
 		a.async2(c, 30*time.Second, func(ctx context.Context) any {
 			if keep != nil {
 				// A caller who hangs up now left the message all the same
 				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+				ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), wait)
 				defer cancel()
 			}
 			h := a.heardIn(ctx, c, name, d, quiet)

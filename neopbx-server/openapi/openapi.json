@@ -9044,6 +9044,84 @@
         }
       }
     },
+    "/api/me/conference-rooms": {
+      "get": {
+        "operationId": "listMyConferenceRooms",
+        "tags": [
+          "conferences"
+        ],
+        "summary": "List the conference rooms you moderate",
+        "description": "The rooms your own extension moderates, by number, with how many people are in each. A moderator joins without a PIN; the answer never says whether a room has one. In multi-company mode only rooms of your own company. Needs no permission. 404 extension_not_found without an extension.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MyConferenceRoomPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/me/parked": {
       "get": {
         "operationId": "listMyParkedCalls",
@@ -26385,6 +26463,19 @@
         ],
         "parameters": [
           {
+            "name": "own",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then."
+          },
+          {
             "name": "extension_id",
             "in": "query",
             "required": false,
@@ -26733,6 +26824,49 @@
                   "properties": {
                     "success": { "const": true },
                     "data": { "$ref": "#/components/schemas/Call" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/calls/{id}/trace": {
+      "get": {
+        "operationId": "getCallTrace",
+        "tags": ["calls"],
+        "summary": "Read why a call went where it went",
+        "description": "What the server decided about the call, oldest first: the rules that matched, the office hours, the lines tried and why one did not take the call, and where the call was sent. For calls of departments where call.view is held; for one's own call alone it answers 404. A rule, a line or a destination the caller may not see on its own page is hidden: its kind stays, its id and name are empty. A trace holds no number and no code, and on a call to a help line no outbound rule is named. Calls from before the server kept traces have none.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The call's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/CallTraceStepPage" }
                   }
                 }
               }
@@ -35603,6 +35737,19 @@
           }
         ],
         "parameters": [
+          {
+            "name": "own",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then."
+          },
           {
             "name": "extension_id",
             "in": "query",
@@ -72035,6 +72182,74 @@
         },
         "description": "How a room is recorded now."
       },
+      "MyConferenceRoom": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "name",
+          "opens_at",
+          "closes_at",
+          "participants",
+          "locked"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "An id: digits as text."
+          },
+          "number": {
+            "type": "string",
+            "description": "The room's internal number."
+          },
+          "name": {
+            "type": "string"
+          },
+          "opens_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds, null for none."
+          },
+          "closes_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds, null for none."
+          },
+          "participants": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many people are in the room now."
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "A moderator locked the room: nobody new gets in."
+          }
+        },
+        "description": "A conference room the signed-in person moderates."
+      },
+      "MyConferenceRoomPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyConferenceRoom"
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "ConferenceRoomPage": {
         "allOf": [
           {
@@ -79000,11 +79215,12 @@
           "since_at_least",
           "server",
           "server_since",
-          "names_unanswered",
           "host",
           "port",
           "transport",
-          "registers"
+          "registers",
+          "same_provider",
+          "names_unanswered"
         ],
         "additionalProperties": false,
         "properties": {
@@ -79045,6 +79261,7 @@
               "",
               "registered",
               "reached",
+              "not_checked",
               "rejected",
               "not_registered",
               "unreachable",
@@ -79093,6 +79310,25 @@
           "registers": {
             "type": "boolean",
             "description": "Whether the line signs in at the provider, so that a connection test signs it in again."
+          },
+          "same_provider": {
+            "type": "array",
+            "description": "In multi-company mode the other lines that count as at this line's provider, and those that no longer do, of the ones the reader may see. A call for a number of one may arrive on the other. Empty otherwise.",
+            "items": {
+              "type": "object",
+              "required": ["trunk_id", "name", "agrees", "since"],
+              "additionalProperties": false,
+              "properties": {
+                "trunk_id": { "type": "string", "description": "An id: digits as text." },
+                "name": { "type": "string" },
+                "agrees": { "type": "boolean", "description": "False for a line whose server's name led to the same addresses as this line's when one of them was saved and does not any more. No call crosses between the two." },
+                "since": {
+                  "type": ["string", "null"],
+                  "format": "date-time",
+                  "description": "When the server saw that they stopped agreeing; null while they agree and when it was so as the server started."
+                }
+              }
+            }
           }
         }
       },
@@ -79124,7 +79360,7 @@
               "no_engine",
               "testing"
             ],
-            "description": "up: the provider took the sign-in, or answers for a line that does not sign in; down: the sign-in failed or the provider does not answer; off: the line is turned off; waiting: the phone engine has said nothing about it yet; no_engine: the phone engine is off or not connected; testing: a connection test of the line runs (the line keeps carrying calls, and its state and since stay as they were)."
+            "description": "up: the provider took the sign-in, or, for a line that does not sign in, answers or is not checked; down: the sign-in failed or the provider does not answer; off: the line is turned off; waiting: the phone engine has said nothing about it yet; no_engine: the phone engine is off or not connected; testing: a connection test of the line runs (the line keeps carrying calls, and its state and since stay as they were)."
           },
           "reason": {
             "type": "string",
@@ -79132,6 +79368,7 @@
               "",
               "registered",
               "reached",
+              "not_checked",
               "rejected",
               "not_registered",
               "unreachable",
@@ -79139,7 +79376,7 @@
               "engine_off",
               "engine_lost"
             ],
-            "description": "Why: registered or reached for up; rejected (the provider refused the sign-in), not_registered (no answer to it), unreachable, or host_is_local (the line's host name now leads to this server itself, so the line is left out until it no longer does) for down; engine_off or engine_lost for no_engine."
+            "description": "Why: registered, reached or not_checked (the line does not sign in and its template turns the checks off, so nothing says whether the provider answers) for up; rejected (the provider refused the sign-in), not_registered (no answer to it), unreachable, or host_is_local (the line's host name now leads to this server itself, so the line is left out until it no longer does) for down; engine_off or engine_lost for no_engine."
           },
           "since": {
             "type": [
@@ -81312,6 +81549,10 @@
             ],
             "description": "fax for a call that became a fax (received, detected, taken as a fax, sent from a fax box), voice for every other call."
           },
+          "own_extension_id": {
+            "type": "string",
+            "description": "One's own extension in the call: the one had when the call was. Missing in a call that is not one's own."
+          },
           "fax_box_id": {
             "type": "string",
             "description": "The fax box of a fax call, empty for a voice call."
@@ -81325,6 +81566,35 @@
         "properties": {
           "items": {
             "items": { "$ref": "#/components/schemas/Call" }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "CallTraceStep": {
+        "type": "object",
+        "required": ["at", "kind", "target_kind", "target_id", "target_name", "hidden", "result", "cause"],
+        "additionalProperties": false,
+        "properties": {
+          "at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." },
+          "kind": {
+            "type": "string",
+            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "forward", "cut"],
+            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, a forward. cut says that more steps followed than a trace holds."
+          },
+          "target_kind": { "type": "string", "description": "What the step names: trunk, inbound_rule, outbound_rule, schedule, or the kind of a destination; empty for none." },
+          "target_id": { "type": "string", "description": "Its id; empty when it is hidden or has none, such as an outside number." },
+          "target_name": { "type": "string" },
+          "hidden": { "type": "boolean", "description": "True for a target the caller may not see, or one that is gone." },
+          "result": { "type": "string", "description": "What came out of it in a word, such as used, no_line, closed, tried or not_registered; empty for a plain step." },
+          "cause": { "type": "integer", "description": "The Q.850 cause an outside line ended the call with; 0 for none." }
+        }
+      },
+      "CallTraceStepPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/CallTraceStep" }
           }
         },
         "unevaluatedProperties": false
@@ -84701,6 +84971,7 @@
               "music_unreadable",
               "call_records_not_written",
               "recordings_behind",
+              "files_away",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",

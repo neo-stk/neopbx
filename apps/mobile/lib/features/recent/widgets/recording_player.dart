@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/api/api_caller.dart';
+import '../../../core/platform/desktop_platform.dart';
 import '../../../core/platform/recording_audio.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
+import '../../calls/call_providers.dart';
 import '../recent_models.dart';
 import '../recent_providers.dart';
 
@@ -90,6 +92,8 @@ class _RecordingPlayerCardState extends ConsumerState<RecordingPlayerCard> {
     try {
       final repo = ref.read(recentRepositoryProvider);
       final data = await repo.fetchRecordingAudio(widget.recording.id);
+      // Closed meanwhile, or signed out: nobody could stop it any more.
+      if (!mounted) return false;
       await _player.load(widget.recording.id, data.bytes, knownDuration: widget.recording.duration);
       if (mounted) setState(() => _loading = false);
       return true;
@@ -124,13 +128,17 @@ class _RecordingPlayerCardState extends ConsumerState<RecordingPlayerCard> {
       await player.pause();
       return;
     }
+    bool inCall() => ref.read(currentCallProvider).value != null;
+    final before = inCall();
     final ok = await _ensureLoaded();
-    if (!ok) return;
+    // A call that came while the audio was on its way goes first.
+    if (!ok || !mounted || (!before && inCall())) return;
     final totalMs = _effectiveDuration.inMilliseconds;
     if (totalMs > 0 && _playback.position.inMilliseconds >= totalMs) {
       await player.seek(Duration.zero);
     }
     await player.play();
+    if (mounted && !before && inCall()) await player.pause();
   }
 
   Future<void> _toggleOutputRoute() async {
@@ -154,6 +162,10 @@ class _RecordingPlayerCardState extends ConsumerState<RecordingPlayerCard> {
   Widget build(BuildContext context) {
     final c = context.neo;
     final l10n = context.l10n;
+    // A call pauses it, as it pauses voicemail.
+    ref.listen(currentCallProvider.select((c) => c.value != null), (_, inCall) {
+      if (inCall && _isActive && _playback.isPlaying) unawaited(_player.pause());
+    });
     if (_forbidden) {
       return NoticeBox(icon: NeoIcons.lock, text: _forbiddenMessage ?? l10n.recentRecordingForbidden);
     }
@@ -229,13 +241,14 @@ class _RecordingPlayerCardState extends ConsumerState<RecordingPlayerCard> {
               ),
             ),
             // Where the sound goes, at the end of the same row: the ear or the
-            // speaker (filled while it is on).
-            NeoIconButton(
-              icon: speakerOn ? NeoIcons.speaker : NeoIcons.audio,
-              label: speakerOn ? l10n.speaker : l10n.recentEarpiece,
-              on: speakerOn,
-              onPressed: _toggleOutputRoute,
-            ),
+            // speaker (filled while it is on). A computer has no earpiece.
+            if (!isDesktopPlatform)
+              NeoIconButton(
+                icon: speakerOn ? NeoIcons.speaker : NeoIcons.audio,
+                label: speakerOn ? l10n.speaker : l10n.recentEarpiece,
+                on: speakerOn,
+                onPressed: _toggleOutputRoute,
+              ),
           ],
         ),
         if (_failed)

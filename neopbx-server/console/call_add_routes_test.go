@@ -205,5 +205,16 @@ func callControlForSomeoneElse(t *testing.T, db *store.DB, multi bool) {
 	}
 	umaC.do("POST", path+"/hold", nil).want(t, 200, "uma holds")
 	umaC.do("POST", path+"/resume", nil).want(t, 200, "uma resumes")
+	// Sam gets her extension meanwhile: the call is still nobody's but hers
+	// (#2777)
+	owner.do("PATCH", "/api/extensions/"+ids["204"], map[string]any{"account_id": ""}).want(t, 200, "sam's own")
+	time.Sleep(3 * time.Millisecond)
+	owner.do("PATCH", "/api/extensions/"+ids["201"], map[string]any{"account_id": sam}).want(t, 200, "201 to sam")
+	if a := samC.do("POST", path+"/hangup", nil); a.status != 409 || a.code() != "emergency_call_not_yours" {
+		t.Errorf("the next person of the extension ends the emergency call: %d %s", a.status, a.raw)
+	}
+	if a := samC.do("POST", path+"/hold", nil); a.status == 200 {
+		t.Error("the next person of the extension holds the emergency call")
+	}
 	umaC.do("POST", path+"/hangup", nil).want(t, 200, "uma hangs up")
 }

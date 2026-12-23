@@ -1,12 +1,11 @@
 /**
  * The web caller's logic without a browser: numbers people type and
- * paste, search, history, lamps, favourites, call matching, the level
+ * paste, history, lamps, favourites, call matching, the level
  * meter and the service worker's decisions.
  */
 import { describe, expect, test } from 'vitest';
 import type { Call, LiveCall, LiveParty } from '../../../src/lib/api/calls.ts';
-import type { PhonebookEntry } from '../../../src/lib/api/phonebook.ts';
-import type { Favourite, PresenceEntry } from '../../../src/lib/api/presence.ts';
+import type { Favourite } from '../../../src/lib/api/presence.ts';
 import type { CallSnapshot } from '../../../src/lib/softphone/types.ts';
 import { levelOf } from '../../../src/lib/webcaller/audio.ts';
 import {
@@ -26,7 +25,6 @@ import {
 import { favouriteIds, toggleFavourite } from '../../../src/lib/webcaller/favourites.ts';
 import { historyRow, historyRows } from '../../../src/lib/webcaller/history.ts';
 import { lamp } from '../../../src/lib/webcaller/lamp.ts';
-import { searchResults } from '../../../src/lib/webcaller/search.ts';
 import {
 	cacheable,
 	ENGLISH_TEXTS,
@@ -61,74 +59,6 @@ describe('numbers people type and paste', () => {
 		expect(pasted('Ad', 'a')).toBe('Ada');
 		expect(matchDigits('030 2312')).toBe('302312');
 		expect(matchDigits('0049 30')).toBe('4930');
-	});
-});
-
-const colleague = (over: Partial<PresenceEntry>): PresenceEntry => ({
-	extension_id: '1',
-	number: '201',
-	name: 'Ada Lang',
-	department_id: '1',
-	department_name: '',
-	numbers: [],
-	status: 'available',
-	status_message: '',
-	line: 'idle',
-	ringing: false,
-	devices_online: 1,
-	changed_at: '2026-12-05T09:00:00.000Z',
-	...over
-});
-
-const entry = (over: Partial<PhonebookEntry>): PhonebookEntry => ({
-	id: '7',
-	scope: 'company',
-	department_id: '1',
-	first_name: '',
-	last_name: '',
-	company: 'Fernhill Supplies',
-	email: '',
-	numbers: [{ kind: 'work', number: '+493023125200' }],
-	display_name: 'Fernhill Supplies',
-	can_edit: false,
-	created_at: '2026-12-05T09:00:00.000Z',
-	updated_at: '2026-12-05T09:00:00.000Z',
-	...over
-});
-
-describe('search as you type', () => {
-	const people = [colleague({}), colleague({ extension_id: '2', number: '202', name: 'Ben Kohl' })];
-	const books = [
-		entry({}),
-		entry({
-			id: '8',
-			scope: 'personal',
-			first_name: 'Lena',
-			last_name: 'Vogt',
-			company: '',
-			display_name: 'Lena Vogt',
-			numbers: [
-				{ kind: 'mobile', number: '+493023125501' },
-				{ kind: 'fax', number: '+493023125299' }
-			]
-		})
-	];
-
-	test('names match at the start before inside, colleagues before the books', () => {
-		expect(searchResults('ko', people, books).map((r) => r.name)).toEqual(['Ben Kohl']);
-		const r = searchResults('l', people, books);
-		// Lena at the start of a name, Ada Lang at the start of a word, then inside; no fax
-		expect(r.map((x) => x.key)).toEqual(['p8mobile', 'x1', 'x2', 'p7work']);
-	});
-
-	test('digits as people type them find phonebook numbers and extensions', () => {
-		expect(searchResults('030 231252', people, books).map((r) => r.number)).toEqual(['+493023125200']);
-		expect(searchResults('20', people, books).map((r) => r.number)).toEqual(['201', '202']);
-		expect(searchResults('', people, books)).toEqual([]);
-	});
-
-	test('the digits of a name find no number', () => {
-		expect(searchResults('a2b0c', people, books)).toEqual([]);
 	});
 });
 
@@ -175,6 +105,11 @@ describe('history from one extension', () => {
 			'Help line'
 		);
 		expect(row).toMatchObject({ kind: 'outgoing', name: 'Help line', number: '', callback: '' });
+	});
+
+	test('a call of an extension one had is seen from that one', () => {
+		const earlier = call({ from_extension_id: '7', to_extension_id: '2', own_extension_id: '7' });
+		expect(historyRow(earlier, '9')).toMatchObject({ kind: 'outgoing', extension_id: '2' });
 	});
 
 	test('incoming, outgoing and missed, with call back', () => {

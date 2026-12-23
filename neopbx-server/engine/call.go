@@ -93,6 +93,12 @@ type Leg struct {
 	outsideOverBridge bool
 	call              *Call
 	bridge            asterisk.BridgeID
+	// placed marks the caller of a call the server placed (clickToCall)
+	// until the channel was in a bridge; bridged runs once throughBridge
+	// took it through one.
+	placed       bool
+	bridged      func()
+	bridgedTimer *timer
 	// absorbed says the leg's tones stay out of the bridge, because a door
 	// station is in it (door.go).
 	absorbed bool
@@ -214,7 +220,7 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		l.gone(now)
 		l.Destroyed = true
 	case asterisk.ChannelEnteredBridge:
-		l.bridge = ev.Bridge.ID
+		l.bridge, l.placed = ev.Bridge.ID, false
 	case asterisk.ChannelLeftBridge:
 		if l.bridge == ev.Bridge.ID {
 			l.bridge = ""
@@ -333,6 +339,7 @@ type Call struct {
 	e              *Engine
 	state          CallState
 	wakeDevices    map[string]Device
+	wokenAt        time.Time // when a sleeping device was last offered the call
 	declinedWake   map[string]bool
 	pendingAnswers map[*Leg]*pendingAnswer
 	noAnswerWaits  []*noAnswerWait // steps at no answer that wait for a woken phone (pending.go)
@@ -756,6 +763,10 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	if c.helpLine {
 		to = Party{}
 	}
+	if d.Kind != DecideOutbound && d.Kind != DecideEmergency {
+		// OutboundDial writes down the decision of a call that goes out
+		c.traceDecision(d)
+	}
 	switch d.Kind {
 	case DecideInternal:
 	case DecideEmergency:
@@ -770,6 +781,8 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		c.rec.Direction, c.rec.OutboundRuleID, c.rec.To = DirectionOutbound, d.RuleID, to
 		if reason := c.AdmitOutside(from, d.Number); reason != "" {
 			e.log.Warn("outside call refused by a call limit", "call", c.ID, "extension", from.Number, "reason", reason)
+			c.traceDecision(d)
+			c.Trace(TraceCallLimit, Ref{}, "")
 			c.Refuse(OutcomeLimited, asterisk.CauseRejected, PromptCallLimit)
 			return
 		}
@@ -805,6 +818,7 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	}
 	dest := d.Destination
 	c.dest = dest
+	c.Trace(TraceDestination, reachRef(dest), "")
 	if dest.Kind == DestinationExtension {
 		c.rec.To = Party{ExtensionID: dest.Extension.ID, Extension: dest.Extension.Number, Name: dest.Extension.Name, Number: d.Dialled}
 		if dest.Extension.ID == dev.ExtensionID {
@@ -1208,7 +1222,20 @@ func (c *Call) StartRecording(leg *Leg, req asterisk.RecordRequest) error {
 	}
 	key := recordingKey(req.Name)
 	c.e.media[key] = &mediaRef{call: c, leg: leg}
-	err := c.Do("record", func(ctx context.Context, p asterisk.Port) error { return p.Record(ctx, req) })
+	start := func() error {
+		return c.Do("record", func(ctx context.Context, p asterisk.Port) error { return p.Record(ctx, req) })
+	}
+	if leg != nil && leg.placed && c.throughBridge(leg, func() {
+		if c.ended {
+			delete(c.e.media, key)
+		} else if err := start(); err != nil {
+			c.e.mediaEvent(key, true, asterisk.RecordingFailed{At: asterisk.At{At: c.e.now()},
+				Recording: asterisk.Recording{Name: req.Name, State: asterisk.RecordingStateFailed, Cause: err.Error()}})
+		}
+	}) {
+		return nil
+	}
+	err := start()
 	if err != nil {
 		delete(c.e.media, key)
 	}
@@ -1323,6 +1350,7 @@ func (c *Call) Enter(app Application) {
 		c.app = nil
 		old.Leave(c)
 	}
+	c.dropThroughBridge()
 	c.abortPendingAnswers(nil, false)
 	c.dropWaits()
 	c.cancelTimers()
@@ -1941,7 +1969,7 @@ func (c *Call) snapshot() CallSnapshot {
 		StartedAt: c.rec.StartedAt, AnsweredAt: c.rec.AnsweredAt, EndedAt: c.rec.EndedAt, Outcome: c.rec.Outcome,
 		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
 		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
-		Adding: c.addState(),
+		Adding: c.addState(), joined: c.joinedParts(),
 	}
 	switch {
 	case c.adding != nil:

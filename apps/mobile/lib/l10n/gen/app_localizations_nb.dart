@@ -2239,6 +2239,18 @@ class AppLocalizationsNb extends AppLocalizations {
   String get errorAddressBlocked => 'Forespørsler fra adressen din er blokkert.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Denne enheten stoler ikke på utstederen av sertifikatet for denne adressen, så appen kobler ikke til.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Sertifikatet for denne adressen er utløpt eller ikke gyldig ennå, så appen kobler ikke til.';
+
+  @override
+  String get errorCertificateName =>
+      'Sertifikatet på denne adressen tilhører en annen server, så appen kobler ikke til.';
+
+  @override
   String get errorNetwork => 'Får ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.';
 
   @override
@@ -3397,6 +3409,35 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get record => 'Ta opp';
+
+  @override
+  String get recordingsActionFailed => 'Det gikk ikke. Prøv igjen.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from til $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Slett';
+
+  @override
+  String get recordingsDeleteConfirm => 'Opptaket slettes på serveren og i arkivet. Dette kan ikke angres.';
+
+  @override
+  String get recordingsDeleteTitle => 'Slette dette opptaket?';
+
+  @override
+  String get recordingsEmpty => 'Ingen samtale er tatt opp ennå.';
+
+  @override
+  String get recordingsLoadFailed => 'Opptakene kunne ikke lastes inn.';
+
+  @override
+  String get recordingsNotPlayable => 'Dette opptaket har ingen fil å spille av.';
+
+  @override
+  String get recordingsTitle => 'Opptak';
 
   @override
   String get recoveryCode => 'Gjenopprettingskode';

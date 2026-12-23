@@ -215,7 +215,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	if owner, foreign := routing.foreignLine(t, called, user); foreign {
 		of := routing.DIDs[called]
 		callBack := e.mayCallBack(routing.companiesOf(owner, of)...)
-		if !callBack && !t.sameProvider(owner) {
+		if !callBack && !t.SameProvider(owner) {
 			// The number's own provider did not send this call (#2708)
 			refused = "call for a number another company has at another provider refused"
 		} else {
@@ -260,7 +260,16 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	if refuse == 0 {
 		refuse = asterisk.CauseUnallocated
 	}
+	switch {
+	case refused != "" || line.ID != t.ID || c.caller.cameOn != "":
+		c.Trace(TraceNumber, Ref{}, TraceOtherCompany)
+	case hasDID:
+		c.Trace(TraceNumber, Ref{}, TraceKnown)
+	default:
+		c.Trace(TraceNumber, Ref{}, TraceUnknown)
+	}
 	if !t.Enabled || !t.Inbound {
+		c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceOff)
 		c.End(OutcomeNoRoute, EndedBySystem, refuse)
 		return
 	}
@@ -271,16 +280,20 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	if t.CallLimit > 0 && e.trunkCalls(t.ID, "") >= t.CallLimit {
 		e.noteTrunkFailure(t.ID, "call_limit")
+		c.Trace(TraceIncomingLine, trunkRef(t.ID), "call_limit")
 		c.End(OutcomeBusy, EndedBySystem, asterisk.CauseBusy)
 		return
 	}
 	if limit := t.Departments[did.DepartmentID]; hasDID && limit > 0 && e.trunkCalls(t.ID, did.DepartmentID) >= limit {
 		e.noteTrunkFailure(t.ID, "department_call_limit")
+		c.Trace(TraceIncomingLine, trunkRef(t.ID), "department_call_limit")
 		c.End(OutcomeBusy, EndedBySystem, asterisk.CauseBusy)
 		return
 	}
 	c.caller.countOnTrunk(did.DepartmentID)
+	c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceTaken)
 	if routing.callerBlocked(ch.Caller.Number, caller, t.InboundFormat, did.DepartmentID) {
+		c.Trace(TraceCallerBlock, Ref{}, string(DecideBlocked))
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
 	}
@@ -290,8 +303,12 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	}
 	// A rule's caller pattern reads as a block's does: "030*" and
 	// "+4930*" are the same pattern
-	dest, rule := routing.InboundDestination(line, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
+	dest, rule := routing.inboundDestination(line, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours,
+		func(id string) { c.Trace(TraceInboundRule, Ref{Kind: TargetInboundRule, ID: id}, TraceClosedNext) })
 	c.rec.InboundRuleID = rule
+	if rule != "" {
+		c.Trace(TraceInboundRule, Ref{Kind: TargetInboundRule, ID: rule}, TraceUsed)
+	}
 	// A DID listens for fax machines by its own detection; a call for a
 	// number no DID knows by the trunk's.
 	detect, seconds := line.FaxDetect, line.FaxDetectSeconds
@@ -327,7 +344,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 // with at t's provider, whose call came without what names the line (the
 // contact's line parameter). Such a call never takes t's default
 // destination: it goes where its own line sends it when both lines are at
-// one provider (Trunk.sameProvider), and is refused otherwise. A number of t
+// one provider (Trunk.SameProvider), and is refused otherwise. A number of t
 // itself, one whose company t's default destination belongs to, one of a
 // line of no company and one no line has are not foreign, and without
 // multi-company mode no number is.
@@ -351,7 +368,7 @@ func (r *Routing) foreignLine(t Trunk, number, user string) (Trunk, bool) {
 	// Also at a provider that may be t's: the call is refused then, but not
 	// when it may be the emergency service calling back
 	return r.foreignAmong(t, func(o Trunk) bool {
-		return (t.sameProvider(o) || slices.Contains(t.MayBeSame, o.ID)) && slices.Contains(o.AccountUsers, user)
+		return (t.SameProvider(o) || slices.Contains(t.MayBeSame, o.ID)) && slices.Contains(o.AccountUsers, user)
 	})
 }
 
@@ -367,7 +384,7 @@ func (r *Routing) namesNoLine(t Trunk, number, raw string) bool {
 		return false
 	}
 	for _, o := range r.Trunks {
-		if o.HasNumber(number) || t.sameProvider(o) && slices.Contains(o.AccountUsers, raw) {
+		if o.HasNumber(number) || t.SameProvider(o) && slices.Contains(o.AccountUsers, raw) {
 			return false
 		}
 	}
@@ -383,7 +400,7 @@ func (r *Routing) mayBeAnothers(t Trunk) bool {
 		return true
 	}
 	for _, o := range r.Trunks {
-		if o.ID == t.ID || o.Bridge != nil || !t.sameProvider(o) && !slices.Contains(t.MayBeSame, o.ID) {
+		if o.ID == t.ID || o.Bridge != nil || !t.SameProvider(o) && !slices.Contains(t.MayBeSame, o.ID) {
 			continue
 		}
 		for d := range o.Departments {
@@ -450,6 +467,12 @@ func (r *Routing) companiesOf(o Trunk, did DID) []string {
 // A zero Ref means the number refuses the call. rule is the id of the
 // inbound rule that picked the destination, "" when none did.
 func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func(pattern string) bool, hours func(Hours) (HoursState, Ref)) (dest Ref, rule string) {
+	return r.inboundDestination(t, did, hasDID, matches, hours, func(string) {})
+}
+
+// inboundDestination is InboundDestination; passed hears the id of each rule
+// that matched the caller but had no destination for the hours it is.
+func (r *Routing) inboundDestination(t Trunk, did DID, hasDID bool, matches func(pattern string) bool, hours func(Hours) (HoursState, Ref), passed func(rule string)) (dest Ref, rule string) {
 	dest = t.Default
 	if !hasDID {
 		return dest, ""
@@ -465,6 +488,7 @@ func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func
 		if !other.IsZero() {
 			return other, x.ID
 		}
+		passed(x.ID)
 	}
 	if !did.Destination.IsZero() {
 		dest = did.Destination
@@ -477,6 +501,7 @@ func (r *Routing) InboundDestination(t Trunk, did DID, hasDID bool, matches func
 
 // sendTo sends the call to a destination through the registry.
 func (c *Call) sendTo(ref Ref) {
+	c.Trace(TraceDestination, ref, "")
 	app, err := c.e.dests.Application(c, ref)
 	if err != nil || app == nil {
 		c.Logger().Warn("destination does not resolve", "kind", ref.Kind, "id", ref.ID, "err", err)

@@ -598,10 +598,10 @@ func (a *listenOnly) Leave(c *Call) {
 // receives a fax from the other party into box: a person answered a call
 // and hears a fax machine. Only a party of the call may do it, for its own
 // call; the API picks the person's own box.
-func (e *Engine) TakeAsFax(ctx context.Context, callID, extensionID string, box Ref) error {
+func (e *Engine) TakeAsFax(ctx context.Context, callID, extensionID string, box Ref, opts ...ControlOption) error {
 	out := make(chan error, 1)
 	if !e.post(func() {
-		err := e.takeAsFax(callID, extensionID, box)
+		err := e.takeAsFax(callID, extensionID, box, controlRuleOf(opts))
 		e.saveDirty()
 		out <- err
 	}) {
@@ -617,7 +617,7 @@ func (e *Engine) TakeAsFax(ctx context.Context, callID, extensionID string, box 
 	}
 }
 
-func (e *Engine) takeAsFax(callID, extensionID string, box Ref) error {
+func (e *Engine) takeAsFax(callID, extensionID string, box Ref, rule controlRule) error {
 	c, ok := e.calls[callID]
 	if !ok || c.ended {
 		return ErrCallNotFound
@@ -625,7 +625,7 @@ func (e *Engine) takeAsFax(callID, extensionID string, box Ref) error {
 	if c.fax {
 		return ErrFaxCall
 	}
-	mine, err := e.partyLeg(callID, extensionID)
+	mine, err := e.partyLeg(callID, extensionID, rule)
 	if err != nil {
 		return err
 	}

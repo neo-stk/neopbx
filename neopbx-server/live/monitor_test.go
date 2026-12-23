@@ -1,6 +1,7 @@
 package live
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -21,7 +22,7 @@ func TestAListenInCallReachesOnlyThoseWhoMayListen(t *testing.T) {
 		t.Fatalf("messages %v", types(ms))
 	}
 	a := ms[0].Audience
-	if a.Permission != "call.listen" || a.Department != 9 || len(a.Extensions) != 1 || a.Extensions[0] != "1" {
+	if a.Permission != "call.listen" || a.Department != 9 || !slices.Equal(a.Accounts, []int64{1}) {
 		t.Errorf("audience %+v", a)
 	}
 }

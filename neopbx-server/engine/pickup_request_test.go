@@ -179,3 +179,68 @@ func TestAPickupThatComesTooLateStopsRinging(t *testing.T) {
 		})
 	}
 }
+
+// A call that rang at the picker's own extension before they got it is of
+// whoever had it (#2777): the API refuses it whichever way it is named, as
+// the pickup code does. What rings there since is theirs.
+func TestAPickupTakesNothingThatRangForThePersonBefore(t *testing.T) {
+	o := newPickupOffice(t)
+	bob, _ := o.dir.Extension(t.Context(), "bob")
+	o.a1.Dial("202")
+	o.advance(time.Second)
+	o.handOver(bob)
+	for _, req := range []PickupRequest{{ExtensionID: "bob", CallID: "c1"}, {ExtensionID: "bob", TargetID: "bob"}, {ExtensionID: "bob"}} {
+		if _, err := o.pickUp(req); !errors.Is(err, ErrNothingToPickUp) {
+			t.Errorf("%+v: %v", req, err)
+		}
+	}
+	if o.b1.Calls() != 1 {
+		t.Errorf("bob's phone has %d calls", o.b1.Calls())
+	}
+	o.b1.Dial("*20*202")
+	o.settle()
+	if o.a1.TalksTo(o.b1) {
+		t.Error("the code takes it")
+	}
+	// A colleague may still pick it up there
+	if _, err := o.pickUp(PickupRequest{ExtensionID: "carol", CallID: "c1"}); err != nil {
+		t.Errorf("carol: %v", err)
+	}
+	o.a1.HangUp()
+	o.settle()
+	o.d1.Dial("202")
+	o.advance(time.Second)
+	live := o.liveCalls()
+	if _, err := o.pickUp(PickupRequest{ExtensionID: "bob", CallID: live[len(live)-1].ID}); err != nil {
+		t.Errorf("a call that came since: %v", err)
+	}
+	o.d1.HangUp()
+	o.settle()
+	o.assertClean()
+}
+
+// The picker's extension goes to someone else while its phone rings for a
+// pickup: the next person did not ask for the call and does not get it, and
+// their own request is one of its own.
+func TestAPickupEndsWithThePersonWhoAskedForIt(t *testing.T) {
+	o := newPickupOffice(t)
+	carol, _ := o.dir.Extension(t.Context(), "carol")
+	o.a1.Dial("202")
+	o.advance(time.Second)
+	id, err := o.pickUp(PickupRequest{ExtensionID: "carol", CallID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.handOver(carol)
+	if own, err := o.pickUp(PickupRequest{ExtensionID: "carol", CallID: "c1"}); err != nil || own == id {
+		t.Errorf("the next person's own request: %s %v", own, err)
+	}
+	o.c1.Answer() // the first one, from before
+	o.settle()
+	if o.a1.TalksTo(o.c1) || !o.b1.Ringing() || o.call(id).Outcome != OutcomeNothingToPickUp {
+		t.Errorf("the next person has the call: %s", o.call(id).Outcome)
+	}
+	o.a1.HangUp()
+	o.settle()
+	o.assertClean()
+}

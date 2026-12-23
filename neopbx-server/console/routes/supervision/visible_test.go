@@ -32,11 +32,11 @@ func TestTheBoardShowsACallToThoseOnItAndThoseItRingsFor(t *testing.T) {
 		{"after Kim answers", answered, map[string]bool{"1": true, "2": false, "3": true}},
 	} {
 		for ext, want := range c.own {
-			if got := callVisible(plain, ext, c.call); got != want {
+			if got := callVisible(plain, engine.Person{{ExtensionID: ext}}, c.call); got != want {
 				t.Errorf("%s: extension %s sees the call: %v, want %v", c.what, ext, got, want)
 			}
 		}
-		if !callVisible(access.TestGrants(map[int64][]string{7: {"call.view"}}), "9", c.call) {
+		if !callVisible(access.TestGrants(map[int64][]string{7: {"call.view"}}), nil, c.call) {
 			t.Errorf("%s: call.view in the department does not show the call", c.what)
 		}
 	}

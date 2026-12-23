@@ -19,7 +19,8 @@ import (
 // called and the trunk, and never the number:
 //
 //   - the record has HelpLine set; To, the trunk's leg and the answering
-//     party have no number and no name, and OutsideNumber is empty, so
+//     party have no number and no name, OutsideNumber is empty, and no
+//     outbound rule is named (one may be there for that number alone), so
 //     the journal, its exports, reports, webhooks and the live board have
 //     nothing to show but "Help line";
 //   - the trunk's leg is dialled with the number, which Asterisk needs,
@@ -242,6 +243,8 @@ func (c *Call) scrubHelpLine(r *CallRecord) {
 		r.To.Number, r.To.Name = "", ""
 	}
 	r.OutsideNumber = ""
+	// A rule may be there for that one number, and its name say so
+	r.OutboundRuleID, r.Trace = "", CleanTrace(r.Trace, true)
 	if a := r.AnsweredBy; a != nil && a.ExtensionID == "" {
 		a.Number, a.Name = "", ""
 	}

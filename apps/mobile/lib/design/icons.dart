@@ -64,6 +64,7 @@ abstract final class NeoIcons {
   static const about = Icons.info_outline;
   static const signOut = Icons.logout;
   static const remove = Icons.delete_outline;
+  static const recordings = Icons.play_circle_outline;
   static const lock = Icons.lock_outline;
   static const openOutside = Icons.open_in_new;
   static const qrCode = Icons.qr_code;

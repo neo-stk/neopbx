@@ -223,7 +223,7 @@ func TestAFailedMoveLeavesTheCall(t *testing.T) {
 			if last := got[len(got)-1]; last.State != MoveFailed || last.Reason != c.reason {
 				t.Fatalf("move events %v", got)
 			}
-			if oc, _ := s.eng.OwnCalls(context.Background(), "bob"); len(oc) != 1 || oc[0].DeviceID != "b1" || !oc[0].Movable || oc[0].Move != nil {
+			if oc, _ := s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "bob"}}); len(oc) != 1 || oc[0].DeviceID != "b1" || !oc[0].Movable || oc[0].Move != nil {
 				t.Fatalf("own calls %+v", oc)
 			}
 			// A second try works.
@@ -373,27 +373,27 @@ func TestOwnCallsNameTheDevice(t *testing.T) {
 	s := newTwoDevices(t)
 	s.a1.Dial("202")
 	s.settle()
-	oc, err := s.eng.OwnCalls(context.Background(), "bob")
+	oc, err := s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "bob"}})
 	if err != nil || len(oc) != 1 || oc[0].DeviceID != "" || len(oc[0].RingingDeviceIDs) != 2 || oc[0].Movable {
 		t.Fatalf("while ringing %+v %v", oc, err)
 	}
-	if oc, _ := s.eng.OwnCalls(context.Background(), "alice"); len(oc) != 1 || oc[0].DeviceID != "a1" || oc[0].Movable {
+	if oc, _ := s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "alice"}}); len(oc) != 1 || oc[0].DeviceID != "a1" || oc[0].Movable {
 		t.Fatalf("the caller's own ringing call %+v", oc)
 	}
 	s.b1.Answer()
 	s.settle()
-	oc, _ = s.eng.OwnCalls(context.Background(), "bob")
+	oc, _ = s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "bob"}})
 	if len(oc) != 1 || oc[0].DeviceID != "b1" || !oc[0].Movable || oc[0].Call.ID != "c1" {
 		t.Fatalf("talking %+v", oc)
 	}
 	if _, err := s.move(MoveRequest{ExtensionID: "bob", DeviceID: "b2"}); err != nil {
 		t.Fatal(err)
 	}
-	oc, _ = s.eng.OwnCalls(context.Background(), "bob")
+	oc, _ = s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "bob"}})
 	if len(oc) != 1 || oc[0].Movable || oc[0].Move == nil || oc[0].Move.ToDeviceID != "b2" {
 		t.Fatalf("moving %+v", oc)
 	}
-	if oc, _ := s.eng.OwnCalls(context.Background(), "carol"); len(oc) != 0 {
+	if oc, _ := s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "carol"}}); len(oc) != 0 {
 		t.Fatalf("someone else's %+v", oc)
 	}
 	s.a1.HangUp()
@@ -408,18 +408,18 @@ func TestOwnCallsCarryTheCallIDOfTheDevicesInvite(t *testing.T) {
 	ch := s.a1.Dial("202")
 	s.settle()
 	want := fake.SIPCallID(ch)
-	if oc, _ := s.eng.OwnCalls(context.Background(), "alice"); len(oc) != 1 || oc[0].SIPCallID != want {
+	if oc, _ := s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "alice"}}); len(oc) != 1 || oc[0].SIPCallID != want {
 		t.Fatalf("the caller's ringing call %+v, want %q", oc, want)
 	}
-	if oc, _ := s.eng.OwnCalls(context.Background(), "bob"); len(oc) != 1 || oc[0].SIPCallID != "" {
+	if oc, _ := s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "bob"}}); len(oc) != 1 || oc[0].SIPCallID != "" {
 		t.Fatalf("the call that rings %+v", oc)
 	}
 	s.b1.Answer()
 	s.settle()
-	if oc, _ := s.eng.OwnCalls(context.Background(), "alice"); len(oc) != 1 || oc[0].DeviceID != "a1" || oc[0].SIPCallID != want {
+	if oc, _ := s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "alice"}}); len(oc) != 1 || oc[0].DeviceID != "a1" || oc[0].SIPCallID != want {
 		t.Fatalf("the caller's call when answered %+v", oc)
 	}
-	if oc, _ := s.eng.OwnCalls(context.Background(), "bob"); len(oc) != 1 || oc[0].DeviceID != "b1" || oc[0].SIPCallID != "" {
+	if oc, _ := s.eng.OwnCalls(context.Background(), Person{{ExtensionID: "bob"}}); len(oc) != 1 || oc[0].DeviceID != "b1" || oc[0].SIPCallID != "" {
 		t.Fatalf("the answered call %+v", oc)
 	}
 	s.a1.HangUp()

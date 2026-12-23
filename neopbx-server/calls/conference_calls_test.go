@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,7 +23,8 @@ import (
 func TestARecordedConferenceCallsAPersonOutside(t *testing.T) {
 	t.Parallel()
 	src := &roomSource{room: engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1", Announce: engine.AnnounceNone}}
-	var svc *recordingSvc
+	// The engine asks for the room recorder from its own goroutine
+	var ready atomic.Pointer[recordingSvc]
 	pbx, svc := recordingPBXWith(t, []calls.Extension{
 		{ID: "1", Number: "201", Name: "Alice", OutboundCallerID: carriersim.AddressDID(1), Devices: []calls.Device{{ID: "a1"}}},
 		{ID: "2", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
@@ -31,9 +33,10 @@ func TestARecordedConferenceCallsAPersonOutside(t *testing.T) {
 		s.Routing = func(p *calls.PBX) *engine.Routing { return calls.SimRouting(p, map[string]string{}) }
 		s.Resolve, s.Engine = conferenceSetup(src).Resolve, func(p *calls.PBX, c *engine.Config) {
 			conferenceSetup(src).Engine(p, c)
-			c.Conferences.Companion = func() engine.ConferenceCompanion { return svc.Room() }
+			c.Conferences.Companion = func() engine.ConferenceCompanion { return ready.Load().Room() }
 		}
 	})
+	ready.Store(svc)
 	ctx := pbx.WaitRegistered()
 	now := store.TimeValue(time.Now())
 	_, err := svc.db.Exec(ctx, `INSERT INTO conference_rooms (id, department_id, number, name, created_at, updated_at) VALUES (1, 1, '800', 'Weekly call', ?, ?)`, now, now)
@@ -118,16 +121,18 @@ func TestARecordedConferenceCallsAPersonOutside(t *testing.T) {
 func TestWhoeverMissedTheRoomsNoticeOnHoldHearsItFirst(t *testing.T) {
 	t.Parallel()
 	src := &roomSource{room: engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1", Announce: engine.AnnounceNone}}
-	var svc *recordingSvc
+	// The engine asks for the room recorder from its own goroutine
+	var ready atomic.Pointer[recordingSvc]
 	pbx, svc := recordingPBXWith(t, []calls.Extension{
 		{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
 		{ID: "2", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
 	}, nil, nil, func(s *calls.Setup) {
 		s.Resolve, s.Engine = conferenceSetup(src).Resolve, func(p *calls.PBX, c *engine.Config) {
 			conferenceSetup(src).Engine(p, c)
-			c.Conferences.Companion = func() engine.ConferenceCompanion { return svc.Room() }
+			c.Conferences.Companion = func() engine.ConferenceCompanion { return ready.Load().Room() }
 		}
 	})
+	ready.Store(svc)
 	ctx := pbx.Context()
 	now := store.TimeValue(time.Now())
 	_, err := svc.db.Exec(ctx, `INSERT INTO conference_rooms (id, department_id, number, name, created_at, updated_at) VALUES (1, 1, '800', 'Weekly call', ?, ?)`, now, now)

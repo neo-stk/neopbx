@@ -60,6 +60,12 @@ func requiredModules(cfg Config) []string {
 			add("res_pjsip_header_funcs")
 		}
 	}
+	if cfg.InboundFallback.Number != "" {
+		// The guard against a fallback number that forwards back here
+		// (FailsafeLoopContext): the mark, the subroutine and its hangup
+		// handler, and the calls it has up in Asterisk's database
+		add("res_pjsip_header_funcs", "app_stack", "func_channel", "func_db")
+	}
 	if cfg.Fax.Enabled {
 		// ReceiveFAX and SendFAX, the result's Gosub and hangup handler.
 		add("res_fax", "res_fax_spandsp", "app_stack", "func_channel")

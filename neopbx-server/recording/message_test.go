@@ -5,8 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/events"
 )
 
 // Whether a message may be recorded follows the rules for the caller and
@@ -44,4 +46,112 @@ func TestTheRulesPlanAMessage(t *testing.T) {
 	}
 	b.HangUp()
 	h.settle()
+}
+
+// leaveMessage puts a message into Asterisk's folder and hands it over as a
+// call flow does; the answer comes on the channel.
+func (h *harness) leaveMessage(ctx context.Context, id string) (track string, kept chan error) {
+	h.t.Helper()
+	track, kept = "callflows/1-"+id, make(chan error, 1)
+	at := h.clk.Now()
+	if err := h.ast.Record(ctx, asterisk.RecordRequest{Name: track, Format: "wav", Channel: h.channelOf()}); err != nil {
+		h.t.Fatal(err)
+	}
+	h.advance(3 * time.Second)
+	if err := h.ast.StopRecording(ctx, track); err != nil {
+		h.t.Fatal(err)
+	}
+	h.settle()
+	go func() {
+		kept <- h.svc.KeepMessage(ctx, Message{ID: id, Track: track, CallID: "c1", At: at, End: at.Add(3 * time.Second)})
+	}()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		h.svc.mu.Lock()
+		n := len(h.svc.queue)
+		h.svc.mu.Unlock()
+		if n > 0 || time.Now().After(deadline) {
+			return track, kept
+		}
+	}
+}
+
+// A message the database takes no row for waits for one, as every recording
+// (#2803): until then there is no file, nobody hears that it is ready, and
+// Asterisk's copy, the only audio, stays also when the call ends.
+func TestAMessageWithoutARowWaitsForIt(t *testing.T) {
+	h := newHarness(t, nil)
+	bus := events.NewBus()
+	h.svc.o.Bus = bus
+	sub := bus.SubscribeBuffered(EventReady, 5)
+	defer bus.Unsubscribe(sub)
+	accept := h.rejectRows()
+	track, kept := h.leaveMessage(t.Context(), "00112233445566aa")
+	h.advance(5 * time.Second)
+	h.svc.DropCopy(track)
+	h.advance(5 * time.Second)
+	if len(h.wavFiles()) != 0 || len(sub.Ch) != 0 || len(kept) != 0 || h.ast.Did("delete-stored-recording "+track) {
+		t.Fatalf("without a row: files %v, %d events, answered %d, copy gone %v", h.wavFiles(), len(sub.Ch), len(kept),
+			h.ast.Did("delete-stored-recording "+track))
+	}
+	accept()
+	h.advance(5 * time.Second)
+	rows := h.recordings()
+	if len(rows) != 1 || rows[0].State != StateReady || rows[0].EndedAt == nil || len(h.wavFiles()) != 1 || len(sub.Ch) != 1 {
+		t.Fatalf("rows %+v, files %v, %d events", rows, h.wavFiles(), len(sub.Ch))
+	}
+	if err := <-kept; err != nil {
+		t.Error(err)
+	}
+	if !h.ast.Did("delete-stored-recording " + track) {
+		t.Error("Asterisk's copy stays after the call and the file")
+	}
+}
+
+// Asterisk's copy of a kept message stays until the call is over, but not
+// when the message was deleted before its file was made.
+func TestTheCopyOfADeletedMessageGoesAtOnce(t *testing.T) {
+	for _, deleted := range []bool{false, true} {
+		h := newHarness(t, nil)
+		if deleted {
+			if _, err := h.db.Exec(t.Context(), `CREATE TRIGGER gone AFTER INSERT ON recordings BEGIN DELETE FROM recordings; END`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		track, kept := h.leaveMessage(t.Context(), "00112233445566ab")
+		h.advance(time.Second)
+		if err := <-kept; err != nil {
+			t.Error(err)
+		}
+		if gone := h.ast.Did("delete-stored-recording " + track); gone != deleted {
+			t.Errorf("deleted %v: Asterisk's copy gone %v", deleted, gone)
+		}
+		if n := len(h.wavFiles()); (n == 0) != deleted {
+			t.Errorf("deleted %v: %d files", deleted, n)
+		}
+	}
+}
+
+// Whoever waits for a message no longer hears of it, and it is kept.
+func TestAMessageIsKeptWhenNobodyWaitsForIt(t *testing.T) {
+	h := newHarness(t, nil)
+	accept := h.rejectRows()
+	ctx, cancel := context.WithCancel(t.Context())
+	track, kept := h.leaveMessage(ctx, "00112233445566ac")
+	h.settle()
+	cancel()
+	if err := <-kept; err == nil {
+		t.Error("no error for a wait that ended")
+	}
+	accept()
+	h.advance(5 * time.Second)
+	if rows := h.recordings(); len(rows) != 1 || rows[0].State != StateReady || !h.ast.Did("delete-stored-recording "+track) {
+		t.Errorf("rows %+v", rows)
+	}
+}
+
+// channelOf is a channel of a call that goes on.
+func (h *harness) channelOf() asterisk.ChannelID {
+	h.t.Helper()
+	h.phone(h.ext("10", "210", "10"), "m2", fake.Behaviour{}) // rings
+	return h.phone(h.ext("9", "209", "10"), "m1", fake.Behaviour{}).Dial("210")
 }

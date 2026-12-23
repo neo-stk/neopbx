@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
@@ -135,7 +134,8 @@ type dropTrack struct{ track string }
 // KeepMessage makes a recording of a message Asterisk recorded and answers
 // once its file is ready. Asterisk's copy stays, so the flow can play the
 // message back to the caller, until DropCopy. When ctx ends first the
-// recording is made all the same.
+// recording is made all the same, also later when the database refuses its
+// row for now (lateRow), and Asterisk's copy goes then.
 func (s *Service) KeepMessage(ctx context.Context, m Message) error {
 	if !IsMessageID(m.ID) || m.Track == "" {
 		return errors.New("recording: a message needs an id and a track")
@@ -146,6 +146,7 @@ func (s *Service) KeepMessage(ctx context.Context, m Message) error {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
+		s.DropCopy(m.Track)
 		return ctx.Err()
 	}
 }
@@ -153,36 +154,32 @@ func (s *Service) KeepMessage(ctx context.Context, m Message) error {
 // DropCopy removes Asterisk's copy of a kept message once its call is over.
 func (s *Service) DropCopy(track string) { s.enqueue(dropTrack{track}) }
 
-func (s *Service) handleMessage(ctx context.Context, m Message) error {
+// keepMessage takes a message as a span that ended with its track there, so
+// its row, file and event follow the rules of every recording.
+func (s *Service) keepMessage(ctx context.Context, k keepMessage) {
+	m := k.m
 	st := started{ID: m.ID, CallID: m.CallID, DepartmentID: m.DepartmentID, Direction: m.Direction, TrunkID: m.TrunkID,
-		From: m.From, To: m.To, Reason: ReasonFlowMessage, At: m.At, Tracks: []string{m.Track}}
+		From: m.From, To: m.To, Reason: ReasonFlowMessage, At: m.At, Tracks: []string{m.Track}, RetentionDays: m.RetentionDays}
 	if m.From.ExtensionID != "" {
 		st.Extensions = []string{m.From.ExtensionID}
 	}
-	if err := insert(ctx, s.o.Store, st, s.o.Now()); err != nil {
-		return err
-	}
-	// From here on a server that stops finishes it at its next start
-	// (recover)
-	if err := writeEnd(ctx, s.o.Store, ended{ID: m.ID, At: m.End}); err != nil {
-		return err
-	}
-	err := s.makeFile(ctx, m.ID, []trackInfo{{Name: m.Track}}, m.RetentionDays, m.At, m.End, 0, true)
-	if err != nil {
-		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), m.ID)
-	}
-	s.CheckStorage(ctx)
-	return err
+	p := s.pendingFor(m.ID)
+	p.message, p.keepCopy = k.done, true
+	p.done[m.Track] = true
+	s.handle(ctx, st)
+	s.handle(ctx, ended{ID: m.ID, At: m.End, Tracks: []trackInfo{{Name: m.Track}}})
 }
 
-func (s *Service) removeTrack(ctx context.Context, track string) {
-	port := s.recordings()
-	if port == nil {
-		return
+// dropMessageCopy removes Asterisk's copy of a message, or once its file is made
+// while it is the only audio there is.
+func (s *Service) dropMessageCopy(ctx context.Context, track string) {
+	for _, p := range s.pend {
+		if p.keepCopy && p.done[track] {
+			p.keepCopy = false
+			return
+		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if err := port.DeleteStoredRecording(ctx, track); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-		s.log.Warn("could not remove Asterisk's copy of a message", "track", track, "err", err)
+	if port := s.recordings(); port != nil {
+		s.dropTracks(ctx, port, []string{track})
 	}
 }

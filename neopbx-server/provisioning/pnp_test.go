@@ -2,6 +2,7 @@ package provisioning
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"strconv"
 	"strings"
@@ -150,5 +151,69 @@ func TestPnPAnswersOnlyTheSender(t *testing.T) {
 	_ = p.Handle(context.Background(), []byte(pkt), from, from, func(_ []byte, a *net.UDPAddr) error { to = append(to, a.String()); return nil })
 	if len(to) != 2 || to[0] != "192.168.10.67:5060" || to[1] != "192.168.10.67:5060" {
 		t.Errorf("sent to %v, want only the sender", to)
+	}
+}
+
+// TestAPhoneThatAnsweredStaysListed: while made-up senders fill the list, a
+// phone that answered the NOTIFY stays for ten minutes, also when others
+// announce it or send in its name (#2766).
+func TestAPhoneThatAnsweredStaysListed(t *testing.T) {
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	p := &PnP{URL: func(context.Context) string { return "https://pbx.example.com/provisioning/mac/" }, Now: func() time.Time { return now }}
+	announce := func(mac, ip string) string {
+		var notify string
+		pkt := strings.ReplaceAll(strings.ReplaceAll(snomPnPSubscribe, "192.168.10.67", ip), "00135E874B49", mac)
+		if err := p.Handle(t.Context(), []byte(pkt), &net.UDPAddr{IP: net.ParseIP(ip), Port: 5060}, &net.UDPAddr{IP: net.ParseIP("192.168.10.2"), Port: 40000},
+			func(b []byte, _ *net.UDPAddr) error { notify = string(b); return nil }); err != nil {
+			t.Fatal(err)
+		}
+		return notify
+	}
+	answer := func(notify, ip string) {
+		_, headers, _ := strings.Cut(notify, "\r\n")
+		p.Answered([]byte("SIP/2.0 200 OK\r\n"+headers), &net.UDPAddr{IP: net.ParseIP(ip), Port: 5060})
+	}
+	const phone, home = "00135e874b49", "192.168.10.67"
+	listed := func(mac string) string {
+		for _, x := range p.Seen() {
+			if x.MAC == mac {
+				return x.Address
+			}
+		}
+		return ""
+	}
+	n := 0
+	flood := func(minutes int) {
+		for i := range minutes {
+			now = now.Add(time.Minute)
+			made := 40
+			if i == 0 {
+				made = pnpMax + 100
+			}
+			for range made {
+				n++
+				announce(fmt.Sprintf("0A%010X", n), fmt.Sprintf("10.%d.%d.%d", n>>16&255, n>>8&255, n&255))
+			}
+			// In the phone's own name and from its address
+			for i := range 18 {
+				announce(fmt.Sprintf("0B%010X", n+i), home)
+			}
+			announce(phone, "10.200.0.1")
+		}
+	}
+	answer(announce(phone, home), home)
+	flood(9)
+	if at := listed(phone); at != home {
+		t.Errorf("the phone is listed at %q nine minutes later, want %s", at, home)
+	}
+	if got := len(p.Seen()); got != pnpMax {
+		t.Errorf("%d phones listed, want %d", got, pnpMax)
+	}
+	// An answer from elsewhere proves nothing
+	notify := announce("00135E000001", "192.168.10.68")
+	answer(notify, "192.168.10.99")
+	flood(1)
+	if listed("00135e000001") != "" {
+		t.Error("a phone somebody else answered for stays listed")
 	}
 }

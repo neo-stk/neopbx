@@ -114,7 +114,7 @@ func (e *Engine) pickupTargets(req PickupRequest) (Extension, []Extension, error
 	switch {
 	case req.CallID != "":
 		if t := e.calls[req.CallID]; t != nil && pickable(t, picker.ID) {
-			ids = ringsAt(t)
+			ids = ringsAt(t, picker)
 		}
 	case req.TargetID != "":
 		ids = []string{req.TargetID}
@@ -130,11 +130,12 @@ func (e *Engine) pickupTargets(req PickupRequest) (Extension, []Extension, error
 	return picker, out, nil
 }
 
-// ringsAt are the extensions whose devices a call rings now.
-func ringsAt(t *Call) []string {
+// ringsAt are the extensions at which a call rings that the picker may be
+// offered it at (offered).
+func ringsAt(t *Call, picker Extension) []string {
 	var out []string
 	for _, l := range t.legs {
-		if id := l.Device.ExtensionID; ringingLeg(l) && id != "" && !slices.Contains(out, id) {
+		if id := l.Device.ExtensionID; offered(l, picker) && id != "" && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
@@ -158,17 +159,17 @@ func (e *Engine) placePickup(req PickupRequest, picker Extension, targets []Exte
 			t = nil
 		}
 	case req.TargetID != "":
-		t = e.ringingAt(req.TargetID, picker.ID)
+		t = e.ringingAt(req.TargetID, picker)
 	default:
 		t = e.groupPickup(picker, allowed)
 	}
-	p := &pickupCall{allowed: allowed}
-	if t == nil || !p.takes(t, picker.ID) {
+	p := &pickupCall{picker: picker, deviceID: req.DeviceID, allowed: allowed}
+	if t == nil || !p.takes(t) {
 		return PickedCall{}, ErrNothingToPickUp
 	}
-	p.callID, p.pickerID, p.deviceID = t.ID, picker.ID, req.DeviceID
+	p.callID = t.ID
 	for id, old := range e.pickups {
-		if old.callID == p.callID && old.pickerID == p.pickerID && old.deviceID == p.deviceID && old.takes(t, picker.ID) {
+		if old.callID == p.callID && old.deviceID == p.deviceID && old.samePicker(picker) && old.takes(t) {
 			// Asked twice: the devices ring for it already
 			return PickedCall{ID: id, CallID: t.ID, DepartmentID: t.rec.DepartmentID}, nil
 		}
@@ -187,21 +188,32 @@ func (e *Engine) placePickup(req PickupRequest, picker Extension, targets []Exte
 // pickupCall is a call that rings the picker's own devices; the device that
 // answers takes the ringing call over.
 type pickupCall struct {
-	callID, pickerID, deviceID string
-	allowed                    map[string]bool
+	callID, deviceID string
+	// picker is the extension as it was when its person asked.
+	picker  Extension
+	allowed map[string]bool
+}
+
+// samePicker reports whether the extension is still the person's who asked.
+func (p *pickupCall) samePicker(x Extension) bool {
+	return p.picker.ID == x.ID && p.picker.HandedAt.Equal(x.HandedAt)
 }
 
 // takes reports whether the call still rings where the picker may pick up.
-func (p *pickupCall) takes(t *Call, pickerID string) bool {
-	return t != nil && pickable(t, pickerID) && slices.ContainsFunc(ringsAt(t), func(id string) bool { return p.allowed[id] })
+func (p *pickupCall) takes(t *Call) bool {
+	return t != nil && pickable(t, p.picker.ID) && slices.ContainsFunc(ringsAt(t, p.picker), func(id string) bool { return p.allowed[id] })
 }
 
 func (p *pickupCall) Name() string { return "pickup" }
 
 func (p *pickupCall) Enter(c *Call) {
 	delete(c.e.pickups, c.ID)
+	ctx, cancel := c.e.command()
+	now, err := c.e.cfg.Directory.Extension(ctx, p.picker.ID)
+	cancel()
 	t := c.e.calls[p.callID]
-	if !p.takes(t, c.rec.From.ExtensionID) || !c.e.takeOver(c, t) {
+	// Whoever got the extension meanwhile did not ask for the call
+	if err != nil || !p.samePicker(now) || !p.takes(t) || !c.e.takeOver(c, t) {
 		c.End(OutcomeNothingToPickUp, EndedBySystem, asterisk.CauseUnallocated)
 	}
 }
@@ -219,7 +231,7 @@ func (e *Engine) endPickups() {
 		switch {
 		case c == nil || c.ended:
 			delete(e.pickups, id)
-		case c.precall && !p.takes(e.calls[p.callID], c.rec.From.ExtensionID):
+		case c.precall && !p.takes(e.calls[p.callID]):
 			delete(e.pickups, id)
 			c.End(OutcomeNothingToPickUp, EndedBySystem, asterisk.CauseAnsweredElsewhere)
 		}

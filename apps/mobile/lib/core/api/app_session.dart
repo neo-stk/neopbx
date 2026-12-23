@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../platform/install_key.dart';
 import 'api_caller.dart';
+import 'certificate_problem.dart';
 import 'dpop.dart';
 import 'generated/neopbx_api.g.dart';
 import 'http_api_caller.dart';
@@ -71,6 +72,10 @@ enum AppReachabilityKind {
   /// HTTP 5xx (or unexpected non-revocation server/gateway failure).
   serverError,
 
+  /// The platform refused the server's certificate;
+  /// [AppReachabilityBlock.certificate] says why.
+  certificate,
+
   /// The session ended while a call was up: the call goes on, and the
   /// person signs in again after it (#1189).
   signInAfterCall,
@@ -87,17 +92,23 @@ class AppReachabilityBlock {
     this.code = '',
     this.serverMessage = '',
     this.retryAfter,
+    this.certificate,
   });
+
+  const AppReachabilityBlock.certificateRefused(CertificateProblem certificate)
+    : this(kind: AppReachabilityKind.certificate, certificate: certificate);
 
   final AppReachabilityKind kind;
   final int? status;
   final String code;
   final String serverMessage;
   final Duration? retryAfter;
+  final CertificateProblem? certificate;
 
   /// Classifies a non-revoking error on `POST /api/app/refresh`.
   static AppReachabilityBlock? fromRefreshError(ApiException error) {
     final status = error.status;
+    if (error.certificate != null) return AppReachabilityBlock.certificateRefused(error.certificate!);
     if (error.code == 'address_blocked') {
       return AppReachabilityBlock(
         kind: AppReachabilityKind.addressBlocked,
@@ -180,10 +191,11 @@ class AppReachabilityBlock {
       other.status == status &&
       other.code == code &&
       other.serverMessage == serverMessage &&
-      other.retryAfter == retryAfter;
+      other.retryAfter == retryAfter &&
+      other.certificate == certificate;
 
   @override
-  int get hashCode => Object.hash(kind, status, code, serverMessage, retryAfter);
+  int get hashCode => Object.hash(kind, status, code, serverMessage, retryAfter, certificate);
 }
 
 /// Thrown when app lock is active and refresh token use requires biometrics or
@@ -625,6 +637,10 @@ abstract interface class SessionRefreshLock {
   Future<T> runExclusive<T>(String systemId, Future<T> Function() action);
 }
 
+/// The process that holds the refresh lock: this one, another that lives
+/// (also suspended) or is gone, or unknown when the system can't say.
+enum _Holder { here, lives, gone, unknown }
+
 /// In-isolate + cross-isolate exclusive lock per phone system.
 ///
 /// Within one isolate, calls queue in FIFO order. Across isolates and
@@ -649,7 +665,13 @@ abstract interface class SessionRefreshLock {
 /// lease decides: a holder renews its file's time while it runs, and a waiter
 /// takes over when it saw no renewal for [leaseDuration], or for a fifth of
 /// it when the time is older than [leaseDuration] already. It measures that
-/// itself, so a clock that jumps ends no live lease.
+/// itself, so a clock that jumps ends no live lease. In its own process a
+/// waiter waits for half of [leaseDuration] only: isolates of one process are
+/// suspended together, so a holder there that misses its renewals ended.
+///
+/// A waiter gives up early on a suspended process, which may stay so for long:
+/// when the time is older than half of [leaseDuration] and saw no renewal for
+/// a fifth of it. The refresh is tried again later.
 class FileSessionRefreshLock implements SessionRefreshLock {
   FileSessionRefreshLock(
     this._directoryProvider, {
@@ -758,28 +780,28 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     }
   }
 
-  /// Whether the process that holds [held] is gone; null when the system
-  /// can't say, and the lease decides.
-  bool? _holderGone(File held) {
+  /// What the system says of the process that holds [held].
+  _Holder _holderOf(File held) {
     try {
       final holder = int.tryParse(held.readAsStringSync());
       // This process's own lock must not be tried: closing the file again
       // would give it up on Linux, Android and macOS
-      if (holder == null || holder == pid) return null;
-      if (_oneProcess) return true;
+      if (holder == null) return _Holder.unknown;
+      if (holder == pid) return _Holder.here;
+      if (_oneProcess) return _Holder.gone;
       final file = _aliveOf(held);
-      if (!file.existsSync()) return null;
+      if (!file.existsSync()) return _Holder.unknown;
       final alive = file.openSync(mode: FileMode.append);
       try {
         alive.lockSync(FileLock.exclusive);
-        return true;
+        return _Holder.gone;
       } on FileSystemException {
-        return false;
+        return _Holder.lives;
       } finally {
         alive.closeSync();
       }
     } on FileSystemException {
-      return null;
+      return _Holder.unknown;
     }
   }
 
@@ -791,7 +813,7 @@ class FileSessionRefreshLock implements SessionRefreshLock {
     var unchanged = Duration.zero;
     var lastLook = Duration.zero;
     // What the system last said of the holder with that number, and when
-    (int, bool?)? holder;
+    (int, _Holder)? holder;
     var asked = Duration.zero;
     while (true) {
       final top = _highest(dir, name);
@@ -800,8 +822,10 @@ class FileSessionRefreshLock implements SessionRefreshLock {
         final held = File('${dir.path}${Platform.pathSeparator}$name.${top.number}.lock');
         final modified = held.statSync();
         final now = waited.elapsed;
-        if (holder?.$1 != top.number || holder?.$2 == null || now - asked > const Duration(milliseconds: 250)) {
-          holder = (top.number, _holderGone(held));
+        if (holder?.$1 != top.number ||
+            holder?.$2 == _Holder.unknown ||
+            now - asked > const Duration(milliseconds: 250)) {
+          holder = (top.number, _holderOf(held));
           asked = now;
         }
         if (seen != (top.number, modified.modified)) {
@@ -813,10 +837,20 @@ class FileSessionRefreshLock implements SessionRefreshLock {
           unchanged += step < pollInterval * 8 ? step : pollInterval * 8;
         }
         lastLook = now;
-        final old = _clock().difference(modified.modified) > leaseDuration;
-        takeOver =
-            modified.type != FileSystemEntityType.notFound &&
-            (holder!.$2 ?? unchanged > (old ? leaseDuration ~/ 5 : leaseDuration));
+        final age = _clock().difference(modified.modified);
+        if (modified.type != FileSystemEntityType.notFound) {
+          switch (holder!.$2) {
+            case _Holder.gone:
+              takeOver = true;
+            case _Holder.lives:
+              if (age > leaseDuration ~/ 2 && unchanged > leaseDuration ~/ 5) {
+                throw const ApiException(ApiFailure.network, message: 'the process with the refresh lock is suspended');
+              }
+            case _Holder.here || _Holder.unknown:
+              final lease = holder.$2 == _Holder.here ? leaseDuration ~/ 2 : leaseDuration;
+              takeOver = unchanged > (age > leaseDuration ? leaseDuration ~/ 5 : lease);
+          }
+        }
       }
       if (takeOver) {
         final file = await _take(dir, name, top.number + 1);
@@ -1532,8 +1566,9 @@ class AppSessionManager {
   static const proofMargin = Duration(seconds: 10);
 
   /// How old the look at the stored pair may be when the request goes out:
-  /// less than the refresh lock's lease.
-  static const _lookAgainAfter = Duration(seconds: 20);
+  /// less than the shortest time after which the refresh lock is taken over
+  /// from a holder in this process, half of its lease.
+  static const _lookAgainAfter = Duration(seconds: 12);
 
   /// How long after its last request a noted token may go out again: once
   /// the proof of that request is stale, then doubling from 2 minutes up

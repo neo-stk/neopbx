@@ -212,8 +212,10 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
   remains only for legacy unit tests; live phone system connections always use DPoP app sessions.
   Errors are `ApiException`: `refused` with the envelope's `code` and the server's sentence (in
   the person's language), `network`, `certificate`, `badAnswer` or `plainHttp`.
-- **Certificates**: only what the platform trusts. There is no switch to accept another
-  certificate. Plain `http` works only in a debug build made with
+- **Certificates**: only what the platform trusts, for requests and WebSockets alike. There is no
+  switch to accept another certificate. `ApiException.certificate` says why one was refused
+  (expired or not valid yet, another server's, an unknown authority), the sign-in page and the
+  notice of an unreachable phone system show it. Plain `http` works only in a debug build made with
   `--dart-define=NEOPBX_ALLOW_HTTP=true`, for the test stack on an emulator
   (`http://127.0.0.1:<port>` over `adb reverse`, because the server's secure-origin check accepts
   loopback addresses and rejects `10.0.2.2`); the debug manifest allows cleartext to localhost and
@@ -617,6 +619,18 @@ action and setting is left out.
   `CNContactViewController(forNewContact:)` on iOS) instead of writing contacts silently.
   `org.neopbx.app/recording_audio` (`lib/core/platform/recording_audio.dart`, `RecordingAudio.kt`,
   `AppDelegate.swift`) plays recording WAV bytes with seeking and earpiece or speaker routing.
+- **Recordings** (`lib/features/recordings/`, `/recent/recordings`, #417): the person's own call
+  recordings, and those of the departments `recording.view` reaches (`GET /api/recordings`), by day.
+  Recent shows the way there once there is one. A tap opens the player; **Delete** shows only where
+  the account holds `recording.delete` in the recording's department, and a recording leaves the list
+  only after the server deleted it: its refusal shows under the recording. List and audio stay in
+  memory; the audio is dropped when it stops, the page closes or the sign-in ends. A call that rings
+  pauses it.
+- **Playing on a computer** (`lib/features/desktop/desktop_audio_channel.dart`): recordings and
+  voicemail use the same two channels as on a phone, answered in Dart. The samples go from memory to
+  `paplay`, `pw-cat` or `aplay` through its standard input on Linux, to `waveOut` on Windows
+  (`desktop_sound.cpp`) and to `AVAudioPlayer` on macOS (`DesktopSoundPlugin`), never into a file,
+  and beside a ring. Another speed also changes the pitch there.
 
 ## Real calls
 

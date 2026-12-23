@@ -99,6 +99,7 @@ func (c *Call) Hours(h Hours) (HoursState, Ref) {
 		state = HoursOpen
 	}
 	target := Ref{Kind: DestinationSchedule, ID: h.Schedule}
+	c.Trace(TraceHours, target, string(state))
 	if c.segment >= 0 {
 		// An application that checks hours in the middle (a call flow)
 		// keeps its open segment: the check is a finished stretch of its

@@ -279,6 +279,10 @@ The recording rules for the caller apply before the step records:
 - A rule with the mode `never` without protection does not stop a message: it is about conversations, and
   the caller speaks after the beep on purpose.
 
+A message goes through the queue of every recording: when the database takes no row, it is tried again for up
+to an hour, and nothing hears of the message before its row and file are there. A caller who still waits after
+25 seconds is told that it could not be kept (`not_kept`), also when it is kept later.
+
 Asterisk's copy stays until the call ends, so the flow can play the message back, and goes then. An hourly
 job removes copies a stopped server left after a day. What `speech_input` hears is deleted as soon as it was
 turned into text.

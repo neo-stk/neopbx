@@ -229,6 +229,11 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	if hasOwn {
 		ownID = idText(own.ID)
 	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
+	}
 
 	sup, err := h.supervisedBy(r)
 	if err != nil {
@@ -472,7 +477,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 								wc.From = partyOf(c.From)
 								callDept, _ := routeutil.ParseID(c.DepartmentID)
 								wc.DepartmentID = c.DepartmentID
-								wc.MayDivert = g.HasIn("call.control", callDept) || mayDivertOwn(c, ownID)
+								wc.MayDivert = g.HasIn("call.control", callDept) || c.RingsForAs(person) != ""
 							}
 						}
 						out.Waiting = append(out.Waiting, wc)
@@ -591,7 +596,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	// 5. Active calls (talking and non-queue ringing calls) and per-extension call overlays.
 	byExt := map[string][]boardCall{}
 	if canCalls {
-		byExt = callsByExtension(g, ownID, calls)
+		byExt = callsByExtension(g, person, calls)
 		trunkNames, err := h.visibleTrunkNames(r, g)
 		if err != nil {
 			routeutil.Internal(w, r, "trunks", err)
@@ -599,7 +604,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 		}
 
 		for _, c := range calls {
-			if !callVisible(g, ownID, c) {
+			if !callVisible(g, person, c) {
 				continue
 			}
 			dept, _ := routeutil.ParseID(c.DepartmentID)
@@ -631,9 +636,9 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 			}
 
 			// Only the people on an emergency call end it
-			mayControl := !c.Emergency && g.HasIn("call.control", dept) || isOwnedCall(c, ownID)
+			mayControl := !c.Emergency && g.HasIn("call.control", dept) || c.PartOf(person) != ""
 			mayListen := false
-			if hasOwn && !c.Emergency && c.State == engine.CallTalking {
+			if part := c.PartOf(person); hasOwn && (part == "" || part == ownID) && !c.Emergency && c.State == engine.CallTalking {
 				targetExt := listenTargetExtension(c, ownID)
 				if targetExt != "" && targetExt != ownID {
 					targetDept := extDeptOf(targetExt)
@@ -679,7 +684,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 			if c.HelpLine {
 				// Nobody listens in on a call to a help line (decision P86).
 				mayListen = false
-				mayPark = mayPark && slices.Contains(c.OnCall(), ownID)
+				mayPark = mayPark && c.OnCallAs(person) != ""
 			}
 			out.Calls = append(out.Calls, liveBoardCall{
 				Call:       lc,
@@ -688,7 +693,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 				MayControl: mayControl,
 				MayListen:  mayListen,
 				MayPark:    mayPark,
-				ControlFor: controlFor(g, c, ownID, extDeptOf),
+				ControlFor: controlFor(g, c, person, extDeptOf),
 			})
 		}
 	}
@@ -794,11 +799,12 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 // the same rule): their own first, then the one that answered. Another
 // one's part needs call.control in the call's department and in the
 // extension's, and never on an emergency call or a call to a help line.
-func controlFor(g *access.Grants, c engine.CallSnapshot, ownID string, deptOf func(extID string) int64) []string {
+func controlFor(g *access.Grants, c engine.CallSnapshot, person engine.Person, deptOf func(extID string) int64) []string {
 	out := []string{}
 	if c.State != engine.CallTalking || c.Fax != nil {
 		return out
 	}
+	ownID := c.OnCallAs(person)
 	ids := []string{ownID}
 	if c.AnsweredBy != nil {
 		ids = append(ids, c.AnsweredBy.ExtensionID)
@@ -905,10 +911,15 @@ func (h *handlers) livePeople(w http.ResponseWriter, r *http.Request) {
 		kit.OK(w, r, page)
 		return
 	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
+	}
 	byExt := map[string][]boardCall{}
 	if g.Has("call.view") && h.d.PBX != nil {
 		if calls, err := h.d.PBX.Calls(ctx); err == nil {
-			byExt = callsByExtension(g, ownID, calls)
+			byExt = callsByExtension(g, person, calls)
 		}
 	}
 	reach := statusReach{g, ownID}
@@ -919,22 +930,21 @@ func (h *handlers) livePeople(w http.ResponseWriter, r *http.Request) {
 }
 
 // callVisible says whether the board shows a call: one the person may
-// view in its department, or one their own extension is in now.
-func callVisible(g *access.Grants, ownID string, c engine.CallSnapshot) bool {
+// view in its department, or one of their own (engine.CallSnapshot.PartOf).
+func callVisible(g *access.Grants, person engine.Person, c engine.CallSnapshot) bool {
 	if c.Monitor != nil {
 		return false
 	}
 	dept, _ := routeutil.ParseID(c.DepartmentID)
-	mine := ownID != "" && slices.Contains(c.Audience(), ownID)
-	return g.HasIn("call.view", dept) || mine
+	return g.HasIn("call.view", dept) || c.PartOf(person) != ""
 }
 
 // callsByExtension are the calls the board shows on each extension's row,
 // with the other side as the peer.
-func callsByExtension(g *access.Grants, ownID string, calls []engine.CallSnapshot) map[string][]boardCall {
+func callsByExtension(g *access.Grants, person engine.Person, calls []engine.CallSnapshot) map[string][]boardCall {
 	byExt := map[string][]boardCall{}
 	for _, c := range calls {
-		if !callVisible(g, ownID, c) {
+		if !callVisible(g, person, c) {
 			continue
 		}
 		for _, r := range rowsOf(c) {
@@ -1109,12 +1119,6 @@ func isAgentFree(ma monitorAgent, pe presence.Entry, isLive bool) bool {
 		return pe.Line == live.PresenceIdle && pe.Status == "available"
 	}
 	return false
-}
-
-// isOwnedCall reports whether the call is the extension's own by the
-// shared rule (decision P144): it is on it or the call rings for it.
-func isOwnedCall(c engine.CallSnapshot, ownID string) bool {
-	return ownID != "" && slices.Contains(c.Audience(), ownID)
 }
 
 func listenTargetExtension(c engine.CallSnapshot, ownID string) string {

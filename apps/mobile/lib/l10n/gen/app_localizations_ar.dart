@@ -2225,6 +2225,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get errorAddressBlocked => 'الطلبات من عنوانك محظورة.';
 
   @override
+  String get errorCertificateAuthority =>
+      'لا يثق هذا الجهاز بالجهة التي أصدرت شهادة هذا العنوان، لذلك لا يتصل التطبيق.';
+
+  @override
+  String get errorCertificateExpired => 'انتهت صلاحية شهادة هذا العنوان أو لم تبدأ بعد، لذلك لا يتصل التطبيق.';
+
+  @override
+  String get errorCertificateName => 'الشهادة الموجودة على هذا العنوان تخص خادمًا آخر، لذلك لا يتصل التطبيق.';
+
+  @override
   String get errorNetwork => 'تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مرة أخرى.';
 
   @override
@@ -3376,6 +3386,35 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get record => 'تسجيل';
+
+  @override
+  String get recordingsActionFailed => 'لم ينجح ذلك. حاول مرة أخرى.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from إلى $to';
+  }
+
+  @override
+  String get recordingsDelete => 'حذف';
+
+  @override
+  String get recordingsDeleteConfirm => 'يُحذف التسجيل من الخادم ومن الأرشيف. لا يمكن التراجع عن ذلك.';
+
+  @override
+  String get recordingsDeleteTitle => 'هل تريد حذف هذا التسجيل؟';
+
+  @override
+  String get recordingsEmpty => 'لم تُسجَّل أي مكالمة بعد.';
+
+  @override
+  String get recordingsLoadFailed => 'تعذر تحميل التسجيلات.';
+
+  @override
+  String get recordingsNotPlayable => 'ليس لهذا التسجيل ملف للتشغيل.';
+
+  @override
+  String get recordingsTitle => 'التسجيلات';
 
   @override
   String get recoveryCode => 'رمز الاسترداد';

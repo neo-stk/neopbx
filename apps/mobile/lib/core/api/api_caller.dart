@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'certificate_problem.dart';
+
 /// Sends one request of the API and reads the answer envelope. The generated
 /// client ([NeoPbxApi]) calls only this, so tests give it a fake.
 abstract interface class ApiCaller {
@@ -62,8 +64,8 @@ enum ApiFailure {
   /// The server could not be reached, or did not answer in time.
   network,
 
-  /// The server's certificate is not valid for its name. The app never
-  /// accepts such a certificate.
+  /// The platform refused the server's certificate, which the app never
+  /// accepts; [ApiException.certificate] says why.
   certificate,
 
   /// The answer was not what the API describes (not JSON, no envelope).
@@ -82,6 +84,7 @@ class ApiException implements Exception {
     this.message = '',
     this.retryAfter,
     this.maybeArrived = true,
+    this.certificate,
   });
 
   final ApiFailure failure;
@@ -103,6 +106,10 @@ class ApiException implements Exception {
   /// connection or its TLS handshake refused). The server may have acted on
   /// one that may have reached it.
   final bool maybeArrived;
+
+  /// Why the certificate was refused; null when the handshake failed for
+  /// another reason, or for another failure.
+  final CertificateProblem? certificate;
 
   /// The session ended or is missing: sign in again.
   bool get signedOut =>

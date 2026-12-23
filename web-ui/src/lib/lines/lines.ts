@@ -29,6 +29,7 @@ const REASON_KEY: Readonly<Record<string, string>> = {
 	not_registered: 'lines.reason_not_registered',
 	unreachable: 'lines.reason_unreachable',
 	host_is_local: 'lines.reason_host_is_local',
+	not_checked: 'lines.reason_not_checked',
 	engine_off: 'lines.reason_engine_off',
 	engine_lost: 'lines.reason_engine_lost'
 };
@@ -38,6 +39,8 @@ export function lineWords(s: Pick<LineState, 'state' | 'reason'> | null): LineWo
 	if (!s) return { key: 'lines.state_loading', tone: 'waiting', reasonKey: '' };
 	switch (s.state) {
 		case 'up':
+			if (s.reason === 'not_checked')
+				return { key: 'lines.raw_not_checked', tone: 'neutral', reasonKey: 'lines.reason_not_checked' };
 			return {
 				key: s.reason === 'registered' ? 'lines.state_registered' : 'lines.state_connected',
 				tone: 'good',

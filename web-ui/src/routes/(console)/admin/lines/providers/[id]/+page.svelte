@@ -567,6 +567,7 @@
 	{#if !trunk || !status}
 		{t('lines.state_loading')}
 	{:else if status.state === 'up'}
+		{#if words.reasonKey}<span>{t(words.reasonKey)}.</span>{/if}
 		{#if status.since}<span
 				>{t(sinceKey('lines.up_since', status.since_at_least))}
 				<Time value={status.since} relative={false} kind={sinceKind(status.since)} />.</span
@@ -861,6 +862,22 @@
 							/>
 						</div>
 					{/if}
+					{#if status?.same_provider.length}
+						<div class="row">
+							<span class="label">{t('lines.same_provider')}</span>
+							<ul class="same-provider">
+								{#each status.same_provider as mate (mate.trunk_id)}
+									<li>
+										<a href={link(`/admin/lines/providers/${mate.trunk_id}`)}>{mate.name}</a>
+										{#if !mate.agrees}<span class="parted"
+												>{t('lines.same_provider_parted')}
+												{#if mate.since}<Time value={mate.since} />{/if}</span
+											>{/if}
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
 				</div>
 			</section>
 
@@ -1095,6 +1112,18 @@
 {/if}
 
 <style>
+	.same-provider {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.parted {
+		display: block;
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+	}
 	.line-page {
 		max-width: 720px;
 	}
