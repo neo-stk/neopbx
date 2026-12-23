@@ -1,0 +1,164 @@
+{
+  "id": "pl",
+  "country": "PL",
+  "name": {
+    "en": "Poland",
+    "pl": "Polska"
+  },
+  "sources": [
+    "Ustawa z dnia 18 stycznia 1951 r. o dniach wolnych od pracy, art. 1 (Dz.U. 2025 poz. 296, with 24 December from 2025), https://isap.sejm.gov.pl/isap.nsf/download.xsp/WDU20250000296/O/D20250296.pdf"
+  ],
+  "holidays": [
+    {
+      "key": "new_year",
+      "name": {
+        "en": "New Year's Day",
+        "pl": "Nowy Rok"
+      },
+      "rule": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    {
+      "key": "epiphany",
+      "name": {
+        "en": "Epiphany",
+        "pl": "Święto Trzech Króli"
+      },
+      "rule": {
+        "month": 1,
+        "day": 6
+      }
+    },
+    {
+      "key": "easter_sunday",
+      "name": {
+        "en": "Easter Sunday",
+        "pl": "Wielkanoc"
+      },
+      "rule": {
+        "easter": 0
+      }
+    },
+    {
+      "key": "easter_monday",
+      "name": {
+        "en": "Easter Monday",
+        "pl": "Poniedziałek Wielkanocny"
+      },
+      "rule": {
+        "easter": 1
+      }
+    },
+    {
+      "key": "labour_day",
+      "name": {
+        "en": "Labour Day",
+        "pl": "Święto Państwowe"
+      },
+      "rule": {
+        "month": 5,
+        "day": 1
+      }
+    },
+    {
+      "key": "constitution_day",
+      "name": {
+        "en": "Constitution Day",
+        "pl": "Święto Narodowe Trzeciego Maja"
+      },
+      "rule": {
+        "month": 5,
+        "day": 3
+      }
+    },
+    {
+      "key": "whit_sunday",
+      "name": {
+        "en": "Whit Sunday",
+        "pl": "Zielone Świątki"
+      },
+      "rule": {
+        "easter": 49
+      }
+    },
+    {
+      "key": "corpus_christi",
+      "name": {
+        "en": "Corpus Christi",
+        "pl": "Boże Ciało"
+      },
+      "rule": {
+        "easter": 60
+      }
+    },
+    {
+      "key": "assumption",
+      "name": {
+        "en": "Assumption Day",
+        "pl": "Wniebowzięcie Najświętszej Maryi Panny"
+      },
+      "rule": {
+        "month": 8,
+        "day": 15
+      }
+    },
+    {
+      "key": "all_saints",
+      "name": {
+        "en": "All Saints' Day",
+        "pl": "Wszystkich Świętych"
+      },
+      "rule": {
+        "month": 11,
+        "day": 1
+      }
+    },
+    {
+      "key": "independence_day",
+      "name": {
+        "en": "Independence Day",
+        "pl": "Narodowe Święto Niepodległości"
+      },
+      "rule": {
+        "month": 11,
+        "day": 11
+      }
+    },
+    {
+      "key": "christmas_eve",
+      "name": {
+        "en": "Christmas Eve",
+        "pl": "Wigilia Bożego Narodzenia"
+      },
+      "rule": {
+        "month": 12,
+        "day": 24,
+        "from": 2025
+      }
+    },
+    {
+      "key": "christmas",
+      "name": {
+        "en": "Christmas Day",
+        "pl": "Pierwszy dzień Bożego Narodzenia"
+      },
+      "rule": {
+        "month": 12,
+        "day": 25
+      }
+    },
+    {
+      "key": "second_christmas",
+      "name": {
+        "en": "Second Day of Christmas",
+        "pl": "Drugi dzień Bożego Narodzenia"
+      },
+      "rule": {
+        "month": 12,
+        "day": 26
+      }
+    }
+  ]
+}

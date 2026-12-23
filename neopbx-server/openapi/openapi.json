@@ -18672,6 +18672,10 @@
                     "maxItems": 50,
                     "description": "Hosts phones may load firmware from over https, besides this server and the phone's maker: names or addresses in lower case, at most 50."
                   },
+                  "phonebook": {
+                    "type": "boolean",
+                    "description": "Phones that can load a phonebook (Yealink and Grandstream) load the server's from their own URL: the colleagues and contacts their person sees, no personal contacts on a phone people take turns at. On by default on a new server, off on one that was updated from a version without it. A phone with a phonebook address of its own keeps that one."
+                  },
                   "syslog_outside": {
                     "type": "boolean",
                     "description": "Phones may send their log to a server outside the server's networks (private addresses and the local networks of the network settings)."
@@ -23939,6 +23943,15 @@
                   "name": {
                     "type": "string"
                   },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the number's name goes with the caller's name on the ringing devices of the number's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. A queue the call waits in shows its own name instead when it is set to. The caller's number stays as it is. Off by default."
+                  },
                   "destination": {
                     "anyOf": [
                       {
@@ -24541,6 +24554,15 @@
                   "name": {
                     "type": "string"
                   },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the number's name goes with the caller's name on the ringing devices of the number's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. A queue the call waits in shows its own name instead when it is set to. The caller's number stays as it is. Off by default."
+                  },
                   "destination": {
                     "anyOf": [
                       {
@@ -24751,6 +24773,15 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the number's name goes with the caller's name on the ringing devices of the number's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. A queue the call waits in shows its own name instead when it is set to. The caller's number stays as it is. Off by default."
                   },
                   "destination": {
                     "anyOf": [
@@ -34520,6 +34551,15 @@
                     "type": "integer",
                     "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
                   },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the queue's name goes with the caller's name on the agents' ringing devices of the queue's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. The number stays as it is. Off by default."
+                  },
                   "ring_mobiles": {
                     "type": "boolean",
                     "description": "Ring an agent's mobile number together with their devices while the agent's status rings their mobile. The agent takes the call there with 1 after an announcement; without the key the mobile takes nothing. Off by default."
@@ -34919,6 +34959,15 @@
                   "followup_days": {
                     "type": "integer",
                     "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+                  },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the queue's name goes with the caller's name on the agents' ringing devices of the queue's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. The number stays as it is. Off by default."
                   },
                   "ring_mobiles": {
                     "type": "boolean",
@@ -77686,7 +77735,8 @@
               "identity_changed",
               "untrusted_proxy",
               "error",
-              "tls_refused"
+              "tls_refused",
+              "phonebook"
             ]
           },
           "secure": { "type": "boolean" },
@@ -77758,6 +77808,7 @@
           "pnp",
           "key_transfer",
           "syslog_outside",
+          "phonebook",
           "firmware_hosts",
           "pnp_state",
           "pnp_interface",
@@ -77803,6 +77854,10 @@
             "items": { "type": "string" },
             "maxItems": 50,
             "description": "Hosts phones may load firmware from over https, besides this server and the phone's maker: names or addresses in lower case, at most 50."
+          },
+          "phonebook": {
+            "type": "boolean",
+            "description": "Phones that can load a phonebook (Yealink and Grandstream) load the server's from their own URL: the colleagues and contacts their person sees, no personal contacts on a phone people take turns at. On by default on a new server, off on one that was updated from a version without it. A phone with a phonebook address of its own keeps that one."
           },
           "syslog_outside": {
             "type": "boolean",
@@ -80453,6 +80508,7 @@
           "trunk_id",
           "department_id",
           "name",
+          "show_name",
           "destination",
           "schedule_id",
           "closed_destination",
@@ -80482,6 +80538,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "show_name": {
+            "type": "string",
+            "enum": [
+              "off",
+              "before",
+              "after"
+            ],
+            "description": "Where the number's name goes with the caller's name on the ringing devices of the number's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. A queue the call waits in shows its own name instead when it is set to. The caller's number stays as it is. Off by default."
           },
           "destination": {
             "anyOf": [
@@ -84195,6 +84260,7 @@
           "sla_seconds",
           "missed_calls_logout",
           "music_class",
+          "prompt_set_id",
           "language",
           "intro_prompt",
           "intro_full",
@@ -84209,10 +84275,10 @@
           "callback_on_timeout",
           "leave_prompts",
           "followup_days",
+          "show_name",
           "ring_mobiles",
           "chat_limit",
           "chat_during_calls",
-          "recording_transcripts",
           "schedule_id",
           "callback_prefix",
           "priority_callers",
@@ -84224,7 +84290,7 @@
           "created_at",
           "updated_at",
           "supervisor_mails",
-          "prompt_set_id"
+          "recording_transcripts"
         ],
         "additionalProperties": false,
         "properties": {
@@ -84373,6 +84439,15 @@
           "followup_days": {
             "type": "integer",
             "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+          },
+          "show_name": {
+            "type": "string",
+            "enum": [
+              "off",
+              "before",
+              "after"
+            ],
+            "description": "Where the queue's name goes with the caller's name on the agents' ringing devices of the queue's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. The number stays as it is. Off by default."
           },
           "ring_mobiles": {
             "type": "boolean",
@@ -84597,6 +84672,7 @@
           "sla_seconds",
           "missed_calls_logout",
           "music_class",
+          "prompt_set_id",
           "language",
           "intro_prompt",
           "intro_full",
@@ -84611,10 +84687,10 @@
           "callback_on_timeout",
           "leave_prompts",
           "followup_days",
+          "show_name",
           "ring_mobiles",
           "chat_limit",
           "chat_during_calls",
-          "recording_transcripts",
           "schedule_id",
           "callback_prefix",
           "priority_callers",
@@ -84627,7 +84703,7 @@
           "updated_at",
           "live",
           "supervisor_mails",
-          "prompt_set_id"
+          "recording_transcripts"
         ],
         "additionalProperties": false,
         "properties": {
@@ -84776,6 +84852,15 @@
           "followup_days": {
             "type": "integer",
             "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+          },
+          "show_name": {
+            "type": "string",
+            "enum": [
+              "off",
+              "before",
+              "after"
+            ],
+            "description": "Where the queue's name goes with the caller's name on the agents' ringing devices of the queue's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. The number stays as it is. Off by default."
           },
           "ring_mobiles": {
             "type": "boolean",

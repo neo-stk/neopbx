@@ -46,19 +46,22 @@ The API adds when the state changes next, looking up to eight days ahead. The en
 Each set is a JSON file in `neopbx-server/schedules/holidays/`: an id (`de-by`), the country, a
 region, names, the sets it includes, the sources (the law it follows) and its holidays. A
 holiday's rule is a fixed date, days from Easter Sunday, the nth weekday of a month (`-1` for the
-last), or the weekday before a date (Buß- und Bettag). `from` and `until` limit the years, and
+last; `first_if` for Ireland's February holiday, which is 1 February when that is a Friday), or the
+weekday before a date (Buß- und Bettag). `from` and `until` limit the years, and
 `observed` moves a day on a weekend (`nearest_weekday` for the United States, `next_weekday` for
-England and Wales, `sunday_before` for King's Day in the Netherlands).
+the United Kingdom, `sunday_before` for King's Day in the Netherlands).
 
-The sets: Germany nationwide (`de`) and each of the 16 states (`de-bw` to `de-th`, each including
-`de`), Austria, Switzerland (the days most cantons keep), France, Italy (with 4 October from
-2026), Luxembourg, the Netherlands, England and Wales, and the federal holidays of the United
-States. Holidays that hold in some communities only
+Every country a server can be in has a nationwide set, and new office hours start with it. Germany
+has one more for each of the 16 states (`de-bw` to `de-th`, each including `de`). The United Kingdom
+has one each for England and Wales, Scotland and Northern Ireland (`gb-eaw`, `gb-sct`, `gb-nir`,
+each including `gb`, the days all of them keep). Switzerland's set holds the days most cantons keep,
+and Spain's the days every autonomous community keeps, because the communities choose theirs anew
+every year. Holidays that hold in some communities only
 (Corpus Christi in Saxony and Thuringia, Augsburg's peace festival) are left out and named in the
-set's source; add them to a schedule as its own holidays. New office hours start with the
-nationwide set of the server's country (`de`, `at`, `ch`, `fr`, `it` or `lu`), and `GET /api/holiday-sets` answers
-that country as `country` so the console lists its sets first. Another country is a new file;
-`TestEverySetHasASourceAndEveryGermanStateIsThere` and the loader check every file.
+set's source; add them to a schedule as its own holidays. `GET /api/holiday-sets` answers
+the server's country as `country` so the console lists its sets first. Another country is a new file;
+the loader checks every file, and `TestEveryCountryAServerCanBeInHasPublicHolidays` fails when a
+country of the number plans has none.
 
 ## Following office hours
 

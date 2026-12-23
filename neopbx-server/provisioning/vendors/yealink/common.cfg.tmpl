@@ -105,6 +105,10 @@ remote_phonebook.data.1.url = {{v .URL}}
 remote_phonebook.data.1.name = {{v .Name}}
 features.remote_phonebook.enable = 1
 features.remote_phonebook.flash_time = {{$.PhonebookRefresh}}
+{{- if $.PhonebookOnEntry}}
+## Load it again whenever somebody opens it.
+features.remote_phonebook.enter_update_enable = 1
+{{- end}}
 {{- else}}
 
 ## No remote phone book.

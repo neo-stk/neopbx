@@ -26,7 +26,9 @@ var holidayFiles embed.FS
 //   - Month and Day: a fixed date (1 May);
 //   - Easter: days from Easter Sunday, Gregorian (-2 is Good Friday);
 //   - Month, Weekday and Nth: the nth weekday of the month, -1 the last
-//     (the fourth Thursday of November);
+//     (the fourth Thursday of November). FirstIf makes it the first of the
+//     month in a year in which that falls on this weekday (Ireland's
+//     February holiday: the first Monday, but 1 February on a Friday);
 //   - Month, Day, Weekday and Before: the last such weekday before that
 //     date (the Wednesday before 23 November).
 //
@@ -40,6 +42,7 @@ type Rule struct {
 	Easter   *int   `json:"easter,omitempty"`
 	Weekday  string `json:"weekday,omitempty"`
 	Nth      int    `json:"nth,omitempty"`
+	FirstIf  string `json:"first_if,omitempty"`
 	Before   bool   `json:"before,omitempty"`
 	From     int    `json:"from,omitempty"`
 	Until    int    `json:"until,omitempty"`
@@ -150,6 +153,9 @@ func (r Rule) check() error {
 		}
 		ways++
 	}
+	if _, ok := dayOf[r.FirstIf]; r.FirstIf != "" && (!ok || r.Nth == 0) {
+		return fmt.Errorf("first_if needs a weekday, and the nth weekday it stands in for")
+	}
 	if ways != 1 {
 		return fmt.Errorf("exactly one way of finding the day is needed")
 	}
@@ -229,6 +235,9 @@ func (r Rule) day(year int) (time.Time, bool) {
 		}
 		return d, true
 	case r.Weekday != "":
+		if first := time.Date(year, time.Month(r.Month), 1, 0, 0, 0, 0, time.UTC); r.FirstIf != "" && first.Weekday() == dayOf[r.FirstIf] {
+			return first, true
+		}
 		want := dayOf[r.Weekday]
 		if r.Nth == -1 {
 			d := time.Date(year, time.Month(r.Month)+1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)

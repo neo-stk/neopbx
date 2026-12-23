@@ -81,7 +81,7 @@
     <item name="maintain.syslog.server">log.example.com:514</item>
     <item name="maintain.syslog.level">Info</item>
     <item name="phonebook.download.mode">EnabledUseHTTPS</item>
-    <item name="phonebook.download.server">https://pbx.example.com/phonebook/abc.xml</item>
+    <item name="phonebook.download.server">pbx.example.com/phonebook/abc.xml</item>
     <item name="phonebook.download.interval">60</item>
     <item name="multicast.listening.1.address">239.1.1.1:5000</item>
     <item name="multicast.listening.1.label">All</item>

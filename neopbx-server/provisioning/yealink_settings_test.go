@@ -112,7 +112,7 @@ var ylCommon = []string{
 	"static.security.cn_validation", "static.security.user_password",
 	"local_time.time_zone", "local_time.time_zone_name", "local_time.summer_time", "local_time.ntp_server1",
 	"local_time.ntp_server2", "local_time.interval", "voice.tone.country",
-	"features.remote_phonebook.enable", "features.remote_phonebook.flash_time", "remote_phonebook.data.N.url", "remote_phonebook.data.N.name",
+	"features.remote_phonebook.enable", "features.remote_phonebook.flash_time", "features.remote_phonebook.enter_update_enable", "remote_phonebook.data.N.url", "remote_phonebook.data.N.name",
 	"static.firmware.url", "static.syslog.enable", "static.syslog.server", "static.syslog.server_port",
 	"static.syslog.transport_type", "static.syslog.level",
 	"static.network.vlan.internet_port_enable", "static.network.vlan.internet_port_vid",
@@ -175,7 +175,7 @@ func ylAllowedFor(model string, g yealinkGuideModel, param string) error {
 		switch generic {
 		case "handset.N.name", "handset.N.incoming_lines", "handset.N.dial_out_lines", "handset.N.dial_out_default_line":
 			return nil
-		case "lang.gui", "account.N.auto_answer":
+		case "lang.gui", "account.N.auto_answer", "features.remote_phonebook.enter_update_enable":
 			return fmt.Errorf("a DECT base has no %s", generic)
 		}
 	} else if strings.HasPrefix(generic, "handset.") {

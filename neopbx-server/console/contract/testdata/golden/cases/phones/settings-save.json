@@ -46,6 +46,7 @@
       "first_contact": "window",
       "key_transfer": "",
       "mac_url": "https://pbx.example.com/provisioning/mac/",
+      "phonebook": true,
       "pnp": false,
       "pnp_interface": "",
       "pnp_state": "off",

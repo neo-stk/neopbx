@@ -57,6 +57,7 @@
         "name": "Main number",
         "number": "+493023125000",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "{did}",
         "updated_at": "<time>"
        }
@@ -113,6 +114,7 @@
         "name": "Main number",
         "number": "+493023125000",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "{did}",
         "updated_at": "<time>"
        }

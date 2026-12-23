@@ -159,9 +159,18 @@ test.describe('Incoming calls as the owner', () => {
 		await sheet.getByLabel(/^To/).fill('+49 30 23125 729');
 		await expect(sheet.getByText('3 numbers will be added.')).toBeVisible();
 		await sheet.getByLabel(/^Line/).selectOption({ label: LINE });
+		// Only a number with a name has one to show on ringing phones (#2663)
+		const shown = sheet.getByRole('combobox', { name: 'On ringing phones' });
+		await expect(shown).toHaveCount(0);
+		await sheet.getByLabel(/^Name/).fill('Block');
+		await shown.selectOption('The caller, then the name');
 		const sent = nextRequest(page, 'POST', /^\/api\/dids\/range$/);
 		await sheet.getByRole('button', { name: 'Add numbers' }).click();
-		expect(bodyOf(await sent)).toMatchObject({ first: '+493023125727', last: '+493023125729' });
+		expect(bodyOf(await sent)).toMatchObject({
+			first: '+493023125727',
+			last: '+493023125729',
+			show_name: 'after'
+		});
 		await page.getByRole('searchbox', { name: 'Search numbers' }).fill('2312572');
 		await expect(numberRow(page, '\\+49 30 23125 72[7-9]')).toHaveCount(3);
 	});
