@@ -8,6 +8,9 @@ ALTER TABLE extensions ADD COLUMN recording_transcripts TEXT NOT NULL DEFAULT 's
 -- to a help line by its end: such a recording never gets a transcript.
 ALTER TABLE recordings ADD COLUMN queue_ids TEXT NOT NULL DEFAULT '[]';
 ALTER TABLE recordings ADD COLUMN no_transcript INTEGER NOT NULL DEFAULT 0;
+-- Whether a waiting transcript was queued by a setting (1) and not asked
+-- for: turning the setting off stops it, also after a restart.
+ALTER TABLE recordings ADD COLUMN transcript_auto INTEGER NOT NULL DEFAULT 0;
 
 -- The sentiment score of a call (#601): 1 (very negative) to 5 (very
 -- positive), NULL without one. It goes with its row, so with its recording.

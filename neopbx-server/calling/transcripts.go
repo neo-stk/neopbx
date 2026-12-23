@@ -28,23 +28,40 @@ func TranscriptsLeaveCompany(ctx context.Context, tx *store.Tx, table string, id
 	return err
 }
 
-// SetTranscripts changes the value of a queue or an extension and reports
-// whether it was another one. The other fields are saved without it, so a
+// Transcripts reads the value of a queue or an extension.
+func Transcripts(ctx context.Context, q store.Querier, table string, id int64) (string, error) {
+	var v string
+	err := q.QueryRow(ctx, `SELECT recording_transcripts FROM `+table+` WHERE id = ?`, id).Scan(&v)
+	return v, err
+}
+
+// TranscriptsChanged adds to the audit details of a save what the value
+// was before it and what it is now, when the save changed it: also when it
+// fell back because the queue or the extension moved to another company.
+func TranscriptsChanged(ctx context.Context, tx *store.Tx, table string, id int64, before string, details map[string]any) error {
+	now, err := Transcripts(ctx, tx, table, id)
+	if err == nil && now != before {
+		details["recording_transcripts"], details["recording_transcripts_before"] = now, before
+	}
+	return err
+}
+
+// SetTranscripts changes the value of a queue or an extension. The other fields are saved without it, so a
 // save that does not name it never brings an old value back. mayTurnOn is
 // asked before it turns on.
-func SetTranscripts(ctx context.Context, tx *store.Tx, table string, id int64, value string, mayTurnOn func() error) (bool, error) {
+func SetTranscripts(ctx context.Context, tx *store.Tx, table string, id int64, value string, mayTurnOn func() error) error {
 	if !slices.Contains(TranscriptChoices, value) {
-		return false, ErrRecordingTranscriptsInvalid
+		return ErrRecordingTranscriptsInvalid
 	}
-	var now string
-	if err := tx.QueryRow(ctx, `SELECT recording_transcripts FROM `+table+` WHERE id = ?`, id).Scan(&now); err != nil || now == value {
-		return false, err
+	now, err := Transcripts(ctx, tx, table, id)
+	if err != nil || now == value {
+		return err
 	}
 	if value == TranscriptsOn {
 		if err := mayTurnOn(); err != nil {
-			return false, err
+			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `UPDATE `+table+` SET recording_transcripts = ? WHERE id = ?`, value, id)
-	return true, err
+	_, err = tx.Exec(ctx, `UPDATE `+table+` SET recording_transcripts = ? WHERE id = ?`, value, id)
+	return err
 }

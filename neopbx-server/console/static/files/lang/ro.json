@@ -1203,6 +1203,7 @@
     "site_name_taken": "Alt sediu are deja acest nume.",
     "site_not_found": "Acest sediu nu există.",
     "site_settings_invalid": "O setare a gateway-ului este în afara intervalului. Porturile sunt de la 1 la 65535 și diferă între ele; porturile audio sunt un interval ca 20000-20999.",
+    "speech_call_objected": "Cineva din acest apel a refuzat înregistrarea, așa că nu are transcriere.",
     "speech_call_protected": "Apelurile de urgență și cele către linii de ajutor nu au transcriere.",
     "speech_cpu_unsupported": "Procesorul acestui server nu poate rula motorul de vorbire local.",
     "speech_engine_not_ready": "Niciun motor de vorbire nu este pregătit pentru asta. Verifică setările de vorbire.",

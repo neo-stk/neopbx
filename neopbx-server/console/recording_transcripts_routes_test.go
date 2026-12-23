@@ -92,7 +92,7 @@ func TestRecordingTranscriptsOfAQueueAndAnExtension(t *testing.T) {
 		}
 		var n int
 		if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action IN ('queue.updated', 'extension.updated')
-			AND details LIKE '%"recording_transcripts":"on"%'`).Scan(&n); err != nil || n != 2 {
+			AND details LIKE '%"recording_transcripts":"on"%' AND details LIKE '%"recording_transcripts_before":"server"%'`).Scan(&n); err != nil || n != 2 {
 			t.Errorf("%d audit entries name the switch, want 2 (%v)", n, err)
 		}
 	})
@@ -114,6 +114,13 @@ func TestRecordingTranscriptsStayWithTheCompany(t *testing.T) {
 			id := owner.do("POST", "/api/"+tc.kind, map[string]any{"number": tc.number, "name": "N" + tc.number, "department_id": main,
 				"recording_transcripts": tc.value}).want(t, 201, tc.kind).data()["id"].(string)
 			got := owner.do("PATCH", "/api/"+tc.kind+"/"+id, map[string]any{"department_id": other}).want(t, 200, "move").data()
+			// The entry of the move says that it fell back
+			var n int
+			if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE target_id = ? AND action = ?
+				AND details LIKE '%"recording_transcripts":"server"%' AND details LIKE '%"recording_transcripts_before":"on"%'`,
+				id, strings.TrimSuffix(tc.kind, "s")+".updated").Scan(&n); err != nil || (n == 1) != (tc.value == "on") {
+				t.Errorf("%s with %s: %d audit entries of the change (%v)", tc.kind, tc.value, n, err)
+			}
 			if got["recording_transcripts"] != tc.want {
 				t.Errorf("%s with %s has %v in the new company, want %s", tc.kind, tc.value, got["recording_transcripts"], tc.want)
 			}

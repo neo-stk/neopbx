@@ -406,6 +406,10 @@ type extensionChange struct {
 // transaction, and what it adds to the one audit entry.
 func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extension, from int64, keys *routeutil.PhoneKeys, transcripts *string, bulk func(calling.Extension) (map[string]any, error)) (extensionChange, error) {
 	c := extensionChange{from: from}
+	before, err := calling.Transcripts(r.Context(), tx, "extensions", x.ID)
+	if err != nil {
+		return c, err
+	}
 	moved, err := h.s.UpdateExtension(r.Context(), tx, x)
 	if err != nil {
 		return c, err
@@ -480,14 +484,13 @@ func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extens
 	}
 	details := map[string]any{"number": x.Number}
 	if transcripts != nil {
-		changed, err := calling.SetTranscripts(r.Context(), tx, "extensions", x.ID, *transcripts,
-			func() error { return routeutil.MayTurnTranscriptsOn(r, h.a) })
-		if err != nil {
+		if err := calling.SetTranscripts(r.Context(), tx, "extensions", x.ID, *transcripts,
+			func() error { return routeutil.MayTurnTranscriptsOn(r, h.a) }); err != nil {
 			return c, err
 		}
-		if changed {
-			details["recording_transcripts"] = *transcripts
-		}
+	}
+	if err := calling.TranscriptsChanged(r.Context(), tx, "extensions", x.ID, before, details); err != nil {
+		return c, err
 	}
 	if bulk != nil {
 		more, err := bulk(x)

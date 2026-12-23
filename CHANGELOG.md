@@ -2,7 +2,8 @@
 
 ### Added
 - Recording transcripts can be set per queue and per extension: as on the server, on or off. One "off" on a call
-  wins over every "on". Emergency calls and calls to help lines never get a transcript (#602).
+  wins over every "on". Emergency calls, calls to help lines and calls on which someone objected to being
+  recorded never get a transcript. A transcript is made once its call is over (#602).
 - A mood score from 1 to 5 for recorded calls, next to their transcript, and a report with the average per queue
   and day. Off by default, in the departments that get summaries (#601).
 - The phone and desktop apps list the call recordings you may hear, under **Recent**: play them, and delete

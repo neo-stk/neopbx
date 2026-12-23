@@ -144,21 +144,30 @@ server decides in this order (`transcripts/allowed.go`):
 
 1. A recording of an emergency call or of a call to a help line gets no transcript, whatever is set
    and whoever asks (409 `speech_call_protected`).
-2. One `off` among the queues the call went through before the recording started and the extensions
-   that talk in it: no transcript, also not on demand (409 `speech_transcripts_off`).
-3. One `on` among them: the recording gets a transcript, also while the server's setting is off.
-4. Otherwise the server's setting decides. While that is off, a transcript can still be asked for.
+2. A call on which someone objected to being recorded gets none either, not even of a part recorded
+   before (409 `speech_call_objected`).
+3. One `off` of any queue or extension of the call, before, during or after the recording: no
+   transcript, also not on demand (409 `speech_transcripts_off`). The extensions of a call are its
+   caller, everyone who was called or talked, a supervisor who barged in, and whoever a colleague
+   picked it up from or who forwarded it. A phone that only rang along in a group or a queue is not
+   one. A party an attended transfer brought in brings the queues of the call they came from. For the
+   recording of a conference room the calls of everyone who was in it count.
+4. One `on` among the queues the call went through before the recording started and the extensions
+   that talk in it: the recording gets a transcript, also while the server's setting is off.
+5. Otherwise the server's setting decides. While that is off, a transcript can still be asked for.
 
 This only chooses among the recordings that exist: the recording rules, a caller's objection and a
-protected extension decide first whether there is one. The queues are kept with the recording
+protected extension decide first whether there is one. The queues before it are kept with the recording
 (`recordings.queue_ids`), and so is that the call was an emergency or a help line call by the end
-of the recording (`no_transcript`). The rule is read again when a queued job starts, so switching
-off also stops the transcripts that wait. Transcripts made before stay as long as their recordings.
+of the recording (`no_transcript`). A transcript is made once the call is over, since a later
+transfer may still bring in someone who has it off: until then the job waits. The rule is read again when
+a queued job starts and before its result is kept, so switching off also stops the transcripts that wait,
+also after a restart (`transcript_auto` tells those the server queued by itself from those asked for). Transcripts made before stay as long as their recordings.
 
 Turning it on needs the right to edit the queue or the extension and also `server.config`, with a
 step-up from a browser, as the server's own switch does; without it the answer is 403
 `recording_transcripts_on_denied`. Turning it off or back to `server` needs only the right to edit.
-The change is part of the audit entry `queue.updated` or `extension.updated`. In multi-company mode
+The change is part of the audit entry `queue.updated` or `extension.updated`, with the value before it. In multi-company mode
 a queue or an extension that moves to another company goes from `on` back to `server`; `off` stays.
 The settings answer `recording_transcripts_differ` when any queue or extension overrides the server.
 

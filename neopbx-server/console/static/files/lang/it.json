@@ -1203,6 +1203,7 @@
     "site_name_taken": "Un'altra sede ha questo nome.",
     "site_not_found": "Questa sede non esiste.",
     "site_settings_invalid": "Un'impostazione del gateway è fuori intervallo. Le porte vanno da 1 a 65535 e sono diverse tra loro; le porte audio sono un intervallo come 20000-20999.",
+    "speech_call_objected": "Qualcuno in questa chiamata si è opposto alla registrazione, quindi non c'è trascrizione.",
     "speech_call_protected": "Le chiamate di emergenza e alle linee d'aiuto non hanno trascrizione.",
     "speech_cpu_unsupported": "Il processore di questo server non può eseguire il motore vocale locale.",
     "speech_engine_not_ready": "Nessun motore vocale è pronto per questo. Controlla le impostazioni vocali.",

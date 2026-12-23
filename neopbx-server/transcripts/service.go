@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -101,7 +102,13 @@ type job struct {
 	// Auto: nobody asked for it, so it follows the server's setting also
 	// when that changes before the job runs.
 	Auto bool `json:"-"`
+	// later is when a job put back may run, zero for now.
+	later time.Time
 }
+
+// callWait is how long a transcript waits before it looks again whether
+// its call is over.
+const callWait = 10 * time.Second
 
 func (j *job) key() string { return j.Kind + ":" + j.Source + ":" + j.SourceID }
 
@@ -316,15 +323,32 @@ func (s *Service) addMarked(j *job, mark func() error) (ok, added bool, err erro
 func (s *Service) next() *job {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.queue) == 0 || len(s.running) >= s.Settings().Local.MaxJobs {
+	if len(s.running) >= s.Settings().Local.MaxJobs {
 		return nil
 	}
-	j := s.queue[0]
-	s.queue = s.queue[1:]
+	now := time.Now()
+	i := slices.IndexFunc(s.queue, func(j *job) bool { return !j.later.After(now) })
+	if i < 0 {
+		return nil
+	}
+	j := s.queue[i]
+	s.queue = slices.Delete(s.queue, i, i+1)
 	at := httpx.TimeOf(s.o.Now())
 	j.StartedAt = &at
 	s.running[j.key()] = j
 	return j
+}
+
+// putBack returns a running job to the queue, to run again after wait.
+func (s *Service) putBack(j *job, wait time.Duration) {
+	s.mu.Lock()
+	delete(s.running, j.key())
+	j.StartedAt, j.later = nil, time.Now().Add(wait)
+	s.queue = append(s.queue, j)
+	sort.SliceStable(s.queue, func(a, b int) bool { return s.queue[a].Priority < s.queue[b].Priority })
+	s.mu.Unlock()
+	time.AfterFunc(wait, s.kick)
+	s.kick()
 }
 
 func (s *Service) finish(j *job, d Done) {
@@ -405,21 +429,22 @@ func (s *Service) recover(ctx context.Context) error {
 		}
 	}
 	if s.o.Recording != nil {
-		rows, err := s.o.Store.Query(ctx, `SELECT id FROM recordings WHERE transcript_state = ? ORDER BY started_at LIMIT ?`,
+		rows, err := s.o.Store.Query(ctx, `SELECT id, transcript_auto FROM recordings WHERE transcript_state = ? ORDER BY started_at LIMIT ?`,
 			recording.TranscriptPending, MaxQueue)
 		if err != nil {
 			return err
 		}
-		var ids []string
+		var jobs []*job
 		for rows.Next() {
 			var id string
-			if err := rows.Scan(&id); err == nil {
-				ids = append(ids, id)
+			var auto int
+			if err := rows.Scan(&id, &auto); err == nil {
+				jobs = append(jobs, &job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1, Auto: auto == 1})
 			}
 		}
 		rows.Close()
-		for _, id := range ids {
-			s.add(&job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1})
+		for _, j := range jobs {
+			s.add(j)
 		}
 	}
 	list, err := pendingSummaries(ctx, s.o.Store)

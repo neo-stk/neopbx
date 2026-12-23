@@ -76,8 +76,10 @@ func (s *Service) score(ctx context.Context, j *job) (string, error) {
 	if !set.ScoresDepartment(row.DepartmentID) {
 		return "", save(SummaryNone, nil, "")
 	}
-	if _, err := s.allowed(ctx, s.o.Store, row); errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrSwitchedOff) {
+	if _, err := s.allowed(ctx, s.o.Store, row); refuses(err) {
 		return "", save(SummaryNone, nil, "")
+	} else if errors.Is(err, errCallGoesOn) {
+		return "", err
 	} else if err != nil {
 		return fail("", err)
 	}
@@ -100,6 +102,13 @@ func (s *Service) score(ctx context.Context, j *job) (string, error) {
 	m := scoreRE.FindStringSubmatch(out)
 	if m == nil {
 		return fail(eng.Name, errScore)
+	}
+	// The engine may have taken a while: ask again
+	if !s.Settings().ScoresDepartment(row.DepartmentID) {
+		return eng.Name, save(SummaryNone, nil, "")
+	}
+	if _, err := s.allowed(ctx, s.o.Store, row); refuses(err) {
+		return eng.Name, save(SummaryNone, nil, "")
 	}
 	return eng.Name, save(SummaryDone, int(m[1][0]-'0'), "")
 }

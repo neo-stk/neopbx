@@ -1203,6 +1203,7 @@
     "site_name_taken": "Otra sede tiene este nombre.",
     "site_not_found": "Esta sede no existe.",
     "site_settings_invalid": "Un ajuste de la pasarela está fuera de rango. Los puertos van de 1 a 65535 y son distintos entre sí; los puertos de audio son un rango como 20000-20999.",
+    "speech_call_objected": "Alguien en esta llamada se opuso a la grabación, por eso no tiene transcripción.",
     "speech_call_protected": "Las llamadas de emergencia y a líneas de ayuda no tienen transcripción.",
     "speech_cpu_unsupported": "El procesador de este servidor no puede ejecutar el motor de voz local.",
     "speech_engine_not_ready": "No hay ningún motor de voz listo para esto. Revisa los ajustes de voz.",

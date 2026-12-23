@@ -1203,6 +1203,7 @@
     "site_name_taken": "Jiná pobočka už má tento název.",
     "site_not_found": "Tato pobočka neexistuje.",
     "site_settings_invalid": "Nastavení brány je mimo rozsah. Porty jsou od 1 do 65535 a liší se od sebe; zvukové porty jsou rozsah jako 20000-20999.",
+    "speech_call_objected": "Někdo v tomto hovoru nesouhlasil s nahráváním, proto nemá přepis.",
     "speech_call_protected": "Tísňová volání a hovory na linky pomoci přepis nemají.",
     "speech_cpu_unsupported": "Procesor tohoto serveru nedokáže spustit místní řečový modul.",
     "speech_engine_not_ready": "Pro tuto akci není připraven žádný řečový modul. Zkontrolujte nastavení řeči.",

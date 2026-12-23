@@ -413,19 +413,22 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
+		before, err := calling.Transcripts(r.Context(), tx, "queues", x.ID)
+		if err != nil {
+			return err
+		}
 		if err := h.s.Store.Update(r.Context(), tx, x); err != nil {
 			return err
 		}
 		details := map[string]any{"number": x.Number, "name": x.Name}
 		if in.RecordingTranscripts != nil {
-			changed, err := calling.SetTranscripts(r.Context(), tx, "queues", x.ID, *in.RecordingTranscripts,
-				func() error { return routeutil.MayTurnTranscriptsOn(r, h.a) })
-			if err != nil {
+			if err := calling.SetTranscripts(r.Context(), tx, "queues", x.ID, *in.RecordingTranscripts,
+				func() error { return routeutil.MayTurnTranscriptsOn(r, h.a) }); err != nil {
 				return err
 			}
-			if changed {
-				details["recording_transcripts"] = *in.RecordingTranscripts
-			}
+		}
+		if err := calling.TranscriptsChanged(r.Context(), tx, "queues", x.ID, before, details); err != nil {
+			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "queue.updated", TargetType: "queue", TargetID: idText(x.ID),
 			DepartmentID: x.DepartmentID, Details: details})
