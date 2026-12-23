@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 347 |
-| done | 133 |
+| planned | 345 |
+| done | 135 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -33,7 +33,7 @@ it names exist and pass.
 | 10 | Speech and AI | 28 | 5 |
 | 11 | Video meetings | 26 | 5 |
 | 12 | Apps | 19 | 2 |
-| 13 | Integration and switching | 8 | 1 |
+| 13 | Integration and switching | 8 | 3 |
 | 14 | Remote sites and operations | 14 | 3 |
 | 15 | Release readiness | 1 | 0 |
 | none | deferred or not applicable | 38 | |
@@ -457,11 +457,11 @@ it names exist and pass.
 | INT-10 | Google storage and speech | deferred by owner | none |  | S3-compatible storage and OpenAI-compatible speech endpoints are built instead. |
 | INT-11 | reCAPTCHA on sign-in | planned | 7 |  |  |
 | INT-12 | Named CRM integrations | deferred by owner | none |  | Generic lookup providers with templates are built instead. |
-| INT-13 | CRM lookup and screen pop | done | 13 | `go:TestALateCallerNameReachesTheRingingPhones`<br>`go:TestACallerNameThatNeverComesLeavesTheCallAlone`<br>`go:TestASlowProviderNeverHoldsUpTheAnswer`<br>`go:TestTheNeoDeskTemplateFindsAPersonWithDevices`<br>`go:TestLookupProvidersNeedTheIntegrationPermissionAndAStepUp`<br>`web:shows the computers of a NeoDesk contact during the call`<br>`e2e:can name the other party of an own recent call`<br>`e2e:can search NeoDesk for contacts and their devices`<br>`e2e:a test with a number finds a NeoDesk person and links their computers` | Lookup providers name callers on the phones, in the call log and in the web caller, with a link to the contact and NeoDesk computers (docs/lookup.md). |
-| INT-14 | CRM search | planned | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards` | GET /api/lookup/search and neopbx lookup search are built (docs/lookup.md); the web caller's contacts page does not search providers yet. |
-| INT-15 | CRM contact creation | planned | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards` | POST /api/lookup/providers/{id}/contacts and neopbx lookup create-contact are built (docs/lookup.md); no console button yet. |
+| INT-13 | CRM lookup and screen pop | done | 13 | `go:TestALateCallerNameReachesTheRingingPhones`<br>`go:TestACallerNameThatNeverComesLeavesTheCallAlone`<br>`go:TestASlowProviderNeverHoldsUpTheAnswer`<br>`go:TestTheNeoDeskTemplateFindsAPersonWithDevices`<br>`go:TestLookupProvidersNeedTheIntegrationPermissionAndAStepUp`<br>`web:shows the computers of a NeoDesk contact during the call`<br>`e2e:can name the other party of an own recent call`<br>`e2e:can search NeoDesk for contacts and their devices`<br>`e2e:a test with a number finds a NeoDesk person and links their computers`<br>`go:TestALookupProviderNeverHoldsACallUp`<br>`go:TestTheNeoDeskLinkFromEndToEnd` | Lookup providers name callers on the phones, in the call log and in the web caller, with a link to the contact and NeoDesk computers (docs/lookup.md). |
+| INT-14 | CRM search | done | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards`<br>`go:TestTheSearchOffersOnlyTheProvidersOfOnesDepartments`<br>`e2e:a receptionist finds the contacts of the provider and calls them`<br>`web:found contacts stand under their provider, and one that failed says so` | The web caller's phonebook search and the search in its top bar show the contacts of the lookup providers for people with lookup.search and phonebook.view (docs/lookup.md). |
+| INT-15 | CRM contact creation | done | 13 | `go:TestANewContactIsMadeAtTheProviderAndFoundAfterwards`<br>`go:TestTheSearchOffersOnlyTheProvidersOfOnesDepartments`<br>`web:offers the providers that take contacts and sends the new one there`<br>`web:offers to add a caller nobody knows, but not one a provider knows` | Add to contacts, on the call screen for a caller nobody knows and in a recent call, offers the lookup providers that take contacts (docs/lookup.md). |
 | INT-16 | Call and chat journaling | planned | 13 | `go:TestEndedCallsAreLoggedAtTheProvider` | Calls are logged at providers with retries (docs/lookup.md); chat transcripts, summaries and sentiment come with chat and transcription. |
-| INT-17 | CRM template engine | planned | 13 | `go:TestPathsPickValuesFromJSON`<br>`go:TestPathsPickValuesFromXML`<br>`go:TestTemplatesEscapeValuesForWhereTheyStand`<br>`go:TestMappingsAreChecked`<br>`web:adds NeoDesk from its template with the token`<br>`e2e:adds a provider from the generic template after a step-up, moves it, switches it off and deletes it` | Templates as data with JSON and XML answers, API key, bearer and basic sign-in (docs/lookup.md); OAuth 2 sign-in is open. |
+| INT-17 | CRM template engine | planned | 13 | `go:TestPathsPickValuesFromJSON`<br>`go:TestPathsPickValuesFromXML`<br>`go:TestTemplatesEscapeValuesForWhereTheyStand`<br>`go:TestMappingsAreChecked`<br>`web:adds NeoDesk from its template with the token`<br>`e2e:adds a provider from the generic template after a step-up, moves it, switches it off and deletes it`<br>`go:TestAnAdminSignsInAtALookupProviderWithOAuth2`<br>`go:TestATokenIsRenewedBeforeItRunsOutWithoutALookupWaiting`<br>`go:TestARefusedRenewalWaitsForAnAdminAndHoldsNothingUp`<br>`go:TestTokensGoOnlyWhereTheyBelong`<br>`e2e:an admin adds a provider with OAuth 2 and signs in there`<br>`e2e:a refused renewal shows on the provider and on Admin home, and an admin signs out` | Templates as data with JSON and XML answers; API key, bearer, basic and OAuth 2 sign-in, by an admin in the browser or by the server itself (docs/lookup.md). Finding a contact by e-mail address is open (#2842). |
 | INT-18 | CRM contact caching | planned | 13 | `go:TestAnswersAreCachedForTheProvidersTime` | Answers are cached in memory per provider for a short time (docs/lookup.md); keeping matched contacts in the company phonebook is open. |
 | INT-19 | Data connectors | planned | 13 |  |  |
 | INT-20 | Grafana and Power BI dashboards | planned | 13 |  |  |

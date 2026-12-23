@@ -15,7 +15,8 @@ import (
 
 // The tables: lookup_providers holds a provider with its mapping as JSON
 // and its secret sealed; lookup_provider_departments says which
-// departments use it.
+// departments use it, lookup_provider_oauth how the server signs in with
+// OAuth 2 (oauth.go).
 
 // Store errors.
 var (
@@ -44,6 +45,10 @@ func scanProvider(s interface{ Scan(...any) error }) (Provider, error) {
 	}
 	if err := json.Unmarshal([]byte(mapping), &p.Mapping); err != nil {
 		return p, fmt.Errorf("lookup: provider %d: mapping: %w", p.ID, err)
+	}
+	if p.Mapping.Contact.Numbers == nil && p.Template == TemplateNeoDesk {
+		// Stored before contacts had numbers: NeoDesk always sent one
+		p.Mapping.Contact.Numbers = []string{"phone"}
 	}
 	return p, nil
 }
@@ -76,6 +81,9 @@ func List(ctx context.Context, q store.Querier, limit, offset int) ([]Provider, 
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	if err := loadOAuth(ctx, q, out); err != nil {
 		return nil, 0, err
 	}
 	return out, total, loadDepartments(ctx, q, out)
@@ -123,6 +131,9 @@ func Get(ctx context.Context, q store.Querier, id int64) (Provider, error) {
 		return Provider{}, err
 	}
 	list := []Provider{p}
+	if err := loadOAuth(ctx, q, list); err != nil {
+		return Provider{}, err
+	}
 	if err := loadDepartments(ctx, q, list); err != nil {
 		return Provider{}, err
 	}
@@ -191,6 +202,10 @@ func Create(ctx context.Context, tx *store.Tx, p Provider, now time.Time) (int64
 	if err != nil {
 		return 0, err
 	}
+	p.ID = id
+	if err := saveOAuth(ctx, tx, Provider{}, p); err != nil {
+		return 0, err
+	}
 	return id, setDepartments(ctx, tx, id, p.Departments)
 }
 
@@ -202,6 +217,13 @@ func Update(ctx context.Context, tx *store.Tx, p Provider, now time.Time) error 
 	}
 	mapping, err := json.Marshal(p.Mapping)
 	if err != nil {
+		return err
+	}
+	old, err := Get(ctx, tx, p.ID)
+	if err != nil {
+		return err
+	}
+	if err := saveOAuth(ctx, tx, old, p); err != nil {
 		return err
 	}
 	res, err := tx.Exec(ctx, `UPDATE lookup_providers SET name = ?, template = ?, enabled = ?, base_url = ?, auth_kind = ?,
@@ -221,6 +243,9 @@ func Update(ctx context.Context, tx *store.Tx, p Provider, now time.Time) error 
 
 // Delete removes a provider.
 func Delete(ctx context.Context, tx *store.Tx, id int64) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM lookup_provider_oauth WHERE provider_id = ?`, id); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM lookup_provider_departments WHERE provider_id = ?`, id); err != nil {
 		return err
 	}

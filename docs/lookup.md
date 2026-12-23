@@ -11,11 +11,14 @@ The code:
 | Where | What |
 |---|---|
 | `neopbx-server/lookup` | Providers in the store, the mapping and its checks, the path language, the requests with the address guard, the cache, the one place a number gets its name (`Resolve`), the call journal |
-| `neopbx-server/console/routes/lookup` | The routes |
+| `neopbx-server/lookup/oauth.go` | The OAuth 2 sign-in: the grants, the tokens and their renewal |
+| `neopbx-server/console/routes/lookup` | The routes; `signin.go` has the sign-in in the browser |
 | `neopbx-server/engine/callernames.go` | How the call engine names the outside party of a call without waiting |
-| `neopbx-server/internal/fakeneodesk` | A stand-in for NeoDesk's contacts route, for tests and the test stack |
+| `neopbx-server/internal/fakeneodesk` | A stand-in for NeoDesk, for tests and the test stack: its contacts route, and in `link.go` the requests NeoDesk sends to NeoPBX |
+| `neopbx-server/internal/fakecrm` | A stand-in for a CRM with OAuth 2, for tests |
 | `web-ui/src/routes/(console)/admin/settings/integrations/LookupPart.svelte` | The console part |
 | `web-ui/src/lib/webcaller/ContactPanel.svelte` | A contact with its computers in the web caller |
+| `web-ui/src/lib/webcaller/lookupsearch.svelte.ts` | The providers a person can search and add contacts at in the web caller, and the search |
 
 ## What a lookup does
 
@@ -53,8 +56,9 @@ serves only the departments it names: nothing crosses companies.
 | `template` | The shipped template it started from: `neodesk`, `rest_json`, or `custom` |
 | `enabled` | Off keeps the settings and asks nothing |
 | `base_url` | `https://` or `http://` and a host; every request goes to this host |
-| `auth_kind` | `none`, `api_key` (in `auth_header`, or the query parameter `auth_query`), `bearer`, or `basic` (with `auth_username`) |
-| `secret` | Write-only. The key, token or password, stored sealed |
+| `auth_kind` | `none`, `api_key` (in `auth_header`, or the query parameter `auth_query`), `bearer`, `basic` (with `auth_username`), or `oauth2` |
+| `secret` | Write-only. The key, token, password or OAuth 2 client secret, stored sealed |
+| `oauth` | The OAuth 2 settings and where the sign-in stands ([below](#oauth-2)); null for every other `auth_kind` |
 | `allowed_networks` | Private networks the provider may be in, such as `10.20.0.0/16` |
 | `department_ids` | Whose calls it names; empty: every department outside multi-company mode |
 | `timeout_ms` | How long one request may take, 200 to 10000 (default 2000) |
@@ -68,8 +72,50 @@ serves only the departments it names: nothing crosses companies.
 The secret is sealed with the server's secret like every other stored password and bound to the
 host of `base_url`: the sealed value holds the host, and a request opens it only for that host. A
 change of `base_url` to another host, or from `https` to `http`, is refused unless it comes with
-the secret again (`lookup_secret_host`), so the server never sends it anywhere else. Answers show only `secret_set`. The test function, the logs and the
-audit never show it.
+the secret again (`lookup_secret_host`), so the server never sends it anywhere else. An OAuth 2
+client secret goes to the token address and is bound to that host in the same way. Answers show only
+`secret_set`. The test function, the logs and the audit never show it.
+
+### OAuth 2
+
+| Member of `oauth` | What |
+|---|---|
+| `grant` | `authorization_code`: an admin signs in at the provider once, in the browser, and the server keeps that sign-in. `client_credentials`: the server signs in by itself with its client ID and secret |
+| `client_id` | The client an admin registered at the provider |
+| `authorize_url` | Where the browser goes to sign in. Its own query stays, for a provider that needs more, such as `access_type=offline` |
+| `token_url` | Where the server gets its tokens |
+| `scopes` | Separated by spaces |
+| `client_auth` | How the client ID and secret go to `token_url`: `basic` (default) or in the `body` |
+| `state` | `signed_in`, `signed_out`, or `refused` with the reason in `error` |
+
+**The sign-in.** `POST /api/lookup/providers/{id}/sign-in` answers the provider's address with a
+state and a PKCE challenge (S256). It needs `integration.edit` and a step-up in a browser session.
+The provider sends the browser to `/api/lookup/callback`, the only redirect address the server
+names: on the console address when one is set, else on the host the browser used. When the console is
+open at another address than that, the sign-in does not start (`lookup_sign_in_address`). The answer
+counts once, within ten minutes, and only in the session that started, whose account still has
+`integration.edit`. The page then shows how it went. A sign-in that fails leaves the one before as it
+is.
+
+**The tokens** are sealed with a key of their own and bound to the scheme and host they are for: the
+access token to `base_url`, the refresh token to `token_url`. No answer, log line or audit entry
+holds one. A change of the grant, the client ID, the scopes, the authorization address or one of the
+hosts ends the sign-in; a new client secret does not.
+
+**Renewal.** The job "lookup sign-ins" renews the tokens of the providers that are on five minutes
+before they run out. There is one renewal at a time for each provider, and it goes on when the lookup
+that needed it stops waiting, because the answer may hold the only refresh token that works from then
+on. A lookup that needs a new token waits for it at most `timeout_ms`. A token the provider's API
+answers with 401 is renewed once and the request sent again, unless it is younger than five minutes.
+
+**When it is refused.** An answer 400, 401 or 403 of the token address, or a token that ran out
+without a refresh token, sets `state` to `refused`. Lookups then find no name (`sign_in_refused`),
+the provider's row and Admin home say so, and with `authorization_code` the server asks again only
+after a new sign-in, with `client_credentials` every five minutes. An address that does not answer or
+answers another error is tried again after 30 seconds and changes nothing about the sign-in.
+
+`token_url` goes through the address guard like every other request, with the provider's
+`allowed_networks`, and no redirect of it is followed.
 
 ### The address guard
 
@@ -95,7 +141,7 @@ kept.
   "lookup": {"method": "GET", "path": "/contacts?phone={number}", "headers": [],
              "content_type": "", "body": "", "answer": "json", "items": "contacts"},
   "contact": {"id": "id", "name": "", "first_name": "first_name", "last_name": "last_name",
-              "company": "company", "email": "email", "open_url": "",
+              "company": "company", "email": "email", "open_url": "", "numbers": ["phone"],
               "open_url_template": "{base_url}/contacts/{contact.id}",
               "fields": [{"label": "Customer number", "path": "customer_number"}],
               "devices": null},
@@ -116,7 +162,8 @@ kept.
   `content_type`, the `answer` format (`json` or `xml`) and `items`, the path to the list of
   contacts in the answer ("" when the answer is one contact).
 - `contact` names the paths of a contact's values in each element of the items. It needs `id` and
-  one of `name`, `first_name`, `last_name` or `company`. `open_url` is the path of a link that
+  one of `name`, `first_name`, `last_name` or `company`. `numbers` are the paths of up to five phone
+  numbers, which the search in the web caller calls; a value that is no outside number is left out. `open_url` is the path of a link that
   opens the contact at the provider; `open_url_template` builds one instead. `devices` reads a
   contact's computers: `items` is the path of the list in the contact, `id`, `name`, `online` and
   `open_url` paths in each device.
@@ -173,7 +220,23 @@ server log says so. The provider's `status` shows the last journal request and i
 a provider with a `create` request. Both need `lookup.search` in a department that the provider serves
 (system roles hold it in every department). System roles, managers, group admins and receptionists
 have the permission by default; custom roles do not get it by themselves, and an admin can grant it in
-Roles.
+Roles. The answer of a search names the providers that did not answer in `failed_provider_ids`.
+
+`GET /api/lookup/search/providers` lists the providers a person is offered in the web caller: those of
+the departments where they hold both `lookup.search` and `phonebook.view`, with their name and
+whether they can be searched and take contacts, and none of their settings. In the web caller:
+
+- the search of the phonebook (`/phone/contacts`) and the search in the top bar show the providers'
+  contacts under the provider's name, with Call and a link that opens the contact there. A search
+  starts after a pause in the typing, from two characters on;
+- **Add to contacts**, on the call screen for an outside caller nobody knows and in a recent call,
+  offers the providers that take contacts next to the phonebooks.
+
+**What this shows to whom.** The provider sees one account, the server's, whoever searches. So
+everybody who may search a provider finds all contacts that account can read, also those the provider
+would hide from the person's own account there. Limit the account at the provider, name the
+departments a provider serves, and give `lookup.search` only to those who need it. In multi-company
+mode a provider serves only the departments it names.
 
 ## The test function
 
@@ -182,7 +245,7 @@ without the cache, also when it is off, and answers the contact, every request i
 address without the secret, status, time, failure) and the failure code of the whole lookup.
 
 Failure codes: `timeout`, `unreachable`, `address_refused`, `redirect_refused`, `bad_status`,
-`answer_too_large`, `answer_invalid`, `secret_host`. The console shows each as a sentence.
+`answer_too_large`, `answer_invalid`, `secret_host`, `sign_in_needed`, `sign_in_refused`. The console shows each as a sentence.
 
 ## Shipped templates
 
@@ -243,8 +306,8 @@ providers in the order the server asks them, with their template, address, depar
 they answer or why not, and the last lookup. With `integration.edit`, **Add provider** opens a sheet
 (template, name, address, sign-in with the secret write-only, departments, timeout, cache time,
 call logging, and the mapping as JSON and private networks under **Advanced**); the row menu tests
-a number, changes, moves up or down, switches off or on and deletes. Changes ask for the password
-again (step-up).
+a number, changes, moves up or down, switches off or on, signs out and deletes. A provider that waits
+for a sign-in has **Sign in** in its row. Changes ask for the password again (step-up).
 
 ## Routes and commands
 
@@ -258,14 +321,19 @@ again (step-up).
 | `PATCH /api/lookup/providers/{id}` | `neopbx lookup change` | integration.edit, step-up for sessions |
 | `DELETE /api/lookup/providers/{id}` | `neopbx lookup remove` | integration.edit, step-up for sessions |
 | `POST /api/lookup/providers/{id}/test` | `neopbx lookup test` | integration.edit |
+| `POST /api/lookup/providers/{id}/sign-in` | in the browser only | integration.edit, step-up |
+| `DELETE /api/lookup/providers/{id}/sign-in` | `neopbx lookup sign-out` | integration.edit, step-up for sessions |
+| `GET /api/lookup/redirect-url` | `neopbx lookup redirect-url` | integration.view |
+| `GET /api/lookup/callback` | the provider sends the browser there | the session that started the sign-in |
 | `GET /api/lookup/search` | `neopbx lookup search` | lookup.search |
+| `GET /api/lookup/search/providers` | `neopbx lookup search-providers` | lookup.search |
 | `POST /api/lookup/providers/{id}/contacts` | `neopbx lookup create-contact` | lookup.search |
 | `GET /api/phonebook/lookup` | `neopbx phonebook lookup` | a signed-in account with a matching live or recent call |
 
 Settings writes follow decisions P26 and P43: a browser session needs a step-up, an API token with
 the permission does not. Every change writes an audit entry (`lookup_provider.created`,
 `lookup_provider.updated`, `lookup_provider.deleted`, `lookup_provider.reordered`,
-`lookup_provider.contact_created`).
+`lookup_provider.contact_created`, `lookup_provider.signed_in`, `lookup_provider.signed_out`).
 
 ## Tests
 
@@ -275,23 +343,27 @@ the permission does not. Every change writes an audit entry (`lookup_provider.cr
 | `engine` `TestALateCallerNameReachesTheRingingPhones`, `TestACallerNameThatNeverComesLeavesTheCallAlone`, `TestANameAfterTheCallEndedChangesNothing` | Calls ring at once; the name follows or never comes |
 | `lookup` `TestAnswersAreCachedForTheProvidersTime`, `TestTheFirstProviderInOrderWins`, `TestProvidersServeTheirDepartments` | Cache, order, departments |
 | `lookup` `TestTheSecretIsBoundToItsHost`, `TestTheAddressGuardRefusesPrivateAddresses`, `TestTheTestShowsRequestsWithoutTheSecret`, `TestAnswersCannotSmuggleLinks` | The secret, the guard and the links |
+| `lookup` `TestASignInBelongsToItsSessionAndWorksOnce`, `TestTokensGoOnlyWhereTheyBelong`, `TestARefusedRenewalWaitsForAnAdminAndHoldsNothingUp` and the others of `oauth_test.go` | The OAuth 2 sign-in, its renewal and where the tokens go |
+| `console` `TestAnAdminSignsInAtALookupProviderWithOAuth2`, `TestTheLookupSignInNeedsTheRightAStepUpAndTheConsoleAddress` | The sign-in through the routes, who may, and that nothing shows a token |
+| `console` `TestTheSearchOffersOnlyTheProvidersOfOnesDepartments` | The search by department and company |
+| `calls` `TestALookupProviderNeverHoldsACallUp` | A real call rings at once while the provider is slow or refuses, and the name shows on the ringing phone |
+| `console` `TestTheNeoDeskLinkFromEndToEnd` | Both directions of the NeoDesk link on one server |
 | `lookup` `TestEndedCallsAreLoggedAtTheProvider` | The call journal with retries |
 | `lookup` `TestPathsPickValuesFromJSON`, `TestPathsPickValuesFromXML`, `TestTemplatesEscapeValuesForWhereTheyStand` | The path language and the placeholders |
 | `lookup` `TestTheNeoDeskTemplateFindsAPersonWithDevices` | The NeoDesk template against the fake NeoDesk |
 | `console` `TestLookupProvidersNeedTheIntegrationPermissionAndAStepUp`, `TestLookupProvidersRefuseWhatDoesNotCheckOut` | Permissions, step-up, checks |
 | `web-ui` `tests/unit/lookup` | The page's logic, the sheet, the test dialog and the contact panel |
-| `web-ui` `e2e/lookup-providers.spec.ts` | The page and the web caller's lookup against the seeded server and the fake NeoDesk |
+| `web-ui` `e2e/lookup/lookup-oauth.spec.ts` | The OAuth 2 sign-in in the browser, the search in the web caller, a refused renewal on Admin home |
+| `web-ui` `e2e/lookup/lookup-providers.spec.ts` | The page and the web caller's lookup against the seeded server and the fake NeoDesk |
 
-The end-to-end test with both real servers runs against fakes on each side: NeoPBX's tests use the
-fake NeoDesk, and NeoDesk's tests use a fake NeoPBX. A run of both real test stacks on one machine
-is left for later (see the issue named in the parity ledger).
+The end-to-end test of the NeoDesk link runs against the stand-in in this repository, whose requests
+and answers follow NeoDesk's own code. NeoDesk's tests use a fake NeoPBX in the same way. No test runs
+both real servers together.
 
 ## Not built yet
 
-- OAuth 2 sign-in at a provider (3CX templates have it); providers sign in with a key, a bearer
-  token or a password.
+- Finding a contact by e-mail address, for a chat (#2842).
 - Chat journaling and a transcript or summary in the journal: they come with the chat and
   transcription parts.
 - Caching matched contacts into the company phonebook (3CX's option): answers are cached in memory
   only.
-- Search and contact creation in the web caller's contacts page: the routes and commands exist.

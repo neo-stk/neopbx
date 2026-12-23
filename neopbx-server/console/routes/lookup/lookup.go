@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -31,6 +32,7 @@ import (
 
 type handlers struct {
 	d   *kit.Deps
+	a   *authn.Service
 	now func() time.Time
 }
 
@@ -39,7 +41,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	if d.Store == nil || d.Lookup == nil {
 		return
 	}
-	h := &handlers{d: d, now: time.Now}
+	h := &handlers{d: d, a: a, now: time.Now}
 	view, edit := d.RequirePermission("integration.view"), d.RequirePermission("integration.edit")
 	d.Router.Get("/api/lookup/templates", h.templates, view)
 	d.Router.Get("/api/lookup/providers", h.list, view)
@@ -49,8 +51,13 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Patch("/api/lookup/providers/{id}", h.update, edit, a.StepUpForSessions)
 	d.Router.Delete("/api/lookup/providers/{id}", h.remove, edit, a.StepUpForSessions)
 	d.Router.Post("/api/lookup/providers/{id}/test", h.test, edit)
+	d.Router.Post("/api/lookup/providers/{id}/sign-in", h.signIn, edit, a.RequireStepUp)
+	d.Router.Delete("/api/lookup/providers/{id}/sign-in", h.signOut, edit, a.StepUpForSessions)
+	d.Router.Get("/api/lookup/redirect-url", h.redirectURL, view)
+	d.Router.Get(CallbackPath, h.callback)
 	search := d.RequirePermission("lookup.search")
 	d.Router.Get("/api/lookup/search", h.search, search)
+	d.Router.Get("/api/lookup/search/providers", h.searchProviders, search)
 	d.Router.Post("/api/lookup/providers/{id}/contacts", h.createContact, search)
 }
 
@@ -65,6 +72,10 @@ var problems = []struct {
 	{lookup.ErrNameTaken, "lookup_name_taken", http.StatusConflict},
 	{lookup.ErrBaseURL, "lookup_url_invalid", http.StatusBadRequest},
 	{lookup.ErrAuth, "lookup_auth_invalid", http.StatusBadRequest},
+	{lookup.ErrOAuthClient, "lookup_oauth_client_invalid", http.StatusBadRequest},
+	{lookup.ErrOAuthURL, "lookup_oauth_url_invalid", http.StatusBadRequest},
+	{lookup.ErrOAuthScopes, "lookup_oauth_scopes_invalid", http.StatusBadRequest},
+	{lookup.ErrNoSignIn, "lookup_no_sign_in", http.StatusConflict},
 	{lookup.ErrNetworks, "lookup_networks_invalid", http.StatusBadRequest},
 	{lookup.ErrLimits, "lookup_limits_invalid", http.StatusBadRequest},
 	{lookup.ErrTemplate, "lookup_template_unknown", http.StatusBadRequest},
@@ -113,6 +124,29 @@ func ptr(t httpx.Time) *httpx.Time {
 	return &t
 }
 
+// oauthView is the OAuth 2 sign-in of a provider: never a token.
+type oauthView struct {
+	Grant        string      `json:"grant"`
+	ClientID     string      `json:"client_id"`
+	AuthorizeURL string      `json:"authorize_url"`
+	TokenURL     string      `json:"token_url"`
+	Scopes       string      `json:"scopes"`
+	ClientAuth   string      `json:"client_auth"`
+	State        string      `json:"state"`
+	SignedInAt   *httpx.Time `json:"signed_in_at"`
+	SignedInBy   string      `json:"signed_in_by"`
+	Error        string      `json:"error"`
+	ErrorAt      *httpx.Time `json:"error_at"`
+}
+
+func oauthOf(o *lookup.OAuth) *oauthView {
+	if o == nil {
+		return nil
+	}
+	return &oauthView{Grant: o.Grant, ClientID: o.ClientID, AuthorizeURL: o.AuthorizeURL, TokenURL: o.TokenURL, Scopes: o.Scopes,
+		ClientAuth: o.ClientAuth, State: o.State(), SignedInAt: ptr(o.SignedInAt), SignedInBy: o.SignedInBy, Error: o.Error, ErrorAt: ptr(o.ErrorAt)}
+}
+
 // providerView is a provider as the API answers it: never its secret.
 type providerView struct {
 	ID              string         `json:"id"`
@@ -126,6 +160,7 @@ type providerView struct {
 	AuthQuery       string         `json:"auth_query"`
 	AuthUsername    string         `json:"auth_username"`
 	SecretSet       bool           `json:"secret_set"`
+	OAuth           *oauthView     `json:"oauth"`
 	AllowedNetworks []string       `json:"allowed_networks"`
 	DepartmentIDs   []string       `json:"department_ids"`
 	TimeoutMS       int            `json:"timeout_ms"`
@@ -146,7 +181,7 @@ func (h *handlers) view(p lookup.Provider) providerView {
 	return providerView{
 		ID: routeutil.IDText(p.ID), Name: p.Name, Template: p.Template, Enabled: p.Enabled, Position: p.Position, BaseURL: p.BaseURL,
 		AuthKind: p.AuthKind, AuthHeader: p.AuthHeader, AuthQuery: p.AuthQuery, AuthUsername: p.AuthUsername,
-		SecretSet: p.SealedSecret != "", AllowedNetworks: p.AllowedNetworks, DepartmentIDs: depts, TimeoutMS: p.TimeoutMS,
+		SecretSet: p.SealedSecret != "", OAuth: oauthOf(p.OAuth), AllowedNetworks: p.AllowedNetworks, DepartmentIDs: depts, TimeoutMS: p.TimeoutMS,
 		CacheSeconds: p.CacheSeconds, LogCalls: p.LogCalls, Mapping: normalized(p.Mapping),
 		Status: statusView{
 			LastLookupAt: ptr(st.LastLookupAt), LastError: st.LastError, LastErrorAt: ptr(st.LastErrorAt),
@@ -173,6 +208,9 @@ func normalized(m lookup.Mapping) lookup.Mapping {
 			fix(&c)
 			*r = &c
 		}
+	}
+	if m.Contact.Numbers == nil {
+		m.Contact.Numbers = []string{}
 	}
 	if m.Contact.Fields == nil {
 		m.Contact.Fields = []lookup.FieldMap{}
@@ -236,7 +274,7 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 
 // providerInput is the body of a create or a change: every member is
 // optional on a change. secret is write-only: left out keeps it, ""
-// removes it. A change of the address's host needs the secret again.
+// removes it. A change of the host the secret goes to needs it again.
 type providerInput struct {
 	Name            *string         `json:"name"`
 	Template        *string         `json:"template"`
@@ -247,12 +285,23 @@ type providerInput struct {
 	AuthQuery       *string         `json:"auth_query"`
 	AuthUsername    *string         `json:"auth_username"`
 	Secret          *string         `json:"secret"`
+	OAuth           *oauthInput     `json:"oauth"`
 	AllowedNetworks *[]string       `json:"allowed_networks"`
 	DepartmentIDs   *[]string       `json:"department_ids"`
 	TimeoutMS       *int            `json:"timeout_ms"`
 	CacheSeconds    *int            `json:"cache_seconds"`
 	LogCalls        *bool           `json:"log_calls"`
 	Mapping         *lookup.Mapping `json:"mapping"`
+}
+
+// oauthInput is the OAuth 2 part of a create or a change.
+type oauthInput struct {
+	Grant        *string `json:"grant"`
+	ClientID     *string `json:"client_id"`
+	AuthorizeURL *string `json:"authorize_url"`
+	TokenURL     *string `json:"token_url"`
+	Scopes       *string `json:"scopes"`
+	ClientAuth   *string `json:"client_auth"`
 }
 
 // apply puts what was sent onto p and names what changed. The audit entry
@@ -265,7 +314,7 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 			changed = append(changed, name)
 		}
 	}
-	oldHost, wasHTTPS := lookup.Host(p.BaseURL), strings.HasPrefix(strings.ToLower(p.BaseURL), "https:")
+	oldURL, wasOAuth := p.SecretURL(), p.AuthKind == lookup.AuthOAuth2
 	str("name", in.Name, &p.Name)
 	str("template", in.Template, &p.Template)
 	if in.Enabled != nil && *in.Enabled != p.Enabled {
@@ -277,6 +326,32 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 	str("auth_header", in.AuthHeader, &p.AuthHeader)
 	str("auth_query", in.AuthQuery, &p.AuthQuery)
 	str("auth_username", in.AuthUsername, &p.AuthUsername)
+	isOAuth := p.AuthKind == lookup.AuthOAuth2
+	if !isOAuth {
+		p.OAuth = nil
+	} else {
+		o := lookup.OAuth{Grant: lookup.GrantAuthorizationCode, ClientAuth: lookup.ClientAuthBasic}
+		if p.OAuth != nil {
+			o = *p.OAuth
+		}
+		p.OAuth = &o
+		if in.OAuth != nil {
+			str("oauth.grant", in.OAuth.Grant, &o.Grant)
+			str("oauth.client_id", in.OAuth.ClientID, &o.ClientID)
+			str("oauth.authorize_url", in.OAuth.AuthorizeURL, &o.AuthorizeURL)
+			str("oauth.token_url", in.OAuth.TokenURL, &o.TokenURL)
+			str("oauth.client_auth", in.OAuth.ClientAuth, &o.ClientAuth)
+			if in.OAuth.Scopes != nil {
+				scopes := strings.Join(strings.Fields(*in.OAuth.Scopes), " ")
+				str("oauth.scopes", &scopes, &o.Scopes)
+			}
+		}
+	}
+	if wasOAuth != isOAuth && p.SealedSecret != "" && in.Secret == nil {
+		// A key is no client secret, nor the other way round
+		p.SealedSecret = ""
+		changed = append(changed, "secret")
+	}
 	if in.AllowedNetworks != nil {
 		p.AllowedNetworks = []string{}
 		for _, n := range *in.AllowedNetworks {
@@ -313,9 +388,7 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 		p.Mapping = *in.Mapping
 		changed = append(changed, "mapping")
 	}
-	if err := p.Check(); err != nil {
-		return nil, err
-	}
+	target := p.SecretURL()
 	switch {
 	case in.Secret != nil && *in.Secret == "":
 		p.SealedSecret = ""
@@ -324,13 +397,17 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 		if len(*in.Secret) > 4000 || strings.ContainsAny(*in.Secret, "\r\n") {
 			return nil, lookup.ErrAuth
 		}
-		sealed, err := h.d.Lookup.SealSecret(*in.Secret, p.BaseURL)
+		sealed, err := h.d.Lookup.SealSecret(*in.Secret, target)
 		if err != nil {
 			return nil, err
 		}
 		p.SealedSecret = sealed
 		changed = append(changed, "secret")
-	case p.SealedSecret != "" && (lookup.Host(p.BaseURL) != oldHost || wasHTTPS && !strings.HasPrefix(strings.ToLower(p.BaseURL), "https:")):
+	}
+	if err := p.Check(); err != nil {
+		return nil, err
+	}
+	if in.Secret == nil && p.SealedSecret != "" && (lookup.Host(target) != lookup.Host(oldURL) || isHTTPS(oldURL) && !isHTTPS(target)) {
 		// The stored secret was given for the old host, or for https.
 		return nil, lookup.ErrSecretHost
 	}
@@ -340,6 +417,8 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 	}
 	return changed, nil
 }
+
+func isHTTPS(raw string) bool { return strings.HasPrefix(strings.ToLower(raw), "https:") }
 
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	var in providerInput
@@ -512,6 +591,7 @@ type ContactView struct {
 	Company      string          `json:"company"`
 	Email        string          `json:"email"`
 	OpenURL      string          `json:"open_url"`
+	Numbers      []string        `json:"numbers"`
 	Fields       []lookup.Field  `json:"fields"`
 	Devices      []lookup.Device `json:"devices"`
 }
@@ -522,7 +602,10 @@ func ContactOf(c *lookup.Contact) *ContactView {
 		return nil
 	}
 	v := &ContactView{ProviderID: routeutil.IDText(c.ProviderID), ProviderName: c.ProviderName, ID: c.ID, Name: c.Name,
-		Company: c.Company, Email: c.Email, OpenURL: c.OpenURL, Fields: c.Fields, Devices: c.Devices}
+		Company: c.Company, Email: c.Email, OpenURL: c.OpenURL, Numbers: c.Numbers, Fields: c.Fields, Devices: c.Devices}
+	if v.Numbers == nil {
+		v.Numbers = []string{}
+	}
 	if v.Fields == nil {
 		v.Fields = []lookup.Field{}
 	}
@@ -569,7 +652,7 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	list, err := h.d.Lookup.SearchScope(ctx, authn.Grants(r).Scope("lookup.search"), q, limit)
+	list, failed, err := h.d.Lookup.SearchScope(ctx, authn.Grants(r).Scope("lookup.search"), q, limit)
 	if err != nil {
 		routeutil.Internal(w, r, "search", err)
 		return
@@ -578,7 +661,63 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	for i := range list {
 		out = append(out, *ContactOf(&list[i]))
 	}
-	kit.OK(w, r, kit.Page[ContactView]{Items: out, Total: len(out), Limit: limit, Offset: 0})
+	bad := make([]string, 0, len(failed))
+	for _, id := range failed {
+		bad = append(bad, routeutil.IDText(id))
+	}
+	kit.OK(w, r, struct {
+		Items  []ContactView `json:"items"`
+		Total  int           `json:"total"`
+		Limit  int           `json:"limit"`
+		Offset int           `json:"offset"`
+		Failed []string      `json:"failed_provider_ids"`
+	}{out, len(out), limit, 0, bad})
+}
+
+// both is the departments in a and b.
+func both(a, b access.Scope) access.Scope {
+	switch {
+	case a.All:
+		return b
+	case b.All:
+		return a
+	}
+	var out access.Scope
+	for _, id := range a.IDs {
+		if slices.Contains(b.IDs, id) {
+			out.IDs = append(out.IDs, id)
+		}
+	}
+	return out
+}
+
+// searchProvider is a provider as someone who searches it sees it: its
+// name and what it can do, none of its settings.
+type searchProvider struct {
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	CanSearch     bool   `json:"can_search"`
+	CanAddContact bool   `json:"can_add_contact"`
+}
+
+// searchProviders lists the providers the web caller offers a person to
+// search, and where they can add a contact: those of the departments whose
+// phonebook they may see too.
+func (h *handlers) searchProviders(w http.ResponseWriter, r *http.Request) {
+	g := authn.Grants(r)
+	list, err := h.d.Lookup.ForScope(r.Context(), both(g.Scope("lookup.search"), g.Scope("phonebook.view")))
+	if err != nil {
+		routeutil.Internal(w, r, "providers", err)
+		return
+	}
+	out := []searchProvider{}
+	for _, p := range list {
+		if p.Mapping.Search != nil || p.Mapping.Create != nil {
+			out = append(out, searchProvider{ID: routeutil.IDText(p.ID), Name: p.Name, CanSearch: p.Mapping.Search != nil,
+				CanAddContact: p.Mapping.Create != nil})
+		}
+	}
+	kit.OK(w, r, kit.Page[searchProvider]{Items: out, Total: len(out), Limit: len(out), Offset: 0})
 }
 
 // createContact makes a contact at a provider of one of the person's
@@ -668,4 +807,7 @@ var failureKeys = map[string]string{
 	lookup.FailTooLarge:    "lookup.failure.answer_too_large",
 	lookup.FailSecret:      "lookup.failure.secret_host",
 	lookup.FailRedirect:    "lookup.failure.redirect_refused",
+
+	lookup.FailSignInNeeded:  "lookup.failure.sign_in_needed",
+	lookup.FailSignInRefused: "lookup.failure.sign_in_refused",
 }

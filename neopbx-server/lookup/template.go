@@ -73,6 +73,9 @@ type ContactMap struct {
 	// {contact.id} instead.
 	OpenURL         string `json:"open_url"`
 	OpenURLTemplate string `json:"open_url_template"`
+	// Numbers are the paths of the contact's phone numbers, which the
+	// search in the web caller calls.
+	Numbers []string `json:"numbers"`
 	// Fields are more values to show, each with its label.
 	Fields []FieldMap `json:"fields"`
 	// Devices are the contact's computers with a link each, such as
@@ -118,6 +121,9 @@ var (
 	ErrContactMap    = errors.New("lookup: the contact needs an id path and a name, first name, last name or company path")
 	ErrFieldMap      = errors.New("lookup: a field needs a label and a path")
 )
+
+// MaxNumbers limits the phone numbers of a contact.
+const MaxNumbers = 5
 
 // MaxFields limits the extra fields of a contact.
 const MaxFields = 10
@@ -223,6 +229,17 @@ func (c ContactMap) check() error {
 			return err
 		}
 	}
+	if len(c.Numbers) > MaxNumbers {
+		return ErrContactMap
+	}
+	for _, p := range c.Numbers {
+		if p == "" {
+			return ErrContactMap
+		}
+		if err := CheckPath(p); err != nil {
+			return err
+		}
+	}
 	if len(c.OpenURLTemplate) > 2000 {
 		return ErrContactMap
 	}
@@ -270,6 +287,7 @@ const (
 	AuthAPIKey = "api_key"
 	AuthBearer = "bearer"
 	AuthBasic  = "basic"
+	AuthOAuth2 = "oauth2"
 )
 
 // Shipped templates. NeoDesk is the first: its console answers who has a
@@ -296,7 +314,7 @@ func Templates() []ShippedTemplate {
 				Lookup:        Request{Method: http.MethodGet, Path: NeoDeskPath + "?number={number}", Answer: FormatJSON, Items: "data.items"},
 				Search:        &Request{Method: http.MethodGet, Path: NeoDeskPath + "?q={query}", Answer: FormatJSON, Items: "data.items"},
 				Contact: ContactMap{
-					ID: "id", Name: "name", Company: "company", Email: "email", OpenURL: "open_url",
+					ID: "id", Name: "name", Company: "company", Email: "email", OpenURL: "open_url", Numbers: []string{"phone"},
 					Devices: &DeviceMap{Items: "devices", ID: "id", Name: "name", Online: "online", OpenURL: "connect_url"},
 				},
 			},
@@ -314,7 +332,7 @@ func Templates() []ShippedTemplate {
 						`"started_at":"{call.started_at}","duration_seconds":{call.duration_seconds},"talk_seconds":{call.talk_seconds},` +
 						`"agent":"{call.agent}","extension":"{call.extension}"}`},
 				Contact: ContactMap{
-					ID: "id", FirstName: "first_name", LastName: "last_name", Company: "company", Email: "email",
+					ID: "id", FirstName: "first_name", LastName: "last_name", Company: "company", Email: "email", Numbers: []string{"phone"},
 					OpenURLTemplate: "{base_url}/contacts/{contact.id}",
 					Fields:          []FieldMap{{Label: "Customer number", Path: "customer_number"}},
 				},

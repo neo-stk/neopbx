@@ -441,6 +441,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	registry.Add("lookup journal", lookups.Run)
+	registry.Add("lookup sign-ins", lookups.RunSignIns)
 	// Video meetings run through the SFU next to the server
 	// (docs/meetings.md).
 	meetingService, err := startMeetings(ctx, cfg, db, secret, registry)

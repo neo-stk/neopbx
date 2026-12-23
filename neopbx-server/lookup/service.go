@@ -28,6 +28,10 @@ import (
 // SealPurpose is the purpose of the key provider secrets are sealed with.
 const SealPurpose = "lookup provider secret"
 
+// TokenSealPurpose is the purpose of the key OAuth 2 tokens are sealed
+// with.
+const TokenSealPurpose = "lookup provider tokens"
+
 // Options make a Service.
 type Options struct {
 	DB *store.DB
@@ -66,6 +70,11 @@ type Service struct {
 	// queues are the providers' own queues of calls to log, by provider
 	// id, each with its own worker while Run runs (journal.go).
 	queues map[int64]chan providerJob
+
+	tokenSealer *auth.Sealer
+	// oauth holds the OAuth 2 tokens by provider id, under oauthMu.
+	oauthMu sync.Mutex
+	oauth   map[int64]*oauthState
 }
 
 type cacheKey struct {
@@ -103,6 +112,10 @@ func New(o Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	tokenSealer, err := auth.NewSealerFor(o.Secret, TokenSealPurpose)
+	if err != nil {
+		return nil, err
+	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -116,6 +129,7 @@ func New(o Options) (*Service, error) {
 		db: o.DB, sealer: sealer, now: o.Now, client: o.Client, log: o.Log,
 		cache: map[cacheKey]cacheEntry{}, inflight: map[cacheKey]*flight{}, status: map[int64]*Status{},
 		journal: make(chan journalJob, 1000), logged: map[string]bool{},
+		tokenSealer: tokenSealer, oauth: map[int64]*oauthState{},
 	}, nil
 }
 
@@ -249,8 +263,13 @@ func (s *Service) note(id int64, err error) {
 	}
 }
 
-func (s *Service) conn(p Provider) (*conn, error) {
-	return connect(p, s.sealer.Open, s.client)
+func (s *Service) conn(p Provider, plan *numbering.Plan) (*conn, error) {
+	c, err := connect(p, s.sealer.Open, s.client)
+	if err != nil {
+		return nil, err
+	}
+	c.token, c.plan = s.accessToken, plan
+	return c, nil
 }
 
 // plan is the server's number plan, for the number formats.
@@ -285,7 +304,7 @@ func (s *Service) lookupOne(ctx context.Context, p Provider, plan *numbering.Pla
 	gen := s.gen
 	s.mu.Unlock()
 
-	c, err := s.conn(p)
+	c, err := s.conn(p, plan)
 	var contact *Contact
 	if err == nil {
 		contact, err = c.lookup(ctx, plan, e164)
@@ -483,10 +502,11 @@ func (s *Service) Test(ctx context.Context, p Provider, e164 string) TestResult 
 	start := s.now()
 	var out TestResult
 	out.Requests = []Trace{}
-	c, err := s.conn(p)
+	plan := s.plan(ctx)
+	c, err := s.conn(p, plan)
 	if err == nil {
 		c.traces = &out.Requests
-		out.Contact, err = c.lookup(ctx, s.plan(ctx), e164)
+		out.Contact, err = c.lookup(ctx, plan, e164)
 	}
 	s.note(p.ID, err)
 	out.DurationMS = s.now().Sub(start).Milliseconds()
@@ -495,19 +515,22 @@ func (s *Service) Test(ctx context.Context, p Provider, e164 string) TestResult 
 }
 
 // Search finds contacts by a text at the providers of the departments
-// that can search, at most limit from each.
-func (s *Service) Search(ctx context.Context, departments []int64, query string, limit int) ([]Contact, error) {
+// that can search, at most limit from each, and names the providers that
+// did not answer.
+func (s *Service) Search(ctx context.Context, departments []int64, query string, limit int) ([]Contact, []int64, error) {
 	return s.SearchScope(ctx, access.Scope{IDs: departments}, query, limit)
 }
 
 // SearchScope finds contacts by a text at the providers that serve scope
-// and can search, at most limit from each.
-func (s *Service) SearchScope(ctx context.Context, scope access.Scope, query string, limit int) ([]Contact, error) {
+// and can search, at most limit from each, and names the providers that
+// did not answer.
+func (s *Service) SearchScope(ctx context.Context, scope access.Scope, query string, limit int) ([]Contact, []int64, error) {
 	list, err := s.ForScope(ctx, scope)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	results := make([][]Contact, len(list))
+	plan := s.plan(ctx)
+	results, bad := make([][]Contact, len(list)), make([]bool, len(list))
 	var wg sync.WaitGroup
 	for i, p := range list {
 		if p.Mapping.Search == nil {
@@ -516,21 +539,26 @@ func (s *Service) SearchScope(ctx context.Context, scope access.Scope, query str
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			c, err := s.conn(p)
+			c, err := s.conn(p, plan)
 			if err == nil {
 				results[i], err = c.search(ctx, query, limit)
 			}
 			if err != nil {
+				bad[i] = true
 				s.note(p.ID, err)
 			}
 		}()
 	}
 	wg.Wait()
 	var out []Contact
-	for _, r := range results {
+	var failed []int64
+	for i, r := range results {
 		out = append(out, r...)
+		if bad[i] {
+			failed = append(failed, list[i].ID)
+		}
 	}
-	return out, nil
+	return out, failed, nil
 }
 
 // NewContact is what a person gives for a contact made at a provider.
@@ -552,11 +580,11 @@ func (s *Service) Create(ctx context.Context, p Provider, in NewContact) (*Conta
 	if r == nil {
 		return nil, ErrNoCreate
 	}
-	c, err := s.conn(p)
+	plan := s.plan(ctx)
+	c, err := s.conn(p, plan)
 	if err != nil {
 		return nil, err
 	}
-	plan := s.plan(ctx)
 	format := string(numbering.FormatE164)
 	if len(p.Mapping.NumberFormats) > 0 {
 		format = p.Mapping.NumberFormats[0]

@@ -43,6 +43,7 @@ export const ATTENTION_KINDS = [
 	'rtp_too_small',
 	'music_unreadable',
 	'call_records_not_written',
+	'lookup_sign_in_needed',
 	'recordings_behind',
 	'call_flow_messages_capped',
 	'dial_code_emergency',

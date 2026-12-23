@@ -26,6 +26,7 @@
 						"email": "email",
 						"open_url": "open_url",
 						"open_url_template": "",
+						"numbers": ["phone"],
 						"fields": [],
 						"devices": {
 							"items": "devices",
@@ -72,7 +73,13 @@
 						"email": "email",
 						"open_url": "",
 						"open_url_template": "{base_url}/contacts/{contact.id}",
-						"fields": [{ "label": "Customer number", "path": "customer_number" }],
+						"numbers": ["phone"],
+						"fields": [
+							{
+								"label": "Customer number",
+								"path": "customer_number"
+							}
+						],
 						"devices": null
 					},
 					"search": {

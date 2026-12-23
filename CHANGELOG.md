@@ -1,6 +1,12 @@
 ## [Unreleased]
 
 ### Added
+- Lookup providers sign in with OAuth 2: an admin signs in at the provider once in the browser, or the
+  server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
+  so, and calls go on without a name (#594).
+- The web caller's search finds the contacts of your lookup providers, for people with the right
+  `lookup.search`, and a caller nobody knows can be added there, from the call screen or a recent call.
+  Everybody who may search a provider sees all contacts its account can read (#595).
 - A call's technical details say why it went where it went: the rules that matched, the office hours, the
   trunks tried and why one did not take it (#537).
 - A shared desk phone shows the extension, name, language and keys of whoever is logged in, and keeps no

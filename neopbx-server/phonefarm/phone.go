@@ -100,6 +100,11 @@ type Config struct {
 	// 3262) in the calls it places, and send its own reliably when the
 	// caller takes them.
 	PRACK bool
+	// Updates makes the phone take UPDATE (RFC 3311) and say so while it
+	// rings, as most desk phones do: the far side can change who it says it
+	// is before the call is answered. Without it, such a change comes with
+	// the re-INVITE after the answer.
+	Updates bool
 	// SessionExpires turns on session timers (RFC 4028) and is the time
 	// the phone asks for in the calls it places. In a call it takes, the
 	// caller's time holds. A far side with a higher minimum refuses the
@@ -363,6 +368,7 @@ func (p *Phone) start() error {
 	p.srv.OnRefer(p.guard(p.handleRefer))
 	p.srv.OnNotify(p.guard(p.handleNotify))
 	p.srv.OnInfo(p.guard(p.handleInfo))
+	p.srv.OnUpdate(p.guard(p.handleUpdate))
 	p.srv.OnPrack(p.guard(p.handlePrack))
 	p.srv.OnOptions(p.guard(func(req *sip.Request, tx sip.ServerTransaction) {
 		_ = tx.Respond(sip.NewResponseFromRequest(req, sip.StatusOK, "OK", nil))

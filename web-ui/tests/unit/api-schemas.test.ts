@@ -1187,7 +1187,13 @@ const FILE_PAIRS: Record<string, string[]> = {
 	],
 	'console.ts': ['Language=Bootstrap.lang.available[]', 'SessionPolicy=Bootstrap.session_policy'],
 	'departments.ts': ['NamedLine=Department.lines_that_cannot_hide[]'],
-	'lookup.ts': ['LookupStatus=LookupProvider.status', 'LookupDevice=LookupContact.devices[]'],
+	'lookup.ts': [
+		'LookupStatus=LookupProvider.status',
+		'LookupDevice=LookupContact.devices[]',
+		'LookupOAuth',
+		'LookupSearchProvider',
+		'LookupSearchProviderPage'
+	],
 	'mobile-push.ts': ['Relay=MobilePushSettings'],
 	'roles.ts': ['CatalogPermission=PermissionCatalog.permissions[]'],
 	'speech.ts': [

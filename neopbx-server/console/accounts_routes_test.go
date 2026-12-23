@@ -43,6 +43,9 @@ var publicRoutes = map[string]bool{
 	"GET /api/auth/oidc/{id}/icon":       true,
 	"GET /api/auth/oidc/{id}/start":      true,
 	"GET /api/auth/oidc/callback":        true,
+	// A lookup provider sends the admin's browser back there; without the
+	// session that started the sign-in it only leads to the settings
+	"GET /api/lookup/callback": true,
 	// The provider's server proves itself with the signed logout token
 	"POST /api/auth/oidc/{id}/backchannel-logout": true,
 	"POST /api/auth/password-reset":               true,

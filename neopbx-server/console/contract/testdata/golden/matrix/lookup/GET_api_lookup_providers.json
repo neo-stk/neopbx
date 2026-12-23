@@ -137,6 +137,9 @@
           "id": "<id>",
           "last_name": "",
           "name": "name",
+          "numbers": [
+           "phone"
+          ],
           "open_url": "open_url",
           "open_url_template": ""
          },
@@ -165,6 +168,7 @@
          }
         },
         "name": "NeoDesk",
+        "oauth": null,
         "position": 0,
         "secret_set": true,
         "status": {
@@ -209,6 +213,9 @@
           "id": "<id>",
           "last_name": "last_name",
           "name": "",
+          "numbers": [
+           "phone"
+          ],
           "open_url": "",
           "open_url_template": "{base_url}/contacts/{contact.id}"
          },
@@ -254,6 +261,7 @@
          }
         },
         "name": "Fernhill CRM",
+        "oauth": null,
         "position": 1,
         "secret_set": true,
         "status": {
