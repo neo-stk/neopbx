@@ -1205,7 +1205,9 @@ func (s *Service) transcribe(id string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	row, err := Get(ctx, s.o.Store, id)
-	if err != nil {
+	if err != nil || row.Reason == ReasonRecovered && row.CallID == "" && row.ConferenceRoomID == "" {
+		// Nobody can say who talked in one found without its call, nor
+		// whether it may be transcribed
 		return
 	}
 	b.t.Queue(row)

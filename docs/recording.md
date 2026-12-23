@@ -145,10 +145,15 @@ start, and again until Asterisk and the database have answered (`recording/orpha
   may hear it as any other.
 - One whose call is not known either gets an entry without them, from the time it was found. Only
   people who may hear every department's recordings see it, and Home says so until it is deleted.
+- The file ends where the journal says the recording was stopped, however long Asterisk wrote on.
+- One that was deleted is not made again: its audio is removed. A deletion also removes what Asterisk
+  still has of a recording.
+- One without its call is not transcribed by itself.
 - Both have the reason `recovered`, since the rule or person that started them is not known, and the
   retention of the settings. The log names each.
 - A recording that is still written is left alone until it ends. A call that goes on over the restart
-  keeps its recording, and the new server writes the missing entry.
+  keeps its recording, and the new server writes the missing entry. A conference room's recording
+  without an entry ends at the restart.
 
 ### Pausing
 

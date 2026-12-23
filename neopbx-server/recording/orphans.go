@@ -138,10 +138,27 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 			done = false
 			continue
 		}
+		if gone, err := s.wasDeleted(ctx, id); err != nil {
+			done = false
+			continue
+		} else if gone {
+			s.log.Warn("removed the audio of a recording that was deleted before", "recording", id)
+			s.dropTracks(ctx, s.recordings(), tracks)
+			continue
+		}
 		slices.Sort(tracks)
 		m, known, err := s.orphan(ctx, id, tracks)
+		var limit int64
+		if err == nil && known {
+			limit, err = s.cutOf(ctx, id, m.At)
+		}
 		if err == nil {
-			err = s.insertRow(ctx, m)
+			err = s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+				if err := insert(ctx, tx, m, s.o.Now()); err != nil || limit == 0 {
+					return err
+				}
+				return writeLimit(ctx, tx, roomLimit{ID: id, LimitMS: limit})
+			})
 		}
 		if err != nil {
 			s.log.Error("could not make an entry for a recording that has none", "recording", id, "err", err)
@@ -155,6 +172,45 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 		}
 	}
 	return done
+}
+
+// wasDeleted reports whether somebody deleted the recording: its audio may
+// have stayed with Asterisk when its file could not be made.
+func (s *Service) wasDeleted(ctx context.Context, id string) (bool, error) {
+	var one int
+	err := s.o.Store.QueryRow(ctx, `SELECT 1 FROM audit_log WHERE action = 'recording.deleted' AND target_type = 'recording' AND target_id = ? LIMIT 1`, id).Scan(&one)
+	if noRows(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// cutOf is the length after which a recording that began at start was to
+// stop, from the segments that name it, as endSpan cuts it; 0 when one of
+// them was still open. Asterisk may have written on after that.
+func (s *Service) cutOf(ctx context.Context, id string, start time.Time) (int64, error) {
+	rows, err := s.o.Store.Query(ctx, `SELECT ended_at, result FROM call_segments WHERE recording_id = ? AND kind = 'recording'`, id)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	var limit int64
+	for rows.Next() {
+		var at httpx.Time
+		var result string
+		if err := rows.Scan(&at, &result); err != nil {
+			return 0, err
+		}
+		if at.IsZero() {
+			return 0, nil
+		}
+		end := at.Time
+		if result == ResultFax {
+			end = end.Add(faxCutSlack)
+		}
+		limit = max(limit, end.Sub(start).Milliseconds(), 1)
+	}
+	return limit, rows.Err()
 }
 
 // orphan is what is known of a recording that has no entry: its call, or

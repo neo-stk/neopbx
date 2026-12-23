@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
@@ -137,6 +138,60 @@ func TestARecordingWithoutItsCallIsListed(t *testing.T) {
 	}
 	if n, err := WithoutCall(t.Context(), h.db); n != 1 || err != nil {
 		t.Errorf("%d without a call, %v", n, err)
+	}
+}
+
+// A recording somebody deleted does not come back at the next start, whether
+// Asterisk could drop its audio then or not.
+func TestADeletedRecordingIsNotFoundAgain(t *testing.T) {
+	for name, reachable := range map[string]bool{"Asterisk answers": true, "Asterisk is away": false} {
+		t.Run(name, func(t *testing.T) {
+			h, accept := recordedWithoutRow(t)
+			accept()
+			h.svc.saveWaiting()
+			row := h.recordings()[0]
+			// Its file could not be made, so the audio stays with Asterisk
+			if _, err := h.db.Exec(t.Context(), `UPDATE recordings SET state = ?, error = 'file_failed' WHERE id = ?`, StateFailed, row.ID); err != nil {
+				t.Fatal(err)
+			}
+			if !reachable {
+				h.svc.SetPort(nil)
+			}
+			run := h.svc.NewRemoval()
+			run.Deleted = func(tx *store.Tx, row Row, _ *Copy) error {
+				return auditlog.Write(t.Context(), tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording.deleted", TargetType: "recording", TargetID: row.ID})
+			}
+			if err := run.Remove(t.Context(), row); err != nil {
+				t.Fatal(err)
+			}
+			if n := h.stored(); reachable && n != 0 {
+				t.Errorf("%d tracks stay with Asterisk", n)
+			}
+			next := h.newService()
+			next.recover(t.Context())
+			if rows := h.recordings(); len(rows) != 0 || h.stored() != 0 {
+				t.Errorf("it is back: %+v, %d tracks", rows, h.stored())
+			}
+		})
+	}
+}
+
+// A found recording ends where the journal says it was stopped, however long
+// Asterisk went on writing.
+func TestAFoundRecordingKeepsItsCut(t *testing.T) {
+	h, accept := recordedWithoutRow(t)
+	id := h.span()
+	h.journalled(id)
+	if _, err := h.db.Exec(t.Context(), `UPDATE call_segments SET ended_at = ?, result = 'parties_changed' WHERE recording_id = ?`,
+		store.TimeValue(h.firstCall().StartedAt.Add(2*time.Second)), id); err != nil {
+		t.Fatal(err)
+	}
+	accept()
+	if !h.newService().recover(t.Context()) {
+		t.Fatal("not done")
+	}
+	if rows := h.recordings(); len(rows) != 1 || rows[0].State != StateReady || rows[0].DurationMS != 2000 {
+		t.Errorf("rows %+v; want the two seconds before the stop", rows)
 	}
 }
 
