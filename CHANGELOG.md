@@ -302,7 +302,8 @@
   on phones, in the call log, exports, webhooks, apps and lookups. Blocks and rules for anonymous callers apply
   to them. Numbers already in the call log stay (#2886).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
-  emergency call (#2882), and says which extension it came in for (#2881).
+  emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
+  while it rings (#2900).
 - A phone's keys show only whom it may see as soon as its department changes. This needs the new Asterisk
   image; Admin home says when the old one still runs (#2871).
 - Moving an extension, a queue or a number to a department whose rules keep its recordings for less, or do not

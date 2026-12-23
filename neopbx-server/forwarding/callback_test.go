@@ -458,3 +458,43 @@ func TestAnEmergencyCallBackPassesTheNewHolderWhoIsOnAnEmergencyCall(t *testing.
 			h.a1.Ringing(), h.b1.Ringing(), a2.Ringing(), h.c1.Ringing())
 	}
 }
+
+// The server restarts while the call back rings: the person still sees which
+// extension it came in for, and whoever has that one now still speaks for
+// themselves alone and sends the call nowhere (#2900).
+func TestAnEmergencyCallBackThatRingsAtARestartStaysThePersons(t *testing.T) {
+	h := newHarness(t)
+	h.hasNow = map[string][]string{"alice": {"bob"}}
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(5 * time.Second)
+	h.a1.HangUp()
+	h.advance(10 * time.Minute)
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(2 * time.Second)
+	if !h.a1.Ringing() || !h.b1.Ringing() {
+		t.Fatalf("the old extension rings %v, the new one %v", h.a1.Ringing(), h.b1.Ringing())
+	}
+
+	h.restart()
+	own, err := h.eng.OwnCalls(t.Context(), engine.Person{{ExtensionID: "bob"}})
+	if err != nil || len(own) != 1 || own[0].CalledFor != "201" {
+		t.Fatalf("after the restart the person's calls are %+v %v, want one for 201", own, err)
+	}
+	err = h.eng.DivertTo(t.Context(), own[0].Call.ID, engine.Destination{Kind: engine.DestinationExtension, ID: "carol"}, "alice")
+	if h.settle(); !errors.Is(err, engine.ErrTransferRefused) || !h.b1.Ringing() || h.c1.Ringing() {
+		t.Fatalf("the old extension sent the call on: %v, the person rings %v, the target %v", err, h.b1.Ringing(), h.c1.Ringing())
+	}
+	h.a1.HangUp()
+	h.settle()
+	if !h.b1.Ringing() {
+		t.Fatal("the decline at the old extension took the call back from the person")
+	}
+	h.b1.Answer()
+	h.settle()
+	if !h.carrier.TalksTo(h.b1) {
+		t.Error("the person does not talk to the caller")
+	}
+	h.carrier.HangUp()
+	h.assertClean()
+}

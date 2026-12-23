@@ -221,6 +221,11 @@ type adoptFlags struct {
 	// caller may be the emergency service calling back.
 	CallBack bool `json:"call_back,omitempty"`
 	Steered  bool `json:"steered,omitempty"`
+	// CalledBackAt and CalledFor are Call.calledBackAt and Call.calledFor:
+	// whom a call back of the emergency service rings, and for which
+	// extension (#2900).
+	CalledBackAt map[string]string `json:"called_back_at,omitempty"`
+	CalledFor    map[string]string `json:"called_for,omitempty"`
 }
 
 type adoptLeg struct {
@@ -350,7 +355,8 @@ func (c *Call) keepForAdoption() {
 	s := adoptSnapshot{
 		V: adoptVersion, Call: c.ID, State: state, Head: adoptRecord(head), Seg: c.segment, Seq: c.seq, Holds: c.holds,
 		Flags: adoptFlags{Personal: c.personal, HandedOn: c.handedOn, HelpLine: c.helpLine, NameShown: c.nameShown,
-			CallerFor: c.callerFor, ShownNumber: c.shownNumber, Steered: c.steered},
+			CallerFor: c.callerFor, ShownNumber: c.shownNumber, Steered: c.steered,
+			CalledBackAt: c.calledBackAt, CalledFor: c.calledFor},
 		Limit: c.limitFor, LimitEnds: c.limitEnds, EmergFrom: c.emergencyFrom,
 		Recording: c.StringValue(ValueRecording), LineNames: c.lineNames,
 	}
@@ -998,7 +1004,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 
 	c := &Call{ID: s.Call, e: e, adopted: true, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
 		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, nameShown: s.Flags.NameShown,
-		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, limitFor: s.Limit, emergencyFrom: s.EmergFrom, lineNames: s.LineNames}
+		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, calledBackAt: s.Flags.CalledBackAt, calledFor: s.Flags.CalledFor, limitFor: s.Limit, emergencyFrom: s.EmergFrom, lineNames: s.LineNames}
 	if s.Bridge != "" && slices.Contains(app.Bridges, asterisk.BridgeID(s.Bridge)) {
 		c.bridge, c.bridgeAlive = asterisk.BridgeID(s.Bridge), true
 	}
