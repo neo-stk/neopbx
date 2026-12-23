@@ -413,8 +413,10 @@ jobs:
             echo "No packages for $PART"
             exit 1
           fi
+          # The store package alone takes seven to ten minutes here, which
+          # is Go's own limit for one package (#2928)
           # shellcheck disable=SC2086
-          go test -race -count=1 "${tests[@]}" $pkgs
+          go test -race -count=1 -timeout 20m "${tests[@]}" $pkgs
 
   go-foundation:
     needs: changes
