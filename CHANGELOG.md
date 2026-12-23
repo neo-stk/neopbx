@@ -92,6 +92,15 @@
   by default, so nothing changes for an existing installation until it is set. Emergency calls never
   end by it, nor does an incoming outside call within 60 minutes of an emergency call from its
   department or with the server's emergency number, which may be the call-back (#406, #2581).
+- Pick up a call that rings at a colleague through the API: `POST /api/calls/pickup` or
+  `neopbx calls pickup` rings your own devices, and the one that answers takes the call. The rule is the
+  one of the pickup code (#500).
+- The webhook event `recording.ready` says that a recording can be played, without the audio or a link to
+  it. It needs the permission to listen to recordings (#498).
+- A call flow's mail step can attach the message a caller left (**Attach the recording**). It goes to one
+  address typed into the step and needs the permission to listen to the department's recordings (#545).
+- The call log keeps each step a call took through a call flow, with its times and the output it left by,
+  in `GET /api/calls/{id}` and the webhook event `call.record`. What a caller typed is never in it (#549).
 
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
@@ -229,6 +238,10 @@
   voicemail menu `*97`) keep working as before, and the Dial codes page shows the overlap on both
   rows (`overlaps` in the API) until one of them changes; a new or changed code that would overlap
   another is refused.
+- Messages callers leave in a call flow are recordings now: people who may listen to the department's
+  recordings find them under Recordings, with the notices, encryption, archive and storage limit of every
+  recording. They are kept as long as recordings (90 days by default) instead of 30 days; see the upgrade
+  notes (#546).
 
 ### Fixed
 - Recorded conference rooms (#2760): what somebody says who missed the notice, and came back while the server
@@ -371,6 +384,9 @@
   every sign-in (#2494).
 - The desktop app removes the download folders (`neopbx-update-*`) that earlier updates left in the
   temp folder, on Windows about 30 MB each (#2503).
+- A caller whose message a call flow could not keep hears that, and no longer that it was recorded (#546).
+- What a caller says at a call flow's speech input is deleted once it was turned into text; it stayed on
+  the server for 30 days (#546).
 
 ### Upgrading from 1.0.0
 1.0.0 names the registry path from before the organisation's rename (`ghcr.io/neodeskapp`), which
