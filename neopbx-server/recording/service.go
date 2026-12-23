@@ -280,6 +280,8 @@ type pending struct {
 	// asked: the span was taken over before the database said whether it goes on
 	// (checked). Nothing is written or made of it until then.
 	asked bool
+	// finished: a former server made the file already.
+	finished bool
 	// message is set for a message of a call flow (KeepMessage): it hears
 	// how the file came out. keepCopy leaves Asterisk's copy until the call
 	// is over (DropCopy).
@@ -614,9 +616,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 		// A span a former server started: its row is there, unless that
 		// server stopped before the database took it (#2836)
 		p := s.pendingFor(m.ID)
+		var err error
 		if p.asked = m.asked; p.asked {
 			// checked does it
-		} else if err := s.ensureRow(ctx, m.started); err != nil {
+		} else if p.finished, err = s.ensureRow(ctx, m.started); err != nil {
 			s.log.Error("could not look after the entry of a recording that goes on", "recording", m.ID, "err", err)
 			p.noRow = true
 		}
@@ -642,7 +645,7 @@ func (s *Service) handle(ctx context.Context, m any) {
 			return
 		}
 		p.asked = false
-		if err := s.ensureRow(ctx, *p.start); err != nil {
+		if _, err := s.ensureRow(ctx, *p.start); err != nil {
 			s.log.Error("could not look after the entry of a recording that goes on", "recording", m.ID, "err", err)
 			p.noRow = true
 		}
@@ -755,6 +758,10 @@ func (s *Service) maybeFinish(ctx context.Context, id string, p *pending) {
 // finish makes the file of a span and drops it from the waiting list.
 func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	if p.asked {
+		return
+	}
+	if p.finished {
+		delete(s.pend, id)
 		return
 	}
 	if p.noRow {

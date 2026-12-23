@@ -296,6 +296,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		// the step (catchUp). Without a word of it in Asterisk it ends when the
 		// database does not answer either.
 		r.unsure, r.unsaved, r.wordless = sp.id, ts.Unsaved, w == nil
+		r.known = append(r.known, sp.id)
 	}
 	for _, t := range sp.tracks {
 		if t.done {
@@ -487,9 +488,10 @@ func (r *recorder) giveUp(c *engine.Call) {
 // endLeft ends recordings of the call that run and that nobody could stop.
 func (r *recorder) endLeft(c *engine.Call, runs []started) {
 	for _, m := range runs {
-		if r.span != nil && r.span.id == m.ID || m.ID == r.refused {
+		if r.span != nil && r.span.id == m.ID || m.ID == r.refused || slices.Contains(r.known, m.ID) {
 			continue
 		}
+		r.known = append(r.known, m.ID)
 		c.Logger().Warn("ended a recording of the call that began right before the restart", "recording", m.ID)
 		at := c.Now()
 		if w := r.word; w != nil && w.Stopped && w.Recording == m.ID {

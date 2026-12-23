@@ -197,7 +197,10 @@ type recorder struct {
 	unsure                      string
 	unsaved, wordless, checking bool
 	before                      engine.Segment
-	tookOver                    time.Time
+	// known are the recordings of a former server that were seen to: their rows
+	// may say for a while that they run.
+	known    []string
+	tookOver time.Time
 	// urgent: an emergency number is dialled once the span ended.
 	urgent bool
 }
