@@ -1,6 +1,15 @@
 ## [Unreleased]
 
 ### Added
+- Lookup providers sign in with OAuth 2: an admin signs in at the provider once in the browser, or the
+  server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
+  so, and calls go on without a name (#594).
+- The web caller's search finds the contacts of your lookup providers, for people with the right
+  `lookup.search`, and a caller nobody knows can be added there, from the call screen or a recent call.
+  Everybody who may search a provider sees all contacts its account can read (#595). A provider with a
+  mapping of your own needs `numbers` added to its `contact` under **Advanced** before a search result
+  can be called; NeoDesk providers have it by themselves. The search and new contacts now also need the
+  right `phonebook.view`, which every built-in role with `lookup.search` has.
 - Recording transcripts can be set per queue and per extension: as on the server, on or off. One "off" on a call
   wins over every "on". Emergency calls, calls to help lines and calls on which someone objected to being
   recorded never get a transcript. A transcript is made once its call is over (#602).

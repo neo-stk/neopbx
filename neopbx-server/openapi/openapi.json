@@ -3329,7 +3329,8 @@
                       "none",
                       "api_key",
                       "bearer",
-                      "basic"
+                      "basic",
+                      "oauth2"
                     ]
                   },
                   "auth_header": {
@@ -3346,7 +3347,10 @@
                   },
                   "secret": {
                     "type": "string",
-                    "description": "The API key, token or password. Write-only: left out keeps it, \"\" removes it. It is sealed bound to the host of base_url; a new host needs it again (400 `lookup_secret_host`)."
+                    "description": "The API key, token, password or OAuth 2 client secret. Write-only: left out keeps it, \"\" removes it. It is sealed bound to the host it is sent to (base_url, for oauth2 the token address); a new host needs it again (400 `lookup_secret_host`)."
+                  },
+                  "oauth": {
+                    "$ref": "#/components/schemas/LookupOAuthInput"
                   },
                   "allowed_networks": {
                     "type": "array",
@@ -3627,7 +3631,8 @@
                       "none",
                       "api_key",
                       "bearer",
-                      "basic"
+                      "basic",
+                      "oauth2"
                     ]
                   },
                   "auth_header": {
@@ -3644,7 +3649,10 @@
                   },
                   "secret": {
                     "type": "string",
-                    "description": "The API key, token or password. Write-only: left out keeps it, \"\" removes it. It is sealed bound to the host of base_url; a new host needs it again (400 `lookup_secret_host`)."
+                    "description": "The API key, token, password or OAuth 2 client secret. Write-only: left out keeps it, \"\" removes it. It is sealed bound to the host it is sent to (base_url, for oauth2 the token address); a new host needs it again (400 `lookup_secret_host`)."
+                  },
+                  "oauth": {
+                    "$ref": "#/components/schemas/LookupOAuthInput"
                   },
                   "allowed_networks": {
                     "type": "array",
@@ -3893,6 +3901,221 @@
         }
       }
     },
+    "/api/lookup/providers/{id}/sign-in": {
+      "post": {
+        "operationId": "startLookupSignIn",
+        "tags": ["lookup"],
+        "summary": "Start the sign-in at a provider with OAuth 2",
+        "description": "For a provider whose grant is authorization_code. Answers the provider's address the browser goes to; the provider sends it back to /api/lookup/callback, which takes the answer only in the session that started, within ten minutes, once. Needs a browser session with a step-up. 409 `lookup_no_sign_in` for another provider, 409 `lookup_sign_in_address` when the console is open at another address than the one the provider sends the browser back to.",
+        "x-permission": "integration.edit",
+        "security": [
+          { "session": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The provider's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["authorize_url"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "authorize_url": { "type": "string", "description": "The provider's address with the client ID, the state and the PKCE challenge." }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      },
+      "delete": {
+        "operationId": "endLookupSignIn",
+        "tags": ["lookup"],
+        "summary": "Forget the sign-in at a provider with OAuth 2",
+        "description": "Deletes the stored tokens. A browser session needs a step-up. 409 `lookup_no_sign_in` for a provider without OAuth 2.",
+        "x-permission": "integration.edit",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The provider's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/LookupProvider" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/lookup/redirect-url": {
+      "get": {
+        "operationId": "getLookupRedirectURL",
+        "tags": ["lookup"],
+        "summary": "The redirect address to register at a provider with OAuth 2",
+        "description": "On the console address when one is set, else on the host the request came to.",
+        "x-permission": "integration.view",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": {
+                      "type": "object",
+                      "required": ["redirect_url"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "redirect_url": { "type": "string", "description": "The redirect address" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/lookup/callback": {
+      "get": {
+        "operationId": "finishLookupSignIn",
+        "tags": ["lookup"],
+        "summary": "The answer of a provider with OAuth 2",
+        "description": "Works once, and only in the browser session that started the sign-in. Trades the code for tokens and sends the browser back to the settings with lookup_sign_in=done, or with why it failed: ended, or a failure code of a provider's status.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "A redirect back to the console.",
+            "headers": {
+              "Location": {
+                "schema": { "type": "string" },
+                "description": "Where the browser goes next."
+              }
+            },
+            "content": {
+              "text/html": {
+                "schema": { "type": "string", "description": "A link to the same address." }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/lookup/search/providers": {
+      "get": {
+        "operationId": "listLookupSearchProviders",
+        "tags": ["lookup"],
+        "summary": "List the providers one can search and add contacts at",
+        "description": "The enabled providers of the departments where the account holds both lookup.search and phonebook.view: their names and what they can do, none of their settings.",
+        "x-permission": "lookup.search",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/LookupSearchProviderPage" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/lookup/search": {
       "get": {
         "operationId": "searchLookupContacts",
@@ -3900,7 +4123,7 @@
           "lookup"
         ],
         "summary": "Search the lookup providers for contacts",
-        "description": "Searches providers that serve a department where the account holds lookup.search. 400 `lookup_query_invalid` for fewer than two characters.",
+        "description": "Searches providers that serve a department where the account holds both lookup.search and phonebook.view. failed_provider_ids names those that did not answer. 400 `lookup_query_invalid` for fewer than two characters.",
         "x-permission": "lookup.search",
         "security": [
           {
@@ -3978,7 +4201,7 @@
           "lookup"
         ],
         "summary": "Make a contact at a lookup provider",
-        "description": "For a caller nobody knows. The provider must serve a department where the account holds lookup.search (else 404) and its mapping must have a create request (409 `lookup_no_create`). A first name, last name or company is required (400 `lookup_contact_name_required`). A provider that fails answers 502 `lookup_provider_failed`.",
+        "description": "For a caller nobody knows. The provider must serve a department where the account holds both lookup.search and phonebook.view (else 404) and its mapping must have a create request (409 `lookup_no_create`). A first name, last name or company is required (400 `lookup_contact_name_required`). A provider that fails answers 502 `lookup_provider_failed`.",
         "x-permission": "lookup.search",
         "security": [
           {
@@ -71369,6 +71592,7 @@
               "email",
               "open_url",
               "open_url_template",
+              "numbers",
               "fields",
               "devices"
             ],
@@ -71399,6 +71623,14 @@
               "open_url_template": {
                 "type": "string",
                 "description": "A link made from {base_url} and {contact.id} instead."
+              },
+              "numbers": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                  "type": "string"
+                },
+                "description": "The paths of the contact's phone numbers."
               },
               "fields": {
                 "type": "array",
@@ -71543,6 +71775,7 @@
           "auth_query",
           "auth_username",
           "secret_set",
+          "oauth",
           "allowed_networks",
           "department_ids",
           "timeout_ms",
@@ -71579,7 +71812,8 @@
               "none",
               "api_key",
               "bearer",
-              "basic"
+              "basic",
+              "oauth2"
             ]
           },
           "auth_header": {
@@ -71594,6 +71828,17 @@
           "secret_set": {
             "type": "boolean",
             "description": "Whether a secret is stored; the secret itself is never answered."
+          },
+          "oauth": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LookupOAuth"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The OAuth 2 sign-in, null for every other auth_kind."
           },
           "allowed_networks": {
             "type": "array",
@@ -71620,7 +71865,7 @@
             "$ref": "#/components/schemas/LookupMapping"
           },
           "status": {
-            "description": "What the provider did since the server started. Errors are codes: timeout, address_refused, unreachable, bad_status, answer_invalid, answer_too_large, secret_host, redirect_refused.",
+            "description": "What the provider did since the server started. Errors are codes: timeout, address_refused, unreachable, bad_status, answer_invalid, answer_too_large, secret_host, redirect_refused, sign_in_needed, sign_in_refused.",
             "type": "object",
             "required": [
               "last_lookup_at",
@@ -71705,6 +71950,7 @@
           "company",
           "email",
           "open_url",
+          "numbers",
           "fields",
           "devices"
         ],
@@ -71731,6 +71977,13 @@
           "open_url": {
             "type": "string",
             "description": "An http or https link that opens the contact at the provider, or empty."
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The contact's phone numbers in E.164."
           },
           "fields": {
             "type": "array",
@@ -71795,6 +72048,83 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/LookupContact"
+            }
+          },
+          "failed_provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The providers that did not answer."
+          }
+        },
+        "required": [
+          "failed_provider_ids"
+        ],
+        "unevaluatedProperties": false
+      },
+      "LookupOAuthInput": {
+        "description": "The OAuth 2 settings of a provider with auth_kind oauth2; a change names only what changes. Another client, grant, scope or host ends the sign-in. 400 `lookup_oauth_client_invalid`, `lookup_oauth_url_invalid` or `lookup_oauth_scopes_invalid`.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grant": {
+            "type": "string",
+            "enum": ["authorization_code", "client_credentials"],
+            "description": "authorization_code: an admin signs in once in the browser and the server keeps the sign-in; client_credentials: the server signs in by itself."
+          },
+          "client_id": { "type": "string" },
+          "authorize_url": { "type": "string", "description": "Where the browser goes to sign in (authorization_code)." },
+          "token_url": { "type": "string", "description": "Where the server gets its tokens. The client secret goes only there." },
+          "scopes": { "type": "string", "description": "Separated by spaces." },
+          "client_auth": { "type": "string", "enum": ["basic", "body"], "description": "How the client ID and secret go to token_url: with HTTP basic authentication or in the body." }
+        }
+      },
+      "LookupOAuth": {
+        "description": "The OAuth 2 sign-in of a provider. Tokens are never answered.",
+        "type": "object",
+        "required": ["grant", "client_id", "authorize_url", "token_url", "scopes", "client_auth", "state", "signed_in_at", "signed_in_by", "error", "error_at"],
+        "additionalProperties": false,
+        "properties": {
+          "grant": {
+            "type": "string",
+            "enum": ["authorization_code", "client_credentials"],
+            "description": "authorization_code: an admin signs in once in the browser and the server keeps the sign-in; client_credentials: the server signs in by itself."
+          },
+          "client_id": { "type": "string" },
+          "authorize_url": { "type": "string", "description": "Where the browser goes to sign in (authorization_code)." },
+          "token_url": { "type": "string", "description": "Where the server gets its tokens. The client secret goes only there." },
+          "scopes": { "type": "string", "description": "Separated by spaces." },
+          "client_auth": { "type": "string", "enum": ["basic", "body"], "description": "How the client ID and secret go to token_url: with HTTP basic authentication or in the body." },
+          "state": { "type": "string", "enum": ["signed_in", "signed_out", "refused"], "description": "signed_out: no tokens yet; refused: the provider refused to renew the sign-in." },
+          "signed_in_at": { "type": ["string", "null"], "format": "date-time" },
+          "signed_in_by": { "type": "string", "description": "The user name of the admin who signed in." },
+          "error": { "type": "string", "description": "Why the provider refused: OAuth 2's error code, refused, or expired for a sign-in that ran out without anything to renew it with; empty while it works." },
+          "error_at": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "LookupSearchProvider": {
+        "type": "object",
+        "required": ["id", "name", "can_search", "can_add_contact"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "can_search": { "type": "boolean" },
+          "can_add_contact": { "type": "boolean" }
+        }
+      },
+      "LookupSearchProviderPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LookupSearchProvider"
             }
           }
         },
@@ -85278,6 +85608,7 @@
               "rtp_too_small",
               "music_unreadable",
               "call_records_not_written",
+              "lookup_sign_in_needed",
               "recordings_behind",
               "recordings_without_call",
               "files_away",

@@ -157,6 +157,9 @@ func (c *Call) respondProvisional(ctx context.Context, code int, reason string, 
 	if sdp != nil {
 		headers = append(headers, sip.NewHeader("Content-Type", "application/sdp"))
 	}
+	if c.p.cfg.Updates {
+		headers = append(headers, sip.NewHeader("Allow", "INVITE, ACK, CANCEL, BYE, REFER, NOTIFY, INFO, OPTIONS, UPDATE"))
+	}
 	if !c.p.cfg.PRACK || !(hasToken(c.invite, "Supported", "100rel") || hasToken(c.invite, "Require", "100rel")) {
 		return c.ss.Respond(code, reason, sdp, headers...)
 	}

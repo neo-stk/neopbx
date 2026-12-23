@@ -15,6 +15,8 @@ import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import CallPanel from '../../../src/lib/caller/CallPanel.svelte';
 import type { CallView } from '../../../src/lib/caller/types.ts';
 import { contactOf } from '../../../src/lib/webcaller/contact.ts';
+import { lookupProviders } from '../../../src/lib/webcaller/lookupsearch.svelte.ts';
+import ContactSheet from '../../../src/lib/caller/ContactSheet.svelte';
 import ContactPanel from '../../../src/lib/webcaller/ContactPanel.svelte';
 import ProviderSheet from '../../../src/routes/(console)/admin/settings/integrations/lookup/ProviderSheet.svelte';
 import TestDialog from '../../../src/routes/(console)/admin/settings/integrations/lookup/TestDialog.svelte';
@@ -132,10 +134,67 @@ describe('the call screen with a contact', () => {
 		expect(screen.queryByText('From NeoDesk')).toBeNull();
 	});
 
+	test('offers to add a caller nobody knows, but not one a provider knows', async () => {
+		const addContact = vi.fn();
+		const { rerender } = render(CallPanel, { call, features, on: { ...on, addContact }, contact: null });
+		await fireEvent.click(screen.getByRole('button', { name: 'Add to contacts' }));
+		expect(addContact).toHaveBeenCalledOnce();
+		await rerender({ contact });
+		expect(screen.queryByRole('button', { name: 'Add to contacts' })).toBeNull();
+	});
+
 	test('the call takes the contact a provider found for its number', () => {
 		const found = v.parse(PhonebookLookup, lookup.data);
 		expect(contactOf(found)?.devices.length).toBeGreaterThan(0);
 		expect(contactOf({ ...found, source: 'company' })).toBeNull();
+	});
+});
+
+describe('adding an unknown caller', () => {
+	const initial = {
+		first_name: 'Pia',
+		last_name: 'Krause',
+		company: '',
+		email: '',
+		numbers: { work: '+493023125702' }
+	};
+	const offered = [
+		{ id: '7', name: 'Krause CRM', can_search: true, can_add_contact: true },
+		{ id: '1', name: 'NeoDesk', can_search: true, can_add_contact: false }
+	];
+
+	afterEach(() => (lookupProviders.list = []));
+
+	test('offers the providers that take contacts and sends the new one there', async () => {
+		lookupProviders.list = offered;
+		const added = { ...contact, provider_id: '7', provider_name: 'Krause CRM', name: 'Pia Krause' };
+		const fetch = vi.fn(async () => json({ success: true, data: added }, 201));
+		vi.stubGlobal('fetch', fetch);
+		const onadded = vi.fn();
+		const onsaved = vi.fn();
+		render(ContactSheet, { open: true, scope: 'personal', initial, onsaved, onadded });
+		const where = screen.getByRole('group', { name: 'Add to' });
+		expect(
+			within(where)
+				.getAllByRole('button')
+				.map((b) => b.textContent)
+		).toEqual(['Personal', 'Krause CRM']);
+		await fireEvent.click(within(where).getByRole('button', { name: 'Krause CRM' }));
+		expect(screen.getByLabelText('Phone number')).toHaveValue('+49 30 23125 702');
+		expect(screen.queryByLabelText('Fax')).toBeNull();
+		await fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+		await waitFor(() => expect(onadded).toHaveBeenCalledWith(added));
+		expect(onsaved).not.toHaveBeenCalled();
+		const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+		expect(url).toContain('/api/lookup/providers/7/contacts');
+		expect(JSON.parse(String(init.body))).toMatchObject({ first_name: 'Pia', last_name: 'Krause' });
+	});
+
+	test('names no provider where the page did not ask for them', () => {
+		lookupProviders.list = offered;
+		render(ContactSheet, { open: true, scope: 'personal', chooseScope: true, initial, onsaved: () => {} });
+		expect(screen.queryByRole('button', { name: 'Krause CRM' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Company' })).toBeInTheDocument();
 	});
 });
 
@@ -229,6 +288,26 @@ describe('ProviderSheet', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
 		expect(await screen.findByText('Enter the key, token or password for this address.')).toBeInTheDocument();
 		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	test('OAuth 2 asks for the client and shows the address to register', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () =>
+				json({ success: true, data: { redirect_url: 'https://pbx.fernhill.example/api/lookup/callback' } })
+			)
+		);
+		render(ProviderSheet, { templates, departments: [], onclose: () => {}, onsaved: () => {} });
+		await fireEvent.change(screen.getByLabelText('How the server signs in'), { target: { value: 'oauth2' } });
+		expect(await screen.findByText('https://pbx.fernhill.example/api/lookup/callback')).toBeInTheDocument();
+		expect(screen.getByLabelText(/^Authorization endpoint/)).toBeInTheDocument();
+		await fireEvent.change(screen.getByLabelText('Who signs in'), {
+			target: { value: 'client_credentials' }
+		});
+		expect(screen.queryByLabelText(/^Authorization endpoint/)).toBeNull();
+		expect(screen.queryByText('https://pbx.fernhill.example/api/lookup/callback')).toBeNull();
+		await fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+		expect(await screen.findByText('Enter the client secret.')).toBeInTheDocument();
 	});
 
 	test('a change sends only what changed and keeps the stored secret', async () => {

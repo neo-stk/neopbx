@@ -474,6 +474,13 @@ class Caller {
 		return p;
 	}
 
+	/** Looks a number up again after somebody gave it a name. */
+	lookupAgain(number: string): Promise<void> {
+		const { [number]: _, ...rest } = this.names;
+		this.names = rest;
+		return this.lookup(number);
+	}
+
 	/** The name to show for a number: the lookup's, a colleague's, else the call's own. */
 	nameOf(number: string, fallback = ''): string {
 		const l = this.names[number];

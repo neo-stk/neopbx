@@ -1,7 +1,8 @@
 <!--
   Add or change a lookup provider (integration.edit): the template it
   starts from (only when adding), its name and address, how the server
-  signs in with the secret write-only, the departments whose calls use it,
+  signs in with the secret write-only (for OAuth 2 the client, its
+  addresses and the redirect address to register there), the departments whose calls use it,
   private networks it may be in, the timeout and cache time, whether calls
   are logged there, and the mapping as JSON under Advanced. Saving may ask
   for the password again (step-up).
@@ -12,6 +13,7 @@
 	import {
 		AUTH_KINDS,
 		createLookupProvider,
+		lookupRedirectURL,
 		updateLookupProvider,
 		type LookupProvider,
 		type LookupTemplate
@@ -37,6 +39,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
+	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 
 	interface Props {
@@ -55,7 +58,9 @@
 		timeout_range: 'lookup.timeout_range',
 		cache_range: 'lookup.cache_range',
 		mapping_json: 'lookup.mapping_json',
-		secret_required: 'lookup.secret_required'
+		secret_required: 'lookup.secret_required',
+		client_id_required: 'identity.client_id_required',
+		client_secret_required: 'lookup.oauth_client_secret_required'
 	};
 
 	const form = createForm<ProviderForm>({
@@ -80,6 +85,28 @@
 		{ value: 'custom', label: t('lookup.template_custom') }
 	]);
 	const authOptions = $derived(AUTH_KINDS.map((k) => ({ value: k, label: t(AUTH_KEY[k]) })));
+	const oauth = $derived(form.values.auth_kind === 'oauth2');
+	const inBrowser = $derived(oauth && form.values.oauth_grant === 'authorization_code');
+	const grantOptions = $derived([
+		{ value: 'authorization_code', label: t('lookup.oauth_grant_code') },
+		{ value: 'client_credentials', label: t('lookup.oauth_grant_client') }
+	]);
+	const clientAuthOptions = $derived([
+		{ value: 'basic', label: t('lookup.oauth_client_auth_basic') },
+		{ value: 'body', label: t('lookup.oauth_client_auth_body') }
+	]);
+
+	let redirectURL = $state('');
+	$effect(() => {
+		if (!inBrowser || untrack(() => redirectURL)) return;
+		const ctrl = new AbortController();
+		lookupRedirectURL(ctrl.signal).then(
+			(u) => (redirectURL = u),
+			() => {}
+		);
+		return () => ctrl.abort();
+	});
+
 	const canJournal = $derived(!!parseMapping(form.values.mapping)?.journal);
 
 	function pickTemplate(id: string) {
@@ -175,10 +202,38 @@
 						/>{/snippet}
 				</Field>
 			{/if}
+			{#if oauth}
+				<Field label={t('lookup.oauth_grant')} width="medium">
+					{#snippet children(f)}<Select
+							{...f}
+							options={grantOptions}
+							bind:value={form.values.oauth_grant}
+						/>{/snippet}
+				</Field>
+				{#if inBrowser}
+					<div class="redirect">
+						<span class="redirect-label">{t('identity.redirect_url')}</span>
+						{#if redirectURL}<ValueCopy value={redirectURL} label={t('identity.redirect_url')} />{/if}
+						<p class="note">{t('identity.redirect_hint')}</p>
+					</div>
+				{/if}
+				<Field label={t('identity.client_id')} error={form.errors.oauth_client_id} required>
+					{#snippet children(f)}<Input
+							{...f}
+							autocomplete="off"
+							spellcheck="false"
+							bind:value={form.values.oauth_client_id}
+						/>{/snippet}
+				</Field>
+			{/if}
 			{#if form.values.auth_kind !== 'none'}
 				<Field
-					label={t('lookup.secret')}
-					hint={provider?.secret_set ? t('lookup.secret_keep_hint') : t('lookup.secret_hint')}
+					label={oauth ? t('identity.client_secret') : t('lookup.secret')}
+					hint={provider?.secret_set
+						? t('lookup.secret_keep_hint')
+						: oauth
+							? t('identity.secret_hint')
+							: t('lookup.secret_hint')}
 					error={form.errors.secret}
 				>
 					{#snippet children(f)}<Input
@@ -192,6 +247,35 @@
 				{#if provider?.secret_set}
 					<Checkbox label={t('lookup.secret_clear')} bind:checked={form.values.clear_secret} />
 				{/if}
+			{/if}
+			{#if oauth}
+				{#if inBrowser}
+					<Field label={t('identity.authorization_url')} error={form.errors.oauth_authorize_url} required>
+						{#snippet children(f)}<Input
+								{...f}
+								type="url"
+								inputmode="url"
+								spellcheck="false"
+								bind:value={form.values.oauth_authorize_url}
+							/>{/snippet}
+					</Field>
+				{/if}
+				<Field label={t('identity.token_url')} error={form.errors.oauth_token_url} required>
+					{#snippet children(f)}<Input
+							{...f}
+							type="url"
+							inputmode="url"
+							spellcheck="false"
+							bind:value={form.values.oauth_token_url}
+						/>{/snippet}
+				</Field>
+				<Field label={t('identity.scopes')} hint={t('lookup.oauth_scopes_hint')}>
+					{#snippet children(f)}<Input
+							{...f}
+							spellcheck="false"
+							bind:value={form.values.oauth_scopes}
+						/>{/snippet}
+				</Field>
 			{/if}
 		</FormSection>
 
@@ -248,6 +332,15 @@
 		</FormSection>
 
 		<Disclosure title={t('lookup.advanced')} level={3}>
+			{#if oauth}
+				<Field label={t('lookup.oauth_client_auth')} width="medium">
+					{#snippet children(f)}<Select
+							{...f}
+							options={clientAuthOptions}
+							bind:value={form.values.oauth_client_auth}
+						/>{/snippet}
+				</Field>
+			{/if}
 			<Field label={t('lookup.networks')} hint={t('lookup.networks_hint')}>
 				{#snippet children(f)}<Textarea
 						{...f}
@@ -276,6 +369,17 @@
 </Sheet>
 
 <style>
+	.redirect {
+		display: grid;
+		gap: var(--space-1);
+		min-width: 0;
+	}
+	.redirect-label {
+		font-weight: var(--strong);
+	}
+	.redirect .note {
+		margin: 0;
+	}
 	.note {
 		margin: 0 0 var(--space-3);
 		color: var(--text-muted);

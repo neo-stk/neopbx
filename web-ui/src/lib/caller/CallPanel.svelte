@@ -19,6 +19,7 @@
 	import Control from './Control.svelte';
 	import Glyph from './Glyph.svelte';
 	import Hangup from './Hangup.svelte';
+	import LineRow from './LineRow.svelte';
 	import Pill from './Pill.svelte';
 	import QualityBars from './QualityBars.svelte';
 	import ContactPanel from '#lib/webcaller/ContactPanel.svelte';
@@ -76,6 +77,8 @@
 			takeFax?: () => void;
 			/** Opens the door (door) */
 			openDoor?: () => void;
+			/** Adds the other side to the contacts: nobody knows the number */
+			addContact?: (anchor: HTMLElement) => void;
 		};
 		/** Take as fax is on its way */
 		takingFax?: boolean;
@@ -386,6 +389,15 @@
 
 	{#if contact && hasDetails(contact) && !call.movedTo}
 		<div class="contact"><ContactPanel {contact} /></div>
+	{:else if on.addContact && !call.movedTo && !two}
+		<div class="contact add">
+			<LineRow
+				label={t('caller.recent.add_contact')}
+				glyph="person_add"
+				haspopup
+				onclick={(e) => on.addContact?.(anchor(e))}
+			/>
+		</div>
 	{/if}
 
 	<div class="end">
@@ -621,6 +633,12 @@
 	}
 	.contact {
 		margin-top: var(--np-space-4);
+	}
+	/* On a short phone Hang up keeps its place; Recent has the same row */
+	@media (max-width: 719px) and (max-height: 700px) {
+		.add {
+			display: none;
+		}
 	}
 	.end {
 		margin-top: auto;

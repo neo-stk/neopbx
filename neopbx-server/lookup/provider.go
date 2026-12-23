@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -30,17 +31,19 @@ type Provider struct {
 	Position int
 	// BaseURL is the provider's address; every request goes to its host.
 	BaseURL string
-	// AuthKind is none, api_key, bearer or basic. AuthHeader names the
-	// header of an API key, AuthQuery the query parameter instead, and
+	// AuthKind is none, api_key, bearer, basic or oauth2. AuthHeader names
+	// the header of an API key, AuthQuery the query parameter instead, and
 	// AuthUsername the user of basic authentication.
 	AuthKind     string
 	AuthHeader   string
 	AuthQuery    string
 	AuthUsername string
-	// SealedSecret is the API key, token or password with the host it is
-	// bound to, sealed with the server's key ("" for none). It is used
-	// only while BaseURL names that host.
+	// SealedSecret is the API key, token, password or OAuth 2 client secret
+	// with the host it is bound to, sealed with the server's key ("" for
+	// none). It is used only while SecretURL names that host.
 	SealedSecret string
+	// OAuth is the OAuth 2 sign-in, nil for every other AuthKind.
+	OAuth *OAuth
 	// AllowedNetworks are the private networks the provider may be in.
 	AllowedNetworks []string
 	// Departments use the provider; none means every department outside
@@ -102,6 +105,16 @@ func (p Provider) Check() error {
 	switch p.AuthKind {
 	case AuthNone:
 	case AuthBearer:
+	case AuthOAuth2:
+		if p.OAuth == nil {
+			return ErrOAuthClient
+		}
+		if err := p.OAuth.check(len(nets) > 0); err != nil {
+			return err
+		}
+		if p.OAuth.Grant == GrantClientCredentials && p.SealedSecret == "" {
+			return ErrOAuthClient
+		}
 	case AuthBasic:
 		if p.AuthUsername == "" || strings.Contains(p.AuthUsername, ":") || len(p.AuthUsername) > 200 {
 			return ErrAuth
@@ -157,8 +170,10 @@ type Contact struct {
 	Company      string
 	Email        string
 	OpenURL      string
-	Fields       []Field
-	Devices      []Device
+	// Numbers are the contact's phone numbers in E.164.
+	Numbers []string
+	Fields  []Field
+	Devices []Device
 }
 
 // Field is one more value of a contact.
@@ -206,6 +221,10 @@ const (
 	FailTooLarge    = "answer_too_large"
 	FailSecret      = "secret_host"
 	FailRedirect    = "redirect_refused"
+	// FailSignInNeeded: nobody signed in at the provider yet;
+	// FailSignInRefused: the provider refused to renew the sign-in.
+	FailSignInNeeded  = "sign_in_needed"
+	FailSignInRefused = "sign_in_refused"
 )
 
 // Failure is a failed request with its code.
@@ -242,6 +261,10 @@ type conn struct {
 	base   *url.URL
 	secret string
 	client *http.Client
+	// token is Service.accessToken for OAuth 2.
+	token func(ctx context.Context, p Provider, rejected string) (string, *Trace, error)
+	// plan reads the numbers in a contact; nil keeps them out.
+	plan *numbering.Plan
 	// traces collects the requests when set.
 	traces *[]Trace
 }
@@ -253,7 +276,7 @@ func connect(p Provider, open func(string) (string, error), client func(Provider
 		return nil, &Failure{Code: FailUnreachable, Err: ErrBaseURL}
 	}
 	c := &conn{p: p, base: base, client: client(p)}
-	if p.SealedSecret != "" && p.AuthKind != AuthNone {
+	if p.SealedSecret != "" && p.AuthKind != AuthNone && p.AuthKind != AuthOAuth2 {
 		plain, err := open(p.SealedSecret)
 		if err != nil {
 			return nil, &Failure{Code: FailSecret, Err: err}
@@ -289,17 +312,51 @@ func guardedClient(p Provider) *http.Client {
 }
 
 // do sends one request with vars and reads the answer. A 404 is "nothing
-// found": nil without an error.
+// found": nil without an error. With OAuth 2 it carries the current access
+// token, and when the provider refuses that (401) it is sent once more
+// with a new one.
 func (c *conn) do(ctx context.Context, r Request, vars Vars) (any, error) {
+	if c.p.AuthKind != AuthOAuth2 {
+		v, _, err := c.once(ctx, r, vars, c.secret)
+		return v, err
+	}
+	token, err := c.accessToken(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	v, status, err := c.once(ctx, r, vars, token)
+	if status == http.StatusUnauthorized {
+		next, nextErr := c.accessToken(ctx, token)
+		if nextErr != nil {
+			return nil, nextErr
+		}
+		if next != token {
+			v, _, err = c.once(ctx, r, vars, next)
+		}
+	}
+	return v, err
+}
+
+func (c *conn) accessToken(ctx context.Context, rejected string) (string, error) {
+	token, tr, err := c.token(ctx, c.p, rejected)
+	if tr != nil && tr.URL != "" && c.traces != nil {
+		*c.traces = append(*c.traces, *tr)
+	}
+	return token, err
+}
+
+// once sends the request with the secret or token and answers the HTTP
+// status too.
+func (c *conn) once(ctx context.Context, r Request, vars Vars, secret string) (any, int, error) {
 	target := c.base.String() + expandTarget(r.Path, vars)
 	u, err := url.Parse(target)
 	if err != nil || !strings.EqualFold(u.Host, c.base.Host) {
-		return nil, &Failure{Code: FailUnreachable, Err: ErrRequestPath}
+		return nil, 0, &Failure{Code: FailUnreachable, Err: ErrRequestPath}
 	}
 	shown := u.String()
-	if c.p.AuthKind == AuthAPIKey && c.p.AuthQuery != "" && c.secret != "" {
+	if c.p.AuthKind == AuthAPIKey && c.p.AuthQuery != "" && secret != "" {
 		q := u.Query()
-		q.Set(c.p.AuthQuery, c.secret)
+		q.Set(c.p.AuthQuery, secret)
 		u.RawQuery = q.Encode()
 	}
 	var body io.Reader
@@ -308,7 +365,7 @@ func (c *conn) do(ctx context.Context, r Request, vars Vars) (any, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, r.Method, u.String(), body)
 	if err != nil {
-		return nil, &Failure{Code: FailUnreachable, Err: err}
+		return nil, 0, &Failure{Code: FailUnreachable, Err: err}
 	}
 	req.Header.Set("User-Agent", "NeoPBX lookup")
 	if r.Answer == FormatXML {
@@ -322,15 +379,15 @@ func (c *conn) do(ctx context.Context, r Request, vars Vars) (any, error) {
 	for _, h := range r.Headers {
 		req.Header.Set(h.Name, expand(h.Value, vars, escapeHeader))
 	}
-	if c.secret != "" {
+	if secret != "" {
 		switch c.p.AuthKind {
-		case AuthBearer:
-			req.Header.Set("Authorization", "Bearer "+c.secret)
+		case AuthBearer, AuthOAuth2:
+			req.Header.Set("Authorization", "Bearer "+secret)
 		case AuthBasic:
-			req.SetBasicAuth(c.p.AuthUsername, c.secret)
+			req.SetBasicAuth(c.p.AuthUsername, secret)
 		case AuthAPIKey:
 			if c.p.AuthHeader != "" {
-				req.Header.Set(c.p.AuthHeader, c.secret)
+				req.Header.Set(c.p.AuthHeader, secret)
 			}
 		}
 	}
@@ -343,7 +400,7 @@ func (c *conn) do(ctx context.Context, r Request, vars Vars) (any, error) {
 		}
 		*c.traces = append(*c.traces, t)
 	}
-	return v, err
+	return v, status, err
 }
 
 func (c *conn) send(req *http.Request, format string) (any, int, error) {
@@ -442,8 +499,12 @@ func (c *conn) search(ctx context.Context, query string, limit int) ([]Contact, 
 		return nil, err
 	}
 	var out []Contact
+	seen := map[string]bool{}
 	for _, it := range list(v, r.Items) {
-		if ct, ok := c.read(it); ok {
+		// A contact the answer repeats is shown once: pages key the list by
+		// its id.
+		if ct, ok := c.read(it); ok && !seen[ct.ID] {
+			seen[ct.ID] = true
 			out = append(out, ct)
 			if len(out) == limit {
 				break
@@ -464,6 +525,11 @@ func (c *conn) read(v any) (Contact, bool) {
 	}
 	ct.Company = clip(PickText(v, m.Company), 120)
 	ct.Email = clip(PickText(v, m.Email), 200)
+	for _, path := range m.Numbers {
+		if n := c.number(PickText(v, path)); n != "" && !slices.Contains(ct.Numbers, n) {
+			ct.Numbers = append(ct.Numbers, n)
+		}
+	}
 	if ct.ID == "" || (ct.Name == "" && ct.Company == "") || len(ct.ID) > 200 {
 		return Contact{}, false
 	}
@@ -506,6 +572,20 @@ func (c *conn) read(v any) (Contact, bool) {
 		}
 	}
 	return ct, true
+}
+
+// number reads a phone number as the provider writes it into E.164, "" when
+// it is none of the outside world.
+func (c *conn) number(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if c.plan == nil || raw == "" || len(raw) > 40 {
+		return ""
+	}
+	n, err := c.plan.Dialled(raw, "")
+	if err != nil || !strings.HasPrefix(n, "+") {
+		return ""
+	}
+	return n
 }
 
 func truthy(s string) bool {

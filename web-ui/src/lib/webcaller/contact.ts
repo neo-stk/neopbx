@@ -12,6 +12,11 @@ export function contactOf(l: PhonebookLookup | undefined): LookupContact | null 
 	return l.contact;
 }
 
+/** Whether a lookup says nobody knows an outside number, so it can become a contact. */
+export function isUnknown(l: PhonebookLookup | undefined, number: string): boolean {
+	return !!l && l.source === '' && !l.name && /^(\+|0)\d{5,}$/.test(number.replace(/[\s()./-]/g, ''));
+}
+
 /** Whether a contact has anything the call screen shows besides its name. */
 export function hasDetails(c: LookupContact): boolean {
 	return !!(c.company || c.email || c.open_url || c.fields.length || c.devices.length);
