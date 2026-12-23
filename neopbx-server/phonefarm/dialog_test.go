@@ -58,6 +58,11 @@ func (p *natPeer) read(conn net.PacketConn, method sip.RequestMethod) (*sip.Requ
 		if err != nil {
 			p.t.Fatalf("the peer got no %s on %s: %v", method, conn.LocalAddr(), err)
 		}
+		// The phone's audio comes to the same socket when it follows the
+		// peer's (SymmetricRTP): a packet of version 2, never SIP.
+		if n > 0 && buf[0]>>6 == 2 {
+			continue
+		}
 		msg, err := sip.ParseMessage(append([]byte(nil), buf[:n]...))
 		if err != nil {
 			p.t.Fatalf("the peer cannot parse what it got: %v", err)
