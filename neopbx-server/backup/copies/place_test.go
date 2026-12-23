@@ -365,3 +365,36 @@ func TestAnEmptyMarkerOfAnotherAccountCountsOnceAndIsAudited(t *testing.T) {
 		}
 	})
 }
+
+// A first copy that never arrived is no copy that is missing: its removal ends
+// and the target is not away (#2863). Once one arrived, the place counts.
+func TestATargetWhoseFirstCopyNeverArrivedIsNotAway(t *testing.T) {
+	eachFolder(t, func(w *placeWorld, drive string) {
+		file := w.file
+		w.file += "-gone" // the copy fails before anything is there
+		if err := w.put("a.pdf"); err == nil {
+			w.Fatal("the copy of a file that is not there worked")
+		}
+		w.file = file
+		drop := func(name string) {
+			w.Helper()
+			if _, err := w.db.Exec(w.Context(), `INSERT INTO fax_archive_removals (target_id, name, created_at) VALUES (?, ?, ?)`, w.id, name, store.TimeValue(placeNow)); err != nil {
+				w.Fatal(err)
+			}
+		}
+		drop("a.pdf")
+		if err := placeKind.Remove(w.Context(), w.db, w.a, placeNow); err != nil {
+			w.Errorf("the removal of a copy that never arrived: %v", err)
+		}
+		if n := w.waiting(); n != 0 {
+			w.Errorf("%d removals wait", n)
+		}
+		if places, err := AwayPlaces(w.Context(), w.db); len(places) != 0 || err != nil {
+			w.Errorf("away: %+v, %v", places, err)
+		}
+		// The next one arrives; from now on the drive may be away
+		w.mustPut("b.pdf")
+		w.move(drive, drive+"-off")
+		w.away("the drive went after the first copy", "")
+	}, target.KindFolder, target.KindSFTP)
+}
