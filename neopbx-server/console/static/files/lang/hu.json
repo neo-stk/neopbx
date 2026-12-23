@@ -1230,7 +1230,7 @@
     "site_not_found": "Ez a telephely nem létezik.",
     "site_settings_invalid": "Az átjáró egyik beállítása tartományon kívül esik. A portok 1 és 65535 közöttiek és különböznek egymástól; a hangportok egy tartomány, például 20000-20999.",
     "speech_call_objected": "A hívásban valaki tiltakozott a felvétel ellen, ezért nem készül átirat.",
-    "speech_call_protected": "A segélyhívásokról és a segélyvonalak hívásairól nem készül átirat.",
+    "speech_call_protected": "A segélyhívásokról és a segélyvonalak hívásairól nem készül átirat. Egy segélyhívás után egy órán át ez az adott részleghez kívülről érkező hívásokra is vonatkozik.",
     "speech_call_unknown": "Nem tudni, melyik híváshoz tartozik ez a felvétel, ezért nem készül átirat.",
     "speech_cpu_unsupported": "A szerver processzora nem tudja futtatni a helyi beszédmotort.",
     "speech_engine_not_ready": "Ehhez nincs kész beszédmotor. Ellenőrizd a beszédbeállításokat.",

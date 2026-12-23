@@ -1230,7 +1230,7 @@
     "site_not_found": "Tätä toimipistettä ei ole.",
     "site_settings_invalid": "Yhdyskäytävän asetus on sallitun alueen ulkopuolella. Portit ovat 1–65535 ja eroavat toisistaan; ääniportit ovat alue, kuten 20000-20999.",
     "speech_call_objected": "Joku tässä puhelussa kielsi tallennuksen, joten puhelua ei litteroida.",
-    "speech_call_protected": "Hätäpuheluja ja puheluja auttaviin puhelimiin ei litteroida.",
+    "speech_call_protected": "Hätäpuheluja ja puheluja auttaviin puhelimiin ei litteroida. Tunnin ajan hätäpuhelun jälkeen tämä koskee myös ulkoa tulevia puheluja kyseiselle osastolle.",
     "speech_call_unknown": "Ei tiedetä, mihin puheluun tämä tallenne kuuluu, joten sitä ei litteroida.",
     "speech_cpu_unsupported": "Tämän palvelimen suoritin ei pysty ajamaan paikallista puhemoottoria.",
     "speech_engine_not_ready": "Mikään puhemoottori ei ole valmis tähän. Tarkista puheasetukset.",

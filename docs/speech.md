@@ -177,8 +177,11 @@ A queue and an extension have a setting of their own for the transcripts of thei
 `transcribe_recordings` and is the default, `on` and `off` override it. For each recording the
 server decides in this order (`transcripts/allowed.go`):
 
-1. A recording of an emergency call or of a call to a help line gets no transcript, whatever is set
-   and whoever asks (409 `speech_call_protected`).
+1. A recording of an emergency call, of a call that may be the emergency service calling back
+   ([engine.md](engine.md)) or of a call to a help line gets no transcript, whatever is set and whoever
+   asks (409 `speech_call_protected`). A call back cannot be told from other calls, so for an hour after
+   an emergency call this holds for every caller from outside to that department, for the recording of
+   a conference room one of them was in, and for a message they leave in a call flow.
 2. A call on which someone objected to being recorded gets none either, not even of a part recorded
    before (409 `speech_call_objected`).
 3. A recording found again without its call (reason `recovered`) gets none, as nobody can say which of
@@ -198,8 +201,9 @@ follows the same order.
 
 This only chooses among the recordings that exist: the recording rules, a caller's objection and a
 protected extension decide first whether there is one. The queues before it are kept with the
-recording (`recordings.queue_ids`), and so is that the call was an emergency or a help line call by
-the end of the recording (`no_transcript`). A transcript is made once the call is over, since a later
+recording (`recordings.queue_ids`), and so is that the call was an emergency call, a possible call back or a
+help line call by the end of the recording (`no_transcript`). A recording found again after a crash
+reads this from the call log, where an emergency call of any department within the hour counts. A transcript is made once the call is over, since a later
 transfer may still bring in someone who has it off: until then the job waits. The rule is read again
 when a queued job starts and before its result is kept, so switching off also stops the transcripts
 that wait, also after a restart (`transcript_auto` tells those the server queued by itself from those
@@ -239,8 +243,8 @@ service. An answer that is not one digit from 1 to 5 is no score (`no_score`).
 
 - `GET /api/speech/recordings/{id}` answers `sentiment_score`, `null` without one, and
   `sentiment_state`. Whoever may read the transcript sees the score next to it, nobody else.
-- A call without a transcript has no score, so an emergency call and a call to a help line never
-  have one. A transcript made again drops the score and gets a new one. Voicemail is not scored,
+- A call without a transcript has no score, so an emergency call, a possible call back of the
+  emergency service and a call to a help line never have one. A transcript made again drops the score and gets a new one. Voicemail is not scored,
   and neither is a message a caller left in a call flow.
 - The report `queue_sentiment` ([reports.md](reports.md)) shows the average per queue and day, from
   5 scored calls a day on that at least two agents took, and only once the day is over. Its days are the

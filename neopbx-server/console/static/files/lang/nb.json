@@ -1230,7 +1230,7 @@
     "site_not_found": "Denne lokasjonen finnes ikke.",
     "site_settings_invalid": "En innstilling for gatewayen er utenfor området. Porter går fra 1 til 65535 og er ulike; lydportene er et område som 20000-20999.",
     "speech_call_objected": "Noen i denne samtalen sa nei til opptak, så den får ingen transkripsjon.",
-    "speech_call_protected": "Nødsamtaler og samtaler til hjelpetelefoner får ingen transkripsjon.",
+    "speech_call_protected": "Nødsamtaler og samtaler til hjelpetelefoner får ingen transkripsjon. I en time etter en nødsamtale gjelder det også samtaler utenfra til den avdelingen.",
     "speech_call_unknown": "Det er ikke kjent hvilken samtale opptaket hører til, så det får ingen transkripsjon.",
     "speech_cpu_unsupported": "Prosessoren på denne serveren kan ikke kjøre den lokale talemotoren.",
     "speech_engine_not_ready": "Ingen talemotor er klar for dette. Sjekk taleinnstillingene.",

@@ -1230,7 +1230,7 @@
     "site_not_found": "Deze locatie bestaat niet.",
     "site_settings_invalid": "Een instelling van de gateway valt buiten het bereik. Poorten lopen van 1 tot 65535 en verschillen van elkaar; de audiopoorten zijn een bereik zoals 20000-20999.",
     "speech_call_objected": "Iemand in dit gesprek maakte bezwaar tegen de opname, dus er komt geen transcriptie.",
-    "speech_call_protected": "Noodoproepen en gesprekken met hulplijnen krijgen geen transcriptie.",
+    "speech_call_protected": "Noodoproepen en gesprekken met hulplijnen krijgen geen transcriptie. Tot een uur na een noodoproep geldt dat ook voor gesprekken van buiten naar die afdeling.",
     "speech_call_unknown": "Het is niet bekend bij welk gesprek deze opname hoort, dus er komt geen transcriptie.",
     "speech_cpu_unsupported": "De processor van deze server kan de lokale spraakengine niet draaien.",
     "speech_engine_not_ready": "Er is geen spraakengine klaar hiervoor. Controleer de spraakinstellingen.",

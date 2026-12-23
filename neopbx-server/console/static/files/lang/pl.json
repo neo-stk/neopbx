@@ -1230,7 +1230,7 @@
     "site_not_found": "Ta lokalizacja nie istnieje.",
     "site_settings_invalid": "Ustawienie bramki jest poza zakresem. Porty mają wartości od 1 do 65535 i różnią się od siebie; porty audio to zakres, np. 20000-20999.",
     "speech_call_objected": "Ktoś w tej rozmowie nie zgodził się na nagrywanie, więc nie ma ona transkrypcji.",
-    "speech_call_protected": "Połączenia alarmowe i z telefonami zaufania nie mają transkrypcji.",
+    "speech_call_protected": "Połączenia alarmowe i z telefonami zaufania nie mają transkrypcji. Przez godzinę po połączeniu alarmowym dotyczy to także połączeń z zewnątrz do tego działu.",
     "speech_call_unknown": "Nie wiadomo, z której rozmowy pochodzi to nagranie, więc nie ma ono transkrypcji.",
     "speech_cpu_unsupported": "Procesor tego serwera nie może uruchomić lokalnego silnika mowy.",
     "speech_engine_not_ready": "Żaden silnik mowy nie jest do tego gotowy. Sprawdź ustawienia mowy.",

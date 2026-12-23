@@ -1230,7 +1230,7 @@
     "site_not_found": "This site does not exist.",
     "site_settings_invalid": "A gateway setting is out of range. Ports are 1 to 65535 and differ from each other; the audio ports are a range such as 20000-20999.",
     "speech_call_objected": "Someone on this call objected to being recorded, so it gets no transcript.",
-    "speech_call_protected": "Emergency calls and calls to help lines get no transcript.",
+    "speech_call_protected": "Emergency calls and calls to help lines get no transcript. For an hour after an emergency call, neither do calls from outside to that department.",
     "speech_call_unknown": "It is not known which call this recording is from, so it gets no transcript.",
     "speech_cpu_unsupported": "This server's processor cannot run the local speech engine.",
     "speech_engine_not_ready": "No speech engine is ready for this. Check the speech settings.",

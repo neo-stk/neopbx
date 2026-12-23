@@ -111,6 +111,8 @@ type roomSpan struct {
 	level     int
 	// segments are the journal segments of the people in the room, by call.
 	segments map[string]int
+	// never: someone in it may be the emergency service calling back.
+	never bool
 	// silent is the last moment at which whoever missed the notice surely
 	// still had the room on hold, checked the time of the last check; zero
 	// while nobody in the room missed it. The row keeps silent as the file's
@@ -528,6 +530,7 @@ func (r *roomRecorder) noteSegments(l *engine.LiveRoom) {
 		return
 	}
 	for _, c := range l.Calls() {
+		r.span.never = r.span.never || neverTranscribed(c)
 		if _, ok := r.span.segments[c.ID]; !ok {
 			r.span.segments[c.ID] = c.AddSpan(engine.Segment{Kind: "recording", RecordingID: r.span.id})
 		}
@@ -565,7 +568,7 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 		l.Logger().Warn("the recording ends where someone who missed the notice was surely on hold; the rest is cut", "recording", sp.id, "cut", now.Sub(end))
 		r.svc.enqueue(noteCut(sp.id, l.Room().DepartmentID, sp.limit(end)))
 	}
-	e := ended{ID: sp.id, At: now, Result: result}
+	e := ended{ID: sp.id, At: now, Result: result, NoTranscript: sp.never}
 	if !sp.began.IsZero() {
 		e.Tracks = []trackInfo{{Name: sp.track}}
 		e.LimitMS = sp.limit(end)

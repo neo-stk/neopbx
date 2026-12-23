@@ -1230,7 +1230,7 @@
     "site_not_found": "Diesen Standort gibt es nicht.",
     "site_settings_invalid": "Eine Einstellung des Gateways liegt außerhalb des Bereichs. Ports gehen von 1 bis 65535 und unterscheiden sich; die Audio-Ports sind ein Bereich wie 20000-20999.",
     "speech_call_objected": "Jemand in diesem Anruf hat der Aufzeichnung widersprochen, darum gibt es kein Transkript.",
-    "speech_call_protected": "Notrufe und Anrufe bei Hilfetelefonen bekommen kein Transkript.",
+    "speech_call_protected": "Notrufe und Anrufe bei Hilfetelefonen bekommen kein Transkript. Eine Stunde lang nach einem Notruf gilt das auch für Anrufe von außen bei dieser Abteilung.",
     "speech_call_unknown": "Es ist nicht bekannt, zu welchem Anruf diese Aufzeichnung gehört, darum bekommt sie kein Transkript.",
     "speech_cpu_unsupported": "Der Prozessor dieses Servers kann die lokale Sprach-Engine nicht ausführen.",
     "speech_engine_not_ready": "Dafür ist keine Sprach-Engine bereit. Prüfe die Spracheinstellungen.",

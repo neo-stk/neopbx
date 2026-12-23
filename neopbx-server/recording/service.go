@@ -202,7 +202,7 @@ type started struct {
 	RetentionDays  int
 	// QueueIDs are the queues the call went through before the span.
 	QueueIDs []string
-	// NoTranscript: an emergency call or a call to a help line.
+	// NoTranscript: neverTranscribed of the call, or of one in the room.
 	NoTranscript bool
 	// RoomID is the conference room a recording of a room holds; it has no
 	// call and no parties of its own.
@@ -230,8 +230,8 @@ type ended struct {
 	// ends where it stopped, also when Asterisk stopped the tracks late
 	// or never. The row keeps it (limit_ms) for recover.
 	LimitMS int64
-	// NoTranscript: the call is an emergency call or a call to a help line
-	// by now.
+	// NoTranscript: neverTranscribed of the call by now, or of one that was
+	// in the room.
 	NoTranscript bool
 	// saved: the row got the end when the stop was asked for (saveEnd).
 	saved bool

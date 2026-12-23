@@ -1230,7 +1230,7 @@
     "site_not_found": "Chi nhánh này không tồn tại.",
     "site_settings_invalid": "Một thiết lập của cổng nằm ngoài phạm vi. Cổng từ 1 đến 65535 và khác nhau; các cổng âm thanh là một dải như 20000-20999.",
     "speech_call_objected": "Có người trong cuộc gọi này không đồng ý ghi âm, nên cuộc gọi không được chép lời.",
-    "speech_call_protected": "Cuộc gọi khẩn cấp và cuộc gọi tới đường dây trợ giúp không được chép lời.",
+    "speech_call_protected": "Cuộc gọi khẩn cấp và cuộc gọi tới đường dây trợ giúp không được chép lời. Trong một giờ sau cuộc gọi khẩn cấp, điều này cũng áp dụng cho cuộc gọi từ bên ngoài đến bộ phận đó.",
     "speech_call_unknown": "Không rõ bản ghi âm này thuộc cuộc gọi nào, nên nó không được chép lời.",
     "speech_cpu_unsupported": "Bộ xử lý của máy chủ này không chạy được công cụ giọng nói cục bộ.",
     "speech_engine_not_ready": "Chưa có công cụ giọng nói nào sẵn sàng cho việc này. Hãy kiểm tra cài đặt giọng nói.",

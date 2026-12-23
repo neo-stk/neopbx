@@ -1230,7 +1230,7 @@
     "site_not_found": "该站点不存在。",
     "site_settings_invalid": "网关的某项设置超出范围。端口为 1 到 65535 且互不相同；音频端口是一个范围，例如 20000-20999。",
     "speech_call_objected": "此通话中有人拒绝录音，因此不会转写。",
-    "speech_call_protected": "紧急呼叫和求助热线通话不会转写。",
+    "speech_call_protected": "紧急呼叫和求助热线通话不会转写。紧急呼叫后一小时内，外部打给该部门的通话也一样。",
     "speech_call_unknown": "不知道这段录音属于哪个通话，因此不会转写。",
     "speech_cpu_unsupported": "这台服务器的处理器无法运行本地语音引擎。",
     "speech_engine_not_ready": "没有可用于此的语音引擎。请检查语音设置。",

@@ -1230,7 +1230,7 @@
     "site_not_found": "Este site não existe.",
     "site_settings_invalid": "Uma configuração do gateway está fora do intervalo. As portas vão de 1 a 65535 e são diferentes entre si; as portas de áudio são um intervalo como 20000-20999.",
     "speech_call_objected": "Alguém nesta chamada recusou a gravação, por isso não há transcrição.",
-    "speech_call_protected": "As chamadas de emergência e para linhas de apoio não têm transcrição.",
+    "speech_call_protected": "As chamadas de emergência e para linhas de apoio não têm transcrição. Durante uma hora após uma chamada de emergência, o mesmo vale para chamadas externas para esse departamento.",
     "speech_call_unknown": "Não se sabe de que chamada é esta gravação, por isso não há transcrição.",
     "speech_cpu_unsupported": "O processador deste servidor não consegue executar o motor de voz local.",
     "speech_engine_not_ready": "Nenhum motor de voz está pronto para isto. Verifique as configurações de voz.",
