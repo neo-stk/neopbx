@@ -56,6 +56,14 @@ func init() {
 			Name: "chat-limit-refused", Method: "PATCH", Path: "/api/queues/{queue}", Roles: contract.Roles("owner"),
 			Body: map[string]any{"chat_limit": 101}, BadBody: "a chat limit above 100",
 		},
+		contract.Case{
+			Name: "show-name", Method: "PATCH", Path: "/api/queues/{queue}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"show_name": "before"},
+		},
+		contract.Case{
+			Name: "show-name-refused", Method: "PATCH", Path: "/api/queues/{queue}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"show_name": "sideways"}, BadBody: "a place that is none",
+		},
 		contract.Case{Name: "live", Path: "/api/queues/{queue}/live"},
 		contract.Case{Name: "counters-reset", Method: "POST", Path: "/api/queues/{queue}/counters/reset"},
 		contract.Case{

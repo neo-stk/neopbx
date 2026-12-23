@@ -102,6 +102,7 @@
       "first_contact": "window",
       "key_transfer": "",
       "mac_url": "https://pbx.fernhill.example/provisioning/mac/",
+      "phonebook": true,
       "pnp": false,
       "pnp_interface": "",
       "pnp_state": "off",

@@ -22,7 +22,7 @@ it names exist and pass.
 |---:|---|---:|---:|
 | 0 | Foundation | 20 | 2 |
 | 1 | Core calling | 78 | 33 |
-| 2 | Web caller | 22 | 7 |
+| 2 | Web caller | 22 | 8 |
 | 3 | Groups and call centre | 73 | 33 |
 | 4 | Voicemail, recording, fax | 31 | 11 |
 | 5 | Desk phones | 34 | 3 |
@@ -587,8 +587,8 @@ it names exist and pass.
 | SYS-23 | Network settings | planned | 1 |  | STUN, TURN over UDP, TCP and TLS with credentials from a shared secret for web callers and apps, and the ICE host candidates are on Settings › Media (docs/media.md); the server's NAT settings are on Settings › Network. |
 | SYS-24 | Codecs | planned | 1 | `go:TestMediaSettingsThroughTheAPI`<br>`e2e:a codec order and a STUN server save and stay after a reload` | Codec order per device kind, trunks and per device or trunk, with G.722 and Opus, is built (docs/media.md). |
 | SYS-25 | Dial code settings | planned | 3 | `go:TestFeatureCodesAreDataAndStayUnique` | Codes are changed and switched off through the API and CLI (PATCH /api/feature-codes); a console page is to come. |
-| SYS-26 | Phonebook options | planned | 2 | `go:TestLookupByTheLastDigits`<br>`go:TestTheListFollowsTheChosenOrder`<br>`e2e:the settings say how callers are matched and lists are sorted` | Match by the last digits and sort order are done; a queue's or number's name in the caller ID is open (#2663). |
-| SYS-27 | Company and department phonebooks | done | 2 | `go:TestPhonebookImportSkipsWhatDoesNotCheckOutAndExportsWhatItHas`<br>`go:TestCSVReadsOwnAnd3CXHeadersWithEitherSeparator`<br>`go:TestDeletingSeveralPhonebookEntriesFollowsEachDepartment`<br>`e2e:adds a contact to a department, changes it and deletes several at once` | Company phonebooks per department with a console page, CSV and vCard import of up to 1000 entries, export and bulk delete (docs/phonebook.md). |
+| SYS-26 | Phonebook options | done | 2 | `go:TestLookupByTheLastDigits`<br>`go:TestTheListFollowsTheChosenOrder`<br>`e2e:the settings say how callers are matched and lists are sorted`<br>`go:TestTheNumbersNameShowsWithTheCaller`<br>`go:TestAnotherDepartmentsNumberIsNotNamed`<br>`go:TestAnAgentsPhoneNamesTheQueue`<br>`go:TestARingingPhoneNamesTheQueueTheCallerRang` | Match by the last digits, sort order, and the queue's or number's name before or after the caller's on ringing phones. |
+| SYS-27 | Company and department phonebooks | done | 2 | `go:TestPhonebookImportSkipsWhatDoesNotCheckOutAndExportsWhatItHas`<br>`go:TestCSVReadsOwnAnd3CXHeadersWithEitherSeparator`<br>`go:TestDeletingSeveralPhonebookEntriesFollowsEachDepartment`<br>`go:TestAPhoneReadsWhatItsPersonMaySee`<br>`go:TestAPhoneLoadsThePhonebookInItsMakersFormat`<br>`go:TestOnlyThePhoneReadsItsPhonebook`<br>`e2e:adds a contact to a department, changes it and deletes several at once` | Company phonebooks per department with a console page, CSV and vCard import of up to 1000 entries, export and bulk delete (docs/phonebook.md). Yealink and Grandstream desk phones load them. |
 | SYS-28 | Logging | planned | 7 |  |  |
 | SYS-29 | Remote syslog | planned | 7 |  |  |
 | SYS-30 | Scheduler | planned | 7 |  |  |

@@ -110,6 +110,17 @@
         ]
        },
        {
+        "country": "BE",
+        "holidays": 10,
+        "id": "<id>",
+        "include": [],
+        "name": "Belgium",
+        "region": "",
+        "sources": [
+         "Arrêté royal du 18 avril 1974, article 1, and Service public fédéral Emploi: Jours fériés, https://emploi.belgique.be/fr/themes/jours-feries-et-conges/jours-feries. A holiday on a Saturday or Sunday gets a replacement day the employer chooses: add it to a schedule as its own holiday"
+        ]
+       },
+       {
         "country": "CH",
         "holidays": 8,
         "id": "<id>",
@@ -118,6 +129,17 @@
         "region": "",
         "sources": [
          "Bundesverfassung Art. 110 Abs. 3 (1 August) and the overview of the Federal Office of Justice, https://www.bj.admin.ch/bj/de/home/publiservice/service/zivilprozessrecht/kant-feiertage.html. Cantons add and drop days; add them to a schedule as its own holidays"
+        ]
+       },
+       {
+        "country": "CZ",
+        "holidays": 13,
+        "id": "<id>",
+        "include": [],
+        "name": "Czechia",
+        "region": "",
+        "sources": [
+         "Zákon č. 245/2000 Sb., o státních svátcích, § 1 to § 3, https://ppropo.mpsv.cz/zakon_245_2000"
         ]
        },
        {
@@ -357,6 +379,28 @@
         ]
        },
        {
+        "country": "DK",
+        "holidays": 11,
+        "id": "<id>",
+        "include": [],
+        "name": "Denmark",
+        "region": "",
+        "sources": [
+         "Finansministeriet, CIR1H nr 9594 af 18/06/2026 (the public holidays), https://www.retsinformation.dk/eli/retsinfo/2026/9594, and Lov nr 214 af 06/03/2023 (store bededag is a working day), https://www.retsinformation.dk/eli/lta/2023/214. Constitution Day (5 June), Christmas Eve and New Year's Eve are no public holidays; add them to a schedule as its own holidays"
+        ]
+       },
+       {
+        "country": "ES",
+        "holidays": 10,
+        "id": "<id>",
+        "include": [],
+        "name": "Spain, days every community keeps",
+        "region": "",
+        "sources": [
+         "Resolución de 17 de octubre de 2025, de la Dirección General de Trabajo, https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-21667. The communities set days of their own, and whether a holiday on a Sunday moves to Monday, anew every year, and each municipality adds up to two; add them to a schedule as its own holidays"
+        ]
+       },
+       {
         "country": "FR",
         "holidays": 11,
         "id": "<id>",
@@ -369,13 +413,63 @@
        },
        {
         "country": "GB",
-        "holidays": 8,
+        "holidays": 6,
         "id": "<id>",
         "include": [],
+        "name": "United Kingdom, days every part keeps",
+        "region": "",
+        "sources": [
+         "Banking and Financial Dealings Act 1971, Schedule 1, and GOV.UK: Bank holidays, https://www.gov.uk/bank-holidays. One-off bank holidays (coronations, jubilees) are not included"
+        ]
+       },
+       {
+        "country": "GB",
+        "holidays": 2,
+        "id": "<id>",
+        "include": [
+         "gb"
+        ],
         "name": "United Kingdom, England and Wales",
         "region": "EAW",
         "sources": [
          "Banking and Financial Dealings Act 1971, Schedule 1, and GOV.UK: Bank holidays, https://www.gov.uk/bank-holidays. One-off bank holidays (coronations, jubilees) are not included"
+        ]
+       },
+       {
+        "country": "GB",
+        "holidays": 4,
+        "id": "<id>",
+        "include": [
+         "gb"
+        ],
+        "name": "United Kingdom, Northern Ireland",
+        "region": "NIR",
+        "sources": [
+         "Banking and Financial Dealings Act 1971, Schedule 1, and GOV.UK: Bank holidays, https://www.gov.uk/bank-holidays. One-off bank holidays (coronations, jubilees) are not included"
+        ]
+       },
+       {
+        "country": "GB",
+        "holidays": 3,
+        "id": "<id>",
+        "include": [
+         "gb"
+        ],
+        "name": "United Kingdom, Scotland",
+        "region": "SCT",
+        "sources": [
+         "Banking and Financial Dealings Act 1971, Schedule 1, and GOV.UK: Bank holidays, https://www.gov.uk/bank-holidays. One-off bank holidays (coronations, jubilees) are not included. Local holidays of a council area are left out"
+        ]
+       },
+       {
+        "country": "IE",
+        "holidays": 10,
+        "id": "<id>",
+        "include": [],
+        "name": "Ireland",
+        "region": "",
+        "sources": [
+         "Organisation of Working Time Act 1997, Second Schedule, https://www.irishstatutebook.ie/eli/1997/act/20/schedule/2/enacted/en/html, and S.I. No. 50 of 2022 (the February holiday), https://www.irishstatutebook.ie/eli/2022/si/50/made/en/pdf. A holiday on a weekend is not moved; Good Friday is no public holiday"
         ]
        },
        {
@@ -388,6 +482,17 @@
         "sources": [
          "Legge 27 maggio 1949, n. 260, art. 2, as listed by the Chamber of Deputies, https://documenti.camera.it/leg19/dossier/pdf/AC0369a.pdf",
          "Legge 8 ottobre 2025, n. 151 (4 October from 2026), https://temi.camera.it/leg19/provvedimento/istituzione-della-festa-nazionale-di-san-francesco-d-assisi.html"
+        ]
+       },
+       {
+        "country": "LI",
+        "holidays": 13,
+        "id": "<id>",
+        "include": [],
+        "name": "Liechtenstein",
+        "region": "",
+        "sources": [
+         "Arbeitsgesetz (LR 822.10), Art. 18 Abs. 2, https://www.gesetze.li/konso/pdf/1967006000. Candlemas (2 February), St. Joseph's Day (19 March) and Good Friday are not in the law; add them to a schedule as its own holidays"
         ]
        },
        {
@@ -413,6 +518,17 @@
         ]
        },
        {
+        "country": "PL",
+        "holidays": 14,
+        "id": "<id>",
+        "include": [],
+        "name": "Poland",
+        "region": "",
+        "sources": [
+         "Ustawa z dnia 18 stycznia 1951 r. o dniach wolnych od pracy, art. 1 (Dz.U. 2025 poz. 296, with 24 December from 2025), https://isap.sejm.gov.pl/isap.nsf/download.xsp/WDU20250000296/O/D20250296.pdf"
+        ]
+       },
+       {
         "country": "US",
         "holidays": 11,
         "id": "<id>",
@@ -426,7 +542,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 25
+      "total": 35
      },
      "success": true
     }

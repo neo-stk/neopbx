@@ -98,6 +98,7 @@ func (h *handlers) createDIDRange(w http.ResponseWriter, r *http.Request) {
 		TrunkID      string               `json:"trunk_id"`
 		DepartmentID string               `json:"department_id"`
 		Name         string               `json:"name"`
+		ShowName     string               `json:"show_name"`
 		Destination  *calling.Destination `json:"destination"`
 	}
 	if !kit.Bind(w, r, &in) {
@@ -128,7 +129,7 @@ func (h *handlers) createDIDRange(w http.ResponseWriter, r *http.Request) {
 	var ids []int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
-		if ids, err = h.s.CreateDIDs(r.Context(), tx, numbers, calling.DID{TrunkID: trunk, DepartmentID: dept, Name: in.Name, Destination: in.Destination}); err != nil {
+		if ids, err = h.s.CreateDIDs(r.Context(), tx, numbers, calling.DID{TrunkID: trunk, DepartmentID: dept, Name: in.Name, ShowName: in.ShowName, Destination: in.Destination}); err != nil {
 			return takenNumbers(r, err)
 		}
 		return audit(r, tx, auditlog.Entry{Action: "did.range_created", TargetType: "trunk", TargetID: idText(trunk),

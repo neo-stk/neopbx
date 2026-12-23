@@ -1,0 +1,122 @@
+{
+  "id": "es",
+  "country": "ES",
+  "name": {
+    "en": "Spain, days every community keeps",
+    "es": "España, días de todas las comunidades"
+  },
+  "sources": [
+    "Resolución de 17 de octubre de 2025, de la Dirección General de Trabajo, https://www.boe.es/diario_boe/txt.php?id=BOE-A-2025-21667. The communities set days of their own, and whether a holiday on a Sunday moves to Monday, anew every year, and each municipality adds up to two; add them to a schedule as its own holidays"
+  ],
+  "holidays": [
+    {
+      "key": "new_year",
+      "name": {
+        "en": "New Year's Day",
+        "es": "Año Nuevo"
+      },
+      "rule": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    {
+      "key": "epiphany",
+      "name": {
+        "en": "Epiphany",
+        "es": "Epifanía del Señor"
+      },
+      "rule": {
+        "month": 1,
+        "day": 6
+      }
+    },
+    {
+      "key": "good_friday",
+      "name": {
+        "en": "Good Friday",
+        "es": "Viernes Santo"
+      },
+      "rule": {
+        "easter": -2
+      }
+    },
+    {
+      "key": "labour_day",
+      "name": {
+        "en": "Labour Day",
+        "es": "Fiesta del Trabajo"
+      },
+      "rule": {
+        "month": 5,
+        "day": 1
+      }
+    },
+    {
+      "key": "assumption",
+      "name": {
+        "en": "Assumption Day",
+        "es": "Asunción de la Virgen"
+      },
+      "rule": {
+        "month": 8,
+        "day": 15
+      }
+    },
+    {
+      "key": "national_day",
+      "name": {
+        "en": "National Day of Spain",
+        "es": "Fiesta Nacional de España"
+      },
+      "rule": {
+        "month": 10,
+        "day": 12
+      }
+    },
+    {
+      "key": "all_saints",
+      "name": {
+        "en": "All Saints' Day",
+        "es": "Todos los Santos"
+      },
+      "rule": {
+        "month": 11,
+        "day": 1
+      }
+    },
+    {
+      "key": "constitution_day",
+      "name": {
+        "en": "Constitution Day",
+        "es": "Día de la Constitución Española"
+      },
+      "rule": {
+        "month": 12,
+        "day": 6
+      }
+    },
+    {
+      "key": "immaculate_conception",
+      "name": {
+        "en": "Immaculate Conception",
+        "es": "Inmaculada Concepción"
+      },
+      "rule": {
+        "month": 12,
+        "day": 8
+      }
+    },
+    {
+      "key": "christmas",
+      "name": {
+        "en": "Christmas Day",
+        "es": "Natividad del Señor"
+      },
+      "rule": {
+        "month": 12,
+        "day": 25
+      }
+    }
+  ]
+}

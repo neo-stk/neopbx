@@ -158,32 +158,48 @@ func List(ctx context.Context, q store.Querier, v Viewer, f Filter, limit, offse
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM phonebook_entries p WHERE `+cond, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count phonebook: %w", err)
 	}
-	rows, err := q.Query(ctx, `SELECT `+entryColumns+` FROM phonebook_entries p WHERE `+cond+
-		` ORDER BY `+st.orderBy()+` LIMIT ? OFFSET ?`,
-		append(args, limit, offset)...)
+	out, err := entriesOf(ctx, q, cond, args, st, limit, offset)
 	if err != nil {
-		return nil, 0, fmt.Errorf("list phonebook: %w", err)
-	}
-	out := []Entry{}
-	for rows.Next() {
-		e, err := scanEntry(rows)
-		if err != nil {
-			rows.Close()
-			return nil, 0, err
-		}
-		out = append(out, e)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, 0, err
-	}
-	if err := loadNumbers(ctx, q, out); err != nil {
 		return nil, 0, err
 	}
 	for i := range out {
 		out[i].CanEdit = v.MayEdit(out[i])
 	}
 	return out, total, nil
+}
+
+// OfDepartment lists the company entries of one department by name, for a
+// phone that has no person of its own.
+func OfDepartment(ctx context.Context, q store.Querier, department int64, limit int) ([]Entry, error) {
+	st, err := ReadSettings(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("read the phonebook settings: %w", err)
+	}
+	return entriesOf(ctx, q, `p.scope = 'company' AND p.department_id = ?`, []any{department}, st, limit, 0)
+}
+
+// entriesOf reads the entries under cond with their numbers.
+func entriesOf(ctx context.Context, q store.Querier, cond string, args []any, st Settings, limit, offset int) ([]Entry, error) {
+	rows, err := q.Query(ctx, `SELECT `+entryColumns+` FROM phonebook_entries p WHERE `+cond+
+		` ORDER BY `+st.orderBy()+` LIMIT ? OFFSET ?`,
+		append(args, limit, offset)...)
+	if err != nil {
+		return nil, fmt.Errorf("list phonebook: %w", err)
+	}
+	out := []Entry{}
+	for rows.Next() {
+		e, err := scanEntry(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, loadNumbers(ctx, q, out)
 }
 
 // loadNumbers fills the numbers of the entries.

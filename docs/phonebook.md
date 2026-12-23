@@ -125,11 +125,28 @@ phonebooks of the departments the account sees, with search and a department fil
 row changes the contact; the selected rows are deleted together. More holds the import into a
 department, the export and, with `server.config`, the settings. Personal books are not shown here.
 
+## On desk phones
+
+Yealink and Grandstream phones that NeoPBX provisions load the phonebook by themselves (**Phones
+load the phonebook** in the provisioning settings: on for a new server, off on one that was updated from
+a version without it until an admin turns it on). What a phone reads:
+
+| Phone | Extensions | Contacts |
+|---|---|---|
+| Of one person | those the person sees in the web caller; the ones hidden in the phonebook are in nobody's list, also not in that of who may see every extension | the company phonebooks they see, and their personal phonebook |
+| Shared (hot desking), somebody logged in | the same for whoever is logged in | the company phonebooks they see; no personal contacts, because a phone keeps what it loaded |
+| Shared, nobody logged in | none | none |
+| Of an extension without an account, or a DECT base with several handsets | those of the extension's department, without the hidden ones | the company phonebook of that department |
+
+An account or an extension that is turned off reads nothing. Fax numbers and mail addresses stay out,
+numbers are written as people dial them, and a phone gets 2000 contacts at most, extensions first.
+How the phone proves itself: [provisioning.md](provisioning.md#the-phonebook).
+
 ## Not built yet
 
-Contact types beyond the number kinds, and a queue's or number's name in front of the caller ID
-(SYS-26, #2663). Desk phones load a remote phone book from an address set in their template
-([provisioning.md](provisioning.md)); NeoPBX's own books are not served to them (#2664).
+Contact types beyond the number kinds. Phones of other makers load a phonebook only from an address
+of your own, or not at all ([provisioning.md](provisioning.md)); Snom's setting for it is not
+confirmed yet (#224).
 
 ## Tests
 

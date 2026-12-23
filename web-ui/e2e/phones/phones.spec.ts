@@ -446,6 +446,10 @@ test.describe('the provisioning settings', () => {
 		await open(page, '/admin/devices?tab=settings', /^(Devices|Desk phones)$/);
 		await page.getByRole('textbox', { name: /Resync every/ }).fill('120');
 		await page.getByRole('textbox', { name: 'Firmware hosts' }).fill('firmware.fernhill.example\n');
+		// On without anybody's doing (#2664)
+		const book = page.getByRole('checkbox', { name: 'Phones load the phonebook' });
+		await expect(book).toBeChecked();
+		await book.click();
 		const saved = nextRequest(page, 'PATCH', /^\/api\/provisioning\/settings$/);
 		await page.getByRole('button', { name: 'Save settings' }).click();
 		const asked = dialog(page, 'Confirm it is you');
@@ -454,6 +458,7 @@ test.describe('the provisioning settings', () => {
 		if (await asked.isVisible()) await stepUp(page, e2ePassword());
 		expect(bodyOf(await saved)).toMatchObject({
 			resync_minutes: 120,
+			phonebook: false,
 			firmware_hosts: ['firmware.fernhill.example']
 		});
 		await expect(done).toBeVisible();

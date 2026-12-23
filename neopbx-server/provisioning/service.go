@@ -64,6 +64,10 @@ type Settings struct {
 	// FirmwareHosts are the hosts phones may load firmware from over https,
 	// besides this server and their vendor's own (Vendor.FirmwareHosts).
 	FirmwareHosts []string
+	// Phonebook makes the phones that can load the server's phonebook
+	// (phonebook.go). It is on for new servers; one from before keeps it off
+	// until an admin turns it on (migration 0126).
+	Phonebook bool
 	// LocalNetworks are the networks the network settings name as local
 	// (CIDR). They are not saved here.
 	LocalNetworks []string
@@ -96,6 +100,7 @@ func DefaultSettings() Settings {
 		SIPPort: 5060, SIPTLSPort: 5061, Transport: TransportTLS, TLSMinVersion: "1.2",
 		RegisterSeconds: 600, Language: "en", Country: "DE",
 		FirstContact: FirstContactWindow, WindowSeconds: 86400, ClientCertificates: CertificatesVerify,
+		Phonebook: true,
 	}
 }
 
@@ -573,6 +578,11 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 		p.Paging = append(p.Paging, PagingGroup{Address: g.Address, Label: g.Label})
 	}
 	s.targets(ctx, set, m, &p, ps)
+	if p.Phonebook == nil {
+		if p.Phonebook, err = s.phonebook(ctx, set, ph, m, dev, p.Language); err != nil {
+			return Profile{}, err
+		}
+	}
 	if set.Base() != "" {
 		if p.ProvisioningURL, err = s.PhoneURL(set, ph); err != nil {
 			return Profile{}, err
@@ -727,6 +737,11 @@ func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, reader
 	// passwords; the phone's URL is read through the audited route
 	token := s.Tokens.For(ph.ID, ph.TokenGeneration)
 	p.ProvisioningURL = strings.Replace(p.ProvisioningURL, "/"+token+"/", "/"+redactedPassword+"/", 1)
+	if p.Phonebook != nil {
+		pb := *p.Phonebook
+		pb.URL = strings.Replace(pb.URL, "/"+token+"/", "/"+redactedPassword+"/", 1)
+		p.Phonebook = &pb
+	}
 	m := s.Catalog.Model(ph.Model)
 	var out []RenderedFile
 	for _, spec := range d.Files(m, ph.MAC) {

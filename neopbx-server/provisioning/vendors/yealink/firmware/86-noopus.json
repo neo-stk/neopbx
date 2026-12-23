@@ -57,6 +57,7 @@
     "expansion_module.X.key.X.type",
     "expansion_module.X.key.X.value",
     "features.remote_phonebook.enable",
+    "features.remote_phonebook.enter_update_enable",
     "features.remote_phonebook.flash_time",
     "features.save_call_history",
     "lang.gui",

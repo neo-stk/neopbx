@@ -352,6 +352,7 @@ describe('the numbers of a trunk', () => {
 			trunk_id: trunk.id,
 			department_id: '1',
 			name: '',
+			show_name: 'off' as const,
 			destination: null,
 			schedule_id: '',
 			closed_destination: null,

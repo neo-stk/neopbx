@@ -1,0 +1,118 @@
+{
+  "id": "ie",
+  "country": "IE",
+  "name": {
+    "en": "Ireland"
+  },
+  "sources": [
+    "Organisation of Working Time Act 1997, Second Schedule, https://www.irishstatutebook.ie/eli/1997/act/20/schedule/2/enacted/en/html, and S.I. No. 50 of 2022 (the February holiday), https://www.irishstatutebook.ie/eli/2022/si/50/made/en/pdf. A holiday on a weekend is not moved; Good Friday is no public holiday"
+  ],
+  "holidays": [
+    {
+      "key": "new_year",
+      "name": {
+        "en": "New Year's Day"
+      },
+      "rule": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    {
+      "key": "st_brigid",
+      "name": {
+        "en": "St. Brigid's Day"
+      },
+      "rule": {
+        "month": 2,
+        "weekday": "monday",
+        "nth": 1,
+        "first_if": "friday",
+        "from": 2023
+      }
+    },
+    {
+      "key": "st_patrick",
+      "name": {
+        "en": "St. Patrick's Day"
+      },
+      "rule": {
+        "month": 3,
+        "day": 17
+      }
+    },
+    {
+      "key": "easter_monday",
+      "name": {
+        "en": "Easter Monday"
+      },
+      "rule": {
+        "easter": 1
+      }
+    },
+    {
+      "key": "may",
+      "name": {
+        "en": "May Day"
+      },
+      "rule": {
+        "month": 5,
+        "weekday": "monday",
+        "nth": 1
+      }
+    },
+    {
+      "key": "june",
+      "name": {
+        "en": "June holiday"
+      },
+      "rule": {
+        "month": 6,
+        "weekday": "monday",
+        "nth": 1
+      }
+    },
+    {
+      "key": "august",
+      "name": {
+        "en": "August holiday"
+      },
+      "rule": {
+        "month": 8,
+        "weekday": "monday",
+        "nth": 1
+      }
+    },
+    {
+      "key": "october",
+      "name": {
+        "en": "October holiday"
+      },
+      "rule": {
+        "month": 10,
+        "weekday": "monday",
+        "nth": -1
+      }
+    },
+    {
+      "key": "christmas",
+      "name": {
+        "en": "Christmas Day"
+      },
+      "rule": {
+        "month": 12,
+        "day": 25
+      }
+    },
+    {
+      "key": "st_stephen",
+      "name": {
+        "en": "St. Stephen's Day"
+      },
+      "rule": {
+        "month": 12,
+        "day": 26
+      }
+    }
+  ]
+}

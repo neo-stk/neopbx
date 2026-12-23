@@ -169,6 +169,7 @@ export const FETCH_REASONS = [
 	'identity_changed',
 	'untrusted_proxy',
 	'tls_refused',
+	'phonebook',
 	'error'
 ] as const;
 export type FetchReason = (typeof FETCH_REASONS)[number];
@@ -253,6 +254,8 @@ export const ProvisioningSettings = v.object({
 	pnp_state: v.picklist(['off', 'starting', 'listening', 'blocked']),
 	key_transfer: v.picklist(['', 'blind', 'attended']),
 	syslog_outside: v.boolean(),
+	/** Phones that can load a phonebook load the server's */
+	phonebook: v.boolean(),
 	/** Hosts phones load firmware from, besides this server and their maker */
 	firmware_hosts: v.array(v.string()),
 	mac_url: v.nullable(v.string()),
@@ -521,6 +524,7 @@ export interface SettingsInput {
 	pnp_interface?: string;
 	key_transfer?: ProvisioningSettings['key_transfer'];
 	syslog_outside?: boolean;
+	phonebook?: boolean;
 	firmware_hosts?: string[];
 	yealink_rps?: { base_url?: string; access_key_id?: string; access_key_secret?: string };
 }

@@ -64,6 +64,7 @@ function did(over: Partial<DID>): DID {
 		trunk_id: '1',
 		department_id: '1',
 		name: '',
+		show_name: 'off' as const,
 		destination: null,
 		schedule_id: '',
 		closed_destination: null,

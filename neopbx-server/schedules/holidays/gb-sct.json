@@ -1,0 +1,49 @@
+{
+  "id": "gb-sct",
+  "country": "GB",
+  "region": "SCT",
+  "name": {
+    "en": "United Kingdom, Scotland"
+  },
+  "include": [
+    "gb"
+  ],
+  "sources": [
+    "Banking and Financial Dealings Act 1971, Schedule 1, and GOV.UK: Bank holidays, https://www.gov.uk/bank-holidays. One-off bank holidays (coronations, jubilees) are not included. Local holidays of a council area are left out"
+  ],
+  "holidays": [
+    {
+      "key": "second_january",
+      "name": {
+        "en": "2nd January"
+      },
+      "rule": {
+        "month": 1,
+        "day": 2,
+        "observed": "next_weekday"
+      }
+    },
+    {
+      "key": "summer",
+      "name": {
+        "en": "Summer bank holiday"
+      },
+      "rule": {
+        "month": 8,
+        "weekday": "monday",
+        "nth": 1
+      }
+    },
+    {
+      "key": "st_andrew",
+      "name": {
+        "en": "St. Andrew's Day"
+      },
+      "rule": {
+        "month": 11,
+        "day": 30,
+        "observed": "next_weekday"
+      }
+    }
+  ]
+}

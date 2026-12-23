@@ -60,6 +60,8 @@ test.describe('Queues', () => {
 		await expect(edit.getByLabel('Name', { exact: true })).toHaveValue('Field service');
 		await expect(edit.getByRole('list', { name: 'Agents' }).getByText(/Lukas Meyer/)).toBeVisible();
 		await edit.getByLabel('SLA time (seconds)').fill('25');
+		// The queue's name goes with the caller's on ringing phones (#2663)
+		await edit.getByRole('combobox', { name: 'On ringing phones' }).selectOption('The name, then the caller');
 		// The music on hold class is picked from the classes that exist (#447)
 		const music = edit.getByRole('combobox', { name: 'Music on hold class' });
 		await expect(music.locator('option')).toHaveText([
@@ -87,6 +89,7 @@ test.describe('Queues', () => {
 		await edit.getByRole('button', { name: 'Save' }).click();
 		expect((await changed).postDataJSON()).toEqual({
 			sla_seconds: 25,
+			show_name: 'before',
 			music_class: 'fernhill-lobby',
 			intro_prompt: 'queue.welcome',
 			comfort_prompts: ['queue.still_busy']

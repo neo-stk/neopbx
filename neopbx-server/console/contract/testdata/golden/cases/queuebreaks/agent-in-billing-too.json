@@ -120,6 +120,7 @@
       "ring_mobiles": false,
       "ring_seconds": 20,
       "schedule_id": "",
+      "show_name": "off",
       "sla_seconds": 0,
       "stats_reset": "daily",
       "strategy": "hunt",

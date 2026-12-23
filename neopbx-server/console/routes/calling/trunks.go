@@ -621,6 +621,7 @@ type didFields struct {
 	TrunkID      *string           `json:"trunk_id"`
 	DepartmentID *string           `json:"department_id"`
 	Name         *string           `json:"name"`
+	ShowName     *string           `json:"show_name"`
 	Destination  calling.DestPatch `json:"destination"`
 	calling.HoursPatch
 }
@@ -646,6 +647,9 @@ func (f didFields) apply(d *calling.DID) error {
 	}
 	if f.Name != nil {
 		d.Name = *f.Name
+	}
+	if f.ShowName != nil {
+		d.ShowName = *f.ShowName
 	}
 	f.Destination.Apply(&d.Destination)
 	return nil
