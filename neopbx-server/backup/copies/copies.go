@@ -66,6 +66,8 @@ type Targets struct {
 	Options target.Options
 	// ServerID names the server's folder on the target.
 	ServerID func(ctx context.Context) (string, error)
+	// DataDir is the server's data folder (Place.DataDir).
+	DataDir string
 }
 
 // Open opens the feature's folder on the target id. Close it. One that does
@@ -75,7 +77,7 @@ func (k Kind) Open(ctx context.Context, db *store.DB, a *Targets, id int64, now 
 	if err != nil {
 		return nil, err
 	}
-	p := Place{TargetID: id, Sub: sub, Names: k.Names, Expected: func() ([]string, error) { return k.expected(ctx, db, id) }}
+	p := Place{TargetID: id, Sub: sub, Names: k.Names, DataDir: a.DataDir, Expected: func() ([]string, error) { return k.expected(ctx, db, id) }}
 	return p.Open(ctx, db, set, a.Options, now)
 }
 
@@ -277,6 +279,43 @@ func (k Kind) Put(ctx context.Context, db *store.DB, t target.Target, targetID, 
 	// was there
 	_, err = db.Exec(ctx, `INSERT INTO `+k.Removals+` (target_id, name, created_at) VALUES (?, ?, ?)`, targetID, name, store.TimeValue(now))
 	return false, err
+}
+
+// Replace copies the file local of row id to the target t under name, where the
+// row has its good copy as old, and notes that one for removal once the new one
+// is there. Until then the new one is noted for removal, so that a stop of the
+// server leaves none nobody knows of. False is a row that is gone or changed
+// meanwhile. Nothing calls it while Remove runs.
+func (k Kind) Replace(ctx context.Context, db *store.DB, t target.Target, targetID, id int64, old, name, local string, now time.Time) (bool, error) {
+	if _, err := db.Exec(ctx, `DELETE FROM `+k.Removals+` WHERE target_id = ? AND name = ?`, targetID, name); err != nil {
+		return false, err
+	}
+	note := func(q store.Querier, name string) error {
+		_, err := q.Exec(ctx, `INSERT INTO `+k.Removals+` (target_id, name, created_at) VALUES (?, ?, ?)`, targetID, name, store.TimeValue(now))
+		return err
+	}
+	if err := note(db, name); err != nil {
+		return false, err
+	}
+	if err := t.Put(ctx, name, local); err != nil {
+		return false, err
+	}
+	there := false
+	err := db.InTx(ctx, func(tx *store.Tx) error {
+		res, err := tx.Exec(ctx, `UPDATE `+k.Table+` SET archive_name = ? WHERE id = ? AND archive_name = ? AND archive_target_id = ? AND archived_at IS NOT NULL`, name, id, old, targetID)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if there = n > 0; err != nil || !there {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM `+k.Removals+` WHERE target_id = ? AND name = ?`, targetID, name); err != nil {
+			return err
+		}
+		return note(tx, old)
+	})
+	return there && err == nil, err
 }
 
 // Drop notes the copies of the rows cond picks for removal, in the

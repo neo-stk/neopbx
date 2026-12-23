@@ -161,7 +161,9 @@ type Service struct {
 	waitMu    sync.Mutex
 	broughtAt time.Time
 
-	kick    chan struct{}
+	kick chan struct{}
+	// moved says that a message was moved to another box (FollowMoves).
+	moved   chan struct{}
 	jobs    sync.WaitGroup
 	pending atomic.Int64
 }
@@ -222,7 +224,7 @@ func New(o Options) (*Service, error) {
 	if o.DefaultLanguage == nil {
 		o.DefaultLanguage = func() string { return "en" }
 	}
-	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), pushed: map[int64][2]int{}, takes: map[int64]*take{}, recordingNow: map[string]bool{}}, nil
+	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), moved: make(chan struct{}, 1), pushed: map[int64][2]int{}, takes: map[int64]*take{}, recordingNow: map[string]bool{}}, nil
 }
 
 // DB is the store.

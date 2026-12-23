@@ -55,7 +55,7 @@ func TestAMessageOfACallBackOrAHelpLineGetsNoTranscript(t *testing.T) {
 				t.Fatalf("never %v, state %q, %d mails", m.NoTranscript, m.TranscriptStatus, len(mailer.mails()))
 			}
 			tx(t, h, func(tx txT) error {
-				c, _, err := h.svc.CopyMessage(h.ctx, tx, m, h.box(eve), start)
+				c, _, err := h.svc.CopyMessage(h.ctx, tx, m, toneWAV(time.Second), h.box(eve), start)
 				if err != nil {
 					return err
 				}

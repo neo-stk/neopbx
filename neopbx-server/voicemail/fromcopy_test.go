@@ -30,7 +30,7 @@ func TestAMessageWhoseFileIsGonePlaysFromItsCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.svc.SetArchive(copies.Targets{Target: func(context.Context, int64) (target.Settings, error) {
+	h.svc.SetArchive(copies.Targets{DataDir: t.TempDir(), Target: func(context.Context, int64) (target.Settings, error) {
 		return target.Settings{Kind: target.KindFolder, Path: nas}, nil
 	}, ServerID: func(context.Context) (string, error) { return "server1", nil }})
 	h.setSettings(func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = idText(id), 0 })

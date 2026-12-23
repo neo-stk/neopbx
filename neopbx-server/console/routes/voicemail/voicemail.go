@@ -75,7 +75,8 @@ func Register(d *kit.Deps, a *authn.Service) {
 		d.Mail.SetAttachmentSource(vm.MailSource, h.s.MailAttachment)
 	}
 	h.backups = backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})
-	h.s.SetArchive(copies.Targets{Target: h.backups.CopyTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }})
+	h.s.SetArchive(copies.Targets{Target: h.backups.CopyTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) },
+		DataDir: d.Config.DataDir})
 	if d.Jobs != nil {
 		d.Job("voicemail housekeeping", h.housekeeping)
 	}
@@ -913,6 +914,7 @@ func (h *handlers) moveMessage(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
+	h.s.Moved()
 	h.s.PublishMessageDeleted(r.Context(), from.ID, m.ID)
 	h.s.PublishMessageCreated(r.Context(), to.ID, m.ID)
 	h.answerMessage(w, r, m.ID)
@@ -939,11 +941,20 @@ func (h *handlers) forwardMessage(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", vm.ErrTargetBox)
 		return
 	}
+	data, err := h.s.MessageData(ctx, m)
+	if errors.Is(err, os.ErrNotExist) {
+		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.voicemail_file_missing", "voicemail_file_missing")
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "read the message", err)
+		return
+	}
 	var copied vm.Message
 	var file string
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		if copied, file, err = h.s.CopyMessage(ctx, tx, m, to, h.s.Now()); err != nil {
+		if copied, file, err = h.s.CopyMessage(ctx, tx, m, data, to, h.s.Now()); err != nil {
 			return err
 		}
 		return audit(r, tx, "voicemail.message_forwarded", from, map[string]any{"message_id": routeutil.IDText(m.ID),
@@ -1376,10 +1387,17 @@ func (h *handlers) housekeeping(ctx context.Context) {
 			logging.Logf("voicemail", "housekeeping: %d messages past their retention, %d boxes of deleted extensions, %d stray files removed",
 				res.Expired, res.Orphans, res.Strays)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
+		for due := false; !due; {
+			select {
+			case <-ctx.Done():
+				return
+			case <-h.s.MovedKicked():
+				if err := h.s.FollowMoves(ctx); err != nil && ctx.Err() == nil {
+					logging.Logf("voicemail", "WARN: the copies of messages that were moved: %v", err)
+				}
+			case <-t.C:
+				due = true
+			}
 		}
 	}
 }
