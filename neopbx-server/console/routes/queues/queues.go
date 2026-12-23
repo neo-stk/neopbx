@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 type handlers struct {
@@ -131,7 +132,9 @@ func audit(r *http.Request, tx *store.Tx, e auditlog.Entry) error {
 // the engine after the commit.
 func (h *handlers) write(w http.ResponseWriter, r *http.Request, where string, fn func(tx *store.Tx) error) bool {
 	if err := h.d.Store.InTx(r.Context(), fn); err != nil {
-		fail(w, r, where, err)
+		if !errors.Is(err, routeutil.ErrAnswered) {
+			fail(w, r, where, err)
+		}
 		return false
 	}
 	h.s.Store.Changed()
@@ -414,6 +417,8 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "queue.edit")
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
 		if x.MusicClass != old.MusicClass {
 			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
@@ -427,10 +432,24 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		if err := routeutil.MayNamePromptSet(r, tx, x.PromptSetID, old.PromptSetID); err != nil {
 			return err
 		}
+		rules, err := routeutil.BeforeMove(r.Context(), tx)
+		if err != nil {
+			return err
+		}
 		if err := h.s.Store.Update(r.Context(), tx, x); err != nil {
 			return err
 		}
 		details := map[string]any{"number": x.Number, "name": x.Name}
+		if x.DepartmentID != old.DepartmentID {
+			keep, err := rules.Keep(r.Context(), tx, recording.Moved{QueueID: idText(x.ID), From: idText(old.DepartmentID), To: idText(x.DepartmentID)})
+			if err != nil {
+				return err
+			}
+			if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+				return routeutil.ErrAnswered
+			}
+			authn.KeepAudit(details, keep...)
+		}
 		if in.RecordingTranscripts != nil {
 			if err := calling.SetTranscripts(r.Context(), tx, "queues", x.ID, *in.RecordingTranscripts,
 				func() error { return routeutil.MayTurnTranscriptsOn(r, h.a) }); err != nil {

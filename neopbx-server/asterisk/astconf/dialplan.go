@@ -177,6 +177,30 @@ func callerEntry(w *confWriter) {
 	w.dialplan(fmt.Sprintf(" same => n,Gosub(%s,s,1)", CallerNumberContext))
 }
 
+// hiddenCaller writes the steps that keep a caller who hides their number
+// hidden while the server is down (#2886). Asterisk hides one itself when
+// Privacy: id comes with P-Asserted-Identity; here are the other ways the
+// engine reads (engine.hidesNumber): any Privacy, an anonymous From and
+// Remote-Party-ID. The number stays with the channel for the failsafe's
+// block check, and no phone shows it. What a caller sends goes into the
+// expressions through FILTER.
+func hiddenCaller(w *confWriter) {
+	header := func(name, keep string) string {
+		return fmt.Sprintf("${FILTER(%s,${TOLOWER(${PJSIP_HEADER(read,%s)})})}", keep, name)
+	}
+	first := "(failed)"
+	for _, x := range []struct{ re, value string }{
+		{"id|user|header", header("Privacy", "a-z")},
+		{"sips?:anonymous@|[.]invalid|^anonymous<", header("From", "a-z0-9.@:<")},
+		{"privacy=full|privacy=uri", header("Remote-Party-ID", "a-z=")},
+	} {
+		w.dialplan(fmt.Sprintf(` same => n%s,GotoIf($[${REGEX("%s" %s)}]?hidden)`, first, x.re, x.value))
+		first = ""
+	}
+	w.dialplan(" same => n,Goto(failsafe)")
+	w.dialplan(" same => n(hidden),Set(CALLERID(num-pres)=prohib)")
+}
+
 // renderCallerNumber writes the shared context that cuts the caller
 // number at its first byte that is not ASCII, one byte a step.
 func renderCallerNumber(w *confWriter) {
@@ -323,10 +347,12 @@ func renderExtensions(cfg Config) *confWriter {
 			}
 			w.dialplan(fmt.Sprintf(" same => n(%s),Stasis(%s,%s)", stasis, ARIApplication, kind))
 			if kind != "device" {
-				w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?%s,%s,1)`, failsafe, failsafeExten))
+				w.dialplan(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?failed)`)
 				w.dialplan(" same => n,Hangup()")
 				w.dialplan(" same => n(bad),Log(NOTICE," + refusalLog + ")")
 				w.dialplan(" same => n," + onBad)
+				hiddenCaller(w)
+				w.dialplan(fmt.Sprintf(" same => n(failsafe),Goto(%s,%s,1)", failsafe, failsafeExten))
 				continue
 			}
 			w.dialplan(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?failed)`)

@@ -3087,6 +3087,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     return here.length == 1 ? here.single : null;
   }
 
+  /// The line, queue or group a call came in on, or the extension the person
+  /// had before when a call to that one rings here; null for a call to their
+  /// own extension.
+  String? _lineOf(api.OwnCall? own) {
+    final called = own?.called;
+    if (called == null) return null;
+    final name = called.name.isNotEmpty ? called.name : called.number;
+    return name.isEmpty ? null : name;
+  }
+
   /// The fax of a call that became one, with its box's name once known.
   CallFax? _faxOf(_SystemSlot slot, api.OwnCall? own) {
     final fax = own?.fax;
@@ -3439,7 +3449,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       party: conference != null && conference.length == 1 ? CallParty(name: conference.single) : party,
       others: conference != null && conference.length >= 2 ? conference : const [],
       phase: phase,
-      line: meta?.lineName,
+      line: _lineOf(own),
       elapsed: elapsed,
       heldFor: heldFor,
       reconnectingFor: reconnectingFor,
@@ -3463,7 +3473,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       onHoldCall: onHold == null ? null : (_callMeta[onHold.key]?.displayParty ?? _partyFromSnapshot(onHold.snapshot)),
       onHoldFor: onHoldFor,
       waiting: waiting == null ? null : (_callMeta[waiting.key]?.displayParty ?? _partyFromSnapshot(waiting.snapshot)),
-      waitingLine: waiting == null ? null : _callMeta[waiting.key]?.lineName,
+      waitingLine: waiting == null ? null : _lineOf(_ownServerCall(slot, waiting.snapshot)),
       consulting: _consulting && onHold != null,
       outgoing: snap.direction == ce.CallDirection.outgoing,
       devices: devices,
@@ -4129,7 +4139,6 @@ class _CallMeta {
   final String systemId;
   final String engineCallId;
   CallParty? displayParty;
-  String? lineName;
   bool telecomReported = false;
 
   /// An emergency call: never hung up because the phone's call system

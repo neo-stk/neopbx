@@ -713,7 +713,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		ed := engine.Device{ID: id, ExtensionID: idText(x.ID), Name: d.Name, EmergencyCallerID: d.EmergencyCallerID,
 			Country: place.country, EmergencyDepartment: place.department, AtSite: at, SiteEmergencyCallerID: place.callerID,
-			Video: d.Transport == string(astconf.TransportWS) && video[x.DepartmentID]}
+			Video: d.Transport == string(astconf.TransportWS) && video[x.DepartmentID], NamesLine: d.ClientKind == ClientWeb || d.ClientKind == ClientDesktop}
 		snap.devices[id] = ed
 		snap.model.engDevs = append(snap.model.engDevs, ed)
 		password, err := s.RevealPassword(d)

@@ -47,11 +47,17 @@ type Fake struct {
 	// failReads counts reads of a channel that fail (FailChannelReads).
 	failReads map[asterisk.ChannelID]int
 	// failVars counts reads of a channel's variables that fail (FailVariableReads).
-	failVars  map[asterisk.ChannelID]int
-	clock     clock.Clock
-	faxScript *FaxScript // plays every fax that enters a fax helper (PlayFaxes)
-	events    chan asterisk.Event
-	connected bool
+	failVars map[asterisk.ChannelID]int
+	// nextFailVars and nextFailWrites are for the next call that comes in
+	// (FailNextCallsVariables): it has them before anyone hears of it.
+	nextFailVars, nextFailWrites int
+	// failWrites counts writes of a channel's variables that fail
+	// (FailVariableWrites).
+	failWrites map[asterisk.ChannelID]int
+	clock      clock.Clock
+	faxScript  *FaxScript // plays every fax that enters a fax helper (PlayFaxes)
+	events     chan asterisk.Event
+	connected  bool
 	// observe sees every event before the engine does (SetObserver).
 	observe func(asterisk.Event)
 

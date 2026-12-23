@@ -499,3 +499,42 @@ func TestAWokenAppOfARemovedDeviceComesTooLateAfterTheRingTime(t *testing.T) {
 		t.Errorf("a late answer: %v, want %v", err, ErrCallNotRinging)
 	}
 }
+
+// The person at their new extension sees that the call back came in for the
+// one they had: on their phone with the caller, in their own calls by its
+// number. The phones of whoever has it now, and the one that called, show the
+// caller alone (#2881).
+func TestTheCallBackSaysWhichExtensionItCameInFor(t *testing.T) {
+	names := newSlowNames("Clara Fernhill")
+	h, n1 := movedHarnessWith(t, []string{"alice2"}, func(c *Config) {
+		c.CallerNames, c.CallerNameTimeout = names, time.Minute
+		c.CalledForText = func(number string) string { return "For " + number }
+	})
+	h.dir.AddDevice(Device{ID: "w1", ExtensionID: "alice2", NamesLine: true})
+	web := h.ast.AddPhone("dev-w1", asterisk.Party{}, fake.Behaviour{})
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	for phone, want := range map[*fake.Phone]string{n1: "For 201", web: "", h.a1: "", h.a2: ""} {
+		if got := phone.ShownCaller(); got.Name != want || got.Number != "04066969123" {
+			t.Errorf("%s shows %+v, want %q", phone.Endpoint(), got, want)
+		}
+	}
+	calledFor := func(extension string) string {
+		t.Helper()
+		own, err := h.eng.OwnCalls(t.Context(), Person{{ExtensionID: extension}})
+		if err != nil || len(own) != 1 {
+			t.Fatalf("own calls %+v %v", own, err)
+		}
+		return own[0].CalledFor
+	}
+	if calledFor("alice2") != "201" || calledFor("alice") != "" {
+		t.Errorf("the call came in for %q, and for %q at the new holder", calledFor("alice2"), calledFor("alice"))
+	}
+	close(names.release)
+	waitFor(h, "the name", func() bool { return h.a2.ConnectedLine() != "" })
+	if got := n1.ConnectedLine(); got != `"For 201: Clara Fernhill" <04066969123>` {
+		t.Errorf("n1 shows %q", got)
+	}
+	h.carrierA.HangUp()
+	h.settle()
+}

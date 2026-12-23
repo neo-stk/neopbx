@@ -1102,6 +1102,7 @@
     "recording_not_ready": "ملف التسجيل غير جاهز بعد.",
     "recording_not_running": "هذه المكالمة لا يتم تسجيلها.",
     "recording_not_stopped": "تعذّر إيقاف تسجيل المكالمة، لذلك لا يمكن لأي شخص آخر الانضمام إلى المكالمة بعد. حاول مرة أخرى بعد قليل.",
+    "recording_pause_failed": "تعذّر إيقاف التسجيل مؤقتًا، لذلك أُنهي. لا يُسجَّل أي شيء الآن.",
     "recording_rule_invalid": "الحقل {field} في القاعدة غير صالح.",
     "recording_rule_name_invalid": "أعطِ القاعدة اسمًا لا يزيد عن 100 حرف.",
     "recording_rule_not_found": "قاعدة التسجيل هذه غير موجودة.",
@@ -10866,6 +10867,7 @@
       "wallboard": "لوحة العرض"
     },
     "pbx": {
+      "called_for": "للداخلي {extension}",
       "nat_media_warning": "قد تستمر المكالمات خارج شبكاتك المحلية في الإعلان عن عنوان صوت خاص."
     },
     "provisioning": {

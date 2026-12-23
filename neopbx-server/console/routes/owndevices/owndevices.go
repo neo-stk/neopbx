@@ -272,8 +272,10 @@ type ownCall struct {
 	RingingDeviceIDs []string   `json:"ringing_device_ids"`
 	Remote           live.Party `json:"remote"`
 	// Called is the line, queue or ring group a call to the person was
-	// dialled to ("Incoming on the Support line"); null for a call to
-	// their own extension and for calls they placed.
+	// dialled to ("Incoming on the Support line"), or the extension they had
+	// when they called the emergency service, for a call to it that rings
+	// where they are now; null for a call to their own extension and for
+	// calls they placed.
 	Called    *live.Party `json:"called"`
 	OnHold    bool        `json:"on_hold"`
 	Emergency bool        `json:"emergency"`
@@ -384,6 +386,9 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 			Kind: live.KindOf(c.Fax), Fax: live.CallFaxOf(c.Fax)}
 		if c.From.ExtensionID == ext {
 			v.ShownNumber = c.CallerIDPresented
+		}
+		if oc.CalledFor != "" {
+			v.Called = &live.Party{Number: oc.CalledFor, Extension: oc.CalledFor}
 		}
 		v.Video = c.Video
 		if v.RingingDeviceIDs == nil {

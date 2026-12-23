@@ -21601,7 +21601,7 @@
         "operationId": "updateExtension",
         "tags": ["extensions"],
         "summary": "Change an extension",
-        "description": "A new number or department moves its reservation. Giving an extension of a door's list to a person, or moving a door station to another department, also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "A new number or department moves its reservation. Giving an extension of a door's list to a person, or moving a door station to another department, also needs door.edit in the door's department (403 extension_opens_door). Moving it to another department whose recording rules keep its calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "extension.edit",
         "security": [
           { "session": [] },
@@ -24793,7 +24793,7 @@
           "trunks"
         ],
         "summary": "Change a DID",
-        "description": "An account whose permission does not reach every department may only put the DID on a trunk its department may use (trunk_not_assigned).",
+        "description": "An account whose permission does not reach every department may only put the DID on a trunk its department may use (trunk_not_assigned). Moving it to another department whose recording rules keep its calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "number.edit",
         "security": [
           {
@@ -35071,7 +35071,7 @@
           "queues"
         ],
         "summary": "Change a queue",
-        "description": "Changes the members sent. agents replaces the list.",
+        "description": "Changes the members sent. agents replaces the list. Moving it to another department whose recording rules keep its calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "queue.edit",
         "security": [
           {
@@ -44326,7 +44326,7 @@
           "extensions"
         ],
         "summary": "Change several extensions at once",
-        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door).",
+        "description": "Changes the department, whether they are on, the outside calls, whether they show their number, the ring time, the forwarding profile of one status and the voicemail greeting of up to 500 extensions. `forwarding` changes only the members it names; `greeting` gives each box a copy of another extension's greeting and needs voicemail.edit in each department. All or nothing: the first extension that cannot take the change refuses the request and is named in the error. An extension the caller cannot see answers 404 `extension_not_found` as one that does not exist, without saying which; one they see but may not change 403. Each is audited once as `extension.updated`. 400 `bulk_no_change`, `bulk_size`, `status_profile_invalid`, `forward_target_invalid`; 404 `voicemail_greeting_not_found`. While a door that lists the extension lets the person's mobile open it, changing another person's forwarding also needs door.edit in the door's department (403 extension_opens_door). Moving extensions to another department whose recording rules keep their calls for a shorter time, or do not record them, is keeping less: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "extension.edit",
         "security": [
           {
@@ -47662,7 +47662,7 @@
           "calls"
         ],
         "summary": "Start, pause, resume or stop a call's recording",
-        "description": "A party controls it as its rules allow; someone else needs call.control in the call's department. A start plays the announcement the rules ask for first. 403 recording_not_allowed; 409 recording_not_running, recording_already_running, recording_announcing, recording_storage_full, call_is_emergency for someone else's emergency call.",
+        "description": "A party controls it as its rules allow; someone else needs call.control in the call's department. A start plays the announcement the rules ask for first. 403 recording_not_allowed; 409 recording_not_running, recording_already_running, recording_announcing, recording_storage_full, recording_stop_failed, call_is_emergency for someone else's emergency call. A pause Asterisk does not carry out stops the recording: 409 recording_pause_failed.",
         "security": [
           {
             "session": []
@@ -79267,7 +79267,7 @@
                 "type": "null"
               }
             ],
-            "description": "The line, queue or ring group a call to the person was dialled to; null for a call to their own extension and for calls they placed."
+            "description": "The line, queue or ring group a call to the person was dialled to, or the extension they had before (extension and number) when a call to that one rings where they are now; null for a call to their own extension and for calls they placed."
           },
           "on_hold": {
             "type": "boolean"

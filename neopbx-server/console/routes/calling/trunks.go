@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/providers"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 func (h *handlers) registerTrunks() {
@@ -741,12 +742,29 @@ func (h *handlers) updateDID(w http.ResponseWriter, r *http.Request) {
 	if !h.trunkUsable(w, r, "number.edit", d.TrunkID, d.DepartmentID) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		rules, err := routeutil.BeforeMove(r.Context(), tx)
+		if err != nil {
+			return err
+		}
 		if err := h.s.UpdateDID(r.Context(), tx, d); err != nil {
 			return err
 		}
+		details := map[string]any{"number": d.Number}
+		if d.DepartmentID != from {
+			keep, err := rules.Keep(r.Context(), tx, recording.Moved{TrunkID: idText(d.TrunkID), From: idText(from), To: idText(d.DepartmentID)})
+			if err != nil {
+				return err
+			}
+			if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+				return routeutil.ErrAnswered
+			}
+			authn.KeepAudit(details, keep...)
+		}
 		return audit(r, tx, auditlog.Entry{Action: "did.updated", TargetType: "did", TargetID: idText(d.ID),
-			DepartmentID: d.DepartmentID, Details: map[string]any{"number": d.Number}})
+			DepartmentID: d.DepartmentID, Details: details})
 	}) {
 		return
 	}

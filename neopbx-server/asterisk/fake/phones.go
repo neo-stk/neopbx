@@ -172,6 +172,18 @@ func (p *Phone) CallIn(called string, caller asterisk.Party, headers map[string]
 	}
 	f.channels[c.ID] = c
 	p.channels = append(p.channels, c.ID)
+	if f.nextFailVars > 0 {
+		if f.failVars == nil {
+			f.failVars = map[asterisk.ChannelID]int{}
+		}
+		f.failVars[c.ID], f.nextFailVars = f.nextFailVars, 0
+	}
+	if f.nextFailWrites > 0 {
+		if f.failWrites == nil {
+			f.failWrites = map[asterisk.ChannelID]int{}
+		}
+		f.failWrites[c.ID], f.nextFailWrites = f.nextFailWrites, 0
+	}
 	if !c.inApp && !f.endpointWatchedLocked(c) {
 		f.quiet[c.ID] = true
 	}
@@ -812,6 +824,18 @@ func (p *Phone) LetAsteriskTransfer() {
 			c.vars[asterisk.TransferHandlingVar] = "core"
 		}
 	}
+}
+
+// CallerChannel returns the channel the dial of the phone's newest call names
+// as its caller, "" for none. Asterisk shows the phone who is on that channel,
+// whatever ShownCaller says.
+func (p *Phone) CallerChannel() asterisk.ChannelID {
+	p.f.mu.Lock()
+	defer p.f.mu.Unlock()
+	if c := p.currentLocked(); c != nil {
+		return c.caller
+	}
+	return ""
 }
 
 // ConnectedLine returns who the phone's newest call shows as the other

@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/conferences"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/ivrmenus"
@@ -62,7 +63,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	tlsSource pbx.TLSSource, calls *calling.Store, statuses *forwarding.Store, pres *presence.Service, sec *security.Service, registry *jobs.Registry,
 	voice *prompts.Library, qs *queuestore.Service, hub *live.Hub, vm *voicemail.Service, push *notifications.Notifier, rec *recording.Service,
 	feats *callFeatures, folder *media.Service, faxes *fax.Service, sup *supervisor.Service, points *routepoints.Runtime,
-	flows *callflows.Runtime, mt *meetings.Service, widgets *widget.Service, lookups *lookup.Service, dsc *discordcalls.Service) (*pbx.Service, error) {
+	flows *callflows.Runtime, mt *meetings.Service, widgets *widget.Service, lookups *lookup.Service, dsc *discordcalls.Service, texts *i18n.Bundle) (*pbx.Service, error) {
 	if !cfg.Asterisk {
 		log.Printf("NEOPBX_ASTERISK is off: no link to Asterisk")
 		return nil, nil
@@ -301,6 +302,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			c.Silent = push.Silent
 			c.PushOff = pushOff
 			c.HasNow = calls.Directory().HasNow
+			c.CalledForText = func(number string) string {
+				return texts.T(texts.Default(), "server.pbx.called_for", i18n.Vars{"extension": number})
+			}
 			if widgets != nil {
 				widgets.Tune(c)
 			}

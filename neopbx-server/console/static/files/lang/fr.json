@@ -1102,6 +1102,7 @@
     "recording_not_ready": "Le fichier de l'enregistrement n'est pas encore prêt.",
     "recording_not_running": "Cet appel n'est pas enregistré.",
     "recording_not_stopped": "L'enregistrement de l'appel n'a pas pu être arrêté, personne d'autre ne peut donc encore rejoindre l'appel. Réessayez dans un instant.",
+    "recording_pause_failed": "L'enregistrement n'a pas pu être mis en pause et a donc été arrêté. Rien n'est enregistré maintenant.",
     "recording_rule_invalid": "Le champ {field} de la règle n'est pas valide.",
     "recording_rule_name_invalid": "Donnez à la règle un nom de 100 caractères au plus.",
     "recording_rule_not_found": "Cette règle d'enregistrement n'existe pas.",
@@ -10863,6 +10864,7 @@
       "wallboard": "Tableau mural"
     },
     "pbx": {
+      "called_for": "Pour le {extension}",
       "nat_media_warning": "Les appels hors de vos réseaux locaux peuvent encore annoncer une adresse audio privée."
     },
     "provisioning": {

@@ -69,6 +69,9 @@ func (f *Fake) AddToBridge(ctx context.Context, id asterisk.BridgeID, ch asteris
 	if !c.inApp {
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrNotInApplication, Status: 422, Message: "Channel not in Stasis application"}
 	}
+	if opts.KeepNames {
+		f.recordLocked("bridge-add-keep-names %s %s", id, ch)
+	}
 	f.recordLocked("bridge-add %s %s", id, ch)
 	if c.bridge == id {
 		return nil

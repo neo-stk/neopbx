@@ -20,12 +20,15 @@ import (
 // the same memory back (EmergencyMemory, #2854).
 
 // emergencyDevice is a device that was on an emergency call: when its part of
-// it began, when it was last on it, and the number the call showed.
+// it began, when it was last on it, the number the call showed, and the number
+// of its extension then.
 type emergencyDevice struct {
 	dev   Device
 	began time.Time
 	at    time.Time
 	shown string
+	// extension is the number people know the extension by
+	extension string
 }
 
 // recent reports whether the emergency service may still call back.
@@ -55,6 +58,8 @@ type EmergencyMemory struct {
 	OnCallBack  bool
 	// Shown is the number the emergency call showed, which is called back
 	Shown string `json:",omitempty"`
+	// Extension is the number of the device's extension at the time
+	Extension string `json:",omitempty"`
 }
 
 const (
@@ -77,7 +82,7 @@ func (e *Engine) EmergencyMemory(ctx context.Context) ([]EmergencyMemory, error)
 		now := e.now()
 		e.pruneEmergencyDevices(now)
 		for id, d := range e.emergencyDevices {
-			m := EmergencyMemory{Device: d.dev, Began: d.began, At: d.at, Shown: d.shown}
+			m := EmergencyMemory{Device: d.dev, Began: d.began, At: d.at, Shown: d.shown, Extension: d.extension}
 			for _, c := range e.calls {
 				if c.ended || !slices.ContainsFunc(c.legs, func(l *Leg) bool { return !l.Gone && l.Device.ID == id && talks(l) }) {
 					continue
@@ -115,7 +120,7 @@ func (e *Engine) RecallEmergencies(list []EmergencyMemory) []EmergencyMemory {
 				m.At = until
 			}
 		}
-		d := emergencyDevice{dev: m.Device, began: m.Began, at: m.At, shown: m.Shown}
+		d := emergencyDevice{dev: m.Device, began: m.Began, at: m.At, shown: m.Shown, extension: m.Extension}
 		if m.Device.ID == "" || !d.recent(now) {
 			continue
 		}
@@ -158,7 +163,8 @@ func (c *Call) noteEmergencyDevices() {
 		if ok && known.at.After(at) {
 			continue
 		}
-		note := emergencyDevice{dev: l.Device, began: l.began(), at: at, shown: cmp.Or(c.rec.CallerIDPresented, known.shown)}
+		note := emergencyDevice{dev: l.Device, began: l.began(), at: at, shown: cmp.Or(c.rec.CallerIDPresented, known.shown),
+			extension: cmp.Or(known.extension, c.partyOf(l).Extension)}
 		if ok && l.Device.Only == onlyEmergency {
 			// Taken away already: it stays the device it was
 			note.dev, note.began = known.dev, known.began
@@ -246,6 +252,16 @@ func (c *Call) DevicesToRing(ctx context.Context, extensionID string) ([]Device,
 	return c.devicesToRing(ctx, extensionID, true)
 }
 
+// CallBackDevices are the devices of DevicesToRing that are not the
+// extension's: those of the people who made an emergency call from it. They
+// ring for the emergency service calling back also while whoever has the
+// extension now is on an emergency call of their own and is left alone
+// (#2882).
+func (c *Call) CallBackDevices(ctx context.Context, extensionID string) ([]Device, error) {
+	all, err := c.devicesToRing(ctx, extensionID, true)
+	return slices.DeleteFunc(all, func(d Device) bool { return c.calledBackAt[d.ID] != extensionID }), err
+}
+
 func (c *Call) devicesToRing(ctx context.Context, extensionID string, elsewhere bool) ([]Device, error) {
 	devices, err := c.Directory().Devices(ctx, extensionID)
 	if err != nil || len(c.e.emergencyDevices) == 0 || !c.MayBeCallBack() {
@@ -256,7 +272,7 @@ func (c *Call) devicesToRing(ctx context.Context, extensionID string, elsewhere 
 	var more []Device
 	add := func(d Device) {
 		same := func(x Device) bool { return x.ID == d.ID }
-		if !c.ringsDevice(d.ID) && !slices.ContainsFunc(out, same) && !slices.ContainsFunc(more, same) {
+		if !c.ringsDevice(d.ID) && !c.e.deviceInEmergencyCall(d.ID) && !slices.ContainsFunc(out, same) && !slices.ContainsFunc(more, same) {
 			more = append(more, d)
 		}
 	}
@@ -281,6 +297,10 @@ func (c *Call) devicesToRing(ctx context.Context, extensionID string, elsewhere 
 			}
 			for _, t := range theirs {
 				add(t)
+				if c.calledFor == nil {
+					c.calledFor = map[string]string{}
+				}
+				c.calledFor[id] = d.extension
 			}
 		}
 	}
@@ -330,6 +350,16 @@ func (c *Call) goneExtensionOf(number string) string {
 		}
 	}
 	return last.dev.ExtensionID
+}
+
+// deviceInEmergencyCall reports whether the device is on an emergency call.
+func (e *Engine) deviceInEmergencyCall(id string) bool {
+	for _, c := range e.calls {
+		if !c.ended && c.rec.Emergency && slices.ContainsFunc(c.legs, func(l *Leg) bool { return !l.Gone && l.Device.ID == id }) {
+			return true
+		}
+	}
+	return false
 }
 
 // ringsDevice reports whether the call rings the device now.

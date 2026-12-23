@@ -330,3 +330,88 @@ func (x ruleIndex) moved(o ruleIndex) (out []string) {
 	}
 	return out
 }
+
+// Moved is an extension, a queue or a number that gets another department.
+// One of ExtensionID and QueueID is set, or neither for a number, whose line
+// is TrunkID.
+type Moved struct {
+	ExtensionID, QueueID, TrunkID string
+	From, To                      string
+}
+
+// MoveKeepsLess compares what the rules do with the calls of something before
+// and after it moved to another department (#2891): before and after are the
+// rules at both times, since a move to another company can take rules with it.
+// It answers the worst case of calls kept for less, as KeepsLess does, and
+// whether there are calls the rules record before the move and not after it.
+//
+// An extension is a party with its department. A queue and a number give theirs
+// to a call that has no extension on it, such as one a mobile took.
+func MoveKeepsLess(before, after []Rule, m Moved, setting int) (worst Kept, less, unrecorded bool) {
+	was, is := indexRules(before), indexRules(after)
+	look := func(then, now Facts, before, after []Rule) {
+		if k := (Kept{keptFor(before, then, setting), keptFor(after, now, setting)}); k.less() && (!less || k.worse(worst)) {
+			worst, less = k, true
+		}
+		unrecorded = unrecorded || Decide(before, then).Auto && !Decide(after, now).Auto
+	}
+	// The queue's rule goes before the line's, so a call with both is one with
+	// the queue alone (eachCall)
+	places := []Facts{{TrunkID: cmp.Or(m.TrunkID, elsewhere)}}
+	if m.ExtensionID != "" || m.QueueID != "" {
+		for _, t := range targets(AppliesTrunk, was, is) {
+			places = append(places, Facts{TrunkID: t})
+		}
+	}
+	var seconds []Party
+	if m.QueueID != "" {
+		for i := range places {
+			places[i].QueueIDs = []string{m.QueueID}
+		}
+	} else if m.ExtensionID != "" {
+		for _, q := range targets(AppliesQueue, was, is) {
+			places = append(places, Facts{TrunkID: elsewhere, QueueIDs: []string{q}})
+		}
+		for _, d := range append(targets(AppliesDepartment, was, is), elsewhere, m.From, m.To) {
+			seconds = append(seconds, Party{ExtensionID: "second", DepartmentID: d})
+		}
+		for _, e := range append(targets(AppliesExtension, was, is), was.moved(is)...) {
+			rules := was.byTarget[AppliesExtension+" "+e]
+			if len(rules) == 0 {
+				rules = is.byTarget[AppliesExtension+" "+e]
+			}
+			if e != m.ExtensionID {
+				seconds = append(seconds, Party{ExtensionID: e, DepartmentID: rules[0].DepartmentID})
+			}
+		}
+	}
+	from, to := Party{ExtensionID: m.ExtensionID, DepartmentID: m.From}, Party{ExtensionID: m.ExtensionID, DepartmentID: m.To}
+	for _, dir := range []string{DirectionInternal, DirectionInbound, DirectionOutbound, DirectionEmergency} {
+		done := map[[2]charge]bool{}
+		for _, f := range places {
+			f.Direction, f.Emergency = dir, dir == DirectionEmergency
+			then, now := f, f
+			then.DepartmentID, now.DepartmentID = m.From, m.To
+			a := charge{was.winner(then, from), is.winner(now, to)}
+			if alone := [2]charge{a}; !done[alone] {
+				done[alone] = true
+				then.Parties, now.Parties = []Party{from}, []Party{to}
+				look(then, now, rulesOf(a.was), rulesOf(a.is))
+			}
+			for _, p := range seconds {
+				b := charge{was.winner(then, p), is.winner(now, p)}
+				if done[[2]charge{a, b}] {
+					continue
+				}
+				done[[2]charge{a, b}] = true
+				before, after := rulesOf(a.was, b.was), rulesOf(a.is, b.is)
+				// Of two rules alike the first party's counts
+				then.Parties, now.Parties = []Party{from, p}, []Party{to, p}
+				look(then, now, before, after)
+				then.Parties, now.Parties = []Party{p, from}, []Party{p, to}
+				look(then, now, before, after)
+			}
+		}
+	}
+	return worst, less, unrecorded
+}

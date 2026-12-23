@@ -1102,6 +1102,7 @@
     "recording_not_ready": "Optagelsens fil er ikke klar endnu.",
     "recording_not_running": "Dette opkald bliver ikke optaget.",
     "recording_not_stopped": "Optagelsen af opkaldet kunne ikke stoppes, så ingen andre kan komme med i opkaldet endnu. Prøv igen om et øjeblik.",
+    "recording_pause_failed": "Optagelsen kunne ikke sættes på pause, så den blev stoppet. Der optages ikke noget nu.",
     "recording_rule_invalid": "Reglens felt {field} er ikke gyldigt.",
     "recording_rule_name_invalid": "Giv reglen et navn på højst 100 tegn.",
     "recording_rule_not_found": "Denne optagelsesregel findes ikke.",
@@ -10863,6 +10864,7 @@
       "wallboard": "Vægtavle"
     },
     "pbx": {
+      "called_for": "Til {extension}",
       "nat_media_warning": "Opkald uden for dine lokale netværk kan stadig annoncere en privat lydadresse."
     },
     "provisioning": {

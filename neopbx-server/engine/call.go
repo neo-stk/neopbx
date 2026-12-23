@@ -83,8 +83,11 @@ type Leg struct {
 	// outside number of a trunk leg in E.164, mobileOf the extension whose
 	// own mobile the leg rang (TrunkChoice.MobileOf).
 	anonymous bool
-	e164      string
-	mobileOf  Extension
+	// exposed: the caller hides their number and Asterisk still has it on
+	// this channel (Call.hide).
+	exposed  bool
+	e164     string
+	mobileOf Extension
 	// outside is set for an outside leg that counts by itself in the call
 	// limits (legOutside).
 	outside *legOutside
@@ -343,7 +346,11 @@ type Call struct {
 	declinedWake map[string]bool
 	// calledBackAt are the devices the call rings only because it may be
 	// the emergency service calling back, with the extension it is for
-	calledBackAt   map[string]string
+	calledBackAt map[string]string
+	// calledFor says for an extension that rings only because of its
+	// person's emergency call which number the call came in for: the
+	// extension they called from (#2881).
+	calledFor      map[string]string
 	pendingAnswers map[*Leg]*pendingAnswer
 	noAnswerWaits  []*noAnswerWait // steps at no answer that wait for a woken phone (pending.go)
 	caller         *Leg
@@ -1104,6 +1111,20 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	if as != nil {
 		shown, named = *as, false
 	}
+	// Asterisk shows the party of the channel the dial names, whatever
+	// CallerID says: a dial that shows someone else names their channel, or
+	// none
+	var caller *Leg
+	if as != nil {
+		caller = c.legShownAs(*as)
+	} else if c.caller != nil && c.caller != l && !named {
+		caller = c.caller
+	}
+	if caller != nil && caller.exposed {
+		if c.hide(caller); caller.exposed {
+			caller, named = nil, true
+		}
+	}
 	if named {
 		// Without the caller's channel to take it from, Asterisk writes
 		// From out of the connected line
@@ -1114,21 +1135,14 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	if timeout > 0 {
 		backstop = timeout + 5*time.Second
 	}
-	// Asterisk shows the party of the channel the dial names, whatever
-	// CallerID says: a dial that shows someone else names their channel, or
-	// none
-	var caller asterisk.ChannelID
-	if as != nil {
-		if p := c.legShownAs(*as); p != nil {
-			caller = p.Channel
-		}
-	} else if c.caller != nil && c.caller != l && !named {
-		caller = c.caller.Channel
+	var originator asterisk.ChannelID
+	if caller != nil {
+		originator = caller.Channel
 	}
 	req := asterisk.OriginateRequest{
 		ID:        l.Channel,
 		Endpoint:  dev.Endpoint(),
-		Caller:    caller,
+		Caller:    originator,
 		CallerID:  shown,
 		Timeout:   backstop,
 		AppArgs:   []string{"leg", c.ID},

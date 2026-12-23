@@ -23,6 +23,7 @@
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { MAX_RANGE, rangeSize, toE164 } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -98,7 +99,16 @@
 				...(v.department_id ? { department_id: v.department_id } : {})
 			};
 			if (did) {
-				const saved = await updateDID(did.id, { ...common, number: toE164(v.number) ?? v.number });
+				let saved: DID;
+				try {
+					// A move that keeps recordings for less needs a step-up (#2891)
+					saved = await withStepUp(() =>
+						updateDID(did.id, { ...common, number: toE164(v.number) ?? v.number })
+					);
+				} catch (err) {
+					if (err instanceof StepUpCancelled) return;
+					throw err;
+				}
 				toast.success(t('numbers.saved_done', { number: phoneText(saved.number) }));
 			} else if (mode === 'range') {
 				const made = await createDIDRange({
