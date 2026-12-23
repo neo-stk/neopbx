@@ -24,7 +24,7 @@ void main() {
       print('event: $e');
     });
     final port = 20000 + Random().nextInt(20000);
-    await core.start(SipEngineConfig(listen: '127.0.0.1:$port', loopback: true, verifyServer: false));
+    await core.start(SipEngineConfig(listen: '127.0.0.1:$port', loopback: true));
     await core.audioProcessing(echoCancel: false, noiseSuppress: false);
     // ignore: avoid_print
     print(

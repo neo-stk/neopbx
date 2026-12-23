@@ -2242,6 +2242,17 @@ class AppLocalizationsId extends AppLocalizations {
   String get errorAddressBlocked => 'Permintaan dari alamat Anda diblokir.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Perangkat ini tidak memercayai otoritas yang menerbitkan sertifikat alamat ini, jadi aplikasi tidak terhubung.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Sertifikat alamat ini sudah kedaluwarsa atau belum berlaku, jadi aplikasi tidak terhubung.';
+
+  @override
+  String get errorCertificateName => 'Sertifikat di alamat ini milik server lain, jadi aplikasi tidak terhubung.';
+
+  @override
   String get errorNetwork => 'Tidak dapat menjangkau server. Periksa koneksi Anda dan coba lagi.';
 
   @override
@@ -3405,6 +3416,35 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get record => 'Rekam';
+
+  @override
+  String get recordingsActionFailed => 'Itu tidak berhasil. Coba lagi.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from ke $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Hapus';
+
+  @override
+  String get recordingsDeleteConfirm => 'Rekaman dihapus di server dan di arsip. Ini tidak bisa dibatalkan.';
+
+  @override
+  String get recordingsDeleteTitle => 'Hapus rekaman ini?';
+
+  @override
+  String get recordingsEmpty => 'Belum ada panggilan yang direkam.';
+
+  @override
+  String get recordingsLoadFailed => 'Rekaman tidak bisa dimuat.';
+
+  @override
+  String get recordingsNotPlayable => 'Rekaman ini tidak punya berkas untuk diputar.';
+
+  @override
+  String get recordingsTitle => 'Rekaman';
 
   @override
   String get recoveryCode => 'Kode pemulihan';

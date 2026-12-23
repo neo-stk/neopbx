@@ -2250,6 +2250,18 @@ class AppLocalizationsNl extends AppLocalizations {
   String get errorAddressBlocked => 'Verzoeken vanaf je adres zijn geblokkeerd.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Dit apparaat vertrouwt de instantie niet die het certificaat van dit adres heeft uitgegeven, dus de app maakt geen verbinding.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Het certificaat van dit adres is verlopen of nog niet geldig, dus de app maakt geen verbinding.';
+
+  @override
+  String get errorCertificateName =>
+      'Het certificaat op dit adres hoort bij een andere server, dus de app maakt geen verbinding.';
+
+  @override
   String get errorNetwork => 'De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.';
 
   @override
@@ -3414,6 +3426,36 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get record => 'Opnemen';
+
+  @override
+  String get recordingsActionFailed => 'Dat is niet gelukt. Probeer het opnieuw.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from naar $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Verwijderen';
+
+  @override
+  String get recordingsDeleteConfirm =>
+      'De opname wordt op de server en in het archief verwijderd. Dit kan niet ongedaan worden gemaakt.';
+
+  @override
+  String get recordingsDeleteTitle => 'Deze opname verwijderen?';
+
+  @override
+  String get recordingsEmpty => 'Er is nog geen gesprek opgenomen.';
+
+  @override
+  String get recordingsLoadFailed => 'De opnamen konden niet worden geladen.';
+
+  @override
+  String get recordingsNotPlayable => 'Deze opname heeft geen bestand om af te spelen.';
+
+  @override
+  String get recordingsTitle => 'Opnamen';
 
   @override
   String get recoveryCode => 'Herstelcode';

@@ -363,10 +363,8 @@ Future<ApiResponse> sendHttpRequest({
     final map = <String, String>{};
     response.headers.forEach((name, values) => map[name.toLowerCase()] = values.join(', '));
     return ApiResponse(status: response.statusCode, headers: map, body: bytes);
-  } on HandshakeException catch (e) {
-    throw ApiException(ApiFailure.certificate, message: e.message, maybeArrived: sent);
   } on TlsException catch (e) {
-    throw ApiException(ApiFailure.certificate, message: e.message, maybeArrived: sent);
+    throw certificateException(e, client, uri.host, maybeArrived: sent);
   } on TimeoutException {
     throw ApiException(ApiFailure.network, message: 'timeout', maybeArrived: sent);
   } on SocketException catch (e) {

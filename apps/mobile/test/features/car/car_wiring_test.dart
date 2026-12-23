@@ -380,14 +380,31 @@ void main() {
           'updated_at': '2026-12-01T08:00:00.000Z',
         });
 
+    api.MyConferenceRoom mine({bool locked = false}) => api.MyConferenceRoom.fromJson({
+      'id': '7',
+      'number': '850',
+      'name': 'Weekly team call',
+      'opens_at': null,
+      'closes_at': null,
+      'participants': 2,
+      'locked': locked,
+    });
+
     test('a room is offered only when the call asks no PIN', () {
-      expect(carRoomOf(room(), extensionId: '12').canJoin, isTrue);
-      expect(carRoomOf(room(participantPin: true), extensionId: '12').canJoin, isFalse);
+      bool canJoin(api.ConferenceRoom r) => carRooms(const [], [r]).single.canJoin;
+      expect(canJoin(room()), isTrue);
+      expect(canJoin(room(participantPin: true)), isFalse);
       // A room with only a moderator's PIN asks every other caller too.
-      expect(carRoomOf(room(moderatorPin: true), extensionId: '12').canJoin, isFalse);
-      expect(carRoomOf(room(participantPin: true, moderatorPin: true), extensionId: '11').canJoin, isTrue);
-      expect(carRoomOf(room(participantPin: true), extensionId: '').canJoin, isFalse);
-      expect(carRoomOf(room(locked: true), extensionId: '11').canJoin, isFalse);
+      expect(canJoin(room(moderatorPin: true)), isFalse);
+      expect(canJoin(room(locked: true)), isFalse);
+    });
+
+    test('a person who lists no rooms is offered those they moderate, without a PIN (#940)', () {
+      final own = carRooms([mine()], const []).single;
+      expect((own.id, own.number, own.people, own.canJoin), ('7', '850', 2, true));
+      expect(carRooms([mine(locked: true)], const []).single.canJoin, isFalse);
+      // Listed as well: once, joined as its moderator.
+      expect(carRooms([mine()], [room(participantPin: true)]).single.canJoin, isTrue);
     });
 
     test('a Discord channel with a PIN is offered: the app calls from inside', () {

@@ -3239,6 +3239,18 @@
   "@errorAddressBlocked": {
     "description": "Product key api_errors.address_blocked"
   },
+  "errorCertificateAuthority": "This device does not trust the authority that issued the certificate of this address, so the app does not connect.",
+  "@errorCertificateAuthority": {
+    "description": "Product key mobile.add.error_certificate_authority"
+  },
+  "errorCertificateExpired": "The certificate of this address has expired or is not valid yet, so the app does not connect.",
+  "@errorCertificateExpired": {
+    "description": "Product key mobile.add.error_certificate_expired"
+  },
+  "errorCertificateName": "The certificate at this address belongs to another server, so the app does not connect.",
+  "@errorCertificateName": {
+    "description": "Product key mobile.add.error_certificate_name"
+  },
   "errorNetwork": "Could not reach the server. Check your connection and try again.",
   "@errorNetwork": {
     "description": "Product key errors.network"
@@ -4902,6 +4914,50 @@
   "record": "Record",
   "@record": {
     "description": "Product key caller.call.record"
+  },
+  "recordingsActionFailed": "That did not work. Try again.",
+  "@recordingsActionFailed": {
+    "description": "Product key recordings.action_failed"
+  },
+  "recordingsBetween": "{from} to {to}",
+  "@recordingsBetween": {
+    "description": "Product key recordings.sheet_title",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingsDelete": "Delete",
+  "@recordingsDelete": {
+    "description": "Product key recordings.delete"
+  },
+  "recordingsDeleteConfirm": "The recording is deleted on the server and in the archive. This cannot be undone.",
+  "@recordingsDeleteConfirm": {
+    "description": "Product key recordings.delete_confirm"
+  },
+  "recordingsDeleteTitle": "Delete this recording?",
+  "@recordingsDeleteTitle": {
+    "description": "Product key recordings.delete_title"
+  },
+  "recordingsEmpty": "No call has been recorded yet.",
+  "@recordingsEmpty": {
+    "description": "Product key recordings.empty"
+  },
+  "recordingsLoadFailed": "The recordings could not be loaded.",
+  "@recordingsLoadFailed": {
+    "description": "Product key recordings.list_failed"
+  },
+  "recordingsNotPlayable": "This recording has no file to play.",
+  "@recordingsNotPlayable": {
+    "description": "Product key recordings.not_playable"
+  },
+  "recordingsTitle": "Recordings",
+  "@recordingsTitle": {
+    "description": "Product key server.nav.recordings"
   },
   "recoveryCode": "Recovery code",
   "@recoveryCode": {
