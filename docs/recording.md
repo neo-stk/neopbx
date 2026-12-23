@@ -131,8 +131,13 @@ snapshot from the moment they said it, so a "no" holds after a restart in every 
 The snapshot goes to Asterisk after the recording's entry and the call's journal are saved, so it may be
 older than they are. Then they count (#2878): a recording whose stop is saved is not taken over, Asterisk
 is asked to stop it, and its file ends at the stop; a pause stays a pause; and after an objection nothing is
-recorded and nobody is asked again. The journal is saved before the call hears that its recording is paused,
-goes on or will not be made. A recording that began after the last snapshot is ended, as nobody could stop or
+recorded and nobody is asked again. Before the call hears that its recording is paused, goes on, is stopped or
+will not be made, Asterisk has it in a global variable of the call (`NPBX_REC_<call id>`, in a conference room
+`NPBX_RECROOM_<call id>`; `recording/word.go`). That waits for no disk, so it holds too when the server stops
+while its database stands still, and it counts before the snapshot and the journal where it is newer. A pause is
+written there before the tracks are muted. Only when Asterisk does not take it the journal is saved first, for
+two seconds at most. While a door's code goes out it says until when, and the next server stays silent as long.
+A recording that began after the last snapshot is ended, as nobody could stop or
 pause it, and the recording goes on in a new one after the announcement, as after a change of parties. When
 the database does not say how a recording ended, it counts as stopped. A conference room's stop and an
 objection in it hold the same way.

@@ -171,13 +171,20 @@ func (c *Call) openDoor(station *Leg, d Door, person string) error {
 	err := c.Do("open the door", func(ctx context.Context, p asterisk.Port) error {
 		return p.SendDTMF(ctx, ch, asterisk.DTMF{Digits: code, Duration: doorTone, Between: doorBetween})
 	})
+	c.TonesUntil(c.e.now().Add(time.Duration(len(code))*(doorTone+doorBetween) + doorQuiet))
+	return err
+}
+
+// TonesUntil tells the companions at the time at that a secret's tones are
+// over (ToneGuard), unless others still go out then. A companion that takes
+// over a call whose former server sent some calls it for them.
+func (c *Call) TonesUntil(at time.Time) {
 	c.tonesOut++
-	c.e.AfterFunc(time.Duration(len(code))*(doorTone+doorBetween)+doorQuiet, func() {
+	c.e.AfterFuncAt(at, func() {
 		if c.tonesOut--; c.tonesOut == 0 && !c.ended {
 			c.secretTones(false)
 		}
 	})
-	return err
 }
 
 func (c *Call) secretTones(sending bool) {

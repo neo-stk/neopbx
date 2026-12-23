@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"testing"
+	"time"
 )
 
 // Kept for less than before is what a call would show, whichever rule it was
@@ -221,5 +222,36 @@ func TestAMoveToAnotherDepartmentThatKeepsCallsForLess(t *testing.T) {
 		if less != (c.want != nil) || less && got != *c.want || unrecorded != c.unrecorded {
 			t.Errorf("%s: %v %+v, not recorded any more %v; want %+v, %v", c.name, less, got, unrecorded, c.want, c.unrecorded)
 		}
+	}
+}
+
+// Every change of a rule compares them inside its transaction, so hundreds of
+// rules must not hold the database.
+func TestHundredsOfRulesAreComparedQuickly(t *testing.T) {
+	var rules []Rule
+	add := func(applies, target, dept string) {
+		n := len(rules) + 1
+		rules = append(rules, Rule{ID: fmt.Sprint(n), Enabled: true, AppliesTo: applies, TargetID: target, DepartmentID: dept,
+			Direction: DirectionAll, Mode: ModeAlways, RetentionDays: 30 + n%7, Position: n})
+	}
+	for i := range 200 {
+		n := fmt.Sprint(i)
+		add(AppliesExtension, n, fmt.Sprint(i%40))
+		if i < 40 {
+			add(AppliesDepartment, "", n)
+			add(AppliesQueue, n, n)
+			add(AppliesTrunk, n, "")
+		}
+	}
+	begin := time.Now()
+	for _, r := range rules[:4] {
+		shorter := r
+		shorter.RetentionDays = 7
+		if k, less := KeepsLess(rules, &r, &shorter, 90); !less || k.After != 7 {
+			t.Errorf("%s: %v %+v", r.AppliesTo, less, k)
+		}
+	}
+	if took := time.Since(begin); took > 5*time.Second {
+		t.Errorf("four changes of %d rules took %v", len(rules), took)
 	}
 }

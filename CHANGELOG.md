@@ -360,7 +360,7 @@
 - Recordings that a stop of an earlier version cut off are deleted when their time is over, a week after the
   update at the earliest (#2860).
 - A recording that was stopped or paused, or that somebody objected to, stays so when the server stops right
-  after, and a pause while a door's code goes out is silent (#2878).
+  after, also while its database does not answer (#2878).
 - Admin home says how many recordings could not be archived while others went through, how old the oldest is
   and why (#2834).
 - A second backup target at the place of another one is refused, and what a failed try of the voicemail or fax

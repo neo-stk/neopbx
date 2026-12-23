@@ -336,6 +336,11 @@ func (s *Service) ExpireRecordings(ctx context.Context) (int, error) {
 	rows.Close()
 	n := 0
 	for _, o := range list {
+		if err := s.mayDelete(ctx, o.file); errors.Is(err, ErrFilesAway) {
+			return n, nil // the drive went meanwhile: at the next run
+		} else if err != nil {
+			return n, err
+		}
 		if err := s.removeRecordingFile(o.file); err != nil {
 			s.log.Warn("an expired recording's file could not be removed", "recording", o.id, "err", err)
 			continue

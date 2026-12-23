@@ -31,6 +31,18 @@ const keyWaitingError = "recording.waiting_last_error"
 // waitingSQL picks the recordings r that wait for their drive.
 const waitingSQL = `r.state = 'ready' AND r.location <> 'archive' AND r.file LIKE '` + WaitingDir + `/%'`
 
+// bothPlaces is the file of a recording and where a move between WaitingDir and
+// the drive that a stop of the server cut short may have left a second one.
+func bothPlaces(file string) []string {
+	if rest, ok := strings.CutPrefix(file, WaitingDir+"/"); ok {
+		return []string{file, Dir + "/" + rest}
+	}
+	if rest, ok := strings.CutPrefix(file, Dir+"/"); ok {
+		return []string{file, WaitingDir + "/" + rest}
+	}
+	return []string{file}
+}
+
 // ReadWaiting answers how many recordings wait to be moved to their drive, and
 // why the last one could not be.
 func ReadWaiting(ctx context.Context, q store.Querier) (n int, why string, err error) {
@@ -175,7 +187,16 @@ func copyWhole(ctx context.Context, from, to string, size int64, sum string) err
 	if err := out.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, to)
+	if err := os.Rename(tmp, to); err != nil {
+		return err
+	}
+	// The name has to be on the drive before the other file goes. Not every
+	// file system can sync a folder
+	if dir, err := os.Open(filepath.Dir(to)); err == nil {
+		_ = dir.Sync()
+		dir.Close()
+	}
+	return nil
 }
 
 // ctxReader ends a copy when ctx does.

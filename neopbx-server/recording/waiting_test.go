@@ -170,6 +170,37 @@ func TestADamagedRecordingStaysOnTheServersDisk(t *testing.T) {
 	}
 }
 
+// A move that a stop of the server cut short may have left the file in both
+// places: a recording that is deleted then is gone from both.
+func TestADeletedRecordingIsGoneFromBothPlaces(t *testing.T) {
+	d := newAwayDrive(t)
+	d.down()
+	waits, moved := d.call(), d.call()
+	d.up()
+	other := func(r Row) string { return d.svc.path(Dir + strings.TrimPrefix(r.File, WaitingDir)) }
+	for _, r := range []Row{waits, moved} {
+		if err := os.MkdirAll(filepath.Dir(other(r)), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := copyWhole(t.Context(), d.svc.path(r.File), other(r), r.SizeBytes, r.SHA256); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.db.Exec(t.Context(), `UPDATE recordings SET file = ? WHERE id = ?`, Dir+strings.TrimPrefix(moved.File, WaitingDir), moved.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []Row{waits, moved} {
+		if err := d.svc.Remove(t.Context(), r); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{d.svc.path(r.File), other(r)} {
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Errorf("%s stays: %v", path, err)
+			}
+		}
+	}
+}
+
 // Recordings that wait do not fill the server's disk: the free space it must
 // keep counts for the disk they are on.
 func TestRecordingsThatWaitKeepTheServersDiskFree(t *testing.T) {
