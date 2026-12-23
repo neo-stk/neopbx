@@ -293,6 +293,9 @@ the widget's visitors; everyone else gets 404. The console's chat shows it under
 in the conversation's menu, the web caller in the conversation's actions, and the Live chat page in
 a visitor's sheet.
 
+When the visitor gave an e-mail address, `GET /api/live-chat/conversations/{id}/contact` answers the contact
+a lookup provider of the widget's department has for it ([lookup.md](lookup.md#a-chat-visitors-address)).
+
 ## A flood of chats
 
 Nothing about a visitor is known before they write, so the widget limits what reaches the agents,

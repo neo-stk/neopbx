@@ -28,6 +28,13 @@
   recorded never get a transcript. A transcript is made once its call is over (#602).
 - A mood score from 1 to 5 for recorded calls, next to their transcript, and a report with the average per queue
   and day. Off by default, in the departments that get summaries (#601).
+- Voicemail transcripts can be set per extension and mailbox: as on the server, on or off. You can turn them off for
+  your own mailbox yourself. A message of an emergency call, of a call back from the emergency service or of a help
+  line gets none (#2843).
+- A webhook and a lookup provider can get the mood score of a recorded call. Off by default, because it is personal
+  data that leaves the server, and only for people who may see the recordings (#2844).
+- When a visitor of the live chat gives an email address, the agent sees the contact your lookup provider has for it.
+  A mapping of your own needs a `lookup_email` request for that (#2842).
 - The phone and desktop apps list the call recordings you may hear, under **Recent**: play them, and delete
   them where you may (#417).
 - The browser extension makes links of national numbers in countries without a national prefix, such as

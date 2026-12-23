@@ -297,7 +297,8 @@ group; the rows are in the database.
 are the seam the speech part fills ([speech.md](speech.md)). When it takes a box's message, the
 message gets `pending`, then `done` with the text or `failed`, and the mail about it waits for the
 transcript (`mail_waits`, also across a restart). The console shows the transcript and the summary
-in the message's sheet.
+in the message's sheet. A box's `transcripts` follows the server or overrides it
+([speech.md](speech.md#per-extension-and-mailbox)).
 
 ## The API
 

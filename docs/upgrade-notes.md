@@ -11,6 +11,12 @@ walks past it. On a server that was set up before this version this is off. To u
 phonebook** in the provisioning settings (**Admin**, **Devices**, **Desk phones**). Phones with a phonebook address of
 your own keep it. For Grandstream phones that address now goes out without `https://` in front, as their guide asks.
 
+## No voicemail transcripts for an hour after an emergency call (migration 0129)
+
+Only if voicemail is transcribed. A message that may be from the emergency service calling back gets no transcript,
+and neither does one from a help line. For an hour after an emergency call that holds for every message a caller
+from outside leaves in that department. The messages and their mails come as before. Transcripts made before stay.
+
 ## Messages from call flows are kept for 30 days of their own (migration 0125)
 
 Messages callers leave in a call flow show up under Recordings. They stay for 30 days, whatever

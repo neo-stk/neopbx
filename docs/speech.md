@@ -125,6 +125,41 @@ about it waits for the transcript and then carries it under "What the caller sai
 transcript fails, or the engine is gone, the mail goes without it. The console shows the
 transcript and the summary in the message's sheet.
 
+#### Per extension and mailbox
+
+A voicemail box has a setting of its own (`transcripts`): `server` follows `transcribe_voicemail`
+and is the default, `on` and `off` override it. An extension's is also on the extension
+(`voicemail_transcripts`, **Voicemail transcripts** in its sheet, next to the one for recordings,
+and in the change of several extensions). A shared mailbox, such as one a queue or a department
+sends its callers to, follows its own. The server decides in this order:
+
+1. A message of an emergency call, of a call that may be the emergency service calling back
+   ([engine.md](engine.md)), or of a help line never gets a transcript, also not on demand (409
+   `speech_call_protected`). Which calls may be a call back is known only while they run, so the
+   message keeps it (`no_transcript`), and so does a copy of it in another mailbox. For an hour after
+   an emergency call that holds for every caller from outside to that department.
+2. `off` on the mailbox the message is in: no transcript, also not on demand (409
+   `speech_mailbox_off`).
+3. `on` there: a transcript, also while the server's setting is off.
+4. Otherwise the server's setting. While that is off, a transcript can still be asked for.
+
+The rule is read again when a queued job starts and before its result is kept. A message that waited
+then goes out by mail without the text, and a transcript from before stays.
+
+Who may change it:
+
+- The person of a mailbox, without a further right, only turns it off (403
+  `voicemail_transcripts_own_denied`). Following the server again could turn transcripts on, so that
+  is for an admin too.
+- `off` and `server` need `voicemail.edit` for the mailbox, or `extension.edit` on the extension.
+- `on` needs that and `server.config`, with a step-up from a browser (403
+  `voicemail_transcripts_on_denied`).
+
+The change is in the audit entry `voicemail.box_updated` or `extension.updated`, with the value
+before it. In multi-company mode an extension that moves to another company leaves its mailbox behind,
+and its new one follows the server. The settings answer `voicemail_transcripts_differ` when any
+mailbox overrides the server.
+
 ### Recording transcripts
 
 With `transcribe_recordings` on (off by default), each ready recording is queued. A stereo
@@ -211,6 +246,9 @@ service. An answer that is not one digit from 1 to 5 is no score (`no_score`).
   5 scored calls a day on that at least two agents took, and only once the day is over. Its days are the
   server's whatever `time_zone` is asked for, and a call counts on the day it began, so two answers never
   differ by a single call. No list or report shows scores per agent.
+- A webhook and a lookup provider can get it with a call, off by default
+  ([webhooks.md](webhooks.md#the-mood-score), [lookup.md](lookup.md#the-mood-score)). Of several
+  recordings of a call that is the score of the longest one.
 - The score is a column of `speech_results` and goes with its recording. It is a plain number, also
   for an encrypted recording, because the report adds it up in the database.
 
