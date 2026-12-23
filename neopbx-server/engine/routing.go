@@ -216,10 +216,10 @@ func (t Trunk) HasNumber(n string) bool {
 	return n != "" && (n == t.MainNumber || slices.Contains(t.Numbers, n))
 }
 
-// sameProvider reports whether a call for one of two lines may arrive on
+// SameProvider reports whether a call for one of two lines may arrive on
 // the other: they have a server or proxy in common, two whose names lead to
 // the same addresses, or sign in at the same domain.
-func (t Trunk) sameProvider(o Trunk) bool {
+func (t Trunk) SameProvider(o Trunk) bool {
 	return slices.Contains(t.SameAs, o.ID) || t.Domain != "" && strings.EqualFold(t.Domain, o.Domain) ||
 		slices.ContainsFunc(t.Servers, func(s string) bool {
 			return slices.ContainsFunc(o.Servers, func(x string) bool { return strings.EqualFold(s, x) })

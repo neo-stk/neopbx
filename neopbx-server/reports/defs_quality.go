@@ -76,7 +76,7 @@ func init() {
 			keys, group := "", ""
 			switch q.p.GroupBy {
 			case "day":
-				keys, group = q.localDay("c.started_at")+" AS period", "1"
+				keys, group = q.localDay(q.callTime())+" AS period", "1"
 			case "extension":
 				keys, group = "ex.id AS extension_id, ex.number AS extension, ex.name AS name", "ex.id, ex.number, ex.name"
 			case "device":

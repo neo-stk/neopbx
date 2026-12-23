@@ -117,6 +117,8 @@
   by default, so nothing changes for an existing installation until it is set. Emergency calls never
   end by it, nor does an incoming outside call within 60 minutes of an emergency call from its
   department or with the server's emergency number, which may be the call-back (#406, #2581).
+- With several companies, a line's page names the other lines that count as the same provider, and says
+  since when one no longer does (#2761).
 
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
@@ -280,6 +282,14 @@
   pressed during the notice is answered after it, so everyone hears the whole notice. A notice that ended while
   the connection to Asterisk was lost plays again; until now the room was never recorded, and people at the
   door waited for ever.
+- An hourly report counts the calls that ended in its hour, so a call over the full hour is no longer left
+  out of every one. A server that was away makes up for the hours it missed (#2759).
+- A download of recordings or of a backup is cut off when nobody reads it for a minute (#2759).
+- Voicemail and faxes no longer expire while the drive with their files is away, also when something new
+  has made the folder again on the empty mount point. Admin home says that the files are missing (#2763).
+- A phone that announced itself on the network stays listed for ten minutes once it answered, whatever
+  else arrives (#2766).
+- Removing the last key of an expansion module removes that module's keys from the desk phone too (#2769).
 - With several companies, two lines that name one provider's server by different host names count as the
   same provider while both names lead to the same addresses, so a call for the other company's number reaches
   its own line (#2728). The names are looked up after a line is saved, so a slow name lookup does not hold up

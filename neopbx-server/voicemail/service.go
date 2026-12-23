@@ -108,6 +108,11 @@ type Options struct {
 // Folder is the media folder's subfolder of voicemail.
 const Folder = "voicemail"
 
+// MessagesFolder is the media folder's subfolder of the recordings. Its
+// marker (copies.Here) tells whether the drive with them is there, also one
+// that holds nothing but them.
+const MessagesFolder = Folder + "/messages"
+
 // Service is the voicemail of one server. Make one with New, give it the
 // link with Attach and run it with Run.
 type Service struct {

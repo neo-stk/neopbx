@@ -16,7 +16,7 @@ import (
 // callback calls the queues placed in the period).
 func (q *query) queueVisits() string {
 	where := q.segmentPeriod("s.started_at") + ` AND s.target_kind = 'queue' AND s.kind IN ('queue', 'queue_offer') AND s.ended_at IS NOT NULL`
-	cbWhere := q.period("s.started_at") + ` AND s.target_kind = 'queue' AND s.kind = 'queue_callback' AND ` + notCalls
+	cbWhere := q.segmentIn() + ` AND s.target_kind = 'queue' AND s.kind = 'queue_callback' AND ` + notCalls
 	if q.p.Queue != 0 {
 		where += " AND s.target_id = " + idText(q.p.Queue)
 		cbWhere += " AND s.target_id = " + idText(q.p.Queue)
@@ -55,17 +55,21 @@ func (q *query) queueVisits() string {
 // that still waits is left out, like a call still up.
 
 // chatWaits is a derived table of the chat waits that began in the
-// period, one row each: queue_id, wait_ms and taken (1 or 0).
+// period (in an hourly report those that ended in it), one row each: queue_id, wait_ms and taken (1 or 0).
 func (q *query) chatWaits() string {
 	guard := `m.system_vars LIKE '%"_queue_id"%'`
 	from, to := strconv.FormatInt(q.p.From().UnixMilli(), 10), strconv.FormatInt(q.p.To().UnixMilli(), 10)
+	began := "x.ended_ms - x.wait_ms"
+	if q.p.byEnd() {
+		began = "x.ended_ms"
+	}
 	return `(SELECT x.queue_id AS queue_id, x.wait_ms AS wait_ms, x.taken AS taken FROM (SELECT
 			CASE WHEN ` + guard + ` THEN ` + q.json("m.system_vars", "_queue_id") + ` END AS queue_id,
 			CAST(CASE WHEN ` + guard + ` THEN ` + q.json("m.system_vars", "_waited_ms") + ` END AS BIGINT) AS wait_ms,
 			CASE WHEN m.system_code = 'taken' THEN 1 ELSE 0 END AS taken, ` + q.epochMS("m.created_at") + ` AS ended_ms
 			FROM chat_messages m WHERE m.author_kind = 'system' AND m.created_at >= ` + q.from() + ` AND ` + guard + `) x
-		WHERE x.queue_id IS NOT NULL AND x.wait_ms IS NOT NULL AND x.ended_ms - x.wait_ms >= ` + from + `
-		AND x.ended_ms - x.wait_ms < ` + to + `)`
+		WHERE x.queue_id IS NOT NULL AND x.wait_ms IS NOT NULL AND ` + began + ` >= ` + from + `
+		AND ` + began + ` < ` + to + `)`
 }
 
 // queueWhere scopes by the department of the queue in alias qu.

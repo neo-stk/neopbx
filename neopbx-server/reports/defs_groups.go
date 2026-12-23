@@ -80,7 +80,7 @@ func init() {
 			derivedCol("answered_percent", TypePercent, derivePercent("answered", "rung")),
 		},
 		rows: func(q *query) ([]Row, int, error) {
-			where := q.period("s.started_at") + ` AND s.target_kind = 'ring_group' AND s.kind = 'ring_group_member' AND s.ended_at IS NOT NULL`
+			where := q.segmentIn() + ` AND s.target_kind = 'ring_group' AND s.kind = 'ring_group_member' AND s.ended_at IS NOT NULL`
 			if q.p.RingGroup != 0 {
 				where += " AND s.target_id = " + idText(q.p.RingGroup)
 			}
@@ -118,7 +118,7 @@ func init() {
 			derivedCol("duration_ms_avg", TypeDurationMS, deriveAvg("duration_ms_sum", "calls")),
 		},
 		rows: func(q *query) ([]Row, int, error) {
-			where := q.period("s.started_at") + ` AND s.target_kind = 'ivr_menu' AND s.kind = 'ivr' AND s.ended_at IS NOT NULL`
+			where := q.segmentIn() + ` AND s.target_kind = 'ivr_menu' AND s.kind = 'ivr' AND s.ended_at IS NOT NULL`
 			if q.p.IVRMenu != 0 {
 				where += " AND s.target_id = " + idText(q.p.IVRMenu)
 			}

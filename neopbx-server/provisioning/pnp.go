@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"maps"
 	"net"
 	"net/netip"
 	"net/url"
@@ -49,6 +48,9 @@ type PnPPhone struct {
 	At       time.Time
 	// since is when the phone came onto the list
 	since time.Time
+	// answered is when the phone last answered the NOTIFY, zero for one that
+	// did not: only who receives at Address can
+	answered time.Time
 }
 
 // PnP answers SIP PnP and remembers who asked.
@@ -68,6 +70,8 @@ type PnP struct {
 	asked      map[string]int
 	askedAt    time.Time
 	askedTotal int
+	// told are the NOTIFYs that wait for their answer, by Call-ID and tag
+	told map[string]PnPPhone
 }
 
 // What the list keeps: anyone on the network can send an announcement and
@@ -77,10 +81,18 @@ type PnP struct {
 // not the phones of others. When every sender has one entry, the first
 // half of the list stays and the oldest of the later half goes: the phones
 // that were there first are kept, and a new phone is always listed.
+//
+// All that is for announcements nobody stands behind. A phone that answered
+// the NOTIFY is there: it stays for pnpHold whatever arrives, and only goes
+// before that by its own newer entry or when the list is switched off.
 const (
 	pnpMax        = 500
 	pnpPerAddress = 16
 	pnpKeep       = 24 * time.Hour
+	pnpHold       = 10 * time.Minute
+	// pnpAnswer is how long a NOTIFY waits for its answer (timer F of
+	// RFC 3261)
+	pnpAnswer = 32 * time.Second
 	// pnpText is how much of a vendor, model or version is kept
 	pnpText = 64
 	// pnpPerMinute announcements are read in a minute, enough for an office
@@ -130,7 +142,7 @@ func (p *PnP) SetState(state string) {
 	defer p.mu.Unlock()
 	p.state = state
 	if state == PnPOff {
-		p.seen = nil
+		p.seen, p.told = nil, nil
 	}
 }
 
@@ -176,42 +188,122 @@ func (p *PnP) remember(ph PnPPhone) {
 	ph.Vendor, ph.Model, ph.Firmware = pnpClean(ph.Vendor), pnpClean(ph.Model), pnpClean(ph.Firmware)
 	ph.since = ph.At
 	if old, ok := p.seen[ph.MAC]; ok {
-		ph.since = old.since
-	}
-	p.seen[ph.MAC] = ph
-	from := map[string]int{}
-	for _, x := range p.seen {
-		from[x.Address]++
-	}
-	loses := ""
-	if from[ph.Address] > pnpPerAddress {
-		loses = ph.Address
-	} else if len(p.seen) > pnpMax {
-		loses = ph.Address
-		for address, n := range from {
-			if n > from[loses] || n == from[loses] && address < loses {
-				loses = address
-			}
-		}
-		if from[loses] == 1 {
-			macs := slices.SortedFunc(maps.Keys(p.seen), func(a, b string) int {
-				return cmp.Or(p.seen[a].since.Compare(p.seen[b].since), cmp.Compare(a, b))
-			})
-			delete(p.seen, macs[pnpMax/2])
+		if ph.answered.IsZero() && p.held(old) {
+			// Anyone can announce this phone: what is known of it stays
+			// until it answers again
 			return
 		}
-	}
-	if loses == "" {
-		return
-	}
-	oldest := ""
-	for mac, x := range p.seen {
-		if x.Address == loses && (oldest == "" || x.At.Before(p.seen[oldest].At)) {
-			oldest = mac
+		ph.since = old.since
+		if ph.answered.IsZero() && ph.Address == old.Address {
+			ph.answered = old.answered
 		}
 	}
-	delete(p.seen, oldest)
+	p.seen[ph.MAC] = ph
+	if n := p.count(ph.Address); n <= pnpPerAddress && len(p.seen) <= pnpMax {
+		return
+	} else if n > pnpPerAddress {
+		p.drop(ph, func(x PnPPhone) bool { return x.Address == ph.Address })
+		return
+	}
+	p.drop(ph, func(PnPPhone) bool { return true })
 }
+
+// held reports whether the phone answered so lately that it stays.
+func (p *PnP) held(ph PnPPhone) bool { return p.now().Sub(ph.answered) < pnpHold }
+
+func (p *PnP) count(address string) int {
+	n := 0
+	for _, x := range p.seen {
+		if x.Address == address {
+			n++
+		}
+	}
+	return n
+}
+
+// drop takes one phone among those off the list to make room for ph: one
+// that never answered if there is one, else one that answered longer than
+// pnpHold ago, else ph itself.
+func (p *PnP) drop(ph PnPPhone, among func(PnPPhone) bool) {
+	var silent, past []PnPPhone
+	from := map[string]int{}
+	for _, x := range p.seen {
+		switch {
+		case !among(x) || p.held(x):
+		case x.answered.IsZero():
+			silent = append(silent, x)
+			from[x.Address]++
+		default:
+			past = append(past, x)
+		}
+	}
+	byAge := func(a, b PnPPhone) int { return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.MAC, b.MAC)) }
+	if len(silent) == 0 {
+		if len(past) > 0 {
+			ph = slices.MinFunc(past, byAge)
+		}
+		delete(p.seen, ph.MAC)
+		return
+	}
+	loses := silent[0].Address
+	for address, n := range from {
+		if n > from[loses] || n == from[loses] && address < loses {
+			loses = address
+		}
+	}
+	if from[loses] == 1 {
+		slices.SortFunc(silent, func(a, b PnPPhone) int {
+			return cmp.Or(a.since.Compare(b.since), cmp.Compare(a.MAC, b.MAC))
+		})
+		delete(p.seen, silent[len(silent)/2].MAC)
+		return
+	}
+	delete(p.seen, slices.MinFunc(slices.DeleteFunc(silent, func(x PnPPhone) bool { return x.Address != loses }), byAge).MAC)
+}
+
+// expect keeps ph until it answers the NOTIFY of the dialog key.
+func (p *PnP) expect(key string, ph PnPPhone) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for k, x := range p.told {
+		if ph.At.Sub(x.At) > pnpAnswer {
+			delete(p.told, k)
+		}
+	}
+	if p.told == nil {
+		p.told = map[string]PnPPhone{}
+	}
+	p.told[key] = ph
+}
+
+// Answered takes a packet that came back to the socket the NOTIFYs leave
+// from. The answer to one carries the random tag of its From, which only the
+// receiver of the NOTIFY knows, so its sender is where it said it is.
+func (p *PnP) Answered(packet []byte, from *net.UDPAddr) {
+	status, rest, ok := bytes.Cut(packet, []byte("\n"))
+	if !ok || !bytes.HasPrefix(status, []byte("SIP/2.0 2")) {
+		return
+	}
+	// The headers read like a request's
+	m, err := parseSIP(append([]byte("ANSWER sip:pnp SIP/2.0\r\n"), rest...))
+	if err != nil {
+		return
+	}
+	_, tag, _ := strings.Cut(m.get("from"), ";tag=")
+	tag, _, _ = strings.Cut(tag, ";")
+	key := pnpDialog(m.get("call-id"), tag)
+	p.mu.Lock()
+	ph, ok := p.told[key]
+	if ok = ok && ph.Address == from.IP.String(); ok {
+		delete(p.told, key)
+	}
+	p.mu.Unlock()
+	if ph.answered = p.now(); ok && ph.answered.Sub(ph.At) <= pnpAnswer {
+		p.remember(ph)
+	}
+}
+
+func pnpDialog(callID, tag string) string { return callID + "\x00" + tag }
 
 // expire forgets the phones that last asked longer than pnpKeep ago.
 func (p *PnP) expire() {
@@ -367,8 +459,9 @@ func (p *PnP) Handle(ctx context.Context, packet []byte, from, local *net.UDPAdd
 	if ip, ok := netip.AddrFromSlice(from.IP); p.Inside != nil && !(ok && p.Inside(ctx, ip)) {
 		return nil
 	}
-	p.remember(PnPPhone{MAC: mac, Vendor: eventParam(event, "vendor"), Model: eventParam(event, "model"),
-		Firmware: eventParam(event, "version"), Address: from.IP.String(), At: p.now().UTC()})
+	ph := PnPPhone{MAC: mac, Vendor: eventParam(event, "vendor"), Model: eventParam(event, "model"),
+		Firmware: eventParam(event, "version"), Address: from.IP.String(), At: p.now().UTC()}
+	p.remember(ph)
 	tag := randomToken(8)
 	var b strings.Builder
 	b.WriteString("SIP/2.0 200 OK\r\n")
@@ -376,8 +469,11 @@ func (p *PnP) Handle(ctx context.Context, packet []byte, from, local *net.UDPAdd
 		b.WriteString("Via: " + withReceived(via, from) + "\r\n")
 	}
 	to := m.get("to")
+	// A SUBSCRIBE that names a dialog itself chose its tag, so an answer to
+	// the NOTIFY would prove nothing
 	if !strings.Contains(to, ";tag=") {
 		to += ";tag=" + tag
+		p.expect(pnpDialog(m.get("call-id"), tag), ph)
 	}
 	fmt.Fprintf(&b, "From: %s\r\nTo: %s\r\nCall-ID: %s\r\nCSeq: %s\r\nExpires: 0\r\nContent-Length: 0\r\n\r\n",
 		m.get("from"), to, m.get("call-id"), m.get("cseq"))
@@ -445,11 +541,25 @@ func randomToken(n int) string {
 
 // Serve reads packets from conn until ctx ends and answers them. Answers
 // go out from out, a unicast socket, so the phone sees an address it can
-// answer.
+// answer, and its answer comes back there.
 func (p *PnP) Serve(ctx context.Context, conn net.PacketConn, out *net.UDPConn) error {
 	go func() {
 		<-ctx.Done()
 		_ = conn.Close()
+		_ = out.SetReadDeadline(time.Now())
+	}()
+	go func() {
+		buf := make([]byte, 65536)
+		for ctx.Err() == nil {
+			n, from, err := out.ReadFromUDP(buf)
+			if err != nil {
+				if errors.Is(err, net.ErrClosed) {
+					return
+				}
+				continue
+			}
+			p.Answered(buf[:n], from)
+		}
 	}()
 	buf := make([]byte, 65536)
 	for {
