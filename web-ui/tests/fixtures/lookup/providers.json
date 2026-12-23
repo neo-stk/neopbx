@@ -21,6 +21,7 @@
 				"cache_seconds": 300,
 				"search_limit": 200,
 				"log_calls": false,
+				"send_sentiment": false,
 				"mapping": {
 					"number_formats": ["e164"],
 					"lookup": {
@@ -93,6 +94,7 @@
 				"cache_seconds": 120,
 				"search_limit": 200,
 				"log_calls": true,
+				"send_sentiment": false,
 				"mapping": {
 					"number_formats": ["e164", "national"],
 					"lookup": {

@@ -17657,6 +17657,13 @@
           "in": "body",
           "type": "bool",
           "help": "on or off"
+        },
+        {
+          "name": "send-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "add the mood score of a recorded call to call.record; needs recording.view",
+          "field": "send_sentiment"
         }
       ],
       "secrets": true,
@@ -17714,6 +17721,13 @@
           "in": "body",
           "type": "bool",
           "help": "on or off"
+        },
+        {
+          "name": "send-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "add the mood score of a recorded call to call.record; needs recording.view",
+          "field": "send_sentiment"
         }
       ],
       "examples": [
@@ -23341,6 +23355,13 @@
           "field": "log_calls"
         },
         {
+          "name": "send-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "give the journal request the mood score of a recorded call as {call.sentiment}; needs recording.view",
+          "field": "send_sentiment"
+        },
+        {
           "name": "mapping",
           "in": "body",
           "type": "json",
@@ -23473,6 +23494,13 @@
           "type": "bool",
           "help": "send the journal request when a call ends",
           "field": "log_calls"
+        },
+        {
+          "name": "send-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "give the journal request the mood score of a recorded call as {call.sentiment}; needs recording.view",
+          "field": "send_sentiment"
         },
         {
           "name": "mapping",

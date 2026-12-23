@@ -24,6 +24,7 @@ ALTER TABLE lookup_providers ADD COLUMN send_sentiment INTEGER NOT NULL DEFAULT 
 CREATE TABLE lookup_waiting_calls (
     provider_id BIGINT NOT NULL REFERENCES lookup_providers (id) ON DELETE CASCADE,
     call_id TEXT NOT NULL,
+    department_id BIGINT NOT NULL,
     number TEXT NOT NULL,
     vars TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,

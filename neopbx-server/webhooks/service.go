@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -100,6 +101,9 @@ type Service struct {
 	jitter func() float64
 	// poked, when set (tests), runs after every nudge of the worker.
 	poked func()
+
+	// scores gives the mood scores of calls (SetScores)
+	scores atomic.Pointer[Scores]
 
 	mu     sync.RWMutex
 	wanted map[string]bool
@@ -233,6 +237,9 @@ func (s *Service) Create(ctx context.Context, tx *store.Tx, g *access.Grants, in
 	if !mayAll(g, in.Events, in.DepartmentID) {
 		return Webhook{}, "", ErrEventsNotAllowed
 	}
+	if in.SendSentiment && !MayReadScores(g, in.DepartmentID) {
+		return Webhook{}, "", ErrScoresNotAllowed
+	}
 	secret := NewSecret()
 	sealed, err := s.o.Sealer.Seal(secret)
 	if err != nil {
@@ -240,8 +247,8 @@ func (s *Service) Create(ctx context.Context, tx *store.Tx, g *access.Grants, in
 	}
 	now := store.TimeValue(s.o.Now())
 	id, err := tx.Insert(ctx, `INSERT INTO webhooks (name, url, events, department_id, allowed_networks, enabled, secret_sealed,
-		created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.Name, in.URL, jsonText(in.Events), nullID(in.DepartmentID), jsonText(in.AllowedNetworks), boolInt(in.Enabled), sealed, now, now)
+		created_at, updated_at, send_sentiment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.Name, in.URL, jsonText(in.Events), nullID(in.DepartmentID), jsonText(in.AllowedNetworks), boolInt(in.Enabled), sealed, now, now, boolInt(in.SendSentiment))
 	if err != nil {
 		return Webhook{}, "", err
 	}
@@ -281,13 +288,20 @@ func (s *Service) Update(ctx context.Context, tx *store.Tx, g *access.Grants, id
 	if !mayAll(g, check, in.DepartmentID) {
 		return old, ErrEventsNotAllowed
 	}
+	// The mood scores go by their own permission in the same way: whoever
+	// turns them on, sends them somewhere else or adds the event that
+	// carries them reads them everywhere the webhook reaches
+	more := where || !old.SendSentiment || slices.Contains(check, TypeCallRecord)
+	if where && old.SendSentiment && !MayReadScores(g, old.Department()) || more && in.SendSentiment && !MayReadScores(g, in.DepartmentID) {
+		return old, ErrScoresNotAllowed
+	}
 	reset := ""
 	if in.Enabled && !old.Enabled {
 		reset = `, failures = 0, failing_since = NULL, disabled_reason = ''`
 	}
 	if _, err := tx.Exec(ctx, `UPDATE webhooks SET name = ?, url = ?, events = ?, department_id = ?, allowed_networks = ?, enabled = ?,
-		updated_at = ?`+reset+` WHERE id = ?`, in.Name, in.URL, jsonText(in.Events), nullID(in.DepartmentID), jsonText(in.AllowedNetworks),
-		boolInt(in.Enabled), store.TimeValue(s.o.Now()), id); err != nil {
+		send_sentiment = ?, updated_at = ?`+reset+` WHERE id = ?`, in.Name, in.URL, jsonText(in.Events), nullID(in.DepartmentID), jsonText(in.AllowedNetworks),
+		boolInt(in.Enabled), boolInt(in.SendSentiment), store.TimeValue(s.o.Now()), id); err != nil {
 		return old, err
 	}
 	if !in.Enabled {
@@ -346,6 +360,9 @@ func (s *Service) RotateSecret(ctx context.Context, tx *store.Tx, g *access.Gran
 	}
 	if !mayAll(g, w.Events, w.Department()) {
 		return w, "", ErrEventsNotAllowed
+	}
+	if w.SendSentiment && !MayReadScores(g, w.Department()) {
+		return w, "", ErrScoresNotAllowed
 	}
 	if s.o.Sealer == nil {
 		return w, "", ErrNoSealer
@@ -552,6 +569,8 @@ type attemptResult struct {
 	respBody   string
 	err        string
 	duration   time.Duration
+	// scoreDept is the department of the recording whose score was sent.
+	scoreDept int64
 }
 
 // attempt makes one attempt of a locked delivery and records it.
@@ -581,7 +600,13 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 			// department since the delivery was queued (P151a, P151b)
 			a = attemptResult{err: "the webhook no longer carries this event", final: true}
 		default:
-			a = s.send(ctx, w, id, e.ev)
+			ev, dept, wait := s.withScore(ctx, w, e.ev, attempts)
+			if wait {
+				s.holdBack(ctx, id)
+				return
+			}
+			a = s.send(ctx, w, id, ev)
+			a.scoreDept = dept
 		}
 	}
 	if ctx.Err() != nil && !a.ok {
@@ -724,8 +749,8 @@ func (s *Service) record(ctx context.Context, id int64, attempts int, a attemptR
 	}
 	if _, err := s.o.DB.Exec(ctx, `UPDATE webhook_deliveries SET status = ?, attempts = ?, next_attempt_at = ?, locked_until = NULL,
 		request_headers = ?, request_body = ?, response_status = ?, response_headers = ?, response_body = ?, error = ?, duration_ms = ?,
-		updated_at = ? WHERE id = ?`, status, attempts, store.TimeValue(next), jsonText(a.reqHeaders), a.body, a.status,
-		jsonText(a.respHeader), clip(a.respBody, ExcerptBytes), clip(a.err, 500), a.duration.Milliseconds(), store.TimeValue(now), id); err != nil {
+		sentiment_department_id = ?, updated_at = ? WHERE id = ?`, status, attempts, store.TimeValue(next), jsonText(a.reqHeaders), a.body, a.status,
+		jsonText(a.respHeader), clip(a.respBody, ExcerptBytes), clip(a.err, 500), a.duration.Milliseconds(), a.scoreDept, store.TimeValue(now), id); err != nil {
 		logging.Logf("webhooks", "ERROR: record delivery %d: %v", id, err)
 	}
 }
@@ -802,6 +827,13 @@ func (s *Service) Redeliver(ctx context.Context, g *access.Grants, webhookID, id
 	}
 	if !MayRead(g, d.EventType, d.eventDepartment) {
 		return forReader(g, d), ErrEventsNotAllowed
+	}
+	// Sending it again sends the call's score, when the webhook does
+	if w, err := Get(ctx, s.o.DB, webhookID); err != nil {
+		return Delivery{}, err
+	} else if d.EventType == TypeCallRecord && (w.SendSentiment && !MayReadScores(g, w.Department()) ||
+		d.scoreDepartment != 0 && !MayReadScores(g, d.scoreDepartment)) {
+		return forReader(g, d), ErrScoresNotAllowed
 	}
 	now := store.TimeValue(s.o.Now())
 	if _, err := s.o.DB.Exec(ctx, `UPDATE webhook_deliveries SET status = 'pending', attempts = 0, next_attempt_at = ?,

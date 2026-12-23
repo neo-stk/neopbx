@@ -3,6 +3,7 @@ package lookup
 import (
 	"context"
 	"errors"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -19,7 +20,9 @@ import (
 // in the background, each provider's one after the other in its own queue
 // and worker, with two more tries after a timeout, a failed connection or
 // a 5xx answer, so a provider that is down or slow holds up only its own
-// calls (#648); the call engine never waits for them.
+// calls (#648); the call engine never waits for them. A provider that
+// takes the mood score of a recorded call gets the call once it is there
+// (score.go).
 
 // journalJob is one ended call.
 type journalJob struct {
@@ -100,12 +103,16 @@ func (s *Service) Run(ctx context.Context) {
 		s.queues = nil
 		s.mu.Unlock()
 	}()
+	tick := time.NewTicker(s.scoreEvery)
+	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case job := <-s.journal:
 			s.sendJournal(ctx, job.rec)
+		case <-tick.C:
+			s.sendWaiting(ctx)
 		}
 	}
 }
@@ -115,11 +122,11 @@ const providerQueue = 1000
 
 // providerJob is one ended call for one provider.
 type providerJob struct {
-	p          Provider
-	rec        engine.CallRecord
-	e164       string
-	plan       *numbering.Plan
-	ext, agent string
+	p    Provider
+	e164 string
+	plan *numbering.Plan
+	// vars are the values of the call (JournalVars).
+	vars Vars
 }
 
 // queueFor hands a call to the provider's queue, and starts its worker on
@@ -139,7 +146,7 @@ func (s *Service) queueFor(ctx context.Context, j providerJob) {
 	select {
 	case q <- j:
 	default:
-		s.log.Warn("lookup: the provider's call journal queue is full, a call is not logged there", "provider", j.p.ID, "call", j.rec.ID)
+		s.log.Warn("lookup: the provider's call journal queue is full, a call is not logged there", "provider", j.p.ID, "call", j.vars["call.id"])
 	}
 }
 
@@ -166,7 +173,7 @@ func (s *Service) logAt(ctx context.Context, j providerJob) {
 	if err != nil || contact == nil {
 		return
 	}
-	vars := JournalVars(j.rec, j.ext, j.agent)
+	vars := maps.Clone(j.vars)
 	format := p.Mapping.NumberFormats[0]
 	for k, v := range numberVars(j.plan, j.e164, format) {
 		vars[k] = v
@@ -261,7 +268,11 @@ func (s *Service) sendJournal(ctx context.Context, rec engine.CallRecord) {
 		if !p.LogCalls || p.Mapping.Journal == nil {
 			continue
 		}
-		s.queueFor(ctx, providerJob{p: p, rec: rec, e164: e164, plan: plan, ext: ext, agent: agent})
+		job := providerJob{p: p, e164: e164, plan: plan, vars: JournalVars(rec, ext, agent)}
+		if s.waitsForScore(ctx, &job, dept) {
+			continue
+		}
+		s.queueFor(ctx, job)
 	}
 }
 

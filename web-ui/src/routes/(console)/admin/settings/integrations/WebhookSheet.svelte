@@ -68,7 +68,8 @@
 			events: [...(webhook?.events ?? [])],
 			department_id: webhook?.department_id ?? '',
 			networks: formatNetworks(webhook?.allowed_networks ?? []),
-			enabled: webhook?.enabled ?? true
+			enabled: webhook?.enabled ?? true,
+			send_sentiment: webhook?.send_sentiment ?? false
 		})),
 		validate: (v) => ({
 			name: v.name.trim() ? undefined : t('webhooks.name_required'),
@@ -82,7 +83,8 @@
 				events: v.events,
 				department_id: v.department_id,
 				allowed_networks: parseNetworks(v.networks),
-				enabled: v.enabled
+				enabled: v.enabled,
+				send_sentiment: v.send_sentiment
 			};
 			if (webhook) {
 				const saved = await withStepUp(() => updateWebhook(webhook.id, body));
@@ -176,6 +178,13 @@
 				{/each}
 			</FormSection>
 			<FormSection title={t('webhooks.delivery')}>
+				{#if form.values.events.includes('call.record') || form.values.send_sentiment}
+					<Checkbox
+						label={t('speech.send_sentiment')}
+						hint={t('webhooks.send_sentiment_hint')}
+						bind:checked={form.values.send_sentiment}
+					/>
+				{/if}
 				<Field label={t('webhooks.networks')} hint={t('webhooks.networks_hint')}>
 					{#snippet children(f)}<Textarea
 							{...f}

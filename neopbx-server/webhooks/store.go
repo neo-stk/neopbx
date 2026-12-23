@@ -32,6 +32,9 @@ var (
 	// ErrEventsNotAllowed is the answer when the grants given may not read
 	// an event type in the department concerned (MayRead).
 	ErrEventsNotAllowed = errors.New("webhooks: the events are not the reader's to see")
+	// ErrScoresNotAllowed is the same for the mood scores of calls
+	// (MayReadScores).
+	ErrScoresNotAllowed = errors.New("webhooks: the mood scores are not the reader's to see")
 )
 
 // SecretPrefix starts every signing secret.
@@ -50,6 +53,9 @@ type Webhook struct {
 	// AllowedNetworks are private networks it may reach.
 	AllowedNetworks []string `json:"allowed_networks"`
 	Enabled         bool     `json:"enabled"`
+	// SendSentiment adds the mood score of a recorded call to call.record
+	// (#2844).
+	SendSentiment bool `json:"send_sentiment"`
 	// PausedReason says why the server paused it ("failures", "gone"),
 	// "" when it runs or a person switched it off.
 	PausedReason  string      `json:"paused_reason"`
@@ -96,6 +102,18 @@ func MayRead(g *access.Grants, typ string, department int64) bool {
 	return g.HasIn(p, department)
 }
 
+// MayReadScores is MayRead for the mood scores of calls (#2844): they are
+// made of a recording's transcript, so they go by the permission that opens
+// those, in the department of the recording, 0 for every department.
+func MayReadScores(g *access.Grants, department int64) bool {
+	if department == 0 {
+		return g.Scope(permScores).All
+	}
+	return g.HasIn(permScores, department)
+}
+
+const permScores = "recording.view"
+
 // mayAll reports whether g may read every one of the types from the
 // department.
 func mayAll(g *access.Grants, types []string, department int64) bool {
@@ -111,7 +129,7 @@ func mayAll(g *access.Grants, types []string, department int64) bool {
 // read the data of its event, by its type and the department it came
 // from: the reader sees that it happened, when, and how it ended.
 func forReader(g *access.Grants, d Delivery) Delivery {
-	if MayRead(g, d.EventType, d.eventDepartment) {
+	if MayRead(g, d.EventType, d.eventDepartment) && (d.scoreDepartment == 0 || MayReadScores(g, d.scoreDepartment)) {
 		return d
 	}
 	d.Request.Body = ""
@@ -141,6 +159,7 @@ type Input struct {
 	DepartmentID    int64
 	AllowedNetworks []string
 	Enabled         bool
+	SendSentiment   bool
 }
 
 // check cleans and checks an input.
@@ -196,21 +215,21 @@ func NewSecret() string {
 }
 
 const webhookColumns = `id, name, url, events, department_id, allowed_networks, enabled, secret_sealed, failures, failing_since,
-	last_success_at, last_failure_at, disabled_reason, created_at, updated_at`
+	last_success_at, last_failure_at, disabled_reason, created_at, updated_at, send_sentiment`
 
 func scanWebhook(sc interface{ Scan(...any) error }) (Webhook, error) {
 	var w Webhook
 	var id int64
 	var dept sql.NullInt64
 	var events, nets string
-	var enabled int
+	var enabled, sentiment int
 	var failing, success, failure httpx.Time
 	if err := sc.Scan(&id, &w.Name, &w.URL, &events, &dept, &nets, &enabled, &w.sealed, &w.Failures, &failing,
-		&success, &failure, &w.PausedReason, &w.CreatedAt, &w.UpdatedAt); err != nil {
+		&success, &failure, &w.PausedReason, &w.CreatedAt, &w.UpdatedAt, &sentiment); err != nil {
 		return w, err
 	}
 	w.ID = strconv.FormatInt(id, 10)
-	w.Enabled = enabled != 0
+	w.Enabled, w.SendSentiment = enabled != 0, sentiment != 0
 	if dept.Valid {
 		w.departmentID = dept.Int64
 		w.DepartmentID = strconv.FormatInt(dept.Int64, 10)
@@ -319,6 +338,9 @@ type Delivery struct {
 	BodyHidden bool `json:"body_hidden"`
 
 	eventDepartment int64
+	// scoreDepartment is the department of the recording whose mood score
+	// the last attempt sent, 0 for none.
+	scoreDepartment int64
 }
 
 // EventDepartment is the department the delivery's event came from, 0 for
@@ -352,7 +374,8 @@ const (
 
 const deliveryColumns = `d.id, d.webhook_id, d.event_id, d.event_type, d.status, d.test, d.attempts, d.next_attempt_at,
 	d.request_headers, d.request_body, d.response_status, d.response_headers, d.response_body, d.error, d.duration_ms,
-	d.created_at, d.updated_at, w.url, COALESCE(e.department_id, '')`
+	d.created_at, d.updated_at, w.url, COALESCE(e.department_id, ''),
+	d.sentiment_department_id`
 
 // deliveryFrom joins a delivery with its webhook and its event.
 const deliveryFrom = ` FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
@@ -365,7 +388,7 @@ func scanDelivery(sc interface{ Scan(...any) error }) (Delivery, error) {
 	var next httpx.Time
 	var reqHeaders, respHeaders, respBody, eventDepartment string
 	if err := sc.Scan(&id, &webhook, &event, &d.EventType, &d.Status, &test, &d.Attempts, &next, &reqHeaders, &d.Request.Body,
-		&status, &respHeaders, &respBody, &d.Error, &d.DurationMS, &d.CreatedAt, &d.UpdatedAt, &d.Request.URL, &eventDepartment); err != nil {
+		&status, &respHeaders, &respBody, &d.Error, &d.DurationMS, &d.CreatedAt, &d.UpdatedAt, &d.Request.URL, &eventDepartment, &d.scoreDepartment); err != nil {
 		return d, err
 	}
 	d.eventDepartment, _ = ParseID(eventDepartment)

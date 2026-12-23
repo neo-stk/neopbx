@@ -3388,6 +3388,10 @@
                     "type": "boolean",
                     "description": "Send the mapping's journal request when a call with a contact of the provider ends."
                   },
+                  "send_sentiment": {
+                    "type": "boolean",
+                    "description": "Gives the call request the mood score of a recorded call, 1 to 5, as {call.sentiment}, empty without one; the mapping must name it (400 `lookup_sentiment_unmapped`). The call is then logged up to 15 minutes later. Emergency calls and calls to help lines never have a score. This is personal data that leaves the server; off by default. Turning it on, or changing where such a provider is, needs recording.view in its departments, or in all of them: 403 `sentiment_send_denied`."
+                  },
                   "mapping": {
                     "$ref": "#/components/schemas/LookupMapping"
                   }
@@ -3695,6 +3699,10 @@
                   "log_calls": {
                     "type": "boolean",
                     "description": "Send the mapping's journal request when a call with a contact of the provider ends."
+                  },
+                  "send_sentiment": {
+                    "type": "boolean",
+                    "description": "Gives the call request the mood score of a recorded call, 1 to 5, as {call.sentiment}, empty without one; the mapping must name it (400 `lookup_sentiment_unmapped`). The call is then logged up to 15 minutes later. Emergency calls and calls to help lines never have a score. This is personal data that leaves the server; off by default. Turning it on, or changing where such a provider is, needs recording.view in its departments, or in all of them: 403 `sentiment_send_denied`."
                   },
                   "mapping": {
                     "$ref": "#/components/schemas/LookupMapping"
@@ -45550,6 +45558,10 @@
                   "enabled": {
                     "type": "boolean",
                     "description": "On by default. Switching a paused webhook on clears its failures."
+                  },
+                  "send_sentiment": {
+                    "type": "boolean",
+                    "description": "Adds the mood score of a recorded call, 1 to 5, to the event call.record as sentiment_score. The event then waits up to 15 minutes for the score. An event without a score has no such member, and emergency calls and calls to help lines never have one. This is personal data that leaves the server; off by default. Turning it on, or changing where such a webhook delivers, needs recording.view in its department, or in all of them: 403 `sentiment_send_denied`."
                   }
                 }
               }
@@ -45670,6 +45682,10 @@
                   "enabled": {
                     "type": "boolean",
                     "description": "On by default. Switching a paused webhook on clears its failures."
+                  },
+                  "send_sentiment": {
+                    "type": "boolean",
+                    "description": "Adds the mood score of a recorded call, 1 to 5, to the event call.record as sentiment_score. The event then waits up to 15 minutes for the score. An event without a score has no such member, and emergency calls and calls to help lines never have one. This is personal data that leaves the server; off by default. Turning it on, or changing where such a webhook delivers, needs recording.view in its department, or in all of them: 403 `sentiment_send_denied`."
                   }
                 }
               }
@@ -71831,6 +71847,7 @@
           "cache_seconds",
           "search_limit",
           "log_calls",
+          "send_sentiment",
           "mapping",
           "status",
           "created_at",
@@ -71917,6 +71934,10 @@
           },
           "log_calls": {
             "type": "boolean"
+          },
+          "send_sentiment": {
+            "type": "boolean",
+            "description": "Whether the call request gets the mood score of a recorded call."
           },
           "mapping": {
             "$ref": "#/components/schemas/LookupMapping"
@@ -92815,6 +92836,7 @@
           "department_id",
           "allowed_networks",
           "enabled",
+          "send_sentiment",
           "paused_reason",
           "failures",
           "failing_since",
@@ -92846,6 +92868,10 @@
             "description": "Private networks the address may lie in, like 10.20.0.0/16."
           },
           "enabled": { "type": "boolean" },
+          "send_sentiment": {
+            "type": "boolean",
+            "description": "Whether call.record carries the mood score of a recorded call as sentiment_score."
+          },
           "paused_reason": {
             "type": "string",
             "enum": ["", "failures", "gone"],

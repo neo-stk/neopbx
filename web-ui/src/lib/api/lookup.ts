@@ -140,6 +140,8 @@ export const LookupProvider = v.object({
 	/** Only in the answer of a change and of a sign-out */
 	revocation: v.optional(Revocation),
 	log_calls: v.boolean(),
+	/** The logged call carries the mood score of a recorded call */
+	send_sentiment: v.boolean(),
 	mapping: LookupMapping,
 	status: LookupStatus,
 	created_at: v.string(),
@@ -239,6 +241,7 @@ export interface LookupProviderInput {
 	cache_seconds?: number;
 	search_limit?: number;
 	log_calls?: boolean;
+	send_sentiment?: boolean;
 	mapping?: LookupMapping;
 }
 

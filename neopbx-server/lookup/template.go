@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -106,7 +107,7 @@ var (
 	createVars  = []string{"number", "number_e164", "number_digits", "first_name", "last_name", "company", "email"}
 	journalVars = []string{"number", "number_e164", "number_digits", "contact.id", "contact.name", "call.id", "call.direction",
 		"call.outcome", "call.answered", "call.started_at", "call.answered_at", "call.ended_at", "call.duration_seconds",
-		"call.talk_seconds", "call.ring_seconds", "call.extension", "call.agent", "call.did"}
+		"call.talk_seconds", "call.ring_seconds", "call.extension", "call.agent", "call.did", scoreVar}
 	openURLVars = []string{"base_url", "contact.id"}
 )
 
@@ -204,6 +205,20 @@ func (r Request) check(vars []string) error {
 		return ErrAnswer
 	}
 	return CheckPath(r.Items)
+}
+
+// names reports whether the request uses a value.
+func (r Request) names(value string) bool {
+	parts := []string{r.Path, r.Body}
+	for _, h := range r.Headers {
+		parts = append(parts, h.Value)
+	}
+	for _, t := range parts {
+		if slices.Contains(placeholders(t), value) {
+			return true
+		}
+	}
+	return false
 }
 
 func headerName(s string) bool {

@@ -27,18 +27,18 @@ var (
 )
 
 const providerColumns = `id, name, template, enabled, position, base_url, auth_kind, auth_header, auth_query, auth_username,
-	secret, allowed_networks, timeout_ms, cache_seconds, log_calls, mapping, created_at, updated_at, search_limit`
+	secret, allowed_networks, timeout_ms, cache_seconds, log_calls, mapping, created_at, updated_at, search_limit, send_sentiment`
 
 func scanProvider(s interface{ Scan(...any) error }) (Provider, error) {
 	var p Provider
 	var nets, mapping string
-	var enabled, logCalls int
+	var enabled, logCalls, sentiment int
 	err := s.Scan(&p.ID, &p.Name, &p.Template, &enabled, &p.Position, &p.BaseURL, &p.AuthKind, &p.AuthHeader, &p.AuthQuery,
-		&p.AuthUsername, &p.SealedSecret, &nets, &p.TimeoutMS, &p.CacheSeconds, &logCalls, &mapping, &p.CreatedAt, &p.UpdatedAt, &p.SearchLimit)
+		&p.AuthUsername, &p.SealedSecret, &nets, &p.TimeoutMS, &p.CacheSeconds, &logCalls, &mapping, &p.CreatedAt, &p.UpdatedAt, &p.SearchLimit, &sentiment)
 	if err != nil {
 		return p, err
 	}
-	p.Enabled, p.LogCalls = enabled != 0, logCalls != 0
+	p.Enabled, p.LogCalls, p.SendSentiment = enabled != 0, logCalls != 0, sentiment != 0
 	p.AllowedNetworks = []string{}
 	if nets != "" {
 		p.AllowedNetworks = strings.Split(nets, ",")
@@ -197,11 +197,11 @@ func Create(ctx context.Context, tx *store.Tx, p Provider, now time.Time) (int64
 		pos = int(last.Int64) + 1
 	}
 	id, err := tx.Insert(ctx, `INSERT INTO lookup_providers (name, template, enabled, position, base_url, auth_kind, auth_header,
-		auth_query, auth_username, secret, allowed_networks, timeout_ms, cache_seconds, log_calls, mapping, created_at, updated_at, search_limit)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		auth_query, auth_username, secret, allowed_networks, timeout_ms, cache_seconds, log_calls, mapping, created_at, updated_at, search_limit, send_sentiment)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Name, p.Template, boolInt(p.Enabled), pos, strings.TrimSpace(p.BaseURL), p.AuthKind, p.AuthHeader, p.AuthQuery,
 		p.AuthUsername, p.SealedSecret, strings.Join(p.AllowedNetworks, ","), p.TimeoutMS, p.CacheSeconds, boolInt(p.LogCalls),
-		string(mapping), store.TimeValue(now), store.TimeValue(now), p.SearchLimit)
+		string(mapping), store.TimeValue(now), store.TimeValue(now), p.SearchLimit, boolInt(p.SendSentiment))
 	if err != nil {
 		return 0, err
 	}
@@ -236,10 +236,10 @@ func Update(ctx context.Context, tx *store.Tx, p Provider, now time.Time) (Ended
 	}
 	res, err := tx.Exec(ctx, `UPDATE lookup_providers SET name = ?, template = ?, enabled = ?, base_url = ?, auth_kind = ?,
 		auth_header = ?, auth_query = ?, auth_username = ?, secret = ?, allowed_networks = ?, timeout_ms = ?, cache_seconds = ?,
-		log_calls = ?, mapping = ?, search_limit = ?, updated_at = ? WHERE id = ?`,
+		log_calls = ?, mapping = ?, search_limit = ?, send_sentiment = ?, updated_at = ? WHERE id = ?`,
 		p.Name, p.Template, boolInt(p.Enabled), strings.TrimSpace(p.BaseURL), p.AuthKind, p.AuthHeader, p.AuthQuery,
 		p.AuthUsername, p.SealedSecret, strings.Join(p.AllowedNetworks, ","), p.TimeoutMS, p.CacheSeconds, boolInt(p.LogCalls),
-		string(mapping), p.SearchLimit, store.TimeValue(now), p.ID)
+		string(mapping), p.SearchLimit, boolInt(p.SendSentiment), store.TimeValue(now), p.ID)
 	if err != nil {
 		return Ended{}, err
 	}

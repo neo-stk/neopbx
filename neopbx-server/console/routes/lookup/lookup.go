@@ -6,7 +6,8 @@
 // The providers are settings of the whole server: integration.view reads
 // them, integration.edit changes them, and a browser session needs a
 // step-up for a change (decisions P26, P43). Secrets are write-only.
-// Every change writes an audit entry.
+// Every change writes an audit entry. Sending a provider the mood scores of
+// calls also needs recording.view in its departments (mayChangeScores).
 package lookup
 
 import (
@@ -82,6 +83,8 @@ var problems = []struct {
 	{lookup.ErrNetworks, "lookup_networks_invalid", http.StatusBadRequest},
 	{lookup.ErrLimits, "lookup_limits_invalid", http.StatusBadRequest},
 	{lookup.ErrSearches, "lookup_search_limit_invalid", http.StatusBadRequest},
+	{lookup.ErrScoreUnmapped, "lookup_sentiment_unmapped", http.StatusBadRequest},
+	{errScoresNotAllowed, "sentiment_send_denied", http.StatusForbidden},
 	{lookup.ErrTemplate, "lookup_template_unknown", http.StatusBadRequest},
 	{lookup.ErrSecretHost, "lookup_secret_host", http.StatusBadRequest},
 	{lookup.ErrDepartments, "lookup_departments_invalid", http.StatusBadRequest},
@@ -175,6 +178,7 @@ type providerView struct {
 	CacheSeconds    int            `json:"cache_seconds"`
 	SearchLimit     int            `json:"search_limit"`
 	LogCalls        bool           `json:"log_calls"`
+	SendSentiment   bool           `json:"send_sentiment"`
 	Mapping         lookup.Mapping `json:"mapping"`
 	Status          statusView     `json:"status"`
 	CreatedAt       httpx.Time     `json:"created_at"`
@@ -193,7 +197,7 @@ func (h *handlers) view(p lookup.Provider, server string) providerView {
 		ID: routeutil.IDText(p.ID), Name: p.Name, Template: p.Template, Enabled: p.Enabled, Position: p.Position, BaseURL: p.BaseURL,
 		AuthKind: p.AuthKind, AuthHeader: p.AuthHeader, AuthQuery: p.AuthQuery, AuthUsername: p.AuthUsername,
 		SecretSet: p.SealedSecret != "", OAuth: oauthOf(p.OAuth, server), AllowedNetworks: p.AllowedNetworks, DepartmentIDs: depts, TimeoutMS: p.TimeoutMS,
-		CacheSeconds: p.CacheSeconds, SearchLimit: p.SearchLimit, LogCalls: p.LogCalls, Mapping: normalized(p.Mapping),
+		CacheSeconds: p.CacheSeconds, SearchLimit: p.SearchLimit, LogCalls: p.LogCalls, SendSentiment: p.SendSentiment, Mapping: normalized(p.Mapping),
 		Status: statusView{
 			LastLookupAt: ptr(st.LastLookupAt), LastError: st.LastError, LastErrorAt: ptr(st.LastErrorAt),
 			LastJournalAt: ptr(st.LastJournalAt), LastJournalError: st.LastJournalError, LastJournalErrorAt: ptr(st.LastJournalFailAt),
@@ -313,6 +317,7 @@ type providerInput struct {
 	CacheSeconds    *int            `json:"cache_seconds"`
 	SearchLimit     *int            `json:"search_limit"`
 	LogCalls        *bool           `json:"log_calls"`
+	SendSentiment   *bool           `json:"send_sentiment"`
 	Mapping         *lookup.Mapping `json:"mapping"`
 }
 
@@ -418,6 +423,10 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 		p.LogCalls = *in.LogCalls
 		changed = append(changed, "log_calls")
 	}
+	if in.SendSentiment != nil && *in.SendSentiment != p.SendSentiment {
+		p.SendSentiment = *in.SendSentiment
+		changed = append(changed, "send_sentiment")
+	}
 	if in.Mapping != nil {
 		p.Mapping = *in.Mapping
 		changed = append(changed, "mapping")
@@ -457,6 +466,46 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 	return changed, nil
 }
 
+// errScoresNotAllowed is the refusal of a change that sends the mood scores
+// of calls the person may not read (#2844).
+var errScoresNotAllowed = errors.New("lookup: the mood scores are not the person's to see")
+
+// mayReadScores reports whether g may read the mood scores of the calls of
+// a provider's departments, none for every department: they are made of a
+// recording's transcript and go by recording.view.
+func mayReadScores(g *access.Grants, departments []int64) bool {
+	if len(departments) == 0 {
+		return g.Scope("recording.view").All
+	}
+	for _, d := range departments {
+		if !g.HasIn("recording.view", d) {
+			return false
+		}
+	}
+	return true
+}
+
+// mayChangeScores refuses a change that turns the scores on, or sends them
+// somewhere else or of other departments, to whoever may not read them
+// where the provider had them and where it gets them. Every other change,
+// and turning them off, needs nothing more.
+func mayChangeScores(g *access.Grants, old, p lookup.Provider) error {
+	where := p.BaseURL != old.BaseURL || !slices.Equal(p.AllowedNetworks, old.AllowedNetworks) || !sameDepartments(p.Departments, old.Departments) ||
+		p.Enabled && !old.Enabled || p.LogCalls && !old.LogCalls
+	if where && old.SendSentiment && !mayReadScores(g, old.Departments) ||
+		p.SendSentiment && (where || !old.SendSentiment) && !mayReadScores(g, p.Departments) {
+		return errScoresNotAllowed
+	}
+	return nil
+}
+
+func sameDepartments(a, b []int64) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(slices.Compact(a), slices.Compact(b))
+}
+
 func isHTTPS(raw string) bool { return strings.HasPrefix(strings.ToLower(raw), "https:") }
 
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
@@ -477,6 +526,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	changed, err := h.apply(in, &p)
+	if err == nil && p.SendSentiment && !mayReadScores(authn.Grants(r), p.Departments) {
+		err = errScoresNotAllowed
+	}
 	if err != nil {
 		fail(w, r, "check", err)
 		return
@@ -577,7 +629,17 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var ended lookup.Ended
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		var err error
+		old, err := lookup.Get(ctx, tx, p.ID)
+		if err != nil {
+			return err
+		}
+		if in.SendSentiment == nil {
+			// Another request may have switched it since p was read
+			p.SendSentiment = old.SendSentiment
+		}
+		if err := mayChangeScores(authn.Grants(r), old, p); err != nil {
+			return err
+		}
 		if ended, err = lookup.Update(ctx, tx, p, h.now()); err != nil {
 			return err
 		}

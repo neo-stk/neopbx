@@ -55,10 +55,13 @@ type Provider struct {
 	// SearchLimit is how many searches one person may make in an hour.
 	SearchLimit int
 	// LogCalls sends the journal request when a call ends.
-	LogCalls  bool
-	Mapping   Mapping
-	CreatedAt httpx.Time
-	UpdatedAt httpx.Time
+	LogCalls bool
+	// SendSentiment gives the journal request the mood score of a recorded
+	// call (score.go, #2844). The mapping must name {call.sentiment}.
+	SendSentiment bool
+	Mapping       Mapping
+	CreatedAt     httpx.Time
+	UpdatedAt     httpx.Time
 }
 
 // Limits of a provider's settings.
@@ -81,6 +84,9 @@ var (
 	ErrSearches = errors.New("lookup: the searches per person and hour are out of range")
 	ErrLimits   = errors.New("lookup: timeout or cache time out of range")
 	ErrTemplate = errors.New("lookup: unknown template")
+	// ErrScoreUnmapped is a provider that is to get the mood scores of calls
+	// while its call request names none.
+	ErrScoreUnmapped = errors.New("lookup: the call request does not name {call.sentiment}")
 	// ErrSecretHost is a change of the provider's host without a new
 	// secret: the stored one belongs to the old host.
 	ErrSecretHost = errors.New("lookup: the secret belongs to another host")
@@ -141,7 +147,13 @@ func (p Provider) Check() error {
 	if p.SearchLimit < MinSearchLimit || p.SearchLimit > MaxSearchLimit {
 		return ErrSearches
 	}
-	return p.Mapping.Check()
+	if err := p.Mapping.Check(); err != nil {
+		return err
+	}
+	if p.SendSentiment && (p.Mapping.Journal == nil || !p.Mapping.Journal.names(scoreVar)) {
+		return ErrScoreUnmapped
+	}
+	return nil
 }
 
 // Host is the host the provider's requests go to, with its port, in lower

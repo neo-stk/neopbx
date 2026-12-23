@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -70,6 +71,11 @@ type Service struct {
 	// queues are the providers' own queues of calls to log, by provider
 	// id, each with its own worker while Run runs (journal.go).
 	queues map[int64]chan providerJob
+
+	// scores gives the mood scores of calls (SetScores); scoreEvery is how
+	// often Run looks whether the ones it waits for are there.
+	scores     atomic.Pointer[Scores]
+	scoreEvery time.Duration
 
 	tokenSealer *auth.Sealer
 	// oauth holds the OAuth 2 tokens by provider id, under oauthMu.
@@ -131,7 +137,7 @@ func New(o Options) (*Service, error) {
 	return &Service{
 		db: o.DB, sealer: sealer, now: o.Now, client: o.Client, log: o.Log,
 		cache: map[cacheKey]cacheEntry{}, inflight: map[cacheKey]*flight{}, status: map[int64]*Status{},
-		journal: make(chan journalJob, 1000), logged: map[string]bool{},
+		journal: make(chan journalJob, 1000), logged: map[string]bool{}, scoreEvery: 10 * time.Second,
 		tokenSealer: tokenSealer, oauth: map[int64]*oauthState{},
 		searches: map[searchKey]*searchCount{},
 	}, nil
