@@ -319,8 +319,18 @@ address: with less, an office takes very long to come back after an outage
 
 So one broken phone in an office uses up its own limit and no other phone's: what is left out for
 its sake does not count against the address. When a flood under many names uses up the whole
-address, the phones there that registered go on calling, and a phone that starts just then
-registers once there is room.
+address, the phones there that registered go on calling.
+
+A fifth of an address's limit is set aside for its phones that start again or come back on a new
+port: only a REGISTER of a SIP user that registered from that address (IPv6: its /64) within the last
+24 hours may use it, once the rest is used up. At the default that is 20 requests a second and 200 at
+once, and a registration takes two; at the lowest limit, 20, it is 4 and 40. One user gets at most one
+a second of it and ten at once, so a broken phone leaves it to the others. The limit per phone holds
+too. Both parts together are the address's limit: from the first registration on, everybody else there
+has four fifths. An address nobody registered from has nothing set aside, and a phone that
+is new there registers once there is room. The share is fixed, and `trust_known_addresses` does not
+change it. Asterisk keeps who registered in memory, so it starts empty when Asterisk restarts and
+fills as the phones register.
 
 The module reads a dialled number more widely than the engine and the failsafe do: a call passes
 when its number ends in the digits of any form of an emergency number, whatever stands before it
@@ -347,7 +357,8 @@ that registered by its name and extension, anybody else by the address, since a 
 register can call itself anything. Without the manager interface the limit works and nothing is reported.
 
 An Asterisk of a build level below 4 has no such module ([asterisk-build.md](asterisk-build.md));
-nothing is limited there, and Admin Home says that the build is older than expected.
+nothing is limited there. Level 4 and 5 limit without setting anything aside. Admin Home and the
+server's log say that such a build is older than expected and how to update it.
 
 ### Events, audit and notices
 
