@@ -345,3 +345,30 @@ func TestAWokenAppTakesTheCallBackOnItsOldOrItsNewDevice(t *testing.T) {
 		})
 	}
 }
+
+// A woken app that answers once the ring time is over comes too late, as any
+// other does, while the call waits only for a phone that answered in time.
+func TestAWokenAppOfARemovedDeviceComesTooLateAfterTheRingTime(t *testing.T) {
+	h, _ := movedHarnessWith(t, nil, func(c *Config) { c.Wakeable = func(id string) bool { return id == "a1" || id == "a2" } })
+	h.a1.SetOnline(false)
+	h.a2.SetOnline(false)
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	live, err := h.eng.Calls(t.Context())
+	if err != nil || len(live) != 1 || len(live[0].WakeDevices) != 2 {
+		t.Fatalf("live %+v, %v; want both apps woken", live, err)
+	}
+	h.advance(25 * time.Second)
+	h.a1.SetOnline(true)
+	h.a2.SetOnline(true)
+	if _, err := h.eng.AnswerPending(t.Context(), AnswerPendingRequest{CallID: live[0].ID, DeviceID: "a2", ExtensionID: "alice", Timeout: 20 * time.Second}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(10 * time.Second)
+	if !h.a2.Ringing() {
+		t.Fatal("the phone that answered in time does not ring on")
+	}
+	if _, err := h.eng.AnswerPending(t.Context(), AnswerPendingRequest{CallID: live[0].ID, DeviceID: "a1", Kept: true}); !errors.Is(err, ErrCallNotRinging) {
+		t.Errorf("a late answer: %v, want %v", err, ErrCallNotRinging)
+	}
+}
