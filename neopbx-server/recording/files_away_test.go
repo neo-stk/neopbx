@@ -213,3 +213,74 @@ func TestRecordingsThatCannotBeArchivedAreCounted(t *testing.T) {
 		t.Errorf("with the archive off: %+v, %v", got, err)
 	}
 }
+
+// A drive that does not answer is away too: here a file is in the place of the
+// folder, so that looking for a recording fails instead of finding none.
+func TestADriveThatDoesNotAnswerIsAway(t *testing.T) {
+	h := newHarness(t, nil, func(*Settings) {})
+	ctx := t.Context()
+	r := addReady(t, h, "0000000000000231", start.AddDate(0, 0, -50), nil)
+	if _, err := h.svc.RunRetention(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(h.svc.Dir(), h.svc.Dir()+"-off"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(h.svc.Dir(), nil, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.Remove(ctx, r); !errors.Is(err, ErrFilesAway) {
+		t.Errorf("deleted by hand: %v", err)
+	}
+}
+
+// What an earlier try left on another target goes only while the recording is
+// on the server: with its drive away it may be the last of it.
+func TestAnEarlierCopyStaysWhileTheRecordingIsAway(t *testing.T) {
+	paths := map[int64]string{4: t.TempDir(), 5: t.TempDir()}
+	h := newHarness(t, nil, func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = "4", 30 })
+	h.svc.o.Target = func(_ context.Context, id int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: paths[id]}, nil
+	}
+	ctx := t.Context()
+	for id := range paths {
+		if _, err := h.db.Exec(ctx, `INSERT INTO backup_targets (id, name, kind, settings, created_at, updated_at) VALUES (?, ?, 'folder', '{}', ?, ?)`,
+			id, idText(id), store.TimeValue(start), store.TimeValue(start)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := addReady(t, h, "0000000000000241", start.AddDate(0, 0, -50), nil)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Fatalf("archived %d, %v", n, err)
+	}
+	// Nobody saw the end of that copy
+	if _, err := h.db.Exec(ctx, `UPDATE recordings SET location = ?, archived_at = NULL`, LocationLocal); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.svc.RunRetention(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	set := h.svc.settings()
+	set.ArchiveTargetID = "5"
+	h.svc.settingsV.Store(&set)
+	drive := h.svc.Dir()
+	if err := os.Rename(drive, drive+"-off"); err != nil {
+		t.Fatal(err)
+	}
+	earlier := filepath.Join(paths[4], Dir, r.ID+".wav")
+	if n, err := h.svc.RunArchive(ctx, nil); n != 0 || err != nil {
+		t.Errorf("with the drive away: archived %d, %v", n, err)
+	}
+	if _, err := os.Stat(earlier); err != nil {
+		t.Errorf("the earlier copy went: %v", err)
+	}
+	if err := os.Rename(drive+"-off", drive); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Errorf("once it is back: archived %d, %v", n, err)
+	}
+	if _, err := os.Stat(earlier); !os.IsNotExist(err) {
+		t.Errorf("the earlier copy stays: %v", err)
+	}
+}

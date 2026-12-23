@@ -297,6 +297,10 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 	}
 	local := filepath.Join(s.o.MediaDir, filepath.Clean("/"+r.File))
 	name := filepath.Base(r.File)
+	// Before an earlier copy goes, which may be the last of it
+	if there, failed, err := s.fileThere(ctx, local); !there {
+		return false, failed, err
+	}
 	if r.ArchiveName != "" && r.ArchiveTargetID != idText(targetID) {
 		// What an earlier try may have left on another target
 		if err := s.removeCopy(ctx, r); err != nil {
@@ -315,11 +319,8 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 		if copying.Err() != nil {
 			return false, nil, ctx.Err() // its deletion began
 		}
-		if _, serr := os.Stat(local); errors.Is(serr, os.ErrNotExist) {
-			if away, aerr := s.FilesAway(ctx); away || aerr != nil {
-				return false, nil, aerr
-			}
-			err = errors.New("the file of the recording is missing on the server")
+		if there, failed, err := s.fileThere(ctx, local); !there {
+			return false, failed, err
 		}
 		return false, err, nil
 	}
