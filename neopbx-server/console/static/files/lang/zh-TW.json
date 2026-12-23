@@ -6750,6 +6750,7 @@
     "networks": "允許的私有網路",
     "networks_hint": "每行一個，例如 10.20.0.0/16，用於你自己網路中的提供方。不填則伺服器只存取公網位址。",
     "never_asked": "從未",
+    "numbers_missing": "若要從搜尋結果撥打電話，請在對應中加入 contact.numbers。",
     "oauth_client_auth": "用戶端密鑰的傳送方式",
     "oauth_client_auth_basic": "在標頭中 (basic)",
     "oauth_client_auth_body": "在請求中",

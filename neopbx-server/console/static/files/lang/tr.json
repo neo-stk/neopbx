@@ -6750,6 +6750,7 @@
     "networks": "İzin verilen özel ağlar",
     "networks_hint": "Satır başına bir tane, örneğin 10.20.0.0/16, kendi ağınızdaki bir sağlayıcı için. Olmadan sunucu yalnızca genel adreslere ulaşır.",
     "never_asked": "Hiç",
+    "numbers_missing": "Arama sonuçlarındaki kişileri aramak için eşlemeye contact.numbers ekleyin.",
     "oauth_client_auth": "İstemci sırrı nasıl gönderilir",
     "oauth_client_auth_basic": "Üst bilgide (basic)",
     "oauth_client_auth_body": "İstekte",

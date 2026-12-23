@@ -6750,6 +6750,7 @@
     "networks": "الشبكات الخاصة المسموح بها",
     "networks_hint": "واحدة في كل سطر، مثل 10.20.0.0/16، لمزوّد في شبكتك. بدونها يصل الخادم إلى العناوين العامة فقط.",
     "never_asked": "أبدًا",
+    "numbers_missing": "للاتصال بالأشخاص من نتائج بحثه، أضف contact.numbers إلى التعيين.",
     "oauth_client_auth": "كيفية إرسال سرّ العميل",
     "oauth_client_auth_basic": "في الترويسة (basic)",
     "oauth_client_auth_body": "في الطلب",

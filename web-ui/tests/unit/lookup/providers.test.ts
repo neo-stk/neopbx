@@ -17,6 +17,7 @@ import {
 	failureKey,
 	formOf,
 	lastErrorKey,
+	missesNumbers,
 	moved,
 	needsSignIn,
 	parseMapping,
@@ -65,6 +66,13 @@ describe('a provider in words', () => {
 		expect(providerState({ ...signedIn, oauth: own })).toBe('working');
 		expect(refusedKey({ error: 'expired' })).toBe('lookup.expired_detail');
 		expect(refusedKey({ error: 'invalid_grant' })).toBe('lookup.refused_detail');
+	});
+
+	test('only a mapping that can be searched and names no numbers says so', () => {
+		expect(missesNumbers(crm)).toBe(false);
+		const contact = { ...crm.mapping.contact, numbers: [] };
+		expect(missesNumbers({ mapping: { ...crm.mapping, contact } })).toBe(true);
+		expect(missesNumbers({ mapping: { ...crm.mapping, contact, search: null } })).toBe(false);
 	});
 
 	test('the outcome of a sign-in has its text', () => {

@@ -6750,6 +6750,7 @@
     "networks": "허용된 사설 네트워크",
     "networks_hint": "한 줄에 하나(예: 10.20.0.0/16)씩, 내 네트워크의 공급자용입니다. 없으면 공개 주소에만 연결합니다.",
     "never_asked": "없음",
+    "numbers_missing": "검색 결과에서 전화를 걸려면 매핑에 contact.numbers를 추가하세요.",
     "oauth_client_auth": "클라이언트 시크릿을 보내는 방법",
     "oauth_client_auth_basic": "헤더에 (basic)",
     "oauth_client_auth_body": "요청 안에",

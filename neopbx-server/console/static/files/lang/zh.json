@@ -6750,6 +6750,7 @@
     "networks": "允许的私有网络",
     "networks_hint": "每行一个，例如 10.20.0.0/16，用于你自己网络中的提供方。不填则服务器只访问公网地址。",
     "never_asked": "从未",
+    "numbers_missing": "要从搜索结果拨打电话，请在映射中添加 contact.numbers。",
     "oauth_client_auth": "客户端密钥的发送方式",
     "oauth_client_auth_basic": "在标头中 (basic)",
     "oauth_client_auth_body": "在请求中",

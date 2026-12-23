@@ -168,7 +168,7 @@ kept.
   one of `name`, `first_name`, `last_name` or `company`. `numbers` are the paths of up to five phone
   numbers, which the search in the web caller calls; a value that is no outside number is left out. A mapping
   stored before contacts had `numbers` works as before, but its search results have no Call until you add
-  them (NeoDesk's are filled in). `open_url` is the path of a link that
+  them (NeoDesk's are filled in); the provider's row in the console says so. `open_url` is the path of a link that
   opens the contact at the provider; `open_url_template` builds one instead. `devices` reads a
   contact's computers: `items` is the path of the list in the contact, `id`, `name`, `online` and
   `open_url` paths in each device.

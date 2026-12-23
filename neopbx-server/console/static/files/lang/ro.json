@@ -6750,6 +6750,7 @@
     "networks": "Rețele private permise",
     "networks_hint": "Una pe rând, de exemplu 10.20.0.0/16, pentru un furnizor din rețeaua ta. Fără, serverul ajunge doar la adrese publice.",
     "never_asked": "Niciodată",
+    "numbers_missing": "Pentru a suna persoane din rezultatele căutării, adaugă contact.numbers în mapare.",
     "oauth_client_auth": "Cum se trimite secretul clientului",
     "oauth_client_auth_basic": "În antet (basic)",
     "oauth_client_auth_body": "În cerere",

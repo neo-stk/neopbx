@@ -6750,6 +6750,7 @@
     "networks": "Tilladte private netværk",
     "networks_hint": "Én pr. linje, fx 10.20.0.0/16, til en udbyder i dit eget netværk. Uden når serveren kun offentlige adresser.",
     "never_asked": "Aldrig",
+    "numbers_missing": "Tilføj contact.numbers i tilknytningen for at ringe til personer fra søgeresultaterne.",
     "oauth_client_auth": "Sådan sendes klienthemmeligheden",
     "oauth_client_auth_basic": "I headeren (basic)",
     "oauth_client_auth_body": "I anmodningen",

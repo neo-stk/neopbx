@@ -6750,6 +6750,7 @@
     "networks": "Redes privadas permitidas",
     "networks_hint": "Uma por linha, como 10.20.0.0/16, para um fornecedor na sua rede. Sem isso, o servidor só chega a endereços públicos.",
     "never_asked": "Nunca",
+    "numbers_missing": "Para ligar a pessoas a partir dos resultados da pesquisa, adicione contact.numbers ao mapeamento.",
     "oauth_client_auth": "Como é enviado o segredo de cliente",
     "oauth_client_auth_basic": "No cabeçalho (basic)",
     "oauth_client_auth_body": "No pedido",

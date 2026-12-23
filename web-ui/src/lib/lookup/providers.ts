@@ -35,6 +35,14 @@ export function needsSignIn(o: LookupOAuth | null): boolean {
 	return o?.grant === 'authorization_code' && o.state !== 'signed_in';
 }
 
+/**
+ * Whether people find contacts at the provider but cannot call them: its
+ * mapping was stored before contacts had numbers, or leaves them out.
+ */
+export function missesNumbers(p: Pick<LookupProvider, 'mapping'>): boolean {
+	return p.mapping.search !== null && p.mapping.contact.numbers.length === 0;
+}
+
 /** The key of why a provider refused the sign-in; its {reason} is OAuth 2's error code. */
 export function refusedKey(o: Pick<LookupOAuth, 'error'>): string {
 	return o.error === 'expired' ? 'lookup.expired_detail' : 'lookup.refused_detail';

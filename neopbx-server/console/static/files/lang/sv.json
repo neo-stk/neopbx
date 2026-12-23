@@ -6750,6 +6750,7 @@
     "networks": "Tillåtna privata nät",
     "networks_hint": "En per rad, till exempel 10.20.0.0/16, för en leverantör i ditt eget nät. Utan når servern bara offentliga adresser.",
     "never_asked": "Aldrig",
+    "numbers_missing": "Lägg till contact.numbers i mappningen för att ringa personer från sökresultaten.",
     "oauth_client_auth": "Hur klienthemligheten skickas",
     "oauth_client_auth_basic": "I huvudet (basic)",
     "oauth_client_auth_body": "I begäran",

@@ -6750,6 +6750,7 @@
     "networks": "許可するプライベートネットワーク",
     "networks_hint": "1 行に 1 つ（例: 10.20.0.0/16）。自社ネットワーク内のプロバイダー用です。ない場合は公開アドレスにのみ接続します。",
     "never_asked": "なし",
+    "numbers_missing": "検索結果から電話をかけるには、マッピングに contact.numbers を追加してください。",
     "oauth_client_auth": "クライアントシークレットの送り方",
     "oauth_client_auth_basic": "ヘッダー (basic)",
     "oauth_client_auth_body": "リクエストの中",

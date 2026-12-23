@@ -6750,6 +6750,7 @@
     "networks": "Allowed private networks",
     "networks_hint": "One per line, such as 10.20.0.0/16, for a provider in your own network. Without one the server reaches public addresses only.",
     "never_asked": "Never",
+    "numbers_missing": "To call people from its search results, add contact.numbers to the mapping.",
     "oauth_client_auth": "How the client secret is sent",
     "oauth_client_auth_basic": "In the header (basic)",
     "oauth_client_auth_body": "In the request",

@@ -6750,6 +6750,7 @@
     "networks": "Jaringan privat yang diizinkan",
     "networks_hint": "Satu per baris, seperti 10.20.0.0/16, untuk penyedia di jaringan sendiri. Tanpanya server hanya menjangkau alamat publik.",
     "never_asked": "Belum pernah",
+    "numbers_missing": "Untuk menelepon orang dari hasil pencariannya, tambahkan contact.numbers ke pemetaan.",
     "oauth_client_auth": "Cara rahasia klien dikirim",
     "oauth_client_auth_basic": "Di header (basic)",
     "oauth_client_auth_body": "Di permintaan",

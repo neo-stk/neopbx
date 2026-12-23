@@ -6750,6 +6750,7 @@
     "networks": "Mạng riêng được phép",
     "networks_hint": "Mỗi dòng một mục, ví dụ 10.20.0.0/16, cho nhà cung cấp trong mạng của bạn. Không có thì máy chủ chỉ tới địa chỉ công khai.",
     "never_asked": "Chưa bao giờ",
+    "numbers_missing": "Để gọi cho mọi người từ kết quả tìm kiếm, hãy thêm contact.numbers vào ánh xạ.",
     "oauth_client_auth": "Cách gửi bí mật ứng dụng khách",
     "oauth_client_auth_basic": "Trong tiêu đề (basic)",
     "oauth_client_auth_body": "Trong yêu cầu",

@@ -6750,6 +6750,7 @@
     "networks": "Reti private consentite",
     "networks_hint": "Una per riga, come 10.20.0.0/16, per un fornitore nella tua rete. Senza, il server raggiunge solo indirizzi pubblici.",
     "never_asked": "Mai",
+    "numbers_missing": "Per chiamare le persone dai risultati della ricerca, aggiungi contact.numbers alla mappatura.",
     "oauth_client_auth": "Come viene inviato il segreto del client",
     "oauth_client_auth_basic": "Nell'intestazione (basic)",
     "oauth_client_auth_body": "Nella richiesta",

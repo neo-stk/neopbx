@@ -6750,6 +6750,7 @@
     "networks": "Povolené privátní sítě",
     "networks_hint": "Jedna na řádek, např. 10.20.0.0/16, pro poskytovatele ve vlastní síti. Bez nich server dosáhne jen veřejných adres.",
     "never_asked": "Nikdy",
+    "numbers_missing": "Abys mohl volat lidem z výsledků hledání, doplň do mapování contact.numbers.",
     "oauth_client_auth": "Jak se posílá tajný klíč klienta",
     "oauth_client_auth_basic": "V hlavičce (basic)",
     "oauth_client_auth_body": "V požadavku",

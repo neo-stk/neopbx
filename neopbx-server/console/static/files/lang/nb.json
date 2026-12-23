@@ -6750,6 +6750,7 @@
     "networks": "Tillatte private nett",
     "networks_hint": "Én per linje, for eksempel 10.20.0.0/16, for en leverandør i ditt eget nett. Uten når serveren bare offentlige adresser.",
     "never_asked": "Aldri",
+    "numbers_missing": "Legg til contact.numbers i tilordningen for å ringe personer fra søkeresultatene.",
     "oauth_client_auth": "Slik sendes klienthemmeligheten",
     "oauth_client_auth_basic": "I hodet (basic)",
     "oauth_client_auth_body": "I forespørselen",

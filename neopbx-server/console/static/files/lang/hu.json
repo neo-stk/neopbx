@@ -6750,6 +6750,7 @@
     "networks": "Engedélyezett magánhálózatok",
     "networks_hint": "Soronként egy, pl. 10.20.0.0/16, saját hálózatban lévő szolgáltatóhoz. Enélkül a szerver csak nyilvános címeket ér el.",
     "never_asked": "Soha",
+    "numbers_missing": "Ahhoz, hogy a keresési találatokból hívni lehessen, add hozzá a leképezéshez a contact.numbers mezőt.",
     "oauth_client_auth": "A klienstitok küldésének módja",
     "oauth_client_auth_basic": "A fejlécben (basic)",
     "oauth_client_auth_body": "A kérésben",

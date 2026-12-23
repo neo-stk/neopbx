@@ -6750,6 +6750,7 @@
     "networks": "Sallitut yksityisverkot",
     "networks_hint": "Yksi riviä kohden, esimerkiksi 10.20.0.0/16, omassa verkossa olevalle palveluntarjoajalle. Ilman sitä palvelin tavoittaa vain julkiset osoitteet.",
     "never_asked": "Ei koskaan",
+    "numbers_missing": "Jotta hakutulosten henkilöille voi soittaa, lisää määritykseen contact.numbers.",
     "oauth_client_auth": "Miten asiakassalaisuus lähetetään",
     "oauth_client_auth_basic": "Otsakkeessa (basic)",
     "oauth_client_auth_body": "Pyynnössä",

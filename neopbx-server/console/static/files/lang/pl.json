@@ -6750,6 +6750,7 @@
     "networks": "Dozwolone sieci prywatne",
     "networks_hint": "Jedna na wiersz, np. 10.20.0.0/16, dla dostawcy we własnej sieci. Bez tego serwer łączy się tylko z adresami publicznymi.",
     "never_asked": "Nigdy",
+    "numbers_missing": "Aby dzwonić do osób z wyników wyszukiwania, dodaj contact.numbers do mapowania.",
     "oauth_client_auth": "Jak wysyłany jest sekret klienta",
     "oauth_client_auth_basic": "W nagłówku (basic)",
     "oauth_client_auth_body": "W żądaniu",

@@ -34,6 +34,7 @@
 		STATE_TONE,
 		TEMPLATE_KEY,
 		lastErrorKey,
+		missesNumbers,
 		moved,
 		needsSignIn,
 		providerState,
@@ -199,7 +200,9 @@
 
 {#snippet nameCell(p: LookupProvider)}{p.name}<span class="cell-sub"
 		>{t(TEMPLATE_KEY[p.template] ?? 'lookup.template_custom')}</span
-	><span class="cell-sub mono">{p.base_url}</span>{/snippet}
+	><span class="cell-sub mono">{p.base_url}</span>{#if missesNumbers(p)}<span class="cell-sub"
+			>{t('lookup.numbers_missing')}</span
+		>{/if}{/snippet}
 {#snippet deptCell(p: LookupProvider)}{departmentNames(p)}{#if p.log_calls}<span class="cell-sub"
 			>{t('lookup.logs_calls')}</span
 		>{/if}{/snippet}
