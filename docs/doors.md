@@ -92,6 +92,9 @@ them, whether the station takes telephone events or SIP INFO (`astconf.Device.Do
 before. There is no setting for it: the only people a door could open for are callers from outside. When the doors
 cannot be read, no new configuration is written for Asterisk.
 
+With the server down nobody hears the doorbell either: whoever rings at the station is told that only emergency
+calls work, and no phone rings (#2904).
+
 The code is a secret:
 
 - It is sealed in the database with a key made from the server secret (`doors.SealPurpose`), and no answer

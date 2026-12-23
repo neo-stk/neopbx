@@ -1139,12 +1139,15 @@ func renderFailsafeLoop(w *confWriter, ring int, mark string, doors bool) {
 // with the server down no call opens a door.
 const noTones = "Set(PJSIP_DTMF_MODE()=none)"
 
-// renderFailsafeDoor writes FailsafeDoorContext.
+// renderFailsafeDoor writes FailsafeDoorContext. A station that would keep its
+// tones is not rung; its emergency calls go out whatever that step does.
 func renderFailsafeDoor(w *confWriter) {
 	w.section(FailsafeDoorContext, "Before a call of the failsafe rings a door station: no tone of the other side",
 		"reaches it, so nobody opens the door with the code.")
 	w.dialplan(fmt.Sprintf(`exten => s,1,GotoIf($["${%s}" = ""]?done)`, DoorStationVar))
 	w.dialplan(" same => n," + noTones)
+	w.dialplan(` same => n,GotoIf($["${PJSIP_DTMF_MODE()}" = "none"]?done)`)
+	w.dialplan(" same => n,Hangup()")
 	w.dialplan(" same => n(done),Return()")
 }
 

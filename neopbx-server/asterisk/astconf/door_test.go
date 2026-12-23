@@ -41,8 +41,8 @@ func TestTheFailsafeKeepsTonesFromDoorStations(t *testing.T) {
 			t.Error("the dialplan of a server without door stations takes tones off")
 		}
 		got := render(true, number)
-		if door := contextOf(t, got, FailsafeDoorContext); !strings.Contains(door, step) {
-			t.Errorf("no step takes the tones off:\n%s", door)
+		if door := contextOf(t, got, FailsafeDoorContext); !strings.Contains(door, step) || !strings.Contains(door, ",Hangup()") {
+			t.Errorf("no step takes the tones off, or a station that keeps them still rings:\n%s", door)
 		}
 		for _, l := range strings.Split(contextOf(t, got, FailsafeInboundContext), "\n") {
 			if strings.Contains(l, ",Dial(") && !strings.Contains(l, "b("+FailsafeDoorContext+"^s^1)") && !strings.Contains(l, "b("+FailsafeLoopContext+"^mark^1)") {
