@@ -447,7 +447,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	var left []Copy
 	refuse := errors.New("the audit log does not write")
 	run := h.svc.NewRemoval()
-	run.LeaveCopy = "Archive/recordings/another.wav"
+	run.LeaveCopy = folder + "/recordings/another.wav"
 	run.Deleted = func(_ *store.Tx, _ Row, c *Copy) error {
 		if c != nil {
 			left = append(left, *c)
@@ -457,7 +457,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	if err := run.Remove(ctx, r); !errors.Is(err, ErrArchiveCopy) || len(left) != 0 {
 		t.Errorf("with the answer to another copy: %v, left %+v", err, left)
 	}
-	run.LeaveCopy = "Archive/recordings/" + r.ID + ".wav"
+	run.LeaveCopy = folder + "/recordings/" + r.ID + ".wav"
 	if err := run.Remove(ctx, r); !errors.Is(err, refuse) {
 		t.Errorf("without a word in the audit log: %v", err)
 	}
@@ -468,7 +468,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	if err := run.Remove(ctx, r); err != nil {
 		t.Errorf("delete and leave the copy: %v", err)
 	}
-	want := Copy{TargetID: "4", Target: "Archive", File: "recordings/" + r.ID + ".wav"}
+	want := Copy{TargetID: "4", Target: "Archive", Place: folder, File: "recordings/" + r.ID + ".wav"}
 	if len(left) != 2 || left[1] != want {
 		t.Errorf("left %+v, want %+v", left, want)
 	}

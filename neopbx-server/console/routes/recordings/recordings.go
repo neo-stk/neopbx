@@ -638,7 +638,7 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		if c, cerr := h.svc.CopyOf(r.Context(), row.ID); cerr == nil {
 			log.Printf("WARN: recordings: delete recording: %v", err)
 			httpx.WriteJSON(w, r, http.StatusBadGateway, copyStays{
-				Error: kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.File}),
+				Error: kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.String()}),
 				Code:  "recording_archive_copy_stays", Data: copyStaysData{Copy: c, LeaveCopy: c.String()}})
 			return
 		}

@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -18,12 +21,17 @@ type Copy struct {
 	TargetID string `json:"target_id"`
 	// Target is the backup target's name.
 	Target string `json:"target"`
-	// File is the copy below the target's folder or prefix.
+	// Place is where it was last found, or where the target points when
+	// nobody looked yet (target.Settings.Place): a target may point at
+	// another place by now, and its copies stay where they are.
+	Place string `json:"place"`
+	// File is the copy below the place.
 	File string `json:"file"`
 }
 
-// String is the copy as somebody confirms it, such as NAS/recordings/x.wav.
-func (c Copy) String() string { return c.Target + "/" + c.File }
+// String is the copy as somebody confirms it, such as
+// sftp://pbx@nas:22/~/backups/recordings/x.wav.
+func (c Copy) String() string { return copies.Path(c.Place, c.File) }
 
 // CopyOf names the copy of a recording in the archive; an error when it has
 // none.
@@ -41,7 +49,20 @@ func (s *Service) copyOf(ctx context.Context, row Row) (Copy, error) {
 	if row.ArchiveName == "" {
 		return c, ErrArchiveCopy
 	}
-	return c, s.o.Store.QueryRow(ctx, `SELECT name FROM backup_targets WHERE id = ?`, id).Scan(&c.Target)
+	var settings string
+	var set target.Settings
+	err := s.o.Store.QueryRow(ctx, `SELECT name, kind, settings FROM backup_targets WHERE id = ?`, id).Scan(&c.Target, &set.Kind, &settings)
+	if err != nil {
+		return c, err
+	}
+	if c.Place, err = copies.Found(ctx, s.o.Store, id, Dir); err != nil || c.Place != "" {
+		return c, err
+	}
+	kind := set.Kind
+	err = json.Unmarshal([]byte(settings), &set)
+	set.Kind = kind
+	c.Place = set.Place()
+	return c, err
 }
 
 // Removal deletes recordings one after the other. It asks a target that

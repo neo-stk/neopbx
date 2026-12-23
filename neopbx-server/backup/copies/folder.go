@@ -46,6 +46,13 @@ func (p Place) key(what string) string {
 	return awayPrefix + strconv.FormatInt(p.TargetID, 10) + "." + feature + "." + what
 }
 
+// Found is where the copies of a feature were when they were last found on a
+// target, "" when nobody looked yet.
+func Found(ctx context.Context, db *store.DB, targetID int64, feature string) (string, error) {
+	place, _, err := db.GetConfig(ctx, Place{TargetID: targetID, Sub: feature}.key(placeKey))
+	return place, err
+}
+
 const (
 	awayPrefix, awaySuffix = "backup_target.", "away"
 	// placeKey holds where the copies are: the target's place

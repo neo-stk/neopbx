@@ -288,7 +288,12 @@ func (s *Service) dropCopy(ctx context.Context, t target.Target, id, name string
 	}
 	s.log.Error("a recording was deleted while it was archived, and its copy could not be removed from the target", "file", name, "err", err)
 	if audit != nil {
-		audit(context.WithoutCancel(ctx), "recording.archive_copy_left", map[string]any{"recording_id": id, "target_id": idText(targetID), "file": Dir + "/" + name})
+		ctx := context.WithoutCancel(ctx)
+		c, err := s.copyOf(ctx, Row{ArchiveTargetID: idText(targetID), ArchiveName: name})
+		if err != nil {
+			s.log.Error("could not read where the copy is", "file", name, "err", err)
+		}
+		audit(ctx, "recording.archive_copy_left", map[string]any{"recording_id": id, "target_id": c.TargetID, "target": c.Target, "place": c.Place, "file": c.File})
 	}
 }
 

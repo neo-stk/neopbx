@@ -102,3 +102,56 @@ func TestNoRecordingGoesWhileTheDriveWithTheRecordingsIsAway(t *testing.T) {
 		t.Errorf("one whose file is gone while the folder is there: %v", err)
 	}
 }
+
+// The copy of a recording is named where it is, also once its target points
+// at another place: that is what somebody confirms to leave and what the
+// audit log keeps (#2824).
+func TestACopyIsNamedWhereItIsAfterItsTargetWasMoved(t *testing.T) {
+	first, second := t.TempDir(), t.TempDir()
+	at := first
+	h := newHarness(t, nil, func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = "4", 30 })
+	h.svc.o.Target = func(context.Context, int64) (target.Settings, error) {
+		return target.Settings{Kind: target.KindFolder, Path: at}, nil
+	}
+	ctx := t.Context()
+	if _, err := h.db.Exec(ctx, `INSERT INTO backup_targets (id, name, kind, settings, created_at, updated_at) VALUES (4, 'NAS', 'folder', ?, ?, ?)`,
+		`{"path":"`+first+`"}`, store.TimeValue(start), store.TimeValue(start)); err != nil {
+		t.Fatal(err)
+	}
+	r := addReady(t, h, "0000000000000211", start.AddDate(0, 0, -50), nil)
+	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
+		t.Fatalf("archived %d, %v", n, err)
+	}
+	at = second
+	if _, err := h.db.Exec(ctx, `UPDATE backup_targets SET settings = ?`, `{"path":"`+second+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	run := h.svc.NewRemoval()
+	var left *Copy
+	run.Deleted = func(_ *store.Tx, _ Row, c *Copy) error { left = c; return nil }
+	want := Copy{TargetID: "4", Target: "NAS", Place: first, File: "recordings/" + r.ID + ".wav"}
+	if c, err := h.svc.CopyOf(ctx, r.ID); err != nil || c != want {
+		t.Errorf("the copy is %+v, %v, want %+v", c, err, want)
+	}
+	for _, other := range []string{"NAS/" + want.File, second + "/" + want.File} {
+		run.LeaveCopy = other
+		if err := run.Remove(ctx, r); !errors.Is(err, ErrArchiveCopy) || left != nil {
+			t.Errorf("with the answer to %s: %v, left %+v", other, err, left)
+		}
+	}
+	run.LeaveCopy = first + "/" + want.File
+	if err := run.Remove(ctx, r); err != nil || left == nil || *left != want {
+		t.Errorf("leave it: %v, left %+v", err, left)
+	}
+	// Without a word on where the copies were found, it is where the target points
+	if _, err := h.db.Exec(ctx, `DELETE FROM server_config WHERE key LIKE 'backup_target.%'`); err != nil {
+		t.Fatal(err)
+	}
+	other := addReady(t, h, "0000000000000212", start.AddDate(0, 0, -50), nil)
+	if _, err := h.db.Exec(ctx, `UPDATE recordings SET archive_target_id = 4, archive_name = ? WHERE id = ?`, other.ID+".wav", other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := h.svc.CopyOf(ctx, other.ID); err != nil || c.Place != second {
+		t.Errorf("the copy is %+v, %v, want it in %s", c, err, second)
+	}
+}
