@@ -21,7 +21,7 @@ func TestAMessageLeftWhileTheDriveIsAwayMovesThereOnceItIsBack(t *testing.T) {
 	h := newHarness(t)
 	data := t.TempDir()
 	h.svc.o.DataDir = data
-	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	bob, phone := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
 	box := h.box(bob)
 	h.putMessage(box, "+493023125017", start.Add(-48*time.Hour), false)
 	if _, err := h.svc.Housekeeping(h.ctx, nil); err != nil { // marks the folder
@@ -81,6 +81,20 @@ func TestAMessageLeftWhileTheDriveIsAwayMovesThereOnceItIsBack(t *testing.T) {
 	if n, err := h.svc.bringBack(h.ctx); n != 0 || err != nil {
 		t.Errorf("moved %d while the drive is away, %v", n, err)
 	}
+	// The menu says that there are new ones and that this one does not play now,
+	// and it stays new: the lamp is on until somebody heard it
+	phone.Dial("*97")
+	h.sync()
+	h.dtmf(phone, keyNew+keyNext)
+	h.until("the menu says that the message does not play", func() bool { return h.played("error/technical") })
+	if h.played(strings.TrimSuffix(kept.file, ".wav")) {
+		t.Error("the phone was told to play a file Asterisk does not read")
+	}
+	if m, err := GetMessage(h.ctx, h.db, kept.ID); err != nil || m.Heard {
+		t.Errorf("a message nobody could hear counts as heard, %v", err)
+	}
+	phone.HangUp()
+	h.sync()
 	h.svc.o.DiskFull = func(context.Context, int64) bool { return true }
 	if _, err := h.svc.saveRecorded(h.ctx, recorded{name: "r2", boxID: box.ID, at: h.clk.Now()}); err == nil {
 		t.Error("a message was kept on a full disk")

@@ -3,23 +3,37 @@ package voicemail
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
-// onlyInArchive reports a message whose file is gone from the server.
-func (s *Service) onlyInArchive(m Message) bool {
-	if s.archiveTargets() == nil {
-		return false
+// onPhone is the file of a message where Asterisk reads it, after it was put
+// back from the archive when it was gone. It is os.ErrNotExist for one that
+// waits for its drive (WaitingDir) or cannot be put back.
+func (s *Service) onPhone(ctx context.Context, m Message) (string, error) {
+	// It may have moved to its drive since the caller's list was read
+	m, err := GetMessage(ctx, s.o.DB, m.ID)
+	if err != nil {
+		return "", err
+	}
+	if strings.HasPrefix(m.file, WaitingDir+"/") {
+		return "", fmt.Errorf("it waits for its drive: %w", os.ErrNotExist)
 	}
 	p, err := s.mediaPath(m.file)
 	if err != nil {
-		return false
+		return "", err
 	}
-	_, err = os.Stat(p)
-	return errors.Is(err, os.ErrNotExist)
+	f, err := s.ReadMessageFile(ctx, m)
+	if err != nil {
+		return "", err
+	}
+	f.Close()
+	_, err = os.Stat(p) // not when the copy was only read, as the drive is away
+	return m.file, err
 }
 
 // fromCopy opens a message whose file is gone from the server, as after a

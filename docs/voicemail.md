@@ -278,7 +278,8 @@ the server.
   or the server cannot tell when the drive is away.
 - Messages that come while that drive is away wait in `voicemail-waiting` in the data folder
   (`voicemail/waiting.go`, #2888). They are heard in the console and the apps, mailed, archived and deleted
-  there; on the phone they play once the drive is back. The server looks every minute and moves them then;
+  there; on the phone they play once the drive is back. Until then the menu counts them, says that one
+  cannot be played now, and it stays new, so the message lamp stays on. The server looks every minute and moves them then;
   the file on its own disk goes only after the copy on the drive was read back with the same size and
   SHA-256. Admin home says how many wait (`files_waiting`). While the server's own disk is full by the limits
   of **Storage**, callers hear that the mailbox is full.
