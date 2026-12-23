@@ -92,7 +92,10 @@ type roomRecorder struct {
 
 // roomSpan is one recorded stretch: one file.
 type roomSpan struct {
-	id      string
+	id string
+	// unsaved: the row was not written when the span started; the queue
+	// writes it, or the server that takes the room over (#2855).
+	unsaved bool
 	track   string
 	start   time.Time
 	askedAt time.Time
@@ -100,7 +103,12 @@ type roomSpan struct {
 	done    bool
 	reason  string
 	by      string
-	level   int
+	account int64
+	// rule started it, "" for a person. retention is the days it is kept, 0
+	// for the setting.
+	rule      string
+	retention int
+	level     int
 	// segments are the journal segments of the people in the room, by call.
 	segments map[string]int
 	// silent is the last moment at which whoever missed the notice surely
@@ -482,7 +490,13 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 		return
 	}
 	now := l.Now()
-	sp := &roomSpan{id: newID(), start: now, askedAt: now, reason: p.reason, by: p.by, level: p.level, segments: map[string]int{}}
+	sp := &roomSpan{id: newID(), start: now, askedAt: now, reason: p.reason, by: p.by, account: p.account, level: p.level, segments: map[string]int{}}
+	if rule := r.decision.Rule; rule != nil {
+		sp.retention = rule.RetentionDays
+		if sp.reason == ReasonRule {
+			sp.rule = rule.ID
+		}
+	}
 	sp.track = NamePrefix + sp.id + "-m"
 	if err := l.Record(sp.track); err != nil {
 		l.Logger().Warn("could not record the conference", "err", err)
@@ -490,20 +504,21 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 		return
 	}
 	r.span = sp
-	room := l.Room()
-	m := started{ID: sp.id, DepartmentID: room.DepartmentID, Direction: DirectionInternal, Reason: sp.reason, StartedBy: sp.by,
-		AccountID: p.account, At: now, Tracks: []string{sp.track}, From: CallParty{Number: room.Number, Name: room.Name}, RoomID: room.ID}
-	if rule := r.decision.Rule; rule != nil {
-		m.RetentionDays = rule.RetentionDays
-		if sp.reason == ReasonRule {
-			m.RuleID = rule.ID
-		}
-	}
+	m := startedRoom(l, sp)
 	r.svc.saveStart(&m)
+	sp.unsaved = !m.saved
 	r.svc.enqueue(m)
 	r.watchHold(l)
 	r.noteSegments(l)
 	l.Logger().Info("recording the conference", "recording", sp.id, "reason", sp.reason)
+}
+
+// startedRoom is what the recording's row says of a span and its room.
+func startedRoom(l *engine.LiveRoom, sp *roomSpan) started {
+	room := l.Room()
+	return started{ID: sp.id, DepartmentID: room.DepartmentID, Direction: DirectionInternal, Reason: sp.reason, RuleID: sp.rule, StartedBy: sp.by,
+		AccountID: sp.account, At: sp.start, Tracks: []string{sp.track}, From: CallParty{Number: room.Number, Name: room.Name}, RoomID: room.ID,
+		RetentionDays: sp.retention}
 }
 
 // noteSegments gives everyone in the room a recording segment in their
@@ -949,14 +964,19 @@ type roomPendState struct {
 }
 
 type roomSpanState struct {
-	ID       string         `json:"id"`
-	Start    time.Time      `json:"start"`
-	AskedAt  time.Time      `json:"asked_at"`
-	Began    time.Time      `json:"began,omitzero"`
-	Reason   string         `json:"reason"`
-	By       string         `json:"by,omitempty"`
-	Level    int            `json:"level,omitempty"`
-	Segments map[string]int `json:"segments,omitempty"`
+	ID      string    `json:"id"`
+	Start   time.Time `json:"start"`
+	AskedAt time.Time `json:"asked_at"`
+	Began   time.Time `json:"began,omitzero"`
+	Reason  string    `json:"reason"`
+	By      string    `json:"by,omitempty"`
+	Account int64     `json:"account,omitempty"`
+	Rule    string    `json:"rule,omitempty"`
+	// Retention are the days it is kept, 0 for the setting.
+	Retention int            `json:"retention,omitempty"`
+	Unsaved   bool           `json:"unsaved,omitempty"`
+	Level     int            `json:"level,omitempty"`
+	Segments  map[string]int `json:"segments,omitempty"`
 }
 
 // TakeoverSnapshot is what a fresh server needs to go on with the
@@ -976,7 +996,7 @@ func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
 	}
 	if sp := r.span; sp != nil {
 		s.Span = &roomSpanState{ID: sp.id, Start: sp.start, AskedAt: sp.askedAt, Began: sp.began, Reason: sp.reason, By: sp.by,
-			Level: sp.level, Segments: sp.segments}
+			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: sp.unsaved, Level: sp.level, Segments: sp.segments}
 	}
 	b, err := json.Marshal(s)
 	if err != nil {
@@ -1011,9 +1031,9 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	if ts == nil {
 		return
 	}
-	limit, ok := r.svc.spanOfRoom(ts.ID, l.Room().ID)
+	limit, ok := r.svc.spanOfRoom(ts, l.Room().ID)
 	if !ok {
-		l.Logger().Warn("the recording in the room's snapshot is not the room's; it is not taken over")
+		l.Logger().Warn("the recording in the room's snapshot is not the room's, or was to stop; it is not taken over")
 		if validSpanID(ts.ID) {
 			// Else it would go on without a notice to whoever comes in, and
 			// nobody could stop it
@@ -1022,7 +1042,8 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		return
 	}
 	sp := &roomSpan{id: ts.ID, track: NamePrefix + ts.ID + "-m", start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
-		reason: ts.Reason, by: ts.By, level: ts.Level, segments: map[string]int{}}
+		reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule, retention: ts.Retention, unsaved: ts.Unsaved, level: ts.Level,
+		segments: map[string]int{}}
 	if sp.began.IsZero() {
 		sp.began = sp.askedAt
 	}
@@ -1043,22 +1064,34 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		}
 	}
 	r.span = sp
-	r.svc.enqueue(adopted{started: started{ID: sp.id, At: sp.start, RoomID: l.Room().ID, saved: true, Tracks: []string{sp.track}}})
+	m := startedRoom(l, sp)
+	m.saved = true
+	r.svc.enqueue(adopted{started: m})
+	if sp.unsaved && !sp.silent.IsZero() {
+		// The row that is made now has no limit yet
+		r.svc.enqueue(roomLimit{sp.id, sp.limit(sp.silent)})
+	}
 	r.noteSegments(l)
 	l.Logger().Info("took over the running recording of the conference", "recording", sp.id)
 }
 
 // spanOfRoom checks a span from a snapshot: its id is one of the server's
-// own and its row is the room's. limit is where the row ends its file now,
-// 0 for nowhere.
-func (s *Service) spanOfRoom(id, room string) (limit int64, ok bool) {
-	if len(id) != 16 || strings.Trim(id, "0123456789abcdef") != "" {
+// own and its row is the room's, or missing when the server that started it
+// could not write it. limit is where the row ends its file now, 0 for
+// nowhere.
+func (s *Service) spanOfRoom(ts *roomSpanState, room string) (limit int64, ok bool) {
+	if !validSpanID(ts.ID) {
 		return 0, false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
 	defer cancel()
 	var of string
-	err := s.o.Store.QueryRow(ctx, `SELECT COALESCE(CAST(conference_room_id AS TEXT), ''), limit_ms FROM recordings WHERE id = ?`, id).Scan(&of, &limit)
+	err := s.o.Store.QueryRow(ctx, `SELECT COALESCE(CAST(conference_room_id AS TEXT), ''), limit_ms FROM recordings WHERE id = ?`, ts.ID).Scan(&of, &limit)
+	if ts.Unsaved && noRows(err) {
+		// One the journal says was stopped ends there (adoptOrphans)
+		cut, err := s.cutOf(ctx, ts.ID, ts.Start)
+		return 0, err == nil && cut == 0 && s.neverWritten(ctx, ts.ID)
+	}
 	return limit, err == nil && of == room
 }
 
