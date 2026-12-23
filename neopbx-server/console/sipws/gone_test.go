@@ -10,6 +10,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 // hangUps records the devices whose calls the proxy ended.
@@ -32,6 +33,10 @@ func (h *hangUps) EmergencyDevices(context.Context) (map[string]engine.Emergency
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return maps.Clone(h.emergency), nil
+}
+
+func (h *hangUps) KeptLogin(context.Context, string) (pbx.KeptLogin, bool) {
+	return pbx.KeptLogin{}, false
 }
 
 // setEmergency says which devices stay for an emergency call.

@@ -10,7 +10,7 @@ import (
 // attempt ends. The callback reads a snapshot and never sends a push here.
 // A device whose extension's status has push off is not woken (EXT-14).
 func (c *Call) OfferWake(device Device) bool {
-	if c.e.cfg.Wakeable == nil || device.ExtensionID == c.rec.From.ExtensionID || !c.e.cfg.Wakeable(device.ID) {
+	if c.e.cfg.Wakeable == nil || device.ExtensionID != "" && device.ExtensionID == c.rec.From.ExtensionID || !c.e.cfg.Wakeable(device.ID) {
 		return false
 	}
 	if c.pushOff(device.ExtensionID) {

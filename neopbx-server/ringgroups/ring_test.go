@@ -600,3 +600,46 @@ func TestAnEmergencyCallBackRingsAMemberWhoseStatusRefusesGroupCalls(t *testing.
 		})
 	}
 }
+
+// A possible call back to a group rings the person who made the emergency call
+// as a member at the extension they have now too: once, though that one is a
+// member as well, and also while the member of the old one is in a call (#2858).
+func TestAnEmergencyCallBackToAGroupRingsAPersonWhoMoved(t *testing.T) {
+	h := newHarness(t, func(o *options) {
+		o.routing = true
+		o.tune = func(c *engine.Config) {
+			c.HasNow = func(id string, _ time.Time) []string { return map[string][]string{"2": {"4"}}[id] }
+		}
+	})
+	caller, m2, m3, m4 := fourPeople(h)
+	h.ringGroup(RingGroup{ID: 7, Number: "600", Name: "Support", Strategy: StrategyRingAll, Members: members(2, 4)})
+	h.ringGroup(RingGroup{ID: 8, Number: "601", Name: "Desk", Strategy: StrategyRingAll, Members: members(2)})
+	for did, id := range map[string]string{"+493023125001": "7", "+493023125002": "8"} {
+		h.routing.DIDs[did] = engine.DID{Number: did, TrunkID: "1", DepartmentID: "1", Destination: engine.Ref{Kind: KindRingGroup, ID: id}}
+	}
+	carrier := h.ast.Phone("trk-1")
+	m2.Dial("112")
+	h.advance(5 * time.Second)
+	m2.HangUp()
+	h.advance(time.Minute)
+	carrier.CallIn("03023125001", asterisk.Party{Number: "03023125999"}, nil)
+	h.settle()
+	if !m2.Ringing() || !m4.Ringing() || m4.Calls() != 1 {
+		t.Fatalf("old extension rings %v, new one %v with %d calls", m2.Ringing(), m4.Ringing(), m4.Calls())
+	}
+	carrier.HangUp()
+	h.settle()
+	caller.Dial("202")
+	h.settle()
+	m2.Answer()
+	h.advance(time.Second)
+	carrier.CallIn("03023125002", asterisk.Party{Number: "03023125999"}, nil)
+	h.settle()
+	if m2.Ringing() || !m4.Ringing() || m3.Ringing() {
+		t.Errorf("while the old extension talks: it rings %v, the new one %v", m2.Ringing(), m4.Ringing())
+	}
+	carrier.HangUp()
+	caller.HangUp()
+	h.settle()
+	h.assertClean()
+}

@@ -41,6 +41,13 @@ func AuditUnassigned(ctx context.Context, tx *store.Tx, actor auditlog.Actor, x 
 			return err
 		}
 	}
+	for _, d := range effect.Added {
+		if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "device.created", TargetType: "device",
+			TargetID: IDText(d.ID), DepartmentID: x.DepartmentID,
+			Details: map[string]any{"extension": x.Number, "name": d.Name, "kind": d.Kind, "reason": "extension_reassigned"}}); err != nil {
+			return err
+		}
+	}
 	prev := ""
 	if effect.PreviousAccount != nil {
 		prev = IDText(*effect.PreviousAccount)

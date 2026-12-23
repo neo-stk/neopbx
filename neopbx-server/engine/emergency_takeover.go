@@ -412,7 +412,7 @@ func (e *Engine) emergencyChoicesAgain(c *Call, place *adoptDial, number string)
 		b.ext, _ = c.Directory().Extension(ctx, extID)
 	}
 	if devID != "" {
-		if dev, err := c.Directory().DeviceByResource(ctx, EndpointPrefix+devID); err == nil {
+		if dev, err := e.deviceOf(ctx, EndpointPrefix+devID); err == nil {
 			b.dev = dev
 			if b.ext.ID == "" {
 				b.ext, _ = c.Directory().Extension(ctx, dev.ExtensionID)

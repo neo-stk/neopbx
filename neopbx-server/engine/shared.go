@@ -296,7 +296,7 @@ const (
 // could ring.
 func (c *Call) RingDevices(x Extension, timeout time.Duration) *Ringer {
 	ctx, cancel := c.e.command()
-	devices, err := c.DevicesToRing(ctx, x.ID)
+	devices, err := c.devicesToRing(ctx, x.ID, false)
 	cancel()
 	if err != nil {
 		c.Logger().Warn("could not list the extension's devices", "extension", x.ID, "err", err)
@@ -353,23 +353,21 @@ func (r *Ringer) Update(c *Call) (RingOutcome, *Leg, LegResult) {
 		}
 	}
 	alive := 0
-	rejected := false
+	var rejected *Leg
 	for _, l := range r.Legs {
 		if !l.Gone && l.DialStatus.Final() && l.DialStatus != asterisk.DialAnswer {
 			c.Hangup(l, asterisk.CauseNormal, resultFor(l))
 		}
 		if l.Gone && l.Result == LegRejected {
-			rejected = true
+			rejected = l
 		}
 		if !l.Gone {
 			alive++
 		}
 	}
-	if rejected && !r.declined {
+	if rejected != nil && !r.declined && !c.DeclinedOn(rejected, r.Legs) {
 		r.declined = true
 		r.wake = nil
-		c.DeclineWake(r.Extension.ID)
-		DeclineElsewhere(c, r.Legs)
 		alive = 0
 		for _, l := range r.Legs {
 			if !l.Gone {

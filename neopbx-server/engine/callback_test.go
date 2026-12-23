@@ -16,9 +16,11 @@ import (
 // callBackHarness has a longest internal or incoming call of two minutes,
 // an emergency line and number of department d1 (line 2, a DID of d1) and
 // a DID of department d2 that rings Bob.
-func callBackHarness(t *testing.T) *routingHarness {
+func callBackHarness(t *testing.T) *routingHarness { return callBackHarnessWith(t, nil) }
+
+func callBackHarnessWith(t *testing.T, cfg func(*Config)) *routingHarness {
 	t.Helper()
-	h := newRoutingHarness(t, func(r *Routing) {
+	h := newRoutingHarnessWith(t, cfg, func(r *Routing) {
 		r.Guard = &testGuard{internal: 2 * time.Minute}
 		r.DepartmentEmergency = map[string]EmergencyRoute{"d1": {TrunkID: "2", CallerID: "+494066969002"}}
 		r.DIDs["+493023125003"] = DID{Number: "+493023125003", TrunkID: "1", DepartmentID: "d2", Destination: Ref{Kind: DestinationExtension, ID: "bob"}}

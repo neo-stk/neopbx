@@ -1,8 +1,10 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -11,21 +13,23 @@ import (
 // A person on an emergency call keeps it when their device is taken away
 // meanwhile: its extension goes to somebody else, or the device is removed
 // or switched off (#2840). The engine remembers which devices were on an
-// emergency call for emergencyCallBackWindow. The web caller's socket and
+// emergency call for EmergencyCallBackWindow. The web caller's socket and
 // Asterisk's configuration keep such a device until then, a call that may be
 // the emergency service calling back rings it, and it can dial an emergency
-// number again and nothing else.
+// number again and nothing else. A server that starts within the hour gets
+// the same memory back (EmergencyMemory, #2854).
 
 // emergencyDevice is a device that was on an emergency call: when its part of
-// it began, and when it was last on it.
+// it began, when it was last on it, and the number the call showed.
 type emergencyDevice struct {
 	dev   Device
 	began time.Time
 	at    time.Time
+	shown string
 }
 
 // recent reports whether the emergency service may still call back.
-func (d emergencyDevice) recent(now time.Time) bool { return now.Sub(d.at) <= emergencyCallBackWindow }
+func (d emergencyDevice) recent(now time.Time) bool { return now.Sub(d.at) <= EmergencyCallBackWindow }
 
 // EmergencyDevice says why a device has to stay: it is on an emergency call
 // or on a call that may be the emergency service calling back (OnCall), or
@@ -33,6 +37,106 @@ func (d emergencyDevice) recent(now time.Time) bool { return now.Sub(d.at) <= em
 type EmergencyDevice struct {
 	OnCall bool
 	Until  time.Time
+	// Owner is whose client may open the device's socket after it was
+	// removed (pbx.Service.EmergencyDevices); the engine leaves it empty.
+	Owner string
+}
+
+// EmergencyMemory is a device the engine remembers from an emergency call,
+// as a start gets it back (RecallEmergencies): Device as it was then, when
+// its part of the call began and when it was last on it. OnEmergency says it
+// is on the emergency call now, OnCallBack on a call that may be the
+// emergency service calling back.
+type EmergencyMemory struct {
+	Device      Device
+	Began       time.Time
+	At          time.Time
+	OnEmergency bool
+	OnCallBack  bool
+	// Shown is the number the emergency call showed, which is called back
+	Shown string `json:",omitempty"`
+}
+
+const (
+	// emergencyCallAtMost is the longest emergency call a start still
+	// counts as up: one that runs longer is not looked for in the journal
+	// either (EmergencyHistory).
+	emergencyCallAtMost = 24 * time.Hour
+	// callBackTakeover is how long after a start a device stays whose call
+	// back ran past the hour when the server stopped: until the engine took
+	// the call over.
+	callBackTakeover = 2 * time.Minute
+)
+
+// EmergencyMemory lists what the engine remembers, by the device's id.
+func (e *Engine) EmergencyMemory(ctx context.Context) ([]EmergencyMemory, error) {
+	var out []EmergencyMemory
+	err := e.inLoop(ctx, func() error {
+		now := e.now()
+		e.pruneEmergencyDevices(now)
+		for id, d := range e.emergencyDevices {
+			m := EmergencyMemory{Device: d.dev, Began: d.began, At: d.at, Shown: d.shown}
+			for _, c := range e.calls {
+				if c.ended || !slices.ContainsFunc(c.legs, func(l *Leg) bool { return !l.Gone && l.Device.ID == id && talks(l) }) {
+					continue
+				}
+				m.OnEmergency = m.OnEmergency || c.rec.Emergency
+				m.OnCallBack = m.OnCallBack || c.MayBeCallBack()
+			}
+			if m.OnEmergency || m.OnCallBack || d.recent(now) {
+				out = append(out, m)
+			}
+		}
+		return nil
+	})
+	slices.SortFunc(out, func(a, b EmergencyMemory) int { return strings.Compare(a.Device.ID, b.Device.ID) })
+	return out, err
+}
+
+// RecallEmergencies gives the engine what an earlier one remembered. It is
+// called before Run and returns the devices that still count. One that was on
+// its emergency call when the server stopped counts as on it until now, as
+// the call does in the journal (loadEmergencies).
+func (e *Engine) RecallEmergencies(list []EmergencyMemory) []EmergencyMemory {
+	now := e.now()
+	var out []EmergencyMemory
+	for _, m := range list {
+		if m.At.After(now) {
+			// The clock went back: no hour is longer than an hour
+			m.At = now
+		}
+		switch {
+		case m.OnEmergency && now.Sub(m.At) <= emergencyCallAtMost:
+			m.At = now
+		case m.OnCallBack && now.Sub(m.At) <= emergencyCallAtMost:
+			if until := now.Add(callBackTakeover - EmergencyCallBackWindow); until.After(m.At) {
+				m.At = until
+			}
+		}
+		d := emergencyDevice{dev: m.Device, began: m.Began, at: m.At, shown: m.Shown}
+		if m.Device.ID == "" || !d.recent(now) {
+			continue
+		}
+		if e.emergencyDevices == nil {
+			e.emergencyDevices = map[string]emergencyDevice{}
+		}
+		e.emergencyDevices[m.Device.ID] = d
+		out = append(out, m)
+	}
+	return out
+}
+
+// deviceOf is the device behind an endpoint for a call taken over at the
+// start: one of the directory, or one that was taken away and stays for an
+// emergency call.
+func (e *Engine) deviceOf(ctx context.Context, resource string) (Device, error) {
+	dev, err := e.cfg.Directory.DeviceByResource(ctx, resource)
+	if errors.Is(err, ErrUnknown) {
+		if d, ok := e.emergencyDevices[strings.TrimPrefix(resource, EndpointPrefix)]; ok {
+			return d.dev, nil
+		}
+	}
+	return dev, err
 }
 
 // noteEmergencyDevices remembers the devices that talk, or talked, in an
@@ -52,7 +156,7 @@ func (c *Call) noteEmergencyDevices() {
 		if ok && known.at.After(at) {
 			continue
 		}
-		note := emergencyDevice{dev: l.Device, began: l.began(), at: at}
+		note := emergencyDevice{dev: l.Device, began: l.began(), at: at, shown: cmp.Or(c.rec.CallerIDPresented, known.shown)}
 		if ok && l.Device.Only == onlyEmergency {
 			// Taken away already: it stays the device it was
 			note.dev, note.began = known.dev, known.began
@@ -61,6 +165,14 @@ func (c *Call) noteEmergencyDevices() {
 			c.e.emergencyDevices = map[string]emergencyDevice{}
 		}
 		c.e.emergencyDevices[l.Device.ID] = note
+		c.e.emergencyNoted()
+	}
+}
+
+// emergencyNoted says that the memory of emergency calls changed.
+func (e *Engine) emergencyNoted() {
+	if e.cfg.EmergencyNoted != nil {
+		e.cfg.EmergencyNoted()
 	}
 }
 
@@ -89,7 +201,7 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 		e.pruneEmergencyDevices(now)
 		for id, d := range e.emergencyDevices {
 			if d.recent(now) {
-				out[id] = EmergencyDevice{Until: d.at.Add(emergencyCallBackWindow)}
+				out[id] = EmergencyDevice{Until: d.at.Add(EmergencyCallBackWindow)}
 			}
 		}
 		for _, c := range e.calls {
@@ -102,7 +214,7 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 				}
 				_, was := e.emergencyDevices[l.Device.ID]
 				if c.rec.Emergency || was && c.MayBeCallBack() {
-					out[l.Device.ID] = EmergencyDevice{OnCall: true, Until: now.Add(emergencyCallBackWindow)}
+					out[l.Device.ID] = EmergencyDevice{OnCall: true, Until: now.Add(EmergencyCallBackWindow)}
 				}
 			}
 		}
@@ -111,26 +223,154 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 	return out, err
 }
 
+// WakesKept reports whether a call wakes the device now that was taken away
+// after its emergency call: its app may then sign in again to take it.
+func (e *Engine) WakesKept(ctx context.Context, deviceID string) (bool, error) {
+	found := false
+	err := e.inLoop(ctx, func() error {
+		for _, c := range e.calls {
+			if dev, ok := c.wakeDevices[deviceID]; ok && !c.ended && dev.Only == onlyEmergency {
+				found = true
+			}
+		}
+		return nil
+	})
+	return found, err
+}
+
 // DevicesToRing lists the devices a call to the extension rings: the
 // extension's, and for a call that may be the emergency service calling back
-// also those that made the emergency call from it and were taken away since.
+// also those of the people who made an emergency call from it: a device that
+// was taken away since, and every device they have now at another extension.
+// A device the call rings already is left out.
 func (c *Call) DevicesToRing(ctx context.Context, extensionID string) ([]Device, error) {
+	return c.devicesToRing(ctx, extensionID, true)
+}
+
+func (c *Call) devicesToRing(ctx context.Context, extensionID string, elsewhere bool) ([]Device, error) {
 	devices, err := c.Directory().Devices(ctx, extensionID)
 	if err != nil || len(c.e.emergencyDevices) == 0 || !c.MayBeCallBack() {
 		return devices, err
 	}
 	now := c.e.now()
-	var away []Device
+	out := slices.DeleteFunc(slices.Clone(devices), func(d Device) bool { return c.ringsDevice(d.ID) })
+	var more []Device
+	add := func(d Device) {
+		same := func(x Device) bool { return x.ID == d.ID }
+		if !c.ringsDevice(d.ID) && !slices.ContainsFunc(out, same) && !slices.ContainsFunc(more, same) {
+			more = append(more, d)
+		}
+	}
 	for _, d := range c.e.emergencyDevices {
 		if d.dev.ExtensionID != extensionID || !d.recent(now) {
 			continue
 		}
 		if _, err := c.Directory().DeviceByResource(ctx, d.dev.Resource()); errors.Is(err, ErrUnknown) {
-			away = append(away, c.e.takenAway(d))
+			add(c.e.takenAway(d))
+		}
+		if !elsewhere || c.e.cfg.HasNow == nil {
+			continue
+		}
+		for _, id := range c.e.cfg.HasNow(extensionID, d.began) {
+			if id == extensionID || c.ExtensionInEmergencyCall(id) {
+				continue
+			}
+			theirs, err := c.Directory().Devices(ctx, id)
+			if err != nil {
+				c.Logger().Error("could not list the devices a person has now for the call back", "extension", id, "err", err)
+				continue
+			}
+			for _, t := range theirs {
+				add(t)
+			}
 		}
 	}
-	slices.SortFunc(away, func(a, b Device) int { return strings.Compare(a.ID, b.ID) })
-	return append(slices.Clone(devices), away...), nil
+	slices.SortFunc(more, func(a, b Device) int { return strings.Compare(a.ID, b.ID) })
+	for _, d := range more {
+		if c.calledBackAt == nil {
+			c.calledBackAt = map[string]string{}
+		}
+		c.calledBackAt[d.ID] = extensionID
+	}
+	return append(out, more...), nil
+}
+
+// calledForHelpAt reports whether the call may be the emergency service
+// calling back somebody who called from the extension. When that was deleted
+// or switched off since, the call rings what the person has (devicesToRing)
+// all the same (Destinations.Application, #2870).
+func (c *Call) calledForHelpAt(extensionID string) bool {
+	if c == nil || c.e == nil || len(c.e.emergencyDevices) == 0 || !c.MayBeCallBack() {
+		return false
+	}
+	now := c.e.now()
+	for _, d := range c.e.emergencyDevices {
+		if d.dev.ExtensionID == extensionID && d.recent(now) {
+			return true
+		}
+	}
+	return false
+}
+
+// goneExtensionOf is the extension that is no longer there and made an
+// emergency call that showed the number, "" for none: a number of its own
+// leads nowhere since (#2870).
+func (c *Call) goneExtensionOf(number string) string {
+	if number == "" || !c.MayBeCallBack() {
+		return ""
+	}
+	ctx, cancel := c.e.command()
+	defer cancel()
+	now, last := c.e.now(), emergencyDevice{}
+	for _, d := range c.e.emergencyDevices {
+		if d.shown != number || !d.recent(now) || !d.at.After(last.at) {
+			continue
+		}
+		if _, err := c.Directory().Extension(ctx, d.dev.ExtensionID); errors.Is(err, ErrUnknown) {
+			last = d
+		}
+	}
+	return last.dev.ExtensionID
+}
+
+// ringsDevice reports whether the call rings the device now.
+func (c *Call) ringsDevice(id string) bool {
+	return slices.ContainsFunc(c.legs, func(l *Leg) bool { return ringingLeg(l) && l.Device.ID == id })
+}
+
+// ringsSomebodyElse reports whether a possible call back of the emergency
+// service rings devices that are not the extension's.
+func (c *Call) ringsSomebodyElse(extensionID string) bool {
+	return slices.ContainsFunc(c.legs, func(l *Leg) bool {
+		return ringingLeg(l) && l.Device.ExtensionID != extensionID && c.calledBackAt[l.Device.ID] != ""
+	}) || slices.ContainsFunc(slices.Collect(maps.Values(c.wakeDevices)), func(d Device) bool {
+		return d.ExtensionID != extensionID && c.calledBackAt[d.ID] != ""
+	})
+}
+
+// DeclinedOn settles a decline on one device of a ring: it speaks for the
+// other devices of the same extension, which stop ringing (DeclineElsewhere),
+// and not for those of somebody else a possible call back of the emergency
+// service rings as well. rest says that such ones are left.
+func (c *Call) DeclinedOn(leg *Leg, ringing []*Leg) (rest bool) {
+	id := leg.Device.ExtensionID
+	var same []*Leg
+	for _, l := range ringing {
+		switch {
+		case l.Device.ExtensionID == id:
+			same = append(same, l)
+		case !l.Gone:
+			rest = true
+		}
+	}
+	for _, d := range c.wakeDevices {
+		if d.ExtensionID != id && c.calledBackAt[d.ID] != "" {
+			rest = true
+		}
+	}
+	c.DeclineWake(id)
+	DeclineElsewhere(c, same)
+	return rest
 }
 
 // emergencyOnly is a device that was taken away after its emergency call: it

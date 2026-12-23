@@ -54,6 +54,8 @@ type harness struct {
 	set      []string
 	wakeable map[string]bool
 	silent   map[string]bool
+	// hasNow is engine.Config.HasNow by extension
+	hasNow map[string][]string
 }
 
 func newHarness(t *testing.T, change ...func(*engine.Routing)) *harness {
@@ -105,6 +107,7 @@ func newHarness(t *testing.T, change ...func(*engine.Routing)) *harness {
 		Wakeable:     func(id string) bool { return h.wakeable[id] },
 		Silent:       func(id string) bool { return h.silent[id] },
 		PushOff:      forwarding.PushOff(h.src, h.clk.Now),
+		HasNow:       func(id string, _ time.Time) []string { return h.hasNow[id] },
 		NewID: func() string {
 			h.ids++
 			return fmt.Sprintf("c%d", h.ids)

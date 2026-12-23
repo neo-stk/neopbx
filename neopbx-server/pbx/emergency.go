@@ -21,7 +21,7 @@ const emergencyRecheck = time.Minute
 // went to somebody else (#2840). The device keeps its registration, so the
 // call back reaches it; the engine lets it call emergency numbers only. It
 // leaves with the first apply after nothing holds it any more. A server
-// that starts keeps none: it knows no device that left before. It returns the
+// that starts knows the ones of the server before it (recallEmergencies). It returns the
 // devices the model has now, which count once the files are written.
 func (s *Service) keepEmergencyDevices(ctx context.Context, m *Model) map[string]astconf.Device {
 	have := make(map[string]bool, len(m.Asterisk.Devices))

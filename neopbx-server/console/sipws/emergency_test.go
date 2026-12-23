@@ -163,3 +163,42 @@ func TestASocketWaitsForACallJustPlaced(t *testing.T) {
 	time.Sleep(inviteReaches)
 	staysOpen(t, r, c)
 }
+
+// After a restart of the server the client of a device that was removed gets
+// its socket back within the hour, for its own sign-in alone (#2854).
+func TestAKeptDeviceReconnectsAfterARestart(t *testing.T) {
+	before := newRig(t)
+	before.dial("account-1", "web1")
+	waitFor(t, func() bool { return before.proxy.Open() == 1 })
+	owner := before.proxy.Owner("web1")
+	if owner == "" {
+		t.Fatal("nobody owns the open socket")
+	}
+
+	r := newRig(t)
+	calls := &hangUps{}
+	calls.setEmergency(map[string]engine.EmergencyDevice{"web1": {Owner: owner}, "web2": {}})
+	r.proxy.EndCallsThrough(calls)
+	r.devices.Remove(1)
+	if _, status := r.dial("account-2", "web1"); status != 404 {
+		t.Errorf("another account: status %d", status)
+	}
+	if _, status := r.dial("account-1", "web2"); status != 404 {
+		t.Errorf("a device nobody is known to own: status %d", status)
+	}
+	c, status := r.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	send(t, c, request("SUBSCRIBE", "<sip:201@pbx.example>"))
+	if got := next(t, c); !strings.HasPrefix(got, "SIP/2.0 403 ") {
+		t.Fatalf("a subscription was answered %q", got)
+	}
+	staysOpen(t, r, c)
+	_ = c.CloseNow()
+	waitFor(t, func() bool { return r.proxy.Open() == 0 })
+	calls.setEmergency(nil)
+	if _, status := r.dial("account-1", "web1"); status != 404 {
+		t.Errorf("after the call back's hour: status %d", status)
+	}
+}

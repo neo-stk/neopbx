@@ -1724,6 +1724,15 @@ wake that comes late finds the call gone and ends it. Declining a push call, als
 call to this phone, records no missed call here and keeps ringing the person's other devices (when
 none rings any more, the person declined the call).
 
+An app whose device was taken away after an emergency call is woken like this as well when the
+emergency service may be calling back, for the hour it may do so in
+([web-caller.md](web-caller.md#an-emergency-call-when-the-device-or-the-session-ends)). The server
+keeps the registration the device had (`mobilepush/kept.go`); the app needs nothing new. While that
+call rings, `POST /api/app/sip-credentials` answers the login of the device that was taken away
+instead of `no_extension`, to the sign-in that called and to nobody else, and
+`POST /api/me/calls/{id}/answer` takes its id. An app that has a device at a new extension by then
+answers with that one. No other notice uses the kept registration, and it ends with the sign-in.
+
 ### Off the screen
 
 Android freezes an app soon after it leaves the screen, and iOS suspends it. A frozen app keeps its
