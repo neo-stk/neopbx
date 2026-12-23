@@ -321,6 +321,7 @@ backups for its own. So the server notices and removes nothing (`backup/copies/m
 | A restore on the same machine | Nothing: the data folder keeps the marks |
 | A restore on a new machine, also when a standby takes over | The new server asks at its first look. When the old one is gone for good, say that the new one goes on |
 | A database and data folder moved to a new machine together | Nothing |
+| The machine set back to an earlier snapshot | It does not know its later marks, so it asks too. Say that this server goes on |
 | A copy of a whole disk | It has the marks too. The two notice each other as soon as one of them has looked since: at the start of the copy, or within the hour when the copy starts less than an hour after it was made |
 | A target from before this version | The first server that looks leaves its mark. A second one finds it |
 
