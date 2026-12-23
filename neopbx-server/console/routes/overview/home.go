@@ -184,8 +184,9 @@ const (
 	// AttentionRecordingsBehind: the server could not read the recordings
 	// of prompts and announcements after a change, so calls miss it (#2717).
 	AttentionRecordingsBehind = "recordings_behind"
-	// AttentionFilesAway: the folder of voicemail or of faxes does not hold
-	// the files the server expects, as with a drive that is not mounted
+	// AttentionFilesAway: the folder of the call recordings, of voicemail or
+	// of faxes does not hold the files the server expects, as with a drive
+	// that is not mounted. Details folder and file, the marker.
 	AttentionFilesAway = "files_away"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
@@ -518,7 +519,7 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		items, err := h.filesAttention(ctx)
 		if err != nil {
-			routeutil.Internal(w, r, "home voicemail and fax files", err)
+			routeutil.Internal(w, r, "home files away", err)
 			return
 		}
 		attention = append(attention, items...)
@@ -1208,7 +1209,7 @@ func (h *homeHandlers) diskAttention(ctx context.Context) (AttentionItem, bool) 
 	}, true
 }
 
-// filesAttention names the folders of voicemail and faxes whose files are
+// filesAttention names the folders of recordings, voicemail and faxes whose files are
 // not there.
 func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, error) {
 	var out []AttentionItem
@@ -1219,6 +1220,11 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 				Href: "/admin/settings/backup#system-storage", Details: map[string]string{"folder": folder, "file": copies.Marker}})
 		}
 		return err
+	}
+	if h.d.Recording != nil {
+		if err := check(recording.Dir, h.d.Recording.FilesAway); err != nil {
+			return nil, err
+		}
 	}
 	if h.d.Voicemail != nil {
 		if err := check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway); err != nil {

@@ -440,6 +440,10 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	}
 	r := addReady(t, h, "00000000000000e4", start.AddDate(0, 0, -50), nil)
 	brokenArchive(t, h, folder, r)
+	// The hourly job marks the folder, or it counts as away without its file
+	if n, err := h.svc.RunRetention(ctx, nil); n != 0 || err != nil {
+		t.Fatalf("the retention deleted %d, %v", n, err)
+	}
 	var left []Copy
 	refuse := errors.New("the audit log does not write")
 	run := h.svc.NewRemoval()

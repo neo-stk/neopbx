@@ -30,11 +30,18 @@ const retentionTime = 10 * time.Minute
 // tries again with the ones whose deletion failed: their files on the server
 // and in the archive, and their rows. It returns how many went. One whose
 // copy in the archive cannot be removed stays for the next run, says so in
-// its row and does not keep the others back.
+// its row and does not keep the others back. While the drive with the
+// recordings is away none goes.
 func (s *Service) RunRetention(ctx context.Context, audit Audit) (int, error) {
 	work, cancel := context.WithTimeout(ctx, retentionTime)
 	defer cancel()
 	now := s.o.Now()
+	if here, err := s.filesHere(work, true); err != nil {
+		return 0, err
+	} else if !here {
+		s.log.Warn("the folder does not hold the recordings the server expects, is its drive away? No recording is deleted", "folder", s.Dir())
+		return 0, nil
+	}
 	var ids, expired []string
 	run := s.NewRemoval()
 	for stay := 0; len(ids) < batch && work.Err() == nil; {

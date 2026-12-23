@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -66,6 +65,7 @@ func (s *Service) NewRemoval() *Removal { return &Removal{s: s, down: map[string
 // Remove deletes a recording: its copy in the archive, its file on the
 // server, its row. The copy goes first: when it cannot, the recording stays as it
 // is and the error is ErrArchiveCopy, so nothing lives on that nobody sees.
+// While the drive with the file is away nothing goes: ErrFilesAway.
 func (s *Service) Remove(ctx context.Context, row Row) error {
 	return s.NewRemoval().Remove(ctx, row)
 }
@@ -96,6 +96,10 @@ func (m *Removal) remove(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	// Before its copy goes, or that would be the last of it
+	if err := s.mayRemoveFile(ctx, row); err != nil {
+		return err
+	}
 	if held != nil {
 		held = fmt.Errorf("%w: %w", ErrArchiveCopy, held)
 	} else {
@@ -118,7 +122,7 @@ func (m *Removal) remove(ctx context.Context, id string) error {
 	if row.File != "" {
 		// Also of a recording moved to the archive: a server that stopped
 		// at that moment left the file here
-		if err := os.Remove(filepath.Join(s.o.MediaDir, filepath.Clean("/"+row.File))); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := os.Remove(s.path(row.File)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
