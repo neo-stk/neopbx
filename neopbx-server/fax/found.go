@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -177,6 +178,9 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		return found.ErrGone
+	}
+	if errors.Is(err, copies.ErrChanged) {
+		return found.ErrUnreadable
 	}
 	if err != nil {
 		return err

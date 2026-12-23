@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	lostfiles "github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -105,6 +106,13 @@ func TestAMessageWhoseFileIsGonePlaysFromItsCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	plays("another file", false)
+
+	// Nor is it taken back into the mailbox when the database lost the message
+	it := lostfiles.Item{Kind: lostfiles.KindVoicemail, Copy: filepath.Base(found[0]), TargetID: idText(id), Box: box.ID}
+	gap := lostfiles.Gap{From: start, SeenAt: start, Until: start.Add(lostfiles.KeepFor)}
+	if err := h.svc.Found().Adopt(h.ctx, gap, it); !errors.Is(err, lostfiles.ErrUnreadable) {
+		t.Errorf("another file is taken back: %v", err)
+	}
 
 	// The right file under the name of another mailbox
 	name := filepath.Base(found[0])
