@@ -295,9 +295,47 @@ type part struct {
 	// KeepNewer moves what the old folder has and the backup does not into
 	// the new one (Item.KeepNewer).
 	KeepNewer bool `json:"keep_newer,omitempty"`
-	// keepOld leaves the old folder: not all of it could be moved.
+	// Inside says the target is where a drive is mounted, which cannot be
+	// renamed: the backup's files are staged in stagedInside of the folder and
+	// move into it once the restore is committed (moveInside). What the folder
+	// has besides stays.
+	Inside bool `json:"inside,omitempty"`
+	// keepOld leaves the old folder, or the staged one of Inside: not all of
+	// it could be moved.
 	keepOld bool
 	Swapped bool `json:"swapped"`
+}
+
+// stagedInside is the staged folder of a part that is Inside.
+const stagedInside = ".neopbx-restore"
+
+// staged is where the backup's copy waits for the swap.
+func (pt part) staged() string {
+	if pt.Inside {
+		return filepath.Join(pt.Target, stagedInside)
+	}
+	return pt.Target + stagedSuffix
+}
+
+// mountPoint reports whether a drive is mounted at the folder. A variable for
+// the tests.
+var mountPoint = func(dir string) bool {
+	raw, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return false
+	}
+	// A space, tab, line break or backslash in the path is an octal escape
+	real = strings.NewReplacer(`\`, `\134`, " ", `\040`, "\t", `\011`, "\n", `\012`).Replace(real)
+	for line := range strings.Lines(string(raw)) {
+		if f := strings.Fields(line); len(f) > 4 && f[4] == real {
+			return true
+		}
+	}
+	return false
 }
 
 // Plan is a prepared restore and how far its swap went. It lives in
@@ -373,7 +411,7 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 	}
 	fail := func(err error) (*Plan, error) {
 		for _, pt := range p.Parts {
-			_ = os.RemoveAll(pt.Target + stagedSuffix)
+			_ = os.RemoveAll(pt.staged())
 		}
 		return nil, err
 	}
@@ -452,6 +490,15 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 				return fail(fmt.Errorf("keep %s: %w", left, err))
 			}
 		}
+		if it.KeepNewer && mountPoint(target) {
+			pt := part{Name: it.Name, Target: target, Inside: true}
+			_ = os.RemoveAll(pt.staged())
+			p.Parts = append(p.Parts, pt)
+			if err := copyTree(src, pt.staged()); err != nil {
+				return fail(fmt.Errorf("put %s in place: %w", it.Name, err))
+			}
+			continue
+		}
 		if err := stagePart(it.Name, src, target); err != nil {
 			return fail(err)
 		}
@@ -488,7 +535,7 @@ func Cancel(dataDir string) error {
 		return ErrPending
 	}
 	for _, pt := range p.Parts {
-		_ = os.RemoveAll(pt.Target + stagedSuffix)
+		_ = os.RemoveAll(pt.staged())
 	}
 	return os.RemoveAll(restoreDir(dataDir))
 }
@@ -698,6 +745,9 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 	if err := keepNewer(p); err != nil {
 		return nil, err
 	}
+	if err := moveInside(p); err != nil {
+		return nil, err
+	}
 	cleanup(cfg.DataDir, p)
 	if p.Postgres != nil {
 		DropOldSchemas(ctx, cfg)
@@ -755,7 +805,7 @@ func readResult(dataDir string, names ...string) *Result {
 func swapFiles(p *Plan, dataDir string) error {
 	for i := range p.Parts {
 		pt := &p.Parts[i]
-		if pt.Swapped {
+		if pt.Swapped || pt.Inside {
 			continue
 		}
 		if err := hit("swap " + pt.Name); err != nil {
@@ -818,6 +868,45 @@ func keepNewer(p *Plan) error {
 	return nil
 }
 
+// moveInside moves the backup's files of a committed restore into the folders
+// where a drive is mounted. Stopped in between, it goes on at the next start,
+// and what cannot be moved stays in the staged folder, as in keepNewer.
+func moveInside(p *Plan) error {
+	for i := range p.Parts {
+		pt := &p.Parts[i]
+		if !pt.Inside || !present(pt.staged()) {
+			continue
+		}
+		if err := hit("inside " + pt.Name); err != nil {
+			return err
+		}
+		if err := moveOver(pt.staged(), pt.Target); err != nil {
+			pt.keepOld = true
+			log.Printf("ERROR: files of the backup stay in %s: %v. Move them to %s by hand", pt.staged(), err, pt.Target)
+		}
+	}
+	return nil
+}
+
+// moveOver moves everything in the folder from into the folder to, over files
+// of the same name. One that cannot be moved does not keep the others back.
+func moveOver(from, to string) error {
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, e := range entries {
+		src, dst := filepath.Join(from, e.Name()), filepath.Join(to, e.Name())
+		if info, err := os.Lstat(dst); err == nil && e.IsDir() && info.IsDir() {
+			errs = append(errs, moveOver(src, dst))
+			continue
+		}
+		errs = append(errs, os.Rename(src, dst))
+	}
+	return errors.Join(errs...)
+}
+
 // moveMissing moves what the folder from has and the folder to does not,
 // but for hidden files: markers, and files that were being written. One that
 // cannot be moved does not keep the others back.
@@ -859,8 +948,13 @@ func rollback(p *Plan) error {
 	}
 	for i := len(p.Parts) - 1; i >= 0; i-- {
 		pt := p.Parts[i]
+		if pt.Inside {
+			// Nothing of it moved before the restore was committed
+			keep(os.RemoveAll(pt.staged()))
+			continue
+		}
 		old := pt.Target + oldSuffix
-		staged := pt.Target + stagedSuffix
+		staged := pt.staged()
 		switch {
 		case present(old):
 			// The install's copy waits beside the backup's: it goes back
@@ -901,7 +995,9 @@ func undo(dataDir string, p *Plan, cause error) error {
 // result of the last restore.
 func cleanup(dataDir string, p *Plan) {
 	for _, pt := range p.Parts {
-		_ = os.RemoveAll(pt.Target + stagedSuffix)
+		if !pt.Inside || !pt.keepOld {
+			_ = os.RemoveAll(pt.staged())
+		}
 		if !pt.keepOld {
 			_ = os.RemoveAll(pt.Target + oldSuffix)
 		}

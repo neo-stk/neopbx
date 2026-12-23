@@ -477,6 +477,11 @@ func (s *Service) upload(ctx context.Context, t TargetRow, info *Info, prune boo
 		return err
 	}
 	defer tg.Close()
+	// Before the backup is there, so another server with this one's id knows
+	// whose it is before it counts it
+	if err := s.marks(t).Look(ctx, true); err != nil && !errors.Is(err, copies.ErrOtherServer) && ctx.Err() == nil {
+		log.Printf("WARN: backup: look for another server on the target %s: %v", t.Name, err)
+	}
 	if err := tg.Put(ctx, FileName(info.Manifest.ID), info.Path); err != nil {
 		return err
 	}
@@ -488,6 +493,13 @@ func (s *Service) upload(ctx context.Context, t TargetRow, info *Info, prune boo
 	}()
 	if !prune {
 		return nil
+	}
+	// Two servers with one id sign alike, so each counts the other's backups
+	// among its own. The copy is there; Admin home says why the old ones stay
+	if err := s.marks(t).Look(ctx, true); errors.Is(err, copies.ErrOtherServer) {
+		return nil
+	} else if err != nil {
+		return err
 	}
 	expired, err := s.expiredOn(ctx, tg, keepCount, time.Duration(keepDays)*24*time.Hour)
 	if err != nil {

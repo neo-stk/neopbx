@@ -1393,7 +1393,8 @@ var fileName = regexp.MustCompile(`^[0-9a-f]{16}\.wav(\.enc)?$`)
 
 // Open opens a recording's audio for playing: a local file, else the
 // archive's copy fetched into a temporary file. Encrypted files are
-// opened with the server's key. The caller closes it.
+// opened with the server's key. A copy that is not the file that was archived
+// is ErrCopyChanged. The caller closes it.
 func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, error) {
 	if row.State != StateReady {
 		return nil, 0, ErrNotReady
@@ -1413,7 +1414,7 @@ func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, 
 			return nil, 0, err
 		}
 		dir, name := splitCopy(row.ArchiveName)
-		t, err := target.OpenFiles(ctx, set, s.o.TargetOptions, path.Join(Dir, dir), fileName)
+		t, err := target.OpenFiles(ctx, set, s.o.TargetOptions, path.Join(Dir, dir), copyNames)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -1427,7 +1428,11 @@ func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, 
 			return nil, 0, err
 		}
 		cleanup = f.Name()
-		if err := t.Get(ctx, name, f); err != nil {
+		p, err := getCopy(ctx, t, name, row.SizeBytes, f)
+		if err == nil && !p.is(row.SizeBytes, row.SHA256) {
+			err = ErrCopyChanged
+		}
+		if err != nil {
 			f.Close()
 			os.Remove(cleanup)
 			return nil, 0, err

@@ -30,9 +30,11 @@ type foundRecordings struct{ s *Service }
 
 func (foundRecordings) Kinds() []string { return []string{found.KindRecording} }
 
-// idOf is the id in the name of a recording's file.
+// idOf is the id in the name of a recording's file or of its copy.
 func idOf(name string) string {
-	return strings.TrimSuffix(strings.TrimSuffix(filepath.Base(name), encryptedEx), ".wav")
+	file, _ := localName(filepath.Base(name))
+	id, _, _ := strings.Cut(file, ".")
+	return id
 }
 
 func (f foundRecordings) Find(ctx context.Context, g found.Gap, targets []found.TargetRef) (out []found.Item, not []found.NotLooked, err error) {
@@ -111,6 +113,9 @@ func (f foundRecordings) Find(ctx context.Context, g found.Gap, targets []found.
 			}
 			_, file := splitCopy(o.Name)
 			it := add(found.Item{File: file, SizeBytes: o.SizeBytes, MadeAt: httpx.TimeOf(at)})
+			if !it.OnServer && it.Copy == "" && !known[id] {
+				it.CanAdopt = o.provable
+			}
 			if it.AddCopy(t, o.Name, o.SizeBytes); !it.OnServer {
 				it.File = file
 			}
@@ -146,14 +151,22 @@ func (f foundRecordings) Adopt(ctx context.Context, g found.Gap, it found.Item) 
 		if it.OnServer || !copied || !s.lostItsFile(ctx, id, row.File) {
 			return found.ErrGone
 		}
-		_, err := s.update(ctx, `location = ?, archive_target_id = ?, archive_name = ?, archived_at = ? WHERE id = ?`, LocationArchive, targetID, it.Copy, store.TimeValue(s.o.Now()), id)
+		tmp, p, err := f.fetch(ctx, it)
+		if err != nil {
+			return err
+		}
+		os.Remove(tmp)
+		if !p.is(row.SizeBytes, row.SHA256) {
+			return found.ErrChanged
+		}
+		_, err = s.update(ctx, `location = ?, archive_target_id = ?, archive_name = ?, archived_at = ? WHERE id = ?`, LocationArchive, targetID, it.Copy, store.TimeValue(s.o.Now()), id)
 		return err
 	} else if !errors.Is(err, ErrRecordingNotFound) {
 		return err
 	}
 	local := s.path(it.File)
 	if !it.OnServer {
-		tmp, err := f.fetch(ctx, it)
+		tmp, _, err := f.fetch(ctx, it)
 		if err != nil {
 			return err
 		}
@@ -164,6 +177,16 @@ func (f foundRecordings) Adopt(ctx context.Context, g found.Gap, it found.Item) 
 	info, sum, size, err := s.readFile(local, encrypted)
 	if err != nil {
 		return err
+	}
+	whole := false
+	if copied {
+		// Others may write to the target: the copy counts only when it is what
+		// this server made
+		if whole, err = s.archived(ctx, it.TargetID, it.Copy, proof{size, sum}); err != nil {
+			return err
+		} else if !whole && !it.OnServer {
+			return found.ErrChanged
+		}
 	}
 	duration := info.DataBytes * 1000 / int64(info.Rate*2*info.Channels)
 	m, inJournal, err := s.orphan(ctx, id, nil)
@@ -184,11 +207,15 @@ func (f foundRecordings) Adopt(ctx context.Context, g found.Gap, it found.Item) 
 	location, file := LocationLocal, it.File
 	var archive, name, archivedAt any = nil, "", nil
 	if copied {
-		location, archive, name, archivedAt = LocationBoth, targetID, it.Copy, store.TimeValue(s.o.Now())
+		// One that is another file goes when the recording is archived again
+		archive, name = targetID, it.Copy
+	}
+	if whole {
+		location, archivedAt = LocationBoth, store.TimeValue(s.o.Now())
 	}
 	if !it.OnServer {
 		location = LocationArchive
-		file = filepath.ToSlash(filepath.Join(Dir, m.At.UTC().Format("2006"), m.At.UTC().Format("01"), filepath.Base(it.Copy)))
+		file = filepath.ToSlash(filepath.Join(Dir, m.At.UTC().Format("2006"), m.At.UTC().Format("01"), filepath.Base(it.File)))
 	}
 	return s.o.Store.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := Get(ctx, tx, id); err == nil {
@@ -207,31 +234,34 @@ func (f foundRecordings) Adopt(ctx context.Context, g found.Gap, it found.Item) 
 	})
 }
 
-// fetch copies an item's copy into a temporary file.
-func (f foundRecordings) fetch(ctx context.Context, it found.Item) (string, error) {
+// fetch copies an item's copy into a temporary file and answers what it is.
+func (f foundRecordings) fetch(ctx context.Context, it found.Item) (path string, p proof, err error) {
 	from, name := splitCopy(it.Copy)
 	t, err := f.s.openArchive(ctx, it.TargetID, from)
 	if err != nil {
-		return "", err
+		return "", p, err
 	}
 	defer t.Close()
 	dir := filepath.Join(f.s.Dir(), ".tmp")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return "", err
+		return "", p, err
 	}
 	tmp, err := os.CreateTemp(dir, "found-*")
 	if err != nil {
-		return "", err
+		return "", p, err
 	}
-	err = errors.Join(t.Get(ctx, name, tmp), tmp.Close())
+	p, err = getCopy(ctx, t, name, it.SizeBytes, tmp)
+	err = errors.Join(err, tmp.Close())
 	if err != nil {
 		os.Remove(tmp.Name())
 		if errors.Is(err, os.ErrNotExist) {
 			err = found.ErrGone
+		} else if errors.Is(err, ErrCopyChanged) {
+			err = found.ErrChanged
 		}
-		return "", err
+		return "", p, err
 	}
-	return tmp.Name(), nil
+	return tmp.Name(), p, nil
 }
 
 // readFile reads what a recording's file says of itself: its audio, the

@@ -70,9 +70,21 @@ func bothPlaces(file string) []string {
 	return []string{file}
 }
 
-// Waiting answers how many messages wait to be moved to their drive, and why
-// the last one could not be.
+// Waiting answers how many messages and greetings wait to be moved to their
+// drive, and why the last one could not be.
 func (s *Service) Waiting(ctx context.Context) (n int, why string, err error) {
+	greetings, err := s.waitingGreetings(ctx)
+	if err != nil {
+		return 0, "", err
+	}
+	n, why, err = s.waitingMessages(ctx)
+	if n += len(greetings); why == "" && err == nil && len(greetings) > 0 {
+		why, _, err = s.o.DB.GetConfig(ctx, keyGreetingsWaitingError)
+	}
+	return n, why, err
+}
+
+func (s *Service) waitingMessages(ctx context.Context) (n int, why string, err error) {
 	if err = s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM voicemail_messages WHERE file LIKE ?`, WaitingDir+"/%").Scan(&n); err != nil || n == 0 {
 		return 0, "", err
 	}
@@ -88,7 +100,7 @@ type waitingFile struct {
 // bringBack moves the messages that wait to the drive, once it is there. One
 // that cannot be moved stays where it is and holds none of the others back.
 func (s *Service) bringBack(ctx context.Context) (moved int, err error) {
-	n, had, err := s.Waiting(ctx)
+	n, had, err := s.waitingMessages(ctx)
 	if err != nil || n == 0 {
 		return 0, err
 	}

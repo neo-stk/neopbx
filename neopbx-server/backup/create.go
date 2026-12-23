@@ -244,7 +244,7 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 			return nil, fmt.Errorf("%s is not a %s", src, map[bool]string{true: "folder", false: "file"}[it.Dir])
 		}
 		if it.Dir {
-			err = pw.addTree(it.payloadPath(), src)
+			err = pw.addTree(it.payloadPath(), src, it.Settled)
 		} else {
 			err = pw.addFile(it.payloadPath(), src)
 		}

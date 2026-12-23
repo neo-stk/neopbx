@@ -157,9 +157,13 @@ func addReady(t *testing.T, h *harness, id string, started time.Time, keep *time
 	if keep != nil {
 		keepV = store.TimeValue(*keep)
 	}
-	if _, err := h.db.Exec(context.Background(), `INSERT INTO recordings (id, call_id, reason, started_at, state, file, size_bytes,
-		channels, location, keep_until, created_at) VALUES (?, 'c9', 'rule', ?, 'ready', ?, 50, 1, 'local', ?, ?)`,
-		id, store.TimeValue(started), rel, keepV, store.TimeValue(started)); err != nil {
+	size, sum, err := copies.Sum(t.Context(), filepath.Join(h.media, rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.db.Exec(context.Background(), `INSERT INTO recordings (id, call_id, reason, started_at, state, file, size_bytes, sha256,
+		channels, location, keep_until, created_at) VALUES (?, 'c9', 'rule', ?, 'ready', ?, ?, ?, 1, 'local', ?, ?)`,
+		id, store.TimeValue(started), rel, size, sum, keepV, store.TimeValue(started)); err != nil {
 		t.Fatal(err)
 	}
 	r, err := Get(context.Background(), h.db, id)
@@ -167,6 +171,11 @@ func addReady(t *testing.T, h *harness, id string, started time.Time, keep *time
 		t.Fatal(err)
 	}
 	return r
+}
+
+// copied is the name of a recording's copy.
+func (h *harness) copied(r Row) string {
+	return h.svc.copyName(testServer, r.ID+".wav", proof{r.SizeBytes, r.SHA256})
 }
 
 func TestRetentionDeletesExpiredRecordings(t *testing.T) {
@@ -207,7 +216,7 @@ func brokenArchive(t *testing.T, h *harness, folder string, rows ...Row) {
 		t.Fatal(err)
 	}
 	for _, r := range rows {
-		copied := filepath.Join(folder, Dir, testServer, r.ID+".wav")
+		copied := filepath.Join(folder, Dir, testServer, h.copied(r))
 		if err := os.Remove(copied); err != nil {
 			t.Fatal(err)
 		}
@@ -280,7 +289,7 @@ func TestARecordingStaysWhileItsArchiveCopyDoes(t *testing.T) {
 		t.Errorf("the retention deleted %d, %v, %q", n, err, said)
 	}
 	failed(stuck.ID)
-	if err := os.RemoveAll(filepath.Join(folder, Dir, testServer, stuck.ID+".wav")); err != nil {
+	if err := os.RemoveAll(filepath.Join(folder, Dir, testServer, h.copied(stuck))); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := h.svc.RunRetention(ctx, nil); n != 1 || err != nil {
@@ -418,7 +427,7 @@ func TestACopyLeftBehindIsInTheAuditLog(t *testing.T) {
 		if done || err != nil {
 			t.Errorf("failing %v: %v, %v", failing, done, err)
 		}
-		if want := "recording.archive_copy_left " + r.ID + " 4 recordings/" + testServer + "/" + r.ID + ".wav"; len(said) != 1 || said[0] != want {
+		if want := "recording.archive_copy_left " + r.ID + " 4 recordings/" + testServer + "/" + h.copied(r); len(said) != 1 || said[0] != want {
 			t.Errorf("failing %v: the audit log says %q", failing, said)
 		}
 	}
@@ -457,7 +466,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	if err := run.Remove(ctx, r); !errors.Is(err, ErrArchiveCopy) || len(left) != 0 {
 		t.Errorf("with the answer to another copy: %v, left %+v", err, left)
 	}
-	run.LeaveCopy = folder + "/recordings/" + testServer + "/" + r.ID + ".wav"
+	run.LeaveCopy = folder + "/recordings/" + testServer + "/" + h.copied(r)
 	if err := run.Remove(ctx, r); !errors.Is(err, refuse) {
 		t.Errorf("without a word in the audit log: %v", err)
 	}
@@ -468,7 +477,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	if err := run.Remove(ctx, r); err != nil {
 		t.Errorf("delete and leave the copy: %v", err)
 	}
-	want := Copy{TargetID: "4", Target: "Archive", Place: folder, File: "recordings/" + testServer + "/" + r.ID + ".wav"}
+	want := Copy{TargetID: "4", Target: "Archive", Place: folder, File: "recordings/" + testServer + "/" + h.copied(r)}
 	if len(left) != 2 || left[1] != want {
 		t.Errorf("left %+v, want %+v", left, want)
 	}
@@ -486,7 +495,7 @@ func TestARecordingGoesAndItsCopyIsLeftKnowingly(t *testing.T) {
 	if err := run.Remove(ctx, free); err != nil || len(left) != 2 {
 		t.Errorf("a copy that can go: %v, left %+v", err, left)
 	}
-	if _, err := os.Stat(filepath.Join(folder, Dir, testServer, free.ID+".wav")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(folder, Dir, testServer, h.copied(free))); !os.IsNotExist(err) {
 		t.Errorf("the copy that could go: %v", err)
 	}
 }
@@ -550,7 +559,7 @@ func TestNoRecordingGoesWhileTheDriveOfItsArchiveIsAway(t *testing.T) {
 	if n, err := h.svc.RunArchive(ctx, nil); n != 1 || err != nil {
 		t.Errorf("once the drive is back archived %d, %v", n, err)
 	}
-	if left, _ := filepath.Glob(filepath.Join(folder, Dir, testServer, "*.wav")); len(left) != 1 || filepath.Base(left[0]) != next.ID+".wav" {
+	if left, _ := filepath.Glob(filepath.Join(folder, Dir, testServer, "*.wav")); len(left) != 1 || filepath.Base(left[0]) != h.copied(next) {
 		t.Errorf("the archive holds %v", left)
 	}
 }
@@ -575,7 +584,7 @@ func TestARecordingPlaysWhileOtherCopiesAreMissing(t *testing.T) {
 		t.Fatalf("archived %d, %v", n, err)
 	}
 	marker := filepath.Join(folder, Dir, testServer, copies.Marker)
-	for _, f := range []string{marker, filepath.Join(folder, Dir, testServer, lost.ID+".wav")} {
+	for _, f := range []string{marker, filepath.Join(folder, Dir, testServer, h.copied(lost))} {
 		if err := os.Remove(f); err != nil {
 			t.Fatal(err)
 		}
@@ -729,7 +738,7 @@ func TestArchiveMovesOldRecordingsToTheTargetAndPlaysThemFromThere(t *testing.T)
 	if err != nil || n != 1 {
 		t.Fatalf("archived %d, %v", n, err)
 	}
-	if _, err := os.Stat(filepath.Join(archive, Dir, testServer, old.ID+".wav")); err != nil {
+	if _, err := os.Stat(filepath.Join(archive, Dir, testServer, h.copied(old))); err != nil {
 		t.Fatalf("not in the archive: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(h.media, old.File)); !os.IsNotExist(err) {
@@ -749,7 +758,7 @@ func TestArchiveMovesOldRecordingsToTheTargetAndPlaysThemFromThere(t *testing.T)
 	if err := h.svc.Remove(context.Background(), moved); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(archive, Dir, testServer, old.ID+".wav")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(archive, Dir, testServer, h.copied(old))); !os.IsNotExist(err) {
 		t.Error("deleting the recording left its archive copy")
 	}
 	// The archive's folder takes only recordings' names.

@@ -34,6 +34,10 @@ func (in inbox) Deliver(ctx context.Context, d widget.Delivery) (int64, error) {
 
 func (in inbox) Upload(ctx context.Context, u widget.FileUpload) (widget.File, error) {
 	f, err := in.c.UploadWeb(ctx, u.SessionID, u.DepartmentID, u.Name, u.Data)
+	if errors.Is(err, chat.ErrFilesAway) {
+		// A visitor hears the same as on a full disk, that files cannot be taken
+		return widget.File{}, widget.ErrFilesDiskFull
+	}
 	if err != nil {
 		return widget.File{}, err
 	}

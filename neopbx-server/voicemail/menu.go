@@ -573,8 +573,12 @@ func (m *menu) forward(c *engine.Call, msg Message) {
 		var file string
 		var copiedID int64
 		m.s.background(c, 10*time.Second, func(ctx context.Context) error {
+			data, err := m.s.MessageData(ctx, msg)
+			if err != nil {
+				return err
+			}
 			return m.s.o.DB.InTx(ctx, func(tx *store.Tx) error {
-				copied, f, err := m.s.CopyMessage(ctx, tx, msg, to, m.s.Now())
+				copied, f, err := m.s.CopyMessage(ctx, tx, msg, data, to, m.s.Now())
 				file = f
 				if err != nil {
 					return err

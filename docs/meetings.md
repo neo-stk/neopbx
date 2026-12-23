@@ -484,8 +484,18 @@ meeting recordings are missing**. Egress writes the file by itself, also below t
 drive that is away. The server takes a recording that ended meanwhile into `meeting-recordings-waiting` in
 the data folder, where it plays and is deleted like any other, and moves it to the drive within a minute
 after that is back, once the copy there was read back with the same size and SHA-256
-(`meetings/waiting.go`, #2888). While the server's own disk is full by the limits of **Storage**, no
-recording starts meanwhile (409 `meeting_recording_no_room`). After a restore, recordings the
+(`meetings/waiting.go`, #2888). 
+While a recording runs, the server keeps the folder open in which Egress writes it (`meetings/running.go`, #2925). So one
+that began while the drive was away and ends once it is back is found below the mount point and moved to the drive, and
+one whose drive goes is taken into the data folder when it ends, as long as the file can still be read. A server that was restarted
+meanwhile no longer has that folder open: a file that is covered by the drive then is found once the drive is away again.
+A recording that ended and has no file becomes `failed` with the error `no_file`, but not while the drive is away; when the
+file turns up it is `done` again. One whose end the server missed is `done` when its MP4 file is whole.
+
+A recording on the server's own disk, which is where the folder is by default, ends before that disk is full by the limits
+of **Storage**: the server looks every minute with 100 MB to spare, stops Egress, and the row has the error `disk_full`. It
+plays up to there. None starts then (409 `meeting_recording_no_room`). One on a drive of its own is left alone.
+Admin home counts both for a week (`meeting_recordings_lost`, `meeting_recordings_cut`). After a restore, recordings the
 database does not know are listed ([backup.md](backup.md#files-without-an-entry)). The browsers see
 "Recording" while one runs. When the recording part's storage lands, meeting recordings move into
 its archive targets and rights (#507).

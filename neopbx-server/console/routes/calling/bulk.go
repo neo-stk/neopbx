@@ -239,6 +239,14 @@ func (h *handlers) bulkMore(w http.ResponseWriter, r *http.Request, profile json
 		routeutil.Internal(w, r, "greeting", err)
 		return nil, false
 	}
+	err = h.d.Voicemail.TakesGreetings(r.Context())
+	if _, ok := voicemail.AsProblem(err); ok {
+		return refuse(err)
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "greetings", err)
+		return nil, false
+	}
 	m.source = &src
 	return m, true
 }

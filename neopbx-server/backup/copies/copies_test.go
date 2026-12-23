@@ -34,6 +34,10 @@ func TestATargetThatHangsEndsTheRemovalsAfterTheirTime(t *testing.T) {
 				<-r.Context().Done()
 				return
 			}
+			if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Query().Get("prefix"), marksDir+"/") {
+				_, _ = io.WriteString(w, "<ListBucketResult></ListBucketResult>") // no server's mark
+				return
+			}
 			if r.Method == http.MethodGet {
 				// The list: whatever the server looks for is there
 				_, _ = io.WriteString(w, "<ListBucketResult><Contents><Key>"+r.URL.Query().Get("prefix")+"</Key><Size>1</Size></Contents></ListBucketResult>")
@@ -42,7 +46,7 @@ func TestATargetThatHangsEndsTheRemovalsAfterTheirTime(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		}))
 		defer srv.Close()
-		a := &Targets{Target: func(context.Context, int64) (target.Settings, error) {
+		a := &Targets{DataDir: t.TempDir(), Target: func(context.Context, int64) (target.Settings, error) {
 			return target.Settings{Kind: target.KindS3, Endpoint: srv.URL, Region: "eu-central-1", Bucket: "copies", PathStyle: true,
 				AccessKeyID: "AKIDTEST", SecretAccessKey: "s3cret"}, nil
 		}, Options: target.Options{AllowLoopback: true}, ServerID: func(context.Context) (string, error) { return "server1", nil }}
@@ -96,7 +100,7 @@ func TestNoCopyCountsAsGoneWhileTheDriveOfItsTargetIsAway(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := t.Context()
 		path := filepath.Join(t.TempDir(), "drive")
-		a := &Targets{Target: func(context.Context, int64) (target.Settings, error) {
+		a := &Targets{DataDir: t.TempDir(), Target: func(context.Context, int64) (target.Settings, error) {
 			return target.Settings{Kind: target.KindFolder, Path: path}, nil
 		}, ServerID: func(context.Context) (string, error) { return "server1", nil }}
 		now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
@@ -186,7 +190,7 @@ func TestADriveThatGoesAwayDuringARunLosesNoCopy(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := t.Context()
 		path := filepath.Join(t.TempDir(), "drive")
-		a := &Targets{Target: func(context.Context, int64) (target.Settings, error) {
+		a := &Targets{DataDir: t.TempDir(), Target: func(context.Context, int64) (target.Settings, error) {
 			return target.Settings{Kind: target.KindFolder, Path: path}, nil
 		}, ServerID: func(context.Context) (string, error) { return "server1", nil }}
 		now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)

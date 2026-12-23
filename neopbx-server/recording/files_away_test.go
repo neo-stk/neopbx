@@ -60,7 +60,7 @@ func TestNoRecordingGoesWhileTheDriveWithTheRecordingsIsAway(t *testing.T) {
 			if _, err := Get(ctx, h.db, r.ID); err != nil {
 				t.Errorf("%s: %s: %v", what, r.ID, err)
 			}
-			if _, err := os.Stat(filepath.Join(folder, Dir, testServer, r.ID+".wav")); err != nil {
+			if _, err := os.Stat(filepath.Join(folder, Dir, testServer, h.copied(r))); err != nil {
 				t.Errorf("%s: the copy of %s: %v", what, r.ID, err)
 			}
 		}
@@ -130,7 +130,7 @@ func TestACopyIsNamedWhereItIsAfterItsTargetWasMoved(t *testing.T) {
 	run := h.svc.NewRemoval()
 	var left *Copy
 	run.Deleted = func(_ *store.Tx, _ Row, c *Copy) error { left = c; return nil }
-	want := Copy{TargetID: "4", Target: "NAS", Place: first, File: "recordings/" + testServer + "/" + r.ID + ".wav"}
+	want := Copy{TargetID: "4", Target: "NAS", Place: first, File: "recordings/" + testServer + "/" + h.copied(r)}
 	if c, err := h.svc.CopyOf(ctx, r.ID); err != nil || c != want {
 		t.Errorf("the copy is %+v, %v, want %+v", c, err, want)
 	}
@@ -186,9 +186,11 @@ func TestRecordingsThatCannotBeArchivedAreCounted(t *testing.T) {
 	}
 	check("one that works", 1, 0, time.Time{}, "")
 	// Folders with something in them stand where the copies go
+	var blocked []string
 	for i, id := range []string{"0000000000000222", "0000000000000223"} {
-		addReady(t, h, id, start.AddDate(0, 0, -80+i), nil)
-		if err := os.MkdirAll(filepath.Join(folder, Dir, testServer, id+".wav", "x"), 0o750); err != nil {
+		r := addReady(t, h, id, start.AddDate(0, 0, -80+i), nil)
+		blocked = append(blocked, filepath.Join(folder, Dir, testServer, h.copied(r)))
+		if err := os.MkdirAll(filepath.Join(blocked[i], "x"), 0o750); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -198,8 +200,8 @@ func TestRecordingsThatCannotBeArchivedAreCounted(t *testing.T) {
 	}
 	addReady(t, h, "0000000000000225", start.AddDate(0, 0, -60), nil)
 	check("three that do not", 1, 3, start.AddDate(0, 0, -80), "0000000000000222")
-	for _, id := range []string{"0000000000000222", "0000000000000223"} {
-		if err := os.RemoveAll(filepath.Join(folder, Dir, testServer, id+".wav")); err != nil {
+	for _, path := range blocked {
+		if err := os.RemoveAll(path); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -267,7 +269,7 @@ func TestAnEarlierCopyStaysWhileTheRecordingIsAway(t *testing.T) {
 	if err := os.Rename(drive, drive+"-off"); err != nil {
 		t.Fatal(err)
 	}
-	earlier := filepath.Join(paths[4], Dir, testServer, r.ID+".wav")
+	earlier := filepath.Join(paths[4], Dir, testServer, h.copied(r))
 	if n, err := h.svc.RunArchive(ctx, nil); n != 0 || err != nil {
 		t.Errorf("with the drive away: archived %d, %v", n, err)
 	}

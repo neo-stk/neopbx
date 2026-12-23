@@ -200,6 +200,11 @@ A class is a set of music that plays shuffled (`random`) or in the order of its 
   each format Asterisk plays into `<media>/moh/class-<id>/`, named `NNN-<token>.<format>` so the
   order of play is the order of the names. A reorder renames the files in two steps.
 
+While the drive with `<media>/moh` is away, an upload is refused with 409 `music_drive_away` (`music/files_away.go`, #2917),
+as the drive would cover the file once it is back. The recordings of prompts and announcements in
+`<media>/custom` do the same (409 `prompt_drive_away`). A file `.neopbx-files` in the folder says that the drive is there; Admin
+home names a folder that lacks its files.
+
 `musiconhold.conf` gets a class per class with files, mode `files` and `sort=alpha` or
 `sort=random`. A comment with the revision of the class's files changes with every upload,
 reorder and removal, so the apply reloads `res_musiconhold`.

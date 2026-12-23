@@ -354,8 +354,11 @@ var (
 	ErrDialOutShared    = invalid("voicemail_dial_out_shared")
 	// ErrTranscriptsOwn: the owner of a box alone only turns its
 	// transcripts off.
-	ErrTranscriptsOwn    = &Problem{Status: http.StatusForbidden, Code: "voicemail_transcripts_own_denied"}
-	ErrArchiveTarget     = invalid("voicemail_archive_target_invalid")
+	ErrTranscriptsOwn = &Problem{Status: http.StatusForbidden, Code: "voicemail_transcripts_own_denied"}
+	ErrArchiveTarget  = invalid("voicemail_archive_target_invalid")
+	// ErrGreetingsAway: the drive with the greetings is away and would cover a
+	// new one once it is back.
+	ErrGreetingsAway     = &Problem{Status: http.StatusConflict, Code: "voicemail_greeting_drive_away"}
 	ErrTargetBox         = invalid("voicemail_target_invalid")
 	ErrTemporaryUntil    = invalid("voicemail_temporary_until_invalid")
 	ErrRecordingFormat   = invalid("voicemail_recording_format")

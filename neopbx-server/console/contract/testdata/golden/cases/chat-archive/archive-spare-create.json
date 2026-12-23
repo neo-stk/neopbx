@@ -49,6 +49,7 @@
       "last_error": null,
       "last_upload_at": null,
       "name": "Chat archive spare",
+      "other_server_since": null,
       "password_set": false,
       "path": "/srv/neopbx-chat-spare",
       "path_style": false,

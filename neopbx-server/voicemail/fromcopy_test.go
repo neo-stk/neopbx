@@ -30,7 +30,7 @@ func TestAMessageWhoseFileIsGonePlaysFromItsCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.svc.SetArchive(copies.Targets{Target: func(context.Context, int64) (target.Settings, error) {
+	h.svc.SetArchive(copies.Targets{DataDir: t.TempDir(), Target: func(context.Context, int64) (target.Settings, error) {
 		return target.Settings{Kind: target.KindFolder, Path: nas}, nil
 	}, ServerID: func(context.Context) (string, error) { return "server1", nil }})
 	h.setSettings(func(s *Settings) { s.ArchiveTargetID, s.ArchiveAfterDays = idText(id), 0 })
@@ -110,7 +110,7 @@ func TestAMessageWhoseFileIsGonePlaysFromItsCopy(t *testing.T) {
 	// Nor is it taken back into the mailbox when the database lost the message
 	it := lostfiles.Item{Kind: lostfiles.KindVoicemail, Copy: filepath.Base(found[0]), TargetID: idText(id), Box: box.ID}
 	gap := lostfiles.Gap{From: start, SeenAt: start, Until: start.Add(lostfiles.KeepFor)}
-	if err := h.svc.Found().Adopt(h.ctx, gap, it); !errors.Is(err, lostfiles.ErrUnreadable) {
+	if err := h.svc.Found().Adopt(h.ctx, gap, it); !errors.Is(err, lostfiles.ErrChanged) {
 		t.Errorf("another file is taken back: %v", err)
 	}
 
