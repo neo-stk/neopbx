@@ -390,6 +390,8 @@ func renderDevices(cfg Config) *confWriter {
 		if d.WatchesNobody {
 			// The empty context: every subscription is refused
 			w.set("subscribe_context", MessageContext)
+			// and Asterisk ends the ones it had (end-subscriptions.patch)
+			w.setBool("allow_subscribe", false)
 		} else if d.SubscribeScope != "" {
 			w.set("subscribe_context", SubscribeScopeContext(d.SubscribeScope))
 		} else {

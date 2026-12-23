@@ -232,6 +232,7 @@ type Moves interface {
 	MoveCall(ctx context.Context, req engine.MoveRequest) (engine.MoveState, error)
 	AnswerPending(ctx context.Context, req engine.AnswerPendingRequest) (engine.AnswerPendingState, error)
 	DeclineWakeOn(ctx context.Context, callID, deviceID string) error
+	KeptBy(deviceID, owner string) bool
 }
 
 // ConsolePath is the console's page p ("/login") as a browser reaches it:

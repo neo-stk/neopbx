@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -117,11 +119,65 @@ func (p *Proxy) keptFor(ctx context.Context, deviceID, owner string) (Device, bo
 	p.mu.Lock()
 	k, ok := p.kept[deviceID]
 	p.mu.Unlock()
-	if !ok || k.owner != owner {
+	if ok && k.owner != owner {
 		return Device{}, false
 	}
-	_, ok = p.staysForEmergency(ctx, deviceID)
-	return k.dev, ok
+	d, stays := p.staysForEmergency(ctx, deviceID)
+	if !ok && (d.Owner == "" || d.Owner != owner) {
+		return Device{}, false
+	}
+	if !ok {
+		// The server started since, or the client had no socket when its
+		// device was removed (#2854)
+		k.dev = Device{ID: deviceID, Username: astconf.DeviceEndpoint(deviceID)}
+	}
+	return k.dev, stays
+}
+
+// Owner is the sign-in whose client has, or last had, the device's socket
+// open, "" for none: only it may open the socket again after the device was
+// removed (keptFor).
+func (p *Proxy) Owner(deviceID string) string {
+	if p == nil {
+		return ""
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if l := p.open[deviceID]; l != nil {
+		return l.owner
+	}
+	return p.kept[deviceID].owner
+}
+
+// keptCredential is the login of the device that was taken away from the
+// sign-in after its emergency call, while the call back wakes its app.
+func (p *Proxy) keptCredential(ctx context.Context, pr *authn.Principal) (Credential, bool) {
+	p.mu.Lock()
+	calls := p.deviceCalls
+	p.mu.Unlock()
+	if calls == nil {
+		return Credential{}, false
+	}
+	k, ok := calls.KeptLogin(ctx, OwnerOf(pr))
+	if !ok {
+		return Credential{}, false
+	}
+	return Credential{DeviceID: k.DeviceID, Username: astconf.DeviceEndpoint(k.DeviceID), Password: k.Password,
+		Extension: k.Extension, DisplayName: k.DisplayName, ExpiresAt: k.Until}, true
+}
+
+// OwnerOf names the sign-in of a request as its sockets are named (Owner), ""
+// for one that has none of its own.
+func OwnerOf(pr *authn.Principal) string {
+	switch {
+	case pr == nil || pr.Impersonator != nil:
+		return ""
+	case pr.App != nil:
+		return keeperOwner(authn.SocketSession{AccountID: pr.Account.ID, App: pr.App})
+	case pr.Session != nil:
+		return keeperOwner(authn.SocketSession{AccountID: pr.Account.ID, SessionID: pr.Session.ID})
+	}
+	return ""
 }
 
 // keptState is the part of a link its emergency call needs.

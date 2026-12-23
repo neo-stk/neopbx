@@ -362,3 +362,43 @@ func TestAnEmergencyCallKeepsThePersonsNextExtensionBusy(t *testing.T) {
 	h.b1.HangUp()
 	h.settle()
 }
+
+// The call back rings the person who made the emergency call at the extension
+// they have now, through every status, and whoever has the old one declines
+// for themselves alone (#2858).
+func TestAnEmergencyCallBackRingsThePersonAtTheirNewExtension(t *testing.T) {
+	h := newHarness(t)
+	h.hasNow = map[string][]string{"alice": {"bob"}}
+	app := h.device(h.bob, "b-app", fake.Behaviour{})
+	app.SetOnline(false)
+	h.wakeable["b-app"] = true
+	for _, id := range []string{"alice", "bob"} {
+		h.state(id, func(st *forwarding.State) { st.Status = forwarding.DND })
+	}
+	h.carrier.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(5 * time.Second)
+	h.a1.HangUp()
+	h.advance(10 * time.Minute)
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	live, err := h.eng.Calls(t.Context())
+	if err != nil || len(live) != 1 {
+		t.Fatalf("live %+v %v", live, err)
+	}
+	if !h.a1.Ringing() || !h.b1.Ringing() || len(live[0].WakeDevices) != 1 {
+		t.Fatalf("the old extension rings %v, the new one %v, %d apps woken", h.a1.Ringing(), h.b1.Ringing(), len(live[0].WakeDevices))
+	}
+	h.a1.HangUp()
+	h.settle()
+	if !h.b1.Ringing() {
+		t.Fatal("the decline at the old extension took the call back from the person")
+	}
+	h.b1.HangUp()
+	h.settle()
+	if live, err := h.eng.Calls(t.Context()); err != nil || len(live) != 0 {
+		t.Fatalf("both declined and the call goes on: %+v %v", live, err)
+	}
+	h.carrier.HangUp()
+	h.assertClean()
+}

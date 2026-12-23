@@ -43,6 +43,12 @@ func devicesOf(c *engine.Call, userID string, list func(context.Context, string)
 	return known, online, nil
 }
 
+// of are the devices of the extension itself, without the ones a possible call
+// back of the emergency service rings as well.
+func of(devices []engine.Device, extensionID string) []engine.Device {
+	return slices.DeleteFunc(slices.Clone(devices), func(d engine.Device) bool { return d.ExtensionID != extensionID })
+}
+
 // inCall reports whether any of the devices is in another call.
 func inCall(c *engine.Call, devices []engine.Device) bool {
 	for _, d := range devices {
@@ -236,9 +242,15 @@ func (a *ringGroupApp) ring(c *engine.Call, id string, timeout time.Duration) bo
 		a.skip(c, id, resultUnavailable)
 		return false
 	}
-	if inCall(c, all) {
-		a.skip(c, id, resultInCall)
-		return false
+	if own := of(all, id); inCall(c, own) {
+		// The member's own calls hold off the group's, not a possible call
+		// back to somebody who made an emergency call here
+		others := func(d engine.Device) bool { return d.ExtensionID == id }
+		if len(own) == len(all) {
+			a.skip(c, id, resultInCall)
+			return false
+		}
+		all, online = slices.DeleteFunc(slices.Clone(all), others), slices.DeleteFunc(slices.Clone(online), others)
 	}
 	m := &memberRing{id: id, start: c.Now()}
 	for _, dev := range all {
@@ -329,10 +341,10 @@ func (a *ringGroupApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event)
 	}
 	if leg.Gone {
 		if leg.Result == engine.LegRejected && a.winner == nil && !m.declined {
-			m.declined = true
-			m.wake = nil
-			c.DeclineWake(m.id)
-			engine.DeclineElsewhere(c, m.legs)
+			if !c.DeclinedOn(leg, m.legs) {
+				m.declined = true
+				m.wake = nil
+			}
 		}
 		if m.alive() || m.closed {
 			return

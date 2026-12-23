@@ -295,6 +295,9 @@ type PBX struct {
 	port              *tracingPort
 	// tls is the test's certificate, when a device uses SRTP.
 	tls *testCert
+	// emergencies is what the last engine remembered of emergency calls when
+	// it stopped, for the next one
+	emergencies []engine.EmergencyMemory
 }
 
 type engineRun struct {
@@ -958,6 +961,7 @@ func (p *PBX) StartEngine() {
 		p.mu.Unlock()
 		p.t.Fatal(err)
 	}
+	eng.RecallEmergencies(p.emergencies)
 	// The mark comes before anything runs: an engine that connects before
 	// the test goroutine gets the processor back must not be missed
 	// (#190).
@@ -1009,6 +1013,15 @@ func (p *PBX) StopEngine() {
 	p.mu.Unlock()
 	if r == nil {
 		return
+	}
+	// As the server keeps it in its database (pbx.KeptDevices)
+	mctx, mcancel := context.WithTimeout(context.Background(), 5*time.Second)
+	remembered, err := r.eng.EmergencyMemory(mctx)
+	mcancel()
+	if err == nil {
+		p.mu.Lock()
+		p.emergencies = remembered
+		p.mu.Unlock()
 	}
 	r.cancel()
 	<-r.done

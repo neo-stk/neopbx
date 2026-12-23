@@ -104,9 +104,10 @@ func (c CallSnapshot) PartOf(p Person) string {
 // PresentAs is the extension with which the person may end the call as
 // their own (POST /api/calls/{id}/hangup), "" when they may not: one on it
 // now, and until it is answered the one it is for. Whoever else it rings for
-// declines only their part (Engine.HangUpRinging).
+// declines only their part (Engine.HangUpRinging), and so does the one it is
+// for when it may be the emergency service calling back somebody else too.
 func (c CallSnapshot) PresentAs(p Person) string {
-	if id := c.OnCallAs(p); id != "" || c.AnsweredBy != nil {
+	if id := c.OnCallAs(p); id != "" || c.AnsweredBy != nil || c.ringsOthers {
 		return id
 	}
 	return c.theirs(p, compact([]string{c.To.ExtensionID}), false)

@@ -57,6 +57,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
@@ -389,7 +390,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 		})
 		if err == nil {
 			// As the server does with its link to the engine (serve.go)
-			srv.WebCaller().EndCallsThrough(pbx.Engine())
+			srv.WebCaller().EndCallsThrough(engineCalls{pbx.Engine()})
 		}
 		return srv, err
 	}
@@ -797,4 +798,12 @@ func toneWAV(hz float64, d time.Duration) []byte {
 		binary.LittleEndian.PutUint16(data[44+2*i:], uint16(v))
 	}
 	return data
+}
+
+// engineCalls is the engine as the web caller's sockets know it. The harness
+// has no server around the engine, so no login is kept for an app.
+type engineCalls struct{ *engine.Engine }
+
+func (engineCalls) KeptLogin(context.Context, string) (link.KeptLogin, bool) {
+	return link.KeptLogin{}, false
 }
