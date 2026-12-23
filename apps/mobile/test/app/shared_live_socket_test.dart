@@ -234,6 +234,7 @@ class _FullAppServer {
               'operator': {'kind': '', 'id': ''},
               'max_messages': 50,
               'dial_out': false,
+              'transcripts': 'server',
               'members': <String>[],
               'new_messages': 0,
               'total_messages': 0,

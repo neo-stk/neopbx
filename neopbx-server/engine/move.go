@@ -158,17 +158,13 @@ const confirmTimeout = 15 * time.Second
 // MoveCall starts a move (see MoveRequest) and returns its state once the
 // new device rings. The outcome follows as the live event call.move.
 func (e *Engine) MoveCall(ctx context.Context, req MoveRequest) (MoveState, error) {
-	var st MoveState
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() (MoveState, error) {
 		c, ok := e.calls[req.CallID]
 		if !ok || c.ended {
-			return ErrCallNotFound
+			return MoveState{}, ErrCallNotFound
 		}
-		var err error
-		st, err = c.startMove(req)
-		return err
+		return c.startMove(req)
 	})
-	return st, err
 }
 
 // OnMove runs fn in the loop after each move that completed, once the new
@@ -792,8 +788,8 @@ type OwnCall struct {
 // their extension, oldest first. One of an extension they had stays among
 // them until it ends, but cannot move: the devices are someone else's.
 func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
-	var out []OwnCall
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() ([]OwnCall, error) {
+		var out []OwnCall
 		for _, c := range e.order {
 			if c.ended || c.MonitorOf() != nil {
 				continue
@@ -855,9 +851,8 @@ func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 			oc.Call = c.snapshot()
 			out = append(out, oc)
 		}
-		return nil
+		return out, nil
 	})
-	return out, err
 }
 
 // String helps logs and tests.

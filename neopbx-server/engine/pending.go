@@ -64,17 +64,13 @@ type pendingAnswer struct {
 // takes the exact pending call req.CallID, even when several calls ring at
 // req.ExtensionID at once.
 func (e *Engine) AnswerPending(ctx context.Context, req AnswerPendingRequest) (AnswerPendingState, error) {
-	var st AnswerPendingState
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() (AnswerPendingState, error) {
 		c, ok := e.calls[req.CallID]
 		if !ok || c.ended {
-			return ErrCallNotFound
+			return AnswerPendingState{}, ErrCallNotFound
 		}
-		var err error
-		st, err = c.startPendingAnswer(req)
-		return err
+		return c.startPendingAnswer(req)
 	})
-	return st, err
 }
 
 func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState, error) {

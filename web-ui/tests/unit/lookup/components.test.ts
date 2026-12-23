@@ -241,6 +241,24 @@ describe('TestDialog', () => {
 		await waitFor(() => expect(screen.getAllByText('The provider could not be reached.').length).toBe(2));
 	});
 
+	test('asks with an address at a provider that looks addresses up', async () => {
+		const fetch = vi.fn(async () =>
+			json({ ...testNotFound, data: { ...testNotFound.data, number: '', email: 'pia@example.com' } })
+		);
+		vi.stubGlobal('fetch', fetch);
+		const mapping = { ...neodesk.mapping, lookup_email: neodesk.mapping.lookup };
+		render(TestDialog, { provider: { ...neodesk, mapping }, onclose: () => {} });
+		await fireEvent.input(screen.getByLabelText('Number or email address'), {
+			target: { value: 'pia@example.com' }
+		});
+		await fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+		await waitFor(() =>
+			expect(screen.getByText('The provider knows nobody with pia@example.com.')).toBeInTheDocument()
+		);
+		const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+		expect(JSON.parse(String(init.body))).toEqual({ email: 'pia@example.com' });
+	});
+
 	test('asks for a number before it sends anything', async () => {
 		const fetch = vi.fn();
 		vi.stubGlobal('fetch', fetch);

@@ -74,7 +74,8 @@
       "text_to_speech": "off",
       "transcribe_recordings": true,
       "transcribe_voicemail": true,
-      "transcription": "local"
+      "transcription": "local",
+      "voicemail_transcripts_differ": false
      },
      "success": true
     }

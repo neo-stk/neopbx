@@ -127,6 +127,9 @@ type Box struct {
 	// box's extension. Off by default: whoever knows the PIN can then make
 	// the server place outside calls.
 	DialOut bool `json:"dial_out"`
+	// Transcripts is whether its messages get a transcript: server, on or
+	// off (calling.TranscriptChoices, #2843).
+	Transcripts string `json:"transcripts"`
 	// Members are the extensions that listen to a shared box and see its
 	// lamp.
 	Members []string `json:"members"`
@@ -168,6 +171,11 @@ type Message struct {
 	// one; TranscriptStatus is "", "pending", "done" or "failed".
 	Transcript       string `json:"transcript"`
 	TranscriptStatus string `json:"transcript_status"`
+	// NoTranscript: the message never gets a transcript, whoever asks.
+	NoTranscript bool `json:"-"`
+	// TranscriptAuto: a setting queued the waiting transcript, nobody
+	// asked for it.
+	TranscriptAuto bool `json:"-"`
 
 	// file is the recording's path in the media folder, relative.
 	file string
@@ -329,21 +337,24 @@ func invalid(code string) error { return &Problem{Status: http.StatusBadRequest,
 
 // The refusals of the package.
 var (
-	ErrBoxNotFound       = &Problem{Status: http.StatusNotFound, Code: "voicemail_box_not_found"}
-	ErrMessageNotFound   = &Problem{Status: http.StatusNotFound, Code: "voicemail_message_not_found"}
-	ErrGreetingNotFound  = &Problem{Status: http.StatusNotFound, Code: "voicemail_greeting_not_found"}
-	ErrNoBox             = &Problem{Status: http.StatusNotFound, Code: "voicemail_no_box"}
-	ErrGreetingKind      = invalid("voicemail_greeting_kind_invalid")
-	ErrDelivery          = invalid("voicemail_delivery_invalid")
-	ErrMailAddress       = invalid("voicemail_mail_address_invalid")
-	ErrName              = invalid("voicemail_name_invalid")
-	ErrLanguage          = invalid("voicemail_language_invalid")
-	ErrMaxMessages       = invalid("voicemail_max_messages_invalid")
-	ErrMember            = invalid("voicemail_member_invalid")
-	ErrPINLength         = invalid("voicemail_pin_length_invalid")
-	ErrPINDigits         = invalid("voicemail_pin_digits_invalid")
-	ErrPINTrivial        = invalid("voicemail_pin_too_simple")
-	ErrDialOutShared     = invalid("voicemail_dial_out_shared")
+	ErrBoxNotFound      = &Problem{Status: http.StatusNotFound, Code: "voicemail_box_not_found"}
+	ErrMessageNotFound  = &Problem{Status: http.StatusNotFound, Code: "voicemail_message_not_found"}
+	ErrGreetingNotFound = &Problem{Status: http.StatusNotFound, Code: "voicemail_greeting_not_found"}
+	ErrNoBox            = &Problem{Status: http.StatusNotFound, Code: "voicemail_no_box"}
+	ErrGreetingKind     = invalid("voicemail_greeting_kind_invalid")
+	ErrDelivery         = invalid("voicemail_delivery_invalid")
+	ErrMailAddress      = invalid("voicemail_mail_address_invalid")
+	ErrName             = invalid("voicemail_name_invalid")
+	ErrLanguage         = invalid("voicemail_language_invalid")
+	ErrMaxMessages      = invalid("voicemail_max_messages_invalid")
+	ErrMember           = invalid("voicemail_member_invalid")
+	ErrPINLength        = invalid("voicemail_pin_length_invalid")
+	ErrPINDigits        = invalid("voicemail_pin_digits_invalid")
+	ErrPINTrivial       = invalid("voicemail_pin_too_simple")
+	ErrDialOutShared    = invalid("voicemail_dial_out_shared")
+	// ErrTranscriptsOwn: the owner of a box alone only turns its
+	// transcripts off.
+	ErrTranscriptsOwn    = &Problem{Status: http.StatusForbidden, Code: "voicemail_transcripts_own_denied"}
 	ErrArchiveTarget     = invalid("voicemail_archive_target_invalid")
 	ErrTargetBox         = invalid("voicemail_target_invalid")
 	ErrTemporaryUntil    = invalid("voicemail_temporary_until_invalid")

@@ -12,9 +12,11 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/mail"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -70,6 +72,11 @@ type Service struct {
 	// queues are the providers' own queues of calls to log, by provider
 	// id, each with its own worker while Run runs (journal.go).
 	queues map[int64]chan providerJob
+
+	// scores gives the mood scores of calls (SetScores); scoreEvery is how
+	// often Run looks whether the ones it waits for are there.
+	scores     atomic.Pointer[Scores]
+	scoreEvery time.Duration
 
 	tokenSealer *auth.Sealer
 	// oauth holds the OAuth 2 tokens by provider id, under oauthMu.
@@ -131,7 +138,7 @@ func New(o Options) (*Service, error) {
 	return &Service{
 		db: o.DB, sealer: sealer, now: o.Now, client: o.Client, log: o.Log,
 		cache: map[cacheKey]cacheEntry{}, inflight: map[cacheKey]*flight{}, status: map[int64]*Status{},
-		journal: make(chan journalJob, 1000), logged: map[string]bool{},
+		journal: make(chan journalJob, 1000), logged: map[string]bool{}, scoreEvery: 10 * time.Second,
 		tokenSealer: tokenSealer, oauth: map[int64]*oauthState{},
 		searches: map[searchKey]*searchCount{},
 	}, nil
@@ -288,7 +295,13 @@ func (s *Service) plan(ctx context.Context) *numbering.Plan {
 // lookupOne asks one provider, from the cache when it answered lately.
 // Lookups of the same number at the same time share one request.
 func (s *Service) lookupOne(ctx context.Context, p Provider, plan *numbering.Plan, e164 string) (*Contact, error) {
-	key := cacheKey{p.ID, e164}
+	return s.askOne(ctx, p, plan, e164, func(c *conn) (*Contact, error) { return c.lookup(ctx, plan, e164) })
+}
+
+// askOne is one question to a provider, known in the cache by key: a number
+// or an e-mail address.
+func (s *Service) askOne(ctx context.Context, p Provider, plan *numbering.Plan, question string, ask func(*conn) (*Contact, error)) (*Contact, error) {
+	key := cacheKey{p.ID, question}
 	s.mu.Lock()
 	if e, ok := s.cache[key]; ok && s.now().Before(e.until) {
 		s.mu.Unlock()
@@ -311,7 +324,7 @@ func (s *Service) lookupOne(ctx context.Context, p Provider, plan *numbering.Pla
 	c, err := s.conn(p, plan)
 	var contact *Contact
 	if err == nil {
-		contact, err = c.lookup(ctx, plan, e164)
+		contact, err = ask(c)
 	}
 	if !errors.Is(ctx.Err(), context.Canceled) {
 		// A lookup another provider made unnecessary is no failure.
@@ -371,9 +384,49 @@ func (s *Service) Providers(ctx context.Context, departments []int64, e164 strin
 	if err != nil || len(list) == 0 || !strings.HasPrefix(e164, "+") || calling.IsHelpLine(ctx, s.db, e164) {
 		return nil, err
 	}
+	plan := s.plan(ctx)
+	return first(ctx, list, func(ctx context.Context, p Provider) (*Contact, error) { return s.lookupOne(ctx, p, plan, e164) }), nil
+}
+
+// ByEmail asks the providers of the departments who has an e-mail address,
+// as Providers does for a number (#2842). Only those whose mapping has a
+// lookup by address get it, and only an address that reads as one.
+func (s *Service) ByEmail(ctx context.Context, departments []int64, address string) (*Contact, error) {
+	address = strings.TrimSpace(address)
+	if !validAddress(address) {
+		return nil, nil
+	}
+	all, err := s.For(ctx, departments)
+	if err != nil {
+		return nil, err
+	}
+	var list []Provider
+	for _, p := range all {
+		if p.Mapping.LookupEmail != nil {
+			list = append(list, p)
+		}
+	}
+	if len(list) == 0 {
+		return nil, nil
+	}
+	plan := s.plan(ctx)
+	return first(ctx, list, func(ctx context.Context, p Provider) (*Contact, error) {
+		return s.askOne(ctx, p, plan, strings.ToLower(address), func(c *conn) (*Contact, error) { return c.lookupEmail(ctx, address) })
+	}), nil
+}
+
+// validAddress reports whether a text is one plain e-mail address.
+func validAddress(address string) bool {
+	a, err := mail.ParseAddress(address)
+	return err == nil && a.Address == address && len(address) <= 254
+}
+
+// first asks every provider at once and returns the contact of the first in
+// their order that has one, nil when none has or ctx ends. No question
+// outlives it.
+func first(ctx context.Context, list []Provider, ask func(context.Context, Provider) (*Contact, error)) *Contact {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	plan := s.plan(ctx)
 	type answer struct {
 		contact *Contact
 		done    chan struct{}
@@ -383,7 +436,7 @@ func (s *Service) Providers(ctx context.Context, departments []int64, e164 strin
 		answers[i].done = make(chan struct{})
 		go func() {
 			defer close(answers[i].done)
-			answers[i].contact, _ = s.lookupOne(ctx, p, plan, e164)
+			answers[i].contact, _ = ask(ctx, p)
 		}()
 	}
 	for i := range answers {
@@ -396,17 +449,17 @@ func (s *Service) Providers(ctx context.Context, departments []int64, e164 strin
 			for j := i; j < len(answers); j++ {
 				<-answers[j].done
 			}
-			return nil, nil
+			return nil
 		}
 		if c := answers[i].contact; c != nil {
 			cancel()
 			for j := i + 1; j < len(answers); j++ {
 				<-answers[j].done
 			}
-			return c, nil
+			return c
 		}
 	}
-	return nil, nil
+	return nil
 }
 
 // BookMatch is a phonebook entry that has the number.
@@ -504,6 +557,28 @@ type TestResult struct {
 // Test asks a provider about a number without the cache, and keeps every
 // request for the answer. It works on a provider that is off too.
 func (s *Service) Test(ctx context.Context, p Provider, e164 string) TestResult {
+	return s.test(ctx, p, func(c *conn, plan *numbering.Plan) (*Contact, error) { return c.lookup(ctx, plan, e164) })
+}
+
+// ErrNoEmailLookup is a provider whose mapping finds nobody by address.
+var ErrNoEmailLookup = errors.New("lookup: the provider has no lookup by e-mail address")
+
+// TestEmail is Test with an e-mail address.
+func (s *Service) TestEmail(ctx context.Context, p Provider, address string) (TestResult, error) {
+	address = strings.TrimSpace(address)
+	if p.Mapping.LookupEmail == nil {
+		return TestResult{}, ErrNoEmailLookup
+	}
+	if !validAddress(address) {
+		return TestResult{}, ErrAddress
+	}
+	return s.test(ctx, p, func(c *conn, _ *numbering.Plan) (*Contact, error) { return c.lookupEmail(ctx, address) }), nil
+}
+
+// ErrAddress is a text that is no e-mail address.
+var ErrAddress = errors.New("lookup: not an e-mail address")
+
+func (s *Service) test(ctx context.Context, p Provider, ask func(*conn, *numbering.Plan) (*Contact, error)) TestResult {
 	start := s.now()
 	var out TestResult
 	out.Requests = []Trace{}
@@ -511,7 +586,7 @@ func (s *Service) Test(ctx context.Context, p Provider, e164 string) TestResult 
 	c, err := s.conn(p, plan)
 	if err == nil {
 		c.traces = &out.Requests
-		out.Contact, err = c.lookup(ctx, plan, e164)
+		out.Contact, err = ask(c, plan)
 	}
 	s.note(p.ID, err)
 	out.DurationMS = s.now().Sub(start).Milliseconds()
@@ -590,7 +665,7 @@ type NewContact struct {
 var ErrNoCreate = errors.New("lookup: the provider cannot make contacts")
 
 // Create makes a contact at a provider and forgets what the cache knew
-// about its number.
+// about its number and address.
 func (s *Service) Create(ctx context.Context, p Provider, in NewContact) (*Contact, error) {
 	r := p.Mapping.Create
 	if r == nil {
@@ -610,6 +685,7 @@ func (s *Service) Create(ctx context.Context, p Provider, in NewContact) (*Conta
 	v, err := c.do(ctx, *r, vars)
 	s.mu.Lock()
 	delete(s.cache, cacheKey{p.ID, in.E164})
+	delete(s.cache, cacheKey{p.ID, strings.ToLower(strings.TrimSpace(in.Email))})
 	s.mu.Unlock()
 	if err != nil {
 		return nil, err

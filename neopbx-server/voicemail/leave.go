@@ -90,7 +90,8 @@ func (a *leave) Enter(c *engine.Call) {
 	}
 	c.StartSegment(SegmentKind, ext)
 	rec := c.Record()
-	a.info = recorded{boxID: b.ID, callID: c.ID, callerName: rec.From.Name, at: c.Now()}
+	a.info = recorded{boxID: b.ID, callID: c.ID, callerName: rec.From.Name, at: c.Now(),
+		noTranscript: rec.Emergency || c.HelpLine() || c.MayBeCallBack()}
 	line := c.LineCaller()
 	switch {
 	case !line.Original:

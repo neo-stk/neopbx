@@ -53,6 +53,19 @@ walks past it. On a server that was set up before this version this is off. To u
 phonebook** in the provisioning settings (**Admin**, **Devices**, **Desk phones**). Phones with a phonebook address of
 your own keep it. For Grandstream phones that address now goes out without `https://` in front, as their guide asks.
 
+## No transcripts for an hour after an emergency call (migration 0129)
+
+Only if voicemail or recordings are transcribed. A call that may be the emergency service calling back gets no
+transcript, no summary and no mood score, and neither does a voicemail message from a help line. The server cannot
+tell a call back from another call, so for an hour after an emergency call that holds for every caller from outside
+to that department. The recordings, the messages and their mails come as before. Transcripts made before stay.
+
+## A lookup provider goes off with its last department
+
+Only if a lookup provider names departments. When the last one it names was deleted, the provider served every
+department from then on. Now it goes off. Look at your providers under **Admin**, **Integrations** if you deleted a
+department before.
+
 ## Messages from call flows are kept for 30 days of their own (migration 0125)
 
 Messages callers leave in a call flow show up under Recordings. They stay for 30 days, whatever

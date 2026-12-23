@@ -30,6 +30,8 @@ type Message struct {
 	From, To      CallParty
 	At, End       time.Time
 	RetentionDays int
+	// NoTranscript: the caller may be the emergency service calling back.
+	NoTranscript bool
 }
 
 // NewMessageID makes the id of a message before Asterisk records it, so
@@ -210,7 +212,7 @@ func (s *Service) keepMessage(ctx context.Context, k keepMessage) {
 
 // span is the message as the start and the end of a span.
 func (m Message) span() (started, ended) {
-	st := started{ID: m.ID, CallID: m.CallID, DepartmentID: m.DepartmentID, Direction: m.Direction, TrunkID: m.TrunkID,
+	st := started{ID: m.ID, CallID: m.CallID, DepartmentID: m.DepartmentID, Direction: m.Direction, TrunkID: m.TrunkID, NoTranscript: m.NoTranscript,
 		From: m.From, To: m.To, Reason: ReasonFlowMessage, At: m.At, Tracks: []string{m.Track}, RetentionDays: m.RetentionDays}
 	if m.From.ExtensionID != "" {
 		st.Extensions = []string{m.From.ExtensionID}

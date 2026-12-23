@@ -14,7 +14,8 @@ import (
 )
 
 const extensionColumns = `e.id, e.number, e.department_id, e.account_id, e.name, e.enabled, e.outbound_caller_id,
-	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds, e.hide_in_phonebook, e.recording_mail, e.recording_transcripts, COALESCE(e.prompt_set_id, 0),
+	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds, e.hide_in_phonebook, e.recording_mail, e.recording_transcripts,
+	COALESCE((SELECT b.transcripts FROM voicemail_boxes b WHERE b.extension_id = e.id), 'server'), COALESCE(e.prompt_set_id, 0),
 	(SELECT COUNT(*) FROM devices d WHERE d.extension_id = e.id), e.created_at, e.updated_at,
 	COALESCE(a.first_name, ''), COALESCE(a.last_name, ''), COALESCE(a.username, ''), e.account_since`
 
@@ -30,7 +31,7 @@ func scanExtension(s interface{ Scan(...any) error }) (Extension, error) {
 	var since httpx.Time
 	var set int64
 	err := s.Scan(&x.ID, &x.Number, &x.DepartmentID, &account, &x.Name, &enabled, &x.OutboundCallerID,
-		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &hide, &recordingMail, &x.RecordingTranscripts, &set, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
+		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &hide, &recordingMail, &x.RecordingTranscripts, &x.VoicemailTranscripts, &set, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
 		&first, &last, &username, &since)
 	x.AccountID = account
 	if !since.Time.IsZero() {

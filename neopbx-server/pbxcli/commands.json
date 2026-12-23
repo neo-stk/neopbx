@@ -5992,6 +5992,18 @@
           ]
         },
         {
+          "name": "voicemail-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its voicemail messages: as the server is set, on or off; on needs server.config",
+          "field": "voicemail_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
           "name": "show-number",
           "in": "body",
           "type": "string",
@@ -6127,6 +6139,18 @@
           "type": "string",
           "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
           "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "voicemail-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its voicemail messages: as the server is set, on or off; on needs server.config",
+          "field": "voicemail_transcripts",
           "enum": [
             "server",
             "on",
@@ -6335,6 +6359,18 @@
           "type": "string",
           "help": "transcripts of its recordings: as the server is set, on or off; on needs server.config",
           "field": "recording_transcripts",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
+          "name": "voicemail-transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its voicemail messages: as the server is set, on or off; on needs server.config",
+          "field": "voicemail_transcripts",
           "enum": [
             "server",
             "on",
@@ -16143,6 +16179,17 @@
           "help": "the dial-in menu calls any number as the box's extension"
         },
         {
+          "name": "transcripts",
+          "in": "body",
+          "type": "string",
+          "help": "transcripts of its messages: as the server is set, on or off; the box's owner only turns them off, on needs server.config",
+          "enum": [
+            "server",
+            "on",
+            "off"
+          ]
+        },
+        {
           "name": "members",
           "in": "body",
           "type": "list",
@@ -17655,6 +17702,13 @@
           "in": "body",
           "type": "bool",
           "help": "on or off"
+        },
+        {
+          "name": "send-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "add the mood score of a recorded call to call.record; needs recording.view",
+          "field": "send_sentiment"
         }
       ],
       "secrets": true,
@@ -17712,6 +17766,13 @@
           "in": "body",
           "type": "bool",
           "help": "on or off"
+        },
+        {
+          "name": "send-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "add the mood score of a recorded call to call.record; needs recording.view",
+          "field": "send_sentiment"
         }
       ],
       "examples": [
@@ -23339,6 +23400,13 @@
           "field": "log_calls"
         },
         {
+          "name": "send-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "give the journal request the mood score of a recorded call as {call.sentiment}; needs recording.view",
+          "field": "send_sentiment"
+        },
+        {
           "name": "mapping",
           "in": "body",
           "type": "json",
@@ -23473,6 +23541,13 @@
           "field": "log_calls"
         },
         {
+          "name": "send-sentiment",
+          "in": "body",
+          "type": "bool",
+          "help": "give the journal request the mood score of a recorded call as {call.sentiment}; needs recording.view",
+          "field": "send_sentiment"
+        },
+        {
           "name": "mapping",
           "in": "body",
           "type": "json",
@@ -23520,7 +23595,7 @@
     },
     {
       "name": "lookup test",
-      "summary": "Ask a lookup provider about a number, with every request it took.",
+      "summary": "Ask a lookup provider about a number or an e-mail address, with every request it took.",
       "description": "Skips the cache and works on a provider that is off.",
       "route": "POST /api/lookup/providers/{id}/test",
       "permission": "integration.edit",
@@ -23535,12 +23610,18 @@
           "name": "number",
           "in": "body",
           "type": "string",
-          "help": "the number as people dial it",
-          "required": true
+          "help": "the number as people dial it"
+        },
+        {
+          "name": "email",
+          "in": "body",
+          "type": "string",
+          "help": "an e-mail address instead, for a mapping with lookup_email"
         }
       ],
       "examples": [
         "neopbx lookup test 1 --number '+49 30 23125700'",
+        "neopbx lookup test 1 --email pia@fernhill-it.example",
         "neopbx lookup test 1 --number 03023125700 --value requests"
       ]
     },
@@ -24142,6 +24223,20 @@
       ],
       "examples": [
         "neopbx live-chat conversation-visitor 40"
+      ]
+    },
+    {
+      "name": "live-chat conversation-contact",
+      "summary": "Show who the lookup providers know under a visitor's e-mail address.",
+      "route": "GET /api/live-chat/conversations/{id}/contact",
+      "args": [
+        {
+          "name": "id",
+          "help": "the conversation's id"
+        }
+      ],
+      "examples": [
+        "neopbx live-chat conversation-contact 40"
       ]
     },
     {

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1184,5 +1185,60 @@ func TestAStoppedStageDoesNotCallTheBackupDamaged(t *testing.T) {
 	_, err = Stage(ctx, b.env, info.Path, StageOptions{Passphrase: testPassphrase})
 	if errors.Is(err, ErrCorrupt) || !errors.Is(err, context.Canceled) {
 		t.Errorf("a stopped stage: %v", err)
+	}
+}
+
+// hookWriter runs do once, when what is written names a file.
+type hookWriter struct {
+	name string
+	do   func()
+}
+
+func (w *hookWriter) Write(p []byte) (int, error) {
+	if w.do != nil && strings.Contains(string(p), w.name) {
+		do := w.do
+		w.do = nil
+		do()
+	}
+	return len(p), nil
+}
+
+// What somebody deletes while a backup runs is not in it, and the backup goes
+// on; a folder that is another one by then, such as the empty mount point of a
+// drive that went away, fails it (#2911).
+func TestFilesDeletedDuringABackupDoNotFailIt(t *testing.T) {
+	for _, away := range []bool{false, true} {
+		dir := filepath.Join(t.TempDir(), "sounds")
+		for _, f := range []string{"a.wav", "b.wav", "c/d.wav", "e.wav"} {
+			writeFile(t, filepath.Join(dir, f), "tone")
+		}
+		p := &payloadWriter{tw: tar.NewWriter(&hookWriter{name: "a.wav", do: func() {
+			if away {
+				if err := errors.Join(os.Rename(dir, dir+"-away"), os.Mkdir(dir, 0o700)); err != nil {
+					t.Error(err)
+				}
+				return
+			}
+			if err := errors.Join(os.Remove(filepath.Join(dir, "b.wav")), os.RemoveAll(filepath.Join(dir, "c"))); err != nil {
+				t.Error(err)
+			}
+		}})}
+		err := p.addTree("files/sounds", dir)
+		if away {
+			if err == nil {
+				t.Error("a folder that went away passed for deleted files")
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, f := range p.files {
+			got = append(got, f.Path)
+		}
+		if want := []string{"files/sounds", "files/sounds/a.wav", "files/sounds/e.wav"}; !slices.Equal(got, want) {
+			t.Errorf("the backup holds %v, want %v", got, want)
+		}
 	}
 }

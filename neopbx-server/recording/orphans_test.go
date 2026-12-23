@@ -142,6 +142,35 @@ func TestAFoundRecordingKeepsThatItGetsNoTranscript(t *testing.T) {
 	}
 }
 
+// The same holds for one from an outside caller within the hour after an
+// emergency call, who may be the emergency service calling back.
+func TestAFoundRecordingOfACallBackGetsNoTranscript(t *testing.T) {
+	for _, tc := range []struct {
+		direction string
+		since     time.Duration
+		never     int
+	}{{"inbound", 10 * time.Minute, 1}, {"inbound", 2 * time.Hour, 0}, {"internal", 10 * time.Minute, 0}} {
+		h, accept := recordedWithoutRow(t)
+		id := h.span()
+		h.journalled(id)
+		accept()
+		at := h.firstCall().StartedAt.Add(-tc.since)
+		if _, err := h.db.Exec(t.Context(), `UPDATE calls SET direction = ?`, tc.direction); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.db.Exec(t.Context(), `INSERT INTO calls (id, department_id, direction, emergency, started_at, ended_at) VALUES ('e1', 1, 'emergency', 1, ?, ?)`,
+			store.TimeValue(at.Add(-time.Minute)), store.TimeValue(at)); err != nil {
+			t.Fatal(err)
+		}
+		if !h.newService().recover(t.Context()) {
+			t.Fatal("not done")
+		}
+		if never, _ := h.marks(id); never != tc.never {
+			t.Errorf("%s, %v after an emergency call: no_transcript %d, want %d", tc.direction, tc.since, never, tc.never)
+		}
+	}
+}
+
 // Audio nobody can name a call for is listed too, so it can be heard and
 // deleted, and Home counts it.
 func TestARecordingWithoutItsCallIsListed(t *testing.T) {

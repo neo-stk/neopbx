@@ -98,6 +98,7 @@
 			hide_in_phonebook: '',
 			recording_mail: '',
 			recording_transcripts: '',
+			voicemail_transcripts: '',
 			ring_seconds: '',
 			status: '',
 			no_answer: keepRule(),
@@ -129,6 +130,8 @@
 			if (v.recording_mail) change.recording_mail = v.recording_mail === 'yes';
 			if (v.recording_transcripts)
 				change.recording_transcripts = v.recording_transcripts as RecordingTranscripts;
+			if (v.voicemail_transcripts)
+				change.voicemail_transcripts = v.voicemail_transcripts as RecordingTranscripts;
 			if (v.ring_seconds.trim()) change.ring_seconds = Number(v.ring_seconds);
 			const forward = rulesOf(v);
 			if (v.status && Object.keys(forward).length > 0)
@@ -233,6 +236,18 @@
 						{ value: 'off', label: t('common.off') }
 					]}
 					bind:value={form.values.recording_transcripts}
+				/>{/snippet}
+		</Field>
+		<Field label={t('speech.voicemail_transcripts')}>
+			{#snippet children(f)}<Select
+					{...f}
+					options={[
+						keep,
+						{ value: 'server', label: t('speech.transcripts_server') },
+						...(canWrite('server.config') ? [{ value: 'on', label: t('common.on') }] : []),
+						{ value: 'off', label: t('common.off') }
+					]}
+					bind:value={form.values.voicemail_transcripts}
 				/>{/snippet}
 		</Field>
 		<Field

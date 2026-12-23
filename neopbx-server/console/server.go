@@ -606,6 +606,11 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	if speechService != nil {
+		// The mood scores of calls for those who may get them (#2844)
+		lookups.SetScores(speechService)
+		o.Webhooks.SetScores(speechService)
+	}
 	if chatGroup != nil && o.Webhooks != nil {
 		// New conversations with people outside and their messages
 		chatGroup.Service.SetWebhooks(o.Webhooks)

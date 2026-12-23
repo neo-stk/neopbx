@@ -50,7 +50,8 @@ The web caller asks the providers that serve its extension's department.
 No provider is asked about a help line's number, and none takes one as a contact (decision P86).
 
 A provider without departments serves all of them, except in multi-company mode, where a provider
-serves only the departments it names: nothing crosses companies.
+serves only the departments it names: nothing crosses companies. When the last department a provider
+names is deleted, the provider goes off, so it does not start to serve all of them.
 
 ## A provider
 
@@ -69,6 +70,7 @@ serves only the departments it names: nothing crosses companies.
 | `cache_seconds` | How long an answer is kept, 0 to 3600 (default 300) |
 | `search_limit` | How many searches one person may make there in an hour, 10 to 5000 (default 200, [below](#how-often-a-person-may-search)) |
 | `log_calls` | Send "log this call" when a call with a contact it knows ends |
+| `send_sentiment` | Give that request the [mood score](#the-mood-score) of a recorded call; off by default |
 | `mapping` | How it is asked and how its answers read (below) |
 | `status` | The last lookup and journal request and their failure codes, since the server started |
 
@@ -181,6 +183,7 @@ kept.
   "number_formats": ["e164", "national"],
   "lookup": {"method": "GET", "path": "/contacts?phone={number}", "headers": [],
              "content_type": "", "body": "", "answer": "json", "items": "contacts"},
+  "lookup_email": {"method": "GET", "path": "/contacts?email={email}", "answer": "json", "items": "contacts"},
   "contact": {"id": "id", "name": "", "first_name": "first_name", "last_name": "last_name",
               "company": "company", "email": "email", "open_url": "", "numbers": ["phone"],
               "open_url_template": "{base_url}/contacts/{contact.id}",
@@ -197,7 +200,9 @@ kept.
 - `number_formats`: the forms of the number a lookup tries, in order, until one finds a contact:
   `e164` (+493023125700), `e164_no_plus` (493023125700), `national` (03023125700) and
   `international_00` (00493023125700), with the server's country.
-- `lookup` is required; `search`, `create` and `journal` are optional (`null`).
+- `lookup` is required; `lookup_email`, `search`, `create` and `journal` are optional (`null`).
+- `lookup_email` finds a contact by e-mail address ([below](#a-chat-visitors-address)). It needs `email` in
+  `contact` (400 `lookup_email_unmapped`).
 - A request has a `method` (GET, POST, PUT, PATCH), a `path` after the provider's address (it
   starts with `/` and may hold a query; it cannot leave the host), `headers`, a `body` with its
   `content_type`, the `answer` format (`json` or `xml`) and `items`, the path to the list of
@@ -221,9 +226,10 @@ the values its request has; the API refuses others.
 | Request | Values |
 |---|---|
 | lookup | `number` (in the format tried), `number_e164`, `number_digits` |
+| lookup_email | `email` |
 | search | `query` |
 | create | `number`, `number_e164`, `number_digits`, `first_name`, `last_name`, `company`, `email` |
-| journal | `number`, `number_e164`, `number_digits`, `contact.id`, `contact.name`, `call.id`, `call.direction` (inbound, outbound), `call.outcome`, `call.answered` (true, false), `call.started_at`, `call.answered_at`, `call.ended_at` (RFC 3339), `call.duration_seconds`, `call.talk_seconds`, `call.ring_seconds`, `call.extension`, `call.agent`, `call.did` |
+| journal | `number`, `number_e164`, `number_digits`, `contact.id`, `contact.name`, `call.id`, `call.direction` (inbound, outbound), `call.outcome`, `call.answered` (true, false), `call.started_at`, `call.answered_at`, `call.ended_at` (RFC 3339), `call.duration_seconds`, `call.talk_seconds`, `call.ring_seconds`, `call.extension`, `call.agent`, `call.did`, `call.sentiment` (1 to 5, empty without a score) |
 | `open_url_template` | `base_url`, `contact.id` |
 
 ### The path language
@@ -255,6 +261,45 @@ more tries (after 2 and 10 seconds) after a timeout, a failed connection or a 5x
 provider that is down or slow holds up only its own calls, and the others log theirs at once; the
 engine never waits for them. When a provider's queue is full, a call is not logged there and the
 server log says so. The provider's `status` shows the last journal request and its failure.
+
+### The mood score
+
+With `send_sentiment` on, `call.sentiment` in the `journal` request is the mood score of a recorded
+call, 1 to 5 ([speech.md](speech.md#sentiment-score)). It is personal data that leaves the server, so
+it is off by default and the console says so next to the switch.
+
+- The mapping must name `{call.sentiment}` in its `journal` request (400
+  `lookup_sentiment_unmapped`). Put it in quotes in a JSON body: a call without a score has an empty
+  value there.
+- The score is made after the call. A call that may still get one is logged once it is there, or
+  without it after 15 minutes. Such calls wait in the database (`lookup_waiting_calls`), so a restart
+  loses none. Every other call, and every call at a provider without the switch, is logged at once.
+- An emergency call, a call that may be the emergency service calling back, a call to a help line, a
+  call on which someone objected to being recorded and a message left in a call flow never have one.
+  Only recordings of departments the provider serves count.
+- The scores go by `recording.view`. Turning the switch on needs it in every department the provider
+  serves, from the system role when it serves all. While it is on, so does every change of what is
+  sent, where or as whom: the address, the networks, the departments, the mapping, the sign-in with its
+  secret, signing in at the provider, and switching the provider or `log_calls` on (403
+  `sentiment_send_denied`). The name, the order, the timeout, the cache and the search limit need
+  only `integration.edit`, and so does turning the scores off.
+- The score is read right before the call is sent, so a call that waited behind others goes without
+  one when its recording is gone or the switch is off by then.
+
+## A chat visitor's address
+
+A visitor of a website's live chat may give an e-mail address. When an agent opens the visitor's
+details, `GET /api/live-chat/conversations/{id}/contact` asks the providers of the widget's department
+that have a `lookup_email` request, and the first in their order that knows the address gives the
+contact, shown below what the visitor said. It works as for a number: the same cache, the same order,
+4 seconds at most, and a provider that fails counts as not knowing it. Whoever may read the visitor
+gets the answer, without `lookup.search`, and the search limit does not count it. The address is the
+one the visitor's session holds, so nobody can ask about another this way. No provider is asked when a
+chat starts, so visitors cannot make the server ask.
+
+The visitor typed the address. It says which contact has it, not that the visitor is that person.
+
+Mail to fax asks no provider: it takes mails only from addresses of the server's own accounts.
 
 ## Search and new contacts
 
@@ -300,7 +345,8 @@ mode a provider serves only the departments it names.
 
 ## The test function
 
-`POST /api/lookup/providers/{id}/test` with `{"number": "+49 30 23125700"}` asks the provider
+`POST /api/lookup/providers/{id}/test` with `{"number": "+49 30 23125700"}`, or `{"email": "..."}` for
+a mapping with `lookup_email` (409 `lookup_no_email` without), asks the provider
 without the cache, also when it is off, and answers the contact, every request it took (method,
 address without the secret, status, time, failure) and the failure code of the whole lookup.
 
@@ -314,7 +360,7 @@ mapping.
 
 - `neodesk`: NeoDesk, below.
 - `rest_json`: a documented example for a contact API with JSON and an API key in `X-API-Key`. It is
-  the mapping shown above, with all four requests. Copy it and change the paths for your system.
+  the mapping shown above, with all five requests. Copy it and change the paths for your system.
 
 ## NeoDesk
 
@@ -414,6 +460,8 @@ over the limit (`lookup_provider.search_limited`).
 | `calls` `TestALookupProviderNeverHoldsACallUp` | A real call rings at once while the provider is slow or refuses, and the name shows on the ringing phone |
 | `console` `TestTheNeoDeskLinkFromEndToEnd` | Both directions of the NeoDesk link on one server |
 | `lookup` `TestEndedCallsAreLoggedAtTheProvider` | The call journal with retries |
+| `lookup` `TestALoggedCallCarriesItsScore`, `TestAWaitForAScoreEnds`, `transcripts` `TestTheScoreOfACallForOthers`, `console` `TestOnlyWhoSeesTheRecordingsSendsTheirScores` | The mood score in the journal: the wait, a restart, whose score, and who may turn it on |
+| `lookup` `TestAContactIsFoundByEmailAddress`, `console` `TestLiveChatAVisitorsAddressFindsTheirContact` | The lookup by e-mail address, by department and company |
 | `lookup` `TestPathsPickValuesFromJSON`, `TestPathsPickValuesFromXML`, `TestTemplatesEscapeValuesForWhereTheyStand` | The path language and the placeholders |
 | `lookup` `TestTheNeoDeskTemplateFindsAPersonWithDevices` | The NeoDesk template against the fake NeoDesk |
 | `console` `TestLookupProvidersNeedTheIntegrationPermissionAndAStepUp`, `TestLookupProvidersRefuseWhatDoesNotCheckOut` | Permissions, step-up, checks |
@@ -427,8 +475,6 @@ both real servers together.
 
 ## Not built yet
 
-- Finding a contact by e-mail address, for a chat (#2842).
-- Chat journaling and a transcript or summary in the journal: they come with the chat and
-  transcription parts.
+- Chat journaling, and a transcript or summary in the journal.
 - Caching matched contacts into the company phonebook (3CX's option): answers are cached in memory
   only.

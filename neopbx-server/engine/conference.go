@@ -1078,34 +1078,22 @@ func (a *confApp) changed(c *Call) {
 	}
 }
 
-// inLoop runs fn in the engine's loop and returns its error.
+// inLoop runs fn in the engine's loop and returns its error. fn may still
+// run after it returned (ctx ended), so one with a result hands it back
+// through the function inLoop, never in a variable of the caller.
 func (e *Engine) inLoop(ctx context.Context, fn func() error) error {
-	out := make(chan error, 1)
-	if !e.post(func() {
-		err := fn()
-		e.saveDirty()
-		out <- err
-	}) {
-		return ErrStopped
-	}
-	select {
-	case err := <-out:
-		return err
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-e.done:
-		return ErrStopped
-	}
+	_, err := inLoop(ctx, e, func() (struct{}, error) { return struct{}{}, fn() })
+	return err
 }
 
 // Conferences returns every room that has people in it.
 func (e *Engine) Conferences(ctx context.Context) ([]ConferenceState, error) {
-	var out []ConferenceState
-	err := e.inLoop(ctx, func() error {
+	out, err := inLoop(ctx, e, func() ([]ConferenceState, error) {
+		var out []ConferenceState
 		for _, r := range e.confs().rooms {
 			out = append(out, e.confRoomState(r))
 		}
-		return nil
+		return out, nil
 	})
 	slices.SortFunc(out, func(a, b ConferenceState) int {
 		switch {
@@ -1122,15 +1110,12 @@ func (e *Engine) Conferences(ctx context.Context) ([]ConferenceState, error) {
 // Conference returns a room's people; a room nobody is in answers an
 // empty state.
 func (e *Engine) Conference(ctx context.Context, roomID string) (ConferenceState, error) {
-	s := ConferenceState{RoomID: roomID}
-	err := e.inLoop(ctx, func() error {
-		s.Calling = e.confCallees(roomID)
+	return inLoop(ctx, e, func() (ConferenceState, error) {
 		if r := e.confs().rooms[roomID]; r != nil {
-			s = e.confRoomState(r)
+			return e.confRoomState(r), nil
 		}
-		return nil
+		return ConferenceState{RoomID: roomID, Calling: e.confCallees(roomID)}, nil
 	})
-	return s, err
 }
 
 func (e *Engine) withRoom(ctx context.Context, roomID string, fn func(r *confRoom) error) error {
@@ -1184,11 +1169,11 @@ func (e *Engine) ConferenceLock(ctx context.Context, roomID string, locked bool)
 
 // ConferenceKick removes a person from the room, or stops calling one in.
 func (e *Engine) ConferenceKick(ctx context.Context, roomID, callID string) error {
-	stopped := false
-	if err := e.inLoop(ctx, func() error {
+	stopped, err := inLoop(ctx, e, func() (bool, error) {
 		// Someone who rings, or decides whether to join
-		if p := e.confCalleeOf(roomID, callID); p != nil && !p.joined {
-			stopped = true
+		p := e.confCalleeOf(roomID, callID)
+		stopped := p != nil && !p.joined
+		if stopped {
 			if c := e.calls[callID]; c != nil && !c.ended {
 				c.End(OutcomeCancelled, EndedBySystem, asterisk.CauseNormal)
 			}
@@ -1196,8 +1181,9 @@ func (e *Engine) ConferenceKick(ctx context.Context, roomID, callID string) erro
 				e.confDrop(room, p)
 			}
 		}
-		return nil
-	}); err != nil || stopped {
+		return stopped, nil
+	})
+	if err != nil || stopped {
 		return err
 	}
 	return e.withRoom(ctx, roomID, func(r *confRoom) error {

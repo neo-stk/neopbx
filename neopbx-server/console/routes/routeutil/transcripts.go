@@ -1,6 +1,7 @@
 package routeutil
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -21,4 +22,14 @@ func MayTurnTranscriptsOn(r *http.Request, a *authn.Service) error {
 		return calling.ErrStepUp
 	}
 	return nil
+}
+
+// MayTurnVoicemailTranscriptsOn is MayTurnTranscriptsOn for the messages of
+// a mailbox (#2843).
+func MayTurnVoicemailTranscriptsOn(r *http.Request, a *authn.Service) error {
+	err := MayTurnTranscriptsOn(r, a)
+	if errors.Is(err, calling.ErrRecordingTranscriptsOn) {
+		return calling.ErrVoicemailTranscriptsOn
+	}
+	return err
 }

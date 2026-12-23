@@ -439,7 +439,9 @@
 			<SettingRow
 				id="speech-transcribe-voicemail"
 				label={t('speech.transcribe_voicemail')}
-				help={t('speech.transcribe_voicemail_help')}
+				help={saved?.voicemail_transcripts_differ
+					? `${t('speech.transcribe_voicemail_help')} ${t('speech.mailboxes_differ')}`
+					: t('speech.transcribe_voicemail_help')}
 				checked={draft.values.transcribe_voicemail}
 				changed={draft.isChanged('transcribe_voicemail')}
 				onchange={(on) => draft.set('transcribe_voicemail', on)}

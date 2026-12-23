@@ -1058,18 +1058,17 @@ func (r *discordRoom) state() DiscordState {
 
 // DiscordChannels returns every channel with callers.
 func (e *Engine) DiscordChannels(ctx context.Context) ([]DiscordState, error) {
-	var out []DiscordState
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() ([]DiscordState, error) {
 		if e.dc == nil {
-			return nil
+			return nil, nil
 		}
+		var out []DiscordState
 		for _, r := range e.dc.rooms {
 			out = append(out, r.state())
 		}
 		slices.SortFunc(out, func(a, b DiscordState) int { return a.StartedAt.Compare(b.StartedAt) })
-		return nil
+		return out, nil
 	})
-	return out, err
 }
 
 // DiscordEnd ends every call in a channel: each caller hears that an
