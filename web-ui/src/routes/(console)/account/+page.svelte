@@ -32,6 +32,7 @@
 	import SecondFactor from '#lib/account/SecondFactor.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import { whenPageMayLeave } from '#lib/state/keep-page.ts';
 	import SessionsList from '#lib/people/SessionsList.svelte';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { session } from '#lib/state/session.svelte.ts';
@@ -98,7 +99,7 @@
 					end={endMySession}
 					endAll={async () => {
 						const n = await signOutEverywhere();
-						location.assign(link('/login'));
+						whenPageMayLeave(() => location.assign(link('/login')));
 						return n;
 					}}
 					endAllLabel={t('sessions.sign_out_everywhere')}

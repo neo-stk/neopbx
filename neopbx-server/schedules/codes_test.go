@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -100,8 +101,11 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 	}
 
 	// A plain user may not close the office.
+	ended := func(id string) func() bool {
+		return func() bool { r, _ := journal.Get(id); return !r.EndedAt.IsZero() }
+	}
 	usr.Dial("*52*7")
-	settle()
+	waitUntil(t, settle, ended("c1"))
 	if state() != engine.HoursOpen {
 		t.Fatal("a user closed the office")
 	}
@@ -110,7 +114,7 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 	}
 	// The receptionist may.
 	rec.Dial("*52*7")
-	settle()
+	waitUntil(t, settle, ended("c2"))
 	if state() != engine.HoursClosed {
 		t.Fatal("the receptionist's code did not close the office")
 	}
@@ -123,13 +127,75 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("%d audit entries", n)
 	}
+	// While the database does not take the change, another call goes on, and
+	// the code answers only once it is saved (#2835).
+	release := make(chan struct{})
+	writing := make(chan struct{}, 1)
+	restore := db.SetQueryHook(func(_ context.Context, query string) {
+		if strings.HasPrefix(query, "UPDATE schedules") {
+			writing <- struct{}{}
+			<-release
+		}
+	})
 	rec.Dial("*53*7")
-	settle()
+	select {
+	case <-writing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the code writes nothing")
+	}
+	usr.Dial("*52*7")
+	sctx, scancel := context.WithTimeout(ctx, time.Second)
+	if err := eng.Sync(sctx); err != nil {
+		t.Error("the engine waits for the database")
+	}
+	scancel()
+	if r, _ := journal.Get("c3"); !r.EndedAt.IsZero() || !r.AnsweredAt.IsZero() {
+		t.Errorf("the code answered before the change was saved: %+v", r)
+	}
+	close(release)
+	restore()
+	waitUntil(t, settle, ended("c3"))
 	if state() != engine.HoursOpen {
 		t.Fatal("*53* did not give the schedule back")
 	}
+	// Two codes in quick succession end in the last one, also when the first
+	// takes longer to reach the database.
+	release = make(chan struct{})
+	reads := atomic.Int32{}
+	restore = db.SetQueryHook(func(_ context.Context, query string) {
+		if strings.HasPrefix(query, "SELECT account_id, number FROM extensions") && reads.Add(1) == 1 {
+			writing <- struct{}{}
+			<-release
+		}
+	})
+	rec.Dial("*52*7")
+	<-writing
+	rec.Dial("*53*7")
+	settle()
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	waitUntil(t, settle, func() bool { return ended("c5")() && ended("c6")() })
+	restore()
+	if state() != engine.HoursOpen {
+		t.Error("the code dialled first won")
+	}
 	if r, _ := journal.Get("c3"); r.Outcome != engine.OutcomeAnswered || r.Segments[0].Result != "resume" {
 		t.Fatalf("resume: %s %+v", r.Outcome, r.Segments)
+	}
+}
+
+// waitUntil settles the engine until cond holds: the codes save beside its
+// step.
+func waitUntil(t *testing.T, settle func(), cond func() bool) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(2 * time.Millisecond) {
+		settle()
+		if cond() {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatal("it did not happen within 10 seconds")
+		}
 	}
 }
 

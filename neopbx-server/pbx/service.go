@@ -311,7 +311,10 @@ type Service struct {
 	loginRetry time.Time
 	// aclRetry is when to look again whether the calls a held ACL reload
 	// waits for have ended (holdACL).
-	aclRetry     time.Time
+	aclRetry time.Time
+	// keptRetry is when to look again whether a device kept for an
+	// emergency call may leave (keepEmergencyDevices)
+	keptRetry    time.Time
 	loginBackoff time.Duration
 	// reloadRetry is when an apply runs again after a module did not
 	// reload, so a reload is never left owed (the failsafe's emergency
@@ -346,6 +349,11 @@ type Service struct {
 	// noSource holds Trunk.NoSource of the last written apply, by trunk
 	// id, in the same way.
 	noSource map[string][]string
+	// lastDevices holds the devices of the last model Asterisk got, by id, and
+	// keptDevices those of them that left the phone system and stay for an
+	// emergency call (keepEmergencyDevices). Only applies touch them.
+	lastDevices map[string]astconf.Device
+	keptDevices map[string]bool
 	// silent holds the lines' names the last written apply got no answer
 	// for; watchNames looks them up again (#2810).
 	silent     atomic.Pointer[[]string]
@@ -635,7 +643,7 @@ func (s *Service) due() (time.Time, bool) {
 			at = latest
 		}
 	}
-	for _, retry := range []time.Time{s.loginRetry, s.reloadRetry, s.aclRetry} {
+	for _, retry := range []time.Time{s.loginRetry, s.reloadRetry, s.aclRetry, s.keptRetry} {
 		if !retry.IsZero() && (at.IsZero() || retry.Before(at)) {
 			at = retry
 		}
@@ -648,7 +656,7 @@ func (s *Service) due() (time.Time, bool) {
 func (s *Service) take() {
 	s.cmu.Lock()
 	s.dirty = false
-	s.loginRetry, s.reloadRetry, s.aclRetry = time.Time{}, time.Time{}, time.Time{}
+	s.loginRetry, s.reloadRetry, s.aclRetry, s.keptRetry = time.Time{}, time.Time{}, time.Time{}, time.Time{}
 	s.cmu.Unlock()
 }
 
@@ -1022,6 +1030,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	if sourceErr != nil {
 		return fail(ErrCodeSource, sourceErr)
 	}
+	devicesNow := s.keepEmergencyDevices(ctx, &model)
 	// A line whose host name now leads to the server itself is left out
 	// of this apply, and the rest applies: one provider's DNS must not
 	// hold back every change (#112). The line's state says why, and it
@@ -1175,6 +1184,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 
 	// The files are in place.
+	s.lastDevices = devicesNow
 	now := s.clock.Now().UTC()
 	var overwritten []string
 	for _, c := range res.Changes {

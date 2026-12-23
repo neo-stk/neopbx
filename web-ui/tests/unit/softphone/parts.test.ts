@@ -4,6 +4,7 @@ import { TONES, microphoneState } from '#lib/softphone/media.ts';
 import { CHANNEL_NAME, LOCK_NAME, tabOwner, type OwnerEnv, type OwnerState } from '#lib/softphone/owner.ts';
 import { dialTarget } from '#lib/softphone/sip.ts';
 import { SoftphoneState } from '#lib/softphone/softphone.svelte.ts';
+import { whenPageMayLeave } from '#lib/state/keep-page.ts';
 import { rig } from './fakes.ts';
 
 async function settle() {
@@ -159,5 +160,24 @@ describe('the Svelte state', () => {
 		st.destroy();
 		expect(r.ua().stopped).toBe(true);
 		expect(st.snapshot.calls[0]?.state).toBe('ended');
+	});
+
+	test('the browser asks before the page goes with an emergency call, and lets it go after it (#2840)', async () => {
+		const asks = () => !dispatchEvent(new Event('beforeunload', { cancelable: true }));
+		const r = rig();
+		const st = new SoftphoneState(r.deps);
+		st.start();
+		await settle();
+		r.ua().up();
+		await st.phone.call('202');
+		expect(asks()).toBe(false);
+		const emergency = await st.phone.call('112');
+		expect(asks()).toBe(true);
+		let asked: boolean | null = null;
+		whenPageMayLeave(() => (asked = asks()));
+		expect(asked).toBeNull();
+		st.phone.hangup(emergency);
+		expect(asked).toBe(false);
+		st.destroy();
 	});
 });

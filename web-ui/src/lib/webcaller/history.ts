@@ -32,8 +32,9 @@ export interface HistoryRow {
  * A journal entry from the point of view of extension `mine`, or of the
  * extension the person had then when the call names it: a call the
  * extension made is outgoing; one it was called on is incoming when
- * someone answered and missed when nobody did. A call answered by another
- * extension counts as incoming, marked elsewhere. extNumber gives the
+ * someone answered and missed when nobody did. A call to it that another
+ * extension answered counts as incoming, marked elsewhere; one handed on to
+ * it is just incoming. extNumber gives the
  * number of an extension the journal names without one.
  */
 export function historyRow(
@@ -63,7 +64,11 @@ export function historyRow(
 		at: call.started_at,
 		talk_seconds: Math.round(call.talk_ms / 1000),
 		elsewhere:
-			!outgoing && answered && call.answered_extension_id !== '' && call.answered_extension_id !== mine,
+			!outgoing &&
+			answered &&
+			call.answered_extension_id !== '' &&
+			call.answered_extension_id !== mine &&
+			(mine === '' || call.to_extension_id === mine),
 		line: !outgoing && call.to_extension_id === '' ? call.to_name : '',
 		extension_id,
 		asFax

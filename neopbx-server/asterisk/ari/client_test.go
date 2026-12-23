@@ -511,6 +511,38 @@ func TestAReplacedClientIsBackOnceTheOtherIsGone(t *testing.T) {
 	}
 }
 
+// An Asterisk that stood still can drop the application of a connection that
+// stays up, and says nothing: the client looks, and connects again (#2841).
+func TestAConnectionWithoutItsApplicationIsMadeAgain(t *testing.T) {
+	s := newARIServer(t)
+	s.answer("GET", "/applications/neopbx", http.StatusOK, `{"name":"neopbx"}`)
+	c, err := New(Config{
+		URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
+		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		MinBackoff: 5 * time.Millisecond, MaxBackoff: time.Hour, PingInterval: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.answerFirst("GET", "/applications/neopbx", http.StatusNotFound, `{"message":"Application not found"}`)
+	run(t, c)
+	accept(t, s)
+	next(t, c) // ConnectionRestored
+	ev, ok := next(t, c).(asterisk.ConnectionLost)
+	if !ok || !errors.Is(ev.Err, errDeaf) {
+		t.Fatalf("got %+v", ev)
+	}
+	accept(t, s)
+	if ev := next(t, c); ev.Kind() != "ConnectionRestored" {
+		t.Fatalf("got %s", ev.Kind())
+	}
+	select {
+	case <-s.conns:
+		t.Fatal("dropped a connection whose application is there")
+	case <-time.After(2 * applicationCheckFirst):
+	}
+}
+
 // A connection that drops right after it was made does not reset the
 // pause: the pauses keep growing (#31).
 func TestQuickDropsKeepThePauseGrowing(t *testing.T) {

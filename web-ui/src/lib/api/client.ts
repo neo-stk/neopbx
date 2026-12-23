@@ -21,6 +21,7 @@ import * as v from 'valibot';
 import { parseDate } from '#lib/i18n/format.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { link } from '#lib/nav.ts';
+import { whenPageMayLeave } from '#lib/state/keep-page.ts';
 
 export class ApiError extends Error {
 	readonly status: number;
@@ -130,8 +131,10 @@ let enrolling = false;
 function onEnrolmentRequired(): void {
 	if (enrolling) return;
 	enrolling = true;
-	location.assign(
-		link('/login?' + new URLSearchParams({ return: location.pathname + location.search }).toString())
+	whenPageMayLeave(() =>
+		location.assign(
+			link('/login?' + new URLSearchParams({ return: location.pathname + location.search }).toString())
+		)
 	);
 }
 

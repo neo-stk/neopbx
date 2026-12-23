@@ -60,7 +60,7 @@ func (a *intercomApp) Enter(c *engine.Call) {
 		c.End(engine.OutcomeBusy, engine.EndedBySystem, asterisk.CauseBusy)
 		return
 	}
-	_, online, err := devicesOf(c, a.target.ID)
+	_, online, err := devicesOf(c, a.target.ID, c.Directory().Devices)
 	if err != nil {
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 		return

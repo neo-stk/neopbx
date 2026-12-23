@@ -1014,6 +1014,11 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	limit, ok := r.svc.spanOfRoom(ts.ID, l.Room().ID)
 	if !ok {
 		l.Logger().Warn("the recording in the room's snapshot is not the room's; it is not taken over")
+		if validSpanID(ts.ID) {
+			// Else it would go on without a notice to whoever comes in, and
+			// nobody could stop it
+			r.stop(l, NamePrefix+ts.ID+"-m")
+		}
 		return
 	}
 	sp := &roomSpan{id: ts.ID, track: NamePrefix + ts.ID + "-m", start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,

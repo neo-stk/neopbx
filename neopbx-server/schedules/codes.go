@@ -95,6 +95,33 @@ type OverrideResolver struct {
 	Store *Store
 	// Changed runs after an override was saved (calling.Store.Changed).
 	Changed func()
+	// last is closed once the last code dialled for a schedule, and all
+	// before it, are done with the database. Only the engine's step touches it.
+	last map[int64]chan struct{}
+}
+
+// inOrder makes saves of one schedule run one after the other, in the order
+// the codes were dialled: the last one dialled is the one that holds. It is
+// called in the engine's step; what it returns runs save beside it.
+func (r *OverrideResolver) inOrder(id int64, save func(ctx context.Context) error) func(ctx context.Context) error {
+	before, mine := r.last[id], make(chan struct{})
+	if r.last == nil {
+		r.last = map[int64]chan struct{}{}
+	}
+	r.last[id] = mine
+	return func(ctx context.Context) error {
+		if before != nil {
+			select {
+			case <-before:
+			case <-ctx.Done():
+				// Whoever comes next waits for the earlier ones all the same
+				go func() { <-before; close(mine) }()
+				return ctx.Err()
+			}
+		}
+		defer close(mine)
+		return save(ctx)
+	}
 }
 
 // Resolve makes the application of a feature code.
@@ -111,12 +138,19 @@ type overrideApp struct {
 	r      *OverrideResolver
 	id     int64
 	action string
+	// left: another application has the call now
+	left bool
 }
 
 func (a *overrideApp) Name() string { return "schedule_override" }
 
+// saveTimeout bounds how long a feature code waits for the database.
+const saveTimeout = 5 * time.Second
+
 // Enter checks who called, saves the override and ends the call: answered
-// when it was done, refused (cause 21) when the caller may not.
+// when it was done, refused (cause 21) when the caller may not. The database
+// is asked beside the engine's step, so a slow disk holds up no other call
+// (#2835); the code answers once the change is saved.
 func (a *overrideApp) Enter(c *engine.Call) {
 	c.OpenSegment(SegmentOverride, engine.Ref{Kind: engine.DestinationSchedule, ID: strconv.FormatInt(a.id, 10)})
 	if c.HandedOn() {
@@ -125,16 +159,35 @@ func (a *overrideApp) Enter(c *engine.Call) {
 		c.RefuseNotFromThisCall()
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := a.save(ctx, c); err != nil {
+	// The extension whose own phone dialled the code, on a call that
+	// came here directly (P147a)
+	ext, err := strconv.ParseInt(c.DialledBy(), 10, 64)
+	if err != nil || c.Record().Direction != engine.DirectionInternal {
+		a.done(c, errNotAllowed)
+		return
+	}
+	c.Background(saveTimeout, a.r.inOrder(a.id, func(ctx context.Context) error {
+		if err := a.save(ctx, ext); err != nil {
+			return err
+		}
+		// Also when the caller hung up before the change was saved
+		if a.r.Changed != nil {
+			a.r.Changed()
+		}
+		return nil
+	}), a.done)
+}
+
+// done answers the call, or refuses it when the change was not saved.
+func (a *overrideApp) done(c *engine.Call, err error) {
+	if a.left {
+		return
+	}
+	if err != nil {
 		c.Logger().Warn("a feature code of office hours was refused", "schedule", a.id, "err", err)
 		c.CloseSegmentWith("refused", "")
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseRejected)
 		return
-	}
-	if a.r.Changed != nil {
-		a.r.Changed()
 	}
 	c.CloseSegmentWith(a.action, "")
 	if err := c.Answer(); err != nil {
@@ -146,14 +199,8 @@ func (a *overrideApp) Enter(c *engine.Call) {
 
 var errNotAllowed = errors.New("the caller may not switch these office hours")
 
-func (a *overrideApp) save(ctx context.Context, c *engine.Call) error {
-	rec := c.Record()
-	// The extension whose own phone dialled the code, on a call that
-	// came here directly (P147a)
-	ext, err := strconv.ParseInt(c.DialledBy(), 10, 64)
-	if err != nil || rec.Direction != engine.DirectionInternal {
-		return errNotAllowed
-	}
+// save checks what the person of the extension may do and saves the change.
+func (a *overrideApp) save(ctx context.Context, ext int64) error {
 	x, err := Get(ctx, a.r.DB, a.id)
 	if err != nil {
 		return err
@@ -198,4 +245,4 @@ func (a *overrideApp) save(ctx context.Context, c *engine.Call) error {
 
 func (a *overrideApp) Event(*engine.Call, *engine.Leg, asterisk.Event) {}
 func (a *overrideApp) Timer(*engine.Call, string)                      {}
-func (a *overrideApp) Leave(*engine.Call)                              {}
+func (a *overrideApp) Leave(*engine.Call)                              { a.left = true }

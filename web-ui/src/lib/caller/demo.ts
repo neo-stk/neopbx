@@ -173,6 +173,7 @@ export class DemoUA implements SipUA {
 			this.emit('registered');
 		}, 10);
 	}
+	detach() {}
 	stop() {}
 	register() {}
 	setPassword() {}

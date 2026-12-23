@@ -401,6 +401,9 @@ class _FakeSipUa implements ce.SipUserAgent {
   bool registers = true;
 
   @override
+  void detach() {}
+
+  @override
   Future<void> stop() async {
     stopped = true;
     // As the SIP client: a stop gives up the hang-ups that wait, and says so

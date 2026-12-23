@@ -308,6 +308,9 @@ type Engine struct {
 	// emergencyCallBackWindow, whose call-backs no longest internal or
 	// incoming call ends (#2581).
 	emergencies []recentEmergency
+	// emergencyDevices are the devices of those calls, by id
+	// (emergencydevices.go)
+	emergencyDevices map[string]emergencyDevice
 
 	// park holds the parked calls (park.go), conf the conference rooms
 	// that have people in them (conference.go). seq numbers playbacks

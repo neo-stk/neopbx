@@ -102,6 +102,9 @@ func (e *Engine) noteEmergency(dept, trunk, shown string, at time.Time) {
 // window counts from the last moment it was up. A call adopted at the
 // start has no scope of its own yet and takes it from its record.
 func (c *Call) noteEmergencyEnd() {
+	if c.rec.Emergency || c.rec.EmergencyTime > 0 {
+		c.noteEmergencyDevices()
+	}
 	if c.callBack != nil {
 		x := *c.callBack
 		x.at = c.e.now()

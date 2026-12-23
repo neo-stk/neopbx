@@ -585,6 +585,12 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	dir := e.cfg.Directory
 	resource := strings.TrimPrefix(ch.Endpoint(), "PJSIP/")
 	dev, err := dir.DeviceByResource(ctx, resource)
+	caller := dev.ExtensionID
+	if errors.Is(err, ErrUnknown) {
+		if kept, extension, ok := e.emergencyOnly(resource); ok {
+			dev, caller, err = kept, extension, nil
+		}
+	}
 	if err != nil {
 		cancel()
 		if !errors.Is(err, ErrUnknown) {
@@ -597,10 +603,15 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseRejected)
 		return
 	}
-	from, ferr := dir.Extension(ctx, dev.ExtensionID)
+	from, ferr := dir.Extension(ctx, caller)
 	cancel()
 	if ferr != nil {
-		from = Extension{ID: dev.ExtensionID}
+		from = Extension{ID: caller}
+	}
+	if dev.ExtensionID == "" {
+		// The extension's name is somebody else's now; the endpoint still
+		// carries the name of the person who calls
+		from.Name = ""
 	}
 	c.setCaller(dev, from)
 	e.readSIPCallID(c.caller)

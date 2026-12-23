@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/docker"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
@@ -47,6 +48,8 @@ type control struct {
 	lossy map[string]func()
 	// relay is the TURN relay's container once the relay run starts.
 	relay string
+	// restore puts Ada's removed browser device back.
+	restore func()
 }
 
 // controlServer is the control API and where it listens.
@@ -88,6 +91,9 @@ func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveC
 	mux.HandleFunc("GET /calls/latest", c.latest)
 	mux.HandleFunc("POST /relay/{action}", c.relayAction)
 	mux.HandleFunc("GET /devices/{dev}/state", c.deviceState)
+	mux.HandleFunc("POST /browser-device/remove", c.removeDevice)
+	mux.HandleFunc("POST /browser-device/restore", c.restoreDevice)
+	mux.HandleFunc("POST /emergency-service/call-back", c.callBack)
 	mux.HandleFunc("POST /idle", c.idle)
 	mux.HandleFunc("POST /asterisk", c.cli)
 	mux.HandleFunc("POST /phones/{dev}/register", c.register)
@@ -527,6 +533,48 @@ func (c *control) deviceState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, map[string]string{"state": state})
+}
+
+// removeDevice takes Ada's browser device away, as when an administrator
+// removes it or her extension goes to somebody else; restoreDevice puts it
+// back for the next spec.
+func (c *control) removeDevice(w http.ResponseWriter, r *http.Request) {
+	dev, err := c.pbx.Directory.DeviceByResource(r.Context(), engine.EndpointPrefix+browserDevice)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	putBack := c.console.devices.Remove(c.console.account)
+	c.pbx.Directory.RemoveDevice(browserDevice)
+	c.mu.Lock()
+	c.restore = func() { putBack(); c.pbx.Directory.AddDevice(dev) }
+	c.mu.Unlock()
+	c.console.proxy().Drop(browserDevice)
+	answer(w, map[string]bool{"ok": true})
+}
+
+func (c *control) restoreDevice(w http.ResponseWriter, _ *http.Request) {
+	c.mu.Lock()
+	restore := c.restore
+	c.restore = nil
+	c.mu.Unlock()
+	if restore != nil {
+		restore()
+	}
+	answer(w, map[string]bool{"ok": true})
+}
+
+// callBack calls Ada's outside number, as the emergency service does after
+// her call.
+func (c *control) callBack(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), stepTimeout)
+	defer cancel()
+	if _, err := c.pbx.Carrier.Call(ctx, carriersim.CallRequest{Trunk: carriersim.Address, To: carriersim.AddressDID(0),
+		From: "+493023125999", Tone: carriersim.EmergencyTone}); err != nil {
+		fail(w, err)
+		return
+	}
+	answer(w, map[string]float64{"hz": carriersim.EmergencyTone})
 }
 
 // idle hangs up every call a phone still has and waits until the engine
