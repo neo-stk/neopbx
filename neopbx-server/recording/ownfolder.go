@@ -1,9 +1,11 @@
 package recording
 
 import (
-	"bufio"
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -30,6 +32,9 @@ import (
 // for one in recordings/.
 
 // SharedCopiesFile lists the server's copies in the folder all servers shared.
+// Its first line signs the names with the server's secret: others may write to
+// the target, and a name somebody added would make another server's copy one of
+// this server's, to take back or to delete.
 const SharedCopiesFile = "copies-in-recordings.txt"
 
 var ownNames = regexp.MustCompile(`^([0-9a-f]{16}\.wav(\.enc)?|` + regexp.QuoteMeta(SharedCopiesFile) + `)$`)
@@ -179,7 +184,7 @@ func (s *Service) noteSharedOn(ctx context.Context, id string, targetID int64) e
 		return err
 	}
 	defer t.Close()
-	noted, err := sharedCopies(ctx, t)
+	noted, err := s.sharedCopies(ctx, t, dir)
 	if err != nil {
 		return err
 	}
@@ -204,16 +209,25 @@ func (s *Service) noteSharedOn(ctx context.Context, id string, targetID int64) e
 		return err
 	}
 	defer os.Remove(f.Name())
-	_, err = f.WriteString(strings.Join(list, "\n") + "\n")
+	_, err = f.WriteString(s.signCopies(dir, list) + "\n" + strings.Join(list, "\n") + "\n")
 	if err := errors.Join(err, f.Close()); err != nil {
 		return err
 	}
 	return t.Put(ctx, SharedCopiesFile, f.Name())
 }
 
-// sharedCopies reads SharedCopiesFile from the server's folder t, none when it
-// is not there.
-func sharedCopies(ctx context.Context, t target.Target) (map[string]bool, error) {
+// signCopies signs the sorted names in SharedCopiesFile of the server dir.
+func (s *Service) signCopies(dir string, names []string) string {
+	key := hmac.New(sha256.New, []byte(s.o.Secret))
+	key.Write([]byte("neopbx recording copies key v1"))
+	mac := hmac.New(sha256.New, key.Sum(nil))
+	fmt.Fprintf(mac, "%s\n%s\n", dir, strings.Join(names, "\n"))
+	return "signature " + hex.EncodeToString(mac.Sum(nil))
+}
+
+// sharedCopies reads SharedCopiesFile from the folder t of the server dir, none
+// when it is not there or not as the server wrote it.
+func (s *Service) sharedCopies(ctx context.Context, t target.Target, dir string) (map[string]bool, error) {
 	out := map[string]bool{}
 	list, err := t.List(ctx)
 	if err != nil || !slices.ContainsFunc(list, func(o target.Object) bool { return o.Name == SharedCopiesFile }) {
@@ -223,10 +237,14 @@ func sharedCopies(ctx context.Context, t target.Target) (map[string]bool, error)
 	if err := t.Get(ctx, SharedCopiesFile, &b); err != nil {
 		return nil, err
 	}
-	for lines := bufio.NewScanner(&b); lines.Scan(); {
-		if name := strings.TrimSpace(lines.Text()); fileName.MatchString(name) {
-			out[name] = true
-		}
+	signature, rest, _ := strings.Cut(b.String(), "\n")
+	names := strings.Fields(rest)
+	if !hmac.Equal([]byte(signature), []byte(s.signCopies(dir, names))) {
+		s.log.Warn("the list of older copies of recordings on a target is not as this server wrote it and does not count", "file", dir+"/"+SharedCopiesFile)
+		return out, nil
+	}
+	for _, name := range names {
+		out[name] = true
 	}
 	return out, nil
 }
@@ -248,7 +266,7 @@ func (s *Service) copiesOf(ctx context.Context, id string, known map[string]bool
 	if err != nil {
 		return nil, err
 	}
-	noted, err := sharedCopies(ctx, own)
+	noted, err := s.sharedCopies(ctx, own, dir)
 	if err != nil {
 		return nil, err
 	}

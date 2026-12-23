@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"bytes"
 	"context"
 	"maps"
 	"os"
@@ -65,6 +66,20 @@ func putShared(t *testing.T, set target.Settings, id, local string) {
 	if err := shared.Put(t.Context(), id+".wav", local); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func openOwn(t *testing.T, h *harness, set target.Settings) target.Target {
+	t.Helper()
+	dir, err := h.svc.ownCopies(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := target.OpenFiles(t.Context(), set, target.Options{}, Dir+"/"+dir, ownNames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { own.Close() })
+	return own
 }
 
 // Two servers with one target each list, take back and delete only the copies
@@ -138,6 +153,28 @@ func TestServersOnOneTargetKeepTheirCopiesApart(t *testing.T) {
 		if _, err := a.svc.RunArchive(ctx, nil); err != nil {
 			t.Fatal(err)
 		}
+		lists(a, ids[a]...)
+
+		// Somebody who can write to the target adds a copy of the other server
+		dir := openOwn(t, a, set)
+		var list bytes.Buffer
+		if err := dir.Get(ctx, SharedCopiesFile, &list); err != nil {
+			t.Fatal(err)
+		}
+		other := ids[b][0]
+		put := func(text string) {
+			t.Helper()
+			path := filepath.Join(t.TempDir(), "list")
+			if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := dir.Put(ctx, SharedCopiesFile, path); err != nil {
+				t.Fatal(err)
+			}
+		}
+		put(list.String() + other + ".wav\n")
+		lists(a, ids[a][1])
+		put(list.String())
 		lists(a, ids[a]...)
 
 		if err := a.svc.Found().Remove(ctx, mine[ids[a][0]]); err != nil {
