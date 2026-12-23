@@ -1,0 +1,146 @@
+#!version:1.0.0.1
+## NeoPBX writes this file for the {{.ModelName}} {{.MACColons}}, the DECT manager of a multi-cell system. It holds
+## the SIP passwords and is sent only over HTTPS. The manager's base stations find it themselves. Sections name
+## the chapters of Yealink's {{.Guide}}.
+
+## Provisioning ("Auto Provisioning"): the manager's own URL, at every start and on SIP NOTIFY check-sync.
+static.auto_provision.server.url = {{v .ProvisioningURL}}
+static.auto_provision.power_on = 1
+static.auto_provision.user_agent_mac.enable = 1
+{{- if .ResyncMinutes}}
+static.auto_provision.repeat.enable = 1
+static.auto_provision.repeat.minutes = {{.ResyncMinutes}}
+{{- else}}
+static.auto_provision.repeat.enable = 0
+{{- end}}
+sip.notify_reboot_enable = 0
+
+## Security ("Security Features"): 3 negotiates from TLS 1.2 on; only trusted certificates that name the server.
+static.security.default_ssl_method = {{.SSLMethod}}
+static.security.trust_certificates = 1
+static.security.cn_validation = 1
+{{- if .AdminPassword}}
+static.security.user_password = admin:{{v .AdminPassword}}
+{{- end}}
+
+## Time, web language and tones ("Time and Date", "Language", "Tones").
+{{- if .TimeZoneOffset}}
+local_time.time_zone = {{.TimeZoneOffset}}
+local_time.time_zone_name = {{v .TimeZoneName}}
+local_time.summer_time = 2
+{{- end}}
+{{- if .NTP1}}
+local_time.ntp_server1 = {{v .NTP1}}
+{{- end}}
+{{- if .NTP2}}
+local_time.ntp_server2 = {{v .NTP2}}
+{{- end}}
+{{- if .NTPIntervalSeconds}}
+local_time.interval = {{.NTPIntervalSeconds}}
+{{- end}}
+{{- if .LanguageName}}
+lang.wui = {{v .LanguageName}}
+{{- end}}
+{{- if .Tones}}
+voice.tone.country = {{v .Tones}}
+{{- end}}
+
+## SIP servers ("SIP Server Template Configuration"): transport 0 UDP, 1 TCP, 2 TLS.
+{{- range .Templates}}
+template.{{.N}}.name = {{v .Name}}
+template.{{.N}}.sip_server.1.address = {{v $.Server.Host}}
+template.{{.N}}.sip_server.1.port = {{.Port}}
+template.{{.N}}.sip_server.1.transport_type = {{.Transport}}
+template.{{.N}}.sip_server.1.expires = {{$.Server.RegisterSeconds}}
+{{- end}}
+{{- if .Gone}}
+
+## Handsets taken off in NeoPBX ("Delete Handsets"): the manager drops them.
+operation.handset.unregister_list = {{v .Gone}}
+{{- end}}
+{{- range .Accounts}}
+
+## Handset {{.N}} ("IPUI Registration", "Accounts Registration Configuration"): account {{.N}} belongs to it.
+## SRTP 0 off, 1 optional, 2 compulsory; DTMF 1 is RFC 2833.
+{{- if .IPUI}}
+handset.{{.N}}.ipui = {{v .IPUI}}
+handset.{{.N}}.reg.enable = 1
+{{- end}}
+account.{{.N}}.enable = 1
+account.{{.N}}.label = {{v .Label}}
+account.{{.N}}.display_name = {{v .DisplayName}}
+account.{{.N}}.auth_name = {{v .User}}
+account.{{.N}}.user_name = {{v .User}}
+account.{{.N}}.password = {{v .Password}}
+account.{{.N}}.sip_server.template = {{.Template}}
+account.{{.N}}.srtp_encryption = {{.SRTP}}
+account.{{.N}}.dtmf.type = 1
+{{- if .VoicemailNumber}}
+voice_mail.number.{{.N}} = {{v .VoicemailNumber}}
+account.{{.N}}.subscribe_mwi = 1
+account.{{.N}}.subscribe_mwi_to_vm = 1
+{{- end}}
+{{- $n := .N}}
+{{- range .Codecs}}
+account.{{$n}}.codec.{{.Name}}.enable = {{.Enable}}
+{{- if .Enable}}
+account.{{$n}}.codec.{{.Name}}.priority = {{.Priority}}
+{{- end}}
+{{- end}}
+{{- end}}
+
+## The other accounts are off and empty, so a removed handset's login does not stay here.
+{{- range .UnusedAccounts}}
+account.{{.}}.enable = 0
+account.{{.}}.label = {{v ""}}
+account.{{.}}.display_name = {{v ""}}
+account.{{.}}.auth_name = {{v ""}}
+account.{{.}}.user_name = {{v ""}}
+account.{{.}}.password = {{v ""}}
+{{- end}}
+
+## Calls the handsets list ("Call Log Configuration"): none on a phone people share.
+features.save_call_history = {{if .Shared}}0{{else}}1{{end}}
+{{- with .Phonebook}}
+
+## Remote phone book ("Remote Phone Book"); flash_time is the refresh in seconds.
+remote_phonebook.data.1.url = {{v .URL}}
+remote_phonebook.data.1.name = {{v .Name}}
+features.remote_phonebook.enable = 1
+features.remote_phonebook.flash_time = {{$.PhonebookRefresh}}
+{{- else}}
+
+## No remote phone book.
+remote_phonebook.data.1.url =
+remote_phonebook.data.1.name =
+features.remote_phonebook.enable = 0
+{{- end}}
+{{- if .FirmwareURL}}
+
+## Firmware ("Firmware Upgrade") of the manager.
+static.firmware.url = {{v .FirmwareURL}}
+{{- end}}
+{{- with .Syslog}}
+
+## Syslog ("Syslog Logging"): transport 0 UDP, 1 TCP, 2 TLS; level 0 to 6.
+static.syslog.enable = 1
+static.syslog.server = {{v .Host}}
+static.syslog.server_port = {{.Port}}
+static.syslog.transport_type = {{$.SyslogTransport}}
+static.syslog.level = {{$.SyslogLevel}}
+{{- else}}{{if .SyslogOff}}
+
+## No log server.
+static.syslog.enable = 0
+{{- end}}
+{{- end}}
+
+## Network ("VLAN", "LLDP").
+{{- if .Network.VLANID}}
+static.network.vlan.internet_port_enable = 1
+static.network.vlan.internet_port_vid = {{.Network.VLANID}}
+static.network.vlan.internet_port_priority = {{.Network.VLANPriority}}
+{{- else}}
+static.network.vlan.internet_port_enable = 0
+{{- end}}
+static.network.lldp.enable = {{if .Network.LLDP}}1{{else}}0{{end}}

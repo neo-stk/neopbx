@@ -111,7 +111,9 @@ class ServerRecentRepository implements RecentRepository {
     final raw = await conn.caller.json(
       'GET',
       '/api/calls',
-      query: {'extension_id': ownExtId, 'limit': '$limit', 'offset': '$offset'},
+      // Own calls, those of an extension the person had included. The
+      // extension is for a server that does not know `own` yet.
+      query: {'own': 'true', 'extension_id': ownExtId, 'limit': '$limit', 'offset': '$offset'},
     );
     if (raw is! Map<String, Object?>) {
       throw const ApiException(ApiFailure.badAnswer, message: 'Unexpected calls answer.');
@@ -180,7 +182,7 @@ class ServerRecentRepository implements RecentRepository {
       }
     }
 
-    final quality = _extractQuality(raw, ownExtId);
+    final quality = _extractQuality(raw, _ownIn(call, ownExtId));
     final (recordings, forbidden) = await _loadRecordings(api, call);
 
     return RecentCallDetail(call: item, quality: quality, recordings: recordings, recordingsForbidden: forbidden);
@@ -304,7 +306,15 @@ class ServerRecentRepository implements RecentRepository {
     return _mapSpeech(result);
   }
 
-  RecentCallItem _mapCall(Call call, String ownExtId, {bool missedAsFax = false}) {
+  /// The person's extension in the call: the one they had then, else the
+  /// one they have.
+  static String _ownIn(Call call, String current) {
+    final then = call.ownExtensionId ?? '';
+    return then.isEmpty ? current : then;
+  }
+
+  RecentCallItem _mapCall(Call call, String currentExtId, {bool missedAsFax = false}) {
+    final ownExtId = _ownIn(call, currentExtId);
     final outgoing = ownExtId.isNotEmpty
         ? call.fromExtensionId == ownExtId
         : (ownExtensionNumber != null && ownExtensionNumber!.isNotEmpty

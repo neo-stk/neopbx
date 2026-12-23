@@ -139,6 +139,9 @@ func TestGoldenFiles(t *testing.T) {
 				// Line n rings on handset n, as Service.Profile writes it
 				for i := range p.Lines {
 					p.Lines[i].Handset = i + 1
+					if m.HandsetIPUI {
+						p.Lines[i].IPUI = fmt.Sprintf("02A1B2C3D%d", i+1)
+					}
 				}
 			}
 			if m.KeyCapacity() == 0 {

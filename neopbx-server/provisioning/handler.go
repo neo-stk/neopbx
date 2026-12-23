@@ -41,6 +41,9 @@ type Service struct {
 	// short window of a resync; nil without Asterisk.
 	Contacts ContactLocator
 	Now      func() time.Time
+	// Text translates what a shared phone shows (console/i18n.Bundle.T);
+	// nil keeps the numbers alone.
+	Text func(lang, key string, vars map[string]any) string
 
 	// names looks up the log servers of the phones' files
 	names resolverCache
@@ -462,7 +465,7 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model, ph *Phone, spec FileSpec, macPath bool) outcome {
 	base := outcome{phone: ph, mac: ph.MAC, cert: CertNone}
 	ua, ok := d.ParseUserAgent(req.UserAgent)
-	if !ok || !strings.EqualFold(ua.Model, m.UserAgentModel) {
+	if !ok || !m.NamesItself(ua.Model) {
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonUserAgent, true
 		return base
 	}
@@ -580,6 +583,13 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	}
 	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: truncate(req.UserAgent, 256), Firmware: o.firmware,
 		Certified: o.cert == CertVerified}
+	switch {
+	case reason == ReasonConfig:
+		_, last.IPUIs = ph.goneHandsets()
+	case ph.LastFetch != nil:
+		// Another file told the manager nothing about its handsets
+		last.IPUIs = ph.LastFetch.IPUIs
+	}
 	if err := s.Store.RecordPhoneFetch(ctx, ph.ID, last, remember); err != nil {
 		logging.Logf("provisioning", "ERROR: remember the fetch of %s: %v", ph, err)
 	}

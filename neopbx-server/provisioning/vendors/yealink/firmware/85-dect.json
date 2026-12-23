@@ -44,6 +44,7 @@
     "account.X.user_name",
     "features.remote_phonebook.enable",
     "features.remote_phonebook.flash_time",
+    "features.save_call_history",
     "handset.X.dial_out_default_line",
     "handset.X.dial_out_lines",
     "handset.X.incoming_lines",

@@ -16,6 +16,7 @@
     <item name="account.1.sip.validate.certificationChain">Yes</item>
     <item name="account.1.audio.srtpMode">Optional</item>
     <item name="account.1.call.autoAnswer">No</item>
+    <item name="account.1.call.callLog">All</item>
     <item name="account.1.intercom.allowAutoAnswer">No</item>
     <item name="account.1.sip.notify.checksync.defaultreboot.enable">No</item>
     <item name="account.1.codec.choice.1">G.722</item>
@@ -40,6 +41,7 @@
     <item name="account.2.sip.validate.certificationChain">Yes</item>
     <item name="account.2.audio.srtpMode">Optional</item>
     <item name="account.2.call.autoAnswer">Yes</item>
+    <item name="account.2.call.callLog">All</item>
     <item name="account.2.intercom.allowAutoAnswer">No</item>
     <item name="account.2.sip.notify.checksync.defaultreboot.enable">No</item>
     <item name="account.2.codec.choice.1">G.722</item>

@@ -34,12 +34,25 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 			return err
 		}
 	}
-	apply(w, boxes, &m.Asterisk)
+	apply(w, boxes, &m.Asterisk, p.s.personAt(ctx, w))
 	return nil
 }
 
-// apply is Fill on a world.
-func apply(w *World, boxes map[int64]bool, cfg *astconf.Config) {
+// personAt answers the extension a device is used by: who is logged in at
+// a shared phone, else the device's own.
+func (s *Service) personAt(ctx context.Context, w *World) func(device int64) int64 {
+	return func(device int64) int64 {
+		if s.o.LoggedIn != nil {
+			if n, err := strconv.ParseInt(s.o.LoggedIn(ctx, strconv.FormatInt(device, 10)), 10, 64); err == nil {
+				return n
+			}
+		}
+		return w.Devices[device].ExtensionID
+	}
+}
+
+// apply is Fill on a world; personAt is Service.personAt.
+func apply(w *World, boxes map[int64]bool, cfg *astconf.Config, personAt func(device int64) int64) {
 	devHints := map[string][]string{}
 	for _, h := range cfg.Hints {
 		devHints[h.Extension] = h.DeviceIDs
@@ -69,15 +82,15 @@ func apply(w *World, boxes map[int64]bool, cfg *astconf.Config) {
 		if err != nil {
 			continue
 		}
-		dev, ok := w.Devices[devID]
-		if !ok {
+		if _, ok := w.Devices[devID]; !ok {
 			continue
 		}
-		id, deps := w.scopeOf(w.SeenFrom(dev.ExtensionID))
+		person := personAt(devID)
+		id, deps := w.scopeOf(w.SeenFrom(person))
 		scopes[id] = astconf.SubscribeScope{ID: id, Departments: deps}
 		d.SubscribeScope = id
-		if boxes[dev.ExtensionID] {
-			d.Mailbox = Mailbox(w.Extensions[dev.ExtensionID].Number)
+		if boxes[person] {
+			d.Mailbox = Mailbox(w.Extensions[person].Number)
 		}
 	}
 	cfg.SubscribeScopes = cfg.SubscribeScopes[:0]
@@ -95,8 +108,10 @@ func Mailbox(number string) string { return number + "@" + astconf.MailboxContex
 // notices when a change of roles or memberships changes who sees what.
 func signature(w *World) string {
 	var parts []string
-	for id, d := range w.Devices {
-		s, _ := w.scopeOf(w.SeenFrom(d.ExtensionID))
+	// By extension, not by device: a shared phone has the scope of whoever
+	// logs in at it
+	for id := range w.Extensions {
+		s, _ := w.scopeOf(w.SeenFrom(id))
 		parts = append(parts, strconv.FormatInt(id, 10)+"="+s)
 	}
 	sort.Strings(parts)

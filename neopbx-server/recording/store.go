@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -22,6 +23,12 @@ var (
 	ErrRuleTarget        = errors.New("recording: the rule's extension, trunk, queue or department is missing or unknown")
 	ErrRuleValue         = errors.New("recording: a field of the rule is not valid")
 	ErrNotReady          = errors.New("recording: the recording has no file yet")
+	// ErrArchiveCopy: the recording stays, because its copy in the archive
+	// could not be removed.
+	ErrArchiveCopy = errors.New("recording: the copy in the archive could not be removed")
+	// errTargetDown comes with ErrArchiveCopy when the target did not open
+	// or answer.
+	errTargetDown = errors.New("the archive target does not answer")
 )
 
 // RuleField is ErrRuleValue with the field's name.
@@ -533,14 +540,11 @@ func optTime(t httpx.Time) *httpx.Time {
 // Filter narrows the recordings list.
 type Filter struct {
 	// Scope is the condition of the caller's grants on r.department_id;
-	// OwnExtension adds the recordings the caller's own extension took
-	// part in, whatever the scope.
-	Scope        string
-	ScopeArgs    []any
-	OwnExtension string
-	// OwnSince limits OwnExtension to recordings started since the person
-	// got the extension; nil for no limit.
-	OwnSince    *time.Time
+	// Own adds the recordings the caller took part in with an extension
+	// they have or had, whatever the scope.
+	Scope       string
+	ScopeArgs   []any
+	Own         calling.Own
 	ExtensionID string
 	Direction   string
 	State       string
@@ -554,23 +558,26 @@ type Filter struct {
 	Offset   int
 }
 
+// IsOwn reports whether a recording is the person's own.
+func IsOwn(ctx context.Context, q store.Querier, id string, own calling.Own) (bool, error) {
+	if own.None() {
+		return false, nil
+	}
+	cond, args := own.RecordingSQL()
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM recordings r WHERE r.id = ? AND `+cond, append([]any{id}, args...)...).Scan(&n)
+	return n > 0, err
+}
+
 func (f Filter) where() (string, []any) {
 	scope := f.Scope
 	if scope == "" {
 		scope = "1=0"
 	}
 	args := append([]any{}, f.ScopeArgs...)
-	vis := "(" + scope
-	if n, ok := parseID(f.OwnExtension); ok {
-		vis += " OR (EXISTS (SELECT 1 FROM recording_parties p WHERE p.recording_id = r.id AND p.extension_id = ?)"
-		args = append(args, n)
-		if f.OwnSince != nil {
-			vis += " AND r.started_at >= ?"
-			args = append(args, store.TimeValue(*f.OwnSince))
-		}
-		vis += ")"
-	}
-	vis += ")"
+	mine, mineArgs := f.Own.RecordingSQL()
+	vis := "(" + scope + " OR " + mine + ")"
+	args = append(args, mineArgs...)
 	where := []string{vis}
 	if n, ok := parseID(f.ExtensionID); ok {
 		where = append(where, "EXISTS (SELECT 1 FROM recording_parties p2 WHERE p2.recording_id = r.id AND p2.extension_id = ?)")
@@ -726,16 +733,15 @@ func insert(ctx context.Context, q store.Querier, m started, now time.Time) erro
 	return nil
 }
 
-// Delete removes a recording's row. The caller removes the file.
-func Delete(ctx context.Context, q store.Querier, id string) error {
-	res, err := q.Exec(ctx, `DELETE FROM recordings WHERE id = ?`, id)
+// Delete removes a recording's row as it was read; false when the row is
+// gone or was archived since.
+func Delete(ctx context.Context, q store.Querier, row Row) (bool, error) {
+	res, err := q.Exec(ctx, `DELETE FROM recordings WHERE id = ? AND location = ? AND archive_name = ?`, row.ID, row.Location, row.ArchiveName)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrRecordingNotFound
-	}
-	return nil
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // Usage is what the recordings on the server take.

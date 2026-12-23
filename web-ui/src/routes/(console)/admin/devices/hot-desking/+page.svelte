@@ -1,7 +1,7 @@
 <!--
   Hot desking (/hot-desking, device.view): the shared desk phones, who is
   logged in at each since when, and their logout time, live. People with
-  device.edit share phones, log people in and out and change logout times;
+  device.edit share phones, log people in and out and change a phone's settings;
   people with extension.edit say who may log in and set PINs; people with
   server.config change the dial code. docs/hot-desking.md describes the
   feature.
@@ -198,7 +198,7 @@
 		<MenuItem icon="login" onselect={() => (loggingIn = d)}
 			>{d.extension_id ? t('hotdesk.login_other') : t('hotdesk.login_open')}</MenuItem
 		>
-		<MenuItem icon={ICONS.edit} onselect={() => (sharing = d)}>{t('hotdesk.logout_time_open')}</MenuItem>
+		<MenuItem icon={ICONS.edit} onselect={() => (sharing = d)}>{t('hotdesk.settings_open')}</MenuItem>
 		<MenuDivider />
 		<MenuItem class="act-unshare" icon={ICONS.delete} danger onselect={() => void unshare(d)}
 			>{t('hotdesk.unshare_menu')}</MenuItem

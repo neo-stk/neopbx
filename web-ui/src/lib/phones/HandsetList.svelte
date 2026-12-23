@@ -1,7 +1,8 @@
 <!--
   The handsets of a DECT base, one row each: handset 1 rings for the base's
   own device, every further handset for the extension it is given here.
-  Pairing a handset happens on the base. A base with hundreds of slots
+  Pairing a handset happens on the base; a base that takes handsets in by
+  their IPUI (Yealink's multi-cell managers) shows and changes it here. A base with hundreds of slots
   (Snom M700, M900) lists the handsets with an extension and the next free
   one, whose sheet takes any other free number.
 -->
@@ -42,13 +43,27 @@
 			: Array.from({ length: model.dect_handsets }, (_, i) => i + 1);
 		return slots.map((slot) => {
 			if (slot === 1)
-				return { slot, number: phone.extension_number, name: phone.extension_name, own: true, set: false };
+				return {
+					slot,
+					number: phone.extension_number,
+					name: phone.extension_name,
+					own: true,
+					set: false,
+					ipui: phone.ipui ?? ''
+				};
 			const h = phone.handsets.find((x) => x.slot === slot);
-			return { slot, number: h?.extension_number ?? '', name: h?.extension_name ?? '', own: false, set: !!h };
+			return {
+				slot,
+				number: h?.extension_number ?? '',
+				name: h?.extension_name ?? '',
+				own: false,
+				set: !!h,
+				ipui: h?.ipui ?? ''
+			};
 		});
 	});
 
-	async function remove(slot: number, number: string) {
+	async function remove(slot: number, number: string, ipui: string) {
 		const { id, updated_at } = phone;
 		const ok = await confirm({
 			// A handset whose extension is in another department shows no
@@ -56,7 +71,7 @@
 			title: number
 				? t('phones.handset_remove_title', { slot: String(slot), number })
 				: t('phones.handset_free_title', { slot: String(slot) }),
-			message: t('phones.handset_remove_message'),
+			message: t(ipui ? 'phones.handset_remove_gone' : 'phones.handset_remove_message'),
 			confirmLabel: t('phones.handset_remove'),
 			danger: true
 		});
@@ -89,7 +104,7 @@
 			{t('phones.handsets_over_sets', { slots: phone.handsets_over_sets.join(', ') })}
 		</p>
 	{/if}
-	<ul class="rows">
+	<ul class={['rows', model.handset_ipui && 'with-ipui']}>
 		{#each rows as r (r.slot)}
 			<li data-slot={r.slot}>
 				<span class="slot" id="handset-slot-{r.slot}"
@@ -102,7 +117,8 @@
 				{:else}
 					<span class="who empty">{t('phones.handset_empty')}</span>
 				{/if}
-				{#if canEdit && !r.own}
+				{#if model.handset_ipui && r.ipui}<bdi class="ipui" dir="ltr">{r.ipui}</bdi>{/if}
+				{#if canEdit && (!r.own || model.handset_ipui)}
 					<span class="actions">
 						<Button
 							size="sm"
@@ -117,7 +133,8 @@
 								class="handset-remove"
 								aria-describedby="handset-slot-{r.slot}"
 								busy={busy === r.slot}
-								onclick={() => void remove(r.slot, r.number)}>{t('phones.handset_remove')}</Button
+								onclick={() => void remove(r.slot, r.number, model.handset_ipui ? r.ipui : '')}
+								>{t('phones.handset_remove')}</Button
 							>
 						{/if}
 					</span>
@@ -133,7 +150,8 @@
 		{phone}
 		slot={editing}
 		follows={model.shared_sip_settings}
-		pick={compact && !taken.has(editing) ? { max: model.dect_handsets, taken } : undefined}
+		ipui={model.handset_ipui ? (rows.find((r) => r.slot === editing)?.ipui ?? '') : undefined}
+		pick={compact && editing !== 1 && !taken.has(editing) ? { max: model.dect_handsets, taken } : undefined}
 		onclose={() => (editing = null)}
 		onsaved={onchanged}
 	/>
@@ -172,11 +190,20 @@
 		flex: 1;
 		min-inline-size: 10rem;
 	}
+	/* The IPUIs stand under each other, whatever actions a row has */
+	.with-ipui .who {
+		flex: 0 1 20rem;
+	}
+	.ipui {
+		color: var(--text-muted);
+		font-family: var(--mono);
+	}
 	.empty {
 		color: var(--text-muted);
 	}
 	.actions {
 		display: flex;
 		gap: var(--space-2);
+		margin-inline-start: auto;
 	}
 </style>

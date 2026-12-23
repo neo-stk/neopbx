@@ -1,6 +1,19 @@
 ## [Unreleased]
 
 ### Added
+- A call's technical details say why it went where it went: the rules that matched, the office hours, the
+  trunks tried and why one did not take it (#537).
+- A shared desk phone shows the extension, name, language and keys of whoever is logged in, and keeps no
+  key and, on Yealink and Grandstream, no list of calls of the person before. While nobody is logged in, a
+  newly shared phone calls emergency numbers alone; phones shared before keep calling, see the upgrade notes
+  (#454).
+- Door stations: the people you list open the door from an answered call, with one key or with **Open the
+  door** in the web caller, the desktop app and the phone app. Every opening is in the audit log. Setting a
+  door up needs the new right `door.edit`, which only the owner and the system administrator hold by default.
+  So does giving somebody an extension that opens a door, or setting up a phone for it (#1197).
+- The camera of a door station shows while it rings and during the call (#1198).
+- Yealink's multi-cell DECT managers W75DM, W80DM and W90DM, with their handsets by IPUI. A handset taken off
+  is dropped by the manager (#1279).
 - Call quality reports over many calls: the share of poor calls per day, extension, device, network and
   reason, and the worst calls of a period (#650).
 - Write a record of each ended call to a file, a file per call or a TCP address, with the fields you
@@ -233,6 +246,21 @@
   another is refused.
 
 ### Fixed
+- A person keeps their own calls and recordings when they get another extension or none. Whoever has the old
+  extension next still sees none of them (#2098).
+- A call to a help line no longer names the outbound rule it took, which could give the number away.
+- A fax that a call limit refuses says so (`call_limit`) instead of "No trunk could take the call", and the
+  lines' state stays as it is. It is tried again like a fax that found every line full (#2753).
+- Call record files are deleted with the call journal's retention, up to a day after their calls. **Keep
+  records for** (`keep_days`) keeps them for a time of their own, for billing programs that need them longer.
+  A file holds the calls of at most a day and begins anew after a restart or a change of the settings, so its
+  first line always fits its records. An API token cannot make files go sooner (#2756).
+- A recording whose copy in the archive cannot be removed is not deleted and says so
+  (`recording_archive_copy_failed`). One deleted while it was being archived leaves no copy behind, and
+  expired recordings that have to stay do not hold back the others (#2758).
+- The call journal and meeting recordings delete nothing while their retention setting cannot be read,
+  instead of going by the default number of days (#2781).
+- Recordings that cannot be archived do not hold back the ones after them (#2780).
 - Recorded conference rooms (#2760): what somebody says who missed the notice, and came back while the server
   was down or had lost Asterisk, is cut from the file. When the same person makes the notice start again for
   the third time, the recording ends for the rest of the conference, and the room and its page say so. A key

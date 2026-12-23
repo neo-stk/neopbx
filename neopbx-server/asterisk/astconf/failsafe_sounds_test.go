@@ -359,7 +359,6 @@ func TestTheFailsafeWaitsForTheServerOnlyBeforeARefusal(t *testing.T) {
 func TestNoDialFollowsARedirect(t *testing.T) {
 	cfg := soundConfig(t)
 	cfg.Trunks[0].SendPPI = true
-	cfg.Modules = append(cfg.Modules, "res_pjsip_header_funcs")
 	got := extensionsOf(t, cfg)
 	dials := 0
 	for _, l := range strings.Split(got, "\n") {
@@ -390,5 +389,48 @@ func TestNoDialFollowsARedirect(t *testing.T) {
 	}
 	if dials < 3 {
 		t.Errorf("%d Dials, want those of the emergency route, its PPI variant and the inbound fallback", dials)
+	}
+}
+
+// A call to the fallback's outside number goes out only after the guard
+// against a number that forwards back here (#111): a call the failsafe sent
+// out itself is busy, one that may be such a call rings the devices, or is
+// busy when the fallback has none. Without an outside number there is no guard, and
+// nothing of it is on the way of a device's call or an emergency number.
+func TestTheInboundFailsafeGuardsItsOutsideNumber(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		change func(fb *InboundFallback)
+		full   string
+		guard  bool
+	}{
+		{"devices and a number", func(*InboundFallback) {}, " same => n(held),Dial(PJSIP/dev-d1a2&PJSIP/dev-w9c8,45,i)", true},
+		{"a number alone", func(fb *InboundFallback) { fb.DeviceIDs = nil }, " same => n(held),Log(NOTICE,", true},
+		{"devices alone", func(fb *InboundFallback) { fb.Number, fb.TrunkID = "", "" }, "", false},
+	} {
+		cfg := sampleConfig()
+		c.change(&cfg.InboundFallback)
+		got := extensionsOf(t, cfg)
+		inbound := contextOf(t, got, FailsafeInboundContext)
+		if guard := strings.Contains(got, "["+FailsafeLoopContext+"]") || strings.Contains(got, FailsafeMarkHeader); guard != c.guard {
+			t.Errorf("%s: a guard: %v, want %v", c.name, guard, c.guard)
+		}
+		if !c.guard {
+			continue
+		}
+		ask, dial := strings.Index(inbound, "Gosub("+FailsafeLoopContext+",s,1)"), strings.Index(inbound, ",Dial(")
+		if ask < 0 || dial < ask {
+			t.Errorf("%s: the failsafe rings before it asks the guard:\n%s", c.name, inbound)
+		}
+		for _, w := range []string{c.full, " same => n(looped),Log(NOTICE,The failsafe refused a call its fallback number sent back on ${CHANNEL})\n same => n,Hangup(17)"} {
+			if !strings.Contains(inbound, w) {
+				t.Errorf("%s: the inbound failsafe lacks %q:\n%s", c.name, w, inbound)
+			}
+		}
+		for _, name := range []string{FailsafeDeviceContext, FailsafeEmergencyContext, FailsafeEmergencyNextContext, ServerWaitContext} {
+			if x := contextOf(t, got, name); strings.Contains(x, FailsafeLoopContext) || strings.Contains(x, "DB(") {
+				t.Errorf("%s: %s goes through the guard", c.name, name)
+			}
+		}
 	}
 }

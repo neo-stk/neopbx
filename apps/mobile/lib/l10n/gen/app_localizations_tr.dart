@@ -111,6 +111,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callControls => 'Arama denetimleri';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name kamerası';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Kapı açılamadı. Yeniden dene.';
+
+  @override
+  String get callDoorOpen => 'Kapıyı aç';
+
+  @override
+  String get callDoorOpened => 'Kapı açıldı';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return '$device üzerinde aramada';
   }
@@ -2326,6 +2340,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get faxErrorBusy => 'Hat meşguldü.';
 
   @override
+  String get faxErrorCallLimit => 'Gönderenin dahilisinin bir arama sınırına ulaşıldı.';
+
+  @override
   String get faxErrorCancelled => 'Faks iptal edildi.';
 
   @override
@@ -2608,6 +2625,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Meşgul';
+
+  @override
+  String get faxReasonCallLimit => 'Arama sınırına ulaşıldı';
 
   @override
   String get faxReasonFailed => 'Başarısız';

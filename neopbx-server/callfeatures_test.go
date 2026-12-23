@@ -71,7 +71,7 @@ func TestTheLiveStateSeesASharedPhoneAsItsPerson(t *testing.T) {
 		if desk, _, err = calls.CreateDevice(ctx, tx, calling.Device{ExtensionID: home, Name: "Desk", Kind: calling.DeviceDeskPhone, Enabled: true}); err != nil {
 			return err
 		}
-		if _, err = f.desks.Enable(ctx, tx, desk, ""); err != nil {
+		if _, err = f.desks.Enable(ctx, tx, desk, "", ""); err != nil {
 			return err
 		}
 		if err = f.desks.SaveUser(ctx, tx, alice, &yes, &pin); err != nil {

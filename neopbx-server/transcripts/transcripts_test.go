@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
@@ -669,8 +670,12 @@ func TestTranscriptsGoWithWhatTheyWereMadeOf(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := recording.Delete(e.ctx, db, id); err != nil {
+		row, err := recording.Get(e.ctx, db, id)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if gone, err := recording.Delete(e.ctx, db, row); err != nil || !gone {
+			t.Fatal(gone, err)
 		}
 		if n := count(); n != 0 {
 			t.Fatalf("%d results outlived their message and recording", n)
@@ -719,7 +724,7 @@ func TestSearchKeepsToWhatThePersonMaySee(t *testing.T) {
 		set := func(items ...string) string { sort.Strings(items); return strings.Join(items, ",") }
 		vm := func(m voicemail.Message) string { return "voicemail:" + fmt.Sprint(m.ID) }
 		// Anna sees her own box and her own recording only.
-		own := Scope{OwnExtension: anna}
+		own := Scope{OwnExtension: anna, Own: calling.Own{Held: []calling.Held{{ExtensionID: anna}}}}
 		if got, want := find(own, "INVOICE", ""), set(vm(mA), "recording:"+r1); got != want {
 			t.Fatalf("Anna finds %s, want %s", got, want)
 		}

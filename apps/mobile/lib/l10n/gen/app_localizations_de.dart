@@ -114,6 +114,20 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callControls => 'Anrufsteuerung';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera von $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Die Tür konnte nicht geöffnet werden. Versuch es noch einmal.';
+
+  @override
+  String get callDoorOpen => 'Tür öffnen';
+
+  @override
+  String get callDoorOpened => 'Tür geöffnet';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Im Gespräch auf deinem $device';
   }
@@ -2345,6 +2359,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get faxErrorBusy => 'Die Leitung war besetzt.';
 
   @override
+  String get faxErrorCallLimit => 'Ein Anruflimit der Nebenstelle des Absenders ist erreicht.';
+
+  @override
   String get faxErrorCancelled => 'Das Fax wurde abgebrochen.';
 
   @override
@@ -2628,6 +2645,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Besetzt';
+
+  @override
+  String get faxReasonCallLimit => 'Anruflimit erreicht';
 
   @override
   String get faxReasonFailed => 'Fehlgeschlagen';

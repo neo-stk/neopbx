@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -85,6 +86,9 @@ func (h *handlers) newDevicePasswords(w http.ResponseWriter, r *http.Request) {
 			}
 			if !g.HasIn("device.edit", x.DepartmentID) {
 				return errPasswordsForbidden
+			}
+			if err := doors.MayActFor(ctx, tx, x.ID); err != nil {
+				return err
 			}
 		}
 		byExtension, err := calling.DevicesOf(ctx, tx, ids)

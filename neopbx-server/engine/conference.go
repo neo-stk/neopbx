@@ -736,15 +736,11 @@ func (a *confApp) join(c *Call) {
 		return
 	}
 	leg := c.caller
-	opts := asterisk.BridgeOptions{AbsorbDTMF: !a.room.DTMFPassthrough}
-	if err := c.Do("join conference", func(ctx context.Context, p asterisk.Port) error {
-		return p.AddToBridge(ctx, r.bridge, leg.Channel, opts)
-	}); err != nil {
+	if err := c.seatInRoom(r, a.room, leg); err != nil {
 		e.closeIfEmpty(r)
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
 		return
 	}
-	leg.bridge = r.bridge
 	// Talk detection says who speaks; a failure only loses that.
 	c.Do("talk detection", func(ctx context.Context, p asterisk.Port) error {
 		return p.SetVariable(ctx, leg.Channel, asterisk.TalkDetectVar, "")
@@ -823,6 +819,9 @@ func (a *confApp) Leave(c *Call) {
 		return
 	}
 	r.members = slices.Delete(r.members, i, i+1)
+	if err := c.e.roomForDoor(r, nil); err != nil {
+		c.Logger().Warn("could not let the room's tones through after a door station left", "room", a.room.ID, "err", err)
+	}
 	if r.companion != nil {
 		r.companion.Left(c.e.liveRoom(r), c)
 	}
@@ -865,7 +864,9 @@ func (e *Engine) openRoom(room ConferenceRoom) (*confRoom, error) {
 	id := asterisk.BridgeID(fmt.Sprintf("conf-%s-%d", room.ID, st.seq))
 	ctx, cancel := e.command()
 	defer cancel()
-	if _, err := e.port.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "conference " + room.Number}); err != nil {
+	// DTMFEvents keeps two people's audio out of a native bridge, which
+	// would hand on the keys a leg's AbsorbDTMF keeps out (door.go)
+	if _, err := e.port.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "conference " + room.Number, DTMFEvents: true}); err != nil {
 		e.log.Warn("could not make a conference bridge", "room", room.Number, "err", err)
 		return nil, err
 	}

@@ -243,9 +243,9 @@ func (s *Service) DeleteRecording(ctx context.Context, r *Recording, actor audit
 // ExpireRecordings deletes recordings older than the retention setting
 // with their files; it returns how many went.
 func (s *Service) ExpireRecordings(ctx context.Context) (int, error) {
-	days := s.RetentionDays(ctx)
-	if days <= 0 {
-		return 0, nil
+	days, err := s.RetentionDays(ctx)
+	if err != nil || days == 0 {
+		return 0, err
 	}
 	cutoff := s.now().Add(-time.Duration(days) * 24 * time.Hour)
 	rows, err := s.db.Query(ctx, `SELECT id, file FROM meeting_recordings WHERE state IN ('done', 'failed') AND started_at < ? ORDER BY id LIMIT 500`,

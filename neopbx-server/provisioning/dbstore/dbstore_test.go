@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -265,7 +266,7 @@ func TestRecordPhoneFetchKeepsEightAddressesAndChangesNothingElse(t *testing.T) 
 				t.Fatal(err)
 			}
 		}
-		if err := f.s.RecordPhoneFetch(f.ctx, p.ID, prov.LastFetch{At: at, Address: "192.0.2.10"}, "192.0.2.10"); err != nil {
+		if err := f.s.RecordPhoneFetch(f.ctx, p.ID, prov.LastFetch{At: at, Address: "192.0.2.10", IPUIs: []string{"02A1B2C3D4", "02A1B2C3D5"}}, "192.0.2.10"); err != nil {
 			t.Fatal(err)
 		}
 		got, err := f.s.Phone(f.ctx, p.ID)
@@ -275,7 +276,7 @@ func TestRecordPhoneFetchKeepsEightAddressesAndChangesNothingElse(t *testing.T) 
 		if strings.Join(got.KnownAddresses, ",") != "192.0.2.3,192.0.2.4,192.0.2.5,192.0.2.6,192.0.2.7,192.0.2.8,192.0.2.9,192.0.2.10" {
 			t.Fatalf("known addresses: %v", got.KnownAddresses)
 		}
-		if got.TokenGeneration != 5 || got.LastFetch == nil || !got.LastFetch.At.Equal(at) || got.LastFetch.Address != "192.0.2.10" {
+		if got.TokenGeneration != 5 || got.LastFetch == nil || !got.LastFetch.At.Equal(at) || got.LastFetch.Address != "192.0.2.10" || !slices.Equal(got.LastFetch.IPUIs, []string{"02A1B2C3D4", "02A1B2C3D5"}) {
 			t.Fatalf("after the fetches: %+v %+v", got, got.LastFetch)
 		}
 		if err := f.s.RecordPhoneFetch(f.ctx, "999", prov.LastFetch{At: at}, ""); !errors.Is(err, prov.ErrNotFound) {

@@ -1358,6 +1358,7 @@ func TestOnlyTheContextColumnNamesAFailsafeCall(t *testing.T) {
 		{"PJSIP/dev-a1-00000001!neopbx-devices!112!1!Up!Stasis!neopbx!neopbx-failsafe-emergency!!!3!42!!1797474855.1", false},
 		{"PJSIP/dev-a1-00000001!" + astconf.FailsafeEmergencyContext + "!112!3!Up!Dial!PJSIP/112@trk-7!201!!!3!42!!1797474855.1", true},
 		{"PJSIP/trk-7-00000002!" + astconf.FailsafeInboundContext + "!+493023125100!2!Ring!Dial!PJSIP/dev-b1!!!!3!2!!1797474855.2", true},
+		{"PJSIP/trk-7-00000002!" + astconf.FailsafeLoopContext + "!+493023125100!2!Ring!Gosub!!!!!3!2!!1797474855.2", true},
 	} {
 		if got := failsafeChannelIn(c.line + "\n"); got != c.want {
 			t.Errorf("%s: %v, want %v", c.line, got, c.want)

@@ -54,6 +54,24 @@ func newFixture(t *testing.T, db *store.DB, set Settings) *fixture {
 	return f
 }
 
+// newFixtureAgain is a fixture without the departments, for a store that is
+// used more than once.
+func newFixtureAgain(t *testing.T, db *store.DB, set Settings) *fixture {
+	t.Helper()
+	f := &fixture{t, db, New(db, filepath.Join(t.TempDir(), "call-records"))}
+	f.s.now = func() time.Time { return start.Add(time.Hour) }
+	f.save(set)
+	return f
+}
+
+// setJournal sets how many days the journal keeps a call.
+func setJournal(t *testing.T, db *store.DB, days int) {
+	t.Helper()
+	if err := store.PutConfig(context.Background(), db, calling.KeyRetentionDays, fmt.Sprint(days), start); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (f *fixture) save(set Settings) {
 	f.t.Helper()
 	if err := set.Check(); err != nil {
@@ -488,4 +506,165 @@ func certificate(t *testing.T) (tls.Certificate, string) {
 		t.Fatal(err)
 	}
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+}
+
+// callAt is an answered call that started then.
+func callAt(id string, at time.Time) engine.CallRecord {
+	r := outgoing(id, "+493023125123")
+	r.StartedAt, r.AnsweredAt, r.EndedAt = at, at.Add(2*time.Second), at.Add(12*time.Second)
+	r.Legs = nil
+	return r
+}
+
+// A record leaves the files with the journal's retention: a finished file
+// goes once every call in it is due, never while one is not, and no file
+// spans more than a day of calls, so none waits longer than that for its
+// neighbours. The output being off, or a socket now, keeps nothing (#2756).
+func TestARecordLeavesTheFilesWithTheJournal(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		for _, mode := range []string{ModeFile, ModeFilePerCall} {
+			f := newFixtureAgain(t, db, on(mode, FormatCSV))
+			setJournal(t, db, 30)
+			now := start
+			f.s.now = func() time.Time { return now }
+			write := func(id string, at time.Time) {
+				f.calls(callAt(mode+id, at))
+				now = at.Add(time.Minute)
+				f.step()
+			}
+			write("a", start)
+			write("b", start.Add(10*time.Hour))
+			write("c", start.Add(40*time.Hour))
+			// An old call sent again does not stay as long as the new ones
+			f.calls(callAt(mode+"old", start.Add(-20*24*time.Hour)))
+			now = now.Add(time.Minute)
+			f.step()
+			holds := func(after time.Duration, want string) {
+				t.Helper()
+				now = start.Add(after)
+				f.step()
+				var got []string
+				for _, id := range []string{"a", "b", "c", "old"} {
+					for _, name := range f.files() {
+						if strings.Contains(f.read(name), mode+id+",") {
+							got = append(got, id)
+						}
+					}
+				}
+				if strings.Join(got, " ") != want {
+					t.Errorf("%s, %s after the first call: the files hold %v, want %s", mode, after, got, want)
+				}
+			}
+			const day = 24 * time.Hour
+			holds(9*day, "a b c old")
+			holds(10*day+2*time.Hour, "a b c")
+			if mode == ModeFile {
+				holds(30*day+5*time.Hour, "a b c") // b, in the file of a, is not due
+			} else {
+				holds(30*day+5*time.Hour, "b c")
+			}
+			holds(30*day+12*time.Hour, "c")
+			off := on(ModeSocket, FormatCSV)
+			off.Enabled = false
+			f.save(off)
+			holds(31*day, "c")
+			holds(32*day, "")
+		}
+	})
+}
+
+// A server that needs the files longer says for how long, and a journal
+// that keeps every call keeps its records too.
+func TestFilesAreKeptLongerWhenTheServerSaysSo(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		set := on(ModeFile, FormatCSV)
+		set.KeepDays = 90
+		f := newFixtureAgain(t, db, set)
+		setJournal(t, db, 30)
+		now := start.Add(time.Minute)
+		f.s.now = func() time.Time { return now }
+		f.calls(callAt("a", start))
+		f.step()
+		kept := func(days int, want bool) {
+			t.Helper()
+			now = start.Add(time.Duration(days)*24*time.Hour + 2*time.Hour)
+			f.step()
+			if got := len(f.files()) == 1; got != want {
+				t.Errorf("%d days, keep %d: %v", days, set.KeepDays, f.files())
+			}
+		}
+		kept(89, true)
+		set.KeepDays = 0
+		setJournal(t, db, 0)
+		f.save(set)
+		kept(4000, true)
+		// A new limit holds at once, not at the next hour
+		set.KeepDays = 5
+		f.save(set)
+		kept(4000, false)
+	})
+	for _, days := range []int{-1, 36501} {
+		s := Defaults()
+		s.KeepDays = days
+		var fe *FieldError
+		if err := s.Check(); !errors.As(err, &fe) || fe.Field != "keep_days" {
+			t.Errorf("%d days: %v", days, err)
+		}
+	}
+}
+
+// A file never goes on after a restart or with other fields: what it holds
+// is not known any more, and its first line names other fields.
+func TestAFileFromBeforeIsClosed(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixtureAgain(t, db, on(ModeFile, FormatCSV, "id"))
+		f.calls(outgoing("a", "+493023125123"))
+		f.step()
+		f.save(on(ModeFile, FormatCSV, "talk_ms", "id"))
+		f.calls(outgoing("b", "+493023125123"))
+		f.step()
+		if got := f.read("calls.csv"); got != "talk_ms,id\n10000,b\n" {
+			t.Errorf("the file with the new fields: %q", got)
+		}
+		f.s.now = func() time.Time { return start.Add(3 * time.Hour) }
+		f.step()
+		if n := len(f.files()); n != 2 {
+			t.Errorf("%d files two hours later, want the one from before too: %v", n, f.files())
+		}
+	})
+}
+
+// Nothing goes while the journal's retention cannot be read, and the file
+// still written to never goes by a modification time somebody else set.
+func TestFilesStayWhenItIsNotKnownThatTheyAreDue(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixtureAgain(t, db, on(ModeFile, FormatCSV))
+		now := start.Add(time.Minute)
+		f.s.now = func() time.Time { return now }
+		f.calls(callAt("a", start))
+		f.step()
+		old := start.AddDate(-5, 0, 0)
+		if err := os.Chtimes(filepath.Join(f.s.Dir(), "calls.csv"), old, old); err != nil {
+			t.Fatal(err)
+		}
+		now = start.Add(2 * time.Hour)
+		f.step()
+		if n := len(f.files()); n != 1 {
+			t.Errorf("the open file went by its modification time: %v", f.files())
+		}
+		if err := store.PutConfig(context.Background(), db, calling.KeyRetentionDays, "ten years", start); err != nil {
+			t.Fatal(err)
+		}
+		now = start.AddDate(3, 0, 0)
+		f.step()
+		if n := len(f.files()); n != 1 {
+			t.Errorf("the files went though the retention could not be read: %v", f.files())
+		}
+		setJournal(t, db, 365)
+		now = now.Add(2 * time.Hour)
+		f.step()
+		if n := len(f.files()); n != 0 {
+			t.Errorf("once it can be read: %v", f.files())
+		}
+	})
 }

@@ -98,7 +98,9 @@ func (e *Engine) Resume(ctx context.Context, callID, extensionID string, opts ..
 // Transfer hands the other party of an extension's call to number (a
 // blind transfer). The number is resolved like one the extension dials.
 func (e *Engine) Transfer(ctx context.Context, callID, extensionID, number string, opts ...ControlOption) error {
-	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.blindTransfer(l, number, false) }, opts...)
+	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error {
+		return c.steer(opts, func() error { return c.blindTransfer(l, number, false) })
+	}, opts...)
 }
 
 // JoinCalls connects the other parties of two calls of an extension with
@@ -112,7 +114,7 @@ func (e *Engine) JoinCalls(ctx context.Context, callID, otherID, extensionID str
 		if err != nil {
 			return err
 		}
-		return e.join(l, y, false, false)
+		return c.steer(opts, func() error { return e.join(l, y, false, false) })
 	}, opts...)
 }
 
@@ -134,7 +136,7 @@ func (e *Engine) Merge(ctx context.Context, callID, otherID, extensionID string,
 				return ErrMayNotListen
 			}
 		}
-		return e.join(l, y, false, true)
+		return c.steer(opts, func() error { return e.join(l, y, false, true) })
 	}, opts...)
 }
 

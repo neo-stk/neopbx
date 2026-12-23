@@ -292,5 +292,36 @@ func TestArchiveMovesRecordingsToABackupTarget(t *testing.T) {
 		if !bytes.Equal(got.raw, want) {
 			t.Error("the archive played other bytes")
 		}
+
+		// A copy that cannot be removed keeps the recording, and both ways
+		// to delete say so (#2758)
+		copied := filepath.Join(folder, recording.Dir, "00000000000000d1.wav")
+		if err := os.Rename(copied, copied+".bak"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(copied, "x"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if a := owner.do("DELETE", "/api/recordings/00000000000000d1", nil); a.status != 502 || a.code() != "recording_archive_copy_failed" {
+			t.Errorf("delete: %d %s", a.status, a.raw)
+		}
+		many := map[string]any{"ids": []string{"00000000000000d1"}}
+		if a := owner.do("POST", "/api/recordings/delete", many).want(t, 200, "delete several"); !strings.Contains(string(a.raw), `"result":"failed"`) {
+			t.Errorf("delete several: %s", a.raw)
+		}
+		owner.do("GET", "/api/recordings/00000000000000d1", nil).want(t, 200, "the entry stays")
+		if log := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw); strings.Contains(log, `"recording.deleted"`) {
+			t.Errorf("the audit log says it was deleted: %s", log)
+		}
+		if err := os.RemoveAll(copied); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(copied+".bak", copied); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("DELETE", "/api/recordings/00000000000000d1", nil).want(t, 200, "delete once the copy can go")
+		if _, err := os.Stat(copied); !os.IsNotExist(err) {
+			t.Error("the copy is still in the archive")
+		}
 	})
 }

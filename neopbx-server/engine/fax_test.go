@@ -303,6 +303,36 @@ func TestASentFaxFailsOverOn503AndReportsBusy(t *testing.T) {
 	h.assertClean()
 }
 
+// A call limit refuses the sender, not the line: the fax ends with that
+// reason, no other line is tried, and the lines keep their state (#2753).
+func TestACallLimitRefusesAFaxAndLeavesTheLinesAlone(t *testing.T) {
+	g := &testGuard{spent: map[string]bool{"+493023125950": true}}
+	h := newFaxHarness(t, func(r *Routing) { r.Guard = g })
+	if _, err := h.send("03023125950"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Second)
+	if n := len(h.carrierA.Dials()) + len(h.carrierB.Dials()); n != 0 {
+		t.Fatalf("%d dials", n)
+	}
+	if len(h.results) != 1 || h.results[0].Outcome != OutcomeLimited || h.results[0].Success {
+		t.Fatalf("results %+v", h.results)
+	}
+	if rec := h.call("c1"); rec.Outcome != OutcomeLimited || rec.Cause != asterisk.CauseRejected {
+		t.Fatalf("record %+v", rec)
+	}
+	states, err := h.eng.TrunkStates(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, s := range states {
+		if s.LastFailure != "" {
+			t.Errorf("line %s is marked %s", id, s.LastFailure)
+		}
+	}
+	h.assertClean()
+}
+
 func TestAFaxCannotGoToEmergencyInternalOrBarredNumbers(t *testing.T) {
 	h := newFaxHarness(t)
 	if _, err := h.send("112"); !errors.Is(err, ErrFaxEmergency) {
