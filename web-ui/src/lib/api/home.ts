@@ -66,6 +66,8 @@ export const ATTENTION_KINDS = [
 	'fax_archive_failed',
 	'recordings_not_deleted',
 	'backup_target_away',
+	'backup_target_moved',
+	'standby_sync_failed',
 	'voicemail_wrong_pins',
 	'phone_identity_changed'
 ] as const;

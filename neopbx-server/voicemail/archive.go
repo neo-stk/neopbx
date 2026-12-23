@@ -47,8 +47,12 @@ func (s *Service) archiveTargets() *copies.Targets {
 	return s.archive
 }
 
-// dueSQL picks the messages x the archive takes that have no copy.
-const dueSQL = `x.archived_at IS NULL AND x.received_at <= ?`
+// openSQL picks the messages x that have no copy, dueSQL those of them whose
+// time it is.
+const (
+	openSQL = `x.archived_at IS NULL`
+	dueSQL  = openSQL + ` AND x.received_at <= ?`
+)
 
 func (set Settings) archiveDue(now time.Time) any {
 	return store.TimeValue(now.Add(-time.Duration(set.ArchiveAfterDays) * 24 * time.Hour))
@@ -64,7 +68,7 @@ func ReadArchiveStatus(ctx context.Context, q store.Querier, now time.Time) (cop
 	if set.ArchiveTargetID == "" {
 		return archive.ReadRemovals(ctx, q)
 	}
-	return archive.ReadStatus(ctx, q, dueSQL, set.archiveDue(now))
+	return archive.ReadStatus(ctx, q, openSQL, dueSQL, set.archiveDue(now))
 }
 
 // archiveName is the name of a message's copy: when it came, the mailbox's

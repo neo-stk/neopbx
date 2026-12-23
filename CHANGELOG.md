@@ -242,11 +242,19 @@
   until it is gone. A signed-in person who may delete recordings on the whole server can delete it and leave
   the copy; the audit log then names the backup target and the file. One deleted while it was being archived
   leaves no copy behind, and recordings that have to stay do not hold back the others (#2758, #2789).
-- A backup target's folder whose drive is away is a fault of the target, which Admin home names: no copy of
-  a recording, a voicemail message or a fax counts as removed, and none is made beside the drive (#2790).
+- A backup target that does not hold the copies the server expects is a fault of the target, which Admin home
+  names: a folder whose drive is away, also on an SFTP server and also when nothing was in it, a missing
+  bucket or prefix, and a target that was pointed at another server, account, bucket or folder. No copy of a
+  recording, a voicemail message or a fax counts as removed, no day of chats as archived, and nothing is
+  written there. Admin home says where the copies are and how to go on (#2790, #2811, #2812, #2816, #2817).
 - Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
   recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
-  schedule's backups. An API token can only keep more (`retention_token`, #2791).
+  schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for emptying
+  the event log, for more frequent backups that then reach less far back, and for switching off or moving the
+  archive of voicemail, faxes and chats; the console says first how many get no copy (#2820, #2821). Two
+  changes at the same moment are held against each other (#2818).
+- A standby whose sync fails says so on Admin home with the reason, and in the metric
+  `neopbx_standby_sync_ok` (#2815).
 - Restoring an uploaded backup without a passphrase or a signature this server can check warns and asks for
   its name, and wrong passphrases of backups on the server count in the limit of five. A standby's download
   ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`, the certificate directory cannot send the server on to plain http,

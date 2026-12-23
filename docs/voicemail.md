@@ -249,11 +249,12 @@ the next run) into `voicemail/<server id>/` on the target, as
 stays on the server.
 
 - A message that cannot be copied stays, the others are copied, and the next run tries it again.
-- While the drive of a folder target is away, no copy counts as removed and none is made there; Admin
-  home lists **A backup target is away** ([recording.md](recording.md#retention-archive-encryption-backups)).
-  If its copies are lost for good, create an empty file `.neopbx-files` in the folder on the target.
+- While the target does not hold the copies the server expects, as with its drive away or after it was
+  pointed at another server, bucket or folder, no copy counts as removed and none is made there. Admin
+  home says so and how to go on ([recording.md](recording.md#retention-archive-encryption-backups)).
   `archive` in the settings' answer says when the last run was, whether it failed, why (the error
-  itself only for `backup.view` from a system role) and how many messages wait. The settings page
+  itself only for `backup.view` from a system role) and how many messages wait. `without_copy` counts
+  every message without a copy, also those that are not due. The settings page
   shows the error, and Admin home lists **Voicemail is not being archived**.
 - A message somebody deletes takes its copy with it, also when the target does not answer at that
   moment: the table `voicemail_archive_removals` keeps what is still to remove. So do the messages
@@ -265,6 +266,9 @@ stays on the server.
   copies stay on the target, and a message waits past its time until it has its copy.
   One whose recording is missing on the server never gets one: it goes at its time, unless the whole
   folder `voicemail/messages` is missing, such as on a drive that is not mounted.
+- Switching the archive off, or moving it to another target, takes a signed-in person after a step-up; an
+  API token gets 403 `retention_token`. Switched off, the messages without a copy never get one: the
+  settings page says how many before, and `voicemail.settings_updated` has the number (`without_copy`).
 - The archive's target cannot be deleted (409 `backup_target_used_by_voicemail_archive`).
 
 A run writes `voicemail.messages_archived` with the count for each box.

@@ -133,6 +133,10 @@ automatic one) and `reason`, and `failover.took_over`, into the restored databas
 `failover.active_down`, `failover.active_back` and `failover.took_over`, which the system
 notifications mail ([system.md](system.md)).
 
+While the last sync failed, Admin home of the standby says so with the reason and the date of the newest
+checked backup, and the metric `neopbx_standby_sync_ok` is 0; it is 1 after a sync that worked and NaN on a
+server that is no standby or has not synced yet.
+
 ## Tests
 
 `failover/failover_test.go` runs two installs on one machine: the active one backs up to a shared

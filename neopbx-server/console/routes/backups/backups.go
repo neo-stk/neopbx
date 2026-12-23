@@ -789,6 +789,8 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 	// While a saved passphrase stays, the scheduled backups hold the keys:
 	// where they go then needs backup.restore too. Removing the passphrase
 	// needs nothing more.
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	cur, err := h.svc.Schedule(r.Context())
 	if err != nil {
 		routeutil.Internal(w, r, "read the schedule", err)
@@ -803,8 +805,10 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	keep := []authn.Keep{authn.KeepDays("keep_count", cur.KeepCount, next.KeepCount), authn.KeepDays("keep_days", cur.KeepDays, next.KeepDays)}
-	if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+	keep := []authn.Keep{authn.KeepDays("keep_count", cur.KeepCount, next.KeepCount), authn.KeepDays("keep_days", cur.KeepDays, next.KeepDays),
+		// Hourly backups push the daily ones out: as many reach less far back
+		{Name: "frequency", Before: cur.Frequency, After: next.Frequency, Less: next.Reach() < cur.Reach()}}
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
 		return
 	}
 	s, err := h.svc.SetSchedule(r.Context(), next, in.Passphrase)

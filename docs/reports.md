@@ -265,8 +265,8 @@ adds a code to `eventlog.Codes` and calls `eventlog.Write(ctx, db, code, details
 
 `GET /api/event-log` lists events with filters (level, source, search, time) and the sentence in the
 request language; `GET /api/event-log/export` writes them as CSV. Both need `log.view` (a system
-permission). `DELETE /api/event-log` purges the log: `server.config`, a step-up from a browser
-session (none from an API token, decision P26), and an audit entry with the number of events.
+permission). `DELETE /api/event-log` purges the log: a signed-in person with `server.config` after a
+step-up, never an API token (403 `retention_token`), and an audit entry with the number of events.
 
 ## Retention
 
@@ -283,8 +283,11 @@ needs the step-up. That holds for every setting of how long the server keeps som
 recordings and the days of a recording rule, voicemail, faxes, chats and website visitors, meeting
 recordings, how many backups the schedule keeps, and the call record files
 (`call_records_keep_token`). A number after 0, which keeps for ever, counts as less, and so does
-`archive_keep` switched off. Keeping more needs neither. The audit entry has the new value and, as
-`previous_<name>`, the one before. In the code each of them passes `authn.MayKeepLess`; a test walks
+`archive_keep` switched off, a `frequency` of the backup schedule with which the kept backups reach less far
+back, and switching off or moving the archive of voicemail, faxes or chats, since what waited for its copy
+is deleted without one. Keeping more and switching an archive on need neither. The audit entry has the new value and, as
+`previous_<name>`, the one before. In the code each of them passes `Keeping.MayKeepLess`, one change at a
+time, so each is held against what is saved at that moment; a test walks
 `openapi.json` for such settings and fails for one that does not (`console/retention_settings_test.go`).
 
 `GET /api/settings/logs` reads the first three (`log.view`), `PUT /api/settings/logs` changes them
@@ -318,7 +321,7 @@ query. Reports of calls at once read the calls of the period and count in the se
 
 The command line has the groups `reports` (`list`, `filters`, `run`, `export`), `report-schedules`
 (`list`, `create`, `get`, `update`, `delete`, `send`, `runs`) and `event-log` (`list`, `export`,
-`purge`, `retention`, `set-retention`):
+`retention`, `set-retention`):
 
 ```sh
 neopbx reports run queue_sla --from 2026-12-01 --to 2026-12-07 --sla-seconds 30

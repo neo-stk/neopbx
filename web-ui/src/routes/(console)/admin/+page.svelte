@@ -211,7 +211,7 @@
 				<section class="home-section" aria-labelledby="home-attention-heading">
 					<h2 id="home-attention-heading">{t('home.attention_title')}</h2>
 					<ul class="attention-list">
-						{#each home.attention as item (item.kind)}
+						{#each home.attention as item (`${item.kind}:${item.details?.folder ?? ''}:${item.details?.target ?? ''}`)}
 							{@const copy = attentionCopy(item)}
 							<li>
 								<AttentionRow

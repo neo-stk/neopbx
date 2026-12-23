@@ -548,6 +548,8 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.meeting_settings_invalid", "meeting_settings_invalid")
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	before, err := h.svc.RetentionDays(r.Context())
 	if errors.Is(err, meetings.ErrRetentionSetting) {
 		before, err = 0, nil // no recording is deleted then
@@ -557,7 +559,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	keep := authn.KeepDays("recording_retention_days", before, in.RecordingRetentionDays)
-	if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
 		return
 	}
 	details := map[string]any{"max_participants": in.MaxParticipants, "recording_retention_days": in.RecordingRetentionDays, "dial_in_number": in.DialInNumber}

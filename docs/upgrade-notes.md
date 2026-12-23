@@ -12,7 +12,15 @@ active server's backups are larger, set it higher on the standby before the upda
 
 An API token gets 403 `retention_token` when it lowers how long calls, recordings, voicemail, faxes, chats,
 meeting recordings, logs or scheduled backups are kept. Set less in the console, where a person confirms
-their password; keeping more works from a script as before.
+their password; keeping more works from a script as before. The same goes for emptying the event log
+(`neopbx event-log purge` is gone), for more frequent backups that then reach less far back, and for switching
+off or moving the archive of voicemail, faxes or chats.
+
+## S3 targets of archives need the right to list
+
+The server looks into the bucket before it copies recordings, voicemail or faxes there or removes a copy.
+The access key needs `s3:ListBucket` besides the rights on the objects, as backups and the chat archive
+already do.
 
 ## Backups on a target are signed
 

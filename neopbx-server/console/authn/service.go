@@ -77,6 +77,9 @@ type Service struct {
 	observe         func(ctx context.Context, username, address string, ok bool)
 	observePassword func(ctx context.Context, a Account, password string)
 
+	// keeping is held by one change of how long something is kept at a time
+	keeping sync.Mutex
+
 	mu       sync.Mutex
 	cached   Settings
 	cachedAt time.Time

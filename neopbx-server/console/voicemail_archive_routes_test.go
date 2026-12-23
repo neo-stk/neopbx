@@ -117,7 +117,7 @@ func TestVoicemailIsCopiedToABackupTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 		folder := filepath.Join(dir, "voicemail")
-		if err := os.RemoveAll(folder); err != nil {
+		if err := os.Rename(folder, folder+"-off"); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(folder, []byte("in the way"), 0o600); err != nil {
@@ -136,6 +136,9 @@ func TestVoicemailIsCopiedToABackupTarget(t *testing.T) {
 			t.Error("Admin home names the same fault twice")
 		}
 		if err := os.Remove(folder); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(folder+"-off", folder); err != nil {
 			t.Fatal(err)
 		}
 		run()
@@ -159,6 +162,17 @@ func TestVoicemailIsCopiedToABackupTarget(t *testing.T) {
 		run()
 		if got := copies(t, dir); messages() != 0 || len(got) != 1 {
 			t.Fatalf("after the retention %d messages, copies %v", messages(), got)
+		}
+		// Off, one that is not due yet gets no copy either: the settings
+		// count it before and the audit log keeps the number (#2820)
+		set(map[string]any{"archive_after_days": 10})
+		leaveMessage(t, s, box, "+493023125020")
+		if st := state(); st["waiting"] != 0.0 || st["without_copy"] != 1.0 {
+			t.Errorf("a message that is not due: %v", st)
+		}
+		set(map[string]any{"archive_target_id": ""})
+		if log := string(owner.do("GET", "/api/audit-log?limit=1", nil).want(t, 200, "audit").raw); !strings.Contains(log, `"without_copy":1`) {
+			t.Errorf("the audit log does not say how many get no copy: %s", log)
 		}
 	})
 }

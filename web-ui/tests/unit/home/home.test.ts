@@ -332,12 +332,42 @@ describe('attentionCopy describes each condition', () => {
 				severity: 'critical',
 				count: 1,
 				href: '/admin/settings/backup',
-				details: { targets: 'NAS' }
+				details: { targets: 'NAS', files: '/mnt/nas/recordings/.neopbx-files' }
 			},
 			title: 'A backup target is away',
 			detail:
-				'The folder of NAS does not hold the copies the server expects. No copy is made or removed there until its drive is back.',
+				'The folder of NAS does not hold the copies the server expects. No copy is made or removed there until its drive is back. If the place is meant to start empty, create the empty file /mnt/nas/recordings/.neopbx-files.',
 			action: 'Open backups'
+		},
+		{
+			item: {
+				kind: 'backup_target_moved',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup',
+				details: {
+					target: 'NAS',
+					was: '/mnt/old',
+					place: '/mnt/new',
+					files: '/mnt/new/recordings/.neopbx-files'
+				}
+			},
+			title: 'NAS points to a place without its copies',
+			detail:
+				'The earlier copies are in /mnt/old, not in /mnt/new. No copy is made or removed until you move them there or point the target back. If the place is meant to start empty, create the empty file /mnt/new/recordings/.neopbx-files.',
+			action: 'Open backups'
+		},
+		{
+			item: {
+				kind: 'standby_sync_failed',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-standby',
+				details: { error: 'the file is too large', backup_created_at: '2026-12-22T01:30:00.000Z' }
+			},
+			title: "The standby server cannot get the active server's backup",
+			detail: 'The newest checked backup is from December 22, 2026. the file is too large',
+			action: 'Open standby settings'
 		},
 		{
 			item: {

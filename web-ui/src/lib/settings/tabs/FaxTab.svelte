@@ -31,7 +31,8 @@
 		type FaxSettings
 	} from '#lib/api/fax.ts';
 	import { formatModemRate, formatNumber, formatWords } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -187,6 +188,20 @@
 
 	async function save() {
 		if (passwordNeeded || domainsError) return;
+		const without = faxSaved?.archive.without_copy ?? 0;
+		if (without && draft.isChanged('archive_target_id') && !draft.values.archive_target_id) {
+			const yes = await confirm({
+				title: t('settings.fax.archive_off_title'),
+				message: tn(
+					'settings.fax.archive_off_message_one',
+					'settings.fax.archive_off_message_other',
+					without
+				),
+				confirmLabel: t('chat.settings.archive_off_confirm'),
+				danger: true
+			});
+			if (!yes) return;
+		}
 		await saveAndConfirm(draft, async (changes) => {
 			const fields = changes.map((c) => c.field as keyof FaxValues);
 			if (fields.some((f) => !isMailField(String(f)))) {
