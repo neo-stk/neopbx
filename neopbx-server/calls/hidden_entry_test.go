@@ -55,18 +55,21 @@ func TestTheLineEntryHidesTheCallersTheEngineHides(t *testing.T) {
 	must(t, err)
 	for i, tc := range hiddencases.All {
 		at := "[" + number(i) + "@neopbx-trunks:"
-		hidden, entered, first := false, false, true
+		hidden, stays, entered, first := false, false, false, true
 		for _, l := range strings.Split(string(full), "\n") {
 			switch {
 			case !strings.Contains(l, at):
 			case strings.Contains(l, `"CALLERID(pres)=prohib"`):
 				hidden, first = true, !entered
+			case strings.Contains(l, `"NPBX_CALLER_HIDDEN=1"`):
+				// Until the call ends (#2933)
+				stays = !entered
 			case strings.Contains(l, "] Stasis("):
 				entered = true
 			}
 		}
-		if !entered || hidden != tc.Hidden || !first {
-			t.Errorf("%s: in Stasis %v, hidden %v (before it: %v), want hidden %v", tc.What, entered, hidden, first, tc.Hidden)
+		if !entered || hidden != tc.Hidden || stays != tc.Hidden || !first {
+			t.Errorf("%s: in Stasis %v, hidden %v (before it: %v), until the call ends %v, want hidden %v", tc.What, entered, hidden, first, stays, tc.Hidden)
 		}
 	}
 }

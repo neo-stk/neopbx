@@ -336,7 +336,8 @@
   on phones, in the call log, exports, webhooks, apps and lookups. Blocks and rules for anonymous callers apply
   to them, and a block of a number catches a person who hides it. A fax still shows the station ID the sender's
   machine transmits. Numbers already in the call log stay (#2886). Asterisk hides them from the first step of the
-  call on, also in conference rooms (#2909).
+  call on, also in conference rooms (#2909). With the new Asterisk image they stay hidden until the call ends,
+  whatever the provider sends about them during it (#2933).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).

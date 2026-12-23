@@ -115,6 +115,10 @@ func TestPairingTwoServersInTwoSteps(t *testing.T) {
 			st.FromUser != st.Username || st.Password != pw {
 			t.Fatalf("trunks %+v / %+v", at, st)
 		}
+		// Asterisk knows both as bridges (#2933)
+		if !at.Bridge || !st.Bridge {
+			t.Errorf("Bridge is %v / %v", at.Bridge, st.Bridge)
+		}
 	})
 }
 

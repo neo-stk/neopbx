@@ -188,6 +188,13 @@ func callerEntry(w *confWriter) {
 // with the channel for the blocks alone. What a caller sends goes into the
 // expressions through FILTER; \x3b, \x3e and \x2d are ";", ">" and "-".
 //
+// CallerHiddenVar keeps them hidden until the call ends (#2933): Asterisk
+// then leaves the channel's caller alone, whatever the provider sends
+// about them later. It is set before the call rings or is answered, so
+// before the provider may send a change. A call over a bridge gets no mark:
+// the server with the line keeps the caller hidden, and the other people
+// the call reaches there go on showing here.
+//
 // The steps stand behind the entry's others and jump back, so Stasis keeps
 // its place: a call in the engine goes on with the step after it, also when
 // an update wrote these steps meanwhile.
@@ -201,6 +208,8 @@ func hiddenCaller(w *confWriter) {
 		header("From", `a-z0-9.@:<\x3b\x3e\x2d`)))
 	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("privacy=full|privacy=uri" %s)}]?hidden:enter)`, header("Remote-Party-ID", "a-z=")))
 	w.dialplan(" same => n(hidden),Set(CALLERID(pres)=prohib)")
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" = "1"]?enter)`, BridgeVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=1)", CallerHiddenVar))
 	w.dialplan(" same => n,Goto(enter)")
 }
 
