@@ -281,6 +281,7 @@ func (a *leave) operator(c *engine.Call) bool {
 	a.stop(c)
 	a.state = leaveDone
 	c.EndSegment("operator")
+	c.Trace(engine.TraceDestination, engine.Ref{Kind: engine.DestinationKind(op.Kind), ID: op.ID}, "")
 	c.Enter(app)
 	return true
 }

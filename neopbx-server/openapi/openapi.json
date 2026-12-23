@@ -26385,6 +26385,19 @@
         ],
         "parameters": [
           {
+            "name": "own",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then."
+          },
+          {
             "name": "extension_id",
             "in": "query",
             "required": false,
@@ -26733,6 +26746,49 @@
                   "properties": {
                     "success": { "const": true },
                     "data": { "$ref": "#/components/schemas/Call" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/calls/{id}/trace": {
+      "get": {
+        "operationId": "getCallTrace",
+        "tags": ["calls"],
+        "summary": "Read why a call went where it went",
+        "description": "What the server decided about the call, oldest first: the rules that matched, the office hours, the lines tried and why one did not take the call, and where the call was sent. For calls of departments where call.view is held; for one's own call alone it answers 404. A rule, a line or a destination the caller may not see on its own page is hidden: its kind stays, its id and name are empty. A trace holds no number and no code, and on a call to a help line no outbound rule is named. Calls from before the server kept traces have none.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The call's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/CallTraceStepPage" }
                   }
                 }
               }
@@ -35603,6 +35659,19 @@
           }
         ],
         "parameters": [
+          {
+            "name": "own",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "true for one's own calls only: those of the extension one has and of the ones one had, while they were one's own. extension_id is not read then."
+          },
           {
             "name": "extension_id",
             "in": "query",
@@ -81246,6 +81315,10 @@
             ],
             "description": "fax for a call that became a fax (received, detected, taken as a fax, sent from a fax box), voice for every other call."
           },
+          "own_extension_id": {
+            "type": "string",
+            "description": "One's own extension in the call: the one had when the call was. Missing in a call that is not one's own."
+          },
           "fax_box_id": {
             "type": "string",
             "description": "The fax box of a fax call, empty for a voice call."
@@ -81259,6 +81332,35 @@
         "properties": {
           "items": {
             "items": { "$ref": "#/components/schemas/Call" }
+          }
+        },
+        "unevaluatedProperties": false
+      },
+      "CallTraceStep": {
+        "type": "object",
+        "required": ["at", "kind", "target_kind", "target_id", "target_name", "hidden", "result", "cause"],
+        "additionalProperties": false,
+        "properties": {
+          "at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." },
+          "kind": {
+            "type": "string",
+            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "forward"],
+            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, a forward."
+          },
+          "target_kind": { "type": "string", "description": "What the step names: trunk, inbound_rule, outbound_rule, schedule, or the kind of a destination; empty for none." },
+          "target_id": { "type": "string", "description": "Its id; empty when it is hidden or has none, such as an outside number." },
+          "target_name": { "type": "string" },
+          "hidden": { "type": "boolean", "description": "True for a target the caller may not see, or one that is gone." },
+          "result": { "type": "string", "description": "What came out of it in a word, such as used, no_line, closed, tried or not_registered; empty for a plain step." },
+          "cause": { "type": "integer", "description": "The Q.850 cause an outside line ended the call with; 0 for none." }
+        }
+      },
+      "CallTraceStepPage": {
+        "allOf": [{ "$ref": "#/components/schemas/Page" }],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/CallTraceStep" }
           }
         },
         "unevaluatedProperties": false

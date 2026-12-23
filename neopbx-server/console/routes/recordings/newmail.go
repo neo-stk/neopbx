@@ -34,13 +34,13 @@ type mailReader struct {
 
 // readers are the people who asked for a mail about recordings of their
 // extension: those with an extension that took part and has the setting on.
-// A recording from before they got the extension is the previous person's,
-// as in visible.
+// A recording of a call the extension was in before they got it is the
+// previous person's, as in visible.
 func readers(ctx context.Context, q store.Querier, row recording.Row) ([]mailReader, error) {
 	rows, err := q.Query(ctx, `SELECT a.id, a.email, a.first_name, a.language, a.time_zone FROM recording_parties p
-		JOIN extensions e ON e.id = p.extension_id JOIN accounts a ON a.id = e.account_id
+		JOIN recordings r ON r.id = p.recording_id JOIN extensions e ON e.id = p.extension_id JOIN accounts a ON a.id = e.account_id
 		WHERE p.recording_id = ? AND e.recording_mail = 1 AND e.enabled = 1 AND a.status = 'active'
-		AND (e.account_since IS NULL OR e.account_since <= ?) ORDER BY a.id`, row.ID, store.TimeValue(row.StartedAt.Time))
+		AND (e.account_since IS NULL OR e.account_since <= `+calling.RecordingJoinedSQL("e.id")+`) ORDER BY a.id`, row.ID)
 	if err != nil {
 		return nil, err
 	}

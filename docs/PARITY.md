@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 348 |
-| done | 132 |
+| planned | 347 |
+| done | 133 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -26,7 +26,7 @@ it names exist and pass.
 | 3 | Groups and call centre | 73 | 32 |
 | 4 | Voicemail, recording, fax | 31 | 10 |
 | 5 | Desk phones | 34 | 3 |
-| 6 | Reports and logs | 29 | 21 |
+| 6 | Reports and logs | 29 | 22 |
 | 7 | Security and system | 40 | 7 |
 | 8 | Chat and messaging | 26 | 0 |
 | 9 | Call flows and API | 31 | 1 |
@@ -503,7 +503,7 @@ it names exist and pass.
 | REP-27 | Call cost rates | planned | 6 |  | Not built; the reports count started minutes in the meantime. |
 | REP-28 | Call record output | planned | 6 | `go:TestARecordNeverHoldsTheNumberOfAHelpLine`<br>`go:TestEachEndedCallGoesOutOnceInTheChosenFields`<br>`go:TestFilesStayInTheirFolder`<br>`go:TestADeadTargetLosesNoCall`<br>`go:TestASocketIsEncryptedAndCheckedByDefault`<br>`go:TestTheCallRecordOutputIsTheServerAdministratorsAndAudited`<br>`e2e:is set up, tested and saved after the password is confirmed` | One file, a file per call and a TCP address the server connects to, with chosen fields in CSV or JSON lines, are built (docs/call-records.md); a port that programs connect to is not (#536). |
 | REP-29 | Event log | done | 6 | `go:TestSystemNotificationsMailEachTopicOncePerInterval`<br>`go:TestTheWatcherWritesLinkAndTrunkChangesOnce`<br>`go:TestTheWatcherWritesTheStartAndTheStop`<br>`go:TestTheEventLogIsForSystemRolesAndItsPurgeNeedsAStepUp`<br>`e2e:the event log filters by level and source and searches the values` | The event log with levels, codes, filters, CSV download, purge, retention and mail alerts on events are built (docs/reports.md, docs/system.md). |
-| REP-30 | Activity log | planned | 6 |  | Not built; the call log's timeline shows a call's legs and segments. |
+| REP-30 | Activity log | done | 6 | `go:TestTheTraceOfAnOutsideCallNamesTheRulesAndTheLines`<br>`go:TestTheTraceOfAnIncomingCallNamesTheRuleThatTookIt`<br>`go:TestATraceHoldsNoFreeText`<br>`go:TestACallsTraceNamesOnlyWhatTheReaderMaySee`<br>`e2e:a call says why it went where it went` | Per call, on its page and through the API and the command line. |
 | REP-31 | Recordings management | planned | 6 | `go:TestRecordingsAreSeenByTheirPartiesAndTheirDepartment`<br>`e2e:filters recorded calls by direction and searches by number, kept in the address`<br>`e2e:deletes the failed recording from Call detail after asking`<br>`go:TestSeveralRecordingsAreDeletedAndDownloadedByTheirDepartments`<br>`e2e:several recordings go into one ZIP file and are deleted together after asking` | List with filters, ranged play, download and delete of one or several, each audited, are built; archiving a selection and transcribing on demand from the list are missing. |
 
 ## AI features (AI)

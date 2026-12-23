@@ -151,7 +151,9 @@ export const Call = v.object({
 	legs: v.optional(v.array(CallLeg)),
 	segments: v.optional(v.array(CallSegment)),
 	kind: v.optional(v.picklist(['voice', 'fax'])),
-	fax_box_id: v.optional(v.string())
+	fax_box_id: v.optional(v.string()),
+	/** One's own extension in the call, the one had then; missing for a call that is not one's own */
+	own_extension_id: v.optional(v.string())
 });
 export type Call = v.InferOutput<typeof Call>;
 
@@ -159,6 +161,8 @@ export const CallPage = pageOf(Call);
 export type CallPage = v.InferOutput<typeof CallPage>;
 
 export interface CallQuery {
+	/** 'true' for one's own calls only, also those of an extension one had */
+	own?: string;
 	extension_id?: string;
 	direction?: string;
 	outcome?: string;
@@ -186,6 +190,29 @@ export function listCalls(
 
 export function getCall(id: string, signal?: AbortSignal): Promise<Call> {
 	return api(wrapped(Call), `/api/calls/${encodeURIComponent(id)}`, { signal });
+}
+
+/** What the server decided about a call (openapi.json CallTraceStep) */
+export const CallTraceStep = v.object({
+	at: v.string(),
+	kind: v.string(),
+	target_kind: v.string(),
+	target_id: v.string(),
+	target_name: v.string(),
+	/** The reader may not see what the step names, or it is gone */
+	hidden: v.boolean(),
+	result: v.string(),
+	cause: v.number()
+});
+export type CallTraceStep = v.InferOutput<typeof CallTraceStep>;
+export const CallTraceStepPage = pageOf(CallTraceStep);
+
+/** GET /api/calls/{id}/trace: 404 without call.view in the call's department */
+export async function getCallTrace(id: string, signal?: AbortSignal): Promise<CallTraceStep[]> {
+	const page = await api(wrapped(CallTraceStepPage), `/api/calls/${encodeURIComponent(id)}/trace`, {
+		signal
+	});
+	return page.items;
 }
 
 /** Missed calls of one's own extension not seen yet, and up to when they were (openapi.json MissedCallsSummary) */

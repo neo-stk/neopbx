@@ -278,7 +278,9 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	}
 	c.rec.DepartmentID = dept
 	c.caller.countOnTrunk(dept)
+	c.Trace(TraceIncomingLine, trunkRef(t.ID), TraceTaken)
 	if routing.bridgeCallerBlocked(caller, dept) {
+		c.Trace(TraceCallerBlock, Ref{}, string(DecideBlocked))
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
 	}
@@ -368,6 +370,8 @@ func (e *Engine) placeForBridge(c *Call, t Trunk, routing *Routing, caller, call
 		c.rec.OutboundRuleID, c.rec.To = d.RuleID, Party{Number: d.Number}
 		if reason := c.AdmitOutside(u, d.Number); reason != "" {
 			c.Logger().Warn("outside call over a bridge refused by a call limit", "trunk", t.ID, "reason", reason)
+			c.traceDecision(d)
+			c.Trace(TraceCallLimit, Ref{}, "")
 			c.End(OutcomeLimited, EndedBySystem, asterisk.CauseNoRoute)
 			return
 		}
@@ -384,6 +388,7 @@ func (e *Engine) placeForBridge(c *Call, t Trunk, routing *Routing, caller, call
 		outcome = OutcomeBridgeRefused
 	}
 	c.rec.OutboundRuleID = d.RuleID
+	c.traceDecision(d)
 	c.Logger().Warn("outside call over a bridge refused", "trunk", t.ID, "number", e.loggable(called), "why", string(d.Kind))
 	c.End(outcome, EndedBySystem, asterisk.CauseNoRoute)
 }

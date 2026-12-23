@@ -30,6 +30,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
@@ -166,6 +167,17 @@ func deptOf(id string) int64 {
 func (h *handlers) ownExtension(r *http.Request) (calling.Extension, bool) {
 	x, found, err := routeutil.OwnExtension(r, h.d.Store)
 	return x, found && err == nil
+}
+
+// own is what makes a recording the person's own; nothing when it does not
+// read, so an error never shows a recording.
+func (h *handlers) own(r *http.Request) calling.Own {
+	o, err := routeutil.OwnCalls(r, h.d.Store)
+	if err != nil {
+		logging.Logf("recording", "WARN: the extensions of a person do not read: %v", err)
+		return calling.Own{}
+	}
+	return o
 }
 
 func accountID(r *http.Request) int64 {
@@ -449,15 +461,12 @@ func (h *handlers) visible(r *http.Request, id string) (recording.Row, error) {
 	if row.DepartmentID == "" && authn.Grants(r).Scope("recording.view").All {
 		return row, nil
 	}
-	if x, ok := h.ownExtension(r); ok && (x.AccountSince == nil || !row.StartedAt.Time.Before(*x.AccountSince)) {
-		// A recording of the extension from before the person got it is
-		// the previous person's
-		own := routeutil.IDText(x.ID)
-		for _, e := range row.ExtensionIDs {
-			if e == own {
-				return row, nil
-			}
-		}
+	// A recording of the extension from before the person got it is the
+	// previous person's, who keeps it
+	if mine, err := recording.IsOwn(r.Context(), h.d.Store, id, h.own(r)); err != nil {
+		return row, err
+	} else if mine {
+		return row, nil
 	}
 	return row, recording.ErrRecordingNotFound
 }

@@ -1,6 +1,8 @@
 ## [Unreleased]
 
 ### Added
+- A call's technical details say why it went where it went: the rules that matched, the office hours, the
+  trunks tried and why one did not take it (#537).
 - A shared desk phone shows the extension, name, language and keys of whoever is logged in, and keeps no
   key and, on Yealink and Grandstream, no list of calls of the person before. While nobody is logged in, a
   newly shared phone calls emergency numbers alone; phones shared before keep calling, see the upgrade notes
@@ -242,6 +244,9 @@
   another is refused.
 
 ### Fixed
+- A person keeps their own calls and recordings when they get another extension or none. Whoever has the old
+  extension next still sees none of them (#2098).
+- A call to a help line no longer names the outbound rule it took, which could give the number away.
 - A fax that a call limit refuses says so (`call_limit`) instead of "No trunk could take the call", and the
   lines' state stays as it is. It is tried again like a fax that found every line full (#2753).
 - Call record files are deleted with the call journal's retention, up to a day after their calls. **Keep
