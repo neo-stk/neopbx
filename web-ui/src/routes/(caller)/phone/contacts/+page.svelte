@@ -33,6 +33,7 @@
 	import { viewport } from '#lib/caller/viewport.svelte.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { joinParts } from '#lib/i18n/parts.ts';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { ERROR_KEY } from '#lib/softphone/labels.ts';
@@ -461,8 +462,13 @@
 									</button>
 								{/if}
 								{#if c.open_url}
-									<a class="open" href={c.open_url} target="_blank" rel="noopener noreferrer"
-										>{t('webcaller.contact.open', { provider: c.provider_name })}</a
+									<a
+										class="icon-btn"
+										href={c.open_url}
+										target="_blank"
+										rel="noopener noreferrer"
+										aria-label={t('webcaller.contact.open', { provider: c.provider_name })}
+										><Icon name="open_in_new" /></a
 									>
 								{/if}
 							</div>
@@ -722,14 +728,6 @@
 	}
 	.found {
 		margin-top: 0;
-	}
-	.open {
-		display: inline-flex;
-		align-items: center;
-		min-height: var(--np-touch);
-		padding: 0 var(--np-space-1);
-		color: var(--np-ink-2);
-		font-size: var(--np-size-2);
 	}
 	.row {
 		display: grid;

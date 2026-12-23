@@ -210,6 +210,8 @@
 			>{t(refusedKey(p.oauth), { reason: p.oauth.error })}</span
 		>{:else if p.enabled && s !== 'signed_out' && p.status.last_error}<span class="cell-sub"
 			>{t(lastErrorKey(p.status.last_error))}</span
+		>{/if}{#if canEdit && p.enabled && needsSignIn(p.oauth)}<span class="cell-action"
+			><Button class="act-sign-in" onclick={() => void signIn(p)}>{t('auth.sign_in')}</Button></span
 		>{/if}{/snippet}
 {#snippet lastCell(p: LookupProvider)}<Time
 		value={p.status.last_lookup_at}
@@ -217,9 +219,6 @@
 	/>{/snippet}
 {#snippet actionsCell(p: LookupProvider)}
 	{@const i = rows.findIndex((r) => r.id === p.id)}
-	{#if canEdit && p.enabled && needsSignIn(p.oauth)}
-		<Button class="act-sign-in" onclick={() => void signIn(p)}>{t('auth.sign_in')}</Button>
-	{/if}
 	<MenuButton kebab label={t('lookup.actions_for', { name: p.name })}>
 		{#if canEdit}
 			<MenuItem class="act-test" icon={ICONS.send} onselect={() => (testing = p)}
@@ -327,5 +326,15 @@
 	}
 	.lookup-table :global(td.col-nowrap) {
 		white-space: nowrap;
+	}
+	.lookup-table :global(td.col-nowrap .cell-sub) {
+		max-width: 18rem;
+		white-space: normal;
+	}
+	.lookup-table :global(.cell-action) {
+		display: block;
+		margin-top: var(--space-1);
+		/* The word lines up with the state above it */
+		margin-inline-start: calc(var(--control-pad-x) * -1);
 	}
 </style>
