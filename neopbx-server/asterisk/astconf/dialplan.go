@@ -891,6 +891,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		routes = routes || len(d.EmergencyRoute) > 0
 	}
 	emergency := routes && len(numbers) > 0
+	doors := slices.ContainsFunc(cfg.Devices, func(d Device) bool { return d.DoorStation })
 	renderFailsafeDevices(w, e, numbers, emergency)
 
 	if emergency {
@@ -923,7 +924,15 @@ func renderFailsafe(w *confWriter, cfg Config) {
 				}
 			}
 			w.dialplan(" same => n(route),Set(NPBX_HOP=1)")
-			w.dialplan(fmt.Sprintf(" same => n,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", EmergencyTrunkVar))
+			first := "n"
+			if doors {
+				// The far end's keys stay away from a door station
+				// (#2783). Not in a subroutine: neither step can end the call
+				w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" = ""]?line)`, DoorStationVar))
+				w.dialplan(" same => n," + noTones)
+				first = "n(line)"
+			}
+			w.dialplan(fmt.Sprintf(" same => %s,Set(NPBX_TRUNK=${%s${NPBX_HOP}})", first, EmergencyTrunkVar))
 			w.dialplan(` same => n,GotoIf($["${NPBX_TRUNK}" = ""]?none)`)
 			w.dialplan(fmt.Sprintf(` same => n,Set(NPBX_RING=${IF($["${%s2}" = ""]?:%d)})`, EmergencyTrunkVar, ring))
 			w.dialplan(fmt.Sprintf(` same => n(hop),GotoIf($["${%s${NPBX_HOP}}" = ""]?dial)`, EmergencyCallerIDVar))
@@ -1019,17 +1028,25 @@ func renderFailsafe(w *confWriter, cfg Config) {
 	if ring == 0 {
 		ring = 60
 	}
+	// The handlers of the calls to the fallback before they go out
+	devicesOptions, allOptions := dialOptions, dialOptions
+	if doors {
+		devicesOptions += fmt.Sprintf("b(%s^s^1)", FailsafeDoorContext)
+	}
+	if fb.Number != "" {
+		allOptions += fmt.Sprintf("b(%s^mark^1)", FailsafeLoopContext)
+	}
 	steps, version := blockSteps(fb.Blocks.Patterns)
 	renderCallerCheck(w, fb.Blocks, version)
 	if fb.Number == "" {
-		w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, dialOptions))
+		w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, devicesOptions))
 	} else {
 		// The outside number may forward back here (#111): the guard says
 		// whether this is a call the failsafe sent out itself
 		w.dialplan(fmt.Sprintf(" same => n(ring),Gosub(%s,s,1)", FailsafeLoopContext))
 		w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "loop"]?looped)`)
 		w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "held"]?held)`)
-		w.dialplan(fmt.Sprintf(" same => n,Dial(%s,%d,%sb(%s^mark^1))", strings.Join(targets, "&"), ring, dialOptions, FailsafeLoopContext))
+		w.dialplan(fmt.Sprintf(" same => n,Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, allOptions))
 	}
 	w.dialplan(" same => n,Hangup()")
 	w.dialplan(" same => n(blocked),Log(NOTICE,The failsafe refused a caller the server blocks on ${CHANNEL})")
@@ -1038,13 +1055,16 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		w.dialplan(" same => n(looped),Log(NOTICE,The failsafe refused a call its fallback number sent back on ${CHANNEL})")
 		w.dialplan(" same => n,Hangup(17)")
 		if devices := sortedEndpoints(fb.DeviceIDs); len(devices) > 0 {
-			w.dialplan(fmt.Sprintf(" same => n(held),Dial(%s,%d,%s)", strings.Join(devices, "&"), ring, dialOptions))
+			w.dialplan(fmt.Sprintf(" same => n(held),Dial(%s,%d,%s)", strings.Join(devices, "&"), ring, devicesOptions))
 			w.dialplan(" same => n,Hangup()")
 		} else {
 			w.dialplan(" same => n(held),Log(NOTICE,The failsafe rings the fallback number for this caller already, or for its most callers without a number, and refused ${CHANNEL})")
 			w.dialplan(" same => n,Hangup(17)")
 		}
-		renderFailsafeLoop(w, ring, fb.Mark)
+		renderFailsafeLoop(w, ring, fb.Mark, doors)
+	}
+	if doors {
+		renderFailsafeDoor(w)
 	}
 	w.section(FailsafeBlocksContext, "The steps of the inbound failsafe's block check: each returns 1 when the",
 		"caller's E.164 number matches one of its blocks; a step past the last returns end.")
@@ -1104,7 +1124,7 @@ const (
 // Nothing here is on the way of a device's call or an emergency number.
 //
 // Everything a caller sends goes into an expression as digits.
-func renderFailsafeLoop(w *confWriter, ring int, mark string) {
+func renderFailsafeLoop(w *confWriter, ring int, mark string, doors bool) {
 	entry := fmt.Sprintf("%s/${%s}", fallbackFamily, loopKeyVar)
 	w.section(FailsafeLoopContext, "Whether an inbound call is one the failsafe sent to its fallback number and",
 		"got back (loop), or may be one (held), and the mark of the calls it sends out.")
@@ -1133,7 +1153,28 @@ func renderFailsafeLoop(w *confWriter, ring int, mark string) {
 	w.dialplan(" same => n(done),Return()")
 	// The pre-dial handler of the calls to the fallback
 	w.dialplan(fmt.Sprintf("exten => mark,1,Set(PJSIP_HEADER(add,%s)=%s)", FailsafeMarkHeader, mark))
+	if doors {
+		// Dial takes one handler, so this one does the doors' too
+		w.dialplan(fmt.Sprintf(" same => n,Gosub(%s,s,1)", FailsafeDoorContext))
+	}
 	w.dialplan(" same => n,Return()")
+}
+
+// noTones keeps every tone from the channel it runs on, as telephone events
+// and as SIP INFO. The door's code goes out from the call engine alone, so
+// with the server down no call opens a door.
+const noTones = "Set(PJSIP_DTMF_MODE()=none)"
+
+// renderFailsafeDoor writes FailsafeDoorContext. A station that would keep its
+// tones is not rung; its emergency calls go out whatever that step does.
+func renderFailsafeDoor(w *confWriter) {
+	w.section(FailsafeDoorContext, "Before a call of the failsafe rings a door station: no tone of the other side",
+		"reaches it, so nobody opens the door with the code.")
+	w.dialplan(fmt.Sprintf(`exten => s,1,GotoIf($["${%s}" = ""]?done)`, DoorStationVar))
+	w.dialplan(" same => n," + noTones)
+	w.dialplan(` same => n,GotoIf($["${PJSIP_DTMF_MODE()}" = "none"]?done)`)
+	w.dialplan(" same => n,Hangup()")
+	w.dialplan(" same => n(done),Return()")
 }
 
 // FailsafeBlocksContext holds the steps of the inbound failsafe's block

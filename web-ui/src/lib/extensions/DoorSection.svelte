@@ -102,6 +102,7 @@
 					{ label: t('doors.camera'), value: door.has_camera ? t('doors.camera_set') : '' }
 				]}
 			/>
+			<p class="note">{t('doors.server_down')}</p>
 		{/if}
 	</section>
 {/if}
@@ -120,6 +121,12 @@
 {/if}
 
 <style>
+	.note {
+		margin: var(--space-3) 0 0;
+		max-width: var(--measure);
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+	}
 	.person {
 		display: block;
 	}

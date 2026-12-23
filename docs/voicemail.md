@@ -236,7 +236,8 @@ token does not), saved as JSON under `voicemail.settings`:
 `attach_max_bytes` (10 MiB), `default_delivery` (notify). The job "voicemail housekeeping" runs
 every hour: it deletes messages past the retention with their files (the audit entry
 `voicemail.messages_expired` names the box and how many went), removes abandoned boxes
-with neither an extension nor an account, removes unreferenced files older than an hour and
+with neither an extension nor an account, removes unreferenced files older than an hour (for 30 days after a restore none, see
+[backup.md](backup.md)) and
 sends the quota warning.
 
 ### Archive
@@ -245,8 +246,9 @@ sends the quota warning.
 the backup part keeps); empty for none. Changing it needs `backup.view` from a system role besides
 server.config. The hourly housekeeping copies each message that is `archive_after_days` old (0 at
 the next run) into `voicemail/<server id>/` on the target, as
-`voicemail-<time>-<mailbox>-<random>.wav`, a plain WAV file whose name holds no caller. The message
-stays on the server.
+`voicemail-<time>-<mailbox>-box<id>-<random>.wav`, a plain WAV file whose name holds no caller. The id says
+whose it is after a restore ([backup.md](backup.md)); copies from before it have none. The message stays on
+the server.
 
 - A message that cannot be copied stays, the others are copied, and the next run tries it again.
 - While the target does not hold the copies the server expects, as with its drive away or after it was

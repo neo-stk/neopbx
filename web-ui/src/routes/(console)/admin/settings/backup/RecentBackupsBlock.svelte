@@ -19,6 +19,7 @@
 		type BackupStatus
 	} from '#lib/api/backups.ts';
 	import BackupSheet from '#lib/backups/BackupSheet.svelte';
+	import FoundFilesGroup from '#lib/backups/FoundFilesGroup.svelte';
 	import RestoreDialog from '#lib/backups/RestoreDialog.svelte';
 	import { KIND_KEY, groupKey, leftOut, operationFailed, operationLine } from '#lib/backups/backups.ts';
 	import { formatBytes, formatDateTime, formatWords } from '#lib/i18n/format.ts';
@@ -247,6 +248,8 @@
 		</Notice>
 	{/if}
 {/if}
+
+<FoundFilesGroup {canRestore} />
 
 {@render between?.(started)}
 

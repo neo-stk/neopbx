@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
@@ -581,6 +583,27 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 		}
 	}
 	return res
+}
+
+// lookForOlderDatabase notes that the database is older than the server's
+// files, after a restore of the server's own (res) or one by hand: then
+// nothing deletes what it does not know (package found). It runs before
+// anything that does.
+func lookForOlderDatabase(ctx context.Context, cfg *config.Config, db *store.DB, res *backup.Result) error {
+	var from time.Time
+	if res != nil {
+		from = res.Backup.CreatedAt
+	}
+	id, err := bridges.ServerID(ctx, db)
+	if err != nil {
+		return err
+	}
+	gap, err := found.Look(ctx, db, cfg.DataDir, id, from, time.Now())
+	if gap != nil {
+		log.Printf("The database is from %s, older than this server's files: files without an entry are kept until %s and listed in Settings, Backup",
+			gap.From.UTC().Format(time.RFC3339), gap.Until.UTC().Format(time.RFC3339))
+	}
+	return err
 }
 
 // reloadAfterRestore writes Asterisk's configuration from the restored

@@ -11,6 +11,7 @@
 package copies
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -421,4 +422,45 @@ func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID
 		}
 	}
 	return failed
+}
+
+// List lists the copies on the target id, also those no row names.
+func (k Kind) List(ctx context.Context, db *store.DB, a *Targets, id int64, now time.Time) ([]target.Object, error) {
+	t, err := k.Open(ctx, db, a, id, now)
+	if err != nil {
+		return nil, err
+	}
+	defer t.Close()
+	return t.List(ctx)
+}
+
+// Fetch reads the copy name from the target id.
+func (k Kind) Fetch(ctx context.Context, db *store.DB, a *Targets, id int64, name string, now time.Time) ([]byte, error) {
+	t, err := k.Open(ctx, db, a, id, now)
+	if err != nil {
+		return nil, err
+	}
+	defer t.Close()
+	var b bytes.Buffer
+	err = t.Get(ctx, name, &b)
+	return b.Bytes(), err
+}
+
+// RemoveOne removes the copy name, which no row names, from the target id.
+func (k Kind) RemoveOne(ctx context.Context, db *store.DB, a *Targets, id int64, name string, now time.Time) error {
+	t, err := k.Open(ctx, db, a, id, now)
+	if err != nil {
+		return err
+	}
+	defer t.Close()
+	if err := t.Delete(ctx, name); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// Adopted notes in the row id that the target has its copy name.
+func (k Kind) Adopted(ctx context.Context, q store.Querier, id, targetID int64, name string, now time.Time) error {
+	_, err := q.Exec(ctx, `UPDATE `+k.Table+` SET archive_target_id = ?, archive_name = ?, archived_at = ? WHERE id = ?`, targetID, name, store.TimeValue(now), id)
+	return err
 }

@@ -37,6 +37,10 @@ type Item struct {
 	// the item binds this install to something outside the backup (the
 	// ARI password to the running Asterisk).
 	RestoreOnlyIfMissing bool
+	// KeepNewer keeps, in a restore of a backup this server made, the files
+	// the folder has and the backup does not: they came after it, and the
+	// restored database does not know them (package found, #2755).
+	KeepNewer bool
 }
 
 // The items every install has.

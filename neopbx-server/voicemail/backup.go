@@ -13,7 +13,7 @@ import (
 // not touch them.
 func init() {
 	backup.Register(backup.Item{
-		Name: "voicemail", Group: "voicemail", Dir: true, Optional: true,
+		Name: "voicemail", Group: "voicemail", Dir: true, Optional: true, KeepNewer: true,
 		Path: func(cfg *config.Config) string {
 			if cfg.MediaDir == "" {
 				return ""

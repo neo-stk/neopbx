@@ -13,7 +13,7 @@ import (
 // backup.
 func init() {
 	backup.Register(backup.Item{
-		Name: "faxes", Group: "fax", Dir: true, Optional: true,
+		Name: "faxes", Group: "fax", Dir: true, Optional: true, KeepNewer: true,
 		Path: func(cfg *config.Config) string {
 			if cfg.MediaDir == "" {
 				return ""

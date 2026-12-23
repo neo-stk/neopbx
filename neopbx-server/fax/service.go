@@ -16,6 +16,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
@@ -909,8 +910,15 @@ func (s *Service) sweep(ctx context.Context) {
 	} else if !here {
 		logging.Logf("fax", "WARN: the folder %s does not hold the documents the server expects, is its drive away? No fax is deleted for its age", filepath.Join(s.o.MediaDir, Dir))
 	}
-	if here && set.RetentionDays > 0 {
-		if n, err := s.expire(ctx, set, now); err != nil {
+	// After a restore files without an entry stay for a while, and what is
+	// from the time the database lost does not go for its age (#2801)
+	gap, held, gerr := found.Held(ctx, s.o.DB, now)
+	if gerr != nil {
+		logging.Logf("fax", "WARN: looking for a restore: %v", gerr)
+		held = true
+	}
+	if here && gerr == nil && set.RetentionDays > 0 {
+		if n, err := s.expire(ctx, set, now, gap, held); err != nil {
 			logging.Logf("fax", "WARN: retention: %v", err)
 		} else if n > 0 {
 			logging.Logf("fax", "deleted %d faxes older than %d days", n, set.RetentionDays)
@@ -928,7 +936,9 @@ func (s *Service) sweep(ctx context.Context) {
 	if err := s.Ensure(ctx); err != nil {
 		logging.Logf("fax", "WARN: making the fax boxes: %v", err)
 	}
-	s.removeOrphans(ctx, now, here)
+	if !held {
+		s.removeOrphans(ctx, now, here)
+	}
 	s.pruneMail(ctx)
 }
 

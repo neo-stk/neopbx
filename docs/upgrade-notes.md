@@ -11,6 +11,18 @@ provider passed such numbers on, some of those rows show them, and nothing marks
 the caller had hidden the number. They go with the call log's retention. Blocks for `anonymous` now apply to these
 callers too, and a block of a number catches a person who hides it. A fax still shows the station ID the sender's
 machine transmits.
+## After a restore, files the database does not know are kept and listed
+
+Voicemail, faxes, recordings, prompts and chat files made after the backup stay on the server and on the backup
+targets when you restore it. Admin home says how many there are, and **Settings**, **Backup and updates** lists them under
+**Files without an entry**: take back what you need, delete the rest. After 30 days the server deletes voicemail,
+faxes and prompts on its own disk that still have no entry. The first start after this update is where the server
+begins to notice a database that was put back by hand; one put back before it is not noticed.
+
+## No key reaches a door station while the server is down
+
+Only with door stations. While the server is down, a caller Asterisk connects with a station can talk but opens no
+door, whatever they press. People open doors again once the server is back.
 
 ## Some old recordings get a deletion date
 

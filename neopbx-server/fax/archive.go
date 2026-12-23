@@ -15,7 +15,9 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -229,9 +231,13 @@ const expireBatch = 200
 // the copies kept, a fax that gets a copy waits for it, so a target that
 // does not answer costs no fax; else the copies go with their faxes. One
 // whose document is missing never gets a copy to wait for.
-func (s *Service) expire(ctx context.Context, set Settings, now time.Time) (int, error) {
+func (s *Service) expire(ctx context.Context, set Settings, now time.Time, gap found.Gap, held bool) (int, error) {
 	old := `x.created_at < ? AND x.status IN ('received', 'sent', 'failed', 'cancelled')`
 	cut := store.TimeValue(now.Add(-time.Duration(set.RetentionDays) * 24 * time.Hour))
+	if held {
+		// What an admin took back in after a restore stays as long as the rest
+		old += ` AND NOT (x.created_at > '` + httpx.ISOTime(gap.From) + `' AND x.created_at <= '` + httpx.ISOTime(gap.SeenAt) + `')`
+	}
 	keep := set.ArchiveTargetID != "" && set.ArchiveKeep
 	ready := old
 	if keep {

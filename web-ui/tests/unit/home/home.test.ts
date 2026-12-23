@@ -355,6 +355,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'files_without_entry',
+				severity: 'warning',
+				count: 12,
+				href: '/admin/settings/backup#found-files',
+				details: { kept_until: '2027-01-22T09:00:00.000Z' }
+			},
+			title: '12 files have no entry since the restore',
+			detail:
+				'The restored database does not know them. The server deletes none by itself before Jan 22, 2027.',
+			action: 'Open backups'
+		},
+		{
+			item: {
 				kind: 'recordings_not_deleted',
 				severity: 'warning',
 				count: 2,

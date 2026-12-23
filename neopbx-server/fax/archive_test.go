@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -520,7 +521,7 @@ func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
 				if c.age {
 					f.now = f.now.Add(25 * 24 * time.Hour)
 					set(func(x *Settings) { x.ArchiveTargetID = idText(ids[1]) })
-					if n, err := f.s.expire(f.ctx, f.s.Settings(), f.now); err != nil || n != 1 {
+					if n, err := f.s.expire(f.ctx, f.s.Settings(), f.now, found.Gap{}, false); err != nil || n != 1 {
 						t.Fatalf("%d expired, %v", n, err)
 					}
 				} else {
@@ -537,4 +538,66 @@ func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
 			})
 		})
 	}
+}
+
+// After a restore a fax without an entry stays for the time the server says,
+// and one from the time the database lost does not go for its age; then both
+// go as before (#2801).
+func TestNoFaxGoesRightAfterARestore(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		_, b := f.sender()
+		x := f.s.Settings()
+		x.RetentionDays = 7
+		f.tx(func(tx *store.Tx) error { return SaveSettings(f.ctx, tx, x, f.now) })
+		if err := f.s.Reload(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		stray := func() string {
+			t.Helper()
+			token := newToken()
+			if err := f.s.writeFiles(token, map[string][]byte{pdfName: []byte("%PDF-1.4 test")}); err != nil {
+				t.Fatal(err)
+			}
+			at := f.now.Add(-48 * time.Hour)
+			if err := os.Chtimes(f.s.folder(token), at, at); err != nil {
+				t.Fatal(err)
+			}
+			return f.s.folder(token)
+		}
+		there := func(folder string) bool {
+			_, err := os.Stat(folder)
+			return err == nil
+		}
+		left := stray()
+		f.s.sweep(f.ctx)
+		if there(left) {
+			t.Error("without a restore a folder no fax names stays")
+		}
+		restored := func(at time.Time) {
+			t.Helper()
+			// A start in the past: the mark of the one before is ahead of it
+			if err := db.DeleteConfig(f.ctx, "backup.database_mark"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := found.Look(f.ctx, db, t.TempDir(), "s1", at.AddDate(0, 0, -20), at); err != nil {
+				t.Fatal(err)
+			}
+		}
+		lost, old := f.document(b, StatusReceived, 10), f.document(b, StatusReceived, 25)
+		left = stray()
+		restored(f.now)
+		f.s.sweep(f.ctx)
+		if _, err := GetFax(f.ctx, db, lost); err != nil || !there(left) {
+			t.Errorf("right after the restore: the fax of the lost time %v, its folder without an entry there %v", err, there(left))
+		}
+		if _, err := GetFax(f.ctx, db, old); err == nil {
+			t.Error("a fax the backup holds stays past its retention")
+		}
+		restored(f.now.Add(-found.KeepFor))
+		f.s.sweep(f.ctx)
+		if _, err := GetFax(f.ctx, db, lost); err == nil || there(left) {
+			t.Error("once the time is over they stay for ever")
+		}
+	})
 }

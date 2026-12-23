@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,6 +34,9 @@ const (
 const (
 	stagedSuffix = ".neopbx-restore"
 	oldSuffix    = ".neopbx-before-restore"
+	// keptSuffix and a time name an old folder whose files could not all be
+	// moved, once the next restore needs its place.
+	keptSuffix = ".neopbx-kept-"
 )
 
 // Errors of a backup a restore refuses.
@@ -288,7 +292,12 @@ type part struct {
 	Companions []string `json:"companions,omitempty"`
 	// HadTarget says the target existed and was moved to Target+oldSuffix.
 	HadTarget bool `json:"had_target"`
-	Swapped   bool `json:"swapped"`
+	// KeepNewer moves what the old folder has and the backup does not into
+	// the new one (Item.KeepNewer).
+	KeepNewer bool `json:"keep_newer,omitempty"`
+	// keepOld leaves the old folder: not all of it could be moved.
+	keepOld bool
+	Swapped bool `json:"swapped"`
 }
 
 // Plan is a prepared restore and how far its swap went. It lives in
@@ -410,6 +419,7 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 			return fail(err)
 		}
 	}
+	own := Fingerprint(installSecret(env)) == m.SecretFingerprint
 	for _, it := range Items() {
 		if !m.Has(it.Group) {
 			continue
@@ -436,9 +446,17 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 				continue
 			}
 		}
+		if left := target + oldSuffix; it.KeepNewer && present(left) {
+			// The last restore could not move all of it (keepNewer)
+			if err := os.Rename(left, target+keptSuffix+p.PreparedAt.Format("20060102-150405")); err != nil {
+				return fail(fmt.Errorf("keep %s: %w", left, err))
+			}
+		}
 		if err := stagePart(it.Name, src, target); err != nil {
 			return fail(err)
 		}
+		// Another server's files belong to other people
+		p.Parts[len(p.Parts)-1].KeepNewer = it.KeepNewer && own
 	}
 	// The settings file beside the data belongs to the restore prepared
 	// last: this one's, else none. A Stage, a failed restore or a
@@ -677,6 +695,9 @@ func apply(ctx context.Context, env Env) (*Result, error) {
 	if raw, err := json.Marshal(res); err == nil {
 		_ = writeFileAtomic(filepath.Join(restoreDir(cfg.DataDir), lastFile+".pending"), raw)
 	}
+	if err := keepNewer(p); err != nil {
+		return nil, err
+	}
 	cleanup(cfg.DataDir, p)
 	if p.Postgres != nil {
 		DropOldSchemas(ctx, cfg)
@@ -708,7 +729,15 @@ func TakeResult(dataDir string) (*Result, error) {
 
 // LastResult is the last restore the server applied, nil for none.
 func LastResult(dataDir string) *Result {
-	for _, name := range []string{lastFile + ".pending", lastFile} {
+	return readResult(dataDir, lastFile+".pending", lastFile)
+}
+
+// PendingResult is the restore the last start applied and TakeResult has
+// not taken yet, nil for none.
+func PendingResult(dataDir string) *Result { return readResult(dataDir, lastFile+".pending") }
+
+func readResult(dataDir string, names ...string) *Result {
+	for _, name := range names {
 		raw, err := os.ReadFile(filepath.Join(restoreDir(dataDir), name))
 		if err != nil {
 			continue
@@ -765,6 +794,54 @@ func swapFiles(p *Plan, dataDir string) error {
 		syncDir(filepath.Dir(pt.Target))
 	}
 	return nil
+}
+
+// keepNewer moves the files the backup does not have from the old folders of
+// a committed restore into the new ones, where they are listed as files
+// without an entry (package found). Stopped in between, it goes on at the
+// next start. A folder whose files cannot all be moved stays where it is, with
+// its name in the log, and the server starts all the same.
+func keepNewer(p *Plan) error {
+	for i := range p.Parts {
+		pt := &p.Parts[i]
+		if !pt.KeepNewer || !present(pt.Target+oldSuffix) {
+			continue
+		}
+		if err := hit("keep " + pt.Name); err != nil {
+			return err
+		}
+		if err := moveMissing(pt.Target+oldSuffix, pt.Target); err != nil {
+			pt.keepOld = true
+			log.Printf("ERROR: files made after the backup stay in %s: %v. Move those that %s does not have there by hand", pt.Target+oldSuffix, err, pt.Target)
+		}
+	}
+	return nil
+}
+
+// moveMissing moves what the folder from has and the folder to does not,
+// but for hidden files: markers, and files that were being written. One that
+// cannot be moved does not keep the others back.
+func moveMissing(from, to string) error {
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		src, dst := filepath.Join(from, e.Name()), filepath.Join(to, e.Name())
+		switch info, err := os.Lstat(dst); {
+		case errors.Is(err, fs.ErrNotExist):
+			errs = append(errs, os.Rename(src, dst))
+		case err != nil:
+			errs = append(errs, err)
+		case e.IsDir() && info.IsDir():
+			errs = append(errs, moveMissing(src, dst))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // rollback puts back what a swap moved, in reverse order. It goes by the
@@ -825,7 +902,9 @@ func undo(dataDir string, p *Plan, cause error) error {
 func cleanup(dataDir string, p *Plan) {
 	for _, pt := range p.Parts {
 		_ = os.RemoveAll(pt.Target + stagedSuffix)
-		_ = os.RemoveAll(pt.Target + oldSuffix)
+		if !pt.keepOld {
+			_ = os.RemoveAll(pt.Target + oldSuffix)
+		}
 		for _, c := range pt.Companions {
 			_ = os.RemoveAll(c + oldSuffix)
 		}

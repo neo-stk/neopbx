@@ -87,6 +87,9 @@ const (
 	// FailsafeMarkHeader is the SIP header of that mark
 	// (InboundFallback.Mark).
 	FailsafeMarkHeader = "X-NeoPBX-Failsafe"
+	// FailsafeDoorContext takes the tones off a door station the failsafe
+	// is about to ring.
+	FailsafeDoorContext = "neopbx-failsafe-door"
 	// ServerWaitContext holds a device's call the failsafe would refuse
 	// for a second, ringing, and hands it to the call engine again
 	// (#2357): the
@@ -115,6 +118,9 @@ const (
 	// failsafe's context while the server runs too, so a call it refuses
 	// does not hear that the phone system is in emergency mode.
 	EmergencyOnlyVar = "NPBX_EMERGENCY_ONLY"
+	// DoorStationVar is set on the endpoint of a door station's device
+	// (Device.DoorStation).
+	DoorStationVar = "NPBX_DOOR_STATION"
 	// MaxEmergencyHops is how many trunks an emergency route may name: far
 	// more than any server has lines (lines have no limit of their own),
 	// so the failsafe keeps every line the engine's order has (#1997).
@@ -458,6 +464,10 @@ type Device struct {
 	// (TLS required, but it registers over UDP) gets this instead of being
 	// left out, so it can always reach the emergency services.
 	EmergencyOnly bool
+	// DoorStation marks the device of a door station: no tones reach it in
+	// a call the failsafe connects (#2783). With the server up the call
+	// engine keeps them from it.
+	DoorStation bool
 	// WebRTC turns on everything a browser needs: ICE, DTLS-SRTP, AVPF
 	// and RTCP multiplexing.
 	WebRTC bool
