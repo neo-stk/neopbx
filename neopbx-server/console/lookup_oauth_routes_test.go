@@ -124,6 +124,10 @@ func TestAnAdminSignsInAtALookupProviderWithOAuth2(t *testing.T) {
 		if a := owner.do("PATCH", "/api/lookup/providers/"+id, map[string]any{"oauth": map[string]any{"token_url": "http://127.0.0.2:9/token"}}); a.status != 400 || a.code() != "lookup_secret_host" {
 			t.Errorf("a new token host: %d %s", a.status, a.raw)
 		}
+		// Nor does what it gets there go to another host without it
+		if a := owner.do("PATCH", "/api/lookup/providers/"+id, map[string]any{"base_url": "http://127.0.0.2:9/api"}); a.status != 400 || a.code() != "lookup_secret_host" {
+			t.Errorf("a new address: %d %s", a.status, a.raw)
+		}
 		// A new name keeps the sign-in, another client ends it
 		owner.do("PATCH", "/api/lookup/providers/"+id, map[string]any{"name": "Customers"}).want(t, 200, "rename")
 		if o := oauthOf(t, owner, id); o["state"] != "signed_in" {
@@ -242,6 +246,14 @@ func TestTheSearchOffersOnlyTheProvidersOfOnesDepartments(t *testing.T) {
 		if x := s.login("uma", "uma-password", "192.0.2.64").do("GET", "/api/lookup/search/providers", nil); x.status != 403 {
 			t.Errorf("a plain user: %d %s", x.status, x.raw)
 		}
+		// The search and the new contact want both rights as well
+		nob := s.login("nob", "nob-password", "192.0.2.67")
+		if got := nob.do("GET", "/api/lookup/search?q=krause", nil).want(t, 200, "search").items(); len(got) != 0 {
+			t.Errorf("without the phonebook: found %v", got)
+		}
+		if x := nob.do("POST", "/api/lookup/providers/"+aID+"/contacts", map[string]any{"number": "030 23125704", "last_name": "Berg"}); x.status != 404 {
+			t.Errorf("without the phonebook: %d %s", x.status, x.raw)
+		}
 		// What B's people search and add never touches A's provider
 		ben, rita := s.login("ben", "ben-password", "192.0.2.65"), s.login("rita", "rita-password", "192.0.2.66")
 		if got := ben.do("GET", "/api/lookup/search?q=krause", nil).want(t, 200, "search").items(); len(got) != 0 || crm.Lookups() != 0 {
@@ -252,6 +264,9 @@ func TestTheSearchOffersOnlyTheProvidersOfOnesDepartments(t *testing.T) {
 			t.Errorf("company B adds a contact at A's provider: %d %s", x.status, x.raw)
 		}
 		rita.do("POST", "/api/lookup/providers/"+aID+"/contacts", body).want(t, 201, "add a contact")
+		if x := rita.do("POST", "/api/lookup/providers/"+aID+"/contacts", map[string]any{"number": "0800 1110111", "last_name": "Help"}); x.status != 400 || x.code() != "lookup_number_invalid" {
+			t.Errorf("a help line as a contact: %d %s", x.status, x.raw)
+		}
 		found := rita.do("GET", "/api/lookup/search?q=berg", nil).want(t, 200, "search").items()
 		if len(found) != 1 || found[0].(map[string]any)["numbers"].([]any)[0] != "+493023125703" {
 			t.Errorf("found %v", found)

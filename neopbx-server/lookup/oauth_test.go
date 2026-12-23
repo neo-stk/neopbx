@@ -427,3 +427,68 @@ func TestAContactHasItsNumbers(t *testing.T) {
 		t.Errorf("a provider that fails: %+v %v %v", list, failed, err)
 	}
 }
+
+// A provider that changes to another kind of sign-in and back starts anew:
+// neither the tokens nor the refusal it had before count for it.
+func TestAProviderThatComesBackToOAuthStartsAnew(t *testing.T) {
+	for _, grant := range []string{GrantClientCredentials, GrantAuthorizationCode} {
+		t.Run(grant, func(t *testing.T) {
+			f, c := newFixture(t), fakecrm.Start(fakecrm.Pia)
+			defer c.Close()
+			p := f.crm(c, grant)
+			if grant == GrantAuthorizationCode {
+				p = f.signIn(p)
+			}
+			if got := f.who(pia); got != "Pia Krause" {
+				t.Fatalf("name %q", got)
+			}
+			oauth := *p.OAuth
+			f.now = f.now.Add(time.Second)
+			p.AuthKind, p.OAuth, p.SealedSecret = AuthNone, nil, ""
+			p = f.save(p)
+			other := fakecrm.Start(fakecrm.Contact{ID: "o1", LastName: "Berg", Phone: pia})
+			defer other.Close()
+			f.now = f.now.Add(time.Second)
+			oauth.AuthorizeURL, oauth.TokenURL = other.URL+"/authorize", other.URL+"/token"
+			p.AuthKind, p.OAuth, p.BaseURL = AuthOAuth2, &oauth, other.URL+"/api"
+			p.SealedSecret, _ = f.s.SealSecret(fakecrm.ClientSecret, p.SecretURL())
+			p = f.save(p)
+			if grant == GrantAuthorizationCode {
+				if got := f.who(pia); got != "" || other.Lookups() != 0 {
+					t.Errorf("before the new sign-in: %q, %d requests", got, other.Lookups())
+				}
+				// One more code, so its tokens differ from the first CRM's
+				u, _ := f.s.StartSignIn(context.Background(), p, 7, callback)
+				f.code(u)
+				f.signIn(p)
+			}
+			if got := f.who(pia); got != "Berg" || other.Lookups() != 1 {
+				t.Errorf("name %q after %d requests", got, other.Lookups())
+			}
+		})
+	}
+}
+
+func TestAContactTheAnswerRepeatsIsFoundOnce(t *testing.T) {
+	f, c := newFixture(t), fakecrm.Start(fakecrm.Pia, fakecrm.Pia, fakecrm.Contact{ID: "k8", LastName: "Krauser"})
+	defer c.Close()
+	f.crm(c, GrantClientCredentials)
+	list, _, err := f.s.Search(context.Background(), []int64{support}, "kraus", 10)
+	if err != nil || len(list) != 2 || list[0].ID != "k7" || list[1].ID != "k8" {
+		t.Errorf("found %+v %v", list, err)
+	}
+}
+
+// Who called or was called by a help line is nobody's business, a
+// provider's neither (docs/help-lines.md).
+func TestTheNumberOfAHelpLineGoesToNoProvider(t *testing.T) {
+	f, c := newFixture(t), fakecrm.Start(fakecrm.Pia)
+	defer c.Close()
+	f.crm(c, GrantClientCredentials)
+	if got := f.who("+498001110111"); got != "" || c.Lookups() != 0 {
+		t.Errorf("%q after %d requests", got, c.Lookups())
+	}
+	if got := f.who(pia); got != "Pia Krause" {
+		t.Errorf("another number: %q", got)
+	}
+}

@@ -203,7 +203,7 @@ func Create(ctx context.Context, tx *store.Tx, p Provider, now time.Time) (int64
 		return 0, err
 	}
 	p.ID = id
-	if err := saveOAuth(ctx, tx, Provider{}, p); err != nil {
+	if err := saveOAuth(ctx, tx, Provider{}, p, now); err != nil {
 		return 0, err
 	}
 	return id, setDepartments(ctx, tx, id, p.Departments)
@@ -223,7 +223,7 @@ func Update(ctx context.Context, tx *store.Tx, p Provider, now time.Time) error 
 	if err != nil {
 		return err
 	}
-	if err := saveOAuth(ctx, tx, old, p); err != nil {
+	if err := saveOAuth(ctx, tx, old, p, now); err != nil {
 		return err
 	}
 	res, err := tx.Exec(ctx, `UPDATE lookup_providers SET name = ?, template = ?, enabled = ?, base_url = ?, auth_kind = ?,

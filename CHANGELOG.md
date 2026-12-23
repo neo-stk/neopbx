@@ -6,7 +6,10 @@
   so, and calls go on without a name (#594).
 - The web caller's search finds the contacts of your lookup providers, for people with the right
   `lookup.search`, and a caller nobody knows can be added there, from the call screen or a recent call.
-  Everybody who may search a provider sees all contacts its account can read (#595).
+  Everybody who may search a provider sees all contacts its account can read (#595). A provider with a
+  mapping of your own needs `numbers` added to its `contact` under **Advanced** before a search result
+  can be called; NeoDesk providers have it by themselves. The search and new contacts now also need the
+  right `phonebook.view`, which every built-in role with `lookup.search` has.
 - The phone and desktop apps list the call recordings you may hear, under **Recent**: play them, and delete
   them where you may (#417).
 - The browser extension makes links of national numbers in countries without a national prefix, such as

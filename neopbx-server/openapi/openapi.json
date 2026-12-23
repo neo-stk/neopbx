@@ -4123,7 +4123,7 @@
           "lookup"
         ],
         "summary": "Search the lookup providers for contacts",
-        "description": "Searches providers that serve a department where the account holds lookup.search. failed_provider_ids names those that did not answer. 400 `lookup_query_invalid` for fewer than two characters.",
+        "description": "Searches providers that serve a department where the account holds both lookup.search and phonebook.view. failed_provider_ids names those that did not answer. 400 `lookup_query_invalid` for fewer than two characters.",
         "x-permission": "lookup.search",
         "security": [
           {
@@ -4201,7 +4201,7 @@
           "lookup"
         ],
         "summary": "Make a contact at a lookup provider",
-        "description": "For a caller nobody knows. The provider must serve a department where the account holds lookup.search (else 404) and its mapping must have a create request (409 `lookup_no_create`). A first name, last name or company is required (400 `lookup_contact_name_required`). A provider that fails answers 502 `lookup_provider_failed`.",
+        "description": "For a caller nobody knows. The provider must serve a department where the account holds both lookup.search and phonebook.view (else 404) and its mapping must have a create request (409 `lookup_no_create`). A first name, last name or company is required (400 `lookup_contact_name_required`). A provider that fails answers 502 `lookup_provider_failed`.",
         "x-permission": "lookup.search",
         "security": [
           {

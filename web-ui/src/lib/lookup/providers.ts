@@ -229,12 +229,14 @@ export function checkForm(
 		if (browser && !isURL(f.oauth_authorize_url)) out.oauth_authorize_url = 'url_required';
 	}
 	// A new address carries no secret over: the server binds it to the host
-	// it goes to. Neither does another way to sign in.
+	// it goes to, and with OAuth 2 to the one its tokens go to as well.
+	// Neither does another way to sign in.
 	const before = editing?.oauth?.token_url ?? editing?.base_url ?? '';
 	const hostChanged =
 		editing &&
 		editing.secret_set &&
 		(hostOf(before) !== hostOf(oauth ? f.oauth_token_url : f.base_url) ||
+			hostOf(editing.base_url) !== hostOf(f.base_url) ||
 			(editing.auth_kind === 'oauth2') !== oauth);
 	// A client that signs a person in may be one without a secret
 	const optional = oauth && browser && !(editing?.secret_set && hostChanged);

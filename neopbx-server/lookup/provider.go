@@ -499,8 +499,12 @@ func (c *conn) search(ctx context.Context, query string, limit int) ([]Contact, 
 		return nil, err
 	}
 	var out []Contact
+	seen := map[string]bool{}
 	for _, it := range list(v, r.Items) {
-		if ct, ok := c.read(it); ok {
+		// A contact the answer repeats is shown once: pages key the list by
+		// its id.
+		if ct, ok := c.read(it); ok && !seen[ct.ID] {
+			seen[ct.ID] = true
 			out = append(out, ct)
 			if len(out) == limit {
 				break

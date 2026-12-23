@@ -150,16 +150,18 @@ describe('the sheet', () => {
 		expect(checkForm(g, neodesk)).toEqual({ secret: 'secret_required' });
 	});
 
-	test('OAuth 2 sends its settings and binds the secret to the token address', () => {
+	test('OAuth 2 sends its settings and binds the secret to both addresses', () => {
 		const f = { ...formOf(signedIn), oauth_scopes: ' contacts.read  calls ' };
 		expect(payloadOf(formOf(signedIn), signedIn)).toEqual({});
 		expect(payloadOf(f, signedIn).oauth).toMatchObject({
 			client_id: 'neopbx',
 			scopes: 'contacts.read calls'
 		});
-		// Another address for the lookups is no reason for the secret again, another token address is
-		expect(checkForm({ ...f, base_url: 'https://other.example.com' }, signedIn)).toEqual({});
+		// The token goes to the address and the secret to the token address: a new host for either wants the secret again
 		expect(checkForm({ ...f, oauth_token_url: 'https://other.example.com/token' }, signedIn)).toEqual({
+			secret: 'client_secret_required'
+		});
+		expect(checkForm({ ...f, base_url: 'https://other.example.com/api' }, signedIn)).toEqual({
 			secret: 'client_secret_required'
 		});
 		expect(checkForm({ ...f, oauth_client_id: ' ', oauth_authorize_url: '' }, signedIn)).toEqual({

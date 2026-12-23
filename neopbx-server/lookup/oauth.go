@@ -91,8 +91,10 @@ type OAuth struct {
 	Scopes     string
 	ClientAuth string
 
-	// Revision changes with every setting the tokens depend on and with
-	// every sign-in.
+	// Revision grows with every setting the tokens depend on and with
+	// every sign-in. It starts at the time in microseconds, so a provider
+	// that comes back to OAuth 2 never has one of its old revisions, whose
+	// tokens may still be in memory.
 	Revision int64
 	// SealedTokens is "" without a sign-in.
 	SealedTokens string
@@ -262,7 +264,7 @@ func loadOAuth(ctx context.Context, q store.Querier, list []Provider) error {
 // provider, whose settings before are old. The tokens stay only while they
 // still fit; a changed secret or client authentication keeps them and lets
 // a refused sign-in try again.
-func saveOAuth(ctx context.Context, tx *store.Tx, old, p Provider) error {
+func saveOAuth(ctx context.Context, tx *store.Tx, old, p Provider, now time.Time) error {
 	if p.AuthKind != AuthOAuth2 || p.OAuth == nil {
 		_, err := tx.Exec(ctx, `DELETE FROM lookup_provider_oauth WHERE provider_id = ?`, p.ID)
 		return err
@@ -270,7 +272,8 @@ func saveOAuth(ctx context.Context, tx *store.Tx, old, p Provider) error {
 	o := p.OAuth
 	if old.OAuth == nil {
 		_, err := tx.Exec(ctx, `INSERT INTO lookup_provider_oauth (provider_id, grant_kind, client_id, authorize_url, token_url, scopes,
-			client_auth) VALUES (?, ?, ?, ?, ?, ?, ?)`, p.ID, o.Grant, o.ClientID, o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth)
+			client_auth, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, p.ID, o.Grant, o.ClientID, o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth,
+			now.UnixMicro())
 		return err
 	}
 	set := `grant_kind = ?, client_id = ?, authorize_url = ?, token_url = ?, scopes = ?, client_auth = ?`

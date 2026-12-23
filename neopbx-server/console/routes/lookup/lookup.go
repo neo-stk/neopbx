@@ -314,7 +314,7 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 			changed = append(changed, name)
 		}
 	}
-	oldURL, wasOAuth := p.SecretURL(), p.AuthKind == lookup.AuthOAuth2
+	oldURL, oldBase, wasOAuth := p.SecretURL(), p.BaseURL, p.AuthKind == lookup.AuthOAuth2
 	str("name", in.Name, &p.Name)
 	str("template", in.Template, &p.Template)
 	if in.Enabled != nil && *in.Enabled != p.Enabled {
@@ -407,8 +407,13 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 	if err := p.Check(); err != nil {
 		return nil, err
 	}
-	if in.Secret == nil && p.SealedSecret != "" && (lookup.Host(target) != lookup.Host(oldURL) || isHTTPS(oldURL) && !isHTTPS(target)) {
-		// The stored secret was given for the old host, or for https.
+	// The stored secret was given for the old host, or for https. With
+	// OAuth 2 that holds for the provider's address too, which gets the
+	// token the secret buys.
+	moved := func(from, to string) bool {
+		return lookup.Host(to) != lookup.Host(from) || isHTTPS(from) && !isHTTPS(to)
+	}
+	if in.Secret == nil && p.SealedSecret != "" && (moved(oldURL, target) || moved(oldBase, p.BaseURL)) {
 		return nil, lookup.ErrSecretHost
 	}
 	if p.AuthKind == lookup.AuthNone && p.SealedSecret != "" {
@@ -652,7 +657,7 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	list, failed, err := h.d.Lookup.SearchScope(ctx, authn.Grants(r).Scope("lookup.search"), q, limit)
+	list, failed, err := h.d.Lookup.SearchScope(ctx, searchScope(r), q, limit)
 	if err != nil {
 		routeutil.Internal(w, r, "search", err)
 		return
@@ -672,6 +677,14 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 		Offset int           `json:"offset"`
 		Failed []string      `json:"failed_provider_ids"`
 	}{out, len(out), limit, 0, bad})
+}
+
+// searchScope is the departments whose providers a person may search and
+// add contacts at: those where they may search providers and see the
+// phonebook.
+func searchScope(r *http.Request) access.Scope {
+	g := authn.Grants(r)
+	return both(g.Scope("lookup.search"), g.Scope("phonebook.view"))
 }
 
 // both is the departments in a and b.
@@ -701,11 +714,9 @@ type searchProvider struct {
 }
 
 // searchProviders lists the providers the web caller offers a person to
-// search, and where they can add a contact: those of the departments whose
-// phonebook they may see too.
+// search, and where they can add a contact.
 func (h *handlers) searchProviders(w http.ResponseWriter, r *http.Request) {
-	g := authn.Grants(r)
-	list, err := h.d.Lookup.ForScope(r.Context(), both(g.Scope("lookup.search"), g.Scope("phonebook.view")))
+	list, err := h.d.Lookup.ForScope(r.Context(), searchScope(r))
 	if err != nil {
 		routeutil.Internal(w, r, "providers", err)
 		return
@@ -737,7 +748,7 @@ func (h *handlers) createContact(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	served, err := h.d.Lookup.ForScope(r.Context(), authn.Grants(r).Scope("lookup.search"))
+	served, err := h.d.Lookup.ForScope(r.Context(), searchScope(r))
 	if err != nil {
 		routeutil.Internal(w, r, "providers", err)
 		return
@@ -748,7 +759,7 @@ func (h *handlers) createContact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n, _, ok := h.e164(r, in.Number)
-	if !ok {
+	if !ok || calling.IsHelpLine(r.Context(), h.d.Store, n) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.lookup_number_invalid", "lookup_number_invalid")
 		return
 	}

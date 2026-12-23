@@ -45,6 +45,8 @@ it, so they agree. Every account can look up a number from a live call of its ex
 or a call that ended in the last 24 hours. An unrelated number answers 404 `call_not_found`.
 The web caller asks the providers that serve its extension's department.
 
+No provider is asked about a help line's number, and none takes one as a contact (decision P86).
+
 A provider without departments serves all of them, except in multi-company mode, where a provider
 serves only the departments it names: nothing crosses companies.
 
@@ -73,8 +75,9 @@ The secret is sealed with the server's secret like every other stored password a
 host of `base_url`: the sealed value holds the host, and a request opens it only for that host. A
 change of `base_url` to another host, or from `https` to `http`, is refused unless it comes with
 the secret again (`lookup_secret_host`), so the server never sends it anywhere else. An OAuth 2
-client secret goes to the token address and is bound to that host in the same way. Answers show only
-`secret_set`. The test function, the logs and the audit never show it.
+client secret goes to the token address and is bound to that host in the same way. A change of
+`base_url` to another host needs it again there too, because that host gets the access token. Answers
+show only `secret_set`. The test function, the logs and the audit never show it.
 
 ### OAuth 2
 
@@ -163,7 +166,9 @@ kept.
   contacts in the answer ("" when the answer is one contact).
 - `contact` names the paths of a contact's values in each element of the items. It needs `id` and
   one of `name`, `first_name`, `last_name` or `company`. `numbers` are the paths of up to five phone
-  numbers, which the search in the web caller calls; a value that is no outside number is left out. `open_url` is the path of a link that
+  numbers, which the search in the web caller calls; a value that is no outside number is left out. A mapping
+  stored before contacts had `numbers` works as before, but its search results have no Call until you add
+  them (NeoDesk's are filled in). `open_url` is the path of a link that
   opens the contact at the provider; `open_url_template` builds one instead. `devices` reads a
   contact's computers: `items` is the path of the list in the contact, `id`, `name`, `online` and
   `open_url` paths in each device.
@@ -217,14 +222,14 @@ server log says so. The provider's `status` shows the last journal request and i
 
 `GET /api/lookup/search?q=` searches providers with a `search` request. Each provider can return up to
 `limit` results (default 10, maximum 25). `POST /api/lookup/providers/{id}/contacts` adds a contact at
-a provider with a `create` request. Both need `lookup.search` in a department that the provider serves
-(system roles hold it in every department). System roles, managers, group admins and receptionists
-have the permission by default; custom roles do not get it by themselves, and an admin can grant it in
+a provider with a `create` request. Both need `lookup.search` and `phonebook.view` in a department that
+the provider serves (system roles hold them in every department). System roles, managers, group admins and receptionists
+have both by default; custom roles do not get it by themselves, and an admin can grant it in
 Roles. The answer of a search names the providers that did not answer in `failed_provider_ids`.
 
-`GET /api/lookup/search/providers` lists the providers a person is offered in the web caller: those of
-the departments where they hold both `lookup.search` and `phonebook.view`, with their name and
-whether they can be searched and take contacts, and none of their settings. In the web caller:
+`GET /api/lookup/search/providers` lists the providers a person is offered in the web caller, by the
+same rule, with their name and whether they can be searched and take contacts, and none of their
+settings. In the web caller:
 
 - the search of the phonebook (`/phone/contacts`) and the search in the top bar show the providers'
   contacts under the provider's name, with Call and a link that opens the contact there. A search
@@ -325,9 +330,9 @@ for a sign-in has **Sign in** in its row. Changes ask for the password again (st
 | `DELETE /api/lookup/providers/{id}/sign-in` | `neopbx lookup sign-out` | integration.edit, step-up for sessions |
 | `GET /api/lookup/redirect-url` | `neopbx lookup redirect-url` | integration.view |
 | `GET /api/lookup/callback` | the provider sends the browser there | the session that started the sign-in |
-| `GET /api/lookup/search` | `neopbx lookup search` | lookup.search |
-| `GET /api/lookup/search/providers` | `neopbx lookup search-providers` | lookup.search |
-| `POST /api/lookup/providers/{id}/contacts` | `neopbx lookup create-contact` | lookup.search |
+| `GET /api/lookup/search` | `neopbx lookup search` | lookup.search, phonebook.view |
+| `GET /api/lookup/search/providers` | `neopbx lookup search-providers` | lookup.search, phonebook.view |
+| `POST /api/lookup/providers/{id}/contacts` | `neopbx lookup create-contact` | lookup.search, phonebook.view |
 | `GET /api/phonebook/lookup` | `neopbx phonebook lookup` | a signed-in account with a matching live or recent call |
 
 Settings writes follow decisions P26 and P43: a browser session needs a step-up, an API token with
