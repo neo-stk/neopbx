@@ -49,11 +49,15 @@ func (s *Service) recordingPath(file string) string {
 	return filepath.Join(s.settings.RecordingsDir, file)
 }
 
-// roomToRecord is ErrNoRoom while a new recording would have to wait on a disk
-// that is full by the limits of Storage.
+// roomToRecord is ErrNoRoom while a new recording would be on the server's own
+// disk, also while it waits for its drive, and that is full by the limits of
+// Storage.
 func (s *Service) roomToRecord(ctx context.Context) error {
-	if s.diskFull == nil || !s.diskFull(ctx, 0) {
+	if s.diskFull == nil || !s.diskFull(ctx, diskReserve) {
 		return nil
+	}
+	if s.fullWith(ctx, s.settings.RecordingsDir, diskReserve) {
+		return ErrNoRoom
 	}
 	if away, err := s.FilesAway(ctx); err != nil || !away {
 		return err
@@ -139,6 +143,9 @@ func (s *Service) KeepWaiting(ctx context.Context) (moved int, err error) {
 	if err != nil {
 		return 0, err
 	}
+	if err := s.settle(ctx, away); err != nil {
+		return 0, err
+	}
 	var list []waitingFile
 	if away {
 		list, err = s.recordingsWhere(ctx, `ended_at >= ? ORDER BY id`, store.TimeValue(s.now().Add(-takeInFor)))
@@ -197,7 +204,7 @@ func (s *Service) move(ctx context.Context, w waitingFile, from, to string, away
 	if list, err := s.recordingsWhere(ctx, `file = ?`, w.file); err != nil || len(list) == 0 {
 		return false, err
 	}
-	if away && s.diskFull != nil && s.diskFull(ctx, info.Size()) {
+	if away && s.diskFull != nil && !sameDisk(from, s.dataDir) && s.diskFull(ctx, info.Size()) {
 		return false, ErrNoRoom
 	}
 	if err := os.MkdirAll(filepath.Dir(to), 0o770); err != nil {
@@ -206,6 +213,10 @@ func (s *Service) move(ctx context.Context, w waitingFile, from, to string, away
 	want := w.size
 	if want <= 0 {
 		want = -1 // the egress did not say
+	}
+	if away && sameDisk(from, s.dataDir) {
+		// Below the mount point it is on the disk where it waits
+		return true, relocate(ctx, from, to, want)
 	}
 	if err := copies.CopyChecked(ctx, from, to, want); err != nil {
 		return false, err

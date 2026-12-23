@@ -35,31 +35,53 @@ const (
 )
 
 // FailStuckRecordings marks the recordings the egress left behind as
-// failed, those of one meeting or, with meetingID 0, all of them. It
-// returns how many.
+// failed, those of one meeting or, with meetingID 0, all of them. One whose
+// file is whole all the same, as when the server was off when it ended, is
+// done. It returns how many failed.
 func (s *Service) FailStuckRecordings(ctx context.Context, meetingID int64) (int, error) {
 	now := s.now()
 	started, stopped := store.TimeValue(now.Add(-recordingStartTimeout)), store.TimeValue(now.Add(-recordingStopTimeout))
-	q := `UPDATE meeting_recordings SET state = 'failed', error = 'timeout', ended_at = ?
-		WHERE state IN ('starting', 'recording') AND (
+	stuck := `state IN ('starting', 'recording') AND (
 			(state = 'starting' AND started_at < ?)
 			OR (ended_at IS NOT NULL AND ended_at < ?)
 			OR (ended_at IS NULL AND started_at < ? AND NOT EXISTS (SELECT 1 FROM meetings m WHERE m.id = meeting_recordings.meeting_id
 				AND m.session = meeting_recordings.session AND m.live_since IS NOT NULL)))`
-	args := []any{store.TimeValue(now), started, stopped, stopped}
+	args := []any{started, stopped, stopped}
 	if meetingID != 0 {
-		q += ` AND meeting_id = ?`
+		stuck += ` AND meeting_id = ?`
 		args = append(args, meetingID)
 	}
-	res, err := s.db.Exec(ctx, q, args...)
+	list, err := s.recordings(ctx, stuck, args...)
 	if err != nil {
 		return 0, err
 	}
-	n, _ := res.RowsAffected()
+	n := 0
+	for _, r := range list {
+		path := s.recordingPath(r.file)
+		if began := s.folder(r.id); began != "" {
+			if _, err := os.Stat(path); err != nil {
+				path = filepath.Join(began, r.file)
+			}
+		}
+		q, args := `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ? AND state IN ('starting', 'recording')`, []any{errorTimeout, store.TimeValue(now), r.id}
+		size, whole := wholeMP4(path)
+		if whole {
+			q, args = `UPDATE meeting_recordings SET state = 'done', size_bytes = ?, ended_at = COALESCE(ended_at, ?) WHERE id = ? AND state IN ('starting', 'recording')`, []any{size, store.TimeValue(now), r.id}
+		}
+		if _, err := s.db.Exec(ctx, q, args...); err != nil {
+			return n, err
+		}
+		if whole {
+			s.kickWaiting()
+			continue
+		}
+		s.closeFolder(r.id)
+		n++
+	}
 	if n > 0 {
 		s.log.Warn("recordings the egress did not finish are marked as failed", "count", n)
 	}
-	return int(n), nil
+	return n, nil
 }
 
 // recordingFile is the file name of a recording.
@@ -110,10 +132,12 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 	if err != nil {
 		return nil, err
 	}
+	s.openFolder(r.id)
 	egress, err := s.sfu.StartRecording(ctx, RoomName(m.id, m.session), filepath.Join(s.settings.RecordingsDir, r.file), false)
 	if err != nil {
 		s.log.Warn("the egress did not start a recording", "meeting", m.ID, "err", err)
 		_, _ = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ?`, "start", store.TimeValue(s.now()), r.id)
+		s.closeFolder(r.id)
 		return nil, ErrSFUUnavailable
 	}
 	if _, err := s.db.Exec(ctx, `UPDATE meeting_recordings SET egress_id = ? WHERE id = ?`, egress, r.id); err != nil {
@@ -202,6 +226,7 @@ func (s *Service) egressEvent(ctx context.Context, e *EgressInfo) error {
 			msg = msg[:300]
 		}
 		_, err = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ?`, msg, now, id)
+		s.closeFolder(id)
 	}
 	return err
 }
