@@ -71,6 +71,7 @@ type LiveRecording struct {
 	Announcing bool `json:"announcing"`
 	MayStart   bool `json:"may_start"`
 	MayStop    bool `json:"may_stop"`
+	Halted     bool `json:"halted"`
 }
 
 // Live is a room's people now.

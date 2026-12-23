@@ -94,7 +94,9 @@ export const LiveRecording = v.object({
 	recording: v.boolean(),
 	announcing: v.boolean(),
 	may_start: v.boolean(),
-	may_stop: v.boolean()
+	may_stop: v.boolean(),
+	/** The same person missed the notice three times: not recorded any more in this conference */
+	halted: v.boolean()
 });
 
 export const ConferenceSettings = v.object({
