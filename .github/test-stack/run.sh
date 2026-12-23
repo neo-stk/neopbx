@@ -8,7 +8,7 @@
 #
 # Usage: run.sh [go test flags...]     for example: run.sh -count=20 -failfast
 #
-# CALLS_PART splits the run in six for CI, whose job runs them side by
+# CALLS_PART splits the run in seven for CI, whose job runs them side by
 # side (#1465, #1389, #1499): "fax" runs only the fax tests (package
 # calls/faxcalls), "tryout" only the comparison of every try-out with a real
 # call (each case brings its own phone system), "slow" the five call tests
@@ -16,12 +16,13 @@
 # carrier simulator and the real network, the slow provider, the incoming
 # paths) and the session timers' test, which waits 65 seconds, "restart" the tests of calls that go on across a server restart
 # (every test in calls/adopt_test.go, each with a second engine start).
-# "rest-1" and "rest-2" run everything else: the calls package's other
-# tests in two halves, by the last byte of the MD5 of each test's name (read
-# from the test files: go test -list would start the sandbox), so a test
-# stays in its half and a new one needs no list; rest-1 adds the
-# calls package's other packages, rest-2 the other packages. Both skip the
-# same tests the other parts run.
+# "rest-1", "rest-2" and "rest-3" run everything else: the calls package's
+# other tests in three thirds, by the last byte of the MD5 of each test's
+# name (read from the test files: go test -list would start the sandbox), so
+# a test stays in its third and a new one needs no list; rest-1 adds the
+# calls package's other packages, rest-2 the carrier simulator and
+# provisioning, rest-3 the other packages. All three skip the same tests the
+# other parts run.
 # Unset runs all of it.
 #
 # In CI each go test has an explicit -timeout below the step's 15 minutes,
@@ -46,15 +47,15 @@ restart="^($(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' calls/adopt_test.go 
 limit=()
 [ -z "$part" ] || limit=(-timeout 12m)
 
-# half N: the calls package's tests of half N (1 or 2), as a -run pattern
-half() {
+# third N: the calls package's tests of third N (1 to 3), as a -run pattern
+third() {
 	local name sum names=()
 	while read -r name; do
 		sum=$(printf '%s' "$name" | md5sum)
-		[ $((16#${sum:30:2} % 2 + 1)) = "$1" ] && names+=("$name")
+		[ $((16#${sum:30:2} % 3 + 1)) = "$1" ] && names+=("$name")
 	done < <(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(t \*testing\.T).*/\1/p' calls/*_test.go)
 	if [ "${#names[@]}" = 0 ]; then
-		echo "run.sh: no test of the calls package in half $1" >&2
+		echo "run.sh: no test of the calls package in third $1" >&2
 		exit 1
 	fi
 	local IFS='|'
@@ -85,18 +86,18 @@ slow)
 	fi
 	exit 0
 	;;
-rest-1 | rest-2 | "") ;;
+rest-1 | rest-2 | rest-3 | "") ;;
 *)
-	echo "run.sh: CALLS_PART is fax, tryout, slow, restart, rest-1, rest-2 or unset, not $part" >&2
+	echo "run.sh: CALLS_PART is fax, tryout, slow, restart, rest-1, rest-2, rest-3 or unset, not $part" >&2
 	exit 2
 	;;
 esac
 
 skip=(-skip "$tryout|$slow|$restart")
 case "$part" in
-rest-1 | rest-2)
+rest-1 | rest-2 | rest-3)
 	n=${part#rest-}
-	tests=$(half "$n")
+	tests=$(third "$n")
 	"$go" test -race -count=1 -tags calls "${limit[@]}" "${skip[@]}" -run "$tests" "$@" ./calls/
 	if [ "$n" = 1 ]; then
 		# The calls package's other packages, but the fax tests
@@ -104,7 +105,9 @@ rest-1 | rest-2)
 		exec "$go" test -race -count=1 -tags calls "${limit[@]}" "$@" \
 			$("$go" list -tags calls ./calls/... | grep -v -e '/calls$' -e '/calls/faxcalls$')
 	fi
-	"$go" test -race -count=1 -tags calls "${limit[@]}" "$@" ./carriersim/... ./provisioning/...
+	if [ "$n" = 2 ]; then
+		exec "$go" test -race -count=1 -tags calls "${limit[@]}" "$@" ./carriersim/... ./provisioning/...
+	fi
 	;;
 *)
 	# shellcheck disable=SC2046 # one package per word
