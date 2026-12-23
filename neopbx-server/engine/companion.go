@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -324,6 +325,33 @@ func (c *Call) StopRecordingLater(name string, done func(err error)) {
 			e.stopsOut.Add(-1)
 		}
 	}()
+}
+
+// Later is for something a companion asks beside the loop. What it returns runs
+// the handling of an answer in the loop, unless the call ended meanwhile, and
+// then has the companions look at the parties again.
+func (c *Call) Later() (answer func(handle func())) {
+	return c.e.later(func(handle func()) {
+		if !c.ended {
+			handle()
+			c.partiesChanged()
+		}
+	})
+}
+
+// later gives run each answer in the loop. Sync waits for the first one.
+func (e *Engine) later(run func(handle func())) (answer func(handle func())) {
+	e.stopsOut.Add(1)
+	var first sync.Once
+	return func(handle func()) {
+		answered := func() { first.Do(func() { e.stopsOut.Add(-1) }) }
+		if !e.post(func() {
+			defer answered()
+			run(handle)
+		}) {
+			answered()
+		}
+	}
 }
 
 // stepDone runs after every event, timer and request the loop handled: it

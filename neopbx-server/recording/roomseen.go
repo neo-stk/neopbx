@@ -34,7 +34,7 @@ func (s *Service) seeRooms(ctx context.Context, at time.Time) {
 		if p.start == nil || p.start.RoomID == "" || p.end != nil {
 			continue
 		}
-		if p.noRow || p.noLimit {
+		if p.noRow || p.noLimit || p.asked {
 			return
 		}
 		runs = true

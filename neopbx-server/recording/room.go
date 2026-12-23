@@ -13,7 +13,6 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
@@ -1296,27 +1295,26 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	if ts.Track != track {
 		track = NamePrefix + ts.ID + "-m" // from an earlier version
 	}
-	limit, ok := r.svc.spanOfRoom(ts, l.Room().ID)
 	var w *spanWord
 	if validSpanID(ts.ID) {
 		w = readSpan(l, ts.ID)
 	}
-	if ok && w != nil {
-		// Newer than the row
-		limit = w.Start.LimitMS
-		if w.End != nil {
-			ok = false
-			r.svc.enqueue(adopted{started: w.Start})
-			r.svc.enqueue(*w.End)
-			if why == "" {
-				why = w.End.Result
-			}
-			if w.End.Cut.Reason == CutHalted {
-				r.halted, r.cut = true, w.End.Cut.live(ts.ID)
-			}
+	is, row := r.svc.verdictOf(ts.ID, "", l.Room().ID, ts.Unsaved, w)
+	limit := row.limitMS
+	if w != nil {
+		limit = w.Start.LimitMS // newer than the row
+	}
+	if is == spanEnded {
+		r.svc.enqueue(adopted{started: w.Start})
+		r.svc.enqueue(*w.End)
+		if why == "" {
+			why = w.End.Result
+		}
+		if w.End.Cut.Reason == CutHalted {
+			r.halted, r.cut = true, w.End.Cut.live(ts.ID)
 		}
 	}
-	if !ok {
+	if is != spanRuns && is != spanAsked {
 		l.Logger().Warn("the recording in the room's snapshot is not the room's, or was to stop; it is not taken over")
 		if why == "" || why == "stopped" {
 			// A moderator's stop holds; so does one nobody gave a reason for
@@ -1326,16 +1324,25 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 			// Else it would go on without a notice to whoever comes in, and
 			// nobody could stop it
 			r.stop(l, track)
-			if cut, ok := r.svc.haltedOf(ts.ID, l.Room().ID); ok {
-				// The snapshot is from before the recording was ended for
-				// someone who kept missing the notice: that holds
-				r.halted, r.cut = true, cut
-			}
+		}
+		// The snapshot is from before the recording was ended for someone who
+		// kept missing the notice: that holds
+		if row.cut.Reason == CutHalted && is == spanOver {
+			r.halted, r.cut = true, row.cut.live(ts.ID)
 		}
 		return
 	}
+	if is == spanAsked {
+		// Nothing says for sure that it goes on: the database is asked beside the
+		// step. Without a word of it in Asterisk it ends when the database does
+		// not answer either.
+		answer := l.Later()
+		r.svc.ask(look{span: ts.ID, room: l.Room().ID, unsaved: ts.Unsaved, answer: func(f lookedUp) {
+			answer(func() { r.checked(l, ts.ID, w == nil, f) })
+		}})
+	}
 	if ts.People {
-		r.endPeople(l, ts, track, w)
+		r.endPeople(l, ts, track, w, is == spanAsked)
 		return
 	}
 	sp := &roomSpan{id: ts.ID, track: track, start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
@@ -1368,7 +1375,7 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		sp.row.NoTranscript = sp.never
 	}
 	sp.row.saved = true
-	r.svc.enqueue(adopted{started: sp.row})
+	r.svc.enqueue(adopted{started: sp.row, asked: is == spanAsked})
 	if !sp.silent.IsZero() {
 		// The row may not have it
 		r.keepLimit(l, sp, sp.limit(sp.silent))
@@ -1377,11 +1384,43 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	l.Logger().Info("took over the running recording of the conference", "recording", sp.id)
 }
 
+// checked takes the database's answer about a recording that was taken over
+// before it said whether it goes on.
+func (r *roomRecorder) checked(l *engine.LiveRoom, id string, wordless bool, f lookedUp) {
+	if f.err == nil && f.runs || f.err != nil && !wordless {
+		if sp := r.span; wordless && sp != nil && sp.id == id && f.row.limitMS > 0 && sp.silent.IsZero() {
+			sp.silent = sp.began.Add(time.Duration(f.row.limitMS) * time.Millisecond)
+			sp.checked = sp.silent
+			r.keepLimit(l, sp, f.row.limitMS)
+		}
+		return
+	}
+	l.Logger().Warn("the recording of the conference that was taken over was to stop or is deleted, or nobody knows; it ends", "recording", id, "err", f.err)
+	if sp := r.span; sp != nil && sp.id == id {
+		// Its row has its end
+		r.span = nil
+		for _, c := range l.Calls() {
+			if i, ok := sp.segments[c.ID]; ok {
+				c.UpdateSpan(i, func(s *engine.Segment) { s.EndedAt, s.Result = l.Now(), string(engine.OutcomeInterrupted) })
+			}
+		}
+		r.stop(l, sp.track)
+	}
+	r.svc.enqueue(checked{ID: id})
+	// A stop holds, also one nobody gave a reason for
+	r.stopped = true
+	r.drop(l, "stopped")
+	if f.row.cut.Reason == CutHalted {
+		r.halted, r.cut = true, f.row.cut.live(id)
+	}
+	l.StateChanged()
+}
+
 // endPeople ends a recording that leaves somebody out, which no server takes
 // over: the channels it listens with are gone soon. It holds only people who
 // heard the notice, also from while no server ran. The next one begins once
 // everybody else heard it again.
-func (r *roomRecorder) endPeople(l *engine.LiveRoom, ts *roomSpanState, track string, w *spanWord) {
+func (r *roomRecorder) endPeople(l *engine.LiveRoom, ts *roomSpanState, track string, w *spanWord, asked bool) {
 	sp := &roomSpan{id: ts.ID, track: track, start: ts.Start, began: ts.Began, reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule,
 		retention: ts.Retention, never: ts.Never, saved: new(atomic.Bool), people: true, segments: map[string]int{}}
 	if sp.began.IsZero() {
@@ -1396,48 +1435,12 @@ func (r *roomRecorder) endPeople(l *engine.LiveRoom, ts *roomSpanState, track st
 	if w != nil {
 		sp.row = w.Start
 	}
-	r.svc.enqueue(adopted{started: sp.row})
+	r.svc.enqueue(adopted{started: sp.row, asked: asked})
 	again := r.again
 	r.span, r.again, r.back = sp, false, time.Time{}
 	r.endSpan(l, "parties_changed")
 	r.again = again
 	r.pending = &roomPending{reason: sp.reason, by: sp.by, account: sp.account}
-}
-
-// spanOfRoom checks a span from a snapshot: its id is one of the server's
-// own and its row is the room's and says that it still runs, or is missing
-// when the server that started it could not write it. The snapshot may be from
-// before a stop. limit is where the row ends its file now, 0 for nowhere.
-func (s *Service) spanOfRoom(ts *roomSpanState, room string) (limit int64, ok bool) {
-	if !validSpanID(ts.ID) {
-		return 0, false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
-	defer cancel()
-	var of, state string
-	err := s.o.Store.QueryRow(ctx, `SELECT COALESCE(CAST(conference_room_id AS TEXT), ''), limit_ms, state FROM recordings WHERE id = ?`, ts.ID).Scan(&of, &limit, &state)
-	if ts.Unsaved && noRows(err) {
-		// One the journal says was stopped ends there (adoptOrphans)
-		cut, err := s.cutOf(ctx, ts.ID, ts.Start)
-		return 0, err == nil && cut == 0 && s.neverWritten(ctx, ts.ID)
-	}
-	return limit, err == nil && of == room && state == StateRecording
-}
-
-// haltedOf is where the row of a room's recording says that it was ended for
-// someone who missed the notice too often; false when it does not.
-func (s *Service) haltedOf(id, room string) (engine.RecordingCut, bool) {
-	if !validSpanID(id) {
-		return engine.RecordingCut{}, false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
-	defer cancel()
-	var from, to httpx.Time
-	var reason string
-	err := s.o.Store.QueryRow(ctx, `SELECT cut_reason, cut_from, cut_to FROM recordings WHERE id = ? AND CAST(conference_room_id AS TEXT) = ?`,
-		id, room).Scan(&reason, &from, &to)
-	cut := cutOfRow(reason, from.Time, to.Time)
-	return cut.live(id), err == nil && cut.Reason == CutHalted
 }
 
 // roomLimit is the message that a running recording of a room ends at

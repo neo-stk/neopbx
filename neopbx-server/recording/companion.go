@@ -190,6 +190,14 @@ type recorder struct {
 	wordRead, worded bool
 	// quiet is until when a door's code may go out.
 	quiet time.Time
+	// unsure is the span that was taken over before the database said whether it
+	// goes on, unsaved that its row was not written by the snapshot, wordless that
+	// Asterisk has no word of it, before what the journal said of it. checking: nothing begins before the answer is there. tookOver
+	// is when it was asked.
+	unsure                      string
+	unsaved, wordless, checking bool
+	before                      engine.Segment
+	tookOver                    time.Time
 	// urgent: an emergency number is dialled once the span ended.
 	urgent bool
 }
@@ -429,6 +437,9 @@ func (r *recorder) Changed(c *engine.Call) {
 	r.noteCalledBack(c)
 	r.decision = Decide(r.svc.rules(), r.facts(c))
 	r.catchUp(c)
+	if r.checking {
+		return // the answer brings it back
+	}
 	if r.pending != nil && r.pending.parties != partyKey(c) {
 		playback := r.pending.playback
 		r.pending = nil
@@ -931,7 +942,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if !r.decision.MayStart(ext) || refused(c) || !r.bargeAllowed(c) {
 			return ErrNotAllowed
 		}
-		if r.busyStopping() {
+		if r.busyStopping() || r.checking {
 			// The last recording has not stopped: no second one next to it
 			return ErrStopFailed
 		}

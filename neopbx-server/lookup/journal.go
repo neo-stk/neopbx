@@ -52,6 +52,15 @@ func (j journalHook) History(ctx context.Context, id string) ([]engine.LegRecord
 	return nil, nil, false, nil
 }
 
+// OpenHistories passes the reading of every such call at once on to inner
+// (engine.JournalHistories).
+func (j journalHook) OpenHistories(ctx context.Context) (map[string]engine.CallHistory, error) {
+	if r, ok := j.inner.(engine.JournalHistories); ok {
+		return r.OpenHistories(ctx)
+	}
+	return nil, nil
+}
+
 // Flush passes the engine's wait for the database on to inner
 // (engine.JournalFlusher).
 func (j journalHook) Flush(ctx context.Context) error {

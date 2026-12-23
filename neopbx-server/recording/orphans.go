@@ -64,6 +64,9 @@ func (s *Service) writeWaiting(ctx context.Context) {
 				failed(m.ID, err)
 			}
 		case adopted:
+			if m.asked {
+				continue // the next server asks
+			}
 			if err := s.ensureRow(ctx, m.started); err != nil {
 				failed(m.ID, err)
 			}
@@ -99,6 +102,9 @@ func (s *Service) ensureRow(ctx context.Context, m started) error {
 	var one int
 	err := s.o.Store.QueryRow(ctx, `SELECT 1 FROM recordings WHERE id = ?`, m.ID).Scan(&one)
 	if !noRows(err) {
+		return err
+	}
+	if gone, err := s.wasDeleted(ctx, m.ID); gone || err != nil {
 		return err
 	}
 	s.log.Warn("made the missing entry of a recording that goes on", "recording", m.ID, "call", m.CallID)

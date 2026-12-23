@@ -1883,64 +1883,100 @@ func (j *Journal) History(ctx context.Context, id string) ([]engine.LegRecord, [
 	if queued {
 		return slices.Clone(q.rec.Legs), slices.Clone(q.rec.Segments), true, nil
 	}
-	var one int
-	if err := j.db.QueryRow(ctx, `SELECT 1 FROM calls WHERE id = ?`, id).Scan(&one); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil, false, nil
-		}
-		return nil, nil, false, err
-	}
-	var legs []engine.LegRecord
-	rows, err := j.db.Query(ctx, `SELECT channel_id, role, extension_id, device_id, trunk_id, number, started_at, ringing_at,
-		answered_at, ended_at, result, cause, outside_for, outside_number, outside_ms FROM call_legs WHERE call_id = ? ORDER BY position`, id)
+	all, err := readHistories(ctx, j.db, `SELECT id FROM calls WHERE id = ?`, id)
+	h, ok := all[id]
+	return h.Legs, h.Segments, ok, err
+}
+
+// openFor is how long ago a call may have begun that CloseInterrupted closed
+// already when OpenHistories reads.
+const openFor = 24 * time.Hour
+
+// OpenHistories gives back the calls a stopped server left open, for the
+// engine's adoption (engine.JournalHistories). CloseInterrupted may have closed
+// them meanwhile.
+func (j *Journal) OpenHistories(ctx context.Context) (all map[string]engine.CallHistory, err error) {
+	err = j.db.InSnapshot(ctx, func(tx *store.Tx) error {
+		all, err = readHistories(ctx, tx, `SELECT id FROM calls WHERE ended_at IS NULL UNION SELECT id FROM calls WHERE started_at >= ? AND outcome = ?`,
+			store.TimeValue(j.since.Add(-openFor)), string(engine.OutcomeInterrupted))
+		return err
+	})
+	return all, err
+}
+
+// readHistories reads the legs and segments of the calls whose ids a query
+// answers.
+func readHistories(ctx context.Context, q store.Querier, calls string, args ...any) (map[string]engine.CallHistory, error) {
+	out := map[string]engine.CallHistory{}
+	rows, err := q.Query(ctx, calls, args...)
 	if err != nil {
-		return nil, nil, false, err
+		return nil, err
 	}
 	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out[id] = engine.CallHistory{}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil || len(out) == 0 {
+		return out, err
+	}
+	of := ` WHERE call_id IN (` + calls + `) ORDER BY call_id, position`
+	rows, err = q.Query(ctx, `SELECT call_id, channel_id, role, extension_id, device_id, trunk_id, number, started_at, ringing_at,
+		answered_at, ended_at, result, cause, outside_for, outside_number, outside_ms FROM call_legs`+of, args...)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
 		var l engine.LegRecord
 		var channel, role, result string
 		var cause int
 		var outside int64
 		var started, ringing, answered, ended httpx.Time
-		if err := rows.Scan(&channel, &role, &l.ExtensionID, &l.DeviceID, &l.TrunkID, &l.Number, &started, &ringing,
+		if err := rows.Scan(&id, &channel, &role, &l.ExtensionID, &l.DeviceID, &l.TrunkID, &l.Number, &started, &ringing,
 			&answered, &ended, &result, &cause, &l.OutsideFor, &l.OutsideNumber, &outside); err != nil {
 			rows.Close()
-			return nil, nil, false, err
+			return nil, err
 		}
 		l.Channel, l.Role, l.Result, l.Cause = asterisk.ChannelID(channel), engine.LegRole(role), engine.LegResult(result), asterisk.Cause(cause)
 		l.StartedAt, l.RingingAt, l.AnsweredAt, l.EndedAt = started.Time, ringing.Time, answered.Time, ended.Time
 		l.OutsideTime = time.Duration(outside) * time.Millisecond
-		legs = append(legs, l)
+		h := out[id]
+		h.Legs = append(h.Legs, l)
+		out[id] = h
 	}
-	if err := rows.Close(); err != nil {
-		return nil, nil, false, err
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
 	}
-	var segs []engine.Segment
-	rows, err = j.db.Query(ctx, `SELECT kind, extension_id, device_id, trunk_id, target_kind, target_id, started_at, ended_at,
-		result, detail, recording_id FROM call_segments WHERE call_id = ? ORDER BY position`, id)
+	rows, err = q.Query(ctx, `SELECT call_id, kind, extension_id, device_id, trunk_id, target_kind, target_id, started_at, ended_at,
+		result, detail, recording_id FROM call_segments`+of, args...)
 	if err != nil {
-		return nil, nil, false, err
+		return nil, err
 	}
 	for rows.Next() {
+		var id string
 		var s engine.Segment
 		var kind string
 		var started, ended httpx.Time
-		if err := rows.Scan(&s.Kind, &s.ExtensionID, &s.DeviceID, &s.TrunkID, &kind, &s.Target.ID, &started, &ended,
+		if err := rows.Scan(&id, &s.Kind, &s.ExtensionID, &s.DeviceID, &s.TrunkID, &kind, &s.Target.ID, &started, &ended,
 			&s.Result, &s.Detail, &s.RecordingID); err != nil {
 			rows.Close()
-			return nil, nil, false, err
+			return nil, err
 		}
 		s.Target.Kind = engine.DestinationKind(kind)
 		s.StartedAt, s.EndedAt = started.Time, ended.Time
-		segs = append(segs, s)
+		h := out[id]
+		h.Segments = append(h.Segments, s)
+		out[id] = h
 	}
-	if err := rows.Close(); err != nil {
-		return nil, nil, false, err
-	}
-	return legs, segs, true, nil
+	return out, errors.Join(rows.Err(), rows.Close())
 }
 
 var (
-	_ engine.JournalReader  = (*Journal)(nil)
-	_ engine.JournalFlusher = (*Journal)(nil)
+	_ engine.JournalReader    = (*Journal)(nil)
+	_ engine.JournalHistories = (*Journal)(nil)
+	_ engine.JournalFlusher   = (*Journal)(nil)
 )

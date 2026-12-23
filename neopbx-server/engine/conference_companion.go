@@ -166,6 +166,17 @@ func (l *LiveRoom) Do(op string, fn func(ctx context.Context, p asterisk.Port) e
 // meanwhile.
 func (l *LiveRoom) After(d time.Duration, fn func()) { l.e.after(d, fn) }
 
+// Later is Call.Later for a room: an answer that comes after it closed is
+// dropped.
+func (l *LiveRoom) Later() (answer func(handle func())) {
+	return l.e.later(func(handle func()) {
+		if l.e.confs().rooms[l.r.room.ID] == l.r {
+			handle()
+			l.r.companionDue = true
+		}
+	})
+}
+
 // Now returns the engine clock's time.
 func (l *LiveRoom) Now() time.Time { return l.e.now() }
 

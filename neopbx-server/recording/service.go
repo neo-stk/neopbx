@@ -156,6 +156,12 @@ type Service struct {
 	recovered   bool
 	roomsSeenAt time.Time
 
+	// atStart is what Preload read. asked waits for answerAll, which closes
+	// answering once it is through; unanswered is asked again.
+	atStart           atomic.Pointer[startRows]
+	asked, unanswered []look
+	answering         chan struct{}
+
 	holdMu sync.Mutex
 	holds  map[string]*holding
 	// lateWrites counts the writes of writeInStep that still run.
@@ -269,6 +275,9 @@ type pending struct {
 	// noRow: the queue could not write the row either (lateRow). noEnd: it has
 	// no end yet. noLimit: nor the limit of a room's recording that runs.
 	noRow, noEnd, noLimit bool
+	// asked: the span was taken over before the database said whether it goes on
+	// (checked). Nothing is written or made of it until then.
+	asked bool
 	// message is set for a message of a call flow (KeepMessage): it hears
 	// how the file came out. keepCopy leaves Asterisk's copy until the call
 	// is over (DropCopy).
@@ -518,6 +527,7 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		// Spans a new engine took over are this service's before the
 		// clean-up of left spans looks at them
+		s.askAgain()
 		s.drain(ctx)
 		if !s.recovered && s.o.Now().Sub(startedAt) >= 15*time.Second {
 			s.recovered = s.recover(ctx)
@@ -541,6 +551,8 @@ func (s *Service) Sync(ctx context.Context) {
 	if s.dirty.Swap(false) {
 		_ = s.Reload(ctx)
 	}
+	s.askAgain()
+	s.answered(ctx)
 	s.written(ctx)
 	s.drain(ctx)
 }
@@ -600,7 +612,9 @@ func (s *Service) handle(ctx context.Context, m any) {
 		// A span a former server started: its row is there, unless that
 		// server stopped before the database took it (#2836)
 		p := s.pendingFor(m.ID)
-		if err := s.ensureRow(ctx, m.started); err != nil {
+		if p.asked = m.asked; p.asked {
+			// checked does it
+		} else if err := s.ensureRow(ctx, m.started); err != nil {
 			s.log.Error("could not look after the entry of a recording that goes on", "recording", m.ID, "err", err)
 			p.noRow = true
 		}
@@ -613,6 +627,26 @@ func (s *Service) handle(ctx context.Context, m any) {
 				delete(s.early, t)
 				p.done[t] = true
 			}
+		}
+	case checked:
+		p, ok := s.pend[m.ID]
+		if !ok || !p.asked {
+			return
+		}
+		if !m.Runs {
+			// Its row says where it ends, or it was deleted: recover sees to it
+			delete(s.pend, m.ID)
+			s.recovered = false
+			return
+		}
+		p.asked = false
+		if err := s.ensureRow(ctx, *p.start); err != nil {
+			s.log.Error("could not look after the entry of a recording that goes on", "recording", m.ID, "err", err)
+			p.noRow = true
+		}
+		if p.end != nil {
+			s.endRow(ctx, m.ID, p)
+			s.maybeFinish(ctx, m.ID, p)
 		}
 	case roomLimit:
 		err := writeLimit(ctx, s.o.Store, m)
@@ -691,8 +725,8 @@ func (s *Service) pendingFor(id string) *pending {
 // endRow writes the end of a span into its row unless it is there. Then
 // Asterisk need not keep it any more.
 func (s *Service) endRow(ctx context.Context, id string, p *pending) {
-	if p.noRow {
-		return // lateRow does
+	if p.noRow || p.asked {
+		return // lateRow does, or checked
 	}
 	if p.noEnd {
 		if _, err := writeEnd(ctx, s.o.Store, *p.end); err != nil {
@@ -718,6 +752,9 @@ func (s *Service) maybeFinish(ctx context.Context, id string, p *pending) {
 
 // finish makes the file of a span and drops it from the waiting list.
 func (s *Service) finish(ctx context.Context, id string, p *pending) {
+	if p.asked {
+		return
+	}
 	if p.noRow {
 		if err := s.lateRow(ctx, p); err != nil {
 			if s.o.Now().Sub(p.endedAt) > rowGiveUp {

@@ -158,6 +158,9 @@ func (h *harness) newService() *Service {
 	svc.CheckStorage(context.Background())
 	svc.SetPort(h.ast)
 	h.ast.SetObserver(svc.Observe)
+	if err := svc.Preload(context.Background()); err != nil {
+		h.t.Fatal(err)
+	}
 	return svc
 }
 
