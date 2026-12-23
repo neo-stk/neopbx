@@ -343,6 +343,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_backup_action')
 			};
 		}
+		case 'files_without_entry':
+			return {
+				title: tn('home.att_found_title_one', 'home.att_found_title_other', item.count),
+				detail: t('home.att_found_detail', { date: formatDate(d.kept_until ?? '') }),
+				actionLabel: t('home.att_backup_action')
+			};
 		case 'recordings_not_deleted':
 			return {
 				title: tn('home.att_recordings_kept_title_one', 'home.att_recordings_kept_title_other', item.count),

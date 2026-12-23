@@ -128,6 +128,147 @@ func TestADoorStationGetsItsCodeFromTheEngineAlone(t *testing.T) {
 	}
 }
 
+// With the server down a door station still rings as the fallback of inbound
+// calls and still calls the emergency services, and both sides talk. Nothing
+// the other side presses reaches the station, as telephone events or as SIP
+// INFO, so nobody opens the door from such a call (#2783). The other phone
+// of the fallback gets the keys as ever.
+func TestWithTheServerDownNoKeyReachesADoorStation(t *testing.T) {
+	for _, tones := range []string{"rfc4733", "info"} {
+		t.Run(tones, func(t *testing.T) {
+			t.Parallel()
+			const code = "7391"
+			pbx := calls.Start(t, calls.Setup{
+				Extensions: []calls.Extension{
+					{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
+					{ID: "2", Number: "211", Name: "Front door", Devices: []calls.Device{{ID: "d1"}}},
+				},
+				Carrier:  &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}, {User: "operator"}, {User: "mobile"}}, EmergencyOperator: "operator"},
+				Fallback: []string{"a1", "d1"},
+				Configure: func(_ *calls.PBX, c *astconf.Config) error {
+					for i := range c.Devices {
+						if c.Devices[i].ID == "d1" {
+							c.Devices[i].DTMF, c.Devices[i].DoorStation = tones, true
+						}
+					}
+					if tones == "info" {
+						// With an outside number too, which has a handler of
+						// its own (FailsafeLoopContext)
+						c.InboundFallback.Number, c.InboundFallback.TrunkID, c.InboundFallback.Mark = carriersim.PhoneNumber(3), calls.TrunkAddress, "40718263955104827361"
+					}
+					return nil
+				},
+			})
+			ctx := pbx.Context()
+			outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+			must(t, err)
+			operator, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "operator")
+			must(t, err)
+			_, err = pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "mobile")
+			must(t, err)
+			alice, station := pbx.Phone("a1"), pbx.Phone("d1")
+			pbx.StopEngine()
+
+			inbound := func(answers, other *phonefarm.Phone) (out, in *phonefarm.Call) {
+				out, err := outside.Dial(ctx, carriersim.AddressDID(0))
+				must(t, err)
+				in, err = answers.WaitCall(ctx)
+				must(t, err)
+				quiet, err := other.WaitCall(ctx)
+				must(t, err)
+				must(t, in.Answer(ctx))
+				must(t, quiet.WaitEnded(ctx))
+				must(t, out.HearsOnly(ctx, answers.Tone()))
+				must(t, in.HearsOnly(ctx, outside.Tone()))
+				must(t, out.SendDTMF(ctx, code))
+				return out, in
+			}
+			out, in := inbound(alice, station)
+			must(t, in.WaitDTMF(ctx, code))
+			must(t, out.Hangup(ctx))
+			must(t, in.WaitEnded(ctx))
+
+			out, in = inbound(station, alice)
+			time.Sleep(2500 * time.Millisecond)
+			if got := in.DTMF(); got != "" {
+				t.Errorf("a caller from outside reached the station with %q", got)
+			}
+			// Both still talk,
+			must(t, out.HearsOnly(ctx, station.Tone()))
+			must(t, in.HearsOnly(ctx, outside.Tone()))
+			must(t, out.Hangup(ctx))
+			must(t, in.WaitEnded(ctx))
+
+			help, err := station.Dial(ctx, "112")
+			must(t, err)
+			at, err := operator.WaitCall(ctx)
+			must(t, err)
+			must(t, at.Answer(ctx))
+			must(t, help.HearsOnly(ctx, operator.Tone()))
+			must(t, at.HearsOnly(ctx, station.Tone()))
+			must(t, at.SendDTMF(ctx, code))
+			time.Sleep(2500 * time.Millisecond)
+			if got := help.DTMF(); got != "" {
+				t.Errorf("the far end of an emergency call reached the station with %q", got)
+			}
+			must(t, help.HearsOnly(ctx, operator.Tone()))
+			must(t, at.HearsOnly(ctx, station.Tone()))
+			must(t, help.Hangup(ctx))
+			must(t, at.WaitEnded(ctx))
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
+// The server stops during a call with a door station: the call goes on, and
+// the keys of the other party stay away from the station as before. Alice
+// cannot put a caller from outside through to the station then either.
+func TestACallWithADoorStationThatOutlivesTheServerPassesNoKeys(t *testing.T) {
+	t.Parallel()
+	const code = "7391"
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: []calls.Extension{
+			{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
+			{ID: "2", Number: "211", Name: "Front door", Devices: []calls.Device{{ID: "d1"}}},
+		},
+		Carrier:  &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}}},
+		Fallback: []string{"a1"},
+		Engine: func(_ *calls.PBX, c *engine.Config) {
+			c.Doors = func(ext string) (engine.Door, bool) {
+				return engine.Door{ExtensionID: "2", Code: code, Key: "#", People: map[string]bool{"1": true}}, ext == "2"
+			}
+		},
+	})
+	ctx := pbx.Context()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	alice, station := pbx.Phone("a1"), pbx.Phone("d1")
+	bell, err := station.Dial(ctx, "201")
+	must(t, err)
+	in, err := alice.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, bell.HearsOnly(ctx, alice.Tone()))
+	pbx.StopEngine()
+	must(t, in.SendDTMF(ctx, code+"#"))
+	time.Sleep(2500 * time.Millisecond)
+	must(t, bell.HearsOnly(ctx, alice.Tone()))
+
+	out, err := outside.Dial(ctx, carriersim.AddressDID(0))
+	must(t, err)
+	second, err := alice.WaitCall(ctx)
+	must(t, err)
+	must(t, second.Answer(ctx))
+	must(t, out.Hears(ctx, alice.Tone()))
+	must(t, second.AttendedTransfer(ctx, in))
+	if status, err := second.WaitTransferResult(ctx); err != nil || status < 300 {
+		t.Errorf("putting a caller from outside through to the station ended with %d, %v, want a refusal", status, err)
+	}
+	if got := bell.DTMF(); got != "" {
+		t.Errorf("the station got %q with the server down", got)
+	}
+}
+
 // silences are the silent stretches of a channel in tenths of a second, but
 // for one at the end of the call, which is no pause.
 func silences(ch []int16) (out []int) {

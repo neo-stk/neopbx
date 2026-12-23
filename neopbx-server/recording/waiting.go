@@ -131,6 +131,10 @@ func (s *Service) moveBack(ctx context.Context, id string) (bool, error) {
 	}
 	from, file := s.path(r.File), Dir+strings.TrimPrefix(r.File, WaitingDir)
 	to := s.path(file)
+	if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) && isWhole(ctx, to, r.SizeBytes, r.SHA256) {
+		// It was moved after the backup this database is from
+		return s.update(ctx, `file = ? WHERE id = ? AND file = ?`, file, id, r.File)
+	}
 	if err := os.MkdirAll(filepath.Dir(to), 0o750); err != nil {
 		return false, err
 	}
@@ -150,6 +154,18 @@ func (s *Service) moveBack(ctx context.Context, id string) (bool, error) {
 		s.log.Warn("could not remove a recording from the server's disk after it was moved", "file", from, "err", err)
 	}
 	return true, nil
+}
+
+// isWhole reports whether the file is there with the size and the SHA-256.
+func isWhole(ctx context.Context, path string, size int64, sum string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, ctxReader{ctx, f})
+	return err == nil && n == size && hex.EncodeToString(h.Sum(nil)) == sum
 }
 
 // copyWhole copies a file and reads the copy back: it appears under its name

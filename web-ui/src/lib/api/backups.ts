@@ -8,7 +8,8 @@
  * targets and the schedule's passphrase are write-only. Shapes as in
  * openapi.json (Backup, BackupPage, BackupOperation, BackupStatus,
  * BackupSchedule, BackupTarget, BackupTargetPage, BackupTargetTest,
- * RemoteBackup, RemoteBackupPage).
+ * RemoteBackup, RemoteBackupPage, FoundFile, FoundFilePage,
+ * FoundFilesChanged).
  */
 
 import * as v from 'valibot';
@@ -180,6 +181,71 @@ export const RemoteBackupPage = v.object({
 	newest_signed_at: TimeOrNull
 });
 export type RemoteBackupPage = v.InferOutput<typeof RemoteBackupPage>;
+
+/** A file of the server or of a backup target that a restored database does not know */
+export const FoundFile = v.object({
+	id: v.string(),
+	kind: v.picklist(['voicemail', 'greeting', 'fax', 'recording', 'prompt', 'chat_file']),
+	file: v.string(),
+	size_bytes: v.number(),
+	made_at: v.string(),
+	on_server: v.boolean(),
+	/** The target with a copy, '' for none */
+	target_id: v.string(),
+	target: v.string(),
+	/** The mailbox or fax box it goes back to, '' when nothing says it */
+	into: v.string(),
+	can_adopt: v.boolean()
+});
+export type FoundFile = v.InferOutput<typeof FoundFile>;
+
+export const FoundFilePage = v.object({
+	...pageOf(FoundFile).entries,
+	database_from: TimeOrNull,
+	noticed_at: TimeOrNull,
+	kept_until: TimeOrNull,
+	looked_at: TimeOrNull,
+	not_looked_at: v.array(v.object({ kind: FoundFile.entries.kind, target: v.string() }))
+});
+export type FoundFilePage = v.InferOutput<typeof FoundFilePage>;
+
+export const FoundFilesChanged = v.object({
+	done: v.number(),
+	failed: v.array(
+		v.object({
+			id: v.string(),
+			code: v.picklist([
+				'found_file_gone',
+				'found_file_unreadable',
+				'found_file_no_owner',
+				'found_file_failed'
+			]),
+			error: v.string()
+		})
+	)
+});
+export type FoundFilesChanged = v.InferOutput<typeof FoundFilesChanged>;
+
+/** The most files one request takes back or deletes */
+export const FOUND_FILES_MAX = 50;
+
+export function listFoundFiles(query: { limit: number; offset: number }): Promise<FoundFilePage> {
+	return api(wrapped(FoundFilePage), '/api/backups/found-files', { query: { ...query } });
+}
+
+export function changeFoundFiles(what: 'adopt' | 'remove', ids: string[]): Promise<FoundFilesChanged> {
+	// Two routes, each written out in full: the check of console actions reads them from here
+	if (what === 'adopt') {
+		return api(wrapped(FoundFilesChanged), '/api/backups/found-files/adopt', {
+			method: 'POST',
+			body: { ids }
+		});
+	}
+	return api(wrapped(FoundFilesChanged), '/api/backups/found-files/remove', {
+		method: 'POST',
+		body: { ids }
+	});
+}
 
 /** limit, offset and total count the target's files, also those left_out counts */
 export function listRemoteBackups(

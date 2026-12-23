@@ -487,6 +487,9 @@ func renderDevices(cfg Config) *confWriter {
 		if d.EmergencyOnly {
 			w.set("set_var", EmergencyOnlyVar+"=1")
 		}
+		if d.DoorStation {
+			w.set("set_var", DoorStationVar+"=1")
+		}
 		if d.EmergencyCountry != "" {
 			w.set("set_var", fmt.Sprintf("%s=%s", EmergencyCountryVar, d.EmergencyCountry))
 		}

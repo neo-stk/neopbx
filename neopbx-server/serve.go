@@ -237,6 +237,12 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		log.Printf("FATAL: %v", err)
 		return exitFailed
 	}
+	// Before the restore's result is taken: a start that stops in between
+	// looks again
+	if err := lookForOlderDatabase(ctx, cfg, db, backup.PendingResult(cfg.DataDir)); err != nil {
+		log.Printf("FATAL: look whether the database is older than its files: %v", err)
+		return exitFailed
+	}
 	restored := afterRestore(ctx, cfg, db)
 	// What a restore could not delete of the data it replaced (#2583);
 	// nothing waits for it

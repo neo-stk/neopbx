@@ -403,7 +403,8 @@ mail has no link.
   the server's disk goes only after the copy on the drive was read back with the right size and SHA-256. One that
   cannot be moved stays, Admin home says why, and it holds none of the others back. While the drive is away, the
   free space to keep (**Storage**) counts for the disk with the data folder: below it no new call is recorded.
-  A backup holds them with the other recordings.
+  A backup holds them with the other recordings, and a restore keeps those made since ([backup.md](backup.md)). A
+  recording that waits by the word of a restored database and is on the drive already gets its place there.
 - **A target without the copies the server expects** (`backup/copies/folder.go`). The server looks at the
   place before it copies or removes anything there. If it is not the one with the copies, that is a
   fault of the target: no copy counts as removed, none is written there, and Admin home names the target
