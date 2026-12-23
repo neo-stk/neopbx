@@ -1,0 +1,234 @@
+package recording
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+)
+
+// The entry of a recording that starts while the database does not answer
+// waits in the server's memory (#2803). A server that stops writes what
+// waits; when it cannot, the next one finds the audio in Asterisk's
+// recording folder and makes an entry for it from the call's journal
+// (#2836). So no audio stays that nobody can see or delete.
+
+// saveOnStop bounds how long a server that stops waits for the entries.
+const saveOnStop = 5 * time.Second
+
+// saveWaiting writes the entries and ends that still wait in memory.
+func (s *Service) saveWaiting() {
+	ctx, cancel := context.WithTimeout(context.Background(), saveOnStop)
+	done := make(chan struct{})
+	go func() {
+		defer cancel()
+		defer close(done)
+		s.writeWaiting(ctx)
+	}()
+	// A commit waits for the disk whatever the context says
+	select {
+	case <-done:
+	case <-time.After(saveOnStop + time.Second):
+		s.log.Error("the database does not answer; entries of recordings are not written, and the next start looks for their audio")
+	}
+}
+
+func (s *Service) writeWaiting(ctx context.Context) {
+	s.mu.Lock()
+	q := s.queue
+	s.queue = nil
+	s.mu.Unlock()
+	failed := func(id string, err error) {
+		s.log.Error("an entry of a recording is not written; the next start looks for its audio", "recording", id, "err", err)
+	}
+	for _, m := range q {
+		switch m := m.(type) {
+		case started:
+			p := s.pendingFor(m.ID)
+			p.start, p.late, p.noRow = &m, !m.saved, !m.saved
+		case ended:
+			p := s.pendingFor(m.ID)
+			p.end = &m
+			if m.saved && !p.late || p.noRow {
+				continue
+			}
+			if err := writeEnd(ctx, s.o.Store, m); err != nil {
+				failed(m.ID, err)
+			}
+		case adopted:
+			if err := s.ensureRow(ctx, m.started); err != nil {
+				failed(m.ID, err)
+			}
+		case roomLimit, note:
+			s.handle(ctx, m)
+		}
+	}
+	for id, p := range s.pend {
+		if !p.noRow || p.start == nil {
+			continue
+		}
+		var err error
+		if p.end != nil {
+			err = s.lateRow(ctx, p)
+		} else {
+			err = s.insertRow(ctx, *p.start)
+		}
+		if err != nil {
+			failed(id, err)
+		}
+	}
+}
+
+// ensureRow writes the row of a span a former server started, if it has
+// none.
+func (s *Service) ensureRow(ctx context.Context, m started) error {
+	var one int
+	err := s.o.Store.QueryRow(ctx, `SELECT 1 FROM recordings WHERE id = ?`, m.ID).Scan(&one)
+	if !noRows(err) {
+		return err
+	}
+	s.log.Warn("made the missing entry of a recording that goes on", "recording", m.ID, "call", m.CallID)
+	return s.insertRow(ctx, m)
+}
+
+// storedRecordings is a port that lists the finished recordings Asterisk
+// has (the ARI client, the fake).
+type storedRecordings interface {
+	StoredRecordings(ctx context.Context) ([]string, error)
+}
+
+// adoptOrphans makes an entry for each recording in Asterisk's folder that
+// has none, that this server does not wait for and that nothing writes any
+// more. recover then makes its file. It reports false while some are not
+// looked at: Asterisk or the database does not answer, or one is still
+// written.
+func (s *Service) adoptOrphans(ctx context.Context) bool {
+	port, ok := s.recordings().(storedRecordings)
+	if !ok {
+		return true
+	}
+	names, err := port.StoredRecordings(ctx)
+	if err != nil {
+		return false
+	}
+	spans := map[string][]string{}
+	for _, name := range names {
+		if id := spanOf(name); id != "" && validSpanID(id) {
+			spans[id] = append(spans[id], name)
+		}
+	}
+	done := true
+	for id, tracks := range spans {
+		if _, waiting := s.pend[id]; waiting {
+			continue
+		}
+		var one int
+		err := s.o.Store.QueryRow(ctx, `SELECT 1 FROM recordings WHERE id = ?`, id).Scan(&one)
+		if err == nil {
+			continue
+		}
+		if !noRows(err) || s.anyLive(ctx, tracks) {
+			done = false
+			continue
+		}
+		slices.Sort(tracks)
+		m, known, err := s.orphan(ctx, id, tracks)
+		if err == nil {
+			err = s.insertRow(ctx, m)
+		}
+		if err != nil {
+			s.log.Error("could not make an entry for a recording that has none", "recording", id, "err", err)
+			done = false
+			continue
+		}
+		if known {
+			s.log.Warn("made the missing entry of a recording from its call", "recording", id, "call", m.CallID, "room", m.RoomID)
+		} else {
+			s.log.Warn("found a recording without an entry and without its call; it is listed without who talked", "recording", id)
+		}
+	}
+	return done
+}
+
+// orphan is what is known of a recording that has no entry: its call, or
+// its conference room, from the journal, which names the recording in a
+// segment. known is false when no call names it; it then counts from now.
+func (s *Service) orphan(ctx context.Context, id string, tracks []string) (m started, known bool, err error) {
+	m = started{ID: id, At: s.o.Now(), Reason: ReasonRecovered, Tracks: tracks, Stereo: !slices.Contains(tracks, NamePrefix+id+"-m")}
+	var dept int64
+	var at httpx.Time
+	var target, targetID string
+	err = s.o.Store.QueryRow(ctx, `SELECT c.id, c.department_id, c.direction, c.emergency, c.from_number, c.from_name, c.from_extension_id,
+		c.to_number, c.to_name, c.to_extension_id, c.trunk_id, s.extension_id, s.started_at,
+		COALESCE((SELECT r.target_kind FROM call_segments r WHERE r.call_id = c.id AND r.target_kind = ? AND r.started_at <= s.started_at
+			ORDER BY r.position DESC LIMIT 1), ''),
+		COALESCE((SELECT r.target_id FROM call_segments r WHERE r.call_id = c.id AND r.target_kind = ? AND r.started_at <= s.started_at
+			ORDER BY r.position DESC LIMIT 1), '')
+		FROM call_segments s JOIN calls c ON c.id = s.call_id
+		WHERE s.recording_id = ? AND s.kind = 'recording' ORDER BY s.started_at, c.id LIMIT 1`,
+		string(engine.DestinationConferenceRoom), string(engine.DestinationConferenceRoom), id).
+		Scan(&m.CallID, &dept, &m.Direction, &m.Emergency, &m.From.Number, &m.From.Name, &m.From.ExtensionID,
+			&m.To.Number, &m.To.Name, &m.To.ExtensionID, &m.TrunkID, &m.StartedBy, &at, &target, &targetID)
+	if noRows(err) {
+		return m, false, nil
+	}
+	if err != nil {
+		return m, false, err
+	}
+	if dept != 0 {
+		m.DepartmentID = strconv.FormatInt(dept, 10)
+	}
+	if !at.IsZero() {
+		m.At = at.Time
+	}
+	if target != "" {
+		// A room's recording has no call and no parties of its own
+		m.CallID, m.RoomID, m.Direction, m.Emergency = "", targetID, DirectionInternal, false
+		m.From, m.To, m.TrunkID = CallParty{}, CallParty{}, ""
+		err := s.o.Store.QueryRow(ctx, `SELECT number, name, department_id FROM conference_rooms WHERE id = ?`, targetID).
+			Scan(&m.From.Number, &m.From.Name, &dept)
+		if err == nil {
+			m.DepartmentID = strconv.FormatInt(dept, 10)
+		} else if !noRows(err) {
+			return m, false, err
+		}
+		return m, true, nil
+	}
+	// Who talked in it: the devices on the call when it began or after
+	rows, err := s.o.Store.Query(ctx, `SELECT DISTINCT extension_id FROM call_legs WHERE call_id = ? AND extension_id <> ''
+		AND (role = 'caller' OR answered_at IS NOT NULL) AND (ended_at IS NULL OR ended_at >= ?)`, m.CallID, store.TimeValue(m.At))
+	if err != nil {
+		return m, false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ext string
+		if err := rows.Scan(&ext); err != nil {
+			return m, false, err
+		}
+		m.Extensions = append(m.Extensions, ext)
+	}
+	return m, true, rows.Err()
+}
+
+// WithoutCall counts the recordings that were found without their call and
+// are still there.
+func WithoutCall(ctx context.Context, q store.Querier) (int, error) {
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM recordings WHERE reason = ? AND call_id = '' AND conference_room_id IS NULL AND department_id IS NULL`,
+		ReasonRecovered).Scan(&n)
+	return n, err
+}
+
+func noRows(err error) bool { return errors.Is(err, sql.ErrNoRows) }
+
+func validSpanID(id string) bool {
+	return len(id) == 16 && strings.Trim(id, "0123456789abcdef") == ""
+}

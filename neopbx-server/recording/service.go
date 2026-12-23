@@ -483,6 +483,7 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
+			s.saveWaiting()
 			return
 		case <-s.wake:
 		case <-tick.C:
@@ -541,8 +542,13 @@ func (s *Service) handle(ctx context.Context, m any) {
 			}
 		}
 	case adopted:
-		// A span a former server started: its row is there
+		// A span a former server started: its row is there, unless that
+		// server stopped before the database took it (#2836)
 		p := s.pendingFor(m.ID)
+		if err := s.ensureRow(ctx, m.started); err != nil {
+			s.log.Error("could not look after the entry of a recording that goes on", "recording", m.ID, "err", err)
+			p.noRow = true
+		}
 		p.start = &m.started
 		for _, t := range m.done {
 			p.done[t] = true
@@ -608,7 +614,8 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		if err := s.lateRow(ctx, p); err != nil {
 			if s.o.Now().Sub(p.endedAt) > rowGiveUp {
 				delete(s.pend, id)
-				s.log.Error("a recording has no entry in the database; its audio stays with Asterisk", "recording", id, "err", err)
+				s.recovered = false
+				s.log.Error("a recording has no entry in the database; it is looked for in Asterisk's folder until the database takes one", "recording", id, "err", err)
 			}
 			return
 		}
@@ -833,6 +840,7 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 // the states recording or processing are made from the tracks Asterisk
 // kept, cut where their stop was asked for (limit_ms), or marked failed.
 func (s *Service) recover(ctx context.Context) bool {
+	done := s.adoptOrphans(ctx)
 	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms, state, department_id FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
@@ -857,7 +865,6 @@ func (s *Service) recover(ctx context.Context) bool {
 		}
 	}
 	rows.Close()
-	done := true
 	for _, l := range list {
 		if _, waiting := s.pend[l.id]; waiting {
 			// A span of this process: it finishes the usual way.
