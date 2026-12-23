@@ -977,6 +977,8 @@
     "phone_not_found": "Dieses Telefon gibt es nicht.",
     "phone_not_ready": "Das Telefon braucht ein aktives Gerät, bevor es eingerichtet werden kann.",
     "phone_number_invalid": "Schreib die Nummer in E.164, mit Plus und Ländervorwahl, etwa +493023125000.",
+    "phone_recording_not_found": "Es gibt keine Aufnahme vom Telefon. Nimm noch einmal auf.",
+    "phone_recordings_busy": "Gerade entstehen zu viele Aufnahmen per Telefon. Versuch es in ein paar Minuten noch einmal.",
     "phone_syslog_address": "Dieser Protokollserver liegt außerhalb der Netze des Servers, oder sein Name ist unbekannt. In den Provisioning-Einstellungen lassen sich Protokollserver außerhalb erlauben.",
     "phone_unreachable": "Asterisk kennt das Gerät dieses Telefons nicht. Prüfe, ob das Telefon angemeldet ist.",
     "phonebook_department_missing": "Wähle die Abteilung, in deren Telefonbuch das gehört.",
@@ -1015,6 +1017,7 @@
     "prompt_media_unavailable": "Der Server kann nicht in seinen Medienordner schreiben. Im Serverprotokoll steht, warum.",
     "prompt_recording_not_found": "Dieser Ansagensatz hat für diese Ansage keine eigene Aufnahme.",
     "prompt_set_default": "Den Standard-Ansagensatz kannst du nicht löschen.",
+    "prompt_set_invalid": "Diesen Ansagensatz gibt es nicht, oder er gehört einer anderen Firma.",
     "prompt_set_name_invalid": "Ein Ansagensatz braucht einen Namen mit 1 bis {max} Zeichen.",
     "prompt_set_name_taken": "Diese Abteilung hat schon einen Ansagensatz mit diesem Namen.",
     "prompt_set_not_found": "Diesen Ansagensatz gibt es nicht.",
@@ -6857,6 +6860,8 @@
     "overrides_failed": "Die Liste ließ sich nicht laden.",
     "overrides_loading": "Wird geladen…",
     "overrides_title": "Geräte und Trunks mit eigenen Einstellungen",
+    "phone_failed": "Es wurde nichts aufgenommen. Versuch es noch einmal.",
+    "phone_recording": "Aufnahme läuft. Drück # oder leg auf, wenn du fertig bist.",
     "record_again": "Neu aufnehmen",
     "record_failed": "Die Aufnahme hat nicht geklappt. Versuch es noch einmal.",
     "record_save": "Speichern",
@@ -9127,6 +9132,20 @@
     "value_hint_queue_login": "Die Nummer der Warteschlange, oder leer für alle. Die Lampe leuchtet, solange du angemeldet bist; bei allen, solange du in mindestens einer angemeldet bist.",
     "value_hint_speed_dial": "Eine interne oder externe Nummer oder ein Wählcode wie *20*.",
     "value_hint_status": "Der Status, zu dem gewechselt wird, etwa dnd oder away."
+  },
+  "prompt_sets": {
+    "add": "Ansagensatz hinzufügen",
+    "all_topics": "Alle Themen",
+    "delete_title": "Ansagensatz löschen",
+    "delete_used": "{name} mit allen Aufnahmen löschen? In Gebrauch: {uses}.",
+    "group_say": "Zahlen, Daten und Uhrzeiten",
+    "load_failed": "Die Ansagen konnten nicht geladen werden.",
+    "name_placeholder": "Feiertagsstimme",
+    "of_department": "Der Satz der Abteilung",
+    "own_recordings": "Eigene Aufnahmen",
+    "search": "Ansagen suchen",
+    "topic": "Thema",
+    "used_default": "Alles ohne eigenen Ansagensatz"
   },
   "providers": {
     "fields": {

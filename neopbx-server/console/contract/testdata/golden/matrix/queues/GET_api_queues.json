@@ -162,6 +162,7 @@
         "priority_callers": [
          "+4930231255*"
         ],
+        "prompt_set_id": "",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
@@ -273,6 +274,7 @@
         "position_interval_seconds": 0,
         "priority": 0,
         "priority_callers": [],
+        "prompt_set_id": "",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
@@ -428,6 +430,7 @@
         "priority_callers": [
          "+4930231255*"
         ],
+        "prompt_set_id": "",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
@@ -502,6 +505,7 @@
         "position_interval_seconds": 0,
         "priority": 0,
         "priority_callers": [],
+        "prompt_set_id": "",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
@@ -566,6 +570,7 @@
         "position_interval_seconds": 0,
         "priority": 0,
         "priority_callers": [],
+        "prompt_set_id": "",
         "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",

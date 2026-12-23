@@ -977,6 +977,8 @@
     "phone_not_found": "Este telefone não existe.",
     "phone_not_ready": "O telefone precisa de um dispositivo ativo antes de ser configurado.",
     "phone_number_invalid": "Escreva o número em E.164, com um mais e o código do país, como +493023125000.",
+    "phone_recording_not_found": "Não há nenhuma gravação feita por telefone. Grave novamente.",
+    "phone_recordings_busy": "Neste momento há demasiadas gravações por telefone. Tente novamente dentro de alguns minutos.",
     "phone_syslog_address": "Este servidor de registos está fora das redes do servidor, ou o seu nome é desconhecido. As definições de aprovisionamento podem permitir servidores de registos externos.",
     "phone_unreachable": "O Asterisk não conhece o dispositivo deste telefone. Verifique se o telefone está registado.",
     "phonebook_department_missing": "Escolha o departamento em cuja agenda isto entra.",
@@ -1015,6 +1017,7 @@
     "prompt_media_unavailable": "O servidor não consegue escrever na pasta de multimédia. O registo do servidor indica o motivo.",
     "prompt_recording_not_found": "Este conjunto de anúncios não tem gravação própria para este anúncio.",
     "prompt_set_default": "O conjunto de anúncios predefinido não pode ser eliminado.",
+    "prompt_set_invalid": "Este conjunto de anúncios não existe ou pertence a outra empresa.",
     "prompt_set_name_invalid": "Um conjunto de anúncios precisa de um nome de 1 a {max} caracteres.",
     "prompt_set_name_taken": "Este departamento já tem um conjunto de anúncios com este nome.",
     "prompt_set_not_found": "Este conjunto de anúncios não existe.",
@@ -6857,6 +6860,8 @@
     "overrides_failed": "Não foi possível carregar a lista.",
     "overrides_loading": "A carregar…",
     "overrides_title": "Dispositivos e troncos com definições próprias",
+    "phone_failed": "Nada foi gravado. Tente novamente.",
+    "phone_recording": "A gravar. Prima # ou desligue quando terminar.",
     "record_again": "Gravar novamente",
     "record_failed": "A gravação não funcionou. Tente novamente.",
     "record_save": "Guardar",
@@ -9127,6 +9132,20 @@
     "value_hint_queue_login": "O número da fila, ou vazio para todas. A luz acende enquanto o agente está ligado; com todas, enquanto estiver ligado a pelo menos uma.",
     "value_hint_speed_dial": "Um número interno ou externo, ou um código como *20*.",
     "value_hint_status": "O status para o qual mudar, como dnd ou away."
+  },
+  "prompt_sets": {
+    "add": "Adicionar conjunto de anúncios",
+    "all_topics": "Todos os temas",
+    "delete_title": "Eliminar conjunto de anúncios",
+    "delete_used": "Eliminar {name} e as suas gravações? Em uso: {uses}.",
+    "group_say": "Números, datas e horas",
+    "load_failed": "Não foi possível carregar os anúncios.",
+    "name_placeholder": "Voz dos feriados",
+    "of_department": "O conjunto do departamento",
+    "own_recordings": "Gravações próprias",
+    "search": "Procurar anúncios",
+    "topic": "Tema",
+    "used_default": "Tudo o que não tem um conjunto próprio"
   },
   "providers": {
     "fields": {

@@ -977,6 +977,8 @@
     "phone_not_found": "Denne telefon findes ikke.",
     "phone_not_ready": "Telefonen skal have en aktiv enhed, før den kan klargøres.",
     "phone_number_invalid": "Skriv nummeret i E.164 med plus og landekode, fx +493023125000.",
+    "phone_recording_not_found": "Der er ingen optagelse fra telefonen. Optag igen.",
+    "phone_recordings_busy": "Der bliver lavet for mange optagelser via telefon lige nu. Prøv igen om et par minutter.",
     "phone_syslog_address": "Denne logserver ligger uden for serverens netværk, eller dens navn er ukendt. Provisioneringsindstillingerne kan tillade logservere udenfor.",
     "phone_unreachable": "Asterisk kender ikke denne telefons enhed. Kontrollér, at telefonen er registreret.",
     "phonebook_department_missing": "Vælg den afdeling, hvis telefonbog det skal i.",
@@ -1015,6 +1017,7 @@
     "prompt_media_unavailable": "Serveren kan ikke skrive til mediemappen. Serverloggen viser hvorfor.",
     "prompt_recording_not_found": "Dette meddelelsessæt har ingen egen optagelse for denne meddelelse.",
     "prompt_set_default": "Standardmeddelelsessættet kan ikke slettes.",
+    "prompt_set_invalid": "Meddelelsessættet findes ikke eller tilhører et andet firma.",
     "prompt_set_name_invalid": "Et meddelelsessæt skal have et navn på 1 til {max} tegn.",
     "prompt_set_name_taken": "Denne afdeling har allerede et meddelelsessæt med dette navn.",
     "prompt_set_not_found": "Dette meddelelsessæt findes ikke.",
@@ -6857,6 +6860,8 @@
     "overrides_failed": "Listen kunne ikke indlæses.",
     "overrides_loading": "Indlæser…",
     "overrides_title": "Enheder og trunks med egne indstillinger",
+    "phone_failed": "Der blev ikke optaget noget. Prøv igen.",
+    "phone_recording": "Optager. Tryk på # eller læg på, når du er færdig.",
     "record_again": "Optag igen",
     "record_failed": "Optagelsen lykkedes ikke. Prøv igen.",
     "record_save": "Gem",
@@ -9127,6 +9132,20 @@
     "value_hint_queue_login": "Køens nummer, eller tom for alle køer. Lampen lyser, mens agenten er logget ind; for alle køer, mens agenten er logget ind i mindst én.",
     "value_hint_speed_dial": "Et internt eller eksternt nummer eller en kode som *20*.",
     "value_hint_status": "Den status, der skiftes til, for eksempel dnd eller away."
+  },
+  "prompt_sets": {
+    "add": "Tilføj meddelelsessæt",
+    "all_topics": "Alle emner",
+    "delete_title": "Slet meddelelsessæt",
+    "delete_used": "Slet {name} og dets optagelser? I brug: {uses}.",
+    "group_say": "Tal, datoer og klokkeslæt",
+    "load_failed": "Meddelelserne kunne ikke indlæses.",
+    "name_placeholder": "Helligdagsstemme",
+    "of_department": "Afdelingens sæt",
+    "own_recordings": "Egne optagelser",
+    "search": "Søg i meddelelser",
+    "topic": "Emne",
+    "used_default": "Alt uden sit eget meddelelsessæt"
   },
   "providers": {
     "fields": {

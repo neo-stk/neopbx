@@ -977,6 +977,8 @@
     "phone_not_found": "Este teléfono no existe.",
     "phone_not_ready": "El teléfono necesita un dispositivo activo antes de poder configurarse.",
     "phone_number_invalid": "Escribe el número en E.164, con un más y el prefijo del país, como +493023125000.",
+    "phone_recording_not_found": "No hay ninguna grabación hecha por teléfono. Graba otra vez.",
+    "phone_recordings_busy": "Ahora mismo se están haciendo demasiadas grabaciones por teléfono. Inténtalo de nuevo en unos minutos.",
     "phone_syslog_address": "Este servidor de registros está fuera de las redes del servidor, o su nombre no se conoce. Los ajustes de aprovisionamiento pueden permitir servidores de registros externos.",
     "phone_unreachable": "Asterisk no conoce el dispositivo de este teléfono. Comprueba que el teléfono esté registrado.",
     "phonebook_department_missing": "Elige el departamento en cuya agenda va.",
@@ -1015,6 +1017,7 @@
     "prompt_media_unavailable": "El servidor no puede escribir en su carpeta de medios. El registro del servidor indica el motivo.",
     "prompt_recording_not_found": "Este conjunto de locuciones no tiene grabación propia para esta locución.",
     "prompt_set_default": "El conjunto de locuciones predeterminado no se puede eliminar.",
+    "prompt_set_invalid": "Este conjunto de locuciones no existe o es de otra empresa.",
     "prompt_set_name_invalid": "Un conjunto de locuciones necesita un nombre de 1 a {max} caracteres.",
     "prompt_set_name_taken": "Este departamento ya tiene un conjunto de locuciones con este nombre.",
     "prompt_set_not_found": "Este conjunto de locuciones no existe.",
@@ -6857,6 +6860,8 @@
     "overrides_failed": "No se pudo cargar la lista.",
     "overrides_loading": "Cargando…",
     "overrides_title": "Dispositivos y troncales con ajustes propios",
+    "phone_failed": "No se grabó nada. Inténtalo de nuevo.",
+    "phone_recording": "Grabando. Pulsa # o cuelga cuando termines.",
     "record_again": "Grabar de nuevo",
     "record_failed": "La grabación no ha funcionado. Inténtalo de nuevo.",
     "record_save": "Guardar",
@@ -9127,6 +9132,20 @@
     "value_hint_queue_login": "El número de la cola, o vacío para todas. La luz se enciende mientras el agente está conectado; con todas, mientras esté conectado al menos a una.",
     "value_hint_speed_dial": "Un número interno o externo, o un código como *20*.",
     "value_hint_status": "El estado al que cambiar, como dnd o away."
+  },
+  "prompt_sets": {
+    "add": "Añadir conjunto de locuciones",
+    "all_topics": "Todos los temas",
+    "delete_title": "Eliminar conjunto de locuciones",
+    "delete_used": "¿Eliminar {name} y sus grabaciones? En uso: {uses}.",
+    "group_say": "Números, fechas y horas",
+    "load_failed": "No se pudieron cargar las locuciones.",
+    "name_placeholder": "Voz de festivos",
+    "of_department": "El conjunto del departamento",
+    "own_recordings": "Grabaciones propias",
+    "search": "Buscar locuciones",
+    "topic": "Tema",
+    "used_default": "Todo lo que no tiene un conjunto propio"
   },
   "providers": {
     "fields": {

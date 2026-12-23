@@ -977,6 +977,8 @@
     "phone_not_found": "Telepon ini tidak ada.",
     "phone_not_ready": "Telepon memerlukan perangkat aktif sebelum dapat disiapkan.",
     "phone_number_invalid": "Tulis nomor dalam E.164, dengan tanda plus dan kode negara, misalnya +493023125000.",
+    "phone_recording_not_found": "Tidak ada rekaman lewat telepon. Rekam lagi.",
+    "phone_recordings_busy": "Terlalu banyak rekaman lewat telepon saat ini. Coba lagi beberapa menit lagi.",
     "phone_syslog_address": "Server log ini berada di luar jaringan server, atau namanya tidak dikenal. Pengaturan provisioning dapat mengizinkan server log di luar.",
     "phone_unreachable": "Asterisk tidak mengenal perangkat telepon ini. Periksa apakah telepon sudah terdaftar.",
     "phonebook_department_missing": "Pilih departemen yang buku teleponnya dituju.",
@@ -1015,6 +1017,7 @@
     "prompt_media_unavailable": "Server tidak dapat menulis ke folder medianya. Log server menjelaskan penyebabnya.",
     "prompt_recording_not_found": "Set pengumuman ini tidak memiliki rekaman sendiri untuk pengumuman ini.",
     "prompt_set_default": "Set pengumuman bawaan tidak dapat dihapus.",
+    "prompt_set_invalid": "Set pengumuman ini tidak ada atau milik perusahaan lain.",
     "prompt_set_name_invalid": "Set pengumuman memerlukan nama sepanjang 1 hingga {max} karakter.",
     "prompt_set_name_taken": "Departemen ini sudah memiliki set pengumuman dengan nama tersebut.",
     "prompt_set_not_found": "Set pengumuman ini tidak ada.",
@@ -6857,6 +6860,8 @@
     "overrides_failed": "Daftar tidak bisa dimuat.",
     "overrides_loading": "Memuat…",
     "overrides_title": "Perangkat dan trunk dengan pengaturan sendiri",
+    "phone_failed": "Tidak ada yang terekam. Coba lagi.",
+    "phone_recording": "Sedang merekam. Tekan # atau tutup telepon jika sudah selesai.",
     "record_again": "Rekam lagi",
     "record_failed": "Perekaman gagal. Coba lagi.",
     "record_save": "Simpan",
@@ -9127,6 +9132,20 @@
     "value_hint_queue_login": "Nomor antrean, atau kosong untuk semua antrean. Lampu menyala selama agen masuk; untuk semua antrean, selama agen masuk ke setidaknya satu.",
     "value_hint_speed_dial": "Nomor internal atau eksternal, atau kode seperti *20*.",
     "value_hint_status": "Status yang dituju, misalnya dnd atau away."
+  },
+  "prompt_sets": {
+    "add": "Tambah set pengumuman",
+    "all_topics": "Semua topik",
+    "delete_title": "Hapus set pengumuman",
+    "delete_used": "Hapus {name} beserta rekamannya? Sedang dipakai: {uses}.",
+    "group_say": "Angka, tanggal, dan waktu",
+    "load_failed": "Pengumuman tidak dapat dimuat.",
+    "name_placeholder": "Suara hari libur",
+    "of_department": "Set milik departemen",
+    "own_recordings": "Rekaman sendiri",
+    "search": "Cari pengumuman",
+    "topic": "Topik",
+    "used_default": "Semua yang tidak punya set pengumuman sendiri"
   },
   "providers": {
     "fields": {

@@ -977,6 +977,8 @@
     "phone_not_found": "Ten telefon nie istnieje.",
     "phone_not_ready": "Telefon potrzebuje włączonego urządzenia, zanim zostanie skonfigurowany.",
     "phone_number_invalid": "Zapisz numer w E.164, z plusem i kodem kraju, np. +493023125000.",
+    "phone_recording_not_found": "Nie ma nagrania z telefonu. Nagraj ponownie.",
+    "phone_recordings_busy": "W tej chwili powstaje zbyt wiele nagrań przez telefon. Spróbuj ponownie za kilka minut.",
     "phone_syslog_address": "Ten serwer dziennika jest poza sieciami serwera albo jego nazwa jest nieznana. Ustawienia provisioningu mogą zezwolić na serwery dziennika na zewnątrz.",
     "phone_unreachable": "Asterisk nie zna urządzenia tego telefonu. Sprawdź, czy telefon jest zarejestrowany.",
     "phonebook_department_missing": "Wybierz dział, do którego książki to trafi.",
@@ -1015,6 +1017,7 @@
     "prompt_media_unavailable": "Serwer nie może zapisywać w swoim folderze multimediów. Powód znajdziesz w dzienniku serwera.",
     "prompt_recording_not_found": "Ten zestaw komunikatów nie ma własnego nagrania dla tego komunikatu.",
     "prompt_set_default": "Domyślnego zestawu komunikatów nie można usunąć.",
+    "prompt_set_invalid": "Ten zestaw komunikatów nie istnieje lub należy do innej firmy.",
     "prompt_set_name_invalid": "Zestaw komunikatów wymaga nazwy od 1 do {max} znaków.",
     "prompt_set_name_taken": "Ten dział ma już zestaw komunikatów o tej nazwie.",
     "prompt_set_not_found": "Ten zestaw komunikatów nie istnieje.",
@@ -6857,6 +6860,8 @@
     "overrides_failed": "Nie udało się wczytać listy.",
     "overrides_loading": "Wczytywanie…",
     "overrides_title": "Urządzenia i trunki z własnymi ustawieniami",
+    "phone_failed": "Nic się nie nagrało. Spróbuj ponownie.",
+    "phone_recording": "Trwa nagrywanie. Po zakończeniu naciśnij # lub rozłącz się.",
     "record_again": "Nagraj ponownie",
     "record_failed": "Nagranie się nie udało. Spróbuj ponownie.",
     "record_save": "Zapisz",
@@ -9127,6 +9132,20 @@
     "value_hint_queue_login": "Numer kolejki lub puste pole dla wszystkich kolejek. Lampka świeci, gdy agent jest zalogowany; dla wszystkich, gdy jest zalogowany do co najmniej jednej.",
     "value_hint_speed_dial": "Numer wewnętrzny lub zewnętrzny albo kod, np. *20*.",
     "value_hint_status": "Status, na który się przełącza, np. dnd lub away."
+  },
+  "prompt_sets": {
+    "add": "Dodaj zestaw komunikatów",
+    "all_topics": "Wszystkie tematy",
+    "delete_title": "Usuń zestaw komunikatów",
+    "delete_used": "Usunąć {name} wraz z nagraniami? W użyciu: {uses}.",
+    "group_say": "Liczby, daty i godziny",
+    "load_failed": "Nie udało się wczytać komunikatów.",
+    "name_placeholder": "Głos świąteczny",
+    "of_department": "Zestaw działu",
+    "own_recordings": "Własne nagrania",
+    "search": "Szukaj komunikatów",
+    "topic": "Temat",
+    "used_default": "Wszystko bez własnego zestawu komunikatów"
   },
   "providers": {
     "fields": {

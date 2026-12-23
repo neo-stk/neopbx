@@ -175,7 +175,7 @@ func TestAQueueSpeaksWithTheDefaultPromptSet(t *testing.T) {
 	p := newQueuePack(t)
 	next := p.sounds(queues.Prompt{ID: queues.PromptPositionNext})
 	p.tone[next[0]] = packs
-	p.lib.SetRecordings(map[prompts.CustomKey]string{{Set: 1, Language: "en", Sound: next[0]}: recorded("own")}, 1)
+	p.lib.SetRecordings(map[prompts.CustomKey]string{{Set: 1, Language: "en", Sound: next[0]}: recorded("own")}, prompts.Sets{Standard: 1})
 
 	m := queues.New(queues.Options{Announcer: queues.PromptPlayer{Library: p.lib, Language: "en"}})
 	q := support(func(q *queues.Queue) {

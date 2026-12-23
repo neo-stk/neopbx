@@ -140,7 +140,7 @@ type Service struct {
 	push         func(box, message int64, at time.Time)
 	audit        func(ctx context.Context, q store.Querier, action string, box Box, details map[string]any) error
 	pushed       map[int64][2]int
-	greetings    map[string]greetingRequest
+	takes        map[int64]*take // by account
 	calls        CallPlacer
 	statuses     Statuses
 	archive      *copies.Targets
@@ -154,6 +154,7 @@ type Service struct {
 // the call control API does: *pbx.Service has it.
 type CallPlacer interface {
 	MakeCall(ctx context.Context, req engine.CallRequest) (string, error)
+	HangUp(ctx context.Context, id string, opts ...engine.ControlOption) error
 }
 
 // Statuses reads and changes the status of an extension for the dial-in
@@ -182,7 +183,6 @@ type greetingRequest struct {
 	boxID     int64
 	kind      string
 	accountID int64
-	expires   time.Time
 }
 
 // New returns a service.
@@ -206,7 +206,7 @@ func New(o Options) (*Service, error) {
 	if o.DefaultLanguage == nil {
 		o.DefaultLanguage = func() string { return "en" }
 	}
-	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), pushed: map[int64][2]int{}, greetings: map[string]greetingRequest{}}, nil
+	return &Service{o: o, pins: pins, bus: o.Bus, kick: make(chan struct{}, 1), pushed: map[int64][2]int{}, takes: map[int64]*take{}}, nil
 }
 
 // DB is the store.
@@ -520,13 +520,6 @@ func (s *Service) Register(dests *engine.Destinations) {
 		dept, _ := strconv.ParseInt(ref.ID, 10, 64)
 		return s.menu(dept, ref.ID == ownBoxRef), nil
 	}))
-	dests.Register(kindGreeting, engine.ResolverFunc(func(c *engine.Call, ref engine.Ref) (engine.Application, error) {
-		req, ok := s.takeGreeting(ref.ID)
-		if !ok {
-			return nil, ErrBoxNotFound
-		}
-		return s.recordGreeting(req), nil
-	}))
 }
 
 // reasonOf picks the greeting for a call a destination sent to a box: a
@@ -548,10 +541,6 @@ func reasonOf(c *engine.Call) string {
 	}
 	return ReasonUnavailable
 }
-
-// kindGreeting is the engine's destination of a greeting recorded by
-// phone; it is no destination people choose.
-const kindGreeting engine.DestinationKind = "voicemail_greeting"
 
 // ownBoxRef is the menu reference of the dial-in code: the caller's own
 // box first.
@@ -592,28 +581,6 @@ func (s *Service) Next(c *engine.Call, outcome engine.Outcome) engine.Applicatio
 	return s.leave(b.ID, reason)
 }
 
-// Directory answers the numbers of the greetings asked for by phone
-// before next does. The numbers of shared boxes are in the number space,
-// which core calling's directory answers.
-func (s *Service) Directory(next engine.Directory) engine.Directory {
-	return &directory{Directory: next, s: s}
-}
-
-type directory struct {
-	engine.Directory
-	s *Service
-}
-
-// greetingPrefix starts the number of a greeting recorded by phone.
-const greetingPrefix = "vm-greeting-"
-
-func (d *directory) ResolveNumber(ctx context.Context, number string) (engine.Destination, error) {
-	if token, ok := strings.CutPrefix(number, greetingPrefix); ok {
-		return engine.Destination{Kind: kindGreeting, ID: token, Number: number}, nil
-	}
-	return d.Directory.ResolveNumber(ctx, number)
-}
-
 // The dial code features of voicemail, as the feature code table names
 // them.
 const (
@@ -649,42 +616,16 @@ func (s *Service) RequestGreeting(ctx context.Context, boxID int64, kind string,
 	}
 	s.mu.Lock()
 	calls := s.calls
-	now := s.o.Now()
-	for t, r := range s.greetings {
-		if now.After(r.expires) {
-			delete(s.greetings, t)
-		}
-	}
-	token := randomToken(8)
-	s.greetings[token] = greetingRequest{boxID: boxID, kind: kind, accountID: accountID, expires: now.Add(2 * time.Minute)}
 	s.mu.Unlock()
 	if calls == nil {
 		return "", ErrNoPhone
 	}
-	id, err := calls.MakeCall(ctx, engine.CallRequest{ExtensionID: idText(extensionID), Number: greetingPrefix + token})
-	if err != nil {
-		s.mu.Lock()
-		delete(s.greetings, token)
-		s.mu.Unlock()
-		return "", err
-	}
-	return id, nil
+	return calls.MakeCall(ctx, engine.CallRequest{ExtensionID: idText(extensionID), Then: s.recordGreeting(greetingRequest{boxID: boxID, kind: kind, accountID: accountID})})
 }
 
 // ErrNoPhone refuses a greeting by phone while the server has no link to
 // Asterisk.
 var ErrNoPhone = &Problem{Status: 409, Code: "voicemail_no_phone"}
-
-func (s *Service) takeGreeting(token string) (greetingRequest, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	r, ok := s.greetings[token]
-	delete(s.greetings, token)
-	if !ok || s.o.Now().After(r.expires) {
-		return greetingRequest{}, false
-	}
-	return r, true
-}
 
 // callerPlayer is the prompt player a caller hears at a box: in the
 // language they chose (a menu's language key, a call flow's language
@@ -707,7 +648,12 @@ func (s *Service) player(snap *snapshot, b Box) prompts.Player {
 	if snap != nil {
 		dept = snap.deptLang[b.DepartmentID]
 	}
-	return prompts.Player{Library: lib, Languages: prompts.Languages("", b.Language, dept, s.o.DefaultLanguage()), Now: s.o.Now}
+	p := prompts.Player{Library: lib, Languages: prompts.Languages("", b.Language, dept, s.o.DefaultLanguage()), Now: s.o.Now,
+		Department: strconv.FormatInt(b.DepartmentID, 10)}
+	if b.ExtensionID != nil {
+		p.Extension = strconv.FormatInt(*b.ExtensionID, 10)
+	}
+	return p
 }
 
 // background runs work outside the engine's loop (engine.Call.Background)

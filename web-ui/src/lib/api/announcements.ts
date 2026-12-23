@@ -84,6 +84,15 @@ export function removeRecording(id: string, language: string): Promise<Announcem
 	return api(wrapped(Announcement), recordingPath(id, language), { method: 'DELETE' });
 }
 
+export const PromptSetUse = v.object({
+	kind: v.picklist(['department', 'queue', 'ivr_menu', 'extension']),
+	/** '' with the name for a record of a department the account does not see */
+	id: v.string(),
+	name: v.string(),
+	department_id: v.string()
+});
+export type PromptSetUse = v.InferOutput<typeof PromptSetUse>;
+
 export const PromptSet = v.object({
 	id: v.string(),
 	name: v.string(),
@@ -92,6 +101,8 @@ export const PromptSet = v.object({
 	/** Whatever names no set plays this one; none does in multi-company mode */
 	plays_unnamed: v.boolean(),
 	recordings: v.number(),
+	/** What names it */
+	uses: v.array(PromptSetUse),
 	created_at: v.string(),
 	updated_at: v.string()
 });

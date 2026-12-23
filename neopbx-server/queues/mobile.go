@@ -159,7 +159,7 @@ func (a *waitApp) mobileEvent(c *engine.Call, ext string, mo *mobileOffer, leg *
 	if !mo.confirming {
 		mo.confirming = true
 		id, err := m.opts.Announcer.Play(c, leg, cl.q.cfg.Language,
-			Prompt{ID: PromptMobileOffer, Vars: map[string]int64{"queue": queueNumber(cl.q.cfg.Number)}, Key: mobileKey})
+			cl.q.cfg.says(Prompt{ID: PromptMobileOffer, Vars: map[string]int64{"queue": queueNumber(cl.q.cfg.Number)}, Key: mobileKey}))
 		if err != nil {
 			id, _ = c.Play(leg, mobileTone)
 		}

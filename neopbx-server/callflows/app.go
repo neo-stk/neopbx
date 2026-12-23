@@ -577,8 +577,8 @@ func (a *app) items(c *engine.Call, list []Item) ([]SayItem, error) {
 				}
 				values[k] = v
 			}
-			out = append(out, SayItem{Prompt: it.Prompt, Values: values,
-				Company: c.CompanyOf(strconv.FormatInt(a.run.Flow.DepartmentID, 10))})
+			dept := a.dept()
+			out = append(out, SayItem{Prompt: it.Prompt, Values: values, Department: dept, Company: c.CompanyOf(dept)})
 		case it.Recording != "":
 			v, err := a.eval(c, it.Recording)
 			if err != nil {
@@ -1002,10 +1002,19 @@ func (a *app) inputTimeout(c *engine.Call, cfg *InputConfig) {
 	a.prompt(c, cfg.Prompts)
 }
 
+// dept is the flow's department, whose prompt set speaks; "" for a flow
+// that is not there.
+func (a *app) dept() string {
+	if a.run == nil {
+		return ""
+	}
+	return strconv.FormatInt(a.run.Flow.DepartmentID, 10)
+}
+
 // notice plays one prompt, then runs next.
 func (a *app) notice(c *engine.Call, prompt string, next func(c *engine.Call)) {
 	if a.r.Speaker != nil {
-		if media, err := a.r.Speaker.Media(a.languages, []SayItem{{Prompt: prompt}}, c.Now()); err == nil && len(media) > 0 {
+		if media, err := a.r.Speaker.Media(a.languages, []SayItem{{Prompt: prompt, Department: a.dept()}}, c.Now()); err == nil && len(media) > 0 {
 			if id, err := c.Play(c.Caller(), media...); err == nil {
 				a.playback, a.st, a.next = id, stNotice, next
 				return
@@ -1256,7 +1265,7 @@ func (a *app) notAvailable(c *engine.Call) {
 func (a *app) sayThenEnd(c *engine.Call, prompt string) {
 	a.next = nil
 	if a.r.Speaker != nil {
-		if media, err := a.r.Speaker.Media(a.languagesOr(c), []SayItem{{Prompt: prompt}}, c.Now()); err == nil && len(media) > 0 {
+		if media, err := a.r.Speaker.Media(a.languagesOr(c), []SayItem{{Prompt: prompt, Department: a.dept()}}, c.Now()); err == nil && len(media) > 0 {
 			if id, err := c.Play(c.Caller(), media...); err == nil {
 				a.playback = id
 				a.next = func(c *engine.Call) { c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal) }

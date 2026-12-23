@@ -65,6 +65,7 @@ const queue: Queue = {
 	missed_calls_logout: 0,
 	music_class: '',
 	language: '',
+	prompt_set_id: '',
 	intro_prompt: '',
 	intro_full: false,
 	position_interval_seconds: 60,

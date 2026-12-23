@@ -977,6 +977,8 @@
     "phone_not_found": "Điện thoại này không tồn tại.",
     "phone_not_ready": "Điện thoại cần một thiết bị đang bật trước khi được cấu hình.",
     "phone_number_invalid": "Hãy viết số theo E.164, có dấu cộng và mã quốc gia, ví dụ +493023125000.",
+    "phone_recording_not_found": "Không có bản ghi âm nào qua điện thoại. Hãy ghi lại.",
+    "phone_recordings_busy": "Hiện có quá nhiều bản ghi âm qua điện thoại. Hãy thử lại sau vài phút.",
     "phone_syslog_address": "Máy chủ nhật ký này nằm ngoài các mạng của máy chủ, hoặc tên của nó không xác định. Cài đặt cấp phép có thể cho phép máy chủ nhật ký bên ngoài.",
     "phone_unreachable": "Asterisk không biết thiết bị của điện thoại này. Hãy kiểm tra điện thoại đã đăng ký chưa.",
     "phonebook_department_missing": "Hãy chọn phòng ban có danh bạ sẽ chứa mục này.",
@@ -1015,6 +1017,7 @@
     "prompt_media_unavailable": "Máy chủ không thể ghi vào thư mục phương tiện. Nhật ký máy chủ cho biết lý do.",
     "prompt_recording_not_found": "Bộ lời nhắc này không có bản ghi âm riêng cho lời nhắc này.",
     "prompt_set_default": "Không thể xóa bộ lời nhắc mặc định.",
+    "prompt_set_invalid": "Bộ lời nhắc này không tồn tại hoặc thuộc công ty khác.",
     "prompt_set_name_invalid": "Bộ lời nhắc cần tên từ 1 đến {max} ký tự.",
     "prompt_set_name_taken": "Phòng ban này đã có bộ lời nhắc trùng tên.",
     "prompt_set_not_found": "Bộ lời nhắc này không tồn tại.",
@@ -6857,6 +6860,8 @@
     "overrides_failed": "Không tải được danh sách.",
     "overrides_loading": "Đang tải…",
     "overrides_title": "Thiết bị và trunk có cài đặt riêng",
+    "phone_failed": "Chưa ghi được gì. Hãy thử lại.",
+    "phone_recording": "Đang ghi âm. Nhấn # hoặc gác máy khi xong.",
     "record_again": "Ghi lại",
     "record_failed": "Ghi âm không thành công. Hãy thử lại.",
     "record_save": "Lưu",
@@ -9127,6 +9132,20 @@
     "value_hint_queue_login": "Số của hàng chờ, hoặc để trống cho mọi hàng chờ. Đèn sáng khi nhân viên đang đăng nhập; với mọi hàng chờ, khi đăng nhập ít nhất một hàng chờ.",
     "value_hint_speed_dial": "Một số nội bộ hoặc bên ngoài, hoặc mã như *20*.",
     "value_hint_status": "Trạng thái để chuyển sang, ví dụ dnd hoặc away."
+  },
+  "prompt_sets": {
+    "add": "Thêm bộ lời nhắc",
+    "all_topics": "Tất cả chủ đề",
+    "delete_title": "Xóa bộ lời nhắc",
+    "delete_used": "Xóa {name} cùng các bản ghi âm? Đang được dùng: {uses}.",
+    "group_say": "Số, ngày và giờ",
+    "load_failed": "Không tải được các lời nhắc.",
+    "name_placeholder": "Giọng ngày lễ",
+    "of_department": "Bộ của phòng ban",
+    "own_recordings": "Bản ghi âm riêng",
+    "search": "Tìm lời nhắc",
+    "topic": "Chủ đề",
+    "used_default": "Mọi thứ không có bộ lời nhắc riêng"
   },
   "providers": {
     "fields": {

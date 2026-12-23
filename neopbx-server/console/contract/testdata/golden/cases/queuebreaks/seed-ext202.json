@@ -54,6 +54,7 @@
         "number": "202",
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
+        "prompt_set_id": "",
         "recording_mail": false,
         "ring_seconds": 0,
         "show_number": "department",

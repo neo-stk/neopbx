@@ -977,6 +977,8 @@
     "phone_not_found": "Denne telefonen finnes ikke.",
     "phone_not_ready": "Telefonen trenger en aktiv enhet før den kan klargjøres.",
     "phone_number_invalid": "Skriv nummeret i E.164 med pluss og landskode, for eksempel +493023125000.",
+    "phone_recording_not_found": "Det finnes ikke noe opptak fra telefonen. Ta opp på nytt.",
+    "phone_recordings_busy": "Det gjøres for mange opptak via telefon akkurat nå. Prøv igjen om noen minutter.",
     "phone_syslog_address": "Denne loggserveren er utenfor serverens nettverk, eller navnet er ukjent. Provisjoneringsinnstillingene kan tillate loggservere utenfor.",
     "phone_unreachable": "Asterisk kjenner ikke denne telefonens enhet. Sjekk at telefonen er registrert.",
     "phonebook_department_missing": "Velg avdelingen hvis telefonbok dette skal inn i.",
@@ -1015,6 +1017,7 @@
     "prompt_media_unavailable": "Serveren kan ikke skrive til mediamappen sin. Serverloggen viser hvorfor.",
     "prompt_recording_not_found": "Dette meldingssettet har ingen egen innspilling for denne talemeldingen.",
     "prompt_set_default": "Standard meldingssett kan ikke slettes.",
+    "prompt_set_invalid": "Meldingssettet finnes ikke eller tilhører et annet firma.",
     "prompt_set_name_invalid": "Et meldingssett trenger et navn på 1 til {max} tegn.",
     "prompt_set_name_taken": "Denne avdelingen har allerede et meldingssett med dette navnet.",
     "prompt_set_not_found": "Dette meldingssettet finnes ikke.",
@@ -6857,6 +6860,8 @@
     "overrides_failed": "Listen kunne ikke lastes.",
     "overrides_loading": "Laster…",
     "overrides_title": "Enheter og trunker med egne innstillinger",
+    "phone_failed": "Ingenting ble tatt opp. Prøv igjen.",
+    "phone_recording": "Tar opp. Trykk # eller legg på når du er ferdig.",
     "record_again": "Spill inn på nytt",
     "record_failed": "Opptaket fungerte ikke. Prøv igjen.",
     "record_save": "Lagre",
@@ -9127,6 +9132,20 @@
     "value_hint_queue_login": "Nummeret til køen, eller tomt for alle køer. Lampen lyser så lenge agenten er logget inn; for alle køer, så lenge agenten er logget inn i minst én.",
     "value_hint_speed_dial": "Et internt eller eksternt nummer, eller en kode som *20*.",
     "value_hint_status": "Statusen det byttes til, for eksempel dnd eller away."
+  },
+  "prompt_sets": {
+    "add": "Legg til meldingssett",
+    "all_topics": "Alle emner",
+    "delete_title": "Slett meldingssett",
+    "delete_used": "Slette {name} og opptakene? I bruk: {uses}.",
+    "group_say": "Tall, datoer og klokkeslett",
+    "load_failed": "Talemeldingene kunne ikke lastes inn.",
+    "name_placeholder": "Helligdagsstemme",
+    "of_department": "Avdelingens sett",
+    "own_recordings": "Egne opptak",
+    "search": "Søk i talemeldinger",
+    "topic": "Emne",
+    "used_default": "Alt uten eget meldingssett"
   },
   "providers": {
     "fields": {
