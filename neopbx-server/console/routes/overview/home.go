@@ -36,6 +36,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/serversettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/incoming"
@@ -138,8 +139,12 @@ const (
 	// AttentionRecordingStorageFull: the recording storage is full, so new
 	// calls are not recorded; details reason "quota" or "disk".
 	AttentionRecordingStorageFull = "recording_storage_full"
-	AttentionMailFailing          = "mail_failing"
-	AttentionUpdateReady          = "update_ready"
+	// AttentionMessagesLost: messages callers left in call flows, or were
+	// about to, could not be recorded or kept in the last 7 days (#2828).
+	// Count is how many; the event log says which and why.
+	AttentionMessagesLost = "call_flow_messages_lost"
+	AttentionMailFailing  = "mail_failing"
+	AttentionUpdateReady  = "update_ready"
 	// AttentionRTPBlockedPort: the audio ports hold 10080, which browsers
 	// never send to, so a browser call that gets it has no sound (#1201).
 	AttentionRTPBlockedPort = "rtp_blocked_port"
@@ -541,6 +546,17 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		attention = append(attention, items...)
 		if item, ok := h.recordingStorageAttention(); ok {
 			attention = append(attention, item)
+		}
+		if g.Has("log.view") {
+			_, lost, err := eventlog.List(ctx, h.d.Store, eventlog.Filter{Codes: eventlog.MessageLostCodes, From: now.AddDate(0, 0, -7)}, 1, 0)
+			if err != nil {
+				routeutil.Internal(w, r, "home lost messages", err)
+				return
+			}
+			if lost > 0 {
+				attention = append(attention, AttentionItem{Kind: AttentionMessagesLost, Severity: SeverityWarning, Count: lost,
+					Href: "/admin/settings/logs?log=events&search=recording.message", Details: map[string]string{}})
+			}
 		}
 		if n, err := recording.WithoutCall(ctx, h.d.Store); err != nil {
 			routeutil.Internal(w, r, "home recordings without a call", err)
@@ -1114,7 +1130,7 @@ func kindRank(kind string) int {
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
-	case AttentionVoicemailFull, AttentionVoicemailPINs:
+	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
 	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionTargetAway, AttentionTargetMoved, AttentionStandbySyncFailed:
 		return 4

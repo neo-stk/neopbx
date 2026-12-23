@@ -106,6 +106,8 @@ type Mailer interface {
 type Recorder interface {
 	PlanMessage(c *engine.Call, departmentID string) recording.MessagePlan
 	KeepMessage(ctx context.Context, m recording.Message) error
+	// MessageLost tells the administrators; it only queues.
+	MessageLost(m recording.LostMessage)
 	DropCopy(track string)
 }
 
@@ -366,11 +368,12 @@ const (
 	// the flow, the detail the step's type and id ("menu:main"), the
 	// result the output it left by, or how the flow ended there. It holds
 	// nothing the caller typed: an input step's result is valid, invalid
-	// or timeout, a menu's the key of the choice. A record step names the
-	// recording it kept.
+	// or timeout, a menu's the key of the choice, or ResultKeyHidden when
+	// the menu keeps it out. A record step names the recording it kept.
 	SegmentNode = "call_flow_node"
 
 	ResultStepsCut     = "steps_cut"
+	ResultKeyHidden    = "key_hidden"
 	ResultTransfer     = "transfer"
 	ResultDisconnect   = "disconnect"
 	ResultError        = "error"
@@ -428,8 +431,13 @@ const (
 	// for before a message.
 	valueNoticed = "callflow.recording_noticed"
 	// valueNoMessage is set while the call's last record step kept no
-	// message, or it is not known yet whether it did.
-	valueNoMessage = "callflow.no_message"
+	// message, or it is not known yet whether it did; noMessageObjected
+	// when the caller did not want to be recorded.
+	valueNoMessage    = "callflow.no_message"
+	noMessageObjected = "objected"
+	// valueSaving holds the messages that were not saved yet when the call
+	// went on (map[string]*saving, by the recording's id).
+	valueSaving = "callflow.saving"
 )
 
 // valueResume keeps where a flow goes on after the call it put through

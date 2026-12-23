@@ -87,7 +87,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `play` | call | `next` | Says prompts, text or a recording; a key can stop it and goes on to the next menu or input |
 | `menu` | call | its keys, `timeout`, `invalid` | Says the choices, waits for a key, repeats, counts wrong keys |
 | `input` | call | `valid`, `invalid`, `timeout` | Takes digits with fewest and most digits, a stop key, timeouts and a check expression |
-| `record` | call | `recorded`, `empty` | Records the caller after an optional beep (the catalogue's `tone.beep`), stops on silence, a key, the maximum length or the caller hanging up. The recording counts only when the caller was heard: at least `heard_ms` (500 by default) of it louder than `quiet_level` dBFS (-45 by default, which hears a soft voice on a mobile and not line noise). Else the step takes `empty` and the file is deleted, so a caller who says nothing until the silence limit, or waits and hangs up, leaves no message. A message the caller ends by hanging up is kept when it lasted a second and was heard: the flow takes `recorded` and runs on through every step that needs no caller (mail, HTTP requests, lookups, set, conditions, office hours, log), each once, to its end, and the call log's path shows them. It stops at a step that would talk to the caller, send them on or place a call; a limit or an error then sends nobody to the fallback. At a server stop, work a flow still has out finishes first, for at most the stop's timeout |
+| `record` | call | `recorded`, `empty`, `not_kept` (may lead nowhere) | Records the caller after an optional beep (the catalogue's `tone.beep`), stops on silence, a key, the maximum length or the caller hanging up. The recording counts only when the caller was heard: at least `heard_ms` (500 by default) of it louder than `quiet_level` dBFS (-45 by default, which hears a soft voice on a mobile and not line noise). Else the step takes `empty` and the file is deleted, so a caller who says nothing until the silence limit, or waits and hangs up, leaves no message. A message the caller ends by hanging up is kept when it lasted a second and was heard: the flow takes `recorded` and runs on through every step that needs no caller (mail, HTTP requests, lookups, set, conditions, office hours, log), each once, to its end, and the call log's path shows them. It stops at a step that would talk to the caller, send them on or place a call; a limit or an error then sends nobody to the fallback. At a server stop, work a flow still has out finishes first, for at most the stop's timeout |
 | `transfer` | call | `after_call` (may lead nowhere) | Sends the call to a destination or a number. When `after_call` leads somewhere and the other side hangs up first in a call of two, the caller comes back there with the flow's variables (`engine.ValueAfterCall`), once; otherwise the flow ends |
 | `disconnect` | call | | Says its prompts and hangs up |
 | `set_language` | call | `next` | Speaks another language from here: the flow's prompts and the menus, queues, voicemail boxes and flows the call goes on to; the caller's choice wins over a queue's or box's own language. A language the server has no sound pack for (English it always has) is refused at the step (`language_no_sounds`) |
@@ -246,7 +246,9 @@ loads the published version through a cache that a publish clears, and enters th
 - Each step is a segment of its own, `call_flow_node`: the flow as target, the step's type and id as
   detail (`menu:main`), when the call entered and left it, and the output it left by as result (`1` for a
   menu's key, `valid` for an entry), or how the flow ended there (`left` when the caller hung up). A record
-  step names the recording it kept. A segment never holds what a caller typed into an `input` step. One
+  step names the recording it kept. A segment never holds what a caller typed into an `input` step. A menu with
+  `hide_key` leaves with the result `key_hidden` instead of the key; `timeout` and `invalid` still show, and so
+  do the steps after it, so let the keys lead to the same step when nobody should tell them apart. One
   call keeps its first 200 steps, then one segment without a detail and with the result `steps_cut`; after a restart the interrupted step goes on in its segment. The segments
   are in `GET /api/calls/{id}` and the webhook event `call.record`; the call page does not list them.
 - A flow plays back only the recordings it made itself.
@@ -262,8 +264,9 @@ and cut there.
 What a caller says at a `record` step becomes a recording of the recording part
 ([recording.md](recording.md)) with the reason `call_flow_message`. It belongs to the flow's department,
 so people with `recording.view` there find it under Recordings, and an extension that left it sees its own.
-Encryption, retention, archive, storage limit, transcripts and the webhook event `recording.ready` are
-those of every recording.
+Encryption, archive, storage limit, transcripts and the webhook event `recording.ready` are those of every
+recording. Messages are kept for a time of their own, 30 days unless the setting **Keep messages from call
+flows for (days)** or a recording rule's own days say otherwise ([recording.md](recording.md#settings)).
 
 The recording rules for the caller apply before the step records:
 
@@ -272,17 +275,29 @@ The recording rules for the caller apply before the step records:
 - Nothing is recorded for an extension whose rule keeps others from recording it, for a caller whose last
   answer to the flow's own recording question was no yes, on a call to a help line, on an emergency call, on
   a fax, while the recording storage is full, when the notice does not play to its end, or when the file
-  could not be kept. The caller hears `recording.objected` or `flow.not_available`, the step takes `empty`,
-  and a `recording` segment says why (`objected`, `refused`, `storage_full`, `notice_failed`, `not_kept`).
+  could not be kept. A `recording` segment says why (`objected`, `refused`, `storage_full`, `notice_failed`,
+  `not_kept`).
+- The step then takes `not_kept`, where the flow says what happens, for example a transfer to a person. A flow
+  that leaves `not_kept` unconnected plays `flow.not_available` and takes `empty`, as after silence. A caller who
+  objects hears `recording.objected` either way, and no `flow.not_available` after it. The two ready flows for
+  messages say `flow.not_available` and goodbye there.
+- A message that is lost because the storage is full, the notice does not play or the file cannot be kept, also
+  one given up later, writes an event (`recording.message_no_room`, `recording.message_no_notice`,
+  `recording.message_lost`) with the flow's name and the call's id. Admin home counts those of the last 7 days.
 - After a record step that kept nothing, also because the caller said nothing, the prompt `flow.recorded`
   ("Your message has been recorded") is left out, whichever step says it.
 - A rule with the mode `never` without protection does not stop a message: it is about conversations, and
   the caller speaks after the beep on purpose.
 
 A message goes through the queue of every recording: when the database takes no row, it is tried again for up
-to an hour, and nothing hears of the message before its row and file are there. A caller waits at most 25
-seconds for that. Then the step takes `recorded`, a `recording` segment says `pending`, the caller hears neither
-that the message was recorded nor that it was not, and a mail goes out without the file and says so.
+to an hour, and nothing hears of the message before its row and file are there. A caller waits at most two
+seconds for that. The check for silence before it takes about a tenth of a second, and at most five seconds when
+Asterisk does not hand over the recording. Then the step takes `recorded`, a `recording` segment says `pending`, and the caller hears
+neither that the message was recorded nor that it was not. The message is saved beside the call, and the segment
+then says `kept` or `not_kept`, also after the call; the webhook event `call.record` has what it said when the call
+ended. A mail step
+that sends it along goes on at once too, and its mail waits up to two minutes for the file; after that it goes
+out without the file and says so.
 
 Asterisk's copy stays until the call ends, so the flow can play the message back, and goes then. An hourly
 job removes copies a stopped server left after a day. What `speech_input` hears is deleted as soon as it was

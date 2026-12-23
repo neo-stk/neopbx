@@ -81,6 +81,8 @@ type (
 		MaxInvalid     int      `json:"max_invalid"`
 		// Variable takes the key pressed; "" keeps it nowhere.
 		Variable string `json:"variable"`
+		// HideKey keeps the key pressed out of the call's record (#2829).
+		HideKey bool `json:"hide_key"`
 	}
 
 	InputConfig struct {
@@ -425,7 +427,7 @@ var Components = []Component{
 			{Name: "timeout_seconds", Kind: FieldInteger, Min: ip(1), Max: ip(60), Default: 5},
 			{Name: "repeats", Kind: FieldInteger, Min: ip(0), Max: ip(5), Default: 2},
 			{Name: "max_invalid", Kind: FieldInteger, Min: ip(1), Max: ip(10), Default: 3},
-			{Name: "variable", Kind: FieldVariable}}},
+			{Name: "variable", Kind: FieldVariable}, {Name: "hide_key", Kind: FieldBool, Default: false}}},
 	{Type: TypeInput, Category: "call", Ports: ports("valid", "invalid", "timeout"), Waits: true,
 		config: func() any { return &InputConfig{} },
 		Fields: []Field{{Name: "prompts", Kind: FieldPrompts}, {Name: "variable", Kind: FieldVariable, Required: true},
@@ -436,7 +438,7 @@ var Components = []Component{
 			{Name: "digit_timeout_seconds", Kind: FieldInteger, Min: ip(1), Max: ip(30), Default: 3},
 			{Name: "repeats", Kind: FieldInteger, Min: ip(0), Max: ip(5), Default: 2},
 			{Name: "valid", Kind: FieldExpression}}},
-	{Type: TypeRecord, Category: "call", Ports: ports("recorded", "empty"), Waits: true,
+	{Type: TypeRecord, Category: "call", Ports: append(ports("recorded", "empty"), Port{Name: "not_kept", Optional: true}), Waits: true,
 		config: func() any { return &RecordConfig{QuietLevel: DefaultQuietLevel, HeardMS: DefaultHeardMS} },
 		Fields: []Field{{Name: "prompts", Kind: FieldPrompts}, {Name: "variable", Kind: FieldVariable, Required: true},
 			{Name: "max_seconds", Kind: FieldInteger, Min: ip(1), Max: ip(600), Default: 120},

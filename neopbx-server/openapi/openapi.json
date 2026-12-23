@@ -46197,7 +46197,7 @@
           "recordings"
         ],
         "summary": "Change a recording rule",
-        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
+        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with. Switching off a rule whose days are more than the setting's, and changing what it applies to, is keeping less too.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46358,7 +46358,7 @@
           "recordings"
         ],
         "summary": "Delete a recording rule",
-        "description": "Recordings it made stay, without their rule.",
+        "description": "Recordings it made stay, without their rule, as long as before. A rule whose days are more than the server's setting keeps new ones for less once it is gone: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46636,6 +46636,10 @@
                   "retention_days": {
                     "type": "integer",
                     "description": "Days a recording is kept when its rule says nothing; 0 keeps it."
+                  },
+                  "message_retention_days": {
+                    "type": "integer",
+                    "description": "Days a message a caller leaves in a call flow is kept when its rule says nothing; 0 keeps it."
                   },
                   "quota_bytes": {
                     "type": "integer",
@@ -85514,6 +85518,7 @@
               "certificate_expiring",
               "directory_certificate_expiring",
               "recording_storage_full",
+              "call_flow_messages_lost",
               "clock_wrong",
               "mail_failing",
               "update_ready",
@@ -88475,6 +88480,9 @@
         "additionalProperties": false,
         "description": "The settings of a menu component.",
         "properties": {
+          "hide_key": {
+            "type": "boolean"
+          },
           "max_invalid": {
             "maximum": 10,
             "minimum": 0,
@@ -91589,6 +91597,7 @@
         "required": [
           "stereo",
           "retention_days",
+          "message_retention_days",
           "quota_bytes",
           "min_free_bytes",
           "encrypt",
@@ -91608,6 +91617,10 @@
           "retention_days": {
             "type": "integer",
             "description": "Days a recording is kept when its rule says nothing; 0 keeps it."
+          },
+          "message_retention_days": {
+            "type": "integer",
+            "description": "Days a message a caller leaves in a call flow is kept when its rule says nothing; 0 keeps it."
           },
           "quota_bytes": {
             "type": "integer",

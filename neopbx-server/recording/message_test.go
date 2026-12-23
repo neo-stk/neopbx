@@ -3,12 +3,14 @@ package recording
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 )
 
@@ -173,3 +175,62 @@ func (h *harness) channelOf() asterisk.ChannelID {
 	h.phone(h.ext("10", "210", "10"), "m2", fake.Behaviour{}) // rings
 	return h.phone(h.ext("9", "209", "10"), "m1", fake.Behaviour{}).Dial("210")
 }
+
+// A message whose row the database never took within the hour is lost, and so
+// is one Asterisk has no audio of: the event log says so, also when it is the
+// database that comes back late (#2828).
+func TestALostMessageReachesTheEventLog(t *testing.T) {
+	h := newEngineHarness(t, nil, nil)
+	h.svc.SetTranscriber(noTranscripts{t})
+	lost := func() (calls []string) {
+		h.svc.Sync(t.Context())
+		h.svc.Sync(t.Context())
+		list, _, err := eventlog.List(t.Context(), h.db, eventlog.Filter{Codes: eventlog.MessageLostCodes}, 10, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range list {
+			calls = append(calls, e.Details["call_id"]+" "+e.Details["flow"]+" "+e.Code)
+		}
+		slices.Sort(calls)
+		return calls
+	}
+	keep := func(call string) {
+		id := NewMessageID()
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		if err := h.svc.KeepMessage(ctx, Message{ID: id, Track: "callflows/1-" + id, CallID: call, DepartmentID: "1", To: CallParty{Name: "After hours"},
+			At: h.clk.Now(), End: h.clk.Now().Add(time.Second)}); !errors.Is(err, ErrMessagePending) {
+			t.Fatal(err)
+		}
+	}
+	keep("c1")
+	if got := lost(); !slices.Equal(got, []string{"c1 After hours " + eventlog.CodeMessageLost}) {
+		t.Fatalf("without audio: %q", got)
+	}
+	accept := h.rejectRows()
+	keep("c2")
+	if got := lost(); len(got) != 1 {
+		t.Fatalf("while it is tried: %q", got)
+	}
+	h.clk.Set(h.clk.Now().Add(rowGiveUp + time.Minute))
+	if _, err := h.db.Exec(t.Context(), `CREATE TRIGGER no_events BEFORE INSERT ON event_log BEGIN SELECT RAISE(ABORT, 'no'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if got := lost(); len(got) != 1 {
+		t.Fatalf("while the database refuses events: %q", got)
+	}
+	accept()
+	if _, err := h.db.Exec(t.Context(), `DROP TRIGGER no_events`); err != nil {
+		t.Fatal(err)
+	}
+	if got := lost(); len(got) != 2 {
+		t.Errorf("given up: %q", got)
+	}
+}
+
+// noTranscripts is a transcriber nothing may be queued with: a message that
+// never gets a file leaves no transcript waiting for it.
+type noTranscripts struct{ t *testing.T }
+
+func (n noTranscripts) Queue(r Row) { n.t.Errorf("a transcript was queued for %s, %s", r.ID, r.State) }

@@ -3,6 +3,21 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Messages from call flows are kept for 30 days of their own (migration 0125)
+
+Messages callers leave in a call flow show up under Recordings. They stay for 30 days, whatever
+**Keep recordings for (days)** says, also when that keeps recordings for ever. Set another time under Settings,
+Recordings, **Keep messages from call flows for (days)**, or with a recording rule's own days. If you ran a
+development version that kept them as long as recordings, the update deletes none of them earlier: each keeps
+the end it was given, and one without an end stays until you delete it under Recordings. One that would go in
+less than 30 days after it was recorded stays for 30 days, unless a recording rule's own days say less.
+
+A recording whose file could not be made had no end and stayed in the list for ever. New ones go when their
+rule's or the setting's days are over, like every recording.
+
+A call flow's record step has a new output, **Could not be recorded**. Published flows work as before until you
+connect it.
+
 ## Recordings of emergency calls get no transcript
 
 Only if a recording rule records emergency calls and recordings are transcribed. From this version on such a
