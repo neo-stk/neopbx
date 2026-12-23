@@ -141,9 +141,22 @@ func (p *payloadWriter) addDirEntry(name string, mode uint32) error {
 }
 
 // addTree copies a folder into the payload under name: its folders and
-// regular files. Links and other special files are skipped.
+// regular files. Links and other special files are skipped, and so is what
+// somebody deletes while the server works on: a recording that is replaced, a
+// message whose time is up. The folder itself has to stay the same one, or a
+// drive that goes away would pass for deleted files.
 func (p *payloadWriter) addTree(name, src string) error {
-	return filepath.WalkDir(src, func(at string, d fs.DirEntry, err error) error {
+	root, err := os.Lstat(src)
+	if err != nil {
+		return err
+	}
+	gone := false
+	err = filepath.WalkDir(src, func(at string, d fs.DirEntry, err error) (failed error) {
+		defer func() {
+			if at != src && errors.Is(failed, fs.ErrNotExist) {
+				gone, failed = true, nil
+			}
+		}()
 		if err != nil {
 			return err
 		}
@@ -167,6 +180,15 @@ func (p *payloadWriter) addTree(name, src string) error {
 		}
 		return nil
 	})
+	if err != nil || !gone {
+		return err
+	}
+	if now, err := os.Lstat(src); err != nil {
+		return err
+	} else if !os.SameFile(root, now) {
+		return fmt.Errorf("the folder %s changed while it was copied", src)
+	}
+	return nil
 }
 
 // close writes files.json as the last entry and finishes the payload.
