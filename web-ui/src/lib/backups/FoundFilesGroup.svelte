@@ -119,7 +119,8 @@
 
 	function about(f: FoundFile): string {
 		return joinParts([
-			f.into && t('backups.found_into', { box: f.into }),
+			// Its name is all there is to tell whose it may be
+			f.into ? t('backups.found_into', { box: f.into }) : !f.can_adopt && f.file,
 			f.on_server && t('recordings.location_local'),
 			f.target && t('backups.found_on_target', { target: f.target }),
 			formatBytes(f.size_bytes)

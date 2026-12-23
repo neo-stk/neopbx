@@ -19,8 +19,9 @@ import (
 )
 
 // Found lists the messages and greetings a restored database does not know
-// (package found). A message's file names its mailbox by id, its copy by
-// number; who called is not known any more.
+// (package found). A message's file and its copy name their mailbox by id;
+// who called is not known any more. A copy from before its name had the id
+// has only the number, which may be another person's by now: nobody gets it.
 func (s *Service) Found() found.Source { return foundFiles{s} }
 
 type foundFiles struct{ s *Service }
@@ -82,7 +83,7 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 			continue
 		}
 		for _, o := range list {
-			at, number, ok := copyName(o.Name)
+			at, box, ok := copyName(o.Name)
 			if !ok || tokens[token(o.Name)] || !g.Lost(at) {
 				continue
 			}
@@ -90,10 +91,8 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 			it.AddCopy(t, o.Name, o.SizeBytes)
 			// The name says when it came better than the file does
 			it.MadeAt = httpx.TimeOf(at)
-			if it.Box == 0 && number != "" {
-				if it.Box, err = boxByNumber(ctx, s.o.DB, number); err != nil {
-					return nil, nil, err
-				}
+			if it.Box == 0 {
+				it.Box = box
 			}
 		}
 	}
@@ -117,28 +116,23 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 	return out, not, err
 }
 
-// copyName reads the name archiveName made.
-func copyName(name string) (at time.Time, number string, ok bool) {
+// copyName reads the name archiveName made: when the message came and the
+// mailbox's id, 0 in a name from before it had one.
+func copyName(name string) (at time.Time, box int64, ok bool) {
 	parts := strings.Split(name, "-")
-	if len(parts) != 5 {
-		return at, "", false
+	if len(parts) < 5 {
+		return at, 0, false
 	}
 	at, err := time.Parse("20060102-150405", parts[1]+"-"+parts[2])
-	return at, parts[3], err == nil
-}
-
-func boxByNumber(ctx context.Context, q store.Querier, number string) (int64, error) {
-	var id int64
-	err := q.QueryRow(ctx, `SELECT b.id`+boxFrom+` WHERE COALESCE(e.number, n.number, '') = ? ORDER BY b.id LIMIT 1`, number).Scan(&id)
-	if isNoRows(err) {
-		return 0, nil
+	if id, is := strings.CutPrefix(parts[4], "box"); is {
+		box, _ = strconv.ParseInt(id, 10, 64)
 	}
-	return id, err
+	return at, box, err == nil
 }
 
 // box is the mailbox a message goes back to: one from before the restored
-// database, as a later one may have the id or the number of one that was
-// lost, and with it somebody else's messages.
+// database, as a later one may have the id of one that was lost, and with it
+// somebody else's messages.
 func (f foundFiles) box(ctx context.Context, q store.Querier, g found.Gap, id int64) (Box, error) {
 	if id == 0 {
 		return Box{}, found.ErrNoOwner

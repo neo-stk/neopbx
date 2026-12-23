@@ -102,10 +102,12 @@ recordings, prompts and chat files made after the backup are there, and nothing 
 them. The server deletes none of it for that reason (`neopbx-server/backup/found`):
 
 - **It notices.** A mark that counts up is kept in the database and in `DATA_DIR/database-mark.json`; it
-  moves every ten minutes and when the server starts and stops. A start that finds the database's mark
+  moves every ten minutes and when the server starts and stops. A restore of the server's own never
+  depends on it. A start that finds the database's mark
   behind the folder's, or a known database with a new data folder, or that has just swapped a backup in,
   notes the time between the backup and now as lost. So a database that was put back by hand is noticed
-  too, from the first version with the mark on.
+  too, from the first version with the mark on. Stop the server before you put one back, and keep `DATA_DIR`:
+  a copy less than ten minutes old, put back on a server that was killed, is not noticed.
 - **It keeps.** A restore of this server's own backup that brings the folder of voicemail, faxes,
   recordings, prompts or chat files moves what the old folder has and the backup does not into the new one
   (`Item.KeepNewer`). For 30 days nothing deletes a file without an entry, and what is taken back does not
@@ -121,22 +123,22 @@ them. The server deletes none of it for that reason (`neopbx-server/backup/found
 | File | What says whose it is | Its new entry |
 |---|---|---|
 | A voicemail message on the server | The mailbox's id in its path | New, without its caller |
-| Its copy on a target | The mailbox's number in the name | The same; the file comes back to the server |
+| Its copy on a target | The mailbox's id in the name | The same; the file comes back to the server |
+| Its copy from before the name had the id | The mailbox's number, which may be another person's by now | None: only to delete |
 | A fax with a copy on a target | Direction, time and the box's id in the name | Without the other side's number |
 | A fax without a copy | Nothing | None: only to delete |
 | A recording, on the server or as a copy | Nothing, or its call when the journal still has it | "Found without its call"; no transcript, as nobody can say whether it was an emergency call |
 | A copy of a recording whose file is gone from the server, as after a move to the archive | The recording's id | The entry it has names the copy again |
 | Greetings, prompts, chat files | Nothing | None: only to delete |
 
-A mailbox or fax box made after the backup gets nothing: its id or number may have been another
-person's. When the restored database is another server's (its id is in the mark), the files on this
+A mailbox or fax box made after the backup gets nothing: its id may have been another person's. When the restored database is another server's (its id is in the mark), the files on this
 server's disk get no entry at all.
 
 | | Deleted | Kept |
 |---|---|---|
 | For 30 days after the server noticed | nothing without an entry | all of it, on the server and on the targets |
 | After that | voicemail, greetings, faxes and prompts on the server's disk that still have no entry, within the hour (prompts at the next start) | recordings, chat files and all copies on targets, until somebody deletes them |
-| What an admin deletes | the file and its copy, once the audit log names them | a file that has an entry by now |
+| What an admin deletes | the file and its copy, once the audit log names them | a file that has an entry, also the copy of a recording whose own file is gone: take it back first |
 
 A look at a target that does not answer changes nothing, and the page names it. Files that Asterisk
 still has of a call go the way of [recording.md](recording.md).

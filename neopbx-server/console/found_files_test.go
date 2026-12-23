@@ -253,6 +253,9 @@ func TestARestoreKeepsAndListsTheFilesItsDatabaseDoesNotKnow(t *testing.T) {
 
 		// The time is over: what nobody took in goes as before
 		late := w.file(w.media, "voicemail/messages/"+w.box+"/"+strings.Repeat("ef", 12)+".wav", w.wav, 2*time.Hour)
+		if err := db.DeleteConfig(ctx, "backup.database_mark"); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := found.Look(ctx, db, t.TempDir(), "0011223344556677", w.clock.Now().Add(-60*day), w.clock.Now().Add(-31*day)); err != nil {
 			t.Fatal(err)
 		}
@@ -280,9 +283,12 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 		}
 		at := func(ago time.Duration) string { return w.clock.Now().UTC().Add(-ago).Format("20060102-150405") }
 		kept := strings.Repeat("12", 12)
-		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(40*day)+"-201-"+kept+".wav", w.wav, 40*day)
-		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(5*day)+"-201-"+lostMessage+".wav", w.wav, 5*day)
+		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(40*day)+"-201-box"+w.box+"-"+kept+".wav", w.wav, 40*day)
+		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(5*day)+"-201-box"+w.box+"-"+lostMessage+".wav", w.wav, 5*day)
 		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(5*day)+"-202-"+strings.Repeat("34", 12)+".wav", w.wav, 5*day)
+		// From before the name had the mailbox's id: the number was Ben's in
+		// the backup and may have been somebody else's by then
+		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(5*day)+"-201-"+strings.Repeat("78", 12)+".wav", w.wav, 5*day)
 		pdf := []byte("%PDF-1.4\n1 0 obj<</Type /Page /A 1>>endobj 2 0 obj<</Type /Page /A 1>>endobj")
 		faxCopy := w.file(w.nas, "fax/"+id+"/fax-"+at(5*day)+"-out-box"+idString(w.faxBox)+"-"+lostFax+".pdf", pdf, 5*day)
 		w.file(w.nas, "recordings/"+lostRec+".wav", w.wav, 5*day)
@@ -308,16 +314,28 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 			got = append(got, id)
 		}
 		slices.Sort(got)
-		want := []string{"fax:" + lostFax, "recording:" + lostRec, "recording:" + moved, "voicemail:" + lostMessage, "voicemail:" + strings.Repeat("34", 12)}
+		want := []string{"fax:" + lostFax, "recording:" + lostRec, "recording:" + moved, "voicemail:" + lostMessage, "voicemail:" + strings.Repeat("34", 12), "voicemail:" + strings.Repeat("78", 12)}
 		if !slices.Equal(got, want) {
 			t.Fatalf("listed are %v, want %v", got, want)
 		}
 		if it := items["voicemail:"+strings.Repeat("34", 12)]; it["can_adopt"] != false || it["into"] != "" {
 			t.Errorf("a message for 202 of before would go to the new 202: %v", it)
 		}
-		a := w.owner.do("POST", "/api/backups/found-files/adopt", map[string]any{"ids": want}).want(t, 200, "adopt").data()
-		if a["done"].(float64) != 4 || len(a["failed"].([]any)) != 1 {
+		if it := items["voicemail:"+strings.Repeat("78", 12)]; it["can_adopt"] != false || it["into"] != "" {
+			t.Errorf("a message goes into a mailbox by its number alone: %v", it)
+		}
+		// The copy of a recording that has an entry may be the only one
+		a := w.owner.do("POST", "/api/backups/found-files/remove", map[string]any{"ids": []string{"recording:" + moved}}).want(t, 200, "remove").data()
+		if a["done"].(float64) != 0 || there(filepath.Join(w.nas, "recordings", moved+".wav")) != 1 {
+			t.Errorf("the copy of a recording with an entry was removed: %v", a)
+		}
+		a = w.owner.do("POST", "/api/backups/found-files/adopt", map[string]any{"ids": want}).want(t, 200, "adopt").data()
+		if a["done"].(float64) != 4 || len(a["failed"].([]any)) != 2 {
 			t.Fatalf("taken in: %v", a)
+		}
+		var details string
+		if err := db.QueryRow(ctx, `SELECT details FROM audit_log WHERE action = 'backup.files_adopted'`).Scan(&details); err != nil || !strings.Contains(details, lostMessage+".wav (201 Ben)") {
+			t.Errorf("the audit log does not say where the files went: %s, %v", details, err)
 		}
 		list, _, err := voicemail.ListMessages(ctx, db, vmID(t, w.box), voicemail.MessageFilter{}, 10, 0)
 		if err != nil || len(list) != 1 {
@@ -351,7 +369,7 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 		if there(faxCopy) != 0 {
 			t.Error("the copy of a fax taken back in stays when the fax goes")
 		}
-		if got := w.list(); len(got) != 1 {
+		if got := w.list(); len(got) != 2 {
 			t.Errorf("listed afterwards: %v", got)
 		}
 	})

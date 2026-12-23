@@ -90,7 +90,10 @@ type Source interface {
 
 // The refusals of an item. Each code has the text api_errors.<code>.
 var (
-	ErrGone       = &Problem{"found_file_gone"}
+	ErrGone = &Problem{"found_file_gone"}
+	// ErrHasEntry is ErrGone for one that stays in the list, as it can
+	// still be taken back.
+	ErrHasEntry   = &Problem{"found_file_gone"}
 	ErrUnreadable = &Problem{"found_file_unreadable"}
 	ErrNoOwner    = &Problem{"found_file_no_owner"}
 )
@@ -238,7 +241,7 @@ type Failure struct {
 
 // Adopt makes entries for the items with these ids.
 func (s *Service) Adopt(ctx context.Context, ids []string, actor auditlog.Actor) (done int, failed []Failure, err error) {
-	return s.each(ctx, ids, actor, "backup.files_adopted", func(src Source, g Gap, it Item) error {
+	return s.each(ctx, ids, actor, "backup.files_adopted", func(it Item) string { return it.Into }, func(src Source, g Gap, it Item) error {
 		if !it.CanAdopt {
 			return ErrNoOwner
 		}
@@ -249,10 +252,12 @@ func (s *Service) Adopt(ctx context.Context, ids []string, actor auditlog.Actor)
 // Remove deletes the items with these ids for good. The audit log names them
 // before the first one goes.
 func (s *Service) Remove(ctx context.Context, ids []string, actor auditlog.Actor) (done int, failed []Failure, err error) {
-	return s.each(ctx, ids, actor, "backup.files_removed", func(src Source, _ Gap, it Item) error { return src.Remove(ctx, it) })
+	return s.each(ctx, ids, actor, "backup.files_removed", func(it Item) string { return it.Target }, func(src Source, _ Gap, it Item) error { return src.Remove(ctx, it) })
 }
 
-func (s *Service) each(ctx context.Context, ids []string, actor auditlog.Actor, action string, do func(Source, Gap, Item) error) (int, []Failure, error) {
+// each does it with the items with these ids, after the audit entry with
+// each file and its place: the box it goes to, or the target with its copy.
+func (s *Service) each(ctx context.Context, ids []string, actor auditlog.Actor, action string, place func(Item) string, do func(Source, Gap, Item) error) (int, []Failure, error) {
 	s.work.Lock()
 	defer s.work.Unlock()
 	g, there, err := Current(ctx, s.o.DB)
@@ -272,7 +277,11 @@ func (s *Service) each(ctx context.Context, ids []string, actor auditlog.Actor, 
 			failed = append(failed, Failure{id, ErrGone})
 			continue
 		}
-		list, files = append(list, it), append(files, it.File)
+		file := it.File
+		if to := place(it); to != "" {
+			file += " (" + to + ")"
+		}
+		list, files = append(list, it), append(files, file)
 	}
 	if len(list) == 0 {
 		return 0, failed, nil

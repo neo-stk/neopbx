@@ -246,8 +246,9 @@ sends the quota warning.
 the backup part keeps); empty for none. Changing it needs `backup.view` from a system role besides
 server.config. The hourly housekeeping copies each message that is `archive_after_days` old (0 at
 the next run) into `voicemail/<server id>/` on the target, as
-`voicemail-<time>-<mailbox>-<random>.wav`, a plain WAV file whose name holds no caller. The message
-stays on the server.
+`voicemail-<time>-<mailbox>-box<id>-<random>.wav`, a plain WAV file whose name holds no caller. The id says
+whose it is after a restore ([backup.md](backup.md)); copies from before it have none. The message stays on
+the server.
 
 - A message that cannot be copied stays, the others are copied, and the next run tries it again.
 - While the target does not hold the copies the server expects, as with its drive away or after it was

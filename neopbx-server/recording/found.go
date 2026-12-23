@@ -88,10 +88,17 @@ func (f foundRecordings) Find(ctx context.Context, g found.Gap, targets []found.
 		}
 		for _, o := range list {
 			id := idOf(o.Name)
-			if !o.ModifiedAt.After(g.From) || known[id] && !s.lostItsFile(ctx, id, files[id]) {
+			at := o.ModifiedAt
+			if at.IsZero() {
+				// The target does not say when: from the lost time at the earliest
+				at = g.Before()
+			} else if !at.After(g.From) {
 				continue
 			}
-			it := add(found.Item{File: o.Name, SizeBytes: o.SizeBytes, MadeAt: httpx.TimeOf(o.ModifiedAt)})
+			if known[id] && !s.lostItsFile(ctx, id, files[id]) {
+				continue
+			}
+			it := add(found.Item{File: o.Name, SizeBytes: o.SizeBytes, MadeAt: httpx.TimeOf(at)})
 			it.AddCopy(t, o.Name, o.SizeBytes)
 		}
 	}
@@ -255,12 +262,11 @@ func (s *Service) readFile(path string, encrypted bool) (info wavInfo, sum strin
 
 func (f foundRecordings) Remove(ctx context.Context, it found.Item) error {
 	s := f.s
-	id := idOf(it.File)
-	row, err := Get(ctx, s.o.Store, id)
-	switch {
-	case err == nil && (it.OnServer || !s.lostItsFile(ctx, id, row.File)):
-		return found.ErrGone
-	case err != nil && !errors.Is(err, ErrRecordingNotFound):
+	// The copy of a recording that has an entry is taken back, never removed
+	// here: it may be the only one
+	if _, err := Get(ctx, s.o.Store, idOf(it.File)); err == nil {
+		return found.ErrHasEntry
+	} else if !errors.Is(err, ErrRecordingNotFound) {
 		return err
 	}
 	if _, ok := it.Copied(); ok {
