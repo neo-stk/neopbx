@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findNumbers, numberInSelection, type Plan } from '../../src/detect.ts';
+import { countries } from '../../sources.ts';
 import de from '../../../../neopbx-server/numbering/countries/de.json' with { type: 'json' };
 
 const DE = de as Plan;
@@ -72,5 +73,49 @@ describe('a selection', () => {
 	it('is no number when it holds words', () => {
 		expect(numberInSelection('call me at 202', DE, plans)).toBeNull();
 		expect(numberInSelection('', DE, plans)).toBeNull();
+	});
+});
+
+// Countries without a national prefix, with the plans the build puts in.
+describe('national numbers in Italy and Luxembourg (#1264)', () => {
+	const all = countries() as Plan[];
+	const of = (country: string) => all.find((p) => p.country === country)!;
+	const found = (country: string, text: string) => findNumbers(text, of(country), all).map((f) => f.dial);
+
+	it.each([
+		['a landline', 'IT', 'Ufficio di Roma: 06 1234 5678.', '0612345678'],
+		['a landline with a slash', 'IT', 'Torino 011/1234567', '0111234567'],
+		['a mobile phone', 'IT', 'Scrivi a Marco, 333 123 4567', '3331234567'],
+		['a landline after a phone word', 'LU', 'Tél. : 4796 1234', '47961234'],
+		['a landline in pairs after a phone word', 'LU', 'Telefon 26 12 34 56', '26123456'],
+		['a mobile phone after a phone word', 'LU', 'GSM: 621 123 456', '621123456'],
+		['a mobile phone', 'LU', 'Marc, 621 12 34 56', '621123456']
+	])('%s in %s', (_what, country, text, number) => {
+		expect(found(country, text)).toEqual([number]);
+	});
+
+	it.each([
+		['a number no phone word names', 'LU', 'Il y a 4796 1234 habitants'],
+		['a phone word further away', 'LU', 'Les téléphones vendus en 2026: 4796 1234'],
+		['an amount', 'LU', 'Budget 621 123 456'],
+		['an amount in Italy', 'IT', 'Bilancio 333 123 456'],
+		['a date with spaces', 'IT', 'Aggiornato il 06 12 2026'],
+		['a date with slashes', 'IT', 'Aggiornato il 06/12/2026'],
+		['a price', 'IT', '333 123 4567 €'],
+		['an order number', 'IT', 'Order 06 1234 5678'],
+		['a start no public number has', 'LU', 'Tél. 04796 1234'],
+		['too many digits', 'IT', 'Tel. 06 1234 5678 9012'],
+		['digits without a separator', 'IT', 'Codice 0612345678'],
+		['an emergency number', 'IT', 'Tel. 1 1 2'],
+		['a German number', 'LU', 'Tél. 030 23125000']
+	])('%s stays text in %s', (_what, country, text) => {
+		expect(found(country, text)).toEqual([]);
+	});
+
+	it('never makes a link of an emergency number or a help line', () => {
+		for (const country of ['IT', 'LU'])
+			for (const n of of(country).emergency_and_help!)
+				for (const spaced of [n.replace(/(.{2})(?=.)/g, '$1 '), n.replace(/(.{3})(?=.)/g, '$1 ')])
+					expect(found(country, `Tel. ${spaced}`), spaced).toEqual([]);
 	});
 });

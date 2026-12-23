@@ -12,7 +12,13 @@
  *   "0049 30 23125000";
  * - national with the plan's national prefix and at least one separator
  *   other than a dot: "030 23125000", "(030) 2312-5000", "030/23125000",
- *   with as many digits after the prefix as the plan allows.
+ *   with as many digits after the prefix as the plan allows;
+ * - national in a country without a national prefix (Italy, Luxembourg),
+ *   with a separator other than a dot and as many digits as the plan
+ *   allows: a number that starts with a 0 the plan counts to it or with
+ *   one of its mobile ranges ("06 1234 5678", "333 123 4567"), any other
+ *   only right after a phone word ("Tél. 4796 1234"). An emergency number
+ *   or a help line stays text.
  *
  * It is refused when it looks like a date, stands next to a currency, is
  * part of a decimal number or a longer word, holds a range (" - "), or
@@ -30,6 +36,12 @@ export interface Plan {
 	national_number_max_digits: number;
 	/** Codes that hide the caller's number for one call ("3651" in France) */
 	anonymous_prefixes?: readonly string[];
+	/** Starts of national numbers that are mobile phones ("3" in Italy) */
+	mobile_prefixes?: readonly string[];
+	/** Starts no public number has ("0" in Luxembourg) */
+	not_public_prefixes?: readonly string[];
+	/** The emergency numbers and help lines */
+	emergency_and_help?: readonly string[];
 }
 
 /** A number found in a text: where it is and what to dial. */
@@ -52,6 +64,14 @@ const CURRENCY_AFTER =
 const ID_WORD =
 	/\b(?:iban|bic|swift|ust|vat|steuer|tax|order|bestell|auftrag|invoice|rechnung|kunden|customer|ticket|ref|referenz|isbn|issn|ean|gtin|plz|zip|id|nr|no|art|sku|serial|seriennummer)\w*[\s.:#-]*$/i;
 const PHONE_WORD = /\b(?:tel|phone|fon|mobil|handy|call|anruf|ruf|hotline|zentrale|durchwahl|telefon)/i;
+
+// A phone word with nothing but "no." and punctuation after it: the run
+// that follows is a phone number, whatever it looks like.
+const PHONE_LABEL =
+	/(?:^|[^\p{L}])(?:tel|tél|telefon|telefono|teléfono|telefoon|telephone|téléphone|tlf|phone|fon|fax|mobile|mobil|móvil|mobiel|handy|gsm|natel|cell|cellulare|cel|hotline|centralino|numero verde)\.?(?:[\s-]*n(?:r|o|°|º)\.?)?[\s.:()–-]*$/iu;
+// "12 345 678" may be an amount, "06 12 2026" a date.
+const THOUSANDS = /^\d{1,3}(?:\s\d{3})+$/;
+const SPACED_DATE = /^\d{1,2}\s\d{1,2}\s\d{2}(?:\d{2})?$/;
 
 /**
  * The plan whose national form counts on a page: the country of the paired
@@ -130,7 +150,8 @@ export function classify(
 		return internationalOk(rest, plans) ? `+${rest}` : null;
 	}
 	const np = home.national_prefix;
-	if (np && digits.startsWith(np)) {
+	if (!np) return separated && !text.includes('.') ? openNational(text, digits, context, home) : null;
+	if ( digits.startsWith(np)) {
 		if (!separated || text.includes('.')) return null;
 		const national = digits.slice(np.length);
 		if (
@@ -144,6 +165,18 @@ export function classify(
 		return digits;
 	}
 	return null;
+}
+
+/** A national number of a country without a national prefix, or null. */
+function openNational(text: string, digits: string, context: string, home: Plan): string | null {
+	if (digits.length < Math.max(home.national_number_min_digits, 5)) return null;
+	if (digits.length > home.national_number_max_digits) return null;
+	if (home.not_public_prefixes?.some((p) => digits.startsWith(p))) return null;
+	if (home.emergency_and_help?.includes(digits)) return null;
+	if (PHONE_LABEL.test(context)) return digits;
+	if (THOUSANDS.test(text) || SPACED_DATE.test(text)) return null;
+	const mobile = digits.length >= 9 && home.mobile_prefixes?.some((p) => digits.startsWith(p));
+	return mobile || (digits.length >= 8 && digits.startsWith('0')) ? digits : null;
 }
 
 /** Every number in a text, left to right, without overlaps. */

@@ -255,13 +255,20 @@ the background for the server's origin so it can leave the console alone.
 ### Numbers on pages
 
 `src/detect.ts`, with the server's number plans (`neopbx-server/numbering/countries`) built in. The
-national form is the one of the browser's region (`de-AT` is Austria), else Germany. Conservative,
+national form is the one of the paired server's country, else of the browser's region (`de-AT` is
+Austria), else Germany. Conservative,
 because a link on a price is worse than a number left as text:
 
 - international with a plus, 8 to 15 digits: `+49 30 23125000`, `+49 (0)30 23125-000`;
 - international with the plan's prefix and a separator: `0049 30 23125000`;
 - national with the national prefix, a separator other than a dot, and the plan's length:
-  `030 23125000`, `(030) 2312-5000`, `030/23125000`.
+  `030 23125000`, `(030) 2312-5000`, `030/23125000`;
+- national in a country whose plan has no national prefix (Italy, Luxembourg and others), a
+  separator other than a dot, and the plan's length: a number that starts with a 0 the plan counts
+  to the number (at least 8 digits) or with one of the plan's mobile ranges (at least 9 digits),
+  unless it reads as an amount (`621 123 456`) or a date (`06 12 2026`); any other number only right
+  after a phone word (`Tél. 4796 1234`). The plan's emergency numbers and help lines stay text in
+  this form.
 
 Refused: dates, versions and addresses with dots, a currency or unit next to it, a decimal number,
 a range (` - `), a run glued to a word, digits without any separator, and a run after a word that
