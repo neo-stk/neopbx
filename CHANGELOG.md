@@ -246,9 +246,9 @@
 ### Fixed
 - A person keeps their own calls and recordings when they get another extension or none. Whoever has the old
   extension next still sees none of them (#2098).
-- A call that runs while its extension goes to another person stays with the person on it, in the live calls,
-  in the web caller and the apps and with every control, until it ends. The same goes for whoever logs out of
-  a shared desk phone during a call (#2777).
+- A call at a desk phone that runs while its extension goes to another person stays with the person on it, in
+  the live calls and with every control, until it ends. The same goes for whoever logs out of a shared desk
+  phone during a call. A call in their web caller or app ends at the change, as before (#2777).
 - A call that came to an extension after it changed hands is in the call list of the person who took it, also
   when it began or rang before (#2777).
 - A person who gets another extension during an emergency call stays busy for calls to the new one until the

@@ -839,8 +839,7 @@ without any extension. The next person has no part in it, by the API or by a dia
 up), and an emergency call stays with its parties. Three things go with the extension at once: the person
 before cannot move the call to another device, since the devices are the next person's, opens no door with it
 in the console or the apps, since a door's list means whoever has the extension, and their app and web caller
-devices are removed as at every change of person, which ends a call they talk in there, but no emergency
-call. A call that rings at the change rings for the person before until somebody answers; answered at a phone
+devices are removed as at every change of person, so a call they talk in there ends. A call that rings at the change rings for the person before until somebody answers; answered at a phone
 of the extension, it is of the person who has it now. What a desk phone in the call can do itself does not change: whoever
 holds the handset talks, and its keys hold, transfer and hang up. `call.view`, `call.control` and
 `call.listen` reach the call as before. Logging in or out at a shared desk phone gives its calls to nobody
