@@ -113,7 +113,7 @@ func (s *Service) archiveFaxes(ctx context.Context, set Settings) (int, error) {
 	}
 	// Opened without a fax to copy too, so a target that is gone shows
 	// before the first fax needs it
-	t, err := archive.Open(ctx, s.archive.Load(), id)
+	t, err := archive.Open(ctx, s.o.DB, s.archive.Load(), id, s.now())
 	if err != nil {
 		return 0, err
 	}

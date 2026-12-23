@@ -548,7 +548,21 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.meeting_settings_invalid", "meeting_settings_invalid")
 		return
 	}
-	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	before, err := h.svc.RetentionDays(r.Context())
+	if errors.Is(err, meetings.ErrRetentionSetting) {
+		before, err = 0, nil // no recording is deleted then
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "read meeting settings", err)
+		return
+	}
+	keep := authn.KeepDays("recording_retention_days", before, in.RecordingRetentionDays)
+	if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+		return
+	}
+	details := map[string]any{"max_participants": in.MaxParticipants, "recording_retention_days": in.RecordingRetentionDays, "dial_in_number": in.DialInNumber}
+	authn.KeepAudit(details, keep)
+	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		for k, v := range map[string]string{meetings.ConfigMaxParticipants: strconv.Itoa(in.MaxParticipants),
 			meetings.ConfigRetentionDays: strconv.Itoa(in.RecordingRetentionDays), meetings.ConfigDialInNumber: in.DialInNumber} {
 			if err := store.PutConfig(r.Context(), tx, k, v, h.now()); err != nil {
@@ -556,7 +570,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "meeting.settings_updated", TargetType: "settings", TargetID: "meetings",
-			Details: map[string]any{"max_participants": in.MaxParticipants, "recording_retention_days": in.RecordingRetentionDays, "dial_in_number": in.DialInNumber}})
+			Details: details})
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "save meeting settings", err)

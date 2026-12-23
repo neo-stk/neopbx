@@ -3,6 +3,17 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## A standby needs room for the largest backup
+
+A standby stops the download of a backup larger than `NEOPBX_BACKUP_UPLOAD_MAX_BYTES` (20 GiB). If the
+active server's backups are larger, set it higher on the standby before the update.
+
+## Scripts no longer make the server keep less
+
+An API token gets 403 `retention_token` when it lowers how long calls, recordings, voicemail, faxes, chats,
+meeting recordings, logs or scheduled backups are kept. Set less in the console, where a person confirms
+their password; keeping more works from a script as before.
+
 ## Extensions that open a door need the right to set up doors
 
 Only once you set up a door station. Nobody needs to do anything at the update: there are no doors yet. After that,

@@ -6,9 +6,10 @@
   the summary (lib/speech/TranscriptPanel), for a recording with audio.
 -->
 <script lang="ts">
-	import { deleteRecording, downloadHref, type Recording } from '#lib/api/recordings.ts';
+	import { downloadHref, getRecording, type Recording } from '#lib/api/recordings.ts';
 	import { formatBytes, formatClock, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { askAndDelete } from '#lib/recordings/delete.ts';
 	import Player from '#lib/recordings/Player.svelte';
 	import TranscriptPanel from '#lib/speech/TranscriptPanel.svelte';
 	import {
@@ -26,8 +27,6 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Time from '#lib/ui/Time.svelte';
-	import { confirm } from '#lib/ui/dialogs.svelte.ts';
-	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 
 	interface Props {
@@ -36,10 +35,13 @@
 		extensionName: (id: string) => string;
 		canDelete: boolean;
 		onclose: () => void;
-		ondeleted: () => void;
+		/** It was deleted, or a deletion failed */
+		onchanged: () => void;
 	}
 
-	let { recording, extensionName, canDelete, onclose, ondeleted }: Props = $props();
+	let { recording: opened, extensionName, canDelete, onclose, onchanged }: Props = $props();
+
+	let recording = $derived(opened);
 
 	let deleting = $state(false);
 	let status = $state('');
@@ -79,6 +81,7 @@
 		{ label: t('recordings.fact_size'), value: r.size_bytes ? formatBytes(r.size_bytes) : '' },
 		{ label: t('recordings.fact_encrypted'), value: r.encrypted ? t('recordings.yes') : t('recordings.no') },
 		{ label: t('recordings.fact_kept'), value: keptCell },
+		...(r.delete_failed_at ? [{ label: t('recordings.state_not_deleted'), value: notDeletedCell }] : []),
 		{
 			label: t('recordings.fact_location'),
 			value: t(
@@ -92,25 +95,16 @@
 	]);
 
 	async function remove() {
-		const ok = await confirm({
-			title: t('recordings.delete_title'),
-			message: t('recordings.delete_confirm'),
-			confirmLabel: t('recordings.delete'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
-		deleting = true;
 		status = '';
 		try {
-			await deleteRecording(r.id);
-			toast.success(t('recordings.deleted_done'));
-			ondeleted();
-			onclose();
+			const done = await askAndDelete(r.id, (on) => (deleting = on));
+			if (done === 'cancelled') return;
+			onchanged();
+			if (done === 'deleted') onclose();
+			else recording = await getRecording(r.id);
 		} catch (err) {
 			status = err instanceof Error && err.message ? err.message : t('recordings.action_failed');
-		} finally {
-			deleting = false;
+			onchanged();
 		}
 	}
 </script>
@@ -123,6 +117,9 @@
 {#snippet startedCell()}<Time value={r.started_at} kind="dateTime" seconds />{/snippet}
 {#snippet keptCell()}{#if r.keep_until}{t('recordings.kept_until')}
 		<Time value={r.keep_until} kind="date" />{:else}{t('recordings.kept_always')}{/if}{/snippet}
+{#snippet notDeletedCell()}<Time value={r.delete_failed_at} kind="dateTime" /><span
+		>{t('recordings.not_deleted_retry')}</span
+	>{/snippet}
 
 <Sheet
 	class="recording-sheet"

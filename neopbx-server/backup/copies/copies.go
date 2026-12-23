@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -64,8 +65,9 @@ type Targets struct {
 	ServerID func(ctx context.Context) (string, error)
 }
 
-// Open opens the feature's folder on the target id. Close it.
-func (k Kind) Open(ctx context.Context, a *Targets, id int64) (target.Target, error) {
+// Open opens the feature's folder on the target id. Close it. A folder on
+// this server that does not hold the copies the database names is ErrAway.
+func (k Kind) Open(ctx context.Context, db *store.DB, a *Targets, id int64, now time.Time) (target.Target, error) {
 	if a == nil || a.Target == nil || a.ServerID == nil {
 		return nil, errors.New("the server has no backup targets")
 	}
@@ -80,7 +82,36 @@ func (k Kind) Open(ctx context.Context, a *Targets, id int64) (target.Target, er
 	if server == "" || strings.ContainsAny(server, "/\\.") {
 		return nil, fmt.Errorf("the server's id %q does not name a folder", server)
 	}
-	return target.OpenFiles(ctx, set, a.Options, k.Dir+"/"+server, k.Names)
+	p := Place{TargetID: id, Sub: k.Dir + "/" + server, Names: k.Names, Expected: func() ([]string, error) { return k.expected(ctx, db, id) }}
+	return p.Open(ctx, db, set, a.Options, now)
+}
+
+// expected names the oldest copies on the target id: of rows, and of deleted
+// rows that wait for their removal.
+func (k Kind) expected(ctx context.Context, db *store.DB, id int64) ([]string, error) {
+	var out []string
+	for _, query := range []string{
+		`SELECT archive_name FROM ` + k.Table + ` WHERE archive_target_id = ? AND archived_at IS NOT NULL ORDER BY archived_at, id LIMIT ?`,
+		`SELECT name FROM ` + k.Removals + ` WHERE target_id = ? ORDER BY id LIMIT ?`,
+	} {
+		rows, err := db.Query(ctx, query, id, HereSample/2)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			out = append(out, name)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // Status says how the last run went.
@@ -253,21 +284,32 @@ func (k Kind) Drop(ctx context.Context, q store.Querier, now time.Time, cond str
 // the settings page why one stayed. What fails stays noted for the next
 // run, and a target that fails does not keep the others back.
 func (k Kind) Remove(ctx context.Context, db *store.DB, a *Targets, now time.Time) error {
-	err := k.remove(ctx, db, a)
+	err := k.remove(ctx, db, a, now)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	return errors.Join(err, store.PutConfig(ctx, db, k.keyRemovalError(), errorText(err), now))
 }
 
-func (k Kind) remove(ctx context.Context, db *store.DB, a *Targets) error {
+func (k Kind) remove(ctx context.Context, db *store.DB, a *Targets, now time.Time) error {
 	targets, err := ids(ctx, db, `SELECT DISTINCT target_id FROM `+k.Removals+` ORDER BY target_id`)
 	if err != nil {
 		return err
 	}
+	// One whose drive was away is looked at again, also when nothing is copied
+	// there any more, or Admin home would name it for ever
+	away, err := AwayPlaces(ctx, db)
+	if err != nil {
+		return err
+	}
+	for _, p := range away {
+		if p.Feature == k.Dir && !slices.Contains(targets, p.TargetID) {
+			targets = append(targets, p.TargetID)
+		}
+	}
 	var failed error
 	for _, id := range targets {
-		if err := k.removeFrom(ctx, db, a, id); err != nil {
+		if err := k.removeFrom(ctx, db, a, id, now); err != nil {
 			failed = err
 		}
 		if ctx.Err() != nil {
@@ -316,7 +358,7 @@ func (k Kind) removals(ctx context.Context, db *store.DB, targetID, after int64)
 	return list, rows.Err()
 }
 
-func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID int64) (err error) {
+func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID int64, now time.Time) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, removalTime)
 	defer cancel()
 	defer func() {
@@ -324,7 +366,7 @@ func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID
 			err = fmt.Errorf("the target took longer than %s to remove copies; the rest waits for the next run", removalTime)
 		}
 	}()
-	t, err := k.Open(ctx, a, targetID)
+	t, err := k.Open(ctx, db, a, targetID, now)
 	if err != nil {
 		return err
 	}

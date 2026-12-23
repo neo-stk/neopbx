@@ -61,6 +61,22 @@ func (m *Manifest) ConfirmName() string {
 	return m.ID
 }
 
+// Signed says that something vouches for the backup: its passphrase, or a
+// signature with a secret this server has, which a restore checks. One with
+// another secret says nothing, as the backup may bring that secret itself.
+func Signed(env Env, m *Manifest) bool {
+	return m.Encrypted || m.Signature != "" && secretFor(env, m) != ""
+}
+
+// confirmed refuses a backup nothing vouches for, unless somebody typed its
+// name.
+func (m *Manifest) confirmed(signed bool, typed string) error {
+	if !signed && strings.TrimSpace(typed) != m.ConfirmName() {
+		return ErrUnsigned
+	}
+	return nil
+}
+
 // Errors of a restore from a target.
 var (
 	// ErrUnsigned: nothing says that the backup is one of this server's,
@@ -169,7 +185,7 @@ func (s *Service) remoteHead(ctx context.Context, tg target.Target, name string,
 	if err := checkSignature(secret, m); err != nil {
 		return nil, err
 	}
-	b := &RemoteBackup{Manifest: m, Opens: OpensServerKey, Signed: m.Encrypted || m.Signature != "",
+	b := &RemoteBackup{Manifest: m, Opens: OpensServerKey, Signed: Signed(s.env, m),
 		checked: secret != "" && m.Signature != ""}
 	if !m.Encrypted {
 		if secret == "" {
@@ -209,6 +225,24 @@ func (s *Service) checkPassphrase(r io.Reader, passphrase string) error {
 	defer s.passphraseMu.Unlock()
 	_, err := decrypt(r, passphrase)
 	return err
+}
+
+// checkFilePassphrase is checkPassphrase for a backup on the server.
+func (s *Service) checkFilePassphrase(path, passphrase string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	tr := tar.NewReader(f)
+	m, _, err := readManifest(tr)
+	if err != nil {
+		return err
+	}
+	if hdr, err := tr.Next(); err != nil || hdr.Name != m.Payload.File {
+		return fmt.Errorf("%w: the payload is missing", ErrCorrupt)
+	}
+	return s.checkPassphrase(tr, passphrase)
 }
 
 // decrypt opens a payload made with Encrypt.
@@ -387,8 +421,8 @@ func (s *Service) StartRemoteRestore(ctx context.Context, req RemoteRestoreReque
 	if err := checkVersion(s.env, b.Manifest); err != nil {
 		return nil, err
 	}
-	if !b.Signed && strings.TrimSpace(req.Confirm) != b.Manifest.ConfirmName() {
-		return nil, ErrUnsigned
+	if err := b.Manifest.confirmed(b.Signed, req.Confirm); err != nil {
+		return nil, err
 	}
 	if err := s.roomFor(b.Manifest); err != nil {
 		return nil, err

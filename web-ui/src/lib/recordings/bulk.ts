@@ -10,6 +10,8 @@ export interface BulkResult {
 	deleted: number;
 	/** Not deleted: gone already, still being recorded, or not the person's to delete */
 	left: number;
+	/** Not deleted either: its copy or its file could not be removed, and the server tries again */
+	failed: number;
 }
 
 export async function deleteAll(
@@ -19,12 +21,18 @@ export async function deleteAll(
 	let next = choice;
 	let matched = -1;
 	let deleted = 0;
+	const failed = new Set<string>();
 	for (;;) {
 		const r = await send(next);
 		if (matched < 0) matched = r.matched;
 		deleted += r.deleted;
-		// A round that deletes nothing never will: what is left stays
-		if (r.remaining === 0 || r.deleted === 0) return { deleted, left: Math.max(0, matched - deleted) };
+		const before = failed.size;
+		for (const x of r.items) if (x.result === 'failed') failed.add(x.id);
+		// Those that failed match again, behind the others: a round that
+		// deletes nothing and fails with no other one has tried them all
+		if (r.remaining === 0 || (r.deleted === 0 && failed.size === before)) {
+			return { deleted, failed: failed.size, left: Math.max(0, matched - deleted - failed.size) };
+		}
 		if ('ids' in next) next = { ids: r.items.filter((x) => x.result === 'pending').map((x) => x.id) };
 	}
 }

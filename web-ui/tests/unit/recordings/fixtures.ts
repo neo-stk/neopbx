@@ -28,6 +28,7 @@ export const recording = (over: Partial<Recording> = {}): Recording => ({
 	location: 'local',
 	archived_at: null,
 	keep_until: '2027-01-04T08:00:05.000Z',
+	delete_failed_at: null,
 	transcript_state: 'none',
 	extension_ids: ['7'],
 	conference_room_id: '',

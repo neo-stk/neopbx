@@ -277,8 +277,19 @@
   A file holds the calls of at most a day and begins anew after a restart or a change of the settings, so its
   first line always fits its records. An API token cannot make files go sooner (#2756).
 - A recording whose copy in the archive cannot be removed is not deleted and says so
-  (`recording_archive_copy_failed`). One deleted while it was being archived leaves no copy behind, and
-  expired recordings that have to stay do not hold back the others (#2758).
+  (`recording_archive_copy_failed`). Its row and Admin home show it, and the server tries again every hour
+  until it is gone. A signed-in person who may delete recordings on the whole server can delete it and leave
+  the copy; the audit log then names the backup target and the file. One deleted while it was being archived
+  leaves no copy behind, and recordings that have to stay do not hold back the others (#2758, #2789).
+- A backup target's folder whose drive is away is a fault of the target, which Admin home names: no copy of
+  a recording, a voicemail message or a fax counts as removed, and none is made beside the drive (#2790).
+- Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
+  recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
+  schedule's backups. An API token can only keep more (`retention_token`, #2791).
+- Restoring an uploaded backup without a passphrase or a signature this server can check warns and asks for
+  its name, and wrong passphrases of backups on the server count in the limit of five. A standby's download
+  ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`, the certificate directory cannot send the server on to plain http,
+  and the clock check takes only the answer to its own question (#2786).
 - The call journal and meeting recordings delete nothing while their retention setting cannot be read,
   instead of going by the default number of days (#2781).
 - Recordings that cannot be archived do not hold back the ones after them (#2780).

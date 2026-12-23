@@ -15,7 +15,6 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import {
-		deleteRecording,
 		deleteRecordings,
 		downloadHref,
 		downloadManyHref,
@@ -31,6 +30,7 @@
 	import SelectionBar from '#lib/shell/SelectionBar.svelte';
 	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { ZIP_MAX_BYTES, deleteAll } from '#lib/recordings/bulk.ts';
+	import { askAndDelete } from '#lib/recordings/delete.ts';
 	import {
 		DIRECTION_KEY,
 		directionKey,
@@ -42,6 +42,7 @@
 		partyText,
 		toText,
 		playable,
+		shownState,
 		stateTone,
 		viewFromParams,
 		viewSearch,
@@ -172,20 +173,11 @@
 	});
 
 	async function remove(r: Recording) {
-		const ok = await confirm({
-			title: t('recordings.delete_title'),
-			message: t('recordings.delete_confirm'),
-			confirmLabel: t('recordings.delete'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
 		try {
-			await deleteRecording(r.id);
-			toast.success(t('recordings.deleted_done'));
-			void load();
+			if ((await askAndDelete(r.id)) !== 'cancelled') void load();
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('recordings.action_failed'));
+			void load();
 		}
 	}
 
@@ -218,11 +210,14 @@
 		});
 		if (!ok) return;
 		const r = await deleteAll(choice);
-		const done =
-			r.deleted > 0 ? tn('recordings.deleted_many_one', 'recordings.deleted_many_other', r.deleted) : '';
-		// One message for both: a second toast would wait behind the first
-		if (r.left > 0) toast.error(`${done} ${t('recordings.not_deleted', { count: r.left })}`.trim());
-		else toast.success(done);
+		// One message for all: a second toast would wait behind the first
+		const said = [
+			r.deleted > 0 && tn('recordings.deleted_many_one', 'recordings.deleted_many_other', r.deleted),
+			r.failed > 0 && t('recordings.not_deleted_copy', { count: r.failed }),
+			r.left > 0 && t('recordings.not_deleted', { count: r.left })
+		].filter(Boolean);
+		if (r.left > 0 || r.failed > 0) toast.error(said.join(' '));
+		else toast.success(said.join(' '));
 		void load();
 	}
 
@@ -283,7 +278,10 @@
 {#snippet toCell(r: Recording)}{toText(r, t('callrules.kind_conference_room'))}{/snippet}
 {#snippet directionCell(r: Recording)}{t(directionKey(r.direction))}{/snippet}
 {#snippet durationCell(r: Recording)}{formatClock(r.duration_ms / 1000)}{/snippet}
-{#snippet stateCell(r: Recording)}<Status tone={stateTone(r.state)} label={t(STATE_KEY[r.state])} />{/snippet}
+{#snippet stateCell(r: Recording)}<Status
+		tone={stateTone(shownState(r))}
+		label={t(STATE_KEY[shownState(r)])}
+	/>{/snippet}
 {#snippet actionsCell(r: Recording)}
 	<MenuButton
 		kebab
@@ -416,7 +414,7 @@
 		{extensionName}
 		{canDelete}
 		onclose={() => (opened = null)}
-		ondeleted={() => void load()}
+		onchanged={() => void load()}
 	/>
 {/if}
 

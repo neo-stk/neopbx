@@ -17195,7 +17195,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -17390,7 +17390,7 @@
         "operationId": "restoreBackup",
         "tags": ["backups"],
         "summary": "Restore a backup",
-        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX, of another database kind or with a wrong passphrase fails the operation and changes nothing. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
+        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX or of another database kind fails the operation and changes nothing. A wrong passphrase is refused at once (422 `backup_passphrase_wrong`); five end the tries for 15 minutes, together with those of backups on a target (429 `backup_passphrase_limited`), and each is audited without the passphrase. A backup without a passphrase or a signature this server can check, such as one of another server that was uploaded, may come from anywhere: 422 `backup_unsigned` unless `confirm` is its name, or its id when it has none. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -17413,7 +17413,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "passphrase": { "type": "string" },
-                  "secret": { "type": "string" }
+                  "secret": { "type": "string" },
+                  "confirm": { "type": "string", "description": "The backup's name, or its id when it has none, for a backup whose `signed` is false." }
                 }
               }
             }
@@ -26276,7 +26277,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it.",
+        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -38069,7 +38070,7 @@
           "voicemail"
         ],
         "summary": "Change the voicemail settings",
-        "description": "Fields left out keep their value. A browser session needs a step-up; an API token with the permission does not. Writes voicemail.settings_updated. 400 with the code of the setting out of range.",
+        "description": "Fields left out keep their value. A browser session needs a step-up; an API token with the permission does not. Writes voicemail.settings_updated. 400 with the code of the setting out of range. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too.",
         "x-permission": "server.config",
         "security": [
           {
@@ -45667,7 +45668,7 @@
           "recordings"
         ],
         "summary": "Add a recording rule",
-        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid.",
+        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -45885,7 +45886,7 @@
           "recordings"
         ],
         "summary": "Change a recording rule",
-        "description": "Give only what changes. 400 as for a new rule.",
+        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -46144,7 +46145,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "recording, processing, ready or failed."
+            "description": "recording, processing, ready or failed; not_deleted for those whose deletion failed, whatever their state."
           },
           {
             "name": "number",
@@ -46298,7 +46299,7 @@
           "recordings"
         ],
         "summary": "Change the recording settings",
-        "description": "Give only what changes. A browser session needs a step-up; an API token with the permission does not. 400 recording_setting_invalid names the field.",
+        "description": "Give only what changes. A browser session needs a step-up; an API token with the permission does not. 400 recording_setting_invalid names the field. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -46417,7 +46418,7 @@
           "recordings"
         ],
         "summary": "Delete several recordings",
-        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
+        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`; the server tries it again every hour. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0, send it again. Those that failed come behind the ones no request tried yet, so stop when nothing was deleted and only the same ones fail.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46461,7 +46462,8 @@
                     "type": "string",
                     "enum": [
                       "ready",
-                      "failed"
+                      "failed",
+                      "not_deleted"
                     ]
                   },
                   "extension_id": {
@@ -46660,7 +46662,7 @@
           "recordings"
         ],
         "summary": "Delete a recording",
-        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 recording_archive_copy_failed. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department.",
+        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 `recording_archive_copy_failed`, or `recording_archive_copy_stays`, which names the backup target and the file, for who may leave the copy there (`leave_copy`). The recording then says so in `delete_failed_at`, and the server tries again every hour until it is gone. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department, and from a system role with `leave_copy`.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -46679,6 +46681,13 @@
               "type": "string"
             },
             "description": "The recording's id."
+          },
+          {
+            "name": "leave_copy",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "The copy to leave, as `leave_copy` of the 502 names it: the backup target's name, a slash and the file, such as `NAS/recordings/3f2a9c1e0b7d4a55.wav`. Deletes the recording also when that copy cannot be removed; with another one the answer is the 502 again. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role and a signed-in person: an API token gets 403 `recording_leave_copy_token`."
           }
         ],
         "responses": {
@@ -46695,6 +46704,15 @@
                   "properties": {
                     "success": {
                       "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": ["copy_left"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "copy_left": { "$ref": "#/components/schemas/RecordingCopyLeft" }
+                      },
+                      "description": "Only when the copy was left on its target."
                     }
                   }
                 }
@@ -46714,7 +46732,10 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "502": {
-            "$ref": "#/components/responses/Error"
+            "description": "The copy in the archive could not be removed, so the recording stays.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RecordingCopyStays" } }
+            }
           }
         }
       }
@@ -53124,7 +53145,7 @@
           "logs"
         ],
         "summary": "Change the retention of the logs",
-        "description": "Each value is 1 to 3650 days; members left out keep their value. A browser session needs a step-up first; an API token with `server.config` does not. Applies at the next hourly clean-up.",
+        "description": "Each value is 1 to 3650 days; members left out keep their value. A browser session needs a step-up first; an API token with `server.config` does not. Applies at the next hourly clean-up. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -55979,7 +56000,7 @@
           "fax"
         ],
         "summary": "Change the fax settings",
-        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target.",
+        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too.",
         "x-permission": "server.config",
         "security": [
           {
@@ -56607,7 +56628,7 @@
           "meetings"
         ],
         "summary": "Save the meeting settings",
-        "description": "A browser session needs a step-up; an API token with server.config does not. Writes `meeting.settings_updated`. 400 `meeting_settings_invalid`.",
+        "description": "A browser session needs a step-up; an API token with server.config does not. Writes `meeting.settings_updated`. 400 `meeting_settings_invalid`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "security": [
           {
             "session": []
@@ -62757,7 +62778,7 @@
           "chat"
         ],
         "summary": "Change the chat's settings",
-        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. Switching the archive off (archive_target_id empty) needs no confirm: chat retention then deletes the messages the archive had not written yet (archive.not_archived_days counts their days) on time again, and they are never archived. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`.",
+        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. Switching the archive off (archive_target_id empty) needs no confirm: chat retention then deletes the messages the archive had not written yet (archive.not_archived_days counts their days) on time again, and they are never archived. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -75980,7 +76001,8 @@
           "size_bytes",
           "files_count",
           "files_bytes",
-          "secret_matches"
+          "secret_matches",
+          "signed"
         ],
         "additionalProperties": false,
         "properties": {
@@ -76021,6 +76043,10 @@
           "secret_matches": {
             "type": "boolean",
             "description": "This server has the secret the backup's database needs, so a backup without keys restores here."
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "Its passphrase, or a signature this server can check, vouches for the backup; false for one from before backups were signed, or without a passphrase from another server."
           }
         }
       },
@@ -85083,6 +85109,8 @@
               "chat_archive_behind",
               "voicemail_archive_failed",
               "fax_archive_failed",
+              "recordings_not_deleted",
+              "backup_target_away",
               "voicemail_wrong_pins",
               "phone_identity_changed"
             ]
@@ -90886,6 +90914,7 @@
           "location",
           "archived_at",
           "keep_until",
+          "delete_failed_at",
           "transcript_state",
           "extension_ids",
           "conference_room_id"
@@ -91014,6 +91043,14 @@
             ],
             "format": "date-time",
             "description": "When retention deletes it; null keeps it."
+          },
+          "delete_failed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When deleting it last failed, because its copy in the archive or its file could not be removed; null when no deletion waits. The server tries again every hour."
           },
           "transcript_state": {
             "type": "string",
@@ -94218,6 +94255,39 @@
           }
         },
         "description": "The call record output: its settings and how it does."
+      },
+      "RecordingCopyStays": {
+        "type": "object",
+        "required": ["success", "error"],
+        "additionalProperties": false,
+        "properties": {
+          "success": { "const": false },
+          "error": { "type": "string", "description": "What went wrong, for people, in the request language." },
+          "code": { "type": "string", "description": "`recording_archive_copy_failed`, or `recording_archive_copy_stays` with `data`." },
+          "data": { "$ref": "#/components/schemas/RecordingCopyToLeave" }
+        },
+        "description": "A recording that stays, as its copy could not be removed. `data` is only for who may leave the copy."
+      },
+      "RecordingCopyToLeave": {
+        "type": "object",
+        "required": ["copy", "leave_copy"],
+        "additionalProperties": false,
+        "properties": {
+          "copy": { "$ref": "#/components/schemas/RecordingCopyLeft" },
+          "leave_copy": { "type": "string", "description": "What the parameter `leave_copy` takes to leave this copy." }
+        },
+        "description": "The copy that could not be removed."
+      },
+      "RecordingCopyLeft": {
+        "type": "object",
+        "required": ["target_id", "target", "file"],
+        "additionalProperties": false,
+        "properties": {
+          "target_id": { "type": "string" },
+          "target": { "type": "string", "description": "The backup target's name." },
+          "file": { "type": "string", "description": "The copy below the target's folder or prefix." }
+        },
+        "description": "The copy of a recording on its backup target."
       },
       "RecordingsDeleted": {
         "type": "object",

@@ -242,15 +242,19 @@ department, queue and extension rules with `recording.edit` in their department.
   call's department). Managers and the owner hold it; system admins do not by default, as in 3CX.
 - The recording of a conference room lists no parties: only `recording.view` in the room's department
   reaches it.
-- `recording.delete` deletes them in those departments.
+- `recording.delete` deletes them in those departments. Leaving a copy in the archive
+  ([Deleting](#retention-archive-encryption-backups)) needs it from a system role, by default the
+  owner's.
 - A recording the person may not see answers 404.
 
 Every play from the start, every download, every delete and every change of rules and settings
 writes an audit entry: `recording.played`, `recording.downloaded`, `recording.deleted`,
 `recording.started`, `recording.paused`, `recording.resumed`, `recording.stopped` (through the API),
 `recording_rule.created`, `recording_rule.updated`, `recording_rule.deleted`,
-`recording.settings_updated`, from the jobs `recording.expired` and `recording.archived`, and from the
-recorder of a conference room `recording.cut` and `recording.halted` ([conferences.md](conferences.md)).
+`recording.settings_updated`, `recording.delete_failed`, `recording.archive_copy_left`, from the jobs
+`recording.expired`, `recording.archived` and `recording.deleted` (a deletion that failed before), and
+from the recorder of a conference room `recording.cut` and `recording.halted`
+([conferences.md](conferences.md)).
 
 ## Mails about new recordings
 
@@ -267,24 +271,41 @@ mail has no link.
 
 ## Retention, archive, encryption, backups
 
-- **Retention.** A recording keeps `keep_until`: its start plus the rule's days, else the
+- **Retention.** Fewer days for the setting or a rule take a signed-in person
+  ([reports.md](reports.md#retention)). A recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). The hourly job deletes expired recordings, their files on
-  the server and in the archive, in batches of 200. One whose copy in the archive cannot be removed
-  stays, holds none of the others back and is tried again an hour later.
+  the server and in the archive, in batches of 200, and tries the deletions again that failed. One
+  that cannot go stays and holds none of the others back.
 - **Archive.** With an archive target (a backup target: folder, SFTP or S3) and days, the hourly
   job copies older recordings to the target's folder `recordings/`, or moves them (the file leaves
   the server, and playing fetches it back). The backup part's target interface is used through
   `target.OpenFiles`, which takes recordings' names and never touches the backups on the target. One
-  that cannot be archived holds none of the others back and is tried again an hour later. When a
-  recording is deleted while it is being archived and its copy cannot be removed, no entry names that
-  copy any more; the audit log does (`recording.archive_copy_left`, with the target and the file).
+  that cannot be archived holds none of the others back and is tried again an hour later. The row names
+  the copy before it is written, and a deletion ends the copy of its recording and waits for it, so the
+  row stays until its copy is gone, whenever the server stops.
   The archive's target cannot be deleted while the setting names it (409
   `backup_target_used_by_recordings_archive`) or while recordings moved there are kept only there
-  (409 `backup_target_holds_recordings`); copied recordings do not keep it. Deleting a recording
-  removes its copy first. While that fails, because the target does not answer or refuses, nothing is
-  deleted: the entry and the file on the server stay, the answer is 502
-  `recording_archive_copy_failed`, or `failed` when several are deleted, and the server's log has the
-  reason. Only a copy on a backup target that was deleted stays there, as its other files do.
+  (409 `backup_target_holds_recordings`); copied recordings do not keep it.
+- **Deleting** (`recording/remove.go`) removes the copy first, then the file on the server, then the
+  row. While the copy cannot go, because the target does not answer or refuses, nothing is deleted: the
+  answer is 502 `recording_archive_copy_failed`, or `failed` when several are deleted, and the audit
+  log has who asked (`recording.delete_failed`). The row keeps when it failed (`delete_failed_at`) and
+  why, the list and its filter **Not deleted** (`state=not_deleted`) show it, Admin home counts them,
+  and the hourly job tries again until it is gone, also for a recording that is kept for ever. In a
+  delete by filters, those that failed come behind the ones no request tried yet.
+
+  A signed-in person with `recording.delete` from a system role can delete the recording and leave the copy: the
+  answer then is 502 `recording_archive_copy_stays`, which names the target and the file, and
+  `?leave_copy=<target>/<file>` with both deletes the recording all the same. An answer that names
+  another copy leaves nothing, and an API token gets 403 `recording_leave_copy_token`. The copy stays on the target. The answer (`copy_left`) and the audit entry
+  `recording.archive_copy_left`, written in the transaction that deletes the row, are all that still
+  names it. A copy on a backup target that was deleted stays there too, as its other files do.
+- **A folder target whose drive is away.** The folder `recordings/` on a folder target gets the file
+  `.neopbx-files` with its first copy (`backup/copies/folder.go`). When a folder that had it lacks it
+  and not every copy the server expects is in it, the drive is away: no copy counts as removed, none is
+  written beside the drive, also when it goes away during a run, and Admin home names the target until
+  the hourly job finds it there again. Voicemail and faxes do the same.
+  When the copies are lost for good, create an empty file `.neopbx-files` in that folder.
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional
   data, so a player can jump into the middle (HTTP ranges) and a changed or cut file fails. Older

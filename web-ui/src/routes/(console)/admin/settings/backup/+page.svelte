@@ -299,7 +299,7 @@
 			};
 
 			await runStep(schedChanged, async () => {
-				schedule = await setBackupSchedule(scheduleBody(schedVals));
+				schedule = await withStepUp(() => setBackupSchedule(scheduleBody(schedVals)));
 			});
 
 			await runStep(updChanged, async () => {

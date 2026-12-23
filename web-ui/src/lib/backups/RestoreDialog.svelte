@@ -4,9 +4,9 @@
   signs in again), asks for the passphrase of an encrypted backup, and for
   a backup without keys from another server the old server's secret.
   Restore sends POST /api/backups/{id}/restore; the check runs on the
-  server and the page follows it. With `remote` the backup is only on that
-  target: the server checks it there first, so a wrong passphrase shows
-  here, and a backup without a signature says so and takes its name typed.
+  server and the page follows it; a wrong passphrase shows here. With
+  `remote` the backup is only on that target. A backup without a signature
+  says so and takes its name typed.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -32,6 +32,7 @@
 	let { backup, remote, onclose, onstarted }: Props = $props();
 	const b = untrack(() => backup);
 	const from = untrack(() => remote);
+	const signed = from ? from.signed : b.signed;
 	const needsSecret = !from && !b.encrypted && !b.secret_matches;
 
 	let passphrase = $state('');
@@ -51,7 +52,7 @@
 			message = t('backups.secret_needed');
 			return;
 		}
-		if (from && !from.signed && confirm.trim() !== confirmName) {
+		if (!signed && confirm.trim() !== confirmName) {
 			message = t('backups.unsigned_confirm', { name: confirmName });
 			return;
 		}
@@ -62,11 +63,12 @@
 				from
 					? restoreRemoteBackup(from.target, b.id, {
 							...(b.encrypted ? { passphrase } : {}),
-							...(from.signed ? {} : { confirm: confirm.trim() })
+							...(signed ? {} : { confirm: confirm.trim() })
 						})
 					: restoreBackup(b.id, {
 							...(b.encrypted ? { passphrase } : {}),
-							...(needsSecret ? { secret: secret.trim() } : {})
+							...(needsSecret ? { secret: secret.trim() } : {}),
+							...(signed ? {} : { confirm: confirm.trim() })
 						})
 			);
 			onstarted(op);
@@ -84,9 +86,9 @@
 		{t('backups.restore_what', { date: formatDateTime(b.created_at), version: b.product_version })}
 	</p>
 	<p class="text">{t('backups.restore_consequences')}</p>
-	{#if from && !from.signed}
-		<Notice tone="warning" message={t('backups.unsigned_note')} />
-		{#if from.newestSigned}
+	{#if !signed}
+		<Notice tone="warning" message={t(from ? 'backups.unsigned_note' : 'api_errors.backup_unsigned')} />
+		{#if from?.newestSigned}
 			<p class="text">{t('backups.unsigned_newest', { date: formatDateTime(from.newestSigned) })}</p>
 		{/if}
 	{/if}
@@ -113,7 +115,7 @@
 				/>{/snippet}
 		</Field>
 	{/if}
-	{#if from && !from.signed}
+	{#if !signed}
 		<Field label={t('backups.unsigned_confirm', { name: confirmName })}>
 			{#snippet children(f)}<Input {...f} autocomplete="off" bind:value={confirm} />{/snippet}
 		</Field>

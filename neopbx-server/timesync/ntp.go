@@ -2,6 +2,8 @@
 package timesync
 
 import (
+	"bytes"
+	"crypto/rand"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -18,7 +20,11 @@ func QueryNTP(server string, timeout time.Duration) (offset time.Duration, strat
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
-	addr, err := net.ResolveUDPAddr("udp", net.JoinHostPort(server, "123"))
+	return queryNTP(net.JoinHostPort(server, "123"), timeout)
+}
+
+func queryNTP(server string, timeout time.Duration) (offset time.Duration, stratum uint8, err error) {
+	addr, err := net.ResolveUDPAddr("udp", server)
 	if err != nil {
 		return 0, 0, fmt.Errorf("timesync: resolve %s: %w", server, err)
 	}
@@ -33,6 +39,11 @@ func QueryNTP(server string, timeout time.Duration) (offset time.Duration, strat
 	// NTP request: LI=0, VN=4, Mode=3 (client)
 	req := make([]byte, 48)
 	req[0] = 0x23
+	// The transmit time is a number by chance: the server sends it back, so
+	// an answer without it is not one to this question
+	if _, err := rand.Read(req[40:48]); err != nil {
+		return 0, 0, fmt.Errorf("timesync: %w", err)
+	}
 
 	t1 := time.Now()
 	if _, err := conn.Write(req); err != nil {
@@ -40,15 +51,19 @@ func QueryNTP(server string, timeout time.Duration) (offset time.Duration, strat
 	}
 
 	resp := make([]byte, 48)
-	n, err := conn.Read(resp)
-	if err != nil {
-		return 0, 0, fmt.Errorf("timesync: read: %w", err)
-	}
-	if n < 48 {
-		return 0, 0, errors.New("timesync: short NTP response")
+	var t4 time.Time
+	for {
+		n, err := conn.Read(resp)
+		if err != nil {
+			return 0, 0, fmt.Errorf("timesync: read: %w", err)
+		}
+		t4 = time.Now()
+		// The origin time of an answer is the question's transmit time
+		if n >= 48 && bytes.Equal(resp[24:32], req[40:48]) {
+			break
+		}
 	}
 
-	t4 := time.Now()
 	stratum = resp[1]
 	// RFC 5905: an answer of mode 4 from a server that has the time itself.
 	// Stratum 0 is a refusal (kiss of death), 16 and leap indicator 3 a

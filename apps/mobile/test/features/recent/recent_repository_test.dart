@@ -341,6 +341,7 @@ class _FakeRecentServer {
               'location': 'local',
               'archived_at': null,
               'keep_until': null,
+              'delete_failed_at': null,
               'conference_room_id': '',
               'transcript_state': 'done',
               'extension_ids': ['ext-200'],

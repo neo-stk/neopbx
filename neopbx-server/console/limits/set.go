@@ -107,7 +107,7 @@ type Set struct {
 	SecondFactor, PasswordChange *Limiter
 	Invitation                   *Limiter
 	Picture                      *Limiter
-	// BackupPassphrase counts wrong passphrases of backups on a target
+	// BackupPassphrase counts wrong passphrases of backups to restore
 	BackupPassphrase *Limiter
 	ConfirmMailTo    *Limiter
 	ConfirmMailFrom  *Limiter

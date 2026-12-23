@@ -6,8 +6,8 @@
   "body": {
    "enabled": true,
    "frequency": "weekly",
-   "keep_count": 4,
-   "keep_days": 0,
+   "keep_count": 7,
+   "keep_days": 30,
    "leave_out": [],
    "target_ids": [],
    "time": "03:15",
@@ -42,8 +42,8 @@
      "data": {
       "enabled": true,
       "frequency": "weekly",
-      "keep_count": 4,
-      "keep_days": 0,
+      "keep_count": 7,
+      "keep_days": 30,
       "leave_out": [],
       "next_run_at": "<time>",
       "passphrase_set": false,
