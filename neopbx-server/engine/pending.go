@@ -281,7 +281,7 @@ func (c *Call) answerPending() bool { return c.answerPendingFor("") }
 // of extensionID ("" for any) still rings.
 func (c *Call) answerPendingFor(extensionID string) bool {
 	for leg := range c.pendingAnswers {
-		if !leg.Gone && (extensionID == "" || leg.Device.ExtensionID == extensionID) {
+		if !leg.Gone && (extensionID == "" || leg.Device.ExtensionID == extensionID || c.calledBackAt[leg.Device.ID] == extensionID) {
 			return true
 		}
 	}

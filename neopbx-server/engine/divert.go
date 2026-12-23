@@ -321,7 +321,7 @@ func (c *Call) declineRinging(extensionID string) error {
 	if len(ownLegs) == 0 && !isDirect {
 		return ErrNotParty
 	}
-	if isDirect {
+	if isDirect && !c.ringsSomebodyElse(extensionID) {
 		if len(ownLegs) > 0 {
 			DeclineElsewhere(c, ownLegs)
 		}

@@ -292,3 +292,39 @@ func TestACallHandedOnIsInTheLogOfWhoTalked(t *testing.T) {
 		sees(fred, "")
 	})
 }
+
+// HasNow follows a person from the extension they had to the ones they have,
+// and nobody who had it at another time (#2858).
+func TestHasNowFollowsThePersonWhoHadTheExtension(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		ada, ben := f.account("ada", f.main), f.account("ben", f.main)
+		first, second := f.extension("201", f.main), f.extension("202", f.main)
+		now := f.s.now().Truncate(time.Second)
+		f.s.now = func() time.Time { return now }
+		give := func(id int64, who *int64) {
+			t.Helper()
+			x, err := GetExtension(f.ctx, db, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			x.AccountID = who
+			f.tx(func(tx *store.Tx) error { _, err := f.s.UpdateExtension(f.ctx, tx, x); return err })
+			f.s.Changed()
+		}
+		give(first, &ada)
+		hers := now.Add(time.Minute)
+		now = now.Add(10 * time.Minute)
+		give(first, &ben)
+		if got := f.s.Directory().HasNow(idText(first), hers); len(got) != 0 {
+			t.Errorf("without an extension she has %v", got)
+		}
+		give(second, &ada)
+		if got := f.s.Directory().HasNow(idText(first), hers); !slices.Equal(got, []string{idText(second)}) {
+			t.Errorf("she has %v, want %d", got, second)
+		}
+		if got := f.s.Directory().HasNow(idText(first), now.Add(time.Minute)); len(got) != 0 {
+			t.Errorf("the new holder has %v besides", got)
+		}
+	})
+}

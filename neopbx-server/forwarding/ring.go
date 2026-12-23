@@ -331,15 +331,14 @@ func (r *ringer) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		if leg.Result == engine.LegRejected && r.winner == nil && !r.declined {
 			// Declined on one device: declined on all of them, the mobile
 			// too (docs/own-devices.md).
-			r.declined = true
-			r.wake = false
-			c.DeclineWake(r.ext.ID)
-			others := append([]*engine.Leg(nil), r.legs...)
-			if r.mobileLeg != nil {
-				others = append(others, r.mobileLeg)
+			if leg.Device.ExtensionID == r.ext.ID && r.mobileLeg != nil {
+				engine.DeclineElsewhere(c, []*engine.Leg{r.mobileLeg})
+				r.mobileLeg = nil
 			}
-			engine.DeclineElsewhere(c, others)
-			r.mobileLeg = nil
+			if !c.DeclinedOn(leg, r.legs) && r.mobileLeg == nil {
+				r.declined = true
+				r.wake = false
+			}
 		}
 		r.check(c)
 		return

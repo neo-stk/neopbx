@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -216,24 +217,99 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 
 // DevicesToRing lists the devices a call to the extension rings: the
 // extension's, and for a call that may be the emergency service calling back
-// also those that made the emergency call from it and were taken away since.
+// also those of the people who made an emergency call from it: a device that
+// was taken away since, and every device they have now at another extension.
+// A device the call rings already is left out.
 func (c *Call) DevicesToRing(ctx context.Context, extensionID string) ([]Device, error) {
+	return c.devicesToRing(ctx, extensionID, true)
+}
+
+func (c *Call) devicesToRing(ctx context.Context, extensionID string, elsewhere bool) ([]Device, error) {
 	devices, err := c.Directory().Devices(ctx, extensionID)
 	if err != nil || len(c.e.emergencyDevices) == 0 || !c.MayBeCallBack() {
 		return devices, err
 	}
 	now := c.e.now()
-	var away []Device
+	out := slices.DeleteFunc(slices.Clone(devices), func(d Device) bool { return c.ringsDevice(d.ID) })
+	var more []Device
+	add := func(d Device) {
+		same := func(x Device) bool { return x.ID == d.ID }
+		if !c.ringsDevice(d.ID) && !slices.ContainsFunc(out, same) && !slices.ContainsFunc(more, same) {
+			more = append(more, d)
+		}
+	}
 	for _, d := range c.e.emergencyDevices {
 		if d.dev.ExtensionID != extensionID || !d.recent(now) {
 			continue
 		}
 		if _, err := c.Directory().DeviceByResource(ctx, d.dev.Resource()); errors.Is(err, ErrUnknown) {
-			away = append(away, c.e.takenAway(d))
+			add(c.e.takenAway(d))
+		}
+		if !elsewhere || c.e.cfg.HasNow == nil {
+			continue
+		}
+		for _, id := range c.e.cfg.HasNow(extensionID, d.began) {
+			if id == extensionID || c.ExtensionInEmergencyCall(id) {
+				continue
+			}
+			theirs, err := c.Directory().Devices(ctx, id)
+			if err != nil {
+				c.Logger().Error("could not list the devices a person has now for the call back", "extension", id, "err", err)
+				continue
+			}
+			for _, t := range theirs {
+				add(t)
+			}
 		}
 	}
-	slices.SortFunc(away, func(a, b Device) int { return strings.Compare(a.ID, b.ID) })
-	return append(slices.Clone(devices), away...), nil
+	slices.SortFunc(more, func(a, b Device) int { return strings.Compare(a.ID, b.ID) })
+	for _, d := range more {
+		if c.calledBackAt == nil {
+			c.calledBackAt = map[string]string{}
+		}
+		c.calledBackAt[d.ID] = extensionID
+	}
+	return append(out, more...), nil
+}
+
+// ringsDevice reports whether the call rings the device now.
+func (c *Call) ringsDevice(id string) bool {
+	return slices.ContainsFunc(c.legs, func(l *Leg) bool { return ringingLeg(l) && l.Device.ID == id })
+}
+
+// ringsSomebodyElse reports whether a possible call back of the emergency
+// service rings devices that are not the extension's.
+func (c *Call) ringsSomebodyElse(extensionID string) bool {
+	return slices.ContainsFunc(c.legs, func(l *Leg) bool {
+		return ringingLeg(l) && l.Device.ExtensionID != extensionID && c.calledBackAt[l.Device.ID] != ""
+	}) || slices.ContainsFunc(slices.Collect(maps.Values(c.wakeDevices)), func(d Device) bool {
+		return d.ExtensionID != extensionID && c.calledBackAt[d.ID] != ""
+	})
+}
+
+// DeclinedOn settles a decline on one device of a ring: it speaks for the
+// other devices of the same extension, which stop ringing (DeclineElsewhere),
+// and not for those of somebody else a possible call back of the emergency
+// service rings as well. rest says that such ones are left.
+func (c *Call) DeclinedOn(leg *Leg, ringing []*Leg) (rest bool) {
+	id := leg.Device.ExtensionID
+	var same []*Leg
+	for _, l := range ringing {
+		switch {
+		case l.Device.ExtensionID == id:
+			same = append(same, l)
+		case !l.Gone:
+			rest = true
+		}
+	}
+	for _, d := range c.wakeDevices {
+		if d.ExtensionID != id && c.calledBackAt[d.ID] != "" {
+			rest = true
+		}
+	}
+	c.DeclineWake(id)
+	DeclineElsewhere(c, same)
+	return rest
 }
 
 // emergencyOnly is a device that was taken away after its emergency call: it

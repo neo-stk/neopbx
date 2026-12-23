@@ -194,3 +194,96 @@ func TestTheNewHolderHasNoPartInTheCallsOfADeviceThatWasTakenAway(t *testing.T) 
 	h.callBackAnswered()
 	theirs("the call back")
 }
+
+// Whom the emergency service reaches when it calls back at the number of a
+// person whose extension changed hands since (#2858): the devices of whoever
+// has the extension, the device that called when it was taken away, and every
+// device the person has now at another extension.
+func TestTheCallBackRingsWhatThePersonHasNow(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// kept: the device that called was taken away and is still
+		// registered; has: the extensions the person has now
+		kept bool
+		has  []string
+		a1   bool
+		n1   bool
+	}{
+		{"another extension, the old device kept", true, []string{"alice2"}, true, true},
+		{"another extension, the old device gone", false, []string{"alice2"}, false, true},
+		{"no extension, the old device kept", true, nil, true, false},
+		{"no extension, the old device gone", false, nil, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, n1 := movedHarness(t, tc.has)
+			if !tc.kept {
+				h.a1.SetOnline(false)
+			}
+			h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+			h.settle()
+			if h.a1.Ringing() != tc.a1 || n1.Ringing() != tc.n1 || !h.a2.Ringing() || h.b1.Ringing() {
+				t.Fatalf("rings: old device %v (want %v), new device %v (want %v), the new holder's %v (want true), a colleague's %v (want false)",
+					h.a1.Ringing(), tc.a1, n1.Ringing(), tc.n1, h.a2.Ringing(), h.b1.Ringing())
+			}
+			if !tc.n1 {
+				return
+			}
+			// The new holder's decline speaks for them alone
+			h.a2.HangUp()
+			h.settle()
+			if !n1.Ringing() || h.a1.Ringing() != tc.a1 {
+				t.Fatal("the new holder's decline took the call back from the person who called")
+			}
+			n1.Answer()
+			h.advance(5 * time.Second)
+			if n1.Calls() != 1 || h.a1.Ringing() {
+				t.Error("the person could not take the call back")
+			}
+		})
+	}
+}
+
+// An ordinary call to the old extension does not follow the person, neither
+// one that comes when the hour is over.
+func TestOnlyTheCallBackFollowsThePersonToTheirNewExtension(t *testing.T) {
+	h, n1 := movedHarness(t, []string{"alice2"})
+	h.b1.Dial("201")
+	h.settle()
+	if n1.Ringing() || !h.a2.Ringing() {
+		t.Error("a colleague's call to the old extension follows the person")
+	}
+	h.b1.HangUp()
+	h.advance(EmergencyCallBackWindow + time.Second)
+	h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+	h.settle()
+	if n1.Ringing() || h.a1.Ringing() || !h.a2.Ringing() {
+		t.Error("an outside call after the hour follows the person")
+	}
+}
+
+// movedHarness is Alice after her emergency call from a1: a1 was taken away,
+// her extension is Carol's, who has a2, and she has the extensions has now.
+func movedHarness(t *testing.T, has []string) (*routingHarness, *fake.Phone) {
+	t.Helper()
+	var began time.Time
+	h := callBackHarnessWith(t, func(c *Config) {
+		c.HasNow = func(extensionID string, at time.Time) []string {
+			if extensionID == "alice" && at.Equal(began) {
+				return has
+			}
+			return nil
+		}
+	})
+	h.r.DIDs["+493023125002"] = DID{Number: "+493023125002", TrunkID: "1", DepartmentID: "d1", Destination: Ref{Kind: DestinationExtension, ID: "alice"}}
+	began = h.clk.Now()
+	emergencyCall(t, h)
+	h.dir.RemoveDevice("a1")
+	x := h.alice
+	x.Name, x.HandedAt = "Carol", h.clk.Now()
+	h.dir.AddExtension(x)
+	other := Extension{ID: "alice2", Number: "203", Name: "Alice", DepartmentID: "d1"}
+	h.dir.AddExtension(other)
+	n1 := h.device(other, "n1", fake.Behaviour{})
+	h.advance(time.Minute)
+	return h, n1
+}

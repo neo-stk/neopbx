@@ -336,11 +336,14 @@ type Call struct {
 	// ID is the call's id.
 	ID string
 
-	e              *Engine
-	state          CallState
-	wakeDevices    map[string]Device
-	wokenAt        time.Time // when a sleeping device was last offered the call
-	declinedWake   map[string]bool
+	e            *Engine
+	state        CallState
+	wakeDevices  map[string]Device
+	wokenAt      time.Time // when a sleeping device was last offered the call
+	declinedWake map[string]bool
+	// calledBackAt are the devices the call rings only because it may be
+	// the emergency service calling back, with the extension it is for
+	calledBackAt   map[string]string
 	pendingAnswers map[*Leg]*pendingAnswer
 	noAnswerWaits  []*noAnswerWait // steps at no answer that wait for a woken phone (pending.go)
 	caller         *Leg
