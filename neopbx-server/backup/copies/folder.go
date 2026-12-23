@@ -121,8 +121,10 @@ type placed struct {
 	// tried: no copy ever arrived here, as far as the server knows.
 	tried bool
 	marks Marks
-	// lookedAt is when the server's mark was last looked at.
+	// lookedAt is when the server's mark was last looked at, other that a copy
+	// found another server's there.
 	lookedAt time.Time
+	other    bool
 }
 
 // here reports whether the place is the one with the copies, else where they
@@ -294,6 +296,16 @@ func (f *placed) Put(ctx context.Context, name, path string) error {
 		}
 		f.tried = true
 	}
+	// The mark is there before the copy, so who sees the copy sees whose it is.
+	// The copy is made whatever the mark says, and a look that fails here is made
+	// again before anything is removed
+	if f.lookedAt.IsZero() && !f.other {
+		if err := f.look(ctx); errors.Is(err, ErrOtherServer) {
+			f.other = true
+		} else if err != nil && ctx.Err() == nil {
+			logging.Logf("backup", "WARN: look for another server's mark on %s: %v", f.at, err)
+		}
+	}
 	if err := f.Files.Put(ctx, name, path); err != nil {
 		return err
 	}
@@ -303,13 +315,6 @@ func (f *placed) Put(ctx context.Context, name, path string) error {
 		// It landed beside the drive
 		_ = f.Files.Delete(ctx, name)
 		return f.away("")
-	}
-	// The copy is there whatever the mark says, and a look that fails here is
-	// made again before anything is removed
-	if f.lookedAt.IsZero() {
-		if err := f.look(ctx); err != nil && !errors.Is(err, ErrOtherServer) && ctx.Err() == nil {
-			logging.Logf("backup", "WARN: look for another server's mark on %s: %v", f.at, err)
-		}
 	}
 	if !f.known || f.mounts() && !f.marked {
 		return f.settle(ctx)

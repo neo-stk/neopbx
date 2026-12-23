@@ -185,6 +185,12 @@ minutes, trimmed, levelled to the prompts' loudness and written in every format 
 .../greetings/{kind}/record` rings the person's own extension (click to call) with a number only
 the server knows; when they answer they speak after the tone.
 
+While the drive with the folder `voicemail/greetings` is away (`voicemail/greetings_waiting.go`, #2917), an upload is
+refused with 409 `voicemail_greeting_drive_away`: whoever sends it reads why. A greeting spoken on the phone waits in
+`voicemail-greetings-waiting` in the data folder and moves to the drive within a minute after that is back. It opens in the
+console meanwhile; callers hear the standard greeting, as they do for every greeting on that drive. Whether the
+drive is there says a file `.neopbx-files` in the folder, as for the messages ([Archive](#archive)).
+
 The console records a greeting with the computer's microphone too (`web-ui/src/lib/media`,
 `RecordDialog.svelte` and `recorder.ts`), up to two minutes: start, stop, listen, save. Each
 browser records in a format of its own, which the server does not read, so the browser decodes its
@@ -286,9 +292,14 @@ the server.
 - A message whose file is gone from the server, as after a restore without the voicemail, plays from its copy
   (`voicemail/fromcopy.go`, #2903), in the console and on the phone, and the file is put back. The copy counts
   only when its name has the mailbox's id and the file's name, and it has the size of the message and the
-  SHA-256 its name says. Copies made before the name had both, and those of a message that was moved to
-  another mailbox since, are not read. While the folder counts as away nothing is written into it: the message
+  SHA-256 its name says. Copies made before the name had both are not read. Forwarding such a message reads the copy
+  first, before the transaction that writes the new message (#2919). While the folder counts as away nothing is written into it: the message
   plays in the console and stays on the target.
+- The copy of a message that is moved to another mailbox gets that mailbox's id in its name (`voicemail/moved.go`,
+  #2918), so after a restore it goes to the mailbox the message was moved to. The server makes the new copy right
+  after the move, from the file or, when that is gone, from the old copy, and removes the old one once the new one
+  is on the target. That holds also while the archive is off. A copy from before the name had the mailbox's id goes back to
+  nobody after a restore and stays as it is.
 - Switching the archive off, or moving it to another target, takes a signed-in person after a step-up; an
   API token gets 403 `retention_token`. Switched off, the messages without a copy never get one: the
   settings page says how many before, and `voicemail.settings_updated` has the number (`without_copy`).

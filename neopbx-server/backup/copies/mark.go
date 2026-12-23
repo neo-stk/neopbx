@@ -28,8 +28,8 @@ import (
 // and each takes the other's copies and backups for its own (#2924).
 //
 // So each leaves a mark in servers/<server id>/ on the target: a random word
-// that it replaces with every look, once an hour and before it removes
-// something. It keeps its last ones in its data folder, which is in no backup.
+// that it replaces with every look: once an hour, before it copies and before it
+// removes something. It keeps its last ones in its data folder, which is in no backup.
 // A mark that is none of them is another server's. Then this one removes
 // nothing there any more, says so on Admin home, and leaves a mark of its own,
 // by which the other one notices too. An admin says which of the two goes on

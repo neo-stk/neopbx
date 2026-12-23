@@ -477,6 +477,11 @@ func (s *Service) upload(ctx context.Context, t TargetRow, info *Info, prune boo
 		return err
 	}
 	defer tg.Close()
+	// Before the backup is there, so another server with this one's id knows
+	// whose it is before it counts it
+	if err := s.marks(t).Look(ctx, true); err != nil && !errors.Is(err, copies.ErrOtherServer) && ctx.Err() == nil {
+		log.Printf("WARN: backup: look for another server on the target %s: %v", t.Name, err)
+	}
 	if err := tg.Put(ctx, FileName(info.Manifest.ID), info.Path); err != nil {
 		return err
 	}
