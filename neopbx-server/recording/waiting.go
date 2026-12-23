@@ -2,15 +2,12 @@ package recording
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -131,14 +128,14 @@ func (s *Service) moveBack(ctx context.Context, id string) (bool, error) {
 	}
 	from, file := s.path(r.File), Dir+strings.TrimPrefix(r.File, WaitingDir)
 	to := s.path(file)
-	if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) && isWhole(ctx, to, r.SizeBytes, r.SHA256) {
+	if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) && copies.IsWhole(ctx, to, r.SizeBytes, r.SHA256) {
 		// It was moved after the backup this database is from
 		return s.update(ctx, `file = ? WHERE id = ? AND file = ?`, file, id, r.File)
 	}
 	if err := os.MkdirAll(filepath.Dir(to), 0o750); err != nil {
 		return false, err
 	}
-	if err := copyWhole(ctx, from, to, r.SizeBytes, r.SHA256); err != nil {
+	if err := copies.CopyWhole(ctx, from, to, r.SizeBytes, r.SHA256); err != nil {
 		return false, err
 	}
 	if away, err := s.FilesAway(ctx); err != nil {
@@ -154,78 +151,6 @@ func (s *Service) moveBack(ctx context.Context, id string) (bool, error) {
 		s.log.Warn("could not remove a recording from the server's disk after it was moved", "file", from, "err", err)
 	}
 	return true, nil
-}
-
-// isWhole reports whether the file is there with the size and the SHA-256.
-func isWhole(ctx context.Context, path string, size int64, sum string) bool {
-	f, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	h := sha256.New()
-	n, err := io.Copy(h, ctxReader{ctx, f})
-	return err == nil && n == size && hex.EncodeToString(h.Sum(nil)) == sum
-}
-
-// copyWhole copies a file and reads the copy back: it appears under its name
-// only with the size and the SHA-256 given.
-func copyWhole(ctx context.Context, from, to string, size int64, sum string) error {
-	in, err := os.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	tmp := to + ".partial"
-	out, err := os.OpenFile(tmp, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o640)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp)
-	defer out.Close()
-	if _, err := io.Copy(out, ctxReader{ctx, in}); err != nil {
-		return err
-	}
-	if err := out.Sync(); err != nil {
-		return err
-	}
-	if _, err := out.Seek(0, io.SeekStart); err != nil {
-		return err
-	}
-	h := sha256.New()
-	n, err := io.Copy(h, ctxReader{ctx, out})
-	if err != nil {
-		return err
-	}
-	if n != size || hex.EncodeToString(h.Sum(nil)) != sum {
-		return fmt.Errorf("the copy of %s on the drive is not the recording: %d bytes, want %d", filepath.Base(from), n, size)
-	}
-	if err := out.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, to); err != nil {
-		return err
-	}
-	// The name has to be on the drive before the other file goes. Not every
-	// file system can sync a folder
-	if dir, err := os.Open(filepath.Dir(to)); err == nil {
-		_ = dir.Sync()
-		dir.Close()
-	}
-	return nil
-}
-
-// ctxReader ends a copy when ctx does.
-type ctxReader struct {
-	ctx context.Context
-	r   io.Reader
-}
-
-func (c ctxReader) Read(p []byte) (int, error) {
-	if err := c.ctx.Err(); err != nil {
-		return 0, err
-	}
-	return c.r.Read(p)
 }
 
 // cleanWaiting removes the folder once nothing waits any more, with files a

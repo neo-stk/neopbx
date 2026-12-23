@@ -91,6 +91,11 @@ type Options struct {
 	// MediaDir is the media folder; messages and greetings go under
 	// MediaDir/voicemail.
 	MediaDir string
+	// DataDir is the server's data folder, where messages wait while the drive
+	// with the others is away (WaitingDir); "" is MediaDir. DiskFull reports
+	// whether its disk would be full with more bytes; nil is never.
+	DataDir  string
+	DiskFull func(ctx context.Context, more int64) bool
 	// Library gives the prompts calls hear; nil plays nothing.
 	Library func() *prompts.Library
 	// DefaultLanguage is the server's language for prompts.
@@ -150,6 +155,11 @@ type Service struct {
 	calls        CallPlacer
 	statuses     Statuses
 	archive      *copies.Targets
+
+	// waitMu keeps a move of a waiting message and the removal of its file
+	// apart; broughtAt is when bringBack last ran.
+	waitMu    sync.Mutex
+	broughtAt time.Time
 
 	kick    chan struct{}
 	jobs    sync.WaitGroup
@@ -327,6 +337,12 @@ func (s *Service) Run(ctx context.Context) error {
 func (s *Service) Wait() { s.jobs.Wait() }
 
 func (s *Service) step(ctx context.Context) {
+	if now := s.o.Now(); now.Sub(s.broughtAt) >= time.Minute {
+		s.broughtAt = now
+		if _, err := s.bringBack(ctx); err != nil && ctx.Err() == nil {
+			logging.Logf("voicemail", "WARN: looking after the messages that wait for their drive: %v", err)
+		}
+	}
 	s.removeLeftovers(ctx)
 	if err := s.Refresh(ctx); err != nil {
 		if ctx.Err() == nil {
@@ -434,8 +450,11 @@ func (s *Service) pushLamps(ctx context.Context) {
 }
 
 // mediaPath is the absolute path of a file named relative to the media
-// folder.
+// folder, or to the data folder while it waits for its drive.
 func (s *Service) mediaPath(rel string) (string, error) {
+	if strings.HasPrefix(rel, WaitingDir+"/") && !strings.Contains(rel, "..") {
+		return filepath.Join(s.dataDir(), filepath.FromSlash(rel)), nil
+	}
 	if rel == "" || strings.Contains(rel, "..") || !strings.HasPrefix(rel, Folder+"/") {
 		return "", fmt.Errorf("voicemail: %q is no voicemail file", rel)
 	}
@@ -491,14 +510,19 @@ func (s *Service) writeFile(rel string, data []byte) error {
 	return os.Rename(tmp, p)
 }
 
-// removeFile removes a message's file or a greeting's folder.
+// removeFile removes a message's file, wherever a move that was cut short left
+// one, or a greeting's folder.
 func (s *Service) removeFile(rel string) {
-	p, err := s.mediaPath(rel)
-	if err != nil {
-		return
-	}
-	if err := os.RemoveAll(p); err != nil && !errors.Is(err, os.ErrNotExist) {
-		logging.Logf("voicemail", "WARN: removing %s: %v", rel, err)
+	s.waitMu.Lock()
+	defer s.waitMu.Unlock()
+	for _, rel := range bothPlaces(rel) {
+		p, err := s.mediaPath(rel)
+		if err != nil {
+			continue
+		}
+		if err := os.RemoveAll(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			logging.Logf("voicemail", "WARN: removing %s: %v", rel, err)
+		}
 	}
 }
 

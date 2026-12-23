@@ -143,7 +143,7 @@ func (s *Service) archiveFaxes(ctx context.Context, set Settings) (int, error) {
 				continue
 			}
 			tried++
-			did, err := archive.Put(ctx, s.o.DB, t, id, f.ID, archiveName(f), filepath.Join(s.folder(f.file), pdfName), s.now())
+			did, err := archive.Put(ctx, s.o.DB, t, id, f.ID, archiveName(f), s.document(f.file), s.now())
 			if ctx.Err() != nil {
 				return n, ctx.Err()
 			}
@@ -191,7 +191,7 @@ func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
 		tokens, err := folders(ctx, s.o.DB, `SELECT file FROM faxes WHERE file <> '' AND file_bytes > 0 AND status NOT IN ('receiving', 'connecting') ORDER BY id LIMIT ?`, copies.HereSample)
 		var files []string
 		for _, t := range tokens {
-			if f := s.folder(t); f != "" {
+			if f := s.folder(t); f != "" && !s.waits(t) {
 				files = append(files, filepath.Join(f, pdfName))
 			}
 		}
@@ -201,8 +201,7 @@ func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
 
 // documentMissing reports a fax whose PDF is gone from the server.
 func (s *Service) documentMissing(token string) bool {
-	folder := s.folder(token)
-	return folder != "" && copies.Missing(filepath.Join(folder, pdfName), filepath.Join(s.o.MediaDir, Dir))
+	return s.folder(token) != "" && copies.Missing(s.document(token), filepath.Join(s.o.MediaDir, Dir))
 }
 
 func (s *Service) dueFaxes(ctx context.Context, set Settings, after int64) ([]Fax, error) {

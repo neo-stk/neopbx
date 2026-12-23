@@ -22,7 +22,7 @@ func (f *fixture) document(b Box, status string, days int) int64 {
 	f.t.Helper()
 	at := httpx.TimeOf(f.now.Add(-time.Duration(days) * 24 * time.Hour))
 	token := newToken()
-	if err := f.s.writeFiles(token, map[string][]byte{pdfName: []byte("%PDF-1.4 test")}); err != nil {
+	if err := f.s.writeFiles(f.ctx, token, map[string][]byte{pdfName: []byte("%PDF-1.4 test")}); err != nil {
 		f.t.Fatal(err)
 	}
 	id, err := insertFax(f.ctx, f.db, Fax{BoxID: b.ID, DepartmentID: b.DepartmentID, Direction: DirectionIn, Status: status,
@@ -325,11 +325,11 @@ func TestFaxesWithoutTheirDocumentExpireAndHoldUpNoCopy(t *testing.T) {
 		if n := f.count(`SELECT COUNT(*) FROM faxes`); n != copies.Batch+2 {
 			t.Fatalf("without the folder %d faxes are left", n)
 		}
-		// A new fax makes the folder again on the empty mount point; a folder
-		// no fax names may be one of another drive's and stays too
+		// A new fax waits elsewhere; a folder no fax names on the empty mount
+		// point may be one of another drive's and stays too
 		f.document(b, StatusReceived, 2)
 		stray := filepath.Join(root, newToken())
-		if err := os.Mkdir(stray, 0o700); err != nil {
+		if err := os.MkdirAll(stray, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Chtimes(stray, f.now.Add(-48*time.Hour), f.now.Add(-48*time.Hour)); err != nil {
@@ -556,7 +556,7 @@ func TestNoFaxGoesRightAfterARestore(t *testing.T) {
 		stray := func() string {
 			t.Helper()
 			token := newToken()
-			if err := f.s.writeFiles(token, map[string][]byte{pdfName: []byte("%PDF-1.4 test")}); err != nil {
+			if err := f.s.writeFiles(f.ctx, token, map[string][]byte{pdfName: []byte("%PDF-1.4 test")}); err != nil {
 				t.Fatal(err)
 			}
 			at := f.now.Add(-48 * time.Hour)

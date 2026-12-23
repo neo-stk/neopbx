@@ -67,6 +67,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/notifications"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
+	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
 	"github.com/neodeskapp/neopbx/neopbx-server/transcripts"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
@@ -337,7 +338,7 @@ func New(o Options) (*Server, error) {
 			o.Supervisor = supervisor.New(o.Store, nil, "")
 		}
 		if o.Voicemail == nil {
-			if o.Voicemail, err = voicemail.New(voicemail.Options{DB: o.Store, Secret: o.Secret, Bus: o.Bus, MediaDir: cfg.MediaDir, Now: o.Now,
+			if o.Voicemail, err = voicemail.New(voicemail.Options{DB: o.Store, Secret: o.Secret, Bus: o.Bus, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, o.Store), Now: o.Now,
 				DefaultLanguage: func() string { return cfg.DefaultLanguage }}); err != nil {
 				return nil, err
 			}
@@ -363,7 +364,7 @@ func New(o Options) (*Server, error) {
 		fw.SetSchedule(cfg.StatusSchedule)
 		o.Jobs.Add("status schedule", func(ctx context.Context) { fw.Run(ctx, 0) })
 		if o.Fax == nil {
-			o.Fax = fax.New(fax.Options{DB: o.Store, MediaDir: cfg.MediaDir, SpoolDir: cfg.AsteriskSpoolDir, I18n: o.I18n, Bus: o.Bus,
+			o.Fax = fax.New(fax.Options{DB: o.Store, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, o.Store), SpoolDir: cfg.AsteriskSpoolDir, I18n: o.I18n, Bus: o.Bus,
 				Zone: cfg.TimeZone, Now: o.Now, DefaultLanguage: func() string { return cfg.DefaultLanguage },
 				MailAllAuthHeaders: cfg.FaxMailAllAuthHeaders})
 			if err := o.Fax.Reload(context.Background()); err != nil {
@@ -554,7 +555,7 @@ func New(o Options) (*Server, error) {
 		})
 	}
 	if o.Meetings == nil && o.Store != nil {
-		if o.Meetings, err = meetings.New(meetings.Options{DB: o.Store, Secret: o.Secret}); err != nil {
+		if o.Meetings, err = meetings.New(meetings.Options{DB: o.Store, Secret: o.Secret, DataDir: cfg.DataDir, DiskFull: storage.Full(cfg, o.Store)}); err != nil {
 			return nil, err
 		}
 	}

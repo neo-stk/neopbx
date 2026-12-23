@@ -56,8 +56,14 @@ func (f foundFaxes) Find(ctx context.Context, g found.Gap, targets []found.Targe
 	if s.o.MediaDir == "" {
 		return nil, nil, nil
 	}
-	if away, err := s.FilesAway(ctx); err != nil || away {
+	// Those that came while the drive was away wait on another one, and are
+	// all that can be looked at while it is
+	dirs := []string{filepath.Join(s.o.MediaDir, Dir), s.waitingFolder("")}
+	if away, err := s.FilesAway(ctx); err != nil {
 		return nil, []found.NotLooked{{Kind: found.KindFax}}, err
+	} else if away {
+		dirs, targets = dirs[1:], nil
+		not = append(not, found.NotLooked{Kind: found.KindFax})
 	}
 	tokens, err := folders(ctx, s.o.DB, `SELECT file FROM faxes`)
 	if err != nil {
@@ -76,15 +82,17 @@ func (f foundFaxes) Find(ctx context.Context, g found.Gap, targets []found.Targe
 		}
 		return faxes[token]
 	}
-	if err := found.Walk(filepath.Join(s.o.MediaDir, Dir), s.now(), true, func(path string, info fs.FileInfo) {
-		token := filepath.Base(path)
-		if !reToken.MatchString(token) || known[token] {
-			return
+	for _, dir := range dirs {
+		if err := found.Walk(dir, s.now(), true, func(path string, info fs.FileInfo) {
+			token := filepath.Base(path)
+			if !reToken.MatchString(token) || known[token] {
+				return
+			}
+			it := add(token)
+			it.File, it.SizeBytes, it.MadeAt, it.OnServer = filepath.Base(dir)+"/"+token, found.Size(path), httpx.TimeOf(info.ModTime()), true
+		}); err != nil {
+			return nil, nil, err
 		}
-		it := add(token)
-		it.File, it.SizeBytes, it.MadeAt, it.OnServer = Dir+"/"+token, found.Size(path), httpx.TimeOf(info.ModTime()), true
-	}); err != nil {
-		return nil, nil, err
 	}
 	for _, t := range targets {
 		list, err := archive.List(ctx, s.o.DB, s.archive.Load(), t.ID, s.now())
@@ -146,7 +154,7 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 	var err error
 	written := false
 	if it.OnServer {
-		pdf, err = os.ReadFile(filepath.Join(s.folder(c.token), pdfName))
+		pdf, err = os.ReadFile(s.document(c.token))
 	}
 	if !it.OnServer || errors.Is(err, os.ErrNotExist) {
 		pdf, err = archive.Fetch(ctx, s.o.DB, s.archive.Load(), targetID, it.Copy, s.now())
@@ -171,7 +179,7 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 				return err
 			}
 		}
-		if err := s.writeFiles(c.token, map[string][]byte{pdfName: pdf}); err != nil {
+		if err := s.writeFiles(ctx, c.token, map[string][]byte{pdfName: pdf}); err != nil {
 			_ = s.removeFolder(c.token)
 			return err
 		}

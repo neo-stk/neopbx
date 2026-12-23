@@ -216,6 +216,10 @@ const (
 	// away, which the server moves there once it is back (#2873). Details
 	// error, why the last one could not be moved.
 	AttentionRecordingsWaiting = "recordings_waiting"
+	// AttentionFilesWaiting: voicemail messages, faxes and meeting recordings
+	// that came while their drive was away, which the server moves there once
+	// it is back (#2888). Details error, why the last one could not be moved.
+	AttentionFilesWaiting = "files_waiting"
 	// AttentionTargetsSamePlace: backup targets at the same place, from before
 	// that was refused (#2874), one item for each place. Details targets.
 	AttentionTargetsSamePlace = "backup_targets_same_place"
@@ -1189,7 +1193,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -1335,9 +1339,17 @@ func (h *homeHandlers) diskAttention(ctx context.Context) (AttentionItem, bool) 
 }
 
 // filesAttention names the folders of recordings, voicemail, faxes and meeting
-// recordings whose files are not there, and counts the recordings that wait for theirs.
+// recordings whose files are not there, and counts the files that wait for theirs.
 func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, error) {
 	var out []AttentionItem
+	waiting := AttentionItem{Kind: AttentionFilesWaiting, Severity: SeverityWarning, Href: "/admin/settings/backup#system-storage", Details: map[string]string{}}
+	count := func(wait func(context.Context) (int, string, error)) error {
+		n, why, err := wait(ctx)
+		if waiting.Count += n; why != "" {
+			waiting.Details["error"] = why
+		}
+		return err
+	}
 	check := func(folder string, away func(context.Context) (bool, error)) error {
 		is, err := away(ctx)
 		if is {
@@ -1364,12 +1376,12 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		}
 	}
 	if h.d.Voicemail != nil {
-		if err := check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway); err != nil {
+		if err := errors.Join(check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway), count(h.d.Voicemail.Waiting)); err != nil {
 			return nil, err
 		}
 	}
 	if h.d.Fax != nil {
-		if err := check(fax.Dir, h.d.Fax.FilesAway); err != nil {
+		if err := errors.Join(check(fax.Dir, h.d.Fax.FilesAway), count(h.d.Fax.Waiting)); err != nil {
 			return nil, err
 		}
 	}
@@ -1381,6 +1393,12 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		if len(out) > n {
 			out[n].Details["area"] = "meetings"
 		}
+		if err := count(h.meetings.Waiting); err != nil {
+			return nil, err
+		}
+	}
+	if waiting.Count > 0 {
+		out = append(out, waiting)
 	}
 	return out, nil
 }

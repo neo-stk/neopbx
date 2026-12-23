@@ -78,6 +78,11 @@ type Options struct {
 	Keys     Keys
 	Now      func() time.Time
 	Log      *slog.Logger
+	// DataDir is the server's data folder, where recordings wait while the
+	// drive with the others is away (WaitingDir); "" lets none wait. DiskFull
+	// reports whether its disk would be full with more bytes; nil is never.
+	DataDir  string
+	DiskFull func(ctx context.Context, more int64) bool
 }
 
 // Service runs meetings: the store, the rules and the link to the SFU.
@@ -88,6 +93,12 @@ type Service struct {
 	sfu      *SFU
 	now      func() time.Time
 	log      *slog.Logger
+	dataDir  string
+	diskFull func(ctx context.Context, more int64) bool
+	// waitMu keeps a move of a waiting recording and the removal of its file
+	// apart.
+	waitMu sync.Mutex
+	kicked chan struct{}
 
 	mu       sync.Mutex
 	attempts map[string][]time.Time
@@ -120,7 +131,8 @@ func New(o Options) (*Service, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &Service{db: o.DB, sealer: sealer, settings: o.Settings, now: now, log: log.With("part", "meetings"), attempts: map[string][]time.Time{}}
+	s := &Service{db: o.DB, sealer: sealer, settings: o.Settings, now: now, log: log.With("part", "meetings"),
+		dataDir: o.DataDir, diskFull: o.DiskFull, kicked: make(chan struct{}, 1), attempts: map[string][]time.Time{}}
 	if o.Settings.On {
 		s.sfu = &SFU{URL: o.Settings.SFUURL, Key: APIKey, Secret: o.Keys.Secret, Now: now}
 	}

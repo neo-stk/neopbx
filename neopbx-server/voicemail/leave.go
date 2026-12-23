@@ -120,6 +120,11 @@ func (a *leave) Enter(c *engine.Call) {
 		if full, err = a.s.full(ctx, db, b, a.set, 0); err != nil {
 			return err
 		}
+		if !full {
+			if full, err = a.s.noRoom(ctx, 0); err != nil {
+				return err
+			}
+		}
 		list, err := Greetings(ctx, db, b.ID)
 		for _, g := range list {
 			greetings[g.Kind] = g.folder

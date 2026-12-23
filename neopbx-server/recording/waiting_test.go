@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 )
 
 // awayDrive is a harness whose folder of recordings is a drive: down moves it
@@ -182,7 +183,7 @@ func TestADeletedRecordingIsGoneFromBothPlaces(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(other(r)), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := copyWhole(t.Context(), d.svc.path(r.File), other(r), r.SizeBytes, r.SHA256); err != nil {
+		if err := copies.CopyWhole(t.Context(), d.svc.path(r.File), other(r), r.SizeBytes, r.SHA256); err != nil {
 			t.Fatal(err)
 		}
 	}

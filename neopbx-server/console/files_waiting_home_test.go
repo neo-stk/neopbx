@@ -39,6 +39,14 @@ func TestAdminHomeNamesWaitingRecordingsAndTargetsAtOnePlace(t *testing.T) {
 		if item := home(limited)["recordings_waiting"]; item == nil || item["count"].(float64) != 2 || item["details"].(map[string]any)["error"] != "no space left on device" {
 			t.Errorf("the recordings that wait: %v", item)
 		}
+		_, box := vmExtension(t, s, owner, "201", "Ben", defaultDepartment(t, owner), "")
+		if _, err := db.Exec(t.Context(), `INSERT INTO voicemail_messages (box_id, received_at, duration_ms, size_bytes, file) VALUES (?, ?, 3000, 10, ?)`,
+			vmID(t, box), now, "voicemail-waiting/"+box+"/0011223344556677.wav"); err != nil {
+			t.Fatal(err)
+		}
+		if item := home(limited)["files_waiting"]; item == nil || item["count"].(float64) != 1 {
+			t.Errorf("the messages that wait: %v", item)
+		}
 
 		dir := t.TempDir()
 		if err := os.MkdirAll(filepath.Join(dir, "x"), 0o750); err != nil {

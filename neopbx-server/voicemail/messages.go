@@ -93,7 +93,11 @@ func (s *Service) saveRecorded(ctx context.Context, r recorded) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	if full, err := s.full(ctx, s.o.DB, box, set, int64(len(data))); err != nil || full {
+	full, err := s.full(ctx, s.o.DB, box, set, int64(len(data)))
+	if err == nil && !full {
+		full, err = s.noRoom(ctx, int64(len(data)))
+	}
+	if err != nil || full {
 		if err == nil {
 			err = errDiscarded
 		}
@@ -101,7 +105,9 @@ func (s *Service) saveRecorded(ctx context.Context, r recorded) (int64, error) {
 	}
 	m := Message{BoxID: box.ID, CallID: r.callID, CallerNumber: r.callerNumber, CallerName: r.callerName, CallerExtensionID: r.callerExt,
 		ReceivedAt: httpx.TimeOf(r.at), DurationMS: duration.Milliseconds(), SizeBytes: int64(len(data))}
-	m.file = Folder + "/messages/" + idText(box.ID) + "/" + randomToken(12) + ".wav"
+	if m.file, err = s.newFile(ctx, box.ID); err != nil {
+		return 0, err
+	}
 	if err := s.writeFile(m.file, data); err != nil {
 		return 0, err
 	}
@@ -456,6 +462,11 @@ func (s *Service) CopyMessage(ctx context.Context, tx *store.Tx, m Message, to B
 	} else if full {
 		return Message{}, "", ErrBoxFull
 	}
+	if full, err := s.noRoom(ctx, m.SizeBytes); err != nil {
+		return Message{}, "", err
+	} else if full {
+		return Message{}, "", ErrBoxFull
+	}
 	src, err := s.mediaPath(m.file)
 	if err != nil {
 		return Message{}, "", err
@@ -469,7 +480,9 @@ func (s *Service) CopyMessage(ctx context.Context, tx *store.Tx, m Message, to B
 	from := m.BoxID
 	c.ForwardedFromBoxID = &from
 	c.Transcript, c.TranscriptStatus, c.TranscriptAuto = "", "", false
-	c.file = Folder + "/messages/" + idText(to.ID) + "/" + randomToken(12) + ".wav"
+	if c.file, err = s.newFile(ctx, to.ID); err != nil {
+		return Message{}, "", err
+	}
 	if err := s.writeFile(c.file, data); err != nil {
 		return Message{}, "", err
 	}
