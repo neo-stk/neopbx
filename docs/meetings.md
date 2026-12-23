@@ -476,7 +476,11 @@ recording checks before it starts, so a dead egress never blocks the next one. T
 department list and download recordings, the organiser and `recording.delete` delete them. A job
 deletes recordings older than the retention setting every hour, with their files. Deleting a
 meeting deletes its recordings and their files too; a live meeting waits until no recording of it
-runs. The browsers see
+runs. While the drive with the recordings folder is away none is deleted (#2862): not for its age, and a
+person who deletes one, or a meeting that has any, gets 409 `meeting_files_away`. The file
+`.neopbx-files` in the folder says that it is there, as for call recordings
+([recording.md](recording.md#retention-archive-encryption-backups)); Admin home says **The files of
+meeting recordings are missing**. The browsers see
 "Recording" while one runs. When the recording part's storage lands, meeting recordings move into
 its archive targets and rights (#507).
 

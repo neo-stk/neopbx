@@ -160,6 +160,27 @@ describe('without backup.restore', () => {
 		expect(screen.queryByLabelText('Passphrase', { selector: 'input' })).toBeNull();
 	});
 
+	test('names the targets that are at the same place', async () => {
+		const first = targets.data.items[0]!;
+		server.reply('GET /api/backup-targets', {
+			body: {
+				...targets,
+				data: {
+					...targets.data,
+					items: [
+						{ ...first, same_place_as: ['Office NAS'] },
+						{ ...first, id: '2', name: 'Office NAS', same_place_as: [first.name] },
+						{ ...first, id: '3', name: 'Cellar NAS' }
+					]
+				}
+			}
+		});
+		render(TargetsGroup);
+		expect(await screen.findByText('Same place as Office NAS')).toBeInTheDocument();
+		expect(screen.getByText(`Same place as ${first.name}`)).toBeInTheDocument();
+		expect(screen.getAllByText(/^Same place as/)).toHaveLength(2);
+	});
+
 	test('the targets can be read but not set up', async () => {
 		server.reply('GET /api/backup-targets', { body: targets });
 		render(TargetsGroup);

@@ -483,6 +483,8 @@ type Call struct {
 	// takingOver is set while the application of an adopted call is made
 	// again (TakingOver).
 	takingOver bool
+	// adopted is set on a call a former engine began (Adopted).
+	adopted bool
 	// adoptChannels are the application's channels while companions
 	// resume on an adopted call (AdoptSnoopFor).
 	adoptChannels []asterisk.ChannelID

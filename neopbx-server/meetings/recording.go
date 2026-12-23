@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -223,10 +224,67 @@ func (s *Service) removeRecordingFile(file string) error {
 	return nil
 }
 
-// DeleteRecording removes a recording and its file.
+// filesMarkedKey remembers in server_config that the folder of the meeting
+// recordings has its marker (copies.Here).
+const filesMarkedKey = "meeting.files_marked"
+
+// FilesAway reports whether the recordings are not where the server keeps them,
+// as on a drive that is not mounted (#2862).
+func (s *Service) FilesAway(ctx context.Context) (bool, error) {
+	here, err := s.filesHere(ctx, false)
+	return !here && err == nil, err
+}
+
+func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
+	if s.settings.RecordingsDir == "" {
+		return true, nil
+	}
+	return copies.Here(ctx, s.db, filesMarkedKey, s.settings.RecordingsDir, mark, s.now(), func() ([]string, error) {
+		rows, err := s.db.Query(ctx, `SELECT file FROM meeting_recordings WHERE state = 'done' AND file <> '' ORDER BY started_at, id LIMIT ?`, copies.HereSample)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var files []string
+		for rows.Next() {
+			var f string
+			if err := rows.Scan(&f); err != nil {
+				return nil, err
+			}
+			files = append(files, filepath.Join(s.settings.RecordingsDir, f))
+		}
+		return files, rows.Err()
+	})
+}
+
+// RecordingsDir is the folder of the recordings.
+func (s *Service) RecordingsDir() string { return s.settings.RecordingsDir }
+
+// mayDelete is ErrFilesAway for recordings of which one has no file there only
+// because the drive is away or does not answer.
+func (s *Service) mayDelete(ctx context.Context, files ...string) error {
+	for _, f := range files {
+		if _, err := os.Stat(filepath.Join(s.settings.RecordingsDir, f)); f == "" || err == nil {
+			continue
+		}
+		if away, err := s.FilesAway(ctx); err != nil {
+			return err
+		} else if away {
+			return ErrFilesAway
+		}
+		return nil
+	}
+	return nil
+}
+
+// DeleteRecording removes a recording and its file, unless the drive with the
+// recordings is away: ErrFilesAway.
 func (s *Service) DeleteRecording(ctx context.Context, r *Recording, actor auditlog.Actor) error {
 	if r.State == RecordingStarting || r.State == RecordingRecording {
 		return ErrRecordingRunning
+	}
+	if err := s.mayDelete(ctx, r.file); err != nil {
+		return err
 	}
 	if err := s.removeRecordingFile(r.file); err != nil {
 		return err
@@ -241,8 +299,17 @@ func (s *Service) DeleteRecording(ctx context.Context, r *Recording, actor audit
 }
 
 // ExpireRecordings deletes recordings older than the retention setting
-// with their files; it returns how many went.
+// with their files; it returns how many went. While their drive is away none
+// does.
 func (s *Service) ExpireRecordings(ctx context.Context) (int, error) {
+	here, err := s.filesHere(ctx, true)
+	if err != nil {
+		return 0, err
+	}
+	if !here {
+		s.log.Warn("the folder does not hold the meeting recordings the server expects, is its drive away? No recording is deleted", "folder", s.settings.RecordingsDir)
+		return 0, nil
+	}
 	days, err := s.RetentionDays(ctx)
 	if err != nil || days == 0 {
 		return 0, err

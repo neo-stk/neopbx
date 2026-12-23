@@ -26,7 +26,8 @@
 				"created_at": "2026-12-05T15:59:45.407Z",
 				"updated_at": "2026-12-05T15:59:45.407Z",
 				"last_upload_at": null,
-				"last_error": null
+				"last_error": null,
+				"same_place_as": []
 			}
 		],
 		"total": 1,

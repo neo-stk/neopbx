@@ -148,7 +148,10 @@
 					{@const s = targetState(tg)}
 					<ListRow title={tg.name} onclick={canRun ? () => (editing = tg) : undefined}>
 						{#snippet sub()}{t(TARGET_KIND_KEY[tg.kind])},
-							<span class="mono">{targetPlace(tg)}</span>{/snippet}
+							<span class="mono">{targetPlace(tg)}</span>
+							{#if tg.same_place_as.length}<span class="same-place"
+									>{t('backups.target_same_place', { names: tg.same_place_as.join(', ') })}</span
+								>{/if}{/snippet}
 						{#snippet end()}<Status
 								tone={s.tone}
 								label={t(s.key)}
@@ -213,3 +216,10 @@
 		}}
 	/>
 {/if}
+
+<style>
+	.same-place {
+		display: block;
+		color: var(--warning);
+	}
+</style>

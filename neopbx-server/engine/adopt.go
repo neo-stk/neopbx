@@ -795,6 +795,10 @@ func (e *Engine) endHeld(s adoptSnapshot) {
 // went through) do not apply.
 func (c *Call) TakingOver() bool { return c.takingOver }
 
+// Adopted reports whether a former engine began the call. Its journal may say
+// more than its snapshot, which goes to Asterisk after the journal is saved.
+func (c *Call) Adopted() bool { return c.adopted }
+
 // adoptSeqGap is how far an adopted call's numbering of its channels and
 // playbacks moves on from its snapshot. The snapshot can be older than the
 // last id the former server handed out (a question that still plays, a
@@ -992,7 +996,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		return "no line leg left"
 	}
 
-	c := &Call{ID: s.Call, e: e, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
+	c := &Call{ID: s.Call, e: e, adopted: true, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
 		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, nameShown: s.Flags.NameShown,
 		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, limitFor: s.Limit, emergencyFrom: s.EmergFrom, lineNames: s.LineNames}
 	if s.Bridge != "" && slices.Contains(app.Bridges, asterisk.BridgeID(s.Bridge)) {

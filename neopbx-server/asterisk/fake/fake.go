@@ -240,7 +240,9 @@ type recording struct {
 	// mutedAt is set while the recording is muted; muted lists the spans
 	// that were.
 	mutedAt time.Time
-	muted   [][2]time.Time
+	// askedMute: the last of MuteRecording and UnmuteRecording was a mute.
+	askedMute bool
+	muted     [][2]time.Time
 }
 
 // Events returns the event stream.

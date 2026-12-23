@@ -23,7 +23,8 @@ const recordingRate = 8000
 
 var _ asterisk.Recordings = (*Fake)(nil)
 
-// MuteRecording makes a live recording write silence.
+// MuteRecording makes a live recording write silence, and a muted one sound
+// again, as Asterisk 24 does.
 func (f *Fake) MuteRecording(ctx context.Context, name string) error {
 	return f.muteRecording(ctx, name, true)
 }
@@ -47,14 +48,18 @@ func (f *Fake) muteRecording(ctx context.Context, name string, mute bool) error 
 	if !ok {
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrNotFound, Status: 404, Message: "Recording not found"}
 	}
+	// Asterisk 24 never finds a recording muted already, so each mute turns the
+	// silence on or off; it does find one that is not
 	now := f.clock.Now()
-	switch {
-	case mute && r.mutedAt.IsZero():
-		r.mutedAt = now
-	case !mute && !r.mutedAt.IsZero():
-		r.muted = append(r.muted, [2]time.Time{r.mutedAt, now})
-		r.mutedAt = time.Time{}
+	if mute || r.askedMute {
+		if r.mutedAt.IsZero() {
+			r.mutedAt = now
+		} else {
+			r.muted = append(r.muted, [2]time.Time{r.mutedAt, now})
+			r.mutedAt = time.Time{}
+		}
 	}
+	r.askedMute = mute
 	if mute {
 		f.recordLocked("mute-recording %s", name)
 	} else {
