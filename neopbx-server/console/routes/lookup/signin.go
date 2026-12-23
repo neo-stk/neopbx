@@ -21,8 +21,7 @@ import (
 // session that started it, and only from the provider it started at.
 
 // CallbackPath is followed by a provider's key: each has a redirect address
-// of its own. CallbackPath alone is the address they all shared before. A
-// provider from then keeps it until an admin says the new one is registered.
+// of its own.
 const CallbackPath = "/api/lookup/callback"
 
 // settingsPage is the page a sign-in goes back to, with its outcome.
@@ -77,11 +76,11 @@ func (h *handlers) signIn(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.lookup_sign_in_address", kit.Vars{"address": server}), "lookup_sign_in_address")
 		return
 	}
-	back := server + CallbackPath
-	if p.OAuth != nil && !p.OAuth.OldRedirect {
-		back = callbackURL(server, p.OAuth.RedirectKey)
+	if p.OAuth == nil {
+		fail(w, r, "sign-in", lookup.ErrNoSignIn)
+		return
 	}
-	target, err := h.d.Lookup.StartSignIn(r.Context(), p, authn.From(r).Session.ID, back)
+	target, err := h.d.Lookup.StartSignIn(r.Context(), p, authn.From(r).Session.ID, callbackURL(server, p.OAuth.RedirectKey))
 	if err != nil {
 		fail(w, r, "sign-in", err)
 		return
@@ -113,7 +112,7 @@ func (h *handlers) signOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Lookup.Invalidate()
-	h.answerEnded(w, r, p.ID, ended)
+	h.answerEnded(w, r, p, ended)
 }
 
 // callback takes the provider's answer. It always ends on the settings

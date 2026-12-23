@@ -219,7 +219,7 @@
 		>{t(TEMPLATE_KEY[p.template] ?? 'lookup.template_custom')}</span
 	><span class="cell-sub mono">{p.base_url}</span>{#if missesNumbers(p)}<span class="cell-sub"
 			>{t('lookup.numbers_missing')}</span
-		>{/if}{#if p.oauth?.old_redirect}<span class="cell-sub">{t('lookup.old_redirect')}</span>{/if}{/snippet}
+		>{/if}{/snippet}
 {#snippet deptCell(p: LookupProvider)}{departmentNames(p)}{#if p.log_calls}<span class="cell-sub"
 			>{t('lookup.logs_calls')}</span
 		>{/if}{/snippet}

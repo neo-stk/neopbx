@@ -100,7 +100,6 @@
 
 	/** The provider's own redirect address, or one made for a new provider */
 	let redirectURL = $state(untrack(() => provider?.oauth?.redirect_url ?? ''));
-	const oldRedirect = $derived(inBrowser && !!provider?.oauth?.old_redirect);
 	$effect(() => {
 		if (!inBrowser || untrack(() => redirectURL)) return;
 		const ctrl = new AbortController();
@@ -222,16 +221,7 @@
 					<div class="redirect">
 						<span class="redirect-label">{t('identity.redirect_url')}</span>
 						{#if redirectURL}<ValueCopy value={redirectURL} label={t('identity.redirect_url')} />{/if}
-						<p class="note">
-							{t(oldRedirect ? 'lookup.old_redirect_hint' : 'identity.redirect_hint')}
-						</p>
-						{#if oldRedirect}
-							<Checkbox
-								label={t('lookup.old_redirect_done')}
-								checked={!form.values.oauth_old_redirect}
-								onchange={(e) => (form.values.oauth_old_redirect = !e.currentTarget.checked)}
-							/>
-						{/if}
+						<p class="note">{t('identity.redirect_hint')}</p>
 					</div>
 				{/if}
 				<Field label={t('identity.client_id')} error={form.errors.oauth_client_id} required>

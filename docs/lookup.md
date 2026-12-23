@@ -96,7 +96,6 @@ show only `secret_set`. The test function, the logs and the audit never show it.
 | `revoke_url` | Optional: where a sign-in is ended, on the host of `token_url` |
 | `redirect_url` | The provider's own redirect address, to register there |
 | `redirect_key` | Write-only, for a new provider: the last part of an address `GET /api/lookup/redirect-url` made |
-| `old_redirect` | `true` while sign-ins still name the address all providers shared before |
 | `state` | `signed_in`, `signed_out`, or `refused` with the reason in `error` |
 
 **The sign-in.** `POST /api/lookup/providers/{id}/sign-in` answers the provider's address with a
@@ -125,20 +124,19 @@ because most providers give out a client only for an address. A script gets one 
 `GET /api/lookup/redirect-url` and sends `redirect_key` with the new provider. The address never
 changes after that, and no two providers share one.
 
-A provider from before keeps `/api/lookup/callback`, which all of them shared, so its sign-in goes on
-working. Its row says so, and its settings show the new address. Register that one at the provider, then
-tick **The new redirect URI is entered at the provider** (`old_redirect: false`). There is no way back.
-A sign-in that was under way at that moment still ends well.
+The key is random but no secret: it only tells the addresses apart. What a sign-in needs is its state.
 
 **Its end.** **Sign out**, deleting the provider, another kind of sign-in, and every change that ends
 the sign-in forget the tokens first and then tell the provider (RFC 7009), the refresh token before the
 access token. The address is `revoke_url`, or else `revocation_endpoint` in the metadata of `issuer`
 (RFC 8414, or OpenID Connect's address). It has to be on the host of `token_url`, goes through the same
 address guard and with the same client secret, and no redirect of it is followed. Telling the provider
-takes at most eight seconds. The answer says what became of it in `revocation`: `done`, `failed`,
-`no_address`, or `none` when no sign-in ended. After `failed` and `no_address` the console says that the
-access has to be removed at the provider. Tokens of a renewal the provider answers only after the end
-are ended as well.
+takes at most eight seconds, and it is tried once. The answer says what became of it in `revocation`:
+`done`, `failed`, `no_address`, or `none` when no sign-in ended, and so does the audit log
+(`lookup_provider.sign_in_ended`). After `failed` and `no_address` the console says that the access has
+to be removed at the provider. Tokens of a renewal the provider answers only after the end are ended as
+well. A new sign-in that replaces one does not end the old one there, because some providers end all of a
+client's tokens with one.
 
 **The tokens** are sealed with a key of their own and bound to the scheme and host they are for: the
 access token to `base_url`, the refresh token to `token_url`. No answer, log line or audit entry
@@ -387,7 +385,6 @@ for a sign-in has **Sign in** in its row. Changes ask for the password again (st
 | `DELETE /api/lookup/providers/{id}/sign-in` | `neopbx lookup sign-out` | integration.edit, step-up for sessions |
 | `GET /api/lookup/redirect-url` | `neopbx lookup redirect-url` | integration.view |
 | `GET /api/lookup/callback/{key}` | the provider sends the browser there | the session that started the sign-in |
-| `GET /api/lookup/callback` | the same for providers with `old_redirect` | the session that started the sign-in |
 | `GET /api/lookup/search` | `neopbx lookup search` | lookup.search, phonebook.view |
 | `GET /api/lookup/search/providers` | `neopbx lookup search-providers` | lookup.search, phonebook.view |
 | `POST /api/lookup/providers/{id}/contacts` | `neopbx lookup create-contact` | lookup.search, phonebook.view |
@@ -396,8 +393,9 @@ for a sign-in has **Sign in** in its row. Changes ask for the password again (st
 Settings writes follow decisions P26 and P43: a browser session needs a step-up, an API token with
 the permission does not. Every change writes an audit entry (`lookup_provider.created`,
 `lookup_provider.updated`, `lookup_provider.deleted`, `lookup_provider.reordered`,
-`lookup_provider.contact_created`, `lookup_provider.signed_in`, `lookup_provider.signed_out`), and so does somebody who goes on searching over
-the limit (`lookup_provider.search_limited`).
+`lookup_provider.contact_created`, `lookup_provider.signed_in`, `lookup_provider.signed_out`), and so do
+the end of a sign-in at the provider (`lookup_provider.sign_in_ended`) and somebody who goes on searching
+over the limit (`lookup_provider.search_limited`).
 
 ## Tests
 
@@ -408,7 +406,7 @@ the limit (`lookup_provider.search_limited`).
 | `lookup` `TestAnswersAreCachedForTheProvidersTime`, `TestTheFirstProviderInOrderWins`, `TestProvidersServeTheirDepartments` | Cache, order, departments |
 | `lookup` `TestTheSecretIsBoundToItsHost`, `TestTheAddressGuardRefusesPrivateAddresses`, `TestTheTestShowsRequestsWithoutTheSecret`, `TestAnswersCannotSmuggleLinks` | The secret, the guard and the links |
 | `lookup` `TestASignInBelongsToItsSessionAndWorksOnce`, `TestTokensGoOnlyWhereTheyBelong`, `TestARefusedRenewalWaitsForAnAdminAndHoldsNothingUp` and the others of `oauth_test.go` | The OAuth 2 sign-in, its renewal and where the tokens go |
-| `lookup` `TestAnAnswerCountsOnlyFromTheProviderOfItsSignIn`, `TestAProviderNamesItselfInItsAnswer`, `TestTheSharedAddressEndsWhenAnAdminSaysSo`, `console` `TestLookupProvidersHaveTheirOwnRedirectAddress` | Whose answer counts, and the redirect addresses |
+| `lookup` `TestAnAnswerCountsOnlyFromTheProviderOfItsSignIn`, `TestAProviderNamesItselfInItsAnswer`, `TestARedirectAddressBelongsToOneProvider`, `console` `TestLookupProvidersHaveTheirOwnRedirectAddress` | Whose answer counts, and the redirect addresses |
 | `lookup` `TestEverythingThatEndsASignInTellsTheProvider` and the others of `revoke_test.go`, `console` `TestEndingALookupSignInTellsTheProvider` | The end of a sign-in at the provider |
 | `lookup` `TestSearchesAreLimitedByPersonAndProvider`, `console` `TestLookupSearchesAreLimitedByPerson` | The limit of searches |
 | `console` `TestAnAdminSignsInAtALookupProviderWithOAuth2`, `TestTheLookupSignInNeedsTheRightAStepUpAndTheConsoleAddress` | The sign-in through the routes, who may, and that nothing shows a token |

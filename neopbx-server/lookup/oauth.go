@@ -48,8 +48,8 @@ var (
 	ErrOAuthURL    = errors.New("lookup: an OAuth 2 address must be an https URL")
 	ErrOAuthScopes = errors.New("lookup: the scopes do not read")
 	ErrOAuthRevoke = errors.New("lookup: the revocation address must be an https URL on the host of the token address")
-	// ErrRedirect is a redirect address that is no new one of its own, or a
-	// way back to the address the providers shared before.
+	// ErrRedirect is a redirect address that another provider has, or a change
+	// of a provider's own.
 	ErrRedirect = errors.New("lookup: the redirect address is not free")
 	// ErrNoSignIn is a provider nobody signs in at: another kind of
 	// sign-in, or client credentials.
@@ -104,9 +104,6 @@ type OAuth struct {
 	RevokeURL string
 	// RedirectKey is the last part of the provider's own redirect address.
 	RedirectKey string
-	// OldRedirect: sign-ins still name the address all providers shared
-	// before, because the provider's own is not registered there yet.
-	OldRedirect bool
 
 	// Revision grows with every setting the tokens depend on and with
 	// every sign-in. It starts at the time in microseconds, so a provider
@@ -265,7 +262,7 @@ func sameSignIn(a, b Provider) bool {
 }
 
 const oauthColumns = `provider_id, grant_kind, client_id, authorize_url, token_url, scopes, client_auth, revision, tokens,
-	signed_in_at, signed_in_by, error, error_at, issuer, revoke_url, redirect_key, old_redirect`
+	signed_in_at, signed_in_by, error, error_at, issuer, revoke_url, redirect_key`
 
 // loadOAuth gives the providers their OAuth 2 settings.
 func loadOAuth(ctx context.Context, q store.Querier, list []Provider) error {
@@ -286,12 +283,10 @@ func loadOAuth(ctx context.Context, q store.Querier, list []Provider) error {
 	for rows.Next() {
 		var id int64
 		var o OAuth
-		var oldRedirect int
 		if err := rows.Scan(&id, &o.Grant, &o.ClientID, &o.AuthorizeURL, &o.TokenURL, &o.Scopes, &o.ClientAuth, &o.Revision,
-			&o.SealedTokens, &o.SignedInAt, &o.SignedInBy, &o.Error, &o.ErrorAt, &o.Issuer, &o.RevokeURL, &o.RedirectKey, &oldRedirect); err != nil {
+			&o.SealedTokens, &o.SignedInAt, &o.SignedInBy, &o.Error, &o.ErrorAt, &o.Issuer, &o.RevokeURL, &o.RedirectKey); err != nil {
 			return err
 		}
-		o.OldRedirect = oldRedirect != 0
 		if i, ok := index[id]; ok {
 			list[i].OAuth = &o
 		}
@@ -318,7 +313,7 @@ func saveOAuth(ctx context.Context, tx *store.Tx, old, p Provider, now time.Time
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM lookup_provider_oauth WHERE redirect_key = ?`, key).Scan(&n); err != nil {
 			return err
 		}
-		if n > 0 || o.OldRedirect {
+		if n > 0 {
 			return ErrRedirect
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO lookup_provider_oauth (provider_id, grant_kind, client_id, authorize_url, token_url, scopes,
@@ -326,10 +321,10 @@ func saveOAuth(ctx context.Context, tx *store.Tx, old, p Provider, now time.Time
 			o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth, now.UnixMicro(), o.Issuer, o.RevokeURL, key)
 		return err
 	}
-	if o.RedirectKey != old.OAuth.RedirectKey || o.OldRedirect && !old.OAuth.OldRedirect {
+	if o.RedirectKey != old.OAuth.RedirectKey {
 		return ErrRedirect
 	}
-	set := `grant_kind = ?, client_id = ?, authorize_url = ?, token_url = ?, scopes = ?, client_auth = ?, issuer = ?, revoke_url = ?, old_redirect = ?`
+	set := `grant_kind = ?, client_id = ?, authorize_url = ?, token_url = ?, scopes = ?, client_auth = ?, issuer = ?, revoke_url = ?`
 	switch {
 	case !sameSignIn(old, p):
 		set += `, revision = revision + 1, tokens = '', signed_in_at = NULL, signed_in_by = '', error = '', error_at = NULL`
@@ -337,7 +332,7 @@ func saveOAuth(ctx context.Context, tx *store.Tx, old, p Provider, now time.Time
 		set += `, revision = revision + 1, error = '', error_at = NULL`
 	}
 	_, err := tx.Exec(ctx, `UPDATE lookup_provider_oauth SET `+set+` WHERE provider_id = ?`,
-		o.Grant, o.ClientID, o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth, o.Issuer, o.RevokeURL, boolInt(o.OldRedirect), p.ID)
+		o.Grant, o.ClientID, o.AuthorizeURL, o.TokenURL, o.Scopes, o.ClientAuth, o.Issuer, o.RevokeURL, p.ID)
 	return err
 }
 
@@ -864,6 +859,12 @@ func (s *Service) fromProvider(ctx context.Context, p Provider, a SignInAnswer, 
 // LogSignIn writes why a sign-in failed into the server's log.
 func (s *Service) LogSignIn(id int64, err error) {
 	s.log.Warn("lookup: a sign-in at a provider failed", "provider", id, "err", err)
+}
+
+// LogEnd writes into the server's log why the end of a sign-in is not in the
+// audit log.
+func (s *Service) LogEnd(id int64, err error) {
+	s.log.Warn("lookup: the end of a sign-in is not in the audit log", "provider", id, "err", err)
 }
 
 // RunSignIns renews the tokens of the providers that are on before they

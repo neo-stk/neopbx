@@ -5,8 +5,7 @@
   server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
   so, and calls go on without a name (#594).
 - Every lookup provider with OAuth 2 has a redirect address of its own, and a sign-in counts only when its
-  answer comes from the provider it started at. Providers added before keep the shared address until you
-  register the new one there: their settings show it (#2849).
+  answer comes from the provider it started at. The provider's form shows the address to register (#2849).
 - Signing out of a lookup provider, deleting it or changing its client ends the access at the provider too,
   when it has a revocation address. If the provider does not confirm, the console says so (#2851).
 - One person may search a lookup provider 200 times an hour. The number is a setting of the provider. Looking

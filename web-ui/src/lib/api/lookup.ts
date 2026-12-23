@@ -104,8 +104,6 @@ export const LookupOAuth = v.object({
 	revoke_url: v.string(),
 	/** The provider's own redirect address */
 	redirect_url: v.string(),
-	/** Sign-ins still name the address all providers shared before */
-	old_redirect: v.boolean(),
 	state: v.picklist(['signed_in', 'signed_out', 'refused']),
 	signed_in_at: v.nullable(v.string()),
 	signed_in_by: v.string(),
@@ -215,15 +213,7 @@ export type LookupTest = v.InferOutput<typeof LookupTest>;
 export type LookupOAuthInput = Partial<
 	Pick<
 		LookupOAuth,
-		| 'grant'
-		| 'client_id'
-		| 'authorize_url'
-		| 'token_url'
-		| 'scopes'
-		| 'client_auth'
-		| 'issuer'
-		| 'revoke_url'
-		| 'old_redirect'
+		'grant' | 'client_id' | 'authorize_url' | 'token_url' | 'scopes' | 'client_auth' | 'issuer' | 'revoke_url'
 	>
 > & {
 	/** From lookupRedirect(), for a provider that comes to OAuth 2 */

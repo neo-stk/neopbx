@@ -55,7 +55,6 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/lookup/providers/{id}/sign-in", h.signIn, edit, a.RequireStepUp)
 	d.Router.Delete("/api/lookup/providers/{id}/sign-in", h.signOut, edit, a.StepUpForSessions)
 	d.Router.Get("/api/lookup/redirect-url", h.redirectURL, view)
-	d.Router.Get(CallbackPath, h.callback)
 	d.Router.Get(CallbackPath+"/{key}", h.callback)
 	search := d.RequirePermission("lookup.search")
 	d.Router.Get("/api/lookup/search", h.search, search)
@@ -140,7 +139,6 @@ type oauthView struct {
 	Issuer       string      `json:"issuer"`
 	RevokeURL    string      `json:"revoke_url"`
 	RedirectURL  string      `json:"redirect_url"`
-	OldRedirect  bool        `json:"old_redirect"`
 	State        string      `json:"state"`
 	SignedInAt   *httpx.Time `json:"signed_in_at"`
 	SignedInBy   string      `json:"signed_in_by"`
@@ -154,7 +152,7 @@ func oauthOf(o *lookup.OAuth, server string) *oauthView {
 	}
 	return &oauthView{Grant: o.Grant, ClientID: o.ClientID, AuthorizeURL: o.AuthorizeURL, TokenURL: o.TokenURL, Scopes: o.Scopes,
 		ClientAuth: o.ClientAuth, Issuer: o.Issuer, RevokeURL: o.RevokeURL, RedirectURL: callbackURL(server, o.RedirectKey),
-		OldRedirect: o.OldRedirect && o.Grant == lookup.GrantAuthorizationCode, State: o.State(), SignedInAt: ptr(o.SignedInAt), SignedInBy: o.SignedInBy, Error: o.Error, ErrorAt: ptr(o.ErrorAt)}
+		State: o.State(), SignedInAt: ptr(o.SignedInAt), SignedInBy: o.SignedInBy, Error: o.Error, ErrorAt: ptr(o.ErrorAt)}
 }
 
 // providerView is a provider as the API answers it: never its secret.
@@ -331,8 +329,6 @@ type oauthInput struct {
 	// RedirectKey is one GET /api/lookup/redirect-url made, for a provider
 	// that comes to OAuth 2.
 	RedirectKey *string `json:"redirect_key"`
-	// OldRedirect false says the provider's own address is registered there.
-	OldRedirect *bool `json:"old_redirect"`
 }
 
 // apply puts what was sent onto p and names what changed. The audit entry
@@ -375,10 +371,6 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 			str("oauth.issuer", in.OAuth.Issuer, &o.Issuer)
 			str("oauth.revoke_url", in.OAuth.RevokeURL, &o.RevokeURL)
 			str("oauth.redirect_key", in.OAuth.RedirectKey, &o.RedirectKey)
-			if in.OAuth.OldRedirect != nil && *in.OAuth.OldRedirect != o.OldRedirect {
-				o.OldRedirect = *in.OAuth.OldRedirect
-				changed = append(changed, "oauth.old_redirect")
-			}
 			if in.OAuth.Scopes != nil {
 				scopes := strings.Join(strings.Fields(*in.OAuth.Scopes), " ")
 				str("oauth.scopes", &scopes, &o.Scopes)
@@ -531,11 +523,30 @@ func (h *handlers) read(w http.ResponseWriter, r *http.Request, id int64) (provi
 	return h.view(p, server), true
 }
 
+// revoke tells the provider p that a sign-in there is over. What became of
+// it goes into the audit log, because an admin may have to take the access
+// away at the provider.
+func (h *handlers) revoke(r *http.Request, p lookup.Provider, ended lookup.Ended) string {
+	revocation := h.d.Lookup.Revoke(r.Context(), ended)
+	if revocation == lookup.RevokeNone {
+		return revocation
+	}
+	// The sign-in is over by now, also for a browser that did not wait
+	ctx := context.WithoutCancel(r.Context())
+	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "lookup_provider.sign_in_ended", TargetType: "lookup_provider",
+			TargetID: routeutil.IDText(p.ID), Details: map[string]any{"name": p.Name, "revocation": revocation}})
+	}); err != nil {
+		h.d.Lookup.LogEnd(p.ID, err)
+	}
+	return revocation
+}
+
 // answerEnded answers a provider after a change that may have ended its
 // sign-in, which the provider is told first.
-func (h *handlers) answerEnded(w http.ResponseWriter, r *http.Request, id int64, ended lookup.Ended) {
-	revocation := h.d.Lookup.Revoke(r.Context(), ended)
-	if v, ok := h.read(w, r, id); ok {
+func (h *handlers) answerEnded(w http.ResponseWriter, r *http.Request, p lookup.Provider, ended lookup.Ended) {
+	revocation := h.revoke(r, p, ended)
+	if v, ok := h.read(w, r, p.ID); ok {
 		kit.OK(w, r, struct {
 			providerView
 			Revocation string `json:"revocation"`
@@ -578,7 +589,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Lookup.Invalidate()
-	h.answerEnded(w, r, p.ID, ended)
+	h.answerEnded(w, r, p, ended)
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
@@ -601,7 +612,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Lookup.Invalidate()
-	kit.OK(w, r, map[string]any{"deleted": true, "revocation": h.d.Lookup.Revoke(ctx, ended)})
+	kit.OK(w, r, map[string]any{"deleted": true, "revocation": h.revoke(r, p, ended)})
 }
 
 func (h *handlers) order(w http.ResponseWriter, r *http.Request) {

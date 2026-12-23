@@ -48,7 +48,6 @@ const oauth: LookupOAuth = {
 	issuer: '',
 	revoke_url: '',
 	redirect_url: 'https://pbx.fernhill.example/api/lookup/callback/k1',
-	old_redirect: false,
 	state: 'signed_in',
 	signed_in_at: '2026-12-23T08:00:00.000Z',
 	signed_in_by: 'olivia',
@@ -144,17 +143,11 @@ describe('the sheet', () => {
 		expect(body.mapping?.lookup.path).toBe(neodesk.mapping.lookup.path);
 	});
 
-	test('a provider from before says once that its own address is registered', () => {
-		const old = { ...signedIn, oauth: { ...oauth, old_redirect: true } };
-		const f = formOf(old);
-		expect(payloadOf(f, old)).toEqual({});
-		f.oauth_old_redirect = false;
-		expect(payloadOf(f, old).oauth).toMatchObject({ old_redirect: false });
-		// One that is there never names a key, and a new one always does
-		expect(payloadOf(f, old).oauth).not.toHaveProperty('redirect_key');
+	test('only a new provider names the key of its redirect address', () => {
+		const f = { ...formOf(signedIn), oauth_scopes: 'contacts.write' };
+		expect(payloadOf(f, signedIn).oauth).not.toHaveProperty('redirect_key');
 		const fresh = { ...formOf(null), auth_kind: 'oauth2' as const, oauth_redirect_key: 'k1' };
 		expect(payloadOf(fresh, null).oauth).toMatchObject({ redirect_key: 'k1' });
-		expect(payloadOf(fresh, null).oauth).not.toHaveProperty('old_redirect');
 	});
 
 	test('a revocation address stays on the host of the token address', () => {

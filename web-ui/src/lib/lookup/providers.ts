@@ -137,8 +137,6 @@ export interface ProviderForm {
 	oauth_revoke_url: string;
 	/** The key of a new provider's redirect address */
 	oauth_redirect_key: string;
-	/** The provider's own redirect address is not registered there yet */
-	oauth_old_redirect: boolean;
 	/** Empty keeps the stored secret on a change */
 	secret: string;
 	/** Set to remove the stored secret */
@@ -176,8 +174,7 @@ const oauthForm = (o: LookupOAuth | null) => ({
 	oauth_client_auth: o?.client_auth ?? ('basic' as const),
 	oauth_issuer: o?.issuer ?? '',
 	oauth_revoke_url: o?.revoke_url ?? '',
-	oauth_redirect_key: '',
-	oauth_old_redirect: o?.old_redirect ?? false
+	oauth_redirect_key: ''
 });
 
 /** The form of a provider, or of a new one from a template. */
@@ -339,9 +336,7 @@ export function payloadOf(f: ProviderForm, editing: LookupProvider | null): Look
 			client_auth: f.oauth_client_auth,
 			issuer: f.oauth_issuer.trim(),
 			revoke_url: f.oauth_revoke_url.trim(),
-			...(f.oauth_redirect_key ? { redirect_key: f.oauth_redirect_key } : {}),
-			// It only ever ends
-			...(editing?.oauth?.old_redirect && !f.oauth_old_redirect ? { old_redirect: false } : {})
+			...(f.oauth_redirect_key ? { redirect_key: f.oauth_redirect_key } : {})
 		} satisfies LookupOAuthInput;
 	}
 	const mapping = f.mapping.trim() ? parseMapping(f.mapping) : null;

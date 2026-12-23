@@ -123,6 +123,9 @@ func TestASignOutForgetsTheTokensWhateverTheProviderSays(t *testing.T) {
 				}
 			})
 			p = f.signIn(p)
+			if got := f.who(pia); got != "Pia Krause" {
+				t.Fatalf("signed in: %q", got)
+			}
 			lookups := c.Lookups()
 			if got := f.signOut(p); got != x.want || len(c.Revocations()) != x.asked || c.Lookups() != lookups {
 				t.Errorf("%q after %d requests, want %q after %d", got, len(c.Revocations()), x.want, x.asked)
@@ -130,6 +133,11 @@ func TestASignOutForgetsTheTokensWhateverTheProviderSays(t *testing.T) {
 			if o := f.get(p.ID).OAuth; o.State() != SignedOut || o.SealedTokens != "" {
 				t.Errorf("the tokens are still there: %+v", o)
 			}
+			f.s.oauthMu.Lock()
+			if st := f.s.oauth[p.ID]; st != nil {
+				t.Errorf("the tokens are still in memory: revision %d", st.revision)
+			}
+			f.s.oauthMu.Unlock()
 			if got := f.who(pia); got != "" {
 				t.Errorf("a lookup still finds %q", got)
 			}

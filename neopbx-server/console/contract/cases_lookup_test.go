@@ -69,10 +69,6 @@ func init() {
 			Roles: owner, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{
-			Name: "callback-without-a-sign-in", Path: "/api/lookup/callback",
-			Query: url.Values{"state": {"made-up"}, "code": {"made-up"}}, Roles: owner,
-		},
-		contract.Case{
 			Name: "callback-of-a-provider-without-a-sign-in", Path: "/api/lookup/callback/contract",
 			Query: url.Values{"state": {"made-up"}, "code": {"made-up"}}, Roles: owner,
 		},

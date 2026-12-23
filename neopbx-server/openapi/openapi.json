@@ -3920,7 +3920,7 @@
         "operationId": "startLookupSignIn",
         "tags": ["lookup"],
         "summary": "Start the sign-in at a provider with OAuth 2",
-        "description": "For a provider whose grant is authorization_code. Answers the provider's address the browser goes to; the provider sends it back to /api/lookup/callback, which takes the answer only in the session that started, within ten minutes, once. Needs a browser session with a step-up. 409 `lookup_no_sign_in` for another provider, 409 `lookup_sign_in_address` when the console is open at another address than the one the provider sends the browser back to.",
+        "description": "For a provider whose grant is authorization_code. Answers the provider's address the browser goes to; the provider sends it back to its oauth.redirect_url, which takes the answer only in the session that started, within ten minutes, once. Needs a browser session with a step-up. 409 `lookup_no_sign_in` for another provider, 409 `lookup_sign_in_address` when the console is open at another address than the one the provider sends the browser back to.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] }
@@ -4051,62 +4051,9 @@
         }
       }
     },
-    "/api/lookup/callback": {
-      "get": {
-        "operationId": "finishLookupSignIn",
-        "tags": ["lookup"],
-        "summary": "The answer of a provider with OAuth 2 at the shared redirect address",
-        "description": "For providers with oauth.old_redirect. Works once, and only in the browser session that started the sign-in. Trades the code for tokens and sends the browser back to the settings with lookup_sign_in=done, or with why it failed: ended, other_provider when the answer is not from the provider where the sign-in started, or a failure code of a provider's status.",
-        "security": [],
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string" }
-          },
-          {
-            "name": "code",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string" }
-          },
-          {
-            "name": "error",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string" }
-          },
-          {
-            "name": "iss",
-            "in": "query",
-            "required": false,
-            "schema": { "type": "string" },
-            "description": "How the provider names itself (RFC 9207). It has to be oauth.issuer when that is set."
-          }
-        ],
-        "responses": {
-          "303": {
-            "description": "A redirect back to the console.",
-            "headers": {
-              "Location": {
-                "schema": { "type": "string" },
-                "description": "Where the browser goes next."
-              }
-            },
-            "content": {
-              "text/html": {
-                "schema": { "type": "string", "description": "A link to the same address." }
-              }
-            }
-          },
-          "429": { "$ref": "#/components/responses/RateLimited" }
-        }
-      }
-    },
     "/api/lookup/callback/{key}": {
       "get": {
-        "operationId": "finishLookupSignInAtOwnAddress",
+        "operationId": "finishLookupSignIn",
         "tags": ["lookup"],
         "summary": "The answer of a provider with OAuth 2 at its own redirect address",
         "description": "Works once, and only in the browser session that started the sign-in. Trades the code for tokens and sends the browser back to the settings with lookup_sign_in=done, or with why it failed: ended, other_provider when the answer is not from the provider where the sign-in started, or a failure code of a provider's status.",
@@ -72142,14 +72089,13 @@
           "client_auth": { "type": "string", "enum": ["basic", "body"], "description": "How the client ID and secret go to token_url: with HTTP basic authentication or in the body." },
           "issuer": { "type": "string", "description": "How the provider names itself; empty when not set. An answer of a sign-in that names another issuer (iss, RFC 9207) is refused, and the server reads the provider's metadata there (RFC 8414)." },
           "revoke_url": { "type": "string", "description": "Where the server ends a sign-in (RFC 7009), on the host of token_url. Empty: the address in the issuer's metadata, if there is one." },
-          "redirect_key": { "type": "string", "description": "The key of GET /api/lookup/redirect-url, for a provider that did not sign in with OAuth 2 before. Left out, the server makes one. It never changes." },
-          "old_redirect": { "type": "boolean", "description": "false once oauth.redirect_url is registered at the provider. It never becomes true again." }
+          "redirect_key": { "type": "string", "description": "The key of GET /api/lookup/redirect-url, for a provider that did not sign in with OAuth 2 before. Left out, the server makes one. It never changes." }
         }
       },
       "LookupOAuth": {
         "description": "The OAuth 2 sign-in of a provider. Tokens are never answered.",
         "type": "object",
-        "required": ["grant", "client_id", "authorize_url", "token_url", "scopes", "client_auth", "issuer", "revoke_url", "redirect_url", "old_redirect", "state", "signed_in_at", "signed_in_by", "error", "error_at"],
+        "required": ["grant", "client_id", "authorize_url", "token_url", "scopes", "client_auth", "issuer", "revoke_url", "redirect_url", "state", "signed_in_at", "signed_in_by", "error", "error_at"],
         "additionalProperties": false,
         "properties": {
           "grant": {
@@ -72165,7 +72111,6 @@
           "issuer": { "type": "string", "description": "How the provider names itself; empty when not set. An answer of a sign-in that names another issuer (iss, RFC 9207) is refused, and the server reads the provider's metadata there (RFC 8414)." },
           "revoke_url": { "type": "string", "description": "Where the server ends a sign-in (RFC 7009), on the host of token_url. Empty: the address in the issuer's metadata, if there is one." },
           "redirect_url": { "type": "string", "description": "The provider's own redirect address, to register there." },
-          "old_redirect": { "type": "boolean", "description": "Sign-ins still name /api/lookup/callback, which all providers shared before, because nobody said yet that redirect_url is registered there." },
           "state": { "type": "string", "enum": ["signed_in", "signed_out", "refused"], "description": "signed_out: no tokens yet; refused: the provider refused to renew the sign-in." },
           "signed_in_at": { "type": ["string", "null"], "format": "date-time" },
           "signed_in_by": { "type": "string", "description": "The user name of the admin who signed in." },

@@ -86,9 +86,12 @@ func (s *Service) Revoke(ctx context.Context, e Ended) string {
 		return RevokeFailed
 	}
 	s.oauthMu.Lock()
-	if st := s.oauth[p.ID]; st != nil && st.revision == p.OAuth.Revision && st.unsaved {
-		// The store never got the newest ones
-		t = st.tok
+	if st := s.oauth[p.ID]; st != nil && st.revision == p.OAuth.Revision {
+		if st.unsaved {
+			// The store never got the newest ones
+			t = st.tok
+		}
+		delete(s.oauth, p.ID)
 	}
 	s.oauthMu.Unlock()
 	return s.revoke(ctx, p, t)

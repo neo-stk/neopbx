@@ -20,19 +20,20 @@ import (
 
 type passer struct {
 	*httptest.Server
-	mu  sync.Mutex
-	got []url.Values
+	// redirect is the address it names at the CRM
+	redirect string
+	mu       sync.Mutex
+	got      []url.Values
 }
 
-// passOn is the second provider. redirect is the address it names at the
-// CRM.
-func passOn(crm *fakecrm.Server, redirect string) *passer {
+// passOn is the second provider.
+func passOn(crm *fakecrm.Server) *passer {
 	h := &passer{}
 	h.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/authorize" {
 			q := r.URL.Query()
 			q.Set("client_id", fakecrm.ClientID)
-			q.Set("redirect_uri", redirect)
+			q.Set("redirect_uri", h.redirect)
 			http.Redirect(w, r, crm.URL+"/authorize?"+q.Encode(), http.StatusFound)
 			return
 		}
@@ -53,57 +54,45 @@ func (h *passer) at(p *Provider) {
 	p.Name, p.BaseURL, p.OAuth.AuthorizeURL, p.OAuth.TokenURL = "Other", h.URL, h.URL+"/authorize", h.URL+"/token"
 }
 
-// old makes a provider one from before providers had their own address.
-func (f *fixture) old(p Provider) Provider {
-	f.t.Helper()
-	if _, err := f.db.Exec(context.Background(), `UPDATE lookup_provider_oauth SET old_redirect = 1 WHERE provider_id = ?`, p.ID); err != nil {
-		f.t.Fatal(err)
-	}
-	return f.get(p.ID)
-}
-
 func TestAnAnswerCountsOnlyFromTheProviderOfItsSignIn(t *testing.T) {
+	theirs := func(crm, _ Provider) string { return own(crm) }
+	itsOwn := func(_, other Provider) string { return own(other) }
 	for name, x := range map[string]struct {
-		// oldCRM and oldOther still have the shared address
-		oldCRM, oldOther bool
-		// issuer is what the settings of both say; names has the CRM send iss
-		crmIssuer, otherIssuer, names bool
+		// passed is the address the other provider names at the CRM
+		passed func(crm, other Provider) string
+		// crmIssuer has the CRM's issuer in its settings, copied has the
+		// other's settings name the same one, names has the CRM send iss
+		crmIssuer, copied, names bool
+		// any: the CRM sends the browser to addresses nobody registered
+		any bool
 	}{
-		"each with its own address":                {},
-		"the CRM still with the shared one":        {oldCRM: true},
-		"the other still with the shared one":      {oldOther: true},
-		"both shared, the other's issuer is known": {oldCRM: true, oldOther: true, otherIssuer: true, names: true},
-		"both shared, the CRM's issuer is known":   {oldCRM: true, oldOther: true, crmIssuer: true, names: true},
+		"at the CRM's address":                         {passed: theirs},
+		"at the CRM's address, which names itself":     {passed: theirs, crmIssuer: true, names: true},
+		"at the CRM's address, with its issuer copied": {passed: theirs, crmIssuer: true, copied: true, names: true},
+		"at the other's address, and the CRM's issuer": {passed: itsOwn, crmIssuer: true, names: true, any: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, c := newFixture(t), fakecrm.Start(fakecrm.Pia)
 			defer c.Close()
 			ctx := context.Background()
+			c.Describe(x.names, x.names)
 			crm := f.crm(c, GrantAuthorizationCode, func(p *Provider) {
 				if x.crmIssuer {
 					p.OAuth.Issuer = c.URL
 				}
 			})
-			address := own(crm)
-			if x.oldCRM {
-				crm, address = f.old(crm), callback
+			if !x.any {
+				c.Register(own(crm))
 			}
-			c.Register(address)
-			if x.names {
-				c.Describe(true, true)
-			}
-			h := passOn(c, address)
+			h := passOn(c)
 			defer h.Close()
 			other := f.crm(c, GrantAuthorizationCode, h.at, func(p *Provider) {
-				if x.otherIssuer {
-					p.OAuth.Issuer = h.URL
+				if x.copied {
+					p.OAuth.Issuer = c.URL
 				}
 			})
-			mine := own(other)
-			if x.oldOther {
-				other, mine = f.old(other), callback
-			}
-			u, err := f.s.StartSignIn(ctx, other, 7, mine)
+			h.redirect = x.passed(crm, other)
+			u, err := f.s.StartSignIn(ctx, other, 7, own(other))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -111,27 +100,41 @@ func TestAnAnswerCountsOnlyFromTheProviderOfItsSignIn(t *testing.T) {
 			if got.Code == "" {
 				t.Fatal("the CRM gave no code")
 			}
-			if _, err := f.s.FinishSignIn(ctx, got, 7, "owner", noAudit); !errors.Is(err, ErrOtherProvider) {
-				t.Errorf("the answer: %v", err)
+			refused := func(what string, a SignInAnswer, want error) {
+				t.Helper()
+				if _, err := f.s.FinishSignIn(ctx, a, 7, "owner", noAudit); !errors.Is(err, want) {
+					t.Errorf("%s: %v", what, err)
+				}
+				if h.codes() != 0 || len(c.TokenRequests()) != 0 {
+					t.Errorf("%s: a code went out", what)
+				}
 			}
-			if h.codes() != 0 {
-				t.Error("the other provider got the CRM's code")
+			refused("the answer", got, ErrOtherProvider)
+			// Nor does it count at the other's own address after that
+			got.Path = answer(other, "", "").Path
+			refused("the answer again", got, ErrSignInEnded)
+			// The other's own code at the CRM's address, and the answer to a
+			// sign-in at the CRM at the other's
+			for what, at := range map[string][2]Provider{"the other's code at the CRM's": {other, crm}, "the CRM's sign-in at the other's": {crm, other}} {
+				u, err := f.s.StartSignIn(ctx, at[0], 7, own(at[0]))
+				if err != nil {
+					t.Fatal(err)
+				}
+				q, _ := url.Parse(u)
+				refused(what, answer(at[1], q.Query().Get("state"), "made-up"), ErrOtherProvider)
 			}
 			if f.get(other.ID).OAuth.State() != SignedOut || f.get(crm.ID).OAuth.State() != SignedOut {
 				t.Error("somebody is signed in")
 			}
-			// The same answer at the other's own address does not count either
-			got.Path = strings.TrimPrefix(mine, "https://pbx.example.com")
-			if _, err := f.s.FinishSignIn(ctx, got, 7, "owner", noAudit); !errors.Is(err, ErrSignInEnded) || h.codes() != 0 {
-				t.Errorf("the answer again: %v", err)
-			}
-			// The CRM's own sign-in works
-			u, err = f.s.StartSignIn(ctx, crm, 7, address)
-			if err != nil {
+			// The CRM's own sign-in works, and only the CRM is signed in
+			if u, err = f.s.StartSignIn(ctx, crm, 7, own(crm)); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := f.s.FinishSignIn(ctx, given(f.back(u)), 7, "owner", noAudit); err != nil {
 				t.Errorf("the CRM's own sign-in: %v", err)
+			}
+			if f.get(crm.ID).OAuth.State() != SignedIn || f.get(other.ID).OAuth.State() != SignedOut || h.codes() != 0 {
+				t.Error("not only the CRM is signed in")
 			}
 		})
 	}
@@ -182,31 +185,17 @@ func TestAProviderNamesItselfInItsAnswer(t *testing.T) {
 	}
 }
 
-// A provider from before keeps the shared address until an admin says that
-// its own is registered, and what was started before that still ends well.
-func TestTheSharedAddressEndsWhenAnAdminSaysSo(t *testing.T) {
+// A provider's redirect address stays as it is, and no other gets it.
+func TestARedirectAddressBelongsToOneProvider(t *testing.T) {
 	f, c := newFixture(t), fakecrm.Start(fakecrm.Pia)
 	defer c.Close()
-	ctx := context.Background()
-	p := f.old(f.crm(c, GrantAuthorizationCode))
-	u, err := f.s.StartSignIn(ctx, p, 7, callback)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.OAuth.OldRedirect = false
-	p = f.save(p)
-	if _, err := f.s.FinishSignIn(ctx, given(f.back(u)), 7, "owner", noAudit); err != nil {
-		t.Errorf("a sign-in from before the change: %v", err)
-	}
-	for name, change := range map[string]func(*OAuth){"back to the shared one": func(o *OAuth) { o.OldRedirect = true },
-		"another key": func(o *OAuth) { o.RedirectKey = "other" }} {
-		q := f.get(p.ID)
-		change(q.OAuth)
-		if err := f.trySave(q); !errors.Is(err, ErrRedirect) {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
+	p := f.crm(c, GrantAuthorizationCode)
 	q := f.get(p.ID)
+	q.OAuth.RedirectKey = "other"
+	if err := f.trySave(q); !errors.Is(err, ErrRedirect) {
+		t.Errorf("another key: %v", err)
+	}
+	q = f.get(p.ID)
 	q.ID, q.Name = 0, "A copy"
 	if err := f.trySave(q); !errors.Is(err, ErrRedirect) {
 		t.Errorf("a second provider at one address: %v", err)

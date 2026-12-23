@@ -200,7 +200,7 @@ func TestTheLookupSignInNeedsTheRightAStepUpAndTheConsoleAddress(t *testing.T) {
 		}
 		for name, change := range map[string]map[string]any{
 			"lookup_oauth_client_invalid": {"client_id": ""}, "lookup_oauth_url_invalid": {"token_url": "ftp://x"}, "lookup_oauth_scopes_invalid": {"scopes": "a\"b"},
-			"lookup_oauth_revoke_url_invalid": {"revoke_url": "https://other.example/revoke"}, "lookup_oauth_redirect_invalid": {"old_redirect": true},
+			"lookup_oauth_revoke_url_invalid": {"revoke_url": "https://other.example/revoke"}, "lookup_oauth_redirect_invalid": {"redirect_key": "other"},
 		} {
 			if a := owner.do("PATCH", "/api/lookup/providers/"+id, map[string]any{"oauth": change}); a.status != 400 || a.code() != name {
 				t.Errorf("%v: %d %s", change, a.status, a.raw)
@@ -286,9 +286,8 @@ func TestTheSearchOffersOnlyTheProvidersOfOnesDepartments(t *testing.T) {
 	})
 }
 
-// Every provider has a redirect address of its own, and one from before
-// keeps the shared one until an admin says that its own is registered
-// (#2849).
+// Every provider has a redirect address of its own, and an answer counts
+// only there (#2849).
 func TestLookupProvidersHaveTheirOwnRedirectAddress(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
@@ -302,7 +301,7 @@ func TestLookupProvidersHaveTheirOwnRedirectAddress(t *testing.T) {
 		body["oauth"].(map[string]any)["redirect_key"] = made["redirect_key"]
 		first := owner.do("POST", "/api/lookup/providers", body).want(t, 201, "create").data()
 		id := first["id"].(string)
-		if o := first["oauth"].(map[string]any); o["redirect_url"] != made["redirect_url"] || o["old_redirect"] != false {
+		if o := first["oauth"].(map[string]any); o["redirect_url"] != made["redirect_url"] {
 			t.Errorf("oauth %v, want the address %v", o, made["redirect_url"])
 		}
 		body["name"] = "CRM 2"
@@ -318,11 +317,10 @@ func TestLookupProvidersHaveTheirOwnRedirectAddress(t *testing.T) {
 			to, _ := url.Parse(owner.do("GET", u.Path+"?"+u.RawQuery, nil).want(t, 303, "callback").header.Get("Location"))
 			return to.Query().Get("lookup_sign_in")
 		}
-		// An answer at the shared address or at another provider's is not
-		// this provider's
+		// An answer at another provider's address is not this provider's
 		body["oauth"].(map[string]any)["redirect_key"] = ""
 		second := owner.do("POST", "/api/lookup/providers", body).want(t, 201, "a second one").data()["oauth"].(map[string]any)["redirect_url"].(string)
-		for _, path := range []string{"/api/lookup/callback", strings.TrimPrefix(second, "http://example.com"), "/api/lookup/callback/made-up"} {
+		for _, path := range []string{strings.TrimPrefix(second, "http://example.com"), "/api/lookup/callback/made-up"} {
 			u := start()
 			u.Path = path
 			if got := finish(u); got != "other_provider" || len(crm.TokenRequests()) != 0 {
@@ -332,25 +330,16 @@ func TestLookupProvidersHaveTheirOwnRedirectAddress(t *testing.T) {
 		if got := finish(start()); got != "done" {
 			t.Errorf("at its own address: %q", got)
 		}
-		if _, err := db.Exec(context.Background(), `UPDATE lookup_provider_oauth SET old_redirect = 1`); err != nil {
-			t.Fatal(err)
+		// To a visitor every address answers the same, whether a provider has
+		// it or not
+		visitor := s.client("192.0.2.73")
+		for _, path := range []string{strings.TrimPrefix(second, "http://example.com"), "/api/lookup/callback/made-up"} {
+			if a := visitor.do("GET", path+"?state=x&code=x", nil).want(t, 303, "a visitor"); !strings.Contains(a.header.Get("Location"), "lookup_sign_in=ended") {
+				t.Errorf("a visitor at %s: %s", path, a.header.Get("Location"))
+			}
 		}
-		if o := oauthOf(t, owner, id); o["old_redirect"] != true || o["redirect_url"] != made["redirect_url"] {
-			t.Errorf("a provider from before: %v", o)
-		}
-		u := start()
-		if u.Path != "/api/lookup/callback" {
-			t.Errorf("a provider from before is sent to %s", u.Path)
-		}
-		p := owner.do("PATCH", "/api/lookup/providers/"+id, map[string]any{"oauth": map[string]any{"old_redirect": false}}).want(t, 200, "registered").data()
-		if o := p["oauth"].(map[string]any); o["old_redirect"] != false || o["state"] != "signed_in" || p["revocation"] != "none" {
-			t.Errorf("after the change: %v", p)
-		}
-		if got := finish(u); got != "done" {
-			t.Errorf("a sign-in from before the change: %q", got)
-		}
-		if u := start(); u.Path != strings.TrimPrefix(made["redirect_url"].(string), "http://example.com") {
-			t.Errorf("after the change the browser is sent to %s", u.Path)
+		if a := visitor.do("GET", "/api/lookup/callback?state=x&code=x", nil); a.status == 303 {
+			t.Errorf("an address without a key: %d %s", a.status, a.raw)
 		}
 	})
 }
@@ -389,6 +378,24 @@ func TestEndingALookupSignInTellsTheProvider(t *testing.T) {
 		if d := owner.do("DELETE", "/api/lookup/providers/"+id, nil).want(t, 200, "delete").data(); d["revocation"] != "done" || crm.Open() != 0 {
 			t.Errorf("delete: %v, %d tokens", d, crm.Open())
 		}
+		// What became of each is in the audit log, without a token
+		rows, err := db.Query(context.Background(), `SELECT details FROM audit_log WHERE action = 'lookup_provider.sign_in_ended' ORDER BY id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var ended []string
+		for rows.Next() {
+			var d string
+			if err := rows.Scan(&d); err != nil {
+				t.Fatal(err)
+			}
+			ended = append(ended, d)
+		}
+		if len(ended) != 3 || !strings.Contains(ended[0], `"done"`) || !strings.Contains(ended[1], `"failed"`) || !strings.Contains(ended[2], `"done"`) ||
+			strings.Contains(strings.Join(ended, ""), "made-up") {
+			t.Errorf("audit entries %q", ended)
+		}
 	})
 }
 
@@ -409,8 +416,12 @@ func TestLookupSearchesAreLimitedByPerson(t *testing.T) {
 		}
 		body["search_limit"] = 10
 		id := owner.do("POST", "/api/lookup/providers", body).want(t, 201, "create").data()["id"].(string)
-		s.addUser(owner, "rita", main, "receptionist")
+		s.addUser(owner, "rita", main, "manager")
 		rita, again := s.login("rita", "rita-password", "192.0.2.71"), s.login("rita", "rita-password", "192.0.2.72")
+		// An API token of hers counts with her sessions
+		rita.stepUp("rita-password")
+		byToken := s.client("192.0.2.74")
+		byToken.bearer = rita.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
 		const path = "/api/lookup/search?q=vogel"
 		for _, q := range []string{"v", "%25%25", "*v*", "__"} {
 			if a := rita.do("GET", "/api/lookup/search?q="+q, nil); a.status != 400 || a.code() != "lookup_query_invalid" {
@@ -419,15 +430,15 @@ func TestLookupSearchesAreLimitedByPerson(t *testing.T) {
 		}
 		for i := range 10 {
 			c := rita
-			if i%2 == 1 {
-				c = again
+			if i > 0 {
+				c = []*client{rita, again, byToken}[i%3]
 			}
 			if d := c.do("GET", path, nil).want(t, 200, "search").data(); len(d["items"].([]any)) == 0 || len(d["limited_providers"].([]any)) != 0 {
 				t.Fatalf("search %d: %v", i, d)
 			}
 		}
 		for i := range 7 {
-			a := again.do("GET", path, nil)
+			a := []*client{again, byToken}[i%2].do("GET", path, nil)
 			wait, _ := strconv.Atoi(a.header.Get("Retry-After"))
 			if a.status != 429 || a.code() != "lookup_search_limited" || wait < 3500 || wait > 3600 || !strings.Contains(a.errText(), "60") {
 				t.Fatalf("search %d over the limit: %d %q %s", i, a.status, a.header.Get("Retry-After"), a.raw)
