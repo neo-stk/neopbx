@@ -57,10 +57,11 @@ CNF
 	cat "$1.crt" "$1.key" > "$1.pem"
 	rm -f "$1.cnf" "$1.key" "$1.csr" "$1.crt"
 }
+mkdir -p issued
 cat > issue.cnf <<CNF
 [issue]
 database = index.txt
-new_certs_dir = .
+new_certs_dir = issued
 certificate = ca.pem
 private_key = ca.key
 rand_serial = yes
@@ -71,5 +72,5 @@ CNF
 issue server 127.0.0.1
 issue wrong-name 127.0.0.2
 issue expired 127.0.0.1 20200101000000Z 20200102000000Z
-rm -f ca.key ca.cnf issue.cnf index.txt* ./[0-9A-F]*.pem
+rm -rf ca.key ca.cnf issue.cnf index.txt* issued
 echo "trust-ca: $dir/ca.pem ($name), $dir/server.pem, $dir/wrong-name.pem, $dir/expired.pem"
