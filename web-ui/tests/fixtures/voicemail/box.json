@@ -25,6 +25,7 @@
 		},
 		"max_messages": 0,
 		"dial_out": false,
+		"transcripts": "server",
 		"members": [],
 		"new_messages": 2,
 		"total_messages": 4,

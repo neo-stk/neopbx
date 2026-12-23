@@ -113,6 +113,7 @@ class _FakeVoicemailServer {
     'operator': {'kind': '', 'id': ''},
     'max_messages': 50,
     'dial_out': false,
+    'transcripts': 'server',
     'members': <String>[],
     'new_messages': newMessages,
     'total_messages': totalMessages,

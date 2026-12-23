@@ -4,6 +4,7 @@
  * shows, what a box's settings form sends, and the server's settings.
  */
 
+import type { RecordingTranscripts } from '#lib/api/speech.ts';
 import type { Box, Delivery, GreetingKind, Message, MyBox, Settings } from '#lib/api/voicemail.ts';
 import { phoneText } from '#lib/i18n/phone.ts';
 
@@ -73,6 +74,7 @@ export interface BoxValues {
 	number: string;
 	max_messages: number;
 	dial_out: boolean;
+	transcripts: RecordingTranscripts;
 }
 
 export function boxValues(b: Box | null): BoxValues {
@@ -89,7 +91,8 @@ export function boxValues(b: Box | null): BoxValues {
 		name: b?.name ?? '',
 		number: b?.number ?? '',
 		max_messages: b?.max_messages ?? 0,
-		dial_out: b?.dial_out ?? false
+		dial_out: b?.dial_out ?? false,
+		transcripts: b?.transcripts ?? 'server'
 	};
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	lookuproutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/lookup"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -61,6 +62,7 @@ func Register(d *kit.Deps, a *authn.Service, s *widget.Service, c *chat.Service)
 	d.Router.Get("/api/live-chat/visitors", h.visitors, signedIn)
 	d.Router.Get("/api/live-chat/visitors/{id}", h.visitor, signedIn)
 	d.Router.Get("/api/live-chat/conversations/{id}/visitor", h.conversationVisitor, signedIn)
+	d.Router.Get("/api/live-chat/conversations/{id}/contact", h.conversationContact, signedIn)
 	d.Router.Post("/api/live-chat/visitors/{id}/end", h.endVisitor, signedIn)
 	d.Router.Post("/api/live-chat/visitors/{id}/block", h.block, edit, step)
 	d.Router.Post("/api/live-chat/widgets/{id}/block-waiting", h.blockWaiting, edit, step)
@@ -564,20 +566,56 @@ func (h *handlers) visitor(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) conversationVisitor(w http.ResponseWriter, r *http.Request) {
+	if v, _, ok := h.visitorOfConversation(w, r); ok {
+		kit.OK(w, r, v)
+	}
+}
+
+// contactWait is how long an agent's page waits for the lookup providers.
+const contactWait = 4 * time.Second
+
+// conversationContact answers who the lookup providers of the widget's
+// department know under the e-mail address the visitor gave (#2842), to
+// whoever sees the visitor. The address is the one the visitor's session
+// holds, so nobody asks a provider about any other this way.
+func (h *handlers) conversationContact(w http.ResponseWriter, r *http.Request) {
+	v, dept, ok := h.visitorOfConversation(w, r)
+	if !ok {
+		return
+	}
+	out := struct {
+		Contact *lookuproutes.ContactView `json:"contact"`
+	}{}
+	if h.d.Lookup != nil && v.Email != "" {
+		ctx, cancel := context.WithTimeout(r.Context(), contactWait)
+		defer cancel()
+		c, err := h.d.Lookup.ByEmail(ctx, []int64{dept}, v.Email)
+		if err != nil {
+			routeutil.Internal(w, r, "look the visitor up", err)
+			return
+		}
+		out.Contact = lookuproutes.ContactOf(c)
+	}
+	kit.OK(w, r, out)
+}
+
+// visitorOfConversation reads the visitor of the conversation in the path
+// with their widget's department, or answers the refusal.
+func (h *handlers) visitorOfConversation(w http.ResponseWriter, r *http.Request) (v Visitor, dept int64, ok bool) {
 	id, ok := routeutil.ParseID(r.PathValue("id"))
 	if !ok {
 		fail(w, r, "", widget.ErrVisitorNotFound)
-		return
+		return v, 0, false
 	}
 	x, err := widget.SessionOfConversation(r.Context(), h.d.Store, id)
 	if err != nil {
 		fail(w, r, "read visitor", err)
-		return
+		return v, 0, false
 	}
-	v, dept, err := h.visitorOf(r, x)
+	v, dept, err = h.visitorOf(r, x)
 	if err != nil {
 		fail(w, r, "read visitor", err)
-		return
+		return v, 0, false
 	}
 	// Whoever reads the conversation in the chat (the agent it is offered
 	// to or who took it, a supervisor of its department) sees who they
@@ -585,9 +623,9 @@ func (h *handlers) conversationVisitor(w http.ResponseWriter, r *http.Request) {
 	// lists the widget's visitors. Everyone else gets 404.
 	if !authn.Grants(r).HasIn("chat.view", dept) && !h.readsConversation(r, id) {
 		fail(w, r, "", widget.ErrVisitorNotFound)
-		return
+		return v, 0, false
 	}
-	kit.OK(w, r, v)
+	return v, dept, true
 }
 
 // readsConversation reports whether the caller may read the chat's

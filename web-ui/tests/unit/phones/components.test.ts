@@ -50,6 +50,7 @@ const extension = {
 	hide_in_phonebook: false,
 	recording_mail: false,
 	recording_transcripts: 'server',
+	voicemail_transcripts: 'server',
 	prompt_set_id: '',
 	show_number: 'department',
 	ring_seconds: 0,

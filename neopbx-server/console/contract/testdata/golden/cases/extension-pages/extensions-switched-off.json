@@ -147,7 +147,8 @@
         "recording_transcripts": "server",
         "ring_seconds": 0,
         "show_number": "department",
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "voicemail_transcripts": "server"
        }
       ],
       "limit": 3,

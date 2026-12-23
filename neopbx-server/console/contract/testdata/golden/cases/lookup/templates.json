@@ -134,6 +134,7 @@
           "method": "GET",
           "path": "/api/integrations/neopbx/contacts?number={number}"
          },
+         "lookup_email": null,
          "number_formats": [
           "e164"
          ],
@@ -199,6 +200,15 @@
           "items": "contacts",
           "method": "GET",
           "path": "/contacts?phone={number}"
+         },
+         "lookup_email": {
+          "answer": "json",
+          "body": "",
+          "content_type": "",
+          "headers": [],
+          "items": "contacts",
+          "method": "GET",
+          "path": "/contacts?email={email}"
          },
          "number_formats": [
           "e164",

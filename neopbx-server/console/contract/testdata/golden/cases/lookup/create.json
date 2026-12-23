@@ -104,6 +104,15 @@
         "method": "GET",
         "path": "/contacts?phone={number}"
        },
+       "lookup_email": {
+        "answer": "json",
+        "body": "",
+        "content_type": "",
+        "headers": [],
+        "items": "contacts",
+        "method": "GET",
+        "path": "/contacts?email={email}"
+       },
        "number_formats": [
         "e164",
         "national"
@@ -123,6 +132,7 @@
       "position": 2,
       "search_limit": 200,
       "secret_set": true,
+      "send_sentiment": false,
       "status": {
        "last_error": "",
        "last_error_at": null,

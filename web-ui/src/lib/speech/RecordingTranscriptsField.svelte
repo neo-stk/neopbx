@@ -1,33 +1,31 @@
 <!--
-  Recording transcripts of a queue or an extension (#602): as on the
-  server, on or off. On needs server.config, as the server's own switch
-  does; whoever lacks it keeps an on that is there and can turn it off.
+  Recording transcripts of a queue or an extension (#602), or with
+  `voicemail` the transcripts of an extension's voicemail messages (#2843):
+  as on the server, on or off.
 -->
 <script lang="ts">
 	import type { RecordingTranscripts } from '#lib/api/speech.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { canWrite } from '#lib/state/session.svelte.ts';
 	import Field from '#lib/ui/Field.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import { transcriptOptions } from './transcripts.svelte.ts';
 
 	interface Props {
 		value: RecordingTranscripts;
 		/** The saved value; null for a new queue or extension */
 		saved: RecordingTranscripts | null;
+		voicemail?: boolean;
 	}
 
-	let { value = $bindable(), saved }: Props = $props();
+	let { value = $bindable(), saved, voicemail = false }: Props = $props();
 
-	const options = $derived([
-		{ value: 'server', label: t('speech.transcripts_server') },
-		...(canWrite('server.config') || saved === 'on' ? [{ value: 'on', label: t('common.on') }] : []),
-		{ value: 'off', label: t('common.off') }
-	]);
+	const options = $derived(transcriptOptions(saved));
+	const offHint = $derived(voicemail ? t('speech.voicemail_off_hint') : t('speech.transcripts_off_hint'));
 </script>
 
 <Field
-	label={t('speech.recording_transcripts')}
-	hint={value === 'off' && saved && saved !== 'off' ? t('speech.transcripts_off_hint') : undefined}
+	label={voicemail ? t('speech.voicemail_transcripts') : t('speech.recording_transcripts')}
+	hint={value === 'off' && saved && saved !== 'off' ? offHint : undefined}
 	width="medium"
 >
 	{#snippet children(f)}<Select {...f} {options} bind:value />{/snippet}

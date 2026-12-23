@@ -19,6 +19,8 @@ export const Webhook = v.object({
 	department_id: v.string(),
 	allowed_networks: v.array(v.string()),
 	enabled: v.boolean(),
+	/** call.record carries the mood score of a recorded call */
+	send_sentiment: v.boolean(),
 	/** Why the server paused it: "failures", "gone"; "" otherwise */
 	paused_reason: v.picklist(['', 'failures', 'gone']),
 	failures: v.number(),
@@ -95,6 +97,7 @@ export interface WebhookInput {
 	department_id: string;
 	allowed_networks: string[];
 	enabled: boolean;
+	send_sentiment: boolean;
 }
 
 export function createWebhook(body: WebhookInput): Promise<WebhookWithSecret> {

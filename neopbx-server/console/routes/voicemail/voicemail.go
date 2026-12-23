@@ -518,6 +518,9 @@ type boxInput struct {
 	ClearTemporary    bool        `json:"clear_temporary_until"`
 	Delivery          *string     `json:"delivery"`
 	MailAddress       *string     `json:"mail_address"`
+	// Transcripts is server, on or off: its owner alone turns them only
+	// off (mayTranscripts).
+	Transcripts *string `json:"transcripts"`
 
 	Name        *string              `json:"name"`
 	Number      *string              `json:"number"`
@@ -561,7 +564,7 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 		}
 		p.Members = &ids
 	}
-	if p.Empty() {
+	if p.Empty() && in.Transcripts == nil {
 		h.answerBox(w, r, b.ID, false)
 		return
 	}
@@ -573,12 +576,39 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 		if err := vm.UpdateBox(ctx, tx, b, p, h.promptLanguages(), h.s.Now()); err != nil {
 			return err
 		}
-		return audit(r, tx, "voicemail.box_updated", b, changes(in))
+		details := changes(in)
+		if in.Transcripts != nil {
+			before, err := vm.SetTranscripts(ctx, tx, b.ID, *in.Transcripts, func() error { return h.mayTranscripts(r, b, *in.Transcripts) }, h.s.Now())
+			if err != nil {
+				return err
+			}
+			if before != *in.Transcripts {
+				details["transcripts"], details["transcripts_before"] = *in.Transcripts, before
+			}
+		}
+		return audit(r, tx, "voicemail.box_updated", b, details)
 	}) {
 		return
 	}
 	h.s.PublishBoxUpdated(ctx, b.ID)
 	h.answerBox(w, r, b.ID, false)
+}
+
+// mayTranscripts refuses who may not give a box this value of its
+// transcripts (#2843): the owner of a box turns them off; the server's
+// setting needs voicemail.edit, and on also what the server's own switch
+// needs (routeutil.MayTurnVoicemailTranscriptsOn).
+func (h *handlers) mayTranscripts(r *http.Request, b vm.Box, value string) error {
+	if value == calling.TranscriptsOff {
+		return nil
+	}
+	if _, edit := h.reach(r, b); !edit {
+		return vm.ErrTranscriptsOwn
+	}
+	if value != calling.TranscriptsOn {
+		return nil
+	}
+	return routeutil.MayTurnVoicemailTranscriptsOn(r, h.a)
 }
 
 // changes lists what a change of a box touched, for the audit entry.

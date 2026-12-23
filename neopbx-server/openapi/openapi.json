@@ -3388,6 +3388,10 @@
                     "type": "boolean",
                     "description": "Send the mapping's journal request when a call with a contact of the provider ends."
                   },
+                  "send_sentiment": {
+                    "type": "boolean",
+                    "description": "Gives the call request the mood score of a recorded call, 1 to 5, as {call.sentiment}, empty without one; the mapping must name it (400 `lookup_sentiment_unmapped`). The call is then logged up to 15 minutes later. Emergency calls and calls to help lines never have a score. This is personal data that leaves the server; off by default. Turning it on, or changing where such a provider is, needs recording.view in its departments, or in all of them: 403 `sentiment_send_denied`."
+                  },
                   "mapping": {
                     "$ref": "#/components/schemas/LookupMapping"
                   }
@@ -3696,6 +3700,10 @@
                     "type": "boolean",
                     "description": "Send the mapping's journal request when a call with a contact of the provider ends."
                   },
+                  "send_sentiment": {
+                    "type": "boolean",
+                    "description": "Gives the call request the mood score of a recorded call, 1 to 5, as {call.sentiment}, empty without one; the mapping must name it (400 `lookup_sentiment_unmapped`). The call is then logged up to 15 minutes later. Emergency calls and calls to help lines never have a score. This is personal data that leaves the server; off by default. Turning it on, or changing where such a provider is, needs recording.view in its departments, or in all of them: 403 `sentiment_send_denied`."
+                  },
                   "mapping": {
                     "$ref": "#/components/schemas/LookupMapping"
                   }
@@ -3831,8 +3839,8 @@
         "tags": [
           "lookup"
         ],
-        "summary": "Ask a lookup provider about a number",
-        "description": "Asks without the cache, also when the provider is off, and answers every request it took (without the secret) and what it found. 400 `lookup_number_invalid`.",
+        "summary": "Ask a lookup provider about a number or an e-mail address",
+        "description": "Asks without the cache, also when the provider is off, and answers every request it took (without the secret) and what it found. Give number or email; number wins. 400 `lookup_number_invalid`, `email_invalid`; 409 `lookup_no_email` for a mapping without lookup_email.",
         "x-permission": "integration.edit",
         "security": [
           {
@@ -3859,14 +3867,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "number"
-                ],
                 "additionalProperties": false,
                 "properties": {
                   "number": {
                     "type": "string",
                     "description": "As people dial it: E.164 or a national number."
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "An e-mail address instead, for a mapping with lookup_email."
                   }
                 }
               }
@@ -3907,6 +3916,9 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -21188,7 +21200,8 @@
                   "hide_in_phonebook": { "type": "boolean" },
                   "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
                   "recording_mail": { "type": "boolean" },
-                  "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
+                  "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] },
+                  "voicemail_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
                 }
               }
             }
@@ -21265,7 +21278,8 @@
                         "hide_in_phonebook": { "type": "boolean" },
                         "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
                         "recording_mail": { "type": "boolean" },
-                        "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
+                        "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] },
+                        "voicemail_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
                       }
                     }
                   }
@@ -21395,7 +21409,8 @@
                   "hide_in_phonebook": { "type": "boolean" },
                   "prompt_set_id": { "type": "string", "description": "The prompt set the extension hears and its voicemail box speaks with; \"\" takes its department's." },
                   "recording_mail": { "type": "boolean" },
-                  "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
+                  "recording_transcripts": { "type": "string", "enum": ["server", "on", "off"] },
+                  "voicemail_transcripts": { "type": "string", "enum": ["server", "on", "off"] }
                 }
               }
             }
@@ -36991,6 +37006,11 @@
                     "type": "boolean",
                     "description": "The dial-in menu calls any number as the box's extension (voicemail.edit). Refused for a shared box with `voicemail_dial_out_shared`."
                   },
+                  "transcripts": {
+                    "type": "string",
+                    "enum": ["server", "on", "off"],
+                    "description": "Whether its messages get a transcript. The box's owner may only turn them off; server needs voicemail.edit, and on also server.config and, from a browser, a step-up. 403 `voicemail_transcripts_own_denied`, `voicemail_transcripts_on_denied`, `step_up_required`."
+                  },
                   "members": {
                     "type": "array",
                     "items": {
@@ -44138,6 +44158,11 @@
                     "enum": ["server", "on", "off"],
                     "description": "Whether the recordings of its calls get a transcript: server follows the server's setting, on and off override it. One off among the queues and extensions of a call wins over every on. on needs server.config and, from a browser, a step-up. Emergency calls and calls to help lines never get one."
                   },
+                  "voicemail_transcripts": {
+                    "type": "string",
+                    "enum": ["server", "on", "off"],
+                    "description": "Whether the messages in its voicemail box get a transcript: server follows the server's setting, on and off override it. on needs server.config and, from a browser, a step-up. A message of an emergency call, of a call back from the emergency service or of a help line never gets one."
+                  },
                   "forwarding": {
                     "type": "object",
                     "required": ["status"],
@@ -45576,6 +45601,10 @@
                   "enabled": {
                     "type": "boolean",
                     "description": "On by default. Switching a paused webhook on clears its failures."
+                  },
+                  "send_sentiment": {
+                    "type": "boolean",
+                    "description": "Adds the mood score of a recorded call, 1 to 5, to the event call.record as sentiment_score. The event then waits up to 15 minutes for the score. An event without a score has no such member, and emergency calls and calls to help lines never have one. This is personal data that leaves the server; off by default. Turning it on, or changing where such a webhook delivers, needs recording.view in its department, or in all of them: 403 `sentiment_send_denied`."
                   }
                 }
               }
@@ -45696,6 +45725,10 @@
                   "enabled": {
                     "type": "boolean",
                     "description": "On by default. Switching a paused webhook on clears its failures."
+                  },
+                  "send_sentiment": {
+                    "type": "boolean",
+                    "description": "Adds the mood score of a recorded call, 1 to 5, to the event call.record as sentiment_score. The event then waits up to 15 minutes for the score. An event without a score has no such member, and emergency calls and calls to help lines never have one. This is personal data that leaves the server; off by default. Turning it on, or changing where such a webhook delivers, needs recording.view in its department, or in all of them: 403 `sentiment_send_denied`."
                   }
                 }
               }
@@ -67077,6 +67110,88 @@
         }
       }
     },
+    "/api/live-chat/conversations/{id}/contact": {
+      "get": {
+        "operationId": "getLiveChatConversationContact",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "Read who the visitor of a conversation is to the lookup providers",
+        "description": "The contact that the lookup providers of the widget's department know under the e-mail address the visitor gave, for the agent's side panel; null when none knows it, the visitor gave none or no provider looks up addresses. The visitor typed the address, so it proves nobody. Waits up to 4 seconds for the providers. For whoever may read the visitor; everyone else gets 404.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The conversation's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "contact"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "contact": {
+                          "oneOf": [
+                            {
+                              "$ref": "#/components/schemas/LookupContact"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/system/updates": {
       "get": {
         "operationId": "getUpdates",
@@ -71632,6 +71747,7 @@
         "required": [
           "number_formats",
           "lookup",
+          "lookup_email",
           "contact",
           "search",
           "create",
@@ -71654,6 +71770,17 @@
           },
           "lookup": {
             "$ref": "#/components/schemas/LookupRequest"
+          },
+          "lookup_email": {
+            "description": "Asks who an e-mail address belongs to, with the value {email}, for a website visitor who gave one; null for none. It needs the path of the address in contact.email (400 `lookup_email_unmapped`).",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LookupRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "contact": {
             "description": "Paths of a contact's values in an element of the answer's items.",
@@ -71857,6 +71984,7 @@
           "cache_seconds",
           "search_limit",
           "log_calls",
+          "send_sentiment",
           "mapping",
           "status",
           "created_at",
@@ -71943,6 +72071,10 @@
           },
           "log_calls": {
             "type": "boolean"
+          },
+          "send_sentiment": {
+            "type": "boolean",
+            "description": "Whether the call request gets the mood score of a recorded call."
           },
           "mapping": {
             "$ref": "#/components/schemas/LookupMapping"
@@ -72237,6 +72369,7 @@
         "type": "object",
         "required": [
           "number",
+          "email",
           "found",
           "contact",
           "requests",
@@ -72247,7 +72380,11 @@
         "properties": {
           "number": {
             "type": "string",
-            "description": "The number in E.164."
+            "description": "The number in E.164, \"\" for an e-mail address."
+          },
+          "email": {
+            "type": "string",
+            "description": "The e-mail address asked about, \"\" for a number."
           },
           "found": {
             "type": "boolean"
@@ -78360,6 +78497,7 @@
           "hide_in_phonebook",
           "recording_mail",
           "recording_transcripts",
+          "voicemail_transcripts",
           "devices",
           "created_at",
           "updated_at",
@@ -78442,6 +78580,11 @@
             "type": "string",
             "enum": ["server", "on", "off"],
             "description": "Whether the recordings of its calls get a transcript: server follows the server's setting, on and off override it. One off among the queues and extensions of a call wins over every on. on needs server.config and, from a browser, a step-up. Emergency calls and calls to help lines never get one."
+          },
+          "voicemail_transcripts": {
+            "type": "string",
+            "enum": ["server", "on", "off"],
+            "description": "Whether the messages in its voicemail box get a transcript: server follows the server's setting, on and off override it. on needs server.config and, from a browser, a step-up. A message of an emergency call, of a call back from the emergency service or of a help line never gets one."
           },
           "devices": {
             "type": "integer",
@@ -91962,6 +92105,7 @@
           "operator",
           "max_messages",
           "dial_out",
+          "transcripts",
           "members",
           "new_messages",
           "total_messages",
@@ -92075,6 +92219,11 @@
             "type": "boolean",
             "description": "The dial-in menu calls any number with the rights, rules and limits of the box's extension. A caller from outside needs a PIN of at least six digits and reaches neither an emergency number nor a help line this way."
           },
+          "transcripts": {
+            "type": "string",
+            "enum": ["server", "on", "off"],
+            "description": "Whether its messages get a transcript: server follows the server's setting, on and off override it. A message of an emergency call, of a call back from the emergency service or of a help line never gets one."
+          },
           "members": {
             "type": "array",
             "items": {
@@ -92144,6 +92293,7 @@
           "operator",
           "max_messages",
           "dial_out",
+          "transcripts",
           "members",
           "new_messages",
           "total_messages",
@@ -92257,6 +92407,11 @@
           "dial_out": {
             "type": "boolean",
             "description": "The dial-in menu calls any number with the rights, rules and limits of the box's extension. A caller from outside needs a PIN of at least six digits and reaches neither an emergency number nor a help line this way."
+          },
+          "transcripts": {
+            "type": "string",
+            "enum": ["server", "on", "off"],
+            "description": "Whether its messages get a transcript: server follows the server's setting, on and off override it. A message of an emergency call, of a call back from the emergency service or of a help line never gets one."
           },
           "members": {
             "type": "array",
@@ -92873,6 +93028,7 @@
           "department_id",
           "allowed_networks",
           "enabled",
+          "send_sentiment",
           "paused_reason",
           "failures",
           "failing_since",
@@ -92904,6 +93060,10 @@
             "description": "Private networks the address may lie in, like 10.20.0.0/16."
           },
           "enabled": { "type": "boolean" },
+          "send_sentiment": {
+            "type": "boolean",
+            "description": "Whether call.record carries the mood score of a recorded call as sentiment_score."
+          },
           "paused_reason": {
             "type": "string",
             "enum": ["", "failures", "gone"],
@@ -100918,6 +101078,10 @@
             "type": "boolean",
             "description": "Whether a queue or an extension has a setting of its own for the transcripts of its recordings."
           },
+          "voicemail_transcripts_differ": {
+            "type": "boolean",
+            "description": "Whether a voicemail box has a setting of its own for the transcripts of its messages."
+          },
           "leaving": {
             "type": "array",
             "items": {
@@ -100947,6 +101111,7 @@
           "service",
           "api_key_set",
           "recording_transcripts_differ",
+          "voicemail_transcripts_differ",
           "leaving"
         ]
       },

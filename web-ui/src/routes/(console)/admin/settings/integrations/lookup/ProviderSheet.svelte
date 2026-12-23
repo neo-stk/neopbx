@@ -345,6 +345,13 @@
 					hint={t('lookup.log_calls_hint')}
 					bind:checked={form.values.log_calls}
 				/>
+				{#if form.values.log_calls || form.values.send_sentiment}
+					<Checkbox
+						label={t('speech.send_sentiment')}
+						hint={t('lookup.send_sentiment_hint')}
+						bind:checked={form.values.send_sentiment}
+					/>
+				{/if}
 			{/if}
 			<Checkbox
 				label={t('lookup.enabled')}

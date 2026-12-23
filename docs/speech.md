@@ -125,6 +125,41 @@ about it waits for the transcript and then carries it under "What the caller sai
 transcript fails, or the engine is gone, the mail goes without it. The console shows the
 transcript and the summary in the message's sheet.
 
+#### Per extension and mailbox
+
+A voicemail box has a setting of its own (`transcripts`): `server` follows `transcribe_voicemail`
+and is the default, `on` and `off` override it. An extension's is also on the extension
+(`voicemail_transcripts`, **Voicemail transcripts** in its sheet, next to the one for recordings,
+and in the change of several extensions). A shared mailbox, such as one a queue or a department
+sends its callers to, follows its own. The server decides in this order:
+
+1. A message of an emergency call, of a call that may be the emergency service calling back
+   ([engine.md](engine.md)), or of a help line never gets a transcript, also not on demand (409
+   `speech_call_protected`). Which calls may be a call back is known only while they run, so the
+   message keeps it (`no_transcript`), and so does a copy of it in another mailbox. For an hour after
+   an emergency call that holds for every caller from outside to that department.
+2. `off` on the mailbox the message is in: no transcript, also not on demand (409
+   `speech_mailbox_off`).
+3. `on` there: a transcript, also while the server's setting is off.
+4. Otherwise the server's setting. While that is off, a transcript can still be asked for.
+
+The rule is read again when a queued job starts and before its result is kept. A message that waited
+then goes out by mail without the text, and a transcript from before stays.
+
+Who may change it:
+
+- The person of a mailbox, without a further right, only turns it off (403
+  `voicemail_transcripts_own_denied`). Following the server again could turn transcripts on, so that
+  is for an admin too.
+- `off` and `server` need `voicemail.edit` for the mailbox, or `extension.edit` on the extension.
+- `on` needs that and `server.config`, with a step-up from a browser (403
+  `voicemail_transcripts_on_denied`).
+
+The change is in the audit entry `voicemail.box_updated` or `extension.updated`, with the value
+before it. In multi-company mode an extension that moves to another company leaves its mailbox behind,
+and its new one follows the server. The settings answer `voicemail_transcripts_differ` when any
+mailbox overrides the server.
+
 ### Recording transcripts
 
 With `transcribe_recordings` on (off by default), each ready recording is queued. A stereo
@@ -142,8 +177,11 @@ A queue and an extension have a setting of their own for the transcripts of thei
 `transcribe_recordings` and is the default, `on` and `off` override it. For each recording the
 server decides in this order (`transcripts/allowed.go`):
 
-1. A recording of an emergency call or of a call to a help line gets no transcript, whatever is set
-   and whoever asks (409 `speech_call_protected`).
+1. A recording of an emergency call, of a call that may be the emergency service calling back
+   ([engine.md](engine.md)) or of a call to a help line gets no transcript, whatever is set and whoever
+   asks (409 `speech_call_protected`). A call back cannot be told from other calls, so for an hour after
+   an emergency call this holds for every caller from outside to that department, for the recording of
+   a conference room one of them was in, and for a message they leave in a call flow.
 2. A call on which someone objected to being recorded gets none either, not even of a part recorded
    before (409 `speech_call_objected`).
 3. A recording found again without its call (reason `recovered`) gets none, as nobody can say which of
@@ -163,8 +201,9 @@ follows the same order.
 
 This only chooses among the recordings that exist: the recording rules, a caller's objection and a
 protected extension decide first whether there is one. The queues before it are kept with the
-recording (`recordings.queue_ids`), and so is that the call was an emergency or a help line call by
-the end of the recording (`no_transcript`). A transcript is made once the call is over, since a later
+recording (`recordings.queue_ids`), and so is that the call was an emergency call, a possible call back or a
+help line call by the end of the recording (`no_transcript`). A recording found again after a crash
+reads this from the call log, where an emergency call of any department within the hour counts. A transcript is made once the call is over, since a later
 transfer may still bring in someone who has it off: until then the job waits. The rule is read again
 when a queued job starts and before its result is kept, so switching off also stops the transcripts
 that wait, also after a restart (`transcript_auto` tells those the server queued by itself from those
@@ -204,13 +243,16 @@ service. An answer that is not one digit from 1 to 5 is no score (`no_score`).
 
 - `GET /api/speech/recordings/{id}` answers `sentiment_score`, `null` without one, and
   `sentiment_state`. Whoever may read the transcript sees the score next to it, nobody else.
-- A call without a transcript has no score, so an emergency call and a call to a help line never
-  have one. A transcript made again drops the score and gets a new one. Voicemail is not scored,
+- A call without a transcript has no score, so an emergency call, a possible call back of the
+  emergency service and a call to a help line never have one. A transcript made again drops the score and gets a new one. Voicemail is not scored,
   and neither is a message a caller left in a call flow.
 - The report `queue_sentiment` ([reports.md](reports.md)) shows the average per queue and day, from
   5 scored calls a day on that at least two agents took, and only once the day is over. Its days are the
   server's whatever `time_zone` is asked for, and a call counts on the day it began, so two answers never
   differ by a single call. No list or report shows scores per agent.
+- A webhook and a lookup provider can get it with a call, off by default
+  ([webhooks.md](webhooks.md#the-mood-score), [lookup.md](lookup.md#the-mood-score)). Of several
+  recordings of a call that is the score of the longest one.
 - The score is a column of `speech_results` and goes with its recording. It is a plain number, also
   for an encrypted recording, because the report adds it up in the database.
 

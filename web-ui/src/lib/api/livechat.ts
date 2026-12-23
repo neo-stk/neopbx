@@ -9,6 +9,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { LookupContact } from './lookup.ts';
 import { pageOf } from './users.ts';
 
 export const Destination = v.object({ kind: v.string(), id: v.string() });
@@ -195,6 +196,20 @@ export function conversationVisitor(conversationId: string, signal?: AbortSignal
 	return api(wrapped(Visitor), `/api/live-chat/conversations/${encodeURIComponent(conversationId)}/visitor`, {
 		signal
 	});
+}
+
+const VisitorContact = v.object({ contact: v.nullable(LookupContact) });
+
+/** Who the lookup providers know under the address the visitor gave, null for nobody */
+export function conversationContact(
+	conversationId: string,
+	signal?: AbortSignal
+): Promise<LookupContact | null> {
+	return api(
+		wrapped(VisitorContact),
+		`/api/live-chat/conversations/${encodeURIComponent(conversationId)}/contact`,
+		{ signal }
+	).then((x) => x.contact);
 }
 
 /** A widget that holds as many chats nobody answered as it may */

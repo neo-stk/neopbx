@@ -285,7 +285,7 @@ func (a *app) keeper(c *engine.Call, name string, d time.Duration) func(ctx cont
 	}
 	r, from := c.Record(), c.LineCaller()
 	m := recording.Message{ID: a.messageID, Track: name, CallID: c.ID, DepartmentID: strconv.FormatInt(a.run.Flow.DepartmentID, 10),
-		Direction: string(r.Direction), TrunkID: r.TrunkID, At: a.recordStart, End: a.recordStart.Add(d), RetentionDays: a.plan.RetentionDays,
+		Direction: string(r.Direction), TrunkID: r.TrunkID, At: a.recordStart, End: a.recordStart.Add(d), RetentionDays: a.plan.RetentionDays, NoTranscript: c.MayBeCallBack(),
 		From: recording.CallParty{Number: from.Number, Name: from.Name, ExtensionID: from.ExtensionID},
 		To:   recording.CallParty{Number: a.run.Flow.Number, Name: a.run.Flow.Name}}
 	eng := c.Engine()

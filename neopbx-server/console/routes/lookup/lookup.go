@@ -1,18 +1,22 @@
 // Package lookup holds the routes of the lookup providers (docs/lookup.md):
-// the providers an admin sets up, their test with a number, their order,
+// the providers an admin sets up, their test with a number or an e-mail address, their order,
 // the shipped templates, and for every signed-in person the search of the
 // providers and making a contact at one.
 //
 // The providers are settings of the whole server: integration.view reads
 // them, integration.edit changes them, and a browser session needs a
 // step-up for a change (decisions P26, P43). Secrets are write-only.
-// Every change writes an audit entry.
+// Every change writes an audit entry. Sending a provider the mood scores of
+// calls also needs recording.view in its departments (mayChangeScores).
 package lookup
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -82,6 +86,8 @@ var problems = []struct {
 	{lookup.ErrNetworks, "lookup_networks_invalid", http.StatusBadRequest},
 	{lookup.ErrLimits, "lookup_limits_invalid", http.StatusBadRequest},
 	{lookup.ErrSearches, "lookup_search_limit_invalid", http.StatusBadRequest},
+	{lookup.ErrScoreUnmapped, "lookup_sentiment_unmapped", http.StatusBadRequest},
+	{errScoresNotAllowed, "sentiment_send_denied", http.StatusForbidden},
 	{lookup.ErrTemplate, "lookup_template_unknown", http.StatusBadRequest},
 	{lookup.ErrSecretHost, "lookup_secret_host", http.StatusBadRequest},
 	{lookup.ErrDepartments, "lookup_departments_invalid", http.StatusBadRequest},
@@ -94,6 +100,9 @@ var problems = []struct {
 	{lookup.ErrNumberFormats, "lookup_number_formats_invalid", http.StatusBadRequest},
 	{lookup.ErrContactMap, "lookup_contact_invalid", http.StatusBadRequest},
 	{lookup.ErrFieldMap, "lookup_field_invalid", http.StatusBadRequest},
+	{lookup.ErrEmailUnmapped, "lookup_email_unmapped", http.StatusBadRequest},
+	{lookup.ErrNoEmailLookup, "lookup_no_email", http.StatusConflict},
+	{lookup.ErrAddress, "email_invalid", http.StatusBadRequest},
 	{lookup.ErrPlaceholder, "lookup_placeholder_unknown", http.StatusBadRequest},
 	{lookup.ErrPath, "lookup_path_invalid", http.StatusBadRequest},
 	{lookup.ErrNotFound, "lookup_provider_not_found", http.StatusNotFound},
@@ -175,6 +184,7 @@ type providerView struct {
 	CacheSeconds    int            `json:"cache_seconds"`
 	SearchLimit     int            `json:"search_limit"`
 	LogCalls        bool           `json:"log_calls"`
+	SendSentiment   bool           `json:"send_sentiment"`
 	Mapping         lookup.Mapping `json:"mapping"`
 	Status          statusView     `json:"status"`
 	CreatedAt       httpx.Time     `json:"created_at"`
@@ -193,7 +203,7 @@ func (h *handlers) view(p lookup.Provider, server string) providerView {
 		ID: routeutil.IDText(p.ID), Name: p.Name, Template: p.Template, Enabled: p.Enabled, Position: p.Position, BaseURL: p.BaseURL,
 		AuthKind: p.AuthKind, AuthHeader: p.AuthHeader, AuthQuery: p.AuthQuery, AuthUsername: p.AuthUsername,
 		SecretSet: p.SealedSecret != "", OAuth: oauthOf(p.OAuth, server), AllowedNetworks: p.AllowedNetworks, DepartmentIDs: depts, TimeoutMS: p.TimeoutMS,
-		CacheSeconds: p.CacheSeconds, SearchLimit: p.SearchLimit, LogCalls: p.LogCalls, Mapping: normalized(p.Mapping),
+		CacheSeconds: p.CacheSeconds, SearchLimit: p.SearchLimit, LogCalls: p.LogCalls, SendSentiment: p.SendSentiment, Mapping: normalized(p.Mapping),
 		Status: statusView{
 			LastLookupAt: ptr(st.LastLookupAt), LastError: st.LastError, LastErrorAt: ptr(st.LastErrorAt),
 			LastJournalAt: ptr(st.LastJournalAt), LastJournalError: st.LastJournalError, LastJournalErrorAt: ptr(st.LastJournalFailAt),
@@ -213,7 +223,7 @@ func normalized(m lookup.Mapping) lookup.Mapping {
 		m.NumberFormats = []string{}
 	}
 	fix(&m.Lookup)
-	for _, r := range []**lookup.Request{&m.Search, &m.Create, &m.Journal} {
+	for _, r := range []**lookup.Request{&m.LookupEmail, &m.Search, &m.Create, &m.Journal} {
 		if *r != nil {
 			c := **r
 			fix(&c)
@@ -313,6 +323,7 @@ type providerInput struct {
 	CacheSeconds    *int            `json:"cache_seconds"`
 	SearchLimit     *int            `json:"search_limit"`
 	LogCalls        *bool           `json:"log_calls"`
+	SendSentiment   *bool           `json:"send_sentiment"`
 	Mapping         *lookup.Mapping `json:"mapping"`
 }
 
@@ -418,6 +429,10 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 		p.LogCalls = *in.LogCalls
 		changed = append(changed, "log_calls")
 	}
+	if in.SendSentiment != nil && *in.SendSentiment != p.SendSentiment {
+		p.SendSentiment = *in.SendSentiment
+		changed = append(changed, "send_sentiment")
+	}
 	if in.Mapping != nil {
 		p.Mapping = *in.Mapping
 		changed = append(changed, "mapping")
@@ -457,6 +472,83 @@ func (h *handlers) apply(in providerInput, p *lookup.Provider) ([]string, error)
 	return changed, nil
 }
 
+// errScoresNotAllowed is the refusal of a change that sends the mood scores
+// of calls the person may not read (#2844).
+var errScoresNotAllowed = errors.New("lookup: the mood scores are not the person's to see")
+
+// mayReadScores reports whether g may read the mood scores of the calls of
+// a provider's departments, none for every department: they are made of a
+// recording's transcript and go by recording.view.
+func mayReadScores(g *access.Grants, departments []int64) bool {
+	if len(departments) == 0 {
+		return g.Scope("recording.view").All
+	}
+	for _, d := range departments {
+		if !g.HasIn("recording.view", d) {
+			return false
+		}
+	}
+	return true
+}
+
+// mayChangeScores refuses a change that turns the scores on, or that may send
+// them somewhere else, in another form or of other departments, to whoever
+// may not read them where the provider had them and where it gets them.
+// Turning them off needs nothing more.
+func mayChangeScores(g *access.Grants, old, p lookup.Provider) error {
+	other := sendsOtherwise(old, p)
+	if other && old.SendSentiment && !mayReadScores(g, old.Departments) ||
+		p.SendSentiment && (other || !old.SendSentiment) && !mayReadScores(g, p.Departments) {
+		return errScoresNotAllowed
+	}
+	return nil
+}
+
+// sendsOtherwise reports whether a change may alter what the logged call
+// carries, to whom or of which calls. The mapping names the request, and the
+// sign-in the account at the provider that gets it, so both count, also on
+// the same host. Only the settings listed here cannot; one added later
+// counts until it stands here too.
+func sendsOtherwise(old, p lookup.Provider) bool {
+	if p.Enabled && !old.Enabled || p.LogCalls && !old.LogCalls || !sameDepartments(p.Departments, old.Departments) || !sameSignIn(old.OAuth, p.OAuth) {
+		return true
+	}
+	a, errA := json.Marshal(normalized(old.Mapping))
+	b, errB := json.Marshal(normalized(p.Mapping))
+	if errA != nil || errB != nil || !bytes.Equal(a, b) {
+		return true
+	}
+	for _, x := range []*lookup.Provider{&old, &p} {
+		x.Name, x.Position, x.TimeoutMS, x.CacheSeconds, x.SearchLimit = "", 0, 0, 0, 0
+		x.Enabled, x.LogCalls, x.SendSentiment = false, false, false
+		x.CreatedAt, x.UpdatedAt = httpx.Time{}, httpx.Time{}
+		x.Departments, x.OAuth, x.Mapping = nil, nil, lookup.Mapping{}
+		if len(x.AllowedNetworks) == 0 {
+			x.AllowedNetworks = nil
+		}
+	}
+	return !reflect.DeepEqual(old, p)
+}
+
+// sameSignIn compares the settings of two sign-ins, not where they stand.
+func sameSignIn(a, b *lookup.OAuth) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	x, y := *a, *b
+	for _, o := range []*lookup.OAuth{&x, &y} {
+		o.Revision, o.SealedTokens, o.SignedInAt, o.SignedInBy, o.Error, o.ErrorAt = 0, "", httpx.Time{}, "", "", httpx.Time{}
+	}
+	return x == y
+}
+
+func sameDepartments(a, b []int64) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(slices.Compact(a), slices.Compact(b))
+}
+
 func isHTTPS(raw string) bool { return strings.HasPrefix(strings.ToLower(raw), "https:") }
 
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
@@ -477,6 +569,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	changed, err := h.apply(in, &p)
+	if err == nil && p.SendSentiment && !mayReadScores(authn.Grants(r), p.Departments) {
+		err = errScoresNotAllowed
+	}
 	if err != nil {
 		fail(w, r, "check", err)
 		return
@@ -577,7 +672,17 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var ended lookup.Ended
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		var err error
+		old, err := lookup.Get(ctx, tx, p.ID)
+		if err != nil {
+			return err
+		}
+		if in.SendSentiment == nil {
+			// Another request may have switched it since p was read
+			p.SendSentiment = old.SendSentiment
+		}
+		if err := mayChangeScores(authn.Grants(r), old, p); err != nil {
+			return err
+		}
 		if ended, err = lookup.Update(ctx, tx, p, h.now()); err != nil {
 			return err
 		}
@@ -704,6 +809,7 @@ func ContactOf(c *lookup.Contact) *ContactView {
 func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Number string `json:"number"`
+		Email  string `json:"email"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -712,16 +818,26 @@ func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	n, _, ok := h.e164(r, in.Number)
-	if !ok {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.lookup_number_invalid", "lookup_number_invalid")
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	res := h.d.Lookup.Test(ctx, p, n)
+	var n string
+	var res lookup.TestResult
+	if in.Number == "" && in.Email != "" {
+		var err error
+		if res, err = h.d.Lookup.TestEmail(ctx, p, in.Email); err != nil {
+			fail(w, r, "test", err)
+			return
+		}
+	} else {
+		if n, _, ok = h.e164(r, in.Number); !ok {
+			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.lookup_number_invalid", "lookup_number_invalid")
+			return
+		}
+		in.Email = ""
+		res = h.d.Lookup.Test(ctx, p, n)
+	}
 	kit.OK(w, r, map[string]any{
-		"number": n, "found": res.Contact != nil, "contact": ContactOf(res.Contact), "requests": res.Requests,
+		"number": n, "email": strings.TrimSpace(in.Email), "found": res.Contact != nil, "contact": ContactOf(res.Contact), "requests": res.Requests,
 		"duration_ms": res.DurationMS, "error": res.Error,
 	})
 }

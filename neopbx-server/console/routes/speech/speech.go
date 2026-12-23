@@ -161,13 +161,15 @@ type view struct {
 	APIKeySet bool `json:"api_key_set"`
 	// RecordingTranscriptsDiffer: a queue or an extension has a setting of
 	// its own (#602).
-	RecordingTranscriptsDiffer bool      `json:"recording_transcripts_differ"`
+	RecordingTranscriptsDiffer bool `json:"recording_transcripts_differ"`
+	// VoicemailTranscriptsDiffer: a mailbox has one (#2843).
+	VoicemailTranscriptsDiffer bool      `json:"voicemail_transcripts_differ"`
 	Leaving                    []sp.Role `json:"leaving"`
 }
 
 func (h *handlers) viewOf(r *http.Request, set sp.Settings) (view, error) {
-	differ, err := h.svc.Overrides(r.Context())
-	v := view{RecordingTranscriptsDiffer: differ, Settings: set, APIKeySet: set.Service.APIKey != "", Leaving: set.Leaving()}
+	recordings, voicemail, err := h.svc.Overrides(r.Context())
+	v := view{RecordingTranscriptsDiffer: recordings, VoicemailTranscriptsDiffer: voicemail, Settings: set, APIKeySet: set.Service.APIKey != "", Leaving: set.Leaving()}
 	v.Service.APIKey = ""
 	if v.Leaving == nil {
 		v.Leaving = []sp.Role{}
@@ -659,6 +661,8 @@ func failRequest(w http.ResponseWriter, r *http.Request, err error) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_call_protected", "speech_call_protected")
 	case errors.Is(err, transcripts.ErrSwitchedOff):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_transcripts_off", "speech_transcripts_off")
+	case errors.Is(err, transcripts.ErrBoxOff):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_mailbox_off", "speech_mailbox_off")
 	case errors.Is(err, transcripts.ErrObjected):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_call_objected", "speech_call_objected")
 	case errors.Is(err, transcripts.ErrCallUnknown):

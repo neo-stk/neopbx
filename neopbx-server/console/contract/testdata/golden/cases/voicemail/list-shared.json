@@ -129,6 +129,7 @@
         "temporary_greeting": false,
         "temporary_until": null,
         "total_messages": 2,
+        "transcripts": "server",
         "updated_at": "<time>"
        }
       ],
