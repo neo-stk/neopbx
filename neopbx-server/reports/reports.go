@@ -40,7 +40,8 @@ const (
 	// TypeWord is a stable word the console shows in the reader's
 	// language, such as a direction or an outcome.
 	TypeWord ColumnType = "word"
-	// TypeScore is a call quality score (MOS) from 1 to 4.5.
+	// TypeScore is a call quality score (MOS) from 1 to 4.5, or a sentiment
+	// score from 1 to 5.
 	TypeScore ColumnType = "score"
 )
 

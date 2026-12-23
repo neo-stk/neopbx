@@ -53,6 +53,7 @@
 		STATE_KEY
 	} from '#lib/recordings/recordings.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
+	import CallMood from '#lib/speech/CallMood.svelte';
 	import { reasonKey, transcriptLines, transcriptState } from '#lib/speech/speech.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import {
@@ -523,6 +524,9 @@
 								<h3 class="summary-heading">{t('speech.summary_title')}</h3>
 								<p class="summary-body">{speech.summary}</p>
 							</div>
+						{/if}
+						{#if speech}
+							<CallMood result={speech} small />
 						{/if}
 					{:else if tstate === 'done'}
 						<p class="rec-note">{t('speech.transcript_silent')}</p>

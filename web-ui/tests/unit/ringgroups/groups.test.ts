@@ -33,6 +33,7 @@ const ext = (id: string, number: string, name: string): ExtensionChoice => ({
 	outbound_calls: 'all',
 	hide_in_phonebook: false,
 	recording_mail: false,
+	recording_transcripts: 'server',
 	show_number: 'department',
 	ring_seconds: 0,
 	devices: 1,

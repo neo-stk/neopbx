@@ -11,6 +11,7 @@ import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
 import { allItems } from './pages.ts';
 import { pageOf } from './users.ts';
+import { RECORDING_TRANSCRIPTS } from './speech.ts';
 
 export const STRATEGIES = [
 	'ring_all',
@@ -86,6 +87,7 @@ const queueEntries = {
 	chat_limit: v.number(),
 	/** Offer chats to agents on a call or in wrap-up too */
 	chat_during_calls: v.boolean(),
+	recording_transcripts: v.picklist(RECORDING_TRANSCRIPTS),
 	/** The office hours the queue follows; "" for none */
 	schedule_id: v.string(),
 	/** The events the queue mails its supervisors about */

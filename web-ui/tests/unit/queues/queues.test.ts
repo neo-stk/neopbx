@@ -82,6 +82,7 @@ const queue: Queue = {
 	ring_mobiles: false,
 	chat_limit: 3,
 	chat_during_calls: false,
+	recording_transcripts: 'server',
 	schedule_id: '',
 	supervisor_mails: ['callback_failed'],
 	priority_callers: ['+4930231255*'],

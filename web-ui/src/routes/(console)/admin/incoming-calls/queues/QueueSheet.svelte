@@ -40,6 +40,8 @@
 		splitList,
 		usesSkills
 	} from '#lib/queues/queues.ts';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import RecordingTranscriptsField from '#lib/speech/RecordingTranscriptsField.svelte';
 	import { can, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -95,9 +97,15 @@
 			return out;
 		},
 		submit: async (v) => {
-			const saved = queue
-				? await updateQueue(queue.id, changesFrom(queue, v))
-				: await createQueue(bodyFrom(v));
+			let saved: Queue;
+			try {
+				saved = await withStepUp(() =>
+					queue ? updateQueue(queue.id, changesFrom(queue, v)) : createQueue(bodyFrom(v))
+				);
+			} catch (err) {
+				if (err instanceof StepUpCancelled) return;
+				throw err;
+			}
 			toast.success(t(adding ? 'queues.added_done' : 'queues.saved_done', { name: saved.name }));
 			onsaved(saved);
 			onclose();
@@ -430,6 +438,10 @@
 				<Field label={t('queues.priority_callers')} hint={t('queues.priority_callers_hint')}>
 					{#snippet children(f)}<Input {...f} bind:value={form.values.priority_callers} />{/snippet}
 				</Field>
+				<RecordingTranscriptsField
+					bind:value={form.values.recording_transcripts}
+					saved={queue?.recording_transcripts ?? null}
+				/>
 			</FormSection>
 
 			<FormSection title={t('queues.section_announcements')}>

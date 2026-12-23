@@ -135,6 +135,33 @@ recording's parties. A mixed recording has channel 0.
 Anyone who may listen to a message or a recording may ask for a transcript of it on demand
 (`POST /api/speech/voicemail/{id}/transcribe`, `/api/speech/recordings/{id}/transcribe`).
 
+### Per queue and per extension
+
+A queue and an extension have a setting of their own for the transcripts of their recordings
+(`recording_transcripts`, **Recording transcripts** in their sheets): `server` follows
+`transcribe_recordings` and is the default, `on` and `off` override it. For each recording the
+server decides in this order (`transcripts/allowed.go`):
+
+1. A recording of an emergency call or of a call to a help line gets no transcript, whatever is set
+   and whoever asks (409 `speech_call_protected`).
+2. One `off` among the queues the call went through before the recording started and the extensions
+   that talk in it: no transcript, also not on demand (409 `speech_transcripts_off`).
+3. One `on` among them: the recording gets a transcript, also while the server's setting is off.
+4. Otherwise the server's setting decides. While that is off, a transcript can still be asked for.
+
+This only chooses among the recordings that exist: the recording rules, a caller's objection and a
+protected extension decide first whether there is one. The queues are kept with the recording
+(`recordings.queue_ids`), and so is that the call was an emergency or a help line call by the end
+of the recording (`no_transcript`). The rule is read again when a queued job starts, so switching
+off also stops the transcripts that wait. Transcripts made before stay as long as their recordings.
+
+Turning it on needs the right to edit the queue or the extension and also `server.config`, with a
+step-up from a browser, as the server's own switch does; without it the answer is 403
+`recording_transcripts_on_denied`. Turning it off or back to `server` needs only the right to edit.
+The change is part of the audit entry `queue.updated` or `extension.updated`. In multi-company mode
+a queue or an extension that moves to another company goes from `on` back to `server`; `off` stays.
+The settings answer `recording_transcripts_differ` when any queue or extension overrides the server.
+
 ### Summaries
 
 Summaries are off by default. `text_generation` names the engine, `summarize_voicemail` and
@@ -149,6 +176,24 @@ and API tokens share that limit across voicemail and recordings. Further request
 a new job counts: one the server refuses (no engine ready, the queue full, no transcript to
 summarise) or that finds the same job already waiting or running costs nothing. Reading results
 and automatic jobs do not count.
+
+### Sentiment score
+
+With `score_sentiment` on (off by default), text generation scores each recorded call after its
+transcript is made: a whole number from 1 (very negative) to 5 (very positive), for the call as a
+whole and not for a person. It uses the same engine and the same departments as the summaries
+(`summary_department_ids`), so the transcript goes nowhere else, but it does go to that engine also
+when `summarize_recordings` is off. The settings page says so where text generation is set to the
+service. An answer that is not one digit from 1 to 5 is no score (`no_score`).
+
+- `GET /api/speech/recordings/{id}` answers `sentiment_score`, `null` without one, and
+  `sentiment_state`. Whoever may read the transcript sees the score next to it, nobody else.
+- A call without a transcript has no score, so an emergency call and a call to a help line never
+  have one. A transcript made again drops the score and gets a new one. Voicemail is not scored.
+- The report `queue_sentiment` ([reports.md](reports.md)) shows the average per queue and day, from
+  5 scored calls a day on. No list or report shows scores per agent.
+- The score is a column of `speech_results` and goes with its recording. It is a plain number, also
+  for an encrypted recording, because the report adds it up in the database.
 
 ### Search
 
@@ -270,6 +315,9 @@ Audit actions: `speech.settings_updated`, `speech.service_enabled`, `speech.serv
 - `transcripts/transcripts_test.go`: the queue (one job at a time, voicemail first, restart),
   stereo recordings, summaries per department, the sealed key, deletion with the source, search
   scoping, and no connection with the service off.
+- `transcripts/allowed_test.go`: which recordings get a transcript, a switch that goes off while a
+  recording waits, and the sentiment score. `console/recording_transcripts_routes_test.go`: who may
+  switch it, the audit entry and the move to another company. `reports/sentiment_test.go`: the report.
 - `transcripts/flowspeech_test.go` and `callflows`' `TestSpeechInputThatCannotListenTakesTheErrorPortAtOnce`:
   call flows speak through the settings' engine, cache the result, and listen only with a ready engine.
 - `voicemail/transcript_test.go`: the mail waits for the transcript, and goes without it when it
@@ -287,6 +335,6 @@ Audit actions: `speech.settings_updated`, `speech.service_enabled`, `speech.serv
 - Realtime voice agents (receptionist, personal assistant, customer service agent), knowledge
   sources, spam screening and the other rows of 3CX's AI agents (#600). They need a media worker
   on ARI External Media.
-- Sentiment scores per call (#601).
-- Switching recording transcripts per extension and per queue (#602).
+- Switching voicemail transcripts per extension (#2843), and sending a call's score to a CRM or a
+  webhook (#2844).
 - The web caller has no voicemail view yet, so it shows no transcripts (#604).

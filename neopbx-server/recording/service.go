@@ -196,6 +196,10 @@ type started struct {
 	// flow covers a recording the flow started (#1770).
 	ConsentNumbers []string
 	RetentionDays  int
+	// QueueIDs are the queues the call went through before the span.
+	QueueIDs []string
+	// NoTranscript: an emergency call or a call to a help line.
+	NoTranscript bool
 	// RoomID is the conference room a recording of a room holds; it has no
 	// call and no parties of its own.
 	RoomID string
@@ -222,6 +226,9 @@ type ended struct {
 	// ends where it stopped, also when Asterisk stopped the tracks late
 	// or never. The row keeps it (limit_ms) for recover.
 	LimitMS int64
+	// NoTranscript: the call is an emergency call or a call to a help line
+	// by now.
+	NoTranscript bool
 	// saved: the row got the end when the stop was asked for (saveEnd).
 	saved bool
 }
@@ -1236,7 +1243,8 @@ func writeEnd(ctx context.Context, q store.Querier, m ended) error {
 	for _, ps := range m.Pauses {
 		paused += ps.ToMS - ps.FromMS
 	}
-	_, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ? WHERE id = ?`,
-		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS, m.ID)
+	_, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ?,
+		no_transcript = CASE WHEN ? = 1 THEN 1 ELSE no_transcript END WHERE id = ?`,
+		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS, boolInt(m.NoTranscript), m.ID)
 	return err
 }

@@ -90,6 +90,9 @@ type extensionFields struct {
 	RingSeconds       *int    `json:"ring_seconds"`
 	HideInPhonebook   *bool   `json:"hide_in_phonebook"`
 	RecordingMail     *bool   `json:"recording_mail"`
+	// RecordingTranscripts of an existing extension is saved by
+	// calling.SetTranscripts
+	RecordingTranscripts *string `json:"recording_transcripts"`
 }
 
 // apply puts the sent fields onto x. An empty account_id removes the link.
@@ -142,12 +145,15 @@ func (f extensionFields) apply(x *calling.Extension) error {
 	if f.RecordingMail != nil {
 		x.RecordingMail = *f.RecordingMail
 	}
+	if f.RecordingTranscripts != nil {
+		x.RecordingTranscripts = *f.RecordingTranscripts
+	}
 	return nil
 }
 
 // newExtension builds an extension from the fields of a create.
 func (h *handlers) newExtension(r *http.Request, in extensionFields) (calling.Extension, error) {
-	x := calling.Extension{Enabled: true, OutboundCalls: calling.OutboundAll, ShowNumber: calling.ShowDepartment}
+	x := calling.Extension{Enabled: true, OutboundCalls: calling.OutboundAll, ShowNumber: calling.ShowDepartment, RecordingTranscripts: calling.TranscriptsServer}
 	asked := ""
 	if in.DepartmentID != nil {
 		asked = *in.DepartmentID
@@ -158,7 +164,9 @@ func (h *handlers) newExtension(r *http.Request, in extensionFields) (calling.Ex
 	}
 	x.DepartmentID = dept
 	in.DepartmentID = nil
-	err = in.apply(&x)
+	if err = in.apply(&x); err == nil && x.RecordingTranscripts == calling.TranscriptsOn {
+		err = routeutil.MayTurnTranscriptsOn(r, h.a)
+	}
 	return x, err
 }
 
@@ -183,7 +191,7 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "extension.created", TargetType: "extension", TargetID: idText(id),
-			DepartmentID: x.DepartmentID, Details: map[string]any{"number": x.Number, "name": x.Name}})
+			DepartmentID: x.DepartmentID, Details: createdDetails(x, false)})
 	}) {
 		return
 	}
@@ -191,6 +199,19 @@ func (h *handlers) createExtension(w http.ResponseWriter, r *http.Request) {
 		h.d.AccessChanged()
 	}
 	h.answerExtension(w, r, id, http.StatusCreated)
+}
+
+// createdDetails are the audit details of a new extension; transcripts of
+// its own are named, as a change of them is.
+func createdDetails(x calling.Extension, bulk bool) map[string]any {
+	out := map[string]any{"number": x.Number, "name": x.Name}
+	if bulk {
+		out["bulk"] = true
+	}
+	if x.RecordingTranscripts != calling.TranscriptsServer {
+		out["recording_transcripts"] = x.RecordingTranscripts
+	}
+	return out
 }
 
 func (h *handlers) answerExtension(w http.ResponseWriter, r *http.Request, id int64, status int) {
@@ -247,7 +268,7 @@ func (h *handlers) bulkExtensions(w http.ResponseWriter, r *http.Request) {
 			}
 			ids = append(ids, id)
 			if err := audit(r, tx, auditlog.Entry{Action: "extension.created", TargetType: "extension", TargetID: idText(id),
-				DepartmentID: x.DepartmentID, Details: map[string]any{"number": x.Number, "name": x.Name, "bulk": true}}); err != nil {
+				DepartmentID: x.DepartmentID, Details: createdDetails(x, true)}); err != nil {
 				return err
 			}
 		}
@@ -358,7 +379,7 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		var err error
-		if change, err = h.saveExtension(r, tx, x, from, &keys, nil); err != nil {
+		if change, err = h.saveExtension(r, tx, x, from, &keys, in.RecordingTranscripts, nil); err != nil {
 			return err
 		}
 		return keys.After(r.Context(), tx)
@@ -383,7 +404,7 @@ type extensionChange struct {
 // (POST /api/extensions/bulk/update) both go through it; bulk is what the
 // change of several does beside the extension itself, in the same
 // transaction, and what it adds to the one audit entry.
-func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extension, from int64, keys *routeutil.PhoneKeys, bulk func(calling.Extension) (map[string]any, error)) (extensionChange, error) {
+func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extension, from int64, keys *routeutil.PhoneKeys, transcripts *string, bulk func(calling.Extension) (map[string]any, error)) (extensionChange, error) {
 	c := extensionChange{from: from}
 	moved, err := h.s.UpdateExtension(r.Context(), tx, x)
 	if err != nil {
@@ -458,6 +479,16 @@ func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extens
 		}
 	}
 	details := map[string]any{"number": x.Number}
+	if transcripts != nil {
+		changed, err := calling.SetTranscripts(r.Context(), tx, "extensions", x.ID, *transcripts,
+			func() error { return routeutil.MayTurnTranscriptsOn(r, h.a) })
+		if err != nil {
+			return c, err
+		}
+		if changed {
+			details["recording_transcripts"] = *transcripts
+		}
+	}
 	if bulk != nil {
 		more, err := bulk(x)
 		if err != nil {

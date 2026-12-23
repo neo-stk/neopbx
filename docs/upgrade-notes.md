@@ -3,6 +3,11 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Recordings of emergency calls get no transcript
+
+Only if a recording rule records emergency calls and recordings are transcribed. From this version on such a
+recording gets no transcript, also not on request. Transcripts made before stay until their recordings are deleted.
+
 ## Extensions that open a door need the right to set up doors
 
 Only once you set up a door station. Nobody needs to do anything at the update: there are no doors yet. After that,

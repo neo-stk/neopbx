@@ -1,6 +1,10 @@
 ## [Unreleased]
 
 ### Added
+- Recording transcripts can be set per queue and per extension: as on the server, on or off. One "off" on a call
+  wins over every "on". Emergency calls and calls to help lines never get a transcript (#602).
+- A mood score from 1 to 5 for recorded calls, next to their transcript, and a report with the average per queue
+  and day. Off by default, in the departments that get summaries (#601).
 - A call's technical details say why it went where it went: the rules that matched, the office hours, the
   trunks tried and why one did not take it (#537).
 - A shared desk phone shows the extension, name, language and keys of whoever is logged in, and keeps no

@@ -692,6 +692,10 @@ not answer, until their context ends. A test asserts on the phone (`Ringing`, `C
 `TalksTo`, `ShownCaller`, `ConnectedLine`, `TransferStates`, `ReceivedDTMF`), on the operations the engine called (`Actions`, `Did`,
 `Count`) and on what is left (`Leftovers`). `Disconnect` and `Reconnect` drop the connection.
 
+`Redirect` answers a call that was not answered yet with SIP 302 (`Phone.RedirectedTo`) and
+`ExternalMedia` gives an outside program its channel (`ExternalHears`). `TestRealRedirectIsWhatTheFakeDoes`
+(tag `asterisk`, package `asterisk/ari`) plays the same redirects on the real Asterisk and on the fake.
+
 For fax, the fake plays the dialplan itself: `InDialplan` says where a channel the engine sent out
 of the application went, `SetDialplanVars` and `ReturnToApp` play the fax helpers, and
 `FaxTone(channel)` plays a fax machine's calling tone. With detection on it sends the events of

@@ -47,19 +47,27 @@ func (s *Service) queueVoicemail(m voicemail.Message, b voicemail.Box, boxLangua
 type recordingSeam struct{ s *Service }
 
 // Queue implements recording.Transcriber: a ready recording gets a
-// transcript when recording transcripts are on and the engine can run.
+// transcript when its call may have one (allowed) and the engine can run.
 func (r recordingSeam) Queue(row recording.Row) {
 	s := r.s
-	if !s.Settings().TranscribeRecordings || !s.Ready(speech.RoleSpeechToText) {
+	if !s.Ready(speech.RoleSpeechToText) {
 		return
 	}
-	s.queueRecording(row.ID)
-}
-
-func (s *Service) queueRecording(id string) (ok, added bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	ok, added, _ = s.addMarked(&job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1}, func() error {
+	auto, err := s.allowed(ctx, s.o.Store, row)
+	if err != nil && !errors.Is(err, ErrProtectedCall) && !errors.Is(err, ErrSwitchedOff) {
+		s.log.Warn("could not tell whether a recording gets a transcript; it gets none", "id", row.ID, "err", err)
+	}
+	if err == nil && auto {
+		s.queueRecording(row.ID, true)
+	}
+}
+
+func (s *Service) queueRecording(id string, auto bool) (ok, added bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ok, added, _ = s.addMarked(&job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1, Auto: auto}, func() error {
 		_, err := s.o.Store.Exec(ctx, `UPDATE recordings SET transcript_state = ? WHERE id = ?`, recording.TranscriptPending, id)
 		return err
 	})
@@ -142,7 +150,10 @@ func (s *Service) AskTranscript(ctx context.Context, source, id string) (bool, e
 		if row.State != recording.StateReady {
 			return false, ErrNotPlayable
 		}
-		ok, added := s.queueRecording(id)
+		if _, err := s.allowed(ctx, s.o.Store, row); err != nil {
+			return false, err
+		}
+		ok, added := s.queueRecording(id, false)
 		if !ok {
 			return false, ErrQueueFull
 		}
@@ -220,6 +231,8 @@ func (s *Service) run(ctx context.Context, j *job) {
 		d.Engine, err = s.transcribeRecording(ctx, j)
 	case j.Kind == JobSummary:
 		d.Engine, err = s.summarize(ctx, j)
+	case j.Kind == JobSentiment:
+		d.Engine, err = s.score(ctx, j)
 	}
 	if err != nil && !errors.Is(err, ErrGone) {
 		d.OK, d.Error = false, errReason(err)
@@ -310,6 +323,17 @@ func (s *Service) transcribeRecording(ctx context.Context, j *job) (string, erro
 		_ = recording.SaveTranscript(ctx, s.o.Store, j.SourceID, state, "")
 		return engine, err
 	}
+	// Switched off since it was queued: no transcript, and one from before
+	// stays as it was
+	auto, err := s.allowed(ctx, s.o.Store, row)
+	if errors.Is(err, ErrProtectedCall) || errors.Is(err, ErrSwitchedOff) || err == nil && j.Auto && !auto {
+		_, err := s.o.Store.Exec(ctx, `UPDATE recordings SET transcript_state = CASE WHEN transcript <> '' THEN ? ELSE ? END WHERE id = ?`,
+			recording.TranscriptDone, recording.TranscriptNone, j.SourceID)
+		return "", err
+	}
+	if err != nil {
+		return fail("", err)
+	}
 	eng, err := s.reg.Engine(s.Settings(), speech.RoleSpeechToText)
 	if err != nil {
 		return fail("", err)
@@ -392,6 +416,9 @@ func (s *Service) transcribeRecording(ctx context.Context, j *job) (string, erro
 	}
 	if text != "" && s.Settings().SummarizeRecordings && s.Settings().SummarizesDepartment(row.DepartmentID) {
 		_ = s.queueSummary(ctx, SourceRecording, j.SourceID)
+	}
+	if text != "" {
+		s.scoreAfter(ctx, j.SourceID, row.DepartmentID)
 	}
 	return eng.Name, nil
 }

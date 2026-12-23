@@ -90,7 +90,7 @@ type Service struct {
 
 // job is one piece of work.
 type job struct {
-	Kind     string `json:"kind"` // transcript or summary
+	Kind     string `json:"kind"` // transcript, summary or sentiment
 	Source   string `json:"source"`
 	SourceID string `json:"source_id"`
 	// Language is what to expect, "" to detect.
@@ -98,6 +98,9 @@ type job struct {
 	Priority  int        `json:"-"`
 	QueuedAt  httpx.Time `json:"queued_at"`
 	StartedAt *httpx.Time
+	// Auto: nobody asked for it, so it follows the server's setting also
+	// when that changes before the job runs.
+	Auto bool `json:"-"`
 }
 
 func (j *job) key() string { return j.Kind + ":" + j.Source + ":" + j.SourceID }
@@ -426,6 +429,13 @@ func (s *Service) recover(ctx context.Context) error {
 	for _, p := range list {
 		s.add(&job{Kind: JobSummary, Source: p[0], SourceID: p[1], Priority: 2})
 	}
+	scores, err := pendingScores(ctx, s.o.Store)
+	if err != nil {
+		return err
+	}
+	for _, id := range scores {
+		s.add(&job{Kind: JobSentiment, Source: SourceRecording, SourceID: id, Priority: 2})
+	}
 	return nil
 }
 
@@ -480,6 +490,8 @@ func errReason(err error) string {
 		return "engine_not_ready"
 	case errors.Is(err, openai.ErrService):
 		return "service_refused"
+	case errors.Is(err, errScore):
+		return "no_score"
 	case errors.Is(err, context.DeadlineExceeded):
 		return "timeout"
 	}

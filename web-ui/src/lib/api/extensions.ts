@@ -14,6 +14,7 @@ import { Ok, api, wrapped } from './client.ts';
 import { NamedLine } from './departments.ts';
 import { DID, DIDPage } from './schedules.ts';
 import { pageOf } from './users.ts';
+import { RECORDING_TRANSCRIPTS, type RecordingTranscripts } from './speech.ts';
 
 const Time = v.string();
 
@@ -44,6 +45,7 @@ export const Extension = v.object({
 	/** Left out of the lists people pick colleagues from */
 	hide_in_phonebook: v.boolean(),
 	recording_mail: v.boolean(),
+	recording_transcripts: v.picklist(RECORDING_TRANSCRIPTS),
 	devices: v.number(),
 	created_at: Time,
 	updated_at: Time,
@@ -204,6 +206,7 @@ export interface ExtensionFields {
 	ring_seconds?: number;
 	hide_in_phonebook?: boolean;
 	recording_mail?: boolean;
+	recording_transcripts?: RecordingTranscripts;
 }
 
 export type NewExtension = ExtensionFields & { number: string; name: string };

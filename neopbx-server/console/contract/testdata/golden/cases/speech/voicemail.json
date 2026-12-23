@@ -117,6 +117,9 @@
         "words": []
        }
       ],
+      "sentiment_error": "",
+      "sentiment_score": null,
+      "sentiment_state": "none",
       "source": "voicemail",
       "source_id": "{ownerbox}",
       "speakers": [],
