@@ -305,6 +305,14 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: d.error ?? '',
 				actionLabel: t('home.att_fax_archive_action')
 			};
+		case 'recordings_not_deleted':
+			return {
+				title: tn('home.att_recordings_kept_title_one', 'home.att_recordings_kept_title_other', item.count),
+				detail: d.error
+					? t('home.att_recordings_kept_error', { error: d.error })
+					: t('home.att_recordings_kept_detail'),
+				actionLabel: t('home.att_recordings_kept_action')
+			};
 		case 'voicemail_wrong_pins':
 			return {
 				title: t('home.att_voicemail_pins_title'),

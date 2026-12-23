@@ -21,7 +21,7 @@
 	import { i18n, pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { appPath, link } from '#lib/nav.ts';
-	import { partyText, playable, stateTone, STATE_KEY } from '#lib/recordings/recordings.ts';
+	import { partyText, playable, shownState, stateTone, STATE_KEY } from '#lib/recordings/recordings.ts';
 	import EntryTabs from '#lib/shell/EntryTabs.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
@@ -871,7 +871,7 @@
 									<span class="row-num">{partyText(r.to)}</span>
 								</span>
 								<span class="row-sub">
-									<Status tone={stateTone(r.state)} label={t(STATE_KEY[r.state])} />
+									<Status tone={stateTone(shownState(r))} label={t(STATE_KEY[shownState(r)])} />
 								</span>
 							</span>
 							<span class="row-right">
@@ -1022,7 +1022,7 @@
 			extensionName={(id) => names.extension(id) || id}
 			canDelete={canDeleteRecording && playable(openedRec) ? true : canDeleteRecording}
 			onclose={() => (openedRec = null)}
-			ondeleted={() => {
+			onchanged={() => {
 				openedRec = null;
 				void loadRecordingsOnly();
 			}}

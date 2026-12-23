@@ -96,6 +96,10 @@ func (h *handlers) systemAudit(ctx context.Context, action string, details map[s
 		err = auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording.expired", TargetType: "recording", Details: details})
 	case "recording.archive_copy_left":
 		err = auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording.archive_copy_left", TargetType: "recording", Details: details})
+	case "recording.deleted":
+		// One whose deletion failed before; the entry of that names who asked
+		id, _ := details["recording_id"].(string)
+		err = auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording.deleted", TargetType: "recording", TargetID: id, Details: details})
 	case "recording.archived":
 		err = auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "recording.archived", TargetType: "recording", Details: details})
 	}
@@ -537,11 +541,34 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if err := h.remove(r, row); err != nil {
+	leave := r.URL.Query().Get("leave_copy") == "true"
+	mayLeave := authn.Grants(r).HasSystem("recording.delete")
+	if leave && !mayLeave {
+		routeutil.ForbiddenServer(w, r, "recording.delete")
+		return
+	}
+	run := h.svc.NewRemoval()
+	run.LeaveCopy = leave
+	left, err := h.remove(r, run, row)
+	if errors.Is(err, recording.ErrArchiveCopy) && mayLeave {
+		// Said with the place of the copy to who may leave it there
+		if c, cerr := h.svc.CopyOf(r.Context(), row.ID); cerr == nil {
+			log.Printf("WARN: recordings: delete recording: %v", err)
+			kit.FailCode(w, r, http.StatusBadGateway, kit.T(r, "api_errors.recording_archive_copy_stays", kit.Vars{"target": c.Target, "file": c.File}), "recording_archive_copy_stays")
+			return
+		}
+	}
+	if err != nil {
 		fail(w, r, "delete recording", err)
 		return
 	}
-	kit.OK(w, r, nil)
+	if left == nil {
+		kit.OK(w, r, nil)
+		return
+	}
+	kit.OK(w, r, struct {
+		CopyLeft recording.Copy `json:"copy_left"`
+	}{*left})
 }
 
 // Settings.

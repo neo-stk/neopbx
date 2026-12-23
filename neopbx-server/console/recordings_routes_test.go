@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -302,7 +303,7 @@ func TestArchiveMovesRecordingsToABackupTarget(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(copied, "x"), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if a := owner.do("DELETE", "/api/recordings/00000000000000d1", nil); a.status != 502 || a.code() != "recording_archive_copy_failed" {
+		if a := owner.do("DELETE", "/api/recordings/00000000000000d1", nil); a.status != 502 || a.code() != "recording_archive_copy_stays" {
 			t.Errorf("delete: %d %s", a.status, a.raw)
 		}
 		many := map[string]any{"ids": []string{"00000000000000d1"}}
@@ -322,6 +323,144 @@ func TestArchiveMovesRecordingsToABackupTarget(t *testing.T) {
 		owner.do("DELETE", "/api/recordings/00000000000000d1", nil).want(t, 200, "delete once the copy can go")
 		if _, err := os.Stat(copied); !os.IsNotExist(err) {
 			t.Error("the copy is still in the archive")
+		}
+	})
+}
+
+// A recording whose copy cannot be removed says so in its row and on Admin
+// home. Who holds recording.delete in a department only cannot leave the
+// copy; from a system role it goes, and the answer and the audit log name
+// the file that stays (#2789).
+func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		s.addUser(owner, "mara", sales, "manager")
+		mara := s.login("mara", "mara-password", "192.0.2.175")
+		folder := t.TempDir()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": folder}).
+			want(t, 201, "target").data()["id"].(string)
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": tgt, "archive_after_days": 1}).want(t, 200, "settings")
+		const id, free = "00000000000000d2", "00000000000000d3"
+		local := addRecording(t, s, id, sales)
+		addRecording(t, s, free, sales)
+		ctx := context.Background()
+		if _, err := db.Exec(ctx, `UPDATE recordings SET started_at = '2020-01-01T00:00:00.000Z'`); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := s.srv.deps.Recording.RunArchive(ctx, nil); err != nil || n != 2 {
+			t.Fatalf("archived %d: %v", n, err)
+		}
+		// Something that cannot be removed stands where the copy was
+		copied := filepath.Join(folder, recording.Dir, id+".wav")
+		if err := os.Remove(copied); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(copied, "x"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		path := "/api/recordings/" + id
+		file := recording.Dir + "/" + id + ".wav"
+		if row := owner.do("GET", path, nil).want(t, 200, "row").data(); row["delete_failed_at"] != nil {
+			t.Errorf("before: %v", row["delete_failed_at"])
+		}
+		if a := mara.do("DELETE", path, nil); a.status != 502 || a.code() != "recording_archive_copy_failed" || strings.Contains(string(a.raw), "NAS") {
+			t.Errorf("the manager deletes: %d %s", a.status, a.raw)
+		}
+		if a := mara.do("DELETE", path+"?leave_copy=true", nil); a.status != 403 {
+			t.Errorf("the manager leaves the copy: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("DELETE", path, nil); a.status != 502 || a.code() != "recording_archive_copy_stays" || !strings.Contains(string(a.raw), "NAS") || !strings.Contains(string(a.raw), file) {
+			t.Errorf("the owner deletes: %d %s", a.status, a.raw)
+		}
+		if row := owner.do("GET", path, nil).want(t, 200, "row").data(); row["delete_failed_at"] == nil {
+			t.Error("the row does not say that the deletion failed")
+		}
+		for _, c := range []struct {
+			who  *client
+			seen bool
+		}{{owner, true}, {mara, false}} {
+			item := homeAttentionMap(t, c.who.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["recordings_not_deleted"]
+			if item == nil || item["count"].(float64) != 1 || (item["details"].(map[string]any)["error"] != nil) != c.seen {
+				t.Errorf("Admin home shows %v", item)
+			}
+		}
+		if got := owner.do("GET", "/api/recordings?state=not_deleted", nil).want(t, 200, "list").items(); len(got) != 1 {
+			t.Errorf("not deleted: %v", got)
+		}
+		// A filter that names them deletes no other
+		many := map[string]any{"state": "not_deleted", "to": "2026-12-24T00:00:00.000Z"}
+		if a := owner.do("POST", "/api/recordings/delete", many).want(t, 200, "delete several"); a.data()["matched"].(float64) != 1 || a.data()["deleted"].(float64) != 0 {
+			t.Errorf("delete several: %s", a.raw)
+		}
+		owner.do("GET", "/api/recordings/"+free, nil).want(t, 200, "another recording")
+
+		left := owner.do("DELETE", path+"?leave_copy=true", nil).want(t, 200, "leave the copy").data()["copy_left"].(map[string]any)
+		if left["target"] != "NAS" || left["target_id"] != tgt || left["file"] != file {
+			t.Errorf("left %v", left)
+		}
+		if _, err := os.Stat(local); !os.IsNotExist(err) {
+			t.Errorf("the file on the server: %v", err)
+		}
+		if a := owner.do("GET", path, nil); a.status != 404 {
+			t.Errorf("the deleted recording: %d", a.status)
+		}
+		log := string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw)
+		for _, want := range []string{`"recording.delete_failed"`, `"recording.deleted"`, `"recording.archive_copy_left"`, file, "NAS"} {
+			if !strings.Contains(log, want) {
+				t.Errorf("the audit log does not name %s", want)
+			}
+		}
+		// One whose copy can go leaves none
+		if a := owner.do("DELETE", "/api/recordings/"+free+"?leave_copy=true", nil).want(t, 200, "delete"); strings.Contains(string(a.raw), "copy_left") {
+			t.Errorf("a copy that could go: %s", a.raw)
+		}
+		if item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["recordings_not_deleted"]; item != nil {
+			t.Errorf("Admin home still shows %v", item)
+		}
+	})
+}
+
+// Recordings that cannot go do not hold back the others behind the first
+// 200 of a filter: the same request again reaches them (#2789).
+func TestRecordingsThatStayDoNotHoldBackTheRestOfAFilter(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		folder := t.TempDir()
+		tgt := owner.do("POST", "/api/backup-targets", map[string]any{"name": "NAS", "kind": "folder", "path": folder}).
+			want(t, 201, "target").data()["id"].(string)
+		ctx := context.Background()
+		const stuck, others = 200, 3
+		err := db.InTx(ctx, func(tx *store.Tx) error {
+			for i := range stuck + others {
+				id := fmt.Sprintf("%016x", i+1)
+				at, name, target := "2026-12-06T08:00:00.000Z", id+".wav", any(tgt)
+				if i >= stuck { // older, so behind them in the list
+					at, name, target = "2026-12-05T08:00:00.000Z", "", nil
+				} else if err := os.MkdirAll(filepath.Join(folder, recording.Dir, name, "x"), 0o750); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `INSERT INTO recordings (id, call_id, department_id, direction, reason, started_at, state, archive_target_id, archive_name, created_at)
+					VALUES (?, 'c1', ?, 'inbound', 'rule', ?, 'ready', ?, ?, ?)`, id, main, at, target, name, at); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		filter := map[string]any{"direction": "inbound", "to": "2026-12-07T00:00:00.000Z"}
+		deleted, asked := 0.0, 0
+		for ; asked < 3 && deleted < others; asked++ {
+			deleted += owner.do("POST", "/api/recordings/delete", filter).want(t, 200, "delete").data()["deleted"].(float64)
+		}
+		if deleted != others || asked != 2 {
+			t.Errorf("%v of the %d others went after %d requests", deleted, others, asked)
 		}
 	})
 }

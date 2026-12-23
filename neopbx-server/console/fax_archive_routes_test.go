@@ -99,9 +99,14 @@ func TestFaxesAreCopiedToABackupTarget(t *testing.T) {
 		if st := state(); st["failed"] != true || st["waiting"].(float64) != 2 || st["last_error"] == "" {
 			t.Fatalf("with a broken target the state is %v", st)
 		}
-		item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["fax_archive_failed"]
-		if item == nil || item["href"] != "/admin/settings/mail#fax-archive" {
+		if item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["backup_target_away"]; item == nil || item["href"] != "/admin/settings/backup" {
 			t.Errorf("Admin home shows %v", item)
+		}
+		// Who may not see the targets reads that the archive fails
+		limited := w.token(t, owner, "192.0.2.180", map[string]any{"name": "Settings", "permissions": []string{"server.config"}})
+		home := homeAttentionMap(t, limited.do("GET", "/api/console/home", nil).want(t, 200, "home").data())
+		if item := home["fax_archive_failed"]; item == nil || item["href"] != "/admin/settings/mail#fax-archive" || home["backup_target_away"] != nil {
+			t.Errorf("Admin home without backup.view shows %v", home)
 		}
 		if err := os.Remove(folder); err != nil {
 			t.Fatal(err)

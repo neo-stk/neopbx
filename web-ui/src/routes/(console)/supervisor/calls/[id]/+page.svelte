@@ -13,7 +13,6 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import {
 		audioHref,
-		deleteRecording,
 		downloadHref,
 		listRecordings,
 		type Recording
@@ -75,9 +74,7 @@
 	import Status from '#lib/ui/Status.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
-	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
-	import { ICONS } from '#lib/util/display.ts';
 
 	const callId = $derived(page.params.id ?? '');
 	const canSeeCalls = $derived(can('call.view'));
@@ -216,24 +213,12 @@
 	}
 
 	async function onDeleteRecording(rec: Recording) {
-		const ok = await confirm({
-			title: t('recordings.delete_title'),
-			message: t('recordings.delete_confirm'),
-			confirmLabel: t('recordings.delete'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
-		deletingRec = true;
 		try {
-			await deleteRecording(rec.id);
-			toast.success(t('recordings.deleted_done'));
+			if ((await askAndDelete(rec.id, (on) => (deletingRec = on))) !== 'deleted') return;
 			recordings = recordings.filter((r) => r.id !== rec.id);
 			if (primaryRec?.id === rec.id) speech = null;
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('recordings.action_failed'));
-		} finally {
-			deletingRec = false;
 		}
 	}
 

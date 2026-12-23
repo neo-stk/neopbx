@@ -25961,7 +25961,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it.",
+        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it. Fewer `journal_retention_days` delete calls for good: a browser session needs a step-up for them, and an API token gets 403 `calling_retention_token`. More days, or 0 for every call, need neither.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -45443,7 +45443,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "recording, processing, ready or failed."
+            "description": "recording, processing, ready or failed; not_deleted for those whose deletion failed, whatever their state."
           },
           {
             "name": "number",
@@ -45716,7 +45716,7 @@
           "recordings"
         ],
         "summary": "Delete several recordings",
-        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0 and something was deleted, send it again.",
+        "description": "Deletes the recordings `ids` names, or those the filters match that `recording.delete` reaches, on the server and in the archive. Each is held against the rights in its department and writes its own audit entry; the answer says what became of each. One whose copy in the archive cannot be removed stays and is `failed`; the server tries it again every hour. Filters need `to`, so a recording made after somebody looked stays. One request deletes at most 200 and works for about 20 seconds: while `remaining` is more than 0, send it again. Those that failed come behind the ones no request tried yet, so stop when nothing was deleted and only the same ones fail.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -45760,7 +45760,8 @@
                     "type": "string",
                     "enum": [
                       "ready",
-                      "failed"
+                      "failed",
+                      "not_deleted"
                     ]
                   },
                   "extension_id": {
@@ -45959,7 +45960,7 @@
           "recordings"
         ],
         "summary": "Delete a recording",
-        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 recording_archive_copy_failed. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department.",
+        "description": "Its file on the server and its copy in the archive go too. When the copy cannot be removed, nothing is deleted: 502 `recording_archive_copy_failed`, or `recording_archive_copy_stays`, whose text names the backup target and the file, for who may leave the copy there. The recording then says so in `delete_failed_at`, and the server tries again every hour until it is gone. A copy on a backup target that was deleted stays there. Needs recording.delete in the recording's department, and from a system role with `leave_copy`.",
         "x-permission": "recording.delete",
         "security": [
           {
@@ -45978,6 +45979,13 @@
               "type": "string"
             },
             "description": "The recording's id."
+          },
+          {
+            "name": "leave_copy",
+            "in": "query",
+            "required": false,
+            "schema": { "enum": ["true", "false"] },
+            "description": "true deletes the recording also when its copy in the archive cannot be removed. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role."
           }
         ],
         "responses": {
@@ -45994,6 +46002,15 @@
                   "properties": {
                     "success": {
                       "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": ["copy_left"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "copy_left": { "$ref": "#/components/schemas/RecordingCopyLeft" }
+                      },
+                      "description": "Only when the copy was left on its target."
                     }
                   }
                 }
@@ -84013,6 +84030,7 @@
               "chat_archive_behind",
               "voicemail_archive_failed",
               "fax_archive_failed",
+              "recordings_not_deleted",
               "voicemail_wrong_pins",
               "phone_identity_changed"
             ]
@@ -89816,6 +89834,7 @@
           "location",
           "archived_at",
           "keep_until",
+          "delete_failed_at",
           "transcript_state",
           "extension_ids",
           "conference_room_id"
@@ -89944,6 +89963,14 @@
             ],
             "format": "date-time",
             "description": "When retention deletes it; null keeps it."
+          },
+          "delete_failed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When deleting it last failed, because its copy in the archive or its file could not be removed; null when no deletion waits. The server tries again every hour."
           },
           "transcript_state": {
             "type": "string",
@@ -93148,6 +93175,17 @@
           }
         },
         "description": "The call record output: its settings and how it does."
+      },
+      "RecordingCopyLeft": {
+        "type": "object",
+        "required": ["target_id", "target", "file"],
+        "additionalProperties": false,
+        "properties": {
+          "target_id": { "type": "string" },
+          "target": { "type": "string", "description": "The backup target's name." },
+          "file": { "type": "string", "description": "The copy below the target's folder or prefix." }
+        },
+        "description": "The copy of a deleted recording that stays on its backup target."
       },
       "RecordingsDeleted": {
         "type": "object",

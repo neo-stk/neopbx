@@ -1,0 +1,239 @@
+package recording
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+)
+
+// Copy is where a recording's copy in the archive is.
+type Copy struct {
+	TargetID string `json:"target_id"`
+	// Target is the backup target's name.
+	Target string `json:"target"`
+	// File is the copy below the target's folder or prefix.
+	File string `json:"file"`
+}
+
+// CopyOf names the copy of a recording in the archive; an error when it has
+// none.
+func (s *Service) CopyOf(ctx context.Context, id string) (Copy, error) {
+	row, err := Get(ctx, s.o.Store, id)
+	if err != nil {
+		return Copy{}, err
+	}
+	return s.copyOf(ctx, row)
+}
+
+func (s *Service) copyOf(ctx context.Context, row Row) (Copy, error) {
+	c := Copy{TargetID: row.ArchiveTargetID, File: Dir + "/" + row.ArchiveName}
+	id, _ := parseID(row.ArchiveTargetID)
+	if row.ArchiveName == "" {
+		return c, ErrArchiveCopy
+	}
+	return c, s.o.Store.QueryRow(ctx, `SELECT name FROM backup_targets WHERE id = ?`, id).Scan(&c.Target)
+}
+
+// Removal deletes recordings one after the other. It asks a target that
+// did not answer only once.
+type Removal struct {
+	s *Service
+	// LeaveCopy deletes a recording also when its copy in the archive
+	// cannot be removed. The copy stays on its target, and only Deleted
+	// hears of it.
+	LeaveCopy bool
+	// Deleted runs in the transaction that deletes a recording's row, with
+	// the copy that stays, if one does. Its error keeps the recording.
+	Deleted func(tx *store.Tx, row Row, left *Copy) error
+
+	down map[string]error
+}
+
+// NewRemoval begins a run of deletions.
+func (s *Service) NewRemoval() *Removal { return &Removal{s: s, down: map[string]error{}} }
+
+// Remove deletes a recording: its copy in the archive, its file on the
+// server, its row. The copy goes first: when it cannot, the recording stays as it
+// is and the error is ErrArchiveCopy, so nothing lives on that nobody sees.
+func (s *Service) Remove(ctx context.Context, row Row) error {
+	return s.NewRemoval().Remove(ctx, row)
+}
+
+// copyStopTime is how long a deletion waits for the copy of its recording
+// that is being written to stop. A variable for the tests.
+var copyStopTime = 30 * time.Second
+
+// Remove is Service.Remove in this run. A deletion that fails is noted in
+// the recording's row, and RunRetention tries again until it is gone.
+func (m *Removal) Remove(ctx context.Context, row Row) error {
+	err := m.remove(ctx, row.ID)
+	if err != nil && !errors.Is(err, ErrRecordingNotFound) && ctx.Err() != context.Canceled {
+		if _, nerr := m.s.update(context.WithoutCancel(ctx), `delete_failed_at = ?, delete_error = ? WHERE id = ?`,
+			store.TimeValue(m.s.o.Now()), errorText(err), row.ID); nerr != nil {
+			m.s.log.Warn("could not note a deletion that failed", "recording", row.ID, "err", nerr)
+		}
+	}
+	return err
+}
+
+func (m *Removal) remove(ctx context.Context, id string) error {
+	s := m.s
+	release, held := s.holdToDelete(ctx, id)
+	defer release()
+	// As it is now: it may have been archived since the caller read it
+	row, err := Get(ctx, s.o.Store, id)
+	if err != nil {
+		return err
+	}
+	if held != nil {
+		held = fmt.Errorf("%w: %w", ErrArchiveCopy, held)
+	} else {
+		held = m.removeCopy(ctx, row)
+	}
+	var left *Copy
+	if held != nil {
+		if !m.LeaveCopy {
+			return held
+		}
+		c, err := s.copyOf(ctx, row)
+		if err != nil {
+			return err
+		}
+		left = &c
+	}
+	if row.File != "" {
+		// Also of a recording moved to the archive: a server that stopped
+		// at that moment left the file here
+		if err := os.Remove(filepath.Join(s.o.MediaDir, filepath.Clean("/"+row.File))); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	err = s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+		if gone, err := Delete(ctx, tx, row); err != nil {
+			return err
+		} else if !gone {
+			return ErrRecordingNotFound
+		}
+		if m.Deleted != nil {
+			return m.Deleted(tx, row, left)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.CheckStorage(ctx)
+	return nil
+}
+
+// removeCopy is Service.removeCopy, but asks a target that is down only
+// once in this run.
+func (m *Removal) removeCopy(ctx context.Context, row Row) error {
+	if row.ArchiveName == "" {
+		return nil
+	}
+	if err := m.down[row.ArchiveTargetID]; err != nil {
+		return err
+	}
+	err := m.s.removeCopy(ctx, row)
+	if errors.Is(err, errTargetDown) {
+		m.down[row.ArchiveTargetID] = err
+	}
+	return err
+}
+
+// removeCopy removes a recording's copy from the archive. One that is not
+// there is gone, and so are, for the server, the copies on a target
+// somebody deleted, which keeps its files.
+func (s *Service) removeCopy(ctx context.Context, row Row) error {
+	if row.ArchiveName == "" {
+		return nil
+	}
+	t, err := s.openArchive(ctx, row.ArchiveTargetID)
+	if errors.Is(err, backup.ErrTargetNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
+	}
+	defer t.Close()
+	err = t.Delete(ctx, row.ArchiveName)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if ue := (*url.Error)(nil); errors.As(err, &ue) {
+		// An S3 target opens without a connection: no answer shows here.
+		// A refusal is one file's and says nothing about the others.
+		return fmt.Errorf("%w: %w: %w", ErrArchiveCopy, errTargetDown, err)
+	}
+	return fmt.Errorf("%w: %w", ErrArchiveCopy, err)
+}
+
+// errorText is an error as a row keeps it.
+func errorText(err error) string {
+	r := []rune(err.Error())
+	return string(r[:min(len(r), 500)])
+}
+
+// holding is a recording whose copy is being written, or that is being
+// deleted. Only one of the two happens at a time, so the row that names the
+// copy outlives it, whenever the server stops.
+type holding struct {
+	stop context.CancelFunc // ends the copy; nil for a deletion
+	done chan struct{}
+}
+
+// holdToDelete takes the recording for its deletion. It ends a copy that is
+// being written and waits for it; the error is errCopying when that does
+// not end. Call release in any case.
+func (s *Service) holdToDelete(ctx context.Context, id string) (release func(), err error) {
+	ctx, cancel := context.WithTimeout(ctx, copyStopTime)
+	defer cancel()
+	for {
+		if release, ok := s.hold(id, nil); ok {
+			return release, nil
+		}
+		s.holdMu.Lock()
+		h := s.holds[id]
+		s.holdMu.Unlock()
+		if h == nil {
+			continue
+		}
+		if h.stop != nil {
+			h.stop()
+		}
+		select {
+		case <-h.done:
+		case <-ctx.Done():
+			return func() {}, errCopying
+		}
+	}
+}
+
+// hold takes the recording, for its copy when stop ends one; false while
+// somebody else has it. A deletion calls stop and waits for release.
+func (s *Service) hold(id string, stop context.CancelFunc) (release func(), ok bool) {
+	s.holdMu.Lock()
+	defer s.holdMu.Unlock()
+	if s.holds[id] != nil {
+		return func() {}, false
+	}
+	h := &holding{stop: stop, done: make(chan struct{})}
+	if s.holds == nil {
+		s.holds = map[string]*holding{}
+	}
+	s.holds[id] = h
+	return func() {
+		s.holdMu.Lock()
+		delete(s.holds, id)
+		s.holdMu.Unlock()
+		close(h.done)
+	}, true
+}
