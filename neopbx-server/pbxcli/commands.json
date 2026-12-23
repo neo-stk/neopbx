@@ -14010,6 +14010,20 @@
           "field": "sip_block_seconds"
         },
         {
+          "name": "sip-address-requests-per-second",
+          "in": "body",
+          "type": "int",
+          "help": "SIP requests a second one address may send, registered phones not counted; at least 20, or 0 for no limit",
+          "field": "sip_address_requests_per_second"
+        },
+        {
+          "name": "sip-phone-requests-per-second",
+          "in": "body",
+          "type": "int",
+          "help": "SIP requests a second one phone may send; at least 10, or 0 for no limit",
+          "field": "sip_phone_requests_per_second"
+        },
+        {
           "name": "web-failures",
           "in": "body",
           "type": "int",
@@ -14065,7 +14079,7 @@
     },
     {
       "name": "security events",
-      "summary": "List the security events: blocks, spared known addresses, expired entries and feed fetches.",
+      "summary": "List the security events: blocks, spared known addresses, sources over the limit of SIP requests, expired entries and feed fetches.",
       "route": "GET /api/security/events",
       "permission": "server.config",
       "list": true,
@@ -14078,6 +14092,7 @@
           "enum": [
             "blocked",
             "spared",
+            "limited",
             "expired",
             "feed_fetched",
             "feed_failed"

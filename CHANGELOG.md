@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Added
+- A limit of SIP requests per phone and per address, before a password is checked: 30 and 100 a second, both
+  settings under **Automatic blocks**. What is over is left out and blocks nobody. Emergency calls and your
+  lines are never limited, and Admin home names who sends too much. It needs the new Asterisk image (#409).
+- Phones at a remote site can register at the gateway over TCP too, on the same port (#637). Update the gateway
+  for it.
 - A recording of a conference room says where and why it ends early, and so does the room's page. When a
   recording ended because someone missed the announcement three times, a moderator can allow recording again:
   everybody hears the announcement first (#2795).

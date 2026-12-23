@@ -1042,6 +1042,22 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'security',
+		'sip-phone-requests',
+		'security.sip_phone_requests',
+		'security.sip_title',
+		['security.requests_help'],
+		'server.config'
+	],
+	[
+		'security',
+		'sip-address-requests',
+		'security.sip_address_requests',
+		'security.sip_title',
+		['security.requests_help'],
+		'server.config'
+	],
+	[
+		'security',
 		'web-failures',
 		'security.web_failures',
 		'security.web_title',

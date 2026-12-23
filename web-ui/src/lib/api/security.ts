@@ -84,6 +84,8 @@ export const SecuritySettings = v.object({
 	sip_bad_requests: v.number(),
 	sip_window_seconds: v.number(),
 	sip_block_seconds: v.number(),
+	sip_address_requests_per_second: v.number(),
+	sip_phone_requests_per_second: v.number(),
 	web_failures: v.number(),
 	web_window_seconds: v.number(),
 	web_block_seconds: v.number(),
@@ -94,7 +96,14 @@ export const SecuritySettings = v.object({
 });
 export type SecuritySettings = v.InferOutput<typeof SecuritySettings>;
 
-export const EVENT_KINDS = ['blocked', 'spared', 'expired', 'feed_fetched', 'feed_failed'] as const;
+export const EVENT_KINDS = [
+	'blocked',
+	'spared',
+	'limited',
+	'expired',
+	'feed_fetched',
+	'feed_failed'
+] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export const SecurityEvent = v.object({

@@ -86,6 +86,7 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	}
 	deny, permit, left := p.S.Matcher().acl(astconf.MaxACLEntries, own, extra)
 	m.Asterisk.ACL = astconf.ACL{Deny: deny, Permit: permit}
+	m.Asterisk.RequestLimit = p.S.requestLimit(m.Asterisk.Trunks, host)
 	lastACL.Store(&aclState{deny: len(deny), permit: len(permit), left: left})
 	// The firewall's cut keeps the same addresses out: the helper takes no
 	// network that holds one

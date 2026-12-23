@@ -25,6 +25,7 @@ import {
 	hasOwnLimits,
 	looksLikeAddress,
 	parseSecurityTab,
+	requestLimitLow,
 	securityHref,
 	toCallLimits,
 	toDepartmentLimits,
@@ -125,6 +126,30 @@ describe('the automatic blocks', () => {
 			['sip_block_minutes', 'web_failures', 'notify_to']
 		);
 		expect(change).toEqual({ sip_block_seconds: 1800, web_failures: 7, notify_to: ['it@fernhill.example'] });
+	});
+
+	test('send the limits of SIP requests as they are', () => {
+		expect(
+			toProtectionChange({ ...toProtectionValues(null), sip_phone_requests_per_second: 0 }, [
+				'sip_phone_requests_per_second',
+				'sip_address_requests_per_second'
+			])
+		).toEqual({ sip_phone_requests_per_second: 0, sip_address_requests_per_second: 100 });
+	});
+
+	test('take no limit of SIP requests between off and what an office needs', () => {
+		const low = (n: number) => [
+			requestLimitLow('sip_phone_requests_per_second', n),
+			requestLimitLow('sip_address_requests_per_second', n)
+		];
+		expect([0, 1, 9, 10, 19, 20].map(low)).toEqual([
+			[false, false],
+			[true, true],
+			[true, true],
+			[false, true],
+			[false, true],
+			[false, false]
+		]);
 	});
 
 	test('never send a negative number', () => {

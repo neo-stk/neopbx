@@ -1,15 +1,20 @@
 package gateway
 
 import (
+	"bufio"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
@@ -73,5 +78,63 @@ func TestBackoffGrowsWithAShareOfChance(t *testing.T) {
 		if d < time.Second || d > 1200*time.Millisecond {
 			t.Fatalf("jitter %s", d)
 		}
+	}
+}
+
+func TestSIPIsCutOutOfAStream(t *testing.T) {
+	read := func(stream string) (got []string, pings int, err error) {
+		// One byte at a time, as a slow network brings it
+		r := bufio.NewReaderSize(iotest.OneByteReader(strings.NewReader(stream)), 8<<10)
+		for {
+			var b []byte
+			if b, err = readSIP(r, func() { pings++ }, func() {}); err != nil {
+				return got, pings, err
+			}
+			got = append(got, string(b))
+		}
+	}
+	a := "MESSAGE sip:a@b SIP/2.0\r\nContent-Length: 5\r\n\r\nhello"
+	b := "SIP/2.0 200 OK\r\nl: 0\r\n\r\n"
+	got, pings, err := read("\r\n\r\n" + a + b + "\r\n\r\n" + a)
+	if len(got) != 3 || got[0] != a || got[1] != b || got[2] != a || pings != 2 || !errors.Is(err, io.EOF) {
+		t.Fatalf("%q, %d pings, %v", got, pings, err)
+	}
+	for name, stream := range map[string]string{
+		"another protocol": "GET / HTTP/1.1\r\nHost: x\r\n\r\n",
+		"no line end":      strings.Repeat("x", 20<<10),
+		"endless headers":  "INVITE sip:a@b SIP/2.0\r\n" + strings.Repeat("X: "+strings.Repeat("y", 1000)+"\r\n", 40),
+		"two lengths":      "INVITE sip:a@b SIP/2.0\r\nContent-Length: 5\r\nl: 0\r\n\r\nhello",
+		"a negative one":   "INVITE sip:a@b SIP/2.0\r\nContent-Length: -1\r\n\r\n",
+		"a huge one":       "INVITE sip:a@b SIP/2.0\r\nContent-Length: 999999999\r\n\r\n",
+	} {
+		if got, _, err := read(stream); len(got) != 0 || !errors.Is(err, errNotSIPStream) {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
+	}
+}
+
+// TestARefusedCertificateSaysWhy: the gateway takes no certificate of
+// another name or of an authority nobody knows, and says which it was.
+func TestARefusedCertificateSaysWhy(t *testing.T) {
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	defer srv.Close()
+	roots := x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
+	addr := srv.Listener.Addr().String()
+	dial := func(name string, roots *x509.CertPool) error {
+		c, err := tls.Dial("tcp", addr, sbc.ClientTLS(name, roots, nil))
+		if err == nil {
+			c.Close()
+		}
+		return err
+	}
+	if err := dial("example.com", roots); err != nil {
+		t.Fatalf("a trusted certificate: %v", err)
+	}
+	if err := dial("pbx.test", roots); !errors.Is(err, sbc.ErrUntrusted) || !strings.Contains(err.Error(), "pbx.test") {
+		t.Errorf("another name: %v", err)
+	}
+	if err := dial("example.com", x509.NewCertPool()); !errors.Is(err, sbc.ErrUntrusted) || !strings.Contains(err.Error(), "unknown authority") {
+		t.Errorf("an unknown authority: %v", err)
 	}
 }

@@ -6,6 +6,8 @@
 		"sip_bad_requests": 20,
 		"sip_window_seconds": 600,
 		"sip_block_seconds": 86400,
+		"sip_address_requests_per_second": 100,
+		"sip_phone_requests_per_second": 30,
 		"web_failures": 20,
 		"web_window_seconds": 900,
 		"web_block_seconds": 3600,

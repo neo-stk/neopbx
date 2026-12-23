@@ -740,7 +740,11 @@ func (sc *siteConn) sawRegistration(f *flow, msg *sbc.Message) {
 	sc.mu.Lock()
 	ua := f.userAgent
 	sc.mu.Unlock()
-	if err := SawPhone(sc.ctx, sc.s.o.DB, sc.id, dev, f.id, ua, sc.s.o.Now()); err != nil {
+	lan := f.id
+	if at, _, ok := sbc.ParseFlow(f.id); ok {
+		lan = at.String()
+	}
+	if err := SawPhone(sc.ctx, sc.s.o.DB, sc.id, dev, lan, ua, sc.s.o.Now()); err != nil {
 		log.Printf("WARN: sites: note a phone of %q: %v", sc.name, err)
 	}
 }

@@ -103,7 +103,10 @@ type SIPBlocker struct {
 	seen map[netip.Addr]time.Time
 	// exceptions are seen's addresses as of the last look, sorted
 	exceptions []netip.Prefix
-	status     atomic.Pointer[SIPBlockStatus]
+	// trunkSeen and trunks are the same for the trunks' looked-up names
+	trunkSeen map[netip.Addr]time.Time
+	trunks    []netip.Prefix
+	status    atomic.Pointer[SIPBlockStatus]
 	// applied are the networks of the set as the firewall holds it now
 	applied atomic.Pointer[[]netip.Prefix]
 	// lastFingerprint is fingerprint of what the applied set was made of
@@ -188,7 +191,7 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.seen == nil {
-		b.seen = map[netip.Addr]time.Time{}
+		b.seen, b.trunkSeen = map[netip.Addr]time.Time{}, map[netip.Addr]time.Time{}
 	}
 	keep := func(a netip.Addr) {
 		if a.IsValid() {
@@ -210,6 +213,9 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 		}
 		for _, a := range addrs {
 			keep(a)
+			if a.IsValid() {
+				b.trunkSeen[a.Unmap().WithZone("")] = now
+			}
 		}
 	}
 	if b.Contacts != nil {
@@ -232,6 +238,15 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 	}
 	slices.SortFunc(seen, func(x, y netip.Prefix) int { return x.Addr().Compare(y.Addr()) })
 	b.exceptions = seen
+	b.trunks = b.trunks[:0:0]
+	for a, at := range b.trunkSeen {
+		if now.Sub(at) > seenFor {
+			delete(b.trunkSeen, a)
+			continue
+		}
+		b.trunks = append(b.trunks, netip.PrefixFrom(a, a.BitLen()))
+	}
+	slices.SortFunc(b.trunks, func(x, y netip.Prefix) int { return x.Addr().Compare(y.Addr()) })
 	return append(out, seen...)
 }
 
@@ -248,15 +263,26 @@ func (b *SIPBlocker) Exceptions() []netip.Prefix {
 	return slices.Clone(b.exceptions)
 }
 
+// TrunkAddresses are the addresses the host names of the trunks were
+// looked up to in the last day. The limit of SIP requests leaves them out.
+func (b *SIPBlocker) TrunkAddresses() []netip.Prefix {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.trunks)
+}
+
 // refresh looks the exceptions up again and reports whether they changed.
 func (b *SIPBlocker) refresh(ctx context.Context) bool {
 	m := lastSIP.Load()
 	if m == nil || b.S == nil {
 		return false
 	}
-	before := b.Exceptions()
+	before, trunks := b.Exceptions(), b.TrunkAddresses()
 	b.protected(ctx, m, b.S.Matcher().all())
-	return !slices.Equal(before, b.Exceptions())
+	return !slices.Equal(before, b.Exceptions()) || !slices.Equal(trunks, b.TrunkAddresses())
 }
 
 func (b *SIPBlocker) resolve(ctx context.Context, host string) ([]netip.Addr, error) {
@@ -383,7 +409,7 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 	var retry <-chan time.Time
 	wait := lookAgain
 	for {
-		before := b.Exceptions()
+		before, trunks := b.Exceptions(), b.TrunkAddresses()
 		if b.Firewall == nil {
 			// Without the firewall only Asterisk's list keeps them out:
 			// its exceptions are kept up to date all the same
@@ -407,7 +433,7 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 				_ = b.Sync(ctx)
 			}
 		}
-		if !slices.Equal(before, b.Exceptions()) {
+		if !slices.Equal(before, b.Exceptions()) || !slices.Equal(trunks, b.TrunkAddresses()) {
 			// Asterisk's list permits them: write it again
 			b.S.fire()
 		}
