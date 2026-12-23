@@ -85088,6 +85088,7 @@
               "music_unreadable",
               "call_records_not_written",
               "recordings_behind",
+              "files_away",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",
@@ -85111,8 +85112,7 @@
               "recordings_not_deleted",
               "backup_target_away",
               "voicemail_wrong_pins",
-              "phone_identity_changed",
-              "files_away"
+              "phone_identity_changed"
             ]
           },
           "severity": {
