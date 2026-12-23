@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} 至 {end}",
     "to": "结束日期",
     "trace_closed_next": "未使用：当时已关闭",
+    "trace_cut": "之后还有其他步骤，未予保存",
     "trace_forward_limit": "已拒绝：转接次数过多",
     "trace_forwarded_to": "转接到",
     "trace_full": "已达到通话上限",

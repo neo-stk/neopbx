@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} إلى {end}",
     "to": "إلى",
     "trace_closed_next": "غير مستخدمة: مغلق في ذلك الوقت",
+    "trace_cut": "تلت خطوات أخرى لم تُحفظ",
     "trace_forward_limit": "مرفوض: حُوّلت مرات كثيرة",
     "trace_forwarded_to": "حُوّلت إلى",
     "trace_full": "تم بلوغ حد المكالمات",

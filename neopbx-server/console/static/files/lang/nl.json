@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} tot {end}",
     "to": "Tot",
     "trace_closed_next": "niet gebruikt: gesloten op dat moment",
+    "trace_cut": "Er volgden meer stappen die niet zijn bewaard",
     "trace_forward_limit": "geweigerd: te vaak doorgestuurd",
     "trace_forwarded_to": "Doorgestuurd naar",
     "trace_full": "gesprekslimiet bereikt",

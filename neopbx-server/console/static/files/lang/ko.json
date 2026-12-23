@@ -3583,6 +3583,7 @@
     "timeline_span": "{start}–{end}",
     "to": "끝",
     "trace_closed_next": "사용 안 함: 그 시간에 닫힘",
+    "trace_cut": "이후 단계는 저장되지 않았습니다",
     "trace_forward_limit": "거부됨: 착신 전환 횟수 초과",
     "trace_forwarded_to": "착신 전환된 곳",
     "trace_full": "통화 한도 도달",

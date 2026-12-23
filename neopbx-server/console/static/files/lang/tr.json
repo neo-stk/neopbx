@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} – {end}",
     "to": "Bitiş",
     "trace_closed_next": "kullanılmadı: o saatte kapalı",
+    "trace_cut": "Sonrasında kaydedilmeyen başka adımlar oldu",
     "trace_forward_limit": "reddedildi: çok sık yönlendirildi",
     "trace_forwarded_to": "Yönlendirildiği yer",
     "trace_full": "arama sınırına ulaşıldı",

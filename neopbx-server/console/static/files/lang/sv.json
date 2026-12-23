@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} till {end}",
     "to": "Till",
     "trace_closed_next": "inte använd: stängt vid den tiden",
+    "trace_cut": "Fler steg följde och har inte sparats",
     "trace_forward_limit": "avvisat: vidarekopplat för många gånger",
     "trace_forwarded_to": "Vidarekopplat till",
     "trace_full": "samtalsgräns nådd",

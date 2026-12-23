@@ -3583,6 +3583,7 @@
     "timeline_span": "{start}〜{end}",
     "to": "終了日",
     "trace_closed_next": "未使用：その時間は営業時間外",
+    "trace_cut": "この後の手順は保存されていません",
     "trace_forward_limit": "拒否：転送回数が多すぎます",
     "trace_forwarded_to": "転送先",
     "trace_full": "通話数の上限に達しました",

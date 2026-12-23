@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} से {end}",
     "to": "तक",
     "trace_closed_next": "इस्तेमाल नहीं हुआ: उस समय बंद",
+    "trace_cut": "इसके बाद और चरण हुए, जो सहेजे नहीं गए",
     "trace_forward_limit": "अस्वीकृत: बहुत बार अग्रेषित",
     "trace_forwarded_to": "यहाँ अग्रेषित",
     "trace_full": "कॉल सीमा पूरी हुई",

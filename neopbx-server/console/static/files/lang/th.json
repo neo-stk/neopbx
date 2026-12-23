@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} ถึง {end}",
     "to": "ถึง",
     "trace_closed_next": "ไม่ได้ใช้: ปิดในเวลานั้น",
+    "trace_cut": "มีขั้นตอนต่อจากนี้อีกซึ่งไม่ได้บันทึกไว้",
     "trace_forward_limit": "ปฏิเสธ: โอนต่อบ่อยเกินไป",
     "trace_forwarded_to": "โอนต่อไปที่",
     "trace_full": "ถึงขีดจำกัดการโทรแล้ว",
