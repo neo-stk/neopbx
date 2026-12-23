@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"math"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -69,6 +70,13 @@ type recordings struct {
 	lengths map[string]time.Duration
 	deleted []string
 	fetched []string
+	stored  []string
+}
+
+func (r *recordings) StoredRecordings(context.Context) ([]string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.stored), nil
 }
 
 func (r *recordings) StoredRecording(ctx context.Context, name string, w io.Writer) error {

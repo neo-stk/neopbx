@@ -183,6 +183,7 @@ func (s *Service) saveGreetingRecording(ctx context.Context, b Box, kind, name s
 	if rec == nil {
 		return errors.New("no link to Asterisk")
 	}
+	defer s.byPhoneDone(name)
 	data, err := s.fetchComplete(ctx, rec, name)
 	defer func() {
 		dctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -264,7 +265,7 @@ func (a *recordGreetingApp) Enter(c *engine.Call) {
 }
 
 func (a *recordGreetingApp) record(c *engine.Call) {
-	a.rec = fmt.Sprintf("neopbx-vmg-%s-1", c.ID)
+	a.rec = a.s.byPhone(greetingPrefix + c.ID + "-1")
 	err := c.StartRecording(c.Caller(), asterisk.RecordRequest{Name: a.rec, Format: RecordFormat, IfExists: "overwrite",
 		TerminateOn: "#", MaxDuration: greetingLimit, MaxSilence: greetingQuiet})
 	if err != nil {

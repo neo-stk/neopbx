@@ -140,7 +140,10 @@
        "id": "{schedule}",
        "kind": "ivr_menu"
       },
-      "fax_detection": null,
+      "fax_detection": {
+       "box_id": "{did}",
+       "box_name": "Office fax"
+      },
       "holiday_destination": null,
       "id": "{did}",
       "name": "Main number",
@@ -190,7 +193,10 @@
        "id": "<id>",
        "kind": "ivr_menu"
       },
-      "fax_detection": null,
+      "fax_detection": {
+       "box_id": "{did}",
+       "box_name": "Office fax"
+      },
       "holiday_destination": null,
       "id": "{did}",
       "name": "Main number",

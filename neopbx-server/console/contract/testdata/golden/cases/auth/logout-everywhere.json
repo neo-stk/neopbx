@@ -26,6 +26,9 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "?data.ended"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -62,11 +65,14 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "?data.ended"
+   ],
    "body": {
     "kind": "json",
     "json": {
      "data": {
-      "ended": 1
+      "ended": 0
      },
      "success": true
     }

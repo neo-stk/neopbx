@@ -491,7 +491,7 @@
          "identity_source": "local",
          "language": "",
          "last_name": "Kim",
-         "last_sign_in_at": "<time>",
+         "last_sign_in_at": null,
          "memberships": [
           {
            "department_id": "<id>",
@@ -727,7 +727,7 @@
          "identity_source": "local",
          "language": "",
          "last_name": "Kim",
-         "last_sign_in_at": "<time>",
+         "last_sign_in_at": null,
          "memberships": [
           {
            "department_id": "<id>",
@@ -841,6 +841,15 @@
           "kind": "desk_phone",
           "last_seen_at": null,
           "name": "Desk phone",
+          "state": "unknown"
+         },
+         {
+          "client_kind": "",
+          "enabled": true,
+          "id": "<id>",
+          "kind": "web",
+          "last_seen_at": null,
+          "name": "Web caller",
           "state": "unknown"
          }
         ],

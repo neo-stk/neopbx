@@ -9,6 +9,7 @@
 
 import * as v from 'valibot';
 import { api, wrapped } from './client.ts';
+import { RecordingCut } from './recordings.ts';
 import { pageOf } from './users.ts';
 
 export const ANNOUNCE = ['tones', 'names', 'none'] as const;
@@ -95,8 +96,10 @@ export const LiveRecording = v.object({
 	announcing: v.boolean(),
 	may_start: v.boolean(),
 	may_stop: v.boolean(),
-	/** The same person missed the notice three times: not recorded any more in this conference */
-	halted: v.boolean()
+	/** The same person missed the notice three times: not recorded until a moderator records again */
+	halted: v.boolean(),
+	/** The last recording of this conference that ends early */
+	cut: v.nullable(RecordingCut)
 });
 
 export const ConferenceSettings = v.object({

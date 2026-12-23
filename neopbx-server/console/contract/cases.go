@@ -109,7 +109,8 @@ type Case struct {
 	// "data.items[#]" for the number of elements, AnyOrder and Optional
 	// marks (jsonpath.go).
 	Volatile []string
-	// VolatileHeaders lists headers that only have to be present.
+	// VolatileHeaders lists headers that only have to be present, and with
+	// an Optional mark ("?Vary") headers that may be missing too.
 	VolatileHeaders []string
 	// Covers names the routes this case stands for in the coverage check,
 	// by route ID ("POST /api/auth/logout"). The route that matches Method
@@ -153,8 +154,9 @@ var (
 // in cases_<group>_test.go. The cases of a group run in the order given,
 // once per role: first every case for the first role, then for the next.
 // Variables captured by a case are for the cases after it in the same
-// role's turn. Groups do not see each other's variables and run in the
-// order of their names.
+// role's turn. Groups do not see each other's variables, and each passes
+// alone on a freshly seeded server: it steps up itself, and puts back what
+// it changes (or stands in runFirst or runLast).
 //
 // Group panics on a case it cannot run (no name, an unknown method, a bad
 // path), so a mistake shows before the first request.
@@ -182,13 +184,47 @@ func Group(name string, cases ...Case) {
 	caseGroups[name] = &CaseGroup{Name: name, Cases: cases}
 }
 
-// Groups lists the registered groups in the order they run: by name.
+// placed is a group that does not run in the order of the names, with the
+// reason.
+type placed struct{ Group, Reason string }
+
+// runFirst holds the groups whose lists show what other groups leave for
+// good; runLast those that cannot put the seeded server back to what it
+// was, in the order they run. So no golden leans on another group.
+var (
+	runFirst = []placed{
+		{"tokens", "a revoked token stays on the list of tokens"},
+	}
+	runLast = []placed{
+		{"fax", "it turns the seeded fax detection of a number off"},
+		{"statuses", "it ends the seeded statuses, some of which had a message and an end"},
+		{"owndevices", "a browser that asks for its login takes the person's seeded web caller over, and the group removes it"},
+		{"webcaller", "it makes a web caller for each person without one"},
+		{"auth", "it signs in the account with a second factor, which never signed in"},
+		{"users-second-factor", "it signs in the account with a second factor, which never signed in"},
+	}
+)
+
+// Groups lists the registered groups in the order they run: by name, with
+// those of runFirst before and those of runLast after the others.
 func Groups() []*CaseGroup {
+	place := map[string]int{}
+	for i, p := range runFirst {
+		place[p.Group] = i - len(runFirst)
+	}
+	for i, p := range runLast {
+		place[p.Group] = i + 1
+	}
 	names := make([]string, 0, len(caseGroups))
 	for name := range caseGroups {
 		names = append(names, name)
 	}
-	sort.Strings(names)
+	sort.Slice(names, func(i, j int) bool {
+		if a, b := place[names[i]], place[names[j]]; a != b {
+			return a < b
+		}
+		return names[i] < names[j]
+	})
 	groups := make([]*CaseGroup, len(names))
 	for i, name := range names {
 		groups[i] = caseGroups[name]
@@ -741,11 +777,24 @@ func RunCases(t *testing.T) {
 		t.Fatal("no case groups are registered")
 	}
 	keep := map[string]bool{}
-	for _, group := range groups {
-		t.Run(group.Name, func(t *testing.T) { s.runGroup(t, group) })
+	if len(s.Settings.Reset) == 0 {
+		s.startSessions(t)
+	}
+	for i, group := range groups {
 		for _, c := range group.Cases {
 			keep[filepath.Clean(goldenFile(s.Settings.GoldenDir, "cases", group.Name, c.Name))] = true
 		}
+		if s.Settings.Parts > 0 && i%s.Settings.Parts != s.Settings.Part-1 {
+			continue
+		}
+		t.Run(group.Name, func(t *testing.T) {
+			if len(s.Settings.Reset) > 0 {
+				s.reset(t)
+				s.startSessions(t)
+			}
+			s.runGroup(t, group)
+			s.dropStepUps()
+		})
 	}
 	s.prune(t, filepath.Join(s.Settings.GoldenDir, "cases"), keep)
 }
@@ -810,6 +859,9 @@ func (s *Suite) runGroup(t *testing.T, group *CaseGroup) {
 					s.note(role, id)
 					start := time.Now()
 					answer := sess.Do(request)
+					if request.Path == stepUpPath && answer.Status == http.StatusOK {
+						sess.steppedUp = true
+					}
 					s.Report.took(fmt.Sprintf("%s as %s", id, role), time.Since(start))
 					if err := c.capture(answer, tn); err != nil {
 						t.Errorf("%s", s.redact(err.Error()))

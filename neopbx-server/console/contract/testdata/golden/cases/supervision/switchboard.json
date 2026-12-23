@@ -124,7 +124,7 @@
         "line": "offline",
         "name": "Lea Brandt",
         "number": "202",
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -179,8 +179,8 @@
         "line": "offline",
         "name": "Mira Novak",
         "number": "300",
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "calls": [],
@@ -190,8 +190,8 @@
         "line": "offline",
         "name": "Ben Schulz",
         "number": "301",
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "calls": [],
@@ -327,7 +327,7 @@
         "line": "offline",
         "name": "Lea Brandt",
         "number": "202",
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -382,8 +382,8 @@
         "line": "offline",
         "name": "Mira Novak",
         "number": "300",
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "calls": [],
@@ -393,8 +393,8 @@
         "line": "offline",
         "name": "Ben Schulz",
         "number": "301",
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "calls": [],
@@ -530,7 +530,7 @@
         "line": "offline",
         "name": "Lea Brandt",
         "number": "202",
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -585,8 +585,8 @@
         "line": "offline",
         "name": "Mira Novak",
         "number": "300",
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "calls": [],
@@ -596,8 +596,8 @@
         "line": "offline",
         "name": "Ben Schulz",
         "number": "301",
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "calls": [],
@@ -733,7 +733,7 @@
         "line": "offline",
         "name": "Lea Brandt",
         "number": "202",
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -788,8 +788,8 @@
         "line": "offline",
         "name": "Mira Novak",
         "number": "300",
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "calls": [],
@@ -799,8 +799,8 @@
         "line": "offline",
         "name": "Ben Schulz",
         "number": "301",
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "calls": [],
@@ -936,7 +936,7 @@
         "line": "offline",
         "name": "Lea Brandt",
         "number": "202",
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -991,8 +991,8 @@
         "line": "offline",
         "name": "Mira Novak",
         "number": "300",
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "calls": [],
@@ -1002,8 +1002,8 @@
         "line": "offline",
         "name": "Ben Schulz",
         "number": "301",
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "calls": [],
@@ -1139,7 +1139,7 @@
         "line": "offline",
         "name": "Lea Brandt",
         "number": "202",
-        "status": "available",
+        "status": "away",
         "status_message": ""
        },
        {
@@ -1194,8 +1194,8 @@
         "line": "offline",
         "name": "Mira Novak",
         "number": "300",
-        "status": "available",
-        "status_message": ""
+        "status": "dnd",
+        "status_message": "In the quarterly review"
        },
        {
         "calls": [],
@@ -1205,8 +1205,8 @@
         "line": "offline",
         "name": "Ben Schulz",
         "number": "301",
-        "status": "available",
-        "status_message": ""
+        "status": "custom_1",
+        "status_message": "Back at 1 pm"
        },
        {
         "calls": [],

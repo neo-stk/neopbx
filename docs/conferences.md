@@ -175,11 +175,18 @@ announcement has the room on hold, the recorder checks every two seconds that th
 moment in the recording's row (`limit_ms`), and the file ends there, also when everybody left before the
 server was back (#2760). So up to about four seconds from before the gap go as well, more while the server
 is behind with its events. When no moment was kept, nothing of that file stays. Each cut is in the audit log
-(`recording.cut`, with the length kept). The file is cut before anything archives, sends or transcribes it.
+(`recording.cut`, with the length kept), and the recording says it itself: `cut` has the reason
+(`notice_missed`), where the file ends (`from`) and until when the room was recorded and cut (`to`, null when
+the server did not see the end). The room's page shows the last cut of the conference. The file is cut before
+anything archives, sends or transcribes it.
 
-When the same person makes the announcement start again for the third time, the room is not recorded for
-the rest of the conference: the recording stops, the room hears `recording.stopped`, the room's page says why
-(`halted`), and a moderator cannot start it again (409 `conference_recording_halted`). A person is their
+When the same person makes the announcement start again for the third time, the recording ends for the rest
+of the conference: the room hears `recording.stopped`, the room's page says why (`halted`), and so does the
+last recording (`cut` with the reason `halted`). A moderator can allow recording again (`start`), also where
+a rule records the room and nobody may stop that (#2795). Everybody then hears the announcement from the
+start before anything is recorded, whoever hears an older one at the door hears it again, and the recording is
+a new one. Until the conference ends, nobody is recorded any more without a notice, also where the rules ask
+for none, and everybody's count starts anew. A person is their
 extension or their number, so hanging up and dialling in again starts no new count; callers without a number
 count as one person. The audit log names who it was (`recording.halted`). This also ends a recording the
 room's rule starts by itself and lets nobody stop. The count holds across a
