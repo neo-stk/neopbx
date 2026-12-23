@@ -428,7 +428,7 @@ const (
 	// for before a message.
 	valueNoticed = "callflow.recording_noticed"
 	// valueNoMessage is set while the call's last record step kept no
-	// message.
+	// message, or it is not known yet whether it did.
 	valueNoMessage = "callflow.no_message"
 )
 

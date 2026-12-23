@@ -84,6 +84,9 @@ type app struct {
 	plan recording.MessagePlan
 	// announcing is set while the notice before a message plays.
 	announcing bool
+	// pending is set when the message of the step that ends now is not
+	// saved yet.
+	pending bool
 	// agreed goes on after the key a rule asks the caller to agree with.
 	agreed func(c *engine.Call)
 	// segment is the position of the flow's segment in the call's journal
@@ -574,10 +577,11 @@ func (a *app) leave(c *engine.Call, port, detail string) {
 	a.closeStep(c, port)
 	if _, ok := a.node.Config.(*RecordConfig); ok {
 		none := ""
-		if port == "empty" {
+		if port == "empty" || a.pending {
 			none = "1"
 		}
 		c.SetValue(valueNoMessage, none)
+		a.pending = false
 	}
 	a.st = stIdle
 	a.goTo(c, next)
@@ -2155,8 +2159,8 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 		quiet, need := float64(cmp.Or(cfg.QuietLevel, DefaultQuietLevel)), time.Duration(cmp.Or(cfg.HeardMS, DefaultHeardMS))*time.Millisecond
 		keep, wait := a.keeper(c, name, d), 2*time.Minute
 		if a.afterCall == "" {
-			// A caller who waits hears that it was not kept before the step
-			// gives up
+			// A caller does not wait longer: the message is saved later, and
+			// nobody tells them that it was or was not (messagePending)
 			wait = 25 * time.Second
 		}
 		a.async2(c, 30*time.Second, func(ctx context.Context) any {
@@ -2182,7 +2186,11 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 				// The file could not be read: keep the message rather than lose it
 				c.Logger().Warn("call flow recording not checked for silence", "recording", name, "err", h.err)
 			}
-			if h.lost != nil {
+			if errors.Is(h.lost, recording.ErrMessagePending) {
+				now := c.Now()
+				c.AppendSegment(engine.Segment{Kind: segmentRecording, Result: messagePending, StartedAt: now, EndedAt: now})
+				a.pending = true
+			} else if h.lost != nil {
 				c.Logger().Error("call flow message not kept", "recording", name, "err", h.lost)
 				a.notRecorded(c, "not_kept")
 				return

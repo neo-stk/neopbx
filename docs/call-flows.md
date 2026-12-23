@@ -280,8 +280,9 @@ The recording rules for the caller apply before the step records:
   the caller speaks after the beep on purpose.
 
 A message goes through the queue of every recording: when the database takes no row, it is tried again for up
-to an hour, and nothing hears of the message before its row and file are there. A caller who still waits after
-25 seconds is told that it could not be kept (`not_kept`), also when it is kept later.
+to an hour, and nothing hears of the message before its row and file are there. A caller waits at most 25
+seconds for that. Then the step takes `recorded`, a `recording` segment says `pending`, the caller hears neither
+that the message was recorded nor that it was not, and a mail goes out without the file and says so.
 
 Asterisk's copy stays until the call ends, so the flow can play the message back, and goes then. An hourly
 job removes copies a stopped server left after a day. What `speech_input` hears is deleted as soon as it was

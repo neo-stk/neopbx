@@ -20,6 +20,10 @@ import (
 // is not recorded adds one that says why.
 const segmentRecording = "recording"
 
+// messagePending is the result of such a segment for a message that was not
+// saved yet when the call went on. It is a recording once it is.
+const messagePending = "pending"
+
 // recordMessage starts a record step: the rules say whether the message
 // may be recorded and which notice the caller hears first.
 func (a *app) recordMessage(c *engine.Call, prompts []Item) {
@@ -107,7 +111,8 @@ func (a *app) notRecorded(c *engine.Call, why string) {
 }
 
 // withoutThanks leaves out the sentence that a message was recorded when
-// the call's last record step kept none: a ready flow says it either way.
+// the call's last record step kept none, or none yet: a ready flow says it
+// either way.
 func withoutThanks(c *engine.Call, items []SayItem) []SayItem {
 	if c.StringValue(valueNoMessage) == "" {
 		return items
@@ -131,7 +136,7 @@ func (a *app) keeper(c *engine.Call, name string, d time.Duration) func(ctx cont
 	eng := c.Engine()
 	return func(ctx context.Context) error {
 		err := rec.KeepMessage(ctx, m)
-		if err == nil {
+		if err == nil || errors.Is(err, recording.ErrMessagePending) {
 			// The flow may play the message back while the call goes on
 			_ = eng.Exec(context.Background(), func() { c.OnEnd(func(*engine.Call) { rec.DropCopy(name) }) })
 		}

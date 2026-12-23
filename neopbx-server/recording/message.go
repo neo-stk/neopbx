@@ -47,6 +47,10 @@ const (
 	MessageNoNotice    = "notice_failed"
 )
 
+// ErrMessagePending is a message that is not saved yet when the wait for it
+// ends. It is neither kept nor lost: the service goes on with it.
+var ErrMessagePending = errors.New("recording: the message is not saved yet")
+
 // MessagePlan is what the rules say about a message a caller is about to
 // leave.
 type MessagePlan struct {
@@ -133,9 +137,9 @@ type dropTrack struct{ track string }
 
 // KeepMessage makes a recording of a message Asterisk recorded and answers
 // once its file is ready. Asterisk's copy stays, so the flow can play the
-// message back to the caller, until DropCopy. When ctx ends first the
-// recording is made all the same, also later when the database refuses its
-// row for now (lateRow), and Asterisk's copy goes then.
+// message back to the caller, until DropCopy. When ctx ends first the answer
+// is ErrMessagePending and the recording is made all the same, also later when
+// the database refuses its row for now (lateRow).
 func (s *Service) KeepMessage(ctx context.Context, m Message) error {
 	if !IsMessageID(m.ID) || m.Track == "" {
 		return errors.New("recording: a message needs an id and a track")
@@ -146,12 +150,12 @@ func (s *Service) KeepMessage(ctx context.Context, m Message) error {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		s.DropCopy(m.Track)
-		return ctx.Err()
+		return ErrMessagePending
 	}
 }
 
-// DropCopy removes Asterisk's copy of a kept message once its call is over.
+// DropCopy removes Asterisk's copy of a message once its call is over, or
+// when its file is made, when that is later.
 func (s *Service) DropCopy(track string) { s.enqueue(dropTrack{track}) }
 
 // keepMessage takes a message as a span that ended with its track there, so
@@ -170,8 +174,8 @@ func (s *Service) keepMessage(ctx context.Context, k keepMessage) {
 	s.handle(ctx, ended{ID: m.ID, At: m.End, Tracks: []trackInfo{{Name: m.Track}}})
 }
 
-// dropMessageCopy removes Asterisk's copy of a message, or once its file is made
-// while it is the only audio there is.
+// dropMessageCopy removes Asterisk's copy of a message. While it is the only
+// audio there is, it goes once the file is made.
 func (s *Service) dropMessageCopy(ctx context.Context, track string) {
 	for _, p := range s.pend {
 		if p.keepCopy && p.done[track] {

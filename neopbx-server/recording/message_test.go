@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -139,9 +140,10 @@ func TestAMessageIsKeptWhenNobodyWaitsForIt(t *testing.T) {
 	track, kept := h.leaveMessage(ctx, "00112233445566ac")
 	h.settle()
 	cancel()
-	if err := <-kept; err == nil {
-		t.Error("no error for a wait that ended")
+	if err := <-kept; !errors.Is(err, ErrMessagePending) {
+		t.Errorf("a wait that ended: %v", err)
 	}
+	h.svc.DropCopy(track)
 	accept()
 	h.advance(5 * time.Second)
 	if rows := h.recordings(); len(rows) != 1 || rows[0].State != StateReady || !h.ast.Did("delete-stored-recording "+track) {

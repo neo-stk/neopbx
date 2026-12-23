@@ -2,7 +2,9 @@ package callflows
 
 import (
 	"context"
+	"encoding/json"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -270,6 +272,53 @@ func TestANoticeThatFailsRecordsNothing(t *testing.T) {
 	}) {
 		t.Errorf("the call does not say why: %+v", h.record("c1").Segments)
 	}
+}
+
+// slowRecorder is a recording part that has not saved a message in time.
+type slowRecorder struct{ Recorder }
+
+func (slowRecorder) KeepMessage(context.Context, recording.Message) error {
+	return recording.ErrMessagePending
+}
+
+// A message that is not saved yet when the wait for it ends may be kept or
+// not: the caller hears neither, the call's record says so, and the flow
+// goes on as with a message, so the mail still names who called.
+func TestAMessageNotSavedYetIsCalledNeitherKeptNorLost(t *testing.T) {
+	d := messageFlow("message")
+	for i, n := range d.Nodes {
+		if n.ID == "bye" {
+			d.Nodes[i].Config, _ = json.Marshal(DisconnectConfig{Prompts: []Item{{Prompt: "flow.recorded"}, {Prompt: "general.goodbye"}}})
+		}
+	}
+	h := newRecorded(t, storetest.Migrated(t), d, nil)
+	h.rt.Recorder = slowRecorder{h.svc}
+	withThanks := maps.Clone(tones)
+	withThanks["flow.recorded"] = 2400
+	h.rt.Speaker = ToneSpeaker{Dir: "/t", Tones: withThanks}
+	h.callIn()
+	h.advance(3 * time.Second)
+	h.advance(6 * time.Second)
+	h.trunk.SendDTMF("#")
+	h.advance(12 * time.Second)
+	said := strings.Join(h.plays(), " ")
+	if strings.Contains(said, "2400") || strings.Contains(said, "1400") || !strings.HasSuffix(said, "1100") {
+		t.Errorf("the caller heard %q", said)
+	}
+	if got := h.mails(); len(got) != 1 {
+		t.Errorf("mails %q", got)
+	}
+	why := ""
+	for _, s := range h.record("c1").Segments {
+		if s.Kind == segmentRecording {
+			why = s.Result
+		}
+	}
+	if why != messagePending {
+		t.Errorf("the call says %q", why)
+	}
+	h.trunk.HangUp()
+	h.settle()
 }
 
 // askedFlow asks before it records, and leads to the message either way.
