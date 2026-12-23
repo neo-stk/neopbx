@@ -4210,7 +4210,7 @@
           "name": "frequency",
           "in": "body",
           "type": "string",
-          "help": "how often",
+          "help": "how often; more often only in the browser when the kept backups then reach less far back",
           "enum": [
             "hourly",
             "daily",
@@ -16422,7 +16422,7 @@
           "in": "body",
           "type": "string",
           "field": "archive_target_id",
-          "help": "the backup target messages are copied to; empty for none"
+          "help": "the backup target messages are copied to; empty for none. Once set, only changed in the browser"
         },
         {
           "name": "archive-after-days",
@@ -20715,7 +20715,7 @@
           "name": "archive-target-id",
           "in": "body",
           "type": "string",
-          "help": "the backup target faxes are copied to; empty for none (needs backup.view)",
+          "help": "the backup target faxes are copied to; empty for none (needs backup.view). Once set, only changed in the browser",
           "field": "archive_target_id"
         },
         {
@@ -21632,16 +21632,6 @@
       ],
       "examples": [
         "neopbx event-log export --level error -o errors.csv"
-      ]
-    },
-    {
-      "name": "event-log purge",
-      "summary": "Delete every event of the event log.",
-      "route": "DELETE /api/event-log",
-      "permission": "server.config",
-      "destructive": true,
-      "examples": [
-        "neopbx event-log purge --yes"
       ]
     },
     {
@@ -22804,7 +22794,7 @@
           "name": "archive-target",
           "in": "body",
           "type": "string",
-          "help": "the backup target the chat is archived to every day; empty for none (needs backup.view). Written unencrypted when the backup schedule has no passphrase. Empty turns it off without asking: retention then deletes the days not archived yet on time (chat settings shows them as archive.not_archived_days)",
+          "help": "the backup target the chat is archived to every day; empty for none (needs backup.view). Written unencrypted when the backup schedule has no passphrase. Once set, only changed in the browser",
           "field": "archive_target_id"
         },
         {
@@ -25405,6 +25395,10 @@
     {
       "route": "GET /provisioning/mac/{file}",
       "reason": "What desk phones fetch through DHCP option 66 and SIP PnP; neopbx phones provisioning shows the address."
+    },
+    {
+      "route": "DELETE /api/event-log",
+      "reason": "Only a signed-in person empties the event log, in the console."
     },
     {
       "route": "PUT /api/me/devices/{id}/push",

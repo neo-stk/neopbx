@@ -1,15 +1,15 @@
 {
- "id": "chat/archive-target-in-use",
+ "id": "chat-archive/archive-sign-out",
  "request": {
-  "method": "DELETE",
-  "path": "/api/backup-targets/{spare_target}"
+  "method": "POST",
+  "path": "/api/auth/logout"
  },
  "answers": [
   {
    "roles": [
     "owner"
    ],
-   "status": 409,
+   "status": 200,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -23,15 +23,17 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "set-cookie": "neopbx.sid=; Path=/; Expires=<past>; Max-Age=0; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
    "body": {
     "kind": "json",
     "json": {
-     "code": "backup_target_used_by_chat_archive",
-     "error": "The chat archive writes to this target. Pick another target or turn the archive off in Chat settings first.",
-     "success": false
+     "data": {
+      "provider_sign_out_url": ""
+     },
+     "success": true
     }
    }
   }

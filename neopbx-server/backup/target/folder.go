@@ -106,6 +106,39 @@ func (f *folder) Delete(ctx context.Context, name string) error {
 	return os.Remove(filepath.Join(f.dir, name))
 }
 
+func (f *folder) Has(_ context.Context, name string) (int64, bool, error) {
+	return has(os.Stat(filepath.Join(f.dir, name)))
+}
+
+// has reads the answer of a Stat.
+func has(info fs.FileInfo, err error) (int64, bool, error) {
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return info.Size(), true, nil
+}
+
+func (f *folder) Mark(context.Context) error {
+	path := filepath.Join(f.dir, Marker)
+	err := os.WriteFile(path, []byte(markerText), 0o640)
+	if errors.Is(err, fs.ErrPermission) && os.Remove(path) == nil {
+		// The empty one of an admin who made it as another account
+		err = os.WriteFile(path, []byte(markerText), 0o640)
+	}
+	return err
+}
+
+func (f *folder) Holds(context.Context) (bool, error) {
+	entries, err := os.ReadDir(f.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return len(entries) > 0, err
+}
+
 func (f *folder) Close() error { return nil }
 
 // contextReader stops a copy when its context ends.

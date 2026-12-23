@@ -17,6 +17,7 @@ import (
 
 	"filippo.io/age"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
@@ -111,7 +112,9 @@ func (w *archiveWorld) written() []string {
 	}
 	var out []string
 	for _, e := range entries {
-		out = append(out, e.Name())
+		if e.Name() != copies.Marker {
+			out = append(out, e.Name())
+		}
 	}
 	return out
 }
@@ -611,4 +614,97 @@ func (w *archiveWorld) day(name string) dayFile {
 	w.t.Helper()
 	d, _ := w.open(name)
 	return d
+}
+
+// While the folder of the archive's target is not the one with the files
+// written before, as with its drive away or after the target was pointed
+// elsewhere, no day is written beside them and none counts as archived, so
+// retention keeps its chats (#2812).
+func TestNoChatIsArchivedBesideADriveThatIsAway(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newArchiveWorld(t, db)
+		if _, err := db.Exec(w.ctx, `INSERT INTO backup_targets (id, name, kind, settings, created_at, updated_at) VALUES (7, 'NAS', 'folder', '{}', ?, ?)`,
+			store.TimeValue(w.clock.now()), store.TimeValue(w.clock.now())); err != nil {
+			t.Fatal(err)
+		}
+		w.dir = filepath.Join(w.dir, "drive")
+		first := w.dir
+		w.setArchive("7", false)
+		w.inbound("493023125831", "the 6th")
+		w.at(12, 7, 9, 0)
+		w.run()
+		w.inbound("493023125831", "the 7th")
+		away := func(what, was string) {
+			t.Helper()
+			if n, err := w.s.RunArchive(w.ctx); n != 0 || !errors.Is(err, copies.ErrAway) {
+				t.Errorf("%s: the run wrote %d days, %v", what, n, err)
+			}
+			if st := w.status(); st.ArchivedThrough != "2026-12-06" || !st.Failed {
+				t.Errorf("%s: the status %+v", what, st)
+			}
+			want := []copies.AwayPlace{{TargetID: 7, Target: "NAS", Feature: ArchiveDir, Place: w.dir, Was: was, Folder: ArchiveDir + "/" + archiveServer}}
+			if p, err := copies.AwayPlaces(w.ctx, db); err != nil || !slices.Equal(p, want) {
+				t.Errorf("%s: away are %+v, %v", what, p, err)
+			}
+			w.retain(1)
+			if got := w.left(); !slices.Equal(got, []string{"the 7th"}) {
+				t.Errorf("%s: retention left %v, want the chats without an archive", what, got)
+			}
+		}
+		if err := os.Rename(first, first+"-off"); err != nil {
+			t.Fatal(err)
+		}
+		w.at(12, 12, 9, 0)
+		away("the drive is away", "")
+		if err := os.MkdirAll(w.folder(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		away("on the empty mount point", "")
+		w.dir = first + "2"
+		away("pointed at another folder", first)
+		// Admin home hears that it is back also with the archive off
+		w.dir = first + "-off"
+		if err := os.RemoveAll(first); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(first+"-off", first); err != nil {
+			t.Fatal(err)
+		}
+		w.dir = first
+		w.setArchive("", false)
+		w.run()
+		if p, err := copies.AwayPlaces(w.ctx, db); err != nil || len(p) != 0 {
+			t.Errorf("once it is back away are %v, %v", p, err)
+		}
+	})
+}
+
+// An archive from before the server kept which file it wrote last learns it
+// from the target at the next run, also with no day to write, so a drive that
+// goes away after that is noticed (#2812).
+func TestAnArchiveFromBeforeLearnsItsLastFile(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newArchiveWorld(t, db)
+		w.dir = filepath.Join(w.dir, "drive")
+		w.setArchive("7", false)
+		w.inbound("493023125831", "the 6th")
+		w.at(12, 7, 9, 0)
+		w.run()
+		if _, err := db.Exec(w.ctx, `DELETE FROM server_config WHERE key LIKE 'backup_target.%' OR key LIKE 'chat.archive_last_file.%'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(w.folder(), copies.Marker)); err != nil {
+			t.Fatal(err)
+		}
+		w.at(12, 7, 10, 0)
+		w.run()
+		if err := os.Rename(w.dir, w.dir+"-off"); err != nil {
+			t.Fatal(err)
+		}
+		w.inbound("493023125831", "the 7th")
+		w.at(12, 8, 9, 0)
+		if n, err := w.s.RunArchive(w.ctx); n != 0 || !errors.Is(err, copies.ErrAway) {
+			t.Errorf("wrote %d days beside the drive, %v", n, err)
+		}
+	})
 }

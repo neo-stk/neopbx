@@ -5,7 +5,7 @@
   "path": "/api/backups/schedule",
   "body": {
    "enabled": true,
-   "frequency": "weekly",
+   "frequency": "daily",
    "keep_count": 4,
    "keep_days": 30,
    "leave_out": [],

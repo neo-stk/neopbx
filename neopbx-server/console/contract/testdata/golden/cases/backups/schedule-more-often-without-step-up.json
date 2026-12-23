@@ -1,20 +1,23 @@
 {
- "id": "chat/archive-without-backup-view",
+ "id": "backups/schedule-more-often-without-step-up",
  "request": {
-  "method": "PATCH",
-  "path": "/api/chat/settings",
+  "method": "PUT",
+  "path": "/api/backups/schedule",
   "body": {
-   "archive_target_id": "1"
-  },
-  "notes": [
-   "header Authorization: Bearer {secret:chat_token}",
-   "no cookies"
-  ]
+   "enabled": true,
+   "frequency": "hourly",
+   "keep_count": 7,
+   "keep_days": 30,
+   "leave_out": [],
+   "target_ids": [],
+   "time": "03:15",
+   "weekday": 0
+  }
  },
  "answers": [
   {
    "roles": [
-    "owner"
+    "system_admin"
    ],
    "status": 403,
    "headers": {
@@ -36,8 +39,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "permission_denied",
-     "error": "You do not have the permission backup.view.",
+     "code": "step_up_required",
+     "error": "Confirm your password first.",
      "success": false
     }
    }

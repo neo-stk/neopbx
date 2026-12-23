@@ -87,6 +87,12 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 		return h.updates
 	}
 	h.standby = newStandby(d, a)
+	d.Metrics.ReadStandby(func() (ok, known bool) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		st, err := failover.LastSync(ctx, d.Store)
+		return st.SyncError == "", err == nil && !st.SyncTried.IsZero()
+	})
 	if saved, err := d.Store.AllConfig(context.Background()); err == nil {
 		h.standbyRunning = failover.IsStandby(saved)
 	}

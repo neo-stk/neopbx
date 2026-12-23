@@ -1149,6 +1149,8 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	cur, err := h.readSettings(r)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
@@ -1181,7 +1183,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		keep = authn.KeepDays("journal_retention_days", before, *in.JournalRetentionDays)
-		if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
 			return
 		}
 		cur.JournalRetentionDays = *in.JournalRetentionDays

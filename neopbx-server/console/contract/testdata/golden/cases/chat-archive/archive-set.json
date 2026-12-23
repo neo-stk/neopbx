@@ -1,10 +1,11 @@
 {
- "id": "chat/archive-move-back",
+ "id": "chat-archive/archive-set",
  "request": {
   "method": "PATCH",
   "path": "/api/chat/settings",
   "body": {
-   "archive_target_id": "1"
+   "archive_target_id": "1",
+   "archive_team_chats": true
   },
   "notes": [
    "header Authorization: Bearer {secret:archive_token}",
@@ -52,10 +53,6 @@
       },
       "archive_target_id": "<id>",
       "archive_targets": [
-       {
-        "id": "{spare_target}",
-        "name": "Chat archive spare"
-       },
        {
         "id": "<id>",
         "name": "Fernhill NAS"

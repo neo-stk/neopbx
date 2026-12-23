@@ -302,12 +302,30 @@ mail has no link.
   another copy leaves nothing, and an API token gets 403 `recording_leave_copy_token`. The copy stays on the target. The answer (`copy_left`) and the audit entry
   `recording.archive_copy_left`, written in the transaction that deletes the row, are all that still
   names it. A copy on a backup target that was deleted stays there too, as its other files do.
-- **A folder target whose drive is away.** The folder `recordings/` on a folder target gets the file
-  `.neopbx-files` with its first copy (`backup/copies/folder.go`). When a folder that had it lacks it
-  and not every copy the server expects is in it, the drive is away: no copy counts as removed, none is
-  written beside the drive, also when it goes away during a run, and Admin home names the target until
-  the hourly job finds it there again. Voicemail and faxes do the same.
-  When the copies are lost for good, create an empty file `.neopbx-files` in that folder.
+- **A target without the copies the server expects** (`backup/copies/folder.go`). The server looks at the
+  place before it copies or removes anything there. If it is not the one with the copies, that is a
+  fault of the target: no copy counts as removed, none is written there, and Admin home names the target
+  until the hourly job finds the copies again. Voicemail, faxes and the chat archive do the same.
+  - A folder, on the server or on an SFTP server, gets the file `.neopbx-files` with its first copy. When a
+    folder that had it lacks it and not every copy the server expects is there, its drive is away, also
+    when the server expects no copy in it and when it goes away during a run.
+  - In S3 storage a bucket that is missing, or a prefix with nothing below it while the server expects
+    copies, is the same fault. No marker is written there.
+  - The copies belong to the place they were made in: the server, account and folder of an SFTP target, the
+    address, bucket and prefix of an S3 target, the path of a folder. After a target was pointed at another
+    place, its copies have to be there, all of the oldest hundred the server looks for. Admin home says
+    where they are and where the target points now. Copies that still had to be removed at the old place
+    stay noted and are tried every hour: they go once the target points back or the copies were moved. The
+    server does not reach for the old place by itself, as it no longer has its login. For a new
+    place, add another backup target and choose it for the archive.
+  - When the copies are lost or stay behind for good, create an empty file `.neopbx-files` in the folder
+    or below the prefix. From then on a copy that is not there counts as removed. The server writes its own
+    text into the file, so it counts once, and the audit entry `backup.target_starts_empty` with the place.
+    Whoever may write to the folder can create the file, as they can delete the copies.
+  - A recording whose copy is on the target still plays.
+  - When the archive cannot run for another reason, such as a target that does not answer, a missing bucket
+    or an access key that may not list it, Admin home says **Recordings are not being archived** with the
+    reason.
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional
   data, so a player can jump into the middle (HTTP ranges) and a changed or cut file fails. Older

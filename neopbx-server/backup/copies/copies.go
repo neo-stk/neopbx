@@ -65,8 +65,8 @@ type Targets struct {
 	ServerID func(ctx context.Context) (string, error)
 }
 
-// Open opens the feature's folder on the target id. Close it. A folder on
-// this server that does not hold the copies the database names is ErrAway.
+// Open opens the feature's folder on the target id. Close it. One that does
+// not hold the copies the database names is ErrAway.
 func (k Kind) Open(ctx context.Context, db *store.DB, a *Targets, id int64, now time.Time) (target.Target, error) {
 	if a == nil || a.Target == nil || a.ServerID == nil {
 		return nil, errors.New("the server has no backup targets")
@@ -122,6 +122,9 @@ type Status struct {
 	LastError string `json:"last_error"`
 	// Waiting are the rows that are due and have no copy yet.
 	Waiting int `json:"waiting"`
+	// WithoutCopy are all rows without a copy, also those that are not due
+	// yet: the ones that never get one when the archive is switched off.
+	WithoutCopy int `json:"without_copy"`
 	// CopiesNotRemoved are the copies of deleted rows that the last run
 	// could not remove from their target, RemovalError why; 0 while all is
 	// well or the next run has yet to try.
@@ -148,9 +151,11 @@ func (k Kind) ReadRemovals(ctx context.Context, q store.Querier) (Status, error)
 	return st, err
 }
 
-// ReadStatus reads the state of the last run and counts the rows due picks:
-// a condition on the feature's table, which it names x.
-func (k Kind) ReadStatus(ctx context.Context, q store.Querier, due string, args ...any) (Status, error) {
+// ReadStatus reads the state of the last run and counts the rows the
+// archive takes that have no copy: those open picks, and of them those due
+// picks, which has the args. Both are conditions on the feature's table,
+// which they name x.
+func (k Kind) ReadStatus(ctx context.Context, q store.Querier, open, due string, args ...any) (Status, error) {
 	st, err := k.ReadRemovals(ctx, q)
 	if err != nil {
 		return st, err
@@ -176,7 +181,8 @@ func (k Kind) ReadStatus(ctx context.Context, q store.Querier, due string, args 
 		return st, err
 	}
 	rows.Close()
-	err = q.QueryRow(ctx, `SELECT COUNT(*) FROM `+k.Table+` x WHERE `+due, args...).Scan(&st.Waiting)
+	err = q.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(CASE WHEN `+due+` THEN 1 ELSE 0 END), 0) FROM `+k.Table+` x WHERE `+open, args...).
+		Scan(&st.WithoutCopy, &st.Waiting)
 	return st, err
 }
 

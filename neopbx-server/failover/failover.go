@@ -180,6 +180,24 @@ type State struct {
 	TookOverWhy string    `json:"took_over_why"`
 }
 
+// LastSync is the state a standby's last sync left; empty on a server that is
+// none.
+func LastSync(ctx context.Context, db *store.DB) (State, error) {
+	set, err := Read(ctx, db)
+	if err != nil || set.Role != RoleStandby {
+		return State{}, err
+	}
+	raw, ok, err := db.GetConfig(ctx, StateKey)
+	if err != nil || !ok {
+		return State{}, err
+	}
+	var st State
+	if err := json.Unmarshal([]byte(raw), &st); err != nil {
+		return State{}, fmt.Errorf("the standby's state: %w", err)
+	}
+	return st, nil
+}
+
 // Options are what a Service needs.
 type Options struct {
 	Config  *config.Config

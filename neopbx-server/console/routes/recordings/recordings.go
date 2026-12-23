@@ -306,6 +306,8 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	row := recording.RuleRow{Enabled: true, Direction: recording.DirectionAll, Announcement: recording.AnnounceNone}
 	in.apply(&row)
 	var out recording.RuleRow
@@ -323,7 +325,7 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
 			return errAnswered
 		}
 		if out, err = recording.CreateRule(r.Context(), tx, row, h.now()); err != nil {
@@ -378,6 +380,8 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	var out recording.RuleRow
 	dept := "" // of the rule the account may not change
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
@@ -405,7 +409,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
 			return errAnswered
 		}
 		details := ruleDetails(row)
@@ -682,6 +686,8 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	s, err := recording.LoadSettings(r.Context(), h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "read settings", err)
@@ -731,7 +737,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	keep := authn.KeepDays("retention_days", before, s.RetentionDays)
-	if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
 		return
 	}
 	details := map[string]any{"stereo": s.Stereo, "retention_days": s.RetentionDays, "quota_bytes": s.QuotaBytes,

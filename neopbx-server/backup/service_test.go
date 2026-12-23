@@ -58,6 +58,27 @@ func TestScheduleNextRun(t *testing.T) {
 	}
 }
 
+// How far back the kept backups go decides whether a change of the schedule
+// keeps less (#2821).
+func TestHowFarBackAScheduleReaches(t *testing.T) {
+	t.Parallel()
+	const day = 24 * time.Hour
+	for _, c := range []struct {
+		s    Schedule
+		want time.Duration
+	}{
+		{Schedule{Frequency: Hourly, KeepCount: 7, KeepDays: 30}, 7 * time.Hour},
+		{Schedule{Frequency: Daily, KeepCount: 7, KeepDays: 30}, 7 * day},
+		{Schedule{Frequency: Weekly, KeepCount: 7, KeepDays: 30}, 30 * day},
+		{Schedule{Frequency: Weekly, KeepCount: 7}, 49 * day},
+		{Schedule{Frequency: Hourly, KeepDays: 30}, 30 * day},
+	} {
+		if got := c.s.Reach(); got != c.want {
+			t.Errorf("%+v reaches %s back, want %s", c.s, got, c.want)
+		}
+	}
+}
+
 func TestExpiredNamesKeepTheNewestScheduledBackups(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 3, 0, 0, 0, time.UTC)

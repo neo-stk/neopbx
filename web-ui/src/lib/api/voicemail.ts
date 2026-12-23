@@ -117,6 +117,7 @@ export const Settings = v.object({
 		failed: v.boolean(),
 		last_error: v.string(),
 		waiting: v.number(),
+		without_copy: v.number(),
 		copies_not_removed: v.number(),
 		removal_error: v.string()
 	})

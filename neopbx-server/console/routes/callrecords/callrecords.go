@@ -157,6 +157,8 @@ func (h *handlers) changed(w http.ResponseWriter, r *http.Request) (s, before cd
 }
 
 func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	s, before, ok := h.changed(w, r)
 	if !ok {
 		return
@@ -169,7 +171,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	}
 	keep := []authn.Keep{{Name: "keep_days", Before: before.KeepDays, After: s.KeepDays, Less: sooner},
 		{Name: "max_total_mb", Before: before.MaxTotalMB, After: s.MaxTotalMB, Less: s.MaxTotalMB < before.MaxTotalMB}}
-	if !h.a.MayKeepLess(w, r, "call_records_keep_token", keep...) {
+	if !keeping.MayKeepLess(w, r, "call_records_keep_token", keep...) {
 		return
 	}
 	details := map[string]any{"enabled": s.Enabled, "mode": s.Mode, "format": s.Format, "fields": s.Fields, "department_id": s.DepartmentID,

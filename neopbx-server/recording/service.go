@@ -1116,7 +1116,12 @@ func (s *Service) Open(ctx context.Context, row Row) (io.ReadSeekCloser, int64, 
 			return nil, 0, err
 		}
 	} else {
-		t, err := s.openArchive(ctx, row.ArchiveTargetID)
+		// Also where other copies are missing: reading takes nothing away
+		set, _, err := s.archiveTarget(ctx, row.ArchiveTargetID)
+		if err != nil {
+			return nil, 0, err
+		}
+		t, err := target.OpenFiles(ctx, set, s.o.TargetOptions, Dir, fileName)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -1175,12 +1180,17 @@ type readSeekCloser struct {
 
 func (r readSeekCloser) Close() error { return r.close() }
 
-func (s *Service) openArchive(ctx context.Context, id string) (target.Target, error) {
+func (s *Service) archiveTarget(ctx context.Context, id string) (target.Settings, int64, error) {
 	n, ok := parseID(id)
 	if !ok || s.o.Target == nil {
-		return nil, errors.New("recording: no archive target")
+		return target.Settings{}, 0, errors.New("recording: no archive target")
 	}
 	set, err := s.o.Target(ctx, n)
+	return set, n, err
+}
+
+func (s *Service) openArchive(ctx context.Context, id string) (target.Target, error) {
+	set, n, err := s.archiveTarget(ctx, id)
 	if err != nil {
 		return nil, err
 	}

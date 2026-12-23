@@ -1,16 +1,12 @@
 {
- "id": "chat/archive-set",
+ "id": "chat-archive/archive-off",
  "request": {
   "method": "PATCH",
   "path": "/api/chat/settings",
   "body": {
-   "archive_target_id": "1",
-   "archive_team_chats": true
-  },
-  "notes": [
-   "header Authorization: Bearer {secret:archive_token}",
-   "no cookies"
-  ]
+   "archive_target_id": "",
+   "archive_team_chats": false
+  }
  },
  "answers": [
   {
@@ -51,14 +47,14 @@
        "second_name": "",
        "stays_encrypted": false
       },
-      "archive_target_id": "<id>",
+      "archive_target_id": "",
       "archive_targets": [
        {
         "id": "<id>",
         "name": "Fernhill NAS"
        }
       ],
-      "archive_team_chats": true,
+      "archive_team_chats": false,
       "can_edit": true,
       "can_edit_archive": true,
       "clamd_address": "",

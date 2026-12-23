@@ -1,22 +1,22 @@
 {
- "id": "chat/archive-token",
+ "id": "chat-archive/archive-refused",
  "request": {
-  "method": "POST",
-  "path": "/api/tokens",
+  "method": "PATCH",
+  "path": "/api/chat/settings",
   "body": {
-   "name": "Chat archive",
-   "permissions": [
-    "chat.edit",
-    "backup.view"
-   ]
-  }
+   "archive_target_id": "999999999"
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:archive_token}",
+   "no cookies"
+  ]
  },
  "answers": [
   {
    "roles": [
     "owner"
    ],
-   "status": 201,
+   "status": 400,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -36,28 +36,9 @@
    "body": {
     "kind": "json",
     "json": {
-     "data": {
-      "item": {
-       "created_at": "<time>",
-       "expires_at": null,
-       "full": false,
-       "id": "{archive_token_id}",
-       "last_used_at": null,
-       "last_used_ip": "",
-       "name": "Chat archive",
-       "permissions": [
-        "backup.view",
-        "chat.edit"
-       ],
-       "purpose": "",
-       "read_only": false,
-       "revoked_at": null,
-       "user_id": "<id>",
-       "username": "e2e_owner"
-      },
-      "token": "{secret:archive_token}"
-     },
-     "success": true
+     "code": "chat_archive_target_invalid",
+     "error": "Pick one of the backup targets.",
+     "success": false
     }
    }
   }

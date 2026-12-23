@@ -167,6 +167,11 @@ type purged struct {
 
 // purge deletes every event, with an audit entry that says how many.
 func (h *handlers) purge(w http.ResponseWriter, r *http.Request) {
+	keeping := h.a.Keeping()
+	defer keeping.Done()
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, authn.Keep{Name: "events", Less: true}) {
+		return
+	}
 	ctx := r.Context()
 	var n int64
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
@@ -211,6 +216,8 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &body) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	ctx := r.Context()
 	cur, err := eventlog.ReadSettings(ctx, h.d.Store)
 	if err != nil {
@@ -235,7 +242,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	keep := []authn.Keep{authn.KeepDays("event_retention_days", before.EventDays, cur.EventDays),
 		authn.KeepDays("agent_state_retention_days", before.AgentStateDays, cur.AgentStateDays),
 		authn.KeepDays("report_run_retention_days", before.ReportRunDays, cur.ReportRunDays)}
-	if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
 		return
 	}
 	details := map[string]any{"event_retention_days": cur.EventDays, "agent_state_retention_days": cur.AgentStateDays,

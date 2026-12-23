@@ -1,13 +1,13 @@
 {
- "id": "chat/archive-refused",
+ "id": "chat-archive/archive-plain-without-backup-view",
  "request": {
   "method": "PATCH",
   "path": "/api/chat/settings",
   "body": {
-   "archive_target_id": "999999999"
+   "archive_without_encryption": true
   },
   "notes": [
-   "header Authorization: Bearer {secret:archive_token}",
+   "header Authorization: Bearer {secret:chat_token}",
    "no cookies"
   ]
  },
@@ -16,7 +16,7 @@
    "roles": [
     "owner"
    ],
-   "status": 400,
+   "status": 403,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -36,8 +36,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "chat_archive_target_invalid",
-     "error": "Pick one of the backup targets.",
+     "code": "permission_denied",
+     "error": "You do not have the permission backup.view.",
      "success": false
     }
    }
