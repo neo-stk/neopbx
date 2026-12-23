@@ -3386,6 +3386,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get record => 'Record';
 
   @override
+  String get recordingsActionFailed => 'That did not work. Try again.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Delete';
+
+  @override
+  String get recordingsDeleteConfirm =>
+      'The recording is deleted on the server and in the archive. This cannot be undone.';
+
+  @override
+  String get recordingsDeleteTitle => 'Delete this recording?';
+
+  @override
+  String get recordingsEmpty => 'No call has been recorded yet.';
+
+  @override
+  String get recordingsLoadFailed => 'The recordings could not be loaded.';
+
+  @override
+  String get recordingsNotPlayable => 'This recording has no file to play.';
+
+  @override
+  String get recordingsTitle => 'Recordings';
+
+  @override
   String get recoveryCode => 'Recovery code';
 
   @override

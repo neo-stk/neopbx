@@ -12,6 +12,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../dialpad/number_format.dart';
 import '../fax/fax_widgets.dart';
+import '../recordings/recordings_providers.dart';
 import '../team/pictures.dart';
 import 'recent_detail_screen.dart';
 import 'recent_models.dart';
@@ -138,16 +139,29 @@ class _RecentListPane extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, 0, NeoSpace.s5, NeoSpace.s7),
           children: [
-            FilterChips<RecentFilter>(
-              values: RecentFilter.values,
-              selected: state.filter,
-              labelOf: (f) => switch (f) {
-                RecentFilter.all => l10n.recentAll,
-                RecentFilter.missed => l10n.recentMissed,
-                RecentFilter.incoming => l10n.recentIncoming,
-                RecentFilter.outgoing => l10n.recentOutgoing,
-              },
-              onChanged: (f) => unawaited(ref.read(recentListProvider.notifier).setFilter(f)),
+            Row(
+              children: [
+                Expanded(
+                  child: FilterChips<RecentFilter>(
+                    values: RecentFilter.values,
+                    selected: state.filter,
+                    labelOf: (f) => switch (f) {
+                      RecentFilter.all => l10n.recentAll,
+                      RecentFilter.missed => l10n.recentMissed,
+                      RecentFilter.incoming => l10n.recentIncoming,
+                      RecentFilter.outgoing => l10n.recentOutgoing,
+                    },
+                    onChanged: (f) => unawaited(ref.read(recentListProvider.notifier).setFilter(f)),
+                  ),
+                ),
+                if (ref.watch(hasRecordingsProvider).value ?? false)
+                  NeoIconButton(
+                    key: const ValueKey('recent-recordings'),
+                    icon: NeoIcons.recordings,
+                    label: l10n.recordingsTitle,
+                    onPressed: () => context.push('/recent/recordings'),
+                  ),
+              ],
             ),
             if (items.isEmpty)
               EmptyState(

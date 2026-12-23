@@ -3395,6 +3395,35 @@ class AppLocalizationsUk extends AppLocalizations {
   String get record => 'Записати';
 
   @override
+  String get recordingsActionFailed => 'Не вдалося. Спробуйте ще раз.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from до $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Видалити';
+
+  @override
+  String get recordingsDeleteConfirm => 'Запис буде видалено на сервері та в архіві. Це не можна скасувати.';
+
+  @override
+  String get recordingsDeleteTitle => 'Видалити цей запис?';
+
+  @override
+  String get recordingsEmpty => 'Ще жоден виклик не записано.';
+
+  @override
+  String get recordingsLoadFailed => 'Не вдалося завантажити записи.';
+
+  @override
+  String get recordingsNotPlayable => 'Цей запис не має файлу для відтворення.';
+
+  @override
+  String get recordingsTitle => 'Записи';
+
+  @override
   String get recoveryCode => 'Код відновлення';
 
   @override

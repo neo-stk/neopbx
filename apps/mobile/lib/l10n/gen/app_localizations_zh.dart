@@ -3337,6 +3337,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get record => '录音';
 
   @override
+  String get recordingsActionFailed => '操作未成功，请重试。';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from 到 $to';
+  }
+
+  @override
+  String get recordingsDelete => '删除';
+
+  @override
+  String get recordingsDeleteConfirm => '录音将从服务器和归档中删除，无法撤销。';
+
+  @override
+  String get recordingsDeleteTitle => '删除这条录音？';
+
+  @override
+  String get recordingsEmpty => '还没有录音的通话。';
+
+  @override
+  String get recordingsLoadFailed => '无法加载录音。';
+
+  @override
+  String get recordingsNotPlayable => '这条录音没有可播放的文件。';
+
+  @override
+  String get recordingsTitle => '录音';
+
+  @override
   String get recoveryCode => '恢复码';
 
   @override
@@ -7929,6 +7958,35 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get record => '錄音';
+
+  @override
+  String get recordingsActionFailed => '操作未成功，請再試一次。';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from 到 $to';
+  }
+
+  @override
+  String get recordingsDelete => '刪除';
+
+  @override
+  String get recordingsDeleteConfirm => '錄音將從伺服器和封存中刪除，無法復原。';
+
+  @override
+  String get recordingsDeleteTitle => '刪除這筆錄音？';
+
+  @override
+  String get recordingsEmpty => '還沒有錄音的通話。';
+
+  @override
+  String get recordingsLoadFailed => '無法載入錄音。';
+
+  @override
+  String get recordingsNotPlayable => '這筆錄音沒有可播放的檔案。';
+
+  @override
+  String get recordingsTitle => '錄音';
 
   @override
   String get recoveryCode => '復原碼';

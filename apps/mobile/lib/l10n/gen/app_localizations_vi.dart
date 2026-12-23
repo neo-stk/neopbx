@@ -3392,6 +3392,35 @@ class AppLocalizationsVi extends AppLocalizations {
   String get record => 'Ghi âm';
 
   @override
+  String get recordingsActionFailed => 'Không thành công. Hãy thử lại.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from đến $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Xóa';
+
+  @override
+  String get recordingsDeleteConfirm => 'Bản ghi bị xóa trên máy chủ và trong kho lưu trữ. Không thể hoàn tác.';
+
+  @override
+  String get recordingsDeleteTitle => 'Xóa bản ghi này?';
+
+  @override
+  String get recordingsEmpty => 'Chưa có cuộc gọi nào được ghi âm.';
+
+  @override
+  String get recordingsLoadFailed => 'Không tải được các bản ghi.';
+
+  @override
+  String get recordingsNotPlayable => 'Bản ghi này không có tệp để phát.';
+
+  @override
+  String get recordingsTitle => 'Bản ghi âm';
+
+  @override
   String get recoveryCode => 'Mã khôi phục';
 
   @override

@@ -3418,6 +3418,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get record => 'Aufnehmen';
 
   @override
+  String get recordingsActionFailed => 'Das hat nicht geklappt. Versuch es noch einmal.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from an $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Löschen';
+
+  @override
+  String get recordingsDeleteConfirm =>
+      'Die Aufzeichnung wird auf dem Server und im Archiv gelöscht. Das lässt sich nicht rückgängig machen.';
+
+  @override
+  String get recordingsDeleteTitle => 'Diese Aufzeichnung löschen?';
+
+  @override
+  String get recordingsEmpty => 'Noch kein Gespräch wurde aufgezeichnet.';
+
+  @override
+  String get recordingsLoadFailed => 'Die Aufzeichnungen ließen sich nicht laden.';
+
+  @override
+  String get recordingsNotPlayable => 'Diese Aufzeichnung hat keine Datei zum Abspielen.';
+
+  @override
+  String get recordingsTitle => 'Aufzeichnungen';
+
+  @override
   String get recoveryCode => 'Wiederherstellungscode';
 
   @override

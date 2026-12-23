@@ -3406,6 +3406,35 @@ class AppLocalizationsRo extends AppLocalizations {
   String get record => 'Înregistrează';
 
   @override
+  String get recordingsActionFailed => 'Nu a mers. Încearcă din nou.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from către $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Șterge';
+
+  @override
+  String get recordingsDeleteConfirm => 'Înregistrarea se șterge de pe server și din arhivă. Nu se poate anula.';
+
+  @override
+  String get recordingsDeleteTitle => 'Ștergi această înregistrare?';
+
+  @override
+  String get recordingsEmpty => 'Niciun apel nu a fost încă înregistrat.';
+
+  @override
+  String get recordingsLoadFailed => 'Înregistrările nu au putut fi încărcate.';
+
+  @override
+  String get recordingsNotPlayable => 'Această înregistrare nu are fișier de redat.';
+
+  @override
+  String get recordingsTitle => 'Înregistrări';
+
+  @override
   String get recoveryCode => 'Cod de recuperare';
 
   @override

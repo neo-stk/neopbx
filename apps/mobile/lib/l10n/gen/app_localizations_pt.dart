@@ -3409,6 +3409,35 @@ class AppLocalizationsPt extends AppLocalizations {
   String get record => 'Gravar';
 
   @override
+  String get recordingsActionFailed => 'Não funcionou. Tente de novo.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from para $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Excluir';
+
+  @override
+  String get recordingsDeleteConfirm => 'A gravação é excluída no servidor e no arquivo. Isso não pode ser desfeito.';
+
+  @override
+  String get recordingsDeleteTitle => 'Excluir esta gravação?';
+
+  @override
+  String get recordingsEmpty => 'Nenhuma chamada foi gravada ainda.';
+
+  @override
+  String get recordingsLoadFailed => 'Não foi possível carregar as gravações.';
+
+  @override
+  String get recordingsNotPlayable => 'Esta gravação não tem arquivo para tocar.';
+
+  @override
+  String get recordingsTitle => 'Gravações';
+
+  @override
   String get recoveryCode => 'Código de recuperação';
 
   @override

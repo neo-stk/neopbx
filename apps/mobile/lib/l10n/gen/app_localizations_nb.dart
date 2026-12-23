@@ -3391,6 +3391,35 @@ class AppLocalizationsNb extends AppLocalizations {
   String get record => 'Ta opp';
 
   @override
+  String get recordingsActionFailed => 'Det gikk ikke. Prøv igjen.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from til $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Slett';
+
+  @override
+  String get recordingsDeleteConfirm => 'Opptaket slettes på serveren og i arkivet. Dette kan ikke angres.';
+
+  @override
+  String get recordingsDeleteTitle => 'Slette dette opptaket?';
+
+  @override
+  String get recordingsEmpty => 'Ingen samtale er tatt opp ennå.';
+
+  @override
+  String get recordingsLoadFailed => 'Opptakene kunne ikke lastes inn.';
+
+  @override
+  String get recordingsNotPlayable => 'Dette opptaket har ingen fil å spille av.';
+
+  @override
+  String get recordingsTitle => 'Opptak';
+
+  @override
   String get recoveryCode => 'Gjenopprettingskode';
 
   @override

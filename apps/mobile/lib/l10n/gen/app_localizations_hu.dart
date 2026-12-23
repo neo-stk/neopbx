@@ -3406,6 +3406,35 @@ class AppLocalizationsHu extends AppLocalizations {
   String get record => 'Felvétel';
 
   @override
+  String get recordingsActionFailed => 'Ez nem sikerült. Próbáld újra.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Törlés';
+
+  @override
+  String get recordingsDeleteConfirm => 'A felvétel törlődik a szerveren és az archívumban. Ez nem vonható vissza.';
+
+  @override
+  String get recordingsDeleteTitle => 'Törlöd ezt a felvételt?';
+
+  @override
+  String get recordingsEmpty => 'Még egy hívást sem rögzítettünk.';
+
+  @override
+  String get recordingsLoadFailed => 'A felvételeket nem lehetett betölteni.';
+
+  @override
+  String get recordingsNotPlayable => 'Ennek a felvételnek nincs lejátszható fájlja.';
+
+  @override
+  String get recordingsTitle => 'Felvételek';
+
+  @override
   String get recoveryCode => 'Helyreállító kód';
 
   @override

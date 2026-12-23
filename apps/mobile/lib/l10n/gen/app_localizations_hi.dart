@@ -3389,6 +3389,35 @@ class AppLocalizationsHi extends AppLocalizations {
   String get record => 'रिकॉर्ड करें';
 
   @override
+  String get recordingsActionFailed => 'यह नहीं हुआ। फिर से कोशिश करें।';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from से $to';
+  }
+
+  @override
+  String get recordingsDelete => 'हटाएँ';
+
+  @override
+  String get recordingsDeleteConfirm => 'रिकॉर्डिंग सर्वर और आर्काइव दोनों से हट जाती है। इसे वापस नहीं किया जा सकता।';
+
+  @override
+  String get recordingsDeleteTitle => 'यह रिकॉर्डिंग हटाएँ?';
+
+  @override
+  String get recordingsEmpty => 'अभी तक कोई कॉल रिकॉर्ड नहीं हुई है।';
+
+  @override
+  String get recordingsLoadFailed => 'रिकॉर्डिंग लोड नहीं हो सकीं।';
+
+  @override
+  String get recordingsNotPlayable => 'इस रिकॉर्डिंग में चलाने के लिए कोई फ़ाइल नहीं है।';
+
+  @override
+  String get recordingsTitle => 'रिकॉर्डिंग';
+
+  @override
   String get recoveryCode => 'रिकवरी कोड';
 
   @override

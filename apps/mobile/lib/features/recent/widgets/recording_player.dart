@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/api/api_caller.dart';
+import '../../../core/platform/desktop_platform.dart';
 import '../../../core/platform/recording_audio.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
@@ -229,13 +230,14 @@ class _RecordingPlayerCardState extends ConsumerState<RecordingPlayerCard> {
               ),
             ),
             // Where the sound goes, at the end of the same row: the ear or the
-            // speaker (filled while it is on).
-            NeoIconButton(
-              icon: speakerOn ? NeoIcons.speaker : NeoIcons.audio,
-              label: speakerOn ? l10n.speaker : l10n.recentEarpiece,
-              on: speakerOn,
-              onPressed: _toggleOutputRoute,
-            ),
+            // speaker (filled while it is on). A computer has no earpiece.
+            if (!isDesktopPlatform)
+              NeoIconButton(
+                icon: speakerOn ? NeoIcons.speaker : NeoIcons.audio,
+                label: speakerOn ? l10n.speaker : l10n.recentEarpiece,
+                on: speakerOn,
+                onPressed: _toggleOutputRoute,
+              ),
           ],
         ),
         if (_failed)

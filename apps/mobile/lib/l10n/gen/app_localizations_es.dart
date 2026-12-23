@@ -3406,6 +3406,35 @@ class AppLocalizationsEs extends AppLocalizations {
   String get record => 'Grabar';
 
   @override
+  String get recordingsActionFailed => 'No ha funcionado. Inténtalo de nuevo.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from a $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Eliminar';
+
+  @override
+  String get recordingsDeleteConfirm => 'La grabación se elimina en el servidor y en el archivo. No se puede deshacer.';
+
+  @override
+  String get recordingsDeleteTitle => '¿Eliminar esta grabación?';
+
+  @override
+  String get recordingsEmpty => 'Todavía no se ha grabado ninguna llamada.';
+
+  @override
+  String get recordingsLoadFailed => 'No se pudieron cargar las grabaciones.';
+
+  @override
+  String get recordingsNotPlayable => 'Esta grabación no tiene archivo para reproducir.';
+
+  @override
+  String get recordingsTitle => 'Grabaciones';
+
+  @override
   String get recoveryCode => 'Código de recuperación';
 
   @override

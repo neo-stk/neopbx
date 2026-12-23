@@ -3397,6 +3397,35 @@ class AppLocalizationsSv extends AppLocalizations {
   String get record => 'Spela in';
 
   @override
+  String get recordingsActionFailed => 'Det fungerade inte. Försök igen.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from till $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Ta bort';
+
+  @override
+  String get recordingsDeleteConfirm => 'Inspelningen tas bort på servern och i arkivet. Det går inte att ångra.';
+
+  @override
+  String get recordingsDeleteTitle => 'Ta bort den här inspelningen?';
+
+  @override
+  String get recordingsEmpty => 'Inget samtal har spelats in än.';
+
+  @override
+  String get recordingsLoadFailed => 'Inspelningarna gick inte att läsa in.';
+
+  @override
+  String get recordingsNotPlayable => 'Den här inspelningen har ingen fil att spela.';
+
+  @override
+  String get recordingsTitle => 'Inspelningar';
+
+  @override
   String get recoveryCode => 'Återställningskod';
 
   @override

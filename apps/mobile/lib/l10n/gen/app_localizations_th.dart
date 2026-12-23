@@ -3370,6 +3370,35 @@ class AppLocalizationsTh extends AppLocalizations {
   String get record => 'บันทึกเสียง';
 
   @override
+  String get recordingsActionFailed => 'ไม่สำเร็จ ลองอีกครั้ง';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from ถึง $to';
+  }
+
+  @override
+  String get recordingsDelete => 'ลบ';
+
+  @override
+  String get recordingsDeleteConfirm => 'การบันทึกจะถูกลบทั้งบนเซิร์ฟเวอร์และในที่เก็บถาวร ย้อนกลับไม่ได้';
+
+  @override
+  String get recordingsDeleteTitle => 'ลบการบันทึกนี้หรือไม่';
+
+  @override
+  String get recordingsEmpty => 'ยังไม่มีสายใดถูกบันทึก';
+
+  @override
+  String get recordingsLoadFailed => 'โหลดการบันทึกไม่ได้';
+
+  @override
+  String get recordingsNotPlayable => 'การบันทึกนี้ไม่มีไฟล์ให้เล่น';
+
+  @override
+  String get recordingsTitle => 'การบันทึก';
+
+  @override
   String get recoveryCode => 'รหัสกู้คืน';
 
   @override

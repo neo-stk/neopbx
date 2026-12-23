@@ -3389,6 +3389,35 @@ class AppLocalizationsCs extends AppLocalizations {
   String get record => 'Nahrávat';
 
   @override
+  String get recordingsActionFailed => 'Nepovedlo se to. Zkuste to znovu.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from pro $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Smazat';
+
+  @override
+  String get recordingsDeleteConfirm => 'Nahrávka se smaže na serveru i v archivu. Nelze to vrátit.';
+
+  @override
+  String get recordingsDeleteTitle => 'Smazat tuto nahrávku?';
+
+  @override
+  String get recordingsEmpty => 'Zatím nebyl nahrán žádný hovor.';
+
+  @override
+  String get recordingsLoadFailed => 'Nahrávky nešlo načíst.';
+
+  @override
+  String get recordingsNotPlayable => 'Tato nahrávka nemá soubor k přehrání.';
+
+  @override
+  String get recordingsTitle => 'Nahrávky';
+
+  @override
   String get recoveryCode => 'Obnovovací kód';
 
   @override

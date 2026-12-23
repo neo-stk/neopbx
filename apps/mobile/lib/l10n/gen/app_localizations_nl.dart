@@ -3408,6 +3408,36 @@ class AppLocalizationsNl extends AppLocalizations {
   String get record => 'Opnemen';
 
   @override
+  String get recordingsActionFailed => 'Dat is niet gelukt. Probeer het opnieuw.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from naar $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Verwijderen';
+
+  @override
+  String get recordingsDeleteConfirm =>
+      'De opname wordt op de server en in het archief verwijderd. Dit kan niet ongedaan worden gemaakt.';
+
+  @override
+  String get recordingsDeleteTitle => 'Deze opname verwijderen?';
+
+  @override
+  String get recordingsEmpty => 'Er is nog geen gesprek opgenomen.';
+
+  @override
+  String get recordingsLoadFailed => 'De opnamen konden niet worden geladen.';
+
+  @override
+  String get recordingsNotPlayable => 'Deze opname heeft geen bestand om af te spelen.';
+
+  @override
+  String get recordingsTitle => 'Opnamen';
+
+  @override
   String get recoveryCode => 'Herstelcode';
 
   @override

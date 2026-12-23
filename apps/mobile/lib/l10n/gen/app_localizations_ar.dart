@@ -3368,6 +3368,35 @@ class AppLocalizationsAr extends AppLocalizations {
   String get record => 'تسجيل';
 
   @override
+  String get recordingsActionFailed => 'لم ينجح ذلك. حاول مرة أخرى.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from إلى $to';
+  }
+
+  @override
+  String get recordingsDelete => 'حذف';
+
+  @override
+  String get recordingsDeleteConfirm => 'يُحذف التسجيل من الخادم ومن الأرشيف. لا يمكن التراجع عن ذلك.';
+
+  @override
+  String get recordingsDeleteTitle => 'هل تريد حذف هذا التسجيل؟';
+
+  @override
+  String get recordingsEmpty => 'لم تُسجَّل أي مكالمة بعد.';
+
+  @override
+  String get recordingsLoadFailed => 'تعذر تحميل التسجيلات.';
+
+  @override
+  String get recordingsNotPlayable => 'ليس لهذا التسجيل ملف للتشغيل.';
+
+  @override
+  String get recordingsTitle => 'التسجيلات';
+
+  @override
   String get recoveryCode => 'رمز الاسترداد';
 
   @override

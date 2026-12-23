@@ -135,6 +135,49 @@ bool PlayOnOutput(const std::wstring& path, UINT index, bool loop) {
   return true;
 }
 
+// A call recording or a voicemail, from memory (desktop_audio_channel.dart):
+// its own handle on the default output, so a ring plays beside it.
+HWAVEOUT g_memory_out = nullptr;
+WAVEHDR g_memory_header{};
+std::vector<uint8_t> g_memory;
+
+void StopMemory() {
+  if (g_memory_out != nullptr) {
+    waveOutReset(g_memory_out);
+    waveOutUnprepareHeader(g_memory_out, &g_memory_header, sizeof(g_memory_header));
+    waveOutClose(g_memory_out);
+    g_memory_out = nullptr;
+  }
+  g_memory_header = WAVEHDR{};
+  // Nothing of the conversation stays behind
+  if (!g_memory.empty()) SecureZeroMemory(g_memory.data(), g_memory.size());
+  g_memory.clear();
+}
+
+MMRESULT PlayMemory(const std::vector<uint8_t>& pcm, int rate, int channels) {
+  StopMemory();
+  if (pcm.empty()) return MMSYSERR_NOERROR;
+  WAVEFORMATEX format{};
+  format.wFormatTag = WAVE_FORMAT_PCM;
+  format.nChannels = static_cast<WORD>(channels);
+  format.nSamplesPerSec = static_cast<DWORD>(rate);
+  format.wBitsPerSample = 16;
+  format.nBlockAlign = static_cast<WORD>(channels * 2);
+  format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
+  MMRESULT code = waveOutOpen(&g_memory_out, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL);
+  if (code != MMSYSERR_NOERROR) {
+    g_memory_out = nullptr;
+    return code;
+  }
+  g_memory = pcm;
+  g_memory_header.lpData = reinterpret_cast<LPSTR>(g_memory.data());
+  g_memory_header.dwBufferLength = static_cast<DWORD>(g_memory.size());
+  code = waveOutPrepareHeader(g_memory_out, &g_memory_header, sizeof(g_memory_header));
+  if (code == MMSYSERR_NOERROR) code = waveOutWrite(g_memory_out, &g_memory_header, sizeof(g_memory_header));
+  if (code != MMSYSERR_NOERROR) StopMemory();
+  return code;
+}
+
 // The ring that plays on a chosen output, watched once a second: unplugged,
 // or no longer taking the sound, it goes on on the system's own output.
 std::wstring g_device;
@@ -231,6 +274,26 @@ void RegisterDesktopSoundChannel(flutter::BinaryMessenger* messenger) {
       StopWatch();
       PlaySoundW(nullptr, nullptr, 0);
       StopOutput();
+      result->Success();
+    } else if (call.method_name() == "playPcm" && args != nullptr) {
+      auto pcm = args->find(EncodableValue("pcm"));
+      auto rate = args->find(EncodableValue("rate"));
+      auto channels = args->find(EncodableValue("channels"));
+      if (pcm == args->end() || !std::holds_alternative<std::vector<uint8_t>>(pcm->second) || rate == args->end() ||
+          !std::holds_alternative<int32_t>(rate->second) || channels == args->end() ||
+          !std::holds_alternative<int32_t>(channels->second)) {
+        result->Error("bad_args", "pcm, rate, channels");
+        return;
+      }
+      const MMRESULT code = PlayMemory(std::get<std::vector<uint8_t>>(pcm->second), std::get<int32_t>(rate->second),
+                                       std::get<int32_t>(channels->second));
+      if (code == MMSYSERR_NOERROR) {
+        result->Success();
+      } else {
+        result->Error("play_failed", "waveOut refused the audio", EncodableValue(static_cast<int64_t>(code)));
+      }
+    } else if (call.method_name() == "stopPcm") {
+      StopMemory();
       result->Success();
     } else if (call.method_name() == "devices") {
       flutter::EncodableList list;

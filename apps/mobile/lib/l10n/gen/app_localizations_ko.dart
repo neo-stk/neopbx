@@ -3340,6 +3340,35 @@ class AppLocalizationsKo extends AppLocalizations {
   String get record => '녹음';
 
   @override
+  String get recordingsActionFailed => '실패했습니다. 다시 시도하세요.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String get recordingsDelete => '삭제';
+
+  @override
+  String get recordingsDeleteConfirm => '녹음이 서버와 보관함에서 삭제됩니다. 되돌릴 수 없습니다.';
+
+  @override
+  String get recordingsDeleteTitle => '이 녹음을 삭제할까요?';
+
+  @override
+  String get recordingsEmpty => '아직 녹음된 통화가 없습니다.';
+
+  @override
+  String get recordingsLoadFailed => '녹음을 불러올 수 없습니다.';
+
+  @override
+  String get recordingsNotPlayable => '이 녹음에는 재생할 파일이 없습니다.';
+
+  @override
+  String get recordingsTitle => '녹음';
+
+  @override
   String get recoveryCode => '복구 코드';
 
   @override

@@ -3392,6 +3392,35 @@ class AppLocalizationsTr extends AppLocalizations {
   String get record => 'Kaydet';
 
   @override
+  String get recordingsActionFailed => 'Bu olmadı. Tekrar dene.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Sil';
+
+  @override
+  String get recordingsDeleteConfirm => 'Kayıt sunucudan ve arşivden silinir. Bu geri alınamaz.';
+
+  @override
+  String get recordingsDeleteTitle => 'Bu kayıt silinsin mi?';
+
+  @override
+  String get recordingsEmpty => 'Henüz hiçbir arama kaydedilmedi.';
+
+  @override
+  String get recordingsLoadFailed => 'Kayıtlar yüklenemedi.';
+
+  @override
+  String get recordingsNotPlayable => 'Bu kaydın çalınacak dosyası yok.';
+
+  @override
+  String get recordingsTitle => 'Kayıtlar';
+
+  @override
   String get recoveryCode => 'Kurtarma kodu';
 
   @override

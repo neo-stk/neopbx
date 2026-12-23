@@ -3399,6 +3399,35 @@ class AppLocalizationsFi extends AppLocalizations {
   String get record => 'Nauhoita';
 
   @override
+  String get recordingsActionFailed => 'Se ei onnistunut. Yritä uudelleen.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Poista';
+
+  @override
+  String get recordingsDeleteConfirm => 'Tallenne poistetaan palvelimelta ja arkistosta. Tätä ei voi perua.';
+
+  @override
+  String get recordingsDeleteTitle => 'Poistetaanko tämä tallenne?';
+
+  @override
+  String get recordingsEmpty => 'Yhtään puhelua ei ole vielä tallennettu.';
+
+  @override
+  String get recordingsLoadFailed => 'Tallenteita ei voitu ladata.';
+
+  @override
+  String get recordingsNotPlayable => 'Tällä tallenteella ei ole toistettavaa tiedostoa.';
+
+  @override
+  String get recordingsTitle => 'Tallenteet';
+
+  @override
   String get recoveryCode => 'Palautuskoodi';
 
   @override

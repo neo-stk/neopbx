@@ -6181,6 +6181,60 @@ abstract class AppLocalizations {
   /// **'Record'**
   String get record;
 
+  /// Product key recordings.action_failed
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Try again.'**
+  String get recordingsActionFailed;
+
+  /// Product key recordings.sheet_title
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String recordingsBetween(String from, String to);
+
+  /// Product key recordings.delete
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get recordingsDelete;
+
+  /// Product key recordings.delete_confirm
+  ///
+  /// In en, this message translates to:
+  /// **'The recording is deleted on the server and in the archive. This cannot be undone.'**
+  String get recordingsDeleteConfirm;
+
+  /// Product key recordings.delete_title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this recording?'**
+  String get recordingsDeleteTitle;
+
+  /// Product key recordings.empty
+  ///
+  /// In en, this message translates to:
+  /// **'No call has been recorded yet.'**
+  String get recordingsEmpty;
+
+  /// Product key recordings.list_failed
+  ///
+  /// In en, this message translates to:
+  /// **'The recordings could not be loaded.'**
+  String get recordingsLoadFailed;
+
+  /// Product key recordings.not_playable
+  ///
+  /// In en, this message translates to:
+  /// **'This recording has no file to play.'**
+  String get recordingsNotPlayable;
+
+  /// Product key server.nav.recordings
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings'**
+  String get recordingsTitle;
+
   /// Product key auth.recovery_code
   ///
   /// In en, this message translates to:
