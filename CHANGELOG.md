@@ -233,6 +233,12 @@
   another is refused.
 
 ### Fixed
+- Recorded conference rooms (#2760): what somebody says who missed the notice, and came back while the server
+  was down or had lost Asterisk, is cut from the file. When the same person makes the notice start again for
+  the third time, the recording ends for the rest of the conference, and the room and its page say so. A key
+  pressed during the notice is answered after it, so everyone hears the whole notice. A notice that ended while
+  the connection to Asterisk was lost plays again; until now the room was never recorded, and people at the
+  door waited for ever.
 - An hourly report counts the calls that ended in its hour, so a call over the full hour is no longer left
   out of every one. A server that was away makes up for the hours it missed (#2759).
 - A download of recordings or of a backup is cut off when nobody reads it for a minute (#2759).
@@ -246,6 +252,7 @@
   its own line (#2728).
 - Someone whose phone had a recorded conference room on hold during the notice hears it when they come back,
   before they are recorded (#2721).
+- Texts a phone sends inside a call over a bridge no longer delay the lamps of that bridge (#2762).
 - A US number blocked as an area code and a star without the 1, such as `3125550*`, now matches (#2701).
 - A voicemail greeting recorded in the console or the phone app shows as recorded, not as uploaded (#2730).
 - A state of a bridged server's extension counts once, also across a server restart (#2726), and texts sent

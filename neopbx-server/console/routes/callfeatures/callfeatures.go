@@ -218,6 +218,8 @@ func engineFailed(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	case errors.Is(err, recording.ErrNoticeFailed):
 		code = "conference_recording_failed"
+	case errors.Is(err, recording.ErrRoomHalted):
+		code = "conference_recording_halted"
 	case errors.Is(err, recording.ErrRoomQuiet):
 		code = "conference_recording_quiet"
 	case errors.Is(err, recording.ErrNotAllowed), errors.Is(err, recording.ErrNoRecorder):

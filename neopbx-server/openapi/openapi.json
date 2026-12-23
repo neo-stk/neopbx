@@ -71668,7 +71668,8 @@
           "recording",
           "announcing",
           "may_start",
-          "may_stop"
+          "may_stop",
+          "halted"
         ],
         "additionalProperties": false,
         "properties": {
@@ -71686,6 +71687,10 @@
           "may_stop": {
             "type": "boolean",
             "description": "The rules let a moderator stop it."
+          },
+          "halted": {
+            "type": "boolean",
+            "description": "The same person missed the announcement three times and came back, so the room is not recorded for the rest of the conference, also not when a moderator starts it (409 conference_recording_halted)."
           }
         },
         "description": "How a room is recorded now."
@@ -84279,6 +84284,9 @@
               "disk_low",
               "certificate_expired",
               "certificate_expiring",
+              "directory_certificate_expiring",
+              "recording_storage_full",
+              "clock_wrong",
               "mail_failing",
               "update_ready",
               "emails_unconfirmed",
@@ -84313,10 +84321,7 @@
               "voicemail_archive_failed",
               "fax_archive_failed",
               "voicemail_wrong_pins",
-              "phone_identity_changed",
-              "directory_certificate_expiring",
-              "recording_storage_full",
-              "clock_wrong"
+              "phone_identity_changed"
             ]
           },
           "severity": {
