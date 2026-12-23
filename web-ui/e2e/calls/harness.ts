@@ -312,9 +312,11 @@ interface Block {
 }
 
 /**
- * Taps the received audio of a call: a ScriptProcessor sees every sample,
- * cuts it into 20 ms blocks and keeps the last 50 blocks' numbers and
- * every DTMF key it heard (a key counts after two blocks in a row).
+ * Taps the received audio of a call: a MediaStreamTrackProcessor reads
+ * every sample, cuts it into 20 ms blocks and keeps the last 50 blocks'
+ * numbers and every DTMF key it heard (a key counts after two blocks in a
+ * row). It holds up to 5 seconds of audio while the page is busy; a
+ * ScriptProcessor dropped the audio of that time, and a key with it (#2797).
  */
 async function tap(page: Page, callId: string): Promise<void> {
 	await page.evaluate(
@@ -328,15 +330,18 @@ async function tap(page: Page, callId: string): Promise<void> {
 			if (w.__taps[cid]) return;
 			const pc = w.neopbxWebCaller.phone.connection(cid);
 			if (!pc) throw new Error('no connection for ' + cid);
-			const tracks = pc
-				.getReceivers()
-				.map((r) => r.track)
-				.filter((t) => t.kind === 'audio');
-			const ctx = new AudioContext();
-			const src = ctx.createMediaStreamSource(new MediaStream(tracks));
-			const proc = ctx.createScriptProcessor(1024, 1, 1);
-			const rate = ctx.sampleRate;
-			const n = Math.round(rate / 50);
+			const track = pc.getReceivers().find((r) => r.track.kind === 'audio')?.track;
+			if (!track) throw new Error('no audio track for ' + cid);
+			// Chromium's, which TypeScript's DOM types do not know
+			const { MediaStreamTrackProcessor } = window as unknown as {
+				MediaStreamTrackProcessor: new (o: { track: MediaStreamTrack; maxBufferSize: number }) => {
+					readable: ReadableStream<AudioData>;
+				};
+			};
+			// Chromium hands over 10 ms at a time
+			const reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 500 }).readable.getReader();
+			let rate = 48000;
+			let n = rate / 50;
 			const pending: number[] = [];
 			const t: Tap = { blocks: [], keys: '' };
 			w.__taps[cid] = t;
@@ -390,8 +395,12 @@ async function tap(page: Page, callId: string): Promise<void> {
 				t.keys = saved.keys;
 				return heard;
 			};
-			proc.onaudioprocess = (e) => {
-				const d = e.inputBuffer.getChannelData(0);
+			const heard = (audio: AudioData) => {
+				rate = audio.sampleRate;
+				n = Math.round(rate / 50);
+				const d = new Float32Array(audio.numberOfFrames);
+				audio.copyTo(d, { planeIndex: 0, format: 'f32-planar' });
+				audio.close();
 				for (const v of d) pending.push(v);
 				while (pending.length >= n) {
 					const x = pending.splice(0, n);
@@ -413,9 +422,13 @@ async function tap(page: Page, callId: string): Promise<void> {
 					if (t.blocks.length > 50) t.blocks.shift();
 				}
 			};
-			src.connect(proc);
-			proc.connect(ctx.destination);
-			void ctx.resume();
+			void (async () => {
+				for (;;) {
+					const { value, done } = await reader.read();
+					if (done) return;
+					heard(value);
+				}
+			})();
 		},
 		[callId, TONES] as const
 	);
