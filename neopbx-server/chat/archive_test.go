@@ -678,3 +678,33 @@ func TestNoChatIsArchivedBesideADriveThatIsAway(t *testing.T) {
 		}
 	})
 }
+
+// An archive from before the server kept which file it wrote last learns it
+// from the target at the next run, also with no day to write, so a drive that
+// goes away after that is noticed (#2812).
+func TestAnArchiveFromBeforeLearnsItsLastFile(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newArchiveWorld(t, db)
+		w.dir = filepath.Join(w.dir, "drive")
+		w.setArchive("7", false)
+		w.inbound("493023125831", "the 6th")
+		w.at(12, 7, 9, 0)
+		w.run()
+		if _, err := db.Exec(w.ctx, `DELETE FROM server_config WHERE key LIKE 'backup_target.%' OR key LIKE 'chat.archive_last_file.%'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(w.folder(), copies.Marker)); err != nil {
+			t.Fatal(err)
+		}
+		w.at(12, 7, 10, 0)
+		w.run()
+		if err := os.Rename(w.dir, w.dir+"-off"); err != nil {
+			t.Fatal(err)
+		}
+		w.inbound("493023125831", "the 7th")
+		w.at(12, 8, 9, 0)
+		if n, err := w.s.RunArchive(w.ctx); n != 0 || !errors.Is(err, copies.ErrAway) {
+			t.Errorf("wrote %d days beside the drive, %v", n, err)
+		}
+	})
+}

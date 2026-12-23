@@ -250,6 +250,9 @@ func (s *Service) RunArchive(ctx context.Context) (int, error) {
 	if now.Before(today.Add(archiveAfter)) {
 		last = last.AddDate(0, 0, -1)
 	}
+	if err := s.learnLastFile(ctx, st.ArchiveTargetID); err != nil && ctx.Err() == nil {
+		logging.Logf("chat", "WARN: look for the archive's last file: %v", err)
+	}
 	first, err := s.firstArchiveDay(ctx, today)
 	if err != nil || first.After(last) {
 		return 0, err
@@ -369,6 +372,34 @@ func (s *Service) openArchive(ctx context.Context, id int64) (target.Target, err
 		return []string{name}, nil
 	}}
 	return p.Open(ctx, s.o.DB, set, a.TargetOptions, s.now())
+}
+
+// learnLastFile notes the newest file on the target when the server does not
+// know which one it wrote last there, as with an archive from before it kept
+// that, and marks the folder. It runs also with no day to write, so the time
+// in which an empty mount point looks like an archive without files ends with
+// the first run that reaches the target.
+func (s *Service) learnLastFile(ctx context.Context, targetID string) error {
+	if _, known, err := s.o.DB.GetConfig(ctx, keyArchiveLastFile+targetID); err != nil || known {
+		return err
+	}
+	id, _ := strconv.ParseInt(targetID, 10, 64)
+	tg, err := s.openArchive(ctx, id)
+	if err != nil {
+		return err
+	}
+	have, err := tg.List(ctx)
+	tg.Close()
+	if err != nil || len(have) == 0 {
+		return err
+	}
+	if err := store.PutConfig(ctx, s.o.DB, keyArchiveLastFile+targetID, have[0].Name, s.now()); err != nil {
+		return err
+	}
+	if tg, err = s.openArchive(ctx, id); err != nil {
+		return err
+	}
+	return tg.Close()
 }
 
 // lookAgain opens the folders of targets that were away, also one the
