@@ -555,8 +555,9 @@ another target, takes a signed-in person after a step-up: an API token gets 403 
 **A target without its files.** While the target does not hold the last file written to it, as with its drive
 away or after it was pointed at another place, no day is written there and none counts as archived, so
 retention keeps the chats. Admin home says so
-([recording.md](recording.md#retention-archive-encryption-backups)). A folder gets the marker
-`.neopbx-files` with the first day written after the update; before that the server cannot tell.
+([recording.md](recording.md#retention-archive-encryption-backups)). An archive from
+before the server kept the name of that file learns it from the target within an hour of the update, while
+the target answers and holds a file; until then the server cannot tell.
 
 **Deleting.** A conversation or message deleted by hand, and what retention deletes, is deleted on
 the server at once. What is already on the target stays: the archive is the owner's to clean up on

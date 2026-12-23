@@ -317,7 +317,13 @@ mail has no link.
     server does not reach for the old place by itself, as it no longer has its login. For a new
     place, add another backup target and choose it for the archive.
   - When the copies are lost or stay behind for good, create an empty file `.neopbx-files` in the folder
-    or below the prefix. From then on a copy that is not there counts as removed.
+    or below the prefix. From then on a copy that is not there counts as removed. The server writes its own
+    text into the file, so it counts once, and the audit entry `backup.target_starts_empty` with the place.
+    Whoever may write to the folder can create the file, as they can delete the copies.
+  - A recording whose copy is on the target still plays.
+  - When the archive cannot run for another reason, such as a target that does not answer, a missing bucket
+    or an access key that may not list it, Admin home says **Recordings are not being archived** with the
+    reason.
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional
   data, so a player can jump into the middle (HTTP ranges) and a changed or cut file fails. Older

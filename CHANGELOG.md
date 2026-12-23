@@ -247,6 +247,8 @@
   bucket or prefix, and a target that was pointed at another server, account, bucket or folder. No copy of a
   recording, a voicemail message or a fax counts as removed, no day of chats as archived, and nothing is
   written there. Admin home says where the copies are and how to go on (#2790, #2811, #2812, #2816, #2817).
+  It also says when recordings are not being archived for another reason, such as an S3 access key without
+  the right to list the bucket. A recording whose copy is there plays all the same.
 - Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
   recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
   schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for emptying

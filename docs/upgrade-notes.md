@@ -16,11 +16,16 @@ their password; keeping more works from a script as before. The same goes for em
 (`neopbx event-log purge` is gone), for more frequent backups that then reach less far back, and for switching
 off or moving the archive of voicemail, faxes or chats.
 
-## S3 targets of archives need the right to list
+## The server looks for the earlier copies on an archive's target
 
-The server looks into the bucket before it copies recordings, voicemail or faxes there or removes a copy.
-The access key needs `s3:ListBucket` besides the rights on the objects, as backups and the chat archive
-already do.
+Before it copies recordings, voicemail or faxes to a backup target or removes a copy there, the server now
+looks whether the target holds the earlier copies.
+
+- The access key of an S3 target needs `s3:ListBucket` besides the rights on the objects, as backups and
+  the chat archive already do. Without it nothing is archived, and Admin home shows the storage's answer.
+- When something else deletes old copies, such as a lifecycle rule of the bucket or a script on the NAS, the
+  oldest ones are missing and Admin home may say that the target is away. Nothing is lost, but nothing more is
+  archived there until you create the empty file Admin home names.
 
 ## Backups on a target are signed
 
