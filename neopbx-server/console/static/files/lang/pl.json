@@ -9366,7 +9366,7 @@
     "mode_always": "Zawsze",
     "mode_always_hint": "Każda rozmowa objęta regułą jest nagrywana od odebrania.",
     "mode_never": "Nigdy",
-    "mode_never_hint": "Rozmowy objęte regułą nie są nagrywane, nawet na żądanie.",
+    "mode_never_hint": "Rozmowy objęte regułą nie są nagrywane, nawet na żądanie. Wiadomość zostawiona przez dzwoniącego w przepływie połączeń jest zachowywana.",
     "mode_on_demand": "Na żądanie",
     "mode_on_demand_hint": "Strona rozpoczyna nagrywanie kodem wybierania lub w telefonie webowym.",
     "name_required": "Nadaj regule nazwę.",
@@ -10366,7 +10366,7 @@
       },
       "recording_storage": {
         "action": "Otwórz ustawienia nagrywania",
-        "lead_full": "Miejsce na nagrania rozmów w twojej centrali jest pełne. Nowe rozmowy nie są nagrywane, dopóki znów nie będzie miejsca; same rozmowy trwają normalnie.",
+        "lead_full": "Miejsce na nagrania rozmów w twojej centrali jest pełne. Nowe rozmowy nie są nagrywane, dopóki znów nie będzie miejsca; same rozmowy trwają normalnie. Do tego czasu dzwoniący nie mogą też zostawiać wiadomości w przepływach połączeń.",
         "lead_ok": "Miejsce na nagrania rozmów znów jest dostępne. Rozmowy są nagrywane zgodnie z regułami.",
         "reason": "Powód",
         "reason_disk": "Dysk folderu multimediów ma mniej wolnego miejsca, niż zachowują ustawienia nagrywania.",

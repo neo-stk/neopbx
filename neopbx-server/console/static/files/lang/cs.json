@@ -9366,7 +9366,7 @@
     "mode_always": "Vždy",
     "mode_always_hint": "Každý hovor, na který pravidlo platí, se nahrává od přijetí.",
     "mode_never": "Nikdy",
-    "mode_never_hint": "Hovory, na které pravidlo platí, se nenahrávají, ani na vyžádání.",
+    "mode_never_hint": "Hovory, na které pravidlo platí, se nenahrávají, ani na vyžádání. Zpráva, kterou volající zanechá v toku hovorů, se uchová.",
     "mode_on_demand": "Na vyžádání",
     "mode_on_demand_hint": "Strana spustí nahrávání volacím kódem nebo ve webovém telefonu.",
     "name_required": "Dejte pravidlu název.",
@@ -10365,7 +10365,7 @@
       },
       "recording_storage": {
         "action": "Otevřít nastavení nahrávání",
-        "lead_full": "Úložiště nahrávek hovorů vaší telefonní ústředny je plné. Nové hovory se nenahrávají, dokud nebude opět místo; samotné hovory probíhají jako obvykle.",
+        "lead_full": "Úložiště nahrávek hovorů vaší telefonní ústředny je plné. Nové hovory se nenahrávají, dokud nebude opět místo; samotné hovory probíhají jako obvykle. Do té doby volající nemohou zanechat zprávu ani v tocích hovorů.",
         "lead_ok": "Úložiště nahrávek hovorů má znovu místo. Hovory se nahrávají podle pravidel.",
         "reason": "Důvod",
         "reason_disk": "Disk složky médií má méně volného místa, než nastavení nahrávání ponechává.",

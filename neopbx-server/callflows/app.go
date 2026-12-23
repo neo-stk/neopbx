@@ -82,6 +82,8 @@ type app struct {
 	// kept is the recording the step that ends now made.
 	kept string
 	plan recording.MessagePlan
+	// announcing is set while the notice before a message plays.
+	announcing bool
 	// agreed goes on after the key a rule asks the caller to agree with.
 	agreed func(c *engine.Call)
 	// segment is the position of the flow's segment in the call's journal
@@ -570,6 +572,13 @@ func (a *app) leave(c *engine.Call, port, detail string) {
 		return
 	}
 	a.closeStep(c, port)
+	if _, ok := a.node.Config.(*RecordConfig); ok {
+		none := ""
+		if port == "empty" {
+			none = "1"
+		}
+		c.SetValue(valueNoMessage, none)
+	}
 	a.st = stIdle
 	a.goTo(c, next)
 }
@@ -651,7 +660,7 @@ func (a *app) playItems(c *engine.Call, items []SayItem, st state, then func(c *
 		failed = a.questionFailed
 	}
 	var keep []SayItem
-	for _, it := range items {
+	for _, it := range withoutThanks(c, items) {
 		if it.Prompt != "" || it.Media != "" {
 			keep = append(keep, it)
 		}
@@ -886,6 +895,15 @@ func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			}
 			a.questionEnded = ev.Time()
 			a.consent(c, "asked")
+		}
+		if a.announcing {
+			a.announcing = false
+			if ev.Playback.State != asterisk.PlaybackDone {
+				// Nobody heard it to the end: nothing is recorded
+				a.next = nil
+				a.notRecorded(c, recording.MessageNoNotice)
+				return
+			}
 		}
 		if next := a.next; next != nil {
 			a.next = nil
@@ -2142,7 +2160,7 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 		}, func(c *engine.Call, res any) {
 			h := res.(heardResult)
 			if h.err == nil && h.heard < need {
-				_ = a.deleteRecording(context.Background(), c, name)
+				_ = a.deleteRecording(c, name)
 				a.leave(c, "empty", "silence: "+h.heard.String())
 				return
 			}
@@ -2152,7 +2170,7 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 			}
 			if h.lost != nil {
 				c.Logger().Error("call flow message not kept", "recording", name, "err", h.lost)
-				a.leave(c, "empty", "not kept")
+				a.notRecorded(c, "not_kept")
 				return
 			}
 			if err := a.set(c, cfg.Variable, expr.Str(name)); err != nil {
@@ -2173,7 +2191,7 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 		a.async2(c, 15*time.Second, func(ctx context.Context) any {
 			text, err := speech.Recognize(ctx, lang, name)
 			// The text is what the flow keeps of it, never the audio
-			if derr := a.deleteRecording(context.WithoutCancel(ctx), c, name); derr != nil {
+			if derr := a.deleteRecording(c, name); derr != nil {
 				c.Logger().Warn("could not remove what speech input recorded", "recording", name, "err", derr)
 			}
 			if err != nil {

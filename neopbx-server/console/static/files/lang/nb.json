@@ -9366,7 +9366,7 @@
     "mode_always": "Alltid",
     "mode_always_hint": "Hver samtale regelen gjelder for, tas opp fra den besvares.",
     "mode_never": "Aldri",
-    "mode_never_hint": "Samtaler regelen gjelder for, tas ikke opp, heller ikke ved behov.",
+    "mode_never_hint": "Samtaler regelen gjelder for, tas ikke opp, heller ikke ved behov. En beskjed som en innringer legger igjen i en samtaleflyt, beholdes.",
     "mode_on_demand": "Ved behov",
     "mode_on_demand_hint": "En part starter opptaket med tastekoden eller i nettelefonen.",
     "name_required": "Gi regelen et navn.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Åpne opptaksinnstillingene",
-        "lead_full": "Lagringen for samtaleopptak på telefonsystemet ditt er full. Nye samtaler tas ikke opp før det er plass igjen; selve samtalene går som vanlig.",
+        "lead_full": "Lagringen for samtaleopptak på telefonsystemet ditt er full. Nye samtaler tas ikke opp før det er plass igjen; selve samtalene går som vanlig. Inntil da kan innringere heller ikke legge igjen beskjeder i samtaleflyter.",
         "lead_ok": "Lagringen for samtaleopptak har plass igjen. Samtaler tas opp slik reglene sier.",
         "reason": "Årsak",
         "reason_disk": "Disken med mediemappen har mindre ledig plass enn opptaksinnstillingene holder av.",

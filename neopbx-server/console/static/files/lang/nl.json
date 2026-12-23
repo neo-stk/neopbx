@@ -9366,7 +9366,7 @@
     "mode_always": "Altijd",
     "mode_always_hint": "Elk gesprek waarvoor de regel geldt, wordt vanaf het opnemen opgenomen.",
     "mode_never": "Nooit",
-    "mode_never_hint": "Gesprekken waarvoor de regel geldt, worden niet opgenomen, ook niet op verzoek.",
+    "mode_never_hint": "Gesprekken waarvoor de regel geldt, worden niet opgenomen, ook niet op verzoek. Een bericht dat een beller in een gespreksflow inspreekt, wordt bewaard.",
     "mode_on_demand": "Op verzoek",
     "mode_on_demand_hint": "Een partij start de opname met de kiescode of in de webtelefoon.",
     "name_required": "Geef de regel een naam.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Opname-instellingen openen",
-        "lead_full": "De opslag voor gespreksopnamen van je telefooncentrale is vol. Nieuwe gesprekken worden niet opgenomen tot er weer ruimte is; de gesprekken zelf gaan gewoon door.",
+        "lead_full": "De opslag voor gespreksopnamen van je telefooncentrale is vol. Nieuwe gesprekken worden niet opgenomen tot er weer ruimte is; de gesprekken zelf gaan gewoon door. Tot die tijd kunnen bellers ook in gespreksflows geen bericht inspreken.",
         "lead_ok": "De opslag voor gespreksopnamen heeft weer ruimte. Gesprekken worden opgenomen zoals de regels zeggen.",
         "reason": "Reden",
         "reason_disk": "De schijf van de mediamap heeft minder vrije ruimte dan de opname-instellingen vrijhouden.",

@@ -9366,7 +9366,7 @@
     "mode_always": "Sempre",
     "mode_always_hint": "Ogni chiamata coperta dalla regola viene registrata dalla risposta in poi.",
     "mode_never": "Mai",
-    "mode_never_hint": "Le chiamate coperte dalla regola non vengono registrate, nemmeno su richiesta.",
+    "mode_never_hint": "Le chiamate coperte dalla regola non vengono registrate, nemmeno su richiesta. Un messaggio lasciato da chi chiama in un flusso di chiamata viene conservato.",
     "mode_on_demand": "Su richiesta",
     "mode_on_demand_hint": "Una parte avvia la registrazione con il codice di selezione o nel telefono web.",
     "name_required": "Dai un nome alla regola.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Apri le impostazioni di registrazione",
-        "lead_full": "Lo spazio per le registrazioni delle chiamate del tuo centralino è pieno. Le nuove chiamate non vengono registrate finché non c'è di nuovo spazio; le chiamate proseguono come sempre.",
+        "lead_full": "Lo spazio per le registrazioni delle chiamate del tuo centralino è pieno. Le nuove chiamate non vengono registrate finché non c'è di nuovo spazio; le chiamate proseguono come sempre. Fino ad allora chi chiama non può nemmeno lasciare messaggi nei flussi di chiamata.",
         "lead_ok": "Lo spazio per le registrazioni ha di nuovo posto. Le chiamate vengono registrate secondo le regole.",
         "reason": "Motivo",
         "reason_disk": "Il disco della cartella dei media ha meno spazio libero di quanto le impostazioni di registrazione riservano.",

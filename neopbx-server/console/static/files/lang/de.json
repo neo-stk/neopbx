@@ -9366,7 +9366,7 @@
     "mode_always": "Immer",
     "mode_always_hint": "Jedes Gespräch, für das die Regel gilt, wird ab der Annahme aufgezeichnet.",
     "mode_never": "Nie",
-    "mode_never_hint": "Gespräche, für die die Regel gilt, werden nicht aufgezeichnet, auch nicht auf Wunsch.",
+    "mode_never_hint": "Gespräche, für die die Regel gilt, werden nicht aufgezeichnet, auch nicht auf Wunsch. Eine Nachricht, die ein Anrufer in einem Anrufablauf hinterlässt, wird behalten.",
     "mode_on_demand": "Auf Wunsch",
     "mode_on_demand_hint": "Eine Seite startet die Aufzeichnung mit dem Wahlcode oder im Web-Telefon.",
     "name_required": "Gib der Regel einen Namen.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Aufzeichnungseinstellungen öffnen",
-        "lead_full": "Der Speicher für Gesprächsaufzeichnungen deiner Telefonanlage ist voll. Neue Gespräche werden nicht aufgezeichnet, bis wieder Platz ist; die Gespräche selbst laufen wie gewohnt.",
+        "lead_full": "Der Speicher für Gesprächsaufzeichnungen deiner Telefonanlage ist voll. Neue Gespräche werden nicht aufgezeichnet, bis wieder Platz ist; die Gespräche selbst laufen wie gewohnt. Bis dahin können Anrufer auch in Anrufabläufen keine Nachricht hinterlassen.",
         "lead_ok": "Der Speicher für Gesprächsaufzeichnungen hat wieder Platz. Gespräche werden aufgezeichnet, wie es die Regeln sagen.",
         "reason": "Grund",
         "reason_disk": "Die Festplatte des Medienordners hat weniger freien Platz, als die Aufzeichnungseinstellungen frei halten.",

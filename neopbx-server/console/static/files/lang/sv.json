@@ -9366,7 +9366,7 @@
     "mode_always": "Alltid",
     "mode_always_hint": "Varje samtal som regeln gäller för spelas in från svaret.",
     "mode_never": "Aldrig",
-    "mode_never_hint": "Samtal som regeln gäller för spelas inte in, inte ens på begäran.",
+    "mode_never_hint": "Samtal som regeln gäller för spelas inte in, inte ens på begäran. Ett meddelande som en uppringare lämnar i ett samtalsflöde behålls.",
     "mode_on_demand": "På begäran",
     "mode_on_demand_hint": "En part startar inspelningen med kopplingskoden eller i webbtelefonen.",
     "name_required": "Ge regeln ett namn.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Öppna inspelningsinställningarna",
-        "lead_full": "Lagringen för samtalsinspelningar i ditt telefonsystem är full. Nya samtal spelas inte in förrän det finns plats igen; själva samtalen fortsätter som vanligt.",
+        "lead_full": "Lagringen för samtalsinspelningar i ditt telefonsystem är full. Nya samtal spelas inte in förrän det finns plats igen; själva samtalen fortsätter som vanligt. Till dess kan uppringare inte heller lämna meddelanden i samtalsflöden.",
         "lead_ok": "Lagringen för samtalsinspelningar har plats igen. Samtal spelas in som reglerna säger.",
         "reason": "Orsak",
         "reason_disk": "Disken med mediemappen har mindre ledigt utrymme än inspelningsinställningarna håller fritt.",

@@ -9366,7 +9366,7 @@
     "mode_always": "Always",
     "mode_always_hint": "Every call the rule covers is recorded from the answer on.",
     "mode_never": "Never",
-    "mode_never_hint": "Calls the rule covers are not recorded, not even on demand.",
+    "mode_never_hint": "Calls the rule covers are not recorded, not even on demand. A message a caller leaves in a call flow is kept.",
     "mode_on_demand": "On demand",
     "mode_on_demand_hint": "A party starts the recording with the dial code or in the web caller.",
     "name_required": "Give the rule a name.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Open the recording settings",
-        "lead_full": "The storage for call recordings on your phone system is full. New calls are not recorded until there is room again; calls themselves go on as usual.",
+        "lead_full": "The storage for call recordings on your phone system is full. New calls are not recorded until there is room again; calls themselves go on as usual. Until then callers cannot leave messages in call flows either.",
         "lead_ok": "The storage for call recordings has room again. Calls are recorded as the rules say.",
         "reason": "Why",
         "reason_disk": "The disk of the media folder has less free space than the recording settings keep.",

@@ -9366,7 +9366,7 @@
     "mode_always": "Luôn luôn",
     "mode_always_hint": "Mọi cuộc gọi thuộc quy tắc được ghi từ lúc trả lời.",
     "mode_never": "Không bao giờ",
-    "mode_never_hint": "Cuộc gọi thuộc quy tắc không được ghi, kể cả theo yêu cầu.",
+    "mode_never_hint": "Cuộc gọi thuộc quy tắc không được ghi, kể cả theo yêu cầu. Tin nhắn người gọi để lại trong luồng cuộc gọi vẫn được giữ.",
     "mode_on_demand": "Theo yêu cầu",
     "mode_on_demand_hint": "Một bên bắt đầu ghi bằng mã quay số hoặc trong điện thoại web.",
     "name_required": "Hãy đặt tên cho quy tắc.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Mở cài đặt ghi âm",
-        "lead_full": "Bộ nhớ ghi âm cuộc gọi của tổng đài đã đầy. Cuộc gọi mới sẽ không được ghi cho đến khi có chỗ trống; bản thân các cuộc gọi vẫn diễn ra bình thường.",
+        "lead_full": "Bộ nhớ ghi âm cuộc gọi của tổng đài đã đầy. Cuộc gọi mới sẽ không được ghi cho đến khi có chỗ trống; bản thân các cuộc gọi vẫn diễn ra bình thường. Cho đến lúc đó, người gọi cũng không thể để lại tin nhắn trong luồng cuộc gọi.",
         "lead_ok": "Bộ nhớ ghi âm cuộc gọi đã có chỗ trống. Cuộc gọi được ghi theo quy tắc.",
         "reason": "Lý do",
         "reason_disk": "Ổ đĩa của thư mục media còn ít chỗ trống hơn mức cài đặt ghi âm giữ lại.",

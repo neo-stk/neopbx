@@ -9366,7 +9366,7 @@
     "mode_always": "Aina",
     "mode_always_hint": "Jokainen säännön kattama puhelu tallennetaan vastaamisesta alkaen.",
     "mode_never": "Ei koskaan",
-    "mode_never_hint": "Säännön kattamia puheluita ei tallenneta, ei edes pyynnöstä.",
+    "mode_never_hint": "Säännön kattamia puheluita ei tallenneta, ei edes pyynnöstä. Soittajan puhelukulkuun jättämä viesti säilytetään.",
     "mode_on_demand": "Pyynnöstä",
     "mode_on_demand_hint": "Osapuoli aloittaa tallennuksen valintakoodilla tai verkkopuhelimessa.",
     "name_required": "Anna säännölle nimi.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Avaa tallennusasetukset",
-        "lead_full": "Puhelinjärjestelmäsi puhelutallenteiden tila on täynnä. Uusia puheluita ei tallenneta, ennen kuin tilaa on taas; puhelut itse jatkuvat tavalliseen tapaan.",
+        "lead_full": "Puhelinjärjestelmäsi puhelutallenteiden tila on täynnä. Uusia puheluita ei tallenneta, ennen kuin tilaa on taas; puhelut itse jatkuvat tavalliseen tapaan. Siihen asti soittajat eivät voi jättää viestejä myöskään puhelukulkuihin.",
         "lead_ok": "Puhelutallenteiden tilassa on taas tilaa. Puhelut tallennetaan sääntöjen mukaan.",
         "reason": "Syy",
         "reason_disk": "Mediakansion levyllä on vähemmän vapaata tilaa kuin tallennusasetukset jättävät.",

@@ -19,10 +19,15 @@ func (a *app) openStep(c *engine.Call) {
 	}
 	a.step = -1
 	n, _ := strconv.Atoi(c.StringValue(valueNodeSegments))
-	if n >= maxNodeSegments {
+	if n > maxNodeSegments {
 		return
 	}
 	c.SetValue(valueNodeSegments, strconv.Itoa(n+1))
+	if n == maxNodeSegments {
+		now := c.Now()
+		c.AppendSegment(engine.Segment{Kind: SegmentNode, Target: a.ref, Result: ResultStepsCut, StartedAt: now, EndedAt: now})
+		return
+	}
 	a.step = c.AddSpan(engine.Segment{Kind: SegmentNode, Target: a.ref, Detail: stepDetail(a.node)})
 }
 

@@ -247,7 +247,7 @@ loads the published version through a cache that a publish clears, and enters th
   detail (`menu:main`), when the call entered and left it, and the output it left by as result (`1` for a
   menu's key, `valid` for an entry), or how the flow ended there (`left` when the caller hung up). A record
   step names the recording it kept. A segment never holds what a caller typed into an `input` step. One
-  call keeps its first 200 steps; after a restart the interrupted step goes on in its segment. The segments
+  call keeps its first 200 steps, then one segment without a detail and with the result `steps_cut`; after a restart the interrupted step goes on in its segment. The segments
   are in `GET /api/calls/{id}` and the webhook event `call.record`; the call page does not list them.
 - A flow plays back only the recordings it made itself.
 
@@ -271,8 +271,11 @@ The recording rules for the caller apply before the step records:
   key to agree, only that key lets the step record.
 - Nothing is recorded for an extension whose rule keeps others from recording it, for a caller whose last
   answer to the flow's own recording question was no yes, on a call to a help line, on an emergency call, on
-  a fax, or while the recording storage is full. The step then takes `empty`, and a `recording` segment
-  says why (`objected`, `refused`, `storage_full`, `notice_failed`).
+  a fax, while the recording storage is full, when the notice does not play to its end, or when the file
+  could not be kept. The caller hears `recording.objected` or `flow.not_available`, the step takes `empty`,
+  and a `recording` segment says why (`objected`, `refused`, `storage_full`, `notice_failed`, `not_kept`).
+- After a record step that kept nothing, also because the caller said nothing, the prompt `flow.recorded`
+  ("Your message has been recorded") is left out, whichever step says it.
 - A rule with the mode `never` without protection does not stop a message: it is about conversations, and
   the caller speaks after the beep on purpose.
 

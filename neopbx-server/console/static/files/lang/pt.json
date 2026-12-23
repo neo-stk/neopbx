@@ -9366,7 +9366,7 @@
     "mode_always": "Sempre",
     "mode_always_hint": "Toda chamada coberta pela regra é gravada a partir do atendimento.",
     "mode_never": "Nunca",
-    "mode_never_hint": "As chamadas cobertas pela regra não são gravadas, nem sob demanda.",
+    "mode_never_hint": "As chamadas cobertas pela regra não são gravadas, nem sob demanda. Uma mensagem deixada por quem liga num fluxo de chamada é guardada.",
     "mode_on_demand": "Sob demanda",
     "mode_on_demand_hint": "Um participante inicia a gravação com o código de discagem ou no telefone web.",
     "name_required": "Dê um nome à regra.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Abrir as configurações de gravação",
-        "lead_full": "O armazenamento de gravações de chamadas do seu sistema telefônico está cheio. Novas chamadas não são gravadas até haver espaço de novo; as chamadas em si continuam normalmente.",
+        "lead_full": "O armazenamento de gravações de chamadas do seu sistema telefônico está cheio. Novas chamadas não são gravadas até haver espaço de novo; as chamadas em si continuam normalmente. Até lá, quem liga também não pode deixar mensagens nos fluxos de chamada.",
         "lead_ok": "O armazenamento de gravações voltou a ter espaço. As chamadas são gravadas conforme as regras.",
         "reason": "Motivo",
         "reason_disk": "O disco da pasta de mídia tem menos espaço livre do que as configurações de gravação reservam.",

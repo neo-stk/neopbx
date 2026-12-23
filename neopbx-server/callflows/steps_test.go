@@ -104,7 +104,7 @@ func TestAStepGoesOnInItsSegmentAfterARestart(t *testing.T) {
 }
 
 // A flow that goes in circles keeps its first steps in the journal, not
-// thousands.
+// thousands, and says that others followed.
 func TestAFlowInCirclesKeepsABoundedNumberOfSteps(t *testing.T) {
 	d := newFlow().node("start", TypeStart, StartConfig{}).node("hello", TypePlay, PlayConfig{Prompts: prompt("ivr.welcome")}).
 		node("round", TypeLoop, LoopConfig{Count: 100}).node("bye", TypeDisconnect, bye()).
@@ -114,8 +114,9 @@ func TestAFlowInCirclesKeepsABoundedNumberOfSteps(t *testing.T) {
 	h := newHarness(t, d)
 	h.callIn()
 	h.advance(5 * time.Minute)
-	if got := len(steps(h.record("c1"))); got == 0 || got > maxNodeSegments {
-		t.Errorf("%d steps in the journal", got)
+	got := steps(h.record("c1"))
+	if len(got) != maxNodeSegments+1 || got[len(got)-1] != "="+ResultStepsCut || strings.HasSuffix(got[len(got)-2], "="+ResultStepsCut) {
+		t.Errorf("%d steps in the journal, the last %q", len(got), got[max(0, len(got)-2):])
 	}
 	h.clean()
 }

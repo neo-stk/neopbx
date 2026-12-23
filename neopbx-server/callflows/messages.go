@@ -3,6 +3,7 @@ package callflows
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -45,7 +46,7 @@ func (a *app) recordMessage(c *engine.Call, prompts []Item) {
 		a.notRecorded(c, recording.MessageNoNotice)
 		return
 	}
-	a.playback, a.st = id, stNotice
+	a.playback, a.st, a.announcing = id, stNotice, true
 	a.next = func(c *engine.Call) {
 		if a.plan.ConsentKey != "" {
 			// Nobody pressed the key: silence is no yes (P100)
@@ -65,18 +66,18 @@ func (a *app) recordMessage(c *engine.Call, prompts []Item) {
 
 // noticeKey takes a key pressed while the notice before a message plays.
 func (a *app) noticeKey(c *engine.Call, digit string) {
-	if _, ok := a.node.Config.(*RecordConfig); !ok || a.playback == "" {
+	if _, ok := a.node.Config.(*RecordConfig); !ok || !a.announcing {
 		return
 	}
 	switch digit {
 	case a.plan.ObjectionKey:
 		a.stopPlayback(c)
-		a.next = nil
+		a.next, a.announcing = nil, false
 		a.waited()
 		a.objected(c)
 	case a.plan.ConsentKey:
 		a.stopPlayback(c)
-		a.next = nil
+		a.next, a.announcing = nil, false
 		a.waited()
 		a.agreed(c)
 	}
@@ -88,12 +89,30 @@ func (a *app) objected(c *engine.Call) {
 	a.notRecorded(c, "objected")
 }
 
-// notRecorded leaves a record step that may not record, and says why in
-// the call's record.
+// notRecorded leaves a record step that kept no message, and says why in
+// the call's record and to the caller, who would believe they left one.
 func (a *app) notRecorded(c *engine.Call, why string) {
 	now := c.Now()
 	c.AppendSegment(engine.Segment{Kind: segmentRecording, Result: why, StartedAt: now, EndedAt: now})
-	a.leave(c, "empty", "not recorded: "+why)
+	leave := func(c *engine.Call) { a.leave(c, "empty", "not recorded: "+why) }
+	if a.afterCall != "" || c.Ended() {
+		leave(c)
+		return
+	}
+	prompt := "flow.not_available"
+	if why == "objected" {
+		prompt = "recording.objected"
+	}
+	a.notice(c, prompt, leave)
+}
+
+// withoutThanks leaves out the sentence that a message was recorded when
+// the call's last record step kept none: a ready flow says it either way.
+func withoutThanks(c *engine.Call, items []SayItem) []SayItem {
+	if c.StringValue(valueNoMessage) == "" {
+		return items
+	}
+	return slices.DeleteFunc(slices.Clone(items), func(it SayItem) bool { return it.Prompt == "flow.recorded" })
 }
 
 // keeper returns what hands the message just recorded to the recording
@@ -147,9 +166,10 @@ func (a *app) mailRecording(c *engine.Call, cfg *EmailConfig) (string, error) {
 	return messageIn(a.vars[cfg.Recording].Text()), nil
 }
 
-// deleteRecording removes a finished recording from Asterisk's folder.
-func (a *app) deleteRecording(ctx context.Context, c *engine.Call, name string) error {
-	return c.Do("delete recording", func(_ context.Context, p asterisk.Port) error {
+// deleteRecording removes a finished recording from Asterisk's folder,
+// within the engine's command timeout: it also runs in the loop.
+func (a *app) deleteRecording(c *engine.Call, name string) error {
+	return c.Do("delete recording", func(ctx context.Context, p asterisk.Port) error {
 		if rec, ok := a.r.storedRecordings(p); ok {
 			return rec.DeleteStoredRecording(ctx, name)
 		}

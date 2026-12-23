@@ -9366,7 +9366,7 @@
     "mode_always": "Selalu",
     "mode_always_hint": "Setiap panggilan yang dicakup aturan direkam sejak dijawab.",
     "mode_never": "Tidak pernah",
-    "mode_never_hint": "Panggilan yang dicakup aturan tidak direkam, bahkan atas permintaan.",
+    "mode_never_hint": "Panggilan yang dicakup aturan tidak direkam, bahkan atas permintaan. Pesan yang ditinggalkan penelepon di alur panggilan tetap disimpan.",
     "mode_on_demand": "Atas permintaan",
     "mode_on_demand_hint": "Salah satu pihak memulai rekaman dengan kode panggil atau di telepon web.",
     "name_required": "Beri aturan ini nama.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Buka pengaturan rekaman",
-        "lead_full": "Penyimpanan rekaman panggilan di sistem telepon Anda penuh. Panggilan baru tidak direkam sampai ada ruang lagi; panggilannya sendiri berjalan seperti biasa.",
+        "lead_full": "Penyimpanan rekaman panggilan di sistem telepon Anda penuh. Panggilan baru tidak direkam sampai ada ruang lagi; panggilannya sendiri berjalan seperti biasa. Sampai saat itu penelepon juga tidak dapat meninggalkan pesan di alur panggilan.",
         "lead_ok": "Penyimpanan rekaman panggilan punya ruang lagi. Panggilan direkam sesuai aturan.",
         "reason": "Alasan",
         "reason_disk": "Disk folder media punya ruang kosong lebih sedikit daripada yang disisakan pengaturan rekaman.",

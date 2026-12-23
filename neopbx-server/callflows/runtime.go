@@ -368,6 +368,7 @@ const (
 	// recording it kept.
 	SegmentNode = "call_flow_node"
 
+	ResultStepsCut     = "steps_cut"
 	ResultTransfer     = "transfer"
 	ResultDisconnect   = "disconnect"
 	ResultError        = "error"
@@ -395,7 +396,8 @@ const MaxVisits = 20
 const valueVisits = "callflow.visits"
 
 // maxNodeSegments bounds the steps of one call in the journal, over all its
-// flows: one that goes in circles for hours keeps its first ones.
+// flows: one that goes in circles for hours keeps its first ones, and one
+// more with the result ResultStepsCut says that others followed.
 const maxNodeSegments = 200
 
 const valueNodeSegments = "callflow.node_segments"
@@ -423,6 +425,9 @@ const (
 	// valueNoticed is set once the caller heard the notice the rules ask
 	// for before a message.
 	valueNoticed = "callflow.recording_noticed"
+	// valueNoMessage is set while the call's last record step kept no
+	// message.
+	valueNoMessage = "callflow.no_message"
 )
 
 // valueResume keeps where a flow goes on after the call it put through

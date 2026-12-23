@@ -9366,7 +9366,7 @@
     "mode_always": "Siempre",
     "mode_always_hint": "Cada llamada que cubre la regla se graba desde que se contesta.",
     "mode_never": "Nunca",
-    "mode_never_hint": "Las llamadas que cubre la regla no se graban, ni siquiera a petición.",
+    "mode_never_hint": "Las llamadas que cubre la regla no se graban, ni siquiera a petición. Se conserva el mensaje que alguien deja en un flujo de llamada.",
     "mode_on_demand": "A petición",
     "mode_on_demand_hint": "Una parte inicia la grabación con el código de marcación o en el teléfono web.",
     "name_required": "Ponle un nombre a la regla.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Abrir los ajustes de grabación",
-        "lead_full": "El almacenamiento de grabaciones de tu centralita está lleno. Las llamadas nuevas no se graban hasta que vuelva a haber espacio; las llamadas siguen como siempre.",
+        "lead_full": "El almacenamiento de grabaciones de tu centralita está lleno. Las llamadas nuevas no se graban hasta que vuelva a haber espacio; las llamadas siguen como siempre. Hasta entonces tampoco se pueden dejar mensajes en los flujos de llamada.",
         "lead_ok": "El almacenamiento de grabaciones vuelve a tener espacio. Las llamadas se graban según las reglas.",
         "reason": "Motivo",
         "reason_disk": "El disco de la carpeta de medios tiene menos espacio libre del que reservan los ajustes de grabación.",

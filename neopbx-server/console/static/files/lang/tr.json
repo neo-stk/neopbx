@@ -9366,7 +9366,7 @@
     "mode_always": "Her zaman",
     "mode_always_hint": "Kuralın kapsadığı her arama cevaplandığı andan itibaren kaydedilir.",
     "mode_never": "Asla",
-    "mode_never_hint": "Kuralın kapsadığı aramalar kaydedilmez, istek üzerine de.",
+    "mode_never_hint": "Kuralın kapsadığı aramalar kaydedilmez, istek üzerine de. Arayanın bir arama akışında bıraktığı mesaj saklanır.",
     "mode_on_demand": "İsteğe bağlı",
     "mode_on_demand_hint": "Bir taraf kaydı arama koduyla veya web telefonunda başlatır.",
     "name_required": "Kurala bir ad ver.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Kayıt ayarlarını aç",
-        "lead_full": "Telefon sisteminin arama kayıtları için depolama alanı dolu. Yeniden yer açılana kadar yeni aramalar kaydedilmez; aramaların kendisi her zamanki gibi sürer.",
+        "lead_full": "Telefon sisteminin arama kayıtları için depolama alanı dolu. Yeniden yer açılana kadar yeni aramalar kaydedilmez; aramaların kendisi her zamanki gibi sürer. O zamana kadar arayanlar arama akışlarında da mesaj bırakamaz.",
         "lead_ok": "Arama kayıtları için depolama alanında yeniden yer var. Aramalar kurallara göre kaydediliyor.",
         "reason": "Neden",
         "reason_disk": "Medya klasörünün diskinde, kayıt ayarlarının boş tuttuğundan daha az yer var.",

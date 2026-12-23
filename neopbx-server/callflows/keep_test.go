@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
@@ -84,7 +86,8 @@ func messageFlow(rec string) Document {
 			SilenceSeconds: 5, StopKey: "#"}).
 		node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Message", Body: "From {{caller.number}}", Recording: rec}).
 		node("again", TypePlay, PlayConfig{Prompts: []Item{{Recording: "message"}}}).
-		node("bye", TypeDisconnect, bye()).node("empty", TypeDisconnect, DisconnectConfig{}).
+		node("bye", TypeDisconnect, bye()).
+		node("empty", TypeDisconnect, DisconnectConfig{Prompts: []Item{{Prompt: "flow.recorded"}, {Prompt: "general.goodbye"}}}).
 		edge("start", "next", "rec").edge("rec", "recorded", "mail").edge("rec", "empty", "empty").
 		edge("mail", "sent", "again").edge("mail", "failed", "again").edge("again", "next", "bye").Document
 }
@@ -190,7 +193,7 @@ func TestTheRecordingRulesHoldForAMessage(t *testing.T) {
 				}
 			}
 			h := newRecorded(t, db, tc.doc, tc.change, tc.rules...)
-			withAsk := map[string]float64{"recording.ask_key": 2100}
+			withAsk := map[string]float64{"recording.ask_key": 2100, "recording.objected": 2200, "flow.recorded": 2400}
 			for k, v := range tones {
 				withAsk[k] = v
 			}
@@ -212,6 +215,13 @@ func TestTheRecordingRulesHoldForAMessage(t *testing.T) {
 					kept++
 				}
 			}
+			// A caller whose message was not kept hears that, and nobody
+			// tells them it was
+			said := strings.Join(h.plays(), " ")
+			sorry := map[string]string{"": "", "objected": "2200", recording.MessageStorageFull: "1400"}[tc.why]
+			if sorry != "" && !strings.Contains(said, sorry) || tc.kept == 0 && strings.Contains(said, "2400") {
+				t.Errorf("the caller heard %q", said)
+			}
 			if kept != tc.kept {
 				t.Errorf("%d messages kept, want %d", kept, tc.kept)
 			}
@@ -231,6 +241,34 @@ func TestTheRecordingRulesHoldForAMessage(t *testing.T) {
 			}
 			h.clean()
 		})
+	}
+}
+
+// A notice that breaks off was not heard: the step records nothing and says
+// so, as with a notice that cannot play at all.
+func TestANoticeThatFailsRecordsNothing(t *testing.T) {
+	h := newRecorded(t, storetest.Migrated(t), messageFlow("message"), nil, recording.RuleRow{Name: "All", AppliesTo: recording.AppliesServer,
+		Direction: recording.DirectionAll, Mode: recording.ModeOnDemand, Announcement: recording.AnnounceNotice})
+	h.callIn()
+	if got := h.plays(); !slices.Equal(got, []string{"recording.notice"}) {
+		t.Fatalf("plays %v", got)
+	}
+	if err := h.eng.WithCall(context.Background(), "c1", func(c *engine.Call) error {
+		a := c.App().(*app)
+		a.Event(c, c.Caller(), asterisk.PlaybackFinished{Playback: asterisk.Playback{ID: a.playback, State: asterisk.PlaybackFailed}})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(12 * time.Second)
+	h.trunk.HangUp()
+	if rows := h.kept(); len(rows) != 0 {
+		t.Errorf("%d messages kept", len(rows))
+	}
+	if !slices.ContainsFunc(h.record("c1").Segments, func(s engine.Segment) bool {
+		return s.Kind == segmentRecording && s.Result == recording.MessageNoNotice
+	}) {
+		t.Errorf("the call does not say why: %+v", h.record("c1").Segments)
 	}
 }
 

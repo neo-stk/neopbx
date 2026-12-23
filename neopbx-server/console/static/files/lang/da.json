@@ -9366,7 +9366,7 @@
     "mode_always": "Altid",
     "mode_always_hint": "Alle opkald, reglen gælder for, optages fra besvarelsen.",
     "mode_never": "Aldrig",
-    "mode_never_hint": "Opkald, reglen gælder for, optages ikke, heller ikke efter behov.",
+    "mode_never_hint": "Opkald, reglen gælder for, optages ikke, heller ikke efter behov. En besked, som en opkalder indtaler i et opkaldsflow, gemmes.",
     "mode_on_demand": "Efter behov",
     "mode_on_demand_hint": "En part starter optagelsen med opkaldskoden eller i webtelefonen.",
     "name_required": "Giv reglen et navn.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Åbn optagelsesindstillingerne",
-        "lead_full": "Lageret til opkaldsoptagelser på dit telefonsystem er fuldt. Nye opkald optages ikke, før der er plads igen; selve opkaldene fortsætter som normalt.",
+        "lead_full": "Lageret til opkaldsoptagelser på dit telefonsystem er fuldt. Nye opkald optages ikke, før der er plads igen; selve opkaldene fortsætter som normalt. Indtil da kan opkaldere heller ikke indtale beskeder i opkaldsflows.",
         "lead_ok": "Lageret til opkaldsoptagelser har plads igen. Opkald optages, som reglerne siger.",
         "reason": "Årsag",
         "reason_disk": "Disken med mediemappen har mindre ledig plads, end optagelsesindstillingerne holder fri.",

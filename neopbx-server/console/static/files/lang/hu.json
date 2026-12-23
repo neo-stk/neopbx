@@ -9366,7 +9366,7 @@
     "mode_always": "Mindig",
     "mode_always_hint": "Minden hívást, amelyre a szabály vonatkozik, a fogadástól rögzítünk.",
     "mode_never": "Soha",
-    "mode_never_hint": "Azokat a hívásokat, amelyekre a szabály vonatkozik, nem rögzítjük, kérésre sem.",
+    "mode_never_hint": "Azokat a hívásokat, amelyekre a szabály vonatkozik, nem rögzítjük, kérésre sem. A hívó által egy hívásfolyamatban hagyott üzenetet megőrizzük.",
     "mode_on_demand": "Kérésre",
     "mode_on_demand_hint": "Egy fél a tárcsázási kóddal vagy a webes telefonban indítja a rögzítést.",
     "name_required": "Adj nevet a szabálynak.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Rögzítési beállítások megnyitása",
-        "lead_full": "A telefonrendszered hívásfelvételeinek tárhelye megtelt. Az új hívásokat addig nem rögzítjük, amíg nem lesz újra hely; maguk a hívások a szokott módon folynak.",
+        "lead_full": "A telefonrendszered hívásfelvételeinek tárhelye megtelt. Az új hívásokat addig nem rögzítjük, amíg nem lesz újra hely; maguk a hívások a szokott módon folynak. Addig a hívók a hívásfolyamatokban sem hagyhatnak üzenetet.",
         "lead_ok": "A hívásfelvételek tárhelyén újra van hely. A hívásokat a szabályok szerint rögzítjük.",
         "reason": "Ok",
         "reason_disk": "A médiamappa lemezén kevesebb a szabad hely, mint amennyit a rögzítési beállítások meghagynak.",

@@ -9366,7 +9366,7 @@
     "mode_always": "Mereu",
     "mode_always_hint": "Fiecare apel acoperit de regulă se înregistrează de la răspuns.",
     "mode_never": "Niciodată",
-    "mode_never_hint": "Apelurile acoperite de regulă nu se înregistrează, nici la cerere.",
+    "mode_never_hint": "Apelurile acoperite de regulă nu se înregistrează, nici la cerere. Un mesaj lăsat de apelant într-un flux de apel se păstrează.",
     "mode_on_demand": "La cerere",
     "mode_on_demand_hint": "O parte pornește înregistrarea cu codul de apelare sau în telefonul web.",
     "name_required": "Dă un nume regulii.",
@@ -10365,7 +10365,7 @@
       },
       "recording_storage": {
         "action": "Deschide setările de înregistrare",
-        "lead_full": "Spațiul pentru înregistrările apelurilor din centrala ta este plin. Apelurile noi nu se înregistrează până nu există din nou loc; apelurile continuă ca de obicei.",
+        "lead_full": "Spațiul pentru înregistrările apelurilor din centrala ta este plin. Apelurile noi nu se înregistrează până nu există din nou loc; apelurile continuă ca de obicei. Până atunci, apelanții nu pot lăsa mesaje nici în fluxurile de apel.",
         "lead_ok": "Spațiul pentru înregistrări are din nou loc. Apelurile se înregistrează după reguli.",
         "reason": "Motiv",
         "reason_disk": "Discul folderului media are mai puțin spațiu liber decât păstrează setările de înregistrare.",

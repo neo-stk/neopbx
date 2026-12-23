@@ -9366,7 +9366,7 @@
     "mode_always": "Toujours",
     "mode_always_hint": "Chaque appel couvert par la règle est enregistré dès la réponse.",
     "mode_never": "Jamais",
-    "mode_never_hint": "Les appels couverts par la règle ne sont pas enregistrés, même à la demande.",
+    "mode_never_hint": "Les appels couverts par la règle ne sont pas enregistrés, même à la demande. Un message laissé par un appelant dans un flux d'appel est conservé.",
     "mode_on_demand": "À la demande",
     "mode_on_demand_hint": "Une partie lance l'enregistrement avec le code de numérotation ou dans le téléphone web.",
     "name_required": "Donnez un nom à la règle.",
@@ -10364,7 +10364,7 @@
       },
       "recording_storage": {
         "action": "Ouvrir les réglages d'enregistrement",
-        "lead_full": "L'espace des enregistrements d'appels de votre système téléphonique est plein. Les nouveaux appels ne sont pas enregistrés tant qu'il n'y a pas de place ; les appels eux-mêmes continuent normalement.",
+        "lead_full": "L'espace des enregistrements d'appels de votre système téléphonique est plein. Les nouveaux appels ne sont pas enregistrés tant qu'il n'y a pas de place ; les appels eux-mêmes continuent normalement. D'ici là, les appelants ne peuvent pas non plus laisser de message dans les flux d'appel.",
         "lead_ok": "L'espace des enregistrements d'appels a de nouveau de la place. Les appels sont enregistrés selon les règles.",
         "reason": "Raison",
         "reason_disk": "Le disque du dossier des médias a moins d'espace libre que ce que les réglages d'enregistrement réservent.",
