@@ -277,6 +277,12 @@ const (
 	// every hour. Details error, why the last one stayed, only for
 	// backup.view from a system role.
 	AttentionRecordingsNotDeleted = "recordings_not_deleted"
+	// AttentionFilesWithoutEntry: after a restore the server has files, or
+	// copies on its backup targets, that the older database does not know
+	// (#2755, #2801), for backup.view. Count is how many, details
+	// kept_until, until when the server deletes none by itself. It goes when
+	// none is left or that time is over.
+	AttentionFilesWithoutEntry = "files_without_entry"
 	// AttentionTargetAway: the folder of a backup target on this server does
 	// not hold the copies the server expects, as when its drive is away
 	// (#2790), so none is removed or made there. Count is the targets,
@@ -998,6 +1004,13 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, targetsAtOnePlace(list)...)
 		}
 	}
+	// What a restore left without an entry (backup.view)
+	if g.HasSystem("backup.view") && h.d.Found != nil {
+		if last := h.d.Found.Last(); last.Gap != nil && last.Gap.Holds(now) && len(last.Items) > 0 {
+			attention = append(attention, AttentionItem{Kind: AttentionFilesWithoutEntry, Severity: SeverityWarning, Count: len(last.Items),
+				Href: "/admin/settings/backup#found-files", Details: map[string]string{"kept_until": httpx.ISOTime(last.Gap.Until)}})
+		}
+	}
 	// Single recordings that could not be archived (backup.view). When the
 	// archive as a whole stands still its own item says why
 	if g.HasSystem("backup.view") && !away[recording.Dir] {
@@ -1182,7 +1195,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionStandbySyncFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionStandbySyncFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5

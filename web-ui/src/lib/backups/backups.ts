@@ -11,6 +11,7 @@ import type {
 	BackupOperation,
 	BackupSchedule,
 	BackupTarget,
+	FoundFile,
 	ScheduleBody,
 	TargetBody,
 	TargetKind
@@ -62,6 +63,16 @@ export const FREQUENCY_KEY: Readonly<Record<BackupSchedule['frequency'], string>
 	hourly: 'backups.frequency_hourly',
 	daily: 'backups.frequency_daily',
 	weekly: 'backups.frequency_weekly'
+};
+
+/** The words of the files a restored database does not know */
+export const FOUND_KIND_KEY: Readonly<Record<FoundFile['kind'], string>> = {
+	voicemail: 'system.storage.area_voicemail',
+	greeting: 'system.storage.area_voicemail',
+	fax: 'fax.section',
+	recording: 'backups.group_recordings',
+	prompt: 'backups.group_prompts',
+	chat_file: 'system.storage.area_chat_files'
 };
 
 export function groupKey(group: string): string | null {

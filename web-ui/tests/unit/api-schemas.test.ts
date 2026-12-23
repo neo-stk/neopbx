@@ -904,7 +904,10 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'BackupTargetPage',
 		'BackupTargetTest',
 		'RemoteBackup',
-		'RemoteBackupPage'
+		'RemoteBackupPage',
+		'FoundFile',
+		'FoundFilePage',
+		'FoundFilesChanged'
 	],
 	'bridges.ts': ['Bridge', 'BridgePage', 'BridgeWithCode', 'BridgeStatus'],
 	'callflows.ts': [

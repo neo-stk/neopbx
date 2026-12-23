@@ -171,6 +171,9 @@
   caller through to a person. Admin home and the event log tell when messages are lost (#2828).
 - A menu in a call flow can keep the key a caller pressed out of the call's record, the webhook and the
   exports (#2829).
+- After a restore the server lists the voicemail, faxes, recordings, prompts and chat files its database does not
+  know, on its disk and on the backup targets, under **Files without an entry** in **Backup and updates**. An
+  administrator takes them back or deletes them. Admin home says how many there are (#2755).
 
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
@@ -571,6 +574,9 @@
 - A line that does not sign in and whose provider is not checked says "Not checked" instead of waiting for the
   phone engine (#2568).
 - The apps wait less for a renewal of the sign-in that another copy of the app started and did not finish (#2660).
+- A restore no longer deletes files made after the backup. Without an entry they stay for 30 days, also after a
+  database was put back by hand (#2755, #2801).
+- With the server down, nothing a caller presses reaches a door station (#2783).
 
 ### Upgrading from 1.0.0
 1.0.0 names the registry path from before the organisation's rename (`ghcr.io/neodeskapp`), which

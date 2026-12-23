@@ -24,6 +24,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"math"
 	"os"
 	"path/filepath"
@@ -363,22 +364,16 @@ func Chime() audio.Signal {
 // sweep removes recording folders no row names: left by a failed upload or
 // by a prompt set that was deleted.
 func (s *Service) sweep(ctx context.Context) error {
+	// After a restore they stay for a while (#2801)
+	if _, held, err := found.Held(ctx, s.db, time.Now()); err != nil || held {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rows, err := s.db.Query(ctx, `SELECT folder FROM prompt_recordings UNION ALL SELECT folder FROM announcement_recordings`)
+	keep, err := s.named(ctx)
 	if err != nil {
 		return err
 	}
-	keep := map[string]bool{}
-	for rows.Next() {
-		var f string
-		if err := rows.Scan(&f); err != nil {
-			rows.Close()
-			return err
-		}
-		keep[filepath.Base(f)] = true
-	}
-	rows.Close()
 	entries, err := os.ReadDir(filepath.Join(s.dir, CustomDir))
 	if err != nil {
 		return err
@@ -390,6 +385,24 @@ func (s *Service) sweep(ctx context.Context) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// named are the recording folders the rows name.
+func (s *Service) named(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.Query(ctx, `SELECT folder FROM prompt_recordings UNION ALL SELECT folder FROM announcement_recordings`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	keep := map[string]bool{}
+	for rows.Next() {
+		var f string
+		if err := rows.Scan(&f); err != nil {
+			return nil, err
+		}
+		keep[filepath.Base(f)] = true
+	}
+	return keep, rows.Err()
 }
 
 // Converted is an upload turned into the formats Asterisk plays.

@@ -32,6 +32,13 @@ func init() {
 		contract.Case{Name: "get", Path: "/api/backups/{backup}", Volatile: one, Roles: readers},
 		contract.Case{Name: "status", Path: "/api/backups/status",
 			Volatile: []string{"data.folder", "data.free_bytes", "data.contents"}},
+		// No restore, so nothing without an entry; the tests of package
+		// console have some
+		contract.Case{Name: "found-files", Path: "/api/backups/found-files"},
+		contract.Case{Name: "found-files-adopt-without-step-up", Method: "POST", Path: "/api/backups/found-files/adopt", Roles: readers,
+			Body: map[string]any{"ids": []string{"voicemail:00112233445566778899aabb"}}},
+		contract.Case{Name: "found-files-remove-without-step-up", Method: "POST", Path: "/api/backups/found-files/remove", Roles: readers,
+			Body: map[string]any{"ids": []string{"voicemail:00112233445566778899aabb"}}},
 		contract.Case{Name: "schedule", Path: "/api/backups/schedule"},
 		contract.Case{
 			Name: "schedule-save", Method: "PUT", Path: "/api/backups/schedule", Roles: admin,
@@ -179,6 +186,8 @@ func init() {
 		// backup.restore (decision P148a)
 		contract.Case{Name: "restore-by-token", Method: "POST", Path: "/api/backups/neopbx-20261201-020000-manual-000000/restore",
 			Roles: owner, Headers: ownerBearer, NoCookies: true},
+		contract.Case{Name: "found-files-remove-by-token", Method: "POST", Path: "/api/backups/found-files/remove",
+			Roles: owner, Headers: ownerBearer, NoCookies: true, Body: map[string]any{"ids": []string{"voicemail:00112233445566778899aabb"}}},
 		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_token_id}", Roles: owner},
 		contract.Case{
 			// The owner: a system admin's passphrase is refused before its length

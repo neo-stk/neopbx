@@ -1,0 +1,48 @@
+{
+ "id": "backups/found-files-remove-by-token",
+ "request": {
+  "method": "POST",
+  "path": "/api/backups/found-files/remove",
+  "body": {
+   "ids": [
+    "voicemail:00112233445566778899aabb"
+   ]
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:owner_backups_token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "found_files_need_console",
+     "error": "An API token cannot take back or delete these files. Sign in in the browser.",
+     "success": false
+    }
+   }
+  }
+ ]
+}
