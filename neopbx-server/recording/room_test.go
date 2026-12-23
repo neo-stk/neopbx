@@ -1204,7 +1204,7 @@ func TestAHaltHoldsAcrossARestartWithAnOlderSnapshot(t *testing.T) {
 	w.advance(10 * time.Second)
 	w.wantRecorded(true, "before the restart")
 	id, now := w.recordings()[0].ID, w.clk.Now()
-	if err := writeEnd(t.Context(), w.db, ended{ID: id, At: now, LimitMS: 3000, Cut: Cut{Reason: CutHalted, From: now}}); err != nil {
+	if _, err := writeEnd(t.Context(), w.db, ended{ID: id, At: now, LimitMS: 3000, Cut: Cut{Reason: CutHalted, From: now}}); err != nil {
 		t.Fatal(err)
 	}
 	w.restartRoom()
@@ -1282,9 +1282,9 @@ func TestRecordingAgainDoesNotOverruleAnObjection(t *testing.T) {
 	w.wantRecorded(true, "carol left")
 }
 
-// The moment somebody had the room on hold is saved with the recording's row:
-// a server that saves nothing after it and does not see them come back still
-// keeps nothing of them when everybody leaves meanwhile.
+// The moments somebody had the room on hold are with Asterisk too: a server
+// whose database takes none of them, and that does not see them come back,
+// keeps nothing of them when everybody leaves meanwhile (#2896).
 func TestNothingOfWhoMissedTheNoticeIsKeptWhenTheirMomentIsNotSaved(t *testing.T) {
 	w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNotice))
 	w.a.Dial("800")
@@ -1310,7 +1310,7 @@ func TestNothingOfWhoMissedTheNoticeIsKeptWhenTheirMomentIsNotSaved(t *testing.T
 		t.Fatal(err)
 	}
 	w.svc.recover(context.Background())
-	w.wantFirst(1, "no moment was saved")
+	w.wantFirst(16, "the database took no moment, Asterisk did")
 }
 
 // A moderator records again after the recording was ended for bob, also
@@ -1525,6 +1525,7 @@ func TestAFileWithoutAMomentIsCutWhole(t *testing.T) {
 	if _, err := w.db.Exec(context.Background(), `UPDATE recordings SET limit_ms = 0`); err != nil {
 		t.Fatal(err)
 	}
+	w.asteriskForgets()
 	w.b.Resume()
 	w.clk.Advance(30 * time.Second)
 	w.back()
@@ -1635,7 +1636,7 @@ func TestARoomsRecordingWhoseStopIsSavedIsNotTakenOver(t *testing.T) {
 	w.advance(8 * time.Second)
 	w.wantRecorded(true, "before the restart")
 	id := w.recordings()[0].ID
-	if err := writeEnd(t.Context(), w.db, ended{ID: id, At: w.clk.Now(), LimitMS: 3000}); err != nil {
+	if _, err := writeEnd(t.Context(), w.db, ended{ID: id, At: w.clk.Now(), LimitMS: 3000}); err != nil {
 		t.Fatal(err)
 	}
 	w.restartRoom()

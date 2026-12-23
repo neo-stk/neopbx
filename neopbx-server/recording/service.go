@@ -134,14 +134,18 @@ type Service struct {
 	dirty     atomic.Bool
 	port      atomic.Pointer[portBox]
 
-	mu      sync.Mutex
-	queue   []any
-	wake    chan struct{}
-	pend    map[string]*pending
-	lost    []LostMessage   // not in the event log yet (tellLost)
-	early   map[string]bool // tracks that finished before their span was known
-	status  StorageStatus
-	alerted time.Time
+	mu    sync.Mutex
+	queue []any
+	// unwritten are the messages whose rows writeRows writes first, writing is
+	// closed once it did.
+	unwritten []any
+	writing   chan struct{}
+	wake      chan struct{}
+	pend      map[string]*pending
+	lost      []LostMessage   // not in the event log yet (tellLost)
+	early     map[string]bool // tracks that finished before their span was known
+	status    StorageStatus
+	alerted   time.Time
 
 	transcriber atomic.Pointer[transcriberBox]
 	rooms       atomic.Pointer[func()]
@@ -213,8 +217,10 @@ type started struct {
 	// LimitMS is where a room's file ends should nobody end it, 0 for
 	// nowhere (roomLimit).
 	LimitMS int64
-	// saved: the row was written when the span started (saveStart).
+	// saved: the row was written already (writeRows, saveStart), row tells the
+	// recorder.
 	saved bool
+	row   *atomic.Bool
 }
 
 type trackInfo struct {
@@ -241,7 +247,7 @@ type ended struct {
 	NoTranscript bool
 	// Cut says where and why a room's file ends early.
 	Cut Cut
-	// saved: the row got the end when the stop was asked for (saveEnd).
+	// saved: the row has the end already (writeRows, saveEnd).
 	saved bool
 }
 
@@ -256,9 +262,9 @@ type pending struct {
 	end     *ended
 	done    map[string]bool
 	endedAt time.Time
-	// late: the queue wrote the row, not the engine's step. noRow: it could
-	// not either (lateRow).
-	late, noRow bool
+	// noRow: the queue could not write the row either (lateRow). noEnd: it has
+	// no end yet.
+	noRow, noEnd bool
 	// message is set for a message of a call flow (KeepMessage): it hears
 	// how the file came out. keepCopy leaves Asterisk's copy until the call
 	// is over (DropCopy).
@@ -457,13 +463,6 @@ func (s *Service) publish(c *engine.Call, what, id string) {
 	s.o.Bus.Publish(events.Event{Type: events.Type(what), Data: map[string]string{"call_id": c.ID, "recording_id": id}})
 }
 
-func (s *Service) enqueue(m any) {
-	s.mu.Lock()
-	s.queue = append(s.queue, m)
-	s.mu.Unlock()
-	s.poke()
-}
-
 // trackDone notes a finished Asterisk recording; Observe and the recorder
 // both call it, the second call does nothing.
 func (s *Service) trackDone(name string, failed bool) {
@@ -534,6 +533,7 @@ func (s *Service) Sync(ctx context.Context) {
 	if s.dirty.Swap(false) {
 		_ = s.Reload(ctx)
 	}
+	s.written(ctx)
 	s.drain(ctx)
 }
 
@@ -573,7 +573,7 @@ func (s *Service) handle(ctx context.Context, m any) {
 				p.noRow = true
 			}
 		}
-		p.start, p.late = &m, !m.saved
+		p.start = &m
 		for _, t := range m.Tracks {
 			if s.early[t] {
 				delete(s.early, t)
@@ -599,6 +599,9 @@ func (s *Service) handle(ctx context.Context, m any) {
 			}
 		}
 	case roomLimit:
+		if p, ok := s.pend[m.ID]; ok && p.start != nil {
+			p.start.LimitMS = m.LimitMS // the row may be made once more (noRow)
+		}
 		if err := writeLimit(ctx, s.o.Store, m); err != nil && !errors.Is(err, ErrRecordingNotFound) {
 			s.log.Error("could not save the limit of a room's recording", "recording", m.ID, "err", err)
 		}
@@ -632,12 +635,8 @@ func (s *Service) handle(ctx context.Context, m any) {
 				p.done[t.Name] = true
 			}
 		}
-		// An end the engine wrote found no row when the queue made it
-		if !m.saved || p.late {
-			if err := writeEnd(ctx, s.o.Store, m); err != nil {
-				s.log.Error("could not save the end of a recording", "recording", m.ID, "err", err)
-			}
-		}
+		p.noEnd = !m.saved
+		s.endRow(ctx, m.ID, p)
 		s.maybeFinish(ctx, m.ID, p)
 	case keepMessage:
 		s.keepMessage(ctx, m)
@@ -668,6 +667,22 @@ func (s *Service) pendingFor(id string) *pending {
 	return p
 }
 
+// endRow writes the end of a span into its row unless it is there. Then
+// Asterisk need not keep it any more.
+func (s *Service) endRow(ctx context.Context, id string, p *pending) {
+	if p.noRow {
+		return // lateRow does
+	}
+	if p.noEnd {
+		if _, err := writeEnd(ctx, s.o.Store, *p.end); err != nil {
+			s.log.Error("could not save the end of a recording", "recording", id, "err", err)
+			return
+		}
+		p.noEnd = false
+	}
+	s.dropSpan(ctx, id)
+}
+
 func (s *Service) maybeFinish(ctx context.Context, id string, p *pending) {
 	if p.end == nil {
 		return
@@ -693,6 +708,8 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 			}
 			return
 		}
+	} else if p.noEnd {
+		s.endRow(ctx, id, p)
 	}
 	delete(s.pend, id)
 	var keep *time.Time
@@ -749,9 +766,12 @@ const rowGiveUp = time.Hour
 func (s *Service) lateRow(ctx context.Context, p *pending) error {
 	err := s.insertRow(ctx, *p.start)
 	if err == nil {
-		err = writeEnd(ctx, s.o.Store, *p.end)
+		_, err = writeEnd(ctx, s.o.Store, *p.end)
 	}
-	p.noRow = err != nil
+	if p.noRow = err != nil; !p.noRow {
+		p.noEnd = false
+		s.dropSpan(ctx, p.start.ID)
+	}
 	return err
 }
 
@@ -1004,6 +1024,27 @@ func (s *Service) recover(ctx context.Context) bool {
 		for _, t := range l.tracks {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
+		if l.state == StateRecording {
+			// Asterisk may know more than a row nobody ended
+			w, err := s.leftSpan(ctx, l.id)
+			if err != nil {
+				done = false
+				continue
+			}
+			if w != nil {
+				l.limit = w.Start.LimitMS
+				if w.End != nil {
+					if err := s.endLeft(ctx, w.Start, *w.End); err != nil {
+						done = false
+						continue
+					}
+					l.state, l.limit = StateProcessing, w.End.LimitMS
+					if len(w.End.Tracks) > 0 {
+						tracks = w.End.Tracks
+					}
+				}
+			}
+		}
 		// A span that ended while the call went on keeps its cut
 		var keep *time.Time
 		if l.keep.IsZero() {
@@ -1028,6 +1069,7 @@ func (s *Service) recover(ctx context.Context) bool {
 			}
 			s.writeNote(ctx, noteCut(l.id, l.dept.String, l.limit))
 		}
+		s.dropSpan(ctx, l.id)
 	}
 	return done
 }
@@ -1411,49 +1453,46 @@ func (s *Service) insertRow(ctx context.Context, m started) error {
 	return s.o.Store.InTx(ctx, func(tx *store.Tx) error { return insert(ctx, tx, m, s.keepUntil(m), s.o.Now()) })
 }
 
-// saveStart writes the row of a span that starts, in the engine's step
-// that starts it, so that its end can be written the same way (saveEnd).
-// A write that fails is left to the queue.
-func (s *Service) saveStart(m *started) {
-	if s.o.Store == nil {
-		return
-	}
+// saveStart writes the row of a span that starts in the engine's step, when
+// Asterisk did not take the word of it (keepSpan). A write that fails is left
+// to the queue.
+func (s *Service) saveStart(m *started) bool {
 	row := *m
 	if err := s.writeInStep(func(ctx context.Context) error { return s.insertRow(ctx, row) }); err != nil {
 		s.log.Warn("could not save a recording at its start; the queue tries again", "recording", m.ID, "err", err)
-		return
+		return false
 	}
 	m.saved = true
+	return true
 }
 
-// saveEnd writes the end of a span, with the moment its file is cut
-// (limit_ms), in the engine's step that asks Asterisk to stop it, before
-// anything else runs (P138b): a server that stops right after still cuts
-// the file there (recover). A write that fails is left to the queue.
+// saveEnd does the same for the end of a span (keepEnd).
 func (s *Service) saveEnd(m *ended) {
-	if s.o.Store == nil {
-		return
-	}
-	row := *m
-	if err := s.writeInStep(func(ctx context.Context) error { return writeEnd(ctx, s.o.Store, row) }); err != nil {
+	row, wrote := *m, false
+	if err := s.writeInStep(func(ctx context.Context) (err error) { wrote, err = writeEnd(ctx, s.o.Store, row); return err }); err != nil {
 		s.log.Warn("could not save the end of a recording at its stop; the queue tries again", "recording", m.ID, "err", err)
 		return
 	}
-	m.saved = true
+	m.saved = wrote
 }
 
-// writeEnd stores the end of a span: when, its pauses and where its file
-// is cut.
-func writeEnd(ctx context.Context, q store.Querier, m ended) error {
+// writeEnd stores the end of a span that runs for its row: when, its pauses
+// and where its file is cut. It reports false when there is no such row: it is
+// not written yet, was deleted, or has its end.
+func writeEnd(ctx context.Context, q store.Querier, m ended) (bool, error) {
 	pauses, _ := json.Marshal(m.Pauses)
 	var paused int64
 	for _, ps := range m.Pauses {
 		paused += ps.ToMS - ps.FromMS
 	}
-	_, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ?,
+	res, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ?,
 		cut_reason = ?, cut_from = ?, cut_to = ?,
-		no_transcript = CASE WHEN ? = 1 THEN 1 ELSE no_transcript END WHERE id = ?`,
+		no_transcript = CASE WHEN ? = 1 THEN 1 ELSE no_transcript END WHERE id = ? AND state = ?`,
 		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS,
-		m.Cut.Reason, optTimeValue(m.Cut.From), optTimeValue(m.Cut.To), boolInt(m.NoTranscript), m.ID)
-	return err
+		m.Cut.Reason, optTimeValue(m.Cut.From), optTimeValue(m.Cut.To), boolInt(m.NoTranscript), m.ID, StateRecording)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }

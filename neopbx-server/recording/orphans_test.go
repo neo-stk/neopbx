@@ -89,6 +89,7 @@ func TestARecordingWithoutAnEntryIsFoundAfterARestart(t *testing.T) {
 	id := h.span()
 	h.journalled(id)
 	accept()
+	h.asteriskForgets()
 	next := h.newService()
 	if !next.recover(t.Context()) {
 		t.Fatal("not done")
@@ -130,6 +131,7 @@ func TestAFoundRecordingKeepsThatItGetsNoTranscript(t *testing.T) {
 		id := h.span()
 		h.journalled(id)
 		accept()
+		h.asteriskForgets()
 		if _, err := h.db.Exec(t.Context(), `UPDATE calls SET `+column+` = 1`); err != nil {
 			t.Fatal(err)
 		}
@@ -154,6 +156,7 @@ func TestAFoundRecordingOfACallBackGetsNoTranscript(t *testing.T) {
 		id := h.span()
 		h.journalled(id)
 		accept()
+		h.asteriskForgets()
 		at := h.firstCall().StartedAt.Add(-tc.since)
 		if _, err := h.db.Exec(t.Context(), `UPDATE calls SET direction = ?`, tc.direction); err != nil {
 			t.Fatal(err)
@@ -176,6 +179,7 @@ func TestAFoundRecordingOfACallBackGetsNoTranscript(t *testing.T) {
 func TestARecordingWithoutItsCallIsListed(t *testing.T) {
 	h, accept := recordedWithoutRow(t)
 	accept()
+	h.asteriskForgets()
 	next := h.newService()
 	if !next.recover(t.Context()) {
 		t.Fatal("not done")
@@ -187,6 +191,27 @@ func TestARecordingWithoutItsCallIsListed(t *testing.T) {
 	}
 	if n, err := WithoutCall(t.Context(), h.db); n != 1 || err != nil {
 		t.Errorf("%d without a call, %v", n, err)
+	}
+}
+
+// While Asterisk still runs, its entry is the one the database did not take:
+// with the rule that started it, who talked, and its end (#2897).
+func TestARecordingWithoutAnEntryGetsTheOneItHad(t *testing.T) {
+	h, accept := recordedWithoutRow(t)
+	id := h.span()
+	accept()
+	next := h.newService()
+	if !next.recover(t.Context()) {
+		t.Fatal("not done")
+	}
+	h.svc = next
+	rows := h.recordings()
+	if len(rows) != 1 || rows[0].ID != id || rows[0].Reason != ReasonRule || rows[0].CallID != "c1" || rows[0].From.Number != "201" ||
+		len(rows[0].ExtensionIDs) != 2 || rows[0].State != StateReady || rows[0].EndedAt == nil {
+		t.Fatalf("rows %+v", rows)
+	}
+	if v, _ := h.ast.GlobalVariable(t.Context(), spanPrefix+id); v != "" {
+		t.Errorf("Asterisk still keeps %s", v)
 	}
 }
 
@@ -236,6 +261,7 @@ func TestAFoundRecordingKeepsItsCut(t *testing.T) {
 		t.Fatal(err)
 	}
 	accept()
+	h.asteriskForgets()
 	if !h.newService().recover(t.Context()) {
 		t.Fatal("not done")
 	}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -99,9 +100,10 @@ type roomRecorder struct {
 // roomSpan is one recorded stretch: one file.
 type roomSpan struct {
 	id string
-	// unsaved: the row was not written when the span started; the queue
-	// writes it, or the server that takes the room over (#2855).
-	unsaved bool
+	// row is what the span's row says, and saved that it is written; else the
+	// queue writes it, or the server that takes the room over (#2855).
+	row     started
+	saved   *atomic.Bool
 	track   string
 	start   time.Time
 	askedAt time.Time
@@ -305,7 +307,7 @@ func (r *roomRecorder) watchHold(l *engine.LiveRoom) {
 	if !r.missedBySome(l) {
 		if !sp.silent.IsZero() && !r.again {
 			sp.silent, sp.checked = time.Time{}, time.Time{}
-			r.svc.enqueue(roomLimit{ID: sp.id})
+			r.keepLimit(l, sp, 0)
 		}
 		return
 	}
@@ -314,11 +316,21 @@ func (r *roomRecorder) watchHold(l *engine.LiveRoom) {
 	}
 	now := l.Now()
 	sp.silent, sp.checked = now, now
-	r.svc.saveLimit(roomLimit{sp.id, sp.limit(now)})
+	r.keepLimit(l, sp, sp.limit(now))
 	if !sp.watched {
 		sp.watched = true
 		r.checkHold(l, sp)
 	}
+}
+
+// keepLimit keeps where the file ends should nobody end it: Asterisk has it,
+// or when it does not take it the database, before anything else runs. It
+// reports false when neither does.
+func (r *roomRecorder) keepLimit(l *engine.LiveRoom, sp *roomSpan, ms int64) bool {
+	sp.row.LimitMS = ms
+	kept := r.svc.keepSpan(l, sp.row, nil) || r.svc.saveLimit(roomLimit{sp.id, ms})
+	r.svc.enqueue(roomLimit{sp.id, ms})
+	return kept
 }
 
 // checkHold moves the moment on. An event may still be on its way, so each
@@ -332,7 +344,7 @@ func (r *roomRecorder) checkHold(l *engine.LiveRoom, sp *roomSpan) {
 		}
 		if l.Reachable() {
 			sp.silent, sp.checked = sp.checked, l.Now()
-			r.svc.enqueue(roomLimit{sp.id, sp.limit(sp.silent)})
+			r.keepLimit(l, sp, sp.limit(sp.silent))
 		}
 		r.checkHold(l, sp)
 	})
@@ -519,7 +531,7 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 		return
 	}
 	now := l.Now()
-	sp := &roomSpan{id: newID(), start: now, askedAt: now, reason: p.reason, by: p.by, account: p.account, level: p.level, segments: map[string]int{}}
+	sp := &roomSpan{id: newID(), saved: new(atomic.Bool), start: now, askedAt: now, reason: p.reason, by: p.by, account: p.account, level: p.level, segments: map[string]int{}}
 	if rule := r.decision.Rule; rule != nil {
 		sp.retention = rule.RetentionDays
 		if sp.reason == ReasonRule {
@@ -527,30 +539,43 @@ func (r *roomRecorder) startSpan(l *engine.LiveRoom) {
 		}
 	}
 	sp.track = NamePrefix + sp.id + "-m"
+	sp.never = slices.ContainsFunc(l.Calls(), neverTranscribed)
+	sp.row = startedRoom(l, sp)
+	missed := r.missedBySome(l)
+	if missed {
+		// From the start or not at all: without a moment the file would be
+		// kept whole if everybody leaves while the server is down
+		sp.row.LimitMS = sp.limit(now)
+	}
+	// Before Asterisk records anything: whatever it writes has an entry
+	kept := r.svc.keepSpan(l, sp.row, nil)
 	if err := l.Record(sp.track); err != nil {
 		l.Logger().Warn("could not record the conference", "err", err)
+		if kept {
+			forgetSpan(l, sp.id)
+		}
 		r.failed = true
 		return
 	}
-	r.span = sp
-	m := startedRoom(l, sp)
-	if r.missedBySome(l) {
-		// With the row or not at all: without a moment the file would be
-		// kept whole if everybody leaves while the server is down
-		m.LimitMS = sp.limit(now)
+	if !kept {
+		r.svc.saveStart(&sp.row)
 	}
-	r.svc.saveStart(&m)
-	sp.unsaved = !m.saved
-	r.svc.enqueue(m)
+	r.span = sp
+	r.svc.enqueue(sp.row)
 	r.watchHold(l)
 	r.noteSegments(l)
 	l.Logger().Info("recording the conference", "recording", sp.id, "reason", sp.reason)
 }
 
+// live is the cut of a recording as its room's live state says it.
+func (c Cut) live(id string) engine.RecordingCut {
+	return engine.RecordingCut{Recording: id, Reason: c.Reason, From: c.From, To: c.To}
+}
+
 // startedRoom is what the recording's row says of a span and its room.
 func startedRoom(l *engine.LiveRoom, sp *roomSpan) started {
 	room := l.Room()
-	return started{ID: sp.id, DepartmentID: room.DepartmentID, Direction: DirectionInternal, Reason: sp.reason, RuleID: sp.rule, StartedBy: sp.by,
+	return started{ID: sp.id, row: sp.saved, DepartmentID: room.DepartmentID, Direction: DirectionInternal, Reason: sp.reason, RuleID: sp.rule, StartedBy: sp.by,
 		AccountID: sp.account, At: sp.start, Tracks: []string{sp.track}, From: CallParty{Number: room.Number, Name: room.Name}, RoomID: room.ID,
 		RetentionDays: sp.retention, NoTranscript: sp.never}
 }
@@ -564,7 +589,8 @@ func (r *roomRecorder) noteSegments(l *engine.LiveRoom) {
 	for _, c := range l.Calls() {
 		if !r.span.never && neverTranscribed(c) {
 			// On the row at once: the next server may not see them in the room
-			r.span.never = true
+			r.span.never, r.span.row.NoTranscript = true, true
+			r.svc.keepSpan(l, r.span.row, nil)
 			r.svc.enqueue(roomNever{r.span.id})
 		}
 		if _, ok := r.span.segments[c.ID]; !ok {
@@ -626,7 +652,7 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 		}
 	}
 	e.NoTranscript = sp.never
-	r.svc.saveEnd(&e)
+	r.svc.keepEnd(l, sp.row, &e)
 	r.svc.enqueue(e)
 	if !sp.done {
 		r.stop(l, sp.track)
@@ -1088,7 +1114,7 @@ func (r *roomRecorder) TakeoverSnapshot() json.RawMessage {
 	}
 	if sp := r.span; sp != nil {
 		s.Span = &roomSpanState{ID: sp.id, Start: sp.start, AskedAt: sp.askedAt, Began: sp.began, Reason: sp.reason, By: sp.by,
-			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: sp.unsaved, Level: sp.level, Segments: sp.segments, Never: sp.never}
+			Account: sp.account, Rule: sp.rule, Retention: sp.retention, Unsaved: !sp.saved.Load(), Level: sp.level, Segments: sp.segments, Never: sp.never}
 	}
 	b, err := json.Marshal(s)
 	if err != nil {
@@ -1142,6 +1168,25 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		return
 	}
 	limit, ok := r.svc.spanOfRoom(ts, l.Room().ID)
+	var w *spanWord
+	if validSpanID(ts.ID) {
+		w = readSpan(l, ts.ID)
+	}
+	if ok && w != nil {
+		// Newer than the row
+		limit = w.Start.LimitMS
+		if w.End != nil {
+			ok = false
+			r.svc.enqueue(adopted{started: w.Start})
+			r.svc.enqueue(*w.End)
+			if why == "" {
+				why = w.End.Result
+			}
+			if w.End.Cut.Reason == CutHalted {
+				r.halted, r.cut = true, w.End.Cut.live(ts.ID)
+			}
+		}
+	}
 	if !ok {
 		l.Logger().Warn("the recording in the room's snapshot is not the room's, or was to stop; it is not taken over")
 		if why == "" || why == "stopped" {
@@ -1161,8 +1206,9 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		return
 	}
 	sp := &roomSpan{id: ts.ID, track: NamePrefix + ts.ID + "-m", start: ts.Start, askedAt: ts.AskedAt, began: ts.Began,
-		reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule, retention: ts.Retention, unsaved: ts.Unsaved, level: ts.Level,
+		reason: ts.Reason, by: ts.By, account: ts.Account, rule: ts.Rule, retention: ts.Retention, saved: new(atomic.Bool), level: ts.Level,
 		segments: map[string]int{}, never: ts.Never}
+	sp.saved.Store(!ts.Unsaved)
 	if sp.began.IsZero() {
 		sp.began = sp.askedAt
 	}
@@ -1183,12 +1229,16 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		}
 	}
 	r.span = sp
-	m := startedRoom(l, sp)
-	m.saved = true
-	r.svc.enqueue(adopted{started: m})
-	if sp.unsaved && !sp.silent.IsZero() {
-		// The row that is made now has no limit yet
-		r.svc.enqueue(roomLimit{sp.id, sp.limit(sp.silent)})
+	sp.row = startedRoom(l, sp)
+	if w != nil {
+		sp.never = sp.never || w.Start.NoTranscript
+		sp.row.NoTranscript = sp.never
+	}
+	sp.row.saved = true
+	r.svc.enqueue(adopted{started: sp.row})
+	if !sp.silent.IsZero() {
+		// The row may not have it
+		r.keepLimit(l, sp, sp.limit(sp.silent))
 	}
 	r.noteSegments(l)
 	l.Logger().Info("took over the running recording of the conference", "recording", sp.id)
@@ -1235,13 +1285,15 @@ type roomLimit struct {
 	LimitMS int64
 }
 
-// saveLimit writes a limit in the engine's step, so it holds whenever the
-// server stops. The queue writes it once more: an older one may wait there.
-func (s *Service) saveLimit(m roomLimit) {
-	if err := s.writeInStep(func(ctx context.Context) error { return writeLimit(ctx, s.o.Store, m) }); err != nil {
+// saveLimit writes a limit in the engine's step when Asterisk did not take it,
+// so it holds whenever the server stops. The queue writes it once more: an
+// older one may wait there.
+func (s *Service) saveLimit(m roomLimit) bool {
+	err := s.writeInStep(func(ctx context.Context) error { return writeLimit(ctx, s.o.Store, m) })
+	if err != nil {
 		s.log.Warn("could not save the limit of a room's recording; the queue tries again", "recording", m.ID, "err", err)
 	}
-	s.enqueue(m)
+	return err == nil
 }
 
 // roomNever is the message that a running recording of a room gets no

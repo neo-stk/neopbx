@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -87,9 +88,10 @@ type piece struct {
 
 // span is one recorded stretch of a call: one file.
 type span struct {
-	// unsaved: the row was not written when the span started; the queue
-	// writes it, or the server that takes the call over (#2836).
-	unsaved  bool
+	// row is what the span's row says, and saved that it is written; else the
+	// queue writes it, or the server that takes the call over (#2836).
+	row      started
+	saved    *atomic.Bool
 	id       string
 	segment  int
 	pauseSeg int
@@ -173,6 +175,9 @@ type recorder struct {
 	// over. caughtUp is set once catchUp ran.
 	refused  string
 	caughtUp bool
+	// left is a recording of the snapshot that a former server ended, by what
+	// Asterisk kept of it.
+	left *spanWord
 	// word is what a former server kept in Asterisk, worded that there is
 	// something to remove at the end of the call.
 	word             *word
@@ -583,7 +588,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 		return
 	}
 	now := c.Now()
-	sp := &span{id: newID(), start: now, pauseSeg: -1, key: partyKey(c), retention: r.retention()}
+	sp := &span{id: newID(), saved: new(atomic.Bool), start: now, pauseSeg: -1, key: partyKey(c), retention: r.retention()}
 	sp.segment = c.AddSpan(engine.Segment{Kind: "recording", RecordingID: sp.id, ExtensionID: r.by, StartedAt: now})
 	settings := r.svc.settings()
 	if settings.Stereo && len(parties) == 2 {
@@ -608,22 +613,29 @@ func (r *recorder) startSpan(c *engine.Call) {
 		}
 	}
 	if !sp.stereo {
-		t := &trackState{name: fmt.Sprintf("%s%s-m", NamePrefix, sp.id), asked: true, askedAt: now}
-		if err := c.RecordFor(r, asterisk.RecordRequest{Name: t.name, Format: "wav"}); err != nil {
+		sp.tracks = []*trackState{{name: fmt.Sprintf("%s%s-m", NamePrefix, sp.id), asked: true, askedAt: now}}
+	}
+	// Before Asterisk records anything: whatever it writes has an entry
+	sp.row = r.startedSpan(c, sp, parties)
+	kept := r.svc.keepSpan(c, sp.row, nil)
+	if !sp.stereo {
+		if err := c.RecordFor(r, asterisk.RecordRequest{Name: sp.tracks[0].name, Format: "wav"}); err != nil {
 			c.Logger().Warn("could not record the call", "err", err)
 			c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = c.Now(), "failed" })
+			if kept {
+				forgetSpan(c, sp.id)
+			}
 			return
 		}
-		sp.tracks = []*trackState{t}
+	}
+	if !kept {
+		r.svc.saveStart(&sp.row)
 	}
 	r.span = sp
 	if r.secret || r.worded {
 		r.keepWord(c)
 	}
-	m := r.startedSpan(c, sp, parties)
-	r.svc.saveStart(&m)
-	sp.unsaved = !m.saved
-	r.svc.enqueue(m)
+	r.svc.enqueue(sp.row)
 	r.svc.publish(c, "recording.started", sp.id)
 }
 
@@ -638,7 +650,7 @@ func neverTranscribed(c *engine.Call) bool {
 // startedSpan is what the recording's row says of a span and its call.
 func (r *recorder) startedSpan(c *engine.Call, sp *span, parties []*engine.Leg) started {
 	rec := c.Record()
-	m := started{ID: sp.id, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
+	m := started{ID: sp.id, row: sp.saved, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
 		Emergency: rec.Emergency, TrunkID: rec.TrunkID, Reason: r.reason, RuleID: r.ruleID, StartedBy: r.by,
 		AccountID: r.account, At: sp.start, Stereo: sp.stereo, RetentionDays: sp.retention,
 		QueueIDs: r.svc.queuesOf(rec), NoTranscript: neverTranscribed(c),
@@ -1100,12 +1112,6 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 	}
 	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result, NoTranscript: neverTranscribed(c)}
 	for i, t := range sp.tracks {
-		if t.asked && !t.done {
-			r.stopLater(c, t.name)
-		}
-		if t.snoop != "" {
-			c.HangupSnoop(t.snoop)
-		}
 		channel := 0
 		if len(t.earlier) > 0 {
 			channel = i + 1
@@ -1131,9 +1137,17 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		// however late Asterisk stops (or never does).
 		e.LimitMS = max(1, now.Sub(first).Milliseconds())
 	}
+	// The next server knows of the cut before anything else runs (P138b)
+	r.svc.keepEnd(c, sp.row, &e)
+	for _, t := range sp.tracks {
+		if t.asked && !t.done {
+			r.stopLater(c, t.name)
+		}
+		if t.snoop != "" {
+			c.HangupSnoop(t.snoop)
+		}
+	}
 	c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
-	// The cut reaches the row before anything else runs (P138b)
-	r.svc.saveEnd(&e)
 	r.svc.enqueue(e)
 	r.svc.publish(c, "recording.stopped", sp.id)
 }

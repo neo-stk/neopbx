@@ -41,9 +41,10 @@ func (s *Service) saveWaiting() {
 }
 
 func (s *Service) writeWaiting(ctx context.Context) {
+	s.written(ctx)
 	s.mu.Lock()
-	q := s.queue
-	s.queue = nil
+	q := append(s.queue, s.unwritten...)
+	s.queue, s.unwritten = nil, nil
 	s.mu.Unlock()
 	failed := func(id string, err error) {
 		s.log.Error("an entry of a recording is not written; the next start looks for its audio", "recording", id, "err", err)
@@ -52,14 +53,14 @@ func (s *Service) writeWaiting(ctx context.Context) {
 		switch m := m.(type) {
 		case started:
 			p := s.pendingFor(m.ID)
-			p.start, p.late, p.noRow = &m, !m.saved, !m.saved
+			p.start, p.noRow = &m, !m.saved
 		case ended:
 			p := s.pendingFor(m.ID)
 			p.end = &m
-			if m.saved && !p.late || p.noRow {
+			if m.saved || p.noRow {
 				continue
 			}
-			if err := writeEnd(ctx, s.o.Store, m); err != nil {
+			if _, err := writeEnd(ctx, s.o.Store, m); err != nil {
 				failed(m.ID, err)
 			}
 		case adopted:
@@ -153,14 +154,34 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 			continue
 		}
 		slices.Sort(tracks)
-		m, known, err := s.orphan(ctx, id, tracks)
+		w, err := s.leftSpan(ctx, id)
+		if err != nil {
+			done = false
+			continue
+		}
+		m, known := started{}, w != nil
+		if known {
+			// recover ends it where the word says
+			m = w.Start
+			m.Tracks = tracks
+		} else {
+			m, known, err = s.orphan(ctx, id, tracks)
+		}
 		var limit int64
-		if err == nil && known {
+		if err == nil && known && (w == nil || w.End == nil) {
 			limit, err = s.cutOf(ctx, id, m.At)
 		}
 		if err == nil {
 			err = s.o.Store.InTx(ctx, func(tx *store.Tx) error {
 				if err := insert(ctx, tx, m, s.keepUntil(m), s.o.Now()); err != nil || limit == 0 {
+					return err
+				}
+				if w != nil {
+					// The journal knows of an end the word does not
+					if m.LimitMS > 0 {
+						limit = min(limit, m.LimitMS)
+					}
+					_, err := writeEnd(ctx, tx, ended{ID: id, At: m.At.Add(time.Duration(limit) * time.Millisecond), LimitMS: limit, NoTranscript: m.NoTranscript})
 					return err
 				}
 				return writeLimit(ctx, tx, roomLimit{ID: id, LimitMS: limit})

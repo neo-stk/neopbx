@@ -123,6 +123,24 @@ func (h *harness) restart() {
 	h.startWith(h.newService())
 }
 
+// asteriskForgets drops what Asterisk kept of the recordings, as when it
+// stopped too.
+func (h *harness) asteriskForgets() {
+	h.t.Helper()
+	names, err := h.ast.StoredRecordings(h.t.Context())
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for _, r := range h.recordings() {
+		names = append(names, NamePrefix+r.ID+"-m")
+	}
+	for _, name := range names {
+		if err := h.ast.SetGlobalVariable(h.t.Context(), spanPrefix+spanOf(name), ""); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+}
+
 // newService makes the recording service of a restarted server, with the
 // rules the running one has.
 func (h *harness) newService() *Service {

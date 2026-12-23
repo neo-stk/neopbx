@@ -23,11 +23,17 @@ import (
 type dying struct {
 	asterisk.Port
 	dead atomic.Bool
+	// silent: a stop is not even answered.
+	silent atomic.Bool
 }
 
 func (d *dying) install(cfg *engine.Config) { d.Port, cfg.Asterisk = cfg.Asterisk, d }
 
 func (d *dying) StopRecording(ctx context.Context, name string) error {
+	if d.silent.Load() {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	if d.dead.Load() {
 		return nil
 	}
@@ -113,7 +119,7 @@ func TestARecordingWhoseStopIsSavedIsNotTakenOver(t *testing.T) {
 				h.control(ActionStop)
 				h.settle()
 				port.dead.Store(false)
-			} else if err := writeEnd(t.Context(), h.db, ended{ID: id, At: h.clk.Now(), LimitMS: 3000}); err != nil {
+			} else if _, err := writeEnd(t.Context(), h.db, ended{ID: id, At: h.clk.Now(), LimitMS: 3000}); err != nil {
 				t.Fatal(err)
 			}
 			if !h.live(id, c.stereo) {
@@ -304,10 +310,12 @@ type prompted struct {
 	play func(media string)
 	// refuses: Asterisk does not take the word of a call.
 	refuses bool
+	// refusesSpans: nor what it should keep of a recording.
+	refusesSpans bool
 }
 
 func (p *prompted) SetGlobalVariable(ctx context.Context, name, value string) error {
-	if p.refuses && strings.HasPrefix(name, wordPrefix) {
+	if p.refuses && strings.HasPrefix(name, wordPrefix) || p.refusesSpans && strings.HasPrefix(name, spanPrefix) {
 		return errors.New("refused")
 	}
 	return p.Port.SetGlobalVariable(ctx, name, value)

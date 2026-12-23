@@ -140,6 +140,17 @@ func (l *LiveRoom) Reachable() bool {
 	return err == nil && len(l.e.port.Events()) == 0
 }
 
+// Do runs a command on Asterisk for the room, as Call.Do does for a call.
+func (l *LiveRoom) Do(op string, fn func(ctx context.Context, p asterisk.Port) error) error {
+	ctx, cancel := l.e.command()
+	defer cancel()
+	err := fn(ctx, l.e.port)
+	if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+		l.Logger().Warn("Asterisk command failed", "op", op, "err", err)
+	}
+	return err
+}
+
 // After runs fn in the loop once d has passed, also when the room closed
 // meanwhile.
 func (l *LiveRoom) After(d time.Duration, fn func()) { l.e.after(d, fn) }
