@@ -42,6 +42,7 @@ export const GROUP_KEY: Readonly<Record<string, string>> = {
 	supervision: 'webhooks.group_supervision',
 	route_points: 'webhooks.group_route_points',
 	voicemail: 'webhooks.group_voicemail',
+	recordings: 'webhooks.group_recordings',
 	fax: 'webhooks.group_fax',
 	chat: 'webhooks.group_chat',
 	reports: 'webhooks.group_reports',

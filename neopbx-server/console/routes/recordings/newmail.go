@@ -58,18 +58,6 @@ func readers(ctx context.Context, q store.Querier, row recording.Row) ([]mailRea
 	return out, rows.Err()
 }
 
-// helpLineCall reports whether the recording's call went to a help line.
-// Such a call is never recorded; were one recorded all the same, no mail
-// may name who called (P86).
-func helpLineCall(ctx context.Context, q store.Querier, row recording.Row) (bool, error) {
-	if calling.IsHelpLine(ctx, q, row.To.Number) || calling.IsHelpLine(ctx, q, row.From.Number) {
-		return true, nil
-	}
-	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM calls WHERE id = ? AND help_line = 1`, row.CallID).Scan(&n)
-	return n > 0, err
-}
-
 // mailNew queues the mails about a recording that got ready. The mail names
 // the call and links to the console; it carries neither the audio nor a
 // link that plays without the sign-in.
@@ -88,7 +76,9 @@ func mailNew(ctx context.Context, d *kit.Deps, baseURL, id string) (int, error) 
 	if err != nil || len(to) == 0 {
 		return 0, err
 	}
-	if help, err := helpLineCall(ctx, d.Store, row); err != nil || help {
+	// Such a call is never recorded; were one recorded all the same, no mail
+	// may name who called (P86).
+	if help, err := calling.HelpLineCall(ctx, d.Store, row.CallID, row.To.Number, row.From.Number); err != nil || help {
 		return 0, err
 	}
 	sent := 0

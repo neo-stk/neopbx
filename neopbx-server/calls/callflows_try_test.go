@@ -36,10 +36,10 @@ type tryMailer struct {
 	sent []string
 }
 
-func (m *tryMailer) Send(_ context.Context, to, subject, _ string) error {
+func (m *tryMailer) Send(_ context.Context, x callflows.Mail) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.sent = append(m.sent, to+" "+subject)
+	m.sent = append(m.sent, x.To+" "+x.Subject)
 	return nil
 }
 

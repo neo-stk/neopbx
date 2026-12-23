@@ -43,7 +43,7 @@ func englishDescriptions(t *testing.T) map[string]string {
 
 var groupTitles = map[string]string{
 	groupCalls: "Calls", groupDevices: "Devices", groupTrunks: "Trunks", groupPresence: "Presence", groupSystem: "System",
-	groupQueues: "Queues", groupSupervision: "Listen in", groupRoutePoints: "Route points", groupVoicemail: "Voicemail", groupFax: "Fax",
+	groupQueues: "Queues", groupSupervision: "Listen in", groupRoutePoints: "Route points", groupVoicemail: "Voicemail", groupRecordings: "Recordings", groupFax: "Fax",
 	groupChat: "Chat", groupReports: "Reports", groupAccounts: "Accounts", groupSecurity: "Security", groupAudit: "Audit log", groupWebhooks: "Webhooks",
 }
 

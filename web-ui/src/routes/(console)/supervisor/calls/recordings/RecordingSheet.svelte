@@ -68,11 +68,13 @@
 						? r.consent_numbers?.length
 							? t('recordings.reason_call_flow_yes', { numbers: formatWords(r.consent_numbers) })
 							: t('recordings.reason_call_flow')
-						: t('recordings.reason_on_demand', {
-								name: r.started_by_extension_id
-									? extensionName(r.started_by_extension_id)
-									: t('recordings.someone')
-							})
+						: r.reason === 'call_flow_message'
+							? t('recordings.reason_call_flow_message')
+							: t('recordings.reason_on_demand', {
+									name: r.started_by_extension_id
+										? extensionName(r.started_by_extension_id)
+										: t('recordings.someone')
+								})
 		},
 		{
 			label: t('recordings.fact_channels'),

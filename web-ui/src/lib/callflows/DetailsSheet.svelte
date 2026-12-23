@@ -3,6 +3,7 @@
   saved at once; the draft and the versions stay as they are.
 -->
 <script lang="ts">
+	import { missing } from './restricted.ts';
 	import { untrack } from 'svelte';
 	import { checkFlow, updateFlow, type CallFlowDetail } from '#lib/api/callflows.ts';
 	import { ApiError } from '#lib/api/client.ts';
@@ -64,8 +65,7 @@
 		checkFlow(flow.draft, { flowId: flow.id, departmentId }, ctrl.signal).then(
 			(result) => {
 				if (ctrl.signal.aborted) return;
-				const department = result.sms_permission_required_in;
-				if (department) moveError = t('callflows.sms_permission', { department });
+				moveError = missing(result);
 				checking = false;
 			},
 			(error) => {

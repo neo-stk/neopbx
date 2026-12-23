@@ -43,11 +43,11 @@ func TestAChatChangeOfAQueueSendsTheLiveEventButNoWebhook(t *testing.T) {
 		go func() { defer close(pushed); supervisor.PushQueues(runCtx, db, bus) }()
 		t.Cleanup(func() { cancel(); <-bridged; <-pushed })
 		// Both listen before the first change: the pages, the bridge's
-		// three subscriptions and the queues'
+		// four subscriptions and the queues'
 		const patience = time.Minute
-		for deadline := time.Now().Add(patience); bus.Count() < 5; time.Sleep(time.Millisecond) {
+		for deadline := time.Now().Add(patience); bus.Count() < 6; time.Sleep(time.Millisecond) {
 			if time.Now().After(deadline) {
-				t.Fatalf("%d of 5 subscriptions", bus.Count())
+				t.Fatalf("%d of 6 subscriptions", bus.Count())
 			}
 		}
 

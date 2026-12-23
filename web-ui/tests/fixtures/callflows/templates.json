@@ -90,7 +90,8 @@
 							"config": {
 								"to": "",
 								"subject": "Message from {{caller.number}}",
-								"body": "{{caller.name}} ({{caller.number}}) left a message: {{message}}"
+								"body": "{{caller.name}} ({{caller.number}}) left a message.",
+								"recording": "message"
 							}
 						},
 						{
@@ -958,7 +959,8 @@
 							"config": {
 								"to": "office@example.com",
 								"subject": "Message from {{caller.number}}",
-								"body": "{{caller.name}} ({{caller.number}}) left a message: {{message}}"
+								"body": "{{caller.name}} ({{caller.number}}) left a message.",
+								"recording": "message"
 							}
 						},
 						{

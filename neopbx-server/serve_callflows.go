@@ -6,12 +6,14 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 // newFlowRuntime makes the engine side of call flows (docs/call-flows.md):
@@ -45,12 +47,17 @@ func newFlowRuntime(db *store.DB, secret string, voice *prompts.Library, extensi
 	return rt, flows, nil
 }
 
-// flowRecordingsKept is how long recordings a call flow made stay on
-// disk.
-const flowRecordingsKept = 30 * 24 * time.Hour
+// What a call flow records goes to the recording part (#546), and
+// Asterisk's copy goes when the call ends. A server that stopped in the
+// middle of a call leaves copies behind; they go after a day. Recordings
+// from before that change belong to nobody else and stay their 30 days.
+const (
+	flowCopiesKept     = 24 * time.Hour
+	flowRecordingsKept = 30 * 24 * time.Hour
+)
 
-// addFlowRecordingsJob removes recordings of call flows older than 30 days
-// from Asterisk's recording folder, once an hour.
+// addFlowRecordingsJob removes what is left in Asterisk's folder of call
+// flow recordings, once an hour.
 func addFlowRecordingsJob(registry *jobs.Registry, spool string) {
 	if spool == "" {
 		return
@@ -60,8 +67,8 @@ func addFlowRecordingsJob(registry *jobs.Registry, spool string) {
 		tick := time.NewTicker(time.Hour)
 		defer tick.Stop()
 		for {
-			if n := removeOld(dir, time.Now().Add(-flowRecordingsKept)); n > 0 {
-				log.Printf("call flows: removed %d old recordings", n)
+			if n := removeOldRecordings(dir, time.Now()); n > 0 {
+				log.Printf("call flows: removed %d recordings Asterisk had left", n)
 			}
 			select {
 			case <-ctx.Done():
@@ -72,15 +79,20 @@ func addFlowRecordingsJob(registry *jobs.Registry, spool string) {
 	})
 }
 
-// removeOld deletes the files in dir last changed before cut and returns
-// how many went.
-func removeOld(dir string, cut time.Time) int {
+// removeOldRecordings deletes the files in dir whose time is over at now
+// and returns how many went.
+func removeOldRecordings(dir string, now time.Time) int {
 	n := 0
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
-		if info, err := d.Info(); err == nil && info.ModTime().Before(cut) {
+		kept := flowRecordingsKept
+		name := strings.TrimSuffix(d.Name(), filepath.Ext(d.Name()))
+		if _, id, ok := strings.Cut(name, "-"); ok && recording.IsMessageID(id) {
+			kept = flowCopiesKept
+		}
+		if info, err := d.Info(); err == nil && info.ModTime().Before(now.Add(-kept)) {
 			if os.Remove(path) == nil {
 				n++
 			}
