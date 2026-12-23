@@ -425,12 +425,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The console package alone takes more than ten minutes on both
-    # databases with the race detector, so its tests run in two halves
+    # databases with the race detector, so its tests run in four parts
     # next to the store part (#466, #480)
     strategy:
       fail-fast: false
       matrix:
-        part: [store, console-1, console-2, console-3]
+        part: [store, console-1, console-2, console-3, console-4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -489,9 +489,9 @@ jobs:
 
       # The store, migration, housekeeping and backup tests, the console
       # package and the start of the main package run on both databases
-      # here; the go job runs them on SQLite only. console-1 to console-3
-      # each take every third test of the console package by name: two
-      # halves came close to the 20 minute limit.
+      # here; the go job runs them on SQLite only. console-1 to console-4
+      # each take every fourth test of the console package by name: three
+      # parts passed the 20 minute limit on a slow runner.
       - name: Store tests on SQLite and PostgreSQL
         working-directory: neopbx-server
         env:
@@ -505,8 +505,8 @@ jobs:
             pkgs="./console/store/... ./console/housekeeping/... ./backup/... ."
             run=.
           else
-            third=${PART#console-}
-            tests=$(go test -list . ./console/ | grep '^Test' | sort | awk -v h="$third" 'NR % 3 == h % 3' | paste -sd '|')
+            fourth=${PART#console-}
+            tests=$(go test -list . ./console/ | grep '^Test' | sort | awk -v h="$fourth" 'NR % 4 == h % 4' | paste -sd '|')
             if [ -z "$tests" ]; then
               echo "No tests of the console package for $PART"
               exit 1
