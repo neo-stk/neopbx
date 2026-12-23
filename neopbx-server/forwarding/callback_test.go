@@ -413,7 +413,7 @@ func TestAnEmergencyCallBackPassesTheNewHolderWhoIsOnAnEmergencyCall(t *testing.
 	h.hasNow = map[string][]string{"alice": {"bob"}}
 	a2 := h.device(h.alice, "a2", fake.Behaviour{})
 	h.state("alice", func(st *forwarding.State) {
-		st.MobileNumber = "+4915123125000"
+		st.MobileNumber = "+4915228817386"
 		st.Exceptions = []forwarding.Exception{{ID: 1, Destination: *to("extension", "carol")}}
 		profile(st, forwarding.Available, func(p *forwarding.Profile) { p.RingMobile = true; p.Forward.Busy.External = to("extension", "carol") })
 	})
