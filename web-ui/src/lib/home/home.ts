@@ -569,6 +569,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_recordings_detail'),
 				actionLabel: t('home.att_recordings_action')
 			};
+		case 'recordings_without_call':
+			return {
+				title: t('home.att_recordings_lost_title'),
+				detail: t('home.att_recordings_lost_detail'),
+				actionLabel: t('home.att_recordings_lost_action')
+			};
 		case 'files_away':
 			return {
 				title: t(d.folder === 'fax' ? 'home.att_files_fax_title' : 'home.att_files_voicemail_title'),

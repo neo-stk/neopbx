@@ -457,6 +457,10 @@ class JsSIPUA implements SipUA {
 		this.ua.stop();
 	}
 
+	detach() {
+		this.socket.halt();
+	}
+
 	leave() {
 		this.socket.leave();
 	}

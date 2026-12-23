@@ -200,17 +200,22 @@ func (s *Service) DropCopy(track string) { s.enqueue(dropTrack{track}) }
 // keepMessage takes a message as a span that ended with its track there, so
 // its row, file and event follow the rules of every recording.
 func (s *Service) keepMessage(ctx context.Context, k keepMessage) {
-	m := k.m
+	st, end := k.m.span()
+	p := s.pendingFor(k.m.ID)
+	p.message, p.keepCopy = k.done, true
+	p.done[k.m.Track] = true
+	s.handle(ctx, st)
+	s.handle(ctx, end)
+}
+
+// span is the message as the start and the end of a span.
+func (m Message) span() (started, ended) {
 	st := started{ID: m.ID, CallID: m.CallID, DepartmentID: m.DepartmentID, Direction: m.Direction, TrunkID: m.TrunkID,
 		From: m.From, To: m.To, Reason: ReasonFlowMessage, At: m.At, Tracks: []string{m.Track}, RetentionDays: m.RetentionDays}
 	if m.From.ExtensionID != "" {
 		st.Extensions = []string{m.From.ExtensionID}
 	}
-	p := s.pendingFor(m.ID)
-	p.message, p.keepCopy = k.done, true
-	p.done[m.Track] = true
-	s.handle(ctx, st)
-	s.handle(ctx, ended{ID: m.ID, At: m.End, Tracks: []trackInfo{{Name: m.Track}}})
+	return st, ended{ID: m.ID, At: m.End, Tracks: []trackInfo{{Name: m.Track}}}
 }
 
 // dropMessageCopy removes Asterisk's copy of a message. While it is the only

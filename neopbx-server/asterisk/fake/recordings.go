@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/binary"
 	"io"
+	"maps"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -75,6 +77,16 @@ func (f *Fake) StoredRecording(ctx context.Context, name string, w io.Writer) er
 	}
 	_, err = w.Write(data)
 	return err
+}
+
+// StoredRecordings lists the names of the finished recordings.
+func (f *Fake) StoredRecordings(ctx context.Context) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.checkLocked(ctx, "list stored recordings"); err != nil {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(f.stored)), nil
 }
 
 // DeleteStoredRecording removes the file of a finished recording.

@@ -45,6 +45,7 @@ export const ATTENTION_KINDS = [
 	'music_unreadable',
 	'call_records_not_written',
 	'recordings_behind',
+	'recordings_without_call',
 	'files_away',
 	'call_flow_messages_capped',
 	'dial_code_emergency',

@@ -189,6 +189,11 @@ const (
 	// AttentionRecordingsBehind: the server could not read the recordings
 	// of prompts and announcements after a change, so calls miss it (#2717).
 	AttentionRecordingsBehind = "recordings_behind"
+	// AttentionRecordingsWithoutCall: call recordings whose entry was lost
+	// with a server that stopped, and whose call nobody can name any more;
+	// Count is how many. It goes once they are deleted, by hand or when
+	// their time is over (#2836).
+	AttentionRecordingsWithoutCall = "recordings_without_call"
 	// AttentionFilesAway: the folder of voicemail or of faxes does not hold
 	// the files the server expects, as with a drive that is not mounted
 	AttentionFilesAway = "files_away"
@@ -539,6 +544,13 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 				attention = append(attention, AttentionItem{Kind: AttentionMessagesLost, Severity: SeverityWarning, Count: lost,
 					Href: "/admin/settings/logs?log=events&search=recording.message", Details: map[string]string{}})
 			}
+		}
+		if n, err := recording.WithoutCall(ctx, h.d.Store); err != nil {
+			routeutil.Internal(w, r, "home recordings without a call", err)
+			return
+		} else if n > 0 {
+			attention = append(attention, AttentionItem{Kind: AttentionRecordingsWithoutCall, Severity: SeverityWarning, Count: n,
+				Href: "/supervisor/calls/recordings", Details: map[string]string{}})
 		}
 		if item, ok, err := h.directoryCertificateAttention(ctx, now); err != nil {
 			routeutil.Internal(w, r, "directory certificate", err)
@@ -1078,7 +1090,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionFilesAway, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionClockWrong:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionClockWrong:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2

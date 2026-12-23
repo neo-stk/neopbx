@@ -199,6 +199,20 @@ func (m *MemoryDevices) SetDisabled(accountID int64, disabled bool) {
 	}
 }
 
+// Remove removes an account's web device, as when it was deleted or its
+// extension went to somebody else. The function it returns puts it back.
+func (m *MemoryDevices) Remove(accountID int64) (restore func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	d := m.accounts[accountID]
+	delete(m.accounts, accountID)
+	return func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.accounts[accountID] = d
+	}
+}
+
 // Expire lets an account's credentials run out now.
 func (m *MemoryDevices) Expire(accountID int64) {
 	m.mu.Lock()

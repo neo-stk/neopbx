@@ -215,7 +215,7 @@ func (c *Call) planTransfer(x *Leg, number string, except *Call) (*plannedTransf
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrTransferRefused, err)
 	}
-	d, err := Decide(ctx, c.Directory(), routing, u, x.Device, number, false)
+	d, err := Decide(ctx, c.Directory(), routing, u, c.e.asItIsNow(x.Device), number, false)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrTransferRefused, err)
 	}

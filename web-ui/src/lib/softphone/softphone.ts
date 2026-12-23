@@ -305,6 +305,8 @@ export class Softphone {
 	private toldHangupWaits = false;
 	/** The person hung up while the socket was down: only then a waiting hang-up is theirs to be told of. */
 	private hangupByPerson = false;
+	/** The softphone is over but for an emergency call that goes on (endFor): then the person asked to start again. */
+	private parting: { again: boolean } | null = null;
 
 	constructor(deps: SoftphoneDeps) {
 		this.deps = deps;
@@ -439,7 +441,8 @@ export class Softphone {
 	/** Starts the softphone: waits for this tab to own it, then registers. */
 	start(): void {
 		if (this.wanted) {
-			if (this.registration === 'failed') {
+			if (this.parting) this.parting.again = true;
+			else if (this.registration === 'failed') {
 				this.error = null;
 				this.creds = null;
 				if (this.deps.owner.state === 'owner') void this.connect();
@@ -481,11 +484,14 @@ export class Softphone {
 		this.setRegistration('off', null);
 	}
 
+	/** Whether an emergency call the person placed here is up. */
+	emergencyCallUp(): boolean {
+		return this.liveCalls().some((c) => c.emergency);
+	}
+
 	/** Stops calling after the person removed this browser's own device under Your devices. */
 	markDeviceRemoved(): void {
-		this.teardown();
-		this.creds = null;
-		this.setRegistration('failed', 'device_removed');
+		this.endFor('device_removed');
 	}
 
 	/** Asks the tab that owns the web caller to let this one have it. */
@@ -495,15 +501,51 @@ export class Softphone {
 
 	private ownerChanged(s: OwnerState) {
 		if (!this.wanted) return;
-		if (s === 'owner') void this.connect();
-		else if (s === 'elsewhere') {
+		if (s === 'owner') {
+			if (this.parting) this.parting.again = true;
+			else void this.connect();
+		} else if (s === 'elsewhere') {
 			this.teardown();
 			this.setRegistration('other_tab', null);
 		}
 	}
 
+	/**
+	 * Ends the softphone for an error it does not come back from by itself.
+	 * An emergency call goes on until one of its parties ends it (#2840):
+	 * its audio does not need the socket. The other calls end now, and the
+	 * rest once the emergency call is over (parted). The server keeps such a
+	 * device's socket open itself; this is for when the socket or the
+	 * session ends all the same.
+	 */
+	private endFor(error: ErrorCode) {
+		if (this.emergencyCallUp()) {
+			this.log('emergency_call_goes_on', { error });
+			this.parting ??= { again: false };
+			for (const c of this.liveCalls()) {
+				if (c.emergency) continue;
+				c.session.hangup();
+				this.finish(c, 'local');
+			}
+			if (this.refreshTimer) clearTimeout(this.refreshTimer);
+			this.refreshTimer = null;
+			this.stopRetry();
+			this.ua?.detach();
+		} else this.teardown();
+		if (error === 'device_removed') this.creds = null;
+		this.setRegistration('failed', error);
+	}
+
+	/** The last emergency call of a softphone that is over ended. */
+	private parted() {
+		const again = this.parting?.again ?? false;
+		this.teardown();
+		if (again && this.wanted) this.start();
+	}
+
 	/** Ends the UA and every call without leaving the wanted state. */
 	private teardown() {
+		this.parting = null;
 		this.generation++;
 		for (const c of [...this.calls.values()]) {
 			if (c.state !== 'ended') c.session.hangup();
@@ -638,16 +680,12 @@ export class Softphone {
 	}
 
 	private socketLost(code: number) {
+		if (this.parting) return;
+		// "replaced": another socket of this device took over, in another tab
+		// or browser
 		const fatal = ERROR_OF_CLOSE[code];
 		if (fatal) {
-			this.teardown();
-			if (fatal === 'device_removed') this.creds = null;
-			if (fatal === 'replaced') {
-				// Another socket of this device took over: another tab or browser.
-				this.setRegistration('failed', 'replaced');
-			} else {
-				this.setRegistration('failed', fatal);
-			}
+			this.endFor(fatal);
 			return;
 		}
 		if (code === CLOSE_RESTART_HELD) {
@@ -690,7 +728,7 @@ export class Softphone {
 
 	/** Asks for the credentials again; a new password goes to the UA. */
 	private async refreshCredentials(afterRefusal: boolean) {
-		if (this.refetching || !this.ua) return;
+		if (this.refetching || !this.ua || this.parting) return;
 		this.refetching = true;
 		const gen = this.generation;
 		try {
@@ -701,10 +739,12 @@ export class Softphone {
 					if (afterRefusal) this.setRegistration('reconnecting', 'registration_refused');
 					return;
 				}
-				this.teardown();
-				this.setRegistration('failed', creds);
+				this.endFor(creds);
 				return;
 			}
+			// Another device than the one an emergency call was on: that one
+			// stays with the server for the call and the call back (#2840)
+			if (creds.device_id !== this.creds?.device_id && (this.emergencyCallUp() || !afterRefusal)) return;
 			const changed = creds.password !== this.creds?.password;
 			this.creds = creds;
 			this.scheduleRefresh(creds);
@@ -712,8 +752,7 @@ export class Softphone {
 				this.ua.setPassword(creds.password);
 				this.ua.register();
 			} else if (afterRefusal) {
-				this.teardown();
-				this.setRegistration('failed', 'registration_refused');
+				this.endFor('registration_refused');
 			}
 		} finally {
 			this.refetching = false;
@@ -1185,6 +1224,7 @@ export class Softphone {
 			this.stopStats();
 			this.stopRetry();
 		}
+		if (this.parting && !this.emergencyCallUp()) this.parted();
 		this.emit();
 		setTimeout(() => {
 			this.calls.delete(c.id);
@@ -1509,11 +1549,12 @@ export class Softphone {
 	 * server closes the SIP socket with the session, so a hang-up still on
 	 * its way would leave the far end connected. Resolves once the
 	 * hang-ups were answered, or after maxMs. A call that rings here is
-	 * left alone: it goes on ringing on the person's other devices.
+	 * left alone: it goes on ringing on the person's other devices. So is
+	 * an emergency call, for which the sign-out waits.
 	 */
 	async endCalls(maxMs = 5000): Promise<void> {
 		const ua = this.ua;
-		const calls = this.liveCalls().filter((c) => c.state !== 'ringing_in');
+		const calls = this.liveCalls().filter((c) => c.state !== 'ringing_in' && !c.emergency);
 		if (!ua || calls.length === 0) return;
 		for (const c of calls) this.hangup(c.id);
 		let timer: ReturnType<typeof setTimeout> | undefined;

@@ -23,3 +23,26 @@ export function keepPage(): () => void {
 export function pageKept(): boolean {
 	return holders.size > 0;
 }
+
+const emergencies = new Set<object>();
+const leaving: (() => void)[] = [];
+
+/**
+ * Keeps the page through the end of its session as well: an emergency call
+ * is up here, and leaving for the sign-in page would end it (#2840).
+ */
+export function keepForEmergency(): () => void {
+	const holder = {};
+	emergencies.add(holder);
+	return () => {
+		emergencies.delete(holder);
+		if (emergencies.size > 0) return;
+		for (const go of leaving.splice(0)) go();
+	};
+}
+
+/** Runs go now, or once no emergency call is up here any more. */
+export function whenPageMayLeave(go: () => void): void {
+	if (emergencies.size === 0) go();
+	else leaving.push(go);
+}

@@ -153,6 +153,22 @@ func TestAMessageIsKeptWhenNobodyWaitsForIt(t *testing.T) {
 	}
 }
 
+// A server that stops writes the entry of a message that still waits in its
+// queue; the next one makes its file (#2836).
+func TestAMessageInTheQueueOutlivesAStop(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	h.leaveMessage(ctx, "00112233445566ad")
+	h.svc.saveWaiting()
+	cancel()
+	if !h.newService().recover(t.Context()) {
+		t.Fatal("not done")
+	}
+	if rows := h.recordings(); len(rows) != 1 || rows[0].State != StateReady || rows[0].Reason != ReasonFlowMessage || rows[0].EndedAt == nil {
+		t.Errorf("rows %+v", rows)
+	}
+}
+
 // channelOf is a channel of a call that goes on.
 func (h *harness) channelOf() asterisk.ChannelID {
 	h.t.Helper()

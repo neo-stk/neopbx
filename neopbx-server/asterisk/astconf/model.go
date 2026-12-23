@@ -485,6 +485,9 @@ type Device struct {
 	// SubscribeScope is the id of the SubscribeScope the device subscribes
 	// in for BLF and presence. Empty means HintContext.
 	SubscribeScope string
+	// WatchesNobody lets the device subscribe to nothing: one that stays
+	// for an emergency call after it was removed (#2840).
+	WatchesNobody bool
 	// T38 turns on fax relay with T.38 over UDPTL, for a fax machine
 	// behind an analogue adapter.
 	T38 bool
