@@ -3,6 +3,8 @@ package timesync
 import (
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 )
 
 func TestApplyConfigUpdatesServers(t *testing.T) {
@@ -88,5 +90,35 @@ func TestCheckNowHandsTheStatusOn(t *testing.T) {
 	st := svc.CheckNow()
 	if len(got) != 1 || got[0].LastError != st.LastError || got[0].LastCheckAt != st.LastCheckAt {
 		t.Fatalf("OnStatus got %+v, want the one status %+v", got, st)
+	}
+}
+
+func TestAClockThatIsWrongIsTellableFromOneNobodyChecked(t *testing.T) {
+	now := httpx.TimeOf(time.Now())
+	for _, c := range []struct {
+		st            Status
+		state, offset string
+	}{
+		{Status{}, StateUnknown, "0"},
+		{Status{LastCheckAt: now, LastError: "no answer"}, StateUnknown, "0"},
+		{Status{LastCheckAt: now, NTPServer: "ntp.example", Synced: true, OffsetMS: 40}, StateOK, "0"},
+		{Status{LastCheckAt: now, NTPServer: "ntp.example", OffsetMS: -90460}, StateWrong, "90.5"},
+	} {
+		if got := c.st.State(); got != c.state {
+			t.Errorf("%+v is %q, want %q", c.st, got, c.state)
+		}
+		if got := c.st.OffsetSeconds(); got != c.offset {
+			t.Errorf("%+v is off by %q s, want %q", c.st, got, c.offset)
+		}
+	}
+	if (*Service)(nil).State() != StateOff {
+		t.Error("a server without the check must say off")
+	}
+	// A wrong clock is looked at again soon, so the warning goes soon after
+	// somebody set it right
+	s := NewService(Config{Interval: time.Hour})
+	s.setStatus(Status{LastCheckAt: now, NTPServer: "ntp.example", OffsetMS: 9000})
+	if s.pause() != recheckWrong {
+		t.Errorf("the next check of a wrong clock comes in %s", s.pause())
 	}
 }

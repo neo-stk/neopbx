@@ -263,11 +263,21 @@ func TestACMEAgainstPebble(t *testing.T) {
 		}
 		account := readAccount(t, m)
 
+		// Pebble offers renewal information (RFC 9773): the manager asks for
+		// it right after the order and follows it
+		waitFor(t, "the directory's renewal window", 30*time.Second, func() bool {
+			st = m.Status()
+			return st.ACME.RenewByDirectory
+		})
+		if st.ACME.RenewAt.Before(clk.Now()) || !st.ACME.RenewAt.Before(first.Info.NotAfter) {
+			t.Errorf("renewal planned for %s", st.ACME.RenewAt)
+		}
+
 		// The renewal is due: the manager orders again by itself, and
 		// the new certificate takes the next handshake while the open
 		// connection goes on.
 		opened := l.conns.Load()
-		clk.Set(certs.RenewAt(first.Info).Add(time.Minute))
+		clk.Set(st.ACME.RenewAt.Add(time.Minute))
 		m.Refresh(context.Background())
 		second := waitActive(t, m, certs.SourceACME, first.Info.Fingerprint)
 		if body, err := get(held); err != nil || body != "hello" || l.conns.Load() != opened {

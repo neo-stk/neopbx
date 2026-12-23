@@ -25,6 +25,7 @@ import schedule from '../../fixtures/backups/schedule.json';
 import backupStatus from '../../fixtures/backups/status.json';
 import targets from '../../fixtures/backups/targets.json';
 import alerts from '../../fixtures/system/alerts.json';
+import clock from '../../fixtures/system/clock.json';
 import parameters from '../../fixtures/system/parameters.json';
 import standby from '../../fixtures/system/standby.json';
 import storage from '../../fixtures/system/storage.json';
@@ -58,6 +59,7 @@ function serve(over: { backups?: Parameters<typeof server.reply>[1]; status?: un
 	server.reply('GET /api/backup-targets', { body: targets }, { body: targets });
 	server.reply('GET /api/system/updates', { body: updates });
 	server.reply('GET /api/system/storage', { body: storage });
+	server.reply('GET /api/system/clock', { body: clock });
 	server.reply('GET /api/settings/alerts', { body: alerts });
 	server.reply('GET /api/system/standby', { body: standby });
 	server.reply('GET /api/system/parameters', { body: parameters });
@@ -207,6 +209,7 @@ describe('One Save bar for the whole section', () => {
 		serve();
 		server.reply('PUT /api/settings/storage', ok({ low_free_percent: 20, full_free_percent: 5 }));
 		server.reply('GET /api/system/storage', { body: storage });
+		server.reply('GET /api/system/clock', { body: clock });
 		render(BackupPage);
 		const full = await screen.findByLabelText(/^Almost full below/);
 		await fireEvent.input(full, { target: { value: '20' } });
@@ -257,6 +260,7 @@ describe('One Save bar for the whole section', () => {
 		session.permissions = ['server.config'];
 		server.reply('GET /api/system/updates', { body: updates });
 		server.reply('GET /api/system/storage', { body: storage });
+		server.reply('GET /api/system/clock', { body: clock });
 		server.reply('GET /api/settings/alerts', { body: alerts });
 		server.reply('GET /api/system/standby', { body: standby });
 		server.reply('GET /api/system/parameters', { body: parameters });

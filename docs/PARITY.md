@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 351 |
-| done | 129 |
+| planned | 349 |
+| done | 131 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -27,7 +27,7 @@ it names exist and pass.
 | 4 | Voicemail, recording, fax | 31 | 10 |
 | 5 | Desk phones | 34 | 2 |
 | 6 | Reports and logs | 29 | 21 |
-| 7 | Security and system | 40 | 5 |
+| 7 | Security and system | 40 | 7 |
 | 8 | Chat and messaging | 26 | 0 |
 | 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 5 |
@@ -539,7 +539,7 @@ it names exist and pass.
 
 | ID | Feature | Status | Phase | Tests | Note |
 |---|---|---|---|---|---|
-| SEC-01 | IP blocklist | planned | 7 | `go:TestRepeatedWrongSIPPasswordsBlockTheAddress`<br>`go:TestASIPScannerIsBlockedAndARealPhoneKeepsCalling`<br>`go:TestTheAddressListCannotLockTheAdminOut`<br>`web:sends the block with its reason and end, and checks the address first`<br>`e2e:blocks a network with an end and removes it again`<br>`go:TestAnAutomaticBlockDoesNotReadTheListAgain`<br>`go:TestALargeListIsCheckedByPrefix` | Address list for SIP (Asterisk ACL) and the console, automatic blocks from security events and sign-ins; bulk delete open (#410). |
+| SEC-01 | IP blocklist | done | 7 | `go:TestRepeatedWrongSIPPasswordsBlockTheAddress`<br>`go:TestASIPScannerIsBlockedAndARealPhoneKeepsCalling`<br>`go:TestTheAddressListCannotLockTheAdminOut`<br>`web:sends the block with its reason and end, and checks the address first`<br>`e2e:blocks a network with an end and removes it again`<br>`go:TestAnAutomaticBlockDoesNotReadTheListAgain`<br>`go:TestALargeListIsCheckedByPrefix`<br>`go:TestManyAddressesGoAtOnceWithoutLockingTheAdminOut`<br>`e2e:removes several addresses at once` | Address list for SIP (Asterisk ACL) and the console, automatic blocks from security events and sign-ins, bulk remove of picked entries or a whole source (#410). |
 | SEC-02 | Anti-hacking tuning | planned | 7 | `go:TestFailuresSpreadWiderThanTheWindowDoNotBlock`<br>`go:TestFailedSignInsBlockAnAddressForTheWholeConsole`<br>`web:shows the thresholds in minutes and saves the change in seconds`<br>`e2e:saves a threshold and puts it back` | Thresholds, windows and block times for SIP and the web (Security › Automatic blocks); request rate barriers open (#409). |
 | SEC-03 | Shared list of attacker addresses | planned | 7 | `go:TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne`<br>`e2e:adds a feed that is off and removes it` | Generic form: address feeds fetched from an https address the admin names (3CX's shared list is its own service). |
 | SEC-04 | Console restrictions | planned | 7 | `go:TestTheAllowListLocksTheConsole`<br>`go:TestConsoleAllowFromClear` | The console allow list of Settings › Sign-in with its lock-out guard; the address list also refuses blocked addresses before sign-in. |
@@ -569,7 +569,7 @@ it names exist and pass.
 | SYS-05 | Backup now | planned | 7 | `go:TestABackupMadeInTheConsoleRestoresOnAnotherServer`<br>`e2e:makes a backup with a passphrase and says when it is ready` | Backup now in Settings › Backups, the API and the command line (#237); mail on failure; docs page on the website still to come. |
 | SYS-06 | Scheduled backup | planned | 7 | `go:TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest`<br>`go:TestScheduleNextRun` | Hourly, daily or weekly with retention by count and age (#237). |
 | SYS-07 | Backup targets | planned | 7 | `go:TestFolderTarget`<br>`go:TestSFTPTarget`<br>`go:TestS3Target` | Folder, SFTP and S3-compatible targets (#237); FTP and SMB are #253. |
-| SYS-08 | Restore | planned | 7 | `go:TestARestoreBringsBackTheDatabaseKeysAndFiles`<br>`go:TestAnInterruptedRestoreLeavesTheInstallAsItWas` | Restore with a safety backup and a staged swap, across machines (#237); from a target is #251. |
+| SYS-08 | Restore | done | 7 | `go:TestARestoreBringsBackTheDatabaseKeysAndFiles`<br>`go:TestAnInterruptedRestoreLeavesTheInstallAsItWas`<br>`go:TestABackupIsRestoredFromEachKindOfTarget`<br>`go:TestATargetCannotPassOffAnotherBackup`<br>`go:TestRestoringFromATargetNeedsTheRightAStepUpAndThePassphrase`<br>`e2e:finds a backup on a target and refuses a wrong passphrase before it is fetched` | Restore with a safety backup and a staged swap, across machines (#237), and straight from a target (#251). |
 | SYS-09 | Backup by command line | planned | 7 | `go:TestTheLocalCommandsBackUpAndRestore` | neopbx-server backup and restore, neopbx-docker.sh backup and restore (#237). |
 | SYS-10 | Active-passive failover | done | 7 | `go:TestAStandbyTakesOverWhenTheActiveServerStops`<br>`go:TestAStandbyWithoutTheAutomaticRuleOnlyReports`<br>`go:TestTheSettingsOfAStandbyCheck`<br>`go:TestTheStandbySettingsNeedTheRestoreRight`<br>`web:says the server is active, and a system admin without backup.restore gets no save`<br>`e2e:the standby tab says this server is active and checks the standby settings` | A passive standby that keeps itself current from the active server's scheduled backups, probes its health and takes over by command or an optional rule, with a hook for the address (docs/failover.md); no quorum. |
 | SYS-11 | Remote storage and archive | planned | 7 | `go:TestArchiveMovesOldRecordingsToTheTargetAndPlaysThemFromThere` | Recordings are copied or moved after N days to a backup target (folder, SFTP, S3) and played back from there; waits for the website docs page. |
@@ -577,7 +577,7 @@ it names exist and pass.
 | SYS-13 | Disk protect mode | planned | 4 | `go:TestStorageFullSkipsTheRecordingAndNotTheCall` | A quota or too little free disk stops new recordings with a mail to the admins and never blocks a call; waits for the website docs page. |
 | SYS-14 | Maintenance purge | planned | 7 | `go:TestMeasureCountsFoldersRowsAndReadsEachRetention`<br>`web:lists each kind of data with its retention and where it is set`<br>`e2e:the storage tab lists the disks and each kind of data with its retention` | Each kind of data keeps its own retention, purged by the part that owns it, and System › Storage shows them in one place (docs/system.md); no one-off purge of all old data. |
 | SYS-15 | Updates | done | 7 | `go:TestNewestPicksTheChannelsNewestSignedRelease`<br>`go:TestAManifestNeedsAValidSignatureFromAKnownKey`<br>`go:TestInstallSwapsKeepsThePreviousBinaryAndAsksForARestart`<br>`go:TestStartupRollsBackAfterThreeFailedStarts`<br>`go:TestApplyPutsTheOldBinaryBackWhenTheNewOneDoesNotAnswer`<br>`go:TestTheUpdatesPageFindsARequestsAndCancelsAnInstall`<br>`go:TestADockerInstallNamesTheCommandAndNeverInstalls`<br>`go:TestSignWritesAManifestAndSumsTheServerAndInstallersAccept`<br>`web:offers the install of a newer release when the server can install it`<br>`e2e:the updates tab finds no newer version in the local release list` | Signed releases (ed25519 manifest, SHA-256), install with rollback, native update service, Docker shows the command (docs/updates.md). |
-| SYS-16 | Alerts | done | 7 | `go:TestSystemNotificationsMailEachTopicOncePerInterval`<br>`go:TestAlertSettingsRefuseWhatDoesNotCheckAndSendATest`<br>`go:TestTheWatcherWritesEachChangeOfTheDiskOnce`<br>`web:saves the topics and the extra addresses, one per line, each once`<br>`e2e:a test notification goes to the seeded extra address`<br>`e2e:a topic switched on is saved and shows after a reload` | Mails for trunk down, Asterisk lost, disk, certificate, backup failed, attack, updates and the standby server, rate-limited per event, on System › Notifications (docs/system.md). |
+| SYS-16 | Alerts | done | 7 | `go:TestSystemNotificationsMailEachTopicOncePerInterval`<br>`go:TestAlertSettingsRefuseWhatDoesNotCheckAndSendATest`<br>`go:TestTheWatcherWritesEachChangeOfTheDiskOnce`<br>`web:saves the topics and the extra addresses, one per line, each once`<br>`e2e:a test notification goes to the seeded extra address`<br>`e2e:a topic switched on is saved and shows after a reload`<br>`go:TestTheWatcherWritesAWrongClockAndAFullRecordingStorageOnce`<br>`go:TestTheEndOfEachCertificateIsWrittenAtEachReminderOnce`<br>`go:TestAdminHomeNamesAnEndingAuthorityAndAFullRecordingStorage` | Mails for trunk down, Asterisk lost, disk, recording storage, clock, certificate, backup failed, attack, updates and the standby server, rate-limited per event, on System › Notifications (docs/system.md). |
 | SYS-17 | Email server | planned | 7 | `e2e:shows the seeded mail server and outbox, and a test mail arrives`<br>`go:TestMailQueueRetriesAndSurvivesARestart`<br>`go:TestMailSettingsKeepThePasswordAndSendATestMail` | SMTP settings, a queue with retries, the test mail and the security notices are built; the docs page is open. |
 | SYS-18 | Email templates | done | 7 | `go:TestATextMayUseOnlyTheVariablesOfItsDefault`<br>`go:TestAnOverrideWinsOnlyInItsLanguage`<br>`go:TestAChangedMailTextGoesOutInItsLanguageOnly`<br>`web:a variable the default does not have blocks the save; a good change sends only that text`<br>`e2e:a changed mail text shows in the preview, is saved and taken back` | Every mail's texts per language with their variables and a preview, on one layout (System › Mail texts, docs/system.md). |
 | SYS-19 | Language and time zone | planned | 0 |  |  |

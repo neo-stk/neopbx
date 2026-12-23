@@ -26,6 +26,9 @@ turned into the fewest networks that cover it exactly.
 - Networks wider than /8 (IPv4) or /16 (IPv6) are refused, so one typing error cannot shut out half
   the internet. Loopback and unspecified addresses are never blocked: the server reaches Asterisk
   and proxies the web caller from there.
+- `POST /api/security/addresses/remove` removes up to 500 entries by `ids`, or every entry of a
+  `source`, all or none. A selection with the allow entry that keeps the request's own address
+  open is refused.
 - An entry whose time ran out is deleted within 15 seconds (`Service.Expire`) and an event says so.
 - Server-wide blocks require `server.config` and live here on `security_addresses`. Live chat
   visitor blocks set by department admins live separately per department (`chat_widget_blocks`,
@@ -405,14 +408,14 @@ device, 3CX's three modes and a rule that phones must use TLS are not built yet 
 
 | Routes | Permission |
 |---|---|
-| `/api/security/status`, `/api/security/addresses`, `/api/security/addresses/{id}`, `/api/security/addresses/check` | server.config |
+| `/api/security/status`, `/api/security/addresses`, `/api/security/addresses/{id}`, `/api/security/addresses/check`, `/api/security/addresses/remove` | server.config |
 | `/api/security/settings`, `/api/security/events` | server.config |
 | `/api/security/feeds`, `/api/security/feeds/{id}`, `/api/security/feeds/{id}/fetch` | server.config |
 | `/api/security/password-policy`, `/api/security/weak-passwords` | server.config |
 | `/api/security/call-limits`, `/api/security/call-limits/departments/{id}`, `/api/security/countries` | server.config |
 
 Every change needs a step-up in a browser session and none with an API token (decision P26).
-The command line has the group `neopbx security` (`neopbx security list`, `add`, `remove`, `check`,
+The command line has the group `neopbx security` (`neopbx security list`, `add`, `remove`, `remove-many`, `check`,
 `settings-set`, `feed-add`, `password-policy-set`, `call-limits-set`, ...); the
 [command reference](https://docs.neopbx.org/command-line/reference/security) has every command.
 
