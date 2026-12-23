@@ -29,6 +29,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
@@ -152,6 +153,9 @@ type Deps struct {
 	Secret string
 	// Recording records calls (package recording). Nil without a store.
 	Recording *recording.Service
+	// Security is the attack protection, which knows who sends too many SIP
+	// requests; nil without a store.
+	Security *security.Service
 	// CallRecords writes the ended calls to a file or a socket (package
 	// cdr); nil without a store.
 	CallRecords *cdr.Service

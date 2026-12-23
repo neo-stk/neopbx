@@ -24,6 +24,7 @@
 		<p class="note">{t('sites.code_until')} <Time value={code.expires_at} relative={false} /></p>
 		<CodeBlock code={code.install_command} title={t('sites.install_label')} />
 		<CodeBlock code={code.pair_command} title={t('sites.pair_label')} />
+		<p class="down">{t('sites.gateway_down_calls')}</p>
 	</div>
 	{#snippet footer()}
 		<Button variant="primary" onclick={onclose}>{t('common.close')}</Button>
@@ -36,6 +37,9 @@
 		flex-direction: column;
 		gap: var(--space-3);
 		min-width: 0;
+	}
+	.down {
+		margin: 0;
 	}
 	.note {
 		margin: 0;

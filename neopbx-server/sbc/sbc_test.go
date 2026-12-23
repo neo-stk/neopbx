@@ -170,3 +170,22 @@ func TestContactsPointAtTheGateway(t *testing.T) {
 		}
 	}
 }
+
+func TestAMessageChangesItsTransportForAPhoneOnTCP(t *testing.T) {
+	m, err := ParseMessage([]byte("INVITE sip:dev-5@192.0.2.9 SIP/2.0\r\nVia: SIP/2.0/UDP 10.0.0.1:5060;rport;branch=z9hG4bK1\r\n" +
+		"Via: SIP/2.0/UDP 10.0.0.2;branch=z9hG4bK2\r\nContact: <sip:asterisk@10.0.0.1:5060;transport=udp;x=1>;q=1\r\nm: sip:a@10.0.0.1;expires=5\r\nm: *\r\n\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SetViaTransport("TCP")
+	m.SetContactTransport("tcp")
+	if got := m.Headers("Via"); got[0] != "SIP/2.0/TCP 10.0.0.1:5060;rport;branch=z9hG4bK1" || got[1] != "SIP/2.0/UDP 10.0.0.2;branch=z9hG4bK2" {
+		t.Errorf("Via: %q", got)
+	}
+	want := []string{"<sip:asterisk@10.0.0.1:5060;x=1;transport=tcp>;q=1", "<sip:a@10.0.0.1;transport=tcp>;expires=5", "*"}
+	for i, got := range m.Headers("Contact") {
+		if got != want[i] {
+			t.Errorf("Contact %d: %q, want %q", i, got, want[i])
+		}
+	}
+}

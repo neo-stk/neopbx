@@ -100,6 +100,18 @@ func serveGateways(t *testing.T, svc *Service) (url, pin string) {
 // another site never reaches Asterisk.
 func TestCallsThroughTheGatewayCarryAudioBothWays(t *testing.T) {
 	t.Parallel()
+	callsThroughTheGateway(t, phonefarm.UDP, "quic")
+}
+
+// TestCallsThroughTheGatewayOverTCP is the same for phones set to TCP, with
+// a tunnel over TLS on the console's port, as behind a firewall that lets
+// no UDP out (#637).
+func TestCallsThroughTheGatewayOverTCP(t *testing.T) {
+	t.Parallel()
+	callsThroughTheGateway(t, phonefarm.TCP, "websocket")
+}
+
+func callsThroughTheGateway(t *testing.T, transport phonefarm.Transport, tunnel string) {
 	f := newFixture(t, storetest.Migrated(t))
 	anna := f.device("201", calling.DeviceDeskPhone, f.dept)  // office
 	ben := f.device("202", calling.DeviceDeskPhone, f.dept)   // office
@@ -141,11 +153,14 @@ func TestCallsThroughTheGatewayCarryAudioBothWays(t *testing.T) {
 	svc := New(Options{DB: f.db, Asterisk: netip.AddrPortFrom(astIP, 5060), AsteriskMedia: astIP,
 		Bind: func(int64) netip.Addr { return own }})
 	url, pin := serveGateways(t, svc)
+	if tunnel == "websocket" {
+		svc.SetTunnelPort(0) // QUIC is off
+	}
 	svc.o.Pins = func() []string { return []string{pin} }
 
 	// The office: the gateway pairs with a code and starts.
 	sipPort := freePort(t, officeGateway.String())
-	office.Settings = sbc.Settings{SIPPort: sipPort, MediaPorts: "42000-42199"}
+	office.Settings = sbc.Settings{SIPPort: sipPort, MediaPorts: map[string]string{"quic": "42000-42199", "websocket": "42200-42399"}[tunnel]}
 	if err := f.tx(func(tx *store.Tx) error { _, err := Update(f.ctx, tx, office); return err }); err != nil {
 		t.Fatal(err)
 	}
@@ -177,13 +192,17 @@ func TestCallsThroughTheGatewayCarryAudioBothWays(t *testing.T) {
 	}()
 	t.Cleanup(func() { gcancel(); <-done })
 	waitFor(t, "the gateway is connected", func() bool { return svc.State(office.ID).Connected && gw.Status().Connected })
+	if got := gw.Status().Transport; got != tunnel {
+		t.Fatalf("the tunnel runs over %s, want %s", got, tunnel)
+	}
 
 	// The office phones register at the gateway, never at Asterisk.
 	farm := phonefarm.New(t, phonefarm.WithRegistrar(netip.AddrPortFrom(officeGateway, uint16(sipPort)).String()),
 		phonefarm.WithIP(officePhones))
 	phone := func(dev int64, name string, tone float64) *phonefarm.Phone {
 		return farm.Phone(astconf.DeviceEndpoint(id(dev)), phonefarm.Password(pbx.DevicePassword(id(dev))),
-			phonefarm.DisplayName(name), phonefarm.Tone(tone), phonefarm.UserAgent("Yealink SIP-T54W"))
+			phonefarm.DisplayName(name), phonefarm.Tone(tone), phonefarm.UserAgent("Yealink SIP-T54W"),
+			func(c *phonefarm.Config) { c.Transport = transport })
 	}
 	// Tones the server's farm does not hand out to its four phones
 	annaPhone := phone(anna, "Anna", phonefarm.Tones[5])
@@ -236,7 +255,7 @@ func TestCallsThroughTheGatewayCarryAudioBothWays(t *testing.T) {
 
 	// A phone in the office that speaks for the other site's device is
 	// refused by the server's end; Asterisk never sees it.
-	intruder := farm.Phone(astconf.DeviceEndpoint(id(dora)), phonefarm.Password(pbx.DevicePassword(id(dora))))
+	intruder := phone(dora, "Dora", phonefarm.Tones[7])
 	if err := intruder.Register(ctx); err == nil {
 		t.Fatal("a device of another site registered through the gateway")
 	}

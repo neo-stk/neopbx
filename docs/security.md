@@ -286,18 +286,73 @@ block reaches further: the console, the API and the web caller refuse the addres
 | `sip_bad_requests` | 20 | malformed or refused requests |
 | `sip_window_seconds` | 600 | the window the SIP failures count in |
 | `sip_block_seconds` | 86400 | how long a SIP block lasts; 0 until someone deletes it |
+| `sip_phone_requests_per_second` | 30 | SIP requests one phone may send before anything is checked, at least 10; 0 is off ([below](#the-limit-of-sip-requests)) |
+| `sip_address_requests_per_second` | 100 | the same for everyone at an address together, registered phones not counted, at least 20; 0 is off |
 | `web_failures`, `web_window_seconds`, `web_block_seconds` | 20, 900, 3600 | the same for sign-ins |
 | `trust_known_addresses` | on | spare an address a device registered or an account signed in from within 24 hours |
 | `notify_mail`, `notify_interval_seconds`, `notify_to` | on, 3600, empty | the mails below |
 
 A known address that reaches a limit is not blocked; an event `spared` says so once per window.
-This keeps an office behind one NAT address working when one phone has a wrong password. A limit
-of requests per second before any authentication (3CX's rate barriers) is not built yet (#409).
+This keeps an office behind one NAT address working when one phone has a wrong password.
+
+### The limit of SIP requests
+
+Asterisk counts the SIP requests of each address and each phone right after the address list and
+before it looks up a phone or asks for a password (3CX's rate barriers, SEC-02). The module is
+NeoPBX's own, `docker/asterisk/res_pjsip_neopbx_limits.c`; `security.requestLimit` works out its
+settings and `astconf` writes them into `neopbx_limits.conf`. It keeps working while the server is
+down.
+
+Each source has room for ten seconds of its rate at once, so a phone that starts is not held up,
+and gains its rate a second after that. A limit that is not 0 is at least 10 per phone and 20 per
+address: with less, an office takes very long to come back after an outage
+(`security_request_limit_low`).
+
+| Who | Counts against |
+|---|---|
+| A call to an emergency number | nothing, whoever sends it and whatever they sent before |
+| A request inside a call that is up, or a call's start sent again | nothing |
+| A line's provider or another NeoPBX of a bridge (its addresses, host names looked up) | nothing |
+| A phone that registered, known by its address, port and user for two hours after each registration | its own limit only |
+| Anyone else | the limit per phone (a SIP user at an address) and the limit per address (IPv6 as its /64) |
+| The same at the server's own addresses, where web phones and the gateways of remote sites come from, and at allowed addresses | the limit per phone only |
+
+So one broken phone in an office uses up its own limit and no other phone's: what is left out for
+its sake does not count against the address. When a flood under many names uses up the whole
+address, the phones there that registered go on calling, and a phone that starts just then
+registers once there is room.
+
+The module reads a dialled number more widely than the engine and the failsafe do: a call passes
+when its number ends in the digits of any form of an emergency number, whatever stands before it
+or after it, within the 79 characters Asterisk dials. `TestEveryWayToDialAnEmergencyNumberPassesTheRequestLimit` holds the two together for
+every country.
+
+What a sender gets for a request over the limit:
+
+| Over | Answer |
+|---|---|
+| UDP | none. A phone sends again after half a second, one second, two seconds, and gets through once there is room |
+| TCP, TLS, WebSocket | `503 Service Unavailable` with `Retry-After: 5`, at most 50 in five seconds |
+
+A request that is left out never reaches the check of a password, so it counts toward no block, and
+the limit blocks nobody. A flood of wrong passwords below the limit is still blocked as above.
+
+Every five seconds Asterisk reports who was over (the manager event `NeoPBXRequestLimit`). The
+first report of a source writes the security event `limited` with the address, the SIP user, which
+limit (`address` or `phone`) and the requests left out, and the event log's
+`security.requests_limited`; later ones raise the count. Ten minutes without one, and the next is a
+new event; at most 50 new events in ten minutes. A source that has been over for a minute shows on
+Admin Home (`sip_requests_limited`) until two minutes after its last request over the limit: a phone
+that registered by its name and extension, anybody else by the address, since a sender that did not
+register can call itself anything. Without the manager interface the limit works and nothing is reported.
+
+An Asterisk of a build level below 4 has no such module ([asterisk-build.md](asterisk-build.md));
+nothing is limited there, and Admin Home says that the build is older than expected.
 
 ### Events, audit and notices
 
 `security_events` keeps what the protection did, 90 days (`GET /api/security/events`): `blocked`
-(with the attempts counted and the last user name), `spared`, `expired`, `feed_fetched`,
+(with the attempts counted and the last user name), `spared`, `limited`, `expired`, `feed_fetched`,
 `feed_failed`. Each automatic block also writes the audit entry `security.address_blocked` with the
 actor "attack protection" and publishes `security_address_blocked` on the event bus; an expiry
 publishes `security_address_unblocked`. Changes people make write `security.address_added`,

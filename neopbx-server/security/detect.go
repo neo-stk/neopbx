@@ -211,4 +211,9 @@ func (s *Service) prune() {
 			delete(s.spared, k)
 		}
 	}
+	for k, l := range s.limited {
+		if now.Sub(l.Last) > limitedOver {
+			delete(s.limited, k)
+		}
+	}
 }
