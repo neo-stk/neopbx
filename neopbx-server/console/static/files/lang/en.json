@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} to {to}",
       "rows_shown": "Rows: {shown} of {total}",
+      "sentiment_average": "The average shows once the day is over, from 5 scored calls taken by at least two agents.",
       "total": "Total",
       "weekday_1": "Monday",
       "weekday_2": "Tuesday",

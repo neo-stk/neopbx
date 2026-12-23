@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from}~{to}",
       "rows_shown": "행: {total}개 중 {shown}개",
+      "sentiment_average": "평균은 하루가 끝난 뒤, 상담원 두 명 이상이 받은 평가된 통화가 5건 이상일 때 표시됩니다.",
       "total": "합계",
       "weekday_1": "월요일",
       "weekday_2": "화요일",

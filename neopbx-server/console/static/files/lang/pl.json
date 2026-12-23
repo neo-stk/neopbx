@@ -10906,6 +10906,7 @@
       },
       "period_range": "{from} – {to}",
       "rows_shown": "Wiersze: {shown} z {total}",
+      "sentiment_average": "Średnia pojawia się po zakończeniu dnia, od 5 ocenionych połączeń odebranych przez co najmniej dwóch agentów.",
       "total": "Suma",
       "weekday_1": "Poniedziałek",
       "weekday_2": "Wtorek",

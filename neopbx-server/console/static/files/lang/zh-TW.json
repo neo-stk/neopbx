@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} 至 {to}",
       "rows_shown": "行：{shown} / {total}",
+      "sentiment_average": "當天結束後，至少兩位客服人員接聽了至少 5 通已評分的通話時，才會顯示平均值。",
       "total": "合計",
       "weekday_1": "星期一",
       "weekday_2": "星期二",

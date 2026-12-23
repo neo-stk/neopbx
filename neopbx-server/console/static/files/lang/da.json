@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} til {to}",
       "rows_shown": "Rækker: {shown} af {total}",
+      "sentiment_average": "Gennemsnittet vises, når dagen er slut, fra 5 bedømte opkald taget af mindst to agenter.",
       "total": "I alt",
       "weekday_1": "Mandag",
       "weekday_2": "Tirsdag",

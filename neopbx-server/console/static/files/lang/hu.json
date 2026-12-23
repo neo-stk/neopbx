@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} – {to}",
       "rows_shown": "Sorok: {shown} / {total}",
+      "sentiment_average": "Az átlag a nap végeztével jelenik meg, legalább 5 értékelt hívástól, amelyeket legalább két ügynök fogadott.",
       "total": "Összesen",
       "weekday_1": "hétfő",
       "weekday_2": "kedd",

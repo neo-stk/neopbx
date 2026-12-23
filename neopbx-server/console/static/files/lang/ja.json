@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from}〜{to}",
       "rows_shown": "行: {total} 行中 {shown} 行",
+      "sentiment_average": "平均は、2 人以上のエージェントが応答した採点済みの通話が 5 件以上ある日について、その日が終わると表示されます。",
       "total": "合計",
       "weekday_1": "月曜日",
       "weekday_2": "火曜日",

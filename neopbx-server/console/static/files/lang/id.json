@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} sampai {to}",
       "rows_shown": "Baris: {shown} dari {total}",
+      "sentiment_average": "Rata-rata tampil setelah hari itu berakhir, mulai dari 5 panggilan bernilai yang dijawab oleh setidaknya dua agen.",
       "total": "Total",
       "weekday_1": "Senin",
       "weekday_2": "Selasa",

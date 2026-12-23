@@ -10905,6 +10905,7 @@
       },
       "period_range": "{from} – {to}",
       "rows_shown": "Rânduri: {shown} din {total}",
+      "sentiment_average": "Media apare după încheierea zilei, de la 5 apeluri evaluate preluate de cel puțin doi agenți.",
       "total": "Total",
       "weekday_1": "luni",
       "weekday_2": "marți",

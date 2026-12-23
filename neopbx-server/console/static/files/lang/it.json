@@ -10904,6 +10904,7 @@
       },
       "period_range": "dal {from} al {to}",
       "rows_shown": "Righe: {shown} di {total}",
+      "sentiment_average": "La media compare a giornata finita, da 5 chiamate valutate prese da almeno due agenti.",
       "total": "Totale",
       "weekday_1": "Lunedì",
       "weekday_2": "Martedì",

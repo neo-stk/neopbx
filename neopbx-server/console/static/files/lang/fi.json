@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from}–{to}",
       "rows_shown": "Rivit: {shown}/{total}",
+      "sentiment_average": "Keskiarvo näkyy päivän päätyttyä, kun vähintään kaksi agenttia on vastannut vähintään 5 arvioituun puheluun.",
       "total": "Yhteensä",
       "weekday_1": "maanantai",
       "weekday_2": "tiistai",

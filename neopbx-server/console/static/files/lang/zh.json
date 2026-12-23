@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} 至 {to}",
       "rows_shown": "行：{shown} / {total}",
+      "sentiment_average": "当天结束后，至少两名坐席接听了至少 5 个已评分的通话时，才会显示平均值。",
       "total": "合计",
       "weekday_1": "星期一",
       "weekday_2": "星期二",

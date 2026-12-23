@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} a {to}",
       "rows_shown": "Filas: {shown} de {total}",
+      "sentiment_average": "La media aparece cuando termina el día, a partir de 5 llamadas valoradas que atendieron al menos dos agentes.",
       "total": "Total",
       "weekday_1": "Lunes",
       "weekday_2": "Martes",

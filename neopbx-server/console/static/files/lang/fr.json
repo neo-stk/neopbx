@@ -10904,6 +10904,7 @@
       },
       "period_range": "du {from} au {to}",
       "rows_shown": "Lignes : {shown} sur {total}",
+      "sentiment_average": "La moyenne s'affiche une fois la journée terminée, à partir de 5 appels notés pris par au moins deux agents.",
       "total": "Total",
       "weekday_1": "Lundi",
       "weekday_2": "Mardi",

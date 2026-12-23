@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} bis {to}",
       "rows_shown": "Zeilen: {shown} von {total}",
+      "sentiment_average": "Der Durchschnitt steht hier, sobald der Tag vorbei ist, ab 5 bewerteten Anrufen von mindestens zwei Agenten.",
       "total": "Summe",
       "weekday_1": "Montag",
       "weekday_2": "Dienstag",

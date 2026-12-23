@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} – {to}",
       "rows_shown": "Satırlar: {shown} / {total}",
+      "sentiment_average": "Ortalama, gün bitince ve en az iki temsilcinin aldığı en az 5 puanlanmış aramada görünür.",
       "total": "Toplam",
       "weekday_1": "Pazartesi",
       "weekday_2": "Salı",

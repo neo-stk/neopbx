@@ -200,7 +200,9 @@ service. An answer that is not one digit from 1 to 5 is no score (`no_score`).
 - A call without a transcript has no score, so an emergency call and a call to a help line never
   have one. A transcript made again drops the score and gets a new one. Voicemail is not scored.
 - The report `queue_sentiment` ([reports.md](reports.md)) shows the average per queue and day, from
-  5 scored calls a day on. No list or report shows scores per agent.
+  5 scored calls a day on that at least two agents took, and only once the day is over. Its days are the
+  server's whatever `time_zone` is asked for, and a call counts on the day it began, so two answers never
+  differ by a single call. No list or report shows scores per agent.
 - The score is a column of `speech_results` and goes with its recording. It is a plain number, also
   for an encrypted recording, because the report adds it up in the database.
 

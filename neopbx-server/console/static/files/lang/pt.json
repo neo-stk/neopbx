@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} a {to}",
       "rows_shown": "Linhas: {shown} de {total}",
+      "sentiment_average": "A média aparece quando o dia termina, a partir de 5 chamadas avaliadas atendidas por pelo menos dois agentes.",
       "total": "Total",
       "weekday_1": "Segunda-feira",
       "weekday_2": "Terça-feira",

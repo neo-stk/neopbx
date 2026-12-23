@@ -142,7 +142,7 @@
       "items": [],
       "limit": 100,
       "name": "Mood of the calls per day",
-      "note": "",
+      "note": "The average shows once the day is over, from 5 scored calls taken by at least two agents.",
       "offset": 0,
       "report": "queue_sentiment",
       "time_zone": "Europe/Berlin",

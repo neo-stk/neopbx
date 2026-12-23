@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} till {to}",
       "rows_shown": "Rader: {shown} av {total}",
+      "sentiment_average": "Medelvärdet visas när dagen är slut, från 5 bedömda samtal som minst två agenter tagit.",
       "total": "Totalt",
       "weekday_1": "Måndag",
       "weekday_2": "Tisdag",

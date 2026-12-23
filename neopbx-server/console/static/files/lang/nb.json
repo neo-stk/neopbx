@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} til {to}",
       "rows_shown": "Rader: {shown} av {total}",
+      "sentiment_average": "Gjennomsnittet vises når dagen er over, fra 5 vurderte samtaler tatt av minst to agenter.",
       "total": "Totalt",
       "weekday_1": "Mandag",
       "weekday_2": "Tirsdag",

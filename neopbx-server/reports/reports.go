@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
 // ColumnType is the kind of value a column holds, with its unit.
@@ -124,6 +126,9 @@ type Definition struct {
 	// an audit entry); it pages in the database. Other reports answer one
 	// row per group.
 	List bool
+	// OneZone is set for a report whose days are the server's for every
+	// reader, whatever time zone is asked for.
+	OneZone bool
 	// Permission is the permission whose departments the report reads;
 	// "" is report.view. The route needs report.view and this one.
 	Permission string
@@ -310,6 +315,9 @@ func Parse(def *Definition, get func(string) string, now time.Time, loc *time.Lo
 	}
 	if p.Location == nil {
 		p.Location = time.UTC
+	}
+	if def.OneZone {
+		p.Location = serverzone.Location()
 	}
 	today := day(now.In(p.Location))
 	p.ToDay = today

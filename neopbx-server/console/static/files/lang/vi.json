@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} đến {to}",
       "rows_shown": "Dòng: {shown} trên {total}",
+      "sentiment_average": "Mức trung bình hiện khi ngày đã kết thúc, từ 5 cuộc gọi đã chấm điểm do ít nhất hai nhân viên nhận.",
       "total": "Tổng",
       "weekday_1": "Thứ Hai",
       "weekday_2": "Thứ Ba",

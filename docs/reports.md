@@ -148,7 +148,7 @@ and page in the database; the others answer one row per group with the totals ov
 | `queue_callbacks` | queues | department, queue | each queue: callbacks booked, placed, answered, failed, not taken | REP-09 |
 | `queue_callbacks_failed` (list) | queues | department, queue, extension | each callback the agent took and the caller did not answer | REP-10 |
 | `queue_chats` | queues | department, queue, SLA time | each queue: chats, taken, not taken, taken within the SLA, SLA %, average and longest wait | REP-24 (queues) |
-| `queue_sentiment` | queues | department, queue | each queue and day: calls with a sentiment score, and their average from 5 such calls a day on ([speech.md](speech.md#sentiment-score)) | AI-18 |
+| `queue_sentiment` | queues | department, queue | each queue and day: calls with a sentiment score, and, once the day is over, their average from 5 such calls of at least two agents on; the days are the server's ([speech.md](speech.md#sentiment-score)) | AI-18 |
 | `agent_performance` | agents | department, queue, extension | each agent of each queue: offered, answered, missed, talk time | REP-16 |
 | `agent_states` | agents | department, queue, extension | each agent of each queue: time logged in, available, ringing, on a call, in wrap-up, on a break | |
 | `agent_logins` (list) | agents | department, queue, extension | each login, logout and break from the audit log, with why and by whom | REP-17 |

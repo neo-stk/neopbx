@@ -10904,6 +10904,7 @@
       },
       "period_range": "{from} tot {to}",
       "rows_shown": "Regels: {shown} van {total}",
+      "sentiment_average": "Het gemiddelde verschijnt als de dag voorbij is, vanaf 5 beoordeelde gesprekken die minstens twee agenten aannamen.",
       "total": "Totaal",
       "weekday_1": "Maandag",
       "weekday_2": "Dinsdag",
