@@ -130,7 +130,11 @@ type DID struct {
 	Number       string
 	TrunkID      string
 	DepartmentID string
-	Destination  Ref
+	// Name and ShowName are the number's name and where it goes on the
+	// devices that ring for it (LineName).
+	Name        string
+	ShowName    ShowName
+	Destination Ref
 	// Hours sends calls elsewhere outside office hours.
 	Hours Hours
 	// FaxDetect, when set, listens for a fax machine on the DID's calls

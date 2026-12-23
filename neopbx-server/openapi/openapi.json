@@ -23686,6 +23686,15 @@
                   "name": {
                     "type": "string"
                   },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the number's name goes with the caller's name on the ringing devices of the number's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. A queue the call waits in shows its own name instead when it is set to. The caller's number stays as it is. Off by default."
+                  },
                   "destination": {
                     "anyOf": [
                       {
@@ -24288,6 +24297,15 @@
                   "name": {
                     "type": "string"
                   },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the number's name goes with the caller's name on the ringing devices of the number's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. A queue the call waits in shows its own name instead when it is set to. The caller's number stays as it is. Off by default."
+                  },
                   "destination": {
                     "anyOf": [
                       {
@@ -24498,6 +24516,15 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the number's name goes with the caller's name on the ringing devices of the number's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. A queue the call waits in shows its own name instead when it is set to. The caller's number stays as it is. Off by default."
                   },
                   "destination": {
                     "anyOf": [
@@ -34267,6 +34294,15 @@
                     "type": "integer",
                     "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
                   },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the queue's name goes with the caller's name on the agents' ringing devices of the queue's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. The number stays as it is. Off by default."
+                  },
                   "ring_mobiles": {
                     "type": "boolean",
                     "description": "Ring an agent's mobile number together with their devices while the agent's status rings their mobile. The agent takes the call there with 1 after an announcement; without the key the mobile takes nothing. Off by default."
@@ -34661,6 +34697,15 @@
                   "followup_days": {
                     "type": "integer",
                     "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+                  },
+                  "show_name": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where the queue's name goes with the caller's name on the agents' ringing devices of the queue's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. The number stays as it is. Off by default."
                   },
                   "ring_mobiles": {
                     "type": "boolean",
@@ -80037,6 +80082,7 @@
           "trunk_id",
           "department_id",
           "name",
+          "show_name",
           "destination",
           "schedule_id",
           "closed_destination",
@@ -80066,6 +80112,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "show_name": {
+            "type": "string",
+            "enum": [
+              "off",
+              "before",
+              "after"
+            ],
+            "description": "Where the number's name goes with the caller's name on the ringing devices of the number's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. A queue the call waits in shows its own name instead when it is set to. The caller's number stays as it is. Off by default."
           },
           "destination": {
             "anyOf": [
@@ -83794,6 +83849,7 @@
           "callback_on_timeout",
           "leave_prompts",
           "followup_days",
+          "show_name",
           "ring_mobiles",
           "chat_limit",
           "chat_during_calls",
@@ -83956,6 +84012,15 @@
           "followup_days": {
             "type": "integer",
             "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+          },
+          "show_name": {
+            "type": "string",
+            "enum": [
+              "off",
+              "before",
+              "after"
+            ],
+            "description": "Where the queue's name goes with the caller's name on the agents' ringing devices of the queue's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. The number stays as it is. Off by default."
           },
           "ring_mobiles": {
             "type": "boolean",
@@ -84190,6 +84255,7 @@
           "callback_on_timeout",
           "leave_prompts",
           "followup_days",
+          "show_name",
           "ring_mobiles",
           "chat_limit",
           "chat_during_calls",
@@ -84353,6 +84419,15 @@
           "followup_days": {
             "type": "integer",
             "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+          },
+          "show_name": {
+            "type": "string",
+            "enum": [
+              "off",
+              "before",
+              "after"
+            ],
+            "description": "Where the queue's name goes with the caller's name on the agents' ringing devices of the queue's department: before (Sales: Max Weber), after (Max Weber (Sales)) or off. The number stays as it is. Off by default."
           },
           "ring_mobiles": {
             "type": "boolean",

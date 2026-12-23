@@ -90,6 +90,7 @@ func (a *waitApp) Enter(c *engine.Call) {
 		cl.priority = 1
 	}
 	a.cl = cl
+	c.ShowQueue(engine.LineName{Name: q.cfg.Name, Show: q.cfg.ShowName, DepartmentID: q.cfg.DepartmentID})
 	switch {
 	case q.cfg.MaxCallers > 0 && m.waitingIn(q) >= q.cfg.MaxCallers:
 		q.stats.Full++
@@ -153,6 +154,7 @@ func (a *waitApp) escalate(cl *caller) {
 
 // leaveAt sends a caller who never waited to a destination.
 func (a *waitApp) leaveAt(c *engine.Call, ref engine.Ref, why string) {
+	c.ShowQueue(engine.LineName{})
 	a.why = why
 	a.cl.gone = true
 	c.OpenSegmentFor(SegmentWait, a.cl.q.ref(), "", "")
@@ -548,6 +550,7 @@ func (a *waitApp) Leave(c *engine.Call) {
 	if cl == nil {
 		return
 	}
+	c.ShowQueue(engine.LineName{})
 	if a.winner != nil {
 		m.dropMobiles(c, cl, engine.LegAnsweredElsewhere)
 	} else {

@@ -147,6 +147,7 @@
         "name": "Contract block",
         "number": "+493023125700",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "{trunk}",
         "updated_at": "<time>"
        },
@@ -165,6 +166,7 @@
         "name": "Contract block",
         "number": "+493023125701",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "{trunk}",
         "updated_at": "<time>"
        },
@@ -183,6 +185,7 @@
         "name": "Contract block",
         "number": "+493023125702",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "{trunk}",
         "updated_at": "<time>"
        }

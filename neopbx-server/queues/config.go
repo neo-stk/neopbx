@@ -199,6 +199,9 @@ type Queue struct {
 	// CallbackPrefix is dialled before the caller's number, as an outside
 	// line prefix.
 	CallbackPrefix string
+	// ShowName is where the queue's name goes on the agents' ringing
+	// devices (engine.LineName).
+	ShowName engine.ShowName
 	// RingMobiles rings an agent's mobile number together with their
 	// devices, while the agent's status rings the mobile (#313). The agent
 	// takes the call there with 1 after an announcement.

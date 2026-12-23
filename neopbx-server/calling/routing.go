@@ -22,14 +22,14 @@ import (
 
 // DIDs.
 
-var didColumns = `d.id, d.number, d.trunk_id, d.department_id, d.name, d.destination_kind, d.destination_id, ` +
+var didColumns = `d.id, d.number, d.trunk_id, d.department_id, d.name, d.show_name, d.destination_kind, d.destination_id, ` +
 	hoursColumns("d") + `, d.created_at, d.updated_at`
 
 func scanDID(s interface{ Scan(...any) error }) (DID, error) {
 	var d DID
 	var kind, dest string
 	var h hoursScan
-	err := s.Scan(append(append([]any{&d.ID, &d.Number, &d.TrunkID, &d.DepartmentID, &d.Name, &kind, &dest}, h.targets()...),
+	err := s.Scan(append(append([]any{&d.ID, &d.Number, &d.TrunkID, &d.DepartmentID, &d.Name, &d.ShowName, &kind, &dest}, h.targets()...),
 		&d.CreatedAt, &d.UpdatedAt)...)
 	if kind != "" {
 		d.Destination = &Destination{Kind: kind, ID: dest}
@@ -75,6 +75,14 @@ func GetDID(ctx context.Context, q store.Querier, id int64) (DID, error) {
 	return d, err
 }
 
+// showName is a ShowName as it is stored: "" is off.
+func showName(s string) string {
+	if s == "" {
+		return string(engine.ShowNameOff)
+	}
+	return s
+}
+
 func checkDID(ctx context.Context, q store.Querier, d DID) error {
 	if !numbering.ValidE164(d.Number) {
 		return ErrPhoneNumberInvalid
@@ -83,6 +91,9 @@ func checkDID(ctx context.Context, q store.Querier, d DID) error {
 		if err := checkName(d.Name); err != nil {
 			return err
 		}
+	}
+	if !slices.Contains(engine.ShowNames, engine.ShowName(showName(d.ShowName))) {
+		return ErrShowNameInvalid
 	}
 	if err := checkDepartment(ctx, q, d.DepartmentID); err != nil {
 		return err
@@ -127,10 +138,10 @@ func (s *Store) insertDID(ctx context.Context, tx *store.Tx, d DID) (int64, erro
 	}
 	kind, dest := destParts(d.Destination)
 	now := store.TimeValue(s.now())
-	args := append([]any{d.Number, d.TrunkID, d.DepartmentID, d.Name, kind, dest}, d.OfficeHours.values()...)
-	id, err := tx.Insert(ctx, `INSERT INTO dids (number, trunk_id, department_id, name, destination_kind, destination_id,
+	args := append([]any{d.Number, d.TrunkID, d.DepartmentID, d.Name, showName(d.ShowName), kind, dest}, d.OfficeHours.values()...)
+	id, err := tx.Insert(ctx, `INSERT INTO dids (number, trunk_id, department_id, name, show_name, destination_kind, destination_id,
 		schedule_id, closed_kind, closed_id, break_kind, break_id, holiday_kind, holiday_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, append(args, now, now)...)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, append(args, now, now)...)
 	if err != nil {
 		return 0, err
 	}
@@ -143,8 +154,8 @@ func (s *Store) UpdateDID(ctx context.Context, tx *store.Tx, d DID) error {
 		return err
 	}
 	kind, dest := destParts(d.Destination)
-	args := append([]any{d.Number, d.TrunkID, d.DepartmentID, d.Name, kind, dest}, d.OfficeHours.values()...)
-	_, err := tx.Exec(ctx, `UPDATE dids SET number = ?, trunk_id = ?, department_id = ?, name = ?, destination_kind = ?,
+	args := append([]any{d.Number, d.TrunkID, d.DepartmentID, d.Name, showName(d.ShowName), kind, dest}, d.OfficeHours.values()...)
+	_, err := tx.Exec(ctx, `UPDATE dids SET number = ?, trunk_id = ?, department_id = ?, name = ?, show_name = ?, destination_kind = ?,
 		destination_id = ?, schedule_id = ?, closed_kind = ?, closed_id = ?, break_kind = ?, break_id = ?, holiday_kind = ?,
 		holiday_id = ?, updated_at = ? WHERE id = ?`, append(args, store.TimeValue(s.now()), d.ID)...)
 	if err != nil {

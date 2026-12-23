@@ -19,6 +19,7 @@
 		type Trunk
 	} from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
+	import { showNameOptions, type ShowName } from '#lib/callrules/show-name.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
@@ -62,6 +63,7 @@
 		trunk_id: string;
 		department_id: string;
 		name: string;
+		show_name: ShowName;
 		destination: Destination | null;
 	}
 
@@ -73,6 +75,7 @@
 			trunk_id: did?.trunk_id ?? (trunkId || trunks[0]?.id || ''),
 			department_id: did?.department_id ?? '',
 			name: did?.name ?? '',
+			show_name: did?.show_name ?? 'off',
 			destination: did?.destination ?? null
 		})),
 		validate: (v) => {
@@ -90,6 +93,7 @@
 			const common = {
 				trunk_id: v.trunk_id,
 				name: v.name.trim(),
+				show_name: v.show_name,
 				destination: v.destination,
 				...(v.department_id ? { department_id: v.department_id } : {})
 			};
@@ -193,6 +197,15 @@
 		<Field label={t('numbers.name')} hint={t('numbers.name_hint')}>
 			{#snippet children(f)}<Input {...f} bind:value={form.values.name} />{/snippet}
 		</Field>
+		{#if form.values.name.trim()}
+			<Field label={t('numbers.show_name')} hint={t('numbers.show_name_hint')} width="host">
+				{#snippet children(f)}<Select
+						{...f}
+						options={showNameOptions(t)}
+						bind:value={form.values.show_name}
+					/>{/snippet}
+			</Field>
+		{/if}
 		<Field label={t('numbers.destination')} hint={t('numbers.destination_hint')}>
 			{#snippet children(f)}<DestinationPicker
 					{...f}

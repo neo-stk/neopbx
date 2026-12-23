@@ -117,6 +117,7 @@ var (
 	ErrDIDRangeInvalid     = invalid("did_range_invalid")
 	ErrOrderStale          = conflict("rule_order_stale")
 	ErrScheduleInvalid     = invalid("schedule_invalid")
+	ErrShowNameInvalid     = invalid("show_name_invalid")
 	ErrDeviceLimit         = conflict("device_limit")
 	ErrDeviceNotOwn        = conflict("device_not_own")
 )
@@ -127,6 +128,7 @@ var ErrTooManyDIDs error = &Problem{Status: http.StatusBadRequest, Code: "too_ma
 // Refusals lists every refusal above, so a test can check that each code
 // has its text.
 var Refusals = []error{
+	ErrShowNameInvalid,
 	ErrSiteCountryUnknown,
 	ErrSiteCountryDepartment,
 	ErrSiteCountryNumbersTaken,
@@ -405,12 +407,15 @@ type TrunkDepartment struct {
 
 // DID is a row of dids.
 type DID struct {
-	ID           int64        `json:"id,string"`
-	Number       string       `json:"number"`
-	TrunkID      int64        `json:"trunk_id,string"`
-	DepartmentID int64        `json:"department_id,string"`
-	Name         string       `json:"name"`
-	Destination  *Destination `json:"destination"`
+	ID           int64  `json:"id,string"`
+	Number       string `json:"number"`
+	TrunkID      int64  `json:"trunk_id,string"`
+	DepartmentID int64  `json:"department_id,string"`
+	Name         string `json:"name"`
+	// ShowName puts the number's name before or after the caller's name on
+	// the devices that ring for it (#2663): off, before or after.
+	ShowName    string       `json:"show_name"`
+	Destination *Destination `json:"destination"`
 	OfficeHours
 	CreatedAt httpx.Time `json:"created_at"`
 	UpdatedAt httpx.Time `json:"updated_at"`

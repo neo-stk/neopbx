@@ -14,6 +14,7 @@ import type {
 	QueueLiveSummary,
 	Strategy
 } from '#lib/api/queues.ts';
+import type { ShowName } from '#lib/callrules/show-name.ts';
 
 /** Literal keys, so the language test finds them */
 export const STRATEGY_KEY: Record<Strategy, string> = {
@@ -203,6 +204,7 @@ export interface QueueForm {
 	leave_prompts: boolean;
 	followup_days: number;
 	ring_mobiles: boolean;
+	show_name: ShowName;
 	chat_limit: number;
 	chat_during_calls: boolean;
 	schedule_id: string;
@@ -266,6 +268,7 @@ export function formFrom(q: Queue | null): QueueForm {
 		leave_prompts: q?.leave_prompts ?? true,
 		followup_days: q?.followup_days ?? 7,
 		ring_mobiles: q?.ring_mobiles ?? false,
+		show_name: q?.show_name ?? 'off',
 		chat_limit: q?.chat_limit ?? 3,
 		chat_during_calls: q?.chat_during_calls ?? false,
 		schedule_id: q?.schedule_id ?? '',
@@ -339,6 +342,7 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		leave_prompts: f.leave_prompts,
 		followup_days: f.followup_days,
 		ring_mobiles: f.ring_mobiles,
+		show_name: f.show_name,
 		chat_limit: f.chat_limit,
 		chat_during_calls: f.chat_during_calls,
 		schedule_id: f.schedule_id,

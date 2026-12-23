@@ -556,7 +556,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	didsOf := map[int64][]string{}
 	for _, d := range dids {
 		didsOf[d.TrunkID] = append(didsOf[d.TrunkID], d.Number)
-		ed := engine.DID{Number: d.Number, TrunkID: idText(d.TrunkID), DepartmentID: idText(d.DepartmentID), Hours: d.OfficeHours.Engine()}
+		ed := engine.DID{Number: d.Number, TrunkID: idText(d.TrunkID), DepartmentID: idText(d.DepartmentID), Name: d.Name, ShowName: engine.ShowName(d.ShowName), Hours: d.OfficeHours.Engine()}
 		if d.Destination != nil {
 			ed.Destination = engine.Ref{Kind: engine.DestinationKind(d.Destination.Kind), ID: d.Destination.ID}
 		}

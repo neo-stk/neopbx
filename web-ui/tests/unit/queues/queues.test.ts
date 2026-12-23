@@ -81,6 +81,7 @@ const queue: Queue = {
 	leave_prompts: true,
 	followup_days: 7,
 	ring_mobiles: false,
+	show_name: 'off',
 	chat_limit: 3,
 	chat_during_calls: false,
 	schedule_id: '',

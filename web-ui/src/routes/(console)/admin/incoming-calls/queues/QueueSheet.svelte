@@ -21,6 +21,7 @@
 		type Queue
 	} from '#lib/api/queues.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
+	import { showNameOptions } from '#lib/callrules/show-name.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import PromptSetField from '#lib/prompts/PromptSetField.svelte';
@@ -349,6 +350,13 @@
 					hint={t('queues.ring_mobiles_hint')}
 					bind:checked={form.values.ring_mobiles}
 				/>
+				<Field label={t('numbers.show_name')} hint={t('numbers.show_name_hint')} width="medium">
+					{#snippet children(f)}<Select
+							{...f}
+							options={showNameOptions(t)}
+							bind:value={form.values.show_name}
+						/>{/snippet}
+				</Field>
 				<Field label={t('queues.schedule')} hint={t('queues.schedule_hint')} width="medium">
 					{#snippet children(f)}<Select
 							{...f}
