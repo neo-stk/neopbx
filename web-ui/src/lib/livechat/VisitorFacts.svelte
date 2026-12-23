@@ -95,6 +95,10 @@
 	h3 {
 		font-size: var(--text-md);
 	}
+	/* The call screen centres this line; here everything starts at the edge */
+	.visitor-contact :global(.from) {
+		justify-content: flex-start;
+	}
 	.visitor-page,
 	.visitor-page-text {
 		overflow-wrap: anywhere;

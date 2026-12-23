@@ -230,3 +230,29 @@ test.describe('Recording transcripts of a queue', () => {
 		await expect(differ).toHaveCount(0);
 	});
 });
+
+test.describe('Voicemail transcripts of a mailbox', () => {
+	test('are switched off for a mailbox, the settings say that some differ, and go back', async ({ page }) => {
+		const choose = async (label: string) => {
+			await open(page, '/phone/voicemail/manage?tab=settings', 'Voicemail');
+			await page.getByLabel('Voicemail transcripts').selectOption({ label });
+			const saved = page.waitForResponse(
+				(r) =>
+					r.request().method() === 'PATCH' &&
+					/\/api\/voicemail\/boxes\/\d+$/.test(r.url()) &&
+					r.status() === 200
+			);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			await saved;
+		};
+		const differ = page.getByText('Some mailboxes have their own setting.', { exact: false });
+		await choose('Off');
+		await expectNoAxeViolations(page);
+		await open(page, '/settings?tab=speech', 'Settings');
+		await expect(differ).toBeVisible();
+		await choose('As on the server');
+		await open(page, '/settings?tab=speech', 'Settings');
+		await expect(page.getByLabel('Transcribe recordings')).toBeVisible();
+		await expect(differ).toHaveCount(0);
+	});
+});
