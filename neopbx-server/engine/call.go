@@ -130,6 +130,9 @@ type Leg struct {
 	// past the window and in whatever call it moves to, and the call it
 	// leaves is none any more.
 	calledBack bool
+	// doubted: calledBack says so only because the engine did not know yet which
+	// emergency calls the last window had (takeEmergencies decides).
+	doubted bool
 	// unread marks a leg a takeover kept without being able to read its
 	// channel (#2358): OutboundDial asks Asterisk again.
 	unread bool

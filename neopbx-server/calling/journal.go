@@ -304,6 +304,15 @@ func deptID(s string) int64 {
 
 // writeCall replaces a call's rows with the record.
 func writeCall(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
+	if r.Continued {
+		// The engine took the call over before the database said what it did so
+		// far: replacing its rows would lose that (#2942)
+		all, err := readHistories(ctx, tx, `SELECT id FROM calls WHERE id = ?`, r.ID)
+		if err != nil {
+			return err
+		}
+		r.Legs, r.Segments = all[r.ID].With(r.Legs, r.Segments)
+	}
 	if !r.HelpLine && dialsHelpLine(ctx, tx, r) {
 		r.HelpLine = true
 	}

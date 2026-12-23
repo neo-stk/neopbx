@@ -179,6 +179,10 @@ type CallRecord struct {
 	// the stretch after a transfer, join or merge to one until the service
 	// left. The daily minutes leave it out.
 	EmergencyTime time.Duration
+	// Continued: a server before this one had the call too, and what the journal
+	// said of it then is not in Legs and Segments. The journal puts it before
+	// them (CallHistory.With).
+	Continued bool
 }
 
 // LegRecord is one channel of a call.
@@ -422,10 +426,15 @@ var _ Journal = (*MemoryJournal)(nil)
 func (j *MemoryJournal) Save(_ context.Context, rec CallRecord) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if _, ok := j.calls[rec.ID]; !ok {
+	old, ok := j.calls[rec.ID]
+	if !ok {
 		j.order = append(j.order, rec.ID)
 	}
-	j.calls[rec.ID] = rec.clone()
+	rec = rec.clone()
+	if rec.Continued {
+		rec.Legs, rec.Segments = CallHistory{old.Legs, old.Segments}.With(rec.Legs, rec.Segments)
+	}
+	j.calls[rec.ID] = rec
 	j.saves++
 	return nil
 }

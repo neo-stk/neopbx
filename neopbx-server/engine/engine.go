@@ -314,7 +314,8 @@ type Engine struct {
 	moveWatchers []func(c *Call, from, to *Leg)
 	// emergenciesUnread: the journal has not said yet which emergency calls
 	// the last window had (readJournal). histories are the journal's calls that
-	// were up, for the takeover; no other one is read once noHistory is set.
+	// were up, for the takeover; no other one is read once noHistory is set, and
+	// the journal adds what is missing (CallRecord.Continued).
 	emergenciesUnread bool
 	histories         map[string]CallHistory
 	noHistory         bool

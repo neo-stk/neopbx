@@ -1149,10 +1149,6 @@ func (s *Service) recover(ctx context.Context) bool {
 						done = false
 						continue
 					}
-					if w.End.Empty {
-						s.dropEmpty(ctx, l.id, l.tracks)
-						continue
-					}
 					l.state, l.limit = StateProcessing, w.End.LimitMS
 					if len(w.End.Tracks) > 0 {
 						tracks = w.End.Tracks

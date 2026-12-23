@@ -84,6 +84,13 @@ func (r *Routing) callBackScope(dept, trunk, shown string) (depts []string, all 
 
 // noteEmergency remembers an emergency call for the call-back window.
 func (e *Engine) noteEmergency(dept, trunk, shown string, at time.Time) {
+	now := e.now()
+	e.emergencies = slices.DeleteFunc(e.emergencies, func(x recentEmergency) bool { return now.Sub(x.at) > EmergencyCallBackWindow })
+	e.emergencies = append(e.emergencies, e.recentOf(dept, trunk, shown, at))
+}
+
+// recentOf is who an emergency call that was last up at at can be called back at.
+func (e *Engine) recentOf(dept, trunk, shown string, at time.Time) recentEmergency {
 	ctx, cancel := e.command()
 	r, err := e.routing(ctx)
 	cancel()
@@ -93,9 +100,13 @@ func (e *Engine) noteEmergency(dept, trunk, shown string, at time.Time) {
 		r = nil
 	}
 	depts, all := r.callBackScope(dept, trunk, shown)
-	now := e.now()
-	e.emergencies = slices.DeleteFunc(e.emergencies, func(x recentEmergency) bool { return now.Sub(x.at) > EmergencyCallBackWindow })
-	e.emergencies = append(e.emergencies, recentEmergency{at: at, depts: depts, all: all})
+	return recentEmergency{at: at, depts: depts, all: all}
+}
+
+// reaches reports whether a call that came in at at to one of the departments
+// may be the emergency service calling back after this emergency call.
+func (x recentEmergency) reaches(at time.Time, depts ...string) bool {
+	return at.Sub(x.at) <= EmergencyCallBackWindow && (x.all || slices.ContainsFunc(depts, func(d string) bool { return slices.Contains(x.depts, d) }))
 }
 
 // noteEmergencyEnd remembers an emergency call again at its end: the
@@ -117,52 +128,81 @@ func (c *Call) noteEmergencyEnd() {
 }
 
 // journalWait is how long the engine waits at its start for what it reads from
-// the journal, all of it together; journalTimeout is when a read gives up.
+// the journal, all of it together; journalTimeout is when a read gives up. One
+// that gave up is tried again after journalPause, then after twice as long each
+// time up to journalPauseMax.
 const (
-	journalWait    = 2 * time.Second
-	journalTimeout = 10 * time.Second
+	journalWait     = 2 * time.Second
+	journalTimeout  = 10 * time.Second
+	journalPause    = 250 * time.Millisecond
+	journalPauseMax = 5 * time.Second
 )
 
 // readJournal reads, once at the start and beside the loop, what the engine
 // needs of the journal: the emergency calls of the last window and what the
 // calls that are taken over did so far. The calls that are up do not wait for a
-// database that stands still (#2922): what comes later than journalWait counts
-// from then on. Until the emergency calls are known, every incoming outside
-// call counts as one that may call back.
+// database that stands still (#2922). The emergency calls are asked for until the
+// journal says them (#2941); until then every incoming outside call counts as one
+// that may call back. What a call did so far is asked for once: later the journal
+// adds it by itself (CallRecord.Continued).
 func (e *Engine) readJournal(ctx context.Context) {
-	var reads []func(ctx context.Context) func()
+	type read struct {
+		of   string
+		ask  func(ctx context.Context) (take func(), err error)
+		once bool
+	}
+	var reads []read
 	if h, ok := e.cfg.Journal.(EmergencyHistory); ok {
 		e.emergenciesUnread = true
 		now := e.now()
-		reads = append(reads, func(ctx context.Context) func() {
-			recs, err := h.EmergencyCallsSince(ctx, now.Add(-EmergencyCallBackWindow))
-			return func() { e.takeEmergencies(recs, err, now) }
-		})
+		reads = append(reads, read{of: "the last hour's emergency calls; until then every outside call that comes in may be the emergency service calling back",
+			ask: func(ctx context.Context) (func(), error) {
+				recs, err := h.EmergencyCallsSince(ctx, now.Add(-EmergencyCallBackWindow))
+				return func() { e.takeEmergencies(recs, now) }, err
+			}})
 	}
 	if h, ok := e.cfg.Journal.(JournalHistories); ok {
 		e.noHistory = true
-		reads = append(reads, func(ctx context.Context) func() {
-			all, err := h.OpenHistories(ctx)
-			return func() {
-				if err != nil {
-					e.log.Warn("could not read what the calls that were up did so far; they start from their snapshots", "err", err)
-					return
-				}
-				e.histories, e.noHistory = all, false
-			}
-		})
+		reads = append(reads, read{of: "what the calls that were up did so far; the journal adds it later", once: true,
+			ask: func(ctx context.Context) (func(), error) {
+				all, err := h.OpenHistories(ctx)
+				return func() { e.histories, e.noHistory = all, false }, err
+			}})
 	}
 	late := make(chan struct{})
 	answers := make(chan func()) // no buffer: what nobody takes any more goes to the loop
-	for _, read := range reads {
+	for _, r := range reads {
 		go func() {
-			rctx, cancel := context.WithTimeout(ctx, journalTimeout)
-			defer cancel()
-			take := read(rctx)
-			select {
-			case <-late:
-				e.post(take)
-			case answers <- take:
+			answer := func(take func()) {
+				select {
+				case <-late:
+					e.post(take)
+				case answers <- take:
+				}
+			}
+			for pause := journalPause; ; pause = min(2*pause, journalPauseMax) {
+				rctx, cancel := context.WithTimeout(ctx, journalTimeout)
+				take, err := r.ask(rctx)
+				cancel()
+				if err == nil {
+					answer(take)
+					return
+				}
+				if ctx.Err() != nil {
+					return
+				}
+				if pause == journalPause {
+					e.log.Error("could not read "+r.of, "err", err)
+					answer(func() {}) // the engine starts without it
+				}
+				if r.once {
+					return
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(pause):
+				}
 			}
 		}()
 	}
@@ -182,27 +222,37 @@ func (e *Engine) readJournal(ctx context.Context) {
 	}
 }
 
-// takeEmergencies notes the emergency calls of the last window. A call still
-// open in the journal counts as up at the start: it ran when the server
-// stopped.
-func (e *Engine) takeEmergencies(recs []CallRecord, err error, now time.Time) {
+// takeEmergencies notes the emergency calls of the last window, as the journal
+// had them at the start. A call still open there counts as up then: it ran when
+// the server stopped. The calls that came in before the journal answered are
+// decided about now.
+func (e *Engine) takeEmergencies(recs []CallRecord, start time.Time) {
 	e.emergenciesUnread = false
-	if err != nil {
-		// Unknown history: exempt every incoming outside call for the
-		// window rather than end a call-back.
-		e.log.Error("could not read the last hour's emergency calls; incoming outside calls have no longest duration for an hour", "err", err)
-		e.emergencies = append(e.emergencies, recentEmergency{at: now, all: true})
-		return
-	}
+	all := slices.Clone(e.emergencies)
 	for _, r := range recs {
 		at := r.EndedAt
 		if at.IsZero() {
-			at = now
+			at = start
 		}
 		if r.CallerIDPresented == "" {
 			continue
 		}
-		e.noteEmergency(r.DepartmentID, r.TrunkID, r.CallerIDPresented, at)
+		all = append(all, e.recentOf(r.DepartmentID, r.TrunkID, r.CallerIDPresented, at))
+	}
+	e.emergencies = all
+	for _, c := range e.calls {
+		for _, l := range c.legs {
+			if !l.doubted {
+				continue
+			}
+			l.doubted = false
+			if l.calledBack = slices.ContainsFunc(all, func(x recentEmergency) bool { return x.reaches(l.StartedAt, c.rec.DepartmentID) }); !l.calledBack && c.state == CallTalking && !c.ended {
+				c.startDurationLimit() // counts from now
+			}
+		}
+	}
+	if len(e.calls) > 0 {
+		e.log.Info("the journal said which emergency calls the last hour had", "emergency_calls", len(recs))
 	}
 }
 
@@ -239,7 +289,7 @@ func (e *Engine) mayCallBack(depts ...string) bool {
 		if now.Sub(x.at) > EmergencyCallBackWindow {
 			return true
 		}
-		if x.all || slices.ContainsFunc(depts, func(d string) bool { return slices.Contains(x.depts, d) }) {
+		if x.reaches(now, depts...) {
 			found = true
 		}
 		return false
