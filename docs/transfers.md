@@ -176,7 +176,15 @@ engine reports with `POST /channels/{id}/transfer_progress` (`channel_answered` 
 `channel_declined`), which Asterisk passes on to the phone in a NOTIFY, and Asterisk repeats the
 event with that state (the engine ignores the repeat). No dialplan is involved.
 
-A transfer from a trunk's channel is declined. A channel without the transfer handling (when the
+A transfer from a trunk's channel is declined: only an extension hands a call on. Asterisk refuses it
+itself (603), because every trunk's endpoint is written with `allow_transfer = no`, so this holds with
+the server down too. A provider can also ask for a call on a new connection (INVITE with Replaces).
+Asterisk (build level 8, `docker/asterisk/refuse-replaces.patch`) refuses that with 403 by the same
+setting, before the request gets a channel: the call goes on over the connection it has, and nobody
+on it hears of the request, so a caller who withholds their number stays anonymous and any other
+caller goes on showing (#2940).
+
+A channel without the transfer handling (when the
 engine could not set it) falls back to Asterisk's own transfer, which brings Local channels into
 the call; the engine cannot follow that and ends the call with `transfer_unsupported` (engine.md).
 

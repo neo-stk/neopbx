@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // OutboundDial places a call to the outside world: it tries the trunks
@@ -629,6 +630,16 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		// Asterisk writes Privacy: id only with the identity header it
 		// sends itself (send_pai) and only for a restricted presentation.
 		vars["PJSIP_HEADER(add,Privacy)"] = "id"
+	}
+	if anonymous {
+		// All of this is the first INVITE. Once the leg is in a bridge its
+		// connected line is whoever is on this side, so Asterisk names
+		// nobody after it (#2936). Where From holds the real number, each
+		// later message is marked private like the first.
+		vars[astconf.NumberHiddenVar] = "1"
+		if trunk.HideMode == HidePrivacy {
+			vars[astconf.NumberHiddenVar] = astconf.NumberHiddenPrivacy
+		}
 	}
 	vars["CALLERID(pres)"], vars["CONNECTEDLINE(pres)"] = pres, pres
 	vars[asterisk.TransferHandlingVar] = asterisk.TransferHandlingARI

@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // A hidden call goes out as the line's provider takes it (P161 (2)). Carrier
@@ -61,6 +63,14 @@ func TestAHiddenCallGoesOutAsTheLinesProviderTakesIt(t *testing.T) {
 			if got, ok := d.Variables["PJSIP_HEADER(add,Privacy)"]; ok != tc.wantPrivacyHeader || ok && got != "id" {
 				t.Errorf("Privacy header %q (present %v), want present %v", got, ok, tc.wantPrivacyHeader)
 			}
+			// The mark that keeps the rest of the call hidden (#2936)
+			wantMark := "1"
+			if tc.mode == HidePrivacy {
+				wantMark = astconf.NumberHiddenPrivacy
+			}
+			if got := d.Variables[astconf.NumberHiddenVar]; got != wantMark {
+				t.Errorf("mark %q, want %q", got, wantMark)
+			}
 			h.a1.HangUp()
 			h.settle()
 			if rec := h.call("c1"); !rec.Anonymous || rec.CallerIDPresented != "anonymous" {
@@ -96,6 +106,9 @@ func TestAShownOrEmergencyCallOnAPrivacyLineCarriesNoPrivacyHeader(t *testing.T)
 					}
 					if got := d.Variables["CALLERID(pres)"]; got != "allowed" {
 						t.Errorf("%s: presentation %q, want allowed", d.Number, got)
+					}
+					if got, ok := d.Variables[astconf.NumberHiddenVar]; ok {
+						t.Errorf("%s: a call that shows the number is marked %q", d.Number, got)
 					}
 				}
 				h.a1.HangUp()

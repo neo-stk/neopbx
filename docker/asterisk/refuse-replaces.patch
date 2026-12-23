@@ -1,0 +1,62 @@
+Refuse an INVITE with Replaces with 403 when its endpoint has allow_transfer = no, before it
+gets a channel, in res_pjsip_refer.c of Asterisk 24.0.0. The release reads allow_transfer for
+REFER only. The call the request names goes on over the dialog it has.
+Applies after refer-replaces-channel.patch, which changes the same file.
+
+--- a/res/res_pjsip_refer.c
++++ b/res/res_pjsip_refer.c
+@@ -2184,6 +2184,38 @@
+ 	ast_channel_unlock(session->channel);
+ }
+ 
++/*!
++ * \brief Refuse a new call that wants the place of another one when its endpoint may not transfer
++ *
++ * An INVITE with Replaces moves a call as a REFER does, so allow_transfer decides about both.
++ * This runs before the INVITE gets a channel: nobody on the other call hears of it, and that
++ * call goes on over the dialog it has.
++ */
++static int refuse_incoming_replaces(struct ast_sip_session *session, pjsip_rx_data *rdata)
++{
++	static const pj_str_t str_replaces = { "Replaces", 8 };
++	pjsip_tx_data *packet = NULL;
++
++	if (session->channel || session->endpoint->allowtransfer
++		|| !pjsip_msg_find_hdr_by_name(rdata->msg_info.msg, &str_replaces, NULL)) {
++		return 0;
++	}
++
++	ast_log(LOG_NOTICE, "Endpoint %s may not transfer, so its INVITE with Replaces is refused\n",
++		ast_sorcery_object_get_id(session->endpoint));
++	if (pjsip_inv_end_session(session->inv_session, 403, NULL, &packet) == PJ_SUCCESS
++		&& packet) {
++		ast_sip_session_send_response(session, packet);
++	}
++	return 1;
++}
++
++static struct ast_sip_session_supplement refuse_replaces_supplement = {
++	.method = "INVITE",
++	.priority = AST_SIP_SUPPLEMENT_PRIORITY_CHANNEL - 1,
++	.incoming_request = refuse_incoming_replaces,
++};
++
+ static struct ast_sip_session_supplement refer_supplement = {
+ 	.priority = AST_SIP_SUPPLEMENT_PRIORITY_CHANNEL + 1,
+ 	.incoming_request = refer_incoming_request,
+@@ -2214,6 +2246,7 @@
+ 	ast_sip_register_service(&refer_out_of_dialog_module);
+ 	ast_sip_register_service(&refer_progress_module);
+ 	ast_sip_session_register_supplement(&refer_supplement);
++	ast_sip_session_register_supplement(&refuse_replaces_supplement);
+ 
+ 	ast_module_shutdown_ref(ast_module_info->self);
+ 
+@@ -2222,6 +2255,7 @@
+ 
+ static int unload_module(void)
+ {
++	ast_sip_session_unregister_supplement(&refuse_replaces_supplement);
+ 	ast_sip_session_unregister_supplement(&refer_supplement);
+ 	ast_sip_unregister_service(&refer_out_of_dialog_module);
+ 	ast_sip_unregister_service(&refer_progress_module);

@@ -570,6 +570,11 @@ func renderTrunks(cfg Config) *confWriter {
 		}
 		w.setBool("force_rport", !t.NATOff)
 		w.setBool("rewrite_contact", !t.NATOff)
+		// A line hands no call on: the engine declines a provider's transfer
+		// (docs/transfers.md). Asterisk refuses it itself with this, also
+		// with the server down, and so it does a new connection that asks
+		// for the place of a call (refuse-replaces.patch, #2940).
+		w.setBool("allow_transfer", false)
 		w.setBool("trust_id_inbound", true)
 		if t.Bridge {
 			w.set("set_var", BridgeVar+"=1")
@@ -864,6 +869,7 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 	}
 	w.setBool("force_rport", !t.NATOff)
 	w.setBool("rewrite_contact", !t.NATOff)
+	w.setBool("allow_transfer", false)
 	w.setBool("trust_id_inbound", true)
 	if at.OutboundProxy != "" {
 		w.set("outbound_proxy", proxyURI(at))

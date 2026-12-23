@@ -130,6 +130,15 @@ const (
 	// (docker/asterisk/hidden-caller.patch, #2933). It has no "_" in front, so
 	// no other channel of the call inherits it.
 	CallerHiddenVar = "NPBX_CALLER_HIDDEN"
+	// NumberHiddenVar marks the leg to a line for a person here who hides
+	// their number. The engine sets it when it dials (Call.dialTrunk), and
+	// from then on Asterisk says who is on the call in the first INVITE
+	// only, as the engine built it, and in no later message
+	// (docker/asterisk/hidden-caller.patch, #2936). With NumberHiddenPrivacy
+	// each later message carries "Privacy: id". An emergency call never has
+	// it, and no other channel of the call inherits it.
+	NumberHiddenVar     = "NPBX_NUMBER_HIDDEN"
+	NumberHiddenPrivacy = "id"
 	// MaxEmergencyHops is how many trunks an emergency route may name: far
 	// more than any server has lines (lines have no limit of their own),
 	// so the failsafe keeps every line the engine's order has (#1997).
