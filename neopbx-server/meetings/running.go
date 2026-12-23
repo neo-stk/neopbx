@@ -21,8 +21,9 @@ import (
 // Egress then writes on in the folder it began in: below the mount point, which
 // the drive covers by now, or on a drive that is not mounted there any more. So
 // the server keeps the folder open while a recording runs, and finds the file
-// through it whatever is mounted there at the end. A server that was restarted
-// meanwhile opens the folder that is there then.
+// through it whatever is mounted there at the end. One that starts while the
+// drive is away begins in AwayDir, which no drive covers, so a server that was
+// restarted meanwhile finds it too.
 //
 // A recording on the server's own disk ends before that is full by the limits
 // of Storage, and its row says so.
@@ -46,12 +47,12 @@ const (
 	diskReserve = 100 << 20
 )
 
-// openFolder keeps the folder open in which Egress writes the recording id.
-func (s *Service) openFolder(id int64) {
+// openFolder keeps the folder dir open, in which Egress writes the recording id.
+func (s *Service) openFolder(id int64, dir string) {
 	if s.settings.RecordingsDir == "" {
 		return
 	}
-	f, err := os.Open(s.settings.RecordingsDir)
+	f, err := os.Open(dir)
 	if err != nil {
 		s.log.Warn("the folder of a meeting recording does not open", "recording", id, "err", err)
 		return
@@ -113,7 +114,11 @@ func (s *Service) WatchRunning(ctx context.Context) error {
 		return err
 	}
 	for _, r := range list {
-		s.openFolder(r.id)
+		dir := s.settings.RecordingsDir
+		if path := s.awayPath(r.file); path != "" && s.recordingPath(r.file) == path {
+			dir = filepath.Dir(path)
+		}
+		s.openFolder(r.id, dir)
 		stopping := !r.EndedAt.IsZero()
 		if stopping && r.Error != ErrorDiskFull || !stopping && !s.fullWith(ctx, s.folder(r.id), diskReserve) {
 			continue
@@ -222,16 +227,18 @@ func (s *Service) settle(ctx context.Context, away bool) error {
 // find reports whether the file of a recording is where the server looks for
 // it, after it took it from the folder where the recording began.
 func (s *Service) find(ctx context.Context, r *Recording, away bool) (bool, error) {
-	if _, err := os.Stat(s.recordingPath(r.file)); err == nil {
-		return true, nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	from := s.recordingPath(r.file)
+	if _, err := os.Stat(from); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return false, err
+	} else if err == nil && from != s.awayPath(r.file) {
+		return true, nil
+	} else if err != nil {
+		began := s.folder(r.id)
+		if began == "" {
+			return false, nil
+		}
+		from = filepath.Join(began, r.file)
 	}
-	began := s.folder(r.id)
-	if began == "" {
-		return false, nil
-	}
-	from := filepath.Join(began, r.file)
 	info, err := os.Stat(from)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil

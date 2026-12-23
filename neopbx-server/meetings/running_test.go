@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -37,7 +38,7 @@ type runningWorld struct {
 
 func newRunningWorld(t *testing.T) *runningWorld {
 	w := newWorld(t)
-	w.svc.dataDir = t.TempDir()
+	w.svc.dataDir, w.svc.settings.ConfigDir = t.TempDir(), t.TempDir()
 	r := &runningWorld{world: w, anna: w.person("anna", w.department("Sales"), "user"), dir: w.svc.RecordingsDir()}
 	r.m = w.instant(r.anna, Input{})
 	w.join(r.m, "Anna", &r.anna, "")
@@ -55,11 +56,12 @@ func (w *runningWorld) start() *Recording {
 	return r
 }
 
-// egress is Egress, which opened its file when the recording began and writes
-// there whatever is mounted by now.
+// egress is Egress, which opened its file where the server told it to when the
+// recording began and writes there whatever is mounted by now.
 func (w *runningWorld) egress(r *Recording) *os.File {
 	w.t.Helper()
-	f, err := os.Create(filepath.Join(w.dir, r.file))
+	calls := w.sfu.Calls("StartRoomCompositeEgress")
+	f, err := os.Create(calls[len(calls)-1].Body["file_outputs"].([]any)[0].(map[string]any)["filepath"].(string))
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -173,6 +175,78 @@ func TestAMeetingRecordingIsKeptWhileItsDriveComesBackOrGoes(t *testing.T) {
 	if lost, cut, err := w.svc.Trouble(w.ctx); lost != 0 || cut != 0 || err != nil {
 		t.Errorf("%d lost, %d cut, %v", lost, cut, err)
 	}
+}
+
+// restart is a new server on the same data: it has no folder open.
+func (w *runningWorld) restart() {
+	w.t.Helper()
+	for id := range w.svc.folders {
+		w.svc.closeFolder(id)
+	}
+	w.svc.settled = nil
+}
+
+// A recording that starts while its drive is away has its file also when the
+// server was restarted meanwhile, whether the drive is back before the server
+// is or after it, and before the recording ends or after (#2949).
+func TestAMeetingRecordingIsFoundAfterARestartWhileItsDriveWasAway(t *testing.T) {
+	for name, order := range map[string]string{
+		"back before the server, then it ends": "back restart job end",
+		"back after the server, then it ends":  "restart job back job end",
+		"it ends, then the drive is back":      "restart job end job back",
+		"it ends while the server is off":      "write back restart job wait",
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newRunningWorld(t)
+			first := w.start()
+			w.end(first, w.egress(first))
+			w.job()
+			if _, err := w.svc.ExpireRecordings(w.ctx); err != nil { // marks the folder
+				t.Fatal(err)
+			}
+			w.goes()
+			r := w.start()
+			f := w.egress(r)
+			for _, step := range strings.Fields(order) {
+				switch step {
+				case "back":
+					w.back()
+				case "restart":
+					w.restart()
+				case "job":
+					w.job()
+				case "end":
+					w.end(r, f)
+				case "write":
+					if _, err := f.Write(mp4(true)); err != nil {
+						t.Fatal(err)
+					}
+				case "wait":
+					if err := w.svc.StopRecording(w.ctx, w.m, actor(w.anna)); err != nil {
+						t.Fatal(err)
+					}
+					w.now = w.now.Add(recordingStopTimeout + time.Minute)
+				}
+			}
+			w.job()
+			w.is(r, "in the end", RecordingDone, "", w.dir)
+			if left, _ := filepath.Glob(filepath.Join(w.svc.settings.ConfigDir, AwayDir, "*")); len(left) != 0 {
+				t.Errorf("%v is left", left)
+			}
+			if err := w.svc.DeleteRecording(w.ctx, w.get(r), actor(w.anna)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func (w *runningWorld) get(r *Recording) *Recording {
+	w.t.Helper()
+	got, err := GetRecording(w.ctx, w.db, r.id)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return got
 }
 
 // A recording whose file is nowhere says so, but not while its drive is away,
