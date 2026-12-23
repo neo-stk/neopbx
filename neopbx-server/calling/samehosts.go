@@ -153,7 +153,8 @@ func agreeing(ctx context.Context, lookup astconf.Lookup, pairs []hostPair) (agr
 }
 
 // LookUpHosts marks a line saved in tx: its names are looked up after the
-// commit, once HostsSaved was called or the server started again.
+// commit, once HostsSaved was called or the server started again. While the
+// phone engine is off, that is the next start with it.
 func (s *Store) LookUpHosts(ctx context.Context, tx *store.Tx, id int64) error {
 	return store.PutConfig(ctx, tx, keyHostsWaiting+idText(id), rand.Text(), s.now())
 }

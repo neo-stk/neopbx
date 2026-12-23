@@ -509,6 +509,9 @@ func (s *Store) DeleteTrunk(ctx context.Context, tx *store.Tx, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrTrunkNotFound
 	}
+	if err := store.DropConfig(ctx, tx, keyHostsWaiting+idText(id)); err != nil {
+		return err
+	}
 	return s.forgetHosts(ctx, tx)
 }
 

@@ -223,7 +223,11 @@ func TestASavedLineIsItsOwnProviderUntilTheLookup(t *testing.T) {
 		expect("an edit that keeps the server", b, A)
 		lookUp()
 
+		update(b)
 		f.tx(func(tx *store.Tx) error { return f.s.DeleteTrunk(f.ctx, tx, b.ID) })
+		if waiting, err := waitingHosts(f.ctx, db); err != nil || len(waiting) != 0 {
+			t.Errorf("a deleted line leaves its mark: %v, %v", waiting, err)
+		}
 		b = create("voip.carrier.example")
 		B = idText(b.ID)
 		expect("a new line with the name of a deleted one", a)
