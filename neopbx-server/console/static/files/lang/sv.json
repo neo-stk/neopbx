@@ -6204,6 +6204,7 @@
     "max_calls": "Samtal åt gången",
     "max_calls_hint": "Tomt för ingen gräns",
     "more": "Mer",
+    "names_unanswered": "Linjens servernamn kunde inte slås upp, så samtal som kommer in på den till en annan linjes nummer kan avvisas. Servern försöker igen varje minut.",
     "not_found_title": "Den här linjen finns inte",
     "numbers_empty": "Inga nummer på den här linjen än.",
     "numbers_open": "Öppna i Inkommande samtal",

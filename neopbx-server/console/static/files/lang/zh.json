@@ -6204,6 +6204,7 @@
     "max_calls": "同时通话数",
     "max_calls_hint": "留空表示不限",
     "more": "更多",
+    "names_unanswered": "无法查询此线路的服务器名称，因此经此线路打给其他线路号码的来电可能会被拒绝。服务器每分钟会重试一次。",
     "not_found_title": "这条线路不存在",
     "numbers_empty": "这条线路上还没有号码。",
     "numbers_open": "在呼入中打开",

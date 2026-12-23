@@ -6204,6 +6204,7 @@
     "max_calls": "Chamadas em simultâneo",
     "max_calls_hint": "Vazio para sem limite",
     "more": "Mais",
+    "names_unanswered": "Não foi possível resolver os nomes dos servidores desta linha, por isso as chamadas que chegam por ela para o número de outra linha podem ser recusadas. O servidor tenta de novo a cada minuto.",
     "not_found_title": "Esta linha não existe",
     "numbers_empty": "Ainda não há números nesta linha.",
     "numbers_open": "Abrir em Chamadas recebidas",

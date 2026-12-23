@@ -6204,6 +6204,7 @@
     "max_calls": "Anrop om gangen",
     "max_calls_hint": "Tomt for ingen grense",
     "more": "Mer",
+    "names_unanswered": "Servernavnene til denne linjen kunne ikke slås opp, så anrop som kommer inn på den til nummeret på en annen linje, kan bli avvist. Serveren prøver igjen hvert minutt.",
     "not_found_title": "Denne linjen finnes ikke",
     "numbers_empty": "Ingen numre på denne linjen ennå.",
     "numbers_open": "Åpne i Innkommende anrop",
