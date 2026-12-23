@@ -323,7 +323,8 @@ const ms = (iso: string | null | undefined): number | null => {
  */
 export function timeline(call: Call): { length: number; segments: Bar[]; legs: Bar[] } {
 	const start = ms(call.started_at) ?? 0;
-	const segs: CallSegment[] = call.segments ?? [];
+	// The steps of a call flow are in the API's answer only: a call can have 200
+	const segs: CallSegment[] = (call.segments ?? []).filter((s) => s.kind !== 'call_flow_node');
 	const legs: CallLeg[] = call.legs ?? [];
 	let end = ms(call.ended_at) ?? start;
 	for (const s of segs) end = Math.max(end, ms(s.ended_at) ?? ms(s.started_at) ?? start);
