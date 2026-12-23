@@ -10792,6 +10792,7 @@
       "wallboard": "Panou"
     },
     "pbx": {
+      "called_for": "Pentru {extension}",
       "nat_media_warning": "Apelurile din afara rețelelor tale locale pot anunța în continuare o adresă audio privată."
     },
     "provisioning": {

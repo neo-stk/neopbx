@@ -87,7 +87,8 @@ calls for several numbers or queues sees which one the caller rang.
 - Only devices of the number's or queue's own department show it, so no name reaches another
   department or company.
 - A help line, an emergency call and a call that may be the emergency service calling back show
-  nothing added.
+  nothing added. A call back that rings a person at another extension than the one it came in for
+  says that extension ([web-caller.md](web-caller.md#an-emergency-call-when-the-device-or-the-session-ends)).
 - Once a phone answers, it shows the caller alone.
 
 ## Call rules

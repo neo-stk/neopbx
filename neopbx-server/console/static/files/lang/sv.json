@@ -10791,6 +10791,7 @@
       "wallboard": "Väggtavla"
     },
     "pbx": {
+      "called_for": "Till {extension}",
       "nat_media_warning": "Samtal utanför dina lokala nätverk kan fortfarande ange en privat ljudadress."
     },
     "provisioning": {

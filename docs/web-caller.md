@@ -452,6 +452,12 @@ the extension the person called from
 | The extension was deleted or switched off | The device that called, and every device the person has at another extension. When nobody answers, the call goes where the number leads now |
 | The person's account was switched off, or they signed out on that device | The extension's devices. The app or browser that called keeps its connection for the emergency call alone, and nothing wakes it later |
 
+The devices at the person's new extension say which extension the call came in for
+([#2881](https://github.com/neo-stk/neopbx/issues/2881)), and nothing about an emergency: `called` of
+`GET /api/me/calls` has its number, which the web caller, the desktop app and the phone app show as
+"Incoming on 201", and desk phones and the phone app get "For 201" with the caller's name, in the
+server's language (`engine.Config.CalledForText`).
+
 A device that called and is not connected rings only when it is a phone app that takes a wake
 ([mobile.md](mobile.md#push)). A decline on one device speaks for the devices of that extension
 alone, so the new holder cannot decline for the person who called, and neither end nor send away the

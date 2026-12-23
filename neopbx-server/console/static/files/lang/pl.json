@@ -10793,6 +10793,7 @@
       "wallboard": "Tablica"
     },
     "pbx": {
+      "called_for": "Na numer {extension}",
       "nat_media_warning": "Połączenia poza Twoimi sieciami lokalnymi mogą nadal ogłaszać prywatny adres audio."
     },
     "provisioning": {

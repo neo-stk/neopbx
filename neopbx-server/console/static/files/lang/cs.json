@@ -10792,6 +10792,7 @@
       "wallboard": "Nástěnka"
     },
     "pbx": {
+      "called_for": "Pro {extension}",
       "nat_media_warning": "Hovory mimo vaše místní sítě mohou stále oznamovat soukromou adresu pro zvuk."
     },
     "provisioning": {

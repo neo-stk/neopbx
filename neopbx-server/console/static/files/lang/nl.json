@@ -10791,6 +10791,7 @@
       "wallboard": "Wallboard"
     },
     "pbx": {
+      "called_for": "Voor {extension}",
       "nat_media_warning": "Gesprekken buiten je lokale netwerken kunnen nog steeds een privé-adres voor audio aankondigen."
     },
     "provisioning": {

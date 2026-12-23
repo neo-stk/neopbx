@@ -343,7 +343,11 @@ type Call struct {
 	declinedWake map[string]bool
 	// calledBackAt are the devices the call rings only because it may be
 	// the emergency service calling back, with the extension it is for
-	calledBackAt   map[string]string
+	calledBackAt map[string]string
+	// calledFor says for an extension that rings only because of its
+	// person's emergency call which number the call came in for: the
+	// extension they called from (#2881).
+	calledFor      map[string]string
 	pendingAnswers map[*Leg]*pendingAnswer
 	noAnswerWaits  []*noAnswerWait // steps at no answer that wait for a woken phone (pending.go)
 	caller         *Leg

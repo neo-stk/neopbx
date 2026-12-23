@@ -10791,6 +10791,7 @@
       "wallboard": "월보드"
     },
     "pbx": {
+      "called_for": "{extension}번으로 온 전화",
       "nat_media_warning": "로컬 네트워크 외부 통화에서 여전히 비공개 오디오 주소를 알릴 수 있습니다."
     },
     "provisioning": {

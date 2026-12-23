@@ -10791,6 +10791,7 @@
       "wallboard": "Papan dinding"
     },
     "pbx": {
+      "called_for": "Untuk {extension}",
       "nat_media_warning": "Panggilan di luar jaringan lokal Anda mungkin masih mengumumkan alamat audio pribadi."
     },
     "provisioning": {

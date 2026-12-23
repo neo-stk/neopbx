@@ -78569,7 +78569,7 @@
                 "type": "null"
               }
             ],
-            "description": "The line, queue or ring group a call to the person was dialled to; null for a call to their own extension and for calls they placed."
+            "description": "The line, queue or ring group a call to the person was dialled to, or the extension they had before (extension and number) when a call to that one rings where they are now; null for a call to their own extension and for calls they placed."
           },
           "on_hold": {
             "type": "boolean"

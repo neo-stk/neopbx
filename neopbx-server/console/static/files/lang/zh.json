@@ -10791,6 +10791,7 @@
       "wallboard": "看板"
     },
     "pbx": {
+      "called_for": "拨给 {extension}",
       "nat_media_warning": "与你的本地网络之外通话时，仍可能通告私有音频地址。"
     },
     "provisioning": {

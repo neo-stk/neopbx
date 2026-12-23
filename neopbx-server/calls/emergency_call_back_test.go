@@ -98,7 +98,8 @@ func TestTheCallBackReachesARemovedDeviceAfterARestart(t *testing.T) {
 
 // The emergency service calls back the number the call came from: it rings the
 // device the person called from and the one they have at their new extension,
-// where they take the call (#2858).
+// where they see which extension it came in for (#2881) and take the call
+// (#2858).
 func TestTheCallBackReachesAPersonWithANewExtension(t *testing.T) {
 	t.Parallel()
 	p, operator := calledForHelp(t, func(s *calls.Setup) {
@@ -110,6 +111,7 @@ func TestTheCallBackReachesAPersonWithANewExtension(t *testing.T) {
 				}
 				return nil
 			}
+			cfg.CalledForText = func(number string) string { return "For " + number }
 		}
 	})
 	ctx := p.Context()
@@ -118,7 +120,17 @@ func TestTheCallBackReachesAPersonWithANewExtension(t *testing.T) {
 	must(t, err)
 	old, err := p.Phone("a1").WaitCall(ctx)
 	must(t, err)
-	talksWith(t, ctx, operator, p.Phone("n1"), out)
+	in, err := p.Phone("n1").WaitCall(ctx)
+	must(t, err)
+	if got, was := in.Remote(), old.Remote(); !strings.HasPrefix(got.DisplayName, "For 201") || got.User != was.User || strings.Contains(was.DisplayName, "201") {
+		t.Errorf("the phone at the new extension shows %+v, the one that called %+v", got, was)
+	}
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, p.Phone("n1").Tone()))
+	must(t, in.HearsOnly(ctx, operator.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
 	must(t, old.WaitEnded(ctx))
 	p.AssertIdle(ctx)
 }

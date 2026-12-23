@@ -10791,6 +10791,7 @@
       "wallboard": "Duvar panosu"
     },
     "pbx": {
+      "called_for": "{extension} için",
       "nat_media_warning": "Yerel ağlarınızın dışındaki aramalar hâlâ özel bir ses adresi bildirebilir."
     },
     "provisioning": {

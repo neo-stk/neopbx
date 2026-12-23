@@ -80,6 +80,10 @@ type Config struct {
 	// that time: the emergency service calling back rings their devices
 	// too (#2858). It must not block. Nil knows nobody.
 	HasNow func(extensionID string, at time.Time) []string
+	// CalledForText is what a phone shows for a call that came in for
+	// another extension, by that extension's number: "For 201". Nil shows
+	// the number alone. It must not block.
+	CalledForText func(number string) string
 	// EmergencyNoted hears that EmergencyMemory changed: a device joined or
 	// left an emergency call. It must not block. Nil drops it.
 	EmergencyNoted func()

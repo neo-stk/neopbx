@@ -10791,6 +10791,7 @@
       "wallboard": "Veggtavle"
     },
     "pbx": {
+      "called_for": "Til {extension}",
       "nat_media_warning": "Anrop utenfor de lokale nettverkene dine kan fortsatt oppgi en privat lydadresse."
     },
     "provisioning": {

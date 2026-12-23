@@ -17,7 +17,7 @@ func TestAStandbyStartsNoCallEngine(t *testing.T) {
 		t.Fatalf("a standby keeps the link to Asterisk: %+v", cfg.Asterisk)
 	}
 	svc, err := startPBX(context.Background(), cfg, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	if err != nil || svc != nil {
 		t.Fatalf("a standby started the link to Asterisk: %v, %v", svc, err)
 	}

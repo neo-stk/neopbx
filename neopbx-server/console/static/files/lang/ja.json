@@ -10791,6 +10791,7 @@
       "wallboard": "ウォールボード"
     },
     "pbx": {
+      "called_for": "{extension} 宛て",
       "nat_media_warning": "ローカルネットワーク外への通話で、プライベートな音声アドレスが引き続き通知される可能性があります。"
     },
     "provisioning": {

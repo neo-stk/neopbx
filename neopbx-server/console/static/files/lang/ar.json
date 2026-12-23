@@ -10794,6 +10794,7 @@
       "wallboard": "لوحة العرض"
     },
     "pbx": {
+      "called_for": "للداخلي {extension}",
       "nat_media_warning": "قد تستمر المكالمات خارج شبكاتك المحلية في الإعلان عن عنوان صوت خاص."
     },
     "provisioning": {

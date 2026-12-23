@@ -10791,6 +10791,7 @@
       "wallboard": "वॉलबोर्ड"
     },
     "pbx": {
+      "called_for": "{extension} के लिए",
       "nat_media_warning": "आपके स्थानीय नेटवर्क से बाहर की कॉल अब भी निजी ऑडियो पता बता सकती हैं।"
     },
     "provisioning": {

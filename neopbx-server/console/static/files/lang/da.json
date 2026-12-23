@@ -10791,6 +10791,7 @@
       "wallboard": "Vægtavle"
     },
     "pbx": {
+      "called_for": "Til {extension}",
       "nat_media_warning": "Opkald uden for dine lokale netværk kan stadig annoncere en privat lydadresse."
     },
     "provisioning": {

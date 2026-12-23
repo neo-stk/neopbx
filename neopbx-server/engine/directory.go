@@ -88,6 +88,10 @@ type Device struct {
 	// department allows video calls between colleagues (#396): a talking
 	// call between two such devices may carry video (CallSnapshot.Video).
 	Video bool
+	// NamesLine says the device is a web caller or desktop app: it shows on
+	// its own what a call came in for (OwnCall.CalledFor), so its caller's
+	// name says nothing of it.
+	NamesLine bool
 	// Only, when set, is the one kind of destination the device may call
 	// besides emergency numbers: a shared phone nobody is logged in at
 	// reaches the hot desking code alone (#454).

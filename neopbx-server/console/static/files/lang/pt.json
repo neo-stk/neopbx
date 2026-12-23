@@ -10791,6 +10791,7 @@
       "wallboard": "Painel"
     },
     "pbx": {
+      "called_for": "Para {extension}",
       "nat_media_warning": "As chamadas fora das tuas redes locais podem continuar a anunciar um endereço de áudio privado."
     },
     "provisioning": {
