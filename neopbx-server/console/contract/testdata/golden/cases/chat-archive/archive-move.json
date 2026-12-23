@@ -1,15 +1,11 @@
 {
- "id": "chat/archive-plain",
+ "id": "chat-archive/archive-move",
  "request": {
   "method": "PATCH",
   "path": "/api/chat/settings",
   "body": {
-   "archive_without_encryption": true
-  },
-  "notes": [
-   "header Authorization: Bearer {secret:archive_token}",
-   "no cookies"
-  ]
+   "archive_target_id": "{spare_target}"
+  }
  },
  "answers": [
   {
@@ -50,8 +46,12 @@
        "second_name": "",
        "stays_encrypted": false
       },
-      "archive_target_id": "<id>",
+      "archive_target_id": "{spare_target}",
       "archive_targets": [
+       {
+        "id": "{spare_target}",
+        "name": "Chat archive spare"
+       },
        {
         "id": "<id>",
         "name": "Fernhill NAS"

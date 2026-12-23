@@ -1,13 +1,13 @@
 {
- "id": "chat/archive-chat-only-token",
+ "id": "chat-archive/archive-target-off-create",
  "request": {
   "method": "POST",
-  "path": "/api/tokens",
+  "path": "/api/backup-targets",
   "body": {
-   "name": "Chat only",
-   "permissions": [
-    "chat.edit"
-   ]
+   "enabled": false,
+   "kind": "folder",
+   "name": "Chat archive off",
+   "path": "/srv/neopbx-chat-off"
   }
  },
  "answers": [
@@ -36,24 +36,30 @@
     "kind": "json",
     "json": {
      "data": {
-      "item": {
-       "created_at": "<time>",
-       "expires_at": null,
-       "full": false,
-       "id": "{chat_token_id}",
-       "last_used_at": null,
-       "last_used_ip": "",
-       "name": "Chat only",
-       "permissions": [
-        "chat.edit"
-       ],
-       "purpose": "",
-       "read_only": false,
-       "revoked_at": null,
-       "user_id": "<id>",
-       "username": "e2e_owner"
-      },
-      "token": "{secret:chat_token}"
+      "access_key_id": "",
+      "allowed_networks": [],
+      "bucket": "",
+      "created_at": "<time>",
+      "enabled": false,
+      "endpoint": "",
+      "folder": "",
+      "host": "",
+      "host_key": "",
+      "id": "{off_target}",
+      "kind": "folder",
+      "last_error": null,
+      "last_upload_at": null,
+      "name": "Chat archive off",
+      "password_set": false,
+      "path": "/srv/neopbx-chat-off",
+      "path_style": false,
+      "port": 0,
+      "prefix": "",
+      "private_key_set": false,
+      "region": "",
+      "secret_access_key_set": false,
+      "updated_at": "<time>",
+      "user": ""
      },
      "success": true
     }

@@ -37,7 +37,7 @@ func TestAStandbySaysThatItsSyncFails(t *testing.T) {
 		owner.do("PUT", "/api/system/standby", body).want(t, 200, "save")
 		says("before the first sync", "", "NaN")
 		owner.do("POST", "/api/system/standby/sync", nil).want(t, 409, "a sync without a backup")
-		says("after a sync that failed", failover.ErrNoneFound.Error(), "0")
+		says("after a sync that failed", "the target has no backup of the active server", "0")
 		raw, err := json.Marshal(failover.State{SyncTried: time.Now()})
 		if err == nil {
 			err = store.PutConfig(t.Context(), db, failover.StateKey, string(raw), time.Now())

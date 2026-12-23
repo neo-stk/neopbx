@@ -1,5 +1,5 @@
 {
- "id": "chat/archive-before-step-up",
+ "id": "chat-archive/archive-before-step-up",
  "request": {
   "method": "PATCH",
   "path": "/api/chat/settings",

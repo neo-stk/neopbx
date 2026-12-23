@@ -1,13 +1,13 @@
 {
- "id": "chat/archive-plain-without-backup-view",
+ "id": "chat-archive/archive-target-off",
  "request": {
   "method": "PATCH",
   "path": "/api/chat/settings",
   "body": {
-   "archive_without_encryption": true
+   "archive_target_id": "{off_target}"
   },
   "notes": [
-   "header Authorization: Bearer {secret:chat_token}",
+   "header Authorization: Bearer {secret:archive_token}",
    "no cookies"
   ]
  },
@@ -16,7 +16,7 @@
    "roles": [
     "owner"
    ],
-   "status": 403,
+   "status": 400,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -36,8 +36,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "permission_denied",
-     "error": "You do not have the permission backup.view.",
+     "code": "chat_archive_target_off",
+     "error": "This backup target is off. Turn it on under Backups or pick another one.",
      "success": false
     }
    }

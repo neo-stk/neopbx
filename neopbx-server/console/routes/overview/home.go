@@ -927,7 +927,7 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if sync.SyncError != "" {
-			details := map[string]string{"error": sync.SyncError}
+			details := map[string]string{"error": strings.TrimPrefix(sync.SyncError, "failover: ")}
 			if !sync.BackupCreatedAt.IsZero() {
 				details["backup_created_at"] = httpx.ISOTime(sync.BackupCreatedAt)
 			}

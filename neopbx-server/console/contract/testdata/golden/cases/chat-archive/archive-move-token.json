@@ -1,15 +1,22 @@
 {
- "id": "chat/archive-spare-delete",
+ "id": "chat-archive/archive-move-token",
  "request": {
-  "method": "DELETE",
-  "path": "/api/backup-targets/{spare_target}"
+  "method": "PATCH",
+  "path": "/api/chat/settings",
+  "body": {
+   "archive_target_id": "{spare_target}"
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:archive_token}",
+   "no cookies"
+  ]
  },
  "answers": [
   {
    "roles": [
     "owner"
    ],
-   "status": 200,
+   "status": 403,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -29,7 +36,9 @@
    "body": {
     "kind": "json",
     "json": {
-     "success": true
+     "code": "retention_token",
+     "error": "An API token cannot make the server keep something for less time. Sign in in the browser.",
+     "success": false
     }
    }
   }
