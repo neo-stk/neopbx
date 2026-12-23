@@ -2243,6 +2243,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get errorAddressBlocked => 'Förfrågningar från din adress är blockerade.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Den här enheten litar inte på utfärdaren av certifikatet för den här adressen, så appen ansluter inte.';
+
+  @override
+  String get errorCertificateExpired =>
+      'Certifikatet för den här adressen har gått ut eller gäller inte ännu, så appen ansluter inte.';
+
+  @override
+  String get errorCertificateName =>
+      'Certifikatet på den här adressen tillhör en annan server, så appen ansluter inte.';
+
+  @override
   String get errorNetwork => 'Det gick inte att nå servern. Kontrollera anslutningen och försök igen.';
 
   @override
@@ -3403,6 +3415,35 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get record => 'Spela in';
+
+  @override
+  String get recordingsActionFailed => 'Det fungerade inte. Försök igen.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from till $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Ta bort';
+
+  @override
+  String get recordingsDeleteConfirm => 'Inspelningen tas bort på servern och i arkivet. Det går inte att ångra.';
+
+  @override
+  String get recordingsDeleteTitle => 'Ta bort den här inspelningen?';
+
+  @override
+  String get recordingsEmpty => 'Inget samtal har spelats in än.';
+
+  @override
+  String get recordingsLoadFailed => 'Inspelningarna gick inte att läsa in.';
+
+  @override
+  String get recordingsNotPlayable => 'Den här inspelningen har ingen fil att spela.';
+
+  @override
+  String get recordingsTitle => 'Inspelningar';
 
   @override
   String get recoveryCode => 'Återställningskod';

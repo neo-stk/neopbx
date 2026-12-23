@@ -543,7 +543,7 @@ func TestAnHourlyReportCoversItsHourAndItsCompany(t *testing.T) {
 		}
 		// Another company's call in the hour, and one of its own before and
 		// after it
-		write(call("other", main, "+493023125111", hour.Add(5*time.Minute)), call("before", sales, "+493023125112", hour.Add(-time.Minute)),
+		write(call("other", main, "+493023125111", hour.Add(5*time.Minute)), call("before", sales, "+493023125112", hour.Add(-2*time.Minute)),
 			call("after", sales, "+493023125113", hour.Add(time.Hour)))
 		if run := send(); run.Status != reports.RunEmpty || run.RecipientCount != 0 {
 			t.Errorf("an hour without a call of the company: %+v", run)

@@ -213,30 +213,19 @@ type keySlot struct {
 // placeKeys lays the profile's keys out over the phone and its modules.
 // Every key of the phone is listed: a key the profile leaves out is a
 // line key for line n at position n while there are lines, and empty
-// after that, so a key removed in NeoPBX is removed on the phone too.
-// Module keys are listed up to the last module a key uses, on a shared
-// phone all of them.
+// after that, so a key removed in NeoPBX is removed on the phone too. So
+// are the keys of every module the model takes, whether one is attached or
+// not: a phone keeps what its file leaves out, and nothing says that a
+// module had keys before (#2769).
 func placeKeys(p *Profile, m *Model) ([]keySlot, error) {
 	set := map[int]Key{}
-	lastModule := 0
 	for _, k := range p.Keys {
 		if k.Index > m.KeyCapacity() {
 			return nil, invalid("keys", "key %d does not exist on a %s with %d expansion modules", k.Index, m.Name, expansionModules(m))
 		}
 		set[k.Index] = k
-		if k.Index > m.LineKeys {
-			if mod := (k.Index-m.LineKeys-1)/m.Expansion.Keys + 1; mod > lastModule {
-				lastModule = mod
-			}
-		}
 	}
-	if p.Shared {
-		lastModule = expansionModules(m)
-	}
-	total := m.LineKeys
-	if lastModule > 0 {
-		total += lastModule * m.Expansion.Keys
-	}
+	total := m.KeyCapacity()
 	out := make([]keySlot, 0, total)
 	for i := 1; i <= total; i++ {
 		s := keySlot{Position: i}

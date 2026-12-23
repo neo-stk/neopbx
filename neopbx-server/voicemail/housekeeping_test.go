@@ -2,10 +2,13 @@ package voicemail
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -54,5 +57,88 @@ func TestHousekeepingDeletesOldMessagesAndBoxesOfDeletedExtensions(t *testing.T)
 	}
 	if _, err := h.svc.Housekeeping(h.ctx, warn); err != nil || warned != 1 {
 		t.Fatalf("warned %d times, %v", warned, err)
+	}
+}
+
+// Nothing expires while the drive with the recordings is away, also when a
+// new message has made the folder again on the empty mount point (#2763).
+func TestNoMessageExpiresWhileItsDriveIsAway(t *testing.T) {
+	h := newHarness(t)
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	for range 3 {
+		h.putMessage(h.box(bob), "+493023125017", start.Add(-40*24*time.Hour), true)
+	}
+	h.setSettings(func(s *Settings) { s.RetentionDays = 0 })
+	root := filepath.Join(h.svc.o.MediaDir, Folder)
+	run := func(expired int, away bool) {
+		t.Helper()
+		if is, err := h.svc.FilesAway(h.ctx); err != nil || is != away {
+			t.Errorf("away is %v, %v, want %v", is, err, away)
+		}
+		if res, err := h.svc.Housekeeping(h.ctx, nil); err != nil || res.Expired != expired {
+			t.Errorf("%d expired, %v, want %d", res.Expired, err, expired)
+		}
+	}
+	move := func(from, to string) {
+		t.Helper()
+		if err := os.Rename(from, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// An update while the drive is away marks nothing
+	move(root, root+"-drive")
+	h.putMessage(h.box(bob), "+493023125018", start.Add(-time.Hour), false)
+	h.setSettings(func(s *Settings) { s.RetentionDays = 30 })
+	run(0, true)
+	run(0, true)
+	move(root, root+"-point")
+	move(root+"-drive", root)
+	run(3, false)
+	// With the marker, the folder made again is known at once
+	h.putMessage(h.box(bob), "+493023125017", start.Add(-40*24*time.Hour), true)
+	move(root, root+"-drive")
+	move(root+"-point", root)
+	// A file no row names may be one of another drive's: it stays too
+	stray := filepath.Join(h.svc.o.MediaDir, MessagesFolder, "9", "stray.wav")
+	if err := os.MkdirAll(filepath.Dir(stray), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stray, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(stray, start.Add(-48*time.Hour), start.Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	run(0, true)
+	if _, err := os.Stat(stray); err != nil {
+		t.Errorf("a file without a row went while the drive is away: %v", err)
+	}
+}
+
+// However many new messages come while the drive is away, they do not make the
+// mount point the folder with the recordings: the oldest one is missing.
+func TestNewMessagesDoNotMakeTheMountPointTheirFolder(t *testing.T) {
+	h := newHarness(t)
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	for range 3 {
+		h.putMessage(h.box(bob), "+493023125017", start.Add(-40*24*time.Hour), true)
+	}
+	h.setSettings(func(s *Settings) { s.RetentionDays = 30 })
+	root := filepath.Join(h.svc.o.MediaDir, MessagesFolder)
+	if err := os.Rename(root, root+"-drive"); err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		h.putMessage(h.box(bob), "+493023125018", start.Add(-time.Hour), false)
+	}
+	if res, err := h.svc.Housekeeping(h.ctx, nil); err != nil || res.Expired != 0 {
+		t.Errorf("%d expired while the drive is away, %v", res.Expired, err)
+	}
+	// The way out when the files are lost for good
+	if err := os.WriteFile(filepath.Join(root, copies.Marker), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := h.svc.Housekeeping(h.ctx, nil); err != nil || res.Expired != 3 {
+		t.Errorf("%d expired with the marker put there by hand, %v, want 3", res.Expired, err)
 	}
 }

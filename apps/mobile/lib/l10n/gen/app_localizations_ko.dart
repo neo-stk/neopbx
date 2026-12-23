@@ -2207,6 +2207,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get errorAddressBlocked => '사용자 주소에서 온 요청이 차단되었습니다.';
 
   @override
+  String get errorCertificateAuthority => '이 기기가 이 주소의 인증서를 발급한 기관을 신뢰하지 않아 앱이 연결하지 않습니다.';
+
+  @override
+  String get errorCertificateExpired => '이 주소의 인증서가 만료되었거나 아직 유효하지 않아 앱이 연결하지 않습니다.';
+
+  @override
+  String get errorCertificateName => '이 주소의 인증서는 다른 서버의 것이어서 앱이 연결하지 않습니다.';
+
+  @override
   String get errorNetwork => '서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.';
 
   @override
@@ -3349,6 +3358,35 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get record => '녹음';
+
+  @override
+  String get recordingsActionFailed => '실패했습니다. 다시 시도하세요.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from → $to';
+  }
+
+  @override
+  String get recordingsDelete => '삭제';
+
+  @override
+  String get recordingsDeleteConfirm => '녹음이 서버와 보관함에서 삭제됩니다. 되돌릴 수 없습니다.';
+
+  @override
+  String get recordingsDeleteTitle => '이 녹음을 삭제할까요?';
+
+  @override
+  String get recordingsEmpty => '아직 녹음된 통화가 없습니다.';
+
+  @override
+  String get recordingsLoadFailed => '녹음을 불러올 수 없습니다.';
+
+  @override
+  String get recordingsNotPlayable => '이 녹음에는 재생할 파일이 없습니다.';
+
+  @override
+  String get recordingsTitle => '녹음';
 
   @override
   String get recoveryCode => '복구 코드';

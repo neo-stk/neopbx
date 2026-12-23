@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 345 |
-| done | 135 |
+| planned | 344 |
+| done | 136 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -24,7 +24,7 @@ it names exist and pass.
 | 1 | Core calling | 78 | 33 |
 | 2 | Web caller | 22 | 7 |
 | 3 | Groups and call centre | 73 | 32 |
-| 4 | Voicemail, recording, fax | 31 | 10 |
+| 4 | Voicemail, recording, fax | 31 | 11 |
 | 5 | Desk phones | 34 | 3 |
 | 6 | Reports and logs | 29 | 22 |
 | 7 | Security and system | 40 | 7 |
@@ -350,13 +350,13 @@ it names exist and pass.
 | CLI-02 | Install the web caller as an app | planned | 2 | `e2e:settings: audio, ring tone, status and push; the app installs and opens on the dial pad`<br>`go:TestTheServiceWorkerAndManifestAreRevalidatedEveryTime` | Installable with a manifest, the NeoPBX app icons and a service worker that caches the shell only (docs/web-push.md). |
 | CLI-03 | Login | planned | 2 |  |  |
 | CLI-04 | Team view | planned | 2 | `e2e:the team: search, favourites only, a person with the favourite switch` | Contacts, Colleagues: the extensions one sees with lamps from the live presence, Call or Pick up. |
-| CLI-05 | Dialer | done | 2 | `web:digits as people type them find phonebook numbers and extensions`<br>`e2e:a pasted number loses its formatting`<br>`web:from the desk phone the server rings it first; an emergency call still goes out here`<br>`go:TestACallShowsOnlyANumberFromThePersonsList`<br>`go:TestTheDialPadLearnsWhichNumberACallWillShow`<br>`e2e:the dial pad shows the number an outbound rule sets, in place of the choice (#402)` | Search over colleagues and both phonebooks, Call from, Number shown, and the number a rule sets (docs/web-caller.md). |
+| CLI-05 | Dialer | done | 2 | `web:finds outside numbers whichever way they are written, and names by letters`<br>`e2e:a pasted number loses its formatting`<br>`web:from the desk phone the server rings it first; an emergency call still goes out here`<br>`go:TestACallShowsOnlyANumberFromThePersonsList`<br>`go:TestTheDialPadLearnsWhichNumberACallWillShow`<br>`e2e:the dial pad shows the number an outbound rule sets, in place of the choice (#402)` | Search over colleagues and both phonebooks, Call from, Number shown, and the number a rule sets (docs/web-caller.md). |
 | CLI-06 | In-call actions | planned | 2 | `e2e:the browser holds and resumes, and so does the phone`<br>`e2e:keys go both ways: RFC 4733 from the browser, tones from the phone`<br>`e2e:mute sends silence`<br>`web:a blind transfer refers the call and ends it as transferred`<br>`web:in a call: who, the number, the timer, the controls and Hang up`<br>`e2e:Transfer now from the call screen hands the phone to another one`<br>`e2e:a call that rings during another one is answered and the first waits on hold` | Call screen: mute, hold, keypad, transfers, add call and switch, merge through the engine; attended transfer #403, record on demand #399, video #396; Move this call to another device of the person or the mobile, and Take it here for a call on another device (docs/own-devices.md). |
 | CLI-07 | Pop-out dialer | done | 2 | `e2e:the pop-out phone opens from More, dials through the main window and shows the call (#402)` | Dial pad and call in a Document Picture-in-Picture window (docs/web-caller.md). |
 | CLI-08 | BLF panel | planned | 2 | `e2e:three columns: the dial pad, the recent calls, the favourites; letters search the matches` | Favourites are the web device's BLF keys with lamps; Pick up while a call rings there. |
 | CLI-09 | Call history | planned | 2 | `e2e:recent calls with a filter; a call opens in place and Back returns`<br>`web:incoming, outgoing and missed, with call back` | History of one's own extension from the journal, all or missed, with call back; transcription snippets come with phase 10. |
 | CLI-10 | Contacts view | planned | 2 | `e2e:the phonebook: add a contact, find it, delete it`<br>`go:TestPhonebookRoutesKeepPersonalBooksPrivateAndCompanyBooksToTheirPermissions` | Contacts with the personal and company phonebooks: add, edit, delete, CSV and vCard import and export (docs/phonebook.md). |
-| CLI-11 | Recordings view | planned | 4 | `e2e:redirects /supervisor/calls/recordings to recorded calls and lists the seeded recordings; axe finds nothing`<br>`e2e:opens a stereo recording on Call detail with its player, speed toggle, paused span and download` | The console page Recordings lists, plays and downloads a person's own recordings; the web caller and apps have no view of their own yet. |
+| CLI-11 | Recordings view | done | 4 | `flutter:a recording plays in the list; Delete shows where the server allows it`<br>`flutter:a recording the server keeps stays in the list with its reason, one it deletes goes`<br>`e2e:redirects /supervisor/calls/recordings to recorded calls and lists the seeded recordings; axe finds nothing`<br>`e2e:opens a stereo recording on Call detail with its player, speed toggle, paused span and download` | The console page Recordings lists, plays and downloads a person's own recordings; the web caller shows them with each call, the apps list them under Recent (docs/mobile.md). |
 | CLI-12 | Settings: forwarding | planned | 2 |  | The web caller's bar sets one's status and links to the forwarding rules (/status). |
 | CLI-13 | Settings: greetings, BLF, call link, chat, audio and video | planned | 2 |  | Settings: microphone with level meter, speaker and ringing device with test tones, ring tones; greetings and chat settings come with their parts. |
 | CLI-14 | Notifications | planned | 2 | `go:TestARingingCallIsPushedOnceWithoutTheCallerUnlessTheSettingSaysSo`<br>`web:a call push names no caller unless the server sent one, and opens the call` | Incoming calls as browser notifications in a hidden tab, and Web Push when no tab is open (docs/web-push.md). |
@@ -543,7 +543,7 @@ it names exist and pass.
 | SEC-02 | Anti-hacking tuning | planned | 7 | `go:TestFailuresSpreadWiderThanTheWindowDoNotBlock`<br>`go:TestFailedSignInsBlockAnAddressForTheWholeConsole`<br>`web:shows the thresholds in minutes and saves the change in seconds`<br>`e2e:saves a threshold and puts it back` | Thresholds, windows and block times for SIP and the web (Security › Automatic blocks); request rate barriers open (#409). |
 | SEC-03 | Shared list of attacker addresses | planned | 7 | `go:TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne`<br>`e2e:adds a feed that is off and removes it` | Generic form: address feeds fetched from an https address the admin names (3CX's shared list is its own service). |
 | SEC-04 | Console restrictions | planned | 7 | `go:TestTheAllowListLocksTheConsole`<br>`go:TestConsoleAllowFromClear` | The console allow list of Settings › Sign-in with its lock-out guard; the address list also refuses blocked addresses before sign-in. |
-| SEC-05 | 2FA | planned | 0 | `e2e:a passkey is added on Your account and then signs in alone, after the password and at a step-up`<br>`go:TestPasskeySignsInWithAndWithoutAPassword`<br>`go:TestTheMandatorySecondFactorCountsAPasskey`<br>`go:TestTheEnvironmentCanRequireASecondFactor` | TOTP and passkeys are built: second factor, sign-in without a password, step-up; the docs page is open. |
+| SEC-05 | 2FA | planned | 0 | `e2e:a passkey is added on Your account and then signs in alone`<br>`e2e:after the password the passkey is the second step`<br>`e2e:removing a passkey asks first, then a step-up that the passkey answers alone`<br>`go:TestPasskeySignsInWithAndWithoutAPassword`<br>`go:TestTheMandatorySecondFactorCountsAPasskey`<br>`go:TestTheEnvironmentCanRequireASecondFactor` | TOTP and passkeys are built: second factor, sign-in without a password, step-up; the docs page is open. |
 | SEC-06 | SSO | done | 0 | `go:TestProviderSignInMakesTheAccountWithMappedRolesAndUsesPKCE`<br>`go:TestAppProviderSignInWithPKCE`<br>`go:TestAProviderSignsAPersonOut`<br>`go:TestALogoutTokenThatProvesNothingEndsNothing`<br>`go:TestTheServerAsksTheProviderWhetherAPersonMaySignIn`<br>`go:TestTheDirectorySyncFollowsTheDirectory`<br>`go:TestTheDirectorySyncHoldsBack`<br>`e2e:signs a new person in through the provider and gives the mapped role`<br>`e2e:Sync now says what the directory gives` | Sign-in through any OIDC provider or an LDAP directory, with sign-out from the provider and a directory sync. |
 | SEC-07 | Password policy | planned | 7 | `go:TestThePasswordRulesApplyToNewPasswords`<br>`go:TestPasswordPolicyNamesEveryBrokenRule`<br>`go:TestWeakPasswordsAreFlaggedUntilThePasswordChanges`<br>`e2e:shows the password rules and the call limits of each department` | Password rules on every path that sets a local password, weak passwords flagged at sign-in; hints on the password pages open (#408). |
 | SEC-08 | Credential reset | planned | 7 |  |  |

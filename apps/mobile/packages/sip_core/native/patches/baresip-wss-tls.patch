@@ -1,0 +1,38 @@
+diff --git a/include/baresip.h b/include/baresip.h
+index d561ef6..602e40a 100644
+--- a/include/baresip.h
++++ b/include/baresip.h
+@@ -1049,6 +1049,7 @@ struct sip  *uag_sip(void);
+ struct list *uag_list(void);
+ uint32_t     uag_call_count(void);
+ struct tls  *uag_tls(void);
++struct tls  *uag_wss_tls(void);
+ struct sipsess_sock  *uag_sipsess_sock(void);
+ struct sipevent_sock *uag_sipevent_sock(void);
+ struct call *uag_call_find(const char *id);
+diff --git a/src/uag.c b/src/uag.c
+index 41d036f..469dbf7 100644
+--- a/src/uag.c
++++ b/src/uag.c
+@@ -1224,6 +1224,21 @@ struct tls *uag_tls(void)
+ }
+ 
+ 
++/**
++ * Get the TLS Context of the secure WebSocket transport
++ *
++ * @return TLS Context if used, NULL otherwise
++ */
++struct tls *uag_wss_tls(void)
++{
++#ifdef USE_TLS
++	return uag.wss_tls;
++#else
++	return NULL;
++#endif
++}
++
++
+ /**
+  * Setter UAG nodial flag
+  *

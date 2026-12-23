@@ -10,10 +10,11 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test voicemail
  */
-import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
+import { expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
 import { e2ePassword } from '../roles.ts';
 import { expectToast, sheet } from '../ringgroups/actions.ts';
+import { test } from './box.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -100,8 +101,8 @@ test.describe('My voicemail', () => {
 		await expect(page.getByRole('row', { name: /Unknown caller/ })).toHaveCount(0);
 	});
 
-	test('uploads a busy greeting, then deletes it; the default plays again', async ({ page }) => {
-		await open(page, '/phone/voicemail/manage?tab=greetings', 'Voicemail settings');
+	test('uploads a busy greeting, then deletes it; the default plays again', async ({ page, ownBox }) => {
+		await open(page, `/phone/voicemail/manage?tab=greetings&box=${ownBox}`, 'Voicemail settings');
 		const busy = page.getByRole('row', { name: /On a call/ });
 		await expect(busy).toContainText('Default prompt');
 		await rowMenu(page, 'Actions for On a call', 'Upload…');

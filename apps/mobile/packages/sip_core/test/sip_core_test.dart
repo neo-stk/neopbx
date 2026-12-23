@@ -32,7 +32,7 @@ void main() {
       changed.add(null);
     });
     port = 20000 + Random().nextInt(20000);
-    config = SipEngineConfig(listen: '127.0.0.1:$port', loopback: true, verifyServer: false);
+    config = SipEngineConfig(listen: '127.0.0.1:$port', loopback: true);
     // Started by an isolate that is gone when Isolate.run returns: its
     // events port with it.
     await Isolate.run(_startIn(config));

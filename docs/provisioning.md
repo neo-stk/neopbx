@@ -1338,7 +1338,9 @@ the network can send one with any MAC address, so the list is a hint and gives n
 is made of it, and the MAC path answers 404 until an admin adds the phone. It lives in memory, holds
 500 phones and 16 per sender, and when it is full the sender with the most entries loses its oldest.
 When every sender holds one entry, the 250 that were there first stay and the oldest of the others
-goes, so a new phone is listed also while made-up ones fill the list. What a phone says about itself
+goes, so a new phone is listed also while made-up ones fill the list. A phone that answered
+the NOTIFY with its provisioning address is there for certain: it stays for ten minutes whatever else
+arrives, and made-up ones only push out those that never answered. What a phone says about itself
 is cut to 64 printable characters. Turning SIP PnP off empties the list. Only senders in the server's
 networks (private addresses and the local networks of the network settings) are listed and answered,
 20 times a minute each and 1,200 times in all.

@@ -2226,6 +2226,15 @@ class AppLocalizationsTh extends AppLocalizations {
   String get errorAddressBlocked => 'คำขอจากที่อยู่ของคุณถูกบล็อก';
 
   @override
+  String get errorCertificateAuthority => 'อุปกรณ์นี้ไม่เชื่อถือหน่วยงานที่ออกใบรับรองของที่อยู่นี้ แอปจึงไม่เชื่อมต่อ';
+
+  @override
+  String get errorCertificateExpired => 'ใบรับรองของที่อยู่นี้หมดอายุหรือยังไม่เริ่มใช้ได้ แอปจึงไม่เชื่อมต่อ';
+
+  @override
+  String get errorCertificateName => 'ใบรับรองที่ที่อยู่นี้เป็นของเซิร์ฟเวอร์อื่น แอปจึงไม่เชื่อมต่อ';
+
+  @override
   String get errorNetwork => 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง';
 
   @override
@@ -3379,6 +3388,35 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get record => 'บันทึกเสียง';
+
+  @override
+  String get recordingsActionFailed => 'ไม่สำเร็จ ลองอีกครั้ง';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from ถึง $to';
+  }
+
+  @override
+  String get recordingsDelete => 'ลบ';
+
+  @override
+  String get recordingsDeleteConfirm => 'การบันทึกจะถูกลบทั้งบนเซิร์ฟเวอร์และในที่เก็บถาวร ย้อนกลับไม่ได้';
+
+  @override
+  String get recordingsDeleteTitle => 'ลบการบันทึกนี้หรือไม่';
+
+  @override
+  String get recordingsEmpty => 'ยังไม่มีสายใดถูกบันทึก';
+
+  @override
+  String get recordingsLoadFailed => 'โหลดการบันทึกไม่ได้';
+
+  @override
+  String get recordingsNotPlayable => 'การบันทึกนี้ไม่มีไฟล์ให้เล่น';
+
+  @override
+  String get recordingsTitle => 'การบันทึก';
 
   @override
   String get recoveryCode => 'รหัสกู้คืน';

@@ -41,33 +41,33 @@ async function authenticator(page: Page): Promise<CDPSession> {
 	return cdp;
 }
 
-async function signInWithPassword(page: Page, username: string, password: string): Promise<void> {
-	await page.goto(`${local()}/login`);
-	await page.getByLabel(/^Username/).fill(username);
-	await page.getByLabel(/^Password/).fill(password);
-	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-}
+const PASSWORD = 'passkey-test-1';
 
-test('a passkey is added on Your account and then signs in alone, after the password and at a step-up', async ({
-	page,
-	baseURL,
-	browserName
-}) => {
-	test.skip(browserName !== 'chromium', 'the virtual authenticator is Chromium’s');
-	const owner = await keptSession(baseURL!, authFile('owner'));
+/** Makes an account of its own for the test, so parallel tests share nothing; answers its username */
+async function newAccount(baseURL: string): Promise<string> {
+	const owner = await keptSession(baseURL, authFile('owner'));
 	const username = uniqueName('pk');
 	await write(owner, 'POST', '/api/users', {
 		username,
 		first_name: 'Paula',
 		last_name: 'Kern',
 		role: 'user',
-		password: 'passkey-test-1'
+		password: PASSWORD
 	});
 	await owner.ctx.dispose();
-	await authenticator(page);
+	return username;
+}
 
-	// Add one: a name, the password again, the browser's passkey dialog
-	await signInWithPassword(page, username, 'passkey-test-1');
+async function signInWithPassword(page: Page, username: string): Promise<void> {
+	await page.goto(`${local()}/login`);
+	await page.getByLabel(/^Username/).fill(username);
+	await page.getByLabel(/^Password/).fill(PASSWORD);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
+
+/** Adds the passkey Work laptop on Your account: a name, the password again, the browser's passkey dialog */
+async function addPasskey(page: Page, username: string): Promise<void> {
+	await signInWithPassword(page, username);
 	await expect(page).not.toHaveURL(/\/login/);
 	await page.goto(`${local()}/account#passkeys`);
 	const part = page.locator('#passkeys');
@@ -77,9 +77,28 @@ test('a passkey is added on Your account and then signs in alone, after the pass
 	await ask.getByLabel(/^Name/).fill('Work laptop');
 	await ask.getByRole('button', { name: 'Continue' }).click();
 	const step = dialog(page, 'Confirm it is you');
-	await step.getByLabel('Your password').fill('passkey-test-1');
+	await step.getByLabel('Your password').fill(PASSWORD);
 	await step.getByRole('button', { name: 'Confirm' }).click();
 	await expect(part.getByText('Passkey Work laptop added.')).toBeVisible();
+}
+
+async function signOut(page: Page): Promise<void> {
+	// Leave the console first, so its open page does not ask with the cookie gone
+	await page.goto('about:blank');
+	await page.context().clearCookies();
+}
+
+// One flow each: all of them in one test took most of its 30 seconds, and
+// ran out of them on a busy runner (#2764)
+test.beforeEach(({ browserName }) => {
+	test.skip(browserName !== 'chromium', 'the virtual authenticator is Chromium’s');
+});
+
+test('a passkey is added on Your account and then signs in alone', async ({ page, baseURL }) => {
+	const username = await newAccount(baseURL!);
+	await authenticator(page);
+	await addPasskey(page, username);
+	const part = page.locator('#passkeys');
 	await expect(part.getByText(/if you lose your passkeys/)).toBeVisible();
 	await expect(part.getByRole('listitem').filter({ hasText: 'Work laptop' })).toContainText(
 		'Passkey on one device'
@@ -87,28 +106,41 @@ test('a passkey is added on Your account and then signs in alone, after the pass
 	await part.getByRole('button', { name: 'I saved them' }).click();
 	await expectNoAxeViolations(page);
 
-	// Alone, without a username or password
-	// Leave the console first, so its open page does not ask with the cookie gone
-	await page.goto('about:blank');
-	await page.context().clearCookies();
+	// Without a username or password
+	await signOut(page);
 	await page.goto(`${local()}/login`);
 	await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
 	await expect(page).not.toHaveURL(/\/login/);
 	await page.goto(`${local()}/account`);
 	await expect(page.getByRole('heading', { level: 1, name: 'Your account' })).toBeVisible();
+});
 
-	// After the password the passkey is the second step
-	// Leave the console first, so its open page does not ask with the cookie gone
-	await page.goto('about:blank');
-	await page.context().clearCookies();
-	await signInWithPassword(page, username, 'passkey-test-1');
+test('after the password the passkey is the second step', async ({ page, baseURL }) => {
+	const username = await newAccount(baseURL!);
+	await authenticator(page);
+	await addPasskey(page, username);
+	await signOut(page);
+	await signInWithPassword(page, username);
 	await expect(page.getByText('Confirm with a passkey of this account.')).toBeVisible();
 	await expectNoAxeViolations(page);
 	await page.getByRole('button', { name: 'Use a passkey' }).click();
 	await expect(page).not.toHaveURL(/\/login/);
+});
 
-	// Removing it asks first, then a step-up that the passkey answers alone
+test('removing a passkey asks first, then a step-up that the passkey answers alone', async ({
+	page,
+	baseURL
+}) => {
+	const username = await newAccount(baseURL!);
+	await authenticator(page);
+	await addPasskey(page, username);
+	// A new session: the one that added it has just stepped up
+	await signOut(page);
+	await page.goto(`${local()}/login`);
+	await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+	await expect(page).not.toHaveURL(/\/login/);
 	await page.goto(`${local()}/account#passkeys`);
+	const part = page.locator('#passkeys');
 	await rowMenu(page, 'Actions for Work laptop', 'Remove…');
 	await confirm(page, 'Remove Work laptop?', 'Remove');
 	const again = dialog(page, 'Confirm it is you');

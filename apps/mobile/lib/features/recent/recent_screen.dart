@@ -12,6 +12,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../dialpad/number_format.dart';
 import '../fax/fax_widgets.dart';
+import '../recordings/recordings_providers.dart';
 import '../team/pictures.dart';
 import 'recent_detail_screen.dart';
 import 'recent_models.dart';
@@ -46,12 +47,14 @@ class RecentScreen extends ConsumerWidget {
         );
       },
       data: (data) {
-        if (data.noExtension) {
+        // Someone without calls of their own may still hear a department's.
+        final recordings = ref.watch(hasRecordingsProvider).value ?? false;
+        if (data.noExtension && !recordings) {
           return TabPage(
             child: EmptyState(icon: NeoIcons.recent, title: l10n.recentEmptyTitle, text: l10n.recentNoExtension),
           );
         }
-        if (data.items.isEmpty) {
+        if (data.items.isEmpty && !recordings) {
           return TabPage(
             child: EmptyState(
               icon: NeoIcons.recent,
@@ -149,6 +152,13 @@ class _RecentListPane extends ConsumerWidget {
               },
               onChanged: (f) => unawaited(ref.read(recentListProvider.notifier).setFilter(f)),
             ),
+            if (ref.watch(hasRecordingsProvider).value ?? false)
+              LineRow(
+                key: const ValueKey('recent-recordings'),
+                icon: NeoIcons.recordings,
+                label: l10n.recordingsTitle,
+                onPressed: () => context.push('/recent/recordings'),
+              ),
             if (items.isEmpty)
               EmptyState(
                 icon: NeoIcons.recent,

@@ -9267,6 +9267,84 @@
         }
       }
     },
+    "/api/me/conference-rooms": {
+      "get": {
+        "operationId": "listMyConferenceRooms",
+        "tags": [
+          "conferences"
+        ],
+        "summary": "List the conference rooms you moderate",
+        "description": "The rooms your own extension moderates, by number, with how many people are in each. A moderator joins without a PIN; the answer never says whether a room has one. In multi-company mode only rooms of your own company. Needs no permission. 404 extension_not_found without an extension.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MyConferenceRoomPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/me/parked": {
       "get": {
         "operationId": "listMyParkedCalls",
@@ -72368,6 +72446,74 @@
         },
         "description": "How a room is recorded now."
       },
+      "MyConferenceRoom": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "name",
+          "opens_at",
+          "closes_at",
+          "participants",
+          "locked"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "An id: digits as text."
+          },
+          "number": {
+            "type": "string",
+            "description": "The room's internal number."
+          },
+          "name": {
+            "type": "string"
+          },
+          "opens_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds, null for none."
+          },
+          "closes_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds, null for none."
+          },
+          "participants": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many people are in the room now."
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "A moderator locked the room: nobody new gets in."
+          }
+        },
+        "description": "A conference room the signed-in person moderates."
+      },
+      "MyConferenceRoomPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyConferenceRoom"
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "ConferenceRoomPage": {
         "allOf": [
           {
@@ -79333,11 +79479,12 @@
           "since_at_least",
           "server",
           "server_since",
-          "names_unanswered",
           "host",
           "port",
           "transport",
-          "registers"
+          "registers",
+          "same_provider",
+          "names_unanswered"
         ],
         "additionalProperties": false,
         "properties": {
@@ -79427,6 +79574,25 @@
           "registers": {
             "type": "boolean",
             "description": "Whether the line signs in at the provider, so that a connection test signs it in again."
+          },
+          "same_provider": {
+            "type": "array",
+            "description": "In multi-company mode the other lines that count as at this line's provider, and those that no longer do, of the ones the reader may see. A call for a number of one may arrive on the other. Empty otherwise.",
+            "items": {
+              "type": "object",
+              "required": ["trunk_id", "name", "agrees", "since"],
+              "additionalProperties": false,
+              "properties": {
+                "trunk_id": { "type": "string", "description": "An id: digits as text." },
+                "name": { "type": "string" },
+                "agrees": { "type": "boolean", "description": "False for a line whose server's name led to the same addresses as this line's when one of them was saved and does not any more. No call crosses between the two." },
+                "since": {
+                  "type": ["string", "null"],
+                  "format": "date-time",
+                  "description": "When the server saw that they stopped agreeing; null while they agree and when it was so as the server started."
+                }
+              }
+            }
           }
         }
       },
@@ -85091,7 +85257,8 @@
               "voicemail_archive_failed",
               "fax_archive_failed",
               "voicemail_wrong_pins",
-              "phone_identity_changed"
+              "phone_identity_changed",
+              "files_away"
             ]
           },
           "severity": {

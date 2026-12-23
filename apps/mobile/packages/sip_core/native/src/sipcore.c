@@ -33,6 +33,7 @@ struct account_ref {
 	struct le le;
 	char *id;
 	struct ua *ua;
+	char *server;  /* the host of a TLS or WSS account's first hop */
 };
 
 struct blf {
@@ -174,6 +175,32 @@ static const char *account_id(const struct ua *ua)
 			return a->id;
 	}
 	return "";
+}
+
+
+/* The host the account's (or, without an outbound proxy, the call's)
+ * certificate is for. */
+static const char *server_of(const struct ua *ua, const struct call *call)
+{
+	static char host[256];
+	const struct account *acc = ua ? ua_account(ua) : NULL;
+	struct sip_addr addr;
+	struct pl pl;
+	struct le *le;
+
+	if (call && call_peeruri(call) && !account_outbound(acc, 0)) {
+		pl_set_str(&pl, call_peeruri(call));
+		if (sip_addr_decode(&addr, &pl) ||
+		    pl_strcpy(&addr.uri.host, host, sizeof(host)))
+			return NULL;
+		return host;
+	}
+	for (le = g.accounts.head; le; le = le->next) {
+		struct account_ref *a = le->data;
+		if (a->ua == ua)
+			return a->server;
+	}
+	return NULL;
 }
 
 
@@ -370,6 +397,12 @@ static void bevent_handler(enum bevent_ev ev, struct bevent *event, void *arg)
 		     type == SIPCORE_EVENT_CALL_CLOSED))
 		pending_apply(call, type == SIPCORE_EVENT_CALL_CLOSED);
 
+	/* A new try: what an earlier one was refused for is over. */
+	if (type == SIPCORE_EVENT_REGISTERING)
+		trust_forget(server_of(ua, NULL));
+	else if (type == SIPCORE_EVENT_CALL_OUTGOING)
+		trust_forget(server_of(ua, call));
+
 	event_for_call(&e, type, call);
 	if (!call && ua)
 		str_ncpy(e.account, account_id(ua), sizeof(e.account));
@@ -381,6 +414,12 @@ static void bevent_handler(enum bevent_ev ev, struct bevent *event, void *arg)
 	case SIPCORE_EVENT_REGISTER_FAILED:
 		/* "401 Unauthorized" or an error text */
 		e.status = atoi(e.text);
+		if (!e.status)
+			e.value = trust_problem(server_of(ua, NULL));
+		break;
+	case SIPCORE_EVENT_CALL_CLOSED:
+		if (!e.status)
+			e.value = trust_problem(server_of(ua, call));
 		break;
 	case SIPCORE_EVENT_CALL_DTMF:
 		e.value = text ? (unsigned char)text[0] : 0;
@@ -538,6 +577,34 @@ static int codec_list(struct mbuf *mb, const char *codecs)
 }
 
 
+/* The host whose certificate the account's connection must show: the
+ * outbound proxy's, else its address'. Nothing without TLS. */
+static int first_hop(char **hostp, const sipcore_account *a)
+{
+	bool proxy = a->outbound && *a->outbound;
+	struct pl pl, transport = PL_INIT;
+	struct sip_addr addr;
+	bool secure = a->transport == SIPCORE_TLS ||
+		a->transport == SIPCORE_WSS;
+
+	pl_set_str(&pl, proxy ? a->outbound : a->aor);
+	if (sip_addr_decode(&addr, &pl))
+		return 0;
+	if (proxy) {
+		if (msg_param_decode(&addr.uri.params, "transport",
+				     &transport))
+			(void)msg_param_decode(&addr.params, "transport",
+					       &transport);
+		secure = 0 == pl_strcasecmp(&transport, "tls") ||
+			0 == pl_strcasecmp(&transport, "wss") ||
+			0 == pl_strcasecmp(&addr.uri.scheme, "sips");
+	}
+	if (!secure)
+		return 0;
+	return pl_strdup(hostp, &addr.uri.host);
+}
+
+
 static int do_account_add(void *arg)
 {
 	struct account_args *x = arg;
@@ -638,12 +705,18 @@ static int do_account_add(void *arg)
 	/* baresip's list owns the user agent; the engine keeps a reference
 	 * of its own until the account is removed. */
 	ref->ua = mem_ref(ua);
+	err = first_hop(&ref->server, a);
+	if (err)
+		goto out;
 	list_append(&g.accounts, &ref->le, ref);
 	ua = NULL;
 	if (a->register_seconds > 0)
 		err = ua_register(ref->ua);
  out:
-	if (ref && !ref->ua) {
+	/* Not in the list yet: ref->ua and ua are still both held. */
+	if (ref && ua) {
+		mem_deref(ref->ua);
+		mem_deref(ref->server);
 		mem_deref(ref->id);
 		mem_deref(ref);
 	}
@@ -671,6 +744,7 @@ static void account_free(struct account_ref *ref, bool destroy)
 	if (destroy)
 		(void)ua_destroy(ref->ua);
 	mem_deref(ref->ua);
+	mem_deref(ref->server);
 	mem_deref(ref->id);
 	mem_deref(ref);
 }
@@ -1336,8 +1410,7 @@ static int do_hears(void *arg)
 static int do_selfsigned(void *arg)
 {
 	(void)arg;
-	return tls_set_selfsigned_ec(uag_tls(), "sipcore self-test",
-				     "prime256v1");
+	return trust_test_selfsigned(uag_tls());
 }
 
 
@@ -1489,8 +1562,8 @@ static int make_config(const sipcore_config *c, char **out)
 	if (!mb)
 		return ENOMEM;
 	err  = mbuf_printf(mb, "sip_transports udp,tcp,tls,ws,wss\n");
-	err |= mbuf_printf(mb, "sip_verify_server %s\n",
-			   !c || c->verify_server ? "yes" : "no");
+	/* First, so no later line of the app's can say otherwise. */
+	err |= mbuf_printf(mb, "sip_verify_server yes\n");
 	if (c && c->ca_file && *c->ca_file)
 		err |= mbuf_printf(mb, "sip_cafile %s\n", c->ca_file);
 	if (c && c->listen && *c->listen)
@@ -1550,12 +1623,19 @@ static int engine_thread(void *arg)
 		      "NeoPBX", true, true, true);
 	if (err)
 		goto out3;
-	/* Without a CA file of the app's, the system's authorities. */
-	if (!(c && c->ca_file && *c->ca_file)) {
-		int terr = trust_system(uag_tls());
-		if (terr)
-			warning("sipcore: no certificate authorities of the "
-				"system (%m)\n", terr);
+	/* Without a CA file of the app's, the system's authorities. SIP over
+	 * TLS and secure WebSockets have a TLS context each. */
+	{
+		struct tls *contexts[] = {uag_tls(), uag_wss_tls()};
+		bool own = c && c->ca_file && *c->ca_file;
+		size_t i;
+
+		for (i = 0; i < RE_ARRAY_SIZE(contexts); i++) {
+			int terr = trust_setup(contexts[i], own);
+			if (terr)
+				warning("sipcore: no certificate authorities "
+					"of the system (%m)\n", terr);
+		}
 	}
 	uag_set_exit_handler(exit_handler, NULL);
 	err = bevent_register(bevent_handler, NULL);
