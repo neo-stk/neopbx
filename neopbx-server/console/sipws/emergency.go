@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -146,6 +147,37 @@ func (p *Proxy) Owner(deviceID string) string {
 		return l.owner
 	}
 	return p.kept[deviceID].owner
+}
+
+// keptCredential is the login of the device that was taken away from the
+// sign-in after its emergency call, while the call back wakes its app.
+func (p *Proxy) keptCredential(ctx context.Context, pr *authn.Principal) (Credential, bool) {
+	p.mu.Lock()
+	calls := p.deviceCalls
+	p.mu.Unlock()
+	if calls == nil {
+		return Credential{}, false
+	}
+	k, ok := calls.KeptLogin(ctx, OwnerOf(pr))
+	if !ok {
+		return Credential{}, false
+	}
+	return Credential{DeviceID: k.DeviceID, Username: astconf.DeviceEndpoint(k.DeviceID), Password: k.Password,
+		Extension: k.Extension, DisplayName: k.DisplayName, ExpiresAt: k.Until}, true
+}
+
+// OwnerOf names the sign-in of a request as its sockets are named (Owner), ""
+// for one that has none of its own.
+func OwnerOf(pr *authn.Principal) string {
+	switch {
+	case pr == nil || pr.Impersonator != nil:
+		return ""
+	case pr.App != nil:
+		return keeperOwner(authn.SocketSession{AccountID: pr.Account.ID, App: pr.App})
+	case pr.Session != nil:
+		return keeperOwner(authn.SocketSession{AccountID: pr.Account.ID, SessionID: pr.Session.ID})
+	}
+	return ""
 }
 
 // keptState is the part of a link its emergency call needs.

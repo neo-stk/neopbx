@@ -34,6 +34,9 @@ type EmergencyDetails struct {
 	// Owner is the sign-in whose client opened the device's socket
 	// (sipws.Proxy.Owner).
 	Owner string `json:",omitempty"`
+	// Push is the push registration of its phone app
+	// (mobilepush.Service.KeptFor), nil when nobody knows any more.
+	Push json.RawMessage `json:",omitempty"`
 }
 
 // KeptDevices keeps the devices of emergency calls over a restart. An empty
@@ -171,8 +174,12 @@ func (s *Service) saveEmergencies(ctx context.Context) error {
 			k.Asterisk = &d
 		}
 		if details != nil {
-			if d := details(ctx, m.Device.ID); d.Owner != "" {
+			d := details(ctx, m.Device.ID)
+			if d.Owner != "" {
 				k.Owner = d.Owner
+			}
+			if d.Push != nil {
+				k.Push = d.Push
 			}
 		}
 		kept[m.Device.ID] = k
@@ -221,4 +228,59 @@ func (s *Service) keptOwner(deviceID string) string {
 	s.memory.mu.Lock()
 	defer s.memory.mu.Unlock()
 	return s.memory.kept[deviceID].Owner
+}
+
+// KeptPush are the push registrations of the devices on an emergency call
+// within the last hour, by the device's id.
+func (s *Service) KeptPush() map[string]json.RawMessage {
+	if s == nil {
+		return nil
+	}
+	s.memory.mu.Lock()
+	defer s.memory.mu.Unlock()
+	out := map[string]json.RawMessage{}
+	for id, k := range s.memory.kept {
+		if len(k.Push) > 0 {
+			out[id] = k.Push
+		}
+	}
+	return out
+}
+
+// KeptLogin is the SIP login of a device that was taken away after its
+// emergency call.
+type KeptLogin struct {
+	DeviceID, Password     string
+	Extension, DisplayName string
+	Until                  time.Time
+}
+
+// KeptLogin gives the sign-in its device's login back while a possible call
+// back of the emergency service wakes that device, and at no other time: the
+// app a push started has none any more (#2858).
+func (s *Service) KeptLogin(ctx context.Context, owner string) (KeptLogin, bool) {
+	if s == nil || owner == "" {
+		return KeptLogin{}, false
+	}
+	s.memory.mu.Lock()
+	var mine []KeptDevice
+	for _, k := range s.memory.kept {
+		if k.Owner == owner && k.Asterisk != nil {
+			mine = append(mine, k)
+		}
+	}
+	s.memory.mu.Unlock()
+	for _, k := range mine {
+		if woken, err := s.eng.WakesKept(ctx, k.Memory.Device.ID); err == nil && woken {
+			return KeptLogin{DeviceID: k.Memory.Device.ID, Password: k.Asterisk.Password, Extension: k.Asterisk.Extension,
+				DisplayName: k.Asterisk.DisplayName, Until: k.Memory.At.Add(engine.EmergencyCallBackWindow)}, true
+		}
+	}
+	return KeptLogin{}, false
+}
+
+// KeptBy reports whether the device stays for an emergency call and was the
+// sign-in's.
+func (s *Service) KeptBy(deviceID, owner string) bool {
+	return s != nil && owner != "" && s.keptOwner(deviceID) == owner
 }

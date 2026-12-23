@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -264,9 +265,14 @@ func TestOnlyTheCallBackFollowsThePersonToTheirNewExtension(t *testing.T) {
 // movedHarness is Alice after her emergency call from a1: a1 was taken away,
 // her extension is Carol's, who has a2, and she has the extensions has now.
 func movedHarness(t *testing.T, has []string) (*routingHarness, *fake.Phone) {
+	return movedHarnessWith(t, has, func(*Config) {})
+}
+
+func movedHarnessWith(t *testing.T, has []string, cfg func(*Config)) (*routingHarness, *fake.Phone) {
 	t.Helper()
 	var began time.Time
 	h := callBackHarnessWith(t, func(c *Config) {
+		cfg(c)
 		c.HasNow = func(extensionID string, at time.Time) []string {
 			if extensionID == "alice" && at.Equal(began) {
 				return has
@@ -286,4 +292,56 @@ func movedHarness(t *testing.T, has []string) (*routingHarness, *fake.Phone) {
 	n1 := h.device(other, "n1", fake.Behaviour{})
 	h.advance(time.Minute)
 	return h, n1
+}
+
+// The app of a device that was taken away is woken for the call back. It takes
+// the call on that device, or on the one it has at the person's new extension,
+// and nobody else takes it for them (#2858).
+func TestAWokenAppTakesTheCallBackOnItsOldOrItsNewDevice(t *testing.T) {
+	for name, tc := range map[string]struct {
+		req  func(h *routingHarness) AnswerPendingRequest
+		want error
+		n1   bool
+	}{
+		"its old device": {func(*routingHarness) AnswerPendingRequest { return AnswerPendingRequest{DeviceID: "a1", Kept: true} }, nil, false},
+		"its new device": {func(h *routingHarness) AnswerPendingRequest {
+			return AnswerPendingRequest{DeviceID: "n1", ExtensionID: "alice2", Person: Person{{ExtensionID: "alice", Until: h.clk.Now()}, {ExtensionID: "alice2"}}}
+		}, nil, true},
+		"a colleague": {func(*routingHarness) AnswerPendingRequest {
+			return AnswerPendingRequest{DeviceID: "b1", ExtensionID: "bob", Person: Person{{ExtensionID: "bob"}}}
+		}, ErrNotParty, false},
+		"a device that was not taken away": {func(*routingHarness) AnswerPendingRequest { return AnswerPendingRequest{DeviceID: "a2", Kept: true} }, ErrNotParty, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, n1 := movedHarnessWith(t, nil, func(c *Config) { c.Wakeable = func(id string) bool { return id == "a1" } })
+			h.a1.SetOnline(false)
+			h.carrierA.CallIn("03023125002", asterisk.Party{Number: "04066969123"}, nil)
+			h.settle()
+			live, err := h.eng.Calls(t.Context())
+			if err != nil || len(live) != 1 || len(live[0].WakeDevices) != 1 || live[0].WakeDevices[0] != "a1" {
+				t.Fatalf("live %+v, %v; want a1 woken", live, err)
+			}
+			h.a1.SetOnline(true)
+			req := tc.req(h)
+			req.CallID = live[0].ID
+			if _, err := h.eng.AnswerPending(t.Context(), req); !errors.Is(err, tc.want) {
+				t.Fatalf("answer: %v, want %v", err, tc.want)
+			}
+			if tc.want != nil {
+				return
+			}
+			h.settle()
+			phone := h.a1
+			if tc.n1 {
+				phone = n1
+			}
+			if !phone.Answer() {
+				t.Fatal("its device does not ring")
+			}
+			h.advance(5 * time.Second)
+			if phone.Calls() != 1 || h.a2.Ringing() {
+				t.Error("it did not get the call")
+			}
+		})
+	}
 }

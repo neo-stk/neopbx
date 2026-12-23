@@ -63,6 +63,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 )
 
@@ -277,6 +278,7 @@ func (l *link) setReason(reason string) {
 type DeviceCalls interface {
 	HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error)
 	EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error)
+	KeptLogin(ctx context.Context, owner string) (pbx.KeptLogin, bool)
 }
 
 // EndCallsThrough sets how the calls of a client that is gone for good end.
@@ -611,6 +613,11 @@ func (p *Proxy) credentials(w http.ResponseWriter, r *http.Request) {
 				Details: map[string]any{"expires_at": httpx.TimeOf(device.ExpiresAt)},
 			})
 		})
+	}
+	if errors.Is(err, ErrNoExtension) || errors.Is(err, ErrDisabled) {
+		if kept, ok := p.keptCredential(r.Context(), pr); ok {
+			c, err = kept, nil
+		}
 	}
 	switch {
 	case errors.Is(err, ErrLimit):

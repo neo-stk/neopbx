@@ -215,6 +215,21 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 	return out, err
 }
 
+// WakesKept reports whether a call wakes the device now that was taken away
+// after its emergency call: its app may then sign in again to take it.
+func (e *Engine) WakesKept(ctx context.Context, deviceID string) (bool, error) {
+	found := false
+	err := e.inLoop(ctx, func() error {
+		for _, c := range e.calls {
+			if dev, ok := c.wakeDevices[deviceID]; ok && !c.ended && dev.Only == onlyEmergency {
+				found = true
+			}
+		}
+		return nil
+	})
+	return found, err
+}
+
 // DevicesToRing lists the devices a call to the extension rings: the
 // extension's, and for a call that may be the emergency service calling back
 // also those of the people who made an emergency call from it: a device that

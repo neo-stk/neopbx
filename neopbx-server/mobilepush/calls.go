@@ -157,6 +157,15 @@ func (s *Service) DeclineWake(ctx context.Context, device int64, credential, han
 		}
 		return err
 	})
+	if errors.Is(err, ErrCredential) {
+		items, kerr := s.keptPending(ctx, handle, byCredential(device, credential))
+		if kerr != nil {
+			return "", kerr
+		}
+		if len(items) > 0 && items[0].State == "ringing" {
+			return items[0].ItemID, nil
+		}
+	}
 	return callID, err
 }
 
