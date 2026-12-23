@@ -118,8 +118,13 @@ test('the door rings with its camera, and Open the door sends its code to the st
 	// 40 px of Mini window, which this browser has and a phone does not
 	const size = page.viewportSize()!;
 	await page.setViewportSize({ width: 390, height: 884 });
-	const end = await page.getByRole('button', { name: 'Hang up' }).boundingBox();
-	const tabs = await page.getByRole('navigation', { name: 'Sections' }).boundingBox();
+	// The tab bar comes with the narrow layout, a moment after the resize
+	const hangUp = page.getByRole('button', { name: 'Hang up' });
+	const sections = page.getByRole('navigation', { name: 'Sections' });
+	await expect(hangUp).toBeVisible();
+	await expect(sections).toBeVisible();
+	const end = await hangUp.boundingBox();
+	const tabs = await sections.boundingBox();
 	expect(end!.y + end!.height).toBeLessThanOrEqual(tabs!.y);
 	await page.setViewportSize(size);
 
