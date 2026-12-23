@@ -213,6 +213,9 @@ type (
 		To      string `json:"to"`
 		Subject string `json:"subject"`
 		Body    string `json:"body"`
+		// Recording is the variable of the record step whose message goes
+		// along as a file; "" sends none (#545).
+		Recording string `json:"recording"`
 	}
 
 	MakeCallConfig struct {
@@ -486,7 +489,7 @@ var Components = []Component{
 			{Name: "while_waiting", Kind: FieldPrompts}}},
 	{Type: TypeEmail, Category: "tools", Ports: ports("sent", "failed"), config: func() any { return &EmailConfig{} },
 		Fields: []Field{{Name: "to", Kind: FieldTemplate, Required: true}, {Name: "subject", Kind: FieldTemplate, Required: true},
-			{Name: "body", Kind: FieldTemplate, Required: true}}},
+			{Name: "body", Kind: FieldTemplate, Required: true}, {Name: "recording", Kind: FieldVariable}}},
 	{Type: TypeSendSMS, Category: "tools", Ports: ports("sent", "failed"), config: func() any { return &SendSMSConfig{} },
 		Fields: []Field{{Name: "to", Kind: FieldTemplate, Required: true, Default: "{{caller.number}}"},
 			{Name: "text", Kind: FieldTemplate, Required: true}}},

@@ -121,3 +121,40 @@ func TestATraceHoldsNoFreeText(t *testing.T) {
 		t.Errorf("the trace:\n%s\nwant:\n%s", s, want)
 	}
 }
+
+// A trace holds 200 steps, and one more that says the rest is missing,
+// however long the call goes on deciding (#2778).
+func TestATraceEndsAfterItsStepsAndSaysSo(t *testing.T) {
+	h := newHarness(t)
+	alice, bob := h.user("alice", "201", "Alice Example"), h.user("bob", "202", "Bob Example")
+	a1 := h.device(alice, "a1", fake.Behaviour{})
+	b1 := h.device(bob, "b1", fake.Behaviour{AnswerAfter: time.Second})
+	a1.Dial("202")
+	h.advance(2 * time.Second)
+	steps := func(n int) {
+		t.Helper()
+		if err := h.eng.WithCall(t.Context(), "c1", func(c *Call) error {
+			for range n {
+				c.Trace(TraceHours, Ref{Kind: DestinationSchedule, ID: "7"}, "open")
+			}
+			c.saveIfDirty()
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		h.settle()
+	}
+	check := func(when string, want int, cut bool) {
+		t.Helper()
+		got := CleanTrace(h.call("c1").Trace, false)
+		if len(got) != want || (got[want-1].Kind == TraceCut) != cut {
+			t.Fatalf("%s: %d steps, the last %+v; want %d, cut %v", when, len(got), got[len(got)-1], want, cut)
+		}
+	}
+	steps(maxTraceSteps - len(h.call("c1").Trace))
+	check("a full trace", maxTraceSteps, false)
+	steps(300)
+	check("a longer one", maxTraceSteps+1, true)
+	b1.HangUp()
+	h.settle()
+}

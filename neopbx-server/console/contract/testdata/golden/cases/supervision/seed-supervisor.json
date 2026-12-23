@@ -54,6 +54,7 @@
         "number": "203",
         "outbound_caller_id": "",
         "outbound_calls": "all",
+        "prompt_set_id": "",
         "recording_mail": false,
         "recording_transcripts": "server",
         "ring_seconds": 0,

@@ -25,14 +25,17 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
-type handlers struct{ d *kit.Deps }
+type handlers struct {
+	d *kit.Deps
+	a *authn.Service
+}
 
 // Register adds the routes and the job that writes the records.
 func Register(d *kit.Deps, a *authn.Service) {
 	if d.Store == nil || d.CallRecords == nil {
 		return
 	}
-	h := &handlers{d: d}
+	h := &handlers{d: d, a: a}
 	config := d.RequirePermission("server.config")
 	d.Router.Get("/api/settings/call-records", h.get, config)
 	d.Router.Patch("/api/settings/call-records", h.save, config, a.StepUpForSessions)
@@ -154,25 +157,27 @@ func (h *handlers) changed(w http.ResponseWriter, r *http.Request) (s, before cd
 }
 
 func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	s, before, ok := h.changed(w, r)
 	if !ok {
 		return
 	}
 	ctx := r.Context()
-	if p := authn.From(r); p != nil && p.Token != nil {
-		sooner, err := h.goSooner(ctx, before, s)
-		if err != nil {
-			routeutil.Internal(w, r, "save call record settings", err)
-			return
-		}
-		if sooner {
-			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.call_records_keep_token", "call_records_keep_token")
-			return
-		}
+	sooner, err := h.goSooner(ctx, before, s)
+	if err != nil {
+		routeutil.Internal(w, r, "save call record settings", err)
+		return
+	}
+	keep := []authn.Keep{{Name: "keep_days", Before: before.KeepDays, After: s.KeepDays, Less: sooner},
+		{Name: "max_total_mb", Before: before.MaxTotalMB, After: s.MaxTotalMB, Less: s.MaxTotalMB < before.MaxTotalMB}}
+	if !keeping.MayKeepLess(w, r, "call_records_keep_token", keep...) {
+		return
 	}
 	details := map[string]any{"enabled": s.Enabled, "mode": s.Mode, "format": s.Format, "fields": s.Fields, "department_id": s.DepartmentID,
 		"file_name": s.FileName, "max_file_mb": s.MaxFileMB, "max_total_mb": s.MaxTotalMB, "keep_days": s.KeepDays, "host": s.Host, "port": s.Port, "tls": s.TLS,
 		"own_ca_certificate": s.CACertificate != "", "allow_plain": s.AllowPlain}
+	authn.KeepAudit(details, keep...)
 	action := "call_records.settings_updated"
 	if !s.SameTarget(before) {
 		// Records leave to another address from now on: an entry of its own
@@ -180,7 +185,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		action = "call_records.target_changed"
 		details["previous_mode"], details["previous_host"], details["previous_port"] = before.Mode, before.Host, before.Port
 	}
-	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := cdr.Save(ctx, tx, s, time.Now()); err != nil {
 			return err
 		}
@@ -197,9 +202,6 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 // stayed under the ones before: records that a billing program has not
 // fetched are gone for good once the journal has deleted their calls.
 func (h *handlers) goSooner(ctx context.Context, before, s cdr.Settings) (bool, error) {
-	if s.MaxTotalMB < before.MaxTotalMB {
-		return true, nil
-	}
 	if s.KeepDays == before.KeepDays {
 		return false, nil
 	}

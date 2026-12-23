@@ -188,6 +188,7 @@ export interface QueueForm {
 	stats_reset: 'never' | 'daily' | 'weekly' | 'monthly';
 	music_class: string;
 	language: string;
+	prompt_set_id: string;
 	intro_prompt: string;
 	intro_full: boolean;
 	position_interval_seconds: number;
@@ -251,6 +252,7 @@ export function formFrom(q: Queue | null): QueueForm {
 		stats_reset: q?.stats_reset ?? 'daily',
 		music_class: q?.music_class ?? '',
 		language: q?.language ?? '',
+		prompt_set_id: q?.prompt_set_id ?? '',
 		intro_prompt: q?.intro_prompt ?? '',
 		intro_full: q?.intro_full ?? false,
 		position_interval_seconds: q?.position_interval_seconds ?? 0,
@@ -324,6 +326,7 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		stats_reset: f.stats_reset,
 		music_class: f.music_class.trim(),
 		language: f.language,
+		prompt_set_id: f.prompt_set_id,
 		intro_prompt: f.intro_prompt.trim(),
 		intro_full: f.intro_full,
 		position_interval_seconds: f.position_interval_seconds,

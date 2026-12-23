@@ -207,7 +207,7 @@ func (c *control) unregister(w http.ResponseWriter, r *http.Request) {
 // ownCalls answers the engine's live calls of an extension with the
 // device each is on, as GET /api/me/calls has them (docs/own-devices.md).
 func (c *control) ownCalls(w http.ResponseWriter, r *http.Request) {
-	list, err := c.pbx.Engine().OwnCalls(r.Context(), r.PathValue("ext"))
+	list, err := c.pbx.Engine().OwnCalls(r.Context(), engine.Person{{ExtensionID: r.PathValue("ext")}})
 	if err != nil {
 		fail(w, err)
 		return
@@ -231,7 +231,7 @@ func (c *control) ownCalls(w http.ResponseWriter, r *http.Request) {
 // /api/me/calls/{id}/move does.
 func (c *control) move(w http.ResponseWriter, r *http.Request) {
 	ext := r.PathValue("ext")
-	list, err := c.pbx.Engine().OwnCalls(r.Context(), ext)
+	list, err := c.pbx.Engine().OwnCalls(r.Context(), engine.Person{{ExtensionID: ext}})
 	if err != nil {
 		fail(w, err)
 		return

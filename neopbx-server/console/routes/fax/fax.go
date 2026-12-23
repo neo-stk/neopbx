@@ -1313,11 +1313,14 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	set, err := fax.LoadSettings(r.Context(), h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "settings", err)
 		return
 	}
+	before := set
 	changed := []string{}
 	setBool := func(dst *bool, v *bool, name string) {
 		if v != nil && *v != *dst {
@@ -1395,12 +1398,27 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	setInt(&set.ArchiveAfterDays, in.ArchiveAfterDays, "archive_after_days")
 	setBool(&set.ArchiveKeep, in.ArchiveKeep, "archive_keep")
+	keep := []authn.Keep{authn.KeepDays("retention_days", before.RetentionDays, set.RetentionDays),
+		authn.KeepFlag("archive_keep", before.ArchiveKeep, set.ArchiveKeep),
+		authn.KeepArchive("archive_target_id", before.ArchiveTargetID, set.ArchiveTargetID)}
+	if set.RetentionDays >= 0 && !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+		return
+	}
+	details := map[string]any{"changed": changed}
+	authn.KeepAudit(details, keep...)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		if before.ArchiveTargetID != "" && set.ArchiveTargetID == "" {
+			st, err := fax.ReadArchiveStatus(r.Context(), tx, h.a.Now())
+			if err != nil {
+				return err
+			}
+			details["without_copy"] = st.WithoutCopy
+		}
 		if err := fax.SaveSettings(r.Context(), tx, set, h.a.Now()); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "fax_settings.updated", TargetType: "settings", TargetID: "fax",
-			Details: map[string]any{"changed": changed}})
+			Details: details})
 	})
 	if err != nil {
 		fail(w, r, "save settings", err)

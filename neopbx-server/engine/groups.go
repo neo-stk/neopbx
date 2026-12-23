@@ -34,19 +34,30 @@ func (c *Call) DeviceInCall(deviceID string) bool {
 }
 
 // ExtensionInEmergencyCall reports whether one of the extension's devices
-// takes part in an emergency call that goes on. Paging and intercom never
+// takes part in an emergency call that goes on, or its person does with an
+// extension they had when it began (#2838). Paging and intercom never
 // reach such an extension, whatever their settings say, nor does any
 // other call (package forwarding).
 func (c *Call) ExtensionInEmergencyCall(extensionID string) bool {
 	if extensionID == "" {
 		return false
 	}
+	var who Person
+	asked := false
 	for _, other := range c.e.calls {
 		if other == c || other.ended || !other.rec.Emergency {
 			continue
 		}
+		if !asked {
+			asked = true
+			ctx, cancel := c.e.command()
+			if x, err := c.Directory().Extension(ctx, extensionID); err == nil {
+				who = x.Person
+			}
+			cancel()
+		}
 		for _, l := range other.legs {
-			if !l.Gone && l.Device.ExtensionID == extensionID {
+			if !l.Gone && (l.Device.ExtensionID == extensionID || who.Had(l.Device.ExtensionID, l.began())) {
 				return true
 			}
 		}

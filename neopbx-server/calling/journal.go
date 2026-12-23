@@ -677,7 +677,7 @@ func callVisibility(scope, listen access.Scope, own Own) (string, []any) {
 		AND s.kind IN ('listen', 'whisper', 'barge')`
 	if !own.None() {
 		// The calls the person listened with are their own
-		by, a := own.SQL(callStarted, "c.department_id", func(id int64) (string, []any) { return "c.from_extension_id = ?", []any{idText(id)} })
+		by, a := own.SQL(callBegan, "c.department_id", func(id int64) (string, []any) { return "c.from_extension_id = ?", []any{idText(id)} })
 		cond += ` AND NOT ` + by
 		args = append(args, a...)
 	}
@@ -790,11 +790,13 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 		if err != nil {
 			return nil, 0, err
 		}
-		c.OwnExtensionID = f.Own.extensionOf(c)
 		out = append(out, c)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	if err := f.Own.nameOwn(ctx, q, out); err != nil {
 		return nil, 0, err
 	}
 	return out, total, readAlsoCalled(ctx, q, out)
@@ -917,8 +919,12 @@ func GetCall(ctx context.Context, q store.Querier, id string) (Call, bool, error
 func GetVisibleCall(ctx context.Context, q store.Querier, id string, scope, listen access.Scope, own Own) (Call, bool, error) {
 	cond, args := callVisibility(scope, listen, own)
 	c, found, err := getCall(ctx, q, id, cond, args)
-	c.OwnExtensionID = own.extensionOf(c)
-	return c, found, err
+	if err != nil || !found {
+		return c, found, err
+	}
+	one := []Call{c}
+	err = own.nameOwn(ctx, q, one)
+	return one[0], true, err
 }
 
 func getCall(ctx context.Context, q store.Querier, id, cond string, args []any) (Call, bool, error) {

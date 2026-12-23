@@ -305,6 +305,40 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: d.error ?? '',
 				actionLabel: t('home.att_fax_archive_action')
 			};
+		case 'recording_archive_failed':
+			return {
+				title: t('home.att_recording_archive_title'),
+				detail: d.error ?? '',
+				actionLabel: t('home.att_recording_full_action')
+			};
+		case 'recordings_not_deleted':
+			return {
+				title: tn('home.att_recordings_kept_title_one', 'home.att_recordings_kept_title_other', item.count),
+				detail: `${t('recordings.not_deleted_retry')} ${d.error ?? ''}`.trim(),
+				actionLabel: t('home.att_recordings_kept_action')
+			};
+		case 'backup_target_away':
+			return {
+				title: t('home.att_target_away_title'),
+				detail: `${t('home.att_target_away_detail', { targets: d.targets ?? '' })} ${t('home.att_target_new_place', { files: d.files ?? '' })}`,
+				actionLabel: t('home.att_backup_action')
+			};
+		case 'backup_target_moved':
+			return {
+				title: t('home.att_target_moved_title', { target: d.target ?? '' }),
+				detail: `${t('home.att_target_moved_detail', { was: d.was ?? '', place: d.place ?? '' })} ${t('home.att_target_new_place', { files: d.files ?? '' })}`,
+				actionLabel: t('home.att_backup_action')
+			};
+		case 'standby_sync_failed':
+			return {
+				title: t('home.att_standby_sync_title'),
+				detail: `${
+					d.backup_created_at
+						? t('home.att_standby_sync_from', { date: formatDate(d.backup_created_at, { style: 'long' }) })
+						: t('home.att_standby_sync_none')
+				} ${d.error ?? ''}`.trim(),
+				actionLabel: t('home.att_standby_sync_action')
+			};
 		case 'voicemail_wrong_pins':
 			return {
 				title: t('home.att_voicemail_pins_title'),

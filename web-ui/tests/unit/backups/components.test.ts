@@ -116,6 +116,25 @@ describe('RestoreDialog', () => {
 		expect(screen.queryByLabelText('Passphrase', { selector: 'input' })).toBeNull();
 	});
 
+	test('a backup on the server without a signature warns and takes its name typed', async () => {
+		const path = `POST /api/backups/${plain.id}/restore`;
+		server.reply(path, { status: 202, body: operation });
+		const onstarted = vi.fn();
+		render(RestoreDialog, {
+			backup: { ...plain, name: 'Uploaded', signed: false },
+			onclose: vi.fn(),
+			onstarted
+		});
+		expect(screen.getByText(/This backup has no signature/)).toBeInTheDocument();
+		const user = userEvent.setup();
+		await user.click(screen.getByRole('button', { name: 'Restore' }));
+		expect(server.posted(path)).toEqual([]);
+		await user.type(screen.getByLabelText('Type Uploaded to restore it'), 'Uploaded');
+		await user.click(screen.getByRole('button', { name: 'Restore' }));
+		await waitFor(() => expect(onstarted).toHaveBeenCalled());
+		expect(server.posted(path)).toEqual([{ confirm: 'Uploaded' }]);
+	});
+
 	test("the server's refusal shows in the dialog", async () => {
 		server.reply(
 			'POST /api/backups/' + plain.id + '/restore',

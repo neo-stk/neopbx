@@ -3,12 +3,14 @@ package calling
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // Own is what makes a call or a recording a person's own: the extensions
@@ -31,50 +33,127 @@ type Held struct {
 // OwnOf reads the extensions an account has and had.
 func OwnOf(ctx context.Context, q store.Querier, accountID int64) (Own, error) {
 	o := Own{AccountID: accountID}
-	rows, err := q.Query(ctx, `SELECT extension_id, since, until FROM extension_holders WHERE account_id = ? ORDER BY id`, accountID)
+	all, err := heldBy(ctx, q, ` WHERE account_id = ?`, accountID)
 	if err != nil {
 		return o, fmt.Errorf("read the extensions a person had: %w", err)
 	}
+	for _, h := range all {
+		o.Held = append(o.Held, Held{ExtensionID: h.extension, Since: h.since, Until: h.until})
+	}
+	return o, nil
+}
+
+// holder is one row of the table of who had which extension when.
+type holder struct {
+	extension, account int64
+	since, until       *time.Time
+}
+
+func heldBy(ctx context.Context, q store.Querier, where string, args ...any) ([]holder, error) {
+	rows, err := q.Query(ctx, `SELECT extension_id, account_id, since, until FROM extension_holders`+where+` ORDER BY id`, args...)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
+	var out []holder
 	for rows.Next() {
-		var h Held
+		var h holder
 		var since, until httpx.Time
-		if err := rows.Scan(&h.ExtensionID, &since, &until); err != nil {
-			return o, err
+		if err := rows.Scan(&h.extension, &h.account, &since, &until); err != nil {
+			return nil, err
 		}
 		if !since.IsZero() {
-			h.Since = &since.Time
+			h.since = &since.Time
 		}
 		if !until.IsZero() {
-			h.Until = &until.Time
+			h.until = &until.Time
 		}
-		o.Held = append(o.Held, h)
+		out = append(out, h)
 	}
-	return o, rows.Err()
+	return out, rows.Err()
+}
+
+// readHolders reads the whole table by extension.
+func readHolders(ctx context.Context, q store.Querier) (map[int64][]holder, error) {
+	all, err := heldBy(ctx, q, "")
+	if err != nil {
+		return nil, fmt.Errorf("read who had the extensions: %w", err)
+	}
+	out := map[int64][]holder{}
+	for _, h := range all {
+		out[h.extension] = append(out[h.extension], h)
+	}
+	return out, nil
+}
+
+// handedAt is when an extension last changed hands, zero for never.
+func handedAt(list []holder) time.Time {
+	var at time.Time
+	for _, h := range list {
+		for _, t := range []*time.Time{h.since, h.until} {
+			if t != nil && t.After(at) {
+				at = *t
+			}
+		}
+	}
+	return at
+}
+
+// Person is the person as the call engine knows them, for their part of the
+// live calls (#2777).
+func (o Own) Person() engine.Person {
+	p := engine.Person{}
+	for _, h := range o.Held {
+		p = append(p, h.engine())
+	}
+	return p
+}
+
+func (h Held) engine() engine.Held {
+	x := engine.Held{ExtensionID: idText(h.ExtensionID)}
+	if h.Since != nil {
+		x.Since = *h.Since
+	}
+	if h.Until != nil {
+		x.Until = *h.Until
+	}
+	return x
+}
+
+// peopleOf are the people of the table by account, as Own.Person has one.
+func peopleOf(holders map[int64][]holder) map[int64]engine.Person {
+	out := map[int64]engine.Person{}
+	for _, list := range holders {
+		for _, h := range list {
+			out[h.account] = append(out[h.account], Held{ExtensionID: h.extension, Since: h.since, Until: h.until}.engine())
+		}
+	}
+	return out
 }
 
 // None reports whether nothing is the person's own.
 func (o Own) None() bool { return len(o.Held) == 0 }
 
 // SQL is the condition that a row is the person's own: party says, for one
-// extension, whether it took part, started since when, and department is the
-// row's column. In multi-company mode what is left of an extension they had
+// extension, whether it took part, began that it did so while the extension
+// was theirs, and department is the row's column. In multi-company mode what is left of an extension they had
 // counts only while they belong to the company it happened in. It holds for
 // no row when there is nothing.
-func (o Own) SQL(started func(extensionID int64) string, department string, party func(extensionID int64) (string, []any)) (string, []any) {
+func (o Own) SQL(began func(h Held) (string, []any), department string, party func(extensionID int64) (string, []any)) (string, []any) {
 	var parts []string
 	var args []any
 	for _, h := range o.Held {
 		cond, a := party(h.ExtensionID)
 		cond = "(" + cond + ")"
 		args = append(args, a...)
-		if h.Since != nil {
-			cond += " AND " + started(h.ExtensionID) + " >= ?"
-			args = append(args, store.TimeValue(*h.Since))
+		if h.Since != nil || h.Until != nil {
+			when, a := began(h)
+			cond += " AND " + when
+			args = append(args, a...)
 		}
 		if h.Until != nil {
-			cond += " AND " + started(h.ExtensionID) + " < ? AND " + access.AccountInCompanySQL("?", department)
-			args = append(args, store.TimeValue(*h.Until), o.AccountID)
+			cond += " AND " + access.AccountInCompanySQL("?", department)
+			args = append(args, o.AccountID)
 		}
 		parts = append(parts, "("+cond+")")
 	}
@@ -84,12 +163,54 @@ func (o Own) SQL(started func(extensionID int64) string, department string, part
 	return "(" + strings.Join(parts, " OR ") + ")", args
 }
 
-func callStarted(int64) string { return "c.started_at" }
+// during is SQL for a time column that lies in the time an extension was the
+// person's.
+func (h Held) during(column string) (string, []any) {
+	cond, args := "1 = 1", []any(nil)
+	if h.Since != nil {
+		cond, args = column+" >= ?", append(args, store.TimeValue(*h.Since))
+	}
+	if h.Until != nil {
+		cond, args = cond+" AND "+column+" < ?", append(args, store.TimeValue(*h.Until))
+	}
+	return cond, args
+}
+
+// has reports whether the extension was the person's at a time.
+func (h Held) has(at time.Time) bool {
+	return (h.Since == nil || !at.Before(*h.Since)) && (h.Until == nil || at.Before(*h.Until))
+}
+
+// legBegan is SQL for when the part of a leg of call_legs began, as
+// engine.Leg has it: a device the call rang joined when somebody answered it.
+func legBegan(leg string) string {
+	return `(CASE WHEN ` + leg + `.role <> 'caller' THEN COALESCE(` + leg + `.answered_at, ` + leg + `.started_at) ELSE ` + leg + `.started_at END)`
+}
+
+// callBegan is that the extension joined call c while it was the person's
+// (#2777), as the call engine decides about the running call
+// (engine.Person): a call that began before the extension changed hands and
+// came to it afterwards is the next person's. An extension none of whose
+// devices rang counts from the start of the call.
+func callBegan(h Held) (string, []any) {
+	x := idText(h.ExtensionID)
+	leg, a := h.during(legBegan("hl"))
+	start, b := h.during("c.started_at")
+	const legs = `(SELECT 1 FROM call_legs hl WHERE hl.call_id = c.id AND hl.extension_id = ?`
+	return `(EXISTS ` + legs + ` AND ` + leg + `) OR (NOT EXISTS ` + legs + `) AND ` + start + `))`,
+		append(append(append([]any{x}, a...), x), b...)
+}
+
+// joinedSince is SQL for when an extension last joined call c, else when
+// the call began. extension is a column as text.
+func joinedSince(extension string) string {
+	return `COALESCE((SELECT MAX(` + legBegan("jl") + `) FROM call_legs jl WHERE jl.call_id = c.id AND jl.extension_id = ` + extension + `), c.started_at)`
+}
 
 // callSQL is SQL for calls c the person called from, was called at or
 // answered.
 func (o Own) callSQL() (string, []any) {
-	return o.SQL(callStarted, "c.department_id", func(id int64) (string, []any) {
+	return o.SQL(callBegan, "c.department_id", func(id int64) (string, []any) {
 		x := idText(id)
 		return "c.from_extension_id = ? OR c.to_extension_id = ? OR c.answered_extension_id = ?", []any{x, x, x}
 	})
@@ -101,24 +222,59 @@ func (o Own) callSQL() (string, []any) {
 // recording started. extension is a number or a column as text. A recording
 // of no single call, or whose call is gone, counts from its own start.
 func RecordingJoinedSQL(extension string) string {
-	return `COALESCE((SELECT MAX(jl.started_at) FROM call_legs jl WHERE jl.call_id = r.call_id
-		AND jl.extension_id = CAST(` + extension + ` AS TEXT) AND jl.started_at <= r.started_at), r.started_at)`
+	return `COALESCE((SELECT MAX(` + legBegan("jl") + `) FROM call_legs jl WHERE jl.call_id = r.call_id
+		AND jl.extension_id = CAST(` + extension + ` AS TEXT) AND ` + legBegan("jl") + ` <= r.started_at), r.started_at)`
 }
 
 // RecordingSQL is SQL for recordings r the person took part in.
 func (o Own) RecordingSQL() (string, []any) {
-	return o.SQL(func(id int64) string { return RecordingJoinedSQL(idText(id)) }, "r.department_id", func(id int64) (string, []any) {
+	return o.SQL(func(h Held) (string, []any) { return h.during(RecordingJoinedSQL(idText(h.ExtensionID))) }, "r.department_id", func(id int64) (string, []any) {
 		return "EXISTS (SELECT 1 FROM recording_parties op WHERE op.recording_id = r.id AND op.extension_id = ?)", []any{id}
 	})
 }
 
-// extensionOf is the person's extension that took part in the call when it
-// was theirs, "" for none.
-func (o Own) extensionOf(c Call) string {
-	at := c.StartedAt.Time
+// nameOwn sets on each call the person's extension that took part in it when
+// it was theirs (Call.OwnExtensionID), "" for none.
+func (o Own) nameOwn(ctx context.Context, q store.Querier, calls []Call) error {
+	if o.None() || len(calls) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(calls))
+	for _, c := range calls {
+		ids = append(ids, c.ID)
+	}
+	ph, args := inStringPlaceholders(ids)
+	rows, err := q.Query(ctx, `SELECT call_id, extension_id, `+legBegan("nl")+` FROM call_legs nl WHERE extension_id <> '' AND call_id IN (`+ph+`)`, args...)
+	if err != nil {
+		return fmt.Errorf("read who joined the calls: %w", err)
+	}
+	defer rows.Close()
+	joined := map[[2]string][]time.Time{}
+	for rows.Next() {
+		var call, extension string
+		var at httpx.Time
+		if err := rows.Scan(&call, &extension, &at); err != nil {
+			return err
+		}
+		joined[[2]string{call, extension}] = append(joined[[2]string{call, extension}], at.Time)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range calls {
+		calls[i].OwnExtensionID = o.extensionOf(calls[i], joined)
+	}
+	return nil
+}
+
+func (o Own) extensionOf(c Call, joined map[[2]string][]time.Time) string {
 	for _, x := range []string{c.FromExtensionID, c.ToExtensionID, c.AnsweredExtensionID} {
+		times := joined[[2]string{c.ID, x}]
+		if len(times) == 0 {
+			times = []time.Time{c.StartedAt.Time}
+		}
 		for _, h := range o.Held {
-			if x != "" && idText(h.ExtensionID) == x && (h.Since == nil || !at.Before(*h.Since)) && (h.Until == nil || at.Before(*h.Until)) {
+			if x != "" && idText(h.ExtensionID) == x && slices.ContainsFunc(times, h.has) {
 				return x
 			}
 		}

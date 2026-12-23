@@ -162,6 +162,7 @@
         "priority_callers": [
          "+4930231255*"
         ],
+        "prompt_set_id": "",
         "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
@@ -274,6 +275,7 @@
         "position_interval_seconds": 0,
         "priority": 0,
         "priority_callers": [],
+        "prompt_set_id": "",
         "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
@@ -430,6 +432,7 @@
         "priority_callers": [
          "+4930231255*"
         ],
+        "prompt_set_id": "",
         "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
@@ -505,6 +508,7 @@
         "position_interval_seconds": 0,
         "priority": 0,
         "priority_callers": [],
+        "prompt_set_id": "",
         "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,
@@ -570,6 +574,7 @@
         "position_interval_seconds": 0,
         "priority": 0,
         "priority_callers": [],
+        "prompt_set_id": "",
         "recording_transcripts": "server",
         "ring_mobiles": false,
         "ring_seconds": 20,

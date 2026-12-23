@@ -224,7 +224,7 @@ func (d *Deps) Job(name string, run func(ctx context.Context)) {
 
 // Moves is what the own devices routes need of the call engine.
 type Moves interface {
-	OwnCalls(ctx context.Context, extensionID string) ([]engine.OwnCall, error)
+	OwnCalls(ctx context.Context, who engine.Person) ([]engine.OwnCall, error)
 	MoveCall(ctx context.Context, req engine.MoveRequest) (engine.MoveState, error)
 	AnswerPending(ctx context.Context, req engine.AnswerPendingRequest) (engine.AnswerPendingState, error)
 	DeclineWakeOn(ctx context.Context, callID, deviceID string) error

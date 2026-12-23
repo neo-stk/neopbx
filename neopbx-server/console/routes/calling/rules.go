@@ -1149,6 +1149,8 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	cur, err := h.readSettings(r)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
@@ -1166,9 +1168,22 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 	if in.AreaCode != nil {
 		cur.AreaCode = *in.AreaCode
 	}
+	var keep authn.Keep
 	if in.JournalRetentionDays != nil {
 		if *in.JournalRetentionDays < 0 || *in.JournalRetentionDays > 3650 {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.setting_out_of_range", "setting_out_of_range")
+			return
+		}
+		before, err := calling.RetentionDays(r.Context(), h.d.Store)
+		if errors.Is(err, calling.ErrRetentionSetting) {
+			before, err = 0, nil // the journal deletes nothing then
+		}
+		if err != nil {
+			routeutil.Internal(w, r, "read", err)
+			return
+		}
+		keep = authn.KeepDays("journal_retention_days", before, *in.JournalRetentionDays)
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep) {
 			return
 		}
 		cur.JournalRetentionDays = *in.JournalRetentionDays
@@ -1201,6 +1216,9 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		details := map[string]any{"country": cur.Country, "area_code": cur.AreaCode, "journal_retention_days": cur.JournalRetentionDays}
+		if in.JournalRetentionDays != nil {
+			authn.KeepAudit(details, keep)
+		}
 		if len(added.Refused) > 0 {
 			details["refused_ranges_added"] = added.Refused
 		}

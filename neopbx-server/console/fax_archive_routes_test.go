@@ -88,7 +88,7 @@ func TestFaxesAreCopiedToABackupTarget(t *testing.T) {
 		owner.do("POST", "/api/fax/boxes", map[string]any{"name": "Workshop", "number": "889"}).want(t, 201, "another box")
 		// The target fails: a file stands where its folder goes
 		folder := filepath.Join(dir, "fax")
-		if err := os.RemoveAll(folder); err != nil {
+		if err := os.Rename(folder, folder+"-off"); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(folder, []byte("in the way"), 0o600); err != nil {
@@ -99,16 +99,35 @@ func TestFaxesAreCopiedToABackupTarget(t *testing.T) {
 		if st := state(); st["failed"] != true || st["waiting"].(float64) != 2 || st["last_error"] == "" {
 			t.Fatalf("with a broken target the state is %v", st)
 		}
-		item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["fax_archive_failed"]
-		if item == nil || item["href"] != "/admin/settings/mail#fax-archive" {
+		if item := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())["backup_target_away"]; item == nil || item["href"] != "/admin/settings/backup" {
 			t.Errorf("Admin home shows %v", item)
+		}
+		// Who may not see the targets reads that the archive fails
+		limited := w.token(t, owner, "192.0.2.180", map[string]any{"name": "Settings", "permissions": []string{"server.config"}})
+		home := homeAttentionMap(t, limited.do("GET", "/api/console/home", nil).want(t, 200, "home").data())
+		if item := home["fax_archive_failed"]; item == nil || item["href"] != "/admin/settings/mail#fax-archive" || home["backup_target_away"] != nil {
+			t.Errorf("Admin home without backup.view shows %v", home)
 		}
 		if err := os.Remove(folder); err != nil {
 			t.Fatal(err)
 		}
+		if err := os.Rename(folder+"-off", folder); err != nil {
+			t.Fatal(err)
+		}
 		run()
-		if got := copies(t, dir); len(got) != 2 || state()["failed"] != false {
+		if got := copies(t, dir); len(got) != 3 || state()["failed"] != false {
 			t.Fatalf("with the target back: copies %v, state %v", got, state())
+		}
+		// Off, one that is not due yet gets no copy either: the settings
+		// count it before and the audit log keeps the number (#2820)
+		owner.do("PATCH", "/api/fax/settings", map[string]any{"archive_after_days": 10}).want(t, 200, "later copies")
+		w.ben.sendFax(map[string]string{"box_id": w.benBox, "number": "889"}, faxPNG()).want(t, 201, "one more")
+		if st := state(); st["waiting"] != 0.0 || st["without_copy"] != 2.0 {
+			t.Errorf("a fax and its end at the workshop that are not due: %v", st)
+		}
+		owner.do("PATCH", "/api/fax/settings", map[string]any{"archive_target_id": ""}).want(t, 200, "the archive off")
+		if log := string(owner.do("GET", "/api/audit-log?limit=1", nil).want(t, 200, "audit").raw); !strings.Contains(log, `"without_copy":2`) {
+			t.Errorf("the audit log does not say how many get no copy: %s", log)
 		}
 	})
 }

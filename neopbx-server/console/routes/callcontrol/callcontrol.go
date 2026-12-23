@@ -53,6 +53,7 @@ func Register(d *kit.Deps, rt *routepoints.Runtime) {
 	d.Router.Post("/api/route-points/{id}/calls/{call_id}/route", h.route, d.RequirePermission("call.control"))
 	d.Router.Post("/api/route-points/{id}/calls/{call_id}/reject", h.reject, d.RequirePermission("call.control"))
 	d.Router.Post("/api/calls/{id}/dtmf", h.dtmf, d.RequireAuth)
+	d.Router.Post("/api/calls/pickup", h.pickUp, d.RequireAuth)
 	d.Router.Get("/api/call-control/state", h.state, d.RequireAuth)
 }
 
@@ -398,13 +399,15 @@ func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	x, ok := h.actor(w, r, in.ExtensionID)
+	person, x, own, ok := h.actor(w, r, in.ExtensionID, call)
 	if !ok {
 		return
 	}
 	dept, _ := strconv.ParseInt(call.DepartmentID, 10, 64)
 	var opts []engine.ControlOption
-	if own, isOwn := h.ownExtension(r); !isOwn || own.ID != x.ID {
+	if own {
+		opts = append(opts, engine.As(person))
+	} else {
 		if !authn.Grants(r).HasIn("call.control", dept) {
 			routeutil.Forbidden(w, r, "call.control")
 			return
@@ -442,6 +445,83 @@ func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, nil)
 }
 
+// Picked is what POST /api/calls/pickup answers.
+type Picked struct {
+	// ID is the call that rings the person's own devices, CallID the
+	// ringing call the device that answers takes.
+	ID     string `json:"id"`
+	CallID string `json:"call_id"`
+}
+
+// pickUp rings the person's own devices for a call that rings at a
+// colleague; the one that answers takes it. Who may pick up what is the
+// rule of the pickup code (docs/presence.md), for the account's own
+// extension only: nobody picks up for someone else through the API.
+func (h *handlers) pickUp(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		CallID             string `json:"call_id"`
+		RingingExtensionID string `json:"ringing_extension_id"`
+		DeviceID           string `json:"device_id"`
+	}
+	if !kit.BindOptional(w, r, &in) {
+		return
+	}
+	own, ok := h.ownExtension(r)
+	if !ok {
+		if !routeutil.RefuseTokenNotForSelf(w, r) {
+			problem(w, r, "", calling.ErrExtensionNotFound)
+		}
+		return
+	}
+	p, err := h.d.PBX.PickUp(r.Context(), engine.PickupRequest{ExtensionID: strconv.FormatInt(own.ID, 10), DeviceID: in.DeviceID,
+		CallID: in.CallID, TargetID: in.RingingExtensionID})
+	if errors.Is(err, engine.ErrPickupRefused) && in.CallID != "" && !h.sees(r, in.CallID) {
+		// A call the person does not see is not told from none
+		err = engine.ErrNothingToPickUp
+	}
+	switch {
+	case errors.Is(err, engine.ErrPickupRefused):
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.pickup_refused", "pickup_refused")
+		return
+	case errors.Is(err, engine.ErrNothingToPickUp):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.nothing_to_pick_up", "nothing_to_pick_up")
+		return
+	case errors.Is(err, engine.ErrNoDevice):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
+		return
+	case err != nil:
+		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
+		return
+	}
+	dept, _ := strconv.ParseInt(p.DepartmentID, 10, 64)
+	routeutil.AuditAfter(r, h.d, "call.pickup_started", p.CallID, func(tx *store.Tx) error {
+		return audit(r, tx, auditlog.Entry{Action: "call.pickup_started", TargetType: "call", TargetID: p.CallID, DepartmentID: dept,
+			Details: map[string]any{"extension": own.Number, "ringing_call": p.ID}})
+	})
+	kit.Created(w, r, Picked{ID: p.ID, CallID: p.CallID})
+}
+
+// sees reports whether the person may see a live call.
+func (h *handlers) sees(r *http.Request, id string) bool {
+	calls, err := h.d.PBX.Calls(r.Context())
+	if err != nil {
+		return false
+	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(calls, func(c engine.CallSnapshot) bool { return c.ID == id && seen(r, c, person) })
+}
+
+// seen reports whether the person may see a call: with call.view in its
+// department, or as one of its own people, those on it now and those it
+// rings for (decision P144), as in every other view.
+func seen(r *http.Request, c engine.CallSnapshot, person engine.Person) bool {
+	dept, _ := strconv.ParseInt(c.DepartmentID, 10, 64)
+	return authn.Grants(r).HasIn("call.view", dept) || c.PartOf(person) != ""
+}
+
 // visibleCall finds a live call the person may see, or answers 404.
 func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string) (engine.CallSnapshot, bool) {
 	notFound := func() { routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found") }
@@ -450,18 +530,13 @@ func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string
 		notFound()
 		return engine.CallSnapshot{}, false
 	}
-	own, isOwn := h.ownExtension(r)
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return engine.CallSnapshot{}, false
+	}
 	for _, c := range calls {
-		if c.ID != id {
-			continue
-		}
-		dept, _ := strconv.ParseInt(c.DepartmentID, 10, 64)
-		if authn.Grants(r).HasIn("call.view", dept) {
-			return c, true
-		}
-		// The call's own people are those on it now and those it rings for
-		// (decision P144), as in every other view
-		if isOwn && slices.Contains(c.Audience(), strconv.FormatInt(own.ID, 10)) {
+		if c.ID == id && seen(r, c, person) {
 			return c, true
 		}
 	}
@@ -469,40 +544,33 @@ func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string
 	return engine.CallSnapshot{}, false
 }
 
-// actor is the extension that acts: one's own when none is asked for,
-// else one the person holds call.control for.
-func (h *handlers) actor(w http.ResponseWriter, r *http.Request, asked string) (calling.Extension, bool) {
-	missing := func() { problem(w, r, "", calling.ErrExtensionNotFound) }
-	own, isOwn := h.ownExtension(r)
-	if asked == "" {
-		if !isOwn && !routeutil.RefuseTokenNotForSelf(w, r) {
-			missing()
+// actor is the extension that acts on the call: one's own when none is
+// asked for, else one the person holds call.control for. own says that the
+// person acts for themselves (routeutil.CallActor).
+func (h *handlers) actor(w http.ResponseWriter, r *http.Request, asked string, call engine.CallSnapshot) (person engine.Person, x calling.Extension, own, ok bool) {
+	person, x, own, err := routeutil.CallActor(r, h.d.Store, asked, call)
+	switch {
+	case errors.Is(err, calling.ErrExtensionNotFound):
+		if asked != "" || !routeutil.RefuseTokenNotForSelf(w, r) {
+			problem(w, r, "", err)
 		}
-		return own, isOwn
-	}
-	id, err := strconv.ParseInt(asked, 10, 64)
-	if err != nil || id <= 0 {
-		missing()
-		return calling.Extension{}, false
-	}
-	if isOwn && own.ID == id {
-		return own, true
-	}
-	x, err := calling.GetExtension(r.Context(), h.d.Store, id)
-	if err != nil {
+		return person, x, own, false
+	case err != nil:
 		problem(w, r, "read extension", err)
-		return x, false
+		return person, x, own, false
+	case own:
+		return person, x, own, true
 	}
 	g := authn.Grants(r)
 	switch {
 	case !g.HasIn("call.view", x.DepartmentID) && !g.HasIn("call.control", x.DepartmentID):
-		missing()
-		return x, false
+		problem(w, r, "", calling.ErrExtensionNotFound)
+		return person, x, own, false
 	case !g.HasIn("call.control", x.DepartmentID):
 		routeutil.Forbidden(w, r, "call.control")
-		return x, false
+		return person, x, own, false
 	}
-	return x, true
+	return person, x, own, true
 }
 
 // State is what GET /api/call-control/state answers: the calls, devices
@@ -524,7 +592,7 @@ func (h *handlers) state(w http.ResponseWriter, r *http.Request) {
 	}
 	out := State{Connected: snap.Connected != nil && *snap.Connected, Calls: []live.Call{}, Devices: []live.Device{}, Extensions: []live.Presence{}}
 	for _, c := range snap.Calls {
-		if livepush.Sees(live.Audience{Permission: "call.view", Department: c.Department(), Extensions: c.Extensions()}, g, ext) {
+		if livepush.Sees(live.Audience{Permission: "call.view", Department: c.Department(), Accounts: c.Accounts()}, g, ext) {
 			out.Calls = append(out.Calls, c)
 		}
 	}

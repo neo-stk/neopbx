@@ -85,6 +85,8 @@ type MoveRequest struct {
 	// Take marks the dial with TakeHeader: the device asked for the call
 	// and answers by itself.
 	Take bool
+	// Person, when set, is who asks: the part must be theirs.
+	Person Person
 	// Timeout is how long the new device rings; zero takes the
 	// extension's ring time.
 	Timeout time.Duration
@@ -237,6 +239,13 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	x, err := c.moverLeg(req.ExtensionID)
 	if err != nil {
 		return MoveState{}, err
+	}
+	if req.Person != nil && !req.Person.Had(req.ExtensionID, x.began()) {
+		return MoveState{}, ErrNotParty
+	}
+	if !c.e.theirsNow(x) {
+		// The extension's devices are the next person's (#2777)
+		return MoveState{}, ErrNotMovable
 	}
 	if c.move != nil {
 		return MoveState{}, ErrMoveInProgress
@@ -756,6 +765,9 @@ func (l *Leg) Seat() string {
 // their devices: where it is, and whether it can move.
 type OwnCall struct {
 	Call CallSnapshot
+	// ExtensionID is the extension the call is theirs with: the one they
+	// have, or had when it began.
+	ExtensionID string
 	// DeviceID is the person's device in the call now; "" while the call
 	// rings at their devices.
 	DeviceID string
@@ -776,20 +788,36 @@ type OwnCall struct {
 	DoorOpens bool
 }
 
-// OwnCalls returns the live calls an extension takes part in on its
-// devices, oldest first.
-func (e *Engine) OwnCalls(ctx context.Context, extensionID string) ([]OwnCall, error) {
+// OwnCalls returns the live calls a person takes part in on the devices of
+// their extension, oldest first. One of an extension they had stays among
+// them until it ends, but cannot move: the devices are someone else's.
+func (e *Engine) OwnCalls(ctx context.Context, who Person) ([]OwnCall, error) {
 	var out []OwnCall
 	err := e.inLoop(ctx, func() error {
 		for _, c := range e.order {
-			if c.ended || extensionID == "" || c.MonitorOf() != nil {
+			if c.ended || c.MonitorOf() != nil {
 				continue
 			}
-			oc := OwnCall{}
-			if l, err := c.moverLeg(extensionID); err == nil {
+			extensionID, now := "", true
+			for _, l := range c.legs {
+				if !l.Gone && who.Had(l.Device.ExtensionID, l.began()) {
+					extensionID, now = l.Device.ExtensionID, e.theirsNow(l)
+					break
+				}
+			}
+			for _, d := range c.wakeDevices {
+				if extensionID == "" && who.Had(d.ExtensionID, c.wokenAt) {
+					extensionID = d.ExtensionID
+				}
+			}
+			if extensionID == "" {
+				continue
+			}
+			oc := OwnCall{ExtensionID: extensionID}
+			if l, err := c.moverLeg(extensionID); err == nil && who.Had(extensionID, l.began()) {
 				oc.DeviceID = l.Device.ID
 				oc.SIPCallID = l.SIPCallID
-				oc.Movable = c.move == nil && c.holder != l
+				oc.Movable = c.move == nil && c.holder != l && now
 			} else if c.state != CallTalking && c.caller != nil && !c.caller.Gone && c.caller.Device.ExtensionID == extensionID {
 				oc.DeviceID = c.caller.Device.ID
 				oc.SIPCallID = c.caller.SIPCallID
@@ -819,7 +847,7 @@ func (e *Engine) OwnCalls(ctx context.Context, extensionID string) ([]OwnCall, e
 				st.At = m.started
 				oc.Move = &st
 			}
-			if d, ok := c.doorFor(extensionID); ok {
+			if d, ok := c.doorFor(extensionID); ok && now {
 				oc.DoorID, oc.DoorOpens = d.ExtensionID, c.state == CallTalking && d.Code != "" && !slices.ContainsFunc(c.parties, func(l *Leg) bool {
 					return !l.Gone && l.Device.ExtensionID == extensionID && c.onHold(l)
 				})

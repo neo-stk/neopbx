@@ -157,7 +157,7 @@ func (e *Engine) pickUp(c *Call, from Extension, directed bool, targets []Extens
 	switch {
 	case directed && len(targets) == 1:
 		if ok[targets[0].ID] {
-			target = e.ringingAt(targets[0].ID, from.ID)
+			target = e.ringingAt(targets[0].ID, from)
 		} else {
 			refused = true
 		}
@@ -175,14 +175,18 @@ func (e *Engine) pickUp(c *Call, from Extension, directed bool, targets []Extens
 }
 
 // ringingAt returns the call that has rung longest at a device of the
-// extension userID, leaving out calls the picker made itself.
-func (e *Engine) ringingAt(userID, pickerID string) *Call {
+// extension userID, leaving out calls the picker made itself and, at the
+// picker's own extension, those that rang there for who had it before
+// (#2777).
+func (e *Engine) ringingAt(userID string, picker Extension) *Call {
+	pickerID := picker.ID
+	before := func(at time.Time) bool { return userID == pickerID && at.Before(picker.HandedAt) }
 	var best *Call
 	var bestKey ringKey
 	for _, t := range e.order {
 		if userID == pickerID && !t.ended && !t.precall && t.state != CallTalking && t.state != CallEnded && t.app != nil && t.rec.From.ExtensionID != pickerID {
 			for _, device := range t.wakeDevices {
-				if device.ExtensionID == userID {
+				if device.ExtensionID == userID && !before(t.wokenAt) {
 					if k := (ringKey{waiting: true, since: t.rec.StartedAt}); best == nil || k.before(bestKey) {
 						best, bestKey = t, k
 					}
@@ -193,7 +197,7 @@ func (e *Engine) ringingAt(userID, pickerID string) *Call {
 			continue
 		}
 		for _, l := range t.legs {
-			if ringingLeg(l) && l.Device.ExtensionID == userID {
+			if l.Device.ExtensionID == userID && offered(l, picker) {
 				if k := keyOf(l); best == nil || k.before(bestKey) {
 					best, bestKey = t, k
 				}
@@ -277,6 +281,14 @@ func pickable(t *Call, pickerID string) bool {
 	return !t.ended && !t.precall && t.state == CallRinging && t.app != nil && t.rec.From.ExtensionID != pickerID
 }
 
+// offered reports whether a leg rings where the picker may be offered its
+// call at all, before the rule is asked who may pick up there: at their own
+// extension only what began to ring since they have it (#2777). The pickup
+// code and the API both go by it.
+func offered(l *Leg, picker Extension) bool {
+	return ringingLeg(l) && (l.Device.ExtensionID != picker.ID || !l.began().Before(picker.HandedAt))
+}
+
 func ringingLeg(l *Leg) bool {
 	return l.Role == RoleCallee && !l.Gone && l.State != LegUp && l.Device.ID != ""
 }
@@ -304,8 +316,21 @@ func (e *Engine) takeOver(c *Call, t *Call) bool {
 // joinCall answers the caller's channel of c and makes it a leg of t with
 // the role; c disappears with it. It reports false when the channel could
 // not be answered: c is then still the device's call and t is untouched.
+// A call the API placed (c.placed) stays in the journal and ends instead.
 func (e *Engine) joinCall(c, t *Call, role LegRole) (*Leg, bool) {
 	leg := c.caller
+	if c.placed {
+		// The device answered already, and everyone knows of its call: it
+		// ends as a used feature code does, once its leg is out of it
+		c.moveOut(leg, LegTransferred)
+		c.caller = &Leg{call: c, Device: leg.Device, index: leg.index, Gone: true, Result: LegTransferred}
+		leg.Result = ""
+		leg.Role = role
+		t.addLeg(leg)
+		t.syncLeg(leg)
+		c.End(OutcomeFeature, EndedBySystem, asterisk.CauseNormal)
+		return leg, true
+	}
 	err := c.Do("answer pickup", func(ctx context.Context, p asterisk.Port) error {
 		return p.Answer(ctx, leg.Channel)
 	})

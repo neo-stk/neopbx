@@ -20,7 +20,7 @@ import * as flows from '../../../src/lib/api/callflows.ts';
 import * as ivr from '../../../src/lib/api/ivr.ts';
 import DetailsSheet from '../../../src/lib/callflows/DetailsSheet.svelte';
 import FlowSheet from '../../../src/routes/(console)/admin/incoming-calls/call-flows/FlowSheet.svelte';
-import { smsPermissionReason } from '../../../src/lib/callflows/labels.ts';
+import { refusal } from '../../../src/lib/callflows/restricted.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
 type Strings = Parameters<typeof setStrings>[2];
@@ -58,6 +58,7 @@ describe('SMS permission', () => {
 		number_range_end: '',
 		hide_number: false,
 		video_calls: true,
+		prompt_set_id: '',
 		members: 0,
 		created_at: '',
 		updated_at: ''
@@ -138,9 +139,9 @@ describe('SMS permission', () => {
 		'Pickup notice: you need the permission to send texts in Sales to publish a flow with a text message step.';
 	test('the reason names the action: publishing names the step, other actions only the department', () => {
 		const step = { id: 'notice', type: 'send_sms', label: 'Pickup notice', x: 0, y: 0, config: {} };
-		expect(smsPermissionReason('Sales', step, true)).toBe(reason);
-		expect(smsPermissionReason('Sales', step)).toBe('You need permission to send texts in Sales.');
-		expect(smsPermissionReason(undefined, step, true)).toBe('');
+		expect(refusal({ texts: 'Sales' }, step, true)).toBe(reason);
+		expect(refusal({ texts: 'Sales' }, step)).toBe('You need permission to send texts in Sales.');
+		expect(refusal({ recordings: 'Sales' }, step, true)).toBe('');
 	});
 
 	test('the add list explains why only SMS is unavailable', () => {
@@ -148,12 +149,12 @@ describe('SMS permission', () => {
 			catalogue,
 			targets: [],
 			canPaste: false,
-			smsReason: reason,
+			restricted: { texts: 'Sales' },
 			onpick: vi.fn(),
 			onclose: vi.fn()
 		});
 		expect(screen.getByRole('button', { name: /^Send an SMS/ }).hasAttribute('disabled')).toBe(true);
-		expect(screen.getByText(reason)).toBeTruthy();
+		expect(screen.getByText('You need permission to send texts in Sales.')).toBeTruthy();
 		expect(screen.getByRole('button', { name: /^Say something/ }).hasAttribute('disabled')).toBe(false);
 	});
 
@@ -180,13 +181,80 @@ describe('SMS permission', () => {
 			extensions: [],
 			schedules: [],
 			departmentId: '1',
-			smsReason: reason,
+			reason,
 			ondelete: vi.fn()
 		});
 		expect(screen.getByDisplayValue('Ready').hasAttribute('disabled')).toBe(true);
 		expect(screen.getByDisplayValue('{{caller.number}}').hasAttribute('disabled')).toBe(true);
 		expect(screen.getByText(reason)).toBeTruthy();
 		expect(screen.getByRole('button', { name: 'Delete component…' }).hasAttribute('disabled')).toBe(false);
+	});
+
+	test('a mail attaches only what a record step keeps, and without the permission only that setting is locked', async () => {
+		const node = (id: string, type: string, config: Record<string, unknown>) => ({
+			id,
+			type,
+			label: '',
+			x: 0,
+			y: 0,
+			config
+		});
+		const mail = { to: 'office@fernhill.example', subject: 'Message', body: 'Hello', recording: '' };
+		const draft = editor();
+		draft.load({
+			...detail.draft,
+			variables: [
+				{ name: 'message', type: 'string', default: '' },
+				{ name: 'order', type: 'string', default: '' }
+			],
+			nodes: [node('rec', 'record', { variable: 'message' }), node('mail', 'email', mail)]
+		});
+		draft.selected = 'mail';
+		const props = {
+			editor: draft,
+			catalogue: {
+				...catalogue,
+				components: catalogue.components.map((c) =>
+					c.type === 'email' && !c.fields?.some((f) => f.name === 'recording')
+						? {
+								...c,
+								fields: [
+									...(c.fields ?? []),
+									{
+										name: 'recording',
+										kind: 'variable',
+										required: false,
+										min: null,
+										max: null,
+										default: null,
+										options: null
+									}
+								]
+							}
+						: c
+				)
+			},
+			findings: [],
+			extensions: [],
+			schedules: [],
+			departmentId: '1',
+			ondelete: vi.fn()
+		};
+		const view = render(NodePanel, props);
+		const attach = () => screen.getByRole('combobox', { name: 'Attach the recording' }) as HTMLSelectElement;
+		expect([...attach().options].map((o) => o.textContent?.trim())).toEqual(['No', 'message']);
+		await fireEvent.change(attach(), { target: { value: 'message' } });
+		expect(draft.doc.nodes[1]?.config.recording).toBe('message');
+		draft.undo();
+		await view.rerender({ ...props, reason: 'To attach the recording, you need permission.' });
+		expect(attach().disabled).toBe(true);
+		expect((screen.getByDisplayValue('Hello') as HTMLTextAreaElement).disabled).toBe(false);
+		draft.apply({
+			...draft.doc,
+			nodes: [draft.doc.nodes[0]!, node('mail', 'email', { ...mail, recording: 'message' })]
+		});
+		await waitFor(() => expect(attach().disabled).toBe(false));
+		expect((screen.getByDisplayValue('Hello') as HTMLTextAreaElement).disabled).toBe(true);
 	});
 
 	test('only versions with restricted text steps disable both actions', async () => {

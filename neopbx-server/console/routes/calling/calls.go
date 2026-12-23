@@ -231,20 +231,11 @@ func (h *handlers) CallFilter(w http.ResponseWriter, r *http.Request) (calling.C
 	return f, true
 }
 
-// mayRead reports whether the account may see a call: call.view in its
-// department, or it is a call of its own extension.
-func (h *handlers) mayRead(r *http.Request, dept string, extensions ...string) bool {
-	if id, ok := routeutil.ParseID(dept); ok && authn.Grants(r).HasIn("call.view", id) {
-		return true
-	}
-	if x, ok := h.ownExtension(r); ok {
-		for _, e := range extensions {
-			if e != "" && e == idText(x.ID) {
-				return true
-			}
-		}
-	}
-	return false
+// mayRead reports whether the account may see a call whoever it is of:
+// call.view in its department.
+func (h *handlers) mayRead(r *http.Request, dept string) bool {
+	id, ok := routeutil.ParseID(dept)
+	return ok && authn.Grants(r).HasIn("call.view", id)
 }
 
 // getCall serves GET /api/calls/{id}. A person may read calls of their
@@ -354,12 +345,17 @@ func (h *handlers) liveCalls(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "live", err)
 		return
 	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
+	}
 	names := h.trunkNames(r)
 	for _, c := range calls {
-		if !h.mayRead(r, c.DepartmentID, c.Audience()...) {
+		if !h.mayRead(r, c.DepartmentID) && c.PartOf(person) == "" {
 			continue
 		}
-		if c.Monitor != nil && !h.mayReadMonitor(r, c) {
+		if c.Monitor != nil && !h.mayReadMonitor(r, c, person) {
 			continue
 		}
 		lc := live.CallOf(c, names)
@@ -530,18 +526,17 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 		notFound()
 		return
 	}
-	own, isOwn := h.ownExtension(r)
-	mine := false
-	if isOwn {
-		for _, e := range call.PresentExtensions() {
-			mine = mine || e == idText(own.ID)
-		}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
 	}
+	mine := call.PresentAs(person) != ""
 	dept, _ := routeutil.ParseID(call.DepartmentID)
 	// The person a call rings for (after a transfer, in a group or a
 	// queue) declines it: their devices stop ringing, the call goes on
-	if isOwn && !mine && slices.Contains(call.RingsFor(), idText(own.ID)) {
-		if err := h.d.PBX.Engine().HangUpRinging(r.Context(), id, idText(own.ID)); err != nil {
+	if at := call.RingsForAs(person); at != "" && !mine {
+		if err := h.d.PBX.Engine().HangUpRinging(r.Context(), id, at, engine.As(person)); err != nil {
 			if errors.Is(err, engine.ErrCallNotFound) || errors.Is(err, engine.ErrNotParty) {
 				notFound()
 				return
@@ -551,7 +546,7 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 		}
 		routeutil.AuditAfter(r, h.d, "call.declined", id, func(tx *store.Tx) error {
 			return audit(r, tx, auditlog.Entry{Action: "call.declined", TargetType: "call", TargetID: id, DepartmentID: dept,
-				Details: map[string]any{"extension": own.Number}})
+				Details: map[string]any{"extension": h.numberOf(r, at)}})
 		})
 		kit.OK(w, r, nil)
 		return
@@ -589,12 +584,21 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 // mayReadMonitor decides who sees a call that listens to another call:
 // the supervisor's own extension, and call.listen in the department of
 // the call listened to.
-func (h *handlers) mayReadMonitor(r *http.Request, c engine.CallSnapshot) bool {
+func (h *handlers) mayReadMonitor(r *http.Request, c engine.CallSnapshot, person engine.Person) bool {
 	if id, ok := routeutil.ParseID(c.Monitor.DepartmentID); ok && authn.Grants(r).HasIn("call.listen", id) {
 		return true
 	}
-	x, ok := h.ownExtension(r)
-	return ok && c.From.ExtensionID == idText(x.ID)
+	return c.From.ExtensionID != "" && c.OnCallAs(person) == c.From.ExtensionID
+}
+
+// numberOf is an extension's number for the audit log, "" when it is gone.
+func (h *handlers) numberOf(r *http.Request, extensionID string) string {
+	id, _ := routeutil.ParseID(extensionID)
+	x, err := calling.GetExtension(r.Context(), h.d.Store, id)
+	if err != nil {
+		return ""
+	}
+	return x.Number
 }
 
 // maxNumber is the most characters a call or a transfer takes as it was

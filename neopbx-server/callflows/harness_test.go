@@ -90,13 +90,17 @@ type mailer struct {
 	fail bool
 }
 
-func (m *mailer) Send(_ context.Context, to, subject, body string) error {
+func (m *mailer) Send(_ context.Context, x Mail) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.fail {
 		return errors.New("no mail settings")
 	}
-	m.sent = append(m.sent, to+"|"+subject+"|"+body)
+	line := x.To + "|" + x.Subject + "|" + x.Body
+	if x.Recording != "" {
+		line += "|" + x.Recording
+	}
+	m.sent = append(m.sent, line)
 	return nil
 }
 

@@ -24,12 +24,13 @@ import (
 
 type handlers struct {
 	d *kit.Deps
+	a *authn.Service
 }
 
 // Register adds the routes, the housekeeping rules and the watcher that
 // writes the server's events.
 func Register(d *kit.Deps, a *authn.Service) {
-	h := &handlers{d: d}
+	h := &handlers{d: d, a: a}
 	view := d.RequirePermission("log.view")
 	config := d.RequirePermission("server.config")
 	d.Router.Get("/api/event-log", h.list, view)
@@ -166,6 +167,11 @@ type purged struct {
 
 // purge deletes every event, with an audit entry that says how many.
 func (h *handlers) purge(w http.ResponseWriter, r *http.Request) {
+	keeping := h.a.Keeping()
+	defer keeping.Done()
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, authn.Keep{Name: "events", Less: true}) {
+		return
+	}
 	ctx := r.Context()
 	var n int64
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
@@ -210,12 +216,15 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &body) {
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	ctx := r.Context()
 	cur, err := eventlog.ReadSettings(ctx, h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "log settings", err)
 		return
 	}
+	before := cur
 	if body.EventDays != nil {
 		cur.EventDays = *body.EventDays
 	}
@@ -230,6 +239,15 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			kit.Vars{"field": field, "min": eventlog.MinRetentionDays, "max": eventlog.MaxRetentionDays}), "retention_invalid")
 		return
 	}
+	keep := []authn.Keep{authn.KeepDays("event_retention_days", before.EventDays, cur.EventDays),
+		authn.KeepDays("agent_state_retention_days", before.AgentStateDays, cur.AgentStateDays),
+		authn.KeepDays("report_run_retention_days", before.ReportRunDays, cur.ReportRunDays)}
+	if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+		return
+	}
+	details := map[string]any{"event_retention_days": cur.EventDays, "agent_state_retention_days": cur.AgentStateDays,
+		"report_run_retention_days": cur.ReportRunDays}
+	authn.KeepAudit(details, keep...)
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		for key, v := range map[string]int{eventlog.KeyRetentionDays: cur.EventDays, eventlog.KeyAgentStateDays: cur.AgentStateDays,
 			eventlog.KeyReportRunDays: cur.ReportRunDays} {
@@ -238,8 +256,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "logs.settings_updated", TargetType: "settings",
-			TargetID: "logs", Details: map[string]any{"event_retention_days": cur.EventDays, "agent_state_retention_days": cur.AgentStateDays,
-				"report_run_retention_days": cur.ReportRunDays}})
+			TargetID: "logs", Details: details})
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "save log settings", err)

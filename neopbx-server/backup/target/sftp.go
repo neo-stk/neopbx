@@ -278,10 +278,7 @@ func (t *sftpTarget) Delete(ctx context.Context, name string) error {
 	if !validName(t.names, name) {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
-	// A request takes no context: closing the connection ends one the
-	// server does not answer
-	stop := context.AfterFunc(ctx, func() { t.conn.Close() })
-	defer stop()
+	defer t.endWith(ctx)()
 	// What a copy that was cut off left goes too
 	_ = t.client.Remove(path.Join(t.dir, "."+name+".partial"))
 	err := t.client.Remove(path.Join(t.dir, name))
@@ -289,6 +286,42 @@ func (t *sftpTarget) Delete(ctx context.Context, name string) error {
 		return ctx.Err()
 	}
 	return err
+}
+
+func (t *sftpTarget) Has(ctx context.Context, name string) (int64, bool, error) {
+	defer t.endWith(ctx)()
+	return has(t.client.Stat(path.Join(t.dir, name)))
+}
+
+func (t *sftpTarget) Mark(ctx context.Context) error {
+	defer t.endWith(ctx)()
+	name, flags := path.Join(t.dir, Marker), os.O_WRONLY|os.O_CREATE|os.O_TRUNC
+	f, err := t.client.OpenFile(name, flags)
+	if errors.Is(err, fs.ErrPermission) && t.client.Remove(name) == nil {
+		// The empty one of an admin who made it as another account
+		f, err = t.client.OpenFile(name, flags)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.Write([]byte(markerText))
+	return errors.Join(err, f.Close())
+}
+
+func (t *sftpTarget) Holds(ctx context.Context) (bool, error) {
+	defer t.endWith(ctx)()
+	entries, err := t.client.ReadDir(t.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return len(entries) > 0, err
+}
+
+// endWith closes the connection when ctx ends, until the function it answers
+// is called: a request takes no context, and one the server does not answer
+// waits for ever.
+func (t *sftpTarget) endWith(ctx context.Context) func() bool {
+	return context.AfterFunc(ctx, func() { t.conn.Close() })
 }
 
 // Close ends the connection first: the client's own Close waits for the

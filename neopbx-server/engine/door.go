@@ -128,8 +128,9 @@ func (c *Call) doorPerson(l *Leg) (extension string, outside bool) {
 
 // OpenDoor sends the code of the door on the call for an extension's party.
 // Only the extension's own person asks for it: there is no opening a door
-// for another.
-func (e *Engine) OpenDoor(ctx context.Context, callID, extensionID string) (doorID string, err error) {
+// for another, nor with an extension that is somebody else's by now: the
+// door's list goes by who has it.
+func (e *Engine) OpenDoor(ctx context.Context, callID, extensionID string, opts ...ControlOption) (doorID string, err error) {
 	err = e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error {
 		if c.state != CallTalking {
 			return ErrNotAnswered
@@ -141,9 +142,12 @@ func (e *Engine) OpenDoor(ctx context.Context, callID, extensionID string) (door
 		if c.onHold(l) {
 			return ErrDoorOnHold
 		}
+		if !e.theirsNow(l) {
+			return ErrDoorNotAllowed
+		}
 		doorID = d.ExtensionID
 		return c.openDoor(station, d, extensionID)
-	})
+	}, opts...)
 	return doorID, err
 }
 

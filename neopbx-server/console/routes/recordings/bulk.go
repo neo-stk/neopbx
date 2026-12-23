@@ -40,6 +40,9 @@ var zipMaxBytes int64 = 2 << 30
 // removing files from an archive elsewhere takes its time.
 const bulkTime = 20 * time.Second
 
+// removeTime is how long the deletion of one recording may take.
+const removeTime = 2 * time.Minute
+
 // What became of a recording in a delete.
 const (
 	resultDeleted   = "deleted"
@@ -88,16 +91,33 @@ func mayDelete(r *http.Request, row recording.Row) bool {
 	return g.Scope("recording.delete").All
 }
 
-// remove deletes one recording with its audit entry.
-func (h *handlers) remove(r *http.Request, row recording.Row) error {
-	if err := h.svc.Remove(r.Context(), row); err != nil {
-		return err
+// remove deletes one recording in run with its audit entries, which are
+// written with it or it stays. The second one names a copy that was left on
+// its target, which it returns. A deletion that fails has an entry too: the
+// server tries it again later, in the name of who asked.
+func (h *handlers) remove(r *http.Request, run *recording.Removal, row recording.Row) (*recording.Copy, error) {
+	// Asked for once, it goes on when the person leaves the page
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), removeTime)
+	defer cancel()
+	r = r.WithContext(ctx)
+	dept := deptOf(row.DepartmentID)
+	details := map[string]any{"call_id": row.CallID, "started_at": row.StartedAt}
+	var left *recording.Copy
+	run.Deleted = func(tx *store.Tx, _ recording.Row, c *recording.Copy) error {
+		if err := h.audit(r, tx, auditlog.Entry{Action: "recording.deleted", TargetType: "recording", TargetID: row.ID, DepartmentID: dept, Details: details}); err != nil || c == nil {
+			return err
+		}
+		left = c
+		return h.audit(r, tx, auditlog.Entry{Action: "recording.archive_copy_left", TargetType: "recording", TargetID: row.ID, DepartmentID: dept,
+			Details: map[string]any{"recording_id": row.ID, "call_id": row.CallID, "target_id": c.TargetID, "target": c.Target, "file": c.File}})
 	}
-	if err := h.audit(r, h.d.Store, auditlog.Entry{Action: "recording.deleted", TargetType: "recording", TargetID: row.ID,
-		DepartmentID: deptOf(row.DepartmentID), Details: map[string]any{"call_id": row.CallID, "started_at": row.StartedAt}}); err != nil {
-		log.Printf("WARN: recordings: audit entry recording.deleted: %v", err)
+	err := run.Remove(ctx, row)
+	if err != nil && !errors.Is(err, recording.ErrRecordingNotFound) {
+		if aerr := h.audit(r, h.d.Store, auditlog.Entry{Action: "recording.delete_failed", TargetType: "recording", TargetID: row.ID, DepartmentID: dept, Details: details}); aerr != nil {
+			log.Printf("WARN: recordings: audit entry recording.delete_failed: %v", aerr)
+		}
 	}
-	return nil
+	return left, err
 }
 
 // deleteMany answers POST /api/recordings/delete: the recordings ids
@@ -162,6 +182,7 @@ func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 		}
 		f := h.filter(r)
 		f.Number, f.Direction, f.State, f.ExtensionID, f.To, f.Limit = in.Number, in.Direction, in.State, in.ExtensionID, in.To.Time, bulkMax
+		f.FailedLast = true
 		if in.From != nil {
 			f.From = in.From.Time
 		}
@@ -185,12 +206,13 @@ func (h *handlers) deleteMany(w http.ResponseWriter, r *http.Request) {
 	}
 	until := h.now().Add(bulkTime)
 	left := 0
+	run := h.svc.NewRemoval()
 	for _, row := range rows {
 		item := bulkItem{row.ID, resultDeleted}
 		if h.now().After(until) || ctx.Err() != nil {
 			item.Result = resultPending
 			left++
-		} else if err := h.remove(r, row); errors.Is(err, recording.ErrRecordingNotFound) {
+		} else if _, err := h.remove(r, run, row); errors.Is(err, recording.ErrRecordingNotFound) {
 			// Somebody else deleted it a moment ago
 			item.Result = resultNotFound
 		} else if err != nil {

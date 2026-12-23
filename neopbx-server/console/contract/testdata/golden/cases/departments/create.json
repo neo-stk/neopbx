@@ -108,6 +108,7 @@
       "name": "Night desk",
       "number_range_end": "",
       "number_range_start": "",
+      "prompt_set_id": "",
       "published": false,
       "time_zone": "Europe/Berlin",
       "updated_at": "<time>",

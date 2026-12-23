@@ -87,6 +87,7 @@
       "position_interval_seconds": 0,
       "priority": 0,
       "priority_callers": [],
+      "prompt_set_id": "",
       "recording_transcripts": "server",
       "ring_mobiles": false,
       "ring_seconds": 20,

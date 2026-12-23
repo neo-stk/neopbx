@@ -91,7 +91,8 @@ func speaker(lib *prompts.Library, lang string) engine.Speaker {
 			}
 			list = append(list, prompts.Say(it.Key, vars))
 		}
-		p := prompts.Player{Library: lib, Languages: prompts.Languages("", "", "", lang), Now: time.Now}
+		p := prompts.Player{Library: lib, Languages: prompts.Languages("", "", "", lang), Now: time.Now,
+			Department: c.DepartmentID(), Extension: c.Record().From.ExtensionID}
 		return p.Media(list...)
 	}
 }
@@ -114,6 +115,7 @@ func (f *callFeatures) liveLookup(inner routingDirectory) live.Lookup {
 type routingDirectory interface {
 	engine.Directory
 	Routing(ctx context.Context) (*engine.Routing, error)
+	Holder(ctx context.Context, extensionID string, at time.Time) (int64, error)
 }
 
 type liveDirectory struct {
@@ -123,6 +125,10 @@ type liveDirectory struct {
 
 func (d liveDirectory) Routing(ctx context.Context) (*engine.Routing, error) {
 	return d.inner.Routing(ctx)
+}
+
+func (d liveDirectory) Holder(ctx context.Context, extensionID string, at time.Time) (int64, error) {
+	return d.inner.Holder(ctx, extensionID, at)
 }
 
 // addParts adds the parts of the features to Asterisk's configuration,

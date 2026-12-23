@@ -134,6 +134,7 @@ type Queue struct {
 
 	MusicClass              string   `json:"music_class"`
 	Language                string   `json:"language"`
+	PromptSetID             string   `json:"prompt_set_id"`
 	IntroPrompt             string   `json:"intro_prompt"`
 	IntroFull               bool     `json:"intro_full"`
 	PositionIntervalSeconds int      `json:"position_interval_seconds"`
@@ -339,18 +340,19 @@ const columns = `q.id, q.number, q.department_id, q.name, q.strategy, q.escalati
 	q.music_class, q.language, q.intro_prompt, q.intro_full, q.position_interval_seconds, q.announce_wait,
 	q.comfort_prompts, q.comfort_interval_seconds, q.comfort_random, q.callback, q.callback_after_seconds,
 	q.callback_key, q.callback_on_timeout, q.callback_prefix, q.priority_callers, q.timeout_kind, q.timeout_id,
-	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.schedule_id, q.hours_closed, q.supervisor_mails, q.ring_mobiles, q.chat_limit, q.chat_during_calls, q.recording_transcripts, q.stats_reset, q.created_at, q.updated_at`
+	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.schedule_id, q.hours_closed, q.supervisor_mails, q.ring_mobiles, q.chat_limit, q.chat_during_calls, q.recording_transcripts, COALESCE(q.prompt_set_id, 0), q.stats_reset, q.created_at, q.updated_at`
 
 func scan(r interface{ Scan(...any) error }) (Queue, error) {
 	var x Queue
 	var introFull, announce, random, onTimeout, leave, closed, mobiles, chatCalls int
 	var comfort, prio, mails string
+	var set int64
 	var tk, ti, fk, fi, nk, ni string
 	err := r.Scan(&x.ID, &x.Number, &x.DepartmentID, &x.Name, &x.Strategy, &x.Escalation, &x.EscalationSeconds,
 		&x.RingSeconds, &x.MaxWaitSeconds, &x.MaxCallers, &x.WrapUpSeconds, &x.Priority, &x.SLASeconds,
 		&x.MissedCallsLogout, &x.MusicClass, &x.Language, &x.IntroPrompt, &introFull, &x.PositionIntervalSeconds,
 		&announce, &comfort, &x.ComfortIntervalSeconds, &random, &x.Callback, &x.CallbackAfterSeconds,
-		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.ScheduleID, &closed, &mails, &mobiles, &x.ChatLimit, &chatCalls, &x.RecordingTranscripts, &x.StatsReset,
+		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.ScheduleID, &closed, &mails, &mobiles, &x.ChatLimit, &chatCalls, &x.RecordingTranscripts, &set, &x.StatsReset,
 		&x.CreatedAt, &x.UpdatedAt)
 	if err != nil {
 		return x, err
@@ -362,6 +364,7 @@ func scan(r interface{ Scan(...any) error }) (Queue, error) {
 	_ = json.Unmarshal([]byte(prio), &x.PriorityCallers)
 	x.SupervisorMails = []string{}
 	_ = json.Unmarshal([]byte(mails), &x.SupervisorMails)
+	x.PromptSetID = access.PromptSetText(set)
 	x.TimeoutDestination = dest(tk, ti)
 	x.FullDestination = dest(fk, fi)
 	x.NoAgentsDestination = dest(nk, ni)
@@ -546,6 +549,11 @@ func checkAll(ctx context.Context, q store.Querier, x *Queue) error {
 	} else if err != nil {
 		return err
 	}
+	if _, err := access.CheckPromptSet(ctx, q, x.PromptSetID, x.DepartmentID); errors.Is(err, access.ErrPromptSet) {
+		return calling.ErrPromptSetInvalid
+	} else if err != nil {
+		return err
+	}
 	multi, err := access.MultiCompany(ctx, q)
 	if err != nil {
 		return err
@@ -628,14 +636,14 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Queue) (int64, error
 		music_class, language, intro_prompt, intro_full, position_interval_seconds, announce_wait, comfort_prompts,
 		comfort_interval_seconds, comfort_random, callback, callback_after_seconds, callback_key, callback_on_timeout,
 		callback_prefix, priority_callers, timeout_kind, timeout_id, full_kind, full_id, no_agents_kind, no_agents_id,
-		leave_prompts, followup_days, schedule_id, supervisor_mails, ring_mobiles, chat_limit, chat_during_calls, recording_transcripts, stats_reset, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		leave_prompts, followup_days, schedule_id, supervisor_mails, ring_mobiles, chat_limit, chat_during_calls, recording_transcripts, prompt_set_id, stats_reset, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), boolInt(x.RingMobiles), x.ChatLimit, boolInt(x.ChatDuringCalls), x.RecordingTranscripts, x.StatsReset, now, now)
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), boolInt(x.RingMobiles), x.ChatLimit, boolInt(x.ChatDuringCalls), x.RecordingTranscripts, access.PromptSetValue(x.PromptSetID), x.StatsReset, now, now)
 	if err != nil {
 		return 0, err
 	}
@@ -677,14 +685,14 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Queue) error {
 		intro_full = ?, position_interval_seconds = ?, announce_wait = ?, comfort_prompts = ?,
 		comfort_interval_seconds = ?, comfort_random = ?, callback = ?, callback_after_seconds = ?, callback_key = ?,
 		callback_on_timeout = ?, callback_prefix = ?, priority_callers = ?, timeout_kind = ?, timeout_id = ?,
-		full_kind = ?, full_id = ?, no_agents_kind = ?, no_agents_id = ?, leave_prompts = ?, followup_days = ?, schedule_id = ?, supervisor_mails = ?, ring_mobiles = ?, chat_limit = ?, chat_during_calls = ?, stats_reset = ?, updated_at = ?
+		full_kind = ?, full_id = ?, no_agents_kind = ?, no_agents_id = ?, leave_prompts = ?, followup_days = ?, schedule_id = ?, supervisor_mails = ?, ring_mobiles = ?, chat_limit = ?, chat_during_calls = ?, prompt_set_id = ?, stats_reset = ?, updated_at = ?
 		WHERE id = ?`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), boolInt(x.RingMobiles), x.ChatLimit, boolInt(x.ChatDuringCalls), x.StatsReset, store.TimeValue(s.now()), x.ID); err != nil {
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), boolInt(x.RingMobiles), x.ChatLimit, boolInt(x.ChatDuringCalls), access.PromptSetValue(x.PromptSetID), x.StatsReset, store.TimeValue(s.now()), x.ID); err != nil {
 		return err
 	}
 	if old.Number != x.Number || old.DepartmentID != x.DepartmentID {
@@ -1054,6 +1062,7 @@ func Engine(x Queue) queues.Queue {
 		Timeout: ref(x.TimeoutDestination), Full: ref(x.FullDestination), NoAgents: ref(x.NoAgentsDestination),
 		LeavePrompts: x.LeavePrompts, Closed: x.HoursClosed, RingMobiles: x.RingMobiles, StatsReset: queues.Reset(x.StatsReset),
 	}
+	q.PromptSet, _ = strconv.ParseInt(x.PromptSetID, 10, 64)
 	for _, a := range x.Agents {
 		q.Agents = append(q.Agents, queues.Agent{ExtensionID: strconv.FormatInt(a.ExtensionID, 10), Skill: a.Skill, LoggedIn: a.LoggedIn,
 			ChangedAt: a.changedAt.Time})

@@ -163,6 +163,14 @@ describe('the timeline of a call', () => {
 		expect(line.segments[0]?.width).toBe(100);
 		expect(timeline({ ...call, segments: [], legs: [] })).toMatchObject({ segments: [], legs: [] });
 	});
+
+	test('leaves out the steps inside a call flow, which can be 200', () => {
+		const call = read('call', Call);
+		const [first] = call.segments ?? [];
+		if (!first) throw new Error('the call has no segment');
+		const step = { ...first, kind: 'call_flow_node', detail: 'menu:main', result: '1' };
+		expect(timeline({ ...call, segments: [first, step] }).segments).toHaveLength(1);
+	});
 });
 
 describe('the live calls', () => {

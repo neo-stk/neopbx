@@ -118,6 +118,15 @@
   by default, so nothing changes for an existing installation until it is set. Emergency calls never
   end by it, nor does an incoming outside call within 60 minutes of an emergency call from its
   department or with the server's emergency number, which may be the call-back (#406, #2581).
+- Pick up a call that rings at a colleague through the API: `POST /api/calls/pickup` or
+  `neopbx calls pickup` rings your own devices, and the one that answers takes the call. The rule is the
+  one of the pickup code (#500).
+- The webhook event `recording.ready` says that a recording can be played, without the audio or a link to
+  it. It needs the permission to listen to recordings (#498).
+- A call flow's mail step can attach the message a caller left (**Attach the recording**). It goes to one
+  address typed into the step and needs the permission to listen to the department's recordings (#545).
+- The call log keeps each step a call took through a call flow, with its times and the output it left by,
+  in `GET /api/calls/{id}` and the webhook event `call.record`. What a caller typed is never in it (#549).
 - With several companies, a line's page names the other lines that count as the same provider, and says
   since when one no longer does (#2761).
 
@@ -257,6 +266,10 @@
   voicemail menu `*97`) keep working as before, and the Dial codes page shows the overlap on both
   rows (`overlaps` in the API) until one of them changes; a new or changed code that would overlap
   another is refused.
+- Messages callers leave in a call flow are recordings now: people who may listen to the department's
+  recordings find them under Recordings, with the notices, encryption, archive and storage limit of every
+  recording. They are kept as long as recordings (90 days by default) instead of 30 days; see the upgrade
+  notes (#546).
 
 ### Fixed
 - Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
@@ -264,6 +277,16 @@
   "112 / 118" (#1264).
 - A person keeps their own calls and recordings when they get another extension or none. Whoever has the old
   extension next still sees none of them (#2098).
+- A call at a desk phone that runs while its extension goes to another person stays with the person on it, in
+  the live calls and with every control, until it ends. The same goes for whoever logs out of a shared desk
+  phone during a call. A call in their web caller or app ends at the change, as before (#2777).
+- A call that came to an extension after it changed hands is in the call list of the person who took it, also
+  when it began or rang before (#2777).
+- A person who gets another extension during an emergency call stays busy for calls to the new one until the
+  emergency call ends (#2838).
+- When two NeoPBX servers are down at once, each takes only its own calls for ones its fallback number sent
+  back (#2778).
+- The steps in a call's technical details say when more followed than are kept (#2778).
 - A call to a help line no longer names the outbound rule it took, which could give the number away.
 - A fax that a call limit refuses says so (`call_limit`) instead of "No trunk could take the call", and the
   lines' state stays as it is. It is tried again like a fax that found every line full (#2753).
@@ -272,8 +295,29 @@
   A file holds the calls of at most a day and begins anew after a restart or a change of the settings, so its
   first line always fits its records. An API token cannot make files go sooner (#2756).
 - A recording whose copy in the archive cannot be removed is not deleted and says so
-  (`recording_archive_copy_failed`). One deleted while it was being archived leaves no copy behind, and
-  expired recordings that have to stay do not hold back the others (#2758).
+  (`recording_archive_copy_failed`). Its row and Admin home show it, and the server tries again every hour
+  until it is gone. A signed-in person who may delete recordings on the whole server can delete it and leave
+  the copy; the audit log then names the backup target and the file. One deleted while it was being archived
+  leaves no copy behind, and recordings that have to stay do not hold back the others (#2758, #2789).
+- A backup target that does not hold the copies the server expects is a fault of the target, which Admin home
+  names: a folder whose drive is away, also on an SFTP server and also when nothing was in it, a missing
+  bucket or prefix, and a target that was pointed at another server, account, bucket or folder. No copy of a
+  recording, a voicemail message or a fax counts as removed, no day of chats as archived, and nothing is
+  written there. Admin home says where the copies are and how to go on (#2790, #2811, #2812, #2816, #2817).
+  It also says when recordings are not being archived for another reason, such as an S3 access key without
+  the right to list the bucket. A recording whose copy is there plays all the same.
+- Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
+  recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
+  schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for emptying
+  the event log, for more frequent backups that then reach less far back, and for switching off or moving the
+  archive of voicemail, faxes and chats; the console says first how many get no copy (#2820, #2821). Two
+  changes at the same moment are held against each other (#2818).
+- A standby whose sync fails says so on Admin home with the reason, and in the metric
+  `neopbx_standby_sync_ok` (#2815).
+- Restoring an uploaded backup without a passphrase or a signature this server can check warns and asks for
+  its name, and wrong passphrases of backups on the server count in the limit of five. A standby's download
+  ends at `NEOPBX_BACKUP_UPLOAD_MAX_BYTES`, the certificate directory cannot send the server on to plain http,
+  and the clock check takes only the answer to its own question (#2786).
 - The call journal and meeting recordings delete nothing while their retention setting cannot be read,
   instead of going by the default number of days (#2781).
 - Recordings that cannot be archived do not hold back the ones after them (#2780).
@@ -426,6 +470,9 @@
   every sign-in (#2494).
 - The desktop app removes the download folders (`neopbx-update-*`) that earlier updates left in the
   temp folder, on Windows about 30 MB each (#2503).
+- A caller whose message a call flow could not keep hears that, and no longer that it was recorded (#546).
+- What a caller says at a call flow's speech input is deleted once it was turned into text; it stayed on
+  the server for 30 days (#546).
 - A call flow that calls your phone and records you, and a voicemail message left through click to call, hold
   everything you say. About half was missing (#2787).
 - Calls go on while the disk of the database stalls at the start or end of a recording (#2803).

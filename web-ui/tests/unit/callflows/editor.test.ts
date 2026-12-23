@@ -31,7 +31,7 @@ describe('FlowEditor', () => {
 			y: 0,
 			config: { to: 'caller', text: 'Ready' }
 		});
-		const editor = new FlowEditor(() => true);
+		const editor = new FlowEditor(() => ({ texts: 'Sales' }));
 		editor.load(withText);
 		editor.apply(plain);
 		editor.undo();
@@ -54,7 +54,7 @@ describe('FlowEditor', () => {
 	});
 
 	test('redo cannot change a saved text without permission', () => {
-		const editor = new FlowEditor(() => true);
+		const editor = new FlowEditor(() => ({ texts: 'Sales' }));
 		const draft = withNodes();
 		draft.nodes.push({ id: 'notice', type: 'send_sms', label: '', x: 0, y: 0, config: { text: 'Ready' } });
 		editor.load(draft);

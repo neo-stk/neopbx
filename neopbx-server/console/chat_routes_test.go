@@ -375,7 +375,7 @@ func theWiredArchiveStopsWhenThePassphraseDoesNotOpen(t *testing.T, s *liveServe
 	files := func() []string {
 		var out []string
 		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
+			if err == nil && !d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
 				out = append(out, filepath.Base(p))
 			}
 			return nil

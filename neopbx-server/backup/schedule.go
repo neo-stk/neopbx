@@ -79,6 +79,18 @@ func (s *Schedule) Check() error {
 	return nil
 }
 
+// Reach is how far back the backups the schedule keeps go: as many as it
+// keeps, one every hour, day or week, and none older than its days.
+func (s Schedule) Reach() time.Duration {
+	const day = 24 * time.Hour
+	every := map[string]time.Duration{Hourly: time.Hour, Daily: day, Weekly: 7 * day}[s.Frequency]
+	count, days := time.Duration(s.KeepCount)*every, time.Duration(s.KeepDays)*day
+	if s.KeepCount == 0 || s.KeepDays > 0 && days < count {
+		return days
+	}
+	return count
+}
+
 // Next is the first run of the schedule after t, in loc.
 func (s Schedule) Next(t time.Time, loc *time.Location) time.Time {
 	m := timePattern.FindStringSubmatch(s.Time)

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -186,6 +187,13 @@ func (t *s3Target) Put(ctx context.Context, name, local string) error {
 	return resp.Body.Close()
 }
 
+// s3Object is an object in a list.
+type s3Object struct {
+	Key          string `xml:"Key"`
+	Size         int64  `xml:"Size"`
+	LastModified string `xml:"LastModified"`
+}
+
 func (t *s3Target) List(ctx context.Context) ([]Object, error) {
 	out := []Object{}
 	prefix := ""
@@ -203,13 +211,9 @@ func (t *s3Target) List(ctx context.Context) ([]Object, error) {
 			return nil, err
 		}
 		var res struct {
-			Contents []struct {
-				Key          string `xml:"Key"`
-				Size         int64  `xml:"Size"`
-				LastModified string `xml:"LastModified"`
-			} `xml:"Contents"`
-			IsTruncated           bool   `xml:"IsTruncated"`
-			NextContinuationToken string `xml:"NextContinuationToken"`
+			Contents              []s3Object `xml:"Contents"`
+			IsTruncated           bool       `xml:"IsTruncated"`
+			NextContinuationToken string     `xml:"NextContinuationToken"`
 		}
 		err = xml.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&res)
 		resp.Body.Close()
@@ -251,6 +255,52 @@ func (t *s3Target) Delete(ctx context.Context, name string) error {
 		return fmt.Errorf("target: %q is not a name this target takes", name)
 	}
 	resp, err := t.do(ctx, http.MethodDelete, t.objectURL(t.key(name), nil), nil, 0, emptyHash)
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
+// Has asks for the list, which a missing bucket fails; the answer to a
+// question for the one object does not tell a missing one from a right the
+// key lacks.
+func (t *s3Target) Has(ctx context.Context, name string) (int64, bool, error) {
+	key := t.key(name)
+	c, err := t.first(ctx, key, 1)
+	if err != nil || len(c) == 0 || c[0].Key != key {
+		return 0, false, err
+	}
+	return c[0].Size, true, nil
+}
+
+// Holds does not count the object of the folder itself, which the consoles of
+// storages make with an empty folder.
+func (t *s3Target) Holds(ctx context.Context) (bool, error) {
+	prefix := t.key("")
+	c, err := t.first(ctx, prefix, 2)
+	return slices.ContainsFunc(c, func(o s3Object) bool { return o.Key != prefix }), err
+}
+
+// first is the first n objects whose key begins with prefix. The list is
+// sorted, so a key that is there comes before those it begins.
+func (t *s3Target) first(ctx context.Context, prefix string, n int) ([]s3Object, error) {
+	resp, err := t.do(ctx, http.MethodGet, t.objectURL("", url.Values{"list-type": {"2"}, "prefix": {prefix}, "max-keys": {strconv.Itoa(n)}}), nil, 0, emptyHash)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var res struct {
+		Contents []s3Object `xml:"Contents"`
+	}
+	if err := xml.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&res); err != nil {
+		return nil, fmt.Errorf("read the list: %w", err)
+	}
+	return res.Contents, nil
+}
+
+func (t *s3Target) Mark(ctx context.Context) error {
+	sum := sha256.Sum256([]byte(markerText))
+	resp, err := t.do(ctx, http.MethodPut, t.objectURL(t.key(Marker), nil), strings.NewReader(markerText), int64(len(markerText)), hex.EncodeToString(sum[:]))
 	if err != nil {
 		return err
 	}

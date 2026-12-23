@@ -92,6 +92,18 @@ func dueAt(i Info, jitterParts int) time.Time {
 // does not say when (renewalOf).
 func RenewAt(i Info) time.Time { return dueAt(i, 30) }
 
+// onlyHTTPS refuses a redirect of the directory to an address without TLS,
+// where somebody on the way could read and change the answer.
+func onlyHTTPS(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" {
+		return fmt.Errorf("the ACME directory sent the request on to %s, which is not https", req.URL.Redacted())
+	}
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return nil
+}
+
 // canOrder says whether the settings allow an order at all.
 func (m *Manager) canOrder(s Settings) error {
 	switch {

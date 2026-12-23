@@ -268,8 +268,8 @@ func (e *Engine) DeclineRinging(ctx context.Context, callID, extensionID string)
 // and nothing else: the person the call rings for (after a transfer, or in
 // a group or a queue) declines their part, and the call goes on as when
 // they let it ring out. ErrNotParty when none of their devices rings.
-func (e *Engine) HangUpRinging(ctx context.Context, callID, extensionID string) error {
-	out := make(chan error, 1)
+func (e *Engine) HangUpRinging(ctx context.Context, callID, extensionID string, opts ...ControlOption) error {
+	rule, out := controlRuleOf(opts), make(chan error, 1)
 	if !e.post(func() {
 		c, ok := e.calls[callID]
 		if !ok || c.ended {
@@ -278,7 +278,7 @@ func (e *Engine) HangUpRinging(ctx context.Context, callID, extensionID string) 
 		}
 		var ringing []*Leg
 		for _, l := range c.legs {
-			if !l.Gone && l.Role == RoleCallee && l.State != LegUp && l.Device.ExtensionID == extensionID {
+			if !l.Gone && l.Role == RoleCallee && l.State != LegUp && l.Device.ExtensionID == extensionID && rule.mine(l) {
 				ringing = append(ringing, l)
 			}
 		}

@@ -137,6 +137,9 @@ func TestChatArchiveBehindIsOnAdminHome(t *testing.T) {
 		if a := st["archive"].(map[string]any); a["not_archived_days"] != float64(0) {
 			t.Errorf("the archive off still counts %v", a)
 		}
+		if log := string(owner.do("GET", "/api/audit-log?limit=1", nil).want(t, 200, "audit").raw); !strings.Contains(log, `"not_archived_days":1`) {
+			t.Errorf("the audit log does not say how many days get no archive: %s", log)
+		}
 		if it := item(owner); it != nil {
 			t.Errorf("the archive is off and Admin home lists %v", it)
 		}

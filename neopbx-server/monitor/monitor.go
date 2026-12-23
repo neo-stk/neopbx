@@ -107,6 +107,9 @@ type Session struct {
 	DepartmentID      string
 	Source            string
 	StartedAt         time.Time
+	// Began is when the monitoring call began, before the listening did:
+	// it says whose the supervisor's extension was (engine.Person).
+	Began time.Time
 }
 
 // Change is what Options.Record gets: a session that started, changed its
@@ -307,7 +310,7 @@ func (s *Service) Sessions(ctx context.Context) ([]Session, error) {
 		out = append(out, Session{
 			CallID: c.ID, SupervisorExtensionID: c.From.ExtensionID, SupervisorDeviceID: c.From.DeviceID,
 			Mode: Mode(c.Monitor.Mode), TargetCallID: c.Monitor.CallID, TargetExtensionID: c.Monitor.ExtensionID,
-			DepartmentID: c.Monitor.DepartmentID, StartedAt: c.AnsweredAt,
+			DepartmentID: c.Monitor.DepartmentID, StartedAt: c.AnsweredAt, Began: c.StartedAt,
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })

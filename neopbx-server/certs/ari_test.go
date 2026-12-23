@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -171,5 +172,35 @@ func TestASilentDirectoryDoesNotHoldTheRenewalBack(t *testing.T) {
 	f.m.Refresh(context.Background())
 	if st := f.answered(t, 2); st.ACME.RenewByDirectory || !st.ACME.RenewAt.Equal(RenewAt(b.Info)) {
 		t.Errorf("renewal at %s by the directory %v, want %s", st.ACME.RenewAt, st.ACME.RenewByDirectory, RenewAt(b.Info))
+	}
+}
+
+// A redirect of the directory to an address without TLS is not followed.
+func TestTheDirectoryCannotSendTheServerToPlainHTTP(t *testing.T) {
+	asked := 0
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { asked++; _, _ = w.Write([]byte(`{}`)) }))
+	defer plain.Close()
+	var secure *httptest.Server
+	secure = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/plain":
+			http.Redirect(w, r, plain.URL, http.StatusFound)
+		case "/moved":
+			http.Redirect(w, r, secure.URL+"/", http.StatusFound)
+		default:
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	defer secure.Close()
+	m, err := NewManager(Options{DataDir: t.TempDir(), Load: (&memSettings{}).load, HTTPClient: secure.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct{}
+	if _, err := m.getJSON(context.Background(), secure.URL+"/plain", &v); err == nil || asked != 0 {
+		t.Errorf("followed to plain http %d times, %v", asked, err)
+	}
+	if _, err := m.getJSON(context.Background(), secure.URL+"/moved", &v); err != nil {
+		t.Errorf("a redirect that stays on https: %v", err)
 	}
 }

@@ -54,10 +54,13 @@ func AsProblem(err error) (*Problem, bool) {
 // The refusals the package gives, by code. Each code has the text
 // api_errors.<code> in every language file.
 var (
-	ErrNumberInvalid        = invalid("number_invalid")
-	ErrNumberTaken          = conflict("number_taken")
-	ErrNumberOutsideRange   = invalid("number_outside_range")
-	ErrNameInvalid          = invalid("name_invalid")
+	ErrNumberInvalid      = invalid("number_invalid")
+	ErrNumberTaken        = conflict("number_taken")
+	ErrNumberOutsideRange = invalid("number_outside_range")
+	ErrNameInvalid        = invalid("name_invalid")
+	// ErrPromptSetInvalid refuses a prompt set that does not exist, is
+	// another company's or is one the account may not see.
+	ErrPromptSetInvalid     = &Problem{Status: http.StatusBadRequest, Code: "prompt_set_invalid"}
 	ErrExtensionNotFound    = notFound("extension_not_found")
 	ErrAccountHasExtension  = conflict("account_has_extension")
 	ErrAccountNotInDept     = invalid("account_not_in_department")
@@ -178,6 +181,7 @@ var Refusals = []error{
 	ErrOrderStale,
 	ErrScheduleInvalid,
 	ErrUsedByAnotherCompany,
+	ErrPromptSetInvalid,
 }
 
 // Extension is a row of extensions.
@@ -205,10 +209,13 @@ type Extension struct {
 	RecordingMail bool `json:"recording_mail"`
 	// RecordingTranscripts is whether the recordings of its calls get a
 	// transcript, one of TranscriptChoices (EXT-28, #602).
-	RecordingTranscripts string     `json:"recording_transcripts"`
-	Devices              int        `json:"devices"`
-	CreatedAt            httpx.Time `json:"created_at"`
-	UpdatedAt            httpx.Time `json:"updated_at"`
+	RecordingTranscripts string `json:"recording_transcripts"`
+	// PromptSetID is the prompt set the extension hears and its voicemail
+	// box speaks with; "" takes its department's (#231, EXT-24).
+	PromptSetID string     `json:"prompt_set_id"`
+	Devices     int        `json:"devices"`
+	CreatedAt   httpx.Time `json:"created_at"`
+	UpdatedAt   httpx.Time `json:"updated_at"`
 	// AccountSince is when the person got the extension, nil before it was
 	// kept (and without a person). A person's own calls and recordings by
 	// extension are those started since then.

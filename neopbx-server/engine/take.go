@@ -38,7 +38,7 @@ func (e *Engine) dialsTake(dialled string, from Extension, dev Device) bool {
 // and when the take fails the live call stays where it was.
 func (e *Engine) takeOwnCall(c *Call, from Extension, dialled string) {
 	c.rec.To = Party{Number: dialled}
-	t, x := e.takeable(from.ID, c.caller.Device.ID)
+	t, x := e.takeable(from, c.caller.Device.ID)
 	if t != nil {
 		shown := t.moveShown(x)
 		if leg, ok := e.joinCall(c, t, RoleMove); ok {
@@ -66,16 +66,17 @@ func (e *Engine) takeOwnCall(c *Call, from Extension, dialled string) {
 // brings over, with their leg in it: one that talks before one their phone
 // holds, and among them the one answered last. Only calls the extension
 // itself takes part in count (moverLeg), never one it listens to, one that
-// moves already, or one held through the API.
-func (e *Engine) takeable(extensionID, dev string) (*Call, *Leg) {
+// moves already, one held through the API, or one of who had the extension
+// before (#2777).
+func (e *Engine) takeable(from Extension, dev string) (*Call, *Leg) {
 	var best *Call
 	var leg *Leg
-	if extensionID == "" {
+	if from.ID == "" {
 		return nil, nil
 	}
 	for _, t := range e.order {
-		x, err := t.moverLeg(extensionID)
-		if err != nil || x.Device.ID == dev || t.move != nil || t.holder == x {
+		x, err := t.moverLeg(from.ID)
+		if err != nil || x.Device.ID == dev || t.move != nil || t.holder == x || x.began().Before(from.HandedAt) {
 			continue
 		}
 		if best == nil || leg.held && !x.held || leg.held == x.held && t.rec.AnsweredAt.After(best.rec.AnsweredAt) {

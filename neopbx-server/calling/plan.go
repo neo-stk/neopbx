@@ -212,6 +212,20 @@ func AuditNumber(ctx context.Context, q store.Querier, details map[string]any, n
 	return details
 }
 
+// HelpLineCall reports whether a call went to a help line: the call log
+// says so, or one of the numbers is one (decision P86). What tells people
+// outside the call log about a call asks this first.
+func HelpLineCall(ctx context.Context, q store.Querier, callID string, numbers ...string) (bool, error) {
+	for _, n := range numbers {
+		if IsHelpLine(ctx, q, n) {
+			return true, nil
+		}
+	}
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM calls WHERE id = ? AND help_line = 1`, callID).Scan(&n)
+	return n > 0, err
+}
+
 // IsHelpLine reports whether number, in any form, is a help line of the
 // server's country or of a site's own (#2477). What keeps a number
 // without knowing where the phone is (an audit entry, a forwarding

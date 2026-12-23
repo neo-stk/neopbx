@@ -451,6 +451,33 @@ test.describe('call flows as the owner', () => {
 		await confirm(page, 'Delete E2E closed?', 'Delete');
 	});
 
+	test('a mail attaches the message a caller leaves, only to an address typed out', async ({ page }) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E message mail');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('879');
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E message mail' })).toBeVisible();
+		await step(page, /^Send a mail \(no address yet\)/).click();
+		const attach = page.getByRole('combobox', { name: 'Attach the recording' });
+		await expect(attach).toHaveValue('message');
+		await expect(attach.locator('option')).toHaveText(['No', 'message']);
+		const to = page.getByRole('textbox', { name: 'To', exact: true });
+		await to.fill('{{caller.number}}@fernhill.example');
+		await saveDraft(page);
+		const refused = page.getByText(
+			'A mail with a recording goes to one address typed out here, without variables.'
+		);
+		await expect(refused.first()).toBeVisible();
+		await expectNoAxeViolations(page);
+		await to.fill('office@fernhill.example');
+		await saveDraft(page);
+		await expect(refused).toHaveCount(0);
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E message mail?', 'Delete');
+	});
+
 	test('a way that leads nowhere is sent on at a step, and the flow can be published', async ({ page }) => {
 		await openFlow(page, 'Support triage');
 		await expect(page.getByText('The output Invalid leads nowhere.').first()).toBeVisible();

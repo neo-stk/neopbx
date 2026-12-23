@@ -21,6 +21,8 @@ type Lookup interface {
 	DeviceByResource(ctx context.Context, resource string) (engine.Device, error)
 	Extension(ctx context.Context, id string) (engine.Extension, error)
 	Routing(ctx context.Context) (*engine.Routing, error)
+	// Holder is the account that had the extension at a time, 0 for nobody.
+	Holder(ctx context.Context, extensionID string, at time.Time) (int64, error)
 }
 
 // Registration is what Asterisk says about a trunk's registration.
@@ -229,8 +231,10 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 		// Only the person who moves the call, and who may see the call
 		// anyway, learn of it.
 		m := MoveOf(*ev.Move)
+		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+		defer cancel()
 		h.publish(&Message{Type: TypeCallMove, Move: &m,
-			Audience: Audience{Permission: "call.view", Department: parseID(ev.Move.DepartmentID), Extensions: []string{ev.Move.ExtensionID}}})
+			Audience: Audience{Permission: "call.view", Department: parseID(ev.Move.DepartmentID), Accounts: h.holders(ctx, nil, ev.Move.ExtensionID, ev.Move.StartedAt)}})
 		return
 	}
 	if ev.Call == nil {
@@ -248,6 +252,8 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 		}
 	}
 	h.fillAnswered(ctx, &c)
+	ev.Call.EachPart(func(extensionID string, at time.Time) { c.accounts = h.holders(ctx, c.accounts, extensionID, at) })
+	slices.Sort(c.accounts)
 	h.mu.Lock()
 	before, had := h.calls[c.ID]
 	if ev.Type == engine.LiveCallEnded {
@@ -256,27 +262,28 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 		h.calls[c.ID] = c
 	}
 	h.mu.Unlock()
-	audience := Audience{Permission: "call.view", Department: c.Department(), Extensions: c.Extensions()}
+	audience := Audience{Permission: "call.view", Department: c.Department(), Accounts: slices.Clone(c.accounts)}
 	if had && ev.Type == engine.LiveCallEnded {
 		// Nobody is on an ended call: its end goes to whoever had it
-		for _, id := range before.Extensions() {
-			if !slices.Contains(audience.Extensions, id) {
-				audience.Extensions = append(audience.Extensions, id)
+		for _, id := range before.accounts {
+			if !slices.Contains(audience.Accounts, id) {
+				audience.Accounts = append(audience.Accounts, id)
 			}
 		}
 	}
 	if m := ev.Call.Monitor; m != nil {
 		// A supervisor listening in: only those who may listen in, and
 		// the supervisor, learn of it (docs/supervisor.md).
-		audience = Audience{Permission: "call.listen", Department: parseID(m.DepartmentID), Extensions: []string{c.From.ExtensionID}}
+		audience = Audience{Permission: "call.listen", Department: parseID(m.DepartmentID),
+			Accounts: h.holders(ctx, nil, c.From.ExtensionID, ev.Call.StartedAt)}
 	}
 	h.publish(&Message{Type: string(ev.Type), Call: &c, Audience: audience, CallLine: line})
 	if had && ev.Call.Monitor == nil {
 		// Whoever the call left (a person who handed it on) gets it taken
 		// off their own views, as they last saw it, and nothing more
-		var left []string
-		for _, id := range before.Extensions() {
-			if !slices.Contains(audience.Extensions, id) {
+		var left []int64
+		for _, id := range before.accounts {
+			if !slices.Contains(audience.Accounts, id) {
 				left = append(left, id)
 			}
 		}
@@ -284,7 +291,7 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 			gone := before
 			gone.State = string(engine.CallEnded)
 			h.publish(&Message{Type: TypeCallEnded, Call: &gone, CallLine: line,
-				Audience: Audience{Extensions: left, UnlessPermission: "call.view", Department: before.Department()}})
+				Audience: Audience{Accounts: left, UnlessPermission: "call.view", Department: before.Department()}})
 		}
 	}
 	if c.TrunkID != "" || (had && before.TrunkID != "") {
@@ -294,6 +301,19 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 			h.trunkCalls(ctx, c.TrunkID)
 		}
 	}
+}
+
+// holders adds the account that had the extension at a time to list. When
+// the directory cannot say, only a permission reaches the message.
+func (h *Hub) holders(ctx context.Context, list []int64, extensionID string, at time.Time) []int64 {
+	if h.look == nil || extensionID == "" {
+		return list
+	}
+	account, err := h.look.Holder(ctx, extensionID, at)
+	if err != nil || account == 0 || slices.Contains(list, account) {
+		return list
+	}
+	return append(list, account)
 }
 
 // fillAnswered names the extension that answered: the engine knows only

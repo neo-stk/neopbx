@@ -36,12 +36,14 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/serversettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/incoming"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/timesync"
@@ -229,6 +231,30 @@ const (
 	// AttentionFaxArchiveFailed: the last run of the fax archive did not
 	// copy everything.
 	AttentionFaxArchiveFailed = "fax_archive_failed"
+	// AttentionRecordingArchiveFailed: the last run of the recordings' archive
+	// stopped, so no recording is copied or moved. Count is the recordings
+	// that wait, details error why for backup.view.
+	AttentionRecordingArchiveFailed = "recording_archive_failed"
+	// AttentionRecordingsNotDeleted: call recordings that somebody deleted,
+	// or that expired, and that could not go (#2789); the server tries again
+	// every hour. Details error, why the last one stayed, only for
+	// backup.view from a system role.
+	AttentionRecordingsNotDeleted = "recordings_not_deleted"
+	// AttentionTargetAway: the folder of a backup target on this server does
+	// not hold the copies the server expects, as when its drive is away
+	// (#2790), so none is removed or made there. Count is the targets,
+	// details targets names them and files the empty files that say a folder
+	// is new on purpose (#2816).
+	AttentionTargetAway = "backup_target_away"
+	// AttentionTargetMoved: a backup target was pointed at another server,
+	// bucket or folder, and the copies made before are not there (#2817).
+	// One item a target; details target, place (where it points), was
+	// (where the copies were last) and files, as above.
+	AttentionTargetMoved = "backup_target_moved"
+	// AttentionStandbySyncFailed: this standby server could not fetch or
+	// check the active server's backup at its last sync (#2815). Details
+	// error, and backup_created_at of the newest backup it checked.
+	AttentionStandbySyncFailed = "standby_sync_failed"
 	// AttentionVoicemailPINs: mailboxes that are locked now and were locked
 	// several times without the right PIN in between, so somebody keeps
 	// trying PINs.
@@ -872,7 +898,22 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 7e. The chat archive behind (chat.edit, which reads Chat settings)
+	// 7e. Backup targets without the copies the server expects (backup.view).
+	// The archives of voicemail, faxes and recordings that fail for it have no item of
+	// their own; the one of the chat says how many days are missing
+	away := map[string]bool{}
+	if g.HasSystem("backup.view") {
+		places, err := copies.AwayPlaces(ctx, h.d.Store)
+		if err != nil {
+			routeutil.Internal(w, r, "home targets away", err)
+			return
+		}
+		for _, p := range places {
+			away[p.Feature] = true
+		}
+		attention = append(attention, targetsAway(places)...)
+	}
+	// The chat archive behind (chat.edit, which reads Chat settings)
 	if !g.Scope(chat.PermSupervisor).None() {
 		if item, ok, err := h.chatArchiveAttention(ctx, now, g.HasSystem("backup.view")); err != nil {
 			routeutil.Internal(w, r, "home chat archive", err)
@@ -881,14 +922,37 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, item)
 		}
 	}
-	// The voicemail archive failing (server.config, which reads its settings)
+	// Recordings that could not be deleted (recording.delete)
+	if scope := g.Scope("recording.delete"); !scope.None() {
+		if item, ok, err := h.recordingsNotDeleted(ctx, scope, g.HasSystem("backup.view")); err != nil {
+			routeutil.Internal(w, r, "home recordings not deleted", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+	}
+	// A standby whose sync fails, and the voicemail archive failing
+	// (server.config, which reads their settings)
 	if g.HasSystem("server.config") {
+		sync, err := failover.LastSync(ctx, h.d.Store)
+		if err != nil {
+			routeutil.Internal(w, r, "home standby", err)
+			return
+		}
+		if sync.SyncError != "" {
+			details := map[string]string{"error": strings.TrimPrefix(sync.SyncError, "failover: ")}
+			if !sync.BackupCreatedAt.IsZero() {
+				details["backup_created_at"] = httpx.ISOTime(sync.BackupCreatedAt)
+			}
+			attention = append(attention, AttentionItem{Kind: AttentionStandbySyncFailed, Severity: SeverityWarning, Count: 1,
+				Href: "/admin/settings/backup#system-standby", Details: details})
+		}
 		st, err := voicemail.ReadArchiveStatus(ctx, h.d.Store, now)
 		if err != nil {
 			routeutil.Internal(w, r, "home voicemail archive", err)
 			return
 		}
-		if st.Failed {
+		if st.Failed && !away[voicemail.Folder] {
 			item := AttentionItem{Kind: AttentionVoicemailArchiveFailed, Severity: SeverityWarning, Count: st.Waiting,
 				Href: "/admin/incoming-calls/voicemail?tab=settings"}
 			// The error can name the target's path, host or bucket
@@ -902,10 +966,23 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "home fax archive", err)
 			return
 		}
-		if st.Failed {
+		if st.Failed && !away[fax.Dir] {
 			item := AttentionItem{Kind: AttentionFaxArchiveFailed, Severity: SeverityWarning, Count: st.Waiting, Href: "/admin/settings/mail#fax-archive"}
 			if g.HasSystem("backup.view") {
 				item.Details = map[string]string{"error": st.LastError}
+			}
+			attention = append(attention, item)
+		}
+		// And the recordings' archive
+		why, waiting, err := recording.ReadArchiveFailure(ctx, h.d.Store, now)
+		if err != nil {
+			routeutil.Internal(w, r, "home recording archive", err)
+			return
+		}
+		if why != "" && !away[recording.Dir] {
+			item := AttentionItem{Kind: AttentionRecordingArchiveFailed, Severity: SeverityWarning, Count: waiting, Href: "/admin/settings/recording"}
+			if g.HasSystem("backup.view") {
+				item.Details = map[string]string{"error": why}
 			}
 			attention = append(attention, item)
 		}
@@ -991,7 +1068,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotDeleted, AttentionTargetAway, AttentionTargetMoved, AttentionStandbySyncFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5
@@ -2383,6 +2460,57 @@ func (h *homeHandlers) chatArchiveAttention(ctx context.Context, now time.Time, 
 	}
 	return AttentionItem{Kind: AttentionChatArchiveBehind, Severity: SeverityWarning, Count: lag.Days, Href: "/admin/messaging",
 		Details: details}, true, nil
+}
+
+// targetsAway names the backup targets that do not hold their copies: in one
+// item those that point where they did, and in one each those that moved.
+func targetsAway(places []copies.AwayPlace) []AttentionItem {
+	var out []AttentionItem
+	var names, files []string
+	moved := map[int64]int{} // the target's item in out
+	for _, p := range places {
+		file := strings.TrimSuffix(p.Place, "/") + "/" + p.Folder + "/" + copies.Marker
+		if p.Was == "" {
+			files = append(files, file)
+			if !slices.Contains(names, p.Target) {
+				names = append(names, p.Target)
+			}
+			continue
+		}
+		if i, there := moved[p.TargetID]; there {
+			out[i].Details["files"] += ", " + file
+			continue
+		}
+		moved[p.TargetID] = len(out)
+		out = append(out, AttentionItem{Kind: AttentionTargetMoved, Severity: SeverityCritical, Count: 1, Href: "/admin/settings/backup",
+			Details: map[string]string{"target": p.Target, "place": p.Place, "was": p.Was, "files": file}})
+	}
+	if len(names) > 0 {
+		out = append(out, AttentionItem{Kind: AttentionTargetAway, Severity: SeverityCritical, Count: len(names), Href: "/admin/settings/backup",
+			Details: map[string]string{"targets": joinTop(names, 3), "files": strings.Join(files, ", ")}})
+	}
+	return out
+}
+
+// recordingsNotDeleted counts the recordings of scope whose deletion failed.
+// The error can name the archive target's path, host or bucket.
+func (h *homeHandlers) recordingsNotDeleted(ctx context.Context, scope access.Scope, withError bool) (AttentionItem, bool, error) {
+	cond, args := scope.SQL("department_id")
+	item := AttentionItem{Kind: AttentionRecordingsNotDeleted, Severity: SeverityWarning,
+		Href: "/phone/recordings?state=" + recording.FilterNotDeleted, Details: map[string]string{}}
+	err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM recordings WHERE delete_failed_at IS NOT NULL AND `+cond, args...).Scan(&item.Count)
+	if err != nil || item.Count == 0 {
+		return item, false, err
+	}
+	if withError {
+		var why string
+		err := h.d.Store.QueryRow(ctx, `SELECT delete_error FROM recordings WHERE delete_failed_at IS NOT NULL AND `+cond+` ORDER BY delete_failed_at DESC, id LIMIT 1`, args...).Scan(&why)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return item, false, err
+		}
+		item.Details["error"] = why
+	}
+	return item, true, nil
 }
 
 // phoneRefusedAttention names the desk phones of scope that were refused

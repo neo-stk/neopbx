@@ -112,7 +112,8 @@ func New(db *store.DB, voice *prompts.Library, language string) *Service {
 	}
 	if voice != nil {
 		opts.Media = func(c *engine.Call, key string) []string {
-			p := prompts.Player{Library: voice, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), "", "", language)}
+			p := prompts.Player{Library: voice, Languages: prompts.Languages(c.StringValue(engine.ValueLanguage), "", "", language),
+				Department: c.DepartmentID()}
 			media, err := p.Media(prompts.Say(key, nil))
 			if err != nil {
 				return nil
