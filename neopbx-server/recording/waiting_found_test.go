@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -108,11 +109,11 @@ func TestARecordingMovedSinceTheBackupIsFoundOnTheDrive(t *testing.T) {
 	d.waiting(0, "")
 	d.plays(r.ID, "after the restore")
 
-	// A file that is not the recording does not become it
+	// A file that is not the recording, only as long, does not become it
 	if _, err := d.db.Exec(ctx, `UPDATE recordings SET file = ? WHERE id = ?`, r.File, r.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(d.media, bothPlaces(r.File)[1]), []byte("something else"), 0o640); err != nil {
+	if err := os.WriteFile(filepath.Join(d.media, bothPlaces(r.File)[1]), bytes.Repeat([]byte("x"), int(r.SizeBytes)), 0o640); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := d.svc.bringBack(ctx); n != 0 || err != nil {
