@@ -789,23 +789,31 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 	// While a saved passphrase stays, the scheduled backups hold the keys:
 	// where they go then needs backup.restore too. Removing the passphrase
 	// needs nothing more.
-	if in.Passphrase == nil && h.svc.SchedulePassphraseSet(r.Context()) {
-		cur, err := h.svc.Schedule(r.Context())
-		if err != nil {
-			routeutil.Internal(w, r, "read the schedule", err)
-			return
-		}
-		if !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
-			return
-		}
+	cur, err := h.svc.Schedule(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "read the schedule", err)
+		return
 	}
-	s, err := h.svc.SetSchedule(r.Context(), backup.Schedule{Enabled: in.Enabled, Frequency: in.Frequency, Time: in.Time,
-		Weekday: in.Weekday, KeepCount: in.KeepCount, KeepDays: in.KeepDays, LeaveOut: in.LeaveOut, TargetIDs: ids}, in.Passphrase)
+	if in.Passphrase == nil && h.svc.SchedulePassphraseSet(r.Context()) && !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
+		return
+	}
+	next := backup.Schedule{Enabled: in.Enabled, Frequency: in.Frequency, Time: in.Time,
+		Weekday: in.Weekday, KeepCount: in.KeepCount, KeepDays: in.KeepDays, LeaveOut: in.LeaveOut, TargetIDs: ids}
+	if err := next.Check(); err != nil {
+		fail(w, r, err)
+		return
+	}
+	keep := []authn.Keep{authn.KeepDays("keep_count", cur.KeepCount, next.KeepCount), authn.KeepDays("keep_days", cur.KeepDays, next.KeepDays)}
+	if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+		return
+	}
+	s, err := h.svc.SetSchedule(r.Context(), next, in.Passphrase)
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
 	details := map[string]any{"enabled": s.Enabled, "frequency": s.Frequency, "targets": len(s.TargetIDs)}
+	authn.KeepAudit(details, keep...)
 	switch {
 	case in.Passphrase == nil:
 		h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)

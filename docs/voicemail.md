@@ -260,7 +260,8 @@ stays on the server.
   of a deleted mailbox or account. A copy the last run could not remove shows on the settings page
   with the reason (`copies_not_removed` and `removal_error` in `archive`), also after the archive is
   switched off, and every run tries it again.
-- A message `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the
+- A message `retention_days` deletes takes its copy too, unless `archive_keep` is on. Fewer days, or
+  switching it off, take a signed-in person ([reports.md](reports.md#retention)). Then the
   copies stay on the target, and a message waits past its time until it has its copy.
   One whose recording is missing on the server never gets one: it goes at its time, unless the whole
   folder `voicemail/messages` is missing, such as on a drive that is not mounted.
@@ -318,7 +319,7 @@ neopbx voicemail listen 41 -o message.wav
 neopbx voicemail upload-greeting 3 unavailable --file greeting.wav
 neopbx voicemail set-pin 3 --pin-stdin
 neopbx voicemail create-box --number 690 --name "Support mailbox" --members 4,7
-neopbx voicemail set-settings --retention-days 90 --callback true
+neopbx voicemail set-settings --retention-days 0 --callback true
 neopbx voicemail set-settings --archive-target-id 2 --archive-after-days 7
 ```
 

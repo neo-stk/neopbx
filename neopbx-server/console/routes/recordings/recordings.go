@@ -306,13 +306,25 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 			dept = row.DepartmentID
 			return errForbidden
 		}
-		var err error
+		// Without days of its own a rule keeps for the server's
+		keep, err := ruleKeep(r.Context(), tx, 0, row.RetentionDays)
+		if err != nil {
+			return err
+		}
+		if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+			return errAnswered
+		}
 		if out, err = recording.CreateRule(r.Context(), tx, row, h.now()); err != nil {
 			return err
 		}
+		details := ruleDetails(out)
+		authn.KeepAudit(details, keep)
 		return h.audit(r, tx, auditlog.Entry{Action: "recording_rule.created", TargetType: "recording_rule", TargetID: out.ID,
-			DepartmentID: deptOf(out.DepartmentID), Details: ruleDetails(out)})
+			DepartmentID: deptOf(out.DepartmentID), Details: details})
 	})
+	if errors.Is(err, errAnswered) {
+		return
+	}
 	if errors.Is(err, errForbidden) {
 		forbiddenRule(w, r, dept)
 		return
@@ -326,6 +338,28 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 }
 
 var errForbidden = errors.New("forbidden")
+
+// errAnswered ends a change whose refusal is written.
+var errAnswered = errors.New("answered")
+
+// ruleKeep is the change of a rule's days, where 0 stands for the server's
+// setting.
+func ruleKeep(ctx context.Context, q store.Querier, before, after int) (authn.Keep, error) {
+	if before == after {
+		return authn.KeepDays("retention_days", before, after), nil
+	}
+	s, err := recording.LoadSettings(ctx, q)
+	if err != nil {
+		return authn.Keep{}, err
+	}
+	days := func(n int) int {
+		if n == 0 {
+			return s.RetentionDays
+		}
+		return n
+	}
+	return authn.KeepDays("retention_days", days(before), days(after)), nil
+}
 
 func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 	var in ruleIn
@@ -346,6 +380,7 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			dept = row.DepartmentID
 			return errForbidden
 		}
+		before := row.RetentionDays
 		in.apply(&row)
 		if err := recording.CheckRule(r.Context(), tx, &row); err != nil {
 			return err
@@ -354,12 +389,24 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 			dept = row.DepartmentID
 			return errForbidden
 		}
+		keep, err := ruleKeep(r.Context(), tx, before, row.RetentionDays)
+		if err != nil {
+			return err
+		}
+		if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+			return errAnswered
+		}
+		details := ruleDetails(row)
+		authn.KeepAudit(details, keep)
 		if out, err = recording.UpdateRule(r.Context(), tx, row, h.now()); err != nil {
 			return err
 		}
 		return h.audit(r, tx, auditlog.Entry{Action: "recording_rule.updated", TargetType: "recording_rule", TargetID: out.ID,
-			DepartmentID: deptOf(out.DepartmentID), Details: ruleDetails(out)})
+			DepartmentID: deptOf(out.DepartmentID), Details: details})
 	})
+	if errors.Is(err, errAnswered) {
+		return
+	}
 	if errors.Is(err, errForbidden) {
 		forbiddenRule(w, r, dept)
 		return
@@ -556,7 +603,14 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	leave := r.URL.Query().Get("leave_copy")
-	mayLeave := authn.Grants(r).HasSystem("recording.delete")
+	// Only a person who read which copy stays where leaves it, no script
+	p := authn.From(r)
+	token := p != nil && p.Token != nil
+	if leave != "" && token {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.recording_leave_copy_token", "recording_leave_copy_token")
+		return
+	}
+	mayLeave := !token && authn.Grants(r).HasSystem("recording.delete")
 	if leave != "" && !mayLeave {
 		routeutil.ForbiddenServer(w, r, "recording.delete")
 		return
@@ -624,6 +678,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read settings", err)
 		return
 	}
+	before := s.RetentionDays
 	if in.Stereo != nil {
 		s.Stereo = *in.Stereo
 	}
@@ -666,15 +721,21 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	keep := authn.KeepDays("retention_days", before, s.RetentionDays)
+	if !h.a.MayKeepLess(w, r, authn.RetentionToken, keep) {
+		return
+	}
+	details := map[string]any{"stereo": s.Stereo, "retention_days": s.RetentionDays, "quota_bytes": s.QuotaBytes,
+		"min_free_bytes": s.MinFreeBytes, "encrypt": s.Encrypt, "archive_target_id": s.ArchiveTargetID,
+		"archive_after_days": s.ArchiveAfterDays, "archive_mode": s.ArchiveMode, "toggle_code": s.ToggleCode,
+		"pause_code": s.PauseCode}
+	authn.KeepAudit(details, keep)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		if err := recording.SaveSettings(r.Context(), tx, s, h.now()); err != nil {
 			return err
 		}
 		return h.audit(r, tx, auditlog.Entry{Action: "recording.settings_updated", TargetType: "settings", TargetID: "recording",
-			Details: map[string]any{"stereo": s.Stereo, "retention_days": s.RetentionDays, "quota_bytes": s.QuotaBytes,
-				"min_free_bytes": s.MinFreeBytes, "encrypt": s.Encrypt, "archive_target_id": s.ArchiveTargetID,
-				"archive_after_days": s.ArchiveAfterDays, "archive_mode": s.ArchiveMode, "toggle_code": s.ToggleCode,
-				"pause_code": s.PauseCode}})
+			Details: details})
 	})
 	if err != nil {
 		fail(w, r, "settings", err)

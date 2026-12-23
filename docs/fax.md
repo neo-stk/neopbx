@@ -942,7 +942,8 @@ company go to the same target, and only system roles choose it or read its state
   deleted box or account. A copy the last run could not remove shows on the settings page with the
   reason (`copies_not_removed` and `removal_error` in `archive`), also after the archive is switched
   off, and every run tries it again.
-- A fax `retention_days` deletes takes its copy too, unless `archive_keep` is on. Then the copies
+- A fax `retention_days` deletes takes its copy too, unless `archive_keep` is on. Fewer days, or
+  switching it off, take a signed-in person ([reports.md](reports.md#retention)). Then the copies
   stay on the target, and a fax waits past its time until it has its copy.
   One whose document is missing on the server never gets one: it goes at its time, unless the whole
   folder `fax` is missing, such as on a drive that is not mounted.

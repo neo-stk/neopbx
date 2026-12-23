@@ -30,7 +30,7 @@ func TestOnlyASignedInPersonShortensTheCallJournal(t *testing.T) {
 				t.Errorf("saved are %v days, want %v", got, want)
 			}
 		}
-		if a := days(script, 364); a.status != 403 || a.code() != "calling_retention_token" {
+		if a := days(script, 364); a.status != 403 || a.code() != "retention_token" {
 			t.Errorf("a token shortens it: %d %s", a.status, a.raw)
 		}
 		if a := days(person, 364); a.status != 403 || a.code() != "step_up_required" {
@@ -44,7 +44,7 @@ func TestOnlyASignedInPersonShortensTheCallJournal(t *testing.T) {
 		person.do("PATCH", path, map[string]any{"area_code": "30"}).want(t, 200, "another setting")
 		saved(0)
 		// Any number is less than for ever
-		if a := days(script, 3650); a.status != 403 || a.code() != "calling_retention_token" {
+		if a := days(script, 3650); a.status != 403 || a.code() != "retention_token" {
 			t.Errorf("a token ends for ever: %d %s", a.status, a.raw)
 		}
 		person.stepUp(ownerPassword)

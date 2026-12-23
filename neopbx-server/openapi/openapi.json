@@ -17107,7 +17107,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase, or changing `target_ids` while one is saved, needs `backup.restore` (403 permission_denied). Removing it needs only `backup.run`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -26092,7 +26092,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it. Fewer `journal_retention_days` delete calls for good: a browser session needs a step-up for them, and an API token gets 403 `calling_retention_token`. More days, or 0 for every call, need neither.",
+        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers, and with 409 (country_bridge_prefixes), naming the bridges, when a bridge's prefix would take its outside numbers, emergency numbers or help lines; a clash the server holds already does not block it. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -37808,7 +37808,7 @@
           "voicemail"
         ],
         "summary": "Change the voicemail settings",
-        "description": "Fields left out keep their value. A browser session needs a step-up; an API token with the permission does not. Writes voicemail.settings_updated. 400 with the code of the setting out of range.",
+        "description": "Fields left out keep their value. A browser session needs a step-up; an API token with the permission does not. Writes voicemail.settings_updated. 400 with the code of the setting out of range. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too.",
         "x-permission": "server.config",
         "security": [
           {
@@ -45156,7 +45156,7 @@
           "recordings"
         ],
         "summary": "Add a recording rule",
-        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid.",
+        "description": "A rule of the whole server (server, trunk) needs recording.edit from a system role; an extension rule takes the extension's department. 400 recording_rule_name_invalid, recording_rule_target_invalid, recording_rule_invalid. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -45374,7 +45374,7 @@
           "recordings"
         ],
         "summary": "Change a recording rule",
-        "description": "Give only what changes. 400 as for a new rule.",
+        "description": "Give only what changes. 400 as for a new rule. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. Without days of its own a rule keeps for the server's setting, which the days are compared with.",
         "x-permission": "recording.edit",
         "security": [
           {
@@ -45787,7 +45787,7 @@
           "recordings"
         ],
         "summary": "Change the recording settings",
-        "description": "Give only what changes. A browser session needs a step-up; an API token with the permission does not. 400 recording_setting_invalid names the field.",
+        "description": "Give only what changes. A browser session needs a step-up; an API token with the permission does not. 400 recording_setting_invalid names the field. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -46175,7 +46175,7 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string" },
-            "description": "The copy to leave, as `leave_copy` of the 502 names it: the backup target's name, a slash and the file, such as `NAS/recordings/3f2a9c1e0b7d4a55.wav`. Deletes the recording also when that copy cannot be removed; with another one the answer is the 502 again. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role."
+            "description": "The copy to leave, as `leave_copy` of the 502 names it: the backup target's name, a slash and the file, such as `NAS/recordings/3f2a9c1e0b7d4a55.wav`. Deletes the recording also when that copy cannot be removed; with another one the answer is the 502 again. The copy stays on its target, and only the answer and the audit log (`recording.archive_copy_left`) name it. Needs recording.delete from a system role and a signed-in person: an API token gets 403 `recording_leave_copy_token`."
           }
         ],
         "responses": {
@@ -52633,7 +52633,7 @@
           "logs"
         ],
         "summary": "Change the retention of the logs",
-        "description": "Each value is 1 to 3650 days; members left out keep their value. A browser session needs a step-up first; an API token with `server.config` does not. Applies at the next hourly clean-up.",
+        "description": "Each value is 1 to 3650 days; members left out keep their value. A browser session needs a step-up first; an API token with `server.config` does not. Applies at the next hourly clean-up. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -55488,7 +55488,7 @@
           "fax"
         ],
         "summary": "Change the fax settings",
-        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target.",
+        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it. `fax_archive_target_invalid` for an `archive_target_id` that names no working backup target. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`. `archive_keep` switched off counts too.",
         "x-permission": "server.config",
         "security": [
           {
@@ -56116,7 +56116,7 @@
           "meetings"
         ],
         "summary": "Save the meeting settings",
-        "description": "A browser session needs a step-up; an API token with server.config does not. Writes `meeting.settings_updated`. 400 `meeting_settings_invalid`.",
+        "description": "A browser session needs a step-up; an API token with server.config does not. Writes `meeting.settings_updated`. 400 `meeting_settings_invalid`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "security": [
           {
             "session": []
@@ -62266,7 +62266,7 @@
           "chat"
         ],
         "summary": "Change the chat's settings",
-        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. Switching the archive off (archive_target_id empty) needs no confirm: chat retention then deletes the messages the archive had not written yet (archive.not_archived_days counts their days) on time again, and they are never archived. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`.",
+        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. Switching the archive off (archive_target_id empty) needs no confirm: chat retention then deletes the messages the archive had not written yet (archive.not_archived_days counts their days) on time again, and they are never archived. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`. Keeping less than before (fewer days, or a number where 0 kept for ever) deletes for good: a browser session needs a step-up for it, and an API token gets 403 `retention_token`.",
         "x-permission": "chat.edit",
         "security": [
           {

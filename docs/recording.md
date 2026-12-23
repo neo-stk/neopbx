@@ -271,7 +271,8 @@ mail has no link.
 
 ## Retention, archive, encryption, backups
 
-- **Retention.** A recording keeps `keep_until`: its start plus the rule's days, else the
+- **Retention.** Fewer days for the setting or a rule take a signed-in person
+  ([reports.md](reports.md#retention)). A recording keeps `keep_until`: its start plus the rule's days, else the
   setting's (90 by default; 0 keeps it). The hourly job deletes expired recordings, their files on
   the server and in the archive, in batches of 200, and tries the deletions again that failed. One
   that cannot go stays and holds none of the others back.
@@ -293,10 +294,10 @@ mail has no link.
   and the hourly job tries again until it is gone, also for a recording that is kept for ever. In a
   delete by filters, those that failed come behind the ones no request tried yet.
 
-  Who holds `recording.delete` from a system role can delete the recording and leave the copy: the
+  A signed-in person with `recording.delete` from a system role can delete the recording and leave the copy: the
   answer then is 502 `recording_archive_copy_stays`, which names the target and the file, and
-  `?leave_copy=<target>/<file>` with both (`neopbx recordings delete <id> --leave-copy <target>/<file>`)
-  deletes the recording all the same. An answer that names another copy leaves nothing. The copy stays on the target. The answer (`copy_left`) and the audit entry
+  `?leave_copy=<target>/<file>` with both deletes the recording all the same. An answer that names
+  another copy leaves nothing, and an API token gets 403 `recording_leave_copy_token`. The copy stays on the target. The answer (`copy_left`) and the audit entry
   `recording.archive_copy_left`, written in the transaction that deletes the row, are all that still
   names it. A copy on a backup target that was deleted stays there too, as its other files do.
 - **A folder target whose drive is away.** The folder `recordings/` on a folder target gets the file

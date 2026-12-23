@@ -78,7 +78,7 @@ func TestRecordingRulesKeepDepartmentsApart(t *testing.T) {
 		if qr["department_id"] != main || qr["target_id"] != qid {
 			t.Errorf("queue rule %v", qr)
 		}
-		mara.do("PATCH", "/api/recording-rules/"+own, map[string]any{"retention_days": 30}).want(t, 200, "update")
+		mara.do("PATCH", "/api/recording-rules/"+own, map[string]any{"retention_days": 120}).want(t, 200, "update")
 		mara.do("DELETE", "/api/recording-rules/"+own, nil).want(t, 200, "delete")
 		log := owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit")
 		for _, action := range []string{"recording_rule.created", "recording_rule.updated", "recording_rule.deleted"} {
@@ -238,7 +238,7 @@ func TestRecordingSettingsAreCheckedAndAudited(t *testing.T) {
 			want(t, 201, "token").data()["token"].(string)
 		script := s.client("192.0.2.71")
 		script.bearer = tok
-		if got := script.do("PATCH", "/api/recordings/settings", map[string]any{"retention_days": 60}).want(t, 200, "a token saves").data(); got["retention_days"].(float64) != 60 {
+		if got := script.do("PATCH", "/api/recordings/settings", map[string]any{"retention_days": 120}).want(t, 200, "a token saves").data(); got["retention_days"].(float64) != 120 {
 			t.Fatalf("saved by the token %v", got)
 		}
 		if a := owner.do("PATCH", "/api/recordings/settings", map[string]any{"toggle_code": "12"}); a.code() != "recording_setting_invalid" {
@@ -373,6 +373,15 @@ func TestARecordingIsDeletedAndItsCopyLeftOnTheTarget(t *testing.T) {
 		leave := "?leave_copy=" + url.QueryEscape("NAS/"+file)
 		if a := mara.do("DELETE", path+leave, nil); a.status != 403 {
 			t.Errorf("the manager leaves the copy: %d %s", a.status, a.raw)
+		}
+		// A script can neither leave the copy nor learn what would
+		script := s.client("192.0.2.176")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		if a := script.do("DELETE", path+leave, nil); a.status != 403 || a.code() != "recording_leave_copy_token" {
+			t.Errorf("a token leaves the copy: %d %s", a.status, a.raw)
+		}
+		if a := script.do("DELETE", path, nil); a.status != 502 || a.code() != "recording_archive_copy_failed" || strings.Contains(string(a.raw), "NAS") {
+			t.Errorf("a token deletes: %d %s", a.status, a.raw)
 		}
 		if a := owner.do("DELETE", path, nil); a.status != 502 || a.code() != "recording_archive_copy_stays" || !strings.Contains(string(a.raw), "NAS") || !strings.Contains(string(a.raw), file) {
 			t.Errorf("the owner deletes: %d %s", a.status, a.raw)

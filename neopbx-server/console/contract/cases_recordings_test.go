@@ -28,7 +28,7 @@ func init() {
 		contract.Case{
 			Name: "rule-create", Method: "POST", Path: "/api/recording-rules",
 			Body: map[string]any{"name": "Night line", "applies_to": "server", "direction": "inbound", "mode": "on_demand",
-				"announcement": "notice", "retention_days": 14},
+				"announcement": "notice", "retention_days": 120},
 			Capture: map[string]string{"rule": "data.id"},
 		},
 		contract.Case{
@@ -84,6 +84,17 @@ func init() {
 		// Only a system role may leave the copy in the archive
 		contract.Case{Name: "delete-leave-copy-refused", Method: "DELETE", Path: "/api/recordings/5eed000000000005",
 			Query: url.Values{"leave_copy": {"NAS/recordings/5eed000000000005.wav"}}, Roles: contract.Roles("manager")},
+		// Nor does a script, whatever its rights
+		contract.Case{
+			Name: "delete-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Body:          map[string]any{"name": "Deleting script", "permissions": []string{"recording.view", "recording.delete"}},
+			Capture:       map[string]string{"deleting_token_id": "data.item.id"},
+			CaptureSecret: map[string]string{"deleting_token": "data.token"},
+		},
+		contract.Case{Name: "delete-leave-copy-token", Method: "DELETE", Path: "/api/recordings/5eed000000000001",
+			Query: url.Values{"leave_copy": {"NAS/recordings/5eed000000000001.wav"}}, Roles: contract.Roles("owner"),
+			Headers: map[string]string{"Authorization": "Bearer {secret:deleting_token}"}, NoCookies: true},
+		contract.Case{Name: "delete-token-revoke", Method: "DELETE", Path: "/api/tokens/{deleting_token_id}", Roles: contract.Roles("owner")},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/recordings/5eed000000000005"},
 	)
 }
