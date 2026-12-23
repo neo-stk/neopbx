@@ -26,20 +26,20 @@ func emergencyDevices(ctx context.Context, tx *store.Tx, extensionID int64, now 
 
 // replaceDevice removes a device an administrator set up and gives its
 // extension one like it, with a new id, so a new SIP user, and a new password.
-func (s *Store) replaceDevice(ctx context.Context, tx *store.Tx, id int64) (next int64, old RemovedDevice, err error) {
-	d, err := GetDevice(ctx, tx, id)
+func (s *Store) replaceDevice(ctx context.Context, tx *store.Tx, id int64) (d Device, old RemovedDevice, err error) {
+	d, err = GetDevice(ctx, tx, id)
 	if err != nil {
-		return 0, old, err
+		return d, old, err
 	}
 	old = RemovedDevice{ID: d.ID, Name: d.Name}
-	if next, _, err = s.CreateDevice(ctx, tx, d); err != nil {
-		return 0, old, err
+	if d.ID, _, err = s.CreateDevice(ctx, tx, d); err != nil {
+		return d, old, err
 	}
 	for _, table := range []string{"device_keys", "device_media", "site_devices"} {
-		if _, err := tx.Exec(ctx, `UPDATE `+table+` SET device_id = ? WHERE device_id = ?`, next, id); err != nil {
-			return 0, old, fmt.Errorf("move what a device has (%s): %w", table, err)
+		if _, err := tx.Exec(ctx, `UPDATE `+table+` SET device_id = ? WHERE device_id = ?`, d.ID, id); err != nil {
+			return d, old, fmt.Errorf("move what a device has (%s): %w", table, err)
 		}
 	}
 	_, err = tx.Exec(ctx, `DELETE FROM devices WHERE id = ?`, id)
-	return next, old, err
+	return d, old, err
 }

@@ -252,10 +252,17 @@ func TestADeviceOfAnEmergencyCallLeavesWithThePersonWhoCalled(t *testing.T) {
 				if (gone != nil) != tc.replaced {
 					t.Fatalf("the device that called: %v, want it to leave: %v", gone, tc.replaced)
 				}
-				if len(effect.Renewed) != 1 || (effect.Renewed[0] != soft) != tc.replaced {
-					t.Fatalf("renewed %v, the device that called is %d", effect.Renewed, soft)
+				// The phone app beside it only gets a new login
+				newLogin := effect.Renewed
+				if tc.replaced {
+					if len(effect.Renewed) != 0 || len(effect.Added) != 1 || effect.Added[0].ID == soft {
+						t.Fatalf("renewed %v, added %+v, the device that called is %d", effect.Renewed, effect.Added, soft)
+					}
+					newLogin = []int64{effect.Added[0].ID}
+				} else if len(effect.Renewed) != 1 || effect.Renewed[0] != soft || len(effect.Added) != 0 {
+					t.Fatalf("renewed %v, added %+v, the device that called is %d", effect.Renewed, effect.Added, soft)
 				}
-				d, err := GetDevice(f.ctx, db, effect.Renewed[0])
+				d, err := GetDevice(f.ctx, db, newLogin[0])
 				if err != nil || d.Name != "Softphone" || d.Kind != DeviceSIP || !d.Enabled || d.ExtensionID != x.ID {
 					t.Errorf("the extension's device: %+v, %v", d, err)
 				}

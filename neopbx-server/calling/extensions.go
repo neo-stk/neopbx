@@ -427,6 +427,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	}
 	var removed []RemovedDevice
 	var renewed []int64
+	var added []Device
 	reassigned := prevAccount == nil && x.AccountID != nil || prevAccount != nil && (x.AccountID == nil || *prevAccount != *x.AccountID)
 	if reassigned && x.AccountID != nil {
 		for _, may := range holderChanges {
@@ -493,7 +494,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 				if err != nil {
 					return MoveEffect{}, err
 				}
-				removed, renewed = append(removed, old), append(renewed, next)
+				removed, added = append(removed, old), append(added, next)
 				continue
 			}
 			if _, err := s.RegeneratePassword(ctx, tx, id); err != nil {
@@ -529,7 +530,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 			}
 		}
 	}
-	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed, Left: left, LeftKeys: leftKeys, LeftKeyDevices: leftKeyDevices, PhoneKeys: moved.PhoneKeys}
+	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed, Added: added, Left: left, LeftKeys: leftKeys, LeftKeyDevices: leftKeyDevices, PhoneKeys: moved.PhoneKeys}
 	if reassigned {
 		effect.PreviousAccount, effect.Reassigned = prevAccount, true
 	}
