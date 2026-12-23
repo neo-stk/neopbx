@@ -112,7 +112,7 @@
 				id ? getQueue(id) : Promise.resolve(null),
 				searchExtensions('').catch(() => ({ items: [] as ExtensionChoice[] })),
 				allQueues(),
-				allSchedules().catch(() => [] as Schedule[])
+				can('officehours.view') ? allSchedules().catch(() => [] as Schedule[]) : []
 			]);
 			queue = q;
 			schedules = sc;

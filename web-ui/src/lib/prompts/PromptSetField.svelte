@@ -24,11 +24,16 @@
 	let { value = $bindable(), department, inherits = false, error }: Props = $props();
 
 	let sets = $state.raw<PromptSet[]>([]);
+	/** The list was read: without the right to see it, or when it fails, the choice stays away */
+	let read = $state(false);
 	$effect(() => {
 		if (!can('prompt.view')) return;
 		const ctrl = new AbortController();
 		allPromptSets(ctrl.signal).then(
-			(list) => (sets = list),
+			(list) => {
+				sets = list;
+				read = true;
+			},
 			() => undefined
 		);
 		return () => ctrl.abort();
@@ -46,13 +51,17 @@
 				value: '',
 				label: inherits ? t('prompt_sets.of_department') : (standard?.name ?? t('ivr.prompt_set_none'))
 			},
-			...offered.filter((s) => named || s !== standard).map((s) => ({ value: s.id, label: s.name }))
+			...offered.filter((s) => named || s !== standard).map((s) => ({ value: s.id, label: s.name })),
+			// A set of a department the person does not see stays chosen until they pick another
+			...(value !== '' && !sets.some((s) => s.id === value)
+				? [{ value, label: t('announcements.used_elsewhere') }]
+				: [])
 		];
 	});
 	const shown = $derived(value !== '' || offered.some((s) => s !== standard));
 </script>
 
-{#if sets.length && shown}
+{#if read && shown}
 	<Field label={t('audit.target_prompt_set')} width="medium" {error}>
 		{#snippet children(f)}<Select {...f} class="prompt-set" {options} bind:value />{/snippet}
 	</Field>

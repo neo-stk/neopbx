@@ -11,7 +11,9 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open, rowMenu } from '../people/actions.ts';
 import { expectToast } from '../ringgroups/actions.ts';
-import { UI } from '../roles.ts';
+import { queueMenu } from '../queues/actions.ts';
+import { UI, authFile, e2ePassword } from '../roles.ts';
+import { keptSession, signInApi, uniqueName, write } from '../stack.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -159,4 +161,106 @@ test.describe('Prompt sets as a user', () => {
 		await page.goto(`${UI}/admin/incoming-calls/announcements/sets/1`);
 		await expect(page.getByRole('heading', { level: 1, name: /permission|access/i })).toBeVisible();
 	});
+});
+
+/**
+ * Who edits departments, extensions, queues and menus without seeing the
+ * prompt set they name: the sheets open and save as before, without asking
+ * for the sets or with the choice they cannot read, and the set stays.
+ */
+test.describe('Sheets that name a prompt set the person does not see', () => {
+	test.use({ role: 'anonymous' });
+	for (const sees of [false, true])
+		test(
+			sees ? 'keep a set of another department' : 'load without the choice',
+			async ({ page, context, baseURL }) => {
+				test.slow();
+				const owner = await keptSession(baseURL!, authFile('owner'));
+				const id = uniqueName(sees ? 'far' : 'blind');
+				const undo: string[] = [];
+				const make = async (path: string, body: unknown) => {
+					const made = await write<{ id: string }>(owner, 'POST', path, body);
+					undo.unshift(`${path}/${made.id}`);
+					return made.id;
+				};
+				try {
+					const set = await make('/api/prompts/sets', { name: `Set ${id}` });
+					const department = await make('/api/departments', { name: `Dept ${id}`, prompt_set_id: set });
+					const free = await owner.ctx.get(`/api/numbers/free?department_id=${department}&limit=3`);
+					const numbers = ((await free.json()) as { data: { numbers: string[] } }).data.numbers;
+					const own = { department_id: department, prompt_set_id: set };
+					const extension = await make('/api/extensions', { ...own, number: numbers[0], name: `Ext ${id}` });
+					const queue = await make('/api/queues', { ...own, number: numbers[1], name: `Queue ${id}` });
+					const menu = await make('/api/ivr-menus', { ...own, number: numbers[2], name: `Menu ${id}` });
+
+					const role = id.toLowerCase();
+					await write(owner, 'POST', '/api/roles', {
+						key: role,
+						name: `Role ${id}`,
+						base_role: 'group_admin',
+						permissions: [
+							...['department', 'extension', 'queue', 'ivr'].flatMap((x) => [`${x}.view`, `${x}.edit`]),
+							'device.view',
+							...(sees ? ['prompt.view'] : [])
+						]
+					});
+					undo.push(`/api/roles/${role}`);
+					const made = await write<{ user: { id: string } }>(owner, 'POST', '/api/users', {
+						username: id,
+						password: e2ePassword(),
+						department_id: department,
+						role
+					});
+					undo.unshift(`/api/users/${made.user.id}`);
+					const session = await signInApi(baseURL!, id, e2ePassword());
+					await context.addCookies((await session.ctx.storageState()).cookies);
+					await session.ctx.dispose();
+
+					const asked: string[] = [];
+					page.on('request', (r) => {
+						if (new URL(r.url()).pathname === '/api/prompts/sets') asked.push(r.url());
+					});
+					/** The choice as this person gets it, then a save of the new name, which keeps the set */
+					const check = async (record: string, name: string, save: string) => {
+						const choice = page.getByRole('combobox', { name: 'Prompt set' });
+						const field = page.getByRole('textbox', { name: /^Name/ });
+						await expect(field).toHaveValue(name);
+						if (sees) {
+							await expect(choice).toHaveValue(set);
+							await expect(choice.locator('option:checked')).toHaveText('Something in another department');
+						} else await expect(choice).toHaveCount(0);
+						await field.fill(`${name} B`);
+						const sent = page.waitForResponse(
+							(r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === record
+						);
+						await page.getByRole('button', { name: save, exact: true }).click();
+						expect((await sent).status()).toBe(200);
+						const now = (await (await owner.ctx.get(record)).json()) as {
+							data: { name: string; prompt_set_id: string };
+						};
+						expect(now.data).toMatchObject({ name: `${name} B`, prompt_set_id: set });
+					};
+
+					await page.goto(`${UI}/admin/people/departments/${department}`);
+					await page.getByRole('button', { name: /^Edit/ }).first().click();
+					await check(`/api/departments/${department}`, `Dept ${id}`, 'Save');
+
+					await page.goto(`${UI}/admin/devices/rooms/${extension}`);
+					await page.getByRole('button', { name: /^Edit/ }).first().click();
+					await check(`/api/extensions/${extension}`, `Ext ${id}`, 'Save');
+
+					await page.goto(`${UI}/admin/incoming-calls/queues`);
+					await queueMenu(page, `Queue ${id}`, 'Edit');
+					await check(`/api/queues/${queue}`, `Queue ${id}`, 'Save');
+
+					await page.goto(`${UI}/admin/incoming-calls/menus/${menu}`);
+					await check(`/api/ivr-menus/${menu}`, `Menu ${id}`, 'Save the menu');
+
+					expect(asked.length > 0).toBe(sees);
+				} finally {
+					for (const path of undo) await write(owner, 'DELETE', path).catch(() => undefined);
+					await owner.ctx.dispose();
+				}
+			}
+		);
 });
