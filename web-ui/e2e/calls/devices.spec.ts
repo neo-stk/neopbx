@@ -3,10 +3,10 @@ import { expectNoAxeViolations } from '../fixtures.ts';
 import {
 	BROWSER_TONE,
 	browserHearsOnly,
-	deviceState,
 	expectCallState,
 	logConsole,
 	newestCallId,
+	openApp,
 	phone,
 	serveAdasProfile,
 	signIn,
@@ -58,29 +58,6 @@ async function secondBrowser(browser: Browser): Promise<Page> {
 	logConsole(page, 'second');
 	await signIn(page);
 	return page;
-}
-
-/** Opens the app in a page and waits until its device is online in Asterisk. */
-async function openApp(page: Page, device: string): Promise<void> {
-	await serveAdasProfile(page);
-	await page.addInitScript(() => window.localStorage.setItem('neopbx_caller_first_run', 'done'));
-	await page.goto('/phone');
-	await expect
-		.poll(
-			() =>
-				page.evaluate(() => {
-					const w = window as unknown as {
-						neopbxWebCaller?: { snapshot: { registration: string; device_id: string | null } };
-					};
-					const s = w.neopbxWebCaller?.snapshot;
-					return s ? `${s.registration} ${s.device_id}` : 'none';
-				}),
-			{ timeout: 30_000, message: 'the app registers' }
-		)
-		.toBe(`registered ${device}`);
-	await expect
-		.poll(() => deviceState(device), { timeout: 20_000, message: `${device} is online` })
-		.toBe('online');
 }
 
 /** How a call of a page ended. */

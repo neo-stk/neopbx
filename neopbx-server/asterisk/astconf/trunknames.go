@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -47,7 +48,7 @@ func notFound(err error) bool {
 	return errors.As(err, &dns) && dns.IsNotFound
 }
 
-// Remember is lookup with each name asked once.
+// Remember is lookup with each name asked once, for several at a time.
 func Remember(lookup Lookup) Lookup {
 	if lookup == nil {
 		return nil
@@ -56,12 +57,17 @@ func Remember(lookup Lookup) Lookup {
 		addrs []netip.Addr
 		err   error
 	}
+	var mu sync.Mutex
 	known := map[string]answer{}
 	return func(ctx context.Context, name string) ([]netip.Addr, error) {
+		mu.Lock()
 		a, ok := known[name]
+		mu.Unlock()
 		if !ok {
 			a.addrs, a.err = lookup(ctx, name)
+			mu.Lock()
 			known[name] = a
+			mu.Unlock()
 		}
 		return a.addrs, a.err
 	}
@@ -132,8 +138,9 @@ type TrunkNameProblem struct {
 // address of Asterisk's HTTP server (#112). Every request from such an
 // address would be the trunk's, without a password. A name that does not
 // resolve, or not in time, passes: Asterisk resolves it again when it
-// loads the trunk, so this is a guard, not a guarantee. A nil lookup
-// finds nothing.
+// loads the trunk, so this is a guard, not a guarantee. The names are
+// looked up side by side: one without an answer takes no time from the
+// others. A nil lookup finds nothing.
 func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNameProblem {
 	if lookup == nil {
 		return nil
@@ -141,23 +148,9 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
 	defer cancel()
 	var out []TrunkNameProblem
-	resolved := map[string][]netip.Addr{}
+	resolved := resolveNames(ctx, cfg.Trunks, lookup)
 	check := func(id, field, v string) {
-		if v == "" {
-			return
-		}
-		if _, err := netip.ParseAddr(v); err == nil {
-			return
-		}
-		if _, err := netip.ParsePrefix(v); err == nil {
-			return
-		}
-		addrs, ok := resolved[v]
-		if !ok {
-			addrs, _ = lookup(ctx, v)
-			resolved[v] = addrs
-		}
-		for _, a := range addrs {
+		for _, a := range resolved[v] {
 			a = a.Unmap().WithZone("")
 			p := TrunkNameProblem{TrunkID: id, Field: field, Address: a}
 			if what := notTrunkSource(netip.PrefixFrom(a, a.BitLen())); what != "" {
@@ -183,6 +176,46 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 			check(t.ID, f+".second.host", t.Second.Host)
 		}
 	}
+	return out
+}
+
+// namesAtOnce is how many names are looked up at a time.
+const namesAtOnce = 32
+
+// resolveNames looks up the names among the trunks' hosts and match entries.
+func resolveNames(ctx context.Context, trunks []Trunk, lookup Lookup) map[string][]netip.Addr {
+	names := map[string]bool{}
+	for _, t := range trunks {
+		hosts := slices.Clone(t.Match)
+		if t.Mode != TrunkPeer {
+			hosts = append(hosts, t.Host)
+		}
+		if t.Second != nil {
+			hosts = append(hosts, t.Second.Host)
+		}
+		for _, h := range hosts {
+			_, notAddr := netip.ParseAddr(h)
+			_, notNet := netip.ParsePrefix(h)
+			if h != "" && notAddr != nil && notNet != nil {
+				names[h] = true
+			}
+		}
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, namesAtOnce)
+	out := map[string][]netip.Addr{}
+	for name := range names {
+		wg.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			addrs, _ := lookup(ctx, name)
+			mu.Lock()
+			defer mu.Unlock()
+			out[name] = addrs
+		})
+	}
+	wg.Wait()
 	return out
 }
 

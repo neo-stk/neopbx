@@ -94,6 +94,7 @@ func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveC
 	mux.HandleFunc("POST /phones/{dev}/unregister", c.unregister)
 	mux.HandleFunc("GET /own-calls/{ext}", c.ownCalls)
 	mux.HandleFunc("POST /own-calls/{ext}/move", c.move)
+	mux.HandleFunc("POST /own-calls/{ext}/open-door", c.openDoor)
 	return controlServer{url: serveHTTP(t, mux, sb.IP), c: c, mux: mux}
 }
 
@@ -216,10 +217,12 @@ func (c *control) ownCalls(w http.ResponseWriter, r *http.Request) {
 		State    string `json:"state"`
 		DeviceID string `json:"device_id"`
 		Video    bool   `json:"video"`
+		Door     string `json:"door"`
+		Opens    bool   `json:"door_opens"`
 	}
 	out := []row{}
 	for _, oc := range list {
-		out = append(out, row{ID: oc.Call.ID, State: string(oc.Call.State), DeviceID: oc.DeviceID, Video: oc.Call.Video})
+		out = append(out, row{ID: oc.Call.ID, State: string(oc.Call.State), DeviceID: oc.DeviceID, Video: oc.Call.Video, Door: oc.DoorID, Opens: oc.DoorOpens})
 	}
 	answer(w, map[string]any{"calls": out})
 }
@@ -247,6 +250,17 @@ func (c *control) move(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fail(w, errors.New("no call of the extension may move"))
+}
+
+// openDoor opens the door on the extension's call, as POST
+// /api/calls/{id}/door/open does.
+func (c *control) openDoor(w http.ResponseWriter, r *http.Request) {
+	door, err := c.pbx.Engine().OpenDoor(r.Context(), body(r).Target, r.PathValue("ext"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	answer(w, map[string]string{"door": door})
 }
 
 func (c *control) keep(call *phonefarm.Call) string {

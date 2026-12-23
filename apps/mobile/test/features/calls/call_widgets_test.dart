@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,11 +78,72 @@ class _SpyActions implements CallActions {
   void takeAsFax() => takenAsFax++;
   int micSettingsOpened = 0;
 
+  int doorsOpened = 0;
+  Uint8List? camera;
+
+  @override
+  void openDoor() => doorsOpened++;
+  @override
+  Future<Uint8List?> doorPicture(String callId) async => camera;
   @override
   void openMicrophoneSettings() => micSettingsOpened++;
 }
 
+/// A picture of one pixel.
+final Uint8List _pixel = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+
 void main() {
+  testWidgets("a door's camera shows while it rings, and one large key opens it once answered (#1197, #1198)", (
+    tester,
+  ) async {
+    final actions = _SpyActions()..camera = _pixel;
+    const party = CallParty(name: 'Front door', number: '211');
+    Future<void> show(CallPhase phase, CallDoor? door) => pumpLook(
+      tester,
+      CallView(
+        state: CallViewState(party: party, phase: phase, door: door),
+        actions: actions,
+      ),
+      look: Look.light,
+      height: 640,
+    );
+    final key = find.byKey(const ValueKey('call-open-door'));
+    final camera = find.bySemanticsLabel('Camera of Front door');
+
+    await show(CallPhase.incoming, const CallDoor(callId: 'c1', name: 'Front door', camera: true));
+    await tester.pump();
+    expect(camera, findsOneWidget);
+    expect(key, findsNothing);
+
+    await show(CallPhase.active, const CallDoor(callId: 'c1', name: 'Front door', camera: true, canOpen: true));
+    await tester.pump();
+    expect(camera, findsOneWidget);
+    expect(tester.getSize(key).height, greaterThanOrEqualTo(56));
+    await tester.tap(key);
+    expect(actions.doorsOpened, 1);
+
+    // While the code goes out and right after it the key rests.
+    await show(
+      CallPhase.active,
+      const CallDoor(callId: 'c1', name: 'Front door', canOpen: true, state: CallDoorState.opened),
+    );
+    expect(find.text('Door opened'), findsOneWidget);
+    await tester.tap(key, warnIfMissed: false);
+    expect(actions.doorsOpened, 1);
+
+    // The camera is gone: no picture, and the call goes on.
+    actions.camera = null;
+    await show(CallPhase.active, const CallDoor(callId: 'c2', name: 'Front door', camera: true));
+    await tester.pump();
+    expect(camera, findsNothing);
+    expect(key, findsNothing);
+    await show(CallPhase.active, null);
+    await tester.pump(const Duration(seconds: 6));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ActiveCallScreen shows outgoing state, remote hold and localized quality reasons', (tester) async {
     const party = CallParty(name: 'Jonas Weber', number: '201');
 

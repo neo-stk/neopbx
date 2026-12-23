@@ -210,6 +210,10 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		return d, nil
 	}
 	dest, err := dir.ResolveNumber(ctx, d.Dialled)
+	if dev.Only != "" && (err == nil && dest.Kind != dev.Only || errors.Is(err, ErrUnknown)) {
+		d.Kind, d.Number = DecideBarred, d.Dialled
+		return d, nil
+	}
 	switch {
 	case err == nil:
 		// In multi-company mode another company's numbers are numbers

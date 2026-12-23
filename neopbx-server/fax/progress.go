@@ -417,6 +417,10 @@ const (
 	ReasonNoAnswer     = "no_answer"
 	ReasonUnavailable  = "unavailable"
 	ReasonTrunksFailed = "trunks_failed"
+	// ReasonCallLimit: a limit on the sender's outside calls refused the
+	// fax (engine.OutcomeLimited). Calls end and minutes come back, so it
+	// is tried again like a fax that found every line full.
+	ReasonCallLimit = "call_limit"
 	// The refusals of a number take the words of the API's refusals
 	// before a fax is queued (prepare.go), without "fax_": the same
 	// reason whether the number is refused when the fax is sent or when
@@ -543,6 +547,8 @@ func reasonOfOutcome(o string) string {
 		return o
 	case "barred", "blocked", "refused", "country_refused":
 		return ReasonNumberNotAllowed
+	case string(engine.OutcomeLimited):
+		return ReasonCallLimit
 	case "no_route", "unknown_number":
 		return ReasonNumberUnreachable
 	case "emergency":
@@ -561,7 +567,7 @@ func reasonOfOutcome(o string) string {
 // tried again.
 func retryable(code string) bool {
 	switch code {
-	case ReasonBusy, ReasonNoAnswer, ReasonUnavailable, ReasonTrunksFailed, ReasonLineDropped, ReasonNegotiationFailed,
+	case ReasonBusy, ReasonNoAnswer, ReasonUnavailable, ReasonTrunksFailed, ReasonCallLimit, ReasonLineDropped, ReasonNegotiationFailed,
 		ReasonTransmissionFailed, ReasonTimeout, ReasonInterrupted, ReasonFailed:
 		return true
 	}

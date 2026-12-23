@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -338,11 +339,16 @@ func checkTrunk(t Trunk, password string) error {
 // SetLookup sets the resolver CheckTrunkHosts asks.
 func (s *Store) SetLookup(lookup astconf.Lookup) { s.lookup = lookup }
 
+// trunkHostsWait is how long a save waits for the names of its line.
+const trunkHostsWait = 300 * time.Millisecond
+
 // CheckTrunkHosts resolves the trunk's host and match names and refuses a
 // name with a loopback, link-local or other address no provider calls
 // from (#112). The routes call it before their transaction, so a slow
-// resolver does not hold the database. The server checks the names again
-// before it writes Asterisk's configuration, since DNS changes.
+// resolver does not hold the database, and a name without an answer within
+// trunkHostsWait passes, so it does not hold the save (#2798). The server
+// checks the names again, with more time, before it writes Asterisk's
+// configuration, and leaves such a line out.
 func (s *Store) CheckTrunkHosts(ctx context.Context, t Trunk) error {
 	if s.lookup == nil {
 		return nil
@@ -354,6 +360,8 @@ func (s *Store) CheckTrunkHosts(ctx context.Context, t Trunk) error {
 	}
 	cfg := astconf.Defaults()
 	cfg.Trunks = []astconf.Trunk{at}
+	ctx, cancel := context.WithTimeout(ctx, trunkHostsWait)
+	defer cancel()
 	if err := astconf.CheckTrunkNames(ctx, cfg, s.lookup); err != nil {
 		return ErrTrunkHostIsLocal
 	}
@@ -459,8 +467,13 @@ func (s *Store) UpdateTrunk(ctx context.Context, tx *store.Tx, t Trunk, password
 	if err := checkDestination(ctx, tx, t.DefaultDestination); err != nil {
 		return err
 	}
-	_, err = s.writeTrunk(ctx, tx, t, sealed, false)
-	return err
+	if _, err = s.writeTrunk(ctx, tx, t, sealed, false); err != nil {
+		return err
+	}
+	if slices.Equal(trunkHosts(old), trunkHosts(t)) {
+		return nil
+	}
+	return s.forgetHosts(ctx, tx)
 }
 
 // TrunkPassword opens a trunk's password.
@@ -496,7 +509,10 @@ func (s *Store) DeleteTrunk(ctx context.Context, tx *store.Tx, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrTrunkNotFound
 	}
-	return nil
+	if err := store.DropConfig(ctx, tx, keyHostsWaiting+idText(id)); err != nil {
+		return err
+	}
+	return s.forgetHosts(ctx, tx)
 }
 
 // ForgetRoute takes a trunk or a bridge ("b<id>") that goes out of every

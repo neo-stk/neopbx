@@ -721,6 +721,9 @@ func (h *handlers) enable(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "enable", err)
 		return
 	}
+	if h.d.Calling != nil {
+		h.d.Calling.Changed()
+	}
 	h.answer(w, r, a.ID)
 }
 

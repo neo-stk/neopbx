@@ -664,6 +664,16 @@ func TestRecordingStartsOnlyInALiveMeetingAndFollowsTheEgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.now = w.now.Add(time.Duration(DefaultRetentionDays+1) * 24 * time.Hour)
+	// Nothing goes by the default while the setting cannot be read (#2781)
+	if err := store.PutConfig(w.ctx, w.db, ConfigRetentionDays, "ten years", w.now); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := w.svc.ExpireRecordings(w.ctx); err == nil || n != 0 {
+		t.Fatalf("a setting that cannot be read: expired %d %v", n, err)
+	}
+	if err := store.PutConfig(w.ctx, w.db, ConfigRetentionDays, strconv.Itoa(DefaultRetentionDays), w.now); err != nil {
+		t.Fatal(err)
+	}
 	if n, err := w.svc.ExpireRecordings(w.ctx); err != nil || n != 1 {
 		t.Fatalf("expired %d %v", n, err)
 	}

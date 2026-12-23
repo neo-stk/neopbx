@@ -97,7 +97,7 @@ func (f *fixture) device(ext int64, name, kind string) int64 {
 }
 
 func (f *fixture) share(dev int64, logout string) {
-	f.tx(func(tx *store.Tx) error { _, err := f.s.Enable(f.ctx, tx, dev, logout); return err })
+	f.tx(func(tx *store.Tx) error { _, err := f.s.Enable(f.ctx, tx, dev, logout, ""); return err })
 }
 
 func (f *fixture) allow(ext int64, pin string) {
@@ -108,10 +108,10 @@ func (f *fixture) allow(ext int64, pin string) {
 func TestOnlyDeskPhonesAreSharedAndALoginNeedsThePermission(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
-		if err := f.try(func(tx *store.Tx) error { _, err := f.s.Enable(f.ctx, tx, f.aliceWeb, ""); return err }); !errors.Is(err, ErrDeviceKindRefused) {
+		if err := f.try(func(tx *store.Tx) error { _, err := f.s.Enable(f.ctx, tx, f.aliceWeb, "", ""); return err }); !errors.Is(err, ErrDeviceKindRefused) {
 			t.Fatalf("a web caller was shared: %v", err)
 		}
-		if err := f.try(func(tx *store.Tx) error { _, err := f.s.Enable(f.ctx, tx, f.desk, "25:00"); return err }); !errors.Is(err, ErrLogoutTimeInvalid) {
+		if err := f.try(func(tx *store.Tx) error { _, err := f.s.Enable(f.ctx, tx, f.desk, "25:00", ""); return err }); !errors.Is(err, ErrLogoutTimeInvalid) {
 			t.Fatalf("a logout time of 25:00: %v", err)
 		}
 		f.share(f.desk, "18:00")

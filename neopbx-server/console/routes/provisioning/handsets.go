@@ -2,7 +2,6 @@ package provisioning
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"slices"
@@ -40,6 +39,9 @@ type handsetView struct {
 	DeviceName      string `json:"device_name"`
 	ExtensionNumber string `json:"extension_number"`
 	ExtensionName   string `json:"extension_name"`
+	// IPUI is the handset's DECT hardware ID on a base that takes handsets
+	// in by it, "" for none.
+	IPUI string `json:"ipui,omitempty"`
 }
 
 // A handset whose device left the base's department (its extension
@@ -50,28 +52,31 @@ func handsetViews(ph prov.Phone) []handsetView {
 	out := []handsetView{}
 	for _, h := range ph.Handsets {
 		if h.DepartmentID != ph.DepartmentID {
-			out = append(out, handsetView{Slot: h.Slot})
+			out = append(out, handsetView{Slot: h.Slot, IPUI: h.IPUI})
 			continue
 		}
 		out = append(out, handsetView{Slot: h.Slot, DeviceID: h.DeviceID, DeviceName: h.DeviceName,
-			ExtensionNumber: h.ExtensionNumber, ExtensionName: h.ExtensionName})
+			ExtensionNumber: h.ExtensionNumber, ExtensionName: h.ExtensionName, IPUI: h.IPUI})
 	}
 	return out
 }
 
 // handsetInput is the body of PUT /api/phones/{id}/handsets/{slot}: an
-// existing device, or a new desk phone device on an extension.
+// existing device, or a new desk phone device on an extension, and on a
+// base that takes handsets in by it the handset's IPUI. The IPUI alone
+// changes it and keeps the device, also for handset 1.
 type handsetInput struct {
+	IPUI      *string         `json:"ipui"`
 	DeviceID  *string         `json:"device_id"`
 	NewDevice *newDeviceInput `json:"new_device"`
 }
 
 // handsetSlot reads the slot of the path: a handset past the first of a
 // DECT model.
-func (h *handlers) handsetSlot(w http.ResponseWriter, r *http.Request, ph prov.Phone) (int, bool) {
+func (h *handlers) handsetSlot(w http.ResponseWriter, r *http.Request, ph prov.Phone, first int) (int, bool) {
 	m := h.svc.Catalog.Model(ph.Model)
 	slot, err := strconv.Atoi(r.PathValue("slot"))
-	if err != nil || m == nil || slot < 2 || slot > m.DECTHandsets || strconv.Itoa(slot) != r.PathValue("slot") {
+	if err != nil || m == nil || slot < first || slot > m.DECTHandsets || strconv.Itoa(slot) != r.PathValue("slot") {
 		fail(w, r, http.StatusNotFound, "api_errors.phone_handset_not_found", "handset_not_found", nil)
 		return 0, false
 	}
@@ -87,12 +92,26 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 	if !routeutil.Unchanged(w, r, httpx.TimeOf(ph.UpdatedAt)) {
 		return
 	}
-	slot, ok := h.handsetSlot(w, r, ph)
+	slot, ok := h.handsetSlot(w, r, ph, 1)
 	if !ok {
 		return
 	}
 	var in handsetInput
 	if !kit.Bind(w, r, &in) {
+		return
+	}
+	if in.IPUI != nil {
+		// As printed on the handset's label, with or without spaces
+		id := strings.ToUpper(strings.Join(strings.Fields(*in.IPUI), ""))
+		in.IPUI = &id
+		if in.DeviceID == nil && in.NewDevice == nil {
+			h.setIPUI(w, r, ph, slot, id)
+			return
+		}
+	}
+	if slot == 1 {
+		// Handset 1 rings for the base's own device
+		fail(w, r, http.StatusNotFound, "api_errors.phone_handset_not_found", "handset_not_found", nil)
 		return
 	}
 	if (in.DeviceID == nil || *in.DeviceID == "") == (in.NewDevice == nil) {
@@ -121,19 +140,23 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	before := ph
-	replaced := ""
+	replaced, ipui := "", ""
 	ph.Handsets = slices.DeleteFunc(slices.Clone(ph.Handsets), func(x prov.Handset) bool {
 		if x.Slot == slot {
-			replaced = x.DeviceID
+			replaced, ipui = x.DeviceID, x.IPUI
 			return true
 		}
 		return false
 	})
 	details := map[string]any{"slot": slot, "device_id_before": replaced}
+	if in.IPUI != nil && *in.IPUI != ipui {
+		details["ipui_before"], details["ipui"] = ipui, *in.IPUI
+		ipui = *in.IPUI
+	}
 	var deviceID string
 	assign := func(id string) error {
 		deviceID = id
-		ph.Handsets = append(ph.Handsets, prov.Handset{Slot: slot, DeviceID: id})
+		ph.Handsets = append(ph.Handsets, prov.Handset{Slot: slot, DeviceID: id, IPUI: ipui})
 		slices.SortFunc(ph.Handsets, func(left, right prov.Handset) int { return left.Slot - right.Slot })
 		if replaced != "" && replaced != id {
 			ph.TokenGeneration++
@@ -176,6 +199,48 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.logins.Added(r, deviceID)
+	h.answerHandsetChange(w, r, updated, slot)
+}
+
+// setIPUI changes a handset's IPUI and keeps its device. The base's file
+// gets no other login by it, so a browser session needs no step-up.
+func (h *handlers) setIPUI(w http.ResponseWriter, r *http.Request, ph prov.Phone, slot int, ipui string) {
+	before := ph
+	was, device := ph.IPUI, ph.DeviceID
+	if slot == 1 {
+		ph.IPUI = ipui
+	} else {
+		ph.Handsets = slices.Clone(ph.Handsets)
+		i := slices.IndexFunc(ph.Handsets, func(x prov.Handset) bool { return x.Slot == slot })
+		if i < 0 {
+			fail(w, r, http.StatusNotFound, "api_errors.phone_handset_not_found", "handset_not_found", nil)
+			return
+		}
+		was, device = ph.Handsets[i].IPUI, ph.Handsets[i].DeviceID
+		ph.Handsets[i].IPUI = ipui
+	}
+	if was == ipui {
+		kit.OK(w, r, h.viewOf(r, ph))
+		return
+	}
+	// Another handset calls as the slot's extension from now on
+	if ipui != "" && !h.mayHandOut(w, r, device) {
+		return
+	}
+	if err := h.svc.CheckPhone(ph); err != nil {
+		engineError(w, r, "handset ipui", err)
+		return
+	}
+	ph.UpdatedAt = h.now().UTC()
+	if err := h.changeAssignment(r, before, &ph, "phone.handset_set", map[string]any{"slot": slot, "ipui_before": was, "ipui": ipui}, nil); err != nil {
+		engineError(w, r, "handset ipui", err)
+		return
+	}
+	updated, err := h.svc.Store.Phone(r.Context(), ph.ID)
+	if err != nil {
+		routeutil.Internal(w, r, "phone", err)
+		return
+	}
 	h.answerHandsetChange(w, r, updated, slot)
 }
 
@@ -384,7 +449,7 @@ func (h *handlers) handsetDevice(w http.ResponseWriter, r *http.Request, ph prov
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_handset_department", "handset_department", nil)
 		return false
 	}
-	return true
+	return h.mayHandOut(w, r, id)
 }
 
 func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
@@ -396,7 +461,7 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 	if !routeutil.Unchanged(w, r, httpx.TimeOf(ph.UpdatedAt)) {
 		return
 	}
-	slot, ok := h.handsetSlot(w, r, ph)
+	slot, ok := h.handsetSlot(w, r, ph, 2)
 	if !ok {
 		return
 	}
@@ -451,18 +516,40 @@ func (h *handlers) resyncPhones(r *http.Request, phones []string, reason string)
 // and the files of a base hold every handset's login. The phone is
 // answered at the addresses it fetched from before, else it takes the
 // keys at its next own fetch.
+//
+// A shared phone the device's person is logged in at shows their keys too
+// (#454), so it is told with it.
 func (h *handlers) keysChanged(r *http.Request, device int64) {
-	var id int64
-	err := h.d.Store.QueryRow(r.Context(), `SELECT id FROM phones WHERE device_id = ?`, device).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return
-	}
-	var ph prov.Phone
+	rows, err := h.d.Store.Query(r.Context(), `SELECT p.id FROM phones p WHERE p.device_id = ? OR p.device_id IN
+		(SELECT h.device_id FROM hotdesk_devices h JOIN devices d ON d.extension_id = h.extension_id WHERE d.id = ?) ORDER BY p.id`, device, device)
+	var phones []int64
 	if err == nil {
-		ph, err = h.svc.Store.Phone(r.Context(), strconv.FormatInt(id, 10))
+		defer rows.Close()
+		for rows.Next() {
+			var id int64
+			if err = rows.Scan(&id); err != nil {
+				break
+			}
+			phones = append(phones, id)
+		}
+		if err == nil {
+			err = rows.Err()
+		}
+		rows.Close()
 	}
 	if err != nil {
 		logging.Logf("provisioning", "WARN: device %d: its phone is not told of its keys: %v", device, err)
+		return
+	}
+	for _, id := range phones {
+		h.tellKeys(r, id)
+	}
+}
+
+func (h *handlers) tellKeys(r *http.Request, id int64) {
+	ph, err := h.svc.Store.Phone(r.Context(), strconv.FormatInt(id, 10))
+	if err != nil {
+		logging.Logf("provisioning", "WARN: phone %d is not told of its keys: %v", id, err)
 		return
 	}
 	if m := h.svc.Catalog.Model(ph.Model); m == nil || m.KeyCapacity() == 0 {

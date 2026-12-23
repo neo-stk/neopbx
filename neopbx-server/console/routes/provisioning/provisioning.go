@@ -56,6 +56,9 @@ func NewService(d *kit.Deps, store prov.Store, secret string, sealer *auth.Seale
 		return nil, err
 	}
 	svc.Settings = func(ctx context.Context) (prov.Settings, error) { return loadSettings(ctx, d) }
+	if d.I18n != nil {
+		svc.Text = func(lang, key string, vars map[string]any) string { return d.I18n.T(lang, key, vars) }
+	}
 	if d.PBX != nil {
 		svc.Notifier = pbxNotifier{d.PBX}
 		svc.Contacts = d.PBX
@@ -105,6 +108,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.TellPhones = h.tellPhones
 	d.ResyncPhones = h.resyncPhones
 	d.KeysChanged = h.keysChanged
+	d.DoorChanged = h.doorChanged
 	d.SharedBases = nil
 	for _, v := range svc.Catalog.Vendors() {
 		for _, m := range v.Models {
@@ -156,6 +160,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.Router.Get("/api/phones/{id}/fetches", h.fetches, view)
 	if d.Jobs != nil {
 		d.Job("provisioning-pnp", func(ctx context.Context) { runPnP(ctx, svc) })
+		d.Job("shared-phones", h.runSharedPhones)
 	}
 }
 
@@ -406,6 +411,10 @@ func engineError(w http.ResponseWriter, r *http.Request, where string, err error
 	switch {
 	case errors.As(err, &fe) && fe.Field == "firmware.url":
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_firmware_address", "firmware_address", nil)
+	case errors.As(err, &fe) && fe.Field == "handsets.ipui":
+		fail(w, r, http.StatusBadRequest, "api_errors.phone_ipui_invalid", "ipui_invalid", nil)
+	case errors.As(err, &fe) && fe.Field == "handsets.ipui_taken":
+		fail(w, r, http.StatusConflict, "api_errors.phone_ipui_taken", "ipui_taken", nil)
 	case errors.As(err, &fe) && fe.Field == "syslog.host":
 		fail(w, r, http.StatusBadRequest, "api_errors.phone_syslog_address", "syslog_address", nil)
 	case errors.As(err, &fe):

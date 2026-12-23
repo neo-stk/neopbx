@@ -87,6 +87,18 @@ export interface CallFeatures {
 	takeFax?: boolean;
 }
 
+/** The door station on a call, for a person who may open it (docs/doors.md) */
+export interface DoorView {
+	/** The server's id of the call, for the camera */
+	call: string;
+	name: string;
+	/** The call is answered and the door has a code */
+	canOpen: boolean;
+	camera: boolean;
+	/** The door's code is on its way, or went out a moment ago */
+	state: 'shut' | 'opening' | 'opened';
+}
+
 /**
  * The pictures of a call between two web devices that may carry video
  * (#396): the camera toggle next to Mute, the far picture large and the

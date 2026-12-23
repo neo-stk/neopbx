@@ -111,6 +111,20 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callControls => 'Ovládání hovoru';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Dveře se nepodařilo otevřít. Zkuste to znovu.';
+
+  @override
+  String get callDoorOpen => 'Otevřít dveře';
+
+  @override
+  String get callDoorOpened => 'Dveře otevřeny';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Hovor na zařízení $device';
   }
@@ -2324,6 +2338,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get faxErrorBusy => 'Linka byla obsazená.';
 
   @override
+  String get faxErrorCallLimit => 'Bylo dosaženo limitu hovorů linky odesílatele.';
+
+  @override
   String get faxErrorCancelled => 'Fax byl zrušen.';
 
   @override
@@ -2607,6 +2624,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Obsazeno';
+
+  @override
+  String get faxReasonCallLimit => 'Dosažen limit hovorů';
 
   @override
   String get faxReasonFailed => 'Nezdařilo se';

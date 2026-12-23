@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -55,6 +56,7 @@ type handlers struct {
 	a        *authn.Service
 	sockets  Sockets
 	chat     *chat.Service
+	doors    *doors.Store
 	callMu   sync.Mutex
 	inFlight map[string]*callGate
 }
@@ -64,7 +66,7 @@ func Register(d *kit.Deps, a *authn.Service, sockets Sockets, chatSvc *chat.Serv
 	if d.Store == nil || d.Calling == nil {
 		return
 	}
-	h := &handlers{d: d, a: a, sockets: sockets, chat: chatSvc}
+	h := &handlers{d: d, a: a, sockets: sockets, chat: chatSvc, doors: doors.For(d.Calling)}
 	d.Router.Get("/api/me/devices", h.list, d.RequireAuth)
 	d.Router.Patch("/api/me/devices/{id}", h.rename, d.RequireAuth, ownOnly)
 	d.Router.Delete("/api/me/devices/{id}", h.remove, d.RequireAuth, ownOnly)
@@ -295,6 +297,20 @@ type ownCall struct {
 	// which box, which way and how far the fax got (docs/fax.md).
 	Kind string        `json:"kind"`
 	Fax  *live.CallFax `json:"fax"`
+	// Door is the door station on the call when the person may open it,
+	// also while the call rings; null otherwise.
+	Door *ownDoor `json:"door"`
+}
+
+// ownDoor is a door station on a person's call.
+type ownDoor struct {
+	ExtensionID string `json:"extension_id"`
+	Name        string `json:"name"`
+	// CanOpen: the call is answered and the door has a code
+	// (POST /api/calls/{id}/door/open).
+	CanOpen bool `json:"can_open"`
+	// Camera: GET /api/calls/{id}/door/picture answers its picture.
+	Camera bool `json:"camera"`
 }
 
 // calledOf is the line, queue or ring group a call to the person's
@@ -366,6 +382,11 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		v.Video = c.Video
 		if v.RingingDeviceIDs == nil {
 			v.RingingDeviceIDs = []string{}
+		}
+		if oc.DoorID != "" {
+			if name, camera, ok := h.doors.On(oc.DoorID); ok {
+				v.Door = &ownDoor{ExtensionID: oc.DoorID, Name: name, CanOpen: oc.DoorOpens, Camera: camera}
+			}
 		}
 		if oc.Move != nil {
 			m := live.MoveOf(*oc.Move)

@@ -215,6 +215,8 @@ export const TrunkStatus = v.object({
 	server: v.string(),
 	/** When it moved to that server; null when it has not moved since the server started */
 	server_since: v.nullable(v.string()),
+	/** With several companies: no answer came for a name of its servers */
+	names_unanswered: v.boolean(),
 	/** The provider's address the line uses */
 	host: v.string(),
 	port: v.number(),

@@ -19,7 +19,9 @@
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
-	import type { CallFeatures, VideoView } from './types.ts';
+	import { openDoor } from '#lib/api/doors.ts';
+	import type { OwnCall } from '#lib/api/owndevices.ts';
+	import type { CallFeatures, DoorView, VideoView } from './types.ts';
 	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
 	import {
 		callView,
@@ -137,6 +139,34 @@
 		}
 	}
 
+	// A door station (#1197): the server says whether this person may open
+	// it; after an opening the key rests as long as the server does
+	let doorState = $state<{ call: string; state: DoorView['state'] }>({ call: '', state: 'shut' });
+	function doorOf(own: OwnCall | null): DoorView | null {
+		if (!own?.door) return null;
+		return {
+			call: own.id,
+			name: own.door.name,
+			canOpen: own.door.can_open,
+			camera: own.door.camera,
+			state: doorState.call === own.id ? doorState.state : 'shut'
+		};
+	}
+	const door = $derived(doorOf(ownCall));
+	async function open(call: string) {
+		doorState = { call, state: 'opening' };
+		try {
+			await openDoor(call);
+			doorState = { call, state: 'opened' };
+			setTimeout(() => {
+				if (doorState.call === call) doorState = { call, state: 'shut' };
+			}, 3200);
+		} catch (err) {
+			doorState = { call, state: 'shut' };
+			ui.say(ui.errorText(err));
+		}
+	}
+
 	const features = $derived<CallFeatures>({
 		takeFax: !!current?.answered_at && fromOutside && callerFax.hasOwnBox && !faxView,
 		record: caller.profile?.features.record ?? false,
@@ -230,6 +260,7 @@
 			busy: micBusy
 		}}
 		{video}
+		{door}
 		on={{
 			mute: () => ui.toggleMute(),
 			camera: () => void toggleCamera(),
@@ -248,7 +279,8 @@
 			move: (a) => ui.openSheet('move', a),
 			moveBack: () => currentMove && void ui.takeHere(currentMove.call_id, movedTo ?? ''),
 			mini: () => void mini.show(),
-			takeFax: () => void takeFax()
+			takeFax: () => void takeFax(),
+			openDoor: () => door && void open(door.call)
 		}}
 		{takingFax}
 	/>
@@ -257,6 +289,7 @@
 		<IncomingPanel
 			call={ringingView(named(call), nameOf, caller.ringingOwnCall(call)?.called ?? null)}
 			panel={column}
+			door={doorOf(caller.ringingOwnCall(call))}
 			onanswer={() => void ui.answer(call)}
 			ondecline={() => ui.decline(call)}
 			onvoicemail={canVoicemail ? () => void ui.sendToVoicemail(call) : undefined}

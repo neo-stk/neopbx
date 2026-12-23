@@ -27,8 +27,8 @@ func (c *Call) waiting() bool {
 // resolved like one byExtensionID dials, with its rights, and the call
 // leaves where it waited. A divert to the receptionist's own number is
 // how the switchboard picks a call up. Emergency calls are never
-// diverted.
-func (e *Engine) Divert(ctx context.Context, callID, number, byExtensionID string) error {
+// diverted. ForAnother says that whoever asks is not the extension's person.
+func (e *Engine) Divert(ctx context.Context, callID, number, byExtensionID string, opts ...ControlOption) error {
 	out := make(chan error, 1)
 	if !e.post(func() {
 		c, ok := e.calls[callID]
@@ -36,7 +36,7 @@ func (e *Engine) Divert(ctx context.Context, callID, number, byExtensionID strin
 			out <- ErrCallNotFound
 			return
 		}
-		err := c.divert(number, byExtensionID)
+		err := c.steer(opts, func() error { return c.divert(number, byExtensionID) })
 		e.saveDirty()
 		out <- err
 	}) {

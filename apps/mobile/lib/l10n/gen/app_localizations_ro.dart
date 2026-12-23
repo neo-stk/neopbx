@@ -113,6 +113,20 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callControls => 'Comenzile apelului';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Camera pentru $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Ușa nu a putut fi deschisă. Încearcă din nou.';
+
+  @override
+  String get callDoorOpen => 'Deschide ușa';
+
+  @override
+  String get callDoorOpened => 'Ușă deschisă';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Într-un apel pe $device';
   }
@@ -2335,6 +2349,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get faxErrorBusy => 'Linia era ocupată.';
 
   @override
+  String get faxErrorCallLimit => 'S-a atins o limită de apeluri a interiorului expeditorului.';
+
+  @override
   String get faxErrorCancelled => 'Faxul a fost anulat.';
 
   @override
@@ -2617,6 +2634,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Ocupat';
+
+  @override
+  String get faxReasonCallLimit => 'Limită de apeluri atinsă';
 
   @override
   String get faxReasonFailed => 'Eșuat';

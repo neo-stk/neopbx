@@ -122,7 +122,7 @@ func (s *Service) PlanMessage(c *engine.Call, departmentID string) MessagePlan {
 	return p
 }
 
-// keepMessage and dropCopy are messages of the service's queue: they run
+// keepMessage and dropTrack are messages of the service's queue: they run
 // one after the other in Run, like the spans, so neither meets recover or
 // each other half way.
 type keepMessage struct {
@@ -130,7 +130,7 @@ type keepMessage struct {
 	done chan error
 }
 
-type dropCopy struct{ track string }
+type dropTrack struct{ track string }
 
 // KeepMessage makes a recording of a message Asterisk recorded and answers
 // once its file is ready. Asterisk's copy stays, so the flow can play the
@@ -151,7 +151,7 @@ func (s *Service) KeepMessage(ctx context.Context, m Message) error {
 }
 
 // DropCopy removes Asterisk's copy of a kept message once its call is over.
-func (s *Service) DropCopy(track string) { s.enqueue(dropCopy{track}) }
+func (s *Service) DropCopy(track string) { s.enqueue(dropTrack{track}) }
 
 func (s *Service) handleMessage(ctx context.Context, m Message) error {
 	st := started{ID: m.ID, CallID: m.CallID, DepartmentID: m.DepartmentID, Direction: m.Direction, TrunkID: m.TrunkID,
@@ -175,7 +175,7 @@ func (s *Service) handleMessage(ctx context.Context, m Message) error {
 	return err
 }
 
-func (s *Service) dropCopy(ctx context.Context, track string) {
+func (s *Service) removeTrack(ctx context.Context, track string) {
 	port := s.recordings()
 	if port == nil {
 		return

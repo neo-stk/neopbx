@@ -446,6 +446,19 @@ func (c *grandstreamConfig) numberedSystem(v *Vendor, m *Model, p *Profile, warn
 		c.integer(mode, periodicMode)
 		c.integer(193, p.ResyncMinutes)
 	}
+	if writesDoorCode(m) && p.DoorCode != "" {
+		// Remote PIN to Open the Door: digits, at most 8
+		if p.DoorCode != redactedPassword && strings.Trim(p.DoorCode, "0123456789") != "" {
+			warn("the %s takes a door code of digits alone", m.Name)
+		} else {
+			c.number(10457, p.DoorCode)
+			c.integer(14858, 1)
+		}
+	}
+	if writesCallHistory(m) {
+		// Call Log of account 1: 0 log all, 2 disable
+		c.integer(182, 2*gsBit(p.Shared))
+	}
 	if writesKeyTransfer(m) && p.KeyTransfer != "" {
 		// GXP16xx 1.0.9.1 and GXP17xx 1.0.1.133, Transfer Mode via VPK: 0 blind, 1 attended
 		c.integer(8390, gsBit(p.KeyTransfer == KeyTransferAttended))

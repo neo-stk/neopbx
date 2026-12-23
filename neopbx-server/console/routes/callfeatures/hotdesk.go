@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 )
 
@@ -75,6 +76,8 @@ func (h *handlers) answerDesk(w http.ResponseWriter, r *http.Request, id int64) 
 func (h *handlers) putDesk(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		LogoutTime string `json:"logout_time"`
+		// IdleCalls "" keeps what the phone has
+		IdleCalls string `json:"idle_calls"`
 	}
 	if !kit.BindOptional(w, r, &in) {
 		return
@@ -84,10 +87,15 @@ func (h *handlers) putDesk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "save", func(tx *store.Tx) error {
-		created, err := h.desks.Enable(r.Context(), tx, dev.ID, in.LogoutTime)
+		created, err := h.desks.Enable(r.Context(), tx, dev.ID, in.LogoutTime, in.IdleCalls)
 		if err != nil {
 			return err
 		}
+		desk, err := hotdesk.GetDevice(r.Context(), tx, dev.ID)
+		if err != nil {
+			return err
+		}
+		details := map[string]any{"logout_time": desk.LogoutTime, "idle_calls": desk.IdleCalls}
 		action := "hotdesk.device_updated"
 		if created {
 			action = "hotdesk.device_added"
@@ -95,14 +103,16 @@ func (h *handlers) putDesk(w http.ResponseWriter, r *http.Request) {
 		switch action {
 		case "hotdesk.device_added":
 			return audit(r, tx, auditlog.Entry{Action: "hotdesk.device_added", TargetType: "device", TargetID: idText(dev.ID),
-				DepartmentID: dev.DepartmentID, Details: map[string]any{"logout_time": in.LogoutTime}})
+				DepartmentID: dev.DepartmentID, Details: details})
 		default:
 			return audit(r, tx, auditlog.Entry{Action: "hotdesk.device_updated", TargetType: "device", TargetID: idText(dev.ID),
-				DepartmentID: dev.DepartmentID, Details: map[string]any{"logout_time": in.LogoutTime}})
+				DepartmentID: dev.DepartmentID, Details: details})
 		}
 	}) {
 		return
 	}
+	// Its file has other keys as a shared phone
+	h.desks.Publish(idText(dev.ID), h.desks.LoggedIn(r.Context(), idText(dev.ID)), idText(dev.DepartmentID), "api")
 	h.answerDesk(w, r, dev.ID)
 }
 
@@ -121,9 +131,7 @@ func (h *handlers) deleteDesk(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
-	if logged != "" {
-		h.desks.Publish(idText(dev.ID), "", idText(dev.DepartmentID), "api")
-	}
+	h.desks.Publish(idText(dev.ID), "", idText(dev.DepartmentID), "api")
 	kit.OK(w, r, nil)
 }
 
@@ -149,7 +157,11 @@ func (h *handlers) loginDesk(w http.ResponseWriter, r *http.Request) {
 	}
 	var moved int64
 	if !h.write(w, r, "login", func(tx *store.Tx) error {
-		var err error
+		// Their own PIN at the phone is theirs to use; this login asks for none
+		err := doors.MayActFor(r.Context(), tx, ext.ID)
+		if err != nil {
+			return err
+		}
 		if moved, err = h.desks.Login(r.Context(), tx, dev.ID, ext.ID); err != nil {
 			return err
 		}
@@ -278,6 +290,11 @@ func (h *handlers) setDeskUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "save", func(tx *store.Tx) error {
+		if !own && in.PIN != nil && *in.PIN != "" {
+			if err := doors.MayActFor(r.Context(), tx, x.ID); err != nil {
+				return err
+			}
+		}
 		if err := h.desks.SaveUser(r.Context(), tx, x.ID, in.Allowed, in.PIN); err != nil {
 			return err
 		}
