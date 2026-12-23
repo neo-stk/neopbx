@@ -155,6 +155,9 @@
   caller through to a person. Admin home and the event log tell when messages are lost (#2828).
 - A menu in a call flow can keep the key a caller pressed out of the call's record, the webhook and the
   exports (#2829).
+- After a restore the server lists the voicemail, faxes, recordings, prompts and chat files its database does not
+  know, on its disk and on the backup targets, under **Files without an entry** in **Backup and updates**. An
+  administrator takes them back or deletes them. Admin home says how many there are (#2755).
 
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
@@ -359,15 +362,25 @@
   scheduled backups until the target has a new one. It makes no more of them before they fill its disk (#2823).
 - While the drive with the call recordings is away none is deleted, not for its age and not by hand; Admin home
   says that the files are missing (#2792).
+- Calls recorded while the drive with the call recordings is away can be played meanwhile, and the server moves
+  them to the drive once it is back. Admin home says how many wait (#2873).
+- While the drive with the meeting recordings is away none is deleted, and Admin home says that the files are
+  missing (#2862).
+- Recordings that a stop of an earlier version cut off are deleted when their time is over, a week after the
+  update at the earliest (#2860).
+- A recording that was stopped or paused, or that somebody objected to, stays so when the server stops right
+  after, also while its database does not answer (#2878).
 - Admin home says how many recordings could not be archived while others went through, how old the oldest is
   and why (#2834).
 - A second backup target at the place of another one is refused, and what a failed try of the voicemail or fax
   archive left is removed only when no message or fax has a copy of that name (#2833).
+- The list of backup targets and Admin home name targets that were at the same place before (#2874), and a target
+  whose first copy never arrived is no longer called away (#2863).
 - Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
   recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
   schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for deleting or
-  switching off a recording rule that keeps longer than the setting and for changing what it applies to
-  (#2861), for emptying the event log, for more frequent backups that then reach less far back, and for
+  switching off a recording rule that keeps longer than the setting, for changing what it applies to and for a
+  rule that takes calls from one that keeps them longer (#2861, #2866), for emptying the event log, for more frequent backups that then reach less far back, and for
   switching off or moving the archive of voicemail, faxes and chats; the console says first how many get no
   copy (#2820, #2821). Two changes at the same moment are held against each other (#2818).
 - A standby whose sync fails says so on Admin home with the reason, and in the metric
@@ -541,6 +554,9 @@
 - A line that does not sign in and whose provider is not checked says "Not checked" instead of waiting for the
   phone engine (#2568).
 - The apps wait less for a renewal of the sign-in that another copy of the app started and did not finish (#2660).
+- A restore no longer deletes files made after the backup. Without an entry they stay for 30 days, also after a
+  database was put back by hand (#2755, #2801).
+- With the server down, nothing a caller presses reaches a door station (#2783).
 
 ### Upgrading from 1.0.0
 1.0.0 names the registry path from before the organisation's rename (`ghcr.io/neodeskapp`), which

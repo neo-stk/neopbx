@@ -70,8 +70,10 @@ const (
 
 // EmergencyMemory lists what the engine remembers, by the device's id.
 func (e *Engine) EmergencyMemory(ctx context.Context) ([]EmergencyMemory, error) {
-	var out []EmergencyMemory
-	err := e.inLoop(ctx, func() error {
+	// The list comes back through the loop's answer: a caller that stops
+	// waiting must not read what the loop is still writing.
+	out, err := inLoop(ctx, e, func() ([]EmergencyMemory, error) {
+		var out []EmergencyMemory
 		now := e.now()
 		e.pruneEmergencyDevices(now)
 		for id, d := range e.emergencyDevices {
@@ -87,7 +89,7 @@ func (e *Engine) EmergencyMemory(ctx context.Context) ([]EmergencyMemory, error)
 				out = append(out, m)
 			}
 		}
-		return nil
+		return out, nil
 	})
 	slices.SortFunc(out, func(a, b EmergencyMemory) int { return strings.Compare(a.Device.ID, b.Device.ID) })
 	return out, err
@@ -195,8 +197,8 @@ func (e *Engine) pruneEmergencyDevices(now time.Time) {
 // EmergencyDevices lists the devices that have to stay for an emergency
 // call, by id.
 func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevice, error) {
-	out := map[string]EmergencyDevice{}
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() (map[string]EmergencyDevice, error) {
+		out := map[string]EmergencyDevice{}
 		now := e.now()
 		e.pruneEmergencyDevices(now)
 		for id, d := range e.emergencyDevices {
@@ -218,24 +220,21 @@ func (e *Engine) EmergencyDevices(ctx context.Context) (map[string]EmergencyDevi
 				}
 			}
 		}
-		return nil
+		return out, nil
 	})
-	return out, err
 }
 
 // WakesKept reports whether a call wakes the device now that was taken away
 // after its emergency call: its app may then sign in again to take it.
 func (e *Engine) WakesKept(ctx context.Context, deviceID string) (bool, error) {
-	found := false
-	err := e.inLoop(ctx, func() error {
+	return inLoop(ctx, e, func() (bool, error) {
 		for _, c := range e.calls {
 			if dev, ok := c.wakeDevices[deviceID]; ok && !c.ended && dev.Only == onlyEmergency {
-				found = true
+				return true, nil
 			}
 		}
-		return nil
+		return false, nil
 	})
-	return found, err
 }
 
 // DevicesToRing lists the devices a call to the extension rings: the

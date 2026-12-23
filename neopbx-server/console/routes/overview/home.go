@@ -44,6 +44,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
+	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
@@ -58,16 +59,18 @@ var HomeDisks func(*config.Config, storage.Thresholds) []storage.Disk
 
 // HomeDeps holds the services Admin Home reads alongside kit.Deps.
 type HomeDeps struct {
-	Backups *backup.Service
-	Updates *updater.Service
-	Now     func() time.Time
+	Backups  *backup.Service
+	Meetings *meetings.Service
+	Updates  *updater.Service
+	Now      func() time.Time
 }
 
 type homeHandlers struct {
-	d       *kit.Deps
-	backups *backup.Service
-	updates *updater.Service
-	now     func() time.Time
+	d        *kit.Deps
+	backups  *backup.Service
+	meetings *meetings.Service
+	updates  *updater.Service
+	now      func() time.Time
 }
 
 // RegisterHome adds GET /api/console/home for Admin > Home.
@@ -79,7 +82,7 @@ func RegisterHome(d *kit.Deps, deps HomeDeps) {
 	if now == nil {
 		now = time.Now
 	}
-	h := &homeHandlers{d: d, backups: deps.Backups, updates: deps.Updates, now: now}
+	h := &homeHandlers{d: d, backups: deps.Backups, meetings: deps.Meetings, updates: deps.Updates, now: now}
 	d.Router.Get("/api/console/home", h.get, d.RequireAuth)
 }
 
@@ -197,8 +200,16 @@ const (
 	AttentionRecordingsWithoutCall = "recordings_without_call"
 	// AttentionFilesAway: the folder of the call recordings, of voicemail or
 	// of faxes does not hold the files the server expects, as with a drive
-	// that is not mounted. Details folder and file, the marker.
+	// that is not mounted. Details folder and file, the marker, and area
+	// "meetings" for the recordings of meetings, whose folder is a path.
 	AttentionFilesAway = "files_away"
+	// AttentionRecordingsWaiting: call recordings made while their drive was
+	// away, which the server moves there once it is back (#2873). Details
+	// error, why the last one could not be moved.
+	AttentionRecordingsWaiting = "recordings_waiting"
+	// AttentionTargetsSamePlace: backup targets at the same place, from before
+	// that was refused (#2874), one item for each place. Details targets.
+	AttentionTargetsSamePlace = "backup_targets_same_place"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -972,6 +983,14 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			away[p.Feature] = true
 		}
 		attention = append(attention, targetsAway(places)...)
+		if h.backups != nil {
+			list, err := h.backups.Targets(ctx)
+			if err != nil {
+				routeutil.Internal(w, r, "home targets", err)
+				return
+			}
+			attention = append(attention, targetsAtOnePlace(list)...)
+		}
 	}
 	// What a restore left without an entry (backup.view)
 	if g.HasSystem("backup.view") && h.d.Found != nil {
@@ -1139,13 +1158,13 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionClockWrong:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionClockWrong:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionStandbySyncFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionStandbySyncFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5
@@ -1284,8 +1303,8 @@ func (h *homeHandlers) diskAttention(ctx context.Context) (AttentionItem, bool) 
 	}, true
 }
 
-// filesAttention names the folders of recordings, voicemail and faxes whose files are
-// not there.
+// filesAttention names the folders of recordings, voicemail, faxes and meeting
+// recordings whose files are not there, and counts the recordings that wait for theirs.
 func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, error) {
 	var out []AttentionItem
 	check := func(folder string, away func(context.Context) (bool, error)) error {
@@ -1300,6 +1319,18 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		if err := check(recording.Dir, h.d.Recording.FilesAway); err != nil {
 			return nil, err
 		}
+		n, why, err := recording.ReadWaiting(ctx, h.d.Store)
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			details := map[string]string{}
+			if why != "" {
+				details["error"] = why
+			}
+			out = append(out, AttentionItem{Kind: AttentionRecordingsWaiting, Severity: SeverityWarning, Count: n,
+				Href: "/admin/settings/backup#system-storage", Details: details})
+		}
 	}
 	if h.d.Voicemail != nil {
 		if err := check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway); err != nil {
@@ -1309,6 +1340,15 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 	if h.d.Fax != nil {
 		if err := check(fax.Dir, h.d.Fax.FilesAway); err != nil {
 			return nil, err
+		}
+	}
+	if h.meetings != nil {
+		n := len(out)
+		if err := check(h.meetings.RecordingsDir(), h.meetings.FilesAway); err != nil {
+			return nil, err
+		}
+		if len(out) > n {
+			out[n].Details["area"] = "meetings"
 		}
 	}
 	return out, nil
@@ -2575,6 +2615,26 @@ func targetsAway(places []copies.AwayPlace) []AttentionItem {
 			details["backups"] = "true"
 		}
 		out = append(out, AttentionItem{Kind: AttentionTargetAway, Severity: SeverityCritical, Count: len(names), Href: "/admin/settings/backup", Details: details})
+	}
+	return out
+}
+
+// targetsAtOnePlace names the targets that are on and at the same place.
+func targetsAtOnePlace(list []backup.TargetRow) []AttentionItem {
+	list = slices.DeleteFunc(slices.Clone(list), func(t backup.TargetRow) bool { return !t.Enabled })
+	same := backup.SamePlaces(list)
+	var out []AttentionItem
+	named := map[string]bool{}
+	for _, t := range list {
+		if len(same[t.ID]) == 0 || named[t.Name] {
+			continue
+		}
+		names := append([]string{t.Name}, same[t.ID]...)
+		for _, n := range names {
+			named[n] = true
+		}
+		out = append(out, AttentionItem{Kind: AttentionTargetsSamePlace, Severity: SeverityWarning, Count: len(names), Href: "/admin/settings/backup",
+			Details: map[string]string{"targets": strings.Join(names, ", ")}})
 	}
 	return out
 }

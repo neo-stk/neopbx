@@ -166,10 +166,21 @@ type recorder struct {
 	by        string
 	account   int64
 	digits    map[asterisk.ChannelID]*dtmfBuffer
+	// refused is the recording of the snapshot this server did not take
+	// over. caughtUp is set once catchUp ran.
+	refused  string
+	caughtUp bool
+	// word is what a former server kept in Asterisk, worded that there is
+	// something to remove at the end of the call.
+	word             *word
+	wordRead, worded bool
+	// quiet is until when a door's code may go out.
+	quiet time.Time
 }
 
 // restartAfterStop is a start Changed put off until the stops are answered.
-type restartAfterStop struct{ failed bool }
+// anew decides then as at an answer; else the recording that ended goes on.
+type restartAfterStop struct{ failed, anew bool }
 
 // heldStart is a recording that goes on paused after a change of parties:
 // nothing runs in Asterisk until someone resumes it.
@@ -370,7 +381,7 @@ func (r *recorder) stopAnswered(c *engine.Call, name string, err error) {
 	if rs := r.restart; rs != nil {
 		r.restart = nil
 		if !rs.failed && !c.Ended() {
-			r.continuing = true
+			r.continuing = !rs.anew
 			r.Changed(c)
 		}
 	}
@@ -400,6 +411,7 @@ func (r *recorder) unstuck(name string) {
 func (r *recorder) Changed(c *engine.Call) {
 	r.noteCalledBack(c)
 	r.decision = Decide(r.svc.rules(), r.facts(c))
+	r.catchUp(c)
 	if r.pending != nil && r.pending.parties != partyKey(c) {
 		playback := r.pending.playback
 		r.pending = nil
@@ -602,6 +614,9 @@ func (r *recorder) startSpan(c *engine.Call) {
 		sp.tracks = []*trackState{t}
 	}
 	r.span = sp
+	if r.secret || r.worded {
+		r.keepWord(c)
+	}
 	m := r.startedSpan(c, sp, parties)
 	r.svc.saveStart(&m)
 	sp.unsaved = !m.saved
@@ -697,10 +712,11 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		if t == nil {
 			return
 		}
-		if t.started.IsZero() {
-			t.started = e.At.At
-			c.SnapshotChanged()
+		if !t.started.IsZero() {
+			return // taken over, and silent already if it has to be
 		}
+		t.started = e.At.At
+		c.SnapshotChanged()
 		if r.span.paused || r.secret {
 			r.svc.mute(t.name, true)
 		}
@@ -722,11 +738,27 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	}
 }
 
+// maxTones is longer than the longest code of a door takes.
+const maxTones = 4 * time.Second
+
 // SecretTones implements engine.ToneGuard: while the code of a door goes
 // out, the recording holds silence. Its length and time line stay, and a
 // recording that is paused stays muted after it.
 func (r *recorder) SecretTones(c *engine.Call, sending bool) {
-	r.secret = sending
+	before := r.secret
+	if before == sending && !sending {
+		return
+	}
+	r.secret, r.quiet = sending, time.Time{}
+	if sending {
+		r.quiet = c.Now().Add(maxTones)
+	}
+	if r.span != nil {
+		r.keepWord(c)
+	}
+	if before == sending {
+		return // silent already
+	}
 	c.SnapshotChanged()
 	if r.span == nil || r.span.paused {
 		return
@@ -832,6 +864,9 @@ func (r *recorder) object(c *engine.Call, leg *engine.Leg) {
 	_ = c.StopPlaybackFor(p.playback)
 	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: leg.Device.ExtensionID,
 		TrunkID: leg.Trunk, EndedAt: c.Now()})
+	if !r.keepWord(c) {
+		r.svc.saveCall(c)
+	}
 	if media, err := r.svc.notice(c.DepartmentID(), "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
@@ -864,6 +899,9 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		r.stopped = false
 		r.objected = false
 		r.carryPause = false
+		if r.worded {
+			r.keepWord(c)
+		}
 		r.begin(c, ReasonOnDemand, ext, account, "")
 		return nil
 	case ActionStop:
@@ -887,7 +925,11 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 	case ActionStop:
 		r.stopped = true
 		r.carryPause = false
+		kept := r.keepWord(c)
 		r.endSpan(c, "stopped")
+		if !kept {
+			r.svc.saveCall(c)
+		}
 		r.retryStuck(c)
 		if len(r.stopping) == 0 && len(r.stuck) == 0 {
 			r.play(c, "recording.stopped")
@@ -899,12 +941,16 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 			return nil
 		}
 		r.span.paused, r.span.pausedAt = true, c.Now()
+		kept := r.keepWord(c)
 		for _, t := range r.span.tracks {
-			if !t.started.IsZero() {
+			if !t.started.IsZero() && !r.secret { // silent already while a door's code goes out
 				r.svc.mute(t.name, true)
 			}
 		}
-		r.span.pauseSeg = c.AddSpan(engine.Segment{Kind: "recording_paused", RecordingID: r.span.id, ExtensionID: ext})
+		r.span.pauseSeg = c.AddSpan(engine.Segment{Kind: "recording_paused", RecordingID: r.span.id, ExtensionID: ext, StartedAt: r.span.pausedAt})
+		if !kept {
+			r.svc.saveCall(c)
+		}
 		r.play(c, "recording.paused")
 		r.svc.publish(c, "recording.paused", r.span.id)
 	case ActionResume:
@@ -927,6 +973,9 @@ func (r *recorder) controlHeld(c *engine.Call, action string) error {
 	switch action {
 	case ActionStop:
 		r.held, r.carryPause, r.stopped = nil, false, true
+		if !r.keepWord(c) {
+			r.svc.saveCall(c)
+		}
 		r.play(c, "recording.stopped")
 	case ActionResume:
 		r.held, r.carryPause = nil, false
@@ -961,17 +1010,23 @@ func (r *recorder) mayGoOn(c *engine.Call, reason, by string) bool {
 	return r.decision.MayStart(by)
 }
 
+// resume ends a pause. The word says so before the tracks are heard again: a
+// server that stops in between leaves them silent, and the next one unmutes
+// them (Resume), so one that is paused for the journal is silent for sure.
 func (r *recorder) resume(c *engine.Call) {
 	sp := r.span
 	now := c.Now()
+	sp.pauses = append(sp.pauses, Pause{FromMS: sp.pausedAt.Sub(sp.start).Milliseconds(), ToMS: now.Sub(sp.start).Milliseconds()})
+	c.UpdateSpan(sp.pauseSeg, func(s *engine.Segment) { s.EndedAt, s.Result = now, "resumed" })
+	sp.paused, sp.pauseSeg = false, -1
+	if !r.keepWord(c) {
+		r.svc.saveCall(c)
+	}
 	for _, t := range sp.tracks {
 		if !t.started.IsZero() && !r.secret {
 			r.svc.mute(t.name, false)
 		}
 	}
-	sp.pauses = append(sp.pauses, Pause{FromMS: sp.pausedAt.Sub(sp.start).Milliseconds(), ToMS: now.Sub(sp.start).Milliseconds()})
-	c.UpdateSpan(sp.pauseSeg, func(s *engine.Segment) { s.EndedAt, s.Result = now, "resumed" })
-	sp.paused, sp.pauseSeg = false, -1
 }
 
 func (r *recorder) play(c *engine.Call, key string) {
@@ -1107,6 +1162,9 @@ func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
 }
 
 func (r *recorder) End(c *engine.Call) {
+	if r.worded {
+		dropWord(c, wordPrefix)
+	}
 	if r.pending != nil {
 		r.pending = nil
 	}

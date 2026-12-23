@@ -128,6 +128,7 @@ them. The server deletes none of it for that reason (`neopbx-server/backup/found
 | A fax with a copy on a target | Direction, time and the box's id in the name | Without the other side's number |
 | A fax without a copy | Nothing | None: only to delete |
 | A recording, on the server or as a copy | Nothing, or its call when the journal still has it | "Found without its call"; no transcript, as nobody can say whether it was an emergency call |
+| A recording that waits for its drive (`recordings-waiting` in the data folder, [recording.md](recording.md)) | As for a recording | The same; it moves to the drive like the others. While the drive is away only these are looked for |
 | A copy of a recording whose file is gone from the server, as after a move to the archive | The recording's id | The entry it has names the copy again |
 | Greetings, prompts, chat files | Nothing | None: only to delete |
 
@@ -271,7 +272,9 @@ own name once it is complete.
 Two targets at one place would share their files, so a second one is refused with 409
 `backup_target_same_place`: the same folder; the same host, port, user and folder; or the same endpoint,
 bucket and prefix, however each is spelled. One place under two names, such as a share that is mounted and
-reached over SFTP, does not show there. So what a failed try of the voicemail or fax archive left on a target
+reached over SFTP, does not show there. Two targets that were at one place before that stay as they are: the
+list of targets names the others at the place of each (`same_place_as`), and Admin home names them while both
+are on (`backup_targets_same_place`, #2874), to who has `backup.view`. So what a failed try of the voicemail or fax archive left on a target
 is removed only once the message or fax that has a copy of the same name is deleted.
 
 Other parts write to the same targets, each in a folder of its own that the backups' list and

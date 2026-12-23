@@ -24,4 +24,8 @@ func init() {
 			return filepath.Join(cfg.MediaDir, Dir)
 		},
 	})
+	backup.Register(backup.Item{
+		Name: "call_recordings_waiting", Group: BackupGroup, Dir: true, Optional: true, KeepNewer: true,
+		Path: func(cfg *config.Config) string { return filepath.Join(cfg.DataDir, WaitingDir) },
+	})
 }

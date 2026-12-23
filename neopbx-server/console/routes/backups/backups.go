@@ -888,9 +888,21 @@ type Target struct {
 	UpdatedAt          httpx.Time  `json:"updated_at"`
 	LastUploadAt       *httpx.Time `json:"last_upload_at"`
 	LastError          *string     `json:"last_error"`
+	// SamePlaceAs are the names of the other targets at its place.
+	SamePlaceAs []string `json:"same_place_as"`
 }
 
-func targetOf(t backup.TargetRow) Target {
+// targetOut is a target as the API answers it.
+func (h *handlers) targetOut(w http.ResponseWriter, r *http.Request, t backup.TargetRow) (Target, bool) {
+	all, err := h.svc.Targets(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "list targets", err)
+		return Target{}, false
+	}
+	return targetOf(t, backup.SamePlaces(all)[t.ID]), true
+}
+
+func targetOf(t backup.TargetRow, same []string) Target {
 	s := t.Settings
 	out := Target{ID: routeutil.IDText(t.ID), Name: t.Name, Kind: s.Kind, Enabled: t.Enabled, Path: s.Path, Host: s.Host,
 		Port: s.Port, User: s.User, Folder: s.Folder, HostKey: s.HostKey, Endpoint: s.Endpoint, Region: s.Region,
@@ -898,7 +910,7 @@ func targetOf(t backup.TargetRow) Target {
 		AllowedNetworks: append([]string{}, s.AllowedNetworks...), PasswordSet: s.Password != "",
 		PrivateKeySet: s.PrivateKey != "", SecretAccessKeySet: s.SecretAccessKey != "",
 		CreatedAt: httpx.TimeOf(t.CreatedAt), UpdatedAt: httpx.TimeOf(t.UpdatedAt), LastUploadAt: routeutil.TimeOrNil(t.LastUploadAt),
-		LastError: optional(t.LastError)}
+		LastError: optional(t.LastError), SamePlaceAs: append([]string{}, same...)}
 	return out
 }
 
@@ -913,9 +925,9 @@ func (h *handlers) targets(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list targets", err)
 		return
 	}
-	items := []Target{}
+	items, same := []Target{}, backup.SamePlaces(all)
 	for i := offset; i < len(all) && i < offset+limit; i++ {
-		items = append(items, targetOf(all[i]))
+		items = append(items, targetOf(all[i], same[all[i].ID]))
 	}
 	kit.OK(w, r, kit.Page[Target]{Items: items, Total: len(all), Limit: limit, Offset: offset})
 }
@@ -935,7 +947,9 @@ func (h *handlers) target(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	kit.OK(w, r, targetOf(t))
+	if out, ok := h.targetOut(w, r, t); ok {
+		kit.OK(w, r, out)
+	}
 }
 
 type targetBody struct {
@@ -985,7 +999,9 @@ func (h *handlers) createTarget(w http.ResponseWriter, r *http.Request) {
 		details["trusted_fingerprints"] = keys
 	}
 	h.audit(r, "backup.target_created", "backup_target", routeutil.IDText(t.ID), details)
-	kit.Created(w, r, targetOf(t))
+	if out, ok := h.targetOut(w, r, t); ok {
+		kit.Created(w, r, out)
+	}
 }
 
 // updateTarget answers PATCH /api/backup-targets/{id}: the whole target;
@@ -1024,7 +1040,9 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 		details["trusted_before"], details["trusted_fingerprints"] = before, after
 	}
 	h.audit(r, "backup.target_changed", "backup_target", routeutil.IDText(id), details)
-	kit.OK(w, r, targetOf(t))
+	if out, ok := h.targetOut(w, r, t); ok {
+		kit.OK(w, r, out)
+	}
 }
 
 // standbyTarget reports whether this server is a standby with automatic

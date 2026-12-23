@@ -37,7 +37,8 @@ func idOf(name string) string {
 
 func (f foundRecordings) Find(ctx context.Context, g found.Gap, targets []found.TargetRef) (out []found.Item, not []found.NotLooked, err error) {
 	s := f.s
-	if away, err := s.FilesAway(ctx); err != nil || away {
+	away, err := s.FilesAway(ctx)
+	if err != nil {
 		return nil, []found.NotLooked{{Kind: found.KindRecording}}, err
 	}
 	// Of each recording the database knows: whether a copy of it that turns
@@ -71,14 +72,24 @@ func (f foundRecordings) Find(ctx context.Context, g found.Gap, targets []found.
 		}
 		return items[id]
 	}
-	if err := found.Walk(s.Dir(), s.o.Now(), false, func(path string, info fs.FileInfo) {
-		if name := filepath.Base(path); !fileName.MatchString(name) || known[idOf(name)] {
-			return
+	// Those made while the drive was away wait on another one (WaitingDir),
+	// and are all that can be looked at while it is
+	dirs := []string{Dir, WaitingDir}
+	if away {
+		dirs, targets = dirs[1:], nil
+		not = append(not, found.NotLooked{Kind: found.KindRecording})
+	}
+	for _, dir := range dirs {
+		root := s.path(dir)
+		if err := found.Walk(root, s.o.Now(), false, func(path string, info fs.FileInfo) {
+			if name := filepath.Base(path); !fileName.MatchString(name) || known[idOf(name)] {
+				return
+			}
+			rel, _ := filepath.Rel(root, path)
+			add(found.Item{File: dir + "/" + filepath.ToSlash(rel), SizeBytes: info.Size(), MadeAt: httpx.TimeOf(info.ModTime()), OnServer: true})
+		}); err != nil {
+			return nil, nil, err
 		}
-		rel, _ := filepath.Rel(s.o.MediaDir, path)
-		add(found.Item{File: filepath.ToSlash(rel), SizeBytes: info.Size(), MadeAt: httpx.TimeOf(info.ModTime()), OnServer: true})
-	}); err != nil {
-		return nil, nil, err
 	}
 	for _, t := range targets {
 		list, err := f.copies(ctx, t)
@@ -123,8 +134,10 @@ func (s *Service) lostItsFile(ctx context.Context, id, file string) bool {
 	if file == "" {
 		return false
 	}
-	if _, err := os.Stat(s.path(file)); !errors.Is(err, os.ErrNotExist) {
-		return false
+	for _, file := range bothPlaces(file) {
+		if _, err := os.Stat(s.path(file)); !errors.Is(err, os.ErrNotExist) {
+			return false
+		}
 	}
 	row, err := Get(ctx, s.o.Store, id)
 	return err == nil && row.State == StateReady && row.Location == LocationLocal && row.ArchiveName == ""
@@ -269,6 +282,11 @@ func (f foundRecordings) Remove(ctx context.Context, it found.Item) error {
 	} else if !errors.Is(err, ErrRecordingNotFound) {
 		return err
 	}
+	if it.OnServer {
+		if err := s.mayRemoveFile(ctx, Row{File: it.File}); err != nil {
+			return err
+		}
+	}
 	if _, ok := it.Copied(); ok {
 		if err := s.removeCopy(ctx, Row{ArchiveTargetID: it.TargetID, ArchiveName: it.Copy}); err != nil {
 			return err
@@ -277,8 +295,10 @@ func (f foundRecordings) Remove(ctx context.Context, it found.Item) error {
 	if !it.OnServer {
 		return nil
 	}
-	if err := os.Remove(s.path(it.File)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, file := range bothPlaces(it.File) {
+		if err := os.Remove(s.path(file)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }

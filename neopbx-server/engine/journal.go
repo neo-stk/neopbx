@@ -396,6 +396,12 @@ type Journal interface {
 	Save(ctx context.Context, rec CallRecord) error
 }
 
+// JournalFlusher is a Journal whose Save only queues the record: Flush waits
+// until every queued one is stored.
+type JournalFlusher interface {
+	Flush(ctx context.Context) error
+}
+
 // MemoryJournal is a Journal in memory. It is safe for use from several
 // goroutines.
 type MemoryJournal struct {
