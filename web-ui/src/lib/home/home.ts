@@ -652,6 +652,14 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 					: t('home.att_recordings_waiting_detail'),
 				actionLabel: t('home.att_disk_action')
 			};
+		case 'files_waiting':
+			return {
+				title: tn('home.att_files_waiting_title_one', 'home.att_files_waiting_title_other', item.count),
+				detail: d.error
+					? `${t('home.att_files_waiting_failed')} ${d.error}`
+					: t('home.att_files_waiting_detail'),
+				actionLabel: t('home.att_disk_action')
+			};
 		case 'rtp_too_small':
 			return {
 				title: t('home.att_rtp_small_title'),

@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
+	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
 
@@ -63,7 +64,11 @@ func (w *lostWorld) file(root, name string, data []byte, age time.Duration) stri
 
 func newLostWorld(t *testing.T, db *store.DB) *lostWorld {
 	media := t.TempDir()
-	s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": media})
+	return lostWorldOn(t, db, newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": media}), media)
+}
+
+func lostWorldOn(t *testing.T, db *store.DB, s *server, media string) *lostWorld {
+	t.Helper()
 	w := &lostWorld{server: s, t: t, owner: s.setup(), media: media, nas: t.TempDir(), wav: testWAV(3)}
 	main := defaultDepartment(t, w.owner)
 	w.owner.stepUp(ownerPassword)
@@ -291,7 +296,9 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(5*day)+"-201-"+strings.Repeat("78", 12)+".wav", w.wav, 5*day)
 		pdf := []byte("%PDF-1.4\n1 0 obj<</Type /Page /A 1>>endobj 2 0 obj<</Type /Page /A 1>>endobj")
 		faxCopy := w.file(w.nas, "fax/"+id+"/fax-"+at(5*day)+"-out-box"+idString(w.faxBox)+"-"+lostFax+".pdf", pdf, 5*day)
-		w.file(w.nas, "recordings/"+lostRec+".wav", w.wav, 5*day)
+		w.file(w.nas, "recordings/"+id+"/"+lostRec+".wav", w.wav, 5*day)
+		// In the folder all servers shared, which no list of this one names
+		w.file(w.nas, "recordings/0123456789abcdef.wav", w.wav, 5*day)
 		moved := "8899aabbccddeeff"
 		w.file(w.nas, "recordings/"+moved+".wav", w.wav, 5*day)
 		if _, err := db.Exec(ctx, `INSERT INTO recordings (id, call_id, reason, started_at, state, file, size_bytes, duration_ms, channels, created_at)
@@ -341,7 +348,7 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 		if err != nil || len(list) != 1 {
 			t.Fatalf("the mailbox holds %v, %v", list, err)
 		}
-		if f, err := d.Voicemail.ReadMessageFile(list[0]); err != nil {
+		if f, err := d.Voicemail.ReadMessageFile(ctx, list[0]); err != nil {
 			t.Errorf("the message does not play: %v", err)
 		} else {
 			f.Close()
@@ -371,6 +378,83 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 		}
 		if got := w.list(); len(got) != 2 {
 			t.Errorf("listed afterwards: %v", got)
+		}
+	})
+}
+
+// Meeting recordings, music and faxes only Asterisk has yet are listed too. A
+// meeting recording goes back to the meeting its name says, unless that one is
+// younger than the backup, and does not go for its age then; the others can
+// only be deleted (#2902).
+func TestARestoreListsMeetingRecordingsMusicAndSpooledFaxes(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		media, spool, films := t.TempDir(), t.TempDir(), t.TempDir()
+		var meet *meetings.Service
+		s := newServerWith(t, db, map[string]string{"NEOPBX_MEDIA_DIR": media, "NEOPBX_ASTERISK_SPOOL_DIR": spool}, func(o *Options) {
+			var err error
+			if meet, err = meetings.New(meetings.Options{DB: db, Secret: o.Secret, Now: o.Now, Settings: meetings.Settings{On: true, Recording: true, RecordingsDir: films}}); err != nil {
+				t.Fatal(err)
+			}
+			o.Meetings = meet
+		})
+		w := lostWorldOn(t, db, s, media)
+		const day = 24 * time.Hour
+		var ids []string
+		for _, title := range []string{"Weekly sales", "Made since"} {
+			ids = append(ids, w.owner.do("POST", "/api/meetings", map[string]any{"title": title, "kind": "scheduled", "starts_at": "2026-12-20T09:00:00.000Z",
+				"ends_at": "2026-12-20T10:00:00.000Z"}).want(t, 201, title).data()["id"].(string))
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE meetings SET created_at = ? WHERE id = ?`, store.TimeValue(w.clock.Now().AddDate(0, 0, -200)), vmID(t, ids[0])); err != nil {
+			t.Fatal(err)
+		}
+		name := func(meeting string) string {
+			return "meeting-" + meeting + "-12-" + w.clock.Now().Add(-100*day).UTC().Format("20060102T150405Z") + ".mp4"
+		}
+		mp4 := []byte("\x00\x00\x00\x18ftypisom a meeting")
+		back, other := w.file(films, name(ids[0]), mp4, 100*day), w.file(films, name(ids[1]), mp4, 100*day)
+		var song []string
+		for _, format := range []string{"wav", "sln16"} {
+			song = append(song, w.file(media, "moh/class-9/001-0011223344556677."+format, w.wav, 10*day))
+		}
+		spooled := w.file(spool, "fax/"+lostFax+".tif", []byte("II*"), 10*day)
+		w.putBack(150 * day)
+
+		meeting, since := "meeting_recording:"+name(ids[0]), "meeting_recording:"+name(ids[1])
+		items := w.list()
+		for id, adopt := range map[string]bool{meeting: true, since: false, "music:0011223344556677": false, "fax:" + lostFax: false} {
+			if it := items[id]; it == nil || it["can_adopt"] != adopt {
+				t.Errorf("%s is listed as %v, want can_adopt %v", id, it, adopt)
+			}
+		}
+		if len(items) != 4 || items[meeting]["into"] != "Weekly sales" {
+			t.Errorf("listed are %v", items)
+		}
+		change := func(what string, ids ...string) map[string]any {
+			t.Helper()
+			return w.owner.do("POST", "/api/backups/found-files/"+what, map[string]any{"ids": ids}).want(t, 200, what).data()
+		}
+		if a := change("adopt", meeting, since); a["done"].(float64) != 1 {
+			t.Errorf("taken back: %v", a)
+		}
+		recs := w.owner.do("GET", "/api/meetings/"+ids[0]+"/recordings", nil).want(t, 200, "recordings").items()
+		if len(recs) != 1 {
+			t.Fatalf("the meeting has %v", recs)
+		}
+		if a := w.owner.do("GET", "/api/meetings/recordings/"+recs[0].(map[string]any)["id"].(string)+"/file", nil); a.status != 200 || string(a.raw) != string(mp4) {
+			t.Errorf("the recording downloads with %d", a.status)
+		}
+		// Past the 90 days meetings keep them, but from the lost time
+		if n, err := meet.ExpireRecordings(t.Context()); n != 0 || err != nil || there(back) != 1 {
+			t.Errorf("%d taken back went for their age, %v", n, err)
+		}
+		if a := change("remove", meeting, since, "music:0011223344556677", "fax:"+lostFax); a["done"].(float64) != 3 {
+			t.Errorf("deleted: %v", a)
+		}
+		if there(append(song, other, spooled)...) != 0 || there(back) != 1 {
+			t.Error("the wrong files were deleted")
+		}
+		if left := w.list(); len(left) != 0 {
+			t.Errorf("listed afterwards: %v", left)
 		}
 	})
 }

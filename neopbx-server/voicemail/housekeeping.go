@@ -123,6 +123,11 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 	if err := archive.Remove(ctx, s.o.DB, s.archiveTargets(), s.o.Now()); err != nil && ctx.Err() == nil {
 		logging.Logf("voicemail", "WARN: removing copies of deleted messages from the archive: %v", err)
 	}
+	if !held {
+		if err := s.cleanWaiting(ctx); err != nil {
+			logging.Logf("voicemail", "WARN: looking through the messages that wait for their drive: %v", err)
+		}
+	}
 	if !here || held {
 		// A file without a row may be one of the drive's, or from after the
 		// backup that was restored
@@ -147,7 +152,7 @@ func (s *Service) FilesAway(ctx context.Context) (bool, error) {
 
 func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
 	return copies.Here(ctx, s.o.DB, filesMarkedKey, filepath.Join(s.o.MediaDir, MessagesFolder), mark, s.o.Now(), func() ([]string, error) {
-		rows, err := s.o.DB.Query(ctx, `SELECT file FROM voicemail_messages WHERE file <> '' ORDER BY id LIMIT ?`, copies.HereSample)
+		rows, err := s.o.DB.Query(ctx, `SELECT file FROM voicemail_messages WHERE file <> '' AND file NOT LIKE ? ORDER BY id LIMIT ?`, WaitingDir+"/%", copies.HereSample)
 		if err != nil {
 			return nil, err
 		}

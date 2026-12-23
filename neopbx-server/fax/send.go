@@ -307,7 +307,7 @@ func (s *Service) Submit(ctx context.Context, in SendInput, audit func(tx *store
 		files[tifName] = tif
 	}
 	token := newToken()
-	if err := s.writeFiles(token, files); err != nil {
+	if err := s.writeFiles(ctx, token, files); err != nil {
 		return Fax{}, err
 	}
 	now := s.now()
@@ -385,7 +385,7 @@ func boolPages(internal bool, pages int) int {
 // received from the sending box.
 func (s *Service) deliverInternal(ctx context.Context, tx *store.Tx, f Fax, from, to Box, pdf []byte, now time.Time) (Fax, error) {
 	token := newToken()
-	if err := s.writeFiles(token, map[string][]byte{pdfName: pdf}); err != nil {
+	if err := s.writeFiles(ctx, token, map[string][]byte{pdfName: pdf}); err != nil {
 		return Fax{}, err
 	}
 	remote := from.FaxNumber
@@ -720,6 +720,7 @@ func (s *Service) sent(ctx context.Context, j job) error {
 		// The PDF stays; what Asterisk sent is no longer needed.
 		if dir := s.folder(f.file); dir != "" {
 			_ = os.Remove(filepath.Join(dir, tifName))
+			_ = os.Remove(filepath.Join(s.waitingFolder(f.file), tifName))
 		}
 	}
 	s.forget(f.ID, "")

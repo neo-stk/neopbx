@@ -325,7 +325,7 @@ func (s *Service) transcribeVoicemail(ctx context.Context, j *job) (string, erro
 	if err != nil {
 		return fail("", err)
 	}
-	f, err := s.o.Voicemail.ReadMessageFile(m)
+	f, err := s.o.Voicemail.ReadMessageFile(ctx, m)
 	if err != nil {
 		return fail(eng.Name, err)
 	}

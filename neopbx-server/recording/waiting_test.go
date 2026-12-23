@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 )
 
 // awayDrive is a harness whose folder of recordings is a drive: down moves it
@@ -160,7 +161,7 @@ func TestADamagedRecordingStaysOnTheServersDisk(t *testing.T) {
 	if n, err := d.svc.bringBack(ctx); n != 1 || err != nil {
 		t.Errorf("moved %d, %v, want the good one", n, err)
 	}
-	d.waiting(1, "is not the recording")
+	d.waiting(1, "is not the file")
 	d.plays(good.ID, "the good one")
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("the file is gone although no whole copy is on the drive: %v", err)
@@ -182,7 +183,7 @@ func TestADeletedRecordingIsGoneFromBothPlaces(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(other(r)), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := copyWhole(t.Context(), d.svc.path(r.File), other(r), r.SizeBytes, r.SHA256); err != nil {
+		if err := copies.CopyWhole(t.Context(), d.svc.path(r.File), other(r), r.SizeBytes, r.SHA256); err != nil {
 			t.Fatal(err)
 		}
 	}

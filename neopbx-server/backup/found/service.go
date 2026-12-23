@@ -22,6 +22,10 @@ const (
 	KindRecording = "recording"
 	KindPrompt    = "prompt"
 	KindChatFile  = "chat_file"
+	// KindMeetingRecording and KindMusic are never deleted for lacking an
+	// entry, also later.
+	KindMeetingRecording = "meeting_recording"
+	KindMusic            = "music"
 )
 
 // Item is a file without an entry: on the server, as a copy on a backup

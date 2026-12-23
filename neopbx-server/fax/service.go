@@ -87,6 +87,11 @@ type Options struct {
 	DB *store.DB
 	// MediaDir is the media folder; faxes are kept in its folder "fax".
 	MediaDir string
+	// DataDir is the server's data folder, where faxes wait while the drive
+	// with the others is away (WaitingDir); "" is MediaDir. DiskFull reports
+	// whether its disk would be full with more bytes; nil is never.
+	DataDir  string
+	DiskFull func(ctx context.Context, more int64) bool
 	// SpoolDir is Asterisk's spool; Asterisk writes received faxes into
 	// its folder "fax".
 	SpoolDir string
@@ -150,6 +155,15 @@ type Service struct {
 	changed []func()
 
 	running sync.WaitGroup
+
+	// noRoom are faxes received while the disk had no room for them
+	// (errNoRoom), by token. Run tries them again each minute with how they
+	// went, else one that arrived whole would count as cut off. Only Run's
+	// goroutine uses it.
+	noRoom map[string]job
+
+	// waitMu keeps a move of a waiting fax and the removal of its files apart.
+	waitMu sync.Mutex
 
 	mail     mailState
 	mailWake chan struct{}
@@ -594,6 +608,8 @@ func (s *Service) Run(ctx context.Context) {
 	defer tick.Stop()
 	hourly := time.NewTicker(time.Hour)
 	defer hourly.Stop()
+	minute := time.NewTicker(time.Minute)
+	defer minute.Stop()
 	s.sweep(ctx)
 	for {
 		s.RunOnce(ctx)
@@ -602,12 +618,24 @@ func (s *Service) Run(ctx context.Context) {
 			return
 		case <-s.wake:
 		case <-tick.C:
+		case <-minute.C:
+			s.tryNoRoom()
+			if _, err := s.bringBack(ctx); err != nil && ctx.Err() == nil {
+				logging.Logf("fax", "WARN: looking after the faxes that wait for their drive: %v", err)
+			}
 		case <-hourly.C:
 			s.sweep(ctx)
 			if err := s.Reload(ctx); err != nil {
 				logging.Logf("fax", "WARN: reload: %v", err)
 			}
 		}
+	}
+}
+
+// tryNoRoom takes in again what the disk had no room for.
+func (s *Service) tryNoRoom() {
+	for _, j := range s.noRoom {
+		s.enqueue(j)
 	}
 }
 
@@ -620,6 +648,15 @@ func (s *Service) RunOnce(ctx context.Context) {
 			err = s.started(ctx, j)
 		case jobReceived:
 			err = s.received(ctx, j)
+			_, again := s.noRoom[j.token]
+			if delete(s.noRoom, j.token); errors.Is(err, errNoRoom) {
+				if s.noRoom == nil {
+					s.noRoom = map[string]job{}
+				}
+				if s.noRoom[j.token] = j; again {
+					err = nil // logged the first time
+				}
+			}
 		case jobSent:
 			err = s.sent(ctx, j)
 		case jobPaging:
@@ -723,7 +760,7 @@ func (s *Service) received(ctx context.Context, j job) error {
 	}
 	var size int64
 	if pages > 0 {
-		if err := s.writeFiles(j.token, map[string][]byte{pdfName: pdf}); err != nil {
+		if err := s.writeFiles(ctx, j.token, map[string][]byte{pdfName: pdf}); err != nil {
 			return fmt.Errorf("fax %d: %w", id, err)
 		}
 		size = int64(len(pdf))
@@ -893,6 +930,9 @@ func (s *Service) sweep(ctx context.Context) {
 	stale, err := folders(ctx, s.o.DB, `SELECT file FROM faxes WHERE status IN ('receiving', 'connecting') AND started_at < ?`, store.TimeValue(now.Add(-2*time.Hour)))
 	if err == nil {
 		for _, token := range stale {
+			if _, waits := s.noRoom[token]; waits {
+				continue
+			}
 			s.enqueue(job{kind: jobReceived, token: token, result: engine.FaxResult{Status: "FAILED", Error: "INTERRUPTED"}})
 		}
 	}
@@ -954,8 +994,14 @@ func (s *Service) removeOrphans(ctx context.Context, now time.Time, here bool) {
 	for _, t := range all {
 		known[t] = true
 	}
-	if here && s.o.MediaDir != "" {
-		entries, _ := os.ReadDir(filepath.Join(s.o.MediaDir, Dir))
+	var dirs []string
+	if s.o.MediaDir != "" {
+		if dirs = []string{s.waitingFolder("")}; here {
+			dirs = append(dirs, filepath.Join(s.o.MediaDir, Dir))
+		}
+	}
+	for _, dir := range dirs {
+		entries, _ := os.ReadDir(dir)
 		for _, e := range entries {
 			info, err := e.Info()
 			if err != nil || !reToken.MatchString(e.Name()) || known[e.Name()] || now.Sub(info.ModTime()) < time.Hour {

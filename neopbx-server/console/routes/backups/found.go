@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	"github.com/neodeskapp/neopbx/neopbx-server/music"
 )
 
 // maxFound is how many files one request takes in or removes: a recording's
@@ -43,11 +44,12 @@ func (h *handlers) registerFound(d *kit.Deps, view, restore kit.Middleware) {
 		sources = append(sources, d.Recording.Found())
 	}
 	if d.Media != nil {
-		sources = append(sources, d.Media.Found())
+		sources = append(sources, d.Media.Found(), music.New(d.Store, d.Media).Found())
 	}
 	if d.Config != nil && d.Config.MediaDir != "" {
 		sources = append(sources, chat.FoundFiles(d.Store, filepath.Join(d.Config.MediaDir, chat.FilesFolder)))
 	}
+	sources = append(sources, d.FoundSources...)
 	d.Found = found.New(found.Options{DB: d.Store, Now: h.a.Now, Sources: sources, Targets: func(ctx context.Context) ([]found.TargetRef, error) {
 		list, err := h.svc.Targets(ctx)
 		var out []found.TargetRef
@@ -126,11 +128,12 @@ func (h *handlers) removeFound(w http.ResponseWriter, r *http.Request) {
 	h.changeFound(w, r, h.d.Found.Remove, mayRemove)
 }
 
-// mayRemove: a recording is deleted with recording.delete, also one without an
-// entry.
+// mayRemove: a recording of a call or a meeting is deleted with
+// recording.delete, also one without an entry.
 func mayRemove(r *http.Request, ids []string) bool {
-	return authn.Grants(r).HasSystem("recording.delete") ||
-		!slices.ContainsFunc(ids, func(id string) bool { return strings.HasPrefix(id, found.KindRecording+":") })
+	return authn.Grants(r).HasSystem("recording.delete") || !slices.ContainsFunc(ids, func(id string) bool {
+		return strings.HasPrefix(id, found.KindRecording+":") || strings.HasPrefix(id, found.KindMeetingRecording+":")
+	})
 }
 
 func (h *handlers) changeFound(w http.ResponseWriter, r *http.Request, do func(context.Context, []string, auditlog.Actor) (int, []found.Failure, error), may func(*http.Request, []string) bool) {

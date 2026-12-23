@@ -212,3 +212,77 @@ func TestACallerLeavesAToneAndTheOwnerHearsItInTheMenu(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// TestAMessageLeftWhileTheDriveIsAwayStaysNewUntilItPlays: Alice leaves a
+// message while the drive with the messages is away. The lamp of Bob's phone
+// goes on and the menu takes him to the message, which Asterisk cannot play
+// yet: it stays new and the call goes on. Once the drive is back and the
+// message is on it, he hears it and the lamp goes off (#2888).
+func TestAMessageLeftWhileTheDriveIsAwayStaysNewUntilItPlays(t *testing.T) {
+	t.Parallel()
+	o := startVoicemail(t)
+	pbx := o.pbx
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	drive := filepath.Join(o.media, voicemail.MessagesFolder)
+	must(t, os.MkdirAll(drive, 0o750))
+	if _, err := o.svc.Housekeeping(ctx, nil); err != nil { // marks the folder
+		t.Fatal(err)
+	}
+	must(t, os.Rename(drive, drive+"-off"))
+	must(t, os.Mkdir(drive, 0o750))
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+
+	out, err := a1.Dial(ctx, "*4202")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	if _, err := pbx.WaitEvent(ctx, func(ev asterisk.Event) bool { _, ok := ev.(asterisk.RecordingFinished); return ok }); err != nil {
+		t.Fatalf("the recording did not finish: %v", err)
+	}
+	must(t, out.Hangup(ctx))
+	o.waitMessages(t, ctx, 1)
+	if n, _, err := o.svc.Waiting(ctx); n != 1 || err != nil {
+		t.Fatalf("%d messages wait for the drive, %v", n, err)
+	}
+	if _, err := b1.WaitNotification(ctx, lampIs(true, 1, 0)); err != nil {
+		t.Fatalf("the lamp did not go on: %v", err)
+	}
+
+	in, err := b1.Dial(ctx, "*97")
+	must(t, err)
+	must(t, in.WaitAnswered(ctx))
+	must(t, in.SendDTMF(ctx, "1"))
+	time.Sleep(3 * time.Second) // long enough for the menu to mark it, were it to
+	if m := o.waitMessages(t, ctx, 1)[0]; m.Heard {
+		t.Error("a message nobody could hear counts as heard")
+	}
+
+	must(t, os.Remove(drive))
+	must(t, os.Rename(drive+"-off", drive))
+	for { // the server looks once a minute
+		n, why, err := o.svc.Waiting(ctx)
+		must(t, err)
+		if n == 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("the message did not move to its drive: %s", why)
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	must(t, in.Hangup(ctx))
+	o.share(t, ctx)
+	in, err = b1.Dial(ctx, "*97")
+	must(t, err)
+	must(t, in.WaitAnswered(ctx))
+	must(t, in.SendDTMF(ctx, "1"))
+	if err := in.Hears(ctx, a1.Tone()); err != nil {
+		t.Fatalf("Bob does not hear the message once the drive is back: %v", err)
+	}
+	if _, err := b1.WaitNotification(ctx, lampIs(false, 0, 1)); err != nil {
+		t.Fatalf("the lamp did not go off after listening: %v", err)
+	}
+	must(t, in.Hangup(ctx))
+	pbx.AssertIdle(ctx)
+}

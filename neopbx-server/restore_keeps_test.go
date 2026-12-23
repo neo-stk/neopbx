@@ -30,7 +30,7 @@ func TestARestoreKeepsWhatEachFolderGotSince(t *testing.T) {
 			dirs[it.Name] = it.Path(cfg)
 		}
 	}
-	for _, name := range []string{"voicemail", "faxes", "call_recordings", "call_recordings_waiting", "prompt_recordings", "chat_files"} {
+	for _, name := range []string{"voicemail", "voicemail_waiting", "faxes", "faxes_waiting", "call_recordings", "call_recordings_waiting", "prompt_recordings", "chat_files"} {
 		if dirs[name] == "" {
 			t.Errorf("no item %s", name)
 		}

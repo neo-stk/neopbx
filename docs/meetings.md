@@ -480,7 +480,13 @@ runs. While the drive with the recordings folder is away none is deleted (#2862)
 person who deletes one, or a meeting that has any, gets 409 `meeting_files_away`. The file
 `.neopbx-files` in the folder says that it is there, as for call recordings
 ([recording.md](recording.md#retention-archive-encryption-backups)); Admin home says **The files of
-meeting recordings are missing**. The browsers see
+meeting recordings are missing**. Egress writes the file by itself, also below the mount point of a
+drive that is away. The server takes a recording that ended meanwhile into `meeting-recordings-waiting` in
+the data folder, where it plays and is deleted like any other, and moves it to the drive within a minute
+after that is back, once the copy there was read back with the same size and SHA-256
+(`meetings/waiting.go`, #2888). While the server's own disk is full by the limits of **Storage**, no
+recording starts meanwhile (409 `meeting_recording_no_room`). After a restore, recordings the
+database does not know are listed ([backup.md](backup.md#files-without-an-entry)). The browsers see
 "Recording" while one runs. When the recording part's storage lands, meeting recordings move into
 its archive targets and rights (#507).
 

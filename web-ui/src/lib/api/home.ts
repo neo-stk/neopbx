@@ -49,6 +49,7 @@ export const ATTENTION_KINDS = [
 	'recordings_without_call',
 	'files_away',
 	'recordings_waiting',
+	'files_waiting',
 	'call_flow_messages_capped',
 	'dial_code_emergency',
 	'number_emergency',

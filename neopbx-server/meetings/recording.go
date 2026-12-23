@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -78,6 +79,9 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 		return nil, ErrNotLive
 	}
 	if _, err := s.FailStuckRecordings(ctx, m.id); err != nil {
+		return nil, err
+	}
+	if err := s.roomToRecord(ctx); err != nil {
 		return nil, err
 	}
 	running, err := runningRecording(ctx, s.db, m.id)
@@ -179,20 +183,19 @@ func (s *Service) egressEvent(ctx context.Context, e *EgressInfo) error {
 		_, err = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'recording' WHERE id = ? AND state = 'starting'`, id)
 	case "EGRESS_COMPLETE":
 		var size, durNs int64
-		file := ""
 		if e.File != nil {
 			size, _ = e.File.Size.Int64()
 			durNs, _ = e.File.Duration.Int64()
-			file = e.File.Filename
 		}
 		for _, f := range e.FileResults {
 			size, _ = f.Size.Int64()
 			durNs, _ = f.Duration.Int64()
-			file = f.Filename
 		}
-		_ = file
 		_, err = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'done', size_bytes = ?, duration_ms = ?, ended_at = ? WHERE id = ?`,
 			size, durNs/int64(time.Millisecond), now, id)
+		if err == nil {
+			s.kickWaiting()
+		}
 	case "EGRESS_FAILED", "EGRESS_ABORTED", "EGRESS_LIMIT_REACHED":
 		msg := e.Error
 		if len(msg) > 300 {
@@ -209,7 +212,7 @@ func (s *Service) RecordingPath(r *Recording) (string, error) {
 	if r.file == "" || r.State != RecordingDone || strings.ContainsAny(r.file, `/\`) || strings.HasPrefix(r.file, ".") {
 		return "", ErrRecordingNotFound
 	}
-	return filepath.Join(s.settings.RecordingsDir, r.file), nil
+	return s.recordingPath(r.file), nil
 }
 
 // removeRecordingFile removes a recording's file from the recordings
@@ -218,8 +221,12 @@ func (s *Service) removeRecordingFile(file string) error {
 	if file == "" || strings.ContainsAny(file, `/\`) || strings.HasPrefix(file, ".") {
 		return nil
 	}
-	if err := os.Remove(filepath.Join(s.settings.RecordingsDir, file)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	s.waitMu.Lock()
+	defer s.waitMu.Unlock()
+	for _, path := range []string{filepath.Join(s.settings.RecordingsDir, file), s.waitingPath(file)} {
+		if err := os.Remove(path); path != "" && err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }
@@ -251,7 +258,9 @@ func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
 			if err := rows.Scan(&f); err != nil {
 				return nil, err
 			}
-			files = append(files, filepath.Join(s.settings.RecordingsDir, f))
+			if path := filepath.Join(s.settings.RecordingsDir, f); s.recordingPath(f) == path {
+				files = append(files, path)
+			}
 		}
 		return files, rows.Err()
 	})
@@ -264,7 +273,7 @@ func (s *Service) RecordingsDir() string { return s.settings.RecordingsDir }
 // because the drive is away or does not answer.
 func (s *Service) mayDelete(ctx context.Context, files ...string) error {
 	for _, f := range files {
-		if _, err := os.Stat(filepath.Join(s.settings.RecordingsDir, f)); f == "" || err == nil {
+		if _, err := os.Stat(s.recordingPath(f)); f == "" || err == nil {
 			continue
 		}
 		if away, err := s.FilesAway(ctx); err != nil {
@@ -315,8 +324,17 @@ func (s *Service) ExpireRecordings(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	cutoff := s.now().Add(-time.Duration(days) * 24 * time.Hour)
-	rows, err := s.db.Query(ctx, `SELECT id, file FROM meeting_recordings WHERE state IN ('done', 'failed') AND started_at < ? ORDER BY id LIMIT 500`,
-		store.TimeValue(cutoff))
+	// What an admin took back in after a restore stays as long as the other
+	// files without an entry
+	gap, held, err := found.Held(ctx, s.db, s.now())
+	if err != nil {
+		return 0, err
+	}
+	where, args := `state IN ('done', 'failed') AND started_at < ?`, []any{store.TimeValue(cutoff)}
+	if held {
+		where, args = where+` AND NOT (started_at > ? AND started_at <= ?)`, append(args, store.TimeValue(gap.From), store.TimeValue(gap.SeenAt))
+	}
+	rows, err := s.db.Query(ctx, `SELECT id, file FROM meeting_recordings WHERE `+where+` ORDER BY id LIMIT 500`, args...)
 	if err != nil {
 		return 0, err
 	}

@@ -363,8 +363,13 @@ mail has no link.
   the server and in the archive, in batches of 200, and tries the deletions again that failed. One
   that cannot go stays and holds none of the others back.
 - **Archive.** With an archive target (a backup target: folder, SFTP or S3) and days, the hourly
-  job copies older recordings to the target's folder `recordings/`, or moves them (the file leaves
-  the server, and playing fetches it back). The backup part's target interface is used through
+  job copies older recordings to the target's folder `recordings/<server id>/`, or moves them (the file leaves
+  the server, and playing fetches it back). Servers that share a target keep apart that way (#2907). Copies an
+  earlier version made stay in `recordings/` itself; which of them are this server's is written once into
+  `copies-in-recordings.txt` in its own folder, from what its database names, and signed with the server's
+  secret: a list somebody changed does not count. The server lists, takes back and
+  deletes no other copy there. Two servers with the same id, such as a copy of a whole install, share one
+  folder: give the copy a target of its own, or none, before it starts. The backup part's target interface is used through
   `target.OpenFiles`, which takes recordings' names and never touches the backups on the target. One
   that cannot be archived holds none of the others back and is tried again an hour later. The row names
   the copy before it is written, and a deletion ends the copy of its recording and waits for it, so the
