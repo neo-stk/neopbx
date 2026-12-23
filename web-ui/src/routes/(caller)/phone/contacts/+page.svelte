@@ -73,7 +73,7 @@
 		return () => found.stop();
 	});
 	/** Nothing in the book, and nothing from a provider either */
-	const nothing = $derived(!found.busy && !found.results.length);
+	const nothing = $derived(!found.busy && !found.results.length && !found.notices.length);
 
 	/** Calls from the device of Call from and goes to the phone; ui.dial says why when it cannot */
 	async function dial(number: string) {
@@ -427,6 +427,7 @@
 		{/if}
 	{/if}
 
+	{#each found.notices as notice (notice)}<p class="quiet">{notice}</p>{/each}
 	{#each found.results as r (r.provider.id)}
 		<section aria-labelledby="np-found-{r.provider.id}">
 			<h2 class="group" id="np-found-{r.provider.id}">{r.provider.name}</h2>

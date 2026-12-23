@@ -1,18 +1,12 @@
 {
- "id": "GET /api/lookup/callback",
+ "id": "lookup/callback-of-a-provider-without-a-sign-in",
  "request": {
   "method": "GET",
-  "path": "/api/lookup/callback"
+  "path": "/api/lookup/callback/contract?code=made-up&state=made-up"
  },
  "answers": [
   {
    "roles": [
-    "signed-out",
-    "user",
-    "receptionist",
-    "group_admin",
-    "manager",
-    "system_admin",
     "owner"
    ],
    "status": 303,

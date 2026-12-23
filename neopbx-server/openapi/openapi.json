@@ -3378,6 +3378,12 @@
                     "maximum": 3600,
                     "description": "How long an answer is kept. A number nobody knows is kept a minute at most."
                   },
+                  "search_limit": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 5000,
+                    "description": "How many searches one person may make at the provider in an hour, 200 when left out on create. The names of callers do not count."
+                  },
                   "log_calls": {
                     "type": "boolean",
                     "description": "Send the mapping's journal request when a call with a contact of the provider ends."
@@ -3680,6 +3686,12 @@
                     "maximum": 3600,
                     "description": "How long an answer is kept. A number nobody knows is kept a minute at most."
                   },
+                  "search_limit": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 5000,
+                    "description": "How many searches one person may make at the provider in an hour, 200 when left out on create. The names of callers do not count."
+                  },
                   "log_calls": {
                     "type": "boolean",
                     "description": "Send the mapping's journal request when a call with a contact of the provider ends."
@@ -3782,13 +3794,15 @@
                     "data": {
                       "type": "object",
                       "required": [
-                        "deleted"
+                        "deleted",
+                        "revocation"
                       ],
                       "additionalProperties": false,
                       "properties": {
                         "deleted": {
                           "const": true
-                        }
+                        },
+                        "revocation": { "type": "string", "enum": ["none", "done", "failed", "no_address"], "description": "Whether the provider was told that its sign-in ended (RFC 7009): none when there was no sign-in or it goes on, done, failed when it did not confirm, no_address when neither the settings nor its metadata name a revocation address on the host of token_url. The server forgot the tokens in every case; after failed and no_address the access at the provider may go on until somebody removes it there." }
                       }
                     }
                   }
@@ -3906,7 +3920,7 @@
         "operationId": "startLookupSignIn",
         "tags": ["lookup"],
         "summary": "Start the sign-in at a provider with OAuth 2",
-        "description": "For a provider whose grant is authorization_code. Answers the provider's address the browser goes to; the provider sends it back to /api/lookup/callback, which takes the answer only in the session that started, within ten minutes, once. Needs a browser session with a step-up. 409 `lookup_no_sign_in` for another provider, 409 `lookup_sign_in_address` when the console is open at another address than the one the provider sends the browser back to.",
+        "description": "For a provider whose grant is authorization_code. Answers the provider's address the browser goes to; the provider sends it back to its oauth.redirect_url, which takes the answer only in the session that started, within ten minutes, once. Needs a browser session with a step-up. 409 `lookup_no_sign_in` for another provider, 409 `lookup_sign_in_address` when the console is open at another address than the one the provider sends the browser back to.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] }
@@ -3955,7 +3969,7 @@
         "operationId": "endLookupSignIn",
         "tags": ["lookup"],
         "summary": "Forget the sign-in at a provider with OAuth 2",
-        "description": "Deletes the stored tokens. A browser session needs a step-up. 409 `lookup_no_sign_in` for a provider without OAuth 2.",
+        "description": "Deletes the stored tokens and tells the provider, for up to eight seconds; revocation says whether that worked. A browser session needs a step-up. 409 `lookup_no_sign_in` for a provider without OAuth 2.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -3999,8 +4013,8 @@
       "get": {
         "operationId": "getLookupRedirectURL",
         "tags": ["lookup"],
-        "summary": "The redirect address to register at a provider with OAuth 2",
-        "description": "On the console address when one is set, else on the host the request came to.",
+        "summary": "A redirect address for a new provider with OAuth 2",
+        "description": "Every provider has one of its own; the answer is another each time. Register redirect_url at the provider and send redirect_key as oauth.redirect_key when you add it here. A provider that is there has its address in oauth.redirect_url. On the console address when one is set, else on the host the request came to.",
         "x-permission": "integration.view",
         "security": [
           { "session": [] },
@@ -4019,10 +4033,11 @@
                     "success": { "const": true },
                     "data": {
                       "type": "object",
-                      "required": ["redirect_url"],
+                      "required": ["redirect_url", "redirect_key"],
                       "additionalProperties": false,
                       "properties": {
-                        "redirect_url": { "type": "string", "description": "The redirect address" }
+                        "redirect_url": { "type": "string", "description": "The redirect address" },
+                        "redirect_key": { "type": "string", "description": "Its last part" }
                       }
                     }
                   }
@@ -4036,14 +4051,21 @@
         }
       }
     },
-    "/api/lookup/callback": {
+    "/api/lookup/callback/{key}": {
       "get": {
         "operationId": "finishLookupSignIn",
         "tags": ["lookup"],
-        "summary": "The answer of a provider with OAuth 2",
-        "description": "Works once, and only in the browser session that started the sign-in. Trades the code for tokens and sends the browser back to the settings with lookup_sign_in=done, or with why it failed: ended, or a failure code of a provider's status.",
+        "summary": "The answer of a provider with OAuth 2 at its own redirect address",
+        "description": "Works once, and only in the browser session that started the sign-in. Trades the code for tokens and sends the browser back to the settings with lookup_sign_in=done, or with why it failed: ended, other_provider when the answer is not from the provider where the sign-in started, or a failure code of a provider's status.",
         "security": [],
         "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "The last part of the provider's redirect address."
+          },
           {
             "name": "state",
             "in": "query",
@@ -4061,6 +4083,13 @@
             "in": "query",
             "required": false,
             "schema": { "type": "string" }
+          },
+          {
+            "name": "iss",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "How the provider names itself (RFC 9207). It has to be oauth.issuer when that is set."
           }
         ],
         "responses": {
@@ -4123,7 +4152,7 @@
           "lookup"
         ],
         "summary": "Search the lookup providers for contacts",
-        "description": "Searches providers that serve a department where the account holds both lookup.search and phonebook.view. failed_provider_ids names those that did not answer. 400 `lookup_query_invalid` for fewer than two characters.",
+        "description": "Searches providers that serve a department where the account holds both lookup.search and phonebook.view. failed_provider_ids names those that did not answer. 400 `lookup_query_invalid` for fewer than two letters or digits. A person may search each provider 30 times a minute and as often an hour as its search_limit says; limited_providers names those left out for it. When that is all of them, the answer is 429 `lookup_search_limited` with Retry-After.",
         "x-permission": "lookup.search",
         "security": [
           {
@@ -4141,7 +4170,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Two to 100 characters."
+            "description": "Two to 100 characters, with two letters or digits."
           },
           {
             "name": "limit",
@@ -71030,7 +71059,7 @@
         }
       },
       "RateLimited": {
-        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), and device_add_limited when it added its devices of the hour. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
+        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, avatar_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), device_add_limited when it added its devices of the hour, and lookup_search_limited when the person searched every lookup provider too often. The code rate_limited comes with limited_by: address when the limit counts the requests of one network address, which other people may share, and person when it counts those of the signed-in person.",
         "headers": {
           "Retry-After": {
             "description": "Seconds until a request may be sent again.",
@@ -72025,6 +72054,7 @@
           "department_ids",
           "timeout_ms",
           "cache_seconds",
+          "search_limit",
           "log_calls",
           "mapping",
           "status",
@@ -72102,6 +72132,13 @@
           },
           "cache_seconds": {
             "type": "integer"
+          },
+          "search_limit": {
+            "type": "integer",
+            "description": "How many searches one person may make in an hour."
+          },
+          "revocation": {
+            "type": "string", "enum": ["none", "done", "failed", "no_address"], "description": "Only in the answer of a change and of a sign-out. Whether the provider was told that its sign-in ended (RFC 7009): none when there was no sign-in or it goes on, done, failed when it did not confirm, no_address when neither the settings nor its metadata name a revocation address on the host of token_url. The server forgot the tokens in every case; after failed and no_address the access at the provider may go on until somebody removes it there."
           },
           "log_calls": {
             "type": "boolean"
@@ -72301,34 +72338,30 @@
               "type": "string"
             },
             "description": "The providers that did not answer."
+          },
+          "limited_providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "retry_after_seconds"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string" },
+                "retry_after_seconds": { "type": "integer", "description": "When the next search goes there." }
+              }
+            },
+            "description": "The providers that were not asked, because the person searched them too often."
           }
         },
         "required": [
-          "failed_provider_ids"
+          "failed_provider_ids",
+          "limited_providers"
         ],
         "unevaluatedProperties": false
       },
       "LookupOAuthInput": {
-        "description": "The OAuth 2 settings of a provider with auth_kind oauth2; a change names only what changes. Another client, grant, scope or host ends the sign-in. 400 `lookup_oauth_client_invalid`, `lookup_oauth_url_invalid` or `lookup_oauth_scopes_invalid`.",
+        "description": "The OAuth 2 settings of a provider with auth_kind oauth2; a change names only what changes. Another client, grant, scope or host ends the sign-in. 400 `lookup_oauth_client_invalid`, `lookup_oauth_url_invalid`, `lookup_oauth_scopes_invalid`, `lookup_oauth_revoke_url_invalid` or `lookup_oauth_redirect_invalid`.",
         "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "grant": {
-            "type": "string",
-            "enum": ["authorization_code", "client_credentials"],
-            "description": "authorization_code: an admin signs in once in the browser and the server keeps the sign-in; client_credentials: the server signs in by itself."
-          },
-          "client_id": { "type": "string" },
-          "authorize_url": { "type": "string", "description": "Where the browser goes to sign in (authorization_code)." },
-          "token_url": { "type": "string", "description": "Where the server gets its tokens. The client secret goes only there." },
-          "scopes": { "type": "string", "description": "Separated by spaces." },
-          "client_auth": { "type": "string", "enum": ["basic", "body"], "description": "How the client ID and secret go to token_url: with HTTP basic authentication or in the body." }
-        }
-      },
-      "LookupOAuth": {
-        "description": "The OAuth 2 sign-in of a provider. Tokens are never answered.",
-        "type": "object",
-        "required": ["grant", "client_id", "authorize_url", "token_url", "scopes", "client_auth", "state", "signed_in_at", "signed_in_by", "error", "error_at"],
         "additionalProperties": false,
         "properties": {
           "grant": {
@@ -72341,6 +72374,30 @@
           "token_url": { "type": "string", "description": "Where the server gets its tokens. The client secret goes only there." },
           "scopes": { "type": "string", "description": "Separated by spaces." },
           "client_auth": { "type": "string", "enum": ["basic", "body"], "description": "How the client ID and secret go to token_url: with HTTP basic authentication or in the body." },
+          "issuer": { "type": "string", "description": "How the provider names itself; empty when not set. An answer of a sign-in that names another issuer (iss, RFC 9207) is refused, and the server reads the provider's metadata there (RFC 8414)." },
+          "revoke_url": { "type": "string", "description": "Where the server ends a sign-in (RFC 7009), on the host of token_url. Empty: the address in the issuer's metadata, if there is one." },
+          "redirect_key": { "type": "string", "description": "The key of GET /api/lookup/redirect-url, for a provider that did not sign in with OAuth 2 before. Left out, the server makes one. It never changes." }
+        }
+      },
+      "LookupOAuth": {
+        "description": "The OAuth 2 sign-in of a provider. Tokens are never answered.",
+        "type": "object",
+        "required": ["grant", "client_id", "authorize_url", "token_url", "scopes", "client_auth", "issuer", "revoke_url", "redirect_url", "state", "signed_in_at", "signed_in_by", "error", "error_at"],
+        "additionalProperties": false,
+        "properties": {
+          "grant": {
+            "type": "string",
+            "enum": ["authorization_code", "client_credentials"],
+            "description": "authorization_code: an admin signs in once in the browser and the server keeps the sign-in; client_credentials: the server signs in by itself."
+          },
+          "client_id": { "type": "string" },
+          "authorize_url": { "type": "string", "description": "Where the browser goes to sign in (authorization_code)." },
+          "token_url": { "type": "string", "description": "Where the server gets its tokens. The client secret goes only there." },
+          "scopes": { "type": "string", "description": "Separated by spaces." },
+          "client_auth": { "type": "string", "enum": ["basic", "body"], "description": "How the client ID and secret go to token_url: with HTTP basic authentication or in the body." },
+          "issuer": { "type": "string", "description": "How the provider names itself; empty when not set. An answer of a sign-in that names another issuer (iss, RFC 9207) is refused, and the server reads the provider's metadata there (RFC 8414)." },
+          "revoke_url": { "type": "string", "description": "Where the server ends a sign-in (RFC 7009), on the host of token_url. Empty: the address in the issuer's metadata, if there is one." },
+          "redirect_url": { "type": "string", "description": "The provider's own redirect address, to register there." },
           "state": { "type": "string", "enum": ["signed_in", "signed_out", "refused"], "description": "signed_out: no tokens yet; refused: the provider refused to renew the sign-in." },
           "signed_in_at": { "type": ["string", "null"], "format": "date-time" },
           "signed_in_by": { "type": "string", "description": "The user name of the admin who signed in." },

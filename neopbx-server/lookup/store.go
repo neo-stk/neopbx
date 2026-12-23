@@ -27,14 +27,14 @@ var (
 )
 
 const providerColumns = `id, name, template, enabled, position, base_url, auth_kind, auth_header, auth_query, auth_username,
-	secret, allowed_networks, timeout_ms, cache_seconds, log_calls, mapping, created_at, updated_at`
+	secret, allowed_networks, timeout_ms, cache_seconds, log_calls, mapping, created_at, updated_at, search_limit`
 
 func scanProvider(s interface{ Scan(...any) error }) (Provider, error) {
 	var p Provider
 	var nets, mapping string
 	var enabled, logCalls int
 	err := s.Scan(&p.ID, &p.Name, &p.Template, &enabled, &p.Position, &p.BaseURL, &p.AuthKind, &p.AuthHeader, &p.AuthQuery,
-		&p.AuthUsername, &p.SealedSecret, &nets, &p.TimeoutMS, &p.CacheSeconds, &logCalls, &mapping, &p.CreatedAt, &p.UpdatedAt)
+		&p.AuthUsername, &p.SealedSecret, &nets, &p.TimeoutMS, &p.CacheSeconds, &logCalls, &mapping, &p.CreatedAt, &p.UpdatedAt, &p.SearchLimit)
 	if err != nil {
 		return p, err
 	}
@@ -185,6 +185,9 @@ func Create(ctx context.Context, tx *store.Tx, p Provider, now time.Time) (int64
 	if err != nil {
 		return 0, err
 	}
+	if p.SearchLimit == 0 {
+		p.SearchLimit = DefaultSearchLimit
+	}
 	var last sql.NullInt64
 	if err := tx.QueryRow(ctx, `SELECT MAX(position) FROM lookup_providers`).Scan(&last); err != nil {
 		return 0, err
@@ -194,11 +197,11 @@ func Create(ctx context.Context, tx *store.Tx, p Provider, now time.Time) (int64
 		pos = int(last.Int64) + 1
 	}
 	id, err := tx.Insert(ctx, `INSERT INTO lookup_providers (name, template, enabled, position, base_url, auth_kind, auth_header,
-		auth_query, auth_username, secret, allowed_networks, timeout_ms, cache_seconds, log_calls, mapping, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		auth_query, auth_username, secret, allowed_networks, timeout_ms, cache_seconds, log_calls, mapping, created_at, updated_at, search_limit)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Name, p.Template, boolInt(p.Enabled), pos, strings.TrimSpace(p.BaseURL), p.AuthKind, p.AuthHeader, p.AuthQuery,
 		p.AuthUsername, p.SealedSecret, strings.Join(p.AllowedNetworks, ","), p.TimeoutMS, p.CacheSeconds, boolInt(p.LogCalls),
-		string(mapping), store.TimeValue(now), store.TimeValue(now))
+		string(mapping), store.TimeValue(now), store.TimeValue(now), p.SearchLimit)
 	if err != nil {
 		return 0, err
 	}
@@ -209,40 +212,57 @@ func Create(ctx context.Context, tx *store.Tx, p Provider, now time.Time) (int64
 	return id, setDepartments(ctx, tx, id, p.Departments)
 }
 
-// Update saves a provider's settings, its secret and its departments.
-func Update(ctx context.Context, tx *store.Tx, p Provider, now time.Time) error {
+// Update saves a provider's settings, its secret and its departments. It
+// answers the sign-in the change ends, for Revoke once the transaction is
+// through.
+func Update(ctx context.Context, tx *store.Tx, p Provider, now time.Time) (Ended, error) {
 	p.Name = strings.TrimSpace(p.Name)
 	if err := checkName(ctx, tx, p.Name, p.ID); err != nil {
-		return err
+		return Ended{}, err
 	}
 	mapping, err := json.Marshal(p.Mapping)
 	if err != nil {
-		return err
+		return Ended{}, err
+	}
+	if err := lockOAuth(ctx, tx, p.ID); err != nil {
+		return Ended{}, err
 	}
 	old, err := Get(ctx, tx, p.ID)
 	if err != nil {
-		return err
+		return Ended{}, err
 	}
 	if err := saveOAuth(ctx, tx, old, p, now); err != nil {
-		return err
+		return Ended{}, err
 	}
 	res, err := tx.Exec(ctx, `UPDATE lookup_providers SET name = ?, template = ?, enabled = ?, base_url = ?, auth_kind = ?,
 		auth_header = ?, auth_query = ?, auth_username = ?, secret = ?, allowed_networks = ?, timeout_ms = ?, cache_seconds = ?,
-		log_calls = ?, mapping = ?, updated_at = ? WHERE id = ?`,
+		log_calls = ?, mapping = ?, search_limit = ?, updated_at = ? WHERE id = ?`,
 		p.Name, p.Template, boolInt(p.Enabled), strings.TrimSpace(p.BaseURL), p.AuthKind, p.AuthHeader, p.AuthQuery,
 		p.AuthUsername, p.SealedSecret, strings.Join(p.AllowedNetworks, ","), p.TimeoutMS, p.CacheSeconds, boolInt(p.LogCalls),
-		string(mapping), store.TimeValue(now), p.ID)
+		string(mapping), p.SearchLimit, store.TimeValue(now), p.ID)
 	if err != nil {
-		return err
+		return Ended{}, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
+		return Ended{}, ErrNotFound
 	}
-	return setDepartments(ctx, tx, p.ID, p.Departments)
+	return endOf(old, p), setDepartments(ctx, tx, p.ID, p.Departments)
 }
 
-// Delete removes a provider.
-func Delete(ctx context.Context, tx *store.Tx, id int64) error {
+// Delete removes a provider and answers the sign-in that ends with it, for
+// Revoke.
+func Delete(ctx context.Context, tx *store.Tx, id int64) (Ended, error) {
+	if err := lockOAuth(ctx, tx, id); err != nil {
+		return Ended{}, err
+	}
+	old, err := Get(ctx, tx, id)
+	if err != nil {
+		return Ended{}, err
+	}
+	return endOf(old, Provider{}), remove(ctx, tx, id)
+}
+
+func remove(ctx context.Context, tx *store.Tx, id int64) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM lookup_provider_oauth WHERE provider_id = ?`, id); err != nil {
 		return err
 	}

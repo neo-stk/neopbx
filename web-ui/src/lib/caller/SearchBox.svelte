@@ -189,11 +189,12 @@
 					>
 				</div>
 			{:else}
-				{#if !found.busy}<p class="quiet">{t('caller.search.nothing')}</p>{/if}
+				{#if !found.busy && !found.notices.length}<p class="quiet">{t('caller.search.nothing')}</p>{/if}
 			{/each}
 			{#each found.results.filter((r) => r.failed) as r (r.provider.id)}
 				<p class="quiet">{t('webcaller.contacts.provider_failed', { provider: r.provider.name })}</p>
 			{/each}
+			{#each found.notices as notice (notice)}<p class="quiet">{notice}</p>{/each}
 		</div>
 	{/if}
 </div>

@@ -25,6 +25,7 @@
 		startLookupSignIn,
 		updateLookupProvider,
 		type LookupProvider,
+		type Revocation,
 		type LookupTemplate
 	} from '#lib/api/lookup.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -34,6 +35,7 @@
 		STATE_TONE,
 		TEMPLATE_KEY,
 		lastErrorKey,
+		mayGoOn,
 		missesNumbers,
 		moved,
 		needsSignIn,
@@ -112,10 +114,16 @@
 	let editing = $state<LookupProvider | 'new' | null>(null);
 	let testing = $state.raw<LookupProvider | null>(null);
 
-	async function run(action: () => Promise<unknown>, done: string) {
+	/** A sign-in that ended here may go on at the provider: says what is left to do */
+	function told(name: string, r: Revocation | undefined) {
+		if (mayGoOn(r)) toast.warning(t('lookup.not_revoked', { name }));
+	}
+
+	async function run<T>(action: () => Promise<T>, done: string, then?: (result: T) => void) {
 		try {
-			await withStepUp(action);
+			const result = await withStepUp(action);
 			toast.success(done);
+			then?.(result);
 			void load();
 		} catch (err) {
 			const msg = failureText(err, t('lookup.action_failed'));
@@ -148,7 +156,11 @@
 			danger: true
 		});
 		if (!ok) return;
-		void run(() => deleteLookupProvider(p.id), t('lookup.deleted_done', { name: p.name }));
+		void run(
+			() => deleteLookupProvider(p.id),
+			t('lookup.deleted_done', { name: p.name }),
+			(r) => told(p.name, r)
+		);
 	}
 
 	async function signIn(p: LookupProvider) {
@@ -167,7 +179,12 @@
 			confirmLabel: t('user_menu.sign_out'),
 			danger: true
 		});
-		if (ok) void run(() => endLookupSignIn(p.id), t('lookup.signed_out_done', { name: p.name }));
+		if (!ok) return;
+		void run(
+			() => endLookupSignIn(p.id),
+			t('lookup.signed_out_done', { name: p.name }),
+			(r) => told(p.name, r.revocation)
+		);
 	}
 
 	/** Back from a provider: says how it went and takes it out of the address */
@@ -310,6 +327,7 @@
 				const added = editing === 'new';
 				editing = null;
 				toast.success(t(added ? 'lookup.created_done' : 'lookup.saved_done', { name: p.name }));
+				told(p.name, p.revocation);
 				void load();
 			}}
 		/>

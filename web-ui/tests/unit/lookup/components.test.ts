@@ -294,18 +294,23 @@ describe('ProviderSheet', () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async () =>
-				json({ success: true, data: { redirect_url: 'https://pbx.fernhill.example/api/lookup/callback' } })
+				json({
+					success: true,
+					data: { redirect_url: 'https://pbx.fernhill.example/api/lookup/callback/k1', redirect_key: 'k1' }
+				})
 			)
 		);
 		render(ProviderSheet, { templates, departments: [], onclose: () => {}, onsaved: () => {} });
 		await fireEvent.change(screen.getByLabelText('How the server signs in'), { target: { value: 'oauth2' } });
-		expect(await screen.findByText('https://pbx.fernhill.example/api/lookup/callback')).toBeInTheDocument();
+		expect(
+			await screen.findByText('https://pbx.fernhill.example/api/lookup/callback/k1')
+		).toBeInTheDocument();
 		expect(screen.getByLabelText(/^Authorization endpoint/)).toBeInTheDocument();
 		await fireEvent.change(screen.getByLabelText('Who signs in'), {
 			target: { value: 'client_credentials' }
 		});
 		expect(screen.queryByLabelText(/^Authorization endpoint/)).toBeNull();
-		expect(screen.queryByText('https://pbx.fernhill.example/api/lookup/callback')).toBeNull();
+		expect(screen.queryByText('https://pbx.fernhill.example/api/lookup/callback/k1')).toBeNull();
 		await fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
 		expect(await screen.findByText('Enter the client secret.')).toBeInTheDocument();
 	});
