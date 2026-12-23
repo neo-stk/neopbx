@@ -106,7 +106,7 @@ func TestPickingUpACallThroughTheAPI(t *testing.T) {
 	found := false
 	for _, raw := range owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").items() {
 		e := raw.(map[string]any)
-		found = found || e["action"] == "call.picked_up" && e["target_id"] == id && e["department_id"] == office
+		found = found || e["action"] == "call.pickup_started" && e["target_id"] == id && e["department_id"] == office
 	}
 	if !found {
 		t.Error("the pickup is not in the audit log")

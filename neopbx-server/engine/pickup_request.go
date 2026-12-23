@@ -166,7 +166,13 @@ func (e *Engine) placePickup(req PickupRequest, picker Extension, targets []Exte
 	if t == nil || !p.takes(t, picker.ID) {
 		return PickedCall{}, ErrNothingToPickUp
 	}
-	p.callID = t.ID
+	p.callID, p.pickerID, p.deviceID = t.ID, picker.ID, req.DeviceID
+	for id, old := range e.pickups {
+		if old.callID == p.callID && old.pickerID == p.pickerID && old.deviceID == p.deviceID && old.takes(t, picker.ID) {
+			// Asked twice: the devices ring for it already
+			return PickedCall{ID: id, CallID: t.ID, DepartmentID: t.rec.DepartmentID}, nil
+		}
+	}
 	id, err := e.makeCall(CallRequest{ExtensionID: picker.ID, DeviceID: req.DeviceID, Then: p, Own: true, pickup: t})
 	if err != nil {
 		return PickedCall{}, err
@@ -181,8 +187,8 @@ func (e *Engine) placePickup(req PickupRequest, picker Extension, targets []Exte
 // pickupCall is a call that rings the picker's own devices; the device that
 // answers takes the ringing call over.
 type pickupCall struct {
-	callID  string
-	allowed map[string]bool
+	callID, pickerID, deviceID string
+	allowed                    map[string]bool
 }
 
 // takes reports whether the call still rings where the picker may pick up.

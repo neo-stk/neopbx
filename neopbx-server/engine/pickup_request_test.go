@@ -96,6 +96,60 @@ func TestARequestToPickUpFollowsTheRuleOfTheCode(t *testing.T) {
 	o.assertClean()
 }
 
+// Asking twice for one call rings the picker's phone once, and of two people
+// who pick up the first to answer has the call.
+func TestTwoRequestsForOneCall(t *testing.T) {
+	o := newPickupOffice(t)
+	o.a1.Dial("202")
+	o.advance(time.Second)
+	first, err := o.pickUp(PickupRequest{ExtensionID: "carol", CallID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := o.pickUp(PickupRequest{ExtensionID: "carol", TargetID: "bob"}); err != nil || again != first || o.c1.Calls() != 1 {
+		t.Errorf("asked again: %s %v, %d calls at carol", again, err, o.c1.Calls())
+	}
+	if _, err := o.pickUp(PickupRequest{ExtensionID: "dave", CallID: "c1"}); err != nil {
+		t.Fatal(err)
+	}
+	o.d1.Answer()
+	o.settle()
+	if !o.a1.TalksTo(o.d1) || o.c1.Calls() != 0 || o.b1.Calls() != 0 {
+		t.Error("dave does not have the call alone")
+	}
+	if _, err := o.pickUp(PickupRequest{ExtensionID: "carol", CallID: "c1"}); !errors.Is(err, ErrNothingToPickUp) {
+		t.Errorf("a call that was answered: %v", err)
+	}
+	o.a1.HangUp()
+	o.settle()
+	o.assertClean()
+}
+
+// A picker who declines or does not answer changes nothing: the call rings
+// on where it rang.
+func TestAPickupNobodyAnswersLeavesTheCallRinging(t *testing.T) {
+	o := newPickupOffice(t)
+	o.a1.Dial("202")
+	o.advance(time.Second)
+	id, err := o.pickUp(PickupRequest{ExtensionID: "carol", CallID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.c1.HangUp()
+	o.settle()
+	if !o.b1.Ringing() || o.a1.Calls() != 1 || o.call(id).Outcome != OutcomeNoAnswer {
+		t.Errorf("bob rings %v, alice has %d calls, the pickup ended %s", o.b1.Ringing(), o.a1.Calls(), o.call(id).Outcome)
+	}
+	o.b1.Answer()
+	o.settle()
+	if !o.a1.TalksTo(o.b1) {
+		t.Error("bob cannot answer any more")
+	}
+	o.a1.HangUp()
+	o.settle()
+	o.assertClean()
+}
+
 // The picker's phone stops when the call is over before they answer: the
 // colleague answered, or the caller gave up.
 func TestAPickupThatComesTooLateStopsRinging(t *testing.T) {

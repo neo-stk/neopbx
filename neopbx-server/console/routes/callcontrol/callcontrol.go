@@ -489,9 +489,9 @@ func (h *handlers) pickUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, _ := strconv.ParseInt(p.DepartmentID, 10, 64)
-	routeutil.AuditAfter(r, h.d, "call.picked_up", p.CallID, func(tx *store.Tx) error {
-		return audit(r, tx, auditlog.Entry{Action: "call.picked_up", TargetType: "call", TargetID: p.CallID, DepartmentID: dept,
-			Details: map[string]any{"extension": own.Number}})
+	routeutil.AuditAfter(r, h.d, "call.pickup_started", p.CallID, func(tx *store.Tx) error {
+		return audit(r, tx, auditlog.Entry{Action: "call.pickup_started", TargetType: "call", TargetID: p.CallID, DepartmentID: dept,
+			Details: map[string]any{"extension": own.Number, "ringing_call": p.ID}})
 	})
 	kit.Created(w, r, Picked{ID: p.ID, CallID: p.CallID})
 }

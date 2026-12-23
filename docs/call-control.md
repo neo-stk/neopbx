@@ -237,7 +237,8 @@ the far end, a door opener). Digits are 0 to 9, A to D, `*` and `#`, at most 40.
 
 `POST /api/calls/pickup` picks up a call that rings at a colleague. Your own devices ring and show the
 caller, and the one that answers takes the call; the colleague's devices ring on until then. When someone
-else answers first or the caller gives up, your devices stop. The body names the call or the extension it
+else answers first or the caller gives up, your devices stop. Asking again for the same call while they ring
+answers with the same pickup. The body names the call or the extension it
 rings at; without either it is the call that has rung longest anywhere you may pick up:
 
 ```json
@@ -278,7 +279,7 @@ log and ends with the outcome `feature`, or `nothing_to_pick_up` when you came t
 
 Every change writes an audit entry: `route_point.created`, `route_point.updated`,
 `route_point.deleted`, `route_point.call_routed`, `route_point.call_rejected`, `call.dtmf_sent` (with
-the number of digits, never the digits), `call.picked_up`, and the actions of calls.md and transfers.md.
+the number of digits, never the digits), `call.pickup_started` (with the picker's extension and the call that rings their devices), and the actions of calls.md and transfers.md.
 
 ## The console
 
