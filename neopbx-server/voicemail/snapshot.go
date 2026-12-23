@@ -75,7 +75,9 @@ func loadSnapshot(ctx context.Context, q store.Querier, set Settings) (*snapshot
 		if err := named.Scan(&ext, &folder); err != nil {
 			return nil, err
 		}
-		snap.names[ext] = folder
+		if !isWaitingGreeting(folder) {
+			snap.names[ext] = folder
+		}
 	}
 	if err := named.Err(); err != nil {
 		return nil, err

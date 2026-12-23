@@ -125,9 +125,16 @@ func (a *leave) Enter(c *engine.Call) {
 				return err
 			}
 		}
+		// Those on a drive that is away do not play: the standard one does
+		away, err := a.s.GreetingsAway(ctx)
+		if err != nil {
+			return err
+		}
 		list, err := Greetings(ctx, db, b.ID)
 		for _, g := range list {
-			greetings[g.Kind] = g.folder
+			if !away && !isWaitingGreeting(g.folder) {
+				greetings[g.Kind] = g.folder
+			}
 		}
 		return err
 	}, func(c *engine.Call, err error) {

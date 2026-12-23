@@ -34,6 +34,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/audio"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -380,7 +381,8 @@ func (s *Service) sweep(ctx context.Context) error {
 	}
 	var errs []error
 	for _, e := range entries {
-		if !keep[e.Name()] {
+		// A hidden one is the folder's marker (copies.Marker)
+		if !keep[e.Name()] && !strings.HasPrefix(e.Name(), ".") {
 			errs = append(errs, os.RemoveAll(filepath.Join(s.dir, CustomDir, e.Name())))
 		}
 	}
@@ -489,11 +491,45 @@ func Convert(ctx context.Context, data []byte) (Converted, error) {
 	return c, nil
 }
 
+// ErrFilesAway refuses an upload while the drive with the recordings of
+// prompts and announcements is away: the drive would cover it once it is back.
+var ErrFilesAway = errors.New("media: the drive with the recordings of prompts is away")
+
+// filesMarkedKey remembers in server_config that the folder has its marker
+// (copies.Here).
+const filesMarkedKey = "prompts.files_marked"
+
+// FilesAway reports whether the uploaded recordings are not where the server
+// keeps them, as on a drive that is not mounted.
+func (s *Service) FilesAway(ctx context.Context) (bool, error) {
+	here, err := s.filesHere(ctx, false)
+	return !here && err == nil, err
+}
+
+func (s *Service) filesHere(ctx context.Context, mark bool) (bool, error) {
+	if s.dir == "" || s.db == nil {
+		return true, nil
+	}
+	return copies.HereQuery(ctx, s.db, filesMarkedKey, filepath.Join(s.dir, CustomDir), mark, time.Now(),
+		`SELECT folder FROM (SELECT folder, created_at FROM prompt_recordings UNION ALL SELECT folder, created_at FROM announcement_recordings) x WHERE folder <> '' ORDER BY created_at, folder LIMIT ?`,
+		func(scan func(...any) error) (string, error) {
+			var folder string
+			err := scan(&folder)
+			return filepath.Join(s.dir, filepath.FromSlash(folder)), err
+		})
+}
+
 // WriteRecording writes a converted upload and its original into a new
 // folder and returns the folder's name relative to the media folder
 // (custom/<token>). The caller stores it with the row, and removes the
-// folder with RemoveFolder when the row cannot be stored.
-func (s *Service) WriteRecording(c Converted, original []byte) (string, error) {
+// folder with RemoveFolder when the row cannot be stored. While the drive with
+// the recordings is away it is ErrFilesAway.
+func (s *Service) WriteRecording(ctx context.Context, c Converted, original []byte) (string, error) {
+	if here, err := s.filesHere(ctx, true); err != nil {
+		return "", err
+	} else if !here {
+		return "", ErrFilesAway
+	}
 	var b [12]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", err

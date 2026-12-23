@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/people"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/serversettings"
@@ -45,6 +46,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
+	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
@@ -207,8 +209,9 @@ const (
 	// Count is how many. It goes once they are deleted, by hand or when
 	// their time is over (#2836).
 	AttentionRecordingsWithoutCall = "recordings_without_call"
-	// AttentionFilesAway: the folder of the call recordings, of voicemail or
-	// of faxes does not hold the files the server expects, as with a drive
+	// AttentionFilesAway: the folder of the call recordings, of voicemail, of
+	// greetings, faxes, prompts, music on hold or chat files does not hold the
+	// files the server expects, as with a drive
 	// that is not mounted. Details folder and file, the marker, and area
 	// "meetings" for the recordings of meetings, whose folder is a path.
 	AttentionFilesAway = "files_away"
@@ -1396,12 +1399,25 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		}
 	}
 	if h.d.Voicemail != nil {
-		if err := errors.Join(check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway), count(h.d.Voicemail.Waiting)); err != nil {
+		if err := errors.Join(check(voicemail.MessagesFolder, h.d.Voicemail.FilesAway), check(voicemail.GreetingsFolder, h.d.Voicemail.GreetingsAway),
+			count(h.d.Voicemail.Waiting)); err != nil {
 			return nil, err
 		}
 	}
 	if h.d.Fax != nil {
 		if err := errors.Join(check(fax.Dir, h.d.Fax.FilesAway), count(h.d.Fax.Waiting)); err != nil {
+			return nil, err
+		}
+	}
+	if h.d.Media != nil {
+		if err := errors.Join(check(media.CustomDir, h.d.Media.FilesAway), check(media.MOHDir, music.New(h.d.Store, h.d.Media).FilesAway)); err != nil {
+			return nil, err
+		}
+	}
+	if h.d.Config != nil && h.d.Config.MediaDir != "" {
+		if err := check(chat.FilesFolder, func(ctx context.Context) (bool, error) {
+			return chat.FilesAway(ctx, h.d.Store, filepath.Join(h.d.Config.MediaDir, chat.FilesFolder), h.now())
+		}); err != nil {
 			return nil, err
 		}
 	}

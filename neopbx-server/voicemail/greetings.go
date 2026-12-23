@@ -21,9 +21,19 @@ import (
 // media folder (voicemail/greetings/<token>): sound.<format> in every
 // format Asterisk plays, sound.wav for the browser, and the original. It
 // returns the folder; the caller stores it with PutGreeting and removes
-// it with RemoveFiles when the row is not stored.
-func (s *Service) WriteGreetingFiles(c media.Converted, original []byte) (string, error) {
-	rel := Folder + "/greetings/" + randomToken(12)
+// it with RemoveFiles when the row is not stored. While the drive with the
+// greetings is away it is ErrGreetingsAway.
+func (s *Service) WriteGreetingFiles(ctx context.Context, c media.Converted, original []byte) (string, error) {
+	if here, err := s.greetingsHere(ctx, true); err != nil {
+		return "", err
+	} else if !here {
+		return "", ErrGreetingsAway
+	}
+	return s.writeGreeting(greetingsFolder, c, original)
+}
+
+func (s *Service) writeGreeting(parent string, c media.Converted, original []byte) (string, error) {
+	rel := parent + "/" + randomToken(12)
 	dir, err := s.mediaPath(rel)
 	if err != nil {
 		return "", err
@@ -199,7 +209,11 @@ func (s *Service) saveGreetingRecording(ctx context.Context, b Box, kind, name s
 	if err != nil {
 		return fmt.Errorf("the greeting does not convert: %w", err)
 	}
-	folder, err := s.WriteGreetingFiles(conv, data)
+	folder, err := s.WriteGreetingFiles(ctx, conv, data)
+	if errors.Is(err, ErrGreetingsAway) {
+		// Somebody on the phone spoke it already, so it waits (#2917)
+		folder, err = s.waitingGreeting(ctx, conv, data)
+	}
 	if err != nil {
 		return err
 	}

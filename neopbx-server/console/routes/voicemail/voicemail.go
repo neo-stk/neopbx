@@ -1024,9 +1024,9 @@ func (h *handlers) uploadGreeting(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", vm.ErrRecordingFormat)
 		return
 	}
-	folder, err := h.s.WriteGreetingFiles(conv, data)
+	folder, err := h.s.WriteGreetingFiles(r.Context(), conv, data)
 	if err != nil {
-		routeutil.Internal(w, r, "write the greeting", err)
+		fail(w, r, "write the greeting", err)
 		return
 	}
 	source := vm.SourceUpload

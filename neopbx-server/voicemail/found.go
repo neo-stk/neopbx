@@ -62,11 +62,6 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 		}
 		return messages[tok]
 	}
-	rel := func(p string) string {
-		r, _ := filepath.Rel(s.o.MediaDir, p)
-		return filepath.ToSlash(r)
-	}
-	root := filepath.Join(s.o.MediaDir, Folder)
 	// Those that came while the drive was away wait on another one, and are
 	// all that can be looked at while it is
 	dirs := []string{MessagesFolder, WaitingDir}
@@ -125,16 +120,25 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 		}
 		out = append(out, *it)
 	}
-	if away {
-		return out, not, nil
+	greetings := []string{GreetingsWaitingDir}
+	if !away {
+		greetings = append(greetings, greetingsFolder)
 	}
-	err = found.Walk(filepath.Join(root, "greetings"), now, true, func(p string, info fs.FileInfo) {
-		if file := rel(p); !known[file] {
-			out = append(out, found.Item{ID: found.KindGreeting + ":" + path.Base(file), Kind: found.KindGreeting, File: file,
-				SizeBytes: found.Size(p), MadeAt: httpx.TimeOf(info.ModTime()), OnServer: true})
+	for _, dir := range greetings {
+		top, err := s.mediaPath(dir + "/")
+		if err != nil {
+			return nil, nil, err
 		}
-	})
-	return out, not, err
+		if err := found.Walk(top, now, true, func(p string, info fs.FileInfo) {
+			if file := dir + "/" + filepath.Base(p); !known[file] {
+				out = append(out, found.Item{ID: found.KindGreeting + ":" + path.Base(file), Kind: found.KindGreeting, File: file,
+					SizeBytes: found.Size(p), MadeAt: httpx.TimeOf(info.ModTime()), OnServer: true})
+			}
+		}); err != nil {
+			return nil, nil, err
+		}
+	}
+	return out, not, nil
 }
 
 // copyName reads the name archiveName made: when the message came and the

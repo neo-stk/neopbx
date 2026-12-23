@@ -344,6 +344,9 @@ func (s *Service) step(ctx context.Context) {
 		if _, err := s.bringBack(ctx); err != nil && ctx.Err() == nil {
 			logging.Logf("voicemail", "WARN: looking after the messages that wait for their drive: %v", err)
 		}
+		if err := s.bringGreetingsBack(ctx); err != nil && ctx.Err() == nil {
+			logging.Logf("voicemail", "WARN: looking after the greetings that wait for their drive: %v", err)
+		}
 	}
 	s.removeLeftovers(ctx)
 	if err := s.Refresh(ctx); err != nil {
@@ -454,7 +457,7 @@ func (s *Service) pushLamps(ctx context.Context) {
 // mediaPath is the absolute path of a file named relative to the media
 // folder, or to the data folder while it waits for its drive.
 func (s *Service) mediaPath(rel string) (string, error) {
-	if strings.HasPrefix(rel, WaitingDir+"/") && !strings.Contains(rel, "..") {
+	if (strings.HasPrefix(rel, WaitingDir+"/") || strings.HasPrefix(rel, GreetingsWaitingDir+"/")) && !strings.Contains(rel, "..") {
 		return filepath.Join(s.dataDir(), filepath.FromSlash(rel)), nil
 	}
 	if rel == "" || strings.Contains(rel, "..") || !strings.HasPrefix(rel, Folder+"/") {
