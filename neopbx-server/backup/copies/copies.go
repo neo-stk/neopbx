@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -294,6 +295,17 @@ func (k Kind) remove(ctx context.Context, db *store.DB, a *Targets, now time.Tim
 	targets, err := ids(ctx, db, `SELECT DISTINCT target_id FROM `+k.Removals+` ORDER BY target_id`)
 	if err != nil {
 		return err
+	}
+	// One whose drive was away is looked at again, also when nothing is copied
+	// there any more, or Admin home would name it for ever
+	away, err := AwayPlaces(ctx, db)
+	if err != nil {
+		return err
+	}
+	for _, p := range away {
+		if p.Feature == k.Dir && !slices.Contains(targets, p.TargetID) {
+			targets = append(targets, p.TargetID)
+		}
 	}
 	var failed error
 	for _, id := range targets {

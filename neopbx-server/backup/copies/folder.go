@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -72,27 +73,61 @@ func (p Place) Open(ctx context.Context, db *store.DB, set target.Settings, o ta
 		return nil, err
 	}
 	if !here {
-		return nil, fmt.Errorf("the folder %s of the backup target %w", dir, ErrAway)
+		return nil, awayError(dir)
 	}
 	t, err := target.OpenFiles(ctx, set, o, p.Sub, p.Names)
 	if err != nil || mark == nil {
 		return t, err
 	}
-	return &folderOf{Target: t, mark: mark}, nil
+	f := &folderOf{Target: t, dir: dir, mark: mark}
+	f.marked = f.hasMarker()
+	return f, nil
+}
+
+func awayError(dir string) error {
+	return fmt.Errorf("the folder %s of the backup target %w", dir, ErrAway)
 }
 
 // folderOf is a folder that gets its marker with the first copy in it, which
-// makes the folder.
+// makes the folder. A run may take long, so the marker is looked for with
+// each copy: the drive may go away in between.
 type folderOf struct {
 	target.Target
-	mark func(context.Context)
+	dir    string
+	marked bool // the marker was there, so it has to be
+	mark   func(context.Context)
 }
 
+func (f *folderOf) hasMarker() bool {
+	_, err := os.Stat(filepath.Join(f.dir, Marker))
+	return err == nil
+}
+
+func (f *folderOf) away() bool { return f.marked && !f.hasMarker() }
+
 func (f *folderOf) Put(ctx context.Context, name, path string) error {
-	err := f.Target.Put(ctx, name, path)
-	if err == nil && f.mark != nil {
+	if f.away() {
+		return awayError(f.dir)
+	}
+	if err := f.Target.Put(ctx, name, path); err != nil {
+		return err
+	}
+	if f.away() {
+		// It landed beside the drive
+		_ = f.Target.Delete(ctx, name)
+		return awayError(f.dir)
+	}
+	if !f.marked {
 		f.mark(ctx)
-		f.mark = nil
+		f.marked = f.hasMarker()
+	}
+	return nil
+}
+
+func (f *folderOf) Delete(ctx context.Context, name string) error {
+	err := f.Target.Delete(ctx, name)
+	if errors.Is(err, os.ErrNotExist) && f.away() {
+		return awayError(f.dir)
 	}
 	return err
 }
@@ -111,15 +146,17 @@ func (p Place) note(ctx context.Context, db *store.DB, away bool, now time.Time)
 // AwayPlace is a feature's folder on a target that did not hold its copies
 // when it was last opened.
 type AwayPlace struct {
+	TargetID int64
 	// Target is the target's name, Feature the folder's: recordings,
 	// voicemail or fax.
 	Target, Feature string
 }
 
-// AwayPlaces lists them by target.
+// AwayPlaces lists them by target. One somebody turned off is not used.
 func AwayPlaces(ctx context.Context, q store.Querier) ([]AwayPlace, error) {
-	rows, err := q.Query(ctx, `SELECT t.name, c.key FROM server_config c
+	rows, err := q.Query(ctx, `SELECT t.id, t.name, c.key FROM server_config c
 		JOIN backup_targets t ON c.key LIKE '`+awayPrefix+`' || t.id || '.%.`+awaySuffix+`'
+		WHERE t.enabled = 1
 		ORDER BY t.name, c.key`)
 	if err != nil {
 		return nil, err
@@ -129,7 +166,7 @@ func AwayPlaces(ctx context.Context, q store.Querier) ([]AwayPlace, error) {
 	for rows.Next() {
 		var a AwayPlace
 		var key string
-		if err := rows.Scan(&a.Target, &key); err != nil {
+		if err := rows.Scan(&a.TargetID, &a.Target, &key); err != nil {
 			return nil, err
 		}
 		a.Feature = strings.Split(key, ".")[2]

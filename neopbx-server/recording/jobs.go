@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -101,6 +102,9 @@ func (s *Service) rows(ctx context.Context, where string, args ...any) ([]Row, e
 // be archived stays for the next run and does not keep the others back.
 func (s *Service) RunArchive(ctx context.Context, audit Audit) (int, error) {
 	set := s.settings()
+	if err := s.lookAgain(ctx); err != nil {
+		return 0, err
+	}
 	if set.ArchiveTargetID == "" || set.ArchiveAfterDays <= 0 {
 		return 0, nil
 	}
@@ -152,6 +156,24 @@ func (s *Service) RunArchive(ctx context.Context, audit Audit) (int, error) {
 		s.CheckStorage(ctx)
 	}
 	return len(ids), nil
+}
+
+// lookAgain opens the folders of targets whose drive was away, also one the
+// archive no longer writes to, so Admin home names it no longer than that.
+func (s *Service) lookAgain(ctx context.Context) error {
+	places, err := copies.AwayPlaces(ctx, s.o.Store)
+	if err != nil {
+		return err
+	}
+	for _, p := range places {
+		if p.Feature != Dir {
+			continue
+		}
+		if t, err := s.openArchive(ctx, idText(p.TargetID)); err == nil {
+			t.Close()
+		}
+	}
+	return nil
 }
 
 // archive copies or moves one recording to the target. The row names the
