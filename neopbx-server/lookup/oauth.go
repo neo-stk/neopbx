@@ -229,8 +229,9 @@ func (o OAuth) check(allowHTTP bool) error {
 	return nil
 }
 
-// NewRedirectKey is a key for the redirect address of a new provider.
-func NewRedirectKey() string { return oidc.RandomText(16) }
+// NewRedirectKey is a key for the redirect address of a new provider. It is
+// no secret, only another one each time, and short because people read it.
+func NewRedirectKey() string { return oidc.RandomText(8) }
 
 func validRedirectKey(s string) bool {
 	return len(s) <= 64 && printable(s, "") && url.PathEscape(s) == s && strings.Trim(s, ".") != ""

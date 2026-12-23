@@ -429,6 +429,8 @@
 <style>
 	.redirect {
 		display: grid;
+		/* A long address is cut, so its copy button stays in the column */
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-1);
 		min-width: 0;
 	}

@@ -11,7 +11,9 @@ The code:
 | Where | What |
 |---|---|
 | `neopbx-server/lookup` | Providers in the store, the mapping and its checks, the path language, the requests with the address guard, the cache, the one place a number gets its name (`Resolve`), the call journal |
-| `neopbx-server/lookup/oauth.go` | The OAuth 2 sign-in: the grants, the tokens and their renewal |
+| `neopbx-server/lookup/oauth.go` | The OAuth 2 sign-in: the grants, the answer of a provider, the tokens and their renewal |
+| `neopbx-server/lookup/revoke.go` | The end of a sign-in: telling the provider, and reading its metadata |
+| `neopbx-server/lookup/searchlimit.go` | How often one person may search a provider |
 | `neopbx-server/console/routes/lookup` | The routes; `signin.go` has the sign-in in the browser |
 | `neopbx-server/engine/callernames.go` | How the call engine names the outside party of a call without waiting |
 | `neopbx-server/internal/fakeneodesk` | A stand-in for NeoDesk, for tests and the test stack: its contacts route, and in `link.go` the requests NeoDesk sends to NeoPBX |
@@ -65,6 +67,7 @@ serves only the departments it names: nothing crosses companies.
 | `department_ids` | Whose calls it names; empty: every department outside multi-company mode |
 | `timeout_ms` | How long one request may take, 200 to 10000 (default 2000) |
 | `cache_seconds` | How long an answer is kept, 0 to 3600 (default 300) |
+| `search_limit` | How many searches one person may make there in an hour, 10 to 5000 (default 200, [below](#how-often-a-person-may-search)) |
 | `log_calls` | Send "log this call" when a call with a contact it knows ends |
 | `mapping` | How it is asked and how its answers read (below) |
 | `status` | The last lookup and journal request and their failure codes, since the server started |
@@ -89,21 +92,58 @@ show only `secret_set`. The test function, the logs and the audit never show it.
 | `token_url` | Where the server gets its tokens |
 | `scopes` | Separated by spaces |
 | `client_auth` | How the client ID and secret go to `token_url`: `basic` (default) or in the `body` |
+| `issuer` | Optional: how the provider names itself, letter by letter as in its metadata |
+| `revoke_url` | Optional: where a sign-in is ended, on the host of `token_url` |
+| `redirect_url` | The provider's own redirect address, to register there |
+| `redirect_key` | Write-only, for a new provider: the last part of an address `GET /api/lookup/redirect-url` made |
+| `old_redirect` | `true` while sign-ins still name the address all providers shared before |
 | `state` | `signed_in`, `signed_out`, or `refused` with the reason in `error` |
 
 **The sign-in.** `POST /api/lookup/providers/{id}/sign-in` answers the provider's address with a
 state and a PKCE challenge (S256). It needs `integration.edit` and a step-up in a browser session.
-The provider sends the browser to `/api/lookup/callback`, the only redirect address the server
-names: on the console address when one is set, else on the host the browser used. When the console is
+The provider sends the browser to its own redirect address, `/api/lookup/callback/<key>`: on the
+console address when one is set, else on the host the browser used. When the console is
 open at another address than that, the sign-in does not start (`lookup_sign_in_address`). The answer
 counts once, within ten minutes, and only in the session that started, whose account still has
 `integration.edit`. The page then shows how it went. A sign-in that fails leaves the one before as it
 is.
 
+**Whose answer it is.** The server takes the answer to a sign-in only from the provider it started
+that sign-in with. Before a code goes anywhere, it checks:
+
+- the redirect address the browser came to. Every provider has its own, and it has to be the one this
+  sign-in named;
+- `iss` (RFC 9207), when the answer has it: it has to be the provider's `issuer`. A provider without
+  an `issuer` in its settings may not bring the one of another provider. When the settings have an
+  `issuer` whose metadata promises `iss`
+  (`authorization_response_iss_parameter_supported`), an answer without it does not count.
+
+An answer that fails ends the sign-in, and the page says so (`lookup_sign_in=other_provider`).
+
+**The redirect address.** The sheet for a new provider shows its address before the provider is saved,
+because most providers give out a client only for an address. A script gets one from
+`GET /api/lookup/redirect-url` and sends `redirect_key` with the new provider. The address never
+changes after that, and no two providers share one.
+
+A provider from before keeps `/api/lookup/callback`, which all of them shared, so its sign-in goes on
+working. Its row says so, and its settings show the new address. Register that one at the provider, then
+tick **The new redirect URI is entered at the provider** (`old_redirect: false`). There is no way back.
+A sign-in that was under way at that moment still ends well.
+
+**Its end.** **Sign out**, deleting the provider, another kind of sign-in, and every change that ends
+the sign-in forget the tokens first and then tell the provider (RFC 7009), the refresh token before the
+access token. The address is `revoke_url`, or else `revocation_endpoint` in the metadata of `issuer`
+(RFC 8414, or OpenID Connect's address). It has to be on the host of `token_url`, goes through the same
+address guard and with the same client secret, and no redirect of it is followed. Telling the provider
+takes at most eight seconds. The answer says what became of it in `revocation`: `done`, `failed`,
+`no_address`, or `none` when no sign-in ended. After `failed` and `no_address` the console says that the
+access has to be removed at the provider. Tokens of a renewal the provider answers only after the end
+are ended as well.
+
 **The tokens** are sealed with a key of their own and bound to the scheme and host they are for: the
 access token to `base_url`, the refresh token to `token_url`. No answer, log line or audit entry
 holds one. A change of the grant, the client ID, the scopes, the authorization address or one of the
-hosts ends the sign-in; a new client secret does not.
+hosts ends the sign-in; a new client secret, issuer or revocation address does not.
 
 **Renewal.** The job "lookup sign-ins" renews the tokens of the providers that are on five minutes
 before they run out. There is one renewal at a time for each provider, and it goes on when the lookup
@@ -227,13 +267,30 @@ the provider serves (system roles hold them in every department). System roles, 
 have both by default; custom roles do not get it by themselves, and an admin can grant it in
 Roles. The answer of a search names the providers that did not answer in `failed_provider_ids`.
 
+### How often a person may search
+
+Every search goes to another system, which may count its requests, and brings contacts home. So one
+person may search each provider 30 times in a minute and `search_limit` times in an hour, whichever
+sessions, apps and API tokens they use. The default is 200 an hour: somebody who takes a call a minute
+and searches three times for each stays below it. An admin sets it per provider, because each system has
+its own quota.
+
+A search leaves out a provider that is over the limit and names it in `limited_providers` with
+`retry_after_seconds`. When that is every provider, the answer is 429 `lookup_search_limited` with
+`Retry-After`, and the web caller shows when to try again. A refused search does not count. The fifth in
+an hour writes one audit entry for the person and the provider, `lookup_provider.search_limited`. A
+search needs two letters or digits; other characters do not count, because some systems take them for
+"anything". The counts are in memory and start anew with the server.
+
+The limit is for searches alone. The names of callers, the test function and new contacts do not count.
+
 `GET /api/lookup/search/providers` lists the providers a person is offered in the web caller, by the
 same rule, with their name and whether they can be searched and take contacts, and none of their
 settings. In the web caller:
 
 - the search of the phonebook (`/phone/contacts`) and the search in the top bar show the providers'
   contacts under the provider's name, with Call and a link that opens the contact there. A search
-  starts after a pause in the typing, from two characters on;
+  starts after a pause in the typing, from two letters or digits on;
 - **Add to contacts**, on the call screen for an outside caller nobody knows and in a recent call,
   offers the providers that take contacts next to the phonebooks.
 
@@ -310,7 +367,7 @@ generic parts:
 providers in the order the server asks them, with their template, address, departments, whether
 they answer or why not, and the last lookup. With `integration.edit`, **Add provider** opens a sheet
 (template, name, address, sign-in with the secret write-only, departments, timeout, cache time,
-call logging, and the mapping as JSON and private networks under **Advanced**); the row menu tests
+searches per person, call logging, and the issuer, the revocation address, the mapping as JSON and private networks under **Advanced**); the row menu tests
 a number, changes, moves up or down, switches off or on, signs out and deletes. A provider that waits
 for a sign-in has **Sign in** in its row. Changes ask for the password again (step-up).
 
@@ -329,7 +386,8 @@ for a sign-in has **Sign in** in its row. Changes ask for the password again (st
 | `POST /api/lookup/providers/{id}/sign-in` | in the browser only | integration.edit, step-up |
 | `DELETE /api/lookup/providers/{id}/sign-in` | `neopbx lookup sign-out` | integration.edit, step-up for sessions |
 | `GET /api/lookup/redirect-url` | `neopbx lookup redirect-url` | integration.view |
-| `GET /api/lookup/callback` | the provider sends the browser there | the session that started the sign-in |
+| `GET /api/lookup/callback/{key}` | the provider sends the browser there | the session that started the sign-in |
+| `GET /api/lookup/callback` | the same for providers with `old_redirect` | the session that started the sign-in |
 | `GET /api/lookup/search` | `neopbx lookup search` | lookup.search, phonebook.view |
 | `GET /api/lookup/search/providers` | `neopbx lookup search-providers` | lookup.search, phonebook.view |
 | `POST /api/lookup/providers/{id}/contacts` | `neopbx lookup create-contact` | lookup.search, phonebook.view |
@@ -338,7 +396,8 @@ for a sign-in has **Sign in** in its row. Changes ask for the password again (st
 Settings writes follow decisions P26 and P43: a browser session needs a step-up, an API token with
 the permission does not. Every change writes an audit entry (`lookup_provider.created`,
 `lookup_provider.updated`, `lookup_provider.deleted`, `lookup_provider.reordered`,
-`lookup_provider.contact_created`, `lookup_provider.signed_in`, `lookup_provider.signed_out`).
+`lookup_provider.contact_created`, `lookup_provider.signed_in`, `lookup_provider.signed_out`), and so does somebody who goes on searching over
+the limit (`lookup_provider.search_limited`).
 
 ## Tests
 
@@ -349,6 +408,9 @@ the permission does not. Every change writes an audit entry (`lookup_provider.cr
 | `lookup` `TestAnswersAreCachedForTheProvidersTime`, `TestTheFirstProviderInOrderWins`, `TestProvidersServeTheirDepartments` | Cache, order, departments |
 | `lookup` `TestTheSecretIsBoundToItsHost`, `TestTheAddressGuardRefusesPrivateAddresses`, `TestTheTestShowsRequestsWithoutTheSecret`, `TestAnswersCannotSmuggleLinks` | The secret, the guard and the links |
 | `lookup` `TestASignInBelongsToItsSessionAndWorksOnce`, `TestTokensGoOnlyWhereTheyBelong`, `TestARefusedRenewalWaitsForAnAdminAndHoldsNothingUp` and the others of `oauth_test.go` | The OAuth 2 sign-in, its renewal and where the tokens go |
+| `lookup` `TestAnAnswerCountsOnlyFromTheProviderOfItsSignIn`, `TestAProviderNamesItselfInItsAnswer`, `TestTheSharedAddressEndsWhenAnAdminSaysSo`, `console` `TestLookupProvidersHaveTheirOwnRedirectAddress` | Whose answer counts, and the redirect addresses |
+| `lookup` `TestEverythingThatEndsASignInTellsTheProvider` and the others of `revoke_test.go`, `console` `TestEndingALookupSignInTellsTheProvider` | The end of a sign-in at the provider |
+| `lookup` `TestSearchesAreLimitedByPersonAndProvider`, `console` `TestLookupSearchesAreLimitedByPerson` | The limit of searches |
 | `console` `TestAnAdminSignsInAtALookupProviderWithOAuth2`, `TestTheLookupSignInNeedsTheRightAStepUpAndTheConsoleAddress` | The sign-in through the routes, who may, and that nothing shows a token |
 | `console` `TestTheSearchOffersOnlyTheProvidersOfOnesDepartments` | The search by department and company |
 | `calls` `TestALookupProviderNeverHoldsACallUp` | A real call rings at once while the provider is slow or refuses, and the name shows on the ringing phone |
