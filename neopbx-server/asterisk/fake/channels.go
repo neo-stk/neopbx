@@ -233,6 +233,16 @@ func (f *Fake) FailVariableWrites(id asterisk.ChannelID, n int) {
 	f.failWrites[id] = n
 }
 
+// FailNextCallsVariables makes reads and writes of the variables of the next
+// call that comes in fail, as FailVariableReads and FailVariableWrites do
+// for a channel that is there. The call has them before it is announced, so
+// no reader is faster than the test.
+func (f *Fake) FailNextCallsVariables(reads, writes int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.nextFailVars, f.nextFailWrites = reads, writes
+}
+
 // FailChannelReads makes the next n reads of a channel fail with an error
 // that is not "not found", as a busy Asterisk answers.
 func (f *Fake) FailChannelReads(id asterisk.ChannelID, n int) {

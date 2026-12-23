@@ -214,8 +214,8 @@ func TestAHiddenCallBackReachesThePerson(t *testing.T) {
 // either way.
 func TestACallerAsteriskSaysNothingAboutIsHiddenAndRings(t *testing.T) {
 	h := newRoutingHarness(t, func(r *Routing) { r.Blocked = []Block{{Pattern: "anonymous", Direction: "inbound"}} })
-	id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, nil)
-	h.ast.FailVariableReads(id, 1000)
+	h.ast.FailNextCallsVariables(1000, 0)
+	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, nil)
 	h.settle()
 	if !h.a1.Ringing() {
 		t.Fatal("alice does not ring")
@@ -224,8 +224,8 @@ func TestACallerAsteriskSaysNothingAboutIsHiddenAndRings(t *testing.T) {
 		t.Errorf("a1 shows %+v", got)
 	}
 	h = newRoutingHarness(t, func(r *Routing) { r.Blocked = []Block{{Pattern: "+494066969123", Direction: "inbound"}} })
-	id = h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
-	h.ast.FailVariableReads(id, 1000)
+	h.ast.FailNextCallsVariables(1000, 0)
+	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
 	h.settle()
 	if h.a1.Ringing() {
 		t.Error("the block of the number does not hold")
@@ -246,8 +246,8 @@ func TestACallerAsteriskDoesNotForgetIsShownToNobody(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newRoutingHarness(t)
-			id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, map[string]string{"Privacy": "id"})
-			h.ast.FailVariableWrites(id, tc.fails)
+			h.ast.FailNextCallsVariables(0, tc.fails)
+			h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, map[string]string{"Privacy": "id"})
 			h.settle()
 			for _, p := range []*fake.Phone{h.a1, h.a2} {
 				if got := p.ShownCaller(); !p.Ringing() || got.Number != "anonymous" || got.Name != "" {
@@ -286,8 +286,8 @@ func TestACallerAsteriskDoesNotForgetIsShownToNobody(t *testing.T) {
 // that caller.
 func TestACallerAsteriskDoesNotForgetLeavesOtherCallsAlone(t *testing.T) {
 	h := newRoutingHarness(t)
-	id := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, map[string]string{"Privacy": "id"})
-	h.ast.FailVariableWrites(id, 1000)
+	h.ast.FailNextCallsVariables(0, 1000)
+	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Max Weber"}, map[string]string{"Privacy": "id"})
 	h.settle()
 	h.a1.Answer()
 	h.advance(time.Second)

@@ -172,6 +172,18 @@ func (p *Phone) CallIn(called string, caller asterisk.Party, headers map[string]
 	}
 	f.channels[c.ID] = c
 	p.channels = append(p.channels, c.ID)
+	if f.nextFailVars > 0 {
+		if f.failVars == nil {
+			f.failVars = map[asterisk.ChannelID]int{}
+		}
+		f.failVars[c.ID], f.nextFailVars = f.nextFailVars, 0
+	}
+	if f.nextFailWrites > 0 {
+		if f.failWrites == nil {
+			f.failWrites = map[asterisk.ChannelID]int{}
+		}
+		f.failWrites[c.ID], f.nextFailWrites = f.nextFailWrites, 0
+	}
 	if !c.inApp && !f.endpointWatchedLocked(c) {
 		f.quiet[c.ID] = true
 	}
