@@ -38,6 +38,9 @@ type AnswerPendingRequest struct {
 	Timeout time.Duration
 	// Person, when set, is who asks: the call must ring for them.
 	Person Person
+	// Kept says DeviceID was taken away and stays for an emergency call
+	// back: the call woke it, and no extension is asked for (#2858).
+	Kept bool
 }
 
 // AnswerPendingState is returned once the engine starts ringing the device.
@@ -78,13 +81,25 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 	if c.ended || c.precall || c.MonitorOf() != nil {
 		return AnswerPendingState{}, ErrCallNotFound
 	}
+	if req.Kept {
+		dev, ok := c.wakeDevices[req.DeviceID]
+		switch {
+		case !ok || dev.Only != onlyEmergency:
+			return AnswerPendingState{}, ErrNotParty
+		case c.state != CallRinging || c.app == nil || c.waitsFor(c.calledBackAt[req.DeviceID]):
+			return AnswerPendingState{}, ErrCallNotRinging
+		}
+		return c.dialPending(dev, req)
+	}
 	if req.ExtensionID == "" || req.DeviceID == "" {
 		return AnswerPendingState{}, ErrDeviceNotMine
 	}
 	if c.rec.Emergency || c.rec.From.ExtensionID == req.ExtensionID {
 		return AnswerPendingState{}, ErrNotParty
 	}
-	if req.Person != nil && !c.rangFor(req.Person, req.ExtensionID) {
+	// The app of a device that was taken away may have a new one since
+	moved := c.wakesPerson(req.Person)
+	if req.Person != nil && !moved && !c.rangFor(req.Person, req.ExtensionID) {
 		return AnswerPendingState{}, ErrNotParty
 	}
 
@@ -129,7 +144,7 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 	// devices holds an active wake offer for it, or has a ringing callee leg:
 	// a browser its push opened answers for the app that sleeps (#2677). A
 	// device that declined the call has no say in it any more.
-	authorized := c.wakesFor(req.ExtensionID)
+	authorized := moved || c.wakesFor(req.ExtensionID)
 	alreadyRinging := false
 	for _, l := range c.legs {
 		if ringingLeg(l) && l.Device.ExtensionID == req.ExtensionID {
@@ -145,13 +160,29 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 	if alreadyRinging {
 		return AnswerPendingState{}, ErrAnswerInProgress
 	}
+	return c.dialPending(*dev, req)
+}
+
+// wakesPerson reports whether the call woke a device that was taken away from
+// the person after their emergency call.
+func (c *Call) wakesPerson(p Person) bool {
+	for id, dev := range c.wakeDevices {
+		if d, ok := c.e.emergencyDevices[id]; ok && dev.Only == onlyEmergency && p.Had(d.dev.ExtensionID, d.began) {
+			return true
+		}
+	}
+	return false
+}
+
+// dialPending rings the one device that takes the call.
+func (c *Call) dialPending(dev Device, req AnswerPendingRequest) (AnswerPendingState, error) {
 	for _, pa := range c.pendingAnswers {
 		if pa.deviceID == dev.ID && !pa.leg.Gone {
 			return AnswerPendingState{}, ErrAnswerInProgress
 		}
 	}
 
-	if known, _ := endpointState(c, *dev); !known {
+	if known, _ := endpointState(c, dev); !known {
 		return AnswerPendingState{}, ErrDeviceOffline
 	}
 
@@ -169,7 +200,7 @@ func (c *Call) startPendingAnswer(req AnswerPendingRequest) (AnswerPendingState,
 
 	shown := c.shownParty(c.caller)
 	vars := map[string]string{"PJSIP_HEADER(add," + TakeHeader + ")": c.ID}
-	leg, err := c.dialAs(*dev, timeout, vars, &shown)
+	leg, err := c.dialAs(dev, timeout, vars, &shown)
 	if err != nil {
 		c.dropLeg(leg)
 		return AnswerPendingState{}, ErrDeviceOffline
@@ -281,7 +312,7 @@ func (c *Call) answerPending() bool { return c.answerPendingFor("") }
 // of extensionID ("" for any) still rings.
 func (c *Call) answerPendingFor(extensionID string) bool {
 	for leg := range c.pendingAnswers {
-		if !leg.Gone && (extensionID == "" || leg.Device.ExtensionID == extensionID) {
+		if !leg.Gone && (extensionID == "" || leg.Device.ExtensionID == extensionID || c.calledBackAt[leg.Device.ID] == extensionID) {
 			return true
 		}
 	}

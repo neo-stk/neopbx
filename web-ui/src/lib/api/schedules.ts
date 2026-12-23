@@ -214,6 +214,8 @@ export const DID = v.object({
 	trunk_id: v.string(),
 	department_id: v.string(),
 	name: v.string(),
+	/** Where the name goes with the caller's on ringing devices */
+	show_name: v.picklist(['off', 'before', 'after']),
 	destination: v.nullable(Destination),
 	...hoursMembers,
 	created_at: v.string(),

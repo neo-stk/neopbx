@@ -55,9 +55,11 @@ type MoveEffect struct {
 	// Removed are the previous person's own devices a change of the
 	// extension's account removed, and Renewed the devices an
 	// administrator set up that got a new SIP password with it
-	// (UpdateExtension).
+	// (UpdateExtension). Added are the ones it made in place of a device
+	// that left with the person after an emergency call (#2854).
 	Removed []RemovedDevice
 	Renewed []int64
+	Added   []Device
 	// Reassigned is set when the extension's person changed or went, and
 	// PreviousAccount names the previous person (nil for none).
 	Reassigned      bool

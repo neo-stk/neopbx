@@ -108,6 +108,11 @@ func (c *Call) nameOutside(name string, inbound bool) {
 	who := c.shownParty(l)
 	for _, x := range c.legs {
 		if x != l && !x.Gone && x.Device.ID != "" {
+			if x.State != LegUp {
+				ringing, _ := c.ringName(x.Device, who)
+				c.showTo(x, ringing)
+				continue
+			}
 			c.showTo(x, who)
 		}
 	}

@@ -100,6 +100,7 @@ type adoptSnapshot struct {
 	// it where an exception sent it (AddRebound).
 	Rebounds  []rebound       `json:"rebounds,omitempty"`
 	Shown     *asterisk.Party `json:"shown,omitempty"`
+	LineNames lineNames       `json:"line_names,omitzero"`
 	Flags     adoptFlags      `json:"flags"`
 	Limit     time.Duration   `json:"limit,omitempty"`
 	LimitEnds time.Time       `json:"limit_ends,omitzero"`
@@ -351,7 +352,7 @@ func (c *Call) keepForAdoption() {
 		Flags: adoptFlags{Personal: c.personal, HandedOn: c.handedOn, HelpLine: c.helpLine, NameShown: c.nameShown,
 			CallerFor: c.callerFor, ShownNumber: c.shownNumber, Steered: c.steered},
 		Limit: c.limitFor, LimitEnds: c.limitEnds, EmergFrom: c.emergencyFrom,
-		Recording: c.StringValue(ValueRecording),
+		Recording: c.StringValue(ValueRecording), LineNames: c.lineNames,
 	}
 	s.Asked, _ = c.Value(ValueRecordingAsked).([]string)
 	if state != adoptTalking {
@@ -993,7 +994,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 
 	c := &Call{ID: s.Call, e: e, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
 		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, nameShown: s.Flags.NameShown,
-		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, limitFor: s.Limit, emergencyFrom: s.EmergFrom}
+		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, steered: s.Flags.Steered, limitFor: s.Limit, emergencyFrom: s.EmergFrom, lineNames: s.LineNames}
 	if s.Bridge != "" && slices.Contains(app.Bridges, asterisk.BridgeID(s.Bridge)) {
 		c.bridge, c.bridgeAlive = asterisk.BridgeID(s.Bridge), true
 	}
@@ -1336,7 +1337,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 	}
 	if sl.DeviceID != "" {
 		ctx, cancel := e.command()
-		dev, err := e.cfg.Directory.DeviceByResource(ctx, EndpointPrefix+sl.DeviceID)
+		dev, err := e.deviceOf(ctx, EndpointPrefix+sl.DeviceID)
 		cancel()
 		if err != nil || dev.ID != sl.DeviceID {
 			return nil, "a device is no longer known"

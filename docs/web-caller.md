@@ -407,26 +407,60 @@ it:
 - The call engine remembers which devices were on an emergency call, for the hour in which the
   emergency service may call back (`engine.EmergencyDevices`). A call that may be the call back
   (`Call.MayBeCallBack`) rings such a device at its old extension, next to the devices the extension
-  has now. The device can call an emergency number again and nothing else, and it hands no call on.
+  has now (who rings: below). The device can call an emergency number again and nothing else, and it hands no call on.
   Once the extension is somebody else's, the calls of such a device belong to no extension: the new
   holder does not have them in their live calls or call log, and cannot end or take them.
 - The socket stays open for a device that was removed or switched off until that hour is over, and
   for one whose session ended until the call is over (`console/sipws/emergency.go`). The same session
-  gets it back after a lost connection. The socket then carries the calls, their requests and the
+  gets it back after a lost connection or a restart of the server. The socket then carries the calls, their requests and the
   registration; any other new request, and a new call after the session ended, gets 403. It carries no
   state of other phones or of the mailbox any more. The
   device's other calls end when the emergency call does.
 - The endpoint stays in Asterisk's configuration for as long, so the registration does too
-  (`pbx/emergency.go`). It has no mailbox and may subscribe to nothing.
+  (`pbx/emergency.go`). It has no mailbox and may subscribe to nothing, and Asterisk ends the
+  subscriptions it had at once (`docker/asterisk/end-subscriptions.patch`, from level 3 of the
+  build, [asterisk-build.md](asterisk-build.md)): a last NOTIFY without a state, and a refresh is
+  refused.
 - The web caller and the apps end no emergency call for a final close or refused credentials. They
   stop calling with their error, leave the call its audio, and end for good once it is over. A page
   whose session ended goes to the sign-in page after the call. A person who signs out themselves
   during an emergency call is signed out once it is over, and the browser asks before the page is
   closed or loaded again.
 
-A server that restarts within that hour keeps the call, but not the socket and the endpoint of a
-device that was removed before the restart: the call goes on, and a call back then rings the
-extension's present devices.
+All of it holds over a restart of the server
+([#2854](https://github.com/neo-stk/neopbx/issues/2854)). While an emergency call runs and for the
+hour after it, the setting `emergency.kept_devices` holds the devices that were on it: what the
+engine remembers, the endpoint with its SIP password, the sign-in that may open the socket and the
+app's push registration (`pbx/emergency_memory.go`). It is sealed with the server's secret like
+every SIP password, and it is in the database, so a standby has it as far as the backup it takes
+over with goes. A start reads it before the first configuration is written. Once the hour is over
+the endpoint, the right to the socket and the setting go within a minute, also when the server
+starts only then.
+
+Who rings when the emergency service calls back the number the call showed, and that number leads to
+the extension the person called from
+([#2858](https://github.com/neo-stk/neopbx/issues/2858),
+[#2870](https://github.com/neo-stk/neopbx/issues/2870)):
+
+| Since the emergency call | Rings |
+|---|---|
+| Nothing changed | Every device of the extension, whatever the status says |
+| The device was removed or switched off | The device that called, and what the extension has now |
+| The extension is somebody else's, the person has another one | The device that called, every device at the person's new extension, and the new holder's devices |
+| The extension is somebody else's, the person has none | The device that called, and the new holder's devices |
+| The extension was deleted or switched off | The device that called, and every device the person has at another extension. When nobody answers, the call goes where the number leads now |
+| The person's account was switched off, or they signed out on that device | The extension's devices. The app or browser that called keeps its connection for the emergency call alone, and nothing wakes it later |
+
+A device that called and is not connected rings only when it is a phone app that takes a wake
+([mobile.md](mobile.md#push)). A decline on one device speaks for the devices of that extension
+alone, so the new holder cannot decline for the person who called, and neither end nor send away the
+call while it rings them (hang up, Send to voicemail, a phone's forward key). A device that was taken
+away sends no call on. A deleted extension's number counts as its own when it leads nowhere else and is
+the number the emergency call showed. When an extension changes hands,
+its web callers, its apps and the softphones an administrator set up count as removed when they were
+on an emergency call within the hour: the previous person's login leaves with them, and the
+extension gets a new softphone like the old one, with its own login. A desk phone stays with the
+extension and rings as its new holder's. Queues follow nobody to a new extension.
 
 ## The softphone library
 

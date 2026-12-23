@@ -76,6 +76,13 @@ type Config struct {
 	// leaves a fax call without its pages while it runs: its stage and
 	// its result still come.
 	FaxSessions FaxSessionReader
+	// HasNow lists the extensions a person has now who had the given one at
+	// that time: the emergency service calling back rings their devices
+	// too (#2858). It must not block. Nil knows nobody.
+	HasNow func(extensionID string, at time.Time) []string
+	// EmergencyNoted hears that EmergencyMemory changed: a device joined or
+	// left an emergency call. It must not block. Nil drops it.
+	EmergencyNoted func()
 	// Sink receives live state. Nil drops it.
 	Sink Sink
 	// Wakeable reports whether an offline device may receive a mobile wake.
@@ -305,7 +312,7 @@ type Engine struct {
 	// (OnEmergency).
 	emergencyWatchers []func(*Call)
 	// emergencies are the emergency calls of the last
-	// emergencyCallBackWindow, whose call-backs no longest internal or
+	// EmergencyCallBackWindow, whose call-backs no longest internal or
 	// incoming call ends (#2581).
 	emergencies []recentEmergency
 	// emergencyDevices are the devices of those calls, by id

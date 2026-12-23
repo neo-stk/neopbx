@@ -100,6 +100,10 @@ apply refer-replaces-channel.patch
 # they reach the server (#2715).
 apply message-limits.patch
 
+# A subscription ends when its endpoint may not subscribe any more: a phone
+# that was taken away sees nobody's state from then on (#2859).
+apply end-subscriptions.patch
+
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes
 # write the same library (#1864).

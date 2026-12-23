@@ -2600,13 +2600,14 @@ func (h *homeHandlers) recordingsNotDeleted(ctx context.Context, scope access.Sc
 }
 
 // phoneRefusedAttention names the desk phones of scope that were refused
-// for a changed identification since their last served fetch. One phone
+// for a changed identification since their last served fetch. A phone may
+// ask for its phonebook with another program, which does not count. One phone
 // links to its page, where Open the window is; several to the list.
 func (h *homeHandlers) phoneRefusedAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
 	scoped, args := scope.SQL("e.department_id")
 	rows, err := h.d.Store.Query(ctx, `SELECT p.id, p.mac, COALESCE(e.number, ''), COALESCE(e.name, '') FROM phones p
 		LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id
-		WHERE EXISTS (SELECT 1 FROM phone_fetches f WHERE f.phone_id = p.id AND f.reason = ?
+		WHERE EXISTS (SELECT 1 FROM phone_fetches f WHERE f.phone_id = p.id AND f.reason = ? AND f.file NOT LIKE 'phonebook%'
 			AND (p.last_fetch_at IS NULL OR f.at > p.last_fetch_at)) AND `+scoped+`
 		ORDER BY length(COALESCE(e.number, '')), COALESCE(e.number, ''), p.mac`, append([]any{provisioning.ReasonIdentity}, args...)...)
 	if err != nil {

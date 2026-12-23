@@ -332,6 +332,32 @@ func (d *Directory) Holder(ctx context.Context, extensionID string, at time.Time
 	return 0, nil
 }
 
+// HasNow lists the other extensions a person has now who had the given one at
+// that time, by id: whom the emergency service calls back at the number they
+// called from (engine.Config.HasNow).
+func (d *Directory) HasNow(extensionID string, at time.Time) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	snap, err := d.current(ctx)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, was := range snap.holders[extInt(extensionID)] {
+		if !(Held{Since: was.since, Until: was.until}).has(at) {
+			continue
+		}
+		for id, list := range snap.holders {
+			x := idText(id)
+			if _, on := snap.extensions[x]; on && x != extensionID && slices.ContainsFunc(list, func(h holder) bool { return h.account == was.account && h.until == nil }) {
+				out = append(out, x)
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // Extensions lists the extensions that are on, by number.
 func (d *Directory) Extensions(ctx context.Context) ([]engine.Extension, error) {
 	snap, err := d.current(ctx)
@@ -556,7 +582,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	didsOf := map[int64][]string{}
 	for _, d := range dids {
 		didsOf[d.TrunkID] = append(didsOf[d.TrunkID], d.Number)
-		ed := engine.DID{Number: d.Number, TrunkID: idText(d.TrunkID), DepartmentID: idText(d.DepartmentID), Hours: d.OfficeHours.Engine()}
+		ed := engine.DID{Number: d.Number, TrunkID: idText(d.TrunkID), DepartmentID: idText(d.DepartmentID), Name: d.Name, ShowName: engine.ShowName(d.ShowName), Hours: d.OfficeHours.Engine()}
 		if d.Destination != nil {
 			ed.Destination = engine.Ref{Kind: engine.DestinationKind(d.Destination.Kind), ID: d.Destination.ID}
 		}

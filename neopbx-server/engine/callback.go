@@ -6,14 +6,14 @@ import (
 	"time"
 )
 
-// emergencyCallBackWindow is how long after an emergency call the longest
+// EmergencyCallBackWindow is how long after an emergency call the longest
 // internal or incoming call (#406) leaves the incoming outside calls of
 // its department alone (#2581). The emergency service calls back the
 // number the emergency call showed, and for the engine that is an
 // ordinary incoming call: a limit must not cut the control room off. An
 // hour covers a control room's call-backs. It is no setting, because no
 // admin can weigh it against anything.
-const emergencyCallBackWindow = 60 * time.Minute
+const EmergencyCallBackWindow = 60 * time.Minute
 
 // recentEmergency is an emergency call the engine remembers for the
 // call-back window: when it was last up and the departments whose number
@@ -30,7 +30,7 @@ type recentEmergency struct {
 // EmergencyHistory is a Journal that can list the emergency calls that
 // were up at or after since: DepartmentID, TrunkID, CallerIDPresented,
 // StartedAt and EndedAt are enough. The engine reads the last
-// emergencyCallBackWindow at its start, so the exemption of a call-back
+// EmergencyCallBackWindow at its start, so the exemption of a call-back
 // holds over a restart.
 type EmergencyHistory interface {
 	EmergencyCallsSince(ctx context.Context, since time.Time) ([]CallRecord, error)
@@ -94,7 +94,7 @@ func (e *Engine) noteEmergency(dept, trunk, shown string, at time.Time) {
 	}
 	depts, all := r.callBackScope(dept, trunk, shown)
 	now := e.now()
-	e.emergencies = slices.DeleteFunc(e.emergencies, func(x recentEmergency) bool { return now.Sub(x.at) > emergencyCallBackWindow })
+	e.emergencies = slices.DeleteFunc(e.emergencies, func(x recentEmergency) bool { return now.Sub(x.at) > EmergencyCallBackWindow })
 	e.emergencies = append(e.emergencies, recentEmergency{at: at, depts: depts, all: all})
 }
 
@@ -126,7 +126,7 @@ func (e *Engine) loadEmergencies(ctx context.Context) {
 	}
 	now := e.now()
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	recs, err := h.EmergencyCallsSince(ctx, now.Add(-emergencyCallBackWindow))
+	recs, err := h.EmergencyCallsSince(ctx, now.Add(-EmergencyCallBackWindow))
 	cancel()
 	if err != nil {
 		// Unknown history: exempt every incoming outside call for the
@@ -177,7 +177,7 @@ func (e *Engine) mayCallBack(depts ...string) bool {
 	now := e.now()
 	found := false
 	e.emergencies = slices.DeleteFunc(e.emergencies, func(x recentEmergency) bool {
-		if now.Sub(x.at) > emergencyCallBackWindow {
+		if now.Sub(x.at) > EmergencyCallBackWindow {
 			return true
 		}
 		if x.all || slices.ContainsFunc(depts, func(d string) bool { return slices.Contains(x.depts, d) }) {

@@ -27,8 +27,8 @@ const (
 	sharedTries = 10
 )
 
-// told is how often a phone was told of the change made at.
-type told struct {
+// lastTold is how often a phone was told of the change made at.
+type lastTold struct {
 	at    time.Time
 	tries int
 }
@@ -46,7 +46,7 @@ func (h *handlers) runSharedPhones(ctx context.Context) {
 	tick := time.NewTicker(sharedEvery)
 	defer tick.Stop()
 	later := make(chan int64, 256)
-	seen := map[int64]told{}
+	seen := map[int64]lastTold{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -77,18 +77,21 @@ func (h *handlers) runSharedPhones(ctx context.Context) {
 
 // tellShared tells the phone of a device that changed hands, or with 0
 // every shared phone whose last fetched file is older than its last login
-// or logout.
-func (h *handlers) tellShared(ctx context.Context, seen map[int64]told, device int64) {
+// or logout, and every phone that loads the server's phonebook whose file
+// is older than the last change of its extension: another person, another
+// department or none anymore is another phonebook (#2664).
+func (h *handlers) tellShared(ctx context.Context, seen map[int64]lastTold, device int64) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	// A shared handset's phone is its base
-	query, args := `SELECT x.phone_id, h.updated_at FROM hotdesk_devices h
-		JOIN (SELECT id AS phone_id, device_id FROM phones UNION ALL SELECT phone_id, device_id FROM phone_handsets) x ON x.device_id = h.device_id
-		JOIN phones p ON p.id = x.phone_id WHERE p.last_fetch_at < h.updated_at`, []any{}
+	const phones = `(SELECT id AS phone_id, device_id FROM phones UNION ALL SELECT phone_id, device_id FROM phone_handsets) x`
+	query, args := `SELECT x.phone_id, h.updated_at, 0 FROM hotdesk_devices h JOIN `+phones+` ON x.device_id = h.device_id
+		JOIN phones p ON p.id = x.phone_id WHERE p.last_fetch_at < h.updated_at
+		UNION ALL SELECT x.phone_id, e.updated_at, 1 FROM extensions e JOIN devices d ON d.extension_id = e.id JOIN `+phones+` ON x.device_id = d.id
+		JOIN phones p ON p.id = x.phone_id WHERE p.last_fetch_at < e.updated_at`, []any{}
 	if device != 0 {
 		// The row is gone when the phone is not shared anymore
-		query, args = `SELECT x.phone_id, h.updated_at FROM (SELECT id AS phone_id, device_id FROM phones
-			UNION ALL SELECT phone_id, device_id FROM phone_handsets) x LEFT JOIN hotdesk_devices h ON h.device_id = x.device_id
+		query, args = `SELECT x.phone_id, h.updated_at, 0 FROM `+phones+` LEFT JOIN hotdesk_devices h ON h.device_id = x.device_id
 			WHERE x.device_id = ?`, []any{device}
 	}
 	rows, err := h.d.Store.Query(ctx, query, args...)
@@ -97,15 +100,24 @@ func (h *handlers) tellShared(ctx context.Context, seen map[int64]told, device i
 		return
 	}
 	due := map[int64]time.Time{}
+	reasons := map[int64]string{}
 	for rows.Next() {
 		var id int64
 		var at *httpx.Time
-		if err := rows.Scan(&id, &at); err != nil {
+		var extension int
+		if err := rows.Scan(&id, &at, &extension); err != nil {
 			break
 		}
-		due[id] = time.Time{}
+		var when time.Time
 		if at != nil {
-			due[id] = at.Time
+			when = at.Time
+		}
+		if last, ok := due[id]; ok && !when.After(last) {
+			continue
+		}
+		due[id], reasons[id] = when, "hotdesk_changed"
+		if extension == 1 {
+			reasons[id] = "extension_changed"
 		}
 	}
 	rows.Close()
@@ -123,13 +135,13 @@ func (h *handlers) tellShared(ctx context.Context, seen map[int64]told, device i
 	for id, at := range due {
 		t := seen[id]
 		if !t.at.Equal(at) || device != 0 {
-			t = told{at: at}
+			t = lastTold{at: at}
 		}
 		if t.tries >= sharedTries {
 			continue
 		}
 		ph, err := h.svc.Store.Phone(ctx, strconv.FormatInt(id, 10))
-		if err != nil {
+		if err != nil || reasons[id] == "extension_changed" && !h.svc.LoadsPhonebook(ctx, ph) {
 			continue
 		}
 		switch err := h.svc.Resync(ctx, ph, false); {
@@ -147,7 +159,7 @@ func (h *handlers) tellShared(ctx context.Context, seen map[int64]told, device i
 			continue
 		}
 		if err := auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "phone.resynced", TargetType: "phone",
-			TargetID: ph.ID, DepartmentID: ph.DepartmentID, Details: named(ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": "hotdesk_changed"})}); err != nil {
+			TargetID: ph.ID, DepartmentID: ph.DepartmentID, Details: named(ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": reasons[id]})}); err != nil {
 			logging.Logf("provisioning", "ERROR: %v", err)
 		}
 	}

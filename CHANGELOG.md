@@ -1,6 +1,13 @@
 ## [Unreleased]
 
 ### Added
+- Yealink and Grandstream desk phones load the phonebook: the colleagues, company contacts and personal contacts
+  their person sees. A shared phone shows those of whoever is logged in, without personal contacts. On for a new
+  server; on one you update, **Phones load the phonebook** in the provisioning settings turns it on (#2664).
+- A queue and a number can show their name before or after the caller's on ringing phones of their department
+  (**On ringing phones**, off by default) (#2663).
+- Public holidays of Belgium, Czechia, Denmark, Ireland, Liechtenstein, Poland, Spain, Scotland and Northern
+  Ireland. New office hours of a server in one of these countries or the United Kingdom start with them (#2672).
 - Lookup providers sign in with OAuth 2: an admin signs in at the provider once in the browser, or the
   server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
   so, and calls go on without a name (#594).
@@ -291,6 +298,16 @@
   (#2827).
 
 ### Fixed
+- When the emergency service calls back within the hour, it also reaches a device that was removed after
+  the emergency call if the server restarted since, and a softphone an administrator had set up whose
+  extension went to somebody else (#2854).
+- The call back wakes the phone app that called when its device was removed since, and rings the person at
+  their new extension when they have another one now. The new holder of the old extension declines for
+  themselves alone (#2858).
+- The call back also rings the device that called, and the person at another extension, when the extension
+  the emergency call came from was deleted or switched off since (#2870).
+- A phone that is removed after an emergency call shows nobody's state from that moment on. Update the
+  Asterisk image together with the server (#2859).
 - Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
 - The browser extension no longer makes one link of an emergency number and the number beside it, as in
   "112 / 118" (#1264).

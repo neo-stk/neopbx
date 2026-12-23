@@ -259,14 +259,17 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		Routing:  faxes.Routing(routing),
 		Features: calls.Features(),
 		// Lookup providers get a record of each call when it ends.
-		Journal:   lookups.Journal(journal),
-		ConfigDir: configDir,
-		Lookup:    astconf.NetLookup,
-		Source:    source,
-		Link:      link,
-		Control:   control,
-		Bus:       bus,
-		Metrics:   mc.Asterisk(),
+		Journal: lookups.Journal(journal),
+		// The devices of an emergency call stay for the call back over a
+		// restart
+		KeptDevices: calls,
+		ConfigDir:   configDir,
+		Lookup:      astconf.NetLookup,
+		Source:      source,
+		Link:        link,
+		Control:     control,
+		Bus:         bus,
+		Metrics:     mc.Asterisk(),
 		// The console's live events, presence and the web caller's push
 		// all follow the engine's live state.
 		Sink: sinks{hub, pres, push},
@@ -297,6 +300,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			c.Wakeable = push.Wakeable
 			c.Silent = push.Silent
 			c.PushOff = pushOff
+			c.HasNow = calls.Directory().HasNow
 			if widgets != nil {
 				widgets.Tune(c)
 			}

@@ -30,6 +30,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/sipws"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -434,6 +435,9 @@ func (h *handlers) answerPending(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.move_target_missing", "move_target_missing")
 		return
 	}
+	if h.d.Moves != nil && h.d.Moves.KeptBy(in.DeviceID, sipws.OwnerOf(authn.From(r))) && h.answerKept(w, r, in.DeviceID) {
+		return
+	}
 	x, found, err := routeutil.OwnExtension(r, h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "answer", err)
@@ -476,13 +480,34 @@ func (h *handlers) answerPending(w http.ResponseWriter, r *http.Request) {
 		DeviceID:    routeutil.IDText(d.ID),
 		Person:      person,
 	})
+	h.answerStarted(w, r, st, err, x.DepartmentID)
+}
+
+// answerKept has the phone app take the call back of the emergency service
+// that woke it, on the device it called from, which was taken away since. It
+// reports false when the call woke no such device: the request is then as any
+// other.
+func (h *handlers) answerKept(w http.ResponseWriter, r *http.Request, deviceID string) bool {
+	unlock := h.lockCall(r.PathValue("id"))
+	defer unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	st, err := h.d.Moves.AnswerPending(ctx, engine.AnswerPendingRequest{CallID: r.PathValue("id"), DeviceID: deviceID, Kept: true})
+	if errors.Is(err, engine.ErrNotParty) {
+		return false
+	}
+	h.answerStarted(w, r, st, err, 0)
+	return true
+}
+
+func (h *handlers) answerStarted(w http.ResponseWriter, r *http.Request, st engine.AnswerPendingState, err error, department int64) {
 	if err != nil {
 		moveFailed(w, r, err)
 		return
 	}
 	dept, _ := routeutil.ParseID(st.DepartmentID)
 	if dept == 0 {
-		dept = x.DepartmentID
+		dept = department
 	}
 	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{

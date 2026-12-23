@@ -1,0 +1,152 @@
+{
+  "id": "li",
+  "country": "LI",
+  "name": {
+    "en": "Liechtenstein",
+    "de": "Liechtenstein"
+  },
+  "sources": [
+    "Arbeitsgesetz (LR 822.10), Art. 18 Abs. 2, https://www.gesetze.li/konso/pdf/1967006000. Candlemas (2 February), St. Joseph's Day (19 March) and Good Friday are not in the law; add them to a schedule as its own holidays"
+  ],
+  "holidays": [
+    {
+      "key": "new_year",
+      "name": {
+        "en": "New Year's Day",
+        "de": "Neujahr"
+      },
+      "rule": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    {
+      "key": "epiphany",
+      "name": {
+        "en": "Epiphany",
+        "de": "Heilige Drei Könige"
+      },
+      "rule": {
+        "month": 1,
+        "day": 6
+      }
+    },
+    {
+      "key": "easter_monday",
+      "name": {
+        "en": "Easter Monday",
+        "de": "Ostermontag"
+      },
+      "rule": {
+        "easter": 1
+      }
+    },
+    {
+      "key": "labour_day",
+      "name": {
+        "en": "Labour Day",
+        "de": "Tag der Arbeit"
+      },
+      "rule": {
+        "month": 5,
+        "day": 1
+      }
+    },
+    {
+      "key": "ascension",
+      "name": {
+        "en": "Ascension Day",
+        "de": "Auffahrt"
+      },
+      "rule": {
+        "easter": 39
+      }
+    },
+    {
+      "key": "whit_monday",
+      "name": {
+        "en": "Whit Monday",
+        "de": "Pfingstmontag"
+      },
+      "rule": {
+        "easter": 50
+      }
+    },
+    {
+      "key": "corpus_christi",
+      "name": {
+        "en": "Corpus Christi",
+        "de": "Fronleichnam"
+      },
+      "rule": {
+        "easter": 60
+      }
+    },
+    {
+      "key": "national_day",
+      "name": {
+        "en": "Assumption Day and National Day",
+        "de": "Mariä Himmelfahrt und Staatsfeiertag"
+      },
+      "rule": {
+        "month": 8,
+        "day": 15
+      }
+    },
+    {
+      "key": "nativity_of_mary",
+      "name": {
+        "en": "Nativity of Mary",
+        "de": "Mariä Geburt"
+      },
+      "rule": {
+        "month": 9,
+        "day": 8
+      }
+    },
+    {
+      "key": "all_saints",
+      "name": {
+        "en": "All Saints' Day",
+        "de": "Allerheiligen"
+      },
+      "rule": {
+        "month": 11,
+        "day": 1
+      }
+    },
+    {
+      "key": "immaculate_conception",
+      "name": {
+        "en": "Immaculate Conception",
+        "de": "Mariä Empfängnis"
+      },
+      "rule": {
+        "month": 12,
+        "day": 8
+      }
+    },
+    {
+      "key": "christmas",
+      "name": {
+        "en": "Christmas Day",
+        "de": "Weihnachten"
+      },
+      "rule": {
+        "month": 12,
+        "day": 25
+      }
+    },
+    {
+      "key": "st_stephen",
+      "name": {
+        "en": "St. Stephen's Day",
+        "de": "Stephanstag"
+      },
+      "rule": {
+        "month": 12,
+        "day": 26
+      }
+    }
+  ]
+}

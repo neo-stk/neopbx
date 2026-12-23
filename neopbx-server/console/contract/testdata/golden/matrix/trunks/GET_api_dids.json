@@ -112,6 +112,7 @@
         "name": "Line of 400",
         "number": "+493023125100",
         "schedule_id": "<id>",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -127,6 +128,7 @@
         "name": "",
         "number": "+493023125101",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -142,6 +144,7 @@
         "name": "",
         "number": "+493023125102",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -157,6 +160,7 @@
         "name": "",
         "number": "+493023125103",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -172,6 +176,7 @@
         "name": "",
         "number": "+493023125104",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -187,6 +192,7 @@
         "name": "",
         "number": "+493023125105",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -202,6 +208,7 @@
         "name": "",
         "number": "+493023125106",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -217,6 +224,7 @@
         "name": "",
         "number": "+493023125107",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -232,6 +240,7 @@
         "name": "",
         "number": "+493023125108",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -247,6 +256,7 @@
         "name": "",
         "number": "+493023125109",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        }
@@ -340,6 +350,7 @@
         "name": "Main number",
         "number": "+493023125000",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -358,6 +369,7 @@
         "name": "Line of 200",
         "number": "+493023125001",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -376,6 +388,7 @@
         "name": "Line of 201",
         "number": "+493023125002",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -394,6 +407,7 @@
         "name": "Line of 300",
         "number": "+493023125003",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -412,6 +426,7 @@
         "name": "Line of 301",
         "number": "+493023125004",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -430,6 +445,7 @@
         "name": "Support hotline",
         "number": "+493023125005",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -448,6 +464,7 @@
         "name": "",
         "number": "+493023125006",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -463,6 +480,7 @@
         "name": "",
         "number": "+493023125007",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -478,6 +496,7 @@
         "name": "",
         "number": "+493023125008",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -496,6 +515,7 @@
         "name": "Office fax",
         "number": "+493023125009",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -517,6 +537,7 @@
         "name": "Line of 400",
         "number": "+493023125100",
         "schedule_id": "<id>",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -532,6 +553,7 @@
         "name": "",
         "number": "+493023125101",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -547,6 +569,7 @@
         "name": "",
         "number": "+493023125102",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -562,6 +585,7 @@
         "name": "",
         "number": "+493023125103",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -577,6 +601,7 @@
         "name": "",
         "number": "+493023125104",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -592,6 +617,7 @@
         "name": "",
         "number": "+493023125105",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -607,6 +633,7 @@
         "name": "",
         "number": "+493023125106",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -622,6 +649,7 @@
         "name": "",
         "number": "+493023125107",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -637,6 +665,7 @@
         "name": "",
         "number": "+493023125108",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        },
@@ -652,6 +681,7 @@
         "name": "",
         "number": "+493023125109",
         "schedule_id": "",
+        "show_name": "off",
         "trunk_id": "<id>",
         "updated_at": "<time>"
        }

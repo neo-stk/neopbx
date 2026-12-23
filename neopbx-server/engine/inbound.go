@@ -251,6 +251,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		e.log.Warn("call for a number of another trunk", "call", c.ID, "trunk", t.ID, "number", called, "did_trunk", d.TrunkID)
 	}
 	c.rec.DepartmentID = did.DepartmentID
+	c.lineNames.Number = LineName{Name: did.Name, Show: did.ShowName, DepartmentID: did.DepartmentID}
 	// When it came in decides: a call-back that waits in a menu, a queue or
 	// a group past the window stays one
 	c.caller.calledBack = c.emergencyCallBack()
@@ -308,6 +309,20 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	c.rec.InboundRuleID = rule
 	if rule != "" {
 		c.Trace(TraceInboundRule, Ref{Kind: TargetInboundRule, ID: rule}, TraceUsed)
+	}
+	if rule == "" && hasDID && did.Destination.IsZero() {
+		if x := c.goneExtensionOf(called); x != "" {
+			// The number led to the extension the emergency call came from
+			// until that was deleted: the person first, then what is left
+			next := dest
+			dest = Ref{Kind: DestinationExtension, ID: x}
+			c.afterGiveUp = func(Outcome) Application {
+				if next.IsZero() {
+					return nil
+				}
+				return c.towards(next)
+			}
+		}
 	}
 	// A DID listens for fax machines by its own detection; a call for a
 	// number no DID knows by the trunk's.
@@ -501,12 +516,23 @@ func (r *Routing) inboundDestination(t Trunk, did DID, hasDID bool, matches func
 
 // sendTo sends the call to a destination through the registry.
 func (c *Call) sendTo(ref Ref) {
+	app := c.towards(ref)
+	if app == nil {
+		c.End(OutcomeNoRoute, EndedBySystem, asterisk.CauseNoRoute)
+		return
+	}
+	c.save()
+	c.Enter(app)
+}
+
+// towards is the application of a destination the call goes to now, nil when
+// it does not resolve.
+func (c *Call) towards(ref Ref) Application {
 	c.Trace(TraceDestination, ref, "")
 	app, err := c.e.dests.Application(c, ref)
 	if err != nil || app == nil {
 		c.Logger().Warn("destination does not resolve", "kind", ref.Kind, "id", ref.ID, "err", err)
-		c.End(OutcomeNoRoute, EndedBySystem, asterisk.CauseNoRoute)
-		return
+		return nil
 	}
 	c.dest = Destination{Kind: ref.Kind, ID: ref.ID}
 	if ref.Kind == DestinationExtension {
@@ -520,8 +546,7 @@ func (c *Call) sendTo(ref Ref) {
 		}
 		cancel()
 	}
-	c.save()
-	c.Enter(app)
+	return app
 }
 
 // hideUnreadableCaller shows a caller number the engine cannot read as
