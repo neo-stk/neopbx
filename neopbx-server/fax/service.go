@@ -156,6 +156,12 @@ type Service struct {
 
 	running sync.WaitGroup
 
+	// noRoom are faxes received while the disk had no room for them
+	// (errNoRoom), by token. Run tries them again each minute with how they
+	// went, else one that arrived whole would count as cut off. Only Run's
+	// goroutine uses it.
+	noRoom map[string]job
+
 	// waitMu keeps a move of a waiting fax and the removal of its files apart.
 	waitMu sync.Mutex
 
@@ -613,6 +619,7 @@ func (s *Service) Run(ctx context.Context) {
 		case <-s.wake:
 		case <-tick.C:
 		case <-minute.C:
+			s.tryNoRoom()
 			if _, err := s.bringBack(ctx); err != nil && ctx.Err() == nil {
 				logging.Logf("fax", "WARN: looking after the faxes that wait for their drive: %v", err)
 			}
@@ -625,6 +632,13 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
+// tryNoRoom takes in again what the disk had no room for.
+func (s *Service) tryNoRoom() {
+	for _, j := range s.noRoom {
+		s.enqueue(j)
+	}
+}
+
 // RunOnce handles the waiting jobs and starts the faxes that are due.
 func (s *Service) RunOnce(ctx context.Context) {
 	for _, j := range s.takeJobs() {
@@ -634,6 +648,15 @@ func (s *Service) RunOnce(ctx context.Context) {
 			err = s.started(ctx, j)
 		case jobReceived:
 			err = s.received(ctx, j)
+			_, again := s.noRoom[j.token]
+			if delete(s.noRoom, j.token); errors.Is(err, errNoRoom) {
+				if s.noRoom == nil {
+					s.noRoom = map[string]job{}
+				}
+				if s.noRoom[j.token] = j; again {
+					err = nil // logged the first time
+				}
+			}
 		case jobSent:
 			err = s.sent(ctx, j)
 		case jobPaging:
@@ -907,6 +930,9 @@ func (s *Service) sweep(ctx context.Context) {
 	stale, err := folders(ctx, s.o.DB, `SELECT file FROM faxes WHERE status IN ('receiving', 'connecting') AND started_at < ?`, store.TimeValue(now.Add(-2*time.Hour)))
 	if err == nil {
 		for _, token := range stale {
+			if _, waits := s.noRoom[token]; waits {
+				continue
+			}
 			s.enqueue(job{kind: jobReceived, token: token, result: engine.FaxResult{Status: "FAILED", Error: "INTERRUPTED"}})
 		}
 	}

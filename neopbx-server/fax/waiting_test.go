@@ -2,6 +2,7 @@ package fax
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // A fax that comes while the drive with the faxes is away opens meanwhile, is
@@ -114,6 +116,46 @@ func TestAFaxThatComesWhileTheDriveIsAwayMovesThereOnceItIsBack(t *testing.T) {
 		opens(kept, "on the drive")
 		if !there(filepath.Join(drive, token, pdfName)) || f.s.waits(token) || f.s.waits(gone) || there(filepath.Join(drive, gone)) {
 			t.Error("the files are not where they should be once the drive is back")
+		}
+	})
+}
+
+// A fax that arrived whole while the disk had no room for it is taken in as
+// received once there is room, not as one that was cut off (#2888).
+func TestAFaxThatHadNoRoomIsTakenInAsItArrived(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		_, b := f.sender()
+		f.s.o.DataDir = t.TempDir()
+		f.document(b, StatusReceived, 2)
+		f.s.sweep(f.ctx) // marks the folder
+		drive := filepath.Join(f.s.o.MediaDir, Dir)
+		if err := errors.Join(os.Rename(drive, drive+"-off"), os.Mkdir(drive, 0o750)); err != nil {
+			t.Fatal(err)
+		}
+		full := true
+		f.s.o.DiskFull = func(context.Context, int64) bool { return full }
+
+		token := newToken()
+		f.s.enqueue(job{kind: jobStart, token: token, boxID: b.ID, from: "+493023125950", callID: "c1", at: f.now.Add(-3 * time.Hour)})
+		if err := os.WriteFile(f.s.spoolFile(token), faxTIFF(t, 2), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		f.s.enqueue(job{kind: jobReceived, token: token, result: engine.FaxResult{CallID: "c1", Success: true, Status: "SUCCESS", Pages: 2, Outcome: engine.OutcomeAnswered}})
+		f.s.RunOnce(f.ctx)
+		if _, err := os.Stat(f.s.spoolFile(token)); err != nil {
+			t.Fatalf("the only file of the fax is gone: %v", err)
+		}
+		full = false
+		f.s.sweep(f.ctx) // which ends what has been receiving for hours
+		f.s.tryNoRoom()
+		f.s.RunOnce(f.ctx)
+		var status, code string
+		if err := db.QueryRow(f.ctx, `SELECT status, error FROM faxes WHERE file = ?`, token).Scan(&status, &code); err != nil {
+			t.Fatal(err)
+		}
+		if status != StatusReceived || code != "" || !f.s.waits(token) || len(f.s.noRoom) != 0 {
+			t.Errorf("the fax is %s, %q, it waits %v", status, code, f.s.waits(token))
 		}
 	})
 }
