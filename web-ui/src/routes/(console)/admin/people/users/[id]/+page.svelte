@@ -405,10 +405,13 @@
 		if (ext && Object.keys(extensionChange).length) {
 			const { caller_id, ...rest } = extensionChange;
 			await step(['number', 'department_id', 'caller_id'], () =>
-				updateExtension(
-					ext.id,
-					{ ...rest, ...(caller_id !== undefined ? { outbound_caller_id: caller_id } : {}) },
-					extensionVersion || undefined
+				// A move that keeps recordings for less needs a step-up (#2891)
+				withStepUp(() =>
+					updateExtension(
+						ext.id,
+						{ ...rest, ...(caller_id !== undefined ? { outbound_caller_id: caller_id } : {}) },
+						extensionVersion || undefined
+					)
 				).then((x) => {
 					if (extensionVersion) extensionVersion = x.updated_at;
 				})

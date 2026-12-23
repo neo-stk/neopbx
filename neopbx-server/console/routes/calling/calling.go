@@ -13,6 +13,7 @@ package calling
 
 import (
 	"cmp"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -126,7 +127,9 @@ func reachServer(w http.ResponseWriter, r *http.Request, view, need string, depa
 // the engine and Asterisk after it was committed.
 func (h *handlers) write(w http.ResponseWriter, r *http.Request, where string, fn func(tx *store.Tx) error) bool {
 	if err := h.d.Store.InTx(r.Context(), fn); err != nil {
-		fail(w, r, where, err)
+		if !errors.Is(err, routeutil.ErrAnswered) {
+			fail(w, r, where, err)
+		}
 		return false
 	}
 	h.s.Changed()

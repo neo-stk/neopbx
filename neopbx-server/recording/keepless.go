@@ -288,3 +288,86 @@ func (x ruleIndex) moved(o ruleIndex) (out []string) {
 	}
 	return out
 }
+
+// Moved is an extension, a queue or a number that gets another department.
+// One of ExtensionID and QueueID is set, or neither for a number, whose line
+// is TrunkID.
+type Moved struct {
+	ExtensionID, QueueID, TrunkID string
+	From, To                      string
+}
+
+// MoveKeepsLess compares what the rules do with the calls of something before
+// and after it moved to another department (#2891): before and after are the
+// rules at both times, since a move to another company can take rules with it.
+// It answers the worst case of calls kept for less, as KeepsLess does, and
+// whether there are calls the rules record before the move and not after it.
+func MoveKeepsLess(before, after []Rule, m Moved, setting int) (worst Kept, less, unrecorded bool) {
+	was, is := indexRules(before), indexRules(after)
+	for _, f := range movedCalls(m, was, is) {
+		then, now := f(m.From), f(m.To)
+		old, next := was.of(then), is.of(now)
+		if k := (Kept{keptFor(old, then, setting), keptFor(next, now, setting)}); k.less() && (!less || k.worse(worst)) {
+			worst, less = k, true
+		}
+		unrecorded = unrecorded || Decide(old, then).Auto && !Decide(next, now).Auto
+	}
+	return worst, less, unrecorded
+}
+
+// movedCalls are the calls a move can change, one for each way the rules may
+// meet them (callsOf), as they are with what moves in a department. An
+// extension is a party with its department; a queue and a number give theirs to
+// a call that has no extension on it, such as one a mobile took.
+func movedCalls(m Moved, was, is ruleIndex) (out []func(department string) Facts) {
+	trunks := append(targets(AppliesTrunk, was, is), elsewhere)
+	queues := append(targets(AppliesQueue, was, is), "")
+	if m.QueueID != "" {
+		queues = []string{m.QueueID}
+	} else if m.ExtensionID == "" {
+		trunks = []string{m.TrunkID}
+	}
+	seconds := []Party{{}}
+	if m.ExtensionID != "" {
+		for _, d := range append(targets(AppliesDepartment, was, is), elsewhere, m.From, m.To) {
+			seconds = append(seconds, Party{ExtensionID: "second", DepartmentID: d})
+		}
+		for _, e := range append(targets(AppliesExtension, was, is), was.moved(is)...) {
+			if e == m.ExtensionID {
+				continue
+			}
+			rules := was.byTarget[AppliesExtension+" "+e]
+			if len(rules) == 0 {
+				rules = is.byTarget[AppliesExtension+" "+e]
+			}
+			seconds = append(seconds, Party{ExtensionID: e, DepartmentID: rules[0].DepartmentID})
+		}
+	}
+	for _, dir := range []string{DirectionInternal, DirectionInbound, DirectionOutbound, DirectionEmergency} {
+		for _, trunk := range trunks {
+			for _, queue := range queues {
+				for _, second := range seconds {
+					for _, first := range []bool{true, false} {
+						if second.ExtensionID == "" && !first {
+							continue
+						}
+						out = append(out, func(department string) Facts {
+							f := Facts{Direction: dir, Emergency: dir == DirectionEmergency, TrunkID: trunk, DepartmentID: department}
+							if queue != "" {
+								f.QueueIDs = []string{queue}
+							}
+							f.Parties = []Party{{ExtensionID: m.ExtensionID, DepartmentID: department}}
+							if second.ExtensionID != "" && first {
+								f.Parties = append(f.Parties, second)
+							} else if second.ExtensionID != "" {
+								f.Parties = []Party{second, f.Parties[0]}
+							}
+							return f
+						})
+					}
+				}
+			}
+		}
+	}
+	return out
+}

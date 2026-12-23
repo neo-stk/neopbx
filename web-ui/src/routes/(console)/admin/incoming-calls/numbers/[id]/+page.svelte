@@ -71,6 +71,7 @@
 	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import DangerZone from '#lib/ui/DangerZone.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -553,6 +554,7 @@
 	</a>
 {/snippet}
 
+<StepUpHost />
 {#if !allowed}
 	<NoAccess />
 {:else if notFound}

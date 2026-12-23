@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
 func (h *handlers) registerExtensions() {
@@ -394,6 +395,8 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r, "extension.edit")
 		return
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	var keys routeutil.PhoneKeys
 	var change extensionChange
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
@@ -410,6 +413,9 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 		if change, err = h.saveExtension(r, tx, x, from, &keys, in.RecordingTranscripts, nil); err != nil {
 			return err
 		}
+		if !keeping.MayKeepLess(w, r, authn.RetentionToken, change.keep...) {
+			return routeutil.ErrAnswered
+		}
 		return keys.After(r.Context(), tx)
 	}) {
 		return
@@ -424,6 +430,8 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 type extensionChange struct {
 	from, to int64
 	moved    calling.MoveEffect
+	// keep is what a move does to the recordings of its calls
+	keep []authn.Keep
 }
 
 // saveExtension saves a changed extension, whose department was from, and
@@ -439,9 +447,21 @@ func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extens
 	if err != nil {
 		return c, err
 	}
+	var rules routeutil.RecordingMove
+	moves := x.DepartmentID != from
+	if moves {
+		if rules, err = routeutil.BeforeMove(r.Context(), tx); err != nil {
+			return c, err
+		}
+	}
 	moved, err := h.s.UpdateExtension(r.Context(), tx, x)
 	if err != nil {
 		return c, err
+	}
+	if moves {
+		if c.keep, err = rules.Keep(r.Context(), tx, recording.Moved{ExtensionID: idText(x.ID), From: idText(from), To: idText(x.DepartmentID)}); err != nil {
+			return c, err
+		}
 	}
 	// In multi-company mode a move to another company leaves the
 	// person behind (#766)
@@ -519,6 +539,7 @@ func (h *handlers) saveExtension(r *http.Request, tx *store.Tx, x calling.Extens
 		}
 	}
 	details := map[string]any{"number": x.Number}
+	authn.KeepAudit(details, c.keep...)
 	if transcripts != nil {
 		if err := calling.SetTranscripts(r.Context(), tx, "extensions", x.ID, *transcripts,
 			func() error { return routeutil.MayTurnTranscriptsOn(r, h.a) }); err != nil {

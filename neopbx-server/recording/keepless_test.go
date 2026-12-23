@@ -176,3 +176,50 @@ func removed(rules []Rule, id string) (out []Rule) {
 	}
 	return out
 }
+
+// Moving something to another department keeps its calls for less when the rules
+// there do, or when nothing is recorded there; a rule of its own, and rules
+// that say the same in both, keep it out (#2891).
+func TestAMoveToAnotherDepartmentThatKeepsCallsForLess(t *testing.T) {
+	rule := func(id, applies, target string, days int, mode string) Rule {
+		r := Rule{ID: id, Enabled: true, AppliesTo: applies, TargetID: target, Direction: DirectionAll, Mode: mode, RetentionDays: days}
+		if applies == AppliesDepartment {
+			r.DepartmentID, r.TargetID = target, ""
+		}
+		return r
+	}
+	long, short := rule("1", AppliesDepartment, "10", 3650, ModeAlways), rule("2", AppliesDepartment, "20", 100, ModeAlways)
+	extension, queue, number := Moved{ExtensionID: "1", From: "10", To: "20"}, Moved{QueueID: "5", From: "10", To: "20"}, Moved{TrunkID: "7", From: "10", To: "20"}
+	back := func(m Moved) Moved { m.From, m.To = m.To, m.From; return m }
+	own := rule("3", AppliesExtension, "1", 200, ModeAlways)
+	own.DepartmentID = "10"
+	for _, c := range []struct {
+		name          string
+		before, after []Rule // after nil: as before
+		move          Moved
+		want          *Kept
+		unrecorded    bool
+	}{
+		{"an extension", []Rule{long, short}, nil, extension, &Kept{3650, 100}, false},
+		{"back", []Rule{long, short}, nil, back(extension), nil, false},
+		{"a queue", []Rule{long, short}, nil, queue, &Kept{3650, 100}, false},
+		{"a number", []Rule{long, short}, nil, number, &Kept{3650, 100}, false},
+		{"a number back", []Rule{long, short}, nil, back(number), nil, false},
+		{"where no rule is", []Rule{long}, nil, extension, &Kept{3650, 90}, true},
+		{"where a rule keeps as long and never records", []Rule{long, rule("2", AppliesDepartment, "20", 3650, ModeNever)}, nil, extension, nil, true},
+		{"to the first rule", []Rule{short}, nil, back(extension), &Kept{100, 90}, true},
+		{"a rule of its own", []Rule{long, short, own}, nil, extension, nil, false},
+		{"its own rule stays with the old company", []Rule{own}, []Rule{}, extension, &Kept{200, 90}, true},
+		{"the queue's own rule", []Rule{long, short, rule("3", AppliesQueue, "5", 200, ModeAlways)}, nil, queue, nil, false},
+		{"the line's own rule", []Rule{long, short, rule("3", AppliesTrunk, "7", 200, ModeAlways)}, nil, number, nil, false},
+		{"one rule for everybody", []Rule{rule("1", AppliesServer, "", 3650, ModeAlways)}, nil, extension, nil, false},
+	} {
+		if c.after == nil {
+			c.after = c.before
+		}
+		got, less, unrecorded := MoveKeepsLess(c.before, c.after, c.move, 90)
+		if less != (c.want != nil) || less && got != *c.want || unrecorded != c.unrecorded {
+			t.Errorf("%s: %v %+v, not recorded any more %v; want %+v, %v", c.name, less, got, unrecorded, c.want, c.unrecorded)
+		}
+	}
+}

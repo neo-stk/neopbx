@@ -94,8 +94,11 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	keeping := h.a.Keeping()
+	defer keeping.Done()
 	var keys routeutil.PhoneKeys
 	var changes []extensionChange
+	var keep []authn.Keep
 	started := false
 	answer, ok := routeutil.Bulk(w, r, h.d.Store, ids, in.Check, notFound,
 		func(ctx context.Context, tx *store.Tx, id int64) (string, error) {
@@ -123,10 +126,15 @@ func (h *handlers) bulkUpdateExtensions(w http.ResponseWriter, r *http.Request) 
 			if err != nil {
 				return name, refusal(err, "")
 			}
-			changes = append(changes, c)
+			changes, keep = append(changes, c), append(keep, c.keep...)
 			return name, nil
 		},
-		func(ctx context.Context, tx *store.Tx) error { return keys.After(ctx, tx) })
+		func(ctx context.Context, tx *store.Tx) error {
+			if !keeping.MayKeepLess(w, r, authn.RetentionToken, keep...) {
+				return routeutil.ErrAnswered
+			}
+			return keys.After(ctx, tx)
+		})
 	more.finish(ok)
 	if !ok {
 		return
