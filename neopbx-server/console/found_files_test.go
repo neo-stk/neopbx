@@ -2,7 +2,10 @@ package console
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,6 +37,7 @@ const (
 	lostMessage = "00112233445566778899aabb"
 	lostFax     = "00112233445566778899aabbccddeeff"
 	lostRec     = "0011223344556677"
+	planted     = "0011223344556688"
 )
 
 func testWAV(seconds int) []byte {
@@ -85,6 +89,27 @@ func lostWorldOn(t *testing.T, db *store.DB, s *server, media string) *lostWorld
 		}
 	}
 	return w
+}
+
+// archived makes a recording that went to the target and that the database
+// does not know any more.
+func (w *lostWorld) archived(id string, age time.Duration) {
+	w.t.Helper()
+	local := addRecording(w.t, w.server, id, defaultDepartment(w.t, w.owner))
+	w.owner.do("PATCH", "/api/recordings/settings", map[string]any{"archive_target_id": w.target, "archive_after_days": 1}).want(w.t, 200, "archive")
+	if _, err := w.db.Exec(w.t.Context(), `UPDATE recordings SET started_at = '2020-01-01T00:00:00.000Z' WHERE id = ?`, id); err != nil {
+		w.t.Fatal(err)
+	}
+	if n, err := w.srv.deps.Recording.RunArchive(w.t.Context(), nil); err != nil || n != 1 {
+		w.t.Fatalf("archived %d: %v", n, err)
+	}
+	copied, at := filepath.Join(w.nas, copyFile(w.t, w.db, id)), w.clock.Now().Add(-age)
+	if err := errors.Join(os.Chtimes(copied, at, at), os.Remove(local)); err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := w.db.Exec(w.t.Context(), `DELETE FROM recordings WHERE id = ?`, id); err != nil {
+		w.t.Fatal(err)
+	}
 }
 
 // putBack tells the server at its start that the database is from ago.
@@ -296,13 +321,17 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 		w.file(w.nas, "voicemail/"+id+"/voicemail-"+at(5*day)+"-201-"+strings.Repeat("78", 12)+".wav", w.wav, 5*day)
 		pdf := []byte("%PDF-1.4\n1 0 obj<</Type /Page /A 1>>endobj 2 0 obj<</Type /Page /A 1>>endobj")
 		faxCopy := w.file(w.nas, "fax/"+id+"/fax-"+at(5*day)+"-out-box"+idString(w.faxBox)+"-"+lostFax+".pdf", pdf, 5*day)
-		w.file(w.nas, "recordings/"+id+"/"+lostRec+".wav", w.wav, 5*day)
+		// One the server archived, and a file somebody put there under a name
+		// from before copies said what they were made of (#2926)
+		w.archived(lostRec, 5*day)
+		w.file(w.nas, "recordings/"+id+"/"+planted+".wav", w.wav, 5*day)
 		// In the folder all servers shared, which no list of this one names
 		w.file(w.nas, "recordings/0123456789abcdef.wav", w.wav, 5*day)
 		moved := "8899aabbccddeeff"
+		sum := sha256.Sum256(w.wav)
 		w.file(w.nas, "recordings/"+moved+".wav", w.wav, 5*day)
-		if _, err := db.Exec(ctx, `INSERT INTO recordings (id, call_id, reason, started_at, state, file, size_bytes, duration_ms, channels, created_at)
-			VALUES (?, 'c1', 'rule', ?, 'ready', ?, 48044, 3000, 1, ?)`, moved, store.TimeValue(w.clock.Now().Add(-30*day)), "recordings/2026/11/"+moved+".wav",
+		if _, err := db.Exec(ctx, `INSERT INTO recordings (id, call_id, reason, started_at, state, file, size_bytes, sha256, duration_ms, channels, created_at)
+			VALUES (?, 'c1', 'rule', ?, 'ready', ?, 48044, ?, 3000, 1, ?)`, moved, store.TimeValue(w.clock.Now().Add(-30*day)), "recordings/2026/11/"+moved+".wav", hex.EncodeToString(sum[:]),
 			store.TimeValue(w.clock.Now().Add(-30*day))); err != nil {
 			t.Fatal(err)
 		}
@@ -321,7 +350,7 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 			got = append(got, id)
 		}
 		slices.Sort(got)
-		want := []string{"fax:" + lostFax, "recording:" + lostRec, "recording:" + moved, "voicemail:" + lostMessage, "voicemail:" + strings.Repeat("34", 12), "voicemail:" + strings.Repeat("78", 12)}
+		want := []string{"fax:" + lostFax, "recording:" + lostRec, "recording:" + planted, "recording:" + moved, "voicemail:" + lostMessage, "voicemail:" + strings.Repeat("34", 12), "voicemail:" + strings.Repeat("78", 12)}
 		if !slices.Equal(got, want) {
 			t.Fatalf("listed are %v, want %v", got, want)
 		}
@@ -337,7 +366,7 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 			t.Errorf("the copy of a recording with an entry was removed: %v", a)
 		}
 		a = w.owner.do("POST", "/api/backups/found-files/adopt", map[string]any{"ids": want}).want(t, 200, "adopt").data()
-		if a["done"].(float64) != 4 || len(a["failed"].([]any)) != 2 {
+		if a["done"].(float64) != 4 || len(a["failed"].([]any)) != 3 {
 			t.Fatalf("taken in: %v", a)
 		}
 		var details string
@@ -376,7 +405,7 @@ func TestCopiesMadeAfterTheBackupComeBack(t *testing.T) {
 		if there(faxCopy) != 0 {
 			t.Error("the copy of a fax taken back in stays when the fax goes")
 		}
-		if got := w.list(); len(got) != 2 {
+		if got := w.list(); len(got) != 3 || got["recording:"+planted] == nil {
 			t.Errorf("listed afterwards: %v", got)
 		}
 	})

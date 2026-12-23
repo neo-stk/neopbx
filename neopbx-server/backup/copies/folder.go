@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // ErrAway: the place a target names does not hold the copies the server
@@ -35,6 +36,10 @@ type Place struct {
 	// Expected answers the names of up to HereSample copies that have to be
 	// there, the oldest.
 	Expected func() ([]string, error)
+	// DataDir is the server's data folder, where it keeps its marks on
+	// targets (Marks): nothing is removed where another server with its id
+	// works.
+	DataDir string
 }
 
 // Backups is the feature of the target's own folder.
@@ -83,7 +88,8 @@ func (p Place) Open(ctx context.Context, db *store.DB, set target.Settings, o ta
 	if err != nil {
 		return nil, err
 	}
-	f := &placed{Files: t, p: p, db: db, now: now, at: set.Place(), kind: set.Kind}
+	f := &placed{Files: t, p: p, db: db, now: now, at: set.Place(), kind: set.Kind,
+		marks: Marks{DB: db, DataDir: p.DataDir, TargetID: p.TargetID, Settings: set, Options: o, Now: now}}
 	here, was, err := f.here(ctx)
 	if err == nil {
 		err = p.note(ctx, db, here, f.at, was, now)
@@ -114,6 +120,9 @@ type placed struct {
 	known, marked bool
 	// tried: no copy ever arrived here, as far as the server knows.
 	tried bool
+	marks Marks
+	// lookedAt is when the server's mark was last looked at.
+	lookedAt time.Time
 }
 
 // here reports whether the place is the one with the copies, else where they
@@ -295,13 +304,35 @@ func (f *placed) Put(ctx context.Context, name, path string) error {
 		_ = f.Files.Delete(ctx, name)
 		return f.away("")
 	}
+	// The copy is there whatever the mark says, and a look that fails here is
+	// made again before anything is removed
+	if f.lookedAt.IsZero() {
+		if err := f.look(ctx); err != nil && !errors.Is(err, ErrOtherServer) && ctx.Err() == nil {
+			logging.Logf("backup", "WARN: look for another server's mark on %s: %v", f.at, err)
+		}
+	}
 	if !f.known || f.mounts() && !f.marked {
 		return f.settle(ctx)
 	}
 	return nil
 }
 
+// look looks at the server's mark on the target, at most once a minute.
+func (f *placed) look(ctx context.Context) error {
+	if !f.lookedAt.IsZero() && time.Since(f.lookedAt) < lookAfter {
+		return nil
+	}
+	if err := f.marks.Look(ctx, true); err != nil {
+		return err
+	}
+	f.lookedAt = time.Now()
+	return nil
+}
+
 func (f *placed) Delete(ctx context.Context, name string) error {
+	if err := f.look(ctx); err != nil {
+		return err
+	}
 	err := f.Files.Delete(ctx, name)
 	if errors.Is(err, os.ErrNotExist) {
 		if gone, gerr := f.gone(ctx); gerr != nil {

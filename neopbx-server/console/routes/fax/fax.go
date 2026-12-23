@@ -59,7 +59,8 @@ func Register(d *kit.Deps, a *authn.Service) {
 	}
 	h := &handlers{d: d, a: a, s: d.Fax,
 		backups: backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})}
-	h.s.SetArchive(copies.Targets{Target: h.backups.CopyTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }})
+	h.s.SetArchive(copies.Targets{Target: h.backups.CopyTarget, ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) },
+		DataDir: d.Config.DataDir})
 	if d.Jobs != nil {
 		d.Job("fax archive", h.s.RunArchiveJob)
 	}

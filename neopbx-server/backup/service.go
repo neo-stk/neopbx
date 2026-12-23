@@ -489,6 +489,13 @@ func (s *Service) upload(ctx context.Context, t TargetRow, info *Info, prune boo
 	if !prune {
 		return nil
 	}
+	// Two servers with one id sign alike, so each counts the other's backups
+	// among its own. The copy is there; Admin home says why the old ones stay
+	if err := s.marks(t).Look(ctx, true); errors.Is(err, copies.ErrOtherServer) {
+		return nil
+	} else if err != nil {
+		return err
+	}
 	expired, err := s.expiredOn(ctx, tg, keepCount, time.Duration(keepDays)*24*time.Hour)
 	if err != nil {
 		return err

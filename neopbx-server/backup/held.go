@@ -73,7 +73,7 @@ func (s *Service) openForCopy(ctx context.Context, t TargetRow) (target.Target, 
 	if t.Settings.Kind == target.KindS3 {
 		return target.Open(ctx, t.Settings, s.targetOptions)
 	}
-	p := copies.Place{TargetID: t.ID, Expected: func() ([]string, error) {
+	p := copies.Place{TargetID: t.ID, DataDir: s.env.Config.DataDir, Expected: func() ([]string, error) {
 		h, known, err := s.held(ctx, t.ID)
 		if err != nil {
 			return nil, err

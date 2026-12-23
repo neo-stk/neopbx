@@ -102,7 +102,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	o.Archive = &chat.Archive{Target: archiveTarget(backups), Passphrase: backups.SchedulePassphrase,
 		ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }}
 	if d.Config != nil {
-		o.Archive.TempDir = d.Config.DataDir
+		o.Archive.TempDir, o.Archive.DataDir = d.Config.DataDir, d.Config.DataDir
 	}
 	// SMS numbers follow the office hours the calls follow, from the same
 	// cache, which every change of a schedule refreshes.

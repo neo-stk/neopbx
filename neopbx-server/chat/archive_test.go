@@ -40,7 +40,7 @@ func newArchiveWorld(t *testing.T, db *store.DB) *archiveWorld {
 	t.Helper()
 	w := &archiveWorld{smsWorld: newSMSWorld(t, db), dir: t.TempDir()}
 	zone := time.FixedZone("CET", 3600)
-	w.s.o.Archive = &Archive{
+	w.s.o.Archive = &Archive{DataDir: t.TempDir(),
 		Target: func(_ context.Context, id int64) (target.Settings, error) {
 			if w.targetErr != nil {
 				return target.Settings{}, w.targetErr

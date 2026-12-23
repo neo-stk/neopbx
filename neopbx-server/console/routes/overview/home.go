@@ -299,6 +299,11 @@ const (
 	// One item a target; details target, place (where it points), was
 	// (where the copies were last) and files, as above.
 	AttentionTargetMoved = "backup_target_moved"
+	// AttentionTargetOtherServer: another server with this one's id uses a
+	// backup target, as a copy of the whole install or a backup restored on a
+	// second machine does (#2924), so none of the two removes anything there
+	// until an admin says which one goes on. Details targets.
+	AttentionTargetOtherServer = "backup_target_other_server"
 	// AttentionStandbySyncFailed: this standby server could not fetch or
 	// check the active server's backup at its last sync (#2815). Details
 	// error, and backup_created_at of the newest backup it checked.
@@ -1006,6 +1011,21 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			attention = append(attention, targetsAtOnePlace(list)...)
+			others, err := h.backups.OtherServers(ctx, list)
+			if err != nil {
+				routeutil.Internal(w, r, "home other servers", err)
+				return
+			}
+			var names []string
+			for _, t := range list {
+				if t.Enabled && !others[t.ID].IsZero() {
+					names = append(names, t.Name)
+				}
+			}
+			if len(names) > 0 {
+				attention = append(attention, AttentionItem{Kind: AttentionTargetOtherServer, Severity: SeverityCritical, Count: len(names),
+					Href: "/admin/settings/backup#backup-targets", Details: map[string]string{"targets": joinTop(names, 3)}})
+			}
 		}
 	}
 	// What a restore left without an entry (backup.view)
@@ -1199,7 +1219,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull, AttentionVoicemailPINs, AttentionMessagesLost:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionStandbySyncFailed:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
 		return 5

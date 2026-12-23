@@ -74,6 +74,7 @@ func Register(d *kit.Deps, a *authn.Service) *backup.Service {
 			<-ctx.Done()
 			svc.Stop()
 		})
+		d.Job("other servers on backup targets", svc.WatchMarks)
 	}
 	return svc
 }
@@ -104,6 +105,9 @@ func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	d.Router.Get("/api/backup-targets/{id}/backups", h.remoteBackups, restore)
 	d.Router.Post("/api/backup-targets/{id}/backups/{backup}/restore", h.remoteRestore, restore,
 		routeutil.RestoreNeedsConsole(a, "api_errors.restore_needs_console", "restore_needs_console"))
+	// It decides which of two servers may remove copies, so a person says it
+	d.Router.Post("/api/backup-targets/{id}/take-over", h.takeOverTarget, restore,
+		routeutil.RestoreNeedsConsole(a, "api_errors.backup_target_needs_console", "backup_target_needs_console"))
 	h.registerFound(d, view, restore)
 	d.Router.Get("/api/backups/{id}", h.get, view)
 	d.Router.Delete("/api/backups/{id}", h.delete, run)
@@ -890,6 +894,9 @@ type Target struct {
 	LastError          *string     `json:"last_error"`
 	// SamePlaceAs are the names of the other targets at its place.
 	SamePlaceAs []string `json:"same_place_as"`
+	// OtherServerSince is when another server with the same id was noticed on
+	// it, null for none.
+	OtherServerSince *httpx.Time `json:"other_server_since"`
 }
 
 // targetOut is a target as the API answers it.
@@ -899,10 +906,15 @@ func (h *handlers) targetOut(w http.ResponseWriter, r *http.Request, t backup.Ta
 		routeutil.Internal(w, r, "list targets", err)
 		return Target{}, false
 	}
-	return targetOf(t, backup.SamePlaces(all)[t.ID]), true
+	others, err := h.svc.OtherServers(r.Context(), all)
+	if err != nil {
+		routeutil.Internal(w, r, "other servers on targets", err)
+		return Target{}, false
+	}
+	return targetOf(t, backup.SamePlaces(all)[t.ID], others[t.ID]), true
 }
 
-func targetOf(t backup.TargetRow, same []string) Target {
+func targetOf(t backup.TargetRow, same []string, other time.Time) Target {
 	s := t.Settings
 	out := Target{ID: routeutil.IDText(t.ID), Name: t.Name, Kind: s.Kind, Enabled: t.Enabled, Path: s.Path, Host: s.Host,
 		Port: s.Port, User: s.User, Folder: s.Folder, HostKey: s.HostKey, Endpoint: s.Endpoint, Region: s.Region,
@@ -910,7 +922,8 @@ func targetOf(t backup.TargetRow, same []string) Target {
 		AllowedNetworks: append([]string{}, s.AllowedNetworks...), PasswordSet: s.Password != "",
 		PrivateKeySet: s.PrivateKey != "", SecretAccessKeySet: s.SecretAccessKey != "",
 		CreatedAt: httpx.TimeOf(t.CreatedAt), UpdatedAt: httpx.TimeOf(t.UpdatedAt), LastUploadAt: routeutil.TimeOrNil(t.LastUploadAt),
-		LastError: optional(t.LastError), SamePlaceAs: append([]string{}, same...)}
+		LastError: optional(t.LastError), SamePlaceAs: append([]string{}, same...),
+		OtherServerSince: routeutil.TimeOrNil(other)}
 	return out
 }
 
@@ -925,9 +938,14 @@ func (h *handlers) targets(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list targets", err)
 		return
 	}
+	others, err := h.svc.OtherServers(r.Context(), all)
+	if err != nil {
+		routeutil.Internal(w, r, "other servers on targets", err)
+		return
+	}
 	items, same := []Target{}, backup.SamePlaces(all)
 	for i := offset; i < len(all) && i < offset+limit; i++ {
-		items = append(items, targetOf(all[i], same[all[i].ID]))
+		items = append(items, targetOf(all[i], same[all[i].ID], others[all[i].ID]))
 	}
 	kit.OK(w, r, kit.Page[Target]{Items: items, Total: len(all), Limit: limit, Offset: offset})
 }
@@ -947,6 +965,24 @@ func (h *handlers) target(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
+	if out, ok := h.targetOut(w, r, t); ok {
+		kit.OK(w, r, out)
+	}
+}
+
+// takeOverTarget answers POST /api/backup-targets/{id}/take-over: of two
+// servers with one id this one goes on there.
+func (h *handlers) takeOverTarget(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.targetID(w, r)
+	if !ok {
+		return
+	}
+	t, err := h.svc.TakeOverTarget(r.Context(), id)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	h.audit(r, "backup.target_taken_over", "backup_target", routeutil.IDText(id), map[string]any{"name": t.Name, "place": t.Settings.Place()})
 	if out, ok := h.targetOut(w, r, t); ok {
 		kit.OK(w, r, out)
 	}

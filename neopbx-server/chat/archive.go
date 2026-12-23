@@ -62,6 +62,8 @@ type Archive struct {
 	// ServerID is this server's id, which names the archive's folder on
 	// the target, so servers that share a target keep apart.
 	ServerID func(ctx context.Context) (string, error)
+	// DataDir is the server's data folder (copies.Place.DataDir).
+	DataDir string
 	// TempDir holds a day's file until it is on the target; "" is the
 	// system's.
 	TempDir string
@@ -364,7 +366,7 @@ func (s *Service) openArchive(ctx context.Context, id int64) (target.Target, err
 	if server == "" || strings.ContainsAny(server, "/\\.") {
 		return nil, fmt.Errorf("the server's id %q does not name a folder", server)
 	}
-	p := copies.Place{TargetID: id, Sub: ArchiveDir + "/" + server, Names: archiveNames, Expected: func() ([]string, error) {
+	p := copies.Place{TargetID: id, Sub: ArchiveDir + "/" + server, Names: archiveNames, DataDir: a.DataDir, Expected: func() ([]string, error) {
 		name, ok, err := s.o.DB.GetConfig(ctx, keyArchiveLastFile+strconv.FormatInt(id, 10))
 		if err != nil || !ok {
 			return nil, err

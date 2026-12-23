@@ -73,7 +73,7 @@ func (s *Service) openArchive(ctx context.Context, id, dir string) (target.Targe
 			return nil, err
 		}
 	}
-	p := copies.Place{TargetID: n, Sub: path.Join(Dir, dir), Part: dir, Names: copyNames, Expected: func() ([]string, error) { return s.copiesOn(ctx, n, dir) }}
+	p := copies.Place{TargetID: n, Sub: path.Join(Dir, dir), Part: dir, Names: copyNames, DataDir: s.o.DataDir, Expected: func() ([]string, error) { return s.copiesOn(ctx, n, dir) }}
 	if dir != "" {
 		p.Names = ownNames
 	}

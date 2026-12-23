@@ -35,7 +35,7 @@ var (
 func newPlaceWorld(t *testing.T, db *store.DB, set target.Settings) *placeWorld {
 	t.Helper()
 	w := &placeWorld{T: t, db: db, set: set, file: filepath.Join(t.TempDir(), "x.pdf")}
-	w.a = &Targets{Target: func(context.Context, int64) (target.Settings, error) { return w.set, nil },
+	w.a = &Targets{DataDir: t.TempDir(), Target: func(context.Context, int64) (target.Settings, error) { return w.set, nil },
 		ServerID: func(context.Context) (string, error) { return "server1", nil }}
 	if err := os.WriteFile(w.file, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
@@ -319,7 +319,7 @@ func TestAMissingBucketOrPrefixIsAFaultOfTheTarget(t *testing.T) {
 		w.here("with one of the copies")
 		// An empty prefix nobody expects anything in is where the next goes
 		w.mustPut("c.pdf")
-		if got := s3.Keys("one"); !slices.Equal(got, []string{"fax/server1/c.pdf"}) {
+		if got := slices.DeleteFunc(s3.Keys("one"), func(k string) bool { return strings.HasPrefix(k, marksDir+"/") }); !slices.Equal(got, []string{"fax/server1/c.pdf"}) {
 			t.Errorf("the bucket holds %v", got)
 		}
 	})
