@@ -59,6 +59,9 @@ type ConferenceRecording struct {
 	// MayStart and MayStop say what a moderator can do about it now.
 	MayStart bool
 	MayStop  bool
+	// Halted: the same person made the notice start again too often, so the
+	// room is not recorded for the rest of the conference.
+	Halted bool
 }
 
 // LiveRoom is a room with people in it, as its companion sees it.
@@ -94,10 +97,40 @@ func (l *LiveRoom) Prompted() bool {
 // hear nothing of it.
 func (l *LiveRoom) OnHold(c *Call) bool { return c.caller != nil && c.caller.held }
 
+// OffHoldAt is when a person's phone took the room off hold last, zero when
+// it did not.
+func (l *LiveRoom) OffHoldAt(c *Call) time.Time {
+	if c.caller == nil {
+		return time.Time{}
+	}
+	return c.caller.unheldAt
+}
+
 // Unseen reports whether the connection to Asterisk was lost since the
 // companion last looked: a phone may have taken the room off hold
 // meanwhile, and OnHold does not know it.
 func (l *LiveRoom) Unseen() bool { return l.r.unseen }
+
+// Blind reports whether the engine may not know what the people in the
+// room did: the connection to Asterisk is down, or was (Unseen).
+func (l *LiveRoom) Blind() bool { return l.r.unseen || !l.e.connected }
+
+// Reachable asks Asterisk for the room's bridge: true says that what the
+// engine knows of its people is what Asterisk said until a moment ago. An
+// engine that is behind with its events does not know it.
+func (l *LiveRoom) Reachable() bool {
+	if l.Blind() {
+		return false
+	}
+	ctx, cancel := l.e.command()
+	defer cancel()
+	_, err := l.e.port.Bridge(ctx, l.r.bridge)
+	return err == nil && len(l.e.port.Events()) == 0
+}
+
+// After runs fn in the loop once d has passed, also when the room closed
+// meanwhile.
+func (l *LiveRoom) After(d time.Duration, fn func()) { l.e.after(d, fn) }
 
 // Now returns the engine clock's time.
 func (l *LiveRoom) Now() time.Time { return l.e.now() }
@@ -129,6 +162,9 @@ func (l *LiveRoom) Play(c *Call, media ...string) (asterisk.PlaybackID, error) {
 	if err := e.port.Play(ctx, req); err != nil {
 		delete(e.media, key)
 		return "", err
+	}
+	if c == nil {
+		l.r.notice = id
 	}
 	return id, nil
 }

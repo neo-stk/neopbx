@@ -143,6 +143,19 @@ func DropConfigIf(ctx context.Context, q Querier, key, value string) (bool, erro
 	return n > 0, err
 }
 
+// LockConfig holds a saved setting until the transaction ends, so that one
+// that reads it, changes it and saves it undoes no other's change. SQLite has
+// one writer at a time anyway.
+func LockConfig(ctx context.Context, tx *Tx, key string) error {
+	if err := guard(signinproof.Proof{}, key); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE server_config SET updated_at = updated_at WHERE key = ?`, key); err != nil {
+		return fmt.Errorf("lock setting %s: %w", key, err)
+	}
+	return nil
+}
+
 // AllConfig reads every saved setting.
 func (d *DB) AllConfig(ctx context.Context) (map[string]string, error) {
 	rows, err := d.Query(ctx, `SELECT key, value FROM server_config`)

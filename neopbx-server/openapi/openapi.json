@@ -71927,7 +71927,8 @@
           "recording",
           "announcing",
           "may_start",
-          "may_stop"
+          "may_stop",
+          "halted"
         ],
         "additionalProperties": false,
         "properties": {
@@ -71945,6 +71946,10 @@
           "may_stop": {
             "type": "boolean",
             "description": "The rules let a moderator stop it."
+          },
+          "halted": {
+            "type": "boolean",
+            "description": "The same person missed the announcement three times and came back, so the room is not recorded for the rest of the conference, also not when a moderator starts it (409 conference_recording_halted)."
           }
         },
         "description": "How a room is recorded now."
@@ -78914,6 +78919,7 @@
           "since_at_least",
           "server",
           "server_since",
+          "names_unanswered",
           "host",
           "port",
           "transport",
@@ -78987,6 +78993,10 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "When the line moved to the server it is on; null when it has not moved since the server started, and for a line without a second server."
+          },
+          "names_unanswered": {
+            "type": "boolean",
+            "description": "In multi-company mode, true when the resolver gave no answer for a host name this line was compared by, so that it may not count as at the provider of a line under another name. False otherwise."
           },
           "host": {
             "type": "string",

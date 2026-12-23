@@ -218,6 +218,9 @@ type confRoom struct {
 	// unseen: the connection to Asterisk was lost since the companion
 	// last looked (LiveRoom.Unseen).
 	unseen bool
+	// notice is what the companion plays into the room now. People hear all
+	// of it: what a key would say to one of them waits (answerKey).
+	notice asterisk.PlaybackID
 	// rebuilding is set from the first person a restart brings back until
 	// confRebuilt: the companion waits for its state, and whoever wants in
 	// waits for the companion.
@@ -290,6 +293,8 @@ type confApp struct {
 	playback asterisk.PlaybackID
 	// then runs when the playback ends (or at once when nothing played).
 	then func()
+	// later is the answer to a key that waits for the room's notice.
+	later *Say
 
 	recording string
 	name      string
@@ -323,6 +328,46 @@ func (a *confApp) say(c *Call, then func(), items ...Say) {
 	if a.playback == "" {
 		a.then = nil
 		then()
+	}
+}
+
+// answerKey says what a key did. While a notice plays into the room it
+// waits: the person would miss a part of the notice.
+func (a *confApp) answerKey(c *Call, r *confRoom, item Say) {
+	if r.notice != "" {
+		a.later = &item
+		return
+	}
+	a.later = nil
+	a.say(c, func() {}, item)
+}
+
+// forgetGreetings ends what plays to the people in the room after the
+// connection to Asterisk was lost: it may have ended unseen, and the room's
+// notice would wait for it for ever.
+func (e *Engine) forgetGreetings(r *confRoom) {
+	for _, a := range r.members {
+		id := a.playback
+		if id == "" || a.step != "joined" {
+			continue
+		}
+		a.playback, a.then = "", nil
+		ctx, cancel := e.command()
+		if err := e.port.StopPlayback(ctx, id); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			a.call.Logger().Warn("could not stop a prompt", "err", err)
+		}
+		cancel()
+	}
+}
+
+// noticeEnded says the answers that waited for the room's notice.
+func (e *Engine) noticeEnded(r *confRoom) {
+	for _, a := range slices.Clone(r.members) {
+		if item := a.later; item != nil && r.notice == "" && a.step == "joined" && !a.call.ended {
+			a.later = nil
+			a.say(a.call, func() {}, *item)
+			a.call.saveIfDirty()
+		}
 	}
 }
 
@@ -595,18 +640,18 @@ func (a *confApp) key(c *Call, digit string) {
 			if a.muted {
 				key = "conference.muted"
 			}
-			a.say(c, func() {}, Say{Key: key})
+			a.answerKey(c, r, Say{Key: key})
 		case digit == "2" && a.role == ConferenceModerator:
 			r.locked = !r.locked
 			c.e.confChanged(r)
 			if r.locked {
-				a.say(c, func() {}, Say{Key: "conference.locked"})
+				a.answerKey(c, r, Say{Key: "conference.locked"})
 			} else {
-				a.say(c, func() {}, Say{Key: "tone.confirm"})
+				a.answerKey(c, r, Say{Key: "tone.confirm"})
 			}
 		case (digit == "3" || digit == "4") && a.role == ConferenceModerator:
 			c.e.confMuteAll(r, digit == "3")
-			a.say(c, func() {}, Say{Key: "tone.confirm"})
+			a.answerKey(c, r, Say{Key: "tone.confirm"})
 		}
 	}
 }

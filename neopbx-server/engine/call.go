@@ -127,6 +127,9 @@ type Leg struct {
 	// held is set while the leg's phone holds the call (SIP re-INVITE
 	// with sendonly or inactive, ChannelHold).
 	held bool
+	// unheldAt is when the phone last took the call off hold, by
+	// Asterisk's clock.
+	unheldAt time.Time
 	// heldBack is set on the call a phone's transfer replaced while the
 	// engine waits before it hangs it up (hangUpReplacedLater): the
 	// call's clean-up leaves it alone meanwhile. heldBackTimer is that
@@ -219,7 +222,7 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 	case asterisk.ChannelHold:
 		l.held = true
 	case asterisk.ChannelUnhold:
-		l.held = false
+		l.held, l.unheldAt = false, ev.At.At
 	}
 	c.syncLeg(l)
 }
