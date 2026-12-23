@@ -106,7 +106,14 @@ describe('national numbers in Italy and Luxembourg (#1264)', () => {
 		['a start no public number has', 'LU', 'Tél. 04796 1234'],
 		['too many digits', 'IT', 'Tel. 06 1234 567890'],
 		['digits without a separator', 'IT', 'Codice 0612345678'],
+		['a VAT number', 'IT', 'P. IVA 01234 567890'],
 		['an emergency number', 'IT', 'Tel. 1 1 2'],
+		['two emergency numbers', 'IT', 'Tel. 113 / 118'],
+		['two emergency numbers without a slash', 'IT', 'Tel. 112 118'],
+		['three emergency numbers', 'PL', 'Tel. 997 998 999'],
+		['an emergency number before another', 'LU', 'Tél. 112 / 4796 12'],
+		['an emergency number after another', 'LU', 'Tél. 4796 1234 / 112'],
+		['an emergency number after a German number', 'DE', 'Feuerwehr 02351 1234 / 112'],
 		['a German number', 'LU', 'Tél. 030 23125000']
 	])('%s stays text in %s', (_what, country, text) => {
 		expect(found(country, text)).toEqual([]);

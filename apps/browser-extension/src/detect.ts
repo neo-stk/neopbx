@@ -20,7 +20,8 @@
  *   only right after a phone word ("Tél. 4796 1234"). An emergency number
  *   or a help line stays text.
  *
- * It is refused when it looks like a date, stands next to a currency, is
+ * It is refused when it holds an emergency number beside another number
+ * ("112 / 118"), looks like a date, stands next to a currency, is
  * part of a decimal number or a longer word, holds a range (" - "), or
  * follows a word that names an id (order, invoice, IBAN, customer, ...)
  * without a word that names a phone.
@@ -62,7 +63,7 @@ const CURRENCY_BEFORE = /(?:[€$£¥₹]|\b(?:eur|usd|chf|gbp|jpy|sek|nok|dkk|p
 const CURRENCY_AFTER =
 	/^\s*(?:[€$£¥₹%‰]|(?:eur|usd|chf|gbp|jpy|sek|nok|dkk|pln|czk|huf|kg|km|cm|mm|ms|mb|gb|kb)\b)/i;
 const ID_WORD =
-	/\b(?:iban|bic|swift|ust|vat|steuer|tax|order|bestell|auftrag|invoice|rechnung|kunden|customer|ticket|ref|referenz|isbn|issn|ean|gtin|plz|zip|id|nr|no|art|sku|serial|seriennummer)\w*[\s.:#-]*$/i;
+	/\b(?:iban|bic|swift|ust|vat|steuer|tax|order|bestell|auftrag|invoice|rechnung|kunden|customer|iva|codice|fattura|ordine|facture|commande|ticket|ref|referenz|isbn|issn|ean|gtin|plz|zip|id|nr|no|art|sku|serial|seriennummer)\w*[\s.:#-]*$/i;
 const PHONE_WORD = /\b(?:tel|phone|fon|mobil|handy|call|anruf|ruf|hotline|zentrale|durchwahl|telefon)/i;
 
 // A phone word with nothing but "no." and punctuation after it: the run
@@ -135,6 +136,9 @@ export function classify(
 	if (ID_WORD.test(context) && !PHONE_WORD.test(context)) return null;
 	const separated = /[\s ()/-]/.test(text);
 	const digits = digitsOf(text);
+	// "112 / 118", "02351 1234 / 112": two numbers, not one to dial
+	const parts = text.split('/').map(digitsOf);
+	if (parts.length > 1 && parts.some((p) => home.emergency_and_help?.includes(p))) return null;
 	if (text.startsWith('+')) {
 		let d = digits;
 		// "+49 (0)30 ...": drop the national prefix in parentheses
@@ -151,7 +155,7 @@ export function classify(
 	}
 	const np = home.national_prefix;
 	if (!np) return separated && !text.includes('.') ? openNational(text, digits, context, home) : null;
-	if ( digits.startsWith(np)) {
+	if (digits.startsWith(np)) {
 		if (!separated || text.includes('.')) return null;
 		const national = digits.slice(np.length);
 		if (
@@ -172,7 +176,9 @@ function openNational(text: string, digits: string, context: string, home: Plan)
 	if (digits.length < Math.max(home.national_number_min_digits, 5)) return null;
 	if (digits.length > home.national_number_max_digits) return null;
 	if (home.not_public_prefixes?.some((p) => digits.startsWith(p))) return null;
-	if (home.emergency_and_help?.includes(digits)) return null;
+	// Also "112 118 115": no number here starts with an emergency number
+	const first = /\d+/.exec(text)![0];
+	if (home.emergency_and_help?.some((n) => n === digits || n === first)) return null;
 	if (PHONE_LABEL.test(context)) return digits;
 	if (THOUSANDS.test(text) || SPACED_DATE.test(text)) return null;
 	const mobile = digits.length >= 9 && home.mobile_prefixes?.some((p) => digits.startsWith(p));
