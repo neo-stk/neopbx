@@ -141,7 +141,7 @@ test('a department speaks with it until it is deleted', async ({ page }) => {
 	await sheet.getByRole('combobox', { name: 'Prompt set' }).selectOption({ label: 'Evening' });
 	const sent = nextRequest(page, 'PATCH', /^\/api\/departments\/\d+$/);
 	await sheet.getByRole('button', { name: 'Save' }).click();
-	expect(bodyOf(await sent)).toEqual({ prompt_set_id: expect.stringMatching(/^\d+$/) as string });
+	expect(bodyOf(await sent)).toEqual({ prompt_set_id: expect.stringMatching(/^\d+$/) as unknown as string });
 	await expect(sheet).toBeHidden();
 
 	await openList(page);
