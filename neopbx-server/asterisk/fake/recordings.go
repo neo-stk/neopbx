@@ -110,6 +110,15 @@ func (f *Fake) DeleteStoredRecording(ctx context.Context, name string) error {
 	return nil
 }
 
+// Store leaves a finished recording of the given length, as from before a
+// restart.
+func (f *Fake) Store(name string, length time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	now := f.clock.Now()
+	f.stored[name] = recordingFile(now.Add(-length), now, nil)
+}
+
 // Stored lists the names of the stored recordings.
 func (f *Fake) Stored() []string {
 	f.mu.Lock()

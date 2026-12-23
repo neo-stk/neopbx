@@ -226,7 +226,7 @@ func (l *LiveRoom) StopPlayback(id asterisk.PlaybackID) {
 // Record starts a recording of everyone in the room.
 func (l *LiveRoom) Record(name string) error {
 	key := recordingKey(name)
-	l.e.media[key] = &mediaRef{room: l.r}
+	l.e.media[key] = &mediaRef{room: l.r, bridge: l.r.bridge}
 	ctx, cancel := l.e.command()
 	defer cancel()
 	err := l.e.port.Record(ctx, asterisk.RecordRequest{Name: name, Bridge: l.r.bridge, Format: "wav"})
@@ -238,7 +238,9 @@ func (l *LiveRoom) Record(name string) error {
 
 // AdoptRecording sends the events of a recording a former server started
 // to the companion.
-func (l *LiveRoom) AdoptRecording(name string) { l.e.media[recordingKey(name)] = &mediaRef{room: l.r} }
+func (l *LiveRoom) AdoptRecording(name string) {
+	l.e.media[recordingKey(name)] = &mediaRef{room: l.r, bridge: l.r.bridge}
+}
 
 // StopRecordingLater asks Asterisk to stop a recording outside the loop;
 // done runs in the loop with the answer, also after the room closed.

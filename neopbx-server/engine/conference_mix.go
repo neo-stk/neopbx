@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -39,7 +40,7 @@ func (l *LiveRoom) RecordPeople(name string, who []*Call) error {
 	}); err != nil {
 		return err
 	}
-	l.e.media[recordingKey(name)] = &mediaRef{room: l.r}
+	l.e.media[recordingKey(name)] = &mediaRef{room: l.r, bridge: m.bridge}
 	l.r.mix = m
 	for _, c := range who {
 		l.AlsoRecord(c)
@@ -89,7 +90,34 @@ func (l *LiveRoom) forget(m *confMix, c *Call, of asterisk.ChannelID) {
 	})
 }
 
-// EndPeople removes what RecordPeople made; the recording ends with it.
+// recordingEnd is how long the bridge of a recording whose stop was asked for
+// stays for Asterisk to report the end.
+const recordingEnd = 10 * time.Second
+
+// afterRecording runs remove, which takes away the bridge of a recording, once
+// Asterisk reported the recording's end: it reports that through the bridge, and
+// to nobody when the bridge went first (#2944). A recording that does not end
+// within recordingEnd ends with its bridge.
+func (e *Engine) afterRecording(key string, remove func()) {
+	ref := e.media[key]
+	if ref == nil {
+		remove()
+		return
+	}
+	late := e.after(recordingEnd, func() {
+		ref.ended = nil
+		remove()
+		e.mediaEvent(key, true, asterisk.RecordingFailed{At: asterisk.At{At: e.now()}, Recording: asterisk.Recording{
+			Name: strings.TrimPrefix(key, recordingKey("")), State: asterisk.RecordingStateFailed, Cause: "it did not stop and ended with its bridge"}})
+	})
+	ref.ended = func() {
+		e.cancel(late)
+		remove()
+	}
+}
+
+// EndPeople removes what RecordPeople made. The companion asked for the stop of
+// the recording before.
 func (l *LiveRoom) EndPeople() {
 	m := l.r.mix
 	if m == nil {
@@ -99,6 +127,10 @@ func (l *LiveRoom) EndPeople() {
 	if !m.asked {
 		delete(l.e.media, recordingKey(m.name)) // nothing tells of its end
 	}
+	l.e.afterRecording(recordingKey(m.name), func() { l.removeMix(m) })
+}
+
+func (l *LiveRoom) removeMix(m *confMix) {
 	var ids []asterisk.ChannelID
 	for id, ref := range l.e.snoops {
 		if ref.mix == m {

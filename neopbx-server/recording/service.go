@@ -259,8 +259,18 @@ type ended struct {
 	NoTranscript bool
 	// Cut says where and why a room's file ends early.
 	Cut Cut
+	// Empty: the span ended before Asterisk began to record it (heldNothing).
+	// Nothing stays of it, neither its row nor what Asterisk wrote after all.
+	Empty bool
 	// saved: the row has the end already (writeRows, saveEnd).
 	saved bool
+}
+
+// heldNothing reports whether a span ended before Asterisk began to record it,
+// moments after it was asked to: somebody stopped it at once, or who talks
+// changed. One that did not begin for longer than that has failed.
+func heldNothing(began, asked, now time.Time, result string) bool {
+	return began.IsZero() && result != "failed" && now.Sub(asked) < 5*time.Second
 }
 
 type trackDone struct {
@@ -740,7 +750,9 @@ func (s *Service) endRow(ctx context.Context, id string, p *pending) {
 		}
 		p.noEnd = false
 	}
-	s.dropSpan(ctx, id)
+	if !p.end.Empty { // else the next server has to know it until the audio is gone
+		s.dropSpan(ctx, id)
+	}
 }
 
 func (s *Service) maybeFinish(ctx context.Context, id string, p *pending) {
@@ -762,6 +774,21 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	}
 	if p.finished {
 		delete(s.pend, id)
+		return
+	}
+	if p.end.Empty {
+		if p.noEnd && !p.noRow {
+			s.endRow(ctx, id, p)
+		}
+		names := make([]string, 0, len(p.end.Tracks))
+		for _, t := range p.end.Tracks {
+			names = append(names, t.Name)
+		}
+		if p.noEnd && !p.noRow || s.anyLive(ctx, names) {
+			return // tried again
+		}
+		delete(s.pend, id)
+		s.dropEmpty(ctx, id, names)
 		return
 	}
 	if p.noRow {
@@ -794,6 +821,14 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	}
 	s.CheckStorage(ctx)
 	p.answer(err)
+}
+
+// dropEmpty removes what Asterisk has of a span that held nothing.
+func (s *Service) dropEmpty(ctx context.Context, id string, tracks []string) {
+	if port := s.recordings(); port != nil {
+		s.dropTracks(ctx, port, tracks)
+	}
+	s.dropSpan(ctx, id)
 }
 
 // notKept notes that a span's file did not come out, when it was a message.
@@ -1112,6 +1147,10 @@ func (s *Service) recover(ctx context.Context) bool {
 				if w.End != nil {
 					if err := s.endLeft(ctx, w.Start, *w.End); err != nil {
 						done = false
+						continue
+					}
+					if w.End.Empty {
+						s.dropEmpty(ctx, l.id, l.tracks)
 						continue
 					}
 					l.state, l.limit = StateProcessing, w.End.LimitMS
@@ -1539,6 +1578,10 @@ func (s *Service) saveEnd(m *ended) {
 // and where its file is cut. It reports false when there is no such row: it is
 // not written yet, was deleted, or has its end.
 func writeEnd(ctx context.Context, q store.Querier, m ended) (bool, error) {
+	if m.Empty {
+		_, err := q.Exec(ctx, `DELETE FROM recordings WHERE id = ? AND state = ?`, m.ID, StateRecording)
+		return err == nil, err
+	}
 	pauses, _ := json.Marshal(m.Pauses)
 	var paused int64
 	for _, ps := range m.Pauses {

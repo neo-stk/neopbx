@@ -916,14 +916,26 @@ func (e *Engine) closeRoom(r *confRoom) {
 		}
 	}
 	delete(st.rooms, r.room.ID)
-	ctx, cancel := e.command()
-	err := e.port.DestroyBridge(ctx, r.bridge)
-	cancel()
-	if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-		e.log.Warn("could not destroy a conference bridge; the orphan check removes it", "bridge", r.bridge, "err", err)
-		// Leave it to the orphan check after the next reconnect.
+	recorded := ""
+	for key, ref := range e.media {
+		switch {
+		case ref.room != r:
+		case ref.bridge == "":
+			delete(e.media, key) // a prompt: Asterisk reports its end through the bridge
+		case ref.bridge == r.bridge:
+			recorded = key
+		}
 	}
-	delete(st.bridges, r.bridge)
+	e.afterRecording(recorded, func() {
+		ctx, cancel := e.command()
+		err := e.port.DestroyBridge(ctx, r.bridge)
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not destroy a conference bridge; the orphan check removes it", "bridge", r.bridge, "err", err)
+			// Leave it to the orphan check after the next reconnect.
+		}
+		delete(st.bridges, r.bridge)
+	})
 }
 
 // confMusic plays music to the room while one person is alone in it (when

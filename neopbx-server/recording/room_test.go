@@ -80,6 +80,7 @@ func newRoomWorldWith(t *testing.T, change func(*engine.Config), rules ...Rule) 
 		VALUES (1, (SELECT MIN(id) FROM departments), '800', 'Weekly call', ?, ?)`, store.TimeValue(start), store.TimeValue(start)); err != nil {
 		t.Fatal(err)
 	}
+	w.ast.LoseRecordingEnds()
 	w.svc.SetRooms(func() { w.eng.ConferencesChanged() })
 	w.a = w.phone(w.ext("1", "201", "1"), "a1", fake.Behaviour{})
 	w.b = w.phone(w.ext("2", "202", "1"), "b1", fake.Behaviour{})

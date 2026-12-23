@@ -97,6 +97,8 @@ type Fake struct {
 	snoopEnterDelay time.Duration
 	// silentRecordings writes recordings as silence.
 	silentRecordings bool
+	// endsLost and startsLate: LoseRecordingEnds, DelayRecordingStarts.
+	endsLost, startsLate bool
 	// phoneStartDelay holds back the StasisStart of a phone's new call
 	// while its channel is already in the application, as Asterisk shows
 	// a channel a moment before the engine hears of it (SetPhoneStartDelay).
@@ -249,6 +251,8 @@ type recording struct {
 	// askedMute: the last of MuteRecording and UnmuteRecording was a mute.
 	askedMute bool
 	muted     [][2]time.Time
+	// late: nobody heard yet that it began (DelayRecordingStarts).
+	late bool
 }
 
 // Events returns the event stream.

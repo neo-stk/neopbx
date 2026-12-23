@@ -350,8 +350,11 @@ type mediaRef struct {
 	// of to the application.
 	comp Companion
 	// room is the conference room whose companion started it instead of a
-	// call.
-	room *confRoom
+	// call. bridge is the bridge such a recording runs on.
+	room   *confRoom
+	bridge asterisk.BridgeID
+	// ended runs once the recording is over (afterRecording).
+	ended func()
 }
 
 // ErrStopped is returned by Sync and Calls when the engine does not run.
@@ -865,6 +868,9 @@ func (e *Engine) mediaEvent(key string, final bool, ev asterisk.Event) {
 	}
 	if final {
 		delete(e.media, key)
+		if ref.ended != nil {
+			defer ref.ended()
+		}
 	}
 	if r := ref.room; r != nil {
 		over := final && r.notice != "" && key == playbackKey(r.notice)
