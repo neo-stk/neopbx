@@ -1,0 +1,105 @@
+End a subscription when its endpoint may not subscribe any more (allow_subscribe = no)
+or is gone, in res_pjsip_pubsub.c of Asterisk 24.0.0: whenever the endpoints are loaded
+again, with a final NOTIFY that says rejected and carries no state. A later refresh is
+answered as for any subscription that ended.
+Applies to the pristine release on its own.
+
+--- a/res/res_pjsip_pubsub.c
++++ b/res/res_pjsip_pubsub.c
+@@ -2737,6 +2737,77 @@
+ 	return 0;
+ }
+ 
++/*!
++ * \brief End a subscription whose endpoint may not subscribe any more
++ *
++ * The configuration was loaded again since the subscription was made. The
++ * final NOTIFY says it was rejected and carries no state.
++ *
++ * \note Runs in the subscription's serializer.
++ */
++static int sub_tree_recheck_allowed_cb(void *data)
++{
++	struct sip_subscription_tree *sub_tree = data;
++	pj_str_t reason = { "rejected", 8 };
++	struct ast_sip_endpoint *endpoint;
++	pjsip_dialog *dlg;
++	pjsip_tx_data *tdata;
++	int allowed;
++
++	if (!sub_tree->evsub) {
++		/* Something else already terminated the subscription. */
++		ao2_ref(sub_tree, -1);
++		return 0;
++	}
++
++	endpoint = ast_sorcery_retrieve_by_id(ast_sip_get_sorcery(), "endpoint",
++		ast_sorcery_object_get_id(sub_tree->endpoint));
++	allowed = endpoint && endpoint->subscription.allow;
++	ao2_cleanup(endpoint);
++	if (allowed) {
++		ao2_ref(sub_tree, -1);
++		return 0;
++	}
++
++	dlg = sub_tree->dlg;
++	pjsip_dlg_inc_lock(dlg);
++	if (sub_tree->evsub && sub_tree->state < SIP_SUB_TREE_TERMINATE_IN_PROGRESS) {
++		ast_debug(1, "Endpoint '%s' may not subscribe any more, ending its subscription to '%s'\n",
++			ast_sorcery_object_get_id(sub_tree->endpoint), sub_tree->root->resource);
++		sub_tree->state = SIP_SUB_TREE_TERMINATE_IN_PROGRESS;
++		set_state_terminated(sub_tree->root);
++		if (pjsip_evsub_notify(sub_tree->evsub, PJSIP_EVSUB_STATE_TERMINATED, NULL, &reason, &tdata) != PJ_SUCCESS
++			|| sip_subscription_send_request(sub_tree, tdata)) {
++			if (sub_tree->evsub) {
++				pjsip_evsub_terminate(sub_tree->evsub, PJ_TRUE);
++			}
++		}
++	}
++	pjsip_dlg_dec_lock(dlg);
++
++	ao2_ref(sub_tree, -1);
++	return 0;
++}
++
++static int recheck_allowed(struct sip_subscription_tree *sub_tree, void *arg)
++{
++	if (sub_tree->role == AST_SIP_NOTIFIER
++		&& ast_sip_push_task(sub_tree->serializer, sub_tree_recheck_allowed_cb, ao2_bump(sub_tree))) {
++		ao2_ref(sub_tree, -1);
++	}
++	return 0;
++}
++
++/*! \brief The endpoints were loaded again: look at every subscription */
++static void endpoints_loaded(const char *object_type)
++{
++	for_each_subscription(recheck_allowed, NULL);
++}
++
++static const struct ast_sorcery_observer endpoint_observer = {
++	.loaded = endpoints_loaded,
++};
++
+ static int serialized_send_notify(void *userdata)
+ {
+ 	struct sip_subscription_tree *sub_tree = userdata;
+@@ -6137,6 +6208,10 @@
+ 
+ 	ast_cli_register_multiple(cli_commands, ARRAY_LEN(cli_commands));
+ 
++	if (ast_sorcery_observer_add(sorcery, "endpoint", &endpoint_observer)) {
++		ast_log(LOG_WARNING, "Could not watch the endpoints for a changed right to subscribe\n");
++	}
++
+ 	AST_TEST_REGISTER(resource_tree);
+ 	AST_TEST_REGISTER(complex_resource_tree);
+ 	AST_TEST_REGISTER(bad_resource);
+@@ -6161,6 +6236,7 @@
+ 	ast_sip_transport_monitor_unregister_all(sub_tree_transport_cb, NULL, NULL);
+ 
+ 	ast_cli_unregister_multiple(cli_commands, ARRAY_LEN(cli_commands));
++	ast_sorcery_observer_remove(ast_sip_get_sorcery(), "endpoint", &endpoint_observer);
+ 
+ 	ast_manager_unregister(AMI_SHOW_SUBSCRIPTIONS_OUTBOUND);
+ 	ast_manager_unregister(AMI_SHOW_SUBSCRIPTIONS_INBOUND);

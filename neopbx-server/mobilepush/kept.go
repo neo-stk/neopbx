@@ -44,15 +44,16 @@ type keptItem struct {
 }
 
 // KeptFor is the push registration of a device on an emergency call, for
-// pbx.KeptDevice: nil when the device is gone, so what was kept before stays,
-// and an empty one when its app registered none.
+// pbx.KeptDevice: nil when the device is gone or switched off, so what was
+// kept before stays, and an empty one when its app registered none.
 func (s *Service) KeptFor(ctx context.Context, deviceID string) json.RawMessage {
 	id, err := strconv.ParseInt(deviceID, 10, 64)
 	if s == nil || err != nil {
 		return nil
 	}
 	var there int
-	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM devices WHERE id = ?`, id).Scan(&there); err != nil || there == 0 {
+	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM devices d JOIN extensions e ON e.id = d.extension_id
+		WHERE d.id = ? AND d.enabled = 1 AND e.enabled = 1`, id).Scan(&there); err != nil || there == 0 {
 		return nil
 	}
 	now := store.TimeValue(s.now())

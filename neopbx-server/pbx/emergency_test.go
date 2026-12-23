@@ -191,6 +191,10 @@ func TestADeviceOnAnEmergencyCallStaysInAsterisk(t *testing.T) {
 	if f := h.file(astconf.FilePJSIPDevices); strings.Contains(f, "mailboxes") || !strings.Contains(f, "subscribe_context = "+astconf.MessageContext) && !strings.Contains(f, "subscribe_context="+astconf.MessageContext) {
 		t.Errorf("it still watches the extension or others:\n%s", f)
 	}
+	// and Asterisk ends the subscriptions it had (#2859)
+	if s := endpointSection(h.file(astconf.FilePJSIPDevices), "alice1"); !strings.Contains(s, "allow_subscribe = no") {
+		t.Errorf("it may still subscribe:\n%s", s)
+	}
 	alice.HangUp()
 	h.eventually("the end of the call", func() bool { return h.status().ActiveCalls == 0 })
 	apply()

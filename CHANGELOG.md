@@ -267,6 +267,14 @@
   notes (#546).
 
 ### Fixed
+- When the emergency service calls back within the hour, it also reaches a device that was removed after
+  the emergency call if the server restarted since, and a softphone an administrator had set up whose
+  extension went to somebody else (#2854).
+- The call back wakes the phone app that called when its device was removed since, and rings the person at
+  their new extension when they have another one now. The new holder of the old extension declines for
+  themselves alone (#2858).
+- A phone that is removed after an emergency call shows nobody's state from that moment on. Update the
+  Asterisk image together with the server (#2859).
 - Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
 - The browser extension no longer makes one link of an emergency number and the number beside it, as in
   "112 / 118" (#1264).

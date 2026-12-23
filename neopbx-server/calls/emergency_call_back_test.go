@@ -1,0 +1,182 @@
+//go:build calls
+
+package calls_test
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+)
+
+// takeAway removes a device from the phone system as the server does within
+// the hour after its emergency call: its endpoint stays in Asterisk, without
+// what it could see of others.
+func takeAway(t *testing.T, p *calls.PBX, id string) {
+	t.Helper()
+	p.Directory.RemoveDevice(id)
+	_, err := p.Reconfigure(p.Context(), func(c *astconf.Config) {
+		for i := range c.Devices {
+			if c.Devices[i].ID == id {
+				d := &c.Devices[i]
+				d.WatchesNobody, d.SubscribeScope, d.Mailbox = true, "", ""
+			}
+		}
+		for i := range c.Hints {
+			c.Hints[i].DeviceIDs = slices.DeleteFunc(slices.Clone(c.Hints[i].DeviceIDs), func(d string) bool { return d == id })
+		}
+		c.Hints = slices.DeleteFunc(c.Hints, func(h astconf.Hint) bool { return len(h.DeviceIDs) == 0 && h.State == "" && !h.CustomState })
+	})
+	must(t, err)
+}
+
+// calledForHelp is Alice after an emergency call from a1, whose number an
+// outside phone can call. The operator is the simulator's emergency sink.
+func calledForHelp(t *testing.T, setup func(*calls.Setup)) (p *calls.PBX, operator *phonefarm.Phone) {
+	t.Helper()
+	s := calls.Setup{
+		Extensions: outsideUsers(),
+		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "operator"}}, EmergencyOperator: "operator"},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, map[string]string{carriersim.RegistrationDID(1): "alice"})
+		},
+	}
+	if setup != nil {
+		setup(&s)
+	}
+	p = calls.Start(t, s)
+	ctx := p.WaitRegistered()
+	operator, err := p.Carrier.RegisterPhone(ctx, p.Farm, "operator")
+	must(t, err)
+	out, err := p.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	in, err := operator.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, operator.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+	_, err = p.WaitEnded(ctx, "c1")
+	must(t, err)
+	return p, operator
+}
+
+func talksWith(t *testing.T, ctx context.Context, operator, phone *phonefarm.Phone, out *phonefarm.Call) {
+	t.Helper()
+	in, err := phone.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, phone.Tone()))
+	must(t, in.HearsOnly(ctx, operator.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+}
+
+// The emergency service calls back a device that was removed, also when the
+// server started again in between (#2854).
+func TestTheCallBackReachesARemovedDeviceAfterARestart(t *testing.T) {
+	t.Parallel()
+	p, operator := calledForHelp(t, nil)
+	ctx := p.Context()
+	takeAway(t, p, "a1")
+	p.StopEngine()
+	p.StartEngine()
+	out, err := operator.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	talksWith(t, ctx, operator, p.Phone("a1"), out)
+	p.AssertIdle(ctx)
+}
+
+// The emergency service calls back the number the call came from: it rings the
+// device the person called from and the one they have at their new extension,
+// where they take the call (#2858).
+func TestTheCallBackReachesAPersonWithANewExtension(t *testing.T) {
+	t.Parallel()
+	p, operator := calledForHelp(t, func(s *calls.Setup) {
+		s.Extensions = append(s.Extensions, calls.Extension{ID: "alice2", Number: "203", Name: "Alice Example", DepartmentID: "d1", Devices: []calls.Device{{ID: "n1"}}})
+		s.Engine = func(_ *calls.PBX, cfg *engine.Config) {
+			cfg.HasNow = func(id string, _ time.Time) []string {
+				if id == "alice" {
+					return []string{"alice2"}
+				}
+				return nil
+			}
+		}
+	})
+	ctx := p.Context()
+	takeAway(t, p, "a1")
+	out, err := operator.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	old, err := p.Phone("a1").WaitCall(ctx)
+	must(t, err)
+	talksWith(t, ctx, operator, p.Phone("n1"), out)
+	must(t, old.WaitEnded(ctx))
+	p.AssertIdle(ctx)
+}
+
+// A phone that was taken away after its emergency call sees nobody's state
+// from that moment on: Asterisk ends the subscriptions it has with a last
+// NOTIFY that says nothing about anybody, refuses to renew them and refuses
+// new ones. Everybody else's go on, and the phone still rings for the call
+// back (#2859).
+func TestAPhoneThatWasTakenAwaySeesNobodyAnyMore(t *testing.T) {
+	t.Parallel()
+	p, operator := calledForHelp(t, func(s *calls.Setup) {
+		s.Extensions[0].Devices = append(s.Extensions[0].Devices, calls.Device{ID: "a2"})
+	})
+	ctx := p.Context()
+	a1, a2 := p.Phone("a1"), p.Phone("a2")
+	idle := dialogIs("terminated", "", false)
+	gone := subscribe(t, func() (*phonefarm.Subscription, error) { return a1.SubscribeDialog(ctx, "202") })
+	gonePresence := subscribe(t, func() (*phonefarm.Subscription, error) { return a1.SubscribePresence(ctx, "202") })
+	stays := subscribe(t, func() (*phonefarm.Subscription, error) { return a2.SubscribeDialog(ctx, "202") })
+	gone.dialog(ctx, "idle", idle)
+	gonePresence.next(ctx, "idle presence", func(n phonefarm.Notification) bool { return len(n.Body) > 0 })
+	stays.dialog(ctx, "idle", idle)
+
+	takeAway(t, p, "a1")
+	for _, w := range []*watch{gone, gonePresence} {
+		n := w.next(ctx, "the end of the subscription", func(n phonefarm.Notification) bool { return strings.HasPrefix(n.State, "terminated") })
+		if len(n.Body) > 0 || !strings.Contains(n.State, "reason=rejected") {
+			t.Errorf("the last NOTIFY says %q with body %q", n.State, n.Body)
+		}
+		if err := w.sub.Refresh(ctx); err == nil {
+			t.Error("a refresh was accepted")
+		}
+	}
+	if _, err := a1.SubscribeDialog(ctx, "202"); err == nil {
+		t.Error("a new subscription was accepted")
+	}
+
+	// Bob's lamp still follows him for the others
+	seen := [2]int{len(gone.sub.Notifications()), len(gonePresence.sub.Notifications())}
+	out, err := a2.Dial(ctx, "202")
+	must(t, err)
+	in, err := p.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Ring(ctx))
+	stays.dialog(ctx, "ringing", dialogIs("early", "recipient", false))
+	must(t, stays.sub.Refresh(ctx))
+	must(t, out.Hangup(ctx))
+	stays.dialog(ctx, "idle again", idle)
+	if now := [2]int{len(gone.sub.Notifications()), len(gonePresence.sub.Notifications())}; now != seen {
+		t.Errorf("the phone still hears of bob: %v notifications, before %v", now, seen)
+	}
+
+	back, err := operator.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	other, err := a2.WaitCall(ctx)
+	must(t, err)
+	talksWith(t, ctx, operator, a1, back)
+	must(t, other.WaitEnded(ctx))
+	p.AssertIdle(ctx)
+}
