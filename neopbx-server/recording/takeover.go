@@ -3,6 +3,7 @@ package recording
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,7 +16,9 @@ import (
 // keeps what a fresh server needs to go on with it in the call's adoption
 // snapshot (engine.CompanionTakeover), so the new server neither plays the
 // notice again nor starts a second recording, and the one file covers the
-// whole call (#2016).
+// whole call (#2016). The snapshot goes to Asterisk after the recording's row
+// and the call's journal are saved, so it may be older than they are: then
+// they count (#2878).
 
 // takeoverState is the recorder's part of the adoption snapshot. It does
 // not grow with the call: the pauses so far are read back from the
@@ -159,12 +162,32 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		return
 	}
 	ts := s.Span
-	if !r.svc.spanOfCall(ts, c.ID) {
+	switch r.svc.spanOfCall(ts, c.ID) {
+	case spanForeign:
 		c.Logger().Warn("the recording in the call's snapshot is not the call's; it is not taken over")
+		return
+	case spanOver:
+		c.Logger().Warn("the recording in the call's snapshot was to stop or is deleted; it is not taken over", "recording", ts.ID)
+		r.refused = ts.ID
+		for _, tt := range ts.Tracks {
+			if tt.Asked && !tt.Done {
+				r.stopLater(c, tt.Name)
+			}
+			if tt.Snoop != "" && c.AdoptSnoopFor(r, asterisk.ChannelID(tt.Snoop)) {
+				c.HangupSnoop(asterisk.ChannelID(tt.Snoop))
+			}
+		}
 		return
 	}
 	sp := &span{id: ts.ID, segment: ts.Segment, pauseSeg: ts.PauseSeg, paused: ts.Paused, pausedAt: ts.PausedAt,
 		start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention, unsaved: ts.Unsaved}
+	if i, seg := lastPause(c, sp.id); i >= 0 {
+		sp.paused = seg.Result != pauseResumed
+		sp.pauseSeg, sp.pausedAt = -1, time.Time{}
+		if sp.paused {
+			sp.pauseSeg, sp.pausedAt = i, seg.StartedAt
+		}
+	}
 	parties := c.Parties()
 	for _, tt := range ts.Tracks {
 		t := &trackState{name: tt.Name, snoop: asterisk.ChannelID(tt.Snoop), started: tt.Started, asked: tt.Asked, askedAt: tt.AskedAt,
@@ -196,19 +219,24 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	for _, t := range sp.tracks {
 		switch {
 		case t.done:
-		case t.asked && t.started.IsZero() && !t.askedAt.IsZero():
-			t.started = t.askedAt
-			if sp.paused {
+		case t.asked && (!t.started.IsZero() || !t.askedAt.IsZero()):
+			if t.started.IsZero() {
+				t.started = t.askedAt
+			}
+			switch {
+			case sp.paused:
+				// The former server may have resumed it without saying so
 				r.svc.mute(t.name, true)
+			case ts.Paused || s.Secret:
+				// Resumed since the snapshot, or the server that sent a
+				// door's code is gone with the end of its silence, and the
+				// code is out by now
+				r.svc.mute(t.name, false)
 			}
 		case !t.asked && t.snoop != "":
 			// Its RecordingStarted comes to this server, which mutes it
 			// when the span is paused.
 			r.recordSnoop(c, t)
-		case s.Secret && !sp.paused:
-			// The server that sent a door's code is gone with the end of
-			// its silence, and the code is out by now
-			r.svc.mute(t.name, false)
 		}
 	}
 	// The journal's segments of the span: open again, or new when the
@@ -257,30 +285,168 @@ type adopted struct {
 	done []string
 }
 
-// spanOfCall checks a span from a snapshot before the recorder takes it
-// over: its id and names are the server's own, and its row is the call's, or
-// missing when the server that started it could not write it.
-func (s *Service) spanOfCall(ts *takeoverSpan, callID string) bool {
-	if len(ts.ID) != 16 || strings.Trim(ts.ID, "0123456789abcdef") != "" {
-		return false
-	}
-	own := NamePrefix + ts.ID + "-"
-	for _, t := range ts.Tracks {
-		if !strings.HasPrefix(t.Name, own) || (t.Snoop != "" && !strings.HasPrefix(t.Snoop, own)) {
-			return false
-		}
-		for _, p := range t.Pieces {
-			if !strings.HasPrefix(p.Name, own) {
-				return false
-			}
+// pauseResumed is the result of a pause somebody ended.
+const pauseResumed = "resumed"
+
+// lastPause is the last pause of a recording in the call's journal, -1 for
+// none.
+func lastPause(c *engine.Call, id string) (int, engine.Segment) {
+	segs := c.Record().Segments
+	for i := len(segs) - 1; i >= 0; i-- {
+		if segs[i].Kind == "recording_paused" && segs[i].RecordingID == id {
+			return i, segs[i]
 		}
 	}
+	return -1, engine.Segment{}
+}
+
+// catchUp follows, once on a call a former server began, what that server
+// saved after its last snapshot: somebody objected, a recording stopped, or
+// one began that the snapshot does not name. Nobody could stop or pause that
+// one, so it ends here, and the recording goes on in a new one as after a
+// change of parties: everybody hears the announcement again.
+func (r *recorder) catchUp(c *engine.Call) {
+	if r.caughtUp || !c.Adopted() {
+		return
+	}
+	r.caughtUp = true
+	var last engine.Segment
+	for _, seg := range c.Record().Segments {
+		if seg.Kind == "recording" {
+			last = seg
+		}
+	}
+	switch last.Result {
+	case "objected", "not_agreed":
+		r.objected = true
+	case "stopped", "call_ended", ResultFax:
+		r.stopped = r.stopped || r.span == nil
+	}
+	runs, err := r.svc.runningOf(c.ID)
+	if err != nil {
+		c.Logger().Error("could not look for recordings of the call that still run", "err", err)
+	}
+	if id := last.RecordingID; r.span == nil && (last.Result == "" || last.Result == string(engine.OutcomeInterrupted)) && validSpanID(id) &&
+		!slices.ContainsFunc(runs, func(m started) bool { return m.ID == id }) {
+		// The journal does not say how it ended and its row does not run
+		if last.StartedAt.IsZero() || err != nil || !r.svc.neverSaved(id) {
+			r.stopped = true
+		}
+		// Asterisk knows at most some of them
+		runs = append(runs, started{ID: id, At: last.StartedAt, Tracks: []string{NamePrefix + id + "-m", NamePrefix + id + "-1", NamePrefix + id + "-2"}})
+	}
+	goOn := func(id string, rs restartAfterStop) {
+		r.announced, r.autoTried, r.flowTried = false, false, false
+		if _, seg := lastPause(c, id); seg.RecordingID != "" && seg.Result != pauseResumed {
+			r.carryPause = true
+		}
+		if len(r.stopping) > 0 {
+			r.restart = &rs
+		}
+	}
+	if last.RecordingID == r.refused && last.Result == "parties_changed" {
+		goOn(r.refused, restartAfterStop{})
+	}
+	for _, m := range runs {
+		if r.span != nil && r.span.id == m.ID || m.ID == r.refused {
+			continue
+		}
+		c.Logger().Warn("ended a recording of the call that began right before the restart", "recording", m.ID)
+		e := ended{ID: m.ID, At: c.Now(), Result: "parties_changed", LimitMS: max(1, c.Now().Sub(m.At).Milliseconds())}
+		for _, name := range m.Tracks {
+			r.stopLater(c, name)
+			e.Tracks = append(e.Tracks, trackInfo{Name: name})
+		}
+		if m.Reason != "" {
+			r.svc.saveEnd(&e)
+			r.svc.enqueue(e)
+		}
+		if r.span != nil || r.stopped || r.objected {
+			continue
+		}
+		r.held, r.carryPause = nil, false
+		if m.Reason != "" {
+			r.reason, r.ruleID, r.by, r.account = m.Reason, m.RuleID, m.StartedBy, m.AccountID
+		}
+		goOn(m.ID, restartAfterStop{anew: m.Reason == ""})
+	}
+}
+
+// runningOf reads the recordings of a call whose rows say that they run.
+func (s *Service) runningOf(callID string) ([]started, error) {
+	if s.o.Store == nil {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
+	defer cancel()
+	rows, err := s.rows(ctx, `r.call_id = ? AND r.state = ? AND r.reason <> ? ORDER BY r.started_at, r.id`, callID, StateRecording, ReasonFlowMessage)
+	if err != nil {
+		return nil, err
+	}
+	var out []started
+	for _, r := range rows {
+		m := started{ID: r.ID, At: r.StartedAt.Time, Tracks: r.Tracks, Reason: r.Reason, RuleID: r.RuleID, StartedBy: r.StartedByExtensionID}
+		_ = s.o.Store.QueryRow(ctx, `SELECT COALESCE(started_by_account_id, 0) FROM recordings WHERE id = ?`, r.ID).Scan(&m.AccountID)
+		out = append(out, m)
+	}
+	return out, nil
+}
+
+// neverSaved reports whether a recording has no row and never had one.
+func (s *Service) neverSaved(id string) bool {
 	if s.o.Store == nil {
 		return true
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
 	defer cancel()
-	var call string
-	err := s.o.Store.QueryRow(ctx, `SELECT call_id FROM recordings WHERE id = ?`, ts.ID).Scan(&call)
-	return err == nil && call == callID || ts.Unsaved && noRows(err) && s.neverWritten(ctx, ts.ID)
+	var one int
+	return noRows(s.o.Store.QueryRow(ctx, `SELECT 1 FROM recordings WHERE id = ?`, id).Scan(&one)) && s.neverWritten(ctx, id)
+}
+
+// What spanOfCall finds out about a span of a snapshot.
+const (
+	spanForeign = iota // not the call's
+	spanRuns
+	spanOver // its stop is saved, or it was deleted
+)
+
+// spanOfCall checks a span from a snapshot before the recorder takes it
+// over: its id and names are the server's own, and its row is the call's and
+// says that it still runs, or is missing when the server that started it could
+// not write it. The snapshot may be from before a stop. One the database says
+// nothing about counts as over: it is not recorded on without knowing.
+func (s *Service) spanOfCall(ts *takeoverSpan, callID string) int {
+	if !validSpanID(ts.ID) {
+		return spanForeign
+	}
+	own := NamePrefix + ts.ID + "-"
+	for _, t := range ts.Tracks {
+		if !strings.HasPrefix(t.Name, own) || (t.Snoop != "" && !strings.HasPrefix(t.Snoop, own)) {
+			return spanForeign
+		}
+		for _, p := range t.Pieces {
+			if !strings.HasPrefix(p.Name, own) {
+				return spanForeign
+			}
+		}
+	}
+	if s.o.Store == nil {
+		return spanRuns
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
+	defer cancel()
+	var call, state string
+	err := s.o.Store.QueryRow(ctx, `SELECT call_id, state FROM recordings WHERE id = ?`, ts.ID).Scan(&call, &state)
+	switch {
+	case err == nil && call != callID:
+		return spanForeign
+	case err == nil && state == StateRecording:
+		return spanRuns
+	case ts.Unsaved && noRows(err):
+		// One the journal says was stopped ends there (adoptOrphans)
+		if cut, err := s.cutOf(ctx, ts.ID, ts.Start); err == nil && cut == 0 && s.neverWritten(ctx, ts.ID) {
+			return spanRuns
+		}
+	}
+	return spanOver
 }

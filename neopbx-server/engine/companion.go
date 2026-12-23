@@ -528,6 +528,18 @@ func (e *Engine) forgetSnoops(c *Call) {
 	}
 }
 
+// SaveNow saves the call's journal now instead of after the step, for what the
+// people on the call are about to be told: it has to hold also when the server
+// stops right after (#2878). stored waits until the database has it; it may
+// run outside the engine's loop, and nothing else of the call may.
+func (c *Call) SaveNow() (stored func(ctx context.Context) error) {
+	c.save()
+	if f, ok := c.e.cfg.Journal.(JournalFlusher); ok {
+		return f.Flush
+	}
+	return func(context.Context) error { return nil }
+}
+
 // AddSpan adds a stretch to the call's journal that runs next to the
 // others, such as a recorded span, and returns its index for
 // UpdateSpan. It does not close the open segment.

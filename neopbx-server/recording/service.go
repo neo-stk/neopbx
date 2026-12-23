@@ -591,6 +591,12 @@ func (s *Service) handle(ctx context.Context, m any) {
 	case ended:
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()
+		for _, t := range m.Tracks {
+			if s.early[t.Name] {
+				delete(s.early, t.Name)
+				p.done[t.Name] = true
+			}
+		}
 		// An end the engine wrote found no row when the queue made it
 		if !m.saved || p.late {
 			if err := writeEnd(ctx, s.o.Store, m); err != nil {
@@ -1327,6 +1333,15 @@ func (s *Service) writeInStep(write func(ctx context.Context) error) error {
 		return err
 	case <-ctx.Done():
 		return errRowWriteLate
+	}
+}
+
+// saveCall saves a call's journal before its people hear what it says: that
+// the recording is paused or goes on, or that somebody objected. The next
+// server reads it there when the snapshot is older (catchUp).
+func (s *Service) saveCall(c *engine.Call) {
+	if err := s.writeInStep(c.SaveNow()); err != nil {
+		c.Logger().Warn("could not save the call before its people hear how it is recorded; the journal tries again", "err", err)
 	}
 }
 

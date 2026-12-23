@@ -166,10 +166,15 @@ type recorder struct {
 	by        string
 	account   int64
 	digits    map[asterisk.ChannelID]*dtmfBuffer
+	// refused is the recording of the snapshot this server did not take
+	// over. caughtUp is set once catchUp ran.
+	refused  string
+	caughtUp bool
 }
 
 // restartAfterStop is a start Changed put off until the stops are answered.
-type restartAfterStop struct{ failed bool }
+// anew decides then as at an answer; else the recording that ended goes on.
+type restartAfterStop struct{ failed, anew bool }
 
 // heldStart is a recording that goes on paused after a change of parties:
 // nothing runs in Asterisk until someone resumes it.
@@ -370,7 +375,7 @@ func (r *recorder) stopAnswered(c *engine.Call, name string, err error) {
 	if rs := r.restart; rs != nil {
 		r.restart = nil
 		if !rs.failed && !c.Ended() {
-			r.continuing = true
+			r.continuing = !rs.anew
 			r.Changed(c)
 		}
 	}
@@ -400,6 +405,7 @@ func (r *recorder) unstuck(name string) {
 func (r *recorder) Changed(c *engine.Call) {
 	r.noteCalledBack(c)
 	r.decision = Decide(r.svc.rules(), r.facts(c))
+	r.catchUp(c)
 	if r.pending != nil && r.pending.parties != partyKey(c) {
 		playback := r.pending.playback
 		r.pending = nil
@@ -832,6 +838,7 @@ func (r *recorder) object(c *engine.Call, leg *engine.Leg) {
 	_ = c.StopPlaybackFor(p.playback)
 	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: leg.Device.ExtensionID,
 		TrunkID: leg.Trunk, EndedAt: c.Now()})
+	r.svc.saveCall(c)
 	if media, err := r.svc.notice(c.DepartmentID(), "recording.objected", ""); err == nil && len(media) > 0 {
 		_, _ = c.PlayFor(r, nil, media...)
 	}
@@ -890,6 +897,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		r.endSpan(c, "stopped")
 		r.retryStuck(c)
 		if len(r.stopping) == 0 && len(r.stuck) == 0 {
+			r.svc.saveCall(c)
 			r.play(c, "recording.stopped")
 			return nil
 		}
@@ -905,6 +913,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 			}
 		}
 		r.span.pauseSeg = c.AddSpan(engine.Segment{Kind: "recording_paused", RecordingID: r.span.id, ExtensionID: ext})
+		r.svc.saveCall(c)
 		r.play(c, "recording.paused")
 		r.svc.publish(c, "recording.paused", r.span.id)
 	case ActionResume:
@@ -912,6 +921,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 			return nil
 		}
 		r.resume(c)
+		r.svc.saveCall(c)
 		r.play(c, "recording.resumed")
 		r.svc.publish(c, "recording.resumed", r.span.id)
 	}

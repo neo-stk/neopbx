@@ -784,6 +784,7 @@ func (r *roomRecorder) object(c *engine.Call) {
 		ext = leg.Device.ExtensionID
 	}
 	c.AddSpan(engine.Segment{Kind: "recording", Result: "objected", ExtensionID: ext, EndedAt: c.Now()})
+	r.svc.saveCall(c)
 }
 
 // Event follows the announcements and the recording.
@@ -1018,6 +1019,18 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	for _, id := range s.Objected {
 		r.objected[id] = true
 	}
+	// The calls' journals may be newer than the snapshot (#2878)
+	why := ""
+	for _, c := range l.Calls() {
+		for _, seg := range c.Record().Segments {
+			if seg.Kind == "recording" && seg.Result == "objected" {
+				r.objected[c.ID] = true
+			}
+			if s.Span != nil && seg.RecordingID == s.Span.ID && seg.Result != string(engine.OutcomeInterrupted) {
+				why = seg.Result
+			}
+		}
+	}
 	// Nobody saw a phone come back while the server was down
 	r.again = len(s.Missed) > 0
 	r.decision = r.decide(l, nil)
@@ -1034,6 +1047,10 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 	limit, ok := r.svc.spanOfRoom(ts, l.Room().ID)
 	if !ok {
 		l.Logger().Warn("the recording in the room's snapshot is not the room's, or was to stop; it is not taken over")
+		if why == "" || why == "stopped" {
+			// A moderator's stop holds; so does one nobody gave a reason for
+			r.stopped = true
+		}
 		if validSpanID(ts.ID) {
 			// Else it would go on without a notice to whoever comes in, and
 			// nobody could stop it
