@@ -77,7 +77,7 @@ func (r *RingExtension) SetRingTimeout(d time.Duration) { r.Timeout = d }
 // Enter dials every device of the extension that Asterisk knows.
 func (r *RingExtension) Enter(c *Call) {
 	ctx, cancel := c.e.command()
-	devices, err := c.Directory().Devices(ctx, r.Extension.ID)
+	devices, err := c.DevicesToRing(ctx, r.Extension.ID)
 	cancel()
 	if err != nil {
 		c.Logger().Error("could not list the extension's devices", "extension", r.Extension.ID, "err", err)

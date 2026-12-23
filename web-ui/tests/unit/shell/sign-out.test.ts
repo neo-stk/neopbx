@@ -20,6 +20,7 @@ vi.mock('../../../src/lib/shell/notifications.svelte.ts', () => bell);
 const push = { forgetPush: vi.fn(async () => true), browserPushSubscription: vi.fn(async () => null) };
 vi.mock('#lib/webcaller/push.ts', () => push);
 
+const { keepForEmergency } = await import('#lib/state/keep-page.ts');
 const { onSignOut, signOut } = await import('../../../src/lib/shell/sign-out.ts');
 
 describe('sign-out', () => {
@@ -64,6 +65,17 @@ describe('sign-out', () => {
 		await done;
 		off();
 		expect(order).toEqual(['calls end', 'hang-ups answered', 'logout']);
+	});
+
+	test('an emergency call goes on: the session ends once it is over (#2840)', async () => {
+		const over = keepForEmergency();
+		const done = signOut();
+		await new Promise((r) => setTimeout(r));
+		expect(logout).not.toHaveBeenCalled();
+		over();
+		await done;
+		expect(logout).toHaveBeenCalledOnce();
+		expect(location.assign).toHaveBeenCalledWith('/login');
 	});
 
 	test('a session from a provider that signs out there too goes on to the provider', async () => {

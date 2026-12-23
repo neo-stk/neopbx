@@ -84,6 +84,9 @@ type piece struct {
 
 // span is one recorded stretch of a call: one file.
 type span struct {
+	// unsaved: the row was not written when the span started; the queue
+	// writes it, or the server that takes the call over (#2836).
+	unsaved  bool
 	id       string
 	segment  int
 	pauseSeg int
@@ -599,10 +602,19 @@ func (r *recorder) startSpan(c *engine.Call) {
 		sp.tracks = []*trackState{t}
 	}
 	r.span = sp
+	m := r.startedSpan(c, sp, parties)
+	r.svc.saveStart(&m)
+	sp.unsaved = !m.saved
+	r.svc.enqueue(m)
+	r.svc.publish(c, "recording.started", sp.id)
+}
+
+// startedSpan is what the recording's row says of a span and its call.
+func (r *recorder) startedSpan(c *engine.Call, sp *span, parties []*engine.Leg) started {
 	rec := c.Record()
 	m := started{ID: sp.id, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
 		Emergency: rec.Emergency, TrunkID: rec.TrunkID, Reason: r.reason, RuleID: r.ruleID, StartedBy: r.by,
-		AccountID: r.account, At: now, Stereo: sp.stereo, RetentionDays: sp.retention,
+		AccountID: r.account, At: sp.start, Stereo: sp.stereo, RetentionDays: sp.retention,
 		QueueIDs: r.svc.queuesOf(rec), NoTranscript: rec.Emergency || rec.Direction == engine.DirectionEmergency || c.HelpLine(),
 		From: CallParty{Number: rec.From.Number, Name: rec.From.Name, ExtensionID: rec.From.ExtensionID},
 		To:   CallParty{Number: rec.To.Number, Name: rec.To.Name, ExtensionID: rec.To.ExtensionID}}
@@ -620,9 +632,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 	if r.reason == ReasonFlow {
 		m.ConsentNumbers = consentNumbers(c, parties)
 	}
-	r.svc.saveStart(&m)
-	r.svc.enqueue(m)
-	r.svc.publish(c, "recording.started", sp.id)
+	return m
 }
 
 // retention is the days the recording is kept, 0 for the setting.

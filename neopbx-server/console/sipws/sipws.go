@@ -31,6 +31,8 @@
 //   - A client that is gone for good leaves no call behind: the server
 //     hangs up the calls the device placed or answered, emergency calls
 //     aside (goneForGood, awayWait).
+//   - A socket whose device is on an emergency call stays open over a
+//     sign-out and over the end of its device (emergency.go).
 //
 // docs/web-caller.md describes the whole path.
 package sipws
@@ -58,6 +60,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
@@ -214,6 +217,9 @@ type Proxy struct {
 	// back yet, with the number of the socket it left
 	away  map[string]int64
 	nextN int64
+	// kept are the devices whose socket stayed open for an emergency call
+	// (emergency.go)
+	kept map[string]keptDevice
 	// leavingWait and goingAwayWait override the constants, for tests
 	leavingWait   time.Duration
 	goingAwayWait time.Duration
@@ -224,6 +230,7 @@ type Proxy struct {
 // link is one client socket and its connection to Asterisk.
 type link struct {
 	n       int64
+	dev     Device
 	browser *ws.Conn
 	ast     *websocket.Conn
 	recheck chan struct{}
@@ -250,6 +257,7 @@ type link struct {
 	moved  atomic.Bool
 	ending atomic.Bool
 	over   atomic.Bool
+	keptState
 }
 
 // closeBrowser closes the browser's socket from the server's side.
@@ -264,9 +272,11 @@ func (l *link) setReason(reason string) {
 
 // DeviceCalls is the part of the call engine that ends a device's calls,
 // also the ones whose INVITE just went out, by its Call-ID
-// (engine.HangUpDevice).
+// (engine.HangUpDevice), and knows the devices that stay for an emergency
+// call.
 type DeviceCalls interface {
 	HangUpDevice(ctx context.Context, deviceID string, invites []string) (int, error)
+	EmergencyDevices(ctx context.Context) (map[string]engine.EmergencyDevice, error)
 }
 
 // EndCallsThrough sets how the calls of a client that is gone for good end.
@@ -435,7 +445,8 @@ func (p *Proxy) Silent(deviceID string) bool {
 }
 
 // Drop closes the socket of a device at once, as when the device was
-// removed (4404). It does nothing when the device has none.
+// removed (4404). It does nothing when the device has none, and leaves one
+// that stays for an emergency call to the socket's checks (emergency.go).
 func (p *Proxy) Drop(deviceID string) {
 	if p == nil {
 		return
@@ -443,7 +454,7 @@ func (p *Proxy) Drop(deviceID string) {
 	p.mu.Lock()
 	l := p.open[deviceID]
 	p.mu.Unlock()
-	if l != nil {
+	if l != nil && !p.keep(context.Background(), l.dev, l, keptRemoved) {
 		l.setReason("device")
 		l.closeBrowser(CloseDeviceRemoved, "the device was removed")
 	}
@@ -675,6 +686,12 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	}
 	deviceID := r.URL.Query().Get("device")
 	dev, err := p.socketDevice(r.Context(), ss, deviceID)
+	why := keptNot
+	if errors.Is(err, ErrNotYours) || errors.Is(err, ErrDisabled) {
+		if kept, ok := p.keptFor(r.Context(), deviceID, keeperOwner(ss)); ok {
+			dev, why, err = kept, keptRemoved, nil
+		}
+	}
 	switch {
 	case errors.Is(err, ErrNotYours):
 		p.refuse(u, http.StatusNotFound, "device")
@@ -707,7 +724,8 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	if held {
 		conn.SetStopClose(CloseRestartHeld, "the server restarts; the phone system connection is held")
 	}
-	l := p.add(dev.ID, conn, ast, keeperSocket, keeperOwner(ss))
+	l := p.add(dev, conn, ast, keeperSocket, keeperOwner(ss))
+	l.kept.CompareAndSwap(keptNot, why)
 	if keeperSocket != "" {
 		p.rememberKeeper(dev.ID, keeperOwner(ss), keeperSocket, l.n)
 	}
@@ -929,10 +947,11 @@ func (p *Proxy) refuse(u *ws.Upgrade, status int, reason string) {
 }
 
 // add makes l the device's socket and closes the one it replaces.
-func (p *Proxy) add(deviceID string, browser *ws.Conn, ast *websocket.Conn, keeper, owner string) *link {
+func (p *Proxy) add(dev Device, browser *ws.Conn, ast *websocket.Conn, keeper, owner string) *link {
+	deviceID := dev.ID
 	p.mu.Lock()
 	p.nextN++
-	l := &link{n: p.nextN, browser: browser, ast: ast, recheck: make(chan struct{}, 1), keeper: keeper, owner: owner}
+	l := &link{n: p.nextN, dev: dev, browser: browser, ast: ast, recheck: make(chan struct{}, 1), keeper: keeper, owner: owner}
 	l.heard.Store(p.now().UnixNano())
 	old := p.open[deviceID]
 	p.open[deviceID] = l
@@ -1005,6 +1024,9 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 				}
 				return
 			}
+			if hiddenWhileKept(l.kept.Load(), data) {
+				continue
+			}
 			p.metrics.Message("to_browser", len(data))
 			l.fwd.Lock()
 			registered := l.sip.saw(data, false, p.now())
@@ -1024,32 +1046,39 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		defer wg.Done()
 		t := time.NewTicker(p.every)
 		defer t.Stop()
+		// end closes the socket for good, unless it stays for an emergency
+		// call; it reports whether the checks go on
+		end := func(why int32, reason string, code int, text string) bool {
+			if p.keep(ctx, dev, l, why) {
+				return true
+			}
+			l.setReason(reason)
+			l.closeBrowser(code, text)
+			return false
+		}
 		check := func() bool {
 			if !p.sessions.SocketSessionActive(ctx, ss) {
 				if ctx.Err() != nil {
 					return false
 				}
-				l.setReason("signed_out")
-				l.closeBrowser(CloseSignedOut, "signed out")
-				return false
+				return end(keptSignedOut, "signed_out", CloseSignedOut, "signed out")
 			}
-			if _, err := p.socketDevice(ctx, ss, dev.ID); errors.Is(err, ErrDisabled) {
-				l.setReason("device")
-				l.closeBrowser(CloseDeviceGone, "the device was disabled")
-				return false
+			_, err := p.socketDevice(ctx, ss, dev.ID)
+			if errors.Is(err, ErrDisabled) {
+				return end(keptRemoved, "device", CloseDeviceGone, "the device was disabled")
 			} else if errors.Is(err, ErrNotYours) {
 				// An app session's device goes with the session. When the
 				// session ended after the check above, the device is gone
 				// because of it: that is a sign-out, which the apps take as
 				// final (#786)
 				if !p.sessions.SocketSessionActive(ctx, ss) && ctx.Err() == nil {
-					l.setReason("signed_out")
-					l.closeBrowser(CloseSignedOut, "signed out")
-					return false
+					return end(keptSignedOut, "signed_out", CloseSignedOut, "signed out")
 				}
-				l.setReason("device")
-				l.closeBrowser(CloseDeviceRemoved, "the device was removed")
-				return false
+				return end(keptRemoved, "device", CloseDeviceRemoved, "the device was removed")
+			}
+			if err == nil && l.kept.Swap(keptNot) != keptNot {
+				// Switched on again
+				l.callsEnded.Store(false)
 			}
 			return true
 		}
@@ -1106,6 +1135,12 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			logging.Logf("sipws", "WARN: device %s sent %v; closing its socket", dev.ID, err)
 			l.closeBrowser(ClosePolicy, "message refused")
 			break
+		}
+		if refusesWhileKept(l.kept.Load(), data) {
+			if !l.browser.SendWait(binary, forbidden(data)) {
+				break
+			}
+			continue
 		}
 		p.metrics.Message("to_asterisk", len(data))
 		typ := websocket.MessageText

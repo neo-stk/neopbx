@@ -433,6 +433,10 @@ const (
 	// ReasonFlow is a call flow that asked for the recording
 	// (engine.ValueRecording).
 	ReasonFlow = "call_flow"
+	// ReasonRecovered is a recording whose entry was lost with a server
+	// that stopped, made again from its audio (adoptOrphans): why it was
+	// recorded is not known any more.
+	ReasonRecovered = "recovered"
 )
 
 // Pause is a span of a recording that was paused, from the start of the

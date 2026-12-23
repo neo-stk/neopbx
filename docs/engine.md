@@ -115,6 +115,11 @@ that holds it closes. The replaced client asks for it, at first after 500 ms and
 and bridges it does not know alone, because they may be the other process's calls. A later
 reconnect clears them as usual.
 
+The end of such an abandoned connection can also take the application from the connection made after
+it (#2841). That connection stays up and brings no events, and Asterisk says nothing on it. So a
+connected client asks for its own application, first after 500 ms and then every 5 s, and connects
+again when Asterisk answers 404.
+
 What Asterisk 24.0.0 does, checked with the integration tests and the samples in
 `asterisk/ari/testdata/asterisk-24.0.0`, and what the fake does the same way:
 

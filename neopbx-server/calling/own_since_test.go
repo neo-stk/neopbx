@@ -212,3 +212,83 @@ func ids(calls []Call) []string {
 	}
 	return out
 }
+
+// Whoever talked in a call has it in their own log: also the one it was
+// handed on to, and only while the extension was theirs (#2837).
+func TestACallHandedOnIsInTheLogOfWhoTalked(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		ada, eve, fred := f.account("ada", f.main), f.account("eve", f.main), f.account("fred", f.main)
+		bobs, carols, adas, eves := f.extension("201", f.main), f.extension("202", f.main), f.extension("203", f.main), f.extension("204", f.main)
+		give := func(ext, account int64) {
+			t.Helper()
+			x, err := GetExtension(f.ctx, db, ext)
+			if err != nil {
+				t.Fatal(err)
+			}
+			x.AccountID = &account
+			f.tx(func(tx *store.Tx) error { _, err := f.s.UpdateExtension(f.ctx, tx, x); return err })
+		}
+		start := time.Now().UTC().Add(-time.Hour)
+		f.s.now = func() time.Time { return start.Add(-time.Hour) }
+		give(adas, ada)
+		give(eves, eve)
+		at := func(s int) time.Time { return start.Add(time.Duration(s) * time.Second) }
+		leg := func(role engine.LegRole, ext int64, started, answered time.Time) engine.LegRecord {
+			return engine.LegRecord{Role: role, ExtensionID: idText(ext), StartedAt: started, AnsweredAt: answered, EndedAt: at(60)}
+		}
+		j := NewJournal(db)
+		save := func(rec engine.CallRecord) {
+			t.Helper()
+			rec.StartedAt, rec.AnsweredAt, rec.EndedAt, rec.Outcome, rec.Direction = at(0), at(5), at(60), engine.OutcomeAnswered, engine.DirectionInternal
+			rec.From = engine.Party{ExtensionID: idText(bobs), Extension: "201"}
+			if err := j.Save(f.ctx, rec); err != nil {
+				t.Fatal(err)
+			}
+			if err := j.Flush(f.ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Bob calls Carol, who hands him on to Ada; it rang at Eve's too
+		save(engine.CallRecord{ID: "handed-on", To: engine.Party{ExtensionID: idText(carols), Extension: "202"},
+			Legs: []engine.LegRecord{leg(engine.RoleCaller, bobs, at(0), at(0)), leg(engine.RoleCallee, carols, at(1), at(5)),
+				leg(engine.RoleTransfer, adas, at(20), at(25)), leg(engine.RoleTransfer, eves, at(20), time.Time{})}})
+		// Bob pages both
+		save(engine.CallRecord{ID: "page", To: engine.Party{Number: "400"},
+			Legs:     []engine.LegRecord{leg(engine.RoleCaller, bobs, at(0), at(0)), leg(engine.RoleCallee, adas, at(1), at(2))},
+			Segments: []engine.Segment{{Kind: "app", StartedAt: at(0), Target: engine.Ref{Kind: "paging_group", ID: "1"}}}})
+
+		sees := func(account int64, want string) {
+			t.Helper()
+			own, err := OwnOf(f.ctx, db, account)
+			if err != nil {
+				t.Fatal(err)
+			}
+			none := access.Scope{}
+			items, _, err := ListCalls(f.ctx, db, none, CallFilter{Own: own}, 50, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, found, err := GetVisibleCall(f.ctx, db, "handed-on", none, none, own)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want == "" {
+				if len(items) != 0 || found {
+					t.Errorf("account %d sees %v, %v", account, ids(items), found)
+				}
+				return
+			}
+			if len(items) != 1 || items[0].ID != "handed-on" || items[0].OwnExtensionID != want || !found {
+				t.Errorf("account %d sees %+v, %v", account, items, found)
+			}
+		}
+		sees(ada, idText(adas))
+		sees(eve, "")
+		// The next person of the extension has none of it, Ada keeps it
+		f.s.now = func() time.Time { return start.Add(30 * time.Minute) }
+		give(adas, fred)
+		sees(ada, idText(adas))
+		sees(fred, "")
+	})
+}

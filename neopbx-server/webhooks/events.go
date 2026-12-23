@@ -323,7 +323,7 @@ type RecordingReady struct {
 	HelpLine bool                `json:"help_line"`
 	From     recording.CallParty `json:"from"`
 	To       recording.CallParty `json:"to"`
-	// Reason is rule, on_demand, call_flow or call_flow_message.
+	// Reason is rule, on_demand, call_flow, call_flow_message or recovered.
 	Reason     string      `json:"reason"`
 	StartedAt  httpx.Time  `json:"started_at"`
 	EndedAt    *httpx.Time `json:"ended_at"`

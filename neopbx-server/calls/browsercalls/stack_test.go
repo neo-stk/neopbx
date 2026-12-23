@@ -145,7 +145,8 @@ func setup() calls.Setup {
 		// through the server's emergency route (#1883)
 		Carrier: &carriersim.Options{Phones: []carriersim.Phone{{User: emergencyOperator}}, EmergencyOperator: emergencyOperator},
 		Routing: func(p *calls.PBX) *engine.Routing {
-			r := calls.SimRouting(p, nil)
+			// The emergency service calls Ada back at her number (#2840)
+			r := calls.SimRouting(p, map[string]string{carriersim.AddressDID(0): "ada"})
 			// An outside line 9, as in the console's store (seedAdasPhone):
 			// 9112 is an emergency call only the server knows as one
 			r.Outbound = append([]engine.OutboundRule{outsideLine(r.Outbound[0].TrunkIDs)}, r.Outbound...)
@@ -286,6 +287,9 @@ type liveConsole struct {
 	// connections to Asterisk it ended
 	keeper     string
 	keeperEnds *atomic.Int64
+	// devices are the browsers' web devices, account the one of Ada
+	devices *sipws.MemoryDevices
+	account int64
 
 	mu  sync.Mutex
 	srv *console.Server // nil while down
@@ -371,7 +375,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	// The SIP keeper holds the web caller's connections to Asterisk, as
 	// on a server the installers set up: the sockets attach to it
 	ends := new(atomic.Int64)
-	live := &liveConsole{keeper: startKeeper(t, upstream, ends), keeperEnds: ends}
+	live := &liveConsole{keeper: startKeeper(t, upstream, ends), keeperEnds: ends, devices: devices}
 	live.make = func() (*console.Server, error) {
 		srv, err := console.New(console.Options{
 			Config: cfg, Store: db, Bus: events.NewBus(), I18n: bundle, WebUI: ui2, Jobs: jobs.New(),
@@ -405,6 +409,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	base, pool := serveTLS(t, live, sb.IP)
 	id, c := setupOwner(t, base, pool)
 	seedAdasPhone(t, c, base, db, id)
+	live.account = id
 	devices.Add(id, browserDevice, "201", "Ada Lang", pbx.DevicePassword(browserDevice))
 	for _, u := range []struct{ user, password, device, number, name string }{
 		{videoUser, videoPassword, videoDevice, "204", "Dana Wolf"},

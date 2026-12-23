@@ -136,6 +136,11 @@ func (m *Removal) remove(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	if port := s.recordings(); port != nil {
+		// What Asterisk still has of one whose file was never made or whose
+		// tracks stayed, so the next start does not find it (adoptOrphans)
+		s.dropTracks(ctx, port, row.Tracks)
+	}
 	s.CheckStorage(ctx)
 	return nil
 }

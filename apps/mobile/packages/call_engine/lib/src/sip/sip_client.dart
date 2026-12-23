@@ -316,6 +316,16 @@ class SipClient implements SipUserAgent {
     unawaited(_openSocket());
   }
 
+  /// No new socket opens ([detach]).
+  bool _detached = false;
+
+  @override
+  void detach() {
+    _detached = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+  }
+
   @override
   Future<void> stop() async {
     if (_stopped) {
@@ -557,7 +567,7 @@ class SipClient implements SipUserAgent {
   }
 
   Future<void> _openSocket() async {
-    if (_stopped || _connecting) {
+    if (_stopped || _detached || _connecting) {
       return;
     }
     _connecting = true;

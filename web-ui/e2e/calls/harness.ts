@@ -252,6 +252,19 @@ export async function callQuality(page: Page, callId: string) {
 	}, callId);
 }
 
+/** Takes Ada's browser device away at the server, as an administrator does; restoreDevice puts it back. */
+export async function removeDevice(): Promise<void> {
+	await step('/browser-device/remove');
+}
+export async function restoreDevice(): Promise<void> {
+	await step('/browser-device/restore');
+}
+
+/** The emergency service calls Ada's outside number; answers the tone it plays. */
+export async function emergencyCallBack(): Promise<number> {
+	return (await step('/emergency-service/call-back')).hz as number;
+}
+
 /** What Asterisk says about a device's endpoint: "online" with a registration. */
 export async function deviceState(device: string): Promise<string> {
 	return (await step(`/devices/${device}/state`, {}, 'GET')).state as string;

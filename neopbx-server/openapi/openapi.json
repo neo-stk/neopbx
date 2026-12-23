@@ -85194,6 +85194,7 @@
               "music_unreadable",
               "call_records_not_written",
               "recordings_behind",
+              "recordings_without_call",
               "files_away",
               "call_flow_messages_capped",
               "dial_code_emergency",
@@ -91072,8 +91073,10 @@
               "rule",
               "on_demand",
               "call_flow",
+              "recovered",
               "call_flow_message"
-            ]
+            ],
+            "description": "Why it was recorded; recovered: the server stopped before it saved the entry and found the audio again, so this is not known."
           },
           "rule_id": {
             "type": "string"
