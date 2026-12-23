@@ -31,6 +31,8 @@ var All = []Case{
 	{"Privacy with a value nobody knows", map[string]string{"From": known + ";tag=1", "Privacy": "full"}, true},
 	{"Remote-Party-ID", map[string]string{"From": known + ";tag=1", "Remote-Party-ID": known + `;party=calling;screen=yes;privacy=full`}, true},
 	{"Remote-Party-ID for the number", map[string]string{"From": known + ";tag=1", "Remote-Party-ID": `<sip:04066969123@carrier-a.example>;Privacy="uri"`}, true},
+	{"an asserted caller anonymous", map[string]string{"From": known + ";tag=1", "P-Asserted-Identity": `<sip:Anonymous@carrier-a.example>`}, true},
+	{"a remote party anonymous", map[string]string{"From": known + ";tag=1", "Remote-Party-ID": `<sip:anonymous@carrier-a.example>;privacy=off`}, true},
 
 	{"nothing", map[string]string{"From": known + ";tag=1"}, false},
 	{"Privacy: none", map[string]string{"From": known + ";tag=1", "Privacy": "none"}, false},
@@ -40,5 +42,6 @@ var All = []Case{
 	{"a user that begins like it", map[string]string{"From": `<sip:anonymous2@carrier-a.example>;tag=1`}, false},
 	{"a host that only holds the word", map[string]string{"From": `<sip:04066969123@sip.invalid.example>;tag=1`}, false},
 	{"a host that begins like it", map[string]string{"From": `<sip:04066969123@sip.invalid-carrier.example>;tag=1`}, false},
+	{"an asserted caller that begins like it", map[string]string{"From": known + ";tag=1", "P-Asserted-Identity": `<sip:anonymous2@carrier-a.example>`}, false},
 	{"Remote-Party-ID that shows the number", map[string]string{"From": known + ";tag=1", "Remote-Party-ID": known + `;party=calling;screen=yes;privacy=off`}, false},
 }

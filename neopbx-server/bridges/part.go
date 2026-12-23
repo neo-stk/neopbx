@@ -18,7 +18,7 @@ import (
 // TrunkConfig is a bridge as Asterisk's trunk "trk-b<id>".
 func TrunkConfig(b Bridge, password string) astconf.Trunk {
 	t := astconf.Trunk{
-		ID: b.TrunkID(), Transport: astconf.Transport(b.Transport), Codecs: slices.Clone(b.Codecs), SendPAI: true,
+		ID: b.TrunkID(), Transport: astconf.Transport(b.Transport), Codecs: slices.Clone(b.Codecs), SendPAI: true, Bridge: true,
 		SRTP: b.SRTP == SRTPRequired, SRTPOptional: b.SRTP == SRTPOptional,
 	}
 	switch b.Mode {

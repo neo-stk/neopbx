@@ -35,7 +35,7 @@ type outsideCaller struct {
 // caught, so nothing says which it was.
 func (c *Call) outsideCaller(ch asterisk.Channel) outsideCaller {
 	hidden, sure := true, true
-	if !strings.EqualFold(ch.Caller.Number, "anonymous") {
+	if !numberHides(ch.Caller.Number) {
 		hidden, sure = c.hidesNumber(ch.ID)
 	}
 	if !hidden {
@@ -44,7 +44,7 @@ func (c *Call) outsideCaller(ch asterisk.Channel) outsideCaller {
 	c.rec.From = Party{}
 	c.hide(c.caller)
 	out := outsideCaller{Hidden: true, Unsure: !sure}
-	if !strings.EqualFold(ch.Caller.Number, "anonymous") {
+	if !numberHides(ch.Caller.Number) {
 		out.Withheld = ch.Caller.Number
 	}
 	return out
@@ -126,6 +126,10 @@ func (c *Call) hidesNumber(id asterisk.ChannelID) (hidden, ok bool) {
 	return !strings.HasPrefix(pres, "allowed") || privacyHides(read("PJSIP_HEADER(read,Privacy)")) ||
 		fromHides(read("PJSIP_HEADER(read,From)")) || remotePartyHides(read("PJSIP_HEADER(read,Remote-Party-ID)")), true
 }
+
+// numberHides reports whether the number Asterisk has for a caller names
+// nobody.
+func numberHides(v string) bool { return strings.EqualFold(v, "anonymous") }
 
 // privacyHides reads a Privacy header: any value hides the caller but none
 // and those that are about something else (the session, the redirections)

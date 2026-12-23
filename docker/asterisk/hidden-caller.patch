@@ -1,0 +1,55 @@
+Keep the caller of a marked call as they are on their channel until the call ends, in
+res_pjsip_caller_id.c of Asterisk 24.0.0: when the dial plan set NPBX_CALLER_HIDDEN on the
+channel, no later request or response of the call changes the channel's caller or queues a
+connected line update. Calls without the mark go on as before, and the mark is looked up
+only when an update would be queued.
+Applies to the pristine release on its own.
+
+--- a/res/res_pjsip_caller_id.c
++++ b/res/res_pjsip_caller_id.c
+@@ -34,6 +34,7 @@
+ #include "asterisk/module.h"
+ #include "asterisk/callerid.h"
+ #include "asterisk/conversions.h"
++#include "asterisk/pbx.h"
+ 
+ static int extract_oli(const pjsip_param *param_list, char *buf, size_t len)
+ {
+@@ -174,6 +175,28 @@
+ 	ast_channel_queue_connected_line_update(session->channel, &connected, NULL);
+ }
+ 
++/*! \brief Channel variable the dial plan sets on the call of a caller who withholds their number */
++#define CALLER_HIDDEN_VAR "NPBX_CALLER_HIDDEN"
++
++/*!
++ * \internal
++ * \brief Determine if the caller on a session's channel withholds their number
++ *
++ * \param session The session whose channel to look at
++ * \retval 0 The dial plan did not mark the call
++ * \retval non-zero The caller stays as they are on the channel until the call ends
++ */
++static int caller_stays_hidden(const struct ast_sip_session *session)
++{
++	int hidden;
++
++	/* The value belongs to the channel: it is read while the lock is held */
++	ast_channel_lock(session->channel);
++	hidden = !ast_strlen_zero(pbx_builtin_getvar_helper(session->channel, CALLER_HIDDEN_VAR));
++	ast_channel_unlock(session->channel);
++	return hidden;
++}
++
+ /*!
+  * \internal
+  * \brief Make updates to connected line information based on an incoming request.
+@@ -196,7 +219,7 @@
+ 
+ 	ast_party_id_init(&id);
+ 	if (!ast_sip_set_id_connected_line(rdata, &id)) {
+-		if (should_queue_connected_line_update(session, &id)) {
++		if (should_queue_connected_line_update(session, &id) && !caller_stays_hidden(session)) {
+ 			queue_connected_line_update(session, &id);
+ 		}
+ 	}

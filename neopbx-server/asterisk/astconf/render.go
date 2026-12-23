@@ -571,6 +571,9 @@ func renderTrunks(cfg Config) *confWriter {
 		w.setBool("force_rport", !t.NATOff)
 		w.setBool("rewrite_contact", !t.NATOff)
 		w.setBool("trust_id_inbound", true)
+		if t.Bridge {
+			w.set("set_var", BridgeVar+"=1")
+		}
 		if t.OutboundProxy != "" {
 			w.set("outbound_proxy", proxyURI(t))
 		}
