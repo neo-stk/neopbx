@@ -219,20 +219,17 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	for _, t := range sp.tracks {
 		switch {
 		case t.done:
-		case t.asked && (!t.started.IsZero() || !t.askedAt.IsZero()):
-			if t.started.IsZero() {
-				t.started = t.askedAt
-			}
-			switch {
-			case sp.paused:
-				// The former server may have resumed it without saying so
+		case t.asked && t.started.IsZero() && !t.askedAt.IsZero():
+			t.started = t.askedAt
+			// Silent already when the former server heard of the start
+			r.svc.mute(t.name, false)
+			if sp.paused {
 				r.svc.mute(t.name, true)
-			case ts.Paused || s.Secret:
-				// Resumed since the snapshot, or the server that sent a
-				// door's code is gone with the end of its silence, and the
-				// code is out by now
-				r.svc.mute(t.name, false)
 			}
+		case t.asked && !sp.paused:
+			// Resumed since the snapshot, or silent for a pause nobody was
+			// told of, or for a door's code, which is out by now
+			r.svc.mute(t.name, false)
 		case !t.asked && t.snoop != "":
 			// Its RecordingStarted comes to this server, which mutes it
 			// when the span is paused.

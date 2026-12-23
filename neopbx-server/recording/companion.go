@@ -703,10 +703,11 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		if t == nil {
 			return
 		}
-		if t.started.IsZero() {
-			t.started = e.At.At
-			c.SnapshotChanged()
+		if !t.started.IsZero() {
+			return // taken over, and silent already if it has to be
 		}
+		t.started = e.At.At
+		c.SnapshotChanged()
 		if r.span.paused || r.secret {
 			r.svc.mute(t.name, true)
 		}
@@ -732,6 +733,9 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 // out, the recording holds silence. Its length and time line stay, and a
 // recording that is paused stays muted after it.
 func (r *recorder) SecretTones(c *engine.Call, sending bool) {
+	if r.secret == sending {
+		return
+	}
 	r.secret = sending
 	c.SnapshotChanged()
 	if r.span == nil || r.span.paused {
@@ -908,7 +912,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		}
 		r.span.paused, r.span.pausedAt = true, c.Now()
 		for _, t := range r.span.tracks {
-			if !t.started.IsZero() {
+			if !t.started.IsZero() && !r.secret { // silent already while a door's code goes out
 				r.svc.mute(t.name, true)
 			}
 		}
@@ -921,7 +925,6 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 			return nil
 		}
 		r.resume(c)
-		r.svc.saveCall(c)
 		r.play(c, "recording.resumed")
 		r.svc.publish(c, "recording.resumed", r.span.id)
 	}
@@ -971,17 +974,21 @@ func (r *recorder) mayGoOn(c *engine.Call, reason, by string) bool {
 	return r.decision.MayStart(by)
 }
 
+// resume ends a pause. The journal has it before the tracks are heard again: a
+// server that stops in between leaves them silent, and the next one unmutes
+// them (Resume), so one that is paused for the journal is silent for sure.
 func (r *recorder) resume(c *engine.Call) {
 	sp := r.span
 	now := c.Now()
+	sp.pauses = append(sp.pauses, Pause{FromMS: sp.pausedAt.Sub(sp.start).Milliseconds(), ToMS: now.Sub(sp.start).Milliseconds()})
+	c.UpdateSpan(sp.pauseSeg, func(s *engine.Segment) { s.EndedAt, s.Result = now, "resumed" })
+	sp.paused, sp.pauseSeg = false, -1
+	r.svc.saveCall(c)
 	for _, t := range sp.tracks {
 		if !t.started.IsZero() && !r.secret {
 			r.svc.mute(t.name, false)
 		}
 	}
-	sp.pauses = append(sp.pauses, Pause{FromMS: sp.pausedAt.Sub(sp.start).Milliseconds(), ToMS: now.Sub(sp.start).Milliseconds()})
-	c.UpdateSpan(sp.pauseSeg, func(s *engine.Segment) { s.EndedAt, s.Result = now, "resumed" })
-	sp.paused, sp.pauseSeg = false, -1
 }
 
 func (r *recorder) play(c *engine.Call, key string) {

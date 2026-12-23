@@ -388,3 +388,34 @@ func TestAnObjectionInARoomHoldsWithAnOlderSnapshot(t *testing.T) {
 		t.Errorf("%d notices after the restart", n-notices)
 	}
 }
+
+// A pause while a door's code goes out is a pause: Asterisk unmutes a recording
+// that is muted twice.
+func TestAPauseWhileADoorsCodeGoesOutIsSilent(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
+	a1 := h.callUp()
+	h.advance(4 * time.Second)
+	secret := func(on bool) {
+		t.Helper()
+		if err := h.eng.WithCall(t.Context(), "c1", func(c *engine.Call) error {
+			c.Companion(CompanionName).(*recorder).SecretTones(c, on)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secret(true)
+	h.advance(time.Second)
+	h.control(ActionPause)
+	h.advance(time.Second)
+	secret(false)
+	h.advance(4 * time.Second)
+	a1.HangUp()
+	h.advance(5 * time.Second)
+	_, pcm := h.file(h.recordings()[0])
+	const second = 8000
+	if !loud(pcm[:second]) || loud(pcm[3*second+800:]) {
+		t.Errorf("sound at the start %v, after the code and the pause began %v", loud(pcm[:second]), loud(pcm[3*second+800:]))
+	}
+	h.assertClean()
+}

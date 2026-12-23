@@ -421,7 +421,9 @@ func (s *Service) notice(department, key, objectionKey string) ([]string, error)
 	return p.Media(prompts.Say(key, vars))
 }
 
-// mute mutes or unmutes a live recording, from the engine's loop.
+// mute mutes or unmutes a live recording, from the engine's loop. Never mute
+// one that may be muted: Asterisk 24 then unmutes it. An unmute more does
+// nothing.
 func (s *Service) mute(name string, on bool) {
 	r := s.recordings()
 	if r == nil {
