@@ -333,6 +333,7 @@ type Call struct {
 	e              *Engine
 	state          CallState
 	wakeDevices    map[string]Device
+	wokenAt        time.Time // when a sleeping device was last offered the call
 	declinedWake   map[string]bool
 	pendingAnswers map[*Leg]*pendingAnswer
 	noAnswerWaits  []*noAnswerWait // steps at no answer that wait for a woken phone (pending.go)
@@ -1945,7 +1946,7 @@ func (c *Call) snapshot() CallSnapshot {
 		StartedAt: c.rec.StartedAt, AnsweredAt: c.rec.AnsweredAt, EndedAt: c.rec.EndedAt, Outcome: c.rec.Outcome,
 		EndedBy: c.rec.EndedBy, Monitor: c.MonitorOf(), WakeDevices: c.wakeSnapshot(), DeclinedWake: c.declinedWakeSnapshot(),
 		Fax: c.FaxState(), FaxDiverted: c.FaxDiverted(), MissedAsFax: c.MissedAsFax(), CallerIDPresented: c.rec.CallerIDPresented,
-		Adding: c.addState(),
+		Adding: c.addState(), joined: c.joinedParts(),
 	}
 	switch {
 	case c.adding != nil:

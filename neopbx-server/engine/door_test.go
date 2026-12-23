@@ -267,7 +267,7 @@ func TestADoorOnHoldStaysShut(t *testing.T) {
 	w.a1.Dial("211")
 	w.advance(2 * time.Second)
 	opens := func() bool {
-		list, err := w.eng.OwnCalls(context.Background(), "alice")
+		list, err := w.eng.OwnCalls(context.Background(), Person{{ExtensionID: "alice"}})
 		if err != nil || len(list) != 1 {
 			t.Fatalf("own calls %v %v", list, err)
 		}

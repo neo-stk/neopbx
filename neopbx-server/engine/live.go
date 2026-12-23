@@ -97,6 +97,9 @@ type CallSnapshot struct {
 	// An emergency call, a fax, a monitor, a third party or a party on a
 	// line or a desk phone clears it, and the web caller drops to audio.
 	Video bool
+	// joined are the parts extensions have in the call, with when each
+	// began (person.go).
+	joined []joined
 }
 
 // OnCall lists the extensions that are in the call now: its caller until

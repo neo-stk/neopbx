@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -31,25 +30,29 @@ type monitorStarted struct {
 	CallID string `json:"call_id"`
 }
 
-func (h *handlers) visibleMonitorTarget(r *http.Request, own string) bool {
+func (h *handlers) visibleMonitorTarget(r *http.Request) bool {
 	calls, err := h.d.PBX.Calls(r.Context())
+	if err != nil {
+		return false
+	}
+	person, err := routeutil.Person(r, h.d.Store)
 	if err != nil {
 		return false
 	}
 	for _, call := range calls {
 		if call.ID == r.PathValue("id") {
-			return callVisible(authn.Grants(r), own, call)
+			return callVisible(authn.Grants(r), person, call)
 		}
 	}
 	return false
 }
 
-func (h *handlers) monitorTargetFailed(w http.ResponseWriter, r *http.Request, own string, err error) {
+func (h *handlers) monitorTargetFailed(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, supervisor.ErrNotAllowed), errors.Is(err, supervisor.ErrEmergency),
 		errors.Is(err, engine.ErrMonitorRefused), errors.Is(err, engine.ErrNotAnswered), errors.Is(err, engine.ErrNotParty),
 		errors.Is(err, engine.ErrNotPossibleForThisCall), errors.Is(err, engine.ErrFaxCall):
-		if !h.visibleMonitorTarget(r, own) {
+		if !h.visibleMonitorTarget(r) {
 			callNotFound(w, r)
 			return
 		}
@@ -90,7 +93,7 @@ func (h *handlers) startMonitor(w http.ResponseWriter, r *http.Request) {
 		err = supervisor.MayListen(r.Context(), h.d.Store, g, x.ID, t)
 	}
 	if err != nil {
-		h.monitorTargetFailed(w, r, own, err)
+		h.monitorTargetFailed(w, r, err)
 		return
 	}
 	id, err := h.s.Monitor.Start(r.Context(), monitor.StartRequest{SupervisorExtensionID: own, DeviceID: in.DeviceID, Mode: mode,
@@ -372,6 +375,11 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 	if hasOwn {
 		ownID = idText(own.ID)
 	}
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return
+	}
 	g := authn.Grants(r)
 	var call *engine.CallSnapshot
 	for i := range calls {
@@ -387,8 +395,9 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 	// The shared rule (decision P144): the call is seen by its audience,
 	// and the person it rings for now sends it on as their own; whoever
 	// handed it on has no part in it any more
-	mine := mayDivertOwn(*call, ownID)
-	if !g.HasIn("call.view", dept) && (ownID == "" || !slices.Contains(call.Audience(), ownID)) {
+	ringing := call.RingsForAs(person)
+	mine := ringing != ""
+	if !g.HasIn("call.view", dept) && call.PartOf(person) == "" {
 		callNotFound(w, r)
 		return
 	}
@@ -397,8 +406,11 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	by := ownID
+	if mine {
+		by = ringing
+	}
 	var opts []engine.ControlOption
-	if in.ExtensionID != "" && in.ExtensionID != ownID {
+	if in.ExtensionID != "" && in.ExtensionID != by {
 		id, ok := routeutil.ParseID(in.ExtensionID)
 		if !ok {
 			fail(w, r, "", calling.ErrExtensionNotFound)
@@ -427,11 +439,4 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, nil)
-}
-
-// mayDivertOwn reports whether the call rings for the extension now, so
-// it may pick it up or send it elsewhere as its own (POST
-// /api/calls/{id}/divert, the switchboard's and the board's may_divert).
-func mayDivertOwn(c engine.CallSnapshot, ownID string) bool {
-	return ownID != "" && slices.Contains(c.RingsFor(), ownID)
 }

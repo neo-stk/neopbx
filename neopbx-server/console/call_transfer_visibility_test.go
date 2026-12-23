@@ -141,7 +141,7 @@ func TestTheCallerKeepsATransferredCallAndTheTransferrerLosesItEverywhere(t *tes
 	t.Cleanup(service.Stop)
 	server := newServerWith(t, db, nil, func(options *Options) { options.PBX = service })
 	sockets := serveLive(t, server)
-	hub := live.NewHub(live.Options{Bus: server.srv.Deps().Bus})
+	hub := live.NewHub(live.Options{Bus: server.srv.Deps().Bus, Lookup: server.srv.Deps().Calling.Directory()})
 	go hub.Run(t.Context())
 	sink.hub.Store(hub)
 	owner := server.setup()

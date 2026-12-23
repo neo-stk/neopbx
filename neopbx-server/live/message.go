@@ -10,7 +10,6 @@ package live
 
 import (
 	"encoding/json"
-	"slices"
 	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -307,10 +306,9 @@ type Call struct {
 	Kind string   `json:"kind"`
 	Fax  *CallFax `json:"fax"`
 
-	// onCall and ringsFor are who is on the call now and who it rings for
-	// (engine.CallSnapshot.OnCall and RingsFor): the call's audience.
+	// accounts are the people the call is of (Accounts), filled by the hub.
 	// They are not sent.
-	onCall, ringsFor []string
+	accounts []int64
 }
 
 // Adding is a party being added to a call: State is "ringing", or
@@ -364,18 +362,12 @@ func KindOf(f *engine.FaxCall) string {
 	return KindVoice
 }
 
-// Extensions are the extensions that see the call as their own: those on
-// it now and those it rings for (decision P144, engine.CallSnapshot.Audience).
+// Accounts are the people who see the call as their own: whoever had one of
+// the extensions on it now, or that it rings for (decision P144,
+// engine.CallSnapshot.Audience), when that extension came to the call. An
+// extension that changes hands meanwhile leaves the call with them (#2777).
 // A call event goes to them and to whoever may see calls of its department.
-func (c *Call) Extensions() []string {
-	out := []string{}
-	for _, id := range append(append([]string{}, c.onCall...), c.ringsFor...) {
-		if id != "" && !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	return out
-}
+func (c *Call) Accounts() []int64 { return c.accounts }
 
 // Department is the call's department as a number, 0 for none.
 func (c *Call) Department() int64 { return parseID(c.DepartmentID) }
@@ -499,7 +491,6 @@ func CallOf(s engine.CallSnapshot, trunkName func(id string) string) Call {
 		TrunkID: s.TrunkID, Emergency: s.Emergency, HelpLine: s.HelpLine, OnHold: s.Held, From: partyOf(s.From), To: partyOf(s.To),
 		Ringing: s.Ringing, StartedAt: httpx.TimeOf(s.StartedAt), AnsweredAt: timeOrNil(s), EndedAt: endOrNil(s),
 		Outcome: string(s.Outcome), EndedBy: string(s.EndedBy), Kind: KindOf(s.Fax), Fax: CallFaxOf(s.Fax),
-		onCall: s.OnCall(), ringsFor: s.RingsFor(),
 	}
 	if s.State != engine.CallEnded {
 		c.Outcome, c.EndedBy = "", ""

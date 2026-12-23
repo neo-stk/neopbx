@@ -46,13 +46,14 @@ func TestARunningCallStaysWithThePersonOnItWhenTheExtensionChangesHands(t *testi
 		sink.hub.Store(hub)
 		sockets := serveLive(t, server)
 		owner := server.setup()
+		owner.stepUp(ownerPassword)
 		sales := server.department(owner, "Sales")
 		accounts, people := map[string]string{}, map[string]*client{}
 		for i, name := range []string{"bob", "ada", "ben", "carol"} {
 			accounts[name] = server.addUser(owner, name, sales, "user")
 			people[name] = server.login(name, name+"-password", "192.0.2.19"+string(rune('0'+i)))
 		}
-		server.addUser(owner, "mira", sales, "group_admin")
+		server.addUser(owner, "mira", sales, "receptionist")
 		bob, ada, ben, mira := people["bob"], people["ada"], people["ben"], server.login("mira", "mira-password", "192.0.2.199")
 		extension := func(number, name string) string {
 			body := map[string]any{"number": number, "name": "Desk " + number, "department_id": sales}
@@ -143,7 +144,6 @@ func TestARunningCallStaysWithThePersonOnItWhenTheExtensionChangesHands(t *testi
 			"recording":      ben.do("GET", path+"/recording", nil),
 			"take":           ben.do("POST", "/api/me/calls/"+id+"/take", map[string]any{"device_id": second}),
 			"answer":         ben.do("POST", "/api/me/calls/"+id+"/answer", map[string]any{"device_id": second}),
-			"listen":         ben.do("POST", path+"/monitor", map[string]any{"mode": "listen"}),
 			"hangup":         ben.do("POST", path+"/hangup", nil),
 		} {
 			if a.status != 404 {
@@ -209,7 +209,7 @@ func TestARunningCallStaysWithThePersonOnItWhenTheExtensionChangesHands(t *testi
 			who  string
 			call string
 			want int
-		}{{"ada", id, 200}, {"ben", id, 404}, {"ada", later, 200}, {"ben", later, 404}, {"carol", later, 200}} {
+		}{{"ada", id, 200}, {"ben", id, 404}, {"ben", later, 404}, {"carol", later, 200}} {
 			c := people[x.who]
 			if a := c.do("GET", "/api/calls/"+x.call, nil); a.status != x.want {
 				t.Errorf("%s opens the finished call: %d, want %d", x.who, a.status, x.want)

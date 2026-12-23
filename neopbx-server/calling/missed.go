@@ -43,10 +43,10 @@ const missedCallWhere = `((c.answered_at IS NULL AND c.ended_at IS NOT NULL
 	AND c.outcome NOT IN ('', 'feature', 'nothing_to_pick_up', 'pickup_refused', 'self_call')) OR ` + MissedAsFaxCond + `)`
 
 // sinceHeld keeps the calls the extension's person had while they held it:
-// none started before they got it (Extension.AccountSince). Its argument is
-// the extension's id.
-const sinceHeld = ` AND NOT EXISTS (SELECT 1 FROM extensions sx WHERE sx.id = ? AND sx.account_since IS NOT NULL
-	AND sx.account_since > c.started_at)`
+// it joined none before they got it (Extension.AccountSince). Its argument
+// is the extension's id.
+var sinceHeld = ` AND NOT EXISTS (SELECT 1 FROM extensions sx WHERE sx.id = ? AND sx.account_since IS NOT NULL
+	AND sx.account_since > ` + joinedSince("CAST(sx.id AS TEXT)") + `)`
 
 // CountUnseenMissedCalls counts ended unanswered calls directed to extID
 // (not originated by extID) after the account's missed_calls_seen watermark.
