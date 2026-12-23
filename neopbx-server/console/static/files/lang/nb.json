@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} til {end}",
     "to": "Til",
     "trace_closed_next": "ikke brukt: stengt på det tidspunktet",
+    "trace_cut": "Det fulgte flere trinn som ikke er lagret",
     "trace_forward_limit": "avvist: viderekoblet for mange ganger",
     "trace_forwarded_to": "Viderekoblet til",
     "trace_full": "anropsgrense nådd",

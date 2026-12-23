@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} à {end}",
     "to": "Au",
     "trace_closed_next": "non utilisée : fermé à cette heure",
+    "trace_cut": "D'autres étapes ont suivi et ne sont pas conservées",
     "trace_forward_limit": "refusé : renvoyé trop souvent",
     "trace_forwarded_to": "Renvoyé vers",
     "trace_full": "limite d'appels atteinte",

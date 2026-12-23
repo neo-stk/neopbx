@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} to {end}",
     "to": "To",
     "trace_closed_next": "not used: closed at that time",
+    "trace_cut": "More steps followed and are not kept",
     "trace_forward_limit": "refused: forwarded too often",
     "trace_forwarded_to": "Forwarded to",
     "trace_full": "call limit reached",

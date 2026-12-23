@@ -3583,6 +3583,7 @@
     "timeline_span": "{start}–{end}",
     "to": "Asti",
     "trace_closed_next": "ei käytetty: suljettu siihen aikaan",
+    "trace_cut": "Vaiheita oli vielä lisää, mutta niitä ei ole tallennettu",
     "trace_forward_limit": "hylätty: siirretty liian monta kertaa",
     "trace_forwarded_to": "Siirretty kohteeseen",
     "trace_full": "puheluraja täynnä",

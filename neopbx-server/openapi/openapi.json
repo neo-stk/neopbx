@@ -81512,8 +81512,8 @@
           "at": { "type": "string", "format": "date-time", "description": "RFC 3339 in UTC with milliseconds." },
           "kind": {
             "type": "string",
-            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "forward"],
-            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, a forward."
+            "enum": ["number", "incoming_line", "caller_block", "inbound_rule", "hours", "destination", "dialled", "outbound_rule", "line", "call_limit", "forward", "cut"],
+            "description": "What was decided on: the called number of an incoming call, the line it came in on, a block of the caller, an inbound rule, office hours, where the call was sent, what a dialled number is, an outbound rule, an outside line, a limit of outside calls, a forward. cut says that more steps followed than a trace holds."
           },
           "target_kind": { "type": "string", "description": "What the step names: trunk, inbound_rule, outbound_rule, schedule, or the kind of a destination; empty for none." },
           "target_id": { "type": "string", "description": "Its id; empty when it is hidden or has none, such as an outside number." },

@@ -65,11 +65,11 @@ func (s *Service) CancelAdd(ctx context.Context, callID, extensionID string, opt
 
 // TakeAsFax receives a fax from the other party of an extension's call
 // into box and ends the extension's side (engine.TakeAsFax).
-func (s *Service) TakeAsFax(ctx context.Context, callID, extensionID string, box engine.Ref) error {
+func (s *Service) TakeAsFax(ctx context.Context, callID, extensionID string, box engine.Ref, opts ...engine.ControlOption) error {
 	if s == nil {
 		return ErrOff
 	}
-	return s.eng.TakeAsFax(ctx, callID, extensionID, box)
+	return s.eng.TakeAsFax(ctx, callID, extensionID, box, opts...)
 }
 
 // SendDTMF plays digits into a call for an extension's party.
@@ -89,13 +89,13 @@ func (s *Service) MoveCall(ctx context.Context, req engine.MoveRequest) (engine.
 	return s.eng.MoveCall(ctx, req)
 }
 
-// OwnCalls lists the live calls an extension takes part in on its devices
+// OwnCalls lists the live calls a person takes part in on their devices
 // (engine.OwnCalls).
-func (s *Service) OwnCalls(ctx context.Context, extensionID string) ([]engine.OwnCall, error) {
+func (s *Service) OwnCalls(ctx context.Context, who engine.Person) ([]engine.OwnCall, error) {
 	if s == nil {
 		return nil, ErrOff
 	}
-	return s.eng.OwnCalls(ctx, extensionID)
+	return s.eng.OwnCalls(ctx, who)
 }
 
 // AnswerPending dials one device of an extension so it takes the exact

@@ -3583,6 +3583,7 @@
     "timeline_span": "{start}–{end}",
     "to": "Do",
     "trace_closed_next": "nie użyto: wtedy zamknięte",
+    "trace_cut": "Były też dalsze kroki, które nie są zapisane",
     "trace_forward_limit": "odrzucono: przekazane zbyt wiele razy",
     "trace_forwarded_to": "Przekazano do",
     "trace_full": "osiągnięto limit połączeń",

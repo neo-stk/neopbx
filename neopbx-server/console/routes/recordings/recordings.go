@@ -669,16 +669,17 @@ func (h *handlers) liveCall(w http.ResponseWriter, r *http.Request) (engine.Call
 		routeutil.Internal(w, r, "live", err)
 		return engine.CallSnapshot{}, "", false
 	}
-	own := ""
-	if x, ok := h.ownExtension(r); ok {
-		own = routeutil.IDText(x.ID)
+	person, err := routeutil.Person(r, h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "own calls", err)
+		return engine.CallSnapshot{}, "", false
 	}
 	g := authn.Grants(r)
 	for _, c := range calls {
 		if c.ID != r.PathValue("id") {
 			continue
 		}
-		party := false
+		own, party := c.OnCallAs(person), false
 		for _, p := range c.Parties {
 			if own != "" && p.ExtensionID == own {
 				party = true

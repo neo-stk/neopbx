@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} bis {end}",
     "to": "Bis",
     "trace_closed_next": "nicht verwendet: zu dieser Zeit geschlossen",
+    "trace_cut": "Weitere Schritte folgten und sind nicht gespeichert",
     "trace_forward_limit": "abgelehnt: zu oft weitergeleitet",
     "trace_forwarded_to": "Weitergeleitet an",
     "trace_full": "Anrufgrenze erreicht",

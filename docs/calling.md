@@ -817,18 +817,36 @@ calls of their own extensions without a permission, and `call.view` adds the cal
 departments it reaches. `own=true` leaves only one's own, which the web caller and the phone app list.
 
 A call is a person's own when it was made from, to or answered by an extension that was theirs when
-the call started (#2098). `extension_holders` keeps who had which extension from when to when, written
+the extension joined the call: when it placed the call, when one of its devices answered, or, when none did,
+when they began to ring or the call started (#2098, #2777). `extension_holders` keeps who had which extension from when to when, written
 in the transaction that changes the person; `calling.Own` makes the condition of it. So when an
 extension goes to someone else, the previous person keeps their calls, also with another extension,
 without one, or once the extension is deleted, and the new person sees none of them: in the list, one by
 one, in click to call's list and in the export. Recordings (list, player, download, transcripts and
-their search) are of whoever had the extension when it joined the recorded call, so one that starts after the
+their search) follow the same rule, so one that starts after the
 extension changed hands in the middle of a call stays the previous person's. The unseen missed calls and the caller lookup of the phone book look
 at the extension the person has now, from when they got it (`extensions.account_since`). Voicemail boxes,
 fax boxes and chats belong to the account and never moved with the extension. In multi-company mode the
 calls of an extension a person had count only while they belong to the company the call was in. The
 history starts with the update that brought it: who had an extension before the present person is not
 known. `own_extension_id` in an answer names the person's extension in the call.
+
+A call that runs while its extension changes hands stays with the person on it until it ends (#2777), by the
+same rule: `calling.Own.Person` hands the call engine the extensions a person has and had, and
+`engine.CallSnapshot.PartOf` says with which one a live call is theirs. They keep it on the live list, in the
+switchboard, in their own calls and on the events sockets, and hold, transfer, merge, record or end it, also
+without any extension. The next person has no part in it, by the API or by a dial code (take a call, pick
+up), and an emergency call stays with its parties. Three things go with the extension at once: the person
+before cannot move the call to another device, since the devices are the next person's, opens no door with it
+in the console or the apps, since a door's list means whoever has the extension, and their app and web caller
+devices are removed as at every change of person, so a call they talk in there ends. A call that rings at the change rings for the person before until somebody answers; answered at a phone
+of the extension, it is of the person who has it now. What a desk phone in the call can do itself does not change: whoever
+holds the handset talks, and its keys hold, transfer and hang up. `call.view`, `call.control` and
+`call.listen` reach the call as before. Logging in or out at a shared desk phone gives its calls to nobody
+else either: a call belongs to the extension that was logged in when it began.
+
+A person who gets another extension while they are on an emergency call stays busy for every call to the new
+one until it ends (#2838), and so does the extension the emergency call is on, whoever has it by then.
 
 `GET /api/calls/live` answers from the engine's state, and the console
 follows it over its events socket ([live-events.md](live-events.md)). The console's pages are in
@@ -854,7 +872,8 @@ as "Why it went there".
   another company's rules, numbers or people from a call.
 - A call to a help line names no outbound rule, in its trace and in its record: a rule may be there for
   that one number, and its name say so.
-- A trace has at most 200 steps, goes with its call, and starts with the update that brought it. After a
+- A trace has at most 200 steps for each run of the server, and one more, `cut`, that says steps followed
+  which it does not hold. It goes with its call, and starts with the update that brought it. After a
   restart of the server the steps from before stay and new ones follow.
 
 ## The directory and Asterisk's configuration

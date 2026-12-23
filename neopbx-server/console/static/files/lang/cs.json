@@ -3583,6 +3583,7 @@
     "timeline_span": "{start}–{end}",
     "to": "Do",
     "trace_closed_next": "nepoužito: v tu dobu zavřeno",
+    "trace_cut": "Následovaly další kroky, které nejsou uložené",
     "trace_forward_limit": "odmítnuto: přesměrováno příliš často",
     "trace_forwarded_to": "Přesměrováno na",
     "trace_full": "dosažen limit hovorů",

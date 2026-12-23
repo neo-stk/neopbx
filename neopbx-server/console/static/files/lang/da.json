@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} til {end}",
     "to": "Til",
     "trace_closed_next": "ikke brugt: lukket på det tidspunkt",
+    "trace_cut": "Der fulgte flere trin, som ikke er gemt",
     "trace_forward_limit": "afvist: viderestillet for mange gange",
     "trace_forwarded_to": "Viderestillet til",
     "trace_full": "opkaldsgrænse nået",

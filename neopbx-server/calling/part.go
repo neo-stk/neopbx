@@ -2,7 +2,9 @@ package calling
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"math/big"
 	"slices"
 	"strings"
 
@@ -132,6 +134,11 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 		}
 	}
 	m.Asterisk.InboundFallback.DeviceIDs = fb
+	if pm.fallback.Number != "" {
+		if m.Asterisk.InboundFallback.Mark, err = p.s.failsafeMark(ctx); err != nil {
+			return err
+		}
+	}
 	if len(pm.blocks.Patterns) > 0 {
 		bl := pm.blocks
 		bl.Patterns = slices.Clone(bl.Patterns)
@@ -226,4 +233,31 @@ func offeredHops(route []astconf.EmergencyHop, trunks map[string]astconf.Trunk) 
 		}
 	}
 	return out
+}
+
+// failsafeMarkKey keeps the server's failsafe mark in server_config.
+const failsafeMarkKey = "calling.failsafe_mark"
+
+// failsafeMark is the mark on the failsafe's calls to an outside fallback
+// number (astconf.InboundFallback.Mark): random digits made once per server.
+// The configuration writes it into Asterisk's dialplan, which has it while
+// the server is down.
+func (s *Store) failsafeMark(ctx context.Context) (string, error) {
+	mark, ok, err := s.db.GetConfig(ctx, failsafeMarkKey)
+	if err != nil || ok {
+		return mark, err
+	}
+	var digits strings.Builder
+	for range 20 {
+		n, err := rand.Int(rand.Reader, big.NewInt(10))
+		if err != nil {
+			return "", err
+		}
+		digits.WriteString(n.String())
+	}
+	if err := store.AddConfig(ctx, s.db, failsafeMarkKey, digits.String(), s.now()); err != nil {
+		return "", err
+	}
+	mark, _, err = s.db.GetConfig(ctx, failsafeMarkKey)
+	return mark, err
 }

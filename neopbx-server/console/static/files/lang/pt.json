@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} a {end}",
     "to": "Até",
     "trace_closed_next": "não usada: fechado a essa hora",
+    "trace_cut": "Seguiram-se mais passos que não são guardados",
     "trace_forward_limit": "recusado: desviada demasiadas vezes",
     "trace_forwarded_to": "Desviada para",
     "trace_full": "limite de chamadas atingido",

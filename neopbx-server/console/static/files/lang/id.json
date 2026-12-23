@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} sampai {end}",
     "to": "Sampai",
     "trace_closed_next": "tidak dipakai: tutup pada waktu itu",
+    "trace_cut": "Ada langkah lain setelahnya yang tidak disimpan",
     "trace_forward_limit": "ditolak: terlalu sering diteruskan",
     "trace_forwarded_to": "Diteruskan ke",
     "trace_full": "batas panggilan tercapai",

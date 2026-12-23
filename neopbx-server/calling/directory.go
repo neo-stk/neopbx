@@ -68,7 +68,9 @@ type snapshot struct {
 	extensions map[string]engine.Extension
 	devices    map[string]engine.Device
 	byNumber   map[string]string
-	routing    *engine.Routing
+	// holders is who has and had which extension (#2098).
+	holders map[int64][]holder
+	routing *engine.Routing
 	// unanswered are the host names the resolver gave no answer for.
 	unanswered []string
 	// sameHosts are the pairs of host names that agreed at a save, agreed
@@ -316,6 +318,20 @@ func (d *Directory) Devices(ctx context.Context, extensionID string) ([]engine.D
 	return devicesOf(snap, extensionID), nil
 }
 
+// Holder is the account that had an extension at a time, 0 for nobody.
+func (d *Directory) Holder(ctx context.Context, extensionID string, at time.Time) (int64, error) {
+	snap, err := d.current(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, h := range snap.holders[extInt(extensionID)] {
+		if (Held{Since: h.since, Until: h.until}).has(at) {
+			return h.account, nil
+		}
+	}
+	return 0, nil
+}
+
 // Extensions lists the extensions that are on, by number.
 func (d *Directory) Extensions(ctx context.Context) ([]engine.Extension, error) {
 	snap, err := d.current(ctx)
@@ -489,6 +505,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	if snap.holders, err = readHolders(ctx, q); err != nil {
+		return nil, err
+	}
 	depts, _, err := access.ListDepartments(ctx, q, all, 1000000, 0)
 	if err != nil {
 		return nil, err
@@ -497,6 +516,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	for _, d := range depts {
 		hides[d.ID], video[d.ID] = d.HideNumber, d.VideoCallsOn()
 	}
+	people := peopleOf(snap.holders)
 	extByID := map[int64]Extension{}
 	for _, x := range exts {
 		extByID[x.ID] = x
@@ -506,7 +526,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		u := engine.Extension{ID: idText(x.ID), Number: x.Number, Name: x.Name, DepartmentID: idText(x.DepartmentID),
 			OutboundCallerID: x.OutboundCallerID, EmergencyCallerID: x.EmergencyCallerID, OutboundCalls: x.OutboundCalls,
 			HideNumber:  HidesNumber(x.ShowNumber, hides[x.DepartmentID]),
-			RingTimeout: time.Duration(x.RingSeconds) * time.Second}
+			RingTimeout: time.Duration(x.RingSeconds) * time.Second, HandedAt: handedAt(snap.holders[x.ID])}
+		if x.AccountID != nil {
+			u.Person = people[*x.AccountID]
+		}
 		snap.extensions[u.ID] = u
 		snap.byNumber[x.Number] = u.ID
 		snap.model.extensions = append(snap.model.extensions, u)

@@ -21,6 +21,7 @@ func (c *Call) OfferWake(device Device) bool {
 	}
 	delete(c.declinedWake, device.ID)
 	c.wakeDevices[device.ID] = device
+	c.wokenAt = c.e.now()
 	return true
 }
 

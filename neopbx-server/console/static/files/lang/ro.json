@@ -3583,6 +3583,7 @@
     "timeline_span": "{start} – {end}",
     "to": "Până la",
     "trace_closed_next": "nefolosită: închis la acea oră",
+    "trace_cut": "Au urmat și alți pași, care nu sunt păstrați",
     "trace_forward_limit": "refuzat: redirecționat de prea multe ori",
     "trace_forwarded_to": "Redirecționat către",
     "trace_full": "limita de apeluri atinsă",

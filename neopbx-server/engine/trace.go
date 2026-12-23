@@ -44,6 +44,9 @@ const (
 	TraceCallLimit TraceKind = "call_limit"
 	// TraceForward: a forward, and why it was not taken.
 	TraceForward TraceKind = "forward"
+	// TraceCut: steps followed that the trace does not hold
+	// (maxTraceSteps).
+	TraceCut TraceKind = "cut"
 )
 
 // The results of a step that are no DecisionKind, HoursState, LegResult or
@@ -72,11 +75,12 @@ type TraceStep struct {
 	Cause int
 }
 
-// maxTraceSteps bounds a trace: a call flow may go in circles for hours.
+// maxTraceSteps bounds a trace, per run of the server: a call flow may go in
+// circles for hours. One step more says that it was cut (TraceCut).
 const maxTraceSteps = 200
 
 var traceKinds = set(TraceNumber, TraceIncomingLine, TraceCallerBlock, TraceInboundRule, TraceHours, TraceDestination,
-	TraceDialled, TraceOutboundRule, TraceLine, TraceCallLimit, TraceForward)
+	TraceDialled, TraceOutboundRule, TraceLine, TraceCallLimit, TraceForward, TraceCut)
 
 // The kinds of a step's target. rowTargets have a row id; of the others
 // (an outside number, a person's mobile, a dial code) only the kind is
@@ -149,8 +153,11 @@ func CleanTrace(steps []TraceStep, helpLine bool) []TraceStep {
 func (c *Call) Trace(kind TraceKind, target Ref, result string) { c.trace(kind, target, result, 0) }
 
 func (c *Call) trace(kind TraceKind, target Ref, result string, cause asterisk.Cause) {
-	if len(c.rec.Trace) >= maxTraceSteps {
+	switch {
+	case len(c.rec.Trace) > maxTraceSteps:
 		return
+	case len(c.rec.Trace) == maxTraceSteps:
+		kind, target, result, cause = TraceCut, Ref{}, "", 0
 	}
 	c.rec.Trace = append(c.rec.Trace, TraceStep{At: c.e.now(), Kind: kind, Target: target, Result: result, Cause: int(cause)})
 	c.dirty = true

@@ -3583,6 +3583,7 @@
     "timeline_span": "{start}–{end}",
     "to": "Eddig",
     "trace_closed_next": "nem használva: akkor zárva volt",
+    "trace_cut": "További lépések következtek, ezek nincsenek elmentve",
     "trace_forward_limit": "elutasítva: túl sokszor átirányítva",
     "trace_forwarded_to": "Átirányítva ide",
     "trace_full": "híváskorlát elérve",
