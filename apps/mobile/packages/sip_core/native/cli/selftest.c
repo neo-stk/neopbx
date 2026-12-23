@@ -10,10 +10,12 @@
  *   sipcore-cli --selftest <udp|tcp|tls> <PCMU|PCMA|G722|opus> [srtp]
  *       a call with audio both ways, the codec and SRTP, hold and resume,
  *       RFC 4733 keys, hang up
- *   sipcore-cli --selftest trust <pem file>
- *       a call over TLS that checks the certificate, without a CA file:
- *       ok only when the system trusts the file's authority
- *       (test/trust-ca.sh makes one)
+ *   sipcore-cli --selftest trust <tls|wss> <pem file>
+ *       a call over TLS, or an account that registers over a secure
+ *       WebSocket (wssserver.c), without a CA file: ok only when the
+ *       system trusts the file's authority and the certificate is valid
+ *       for 127.0.0.1 today, else "refused:" and why (test/trust-ca.sh
+ *       makes the files)
  *   sipcore-cli --selftest aec [codec]
  *       a's microphone hears a's speaker 60 ms later, 6 dB down: b hears
  *       its own tone back until echo cancellation is on; then c's
@@ -29,6 +31,7 @@
 #include <string.h>
 #include <time.h>
 #include "sipcore.h"
+#include "wssserver.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -121,8 +124,8 @@ static void drain(void)
 	}
 }
 
-/* The first event from index from on of that type for that account (NULL:
- * any) whose text contains text (NULL: any); its index or -1. */
+/* The first event from index from on of that type (0: any) for that account
+ * (NULL: any) whose text contains text (NULL: any); its index or -1. */
 static int await(int from, int type, const char *account, const char *text)
 {
 	int waited = 0;
@@ -132,7 +135,7 @@ static int await(int from, int type, const char *account, const char *text)
 		drain();
 		for (i = from; i < nseen; i++) {
 			const sipcore_event *e = &seen[i];
-			if (e->type == type &&
+			if ((!type || e->type == type) &&
 			    (!account || !strcmp(e->account, account)) &&
 			    (!text || strstr(e->text, text)))
 				return i;
@@ -259,14 +262,7 @@ static int stalls(void)
 	return (int)jnum(report, "stalls");
 }
 
-static int start_verifying(int *port, int verify);
-
 static int start(int *port)
-{
-	return start_verifying(port, 0);
-}
-
-static int start_verifying(int *port, int verify)
 {
 	sipcore_config cfg;
 	char listen[64];
@@ -279,7 +275,6 @@ static int start_verifying(int *port, int verify)
 		*port = 20000 + rand() % 20000;
 		snprintf(listen, sizeof(listen), "127.0.0.1:%d", *port);
 		memset(&cfg, 0, sizeof(cfg));
-		cfg.verify_server = verify;
 		cfg.listen = listen;
 		cfg.loopback = 1;
 		err = sipcore_start(&cfg);
@@ -513,29 +508,77 @@ static int aec_test(const char *codec)
 	return 0;
 }
 
-/* A call over TLS that checks the certificate, with no CA file: it
- * connects only when the system's store trusts the authority that issued
- * pem_file (certificate and key, for 127.0.0.1). */
-static int trust_test(const char *pem_file)
+/* Says why the certificate was refused, for native/trusttest.sh. */
+static int refused(int i)
 {
-	char acall[SIPCORE_HANDLE], bcall[SIPCORE_HANDLE];
-	int port;
+	static const char *const why[] = {"no certificate problem", "name",
+		"expired", "authority", "other"};
+	int32_t v = i < 0 ? 0 : seen[i].value;
 
-	if (start_verifying(&port, 1))
+	printf("selftest: refused: %s\n",
+	       v >= 0 && v < (int32_t)(sizeof(why) / sizeof(why[0])) ?
+	       why[v] : "unknown");
+	return 1;
+}
+
+/* Without a CA file, against the certificate and key of pem_file for
+ * 127.0.0.1: a call over TLS, or an account that registers over a secure
+ * WebSocket. Both work only when the system's store trusts the authority
+ * that issued it. */
+static int trust_test(const char *transport, const char *pem_file)
+{
+	char acall[SIPCORE_HANDLE], uri[128];
+	int port, m, i;
+
+	if (start(&port))
 		return failed("start", NULL);
-	printf("selftest: %s, the system's certificate authorities, port %d\n",
-	       sipcore_version(), port);
-	if (sipcore_test_certificate(pem_file))
-		return failed("certificate", pem_file);
+	printf("selftest: %s, the system's certificate authorities over %s, "
+	       "port %d\n", sipcore_version(), transport, port);
 	sipcore_audio_processing(0, 0);
-	if (add("a", SIPCORE_TLS, "PCMU", 0, "sctest,1700") ||
-	    add("b", SIPCORE_TLS, "PCMU", 0, "sctest,1900"))
-		return failed("account", NULL);
-	if (connect_ab(port, "tls", acall, bcall))
-		return failed("trust", "no call over TLS: the system does not "
-			      "trust the certificate's authority");
-	printf("selftest: call over TLS with the certificate checked\n");
-	sipcore_call_hangup(acall, 0);
+	m = mark();
+	if (!strcmp(transport, "wss")) {
+		sipcore_account a;
+
+		/* The engine has port and the one above it. */
+		if (wssserver_start(port + 2, pem_file))
+			return failed("server", pem_file);
+		memset(&a, 0, sizeof(a));
+		snprintf(uri, sizeof(uri), "sip:a@127.0.0.1:%d", port + 2);
+		a.aor = uri;
+		a.transport = SIPCORE_WSS;
+		a.register_seconds = 60;
+		if (sipcore_account_add("a", &a))
+			return failed("account", NULL);
+		for (i = m; i >= 0;) {
+			i = await(i, 0, "a", NULL);
+			if (i < 0 || seen[i].type ==
+			    SIPCORE_EVENT_REGISTER_FAILED)
+				return refused(i);
+			if (seen[i++].type == SIPCORE_EVENT_REGISTERED)
+				break;
+		}
+		printf("selftest: registered over a secure WebSocket\n");
+	}
+	else {
+		if (sipcore_test_certificate(pem_file))
+			return failed("certificate", pem_file);
+		if (add("a", SIPCORE_TLS, "PCMU", 0, "sctest,1700") ||
+		    add("b", SIPCORE_TLS, "PCMU", 0, "sctest,1900"))
+			return failed("account", NULL);
+		snprintf(uri, sizeof(uri),
+			 "sip:b@127.0.0.1:%d;transport=tls", port + 1);
+		if (sipcore_call_dial("a", uri, acall, sizeof(acall)))
+			return failed("dial", uri);
+		for (i = m; i >= 0;) {
+			i = await(i, 0, NULL, NULL);
+			if (i < 0 || seen[i].type == SIPCORE_EVENT_CALL_CLOSED)
+				return refused(i);
+			if (seen[i++].type == SIPCORE_EVENT_CALL_INCOMING)
+				break;
+		}
+		printf("selftest: call over TLS with the certificate checked\n");
+		sipcore_call_hangup(acall, 0);
+	}
 	sipcore_stop();
 	printf("selftest: ok\n");
 	return 0;
@@ -550,12 +593,12 @@ int selftest(int argc, char *argv[])
 	if (limit_s <= 0)
 		limit_s = LIMIT_S;
 	start_watchdog();
-	if (argc >= 2 && !strcmp(argv[0], "trust"))
-		return trust_test(argv[1]);
+	if (argc >= 3 && !strcmp(argv[0], "trust"))
+		return trust_test(argv[1], argv[2]);
 	if (argc >= 1 && !strcmp(argv[0], "aec"))
 		return aec_test(argc > 1 ? argv[1] : "PCMU");
 	if (argc < 2)
-		return failed("arguments", "<udp|tcp|tls> <codec> [srtp] | aec [codec] | trust <pem>");
+		return failed("arguments", "<udp|tcp|tls> <codec> [srtp] | aec [codec] | trust <tls|wss> <pem>");
 	return call_test(argv[0], argv[1], argc > 2 && !strcmp(argv[2], "srtp"));
 }
 
@@ -566,7 +609,6 @@ int list_devices(void)
 	int role, i, n;
 
 	memset(&cfg, 0, sizeof(cfg));
-	cfg.verify_server = 1;
 	if (sipcore_start(&cfg))
 		return failed("start", NULL);
 	printf("%s\n", sipcore_version());

@@ -2249,6 +2249,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get errorAddressBlocked => 'As solicitações do seu endereço estão bloqueadas.';
 
   @override
+  String get errorCertificateAuthority =>
+      'Este dispositivo não confia na autoridade que emitiu o certificado deste endereço, por isso a app não se liga.';
+
+  @override
+  String get errorCertificateExpired =>
+      'O certificado deste endereço expirou ou ainda não é válido, por isso a app não se liga.';
+
+  @override
+  String get errorCertificateName =>
+      'O certificado neste endereço pertence a outro servidor, por isso a app não se liga.';
+
+  @override
   String get errorNetwork => 'Não foi possível contactar o servidor. Verifique a ligação e tente novamente.';
 
   @override
@@ -3415,6 +3427,35 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get record => 'Gravar';
+
+  @override
+  String get recordingsActionFailed => 'Não funcionou. Tente de novo.';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from para $to';
+  }
+
+  @override
+  String get recordingsDelete => 'Excluir';
+
+  @override
+  String get recordingsDeleteConfirm => 'A gravação é excluída no servidor e no arquivo. Isso não pode ser desfeito.';
+
+  @override
+  String get recordingsDeleteTitle => 'Excluir esta gravação?';
+
+  @override
+  String get recordingsEmpty => 'Nenhuma chamada foi gravada ainda.';
+
+  @override
+  String get recordingsLoadFailed => 'Não foi possível carregar as gravações.';
+
+  @override
+  String get recordingsNotPlayable => 'Esta gravação não tem arquivo para tocar.';
+
+  @override
+  String get recordingsTitle => 'Gravações';
 
   @override
   String get recoveryCode => 'Código de recuperação';

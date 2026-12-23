@@ -107,6 +107,7 @@
       "registered": null,
       "registers": true,
       "registration": "",
+      "same_provider": [],
       "server": "",
       "server_since": null,
       "since": null,

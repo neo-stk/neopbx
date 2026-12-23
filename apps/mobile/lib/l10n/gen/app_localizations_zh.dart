@@ -2205,6 +2205,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorAddressBlocked => '来自你的地址的请求已被阻止。';
 
   @override
+  String get errorCertificateAuthority => '此设备不信任签发此地址证书的机构，因此应用不会连接。';
+
+  @override
+  String get errorCertificateExpired => '此地址的证书已过期或尚未生效，因此应用不会连接。';
+
+  @override
+  String get errorCertificateName => '此地址的证书属于另一台服务器，因此应用不会连接。';
+
+  @override
   String get errorNetwork => '无法连接到服务器。请检查网络连接后重试。';
 
   @override
@@ -3346,6 +3355,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get record => '录音';
+
+  @override
+  String get recordingsActionFailed => '操作未成功，请重试。';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from 到 $to';
+  }
+
+  @override
+  String get recordingsDelete => '删除';
+
+  @override
+  String get recordingsDeleteConfirm => '录音将从服务器和归档中删除，无法撤销。';
+
+  @override
+  String get recordingsDeleteTitle => '删除这条录音？';
+
+  @override
+  String get recordingsEmpty => '还没有录音的通话。';
+
+  @override
+  String get recordingsLoadFailed => '无法加载录音。';
+
+  @override
+  String get recordingsNotPlayable => '这条录音没有可播放的文件。';
+
+  @override
+  String get recordingsTitle => '录音';
 
   @override
   String get recoveryCode => '恢复码';
@@ -6810,6 +6848,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get errorAddressBlocked => '來自你的位址的請求已被封鎖。';
 
   @override
+  String get errorCertificateAuthority => '這部裝置不信任簽發這個位址憑證的機構，因此 App 不會連線。';
+
+  @override
+  String get errorCertificateExpired => '這個位址的憑證已過期或尚未生效，因此 App 不會連線。';
+
+  @override
+  String get errorCertificateName => '這個位址的憑證屬於另一台伺服器，因此 App 不會連線。';
+
+  @override
   String get errorNetwork => '無法連線到伺服器。請檢查網路連線後再試一次。';
 
   @override
@@ -7951,6 +7998,35 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get record => '錄音';
+
+  @override
+  String get recordingsActionFailed => '操作未成功，請再試一次。';
+
+  @override
+  String recordingsBetween(String from, String to) {
+    return '$from 到 $to';
+  }
+
+  @override
+  String get recordingsDelete => '刪除';
+
+  @override
+  String get recordingsDeleteConfirm => '錄音將從伺服器和封存中刪除，無法復原。';
+
+  @override
+  String get recordingsDeleteTitle => '刪除這筆錄音？';
+
+  @override
+  String get recordingsEmpty => '還沒有錄音的通話。';
+
+  @override
+  String get recordingsLoadFailed => '無法載入錄音。';
+
+  @override
+  String get recordingsNotPlayable => '這筆錄音沒有可播放的檔案。';
+
+  @override
+  String get recordingsTitle => '錄音';
 
   @override
   String get recoveryCode => '復原碼';

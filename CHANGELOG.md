@@ -1,6 +1,14 @@
 ## [Unreleased]
 
 ### Added
+- The phone and desktop apps list the call recordings you may hear, under **Recent**: play them, and delete
+  them where you may (#417).
+- The browser extension makes links of national numbers in countries without a national prefix, such as
+  `06 1234 5678` in Italy and `Tél. 4796 1234` in Luxembourg (#1264).
+- `GET /api/me/conference-rooms` and `neopbx conferences mine` list the conference rooms you moderate, without
+  a permission. The phone app offers them in the car (#940).
+- When the apps do not connect because of the server's certificate, they say why: it has expired or is not
+  valid yet, it is another server's, or the device does not trust who issued it (#1405).
 - A call's technical details say why it went where it went: the rules that matched, the office hours, the
   trunks tried and why one did not take it (#537).
 - A shared desk phone shows the extension, name, language and keys of whoever is logged in, and keeps no
@@ -105,6 +113,8 @@
   by default, so nothing changes for an existing installation until it is set. Emergency calls never
   end by it, nor does an incoming outside call within 60 minutes of an emergency call from its
   department or with the server's emergency number, which may be the call-back (#406, #2581).
+- With several companies, a line's page names the other lines that count as the same provider, and says
+  since when one no longer does (#2761).
 
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
@@ -244,6 +254,9 @@
   another is refused.
 
 ### Fixed
+- Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
+- The browser extension no longer makes one link of an emergency number and the number beside it, as in
+  "112 / 118" (#1264).
 - A person keeps their own calls and recordings when they get another extension or none. Whoever has the old
   extension next still sees none of them (#2098).
 - A call at a desk phone that runs while its extension goes to another person stays with the person on it, in
@@ -275,6 +288,14 @@
   pressed during the notice is answered after it, so everyone hears the whole notice. A notice that ended while
   the connection to Asterisk was lost plays again; until now the room was never recorded, and people at the
   door waited for ever.
+- An hourly report counts the calls that ended in its hour, so a call over the full hour is no longer left
+  out of every one. A server that was away makes up for the hours it missed (#2759).
+- A download of recordings or of a backup is cut off when nobody reads it for a minute (#2759).
+- Voicemail and faxes no longer expire while the drive with their files is away, also when something new
+  has made the folder again on the empty mount point. Admin home says that the files are missing (#2763).
+- A phone that announced itself on the network stays listed for ten minutes once it answered, whatever
+  else arrives (#2766).
+- Removing the last key of an expansion module removes that module's keys from the desk phone too (#2769).
 - With several companies, two lines that name one provider's server by different host names count as the
   same provider while both names lead to the same addresses, so a call for the other company's number reaches
   its own line (#2728). The names are looked up after a line is saved, so a slow name lookup does not hold up

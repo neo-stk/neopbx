@@ -111,6 +111,14 @@ func TestTwoNamesOfOneServerAreOneProvider(t *testing.T) {
 			t.Error("the change of an address is not noticed")
 		}
 		expect("an address moved", "", B)
+		parted := f.s.now()
+		for range 2 { // the time stays when the tables are read again
+			d.Invalidate()
+			if mates, err := d.ProviderMates(f.ctx, idText(a)); err != nil || len(mates) != 1 || mates[0].TrunkID != B || mates[0].Agrees ||
+				mates[0].Since.IsZero() || mates[0].Since.After(parted) {
+				t.Errorf("the lines after an address moved: %+v, %v", mates, err)
+			}
+		}
 		have = d.want
 		if d.checkSameHosts(f.ctx); d.want != have {
 			t.Error("the tables are read again without a change")

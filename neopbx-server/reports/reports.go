@@ -221,7 +221,8 @@ type Params struct {
 	// From and To are the first and the last day (inclusive) in Location.
 	FromDay, ToDay time.Time
 	// start and end narrow the days to a stretch within them, the hour of
-	// an hourly schedule (Within); zero for whole days.
+	// an hourly schedule (Within); zero for whole days. A call counts in the
+	// stretch it ended in, in whole days on the day it started.
 	start, end  time.Time
 	Location    *time.Location
 	Department  int64
@@ -257,12 +258,17 @@ func (p Params) To() time.Time {
 	return p.ToDay.AddDate(0, 0, 1)
 }
 
-// Within is p for the stretch from start to end only.
+// Within is p for the stretch from start to end only, with the calls that
+// ended in it: one that began before is in no stretch's report otherwise,
+// because it was still up when that one was made (#2759).
 func (p Params) Within(start, end time.Time) Params {
 	p.start, p.end = start.In(p.Location), end.In(p.Location)
 	p.FromDay, p.ToDay = day(p.start), day(p.end.Add(-time.Nanosecond))
 	return p
 }
+
+// byEnd reports whether calls count in the period they ended in.
+func (p Params) byEnd() bool { return !p.start.IsZero() }
 
 // MaxDays is the longest period a report covers.
 const MaxDays = 400

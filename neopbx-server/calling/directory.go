@@ -77,6 +77,9 @@ type snapshot struct {
 	// those that do now.
 	sameHosts []hostPair
 	agreed    map[hostPair]bool
+	// parted is when the server saw the names of a pair stop agreeing; a
+	// pair that did before it started is not in it.
+	parted map[hostPair]time.Time
 	// For the configuration part.
 	model partModel
 }
@@ -177,7 +180,7 @@ func (d *Directory) refresh(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if err == nil && gen > d.have {
-		noteSameHosts(d.snap.Load(), snap)
+		noteSameHosts(d.snap.Load(), snap, d.s.now())
 		d.snap.Store(snap)
 		d.have = gen
 	}

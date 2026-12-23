@@ -276,6 +276,32 @@ func List(ctx context.Context, q store.Querier, scope access.Scope, limit, offse
 	return out, total, moderators(ctx, q, out)
 }
 
+// Moderated reads a page of the rooms the extension moderates, by number.
+// In multi-company mode a room of another company is none of them
+// (docs/people.md).
+func Moderated(ctx context.Context, q store.Querier, extension int64, limit, offset int) ([]Room, int, error) {
+	from := ` FROM conference_rooms r JOIN conference_moderators m ON m.room_id = r.id
+		WHERE m.extension_id = ? AND ` + access.ExtensionInCompanySQL("m.extension_id", "r.department_id")
+	var total int
+	if err := q.QueryRow(ctx, `SELECT COUNT(*)`+from, extension).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count moderated rooms: %w", err)
+	}
+	rows, err := q.Query(ctx, `SELECT `+roomColumns+from+` ORDER BY length(r.number), r.number LIMIT ? OFFSET ?`, extension, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list moderated rooms: %w", err)
+	}
+	defer rows.Close()
+	out := []Room{}
+	for rows.Next() {
+		x, err := scanRoom(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, x)
+	}
+	return out, total, rows.Err()
+}
+
 // Get reads one room.
 func Get(ctx context.Context, q store.Querier, id int64) (Room, error) {
 	x, err := scanRoom(q.QueryRow(ctx, `SELECT `+roomColumns+` FROM conference_rooms r WHERE r.id = ?`, id))

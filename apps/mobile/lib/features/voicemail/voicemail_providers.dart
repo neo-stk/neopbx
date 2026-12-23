@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_caller.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../calls/call_providers.dart';
 import '../calls/telecom_voicemail_audio_platform.dart';
+import '../desktop/desktop_audio_channel.dart';
 import 'voicemail_audio_platform.dart';
 import 'voicemail_models.dart';
 import 'voicemail_player.dart';
@@ -28,7 +30,10 @@ final voicemailAudioPlatformProvider = Provider<VoicemailAudioPlatform>((ref) {
 
 /// Shared voicemail & greeting audio player.
 final voicemailPlayerProvider = Provider<VoicemailAudioPlayer>((ref) {
-  final player = NativeVoicemailPlayer(ref.watch(voicemailAudioPlatformProvider));
+  final player = NativeVoicemailPlayer(
+    ref.watch(voicemailAudioPlatformProvider),
+    channel: isDesktopPlatform ? DesktopAudioChannel('org.neopbx.app/voicemail_audio') : null,
+  );
   ref.listen(activeSystemProvider.select((s) => (s?.id, s?.signedIn, s?.username)), (prev, next) {
     if (prev != null && prev != next) {
       unawaited(player.stop());
