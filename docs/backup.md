@@ -117,8 +117,9 @@ A target is not trusted (`backup/remote.go`):
   a temporary name into the backup folder and must be the one that was checked.
 - From there the restore is the one above, with the safety backup first. A fetched file whose
   restore is refused is removed again.
-- Five wrong passphrases of one person end the tries for 15 minutes. Each writes
-  `backup.passphrase_wrong` into the audit log. The passphrase is never stored or logged.
+- Five wrong passphrases of one person end the tries for 15 minutes, those of backups on the server
+  counted with them. Each writes `backup.passphrase_wrong` into the audit log. The passphrase is
+  never stored or logged.
 
 **Signature.** Every backup carries a signature over its whole manifest, made with a key derived
 from the server secret (`signature.go`): the checksums find damage, but whoever writes to the target
@@ -128,7 +129,8 @@ another server is checked once its passphrase opened the secret in it.
 A backup without a signature was made before backups were signed, or was changed on the target.
 Without a passphrase, nothing says it is this server's: the page warns, names the newest signed
 backup on the target (`newest_signed_at`), and the restore asks for the backup's name, or its id when
-it has none (`confirm`). An encrypted backup needs no signature, since its passphrase protects the
+it has none (`confirm`). A backup in the server's folder may have been uploaded from anywhere: without
+a signature and a passphrase (`signed` is false) its restore warns and asks for the name too. An encrypted backup needs no signature, since its passphrase protects the
 payload; the payload holds the time it was made, and one whose manifest says another time, or does
 not name a part that is in it, is refused.
 

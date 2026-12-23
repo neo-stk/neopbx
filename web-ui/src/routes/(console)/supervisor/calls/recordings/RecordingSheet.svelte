@@ -117,9 +117,9 @@
 {#snippet startedCell()}<Time value={r.started_at} kind="dateTime" seconds />{/snippet}
 {#snippet keptCell()}{#if r.keep_until}{t('recordings.kept_until')}
 		<Time value={r.keep_until} kind="date" />{:else}{t('recordings.kept_always')}{/if}{/snippet}
-{#snippet notDeletedCell()}<Time value={r.delete_failed_at} kind="dateTime" />. {t(
-		'recordings.not_deleted_retry'
-	)}{/snippet}
+{#snippet notDeletedCell()}<Time value={r.delete_failed_at} kind="dateTime" /><span
+		>{t('recordings.not_deleted_retry')}</span
+	>{/snippet}
 
 <Sheet
 	class="recording-sheet"

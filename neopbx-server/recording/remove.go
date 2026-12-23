@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
@@ -176,9 +177,9 @@ func (s *Service) removeCopy(ctx context.Context, row Row) error {
 	return fmt.Errorf("%w: %w", ErrArchiveCopy, err)
 }
 
-// errorText is an error as a row keeps it.
+// errorText is why a deletion failed, as a row keeps it.
 func errorText(err error) string {
-	r := []rune(err.Error())
+	r := []rune(strings.TrimPrefix(err.Error(), ErrArchiveCopy.Error()+": "))
 	return string(r[:min(len(r), 500)])
 }
 

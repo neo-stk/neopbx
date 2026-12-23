@@ -803,7 +803,10 @@ call as "Server restarted", and the reports count it as failed. An adopted call 
 again with its next change, so it shows as running again and ends as any call does.
 
 The housekeeping rule "call journal" deletes calls older than `calling.journal_retention_days`
-(365 by default, 0 keeps every call) in batches of 500 (#24); legs and segments go with them.
+(365 by default, 0 keeps every call) in batches of 500 (#24); legs and segments go with them. Fewer
+days delete calls for good, so `PATCH /api/calling/settings` takes them only from a signed-in person
+after a step-up; an API token gets 403 `calling_retention_token`. More days, or 0, need neither. The
+audit entry `calling.settings_updated` has both numbers.
 
 `GET /api/calls` lists the journal with filters (extension, direction, outcome, trunk, number,
 department, who ended it, time); `GET /api/calls/export` writes the same as CSV. A person sees the

@@ -932,6 +932,8 @@ In multi-company mode there is one archive for the server, as with backups: the 
 company go to the same target, and only system roles choose it or read its state.
 
 - A fax that cannot be copied stays, the others are copied, and the next run tries it again.
+- While the drive of a folder target is away, no copy counts as removed and none is made there; Admin
+  home lists **A backup target is away** ([voicemail.md](voicemail.md#archive)).
   `archive` in the settings' answer says when the last run was, whether it failed, why (the error
   itself only for `backup.view` from a system role) and how many faxes wait. The settings page
   shows the error, and Admin home lists **Faxes are not being archived**.
