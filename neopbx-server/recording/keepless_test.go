@@ -1,0 +1,178 @@
+package recording
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"testing"
+)
+
+// Kept for less than before is what a call would show, whichever rule it was
+// about: a rule that takes calls from one that keeps them longer counts, and
+// two that never meet do not (#2866).
+func TestAChangeOfTheRulesThatKeepsACallForLess(t *testing.T) {
+	rule := func(id, applies, target string, days int, change ...func(*Rule)) Rule {
+		r := Rule{ID: id, Enabled: true, AppliesTo: applies, TargetID: target, Direction: DirectionAll, Mode: ModeAlways, RetentionDays: days}
+		if applies == AppliesDepartment {
+			r.DepartmentID, r.TargetID = target, ""
+		}
+		for _, fn := range change {
+			fn(&r)
+		}
+		return r
+	}
+	in := func(dept string) func(*Rule) { return func(r *Rule) { r.DepartmentID = dept } }
+	to := func(direction string) func(*Rule) { return func(r *Rule) { r.Direction = direction } }
+	at := func(position int) func(*Rule) { return func(r *Rule) { r.Position = position } }
+	mode := func(m string) func(*Rule) { return func(r *Rule) { r.Mode = m } }
+	off := func(r *Rule) { r.Enabled = false }
+	long := rule("1", AppliesServer, "", 3650)
+	const setting = 90
+	for _, c := range []struct {
+		name          string
+		rules         []Rule
+		before, after *Rule
+		want          *Kept
+	}{
+		{"a new rule for a department with fewer days", []Rule{long}, nil, new(rule("", AppliesDepartment, "10", 180)), &Kept{3650, 180}},
+		{"one without days", []Rule{long}, nil, new(rule("", AppliesExtension, "1", 0, in("10"))), &Kept{3650, 90}},
+		{"one for a queue", []Rule{long}, nil, new(rule("", AppliesQueue, "5", 120)), &Kept{3650, 120}},
+		{"one for a line", []Rule{long}, nil, new(rule("", AppliesTrunk, "7", 120)), &Kept{3650, 120}},
+		{"one that never records", []Rule{long}, nil, new(rule("", AppliesExtension, "1", 0, mode(ModeNever))), &Kept{3650, 90}},
+		{"one that keeps longer", []Rule{rule("1", AppliesServer, "", 100)}, nil, new(rule("", AppliesDepartment, "10", 200)), nil},
+		{"fewer days than the setting, more than the rule it takes from", []Rule{rule("1", AppliesServer, "", 7)}, nil, new(rule("", AppliesDepartment, "10", 30)), nil},
+		{"one that keeps for ever", []Rule{long}, nil, new(rule("", AppliesDepartment, "10", 36500)), nil},
+		{"one that is off", []Rule{long}, nil, new(rule("", AppliesDepartment, "10", 7, off)), nil},
+		{"one of the same kind behind it", []Rule{long}, nil, new(rule("", AppliesServer, "", 7)), nil},
+		{"one of the same kind before it", []Rule{rule("1", AppliesServer, "", 3650, at(5))}, nil, new(rule("", AppliesServer, "", 180)), &Kept{3650, 180}},
+		{"other directions", []Rule{rule("1", AppliesServer, "", 3650, to(DirectionInbound))}, nil, new(rule("", AppliesDepartment, "10", 100, to(DirectionOutbound))), nil},
+		{"a call between two departments", []Rule{rule("1", AppliesDepartment, "20", 3650)}, nil, new(rule("", AppliesDepartment, "10", 100)), &Kept{3650, 100}},
+		{"behind the other department's", []Rule{rule("1", AppliesDepartment, "20", 3650)}, nil, new(rule("", AppliesDepartment, "10", 100, at(1))), nil},
+		{"another line", []Rule{rule("1", AppliesTrunk, "7", 3650)}, nil, new(rule("", AppliesTrunk, "8", 100)), nil},
+		{"a more specific rule keeps its calls", []Rule{rule("1", AppliesQueue, "5", 3650)}, nil, new(rule("", AppliesServer, "", 100)), nil},
+		{"emergency calls only", []Rule{long}, nil, new(rule("", AppliesServer, "", 100, to(DirectionEmergency))), nil},
+		{"moved before the longer one", []Rule{rule("1", AppliesTrunk, "7", 3650, at(1)), rule("2", AppliesTrunk, "7", 100, at(2))},
+			new(rule("2", AppliesTrunk, "7", 100, at(2))), new(rule("2", AppliesTrunk, "7", 100)), &Kept{3650, 100}},
+		{"moved behind it", []Rule{rule("1", AppliesTrunk, "7", 3650, at(5)), rule("2", AppliesTrunk, "7", 100)},
+			new(rule("2", AppliesTrunk, "7", 100)), new(rule("2", AppliesTrunk, "7", 100, at(9))), nil},
+		{"the longer one moved behind", []Rule{rule("1", AppliesTrunk, "7", 3650), rule("2", AppliesTrunk, "7", 100, at(2))},
+			new(rule("1", AppliesTrunk, "7", 3650)), new(rule("1", AppliesTrunk, "7", 3650, at(3))), &Kept{3650, 100}},
+		{"a call through two queues", []Rule{rule("1", AppliesQueue, "5", 3650, at(1)), rule("2", AppliesQueue, "6", 100, at(2))},
+			new(rule("2", AppliesQueue, "6", 100, at(2))), new(rule("2", AppliesQueue, "6", 100)), &Kept{3650, 100}},
+		{"switched on", []Rule{long, rule("2", AppliesDepartment, "10", 180, off)},
+			new(rule("2", AppliesDepartment, "10", 180, off)), new(rule("2", AppliesDepartment, "10", 180)), &Kept{3650, 180}},
+		{"for another extension", []Rule{rule("1", AppliesExtension, "1", 3650, in("10"))},
+			new(rule("1", AppliesExtension, "1", 3650, in("10"))), new(rule("1", AppliesExtension, "2", 3650, in("10"))), &Kept{3650, 90}},
+		{"deleted, a longer one takes over", []Rule{long, rule("2", AppliesDepartment, "10", 100)}, new(rule("2", AppliesDepartment, "10", 100)), nil, nil},
+		{"deleted, a shorter one takes over", []Rule{rule("1", AppliesServer, "", 100), rule("2", AppliesDepartment, "10", 3650)},
+			new(rule("2", AppliesDepartment, "10", 3650)), nil, &Kept{3650, 100}},
+		// Agents of 10 are recorded for ten years, everybody else for a
+		// hundred days; a call between both is kept as the first rule says
+		{"the other party's rule takes over", []Rule{rule("1", AppliesServer, "", 100), rule("2", AppliesDepartment, "10", 3650)},
+			new(rule("2", AppliesDepartment, "10", 3650)), new(rule("2", AppliesDepartment, "10", 3650, mode(ModeNever))), &Kept{3650, 100}},
+		{"a room's rule", []Rule{rule("1", AppliesConferenceRoom, "3", 3650)}, nil, new(rule("", AppliesConferenceRoom, "4", 100)), nil},
+		{"a second one before it", []Rule{rule("1", AppliesConferenceRoom, "3", 3650, at(1))}, nil, new(rule("", AppliesConferenceRoom, "3", 100)), &Kept{3650, 100}},
+	} {
+		got, less := KeepsLess(c.rules, c.before, c.after, setting)
+		if less != (c.want != nil) || less && got != *c.want {
+			t.Errorf("%s: %v %+v, want %+v", c.name, less, got, c.want)
+		}
+	}
+}
+
+// Random rules, changes and calls: whenever a call is recorded before and after
+// a change and its recording ends sooner, KeepsLess says so.
+func TestNoCallIsKeptForLessUnseen(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2866))
+	pick := func(list ...string) string { return list[r.IntN(len(list))] }
+	random := func(id string) Rule {
+		x := Rule{ID: id, Enabled: r.IntN(5) > 0, Position: r.IntN(3), RetentionDays: []int{0, 7, 100, 3650}[r.IntN(4)],
+			AppliesTo: pick(AppliesExtension, AppliesQueue, AppliesTrunk, AppliesDepartment, AppliesServer),
+			Direction: pick(DirectionAll, DirectionAll, DirectionExternal, DirectionInbound, DirectionInternal, DirectionEmergency),
+			Mode:      pick(ModeAlways, ModeAlways, ModeOnDemand, ModeNever)}
+		switch x.AppliesTo {
+		case AppliesExtension:
+			x.TargetID = pick("1", "2", "3")
+			x.DepartmentID = map[string]string{"1": "10", "2": "10", "3": "20"}[x.TargetID]
+			x.Protect = r.IntN(4) == 0
+		case AppliesQueue, AppliesTrunk:
+			x.TargetID = pick("5", "6")
+		case AppliesDepartment:
+			x.DepartmentID = pick("10", "20")
+		}
+		return x
+	}
+	people := []Party{{"1", "10"}, {"2", "10"}, {"3", "20"}, {"4", "10"}, {"5", "20"}, {"6", "30"}}
+	checked := 0
+	for range 5000 {
+		var rules []Rule
+		for i := range 1 + r.IntN(5) {
+			rules = append(rules, random(fmt.Sprint(i+1)))
+		}
+		before := rules[r.IntN(len(rules))]
+		after := random(before.ID)
+		if r.IntN(2) == 0 {
+			after = before
+			switch r.IntN(4) {
+			case 0:
+				after.Position = r.IntN(3)
+			case 1:
+				after.Enabled = !after.Enabled
+			case 2:
+				after.Mode = pick(ModeAlways, ModeOnDemand, ModeNever)
+			case 3:
+				after.Direction = pick(DirectionAll, DirectionInbound, DirectionInternal)
+			}
+		}
+		next := append([]Rule{after}, rules...)
+		next = append(next[:1], removed(next[1:], before.ID)...)
+		sorted := append([]Rule{}, rules...)
+		Sort(sorted)
+		Sort(next)
+		_, less := KeepsLess(rules, &before, &after, 90)
+		for range 40 {
+			f := Facts{Direction: pick(DirectionInternal, DirectionInbound, DirectionOutbound, DirectionEmergency), TrunkID: pick("", "5", "6", "7")}
+			for _, q := range []string{"5", "6", "7"} {
+				if r.IntN(3) == 0 {
+					f.QueueIDs = append(f.QueueIDs, q)
+				}
+			}
+			for _, i := range r.Perm(len(people))[:1+r.IntN(3)] {
+				f.Parties = append(f.Parties, people[i])
+			}
+			a, b := Decide(sorted, f), Decide(next, f)
+			ended := func(x, y int) bool { return Kept{orSetting(x), orSetting(y)}.less() }
+			bad := a.Auto && b.Auto && ended(a.RetentionDays, b.RetentionDays)
+			for _, p := range f.Parties {
+				// Started by hand, and a message a caller leaves
+				if x, y := a.Winners[p.ExtensionID], b.Winners[p.ExtensionID]; x != nil && y != nil {
+					bad = bad || ended(x.RetentionDays, y.RetentionDays)
+				}
+			}
+			if bad {
+				checked++
+				if !less {
+					t.Fatalf("not seen: %+v\nbefore %+v\nafter %+v\ncall %+v", sorted, before, after, f)
+				}
+			}
+		}
+	}
+	if checked < 1000 {
+		t.Errorf("only %d calls were kept for less", checked)
+	}
+}
+
+func orSetting(days int) int {
+	if days == 0 {
+		return 90
+	}
+	return days
+}
+
+func removed(rules []Rule, id string) (out []Rule) {
+	for _, r := range rules {
+		if r.ID != id {
+			out = append(out, r)
+		}
+	}
+	return out
+}
