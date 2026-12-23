@@ -625,7 +625,11 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			};
 		case 'recordings_waiting':
 			return {
-				title: tn('home.att_recordings_waiting_title_one', 'home.att_recordings_waiting_title_other', item.count),
+				title: tn(
+					'home.att_recordings_waiting_title_one',
+					'home.att_recordings_waiting_title_other',
+					item.count
+				),
 				detail: d.error
 					? `${t('home.att_recordings_waiting_failed')} ${d.error}`
 					: t('home.att_recordings_waiting_detail'),

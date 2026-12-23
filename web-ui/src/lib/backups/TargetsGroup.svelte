@@ -219,6 +219,7 @@
 
 <style>
 	.same-place {
+		display: block;
 		color: var(--warning);
 	}
 </style>
