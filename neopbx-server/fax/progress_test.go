@@ -552,6 +552,11 @@ func TestEveryFaxErrorOfAsteriskHasAReason(t *testing.T) {
 			t.Errorf("%s: %s (%s)", kind, got, ErrorKey(got))
 		}
 	}
+	// A call limit of the sender is no fault of the lines, and it passes
+	// (#2753)
+	if got := errorCode(engine.FaxResult{Status: "FAILED", Error: "LIMITED", Outcome: engine.OutcomeLimited}); got != ReasonCallLimit || !retryable(got) || ErrorKey(got) != "fax.error.call_limit" {
+		t.Errorf("a call limit: %s, retryable %v, text %s", got, retryable(got), ErrorKey(got))
+	}
 	if !retryable(ReasonBusy) || retryable(ReasonNotAFax) || retryable(ReasonNumberNotAllowed) {
 		t.Error("retryable")
 	}

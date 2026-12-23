@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'call_quality.dart';
@@ -168,6 +170,9 @@ enum CallNoticeKind {
   signedOut,
   registrationRefused,
   network,
+
+  /// The door did not open; the detail says why.
+  doorNotOpened,
   moveRinging,
   moveDone,
   moveFailed,
@@ -231,6 +236,31 @@ class CallNotice {
   final String? detail;
 }
 
+/// Whether the door's code is on its way or went out a moment ago.
+enum CallDoorState { shut, opening, opened }
+
+/// The door station on a call, for a person who may open it (docs/doors.md
+/// of the repository). It is set while the call rings too, for the camera.
+@immutable
+class CallDoor {
+  const CallDoor({
+    required this.callId,
+    required this.name,
+    this.canOpen = false,
+    this.camera = false,
+    this.state = CallDoorState.shut,
+  });
+
+  /// The server's id of the call.
+  final String callId;
+  final String name;
+
+  /// The call is answered and the door has a code.
+  final bool canOpen;
+  final bool camera;
+  final CallDoorState state;
+}
+
 /// Everything the call screens show, as one plain object. The call engine
 /// (apps/mobile/packages/call_engine) makes a new one on every change and
 /// hands it to the shell through [CallStateSource]; the screens never ask
@@ -279,6 +309,7 @@ class CallViewState {
     this.fax,
     this.takeFaxAllowed = false,
     this.mayBeCallBack = false,
+    this.door,
   });
 
   final CallParty party;
@@ -393,6 +424,9 @@ class CallViewState {
   /// The emergency service may be on the call, calling back: the call can
   /// be handed to a colleague in do not disturb too (#2690).
   final bool mayBeCallBack;
+
+  /// The other side is a door station this person may open.
+  final CallDoor? door;
 }
 
 /// What the call screens can ask for. The call engine implements it; the
@@ -431,6 +465,14 @@ abstract interface class CallActions {
   /// Takes the answered call as a fax into the person's own fax box
   /// (`POST /api/calls/{id}/fax`); the person's side of the call ends.
   void takeAsFax();
+
+  /// Opens the door of [CallViewState.door]
+  /// (`POST /api/calls/{id}/door/open`).
+  void openDoor();
+
+  /// The camera's picture of this second, null when there is none
+  /// (`GET /api/calls/{id}/door/picture`).
+  Future<Uint8List?> doorPicture(String callId);
 
   /// The phone's settings page of the app, for the microphone permission.
   void openMicrophoneSettings();
@@ -479,6 +521,10 @@ class _NoActions implements CallActions {
   void join() {}
   @override
   void holdAndAnswer() {}
+  @override
+  void openDoor() {}
+  @override
+  Future<Uint8List?> doorPicture(String callId) async => null;
   @override
   void openMicrophoneSettings() {}
   @override

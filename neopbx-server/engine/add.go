@@ -95,7 +95,9 @@ type adding struct {
 // say how it goes on.
 func (e *Engine) AddParty(ctx context.Context, callID, extensionID, number string, opts ...ControlOption) error {
 	rule := controlRuleOf(opts)
-	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error { return c.addParty(l, number, rule) }, opts...)
+	return e.control(ctx, callID, extensionID, func(c *Call, l *Leg) error {
+		return c.steer(opts, func() error { return c.addParty(l, number, rule) })
+	}, opts...)
 }
 
 // CancelAdd stops ringing the party AddParty rings.

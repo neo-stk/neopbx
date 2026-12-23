@@ -163,5 +163,7 @@ func cell(v any) string {
 	return ""
 }
 
-// fileStamp is a call's start in a file name.
-func fileStamp(t time.Time) string { return t.UTC().Format("20060102-150405") }
+// stampLayout is a call's start in a file name.
+const stampLayout = "20060102-150405"
+
+func fileStamp(t time.Time) string { return t.UTC().Format(stampLayout) }

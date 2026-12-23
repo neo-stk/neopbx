@@ -113,6 +113,20 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callControls => 'Hívásvezérlők';
 
   @override
+  String callDoorCamera(String name) {
+    return '$name kamerája';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Az ajtót nem sikerült kinyitni. Próbáld újra.';
+
+  @override
+  String get callDoorOpen => 'Ajtó nyitása';
+
+  @override
+  String get callDoorOpened => 'Ajtó kinyitva';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Hívásban ezen: $device';
   }
@@ -2347,6 +2361,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get faxErrorBusy => 'A vonal foglalt volt.';
 
   @override
+  String get faxErrorCallLimit => 'A feladó melléke elérte az egyik híváskorlátot.';
+
+  @override
   String get faxErrorCancelled => 'A faxot megszakították.';
 
   @override
@@ -2630,6 +2647,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Foglalt';
+
+  @override
+  String get faxReasonCallLimit => 'Híváskorlát elérve';
 
   @override
   String get faxReasonFailed => 'Sikertelen';

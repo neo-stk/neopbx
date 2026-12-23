@@ -111,6 +111,20 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callControls => 'ปุ่มควบคุมการโทร';
 
   @override
+  String callDoorCamera(String name) {
+    return 'กล้องของ $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'เปิดประตูไม่ได้ ลองอีกครั้ง';
+
+  @override
+  String get callDoorOpen => 'เปิดประตู';
+
+  @override
+  String get callDoorOpened => 'เปิดประตูแล้ว';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'กำลังคุยบน $device ของคุณ';
   }
@@ -2322,6 +2336,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get faxErrorBusy => 'สายไม่ว่าง';
 
   @override
+  String get faxErrorCallLimit => 'ถึงขีดจำกัดการโทรของหมายเลขภายในของผู้ส่งแล้ว';
+
+  @override
   String get faxErrorCancelled => 'ยกเลิกแฟกซ์แล้ว';
 
   @override
@@ -2604,6 +2621,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'สายไม่ว่าง';
+
+  @override
+  String get faxReasonCallLimit => 'ถึงขีดจำกัดการโทร';
 
   @override
   String get faxReasonFailed => 'ล้มเหลว';

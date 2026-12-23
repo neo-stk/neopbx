@@ -10,6 +10,7 @@ import '../team/pictures.dart';
 import 'call_quality.dart';
 import 'call_sheets.dart';
 import 'call_state.dart';
+import 'door_camera.dart';
 
 /// The call screens never draw text larger than this factor of the design's
 /// sizes: at the system's largest setting the name, the time and the words
@@ -381,6 +382,9 @@ class _Who extends StatelessWidget {
   }
 }
 
+/// The height of a door's camera picture on a screen [height] high.
+double _doorPictureHeight(double height) => (height * 0.28).clamp(96, 300);
+
 /// "+49 30 23125 417, Greta Hansen": the number when it is not the name,
 /// and the contact person.
 String _partyMeta(CallParty party) =>
@@ -414,7 +418,14 @@ class IncomingCallScreen extends StatelessWidget {
         final who = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _Who(name: party.name, meta: _partyMeta(party), nameSize: layout.nameSize, number: party.number),
+            if (state.door case final door? when door.camera)
+              DoorCamera(door: door, picture: actions.doorPicture, height: _doorPictureHeight(box.maxHeight)),
+            _Who(
+              name: party.name,
+              meta: _partyMeta(party),
+              nameSize: layout.nameSize,
+              number: state.door?.camera ?? false ? '' : party.number,
+            ),
             if (state.line != null) ...[
               const SizedBox(height: NeoSpace.s1),
               Text(
@@ -808,8 +819,15 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
             ? (probe.contentWidth - probe.side * 2 - NeoSpace.s5) / 2
             : probe.contentWidth - probe.side * 2;
         double lines(String t, TextStyle s) => _textHeight(context, t, s, textWidth);
+        final door = moved || state.others.length >= 2 ? null : state.door;
+        final camera = door?.camera ?? false;
+        // A door is opened from an answered call that is not on hold.
+        final mayOpen = door != null && door.canOpen && !held;
+        final doorHeight = _doorPictureHeight(box.maxHeight);
         // A computer shows the picture or the initials above the name.
-        final pictureHeight = desktop && state.others.length < 2 && party.number.isNotEmpty
+        final pictureHeight = camera
+            ? doorHeight + NeoSpace.s3
+            : desktop && state.others.length < 2 && party.number.isNotEmpty
             ? NeoSize.avatarCall + NeoSpace.s3
             : 0.0;
         final headerHeight =
@@ -819,6 +837,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
             lines(timeText, NeoText.timer) +
             notes.fold<double>(0, (sum, n) => sum + NeoSpace.s1 + lines(n.$1, NeoText.body)) +
             (held && !moved ? NeoSpace.s4 + 48 : 0) +
+            (mayOpen ? NeoSpace.s4 + 56 : 0) +
             (state.microphoneMissing && !moved ? NeoSpace.s3 + 48 : 0) +
             (moved ? 120 : 0) +
             (fax != null ? 40 + NeoSpace.s3 : 0) +
@@ -862,12 +881,13 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
               Icon(FaxIcons.fax, key: const ValueKey('call-fax-mark'), size: 40, color: c.ink2),
               const SizedBox(height: NeoSpace.s3),
             ],
+            if (camera) DoorCamera(door: door!, picture: actions.doorPicture, height: doorHeight),
             _Who(
               name: name,
               meta: meta,
               nameSize: layout.nameSize,
               dim: held,
-              number: state.others.length >= 2 || !layout.picture ? '' : party.number,
+              number: camera || state.others.length >= 2 || !layout.picture ? '' : party.number,
             ),
             const SizedBox(height: NeoSpace.s3),
             Semantics(liveRegion: reconnecting, child: timeLine),
@@ -894,6 +914,21 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
                 kind: NeoButtonKind.primary,
                 height: 48,
                 onPressed: actions.openMicrophoneSettings,
+              ),
+            ],
+            if (mayOpen) ...[
+              const SizedBox(height: NeoSpace.s4),
+              Semantics(
+                liveRegion: door.state == CallDoorState.opened,
+                child: CallPillButton(
+                  key: const ValueKey('call-open-door'),
+                  label: door.state == CallDoorState.opened ? l10n.callDoorOpened : l10n.callDoorOpen,
+                  icon: NeoIcons.door,
+                  tone: CallTone.lime,
+                  height: 56,
+                  minWidth: 220,
+                  onPressed: door.state == CallDoorState.shut && !reconnecting ? actions.openDoor : null,
+                ),
               ),
             ],
             if (held && !moved) ...[

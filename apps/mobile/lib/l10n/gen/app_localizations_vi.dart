@@ -111,6 +111,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callControls => 'Điều khiển cuộc gọi';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Camera của $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Không mở được cửa. Hãy thử lại.';
+
+  @override
+  String get callDoorOpen => 'Mở cửa';
+
+  @override
+  String get callDoorOpened => 'Đã mở cửa';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Đang gọi trên $device của bạn';
   }
@@ -2337,6 +2351,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get faxErrorBusy => 'Đường dây bận.';
 
   @override
+  String get faxErrorCallLimit => 'Máy nhánh của người gửi đã đạt giới hạn cuộc gọi.';
+
+  @override
   String get faxErrorCancelled => 'Bản fax đã bị hủy.';
 
   @override
@@ -2619,6 +2636,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Bận';
+
+  @override
+  String get faxReasonCallLimit => 'Đã đạt giới hạn cuộc gọi';
 
   @override
   String get faxReasonFailed => 'Thất bại';

@@ -192,8 +192,10 @@ class _FakeRecentServer {
               _callJson(
                 id: 'call-out',
                 direction: 'internal',
-                fromNumber: '200',
-                fromExtensionId: 'ext-200',
+                fromNumber: '201',
+                // The extension Clara had then
+                fromExtensionId: 'ext-201',
+                ownExtensionId: 'ext-201',
                 fromDeviceId: 'dev-phone',
                 toNumber: '',
                 toName: 'Lea Brandt',
@@ -441,8 +443,10 @@ class _FakeRecentServer {
     int talkMs = 0,
     String outcome = 'answered',
     bool helpLine = false,
+    String? ownExtensionId,
   }) => {
     'id': id,
+    'own_extension_id': ?ownExtensionId,
     'department_id': 'dept-1',
     'direction': direction,
     'from_number': fromNumber,
@@ -506,6 +510,7 @@ void main() {
     // Verify extension_id was passed so users with call.view still see only their own calls.
     final callReq = server.requests.lastWhere((r) => r.path == '/api/calls');
     expect(callReq.query['extension_id'], 'ext-200');
+    expect(callReq.query['own'], 'true');
 
     final page2 = await repo.listCalls(limit: 2, offset: 2);
     expect(page2.hasMore, isFalse);

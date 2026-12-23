@@ -88,6 +88,7 @@ const FIX: Record<string, string> = {
 	unavailable: 'desktop.fax_fix_later',
 	hung_up: 'desktop.fax_fix_later',
 	timeout: 'desktop.fax_fix_later',
+	call_limit: 'desktop.fax_fix_later',
 	fax_failed: 'desktop.fax_fix_not_fax',
 	unknown_number: 'desktop.fax_fix_number',
 	recipient_invalid: 'desktop.fax_fix_number',

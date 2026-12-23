@@ -78,7 +78,7 @@ func (f *Fake) AddToBridge(ctx context.Context, id asterisk.BridgeID, ch asteris
 	}
 	c.bridge = id
 	c.ringing = false
-	c.bridgeMute = opts.Mute
+	c.bridgeMute, c.bridgeDeaf = opts.Mute, opts.AbsorbDTMF
 	b.Channels = append(b.Channels, ch)
 	f.emitLocked(asterisk.ChannelEnteredBridge{At: f.at(), Bridge: b.snapshot(), Channel: c.Channel})
 	return nil

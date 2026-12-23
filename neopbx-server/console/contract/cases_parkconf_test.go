@@ -153,6 +153,44 @@ func init() {
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/conference-rooms/{made}", As: owner},
 	)
 
+	// Door stations. A browser session needs a step-up to change one, an
+	// API token with door.edit does not. No call is up without
+	// Asterisk, so opening a door and its picture answer 404.
+	doorToken := token
+	doorToken.Name, doorToken.Body = "token", map[string]any{"name": "Door script", "permissions": []string{"extension.view", "door.edit"}}
+	doorRevoke := revoke
+	doorRevoke.Name = "token-revoke"
+	contract.Group("doors",
+		ext("ext211", "211"),
+		ext("ext212", "212"),
+		ext("ext201", "201"),
+		contract.Case{Name: "list", Path: "/api/doors", Query: url.Values{"limit": {"10"}}},
+		contract.Case{Name: "show", Path: "/api/doors/{ext211}"},
+		contract.Case{Name: "show-no-door", Path: "/api/doors/{ext212}", Roles: contract.Roles("owner")},
+		contract.Case{
+			Name: "save-without-step-up", Method: "PUT", Path: "/api/doors/{ext212}", Roles: notOwner,
+			Body: map[string]any{"open_key": "5"},
+		},
+		contract.Case{Name: "remove-without-step-up", Method: "DELETE", Path: "/api/doors/{ext212}", Roles: notOwner},
+		doorToken,
+		contract.Case{
+			Name: "save", Method: "PUT", Path: "/api/doors/{ext212}", Roles: contract.Roles("owner"), Headers: bearer, NoCookies: true,
+			Body: map[string]any{"code": "99", "open_key": "5", "tones": "info", "people": []string{"{ext201}"}, "camera_url": "https://camera.example.com/snap.jpg"},
+		},
+		contract.Case{
+			Name: "save-bad-code", Method: "PUT", Path: "/api/doors/{ext212}", Roles: contract.Roles("owner"), Headers: bearer, NoCookies: true,
+			Body: map[string]any{"code": "open"},
+		},
+		contract.Case{
+			Name: "save-person", Method: "PUT", Path: "/api/doors/{ext201}", Roles: contract.Roles("owner"), Headers: bearer, NoCookies: true,
+			Body: map[string]any{"code": "99"},
+		},
+		contract.Case{Name: "remove", Method: "DELETE", Path: "/api/doors/{ext212}", Roles: contract.Roles("owner"), Headers: bearer, NoCookies: true},
+		doorRevoke,
+		contract.Case{Name: "open-no-call", Method: "POST", Path: "/api/calls/0123456789abcdef/door/open"},
+		contract.Case{Name: "picture-no-call", Path: "/api/calls/0123456789abcdef/door/picture"},
+	)
+
 	contract.Group("hotdesk",
 		contract.Case{Name: "seed-desk", Path: "/api/hotdesk/devices", As: owner, Capture: map[string]string{"desk": "data.items[0].device_id"}},
 		ext("ext200", "200"),
@@ -160,6 +198,10 @@ func init() {
 		contract.Case{Name: "list", Path: "/api/hotdesk/devices", Query: url.Values{"limit": {"10"}}},
 		contract.Case{Name: "show", Path: "/api/hotdesk/devices/{desk}"},
 		contract.Case{Name: "share", Method: "PUT", Path: "/api/hotdesk/devices/{desk}", Body: map[string]any{"logout_time": "18:00"}},
+		contract.Case{
+			Name: "share-idle-calls", Method: "PUT", Path: "/api/hotdesk/devices/{desk}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"idle_calls": "colleagues"}, BadBody: "a rule the server does not know",
+		},
 		contract.Case{Name: "logout", Method: "POST", Path: "/api/hotdesk/devices/{desk}/logout"},
 		contract.Case{Name: "login", Method: "POST", Path: "/api/hotdesk/devices/{desk}/login", Body: map[string]any{"extension_id": "{ext300}"}},
 		contract.Case{

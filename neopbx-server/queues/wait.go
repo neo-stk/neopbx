@@ -167,6 +167,7 @@ func (a *waitApp) leaveAt(c *engine.Call, ref engine.Ref, why string) {
 		c.GiveUp(engine.OutcomeNoAnswer, causeNoAnswer)
 		return
 	}
+	c.Trace(engine.TraceDestination, ref, "")
 	c.Enter(app)
 }
 

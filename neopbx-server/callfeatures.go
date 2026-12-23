@@ -8,6 +8,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/conferences"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
@@ -17,12 +18,13 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 )
 
-// callFeatures are parking, conference rooms and hot desking: their stores
+// callFeatures are parking, conference rooms, hot desking and doors: their stores
 // (the same ones the routes use), the engine's side and Asterisk's parts.
 type callFeatures struct {
 	parking *parking.Store
 	rooms   *conferences.Store
 	desks   *hotdesk.Store
+	doors   *doors.Store
 	speak   engine.Speaker
 	bus     *events.Bus
 	// calls is the call engine once it runs, for the scheduled conferences.
@@ -36,11 +38,14 @@ type callFeatures struct {
 // prompts come from the library in the server's default language, then
 // English.
 func newCallFeatures(cfg *config.Config, calls *calling.Store, secret string, bus *events.Bus, lib *prompts.Library, registry *jobs.Registry) (*callFeatures, error) {
-	f := &callFeatures{parking: parking.For(calls), rooms: conferences.For(calls), desks: hotdesk.For(calls), bus: bus}
+	f := &callFeatures{parking: parking.For(calls), rooms: conferences.For(calls), desks: hotdesk.For(calls), doors: doors.For(calls), bus: bus}
 	if err := f.rooms.UseSecret(secret); err != nil {
 		return nil, err
 	}
 	if err := f.desks.UseSecret(secret); err != nil {
+		return nil, err
+	}
+	if err := f.doors.UseSecret(secret); err != nil {
 		return nil, err
 	}
 	f.desks.UseBus(bus)
@@ -125,11 +130,13 @@ func (d liveDirectory) Routing(ctx context.Context) (*engine.Routing, error) {
 func (f *callFeatures) addParts(source *pbx.SettingsSource) {
 	source.Add(f.parking.Part())
 	source.Add(f.desks.Part())
+	source.Add(f.doors.Part())
 }
 
 // tune gives the engine parking, the rooms and the hot desking code.
 func (f *callFeatures) tune(c *engine.Config) {
 	c.Directory = f.directory(c.Directory)
+	f.doors.Tune(c)
 	if c.Destinations == nil {
 		ring := c.RingTimeout
 		if ring <= 0 {

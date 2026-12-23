@@ -111,6 +111,20 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callControls => 'Керування викликом';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Камера: $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Не вдалося відчинити двері. Спробуйте ще раз.';
+
+  @override
+  String get callDoorOpen => 'Відчинити двері';
+
+  @override
+  String get callDoorOpened => 'Двері відчинено';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'Виклик на пристрої $device';
   }
@@ -2342,6 +2356,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get faxErrorBusy => 'Лінія була зайнята.';
 
   @override
+  String get faxErrorCallLimit => 'Досягнуто ліміту дзвінків внутрішнього номера відправника.';
+
+  @override
   String get faxErrorCancelled => 'Факс скасовано.';
 
   @override
@@ -2624,6 +2641,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Зайнято';
+
+  @override
+  String get faxReasonCallLimit => 'Досягнуто ліміту дзвінків';
 
   @override
   String get faxReasonFailed => 'Не вдалося';

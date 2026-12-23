@@ -112,6 +112,20 @@ class AppLocalizationsSv extends AppLocalizations {
   String get callControls => 'Samtalsknappar';
 
   @override
+  String callDoorCamera(String name) {
+    return 'Kamera för $name';
+  }
+
+  @override
+  String get callDoorNotOpened => 'Dörren kunde inte öppnas. Försök igen.';
+
+  @override
+  String get callDoorOpen => 'Öppna dörren';
+
+  @override
+  String get callDoorOpened => 'Dörren öppnad';
+
+  @override
   String callElsewhereOnDevice(String device) {
     return 'I ett samtal på din $device';
   }
@@ -2343,6 +2357,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get faxErrorBusy => 'Linjen var upptagen.';
 
   @override
+  String get faxErrorCallLimit => 'En samtalsgräns för avsändarens anknytning är nådd.';
+
+  @override
   String get faxErrorCancelled => 'Faxet avbröts.';
 
   @override
@@ -2625,6 +2642,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get faxReasonBusy => 'Upptaget';
+
+  @override
+  String get faxReasonCallLimit => 'Samtalsgränsen är nådd';
 
   @override
   String get faxReasonFailed => 'Misslyckades';

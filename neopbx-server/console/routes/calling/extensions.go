@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/doors"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -594,6 +595,10 @@ func (h *handlers) createDevice(w http.ResponseWriter, r *http.Request) {
 	if !reach(w, r, "device.view", "device.edit", x.DepartmentID, calling.ErrExtensionNotFound) {
 		return
 	}
+	if err := doors.MayActFor(r.Context(), h.d.Store, x.ID); err != nil {
+		fail(w, r, "read", err)
+		return
+	}
 	// A new device answers a working login: counted with its own limit
 	// (decision P98)
 	recordDevice, ok := h.logins.Device(w, r)
@@ -836,6 +841,10 @@ func (h *handlers) regenerateDevicePassword(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
+	if err := doors.MayActFor(r.Context(), h.d.Store, dev.ExtensionID); err != nil {
+		fail(w, r, "read", err)
+		return
+	}
 	// A new password hands out a working login too (decision P91)
 	if !h.allowPassword(w, r, dev, siplogins.NewPassword) {
 		return
@@ -872,6 +881,10 @@ func (h *handlers) revealDevicePassword(w http.ResponseWriter, r *http.Request) 
 	}
 	if p := authn.From(r); p != nil && (p.Session != nil || p.App != nil) && !h.a.SessionSteppedUp(r) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
+		return
+	}
+	if err := doors.MayActFor(r.Context(), h.d.Store, dev.ExtensionID); err != nil {
+		fail(w, r, "read", err)
 		return
 	}
 	if !h.allowPassword(w, r, dev, siplogins.ShowPassword) {

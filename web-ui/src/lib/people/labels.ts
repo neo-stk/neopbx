@@ -106,6 +106,7 @@ export const PERMISSION_KEY: Readonly<Record<string, string>> = {
 	'extension.view': 'perm.extension_view',
 	'extension.edit': 'perm.extension_edit',
 	'extension.delete': 'perm.extension_delete',
+	'door.edit': 'perm.door_edit',
 	'device.view': 'perm.device_view',
 	'device.edit': 'perm.device_edit',
 	'presence.view': 'perm.presence_view',
@@ -207,6 +208,7 @@ export const AUDIT_AREA_KEY: Readonly<Record<string, string>> = {
 	fax_box: 'audit.area_fax_box',
 	fax_detection: 'audit.area_fax_detection',
 	fax_settings: 'audit.area_fax_settings',
+	door: 'audit.area_door',
 	hotdesk: 'audit.area_hotdesk',
 	impersonation: 'audit.area_impersonation',
 	inbound_rule: 'audit.area_inbound_rule',
@@ -273,6 +275,11 @@ export const LEVEL_KEY: Readonly<Record<string, string>> = {
 	write: 'access.level_write'
 };
 
+/** What a permission also covers that its name does not say, in the role editor */
+export const PERMISSION_HINT_KEY: Readonly<Record<string, string>> = {
+	'door.edit': 'perm.door_edit_hint'
+};
+
 /** The panel section of each permission ('' for none), as auth/permissions.go has it */
 export const PERMISSION_SECTION: Readonly<Record<string, string>> = {
 	'account.view': 'users',
@@ -292,6 +299,7 @@ export const PERMISSION_SECTION: Readonly<Record<string, string>> = {
 	'extension.view': 'extensions',
 	'extension.edit': 'extensions',
 	'extension.delete': 'extensions',
+	'door.edit': 'extensions',
 	'device.view': 'phones',
 	'device.edit': 'phones',
 	'presence.view': '',

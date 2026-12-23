@@ -666,12 +666,13 @@ jobs:
     # The fax tests run beside the rest: together they came close to Go's
     # ten minutes per test binary and the job's limit (#1465). The tests
     # of calls across a restart have their own part for the same reason,
-    # and the rest runs in two halves: the calls package alone took 540 of
-    # its 600 seconds (run.sh says how the halves are chosen).
+    # and the rest runs in three thirds: the calls package alone took 540 of
+    # its 600 seconds, and a half of it close to the step's 15 minutes
+    # (run.sh says how the thirds are chosen).
     strategy:
       fail-fast: false
       matrix:
-        part: [rest-1, rest-2, fax, tryout, slow, restart]
+        part: [rest-1, rest-2, rest-3, fax, tryout, slow, restart]
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false
     permissions:

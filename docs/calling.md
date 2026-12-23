@@ -743,9 +743,14 @@ it arrived on never takes it, because that would hand the call to the wrong comp
 
 This holds between trunks at the same provider: they have a host, an outbound proxy or another address of
 the provider's calls in common, or the same SIP domain. Trunks that name the provider's server by different
-host names count too when the names lead to exactly the same addresses, both as one of the two trunks is
-saved and now (#2728, `calling/samehosts.go`). The server looks them up again at every reading of the
-tables and once a minute. Names that no longer agree, or do not resolve, let no call cross, and a call that
+host names count too when the names lead to exactly the same addresses, both right after one of the two
+trunks is saved and now (#2728, `calling/samehosts.go`). A save does not wait for that lookup (#2798): it
+runs in the background a second after the last save, once for all trunks saved together, and until it is
+done a new name agrees with none. A trunk whose save was not looked up before the server stopped is looked
+up at the next start. When the resolver gives no answer within 3 seconds, the trunk's page says so
+(`names_unanswered`) and the name agrees with none until an answer comes: the server asks again once a
+minute. The server looks agreeing names up again at every reading of the
+tables and once a minute, one round at a time. Names that no longer agree, or do not resolve, let no call cross, and a call that
 names no number is refused meanwhile, as at a shared provider; the log says so. A trunk saved while a name
 does not resolve keeps what the save before found. Nothing is read from the names
 themselves. When the names lead to different addresses of one provider, an account with a system role can
@@ -791,7 +796,8 @@ The tables:
 - `call_legs`: every channel with its role, extension, device, trunk, number, times, result and
   cause;
 - `call_segments`: the stretches of a call (ring, talk; queues and the rest add theirs) with
-  `duration_ms`.
+  `duration_ms`;
+- `call_trace`: what the engine decided about the call ([below](#why-a-call-went-where-it-went)).
 
 A call that runs while the server stops keeps running in Asterisk. The new engine adopts a call
 that was talking between two parties ([engine.md](engine.md#restarts)) and hangs up the rest
@@ -803,21 +809,53 @@ call as "Server restarted", and the reports count it as failed. An adopted call 
 again with its next change, so it shows as running again and ends as any call does.
 
 The housekeeping rule "call journal" deletes calls older than `calling.journal_retention_days`
-(365 by default, 0 keeps every call) in batches of 500 (#24); legs and segments go with them.
+(365 by default, 0 keeps every call) in batches of 500 (#24); legs, segments and the trace go with them.
 
 `GET /api/calls` lists the journal with filters (extension, direction, outcome, trunk, number,
 department, who ended it, time); `GET /api/calls/export` writes the same as CSV. A person sees the
-calls of their own extension without a permission, and `call.view` adds the calls of the
-departments it reaches. Their own calls are those started since they got the extension
-(`extensions.account_since`, set whenever its person changes; a new extension has none): when an
-extension goes to someone else, the previous person's calls are not the new person's, in the list,
-one by one, in click to call's list, in the export, as missed calls (counted or marked seen), in
-the caller lookup of the phone book and in the recording flags of a call. The previous person then
-sees them only through `call.view`. Each change of person starts the count again, so a person who
-gets their earlier extension back does not see their earlier calls again (#2098). Extensions whose
-person changed before this rule count all their calls until their person changes next. `GET /api/calls/live` answers from the engine's state, and the console
+calls of their own extensions without a permission, and `call.view` adds the calls of the
+departments it reaches. `own=true` leaves only one's own, which the web caller and the phone app list.
+
+A call is a person's own when it was made from, to or answered by an extension that was theirs when
+the call started (#2098). `extension_holders` keeps who had which extension from when to when, written
+in the transaction that changes the person; `calling.Own` makes the condition of it. So when an
+extension goes to someone else, the previous person keeps their calls, also with another extension,
+without one, or once the extension is deleted, and the new person sees none of them: in the list, one by
+one, in click to call's list and in the export. Recordings (list, player, download, transcripts and
+their search) are of whoever had the extension when it joined the recorded call, so one that starts after the
+extension changed hands in the middle of a call stays the previous person's. The unseen missed calls and the caller lookup of the phone book look
+at the extension the person has now, from when they got it (`extensions.account_since`). Voicemail boxes,
+fax boxes and chats belong to the account and never moved with the extension. In multi-company mode the
+calls of an extension a person had count only while they belong to the company the call was in. The
+history starts with the update that brought it: who had an extension before the present person is not
+known. `own_extension_id` in an answer names the person's extension in the call.
+
+`GET /api/calls/live` answers from the engine's state, and the console
 follows it over its events socket ([live-events.md](live-events.md)). The console's pages are in
 [calls.md](calls.md).
+
+### Why a call went where it went
+
+The engine writes down each decision about a call as it takes it (`Call.Trace`, `engine/trace.go`, #537):
+whose number an incoming call is for and whether the line takes it, a blocked caller, the inbound rules
+that matched (one that is closed and has nowhere to send the call says so), each check of office hours,
+where the call was sent, what a dialled number is, the outbound rules that matched, the lines passed over
+and tried with the reason one did not take the call (its Q.850 cause too), a reached call limit and each
+forward. `GET /api/calls/{id}/trace` answers it, oldest first, and the technical details of the call's page show it
+as "Why it went there".
+
+- A step holds a time, words of fixed lists and the row id of a rule, a line, a schedule or a
+  destination. `engine.CleanTrace` drops everything else, once in the engine and once before the store
+  writes, so no number, name, dialled digits, PIN, door code, password or web address can get into a
+  trace: of an outside number, a person's mobile or a dial code only the kind is kept.
+- It needs `call.view` in the call's department; a person's own call alone answers 404. Each name is read
+  with the viewer's rights when they look: a rule needs `route.view` in its department, a queue
+  `queue.view`, and so on. What they may not see is hidden, with no id and no name, so nobody learns
+  another company's rules, numbers or people from a call.
+- A call to a help line names no outbound rule, in its trace and in its record: a rule may be there for
+  that one number, and its name say so.
+- A trace has at most 200 steps, goes with its call, and starts with the update that brought it. After a
+  restart of the server the steps from before stay and new ones follow.
 
 ## The directory and Asterisk's configuration
 

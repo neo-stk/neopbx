@@ -154,6 +154,27 @@
   "@callControls": {
     "description": "Product key caller.call.controls"
   },
+  "callDoorCamera": "Camera of {name}",
+  "@callDoorCamera": {
+    "description": "Product key caller.door.camera",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callDoorNotOpened": "The door could not be opened. Try again.",
+  "@callDoorNotOpened": {
+    "description": "Product key api_errors.door_not_opened"
+  },
+  "callDoorOpen": "Open the door",
+  "@callDoorOpen": {
+    "description": "Product key caller.door.open"
+  },
+  "callDoorOpened": "Door opened",
+  "@callDoorOpened": {
+    "description": "Product key caller.door.opened"
+  },
   "callElsewhereOnDevice": "In a call on your {device}",
   "@callElsewhereOnDevice": {
     "description": "Product key caller.move.on_device",
@@ -3368,6 +3389,10 @@
   "@faxErrorBusy": {
     "description": "Product key fax.error.busy"
   },
+  "faxErrorCallLimit": "A call limit of the sender's extension is reached.",
+  "@faxErrorCallLimit": {
+    "description": "Product key fax.error.call_limit"
+  },
   "faxErrorCancelled": "The fax was cancelled.",
   "@faxErrorCancelled": {
     "description": "Product key fax.error.cancelled"
@@ -3827,6 +3852,10 @@
   "faxReasonBusy": "Busy",
   "@faxReasonBusy": {
     "description": "Product key caller.fax.reason.busy"
+  },
+  "faxReasonCallLimit": "Call limit reached",
+  "@faxReasonCallLimit": {
+    "description": "Product key caller.fax.reason.call_limit"
   },
   "faxReasonFailed": "Failed",
   "@faxReasonFailed": {

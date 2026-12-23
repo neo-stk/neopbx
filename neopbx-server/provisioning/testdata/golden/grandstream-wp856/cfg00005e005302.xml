@@ -16,6 +16,7 @@
     <item name="account.1.sip.validate.certificationChain">Yes</item>
     <item name="account.1.audio.srtpMode">EnabledButNotForced</item>
     <item name="account.1.call.autoAnswer">No</item>
+    <item name="account.1.call.callLog">All</item>
     <item name="account.2.enable">Yes</item>
     <item name="account.2.name">Door</item>
     <item name="account.2.sip.server.1.address">pbx.example.com:5061</item>
@@ -30,6 +31,7 @@
     <item name="account.2.sip.validate.certificationChain">Yes</item>
     <item name="account.2.audio.srtpMode">EnabledButNotForced</item>
     <item name="account.2.call.autoAnswer">Yes</item>
+    <item name="account.2.call.callLog">All</item>
     <item name="account.3.enable">No</item>
     <item name="account.3.sip.subscriber.password"></item>
     <item name="account.4.enable">No</item>

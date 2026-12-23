@@ -25,6 +25,7 @@ abstract final class NeoIcons {
   static const erase = Icons.backspace_outlined;
   static const call = Icons.call;
   static const end = Icons.call_end;
+  static const door = Icons.meeting_room_outlined;
   static const mic = Icons.mic_none;
   static const micOff = Icons.mic_off_outlined;
   static const hold = Icons.pause;

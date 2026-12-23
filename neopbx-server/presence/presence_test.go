@@ -253,6 +253,12 @@ func TestPickupFollowsTheDepartmentsRuleAndCallControl(t *testing.T) {
 
 func (o *office) model() pbx.Model {
 	o.t.Helper()
+	return o.modelWith(nil)
+}
+
+// modelWith is model with who is logged in at a shared phone.
+func (o *office) modelWith(loggedIn func(context.Context, string) string) pbx.Model {
+	o.t.Helper()
 	cfg := astconf.Defaults()
 	cfg.System.ARIPassword = "test-only-ari-password"
 	cfg.Modules = pbx.Modules()
@@ -260,7 +266,7 @@ func (o *office) model() pbx.Model {
 	if err := o.calls.Part().Fill(o.ctx, &m); err != nil {
 		o.t.Fatal(err)
 	}
-	s := New(Options{DB: o.db, Mailboxes: mailboxes{o.ben: true}})
+	s := New(Options{DB: o.db, Mailboxes: mailboxes{o.ben: true}, LoggedIn: loggedIn})
 	if err := s.Part().Fill(o.ctx, &m); err != nil {
 		o.t.Fatal(err)
 	}
@@ -311,6 +317,43 @@ func TestThePartGivesEveryDeviceTheScopeOfItsPerson(t *testing.T) {
 		}
 		if !strings.Contains(devices, "mailboxes = 200@neopbx") || strings.Contains(devices, "mailboxes = 300@neopbx") {
 			t.Errorf("the message lamps are wrong:\n%s", devices)
+		}
+	})
+}
+
+// A shared phone subscribes and lamps as whoever is logged in at it, also
+// when that person has no device of their own; the scope of the phone's
+// own extension does not stay with it (#454).
+func TestASharedPhoneSubscribesAsItsPerson(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		o := newOffice(t, db)
+		shared := strconv.FormatInt(o.dev[o.mira], 10)
+		phone := func(person int64) (departments []string, mailbox string) {
+			m := o.modelWith(func(_ context.Context, dev string) string {
+				if person != 0 && dev == shared {
+					return strconv.FormatInt(person, 10)
+				}
+				return ""
+			})
+			for _, d := range m.Asterisk.Devices {
+				for _, s := range m.Asterisk.SubscribeScopes {
+					if d.ID == shared && s.ID == d.SubscribeScope {
+						return s.Departments, d.Mailbox
+					}
+				}
+			}
+			t.Fatal("the shared phone has no scope")
+			return nil, ""
+		}
+		main, support, sales := strconv.FormatInt(o.main, 10), strconv.FormatInt(o.support, 10), strconv.FormatInt(o.sales, 10)
+		for _, tc := range []struct {
+			person  int64
+			scope   string
+			mailbox string
+		}{{0, support, ""}, {o.ben, main, Mailbox("200")}, {o.ada, main, ""}, {o.x400, sales, ""}} {
+			if deps, box := phone(tc.person); !slices.Equal(deps, []string{tc.scope}) || box != tc.mailbox {
+				t.Errorf("with %d logged in the phone sees %v and lamps %q, want %s and %q", tc.person, deps, box, tc.scope, tc.mailbox)
+			}
 		}
 	})
 }

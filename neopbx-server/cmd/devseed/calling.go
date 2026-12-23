@@ -263,8 +263,26 @@ func seedCalls(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 			AnsweredBy: &engine.Party{Number: h.number, TrunkID: h.trunk},
 			Segments:   []engine.Segment{{Kind: "talk", TrunkID: h.trunk, StartedAt: h.answered, EndedAt: h.ended, Result: "answered"}}})
 	}
+	step := func(at time.Time, kind engine.TraceKind, target engine.DestinationKind, id, result string, cause int) engine.TraceStep {
+		return engine.TraceStep{At: at, Kind: kind, Target: engine.Ref{Kind: target, ID: id}, Result: result, Cause: cause}
+	}
+	in := func(d int) time.Time { return at.Add(ms(d)) }
+	recs[0].Trace = []engine.TraceStep{
+		step(in(0), engine.TraceNumber, "", "", engine.TraceKnown, 0),
+		step(in(0), engine.TraceIncomingLine, engine.TargetTrunk, plusnet, engine.TraceTaken, 0),
+		step(in(10), engine.TraceDestination, engine.DestinationExtension, id("202"), "", 0),
+	}
 	if rules, _, err := calling.ListOutboundRules(ctx, tx, access.Scope{All: true}, 10, 0); err == nil && len(rules) > 0 {
-		recs[1].OutboundRuleID = fmt.Sprint(rules[0].ID)
+		rule := fmt.Sprint(rules[0].ID)
+		recs[1].OutboundRuleID = rule
+		out := func(d int) time.Time { return recs[1].StartedAt.Add(ms(d)) }
+		recs[1].Trace = []engine.TraceStep{
+			step(out(0), engine.TraceDialled, "", "", string(engine.DecideOutbound), 0),
+			step(out(0), engine.TraceOutboundRule, engine.TargetOutboundRule, rule, engine.TraceUsed, 0),
+			step(out(5), engine.TraceLine, engine.TargetTrunk, plusnet, engine.TraceTried, 0),
+			step(out(900), engine.TraceLine, engine.TargetTrunk, plusnet, string(engine.LegUnavailable), int(asterisk.CauseCongestion)),
+			step(out(905), engine.TraceLine, engine.TargetTrunk, telekom, engine.TraceTried, 0),
+		}
 	}
 	if err := calling.WriteCalls(ctx, tx, recs); err != nil {
 		return "", err
