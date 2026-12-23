@@ -1,6 +1,7 @@
 package console
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -82,6 +83,14 @@ func onlyWhoSeesTheRecordings(t *testing.T, db *store.DB, companies bool) {
 			if kind.path == "/api/webhooks" {
 				refused("a new secret", ines.do("POST", theirs+"/secret", nil))
 			}
+			if kind.path == "/api/lookup/providers" {
+				// The same host, but another request or another account there
+				elsewhere := maps.Clone(mapping)
+				elsewhere["journal"] = map[string]any{"method": "POST", "path": "/ines", "content_type": "application/json", "body": `{"mood":"{call.sentiment}"}`, "answer": "json"}
+				refused("another mapping", ines.do("PATCH", theirs, map[string]any{"mapping": elsewhere}))
+				refused("another sign-in", ines.do("PATCH", theirs, map[string]any{"auth_kind": "bearer", "secret": "ines's own"}))
+				ines.do("PATCH", theirs, map[string]any{"mapping": mapping, "timeout_ms": 1500, "cache_seconds": 10, "search_limit": 20}).want(t, 200, "the same mapping and other limits")
+			}
 			got := ines.do("PATCH", theirs, map[string]any{"name": "Renamed"}).want(t, 200, "another field").data()
 			if got["send_sentiment"] != true {
 				t.Errorf("after another field: %v", got["send_sentiment"])
@@ -95,6 +104,16 @@ func onlyWhoSeesTheRecordings(t *testing.T, db *store.DB, companies bool) {
 	var n int
 	if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action IN ('webhook.updated', 'lookup_provider.updated') AND details LIKE '%send_sentiment%'`).Scan(&n); err != nil || n < 2 {
 		t.Errorf("%d audit entries name the switch (%v)", n, err)
+	}
+	oauth := map[string]any{"name": "Signed in", "template": "custom", "base_url": "https://crm.example/o", "auth_kind": "oauth2", "secret": "x", "log_calls": true,
+		"mapping": mapping, "send_sentiment": true, "department_ids": []string{sales}, "oauth": map[string]any{"grant": "authorization_code", "client_id": "neopbx",
+			"authorize_url": "https://crm.example/authorize", "token_url": "https://crm.example/token"}}
+	theirs := "/api/lookup/providers/" + owner.do("POST", "/api/lookup/providers", oauth).want(t, 201, "one with a sign-in").data()["id"].(string)
+	for what, a := range map[string]answer{"signing in there": ines.do("POST", theirs+"/sign-in", nil),
+		"another client": ines.do("PATCH", theirs, map[string]any{"oauth": map[string]any{"client_id": "ines"}})} {
+		if a.status != 403 || a.code() != "sentiment_send_denied" {
+			t.Errorf("%s: %d %s", what, a.status, a.raw)
+		}
 	}
 	if a := owner.do("POST", "/api/lookup/providers", map[string]any{"name": "NeoDesk", "template": "neodesk", "base_url": "https://desk.example", "secret": "x",
 		"send_sentiment": true}); a.status != 400 || a.code() != "lookup_sentiment_unmapped" {

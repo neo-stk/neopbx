@@ -80,6 +80,11 @@ func (h *handlers) signIn(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "sign-in", lookup.ErrNoSignIn)
 		return
 	}
+	if p.SendSentiment && !mayReadScores(authn.Grants(r), p.Departments) {
+		// The scores would go to the account that signs in
+		fail(w, r, "sign-in", errScoresNotAllowed)
+		return
+	}
 	target, err := h.d.Lookup.StartSignIn(r.Context(), p, authn.From(r).Session.ID, callbackURL(server, p.OAuth.RedirectKey))
 	if err != nil {
 		fail(w, r, "sign-in", err)
@@ -136,10 +141,16 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	answer := lookup.SignInAnswer{State: q.Get("state"), Code: code, Path: r.URL.Path, Issuers: q["iss"]}
 	p, err := h.d.Lookup.FinishSignIn(ctx, answer, who.Session.ID, who.Account.Username, func(tx *store.Tx, p lookup.Provider) error {
+		// The switch may have gone on since the sign-in started
+		if now, err := lookup.Get(ctx, tx, p.ID); err != nil {
+			return err
+		} else if now.SendSentiment && !mayReadScores(grants, now.Departments) {
+			return errScoresNotAllowed
+		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "lookup_provider.signed_in", TargetType: "lookup_provider",
 			TargetID: routeutil.IDText(p.ID), Details: map[string]any{"name": p.Name}})
 	})
-	if errors.Is(err, lookup.ErrSignInEnded) {
+	if errors.Is(err, lookup.ErrSignInEnded) || errors.Is(err, errScoresNotAllowed) {
 		back("ended")
 		return
 	}

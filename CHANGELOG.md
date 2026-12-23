@@ -25,7 +25,8 @@
   right `phonebook.view`, which every built-in role with `lookup.search` has.
 - Recording transcripts can be set per queue and per extension: as on the server, on or off. One "off" on a call
   wins over every "on". Emergency calls, calls to help lines and calls on which someone objected to being
-  recorded never get a transcript. A transcript is made once its call is over (#602).
+  recorded never get a transcript. For an hour after an emergency call, neither do calls from outside to that
+  department, because one may be the emergency service calling back. A transcript is made once its call is over (#602).
 - A mood score from 1 to 5 for recorded calls, next to their transcript, and a report with the average per queue
   and day. Off by default, in the departments that get summaries (#601).
 - Voicemail transcripts can be set per extension and mailbox: as on the server, on or off. You can turn them off for
@@ -331,6 +332,7 @@
   server is deleted when its time is over, as any other (#2836). A conference room's goes on over the restart,
   listed and with its stop (#2855).
 - A dial code for opening hours holds up no other call while the database is slow (#2835).
+- A lookup provider whose last department is deleted goes off. It served every department from then on.
 - A call handed on to you is in your own call log (#2837).
 - After Asterisk stood still for some seconds, the server notices when it gets no more events and connects
   again, so a hang-up reaches the other side (#2841).

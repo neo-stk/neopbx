@@ -167,13 +167,26 @@ func (s *Service) providerWorker(ctx context.Context, q chan providerJob) {
 // then the journal request.
 func (s *Service) logAt(ctx context.Context, j providerJob) {
 	p := j.p
+	vars := maps.Clone(j.vars)
+	if p.SendSentiment {
+		// The call may have waited behind others: what the provider is and
+		// may get now counts, also for a recording deleted meanwhile
+		now, err := Get(ctx, s.db, p.ID)
+		if err != nil || !now.Enabled || !now.LogCalls || now.Mapping.Journal == nil {
+			if err != nil && !errors.Is(err, ErrNotFound) && ctx.Err() == nil {
+				s.log.Warn("lookup: a call was not logged at a provider", "provider", p.ID, "call", vars["call.id"], "err", err)
+			}
+			return
+		}
+		p = now
+		s.addScore(ctx, p, vars)
+	}
 	lctx, cancel := context.WithTimeout(ctx, time.Duration(p.TimeoutMS*len(p.Mapping.NumberFormats)+p.TimeoutMS)*time.Millisecond)
 	contact, err := s.lookupOne(lctx, p, j.plan, j.e164)
 	cancel()
 	if err != nil || contact == nil {
 		return
 	}
-	vars := maps.Clone(j.vars)
 	format := p.Mapping.NumberFormats[0]
 	for k, v := range numberVars(j.plan, j.e164, format) {
 		vars[k] = v

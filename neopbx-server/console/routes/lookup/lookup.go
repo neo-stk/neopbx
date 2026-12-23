@@ -11,9 +11,12 @@
 package lookup
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -488,18 +491,55 @@ func mayReadScores(g *access.Grants, departments []int64) bool {
 	return true
 }
 
-// mayChangeScores refuses a change that turns the scores on, or sends them
-// somewhere else or of other departments, to whoever may not read them
-// where the provider had them and where it gets them. Every other change,
-// and turning them off, needs nothing more.
+// mayChangeScores refuses a change that turns the scores on, or that may send
+// them somewhere else, in another form or of other departments, to whoever
+// may not read them where the provider had them and where it gets them.
+// Turning them off needs nothing more.
 func mayChangeScores(g *access.Grants, old, p lookup.Provider) error {
-	where := p.BaseURL != old.BaseURL || !slices.Equal(p.AllowedNetworks, old.AllowedNetworks) || !sameDepartments(p.Departments, old.Departments) ||
-		p.Enabled && !old.Enabled || p.LogCalls && !old.LogCalls
-	if where && old.SendSentiment && !mayReadScores(g, old.Departments) ||
-		p.SendSentiment && (where || !old.SendSentiment) && !mayReadScores(g, p.Departments) {
+	other := sendsOtherwise(old, p)
+	if other && old.SendSentiment && !mayReadScores(g, old.Departments) ||
+		p.SendSentiment && (other || !old.SendSentiment) && !mayReadScores(g, p.Departments) {
 		return errScoresNotAllowed
 	}
 	return nil
+}
+
+// sendsOtherwise reports whether a change may alter what the logged call
+// carries, to whom or of which calls. The mapping names the request, and the
+// sign-in the account at the provider that gets it, so both count, also on
+// the same host. Only the settings listed here cannot; one added later
+// counts until it stands here too.
+func sendsOtherwise(old, p lookup.Provider) bool {
+	if p.Enabled && !old.Enabled || p.LogCalls && !old.LogCalls || !sameDepartments(p.Departments, old.Departments) || !sameSignIn(old.OAuth, p.OAuth) {
+		return true
+	}
+	a, errA := json.Marshal(normalized(old.Mapping))
+	b, errB := json.Marshal(normalized(p.Mapping))
+	if errA != nil || errB != nil || !bytes.Equal(a, b) {
+		return true
+	}
+	for _, x := range []*lookup.Provider{&old, &p} {
+		x.Name, x.Position, x.TimeoutMS, x.CacheSeconds, x.SearchLimit = "", 0, 0, 0, 0
+		x.Enabled, x.LogCalls, x.SendSentiment = false, false, false
+		x.CreatedAt, x.UpdatedAt = httpx.Time{}, httpx.Time{}
+		x.Departments, x.OAuth, x.Mapping = nil, nil, lookup.Mapping{}
+		if len(x.AllowedNetworks) == 0 {
+			x.AllowedNetworks = nil
+		}
+	}
+	return !reflect.DeepEqual(old, p)
+}
+
+// sameSignIn compares the settings of two sign-ins, not where they stand.
+func sameSignIn(a, b *lookup.OAuth) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	x, y := *a, *b
+	for _, o := range []*lookup.OAuth{&x, &y} {
+		o.Revision, o.SealedTokens, o.SignedInAt, o.SignedInBy, o.Error, o.ErrorAt = 0, "", httpx.Time{}, "", "", httpx.Time{}
+	}
+	return x == y
 }
 
 func sameDepartments(a, b []int64) bool {

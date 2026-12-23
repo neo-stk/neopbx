@@ -6,10 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -149,6 +153,45 @@ func checkName(ctx context.Context, tx *store.Tx, name string, id int64) error {
 		return ErrNameTaken
 	}
 	return nil
+}
+
+func init() {
+	// A provider that names no department serves every one, so the last one
+	// it names switches it off as it goes: nobody chose to send it the
+	// numbers, or the mood scores, of the others.
+	access.RegisterDepartmentCleanup(func(ctx context.Context, tx *store.Tx, department int64) error {
+		rows, err := tx.Query(ctx, `SELECT p.id, p.name FROM lookup_providers p JOIN lookup_provider_departments d ON d.provider_id = p.id
+			WHERE p.enabled = 1 AND d.department_id = ?
+			AND NOT EXISTS (SELECT 1 FROM lookup_provider_departments o WHERE o.provider_id = p.id AND o.department_id <> d.department_id) ORDER BY p.id`, department)
+		if err != nil {
+			return err
+		}
+		names := map[int64]string{}
+		for rows.Next() {
+			var id int64
+			var name string
+			if err := rows.Scan(&id, &name); err != nil {
+				rows.Close()
+				return err
+			}
+			names[id] = name
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, id := range slices.Sorted(maps.Keys(names)) {
+			if _, err := tx.Exec(ctx, `UPDATE lookup_providers SET enabled = 0 WHERE id = ?`, id); err != nil {
+				return err
+			}
+			if err := auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "lookup_provider.updated",
+				TargetType: "lookup_provider", TargetID: strconv.FormatInt(id, 10),
+				Details: map[string]any{"name": names[id], "changed": []string{"department_ids", "enabled"}, "reason": "last_department_deleted"}}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func setDepartments(ctx context.Context, tx *store.Tx, id int64, depts []int64) error {

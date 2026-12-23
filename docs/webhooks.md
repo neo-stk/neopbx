@@ -73,11 +73,13 @@ takes it off the server, so it is off by default and the console says so next to
   may still get one waits for it, 15 minutes at most, also across a restart, and then goes without.
   It waits for this webhook alone: the others get the event at once, and `call.ended` is never late.
 - A call without a score has no `sentiment_score`, not `null` or 0. That holds for every emergency
-  call, call to a help line and call on which someone objected to being recorded, and for a message
+  call, call that may be the emergency service calling back, call to a help line and call on which someone objected to being recorded, and for a message
   left in a call flow, which is not scored.
 - Only recordings of the departments the webhook reaches count, whichever department the call is of.
 - The score is read at each try and never stored with the event. Switching `send_sentiment` off stops
-  it for the deliveries that wait.
+  it for the deliveries that wait, and a delivery sent again after its recording is gone has none.
+- The delivery log keeps the body without the score and leaves out the signature, which is of the body
+  that was sent, and an answer that repeats `sentiment_score`.
 - The scores go by `recording.view`, which opens the transcripts they are made of. Turning the switch
   on needs it in the webhook's department, or from the system role for a webhook of every department.
   While it is on, so do a new address, other networks, another department, switching the webhook on,

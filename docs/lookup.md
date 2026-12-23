@@ -50,7 +50,8 @@ The web caller asks the providers that serve its extension's department.
 No provider is asked about a help line's number, and none takes one as a contact (decision P86).
 
 A provider without departments serves all of them, except in multi-company mode, where a provider
-serves only the departments it names: nothing crosses companies.
+serves only the departments it names: nothing crosses companies. When the last department a provider
+names is deleted, the provider goes off, so it does not start to serve all of them.
 
 ## A provider
 
@@ -273,12 +274,17 @@ it is off by default and the console says so next to the switch.
 - The score is made after the call. A call that may still get one is logged once it is there, or
   without it after 15 minutes. Such calls wait in the database (`lookup_waiting_calls`), so a restart
   loses none. Every other call, and every call at a provider without the switch, is logged at once.
-- An emergency call, a call to a help line, a call on which someone objected to being recorded and a
-  message left in a call flow never have one. Only recordings of departments the provider serves count.
+- An emergency call, a call that may be the emergency service calling back, a call to a help line, a
+  call on which someone objected to being recorded and a message left in a call flow never have one.
+  Only recordings of departments the provider serves count.
 - The scores go by `recording.view`. Turning the switch on needs it in every department the provider
-  serves, from the system role when it serves all. While it is on, so do another address, other
-  networks, other departments and switching the provider or `log_calls` on (403
-  `sentiment_send_denied`). Turning it off needs only `integration.edit`.
+  serves, from the system role when it serves all. While it is on, so does every change of what is
+  sent, where or as whom: the address, the networks, the departments, the mapping, the sign-in with its
+  secret, signing in at the provider, and switching the provider or `log_calls` on (403
+  `sentiment_send_denied`). The name, the order, the timeout, the cache and the search limit need
+  only `integration.edit`, and so does turning the scores off.
+- The score is read right before the call is sent, so a call that waited behind others goes without
+  one when its recording is gone or the switch is off by then.
 
 ## A chat visitor's address
 

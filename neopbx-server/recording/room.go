@@ -568,7 +568,7 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 		l.Logger().Warn("the recording ends where someone who missed the notice was surely on hold; the rest is cut", "recording", sp.id, "cut", now.Sub(end))
 		r.svc.enqueue(noteCut(sp.id, l.Room().DepartmentID, sp.limit(end)))
 	}
-	e := ended{ID: sp.id, At: now, Result: result, NoTranscript: sp.never}
+	e := ended{ID: sp.id, At: now, Result: result}
 	if !sp.began.IsZero() {
 		e.Tracks = []trackInfo{{Name: sp.track}}
 		e.LimitMS = sp.limit(end)
@@ -578,6 +578,7 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 			c.UpdateSpan(i, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
 		}
 	}
+	e.NoTranscript = sp.never
 	r.svc.saveEnd(&e)
 	r.svc.enqueue(e)
 	if !sp.done {

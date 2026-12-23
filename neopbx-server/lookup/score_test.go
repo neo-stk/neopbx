@@ -4,14 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
@@ -176,4 +180,71 @@ func TestAWaitForAScoreEnds(t *testing.T) {
 	if err := p.Check(); !errors.Is(err, ErrScoreUnmapped) {
 		t.Errorf("an unmapped score: %v", err)
 	}
+}
+
+// A call that waited behind others is sent as the provider is by then: with
+// the switch off without its score, and not at all once it logs no calls.
+func TestAQueuedCallGoesByTheProviderAsItIsThen(t *testing.T) {
+	f := newFixture(t)
+	f.s.SetScores(&oneScore{department: support})
+	var logged []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"contacts":[{"id":"c-9","first_name":"Nora"}]}`))
+			return
+		}
+		raw, _ := io.ReadAll(r.Body)
+		logged = append(logged, string(raw))
+	}))
+	defer api.Close()
+	tpl, _ := Shipped(TemplateRESTJSON)
+	m := tpl.Mapping
+	m.Journal = &Request{Method: http.MethodPost, Path: "/calls", ContentType: "application/json", Answer: FormatJSON, Body: `{"score":"{call.sentiment}"}`}
+	p := f.save(Provider{Name: "CRM", Template: tpl.ID, Enabled: true, BaseURL: api.URL, AuthKind: AuthNone, SearchLimit: DefaultSearchLimit,
+		AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 1000, LogCalls: true, SendSentiment: true, Mapping: m, Departments: []int64{support}})
+	j := providerJob{p: p, e164: nora, plan: f.s.plan(t.Context()), vars: Vars{"call.id": "c1"}}
+	f.s.logAt(t.Context(), j)
+	p.SendSentiment = false
+	f.save(p)
+	f.s.logAt(t.Context(), j)
+	p.LogCalls = false
+	f.save(p)
+	f.s.logAt(t.Context(), j)
+	if want := []string{`{"score":"4"}`, `{"score":""}`}; !slices.Equal(logged, want) {
+		t.Errorf("logged %q, want %q", logged, want)
+	}
+}
+
+// A provider whose last department is deleted goes off instead of serving
+// every department; one with another left goes on.
+func TestAProviderGoesOffWithItsLastDepartment(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := t.Context()
+		at := store.TimeValue(time.Now())
+		sales, err := db.Insert(ctx, `INSERT INTO departments (name, created_at, updated_at) VALUES ('Sales', ?, ?)`, at, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tpl, _ := Shipped(TemplateRESTJSON)
+		ids := map[string]int64{}
+		err = db.InTx(ctx, func(tx *store.Tx) error {
+			for name, departments := range map[string][]int64{"last": {sales}, "both": {1, sales}, "all": nil} {
+				id, err := Create(ctx, tx, Provider{Name: name, Template: tpl.ID, Enabled: true, BaseURL: "https://crm.example", AuthKind: AuthNone,
+					AllowedNetworks: []string{}, TimeoutMS: 1000, Mapping: tpl.Mapping, Departments: departments}, time.Now())
+				if err != nil {
+					return err
+				}
+				ids[name] = id
+			}
+			return access.DeleteDepartment(ctx, tx, sales)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, want := range map[string]bool{"last": false, "both": true, "all": true} {
+			if p, err := Get(ctx, db, ids[name]); err != nil || p.Enabled != want {
+				t.Errorf("%s: enabled %v (%v), want %v", name, p.Enabled, err, want)
+			}
+		}
+	})
 }

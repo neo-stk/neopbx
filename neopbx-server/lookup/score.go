@@ -16,8 +16,8 @@ import (
 // provider that takes it (SendSentiment) logs the call once the score is
 // there, or without one after ScoreWait. The calls that wait are in the
 // database, so a restart loses none; the score itself is read when the call
-// is sent, and is sent only while the provider's switch is on and only of a
-// recording in a department the provider serves.
+// is sent (logAt), and is sent only while the provider's switch is on and
+// only of a recording in a department the provider serves.
 
 // scoreVar is the value's name in the journal request, empty without a
 // score.
@@ -39,6 +39,11 @@ func (s *Service) SetScores(from Scores) {
 	if s != nil && from != nil {
 		s.scores.Store(&from)
 	}
+}
+
+// scoreWaits reports whether the score of a call may still come.
+func (s *Service) scoreWaits(ctx context.Context, p Provider, vars Vars) bool {
+	return s.addScore(ctx, p, Vars{"call.id": vars["call.id"]})
 }
 
 // addScore puts the score of a call into its values and reports whether one
@@ -65,13 +70,11 @@ func (s *Service) addScore(ctx context.Context, p Provider, vars Vars) (waiting 
 	return waiting
 }
 
-// waitsForScore keeps a call whose score may still come for later, and
-// otherwise puts the score there is into the job.
+// waitsForScore keeps a call whose score may still come for later.
 func (s *Service) waitsForScore(ctx context.Context, j *providerJob, department int64) bool {
-	if !s.addScore(ctx, j.p, j.vars) {
+	if !s.scoreWaits(ctx, j.p, j.vars) {
 		return false
 	}
-	delete(j.vars, scoreVar)
 	raw, err := json.Marshal(j.vars)
 	if err == nil {
 		_, err = s.db.Exec(ctx, `INSERT INTO lookup_waiting_calls (provider_id, call_id, department_id, number, vars, created_at)
@@ -136,7 +139,7 @@ func (s *Service) sendWaiting(ctx context.Context) {
 				send = false
 			}
 		}
-		if send && s.addScore(ctx, p, vars) && s.now().Sub(w.since.Time) < ScoreWait {
+		if send && s.scoreWaits(ctx, p, vars) && s.now().Sub(w.since.Time) < ScoreWait {
 			continue
 		}
 		if _, err := s.db.Exec(ctx, `DELETE FROM lookup_waiting_calls WHERE provider_id = ? AND call_id = ?`, w.provider, w.call); err != nil {
