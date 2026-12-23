@@ -36,6 +36,15 @@ var (
 	ErrTargetInUse    = errors.New("the schedule copies to this target")
 )
 
+// SamePlaceError refuses a target at the place of another one: they would
+// share their files, and what goes for one of them would go for both (#2833).
+type SamePlaceError struct {
+	// Target is the other one's name.
+	Target string
+}
+
+func (e *SamePlaceError) Error() string { return "the target " + e.Target + " is at this place" }
+
 const targetColumns = `id, name, kind, enabled, settings, secrets, created_at, updated_at, last_upload_at, last_error`
 
 func (s *Service) scanTarget(sc interface{ Scan(...any) error }) (TargetRow, error) {
@@ -149,6 +158,21 @@ func (s *Service) nameTaken(ctx context.Context, name string, except int64) (boo
 	return n > 0, err
 }
 
+// placeTaken is a *SamePlaceError when another target than except is at the
+// place of st.
+func (s *Service) placeTaken(ctx context.Context, st target.Settings, except int64) error {
+	list, err := s.Targets(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range list {
+		if t.ID != except && target.SamePlace(t.Settings, st) {
+			return &SamePlaceError{Target: t.Name}
+		}
+	}
+	return nil
+}
+
 // CreateTarget checks and stores a new target.
 func (s *Service) CreateTarget(ctx context.Context, name string, enabled bool, st target.Settings) (TargetRow, error) {
 	name, err := checkTargetName(name)
@@ -162,6 +186,9 @@ func (s *Service) CreateTarget(ctx context.Context, name string, enabled bool, s
 		if err == nil {
 			err = ErrTargetNameUsed
 		}
+		return TargetRow{}, err
+	}
+	if err := s.placeTaken(ctx, st, 0); err != nil {
 		return TargetRow{}, err
 	}
 	settings, secrets, err := s.encode(st)
@@ -217,6 +244,12 @@ func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id 
 			err = ErrTargetNameUsed
 		}
 		return TargetRow{}, err
+	}
+	// Two that were at one place before can still be changed
+	if !target.SamePlace(have.Settings, st) {
+		if err := s.placeTaken(ctx, st, id); err != nil {
+			return TargetRow{}, err
+		}
 	}
 	settings, secrets, err := s.encode(st)
 	if err != nil {

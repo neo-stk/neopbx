@@ -142,6 +142,11 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors."+used.Code, used.Code)
 		return
 	}
+	var same *backup.SamePlaceError
+	if errors.As(err, &same) {
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.backup_target_same_place", kit.Vars{"target": same.Target}), "backup_target_same_place")
+		return
+	}
 	var se *target.SettingsError
 	if errors.As(err, &se) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.backup_target_invalid", kit.Vars{"field": se.Field}), "backup_target_invalid")

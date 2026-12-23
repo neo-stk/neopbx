@@ -21,6 +21,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"net/url"
 	"path"
 	"regexp"
 	"strconv"
@@ -271,6 +272,35 @@ func (s Settings) Place() string {
 		return strings.TrimRight(strings.TrimSuffix(strings.ToLower(s.Endpoint), "/")+"/"+s.Bucket+"/"+strings.Trim(s.Prefix, "/"), "/")
 	}
 	return path.Clean(s.Path)
+}
+
+// SamePlace reports whether two targets keep their files at the same place, as
+// far as their settings say. One place under two names, such as a share that
+// is mounted and reached over SFTP, does not show here, and two accounts of
+// an SFTP server count as two places, as each may see folders of its own.
+func SamePlace(a, b Settings) bool { return a.Kind == b.Kind && a.plain() == b.plain() }
+
+// plain is Place with one spelling for each place. Place itself is stored
+// with the copies (package copies), so its form stays as it is.
+func (s Settings) plain() string {
+	host := func(h string) string { return strings.TrimSuffix(strings.ToLower(strings.Trim(h, "[]")), ".") }
+	switch s.Kind {
+	case KindSFTP:
+		s.Host = host(s.Host)
+		s.Folder = path.Clean(s.Folder)
+		if s.Folder == "." {
+			s.Folder = ""
+		}
+	case KindS3:
+		if u, err := url.Parse(s.Endpoint); err == nil {
+			port := u.Port()
+			if port == "" {
+				port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
+			}
+			s.Endpoint = u.Scheme + "://" + net.JoinHostPort(host(u.Hostname()), port)
+		}
+	}
+	return s.Place()
 }
 
 // Marker is the file that says a folder is the one the server's files are in.
