@@ -2,11 +2,17 @@
   Records something to say with one's own phone: the server rings the
   person's extension, they speak after the tone, and the page then plays
   what they said. `onsave` uploads it like any file; nothing callers hear
-  changes before Save. `text` is what to say, to read from.
+  changes before Save. Closing the dialog while the phone rings or records
+  ends the call. `text` is what to say, to read from.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { phoneRecording, phoneRecordingFile, startPhoneRecording } from '#lib/api/prompts.ts';
+	import {
+		cancelPhoneRecording,
+		phoneRecording,
+		phoneRecordingFile,
+		startPhoneRecording
+	} from '#lib/api/prompts.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -32,6 +38,8 @@
 	let url = $state('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let closed = false;
+	/** The phone rings or records */
+	let calling = false;
 
 	function reset() {
 		clearTimeout(timer);
@@ -40,7 +48,13 @@
 		file = null;
 	}
 
+	/** The phone goes on ringing at worst: nobody is left to read an error */
+	function hangUp() {
+		cancelPhoneRecording().catch(() => undefined);
+	}
+
 	function fail(message: string) {
+		calling = false;
 		phase = 'failed';
 		error = message;
 	}
@@ -51,7 +65,11 @@
 		phase = 'ringing';
 		try {
 			const { id } = await startPhoneRecording();
-			if (!closed) ask(id);
+			if (closed) hangUp();
+			else {
+				calling = true;
+				ask(id);
+			}
 		} catch (err) {
 			fail(err instanceof Error && err.message ? err.message : t('media.record_failed'));
 		}
@@ -67,6 +85,7 @@
 					phase = now.state;
 					return ask(id);
 				}
+				calling = false;
 				const made = await phoneRecordingFile();
 				if (closed) return;
 				file = made;
@@ -94,6 +113,7 @@
 		void start();
 		return () => {
 			closed = true;
+			if (calling) hangUp();
 			reset();
 		};
 	});

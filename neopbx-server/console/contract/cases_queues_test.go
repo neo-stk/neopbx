@@ -26,7 +26,7 @@ func init() {
 		},
 		contract.Case{Name: "list", Path: "/api/queues", Query: url.Values{"limit": {"2"}}},
 		contract.Case{
-			Name: "create", Method: "POST", Path: "/api/queues",
+			Name: "create", PlainIDs: true, Method: "POST", Path: "/api/queues",
 			Body: map[string]any{"number": "870", "name": "Contract queue", "strategy": "hunt", "wrap_up_seconds": 10,
 				"agents": []any{map[string]any{"extension_id": "{ext301}", "skill": 2}}},
 			Capture: map[string]string{"queue": "data.id"},
@@ -40,16 +40,16 @@ func init() {
 			Name: "create-unknown-music", Method: "POST", Path: "/api/queues", Roles: contract.Roles("owner"),
 			Body: map[string]any{"number": "872", "name": "Jazz", "music_class": "jazz-night"},
 		},
-		contract.Case{Name: "read", Path: "/api/queues/{queue}"},
+		contract.Case{Name: "read", PlainIDs: true, Path: "/api/queues/{queue}"},
 		contract.Case{
-			Name: "update", Method: "PATCH", Path: "/api/queues/{queue}",
+			Name: "update", PlainIDs: true, Method: "PATCH", Path: "/api/queues/{queue}",
 			Body: map[string]any{"name": "Contract queue 2", "sla_seconds": 20, "callback": "offer", "callback_key": "3",
 				"timeout_destination": map[string]any{"kind": "extension", "id": "{ext301}"}},
 		},
 		// How the queue offers its chats (#523): a limit and chats during
 		// calls, and a limit out of bounds.
 		contract.Case{
-			Name: "chat-settings", Method: "PATCH", Path: "/api/queues/{queue}",
+			Name: "chat-settings", PlainIDs: true, Method: "PATCH", Path: "/api/queues/{queue}",
 			Body: map[string]any{"chat_limit": 5, "chat_during_calls": true},
 		},
 		contract.Case{
@@ -57,7 +57,7 @@ func init() {
 			Body: map[string]any{"chat_limit": 101}, BadBody: "a chat limit above 100",
 		},
 		contract.Case{
-			Name: "show-name", Method: "PATCH", Path: "/api/queues/{queue}", Roles: contract.Roles("owner"),
+			Name: "show-name", PlainIDs: true, Method: "PATCH", Path: "/api/queues/{queue}", Roles: contract.Roles("owner"),
 			Body: map[string]any{"show_name": "before"},
 		},
 		contract.Case{

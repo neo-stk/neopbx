@@ -3,7 +3,10 @@
  "request": {
   "method": "POST",
   "path": "/api/calls/seed0001/add",
-  "body": {}
+  "body": {},
+  "notes": [
+   "a body against the schema: no number"
+  ]
  },
  "answers": [
   {

@@ -90,6 +90,7 @@ func init() {
 		contract.Case{Name: "phone-recording", Method: "POST", Path: "/api/prompts/phone-recording"},
 		contract.Case{Name: "phone-recording-none", Path: "/api/prompts/phone-recording"},
 		contract.Case{Name: "phone-recording-audio-none", Path: "/api/prompts/phone-recording/audio"},
+		contract.Case{Name: "phone-recording-cancel-none", Method: "DELETE", Path: "/api/prompts/phone-recording"},
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/prompts/sets/{set}", As: "owner"},
 	)
 }

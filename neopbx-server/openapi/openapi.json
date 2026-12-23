@@ -20778,6 +20778,33 @@
           "409": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
+      },
+      "delete": {
+        "operationId": "cancelPhoneRecording",
+        "tags": ["prompts"],
+        "summary": "Cancel the recording you make by phone",
+        "description": "Ends the call when the phone still rings or records, and drops what it recorded. 404 `phone_recording_not_found`.",
+        "x-permission": "prompt.edit",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success"],
+                  "additionalProperties": false,
+                  "properties": { "success": { "const": true } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
       }
     },
     "/api/prompts/phone-recording/audio": {
@@ -72979,6 +73006,25 @@
         },
         "description": "A person called into a room who is not in it. Shown for ten minutes after they did not come in or left."
       },
+      "RecordingCut": {
+        "type": "object",
+        "required": ["reason", "from", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["notice_missed", "halted"],
+            "description": "notice_missed: someone who had not heard the announcement may have been heard after from, so the rest was cut. halted: the same person missed the announcement three times, so the recording ended."
+          },
+          "from": { "type": "string", "format": "date-time", "description": "Where the file ends. RFC 3339 in UTC with milliseconds." },
+          "to": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Until when the room was recorded and cut; null when nothing was cut, or when the server did not see the end."
+          }
+        },
+        "description": "Where and why the file of a recorded conference room ends early."
+      },
       "ConferenceLiveRecording": {
         "type": "object",
         "required": [
@@ -72986,7 +73032,8 @@
           "announcing",
           "may_start",
           "may_stop",
-          "halted"
+          "halted",
+          "cut"
         ],
         "additionalProperties": false,
         "properties": {
@@ -73007,7 +73054,11 @@
           },
           "halted": {
             "type": "boolean",
-            "description": "The same person missed the announcement three times and came back, so the room is not recorded for the rest of the conference, also not when a moderator starts it (409 conference_recording_halted)."
+            "description": "The same person missed the announcement three times and came back, so the room is not recorded for the rest of the conference, unless a moderator starts it again (may_start, also where a rule records the room and nobody may stop it). Everybody then hears the announcement from the start before anything is recorded."
+          },
+          "cut": {
+            "anyOf": [{ "$ref": "#/components/schemas/RecordingCut" }, { "type": "null" }],
+            "description": "The last recording of this conference that ends early, null for none."
           }
         },
         "description": "How a room is recorded now."
@@ -91961,7 +92012,8 @@
           "delete_failed_at",
           "transcript_state",
           "extension_ids",
-          "conference_room_id"
+          "conference_room_id",
+          "cut"
         ],
         "additionalProperties": false,
         "properties": {
@@ -92113,6 +92165,10 @@
           "conference_room_id": {
             "type": "string",
             "description": "The conference room the recording holds; empty for a call. Only recording.view in its department reaches it: being in the room does not."
+          },
+          "cut": {
+            "anyOf": [{ "$ref": "#/components/schemas/RecordingCut" }, { "type": "null" }],
+            "description": "Where and why the file of a conference room ends early; null for one that holds all that was recorded, and for a call."
           }
         },
         "description": "One recorded span of a call: one file."

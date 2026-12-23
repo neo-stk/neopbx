@@ -32,5 +32,6 @@ export const recording = (over: Partial<Recording> = {}): Recording => ({
 	transcript_state: 'none',
 	extension_ids: ['7'],
 	conference_room_id: '',
+	cut: null,
 	...over
 });

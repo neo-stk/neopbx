@@ -124,6 +124,11 @@ export function phoneRecording(signal?: AbortSignal): Promise<PhoneRecording> {
 	return api(wrapped(PhoneRecording), PHONE, { signal });
 }
 
+/** Ends the call, whether it rings or records, and drops what it recorded */
+export function cancelPhoneRecording(): Promise<unknown> {
+	return api(Ok, PHONE, { method: 'DELETE' });
+}
+
 export async function phoneRecordingFile(): Promise<File> {
 	const res = await fetch(link(`${PHONE}/audio`), { credentials: 'same-origin' });
 	if (!res.ok) throw new ApiError('', res.status);

@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -317,6 +318,48 @@ func (s *Suite) freshSession(t *testing.T, role Role) (*Session, *Answer) {
 	}
 	s.sessions[role] = sess
 	return sess, answer
+}
+
+// stepUpPath is where a browser proves its password again.
+const stepUpPath = "/api/auth/step-up"
+
+// startSessions signs every role in and picks English, so the accounts have
+// a last sign-in and a language whichever groups ran before.
+func (s *Suite) startSessions(t *testing.T) {
+	t.Helper()
+	for _, role := range AllRoles {
+		sess := s.session(t, role)
+		if role == SignedOut {
+			continue
+		}
+		a := sess.Do(Request{Method: http.MethodPut, Path: "/api/console/language", Body: []byte(`{"code":"en"}`), ContentType: "application/json"})
+		if a.Status != http.StatusOK {
+			t.Fatalf("set the language of %s: status %d %s", role, a.Status, a.Failed)
+		}
+	}
+}
+
+// dropStepUps ends a group: a browser that proved its password in it is
+// not used again, so no later group leans on that step-up.
+func (s *Suite) dropStepUps() {
+	for role, sess := range s.sessions {
+		if sess.steppedUp {
+			delete(s.sessions, role)
+		}
+	}
+}
+
+// reset puts the server back to its seed with the command of
+// CONTRACT_RESET. Every session is gone after it.
+func (s *Suite) reset(t *testing.T) {
+	t.Helper()
+	// The command is the one of whoever runs the suite, as CONTRACT_URL is
+	out, err := exec.Command(s.Settings.Reset[0], s.Settings.Reset[1:]...).CombinedOutput() //nolint:gosec // see above
+	if err != nil {
+		t.Fatalf("CONTRACT_RESET: %v\n%s", err, out)
+	}
+	s.Client.http.CloseIdleConnections()
+	s.sessions = map[Role]*Session{}
 }
 
 // note remembers a request that is about to be sent.

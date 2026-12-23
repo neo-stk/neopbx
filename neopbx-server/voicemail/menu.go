@@ -797,7 +797,7 @@ func (m *menu) greetingsMenu(c *engine.Call, before ...any) {
 
 func (m *menu) recordGreeting(c *engine.Call) {
 	m.n++
-	m.rec = fmt.Sprintf("neopbx-vmg-%s-%d", c.ID, m.n)
+	m.rec = m.s.byPhone(fmt.Sprintf("%s%s-%d", greetingPrefix, c.ID, m.n))
 	err := c.StartRecording(c.Caller(), asterisk.RecordRequest{Name: m.rec, Format: RecordFormat, IfExists: "overwrite",
 		TerminateOn: "#", MaxDuration: greetingLimit, MaxSilence: greetingQuiet})
 	if err != nil {

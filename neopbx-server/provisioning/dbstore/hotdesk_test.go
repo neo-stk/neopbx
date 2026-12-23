@@ -121,8 +121,10 @@ func TestASharedPhoneHoldsItsPersonAndNothingOfThemAfterwards(t *testing.T) {
 		login("201")
 		file = render()
 		holds("Alice", file, true, append(always, ofAlice...)...)
-		holds("Alice", file, true, "linekey.1.type = 15", "linekey.2.value = *77*", "linekey.3.value = 202", "linekey.4.type = 0")
-		holds("Alice", file, false, "Sales secret", "= 301", "Reception", "The phone's own", "shared_idle", alicePassword)
+		holds("Alice", file, true, "linekey.1.type = 15", "linekey.2.value = *77*", "linekey.3.value = 202\n", "linekey.4.type = 0")
+		// With the line's end: the phone's own password is random and can
+		// start with 301 (#2883)
+		holds("Alice", file, false, "Sales secret", "= 301\n", "Reception", "The phone's own", "shared_idle", alicePassword)
 
 		// Bob has no keys: he gets none of Alice's and none of the phone's
 		login("202")

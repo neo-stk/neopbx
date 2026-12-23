@@ -227,6 +227,50 @@ func TestTheThirdMissedNoticeEndsTheRecording(t *testing.T) {
 	r.pbx.AssertIdle(ctx)
 }
 
+// The recording was ended because bob missed the notice three times, and a
+// moderator records again, though the room's rule lets nobody stop it.
+// Alice and bob both hear the notice, and what they say after it is in a
+// file of its own; the file before says that it was ended (#2795).
+func TestAModeratorRecordsTheRoomAgainOnceEverybodyHeardTheNotice(t *testing.T) {
+	t.Parallel()
+	r := newRecordedRoom(t)
+	ctx := r.ctx
+	for range 2 {
+		time.Sleep(2 * time.Second)
+		must(t, r.bob.Resume(ctx))
+		r.missNotice()
+	}
+	time.Sleep(2 * time.Second)
+	must(t, r.bob.Resume(ctx))
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Halted && !s.Recording.Recording }))
+	// The room hears that the recording stopped before the notice comes
+	time.Sleep(4 * time.Second)
+	heard := make(chan error, 2)
+	for _, c := range []*phonefarm.Call{r.alice, r.bob} {
+		go func() { heard <- c.Hears(ctx, noticeTone) }()
+	}
+	must(t, r.svc().ControlRoom(ctx, r.pbx.Engine(), "1", recording.ActionStart, "", 0))
+	if s := r.src.state().Recording; s.Recording || !s.Announcing || s.Halted {
+		t.Errorf("before anybody heard the notice: %+v", s)
+	}
+	must(t, <-heard)
+	must(t, <-heard)
+	must(t, waitState(ctx, r.src, func(s engine.ConferenceState) bool { return s.Recording.Recording }))
+	time.Sleep(3 * time.Second)
+	must(t, r.bob.Hangup(ctx))
+	must(t, r.alice.Hangup(ctx))
+	rows, files := r.files(4)
+	for i, file := range files {
+		if !anyHeard(file, r.a1.Tone()) || anyHeard(file, r.b1.Tone()) != (i == 3) {
+			t.Errorf("file %d must hold alice, and bob only once he heard the notice", i+1)
+		}
+		if cut := rows[i].Cut; (cut != nil) != (i == 2) || cut != nil && cut.Reason != recording.CutHalted {
+			t.Errorf("file %d says %+v; only the third was ended early", i+1, cut)
+		}
+	}
+	r.pbx.AssertIdle(ctx)
+}
+
 // Bob mutes himself with a key while the notice plays: he is muted at once,
 // hears the notice on, and hears that he is muted once it is over (#2760).
 func TestAKeyDuringTheNoticeLeavesBobTheNotice(t *testing.T) {

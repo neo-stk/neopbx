@@ -156,7 +156,7 @@ func init() {
 			Name: "block-token", Method: "POST", Path: "/api/tokens",
 			Body:  map[string]any{"name": "Live chat blocks", "permissions": []string{"chat.view", "chat.edit"}},
 			Roles: owner, Capture: map[string]string{"block_token_id": "data.item.id"},
-			CaptureSecret: map[string]string{"block_token": "data.token"},
+			CaptureSecret: map[string]string{"block_token": "data.token"}, PlainIDs: true,
 		},
 		contract.Case{Name: "block-bad-hours", Method: "POST", Path: "/api/live-chat/visitors/{visitor}/block",
 			Body: map[string]any{"hours": 0, "reason": "spam"}, BadBody: "a block of no hours",

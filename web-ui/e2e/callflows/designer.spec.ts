@@ -12,7 +12,7 @@
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
-import { addStep, more, node, openFlow, saveDraft, showMap, step, story } from './actions.ts';
+import { addStep, deleteFlow, more, node, openFlow, saveDraft, showMap, step, story } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -314,9 +314,7 @@ test.describe('call flows as the owner', () => {
 		await expect(sheet.getByText('Version 3 published, the same as version 1.')).toBeVisible();
 		await expectNoAxeViolations(page);
 		await page.keyboard.press('Escape');
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E versions?', 'Delete');
-		await expect(page.getByRole('row', { name: /E2E versions/ })).toHaveCount(0);
+		await deleteFlow(page, 'E2E versions');
 	});
 
 	test.describe('a secret', () => {
@@ -407,8 +405,7 @@ test.describe('call flows as the owner', () => {
 		await options.getByRole('button', { name: 'Remove the option on 5' }).click();
 		await expect(options.getByRole('combobox', { name: 'Key' })).toHaveCount(2);
 		await expectNoAxeViolations(page);
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E options?', 'Delete');
+		await deleteFlow(page, 'E2E options');
 	});
 
 	test('a new flow from the ready-made menu opens in the designer and is deleted', async ({ page }) => {
@@ -424,12 +421,7 @@ test.describe('call flows as the owner', () => {
 		await expect(
 			page.getByText('Calls hear that the service is not available until you publish.')
 		).toBeVisible();
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E menu?', 'Delete');
-		await expect(
-			page.getByRole('heading', { level: 1, name: /^(Incoming calls|Call flows)$/ })
-		).toBeVisible();
-		await expect(page.getByRole('row', { name: /E2E menu/ })).toHaveCount(0);
+		await deleteFlow(page, 'E2E menu');
 	});
 
 	test("closed hours start with the department's office hours and ask only for what is left", async ({
@@ -447,8 +439,7 @@ test.describe('call flows as the owner', () => {
 		await expect(step(page, /^When closed, on a break,? or on a holiday/)).toBeVisible();
 		await expect(step(page, /^Put the call through \(no destination chosen yet\)/)).toBeVisible();
 		await expect(step(page, /^Send a mail \(no address yet\)/)).toBeVisible();
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E closed?', 'Delete');
+		await deleteFlow(page, 'E2E closed');
 	});
 
 	test('a mail attaches the message a caller leaves, only to an address typed out', async ({ page }) => {
@@ -474,8 +465,7 @@ test.describe('call flows as the owner', () => {
 		await to.fill('office@fernhill.example');
 		await saveDraft(page);
 		await expect(refused).toHaveCount(0);
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E message mail?', 'Delete');
+		await deleteFlow(page, 'E2E message mail');
 	});
 
 	test('a way that leads nowhere is sent on at a step, and the flow can be published', async ({ page }) => {
@@ -526,8 +516,7 @@ test.describe('call flows as the owner', () => {
 		]);
 		await expect(tryIt.getByText(/^Hears “Goodbye\.”/)).toBeVisible();
 		await tryIt.getByRole('button', { name: 'Close' }).first().click();
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E queue?', 'Delete');
+		await deleteFlow(page, 'E2E queue');
 	});
 
 	test('an agent login is added to log the caller out of one queue, and a try takes the way for agents', async ({
@@ -557,8 +546,7 @@ test.describe('call flows as the owner', () => {
 		await expect(path.getByRole('listitem').nth(1)).toHaveText(/^Log the caller out of the queue /);
 		await expect(path.getByRole('listitem').nth(2)).toHaveText(/^Say “Welcome/);
 		await tryIt.getByRole('button', { name: 'Close' }).first().click();
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E agents?', 'Delete');
+		await deleteFlow(page, 'E2E agents');
 	});
 
 	test('an SMS and a webhook event are added in the story and listed by a try, which sends nothing', async ({
@@ -586,8 +574,7 @@ test.describe('call flows as the owner', () => {
 		await expect(tryIt.getByText(/^SMS to \+\d+: Thanks for calling$/)).toBeVisible();
 		await expect(tryIt.getByText('Webhook event order_checked', { exact: true })).toBeVisible();
 		await tryIt.getByRole('button', { name: 'Close' }).first().click();
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E messages?', 'Delete');
+		await deleteFlow(page, 'E2E messages');
 	});
 
 	test('a step runs another flow with a variable and goes on when it goes back', async ({ page }) => {
@@ -609,8 +596,7 @@ test.describe('call flows as the owner', () => {
 		await expect(page.getByRole('combobox', { name: 'When it goes back' })).toHaveValue('welcome');
 		await page.getByRole('combobox', { name: 'If it fails' }).selectOption({ label: 'Hang up' });
 		await expect(step(page, 'When it goes back')).toBeVisible();
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E runs another?', 'Delete');
+		await deleteFlow(page, 'E2E runs another');
 	});
 
 	test('a call is tagged and shown with another name', async ({ page }) => {
@@ -629,8 +615,7 @@ test.describe('call flows as the owner', () => {
 		await expect(page.getByRole('textbox', { name: 'Name shown' })).toHaveValue('{{caller.name}}');
 		await page.getByRole('textbox', { name: 'Name shown' }).fill('VIP {{caller.name}}');
 		await expect(step(page, 'Show the call as: VIP {{caller.name}}')).toBeVisible();
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E tags?', 'Delete');
+		await deleteFlow(page, 'E2E tags');
 	});
 
 	test('the survey after the call reads as a transfer with a way on after the call', async ({ page }) => {
@@ -650,8 +635,7 @@ test.describe('call flows as the owner', () => {
 		await expect(
 			page.getByRole('combobox', { name: 'After the call, if the other side hangs up first' })
 		).toHaveValue('survey');
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E survey?', 'Delete');
+		await deleteFlow(page, 'E2E survey');
 	});
 
 	test('asking before recording reads as a choice with a key and the recording steps', async ({ page }) => {
@@ -671,8 +655,7 @@ test.describe('call flows as the owner', () => {
 		await expect(page.getByText('Voice messages and speech input are recorded separately.')).toBeVisible();
 		await page.getByRole('combobox', { name: 'Recording' }).selectOption('yes');
 		await expect(step(page, 'Do not record the conversation')).toHaveCount(0);
-		await more(page, 'Delete call flow…');
-		await confirm(page, 'Delete E2E consent?', 'Delete');
+		await deleteFlow(page, 'E2E consent');
 	});
 });
 

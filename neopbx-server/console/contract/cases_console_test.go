@@ -22,8 +22,9 @@ func init() {
 	}
 	contract.Group("console",
 		contract.Case{Name: "bootstrap", Path: "/api/console/bootstrap", Volatile: []string{"data.lang.strings_url"}},
-		contract.Case{Name: "home", Path: "/api/console/home", Volatile: []string{"data.attention", "data.figures.version.current", "data.recent_activity"}},
-		contract.Case{Name: "home-head", Method: "HEAD", Path: "/api/console/home", Roles: contract.Roles("owner")},
+		// How much happened so far decides whether the answer is compressed
+		contract.Case{Name: "home", Path: "/api/console/home", Volatile: []string{"data.attention", "data.figures.version.current", "data.recent_activity"}, VolatileHeaders: []string{"?Content-Encoding", "?Vary"}},
+		contract.Case{Name: "home-head", Method: "HEAD", Path: "/api/console/home", Roles: contract.Roles("owner"), VolatileHeaders: []string{"?Content-Encoding", "?Vary"}},
 		// The texts are the language files; a golden of them would only
 		// repeat those. The schema check still reads every answer.
 		contract.Case{Name: "strings", Path: "/api/console/strings/de", Volatile: []string{"$"}},

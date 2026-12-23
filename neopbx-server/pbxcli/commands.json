@@ -5754,6 +5754,16 @@
       ]
     },
     {
+      "name": "prompts record-cancel",
+      "summary": "Cancel the recording you make by phone: the call ends and what it recorded is gone.",
+      "route": "DELETE /api/prompts/phone-recording",
+      "permission": "prompt.edit",
+      "destructive": true,
+      "examples": [
+        "neopbx prompts record-cancel"
+      ]
+    },
+    {
       "name": "prompts recording",
       "summary": "Show how the recording you make by phone is going.",
       "route": "GET /api/prompts/phone-recording",

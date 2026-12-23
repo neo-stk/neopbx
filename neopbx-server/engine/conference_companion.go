@@ -60,8 +60,20 @@ type ConferenceRecording struct {
 	MayStart bool
 	MayStop  bool
 	// Halted: the same person made the notice start again too often, so the
-	// room is not recorded for the rest of the conference.
+	// room is not recorded until a moderator records again.
 	Halted bool
+	// Cut is the last recording of this conference whose file ends early.
+	Cut RecordingCut
+}
+
+// RecordingCut says where and why the file of a room's recording ends early:
+// at From. To is the end of what was cut, zero when nothing was. Without a
+// reason there is none.
+type RecordingCut struct {
+	Recording string    `json:"recording"`
+	Reason    string    `json:"reason"`
+	From      time.Time `json:"from"`
+	To        time.Time `json:"to,omitzero"`
 }
 
 // LiveRoom is a room with people in it, as its companion sees it.

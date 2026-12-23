@@ -61,6 +61,10 @@ func init() {
 		contract.Case{Name: "monitor-end", Method: "DELETE", Path: "/api/monitor/sessions/c2"},
 		contract.Case{Name: "divert", Method: "POST", Path: "/api/calls/c1/divert", Body: map[string]any{"number": "201"}},
 		contract.Case{Name: "settings", Path: "/api/settings/monitor"},
+		contract.Case{
+			Name: "step-up", Method: "POST", Path: "/api/auth/step-up", Roles: contract.Roles("owner"),
+			Body: map[string]any{"password": "{secret:e2e_password}"},
+		},
 		contract.Case{Name: "settings-set", Method: "PATCH", Path: "/api/settings/monitor", Body: map[string]any{"tone": false}},
 
 		contract.Case{Name: "wallboards", Path: "/api/wallboards", Volatile: []string{"data.items[*].kiosk_hint"}},
