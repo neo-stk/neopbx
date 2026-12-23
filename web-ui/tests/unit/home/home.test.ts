@@ -801,6 +801,58 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'files_away',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/backup#system-storage',
+				details: { folder: '/srv/meetings', area: 'meetings', file: '.neopbx-files' }
+			},
+			title: 'The files of meeting recordings are missing',
+			detail:
+				'The folder /srv/meetings does not hold the files the server expects. Check whether its drive is mounted. Until the files are back, nothing in it is deleted for its age. If the files are lost for good, create an empty file named .neopbx-files in that folder.',
+			action: 'Open system'
+		},
+		{
+			item: {
+				kind: 'recordings_waiting',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/backup#system-storage',
+				details: {}
+			},
+			title: '2 recordings wait for their drive',
+			detail:
+				'Made while the drive with the recordings was away. They play as usual, and the server moves them once the drive is back.',
+			action: 'Open system'
+		},
+		{
+			item: {
+				kind: 'recordings_waiting',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-storage',
+				details: { error: 'no space left on device' }
+			},
+			title: '1 recording waits for its drive',
+			detail:
+				'The server could not move them to the drive and tries again every minute. no space left on device',
+			action: 'Open system'
+		},
+		{
+			item: {
+				kind: 'backup_targets_same_place',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/backup',
+				details: { targets: 'Cellar NAS, Office NAS' }
+			},
+			title: 'Cellar NAS, Office NAS are at the same place',
+			detail:
+				'They share their files: what the server removes for one is gone for the other too. Let the schedule and the archives use one of them and delete the other. Its files stay there.',
+			action: 'Open backups'
+		},
+		{
+			item: {
 				kind: 'mail_failing',
 				severity: 'critical',
 				count: 3,

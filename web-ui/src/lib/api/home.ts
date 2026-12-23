@@ -48,6 +48,7 @@ export const ATTENTION_KINDS = [
 	'recordings_behind',
 	'recordings_without_call',
 	'files_away',
+	'recordings_waiting',
 	'call_flow_messages_capped',
 	'dial_code_emergency',
 	'number_emergency',
@@ -74,6 +75,7 @@ export const ATTENTION_KINDS = [
 	'recordings_not_deleted',
 	'backup_target_away',
 	'backup_target_moved',
+	'backup_targets_same_place',
 	'standby_sync_failed',
 	'voicemail_wrong_pins',
 	'phone_identity_changed'

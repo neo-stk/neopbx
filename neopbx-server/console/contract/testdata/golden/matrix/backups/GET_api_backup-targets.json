@@ -126,6 +126,7 @@
         "prefix": "",
         "private_key_set": false,
         "region": "",
+        "same_place_as": [],
         "secret_access_key_set": false,
         "updated_at": "<time>",
         "user": ""

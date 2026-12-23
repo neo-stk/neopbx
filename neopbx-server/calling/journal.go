@@ -43,6 +43,9 @@ type Journal struct {
 	// write stores one record; tests replace it.
 	write func(ctx context.Context, tx *store.Tx, r engine.CallRecord) error
 
+	// flushing holds one Flush at a time.
+	flushing chan struct{}
+
 	mu      sync.Mutex
 	pending map[string]queued
 	// order holds the id of every pending call once, oldest first.
@@ -87,7 +90,7 @@ const refuseAfter = 3
 
 // NewJournal returns the journal of the store.
 func NewJournal(db *store.DB) *Journal {
-	return &Journal{db: db, write: writeCall, pending: map[string]queued{}, wake: make(chan struct{}, 1), maxPending: MaxPending,
+	return &Journal{db: db, write: writeCall, flushing: make(chan struct{}, 1), pending: map[string]queued{}, wake: make(chan struct{}, 1), maxPending: MaxPending,
 		tick: 250 * time.Millisecond, since: time.Now()}
 }
 
@@ -177,6 +180,12 @@ func (j *Journal) Run(ctx context.Context) {
 // Flush writes every queued record now. It returns the database's error
 // when the database fails; records it refuses one by one are skipped.
 func (j *Journal) Flush(ctx context.Context) error {
+	select {
+	case j.flushing <- struct{}{}:
+		defer func() { <-j.flushing }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 	for {
 		j.mu.Lock()
 		n := min(len(j.order), batchSize)
@@ -1931,4 +1940,7 @@ func (j *Journal) History(ctx context.Context, id string) ([]engine.LegRecord, [
 	return legs, segs, true, nil
 }
 
-var _ engine.JournalReader = (*Journal)(nil)
+var (
+	_ engine.JournalReader  = (*Journal)(nil)
+	_ engine.JournalFlusher = (*Journal)(nil)
+)

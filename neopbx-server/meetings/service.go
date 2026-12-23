@@ -554,10 +554,15 @@ func (s *Service) Delete(ctx context.Context, v Viewer, actor auditlog.Actor, id
 	if err != nil {
 		return err
 	}
+	var files []string
 	for _, r := range recs {
 		if m.Live() && (r.State == RecordingStarting || r.State == RecordingRecording) {
 			return ErrRecordingRunning
 		}
+		files = append(files, r.file)
+	}
+	if err := s.mayDelete(ctx, files...); err != nil {
+		return err
 	}
 	if m.Live() && s.sfu != nil {
 		if err := s.sfu.DeleteRoom(ctx, RoomName(m.id, m.session)); err != nil {

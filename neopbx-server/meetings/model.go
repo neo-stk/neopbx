@@ -277,9 +277,12 @@ var (
 	ErrRecordingOff        = &Problem{Status: http.StatusConflict, Code: "meeting_recording_off"}
 	ErrRecordingRunning    = &Problem{Status: http.StatusConflict, Code: "meeting_recording_running"}
 	ErrRecordingNotRunning = &Problem{Status: http.StatusConflict, Code: "meeting_recording_not_running"}
-	ErrNotLive             = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
-	ErrDialOutOff          = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}
-	ErrDialOutRefused      = &Problem{Status: http.StatusForbidden, Code: "meeting_dial_out_refused"}
+	// ErrFilesAway: a recording is not deleted while the drive with them is
+	// away. Its file would come back with the drive, and nothing would name it.
+	ErrFilesAway      = &Problem{Status: http.StatusConflict, Code: "meeting_files_away"}
+	ErrNotLive        = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
+	ErrDialOutOff     = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}
+	ErrDialOutRefused = &Problem{Status: http.StatusForbidden, Code: "meeting_dial_out_refused"}
 	// ErrNoPhoneOnline: none of the person's own phones is online to ring.
 	ErrNoPhoneOnline = &Problem{Status: http.StatusConflict, Code: "meeting_no_phone_online"}
 	// ErrPhoneJoinBusy: the person's phone rings for the meeting already, or

@@ -173,6 +173,20 @@ func (s *Service) placeTaken(ctx context.Context, st target.Settings, except int
 	return nil
 }
 
+// SamePlaces names, by the id of a target, the others at its place: from
+// before a second one there was refused (#2874).
+func SamePlaces(list []TargetRow) map[int64][]string {
+	out := map[int64][]string{}
+	for _, t := range list {
+		for _, o := range list {
+			if o.ID != t.ID && target.SamePlace(o.Settings, t.Settings) {
+				out[t.ID] = append(out[t.ID], o.Name)
+			}
+		}
+	}
+	return out
+}
+
 // CreateTarget checks and stores a new target.
 func (s *Service) CreateTarget(ctx context.Context, name string, enabled bool, st target.Settings) (TargetRow, error) {
 	name, err := checkTargetName(name)

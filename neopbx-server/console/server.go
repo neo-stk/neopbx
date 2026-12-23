@@ -444,7 +444,7 @@ func New(o Options) (*Server, error) {
 	}
 	rec := o.Recording
 	if rec == nil && o.Store != nil {
-		if rec, err = recording.New(recording.Options{Store: o.Store, MediaDir: cfg.MediaDir, Secret: o.Secret,
+		if rec, err = recording.New(recording.Options{Store: o.Store, MediaDir: cfg.MediaDir, DataDir: cfg.DataDir, Secret: o.Secret,
 			Library: mediaFolder.Library(), Bus: o.Bus}); err != nil {
 			return nil, err
 		}
@@ -599,7 +599,7 @@ func New(o Options) (*Server, error) {
 			o.Fax.SetReceivedPush(o.Notifier.FaxReceived)
 		}
 	}
-	chatGroup := registerRoutes(d, auth, phones, o.Push, o.MobilePush, o.Notifier, flows)
+	chatGroup := registerRoutes(d, auth, phones, o.Push, o.MobilePush, o.Notifier, flows, o.Meetings)
 	meetingroutes.Register(d, auth, o.Meetings)
 	discordroutes.Register(d, auth, o.Discord)
 	bindMCP, err := startWebhooks(d, auth, &o)

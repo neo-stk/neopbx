@@ -26,6 +26,10 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.redirect_key",
+    "data.redirect_url"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -59,6 +63,10 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.redirect_key",
+    "data.redirect_url"
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -90,11 +98,16 @@
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
+   "volatile": [
+    "data.redirect_key",
+    "data.redirect_url"
+   ],
    "body": {
     "kind": "json",
     "json": {
      "data": {
-      "redirect_url": "<base>/api/lookup/callback"
+      "redirect_key": "<volatile>",
+      "redirect_url": "<volatile>"
      },
      "success": true
     }

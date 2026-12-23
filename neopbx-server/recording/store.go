@@ -188,8 +188,26 @@ func AllRules(ctx context.Context, q store.Querier) ([]Rule, error) {
 	for _, r := range rows {
 		out = append(out, r.Rule())
 	}
+	// An extension may have moved to another department since its rule was made
+	moved, err := q.Query(ctx, `SELECT r.id, x.department_id FROM recording_rules r JOIN extensions x ON x.id = r.extension_id
+		WHERE r.department_id IS NULL OR r.department_id <> x.department_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer moved.Close()
+	for moved.Next() {
+		var id, dept int64
+		if err := moved.Scan(&id, &dept); err != nil {
+			return nil, err
+		}
+		for i := range out {
+			if out[i].ID == idText(id) {
+				out[i].DepartmentID = idText(dept)
+			}
+		}
+	}
 	Sort(out)
-	return out, nil
+	return out, moved.Err()
 }
 
 // GetRule reads one rule.

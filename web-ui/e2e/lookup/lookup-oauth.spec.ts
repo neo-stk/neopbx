@@ -3,7 +3,8 @@
  * refused renewal, against a seeded server and a small CRM this file
  * serves itself: an admin adds it and signs in there in the browser, a
  * receptionist finds its contacts in the web caller, and once the CRM
- * takes the access back, the provider's row and Admin home say so.
+ * takes the access back, the provider's row and Admin home say so. Signing
+ * out ends the access at the CRM too.
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test lookup-oauth
  */
@@ -38,6 +39,8 @@ const PIA = {
 /** The CRM: says yes with one button, checks PKCE, and its tokens live a second */
 class CRM {
 	refuses = false;
+	/** The tokens the server gave back */
+	readonly revoked: string[] = [];
 	#server: Server;
 	#codes = new Map<string, string>();
 	#made = 0;
@@ -60,6 +63,17 @@ class CRM {
 				res.end(
 					`<!doctype html><html lang="en"><link rel="icon" href="data:,"><title>${NAME}</title><h1>${NAME}</h1><a href="${back.href.replaceAll('&', '&amp;')}">Allow</a></html>`
 				);
+				return;
+			}
+			if (u.pathname === '/revoke') {
+				let raw = '';
+				req.on('data', (d: Buffer) => (raw += d.toString()));
+				req.on('end', () => {
+					const token = new URLSearchParams(raw).get('token') ?? '';
+					this.revoked.push(token);
+					this.#access.delete(token);
+					res.writeHead(200).end();
+				});
 				return;
 			}
 			if (u.pathname === '/token') {
@@ -145,7 +159,7 @@ test('an admin adds a provider with OAuth 2 and signs in there', async ({ page }
 	await s.getByRole('textbox', { name: /^Name/ }).fill(NAME);
 	await s.getByRole('textbox', { name: /^Address/ }).fill(`${address}/api`);
 	await s.getByRole('combobox', { name: 'How the server signs in' }).selectOption({ label: 'OAuth 2' });
-	await expect(s.getByText(/\/api\/lookup\/callback$/)).toBeVisible();
+	await expect(s.getByText(/\/api\/lookup\/callback\/[\w-]{11}$/)).toBeVisible();
 	await s.getByRole('textbox', { name: /^Client ID/ }).fill('neopbx');
 	await s.getByLabel(/^Client secret/).fill('made-up');
 	await s.getByRole('textbox', { name: /^Authorization endpoint/ }).fill(`${address}/authorize`);
@@ -154,6 +168,7 @@ test('an admin adds a provider with OAuth 2 and signs in there', async ({ page }
 	await expectNoAxeViolations(page);
 	await s.getByText('Advanced', { exact: true }).click();
 	await s.getByRole('textbox', { name: /^Allowed private networks/ }).fill('127.0.0.1');
+	await s.getByRole('textbox', { name: /^Revocation endpoint/ }).fill(`${address}/revoke`);
 	await s.getByRole('button', { name: 'Add provider' }).click();
 	const added = toast(page, `${NAME} was added.`);
 	await confirmIfAsked(page, () => added.isVisible());
@@ -220,6 +235,8 @@ test('a refused renewal shows on the provider and on Admin home, and an admin si
 	const out = toast(page, `${NAME} is signed out.`);
 	await confirmIfAsked(page, () => out.isVisible());
 	await expect(row(page)).toContainText('Not signed in', { timeout: SLOW });
+	expect(crm.revoked.map((x) => x.replace(/-\d+$/, ''))).toEqual(['refresh', 'access']);
+	await expect(toast(page, 'did not confirm')).toHaveCount(0);
 	await rowMenu(page, `Actions for ${NAME}`, 'Delete…');
 	await confirm(page, 'Delete the lookup provider?', 'Delete');
 	await expect(row(page)).toHaveCount(0, { timeout: SLOW });

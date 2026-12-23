@@ -13,7 +13,7 @@
 	import {
 		AUTH_KINDS,
 		createLookupProvider,
-		lookupRedirectURL,
+		lookupRedirect,
 		updateLookupProvider,
 		type LookupProvider,
 		type LookupTemplate
@@ -57,6 +57,8 @@
 		url_required: 'lookup.url_required',
 		timeout_range: 'lookup.timeout_range',
 		cache_range: 'lookup.cache_range',
+		search_limit_range: 'lookup.search_limit_range',
+		revoke_host: 'api_errors.lookup_oauth_revoke_url_invalid',
 		mapping_json: 'lookup.mapping_json',
 		secret_required: 'lookup.secret_required',
 		client_id_required: 'identity.client_id_required',
@@ -96,17 +98,22 @@
 		{ value: 'body', label: t('lookup.oauth_client_auth_body') }
 	]);
 
-	let redirectURL = $state('');
+	/** The provider's own redirect address, or one made for a new provider */
+	let redirectURL = $state(untrack(() => provider?.oauth?.redirect_url ?? ''));
 	$effect(() => {
 		if (!inBrowser || untrack(() => redirectURL)) return;
 		const ctrl = new AbortController();
-		lookupRedirectURL(ctrl.signal).then(
-			(u) => (redirectURL = u),
+		lookupRedirect(ctrl.signal).then(
+			(r) => {
+				redirectURL = r.redirect_url;
+				form.values.oauth_redirect_key = r.redirect_key;
+			},
 			() => {}
 		);
 		return () => ctrl.abort();
 	});
 
+	const canSearch = $derived(!!parseMapping(form.values.mapping)?.search);
 	const canJournal = $derived(!!parseMapping(form.values.mapping)?.journal);
 
 	function pickTemplate(id: string) {
@@ -317,6 +324,21 @@
 						bind:value={form.values.cache_seconds}
 					/>{/snippet}
 			</Field>
+			{#if canSearch}
+				<Field
+					label={t('lookup.search_limit')}
+					hint={t('lookup.search_limit_hint')}
+					error={form.errors.search_limit}
+					width="short"
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							type="number"
+							inputmode="numeric"
+							bind:value={form.values.search_limit}
+						/>{/snippet}
+				</Field>
+			{/if}
 			{#if canJournal}
 				<Checkbox
 					label={t('lookup.log_calls')}
@@ -338,6 +360,32 @@
 							{...f}
 							options={clientAuthOptions}
 							bind:value={form.values.oauth_client_auth}
+						/>{/snippet}
+				</Field>
+				<Field
+					label={t('identity.issuer_url')}
+					hint={t('lookup.oauth_issuer_hint')}
+					error={form.errors.oauth_issuer}
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							type="url"
+							inputmode="url"
+							spellcheck="false"
+							bind:value={form.values.oauth_issuer}
+						/>{/snippet}
+				</Field>
+				<Field
+					label={t('lookup.oauth_revoke_url')}
+					hint={t('lookup.oauth_revoke_hint')}
+					error={form.errors.oauth_revoke_url}
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							type="url"
+							inputmode="url"
+							spellcheck="false"
+							bind:value={form.values.oauth_revoke_url}
 						/>{/snippet}
 				</Field>
 			{/if}
@@ -371,6 +419,8 @@
 <style>
 	.redirect {
 		display: grid;
+		/* A long address is cut, so its copy button stays in the column */
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-1);
 		min-width: 0;
 	}

@@ -16,6 +16,12 @@
 - Lookup providers sign in with OAuth 2: an admin signs in at the provider once in the browser, or the
   server signs in by itself. When the provider refuses to renew the sign-in, its row and Admin home say
   so, and calls go on without a name (#594).
+- Every lookup provider with OAuth 2 has a redirect address of its own, and a sign-in counts only when its
+  answer comes from the provider it started at. The provider's form shows the address to register (#2849).
+- Signing out of a lookup provider, deleting it or changing its client ends the access at the provider too,
+  when it has a revocation address. If the provider does not confirm, the console says so (#2851).
+- One person may search a lookup provider 200 times an hour. The number is a setting of the provider. Looking
+  up the names of callers is never limited (#2850).
 - The web caller's search finds the contacts of your lookup providers, for people with the right
   `lookup.search`, and a caller nobody knows can be added there, from the call screen or a recent call.
   Everybody who may search a provider sees all contacts its account can read (#595). A provider with a
@@ -358,15 +364,25 @@
   scheduled backups until the target has a new one. It makes no more of them before they fill its disk (#2823).
 - While the drive with the call recordings is away none is deleted, not for its age and not by hand; Admin home
   says that the files are missing (#2792).
+- Calls recorded while the drive with the call recordings is away can be played meanwhile, and the server moves
+  them to the drive once it is back. Admin home says how many wait (#2873).
+- While the drive with the meeting recordings is away none is deleted, and Admin home says that the files are
+  missing (#2862).
+- Recordings that a stop of an earlier version cut off are deleted when their time is over, a week after the
+  update at the earliest (#2860).
+- A recording that was stopped or paused, or that somebody objected to, stays so when the server stops right
+  after, also while its database does not answer (#2878).
 - Admin home says how many recordings could not be archived while others went through, how old the oldest is
   and why (#2834).
 - A second backup target at the place of another one is refused, and what a failed try of the voicemail or fax
   archive left is removed only when no message or fax has a copy of that name (#2833).
+- The list of backup targets and Admin home name targets that were at the same place before (#2874), and a target
+  whose first copy never arrived is no longer called away (#2863).
 - Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
   recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
   schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for deleting or
-  switching off a recording rule that keeps longer than the setting and for changing what it applies to
-  (#2861), for emptying the event log, for more frequent backups that then reach less far back, and for
+  switching off a recording rule that keeps longer than the setting, for changing what it applies to and for a
+  rule that takes calls from one that keeps them longer (#2861, #2866), for emptying the event log, for more frequent backups that then reach less far back, and for
   switching off or moving the archive of voicemail, faxes and chats; the console says first how many get no
   copy (#2820, #2821). Two changes at the same moment are held against each other (#2818).
 - A standby whose sync fails says so on Admin home with the reason, and in the metric

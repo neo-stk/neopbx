@@ -110,7 +110,8 @@ function diskDetail(d: Record<string, string>): string {
 /** The files that are missing, by their folder in the media folder */
 const FILES_AWAY_TITLE: Record<string, string> = {
 	recordings: 'home.att_files_recordings_title',
-	fax: 'home.att_files_fax_title'
+	fax: 'home.att_files_fax_title',
+	meetings: 'home.att_files_meetings_title'
 };
 
 /** Plain title, detail sentence and action label for an attention item */
@@ -364,6 +365,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			return {
 				title: t('home.att_target_moved_title', { target: d.target ?? '' }),
 				detail: `${t('home.att_target_moved_detail', { was: d.was ?? '', place: d.place ?? '' })} ${t('home.att_target_new_place', { files: d.files ?? '' })}`,
+				actionLabel: t('home.att_backup_action')
+			};
+		case 'backup_targets_same_place':
+			return {
+				title: t('home.att_same_place_title', { targets: d.targets ?? '' }),
+				detail: t('home.att_same_place_detail'),
 				actionLabel: t('home.att_backup_action')
 			};
 		case 'standby_sync_failed':
@@ -620,8 +627,23 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			};
 		case 'files_away':
 			return {
-				title: t(FILES_AWAY_TITLE[d.folder ?? ''] ?? 'home.att_files_voicemail_title'),
-				detail: t('home.att_files_detail', { folder: d.folder ?? '', file: d.file ?? '' }),
+				title: t(FILES_AWAY_TITLE[d.area ?? d.folder ?? ''] ?? 'home.att_files_voicemail_title'),
+				detail: t(d.area === 'meetings' ? 'home.att_files_meetings_detail' : 'home.att_files_detail', {
+					folder: d.folder ?? '',
+					file: d.file ?? ''
+				}),
+				actionLabel: t('home.att_disk_action')
+			};
+		case 'recordings_waiting':
+			return {
+				title: tn(
+					'home.att_recordings_waiting_title_one',
+					'home.att_recordings_waiting_title_other',
+					item.count
+				),
+				detail: d.error
+					? `${t('home.att_recordings_waiting_failed')} ${d.error}`
+					: t('home.att_recordings_waiting_detail'),
 				actionLabel: t('home.att_disk_action')
 			};
 		case 'rtp_too_small':

@@ -1,8 +1,8 @@
 {
- "id": "GET /api/lookup/callback",
+ "id": "GET /api/lookup/callback/{key}",
  "request": {
   "method": "GET",
-  "path": "/api/lookup/callback"
+  "path": "/api/lookup/callback/999999999"
  },
  "answers": [
   {

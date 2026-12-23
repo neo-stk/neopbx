@@ -117,6 +117,8 @@
       "name": "Contract CRM 2",
       "oauth": null,
       "position": 2,
+      "revocation": "none",
+      "search_limit": 200,
       "secret_set": true,
       "status": {
        "last_error": "",
