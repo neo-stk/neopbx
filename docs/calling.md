@@ -713,11 +713,22 @@ A call from a trunk:
    with `id`, `user` or `header`, an anonymous From (the user `anonymous`, a host of `.invalid` or
    the display name Anonymous) and `Remote-Party-ID` with `privacy=full` or `uri`. The record, the
    live call, the lookup, webhooks, exports and the phones then have neither number nor name, and
-   the call matches blocks and rules for `anonymous`, never one of the number itself. Nobody can
-   see the number later either: it is not kept. When Asterisk does not answer, the caller counts
-   as hidden and no block refuses the call. For an hour after an emergency call, neither a block
-   nor a rule for `anonymous` takes a hidden call to the numbers that hour covers: it may be the
-   emergency service calling back. The same holds over a bridge.
+   the inbound rules read the caller as `anonymous`, never as the number. Nobody can see the number
+   later either: it is not kept. A fax still shows the station ID the sender's machine transmits,
+   which is often its number: the machine sends it as part of the fax, whatever the call hides.
+
+   The blocks alone also read the number the line passed on: a block of a number catches that person
+   when they hide it too, as the inbound failsafe does. Such a call gets the answer and the row in
+   the call log that a block for `anonymous` gives, so nothing says which block it was. When Asterisk
+   does not say whether the caller hides their number, they count as hidden and no block for
+   `anonymous` refuses the call. For an hour after an emergency call, neither a block nor a rule for
+   `anonymous` takes a hidden call to the numbers that hour covers: it may be the emergency service
+   calling back. All of this holds over a bridge too.
+
+   When Asterisk does not carry out the command that hides the caller on the channel, the phones ring
+   with `anonymous` from the engine: their dial does not name the caller's channel, and every join of
+   a bridge keeps Asterisk from telling who is in it (`Call.hide`). Each of these tries to hide the
+   caller again first.
 3. A trunk at its call limit refuses the call as busy.
 4. A blocked caller (inbound or both, of the server or the DID's department) is refused. The
    caller's number is checked as read and as the number at the start of what the trunk sent, so a
