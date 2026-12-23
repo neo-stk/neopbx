@@ -405,9 +405,8 @@ where the dialplan sends it.
   - A number with digits the failsafe cannot read into E.164 (a short number or a help line
     without a prefix, a local number) rings, also with an `anonymous` block, where the engine
     reads it or calls it anonymous.
-  - A caller who hides a number the line passes on is hidden on the phones (the trunk entry sets
-    `CALLERID(num-pres)` when the engine is not there and the headers say so, as
-    [calling.md](calling.md) lists them) and checked against the blocks by that number. An
+  - A caller who hides a number the line passes on is hidden on the phones (the trunk entry does
+    that for every call, see [calling.md](calling.md)) and checked against the blocks by that number. An
     `anonymous` block does not refuse them: the failsafe does not know of an emergency call in the
     last hour, and the caller may be the emergency service.
 

@@ -349,14 +349,16 @@ func TestEveryEngineEntryChecksUTF8(t *testing.T) {
 	// first step goes to bad when the quick check finds it bad; a Call-ID
 	// with any such byte goes to bad (#1935 recheck).
 	dialled := "GotoIf($[${LEN(${FILTER(\\x80-\\xff,${EXTEN})})} = 0]?${IF($[\"${CHANNEL(channeltype)}\" = \"PJSIP\"]?callid:enter)}:${IF($[${REGEX(\"^.*$\" ${EXTEN})}]?letters:bad)})"
-	callID := " same => n(callid),GotoIf($[${LEN(${FILTER(\\x80-\\xff,${CHANNEL(pjsip,call-id)})})} = 0]?enter:bad)"
+	callID := " same => n(callid),GotoIf($[${LEN(${FILTER(\\x80-\\xff,${CHANNEL(pjsip,call-id)})})} = 0]?%s:bad)"
+	// A line's call goes on to who calls (#2909), a device's to Stasis
+	next := map[string]string{DeviceContext: "enter", TrunkContext: "caller"}
 	for _, ctx := range []string{DeviceContext, TrunkContext} {
 		sec := ext[strings.Index(ext, "["+ctx+"]"):]
 		sec = sec[:strings.Index(sec[1:], "\n[")+1]
 		// The trunk entry cuts the caller number first (#1944), so its
 		// Stasis step has its own label
 		n := strings.Count(sec, "same => n(enter),Stasis(") + strings.Count(sec, "same => n(stasis),Stasis(")
-		if n == 0 || strings.Count(sec, ",1,"+dialled+"\n") != n || strings.Count(sec, callID+"\n") != n {
+		if n == 0 || strings.Count(sec, ",1,"+dialled+"\n") != n || strings.Count(sec, fmt.Sprintf(callID, next[ctx])+"\n") != n {
 			t.Errorf("%s: not every entry reads the dialled string and the Call-ID from 0x80 on:\n%s", ctx, sec)
 		}
 	}
