@@ -124,6 +124,7 @@ export type RecordingStorage = v.InferOutput<typeof RecordingStorage>;
 export const RecordingSettings = v.object({
 	stereo: v.boolean(),
 	retention_days: v.number(),
+	message_retention_days: v.number(),
 	quota_bytes: v.number(),
 	min_free_bytes: v.number(),
 	encrypt: v.boolean(),

@@ -120,3 +120,24 @@ func TestAFlowInCirclesKeepsABoundedNumberOfSteps(t *testing.T) {
 	}
 	h.clean()
 }
+
+// A menu can keep the key a caller pressed out of the call's record (#2829),
+// which the webhook and the exports are made from. A timeout still shows.
+func TestAMenuKeepsItsKeyOutOfTheRecord(t *testing.T) {
+	d := newFlow().node("start", TypeStart, StartConfig{}).
+		node("code", TypeMenu, MenuConfig{Prompts: prompt("ivr.welcome"), Options: []string{"7", "8"}, TimeoutSeconds: 5, MaxInvalid: 2, HideKey: true}).
+		node("again", TypeMenu, MenuConfig{Prompts: prompt("ivr.welcome"), Options: []string{"7"}, TimeoutSeconds: 5, MaxInvalid: 2, HideKey: true}).
+		node("bye", TypeDisconnect, bye()).edge("start", "next", "code").edge("code", "7", "again").edge("code", "8", "again").
+		edge("code", "timeout", "bye").edge("code", "invalid", "bye").
+		edge("again", "7", "bye").edge("again", "timeout", "bye").edge("again", "invalid", "bye").Document
+	h := newHarness(t, d)
+	h.callIn()
+	h.advance(3 * time.Second)
+	h.trunk.SendDTMF("7")
+	h.advance(20 * time.Second)
+	if got := steps(h.record("c1")); !slices.Equal(got, []string{"start:start=next", "menu:code=" + ResultKeyHidden, "menu:again=timeout",
+		"disconnect:bye=disconnect"}) {
+		t.Errorf("steps %q", got)
+	}
+	h.clean()
+}

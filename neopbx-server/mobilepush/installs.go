@@ -207,12 +207,14 @@ func (s *Service) PendingAccount(ctx context.Context, credential, handle string,
 	if handle != "" && !protocol.ValidHandle(handle) {
 		return nil, 0, ErrToken
 	}
+	var session int64
+	var appSession string
 	err = s.db.InSnapshot(ctx, func(q *store.Tx) error {
 		var id int64
 		var stored string
 		now := store.TimeValue(s.now())
-		err := q.QueryRow(ctx, `SELECT p.id, p.credential_hash`+installJoins+`WHERE `+installActive+` AND p.credential_hash = ?`,
-			now, now, digest(credential)).Scan(&id, &stored)
+		err := q.QueryRow(ctx, `SELECT p.id, p.credential_hash, COALESCE(p.session_id, 0), COALESCE(p.app_session_id, '')`+installJoins+`WHERE `+installActive+` AND p.credential_hash = ?`,
+			now, now, digest(credential)).Scan(&id, &stored, &session, &appSession)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrCredential
 		}
@@ -246,6 +248,11 @@ func (s *Service) PendingAccount(ctx context.Context, credential, handle string,
 		}
 		return rows.Err()
 	})
+	if err == nil && handle != "" && total == 0 {
+		if kept, err := s.keptPending(ctx, handle, bySignIn(session, appSession)); err != nil || len(kept) > 0 {
+			return kept, len(kept), err
+		}
+	}
 	return out, total, err
 }
 

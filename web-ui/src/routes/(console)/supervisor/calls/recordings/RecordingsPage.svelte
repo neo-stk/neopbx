@@ -30,6 +30,7 @@
 	import SelectionBar from '#lib/shell/SelectionBar.svelte';
 	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { ZIP_MAX_BYTES, deleteAll } from '#lib/recordings/bulk.ts';
+	import CutText from '#lib/recordings/CutText.svelte';
 	import { askAndDelete } from '#lib/recordings/delete.ts';
 	import {
 		DIRECTION_KEY,
@@ -281,7 +282,7 @@
 {#snippet stateCell(r: Recording)}<Status
 		tone={stateTone(shownState(r))}
 		label={t(STATE_KEY[shownState(r)])}
-	/>{/snippet}
+	/>{#if r.cut}<span class="cut"><CutText cut={r.cut} why={false} /></span>{/if}{/snippet}
 {#snippet actionsCell(r: Recording)}
 	<MenuButton
 		kebab
@@ -419,6 +420,11 @@
 {/if}
 
 <style>
+	.cut {
+		display: block;
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+	}
 	.list-count {
 		margin: 0;
 	}

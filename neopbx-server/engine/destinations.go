@@ -117,7 +117,11 @@ func (d *Destinations) Application(c *Call, ref Ref) (Application, error) {
 	if c != nil && !c.MayReach(ref) {
 		return nil, fmt.Errorf("%w: %s %s", ErrUnreachable, ref.Kind, ref.ID)
 	}
-	return r.Resolve(c, ref)
+	app, err := r.Resolve(c, ref)
+	if ref.Kind == DestinationExtension && errors.Is(err, ErrUnknown) && c.calledForHelpAt(ref.ID) {
+		return NewRingExtension(Extension{ID: ref.ID}, c.e.cfg.RingTimeout), nil
+	}
+	return app, err
 }
 
 func sortedKeys[V any](m map[string]V) []string {

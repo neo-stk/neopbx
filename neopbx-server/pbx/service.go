@@ -113,6 +113,9 @@ type Options struct {
 	// Resolvers are the destination kinds of later features (IVR menus,
 	// ring groups, queues) besides the extension, by kind.
 	Resolvers map[engine.DestinationKind]engine.Resolver
+	// KeptDevices keeps the devices of emergency calls over a restart; nil
+	// forgets them with the server.
+	KeptDevices KeptDevices
 	// Tune, when set, changes the engine's configuration before the engine
 	// is made: later parts add their destination kinds, parking and
 	// conference rooms there.
@@ -354,6 +357,7 @@ type Service struct {
 	// emergency call (keepEmergencyDevices). Only applies touch them.
 	lastDevices map[string]astconf.Device
 	keptDevices map[string]bool
+	memory      emergencyMemory
 	// silent holds the lines' names the last written apply got no answer
 	// for; watchNames looks them up again (#2810).
 	silent     atomic.Pointer[[]string]
@@ -495,6 +499,7 @@ func New(o Options) (*Service, error) {
 		linkUp:     make(chan struct{}, 1),
 		files:      make(chan struct{}, 1),
 	}
+	s.memory.noted = make(chan struct{}, 1)
 	s.st.since = o.Clock.Now()
 	s.st.online = map[string]bool{}
 	s.st.pending = map[string]bool{}
@@ -533,10 +538,11 @@ func New(o Options) (*Service, error) {
 		Pickup:         o.Pickup,
 		DialCodes:      o.DialCodes,
 		// A refused call says why before it ends (#276).
-		Announcements: o.Announcements,
-		Companions:    o.Companions,
-		BridgeDTMF:    o.BridgeDTMF,
-		Next:          o.Next,
+		Announcements:  o.Announcements,
+		Companions:     o.Companions,
+		BridgeDTMF:     o.BridgeDTMF,
+		Next:           o.Next,
+		EmergencyNoted: s.noteEmergency,
 	}
 	if r, ok := o.Link.(asterisk.Recordings); ok {
 		// A recording a call drops is removed over the same connection.
@@ -569,6 +575,8 @@ func (s *Service) Start(ctx context.Context) {
 			f()
 		}()
 	}
+	s.recallEmergencies(ctx)
+	run(func() { s.rememberEmergencies(ctx) })
 	run(func() { s.loop(ctx) })
 	run(func() { _ = s.o.Link.Run(ctx) })
 	run(func() { s.tap.run(ctx) })
@@ -1185,6 +1193,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 
 	// The files are in place.
 	s.lastDevices = devicesNow
+	s.keptEndpoints(devicesNow)
 	now := s.clock.Now().UTC()
 	var overwritten []string
 	for _, c := range res.Changes {

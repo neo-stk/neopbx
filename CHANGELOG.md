@@ -141,6 +141,10 @@
   in `GET /api/calls/{id}` and the webhook event `call.record`. What a caller typed is never in it (#549).
 - With several companies, a line's page names the other lines that count as the same provider, and says
   since when one no longer does (#2761).
+- A call flow's record step has an output for a message that could not be recorded, for example to put the
+  caller through to a person. Admin home and the event log tell when messages are lost (#2828).
+- A menu in a call flow can keep the key a caller pressed out of the call's record, the webhook and the
+  exports (#2829).
 
 ### Changed
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
@@ -280,13 +284,23 @@
   another is refused.
 - Messages callers leave in a call flow are recordings now: people who may listen to the department's
   recordings find them under Recordings, with the notices, encryption, archive and storage limit of every
-  recording. They are kept as long as recordings (90 days by default) instead of 30 days; see the upgrade
-  notes (#546).
+  recording (#546). They are kept for 30 days as before, with a setting of their own; see the upgrade notes
+  (#2827).
 
 ### Fixed
 - Cancel while you record a prompt by phone ends the call. A server restart leaves no recording by phone in
   Asterisk's folder, and a menu that still named another company's prompt set can be saved again (#2802).
 - In the desktop app a faster voicemail keeps the voice's pitch, and the player offers no earpiece (#2808).
+- When the emergency service calls back within the hour, it also reaches a device that was removed after
+  the emergency call if the server restarted since, and a softphone an administrator had set up whose
+  extension went to somebody else (#2854).
+- The call back wakes the phone app that called when its device was removed since, and rings the person at
+  their new extension when they have another one now. The new holder of the old extension declines for
+  themselves alone (#2858).
+- The call back also rings the device that called, and the person at another extension, when the extension
+  the emergency call came from was deleted or switched off since (#2870).
+- A phone that is removed after an emergency call shows nobody's state from that moment on. Update the
+  Asterisk image together with the server (#2859).
 - Call recordings and voicemail play in the desktop app; until now it had no player for them (#417).
 - The browser extension no longer makes one link of an emergency number and the number beside it, as in
   "112 / 118" (#1264).
@@ -344,10 +358,11 @@
   archive left is removed only when no message or fax has a copy of that name (#2833).
 - Keeping something for less time takes a signed-in person who confirms their password: calls, recordings and
   recording rules, voicemail, faxes, chats and website visitors, meeting recordings, the logs and the
-  schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for emptying
-  the event log, for more frequent backups that then reach less far back, and for switching off or moving the
-  archive of voicemail, faxes and chats; the console says first how many get no copy (#2820, #2821). Two
-  changes at the same moment are held against each other (#2818).
+  schedule's backups. An API token can only keep more (`retention_token`, #2791). The same holds for deleting or
+  switching off a recording rule that keeps longer than the setting and for changing what it applies to
+  (#2861), for emptying the event log, for more frequent backups that then reach less far back, and for
+  switching off or moving the archive of voicemail, faxes and chats; the console says first how many get no
+  copy (#2820, #2821). Two changes at the same moment are held against each other (#2818).
 - A standby whose sync fails says so on Admin home with the reason, and in the metric
   `neopbx_standby_sync_ok` (#2815).
 - Restoring an uploaded backup without a passphrase or a signature this server can check warns and asks for
@@ -506,6 +521,8 @@
   every sign-in (#2494).
 - The desktop app removes the download folders (`neopbx-update-*`) that earlier updates left in the
   temp folder, on Windows about 30 MB each (#2503).
+- After leaving a message in a call flow, a caller hears the next step after about two seconds at most,
+  also while the server is busy saving it; they could wait up to 30 seconds in silence (#2830).
 - A caller whose message a call flow could not keep hears that, and no longer that it was recorded (#546).
 - What a caller says at a call flow's speech input is deleted once it was turned into text; it stayed on
   the server for 30 days (#546).

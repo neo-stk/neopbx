@@ -298,7 +298,10 @@ mail has no link.
 
 - **Retention.** Fewer days for the setting or a rule take a signed-in person
   ([reports.md](reports.md#retention)). A recording keeps `keep_until`: its start plus the rule's days, else the
-  setting's (90 by default; 0 keeps it). The hourly job deletes expired recordings, their files on
+  setting's (90 by default; 0 keeps it). Messages from call flows have a setting of their own, 30 days by
+  default, and do not follow the recordings' one; a rule's own days hold for them too.
+  The end is set when the recording starts: another setting or rule holds for new recordings only. One whose file
+  could not be made (`failed`) goes at its end too, with what Asterisk still has of it. The hourly job deletes expired recordings, their files on
   the server and in the archive, in batches of 200, and tries the deletions again that failed. One
   that cannot go stays and holds none of the others back.
 - **Archive.** With an archive target (a backup target: folder, SFTP or S3) and days, the hourly
@@ -408,6 +411,7 @@ it goes out and holds at most 200 recordings and 2 GiB of audio.
 |---|---|---|
 | `recording.stereo` | on | a party per channel in calls of two |
 | `recording.retention_days` | 90 | days a recording is kept when its rule says nothing; 0 keeps it |
+| `recording.message_retention_days` | 30 | the same for messages callers leave in call flows |
 | `recording.quota_bytes` | 0 | what recordings may take; 0 is no limit |
 | `recording.min_free_bytes` | 500 MB | free disk to keep; below it no new call is recorded |
 | `recording.encrypt` | off | encrypt new recordings with the server secret |

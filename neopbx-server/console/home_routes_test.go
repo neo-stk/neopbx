@@ -1519,8 +1519,8 @@ func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
 			`{"expected":false,"level":0,"recipe":null,"user":"neopbx"}`},
 		{"No such command 'core show version'", true, "",
 			`{"expected":false,"level":0,"recipe":null,"user":null}`},
-		{"Asterisk 24.0.0 built by neopbx level 2 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
-			`{"expected":true,"level":2,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 2 24.0.0-b8bd3c992d89"}`},
+		{"Asterisk 24.0.0 built by neopbx level 3 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
+			`{"expected":true,"level":3,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 3 24.0.0-b8bd3c992d89"}`},
 	} {
 		eachDB(t, func(t *testing.T, db *store.DB) {
 			s := newConnectedHomeServerWith(t, db, &versionControl{version: c.version})

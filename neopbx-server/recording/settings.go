@@ -15,6 +15,7 @@ import (
 const (
 	KeyStereo           = "recording.stereo"
 	KeyRetentionDays    = "recording.retention_days"
+	KeyMessageDays      = "recording.message_retention_days"
 	KeyQuotaBytes       = "recording.quota_bytes"
 	KeyMinFreeBytes     = "recording.min_free_bytes"
 	KeyEncrypt          = "recording.encrypt"
@@ -39,6 +40,9 @@ type Settings struct {
 	// RetentionDays is how long a recording is kept when its rule says
 	// nothing; 0 keeps it.
 	RetentionDays int `json:"retention_days"`
+	// MessageRetentionDays is the same for the messages callers leave in a
+	// call flow (ReasonFlowMessage), which do not follow RetentionDays.
+	MessageRetentionDays int `json:"message_retention_days"`
 	// QuotaBytes caps what recordings on the server may take; 0 is no cap.
 	QuotaBytes int64 `json:"quota_bytes"`
 	// MinFreeBytes is the free space the media folder's disk must keep;
@@ -61,12 +65,13 @@ type Settings struct {
 // DefaultSettings are the settings of a server that saved none.
 func DefaultSettings() Settings {
 	return Settings{
-		Stereo:        true,
-		RetentionDays: 90,
-		MinFreeBytes:  500 << 20,
-		ArchiveMode:   ArchiveCopy,
-		ToggleCode:    "*1",
-		PauseCode:     "*2",
+		Stereo:               true,
+		RetentionDays:        90,
+		MessageRetentionDays: 30,
+		MinFreeBytes:         500 << 20,
+		ArchiveMode:          ArchiveCopy,
+		ToggleCode:           "*1",
+		PauseCode:            "*2",
 	}
 }
 
@@ -82,6 +87,8 @@ func (s Settings) Check() error {
 	switch {
 	case s.RetentionDays < 0 || s.RetentionDays > 36500:
 		return &ErrSettings{"retention_days"}
+	case s.MessageRetentionDays < 0 || s.MessageRetentionDays > 36500:
+		return &ErrSettings{"message_retention_days"}
 	case s.QuotaBytes < 0:
 		return &ErrSettings{"quota_bytes"}
 	case s.MinFreeBytes < 0:
@@ -102,6 +109,15 @@ func (s Settings) Check() error {
 		}
 	}
 	return nil
+}
+
+// DaysFor is how long a recording made for reason is kept when its rule
+// says nothing; 0 keeps it.
+func (s Settings) DaysFor(reason string) int {
+	if reason == ReasonFlowMessage {
+		return s.MessageRetentionDays
+	}
+	return s.RetentionDays
 }
 
 func readConfig(ctx context.Context, q store.Querier, key string) (string, bool, error) {
@@ -149,6 +165,7 @@ func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 	for key, set := range map[string]func(string){
 		KeyStereo:           setBool(&s.Stereo),
 		KeyRetentionDays:    setInt(&s.RetentionDays),
+		KeyMessageDays:      setInt(&s.MessageRetentionDays),
 		KeyQuotaBytes:       setInt64(&s.QuotaBytes),
 		KeyMinFreeBytes:     setInt64(&s.MinFreeBytes),
 		KeyEncrypt:          setBool(&s.Encrypt),
@@ -173,6 +190,7 @@ func SaveSettings(ctx context.Context, q store.Querier, s Settings, now time.Tim
 	for key, value := range map[string]string{
 		KeyStereo:           strconv.FormatBool(s.Stereo),
 		KeyRetentionDays:    strconv.Itoa(s.RetentionDays),
+		KeyMessageDays:      strconv.Itoa(s.MessageRetentionDays),
 		KeyQuotaBytes:       strconv.FormatInt(s.QuotaBytes, 10),
 		KeyMinFreeBytes:     strconv.FormatInt(s.MinFreeBytes, 10),
 		KeyEncrypt:          strconv.FormatBool(s.Encrypt),
