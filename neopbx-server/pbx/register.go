@@ -457,12 +457,25 @@ func trunkLogin(t astconf.Trunk) string {
 	return strings.Join([]string{t.Username, t.AuthUsername, t.Password, t.Realm, t.ServerUser, t.ClientDomain}, "\x00")
 }
 
+// signInAgain is how long a line's sign-in for a new external address waits
+// before it tries again while another one is under way.
+const signInAgain = 2 * time.Second
+
+// signInNow is RefreshRegistration with a limit of its own.
+func (s *Service) signInNow(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return s.RefreshRegistration(ctx, name)
+}
+
 // signInNewLogins signs in at once every line the provider refused whose
 // login the reload just brought to Asterisk. Asterisk tries a refused
 // sign-in again only after five minutes (#922) and does not try earlier
 // for a new password: it does that only for a sign-in it gave up on.
-// trunks are the lines of the apply.
-func (s *Service) signInNewLogins(trunks []astconf.Trunk) {
+// trunks are the lines of the apply. With moved, the server has another
+// external address since that reload, and every line that names it signs in
+// again: the provider sends its calls to the old one until then.
+func (s *Service) signInNewLogins(trunks []astconf.Trunk, moved bool) {
 	logins := map[string]string{}
 	var send []string
 	regs := map[string]string{}
@@ -475,7 +488,9 @@ func (s *Service) signInNewLogins(trunks []astconf.Trunk) {
 		}
 		login := trunkLogin(t)
 		logins[t.ID] = login
-		if old, known := s.logins[t.ID]; !known || old == login {
+		old, known := s.logins[t.ID]
+		again := moved && !t.IPv6() && !t.NameLocal
+		if !again && (!known || old == login) {
 			continue
 		}
 		names := []string{astconf.TrunkEndpoint(t.ID)}
@@ -483,7 +498,7 @@ func (s *Service) signInNewLogins(trunks []astconf.Trunk) {
 			names = append(names, astconf.SecondRegistration(t.ID))
 		}
 		for _, name := range names {
-			if regs[name] == "Rejected" {
+			if again || regs[name] == "Rejected" {
 				send = append(send, name)
 			}
 		}
@@ -495,13 +510,28 @@ func (s *Service) signInNewLogins(trunks []astconf.Trunk) {
 	}
 	for _, name := range send {
 		go func() {
-			ctx, cancel := context.WithTimeout(life, 30*time.Second)
-			defer cancel()
-			if err := s.RefreshRegistration(ctx, name); err != nil {
-				logging.Logf("pbx", "WARN: %s has a new login, its sign-in did not go out: %v", name, err)
+			// A sign-in under way may still name the old address, so the one
+			// for a new address waits for it instead of giving up
+			err := s.signInNow(life, name)
+			for until := s.now().Add(signInLimit); moved && errors.Is(err, ErrSignInUnderWay) && s.now().Before(until); {
+				t := s.clock.NewTimer(signInAgain)
+				select {
+				case <-life.Done():
+					t.Stop()
+					return
+				case <-t.C():
+				}
+				err = s.signInNow(life, name)
+			}
+			if err != nil {
+				logging.Logf("pbx", "WARN: %s has a new login or the server a new address, the sign-in did not go out: %v", name, err)
 				return
 			}
-			logging.Logf("pbx", "%s has a new login after a refusal: signed in again", name)
+			if moved {
+				logging.Logf("pbx", "%s signed in again: the server has a new external address", name)
+			} else {
+				logging.Logf("pbx", "%s has a new login after a refusal: signed in again", name)
+			}
 			s.WatchRegistration(name)
 		}()
 	}

@@ -139,7 +139,7 @@ func (r *cancellingReloader) ReloadModule(_ context.Context, name string) error 
 // keeps RestartNeeded on every Apply until Asterisk started after it.
 func TestApplyOwesARestartUntilAsteriskStarted(t *testing.T) {
 	dir := freshFolder(t)
-	changed := renderSample(t, func(c *Config) { c.System.ExternalAddress = "203.0.113.11" })
+	changed := renderSample(t, func(c *Config) { c.System.TLS.Port = 5062 })
 	before := time.Now().Add(-time.Second)
 	res, err := Apply(context.Background(), dir, changed, &recordingReloader{}, Options{})
 	if err != nil || !res.RestartNeeded {
@@ -311,7 +311,7 @@ func (f *startDuringRename) Rename(from, to string) error {
 func TestAStartWhileFilesAreRenamedEndsNothing(t *testing.T) {
 	dir := freshFolder(t)
 	files := renderSample(t, func(c *Config) {
-		c.System.ExternalAddress = "203.0.113.11"
+		c.System.TLS.Port = 5062
 		c.System.RTPPortEnd = 11999
 	})
 	fsys := &startDuringRename{}
@@ -336,7 +336,7 @@ func TestAStartWhileFilesAreRenamedEndsNothing(t *testing.T) {
 func TestAReloadOnlyApplyKeepsTheOwedRestartsTime(t *testing.T) {
 	dir := freshFolder(t)
 	ctx := context.Background()
-	restart := renderSample(t, func(c *Config) { c.System.ExternalAddress = "203.0.113.11" })
+	restart := renderSample(t, func(c *Config) { c.System.TLS.Port = 5062 })
 	if res, err := Apply(ctx, dir, restart, &recordingReloader{}, Options{}); err != nil || !res.RestartNeeded {
 		t.Fatalf("%+v, %v", res, err)
 	}
@@ -344,7 +344,7 @@ func TestAReloadOnlyApplyKeepsTheOwedRestartsTime(t *testing.T) {
 	started := time.Now() // Asterisk restarts; the server does not hear of it yet.
 	time.Sleep(5 * time.Millisecond)
 	rtp := renderSample(t, func(c *Config) {
-		c.System.ExternalAddress = "203.0.113.11"
+		c.System.TLS.Port = 5062
 		c.System.RTPPortEnd = 11999
 	})
 	if res, err := Apply(ctx, dir, rtp, &recordingReloader{}, Options{}); err != nil || !reflect.DeepEqual(res.Changes, []Change{{File: FileRTP, Kind: "changed"}}) {

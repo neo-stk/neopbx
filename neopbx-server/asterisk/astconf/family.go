@@ -28,26 +28,37 @@ const (
 // the endpoint's RTP goes with its transport (renderTrunks).
 //
 // Asterisk itself looks up only addresses of the transport's version, so the
-// version has to be known before the configuration is written. was are the
-// answers of the last time by name, which hold for a name the resolver gives
-// no answer for; the second result is this time's. hasRoute nil takes every
-// address as reachable, and a nil lookup changes nothing. cfg itself is not
-// changed.
-func WithTrunkFamilies(ctx context.Context, cfg Config, lookup Lookup, hasRoute func(netip.Addr) bool, was map[string]bool) (Config, map[string]bool) {
+// version has to be known before the configuration is written. The addresses
+// are the ones Asterisk will use: those of the name's SRV records before its
+// own (nextHopAddresses, #2981).
+//
+// was are the answers of the last time, by the name asked for (nextHopKey).
+// They hold for a name the resolver gives no answer for, and with keep for
+// every name they have, without asking. The second result is this time's.
+// hasRoute nil takes every address as reachable, and a nil lookup changes
+// nothing. cfg itself is not changed.
+func WithTrunkFamilies(ctx context.Context, cfg Config, lookup Lookup, hasRoute func(netip.Addr) bool, was map[string]bool, keep bool) (Config, map[string]bool) {
 	now := map[string]bool{}
 	if lookup == nil {
 		return cfg, now
 	}
 	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
 	defer cancel()
-	over6 := func(name string) bool {
+	over6 := func(t Trunk) bool {
+		name := t.nextHopKey()
 		if v, ok := now[name]; ok {
 			return v
 		}
-		addrs, err := lookup(ctx, name)
+		if v, ok := was[name]; ok && keep {
+			now[name] = v
+			return v
+		}
+		addrs, err := t.nextHopAddresses(ctx, lookup)
 		if err != nil && !notFound(err) {
-			now[name] = was[name]
-			return now[name]
+			if v, ok := was[name]; ok {
+				now[name] = v
+			}
+			return was[name]
 		}
 		has6 := slices.ContainsFunc(addrs, func(a netip.Addr) bool { return a.Unmap().Is6() })
 		by4 := slices.ContainsFunc(addrs, func(a netip.Addr) bool {
@@ -63,12 +74,12 @@ func WithTrunkFamilies(ctx context.Context, cfg Config, lookup Lookup, hasRoute 
 			continue
 		}
 		if hop := t.nextHop(); !isAddress(hop) {
-			t.NameOverIPv6 = over6(hop)
+			t.NameOverIPv6 = over6(*t)
 		}
 		if t.Second != nil {
 			if hop := t.atSecond().nextHop(); !isAddress(hop) {
 				sec := *t.Second
-				sec.NameOverIPv6 = over6(hop)
+				sec.NameOverIPv6 = over6(t.atSecond())
 				t.Second = &sec
 			}
 		}

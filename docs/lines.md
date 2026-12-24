@@ -223,11 +223,16 @@ server) has the choice **Internet protocol** (`ip_version` in `settings` or `inp
   alone although its name has both, as some do for DS-Lite. The server refuses it while SIP over
   IPv6 is off (400 `trunk_ipv6_off`).
 
-Sign-in, calls and audio go over the same version. The server decides it each time it writes
-Asterisk's configuration (`astconf.WithTrunkFamilies`), because Asterisk looks up only addresses of
-the transport the line is on. A name without an answer keeps what it had. When a provider changes
-which addresses its name has, the line follows at the next change of any setting or the next start.
-The second server's name has its own answer.
+Sign-in, calls and audio go over the same version. The server decides it
+(`astconf.WithTrunkFamilies`), because Asterisk looks up only addresses of the transport the line is
+on. It goes by the addresses Asterisk will use: for a line without a port those of the name's SRV
+records for the line's transport (`_sip._udp`, `_sip._tcp` or `_sips._tcp`), and the name's own only
+without such records.
+
+The server looks again every minute. When the provider changed its records, or the server's own way to
+IPv4 came or went, and a second look 15 seconds later says the same, the line moves and signs in there.
+Calls that are up stay where they are. A name without an answer keeps what it had, and so does every
+line when a setting changes. The second server's name has its own answer.
 
 ## A second server
 

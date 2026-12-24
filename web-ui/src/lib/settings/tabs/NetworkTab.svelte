@@ -250,7 +250,6 @@
 				id="nat-group"
 				title={t('settings.network.nat_title')}
 				description={t('settings.network.nat_desc')}
-				consequence={t('settings.network.after_restart')}
 			>
 				<SettingRow
 					id="external-address"
