@@ -549,6 +549,7 @@ class _StripButton extends StatelessWidget {
                   child: FaxClock(
                     moves: fax.pace.moves,
                     builder: (context, now) => FaxMeter(
+                      key: ValueKey('fax-meter-${fax.id}'),
                       share: faxShare(fax, nowMs: now) ?? 0,
                       line: fax.attempts,
                     ),

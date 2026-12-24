@@ -128,6 +128,7 @@ class FaxItem {
           estimateMs: _int(j['page_estimate_ms']),
           leftMs: _int(j['left_ms']),
           atMs: _int(j['page_estimate_ms']) > 0 ? FaxPace.steadyMs() : 0,
+          told: j.containsKey('page_estimate_ms'),
         );
 
   /// The stage a server without the stage model implies by its status.

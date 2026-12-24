@@ -23,6 +23,7 @@ class FaxPace {
     this.estimateMs = 0,
     this.leftMs = 0,
     this.atMs = 0,
+    this.told = false,
   });
 
   /// The page going over; 0 while none does.
@@ -41,6 +42,10 @@ class FaxPace {
 
   /// When it arrived here, on [steadyMs].
   final int atMs;
+
+  /// The server knows of times at all. One that does not (1.0.0) gives no
+  /// page of a fax that is still coming in either.
+  final bool told;
 
   /// The steady clock everything here counts on (tests move it).
   static int Function() steadyMs = () => _clock.elapsedMilliseconds;
@@ -90,8 +95,9 @@ class FaxPace {
       other.elapsedMs == elapsedMs &&
       other.estimateMs == estimateMs &&
       other.leftMs == leftMs &&
-      other.atMs == atMs;
+      other.atMs == atMs &&
+      other.told == told;
 
   @override
-  int get hashCode => Object.hash(page, pagesDone, pages, elapsedMs, estimateMs, leftMs, atMs);
+  int get hashCode => Object.hash(page, pagesDone, pages, elapsedMs, estimateMs, leftMs, atMs, told);
 }

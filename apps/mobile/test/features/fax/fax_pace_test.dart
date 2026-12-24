@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -9,6 +11,7 @@ import 'package:neopbx/features/fax/fax_models.dart';
 import 'package:neopbx/features/fax/fax_notifications.dart';
 import 'package:neopbx/features/fax/fax_pace.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
+import 'package:neopbx/features/fax/fax_repository.dart';
 import 'package:neopbx/features/fax/fax_widgets.dart';
 import 'package:neopbx/l10n/gen/app_localizations.dart';
 
@@ -280,5 +283,96 @@ void main() {
       error: 'maybe_sent',
     );
     expect(f.retryable, isTrue);
+  });
+
+  test('a server of 1.0.0 names no times: nothing moves, and no arrived page is asked for', () {
+    final old = sampleFax(
+      '71',
+      status: 'receiving',
+      stage: FaxStage.receiving,
+      pages: 1,
+      pagesDone: 1,
+      hasDocument: false,
+    ).merge({'stage': 'receiving', 'page': 2, 'pages_done': 1});
+    expect(old.pace.told, isFalse);
+    expect(old.pace.moves, isFalse);
+    expect(old.merge({'stage': 'receiving', 'page': 2, 'pages_done': 1, 'page_estimate_ms': 0}).pace.told, isTrue);
+  });
+
+  test('a fax that failed offers Send again as the server allows it then, not as it said while it waited', () async {
+    Map<String, Object?> json(String status, String stage, String error, {required bool retryable}) => {
+      'id': '41',
+      'box_id': '1',
+      'direction': 'out',
+      'status': status,
+      'stage': stage,
+      'error': error,
+      'pages': 1,
+      'created_at': '2026-12-24T09:00:00.000Z',
+      'retryable': retryable,
+    };
+    final messages = StreamController<Map<String, Object?>?>.broadcast();
+    addTearDown(messages.close);
+    final repo = FakeFaxRepository();
+    final container = ProviderContainer(
+      overrides: [
+        faxRepositoryProvider.overrideWithValue(repo),
+        faxLiveChangesProvider.overrideWith((ref) => messages.stream),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(faxControllerProvider, (_, _) {});
+    container.listen(faxSendingProvider, (_, _) {});
+    await container.read(faxControllerProvider.future);
+    final sending = container.read(faxSendingProvider.notifier);
+    final changes = <FaxItem>[];
+    sending.changes.listen(changes.add);
+    // What POST /api/faxes answers: nothing to send again while it waits
+    final queued = FaxItem.fromJson(json('queued', 'queued', '', retryable: false));
+    container.read(faxControllerProvider.notifier).put(queued);
+    sending.follow(queued);
+    await pumpEventQueue();
+    repo.faxes.add(FaxItem.fromJson(json('failed', 'failed', 'busy', retryable: true)));
+    messages.add({
+      'id': '41',
+      'box_id': '1',
+      'event': 'failed',
+      'status': 'failed',
+      'stage': 'failed',
+      'error': 'busy',
+    });
+    await pumpEventQueue();
+    expect(changes.last.stage, FaxStage.failed);
+    expect(changes.last.retryable, isTrue, reason: 'the fax window');
+    expect(container.read(faxControllerProvider).value!.items.single.retryable, isTrue, reason: 'the opened fax');
+    expect(container.read(faxSendingProvider), isNull);
+  });
+
+  testWidgets('another fax starts its own line, not where the one before stood', (tester) async {
+    Future<void> show(String id, int elapsed) async {
+      final fax = sampleFax(
+        id,
+        direction: FaxDirection.outgoing,
+        status: 'sending',
+        stage: FaxStage.sending,
+        pages: 2,
+      ).merge({...sending(elapsed: elapsed), 'id': id});
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: neoTheme(neoLight),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Center(
+            child: SizedBox(width: 200, child: FaxProgressLine(fax: fax)),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await show('41', 16000);
+    expect(width(tester), closeTo(80, 6));
+    await show('42', 2000);
+    expect(width(tester), closeTo(10, 6));
+    await tester.pumpWidget(const SizedBox());
   });
 }

@@ -244,7 +244,7 @@ class _FaxReaderState extends ConsumerState<FaxReader> {
     final name = faxPartyName(l10n, f);
     // A fax coming in has the pages that arrived whole, before its document
     // is written, and the paper of the one on its way
-    final arriving = f.stage == FaxStage.receiving;
+    final arriving = f.stage == FaxStage.receiving && f.pace.told;
     final count = f.hasDocument
         ? (f.pages > 0 ? f.pages : (f.incoming ? f.pagesDone : 0))
         : (arriving ? f.pagesDone : 0);

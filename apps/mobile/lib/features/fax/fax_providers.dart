@@ -246,8 +246,14 @@ class FaxController extends AsyncNotifier<FaxState> {
     }
   }
 
+  /// The events after which a known fax is read whole: they change members
+  /// the message does not carry (the read mark, the document, whether Send
+  /// again would go through).
+  static const _readAgain = {'read', 'unread', 'received', 'sent', 'failed', 'cancelled'};
+
   /// A `fax.changed` message: a known fax takes the members it carries; a
-  /// new one (or one read or unread elsewhere) is read whole.
+  /// new one (or one that ended, or was read or unread elsewhere) is read
+  /// whole.
   Future<void> applyLive(Map<String, Object?> m) async {
     final current = state.value;
     if (current == null) return;
@@ -259,7 +265,7 @@ class FaxController extends AsyncNotifier<FaxState> {
       return;
     }
     final known = current.items.where((f) => f.id == id).firstOrNull;
-    if (known != null && event != 'read' && event != 'unread' && event != 'received' && event != 'sent') {
+    if (known != null && !_readAgain.contains(event)) {
       _replace(id, known.merge(m));
       return;
     }
@@ -408,7 +414,12 @@ class FaxSending extends Notifier<FaxItem?> {
       final id = '${m['id'] ?? ''}';
       final known = _followed[id];
       if (known == null) return;
-      _update(known.merge(m));
+      final fax = known.merge(m);
+      if (fax.live || fax.stage == FaxStage.done) {
+        _update(fax);
+      } else {
+        unawaited(_ended(fax));
+      }
     });
     unawaited(_findRunning());
     return null;
@@ -430,6 +441,19 @@ class FaxSending extends Notifier<FaxItem?> {
     } on Object {
       // The Fax view still shows them.
     }
+  }
+
+  /// A followed fax failed or was stopped: whether it can go again is in no
+  /// message, so it is read whole; without an answer the message counts.
+  Future<void> _ended(FaxItem fax) async {
+    final repo = ref.read(faxRepositoryProvider);
+    var now = fax;
+    try {
+      now = await repo?.get(fax.id) ?? fax;
+    } on Object {
+      // The message said how it ended.
+    }
+    if (ref.mounted && ref.read(faxRepositoryProvider) == repo && _followed.containsKey(fax.id)) _update(now);
   }
 
   Future<void> _reread() async {

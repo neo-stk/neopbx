@@ -123,7 +123,11 @@ class FaxProgressLine extends StatelessWidget {
               if (fax.live && share != null)
                 Padding(
                   padding: const EdgeInsets.only(top: NeoSpace.s1 + 2),
-                  child: FaxMeter(share: share, line: fax.incoming ? fax.page : fax.attempts),
+                  child: FaxMeter(
+                    key: ValueKey('fax-meter-${fax.id}'),
+                    share: share,
+                    line: fax.incoming ? fax.page : fax.attempts,
+                  ),
                 ),
             ],
           ),
