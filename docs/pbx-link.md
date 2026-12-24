@@ -91,6 +91,10 @@ from, at most once a minute (`pbx.Service.NATProblems`):
 
 No outside service is asked for the public address, and nothing sets it by itself.
 
+A host name as the external address needs a name server that answers. When Asterisk reloads its SIP
+configuration without an answer, calls to everybody outside the local networks fail until its next
+lookup gets one (#2980).
+
 The port check at the start refuses a `NEOPBX_PORT` that is also the SIP, SIP over TLS or ARI port.
 
 ## What the server does
