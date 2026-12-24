@@ -120,7 +120,8 @@ the recordings of prompts (`media.Convert`: silence at the ends cut, the loudnes
 writes it as 16-bit mono at 8 kHz (`ivr.Convert`) and keeps it as
 `<NEOPBX_MEDIA_DIR>/menu-greetings/ivr-<menu>-<language or default>.wav`, which the server writes and Asterisk
 reads at the same path. Every backup holds them (#2948). Earlier versions kept them in the folder `greetings` of
-Asterisk's spool; the server moves those at its start. Other formats, and a file of silence,
+Asterisk's spool; the server moves those at its start. While the drive with the folder is away, an upload is refused
+([media.md](media.md)). Other formats, and a file of silence,
 are refused (`audio_invalid`).
 
 ## Turning a menu into a call flow

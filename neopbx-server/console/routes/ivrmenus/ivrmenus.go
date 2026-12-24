@@ -9,6 +9,7 @@ package ivrmenus
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -62,7 +63,11 @@ func Register(d *kit.Deps, a *authn.Service) {
 		h.recordings = &ivr.Recordings{Dir: GreetingsDir(d.Config)}
 		if d.Config.AsteriskSpoolDir != "" {
 			// Where they were before
-			if err := h.recordings.TakeOver(filepath.Join(d.Config.AsteriskSpoolDir, "greetings")); err != nil {
+			away, err := ivr.GreetingsAway(context.Background(), d.Store, h.recordings.Dir, time.Now())
+			if err == nil && !away {
+				err = h.recordings.TakeOver(filepath.Join(d.Config.AsteriskSpoolDir, "greetings"))
+			}
+			if err != nil {
 				logging.Logf("ivr", "WARN: uploaded greetings of menus could not be moved to %s: %v", h.recordings.Dir, err)
 			}
 		}
@@ -394,6 +399,13 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 	raw, err := io.ReadAll(io.LimitReader(file, ivr.MaxUploadBytes+1))
 	if err != nil {
 		fail(w, r, "", ivr.ErrAudioInvalid)
+		return
+	}
+	if here, err := ivr.GreetingsHere(r.Context(), h.d.Store, h.recordings.Dir, true, time.Now()); err != nil {
+		routeutil.Internal(w, r, "upload", err)
+		return
+	} else if !here {
+		fail(w, r, "", ivr.ErrFilesAway)
 		return
 	}
 	// The new file waits under a temporary name until the change is

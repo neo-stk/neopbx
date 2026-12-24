@@ -114,12 +114,13 @@ const FILES_AWAY_TITLE: Record<string, string> = {
 	meetings: 'home.att_files_meetings_title',
 	'voicemail/greetings': 'home.att_files_greetings_title',
 	custom: 'home.att_files_prompts_title',
+	'menu-greetings': 'home.att_files_prompts_title',
 	moh: 'home.att_files_music_title',
 	chat: 'home.att_files_chat_title'
 };
 
 /** Folders in the media folder that take uploads, which the server refuses while their drive is away */
-const UPLOAD_FOLDERS = ['voicemail/greetings', 'custom', 'moh', 'chat'];
+const UPLOAD_FOLDERS = ['voicemail/greetings', 'custom', 'menu-greetings', 'moh', 'chat'];
 
 /** Plain title, detail sentence and action label for an attention item */
 export function attentionCopy(item: HomeAttentionItem): AttentionCopy {

@@ -49,11 +49,14 @@ var (
 	ErrAudioInvalid        = &Problem{http.StatusBadRequest, "audio_invalid"}
 	ErrAudioTooLarge       = &Problem{http.StatusRequestEntityTooLarge, "audio_too_large"}
 	ErrRecordingMissing    = &Problem{http.StatusNotFound, "recording_not_found"}
+	// ErrFilesAway refuses an upload while the drive with the greetings is
+	// away: the drive would cover it once it is back.
+	ErrFilesAway = &Problem{http.StatusConflict, "prompt_drive_away"}
 )
 
 // Refusals lists every refusal, so a test can check each has its text.
 var Refusals = []*Problem{ErrNotFound, ErrOptionInvalid, ErrGreetingInvalid, ErrLanguageInvalid, ErrSettingsInvalid,
-	ErrLoop, ErrAudioInvalid, ErrAudioTooLarge, ErrRecordingMissing, ErrPromptSetInvalid, ErrAnnouncementInvalid}
+	ErrLoop, ErrAudioInvalid, ErrAudioTooLarge, ErrRecordingMissing, ErrFilesAway, ErrPromptSetInvalid, ErrAnnouncementInvalid}
 
 // The actions of an option.
 const (

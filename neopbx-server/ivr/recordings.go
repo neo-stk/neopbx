@@ -104,7 +104,8 @@ func (r *Recordings) stage(out []byte, path string) (*Staged, error) {
 		st.Discard()
 		return nil, err
 	}
-	if err := tmp.Close(); err != nil {
+	// On the disk before TakeOver removes the file it came from
+	if err := errors.Join(tmp.Sync(), tmp.Close()); err != nil {
 		st.Discard()
 		return nil, err
 	}

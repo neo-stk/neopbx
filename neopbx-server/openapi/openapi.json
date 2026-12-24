@@ -32473,7 +32473,7 @@
           "ivr"
         ],
         "summary": "Upload the recording of a greeting",
-        "description": "A WAV or MP3 file, up to 50 MB and 10 minutes, as the form field file. It is kept as 16-bit mono WAV at 8 kHz and plays instead of the prompts.",
+        "description": "A WAV or MP3 file, up to 50 MB and 10 minutes, as the form field file. It is kept as 16-bit mono WAV at 8 kHz and plays instead of the prompts. While the drive with the greetings is away it is refused (409 `prompt_drive_away`).",
         "x-permission": "ivr.edit",
         "security": [
           {
@@ -32539,6 +32539,9 @@
           "404": {
             "$ref": "#/components/responses/Error"
           },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -32549,7 +32552,7 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "500": {
-            "description": "The recording could not be written into the greetings folder below NEOPBX_ASTERISK_SPOOL_DIR.",
+            "description": "The recording could not be written into `menu-greetings` in the media folder.",
             "content": {
               "application/json": {
                 "schema": {

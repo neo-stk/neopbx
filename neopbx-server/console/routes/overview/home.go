@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/incoming"
+	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -210,7 +211,7 @@ const (
 	// their time is over (#2836).
 	AttentionRecordingsWithoutCall = "recordings_without_call"
 	// AttentionFilesAway: the folder of the call recordings, of voicemail, of
-	// greetings, faxes, prompts, music on hold or chat files does not hold the
+	// greetings, faxes, prompts, music on hold, menus or chat files does not hold the
 	// files the server expects, as with a drive
 	// that is not mounted. Details folder and file, the marker, and area
 	// "meetings" for the recordings of meetings, whose folder is a path.
@@ -1428,6 +1429,11 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 	if h.d.Config != nil && h.d.Config.MediaDir != "" {
 		if err := check(chat.FilesFolder, func(ctx context.Context) (bool, error) {
 			return chat.FilesAway(ctx, h.d.Store, filepath.Join(h.d.Config.MediaDir, chat.FilesFolder), h.now())
+		}); err != nil {
+			return nil, err
+		}
+		if err := check(ivr.GreetingsFolder, func(ctx context.Context) (bool, error) {
+			return ivr.GreetingsAway(ctx, h.d.Store, filepath.Join(h.d.Config.MediaDir, ivr.GreetingsFolder), h.now())
 		}); err != nil {
 			return nil, err
 		}

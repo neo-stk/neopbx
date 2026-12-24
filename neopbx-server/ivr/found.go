@@ -5,10 +5,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/found"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -24,29 +24,13 @@ type foundFiles struct {
 
 func (foundFiles) Kinds() []string { return []string{found.KindMenuGreeting} }
 
-func (f foundFiles) known(ctx context.Context) (map[string]bool, error) {
-	menus, _, err := List(ctx, f.db, access.Scope{All: true}, 1000000, 0)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for _, m := range menus {
-		for _, g := range m.Greetings {
-			if g.HasRecording {
-				out[name(m.ID, g.Language)+".wav"] = true
-			}
-		}
-	}
-	return out, nil
-}
-
 func (f foundFiles) Find(ctx context.Context, _ found.Gap, _ []found.TargetRef) (out []found.Item, _ []found.NotLooked, err error) {
-	known, err := f.known(ctx)
+	known, err := uploaded(ctx, f.db)
 	if err != nil {
 		return nil, nil, err
 	}
 	err = found.Walk(f.r.Dir, time.Now(), false, func(path string, info fs.FileInfo) {
-		if file := filepath.Base(path); !known[file] {
+		if file := filepath.Base(path); strings.HasPrefix(file, "ivr-") && !known[file] {
 			out = append(out, found.Item{ID: found.KindMenuGreeting + ":" + file, Kind: found.KindMenuGreeting, File: GreetingsFolder + "/" + file,
 				SizeBytes: info.Size(), MadeAt: httpx.TimeOf(info.ModTime()), OnServer: true})
 		}
@@ -57,7 +41,7 @@ func (f foundFiles) Find(ctx context.Context, _ found.Gap, _ []found.TargetRef) 
 func (foundFiles) Adopt(context.Context, found.Gap, found.Item) error { return found.ErrNoOwner }
 
 func (f foundFiles) Remove(ctx context.Context, it found.Item) error {
-	known, err := f.known(ctx)
+	known, err := uploaded(ctx, f.db)
 	if err != nil {
 		return err
 	}
