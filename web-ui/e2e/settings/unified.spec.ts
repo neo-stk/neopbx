@@ -22,6 +22,7 @@ import { SEARCH_INDEX } from '../../src/lib/settings/search-index.ts';
 import { placeHref, type PlaceId } from '../../src/lib/settings/tabs.ts';
 import { answerStepUps } from '../people/actions.ts';
 import { keepSettings, ownerSteppedUp } from './actions.ts';
+import { sitIdle } from '../idle.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -163,7 +164,7 @@ test.describe('unified Settings structure, Ctrl+K search and idle network', () =
 	}
 
 	test('an idle Settings section does not ask the server again and again', async ({ page }) => {
-		test.setTimeout(240_000);
+		await page.clock.install();
 		// What other specs save meanwhile loads the badge of Admin home again, which
 		// is no timer of this page: their events do not reach it
 		await page.routeWebSocket(/\/ws\/console-events/, (ws) => {
@@ -185,7 +186,7 @@ test.describe('unified Settings structure, Ctrl+K search and idle network', () =
 			};
 			page.on('request', listener);
 			// Longer than the slowest old timer (10 s), so a poll in a loop shows
-			await page.waitForTimeout(11_000);
+			await sitIdle(page, 11_000);
 			page.off('request', listener);
 
 			expect(idleRequests, `idle API requests on ${route}`).toEqual([]);

@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { main, open, rows } from './actions.ts';
+import { sitIdle } from '../idle.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -149,6 +150,7 @@ test('the export writes the filtered calls into a CSV file and says how many', a
 });
 
 test('idle Calls and Call detail pages do not poll the server', async ({ page }) => {
+	await page.clock.install();
 	await open(page, '/supervisor/calls', 'Calls');
 	await expect(callRows(page).first()).toBeVisible();
 	await page.waitForTimeout(500);
@@ -159,7 +161,7 @@ test('idle Calls and Call detail pages do not poll the server', async ({ page })
 		if (url.includes('/api/')) apiCalls.push(url);
 	};
 	page.on('request', listener);
-	await page.waitForTimeout(6_000);
+	await sitIdle(page, 15_000);
 	expect(apiCalls, 'Calls list must not poll while idle').toEqual([]);
 
 	page.off('request', listener);
@@ -169,7 +171,7 @@ test('idle Calls and Call detail pages do not poll the server', async ({ page })
 
 	apiCalls.length = 0;
 	page.on('request', listener);
-	await page.waitForTimeout(6_000);
+	await sitIdle(page, 15_000);
 	page.off('request', listener);
 	expect(apiCalls, 'Call detail must not poll while idle').toEqual([]);
 });
