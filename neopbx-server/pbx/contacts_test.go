@@ -280,3 +280,32 @@ func TestSlowRegistrationPollCannotOverwriteStatusCheck(t *testing.T) {
 		t.Fatal("the slower poll overwrote the Registered state with Unregistered")
 	}
 }
+
+// A line that is back after a restart of Asterisk takes calls out within
+// seconds, not only at the next regular look.
+func TestALineThatIsBackTakesCallsOutWithinSeconds(t *testing.T) {
+	const line = " trk-1/sip:sip.example.net   trk-1   "
+	ctrl := &commandControl{answers: map[string]string{"pjsip show registrations": line + "Registered   (exp. 543s)\n"}}
+	h := newHarness(t, func(o *Options) { o.Control = ctrl })
+	h.start()
+	h.connect(testStart)
+	// until lets the time pass in small steps and says how long it took
+	until := func(what string, down bool) time.Duration {
+		from := h.clk.Now()
+		h.eventually(what, func() bool {
+			if h.svc.trunkDown("1") == down {
+				return true
+			}
+			h.clk.Advance(100 * time.Millisecond)
+			time.Sleep(3 * time.Millisecond)
+			return h.svc.trunkDown("1") == down
+		})
+		return h.clk.Now().Sub(from)
+	}
+	ctrl.setAnswer("pjsip show registrations", line+"Unregistered\n")
+	until("the line is out", true) // just now, by a regular look
+	ctrl.setAnswer("pjsip show registrations", line+"Registered   (exp. 543s)\n")
+	if took := until("the line is back", false); took > 3*time.Second {
+		t.Errorf("the line is back for calls after %s", took)
+	}
+}

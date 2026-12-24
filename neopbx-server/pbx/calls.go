@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 )
 
 // ErrOff is returned by the call methods while the server runs without
@@ -252,6 +254,15 @@ func ParseRegistrations(text string) map[string]string {
 // trunks' registrations.
 const registrationPoll = 15 * time.Second
 
+// registrationRecheck is how often it asks while a line is out, for
+// recheckFor: calls out leave such a line out, and after a restart of
+// Asterisk, or an answer of the provider that came late, it is back within
+// seconds.
+const (
+	registrationRecheck = 2 * time.Second
+	recheckFor          = time.Minute
+)
+
 // pollRegistrations reads the outbound registrations from Asterisk's
 // control socket, keeps them for trunkDown and notifies the live listener.
 func (s *Service) pollRegistrations(ctx context.Context) (map[string]string, error) {
@@ -307,18 +318,56 @@ func (s *Service) watchRegistrations(ctx context.Context) {
 	}
 	t := s.clock.NewTicker(registrationPoll)
 	defer t.Stop()
+	var out string
+	var since time.Time
 	for {
 		if s.Connected() {
 			qctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			_ = s.PollSignIns(qctx)
 			cancel()
 		}
+		// Which lines are out, on which connection
+		if now := s.linesOut(); now != out {
+			out, since = now, s.clock.Now()
+		}
+		var soon clock.Timer
+		var again <-chan time.Time
+		if out != "" && s.clock.Now().Sub(since) < recheckFor {
+			soon = s.clock.NewTimer(registrationRecheck)
+			again = soon.C()
+		}
 		select {
 		case <-ctx.Done():
-			return
 		case <-t.C():
+		case <-again:
+		}
+		if soon != nil {
+			soon.Stop()
+		}
+		if ctx.Err() != nil {
+			return
 		}
 	}
+}
+
+// linesOut names the lines Asterisk is not registered for, with the time of
+// its connection, "" for none.
+func (s *Service) linesOut() string {
+	m := s.regs.Load()
+	if m == nil {
+		return ""
+	}
+	var names []string
+	for name, state := range *m {
+		if state == "Rejected" || state == "Unregistered" {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	slices.Sort(names)
+	return s.ConnectedSince().String() + " " + strings.Join(names, " ")
 }
 
 // trunkDown reports a trunk whose registration Asterisk names as failed

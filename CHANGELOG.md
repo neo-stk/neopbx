@@ -369,6 +369,8 @@
   (#2827).
 
 ### Fixed
+- After a restart of Asterisk, calls go out on a line that signs in within two seconds of its sign-in. It took up to 15
+  seconds before. Emergency calls never waited.
 - The line under a chosen filter is straight. Its ends used to bend up.
 - The file of a mixed recording ends exactly where the recording was stopped, or where somebody came into a
   conference without having heard the announcement, however many keys were pressed before. It needs the new Asterisk
