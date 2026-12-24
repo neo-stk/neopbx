@@ -108,6 +108,38 @@ func (f *Fake) Record(ctx context.Context, req asterisk.RecordRequest) error {
 	if err := f.checkLocked(ctx, op); err != nil {
 		return err
 	}
+	if f.recordsLate > 0 {
+		f.recordsLate--
+		f.lateRecords = append(f.lateRecords, req)
+		return &asterisk.Error{Op: op, Kind: asterisk.ErrUnavailable, Err: context.DeadlineExceeded}
+	}
+	return f.recordNowLocked(ctx, op, req)
+}
+
+// LateRecordings has nobody get an answer to the next n requests to record:
+// Asterisk carries them out at BeginLate.
+func (f *Fake) LateRecordings(n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.recordsLate = n
+}
+
+// BeginLate carries out the requests LateRecordings kept, and returns how many
+// recordings began: none for a channel or bridge that is gone.
+func (f *Fake) BeginLate() (began int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	late := f.lateRecords
+	f.lateRecords = nil
+	for _, req := range late {
+		if f.recordNowLocked(context.Background(), "record", req) == nil {
+			began++
+		}
+	}
+	return began
+}
+
+func (f *Fake) recordNowLocked(ctx context.Context, op string, req asterisk.RecordRequest) error {
 	if req.Name == "" || req.Format == "" || (req.Channel == "") == (req.Bridge == "") {
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrInvalid, Status: 400, Message: "name, format and one target are required"}
 	}

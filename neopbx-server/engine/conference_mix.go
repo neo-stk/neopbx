@@ -61,7 +61,7 @@ func (l *LiveRoom) AlsoRecord(c *Call) {
 	id := asterisk.ChannelID(fmt.Sprintf("%s-p%d", m.name, m.seq))
 	e.snoops[id] = &snoopRef{call: c, mix: m, of: of, room: l.r}
 	req := asterisk.SnoopRequest{ID: id, Channel: of, Spy: asterisk.DirectionIn, Whisper: asterisk.DirectionNone, AppArgs: []string{"snoop", c.ID}}
-	l.beside(func(ctx context.Context, p asterisk.Port) error {
+	l.e.beside(func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.Snoop(ctx, req)
 		return err
 	}, func(err error) {
@@ -137,7 +137,7 @@ func (l *LiveRoom) removeMix(m *confMix) {
 			ids = append(ids, id)
 		}
 	}
-	l.beside(func(ctx context.Context, p asterisk.Port) error {
+	l.e.beside(func(ctx context.Context, p asterisk.Port) error {
 		for _, id := range ids {
 			_ = p.Hangup(ctx, id, asterisk.CauseNormal)
 		}
@@ -147,25 +147,6 @@ func (l *LiveRoom) removeMix(m *confMix) {
 			l.Logger().Warn("could not remove the bridge of a conference's recording; the orphan check removes it", "err", err)
 		}
 	})
-}
-
-// beside runs commands on Asterisk outside the loop, and done in it with the
-// answer.
-func (l *LiveRoom) beside(fn func(ctx context.Context, p asterisk.Port) error, done func(err error)) {
-	e := l.e
-	e.stopsOut.Add(1)
-	port, parent, timeout := e.port, e.runCtx, e.cfg.CommandTimeout
-	go func() {
-		ctx, cancel := context.WithTimeout(parent, timeout)
-		err := fn(ctx, port)
-		cancel()
-		if !e.post(func() {
-			defer e.stopsOut.Add(-1)
-			done(err)
-		}) {
-			e.stopsOut.Add(-1)
-		}
-	}()
 }
 
 // mixEvent follows the channels RecordPeople listens with: each goes into its
@@ -194,9 +175,7 @@ func (e *Engine) mixEvent(id asterisk.ChannelID, ref *snoopRef, ev asterisk.Even
 			return
 		}
 		m.asked = true
-		if err := l.Do("record", func(ctx context.Context, p asterisk.Port) error {
-			return p.Record(ctx, asterisk.RecordRequest{Name: m.name, Bridge: m.bridge, Format: "wav"})
-		}); err != nil {
+		if err := e.record(asterisk.RecordRequest{Name: m.name, Bridge: m.bridge, Format: "wav"}, false); err != nil {
 			e.mediaEvent(recordingKey(m.name), true, asterisk.RecordingFailed{At: asterisk.At{At: e.now()},
 				Recording: asterisk.Recording{Name: m.name, State: asterisk.RecordingStateFailed, Cause: err.Error()}})
 		}

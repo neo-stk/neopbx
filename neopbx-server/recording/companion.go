@@ -369,12 +369,35 @@ func (r *recorder) stopLater(c *engine.Call, name string) {
 	c.StopRecordingLater(name, func(err error) { r.stopAnswered(c, name, err) })
 }
 
+// stopTrack ends a track. One that Asterisk has not begun is no part of the
+// file: should it still begin, nothing of it stays.
+func (r *recorder) stopTrack(c *engine.Call, t *trackState) {
+	if !t.asked || t.done {
+		return
+	}
+	r.stopLater(c, t.name)
+	if t.started.IsZero() {
+		c.GiveUpRecording(t.name, t.snoop)
+	}
+}
+
 // stopAnswered takes Asterisk's answer to a stop. Once every stop is
 // answered, a person who stopped the recording hears whether it stopped,
 // the API requests waiting for it go on, and a start Changed put off
-// happens unless a stop failed.
+// happens unless a stop failed. The answer also says that the recording is over:
+// Asterisk may not report the end of one whose call is over (#2951).
 func (r *recorder) stopAnswered(c *engine.Call, name string, err error) {
 	delete(r.stopping, name)
+	over := err == nil || errors.Is(err, asterisk.ErrNotFound)
+	if over {
+		r.svc.trackDone(name, false)
+	}
+	if c.Ended() {
+		if !over && !r.finished[name] && r.tries[name] < 2 {
+			r.stopLater(c, name)
+		}
+		return
+	}
 	defer c.SnapshotChanged()
 	if err != nil && !errors.Is(err, asterisk.ErrNotFound) && !r.finished[name] {
 		if r.tries[name] < 2 {
@@ -644,9 +667,10 @@ func (r *recorder) startSpan(c *engine.Call) {
 	if !sp.stereo {
 		if err := c.RecordFor(r, asterisk.RecordRequest{Name: sp.tracks[0].name, Format: "wav"}); err != nil {
 			c.Logger().Warn("could not record the call", "err", err)
-			c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = c.Now(), "failed" })
+			// No entry, and an end at its start: it never ran (neverRan)
+			c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = sp.start, "failed" })
 			if kept {
-				forgetSpan(c, sp.id)
+				r.svc.enqueue(notRecorded{sp.id})
 			}
 			return
 		}
@@ -831,7 +855,7 @@ func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 func (r *recorder) recordSnoop(c *engine.Call, t *trackState) {
 	t.asked, t.askedAt = true, c.Now()
 	c.SnapshotChanged()
-	if err := c.RecordFor(r, asterisk.RecordRequest{Name: t.name, Channel: t.snoop, Format: "wav"}); err != nil {
+	if err := c.RecordLateFor(r, asterisk.RecordRequest{Name: t.name, Channel: t.snoop, Format: "wav"}); err != nil {
 		// A snoop channel not in the application yet gets it at its
 		// StasisStart
 		t.asked, t.askedAt = false, time.Time{}
@@ -1208,9 +1232,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 	// The next server knows of the cut before anything else runs (P138b)
 	r.svc.keepEnd(c, sp.row, &e, r.urgent || c.Record().Emergency)
 	for _, t := range sp.tracks {
-		if t.asked && !t.done {
-			r.stopLater(c, t.name)
-		}
+		r.stopTrack(c, t)
 		if t.snoop != "" {
 			c.HangupSnoop(t.snoop)
 		}
@@ -1252,9 +1274,7 @@ func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
 		if t.leg != from {
 			continue
 		}
-		if t.asked && !t.done {
-			r.stopLater(c, t.name)
-		}
+		r.stopTrack(c, t)
 		if t.snoop != "" {
 			c.HangupSnoop(t.snoop)
 		}

@@ -223,13 +223,12 @@ func (l *LiveRoom) StopPlayback(id asterisk.PlaybackID) {
 	}
 }
 
-// Record starts a recording of everyone in the room.
+// Record starts a recording of everyone in the room. After an error nothing is
+// recorded (Engine.record).
 func (l *LiveRoom) Record(name string) error {
 	key := recordingKey(name)
 	l.e.media[key] = &mediaRef{room: l.r, bridge: l.r.bridge}
-	ctx, cancel := l.e.command()
-	defer cancel()
-	err := l.e.port.Record(ctx, asterisk.RecordRequest{Name: name, Bridge: l.r.bridge, Format: "wav"})
+	err := l.e.record(asterisk.RecordRequest{Name: name, Bridge: l.r.bridge, Format: "wav"}, false)
 	if err != nil {
 		delete(l.e.media, key)
 	}

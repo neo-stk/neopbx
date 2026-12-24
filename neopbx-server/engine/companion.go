@@ -293,8 +293,8 @@ func (e *Engine) afterStops(calls []*Call, fn func()) {
 
 // StopRecordingLater asks Asterisk to stop a recording a companion
 // started, outside the loop, so neither this call nor any other waits for
-// Asterisk's answer. done runs in the loop with the answer, unless the
-// call ended meanwhile. Until every answer is in, a change of the call's
+// Asterisk's answer. done runs in the loop with the answer, also after the
+// call ended. Until every answer is in, a change of the call's
 // parties waits (beforePartyChange), unless it is an emergency.
 func (c *Call) StopRecordingLater(name string, done func(err error)) {
 	e := c.e
@@ -311,9 +311,7 @@ func (c *Call) StopRecordingLater(name string, done func(err error)) {
 			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
 				c.Logger().Warn("Asterisk command failed", "op", "stop recording", "recording", name, "err", err)
 			}
-			if !c.ended && done != nil {
-				done(err)
-			}
+			done(err)
 			if c.stopsOut == 0 {
 				waiters := c.stopWaiters
 				c.stopWaiters = nil
@@ -455,8 +453,20 @@ func (c *Call) StopPlaybackFor(id asterisk.PlaybackID) error {
 // RecordFor starts a recording for a companion: of the call's bridge when
 // req names neither a channel nor a bridge, else of what it names (a snoop
 // channel the companion made). RecordingStarted and then
-// RecordingFinished or RecordingFailed go to the companion's Event.
+// RecordingFinished or RecordingFailed go to the companion's Event. After an
+// error nothing is recorded (Engine.record).
 func (c *Call) RecordFor(comp Companion, req asterisk.RecordRequest) error {
+	return c.recordFor(comp, req, false)
+}
+
+// RecordLateFor is RecordFor for a companion that takes a recording whenever it
+// begins: no answer of Asterisk is no error. When the companion ends it before
+// RecordingStarted came, it calls GiveUpRecording.
+func (c *Call) RecordLateFor(comp Companion, req asterisk.RecordRequest) error {
+	return c.recordFor(comp, req, true)
+}
+
+func (c *Call) recordFor(comp Companion, req asterisk.RecordRequest, late bool) error {
 	if err := c.refuseOnHelpLine(); err != nil {
 		return err
 	}
@@ -468,8 +478,9 @@ func (c *Call) RecordFor(comp Companion, req asterisk.RecordRequest) error {
 	}
 	key := recordingKey(req.Name)
 	c.e.media[key] = &mediaRef{call: c, comp: comp}
-	err := c.Do("record", func(ctx context.Context, p asterisk.Port) error { return p.Record(ctx, req) })
+	err := c.e.record(req, late)
 	if err != nil {
+		c.Logger().Warn("Asterisk command failed", "op", "record", "err", err)
 		delete(c.e.media, key)
 	}
 	return err
