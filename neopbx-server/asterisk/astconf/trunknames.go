@@ -248,10 +248,11 @@ type TrunkNameProblem struct {
 // address of Asterisk's HTTP server (#112). Every request from such an
 // address would be the trunk's, without a password. A name that does not
 // resolve, or not in time, passes; Unanswered names those to look up again.
-// Asterisk does not look the names up itself: it uses the addresses checked
-// here (Names). The names are
-// looked up side by side: one without an answer takes no time from the
-// others. A nil lookup finds nothing.
+// Looked at are the addresses the trunk's calls may come from and those its
+// requests go to (nextHopAddresses). Asterisk does not look the names up
+// itself: it gets addresses that passed the same check (Names.Records). The
+// names are looked up side by side: one without an answer takes no time from
+// the others. A nil lookup finds nothing.
 func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNameProblem {
 	if lookup == nil {
 		return nil
@@ -259,23 +260,14 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
 	defer cancel()
 	var out []TrunkNameProblem
-	// Asterisk sends to the name itself when the line has a port, whatever
-	// its SRV records say. Asked side by side: they share one budget
-	var resolved, hosts map[string][]netip.Addr
+	// Asked side by side: they share one budget
+	var resolved, to map[string][]netip.Addr
 	var wg sync.WaitGroup
 	wg.Go(func() { resolved = resolveNames(ctx, cfg.Trunks, lookup) })
-	wg.Go(func() {
-		hosts = resolveNames(ofHost(ctx), slices.DeleteFunc(slices.Clone(cfg.Trunks), func(t Trunk) bool {
-			return t.Port == 0 && (t.Second == nil || t.Second.Port == 0)
-		}), lookup)
-	})
+	wg.Go(func() { to = requestAddresses(ctx, cfg.Trunks, lookup) })
 	wg.Wait()
-	check := func(id, field, v string, port int) {
-		addrs := resolved[v]
-		if port != 0 {
-			addrs = slices.Concat(addrs, hosts[v])
-		}
-		for _, a := range addrs {
+	check := func(id, field, v string, requests []netip.Addr) {
+		for _, a := range slices.Concat(resolved[v], requests) {
 			a = a.Unmap().WithZone("")
 			if problem := cfg.System.notASource(a); problem != "" {
 				out = append(out, TrunkNameProblem{TrunkID: id, Field: field, Name: v, Address: a, Problem: problem})
@@ -286,13 +278,13 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 	for i, t := range cfg.Trunks {
 		f := fmt.Sprintf("trunks[%d]", i)
 		if t.Mode != TrunkPeer {
-			check(t.ID, f+".host", t.Host, t.Port)
+			check(t.ID, f+".host", t.Host, to[t.direct().nextHopKey()])
 		}
 		for j, m := range t.Match {
-			check(t.ID, fmt.Sprintf("%s.match[%d]", f, j), m, 0)
+			check(t.ID, fmt.Sprintf("%s.match[%d]", f, j), m, nil)
 		}
 		if t.Second != nil {
-			check(t.ID, f+".second.host", t.Second.Host, t.Second.Port)
+			check(t.ID, f+".second.host", t.Second.Host, to[t.atSecond().direct().nextHopKey()])
 		}
 	}
 	return out
@@ -311,11 +303,60 @@ func trunkNames(t Trunk) []string {
 	if t.Second != nil {
 		hosts = append(hosts, t.Second.Host, t.Second.OutboundProxy)
 	}
-	return slices.DeleteFunc(hosts, func(h string) bool {
-		_, notAddr := netip.ParseAddr(h)
-		_, notNet := netip.ParsePrefix(h)
-		return h == "" || notAddr == nil || notNet == nil
+	return slices.DeleteFunc(hosts, func(h string) bool { return !isHostName(h) })
+}
+
+// isHostName reports whether a host or match entry is a name, not an address,
+// a network or empty.
+func isHostName(h string) bool {
+	_, notAddr := netip.ParseAddr(h)
+	_, notNet := netip.ParsePrefix(h)
+	return h != "" && notAddr != nil && notNet != nil
+}
+
+// direct is the trunk without its outbound proxy.
+func (t Trunk) direct() Trunk {
+	t.OutboundProxy, t.OutboundProxyPort = "", 0
+	return t
+}
+
+// requestAddresses looks up where requests to the trunks' hosts go, by
+// nextHopKey. A proxy in front of a host is left aside: it may be on this
+// server (proxySource).
+func requestAddresses(ctx context.Context, trunks []Trunk, lookup Lookup) map[string][]netip.Addr {
+	hosts := map[string]Trunk{}
+	for _, t := range trunks {
+		if t.Mode == TrunkPeer {
+			continue
+		}
+		at := []Trunk{t.direct()}
+		if t.Second != nil {
+			at = append(at, t.atSecond().direct())
+		}
+		for _, h := range at {
+			if isHostName(h.Host) {
+				hosts[h.nextHopKey()] = h
+			}
+		}
+	}
+	var mu sync.Mutex
+	out := map[string][]netip.Addr{}
+	eachName(slices.Collect(maps.Keys(hosts)), func(key string) {
+		// Without an answer for the SRV records they go to the host. Asked
+		// side by side, since such an answer takes all the time there is
+		var own []netip.Addr
+		var wg sync.WaitGroup
+		wg.Go(func() { own, _ = lookup(ofHost(ctx), hosts[key].Host) })
+		addrs, err := hosts[key].nextHopAddresses(ctx, lookup)
+		wg.Wait()
+		if err != nil && !notFound(err) {
+			addrs = slices.Concat(addrs, own)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		out[key] = addrs
 	})
+	return out
 }
 
 // resolveNames looks up the names of the trunks.
