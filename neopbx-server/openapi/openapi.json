@@ -78478,6 +78478,7 @@
               "untrusted_proxy",
               "error",
               "tls_refused",
+              "authority",
               "phonebook"
             ]
           },

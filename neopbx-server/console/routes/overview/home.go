@@ -1567,7 +1567,7 @@ func (h *homeHandlers) authorityAttention(ctx context.Context) ([]AttentionItem,
 	}
 	var items []AttentionItem
 	if waits > 0 {
-		items = append(items, AttentionItem{Kind: AttentionPhonesUntrusting, Severity: SeverityWarning, Count: waits, Href: "/admin/devices"})
+		items = append(items, AttentionItem{Kind: AttentionPhonesUntrusting, Severity: SeverityWarning, Count: waits, Href: "/admin/devices", Details: map[string]string{}})
 	}
 	if never > 0 {
 		cause := "model"

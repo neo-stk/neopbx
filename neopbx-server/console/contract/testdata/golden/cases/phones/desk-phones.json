@@ -292,10 +292,6 @@
          {
           "code": "authority_by_hand",
           "message": "The X303 cannot get the authority of the server's certificate from NeoPBX. Load it on the phone itself, or use a certificate from a public authority, for example Let's Encrypt."
-         },
-         {
-          "code": "certificate_name",
-          "message": "The server's certificate does not name pbx.fernhill.example, the address this phone uses, so the phone refuses the server."
          }
         ]
        },

@@ -186,6 +186,7 @@ export const FETCH_REASONS = [
 	'identity_changed',
 	'untrusted_proxy',
 	'tls_refused',
+	'authority',
 	'phonebook',
 	'error'
 ] as const;
