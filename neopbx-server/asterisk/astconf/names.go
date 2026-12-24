@@ -495,20 +495,22 @@ func (n *Names) Restore(conf []byte) {
 	}
 }
 
-// Led are the endpoints and registrations of trunks whose requests go
-// elsewhere with the records now than with those before: moved the endpoints,
-// first the registrations at a name that led nowhere before.
-func Led(trunks []Trunk, before, now map[string]NameRecords) (moved, first []string) {
+// FirstLed are the endpoints of trunks whose name leads somewhere now and led
+// nowhere before: Asterisk had no address for them and sent nothing, so the
+// server asks their provider now (a scheduled registration or qualify is up
+// to its interval away). signIn are the registrations among them. A name that
+// only changed is left out: Asterisk re-registers it on the new address by
+// itself, and touching it could disturb a call or a reachable contact.
+func FirstLed(trunks []Trunk, before, now map[string]NameRecords) (endpoints, signIn []string) {
+	had := func(r NameRecords) bool { return len(r.Host)+len(r.Servers) > 0 }
 	look := func(t Trunk, endpoint, registration string) {
 		name := nameKey(t.nextHop())
-		was, is := before[name], now[name]
-		if len(is.Host)+len(is.Servers) == 0 || slices.Equal(was.Host, is.Host) &&
-			maps.EqualFunc(was.Servers, is.Servers, func(a, b []Target) bool { return slices.Equal(a, b) }) {
+		if had(before[name]) || !had(now[name]) {
 			return
 		}
-		moved = append(moved, endpoint)
-		if registration != "" && len(was.Host)+len(was.Servers) == 0 {
-			first = append(first, registration)
+		endpoints = append(endpoints, endpoint)
+		if registration != "" {
+			signIn = append(signIn, registration)
 		}
 	}
 	for _, t := range trunks {
@@ -527,7 +529,7 @@ func Led(trunks []Trunk, before, now map[string]NameRecords) (moved, first []str
 			look(t.atSecond(), SecondEndpoint(t.ID), second)
 		}
 	}
-	return moved, first
+	return endpoints, signIn
 }
 
 // TrunkNames are the host names among the trunks' hosts, match entries and

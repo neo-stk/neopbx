@@ -170,35 +170,47 @@ func (s *Service) lookAgain(ctx context.Context) astconf.Changed {
 	return c
 }
 
-// followNames has Asterisk ask the lines' servers at once that a reload
-// brought new addresses for. Asterisk gives a line that did not answer the
-// last time no call, an emergency call neither, and asks again only after a
-// minute. A line that signs in at a name that led nowhere until now does it
-// now.
+// followNames asks a line's provider at once when the line's name leads
+// somewhere for the first time, so a call out or in works without waiting for
+// the scheduled registration or qualify. A name that only changed is left to
+// Asterisk, which re-registers it by itself; touching it could disturb a call
+// or a reachable contact.
 func (s *Service) followNames(cfg astconf.Config) {
 	before := s.ledTo
 	s.ledTo = cfg.Names
 	if s.o.Control == nil {
 		return
 	}
-	moved, first := astconf.Led(cfg.Trunks, before, cfg.Names)
+	endpoints, signIn := astconf.FirstLed(cfg.Trunks, before, cfg.Names)
+	if len(endpoints) == 0 {
+		return
+	}
+	register := map[string]bool{}
+	for _, name := range signIn {
+		register[name] = true
+	}
 	life := s.life
 	if life == nil {
 		life = context.Background()
 	}
 	go func() {
-		for _, endpoint := range moved {
+		for _, endpoint := range endpoints {
+			if register[endpoint] {
+				// A line that registers: the sign-in reaches the provider and
+				// makes its contact reachable. One under way brings its own answer.
+				if err := s.signInNow(life, endpoint); err == nil {
+					s.WatchRegistration(endpoint)
+				}
+				continue
+			}
+			// A line known by its provider's address does not register: a
+			// qualify makes its permanent contact reachable, so calls out go
+			// before the scheduled qualify (up to a minute away).
 			ctx, cancel := context.WithTimeout(life, 5*time.Second)
 			err := s.Qualify(ctx, endpoint)
 			cancel()
 			if err != nil && life.Err() == nil {
-				logging.Logf("pbx", "WARN: Asterisk did not ask the provider of %s after its address changed: %v", endpoint, err)
-			}
-		}
-		for _, name := range first {
-			// One that is under way brings its own answer
-			if err := s.signInNow(life, name); err == nil {
-				s.WatchRegistration(name)
+				logging.Logf("pbx", "WARN: Asterisk did not ask the provider of %s after its name first resolved: %v", endpoint, err)
 			}
 		}
 	}()
