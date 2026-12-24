@@ -20,7 +20,7 @@ provisioning.resync_mode = config_only
 {{- end}}
 {{- if .AuthorityURL}}
 
-# The authority of the server's certificate, which no public authority signed, and the check of the server
+# The authority of the server's certificate, and the check of the server
 {{- if eq .ModelName "C520"}}
 {{- if .OwnHTTPS}}
 file.provisioning.trusted.certificate = {{t .AuthorityURL}}
@@ -29,7 +29,9 @@ file.provisioning.trusted.certificate = {{t .AuthorityURL}}
 file.sips.trusted.certificate.{{.N}} = {{t $.AuthorityURL}}
 {{- end}}
 {{- else}}
-file.certificate.1.url = {{t .AuthorityURL}}
+{{- range $i, $u := .AuthorityURLs}}
+file.certificate.{{inc $i}}.url = {{t $u}}
+{{- end}}
 {{- end}}
 {{- if .OwnHTTPS}}
 provisioning.check_trusted_certificate = 1

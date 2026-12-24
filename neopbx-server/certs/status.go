@@ -22,6 +22,9 @@ type Status struct {
 	// Warning is "" or one of the Warning* constants.
 	Warning string
 	Sources []SourceStatus
+	// Waits is the certificate that comes into use once phones can check
+	// it, nil for none.
+	Waits *WaitStatus
 	// CertFile and KeyFile are the files of SourceFiles.
 	CertFile, KeyFile string
 	ACME              ACMEStatus
@@ -39,6 +42,8 @@ type Status struct {
 
 // The warnings of a Status.
 const (
+	// WarningWaits: a certificate waits until phones can check it (Waits).
+	WarningWaits = "waits_for_phones"
 	// WarningFallback: the chosen source has no usable certificate, so
 	// another one is in use.
 	WarningFallback = "fallback"
@@ -51,6 +56,13 @@ const (
 	// authority the system trusts.
 	WarningUntrusted = "untrusted"
 )
+
+// WaitStatus is a certificate that waits for phones.
+type WaitStatus struct {
+	Source      Source
+	Certificate Info
+	Since       time.Time
+}
 
 // SourceStatus is one source's certificate, or why it has none.
 type SourceStatus struct {
@@ -126,6 +138,9 @@ func (m *Manager) Status() Status {
 		st.Active = &info
 		st.WarnWithin = warnWithin(m.activeSource, info, s.WarnDays)
 	}
+	if w := m.waits; w != nil {
+		st.Waits = &WaitStatus{Source: w.src, Certificate: w.b.Info, Since: w.since}
+	}
 	for _, src := range Sources {
 		ss := SourceStatus{Source: src}
 		if b := m.bundles[src]; b != nil {
@@ -145,6 +160,8 @@ func (m *Manager) Status() Status {
 	}
 	switch a := st.Active; {
 	case a == nil:
+	case st.Waits != nil:
+		st.Warning = WarningWaits
 	case st.ActiveSource != st.Source:
 		st.Warning = WarningFallback
 	case a.SelfSigned:

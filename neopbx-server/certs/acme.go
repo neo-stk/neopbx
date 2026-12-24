@@ -202,7 +202,7 @@ func (m *Manager) startOrder(s Settings, force bool) error {
 		defer m.wg.Done()
 		ctx, cancel := context.WithTimeout(base, orderTimeout)
 		defer cancel()
-		b, err := m.obtain(ctx, s)
+		b, err := m.obtainFor(ctx, s)
 		if base.Err() != nil {
 			// The server stops: no failure to count, nothing to keep.
 			m.mu.Lock()
@@ -376,15 +376,15 @@ func (m *Manager) client(ctx context.Context, s Settings) (*acme.Client, error) 
 	return c, nil
 }
 
-// obtain runs one order for the public host: the account, the
+// obtain runs one order for names, the public host first: the account, the
 // authorization with HTTP-01 or TLS-ALPN-01, the finalization with a new
 // key, and the chain.
-func (m *Manager) obtain(ctx context.Context, s Settings) (*Bundle, error) {
+func (m *Manager) obtain(ctx context.Context, s Settings, names []string) (*Bundle, error) {
 	c, err := m.client(ctx, s)
 	if err != nil {
 		return nil, err
 	}
-	order, err := c.AuthorizeOrder(ctx, acme.DomainIDs(s.PublicHost))
+	order, err := c.AuthorizeOrder(ctx, acme.DomainIDs(names...))
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +407,7 @@ func (m *Manager) obtain(ctx context.Context, s Settings) (*Bundle, error) {
 	if err != nil {
 		return nil, err
 	}
-	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{DNSNames: []string{s.PublicHost}}, key)
+	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{DNSNames: names}, key)
 	if err != nil {
 		return nil, err
 	}

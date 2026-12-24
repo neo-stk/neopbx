@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -38,6 +39,9 @@ func testAuthorities(t *testing.T, n int) []*x509.Certificate {
 	return out
 }
 
+// authorityAddress is the name of a file with authorities, in every form.
+var authorityAddress = regexp.MustCompile(`neopbx-ca(-[1-9])?\.pem|neopbx-ca-[0-9a-f]{12}\.zip`)
+
 const testAuthorityURL = "https://pbx.example.com/provisioning/7/TOKEN/" + AuthorityFile
 
 // checkSwitches are the settings that make a phone check the server, by
@@ -49,6 +53,8 @@ func checkSwitches(m *Model) map[string]string {
 		return map[string]string{"static.security.trust_certificates": "0", "static.security.cn_validation": "0"}
 	case m.VendorID == "panasonic":
 		return map[string]string{"HTTP_SSL_VERIFY": "0", "SIP_TLS_VERIFY_1": "0"}
+	case m.VendorID == "algo":
+		return map[string]string{"prov.download.cert": "0", "sip.tls.validate": "0"}
 	case m.VendorID == "audiocodes":
 		return map[string]string{"security/SSLCertificateErrorsMode": "Ignore"}
 	case m.VendorID == "snom" && snomVtech(m):
@@ -123,12 +129,12 @@ func TestAPhoneGetsWhatChecksTheServer(t *testing.T) {
 					}
 				}
 
-				own, codes := render(&PhoneTrust{HTTPS: true, SIP: true, Authorities: authorities, URL: testAuthorityURL})
+				own, codes := render(&PhoneTrust{HTTPS: true, SIP: true, Held: true, Authorities: authorities, URL: testAuthorityURL})
 				way := AuthorityWay(m)
 				if got := strings.Contains(strings.ReplaceAll(own, "\n", ""), encoded); got != (way == AuthorityInFile) {
 					t.Errorf("way %s: the file holds the authority: %v", way, got)
 				}
-				if got := strings.Contains(own, AuthorityFile); got != (way == AuthorityByURL) {
+				if got := authorityAddress.MatchString(own); got != (way == AuthorityByURL || way == AuthorityInZip) {
 					t.Errorf("way %s: the file names the authority's address: %v", way, got)
 				}
 				for name, off := range checkSwitches(m) {
@@ -156,7 +162,7 @@ func TestAPhoneGetsWhatChecksTheServer(t *testing.T) {
 				if way != AuthorityCheckOff && missing != public {
 					t.Error("without the authority the file changed")
 				}
-				if got := slices.Contains(codes, WarnAuthorityMissing); got != (way == AuthorityInFile || way == AuthorityByURL) {
+				if got := slices.Contains(codes, WarnAuthorityMissing); got != (way == AuthorityInFile || way == AuthorityByURL || way == AuthorityInZip) {
 					t.Errorf("way %s: warned about the missing authority: %v", way, got)
 				}
 			})
@@ -170,7 +176,7 @@ func TestGoldenFilesWithTheServersAuthority(t *testing.T) {
 	for _, id := range []string{"yealink-t54w", "yealink-w80dm", "snom-d385", "snom-c620", "snom-c520", "grandstream-grp2614",
 		"grandstream-grp2601", "grandstream-gxv3470", "grandstream-gxp1630", "grandstream-ht801v2", "grandstream-gds3725",
 		"grandstream-gds3710", "grandstream-gxp2130", "mitel-6930", "avaya-j179", "audiocodes-445hd", "panasonic-hdv230",
-		"cisco-ata191", "auerswald-d400"} {
+		"cisco-ata191", "auerswald-d400", "algo-8301"} {
 		t.Run(id, func(t *testing.T) {
 			m := c.Model(id)
 			if m == nil {
@@ -184,7 +190,7 @@ func TestGoldenFilesWithTheServersAuthority(t *testing.T) {
 			}
 			for _, spec := range d.Files(m, mac) {
 				r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: mac,
-					Trust: &PhoneTrust{HTTPS: true, SIP: true, Authorities: testAuthorities(t, 2), URL: testAuthorityURL}})
+					Trust: &PhoneTrust{HTTPS: true, SIP: true, Held: true, Authorities: testAuthorities(t, 2), URL: testAuthorityURL}})
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -86,6 +86,9 @@ type Options struct {
 	TLSALPNChallenges bool
 	// UserAgent goes to the ACME directory.
 	UserAgent string
+	// WaitForPhones: SetPhones follows. Until then a certificate phones may
+	// refuse waits.
+	WaitForPhones bool
 	// CheckInterval is how often the manager looks at the files, the
 	// renewal and the expiry. Zero means one minute.
 	CheckInterval time.Duration
@@ -110,9 +113,18 @@ type Manager struct {
 	bundles      map[Source]*Bundle
 	loadErr      map[Source]error
 	stamps       map[Source]fileStamp
-	// own are the server's own authorities while the self-signed source is
-	// chosen or in use (loadOwn).
-	own         []*x509.Certificate
+	// own are the server's own authorities (loadOwn).
+	own []*x509.Certificate
+	// phones knows the desk phones, also the names they still use, use is
+	// what the server remembers of the certificate in use and restored that
+	// it was read, waits the certificate that waits for phones, and goAhead
+	// the fingerprint of one an admin put into use anyway (change.go).
+	phones      Phones
+	also        []string
+	use         useState
+	restored    bool
+	waits       *waiting
+	goAhead     string
 	asteriskID  string
 	asteriskErr error
 	acme        acmeState
@@ -313,6 +325,16 @@ func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, 
 	if b == nil {
 		return nil, errors.New("no certificate yet")
 	}
+	if name := hello.ServerName; name != "" && !b.Covers(name) {
+		// A certificate that waits for phones serves whoever asks for a name
+		// only it has: a browser at the new host name
+		m.mu.Lock()
+		w := m.waits
+		m.mu.Unlock()
+		if w != nil && w.b.Covers(name) {
+			return &w.b.TLS, nil
+		}
+	}
 	return &b.TLS, nil
 }
 
@@ -363,12 +385,12 @@ func (m *Manager) check(ctx context.Context) {
 		m.reloadStored(src)
 	}
 	m.reloadFiles(s)
-	if _, src := m.Active(); s.Source == SourceSelfSigned || src == SourceSelfSigned {
-		m.loadOwn(now)
-	}
+	m.restore(now)
+	m.lookAtHosts(ctx, s)
 	if m.needSelfSigned(s, now) {
 		m.makeSelfSigned(ctx, s, now)
 	}
+	m.loadOwn(now)
 	m.choose(ctx, s, now)
 	m.maybeAsk(s, now)
 	m.maybeOrder(s, now)
@@ -460,39 +482,33 @@ func (m *Manager) setBundle(src Source, b *Bundle, err error) {
 		delete(m.bundles, src)
 		return
 	}
-	b.Info.Trusted = trusted(b, m.o.Roots)
+	m.setTrust(b)
 	m.bundles[src] = b
 }
 
-func trusted(b *Bundle, roots *x509.CertPool) bool {
-	inter := x509.NewCertPool()
-	for _, der := range b.TLS.Certificate[1:] {
-		if c, err := x509.ParseCertificate(der); err == nil {
-			inter.AddCert(c)
-		}
-	}
-	_, err := b.TLS.Leaf.Verify(x509.VerifyOptions{Roots: roots, Intermediates: inter, CurrentTime: b.TLS.Leaf.NotBefore.Add(time.Minute)})
-	return err == nil
-}
-
 // needSelfSigned: the self-signed certificate is the source, or the
-// fallback, and is missing, does not name the public host, or has less
-// than a third of its time left.
+// fallback, and is missing, does not name the public host or one phones
+// still use, or has less than a third of its time left.
 func (m *Manager) needSelfSigned(s Settings, now time.Time) bool {
 	m.mu.Lock()
-	b := m.bundles[SourceSelfSigned]
+	b, also := m.bundles[SourceSelfSigned], m.also
 	m.mu.Unlock()
 	if b == nil {
 		return true
 	}
 	if s.PublicHost != "" && !b.Covers(s.PublicHost) {
-		return true
+		// Which other names it needs is known once the phones are
+		_, known := m.phonesKnown()
+		return known || m.active.Load() == nil
 	}
-	return dueAt(b.Info, 0).Before(now) && !m.waitsForAuthority(b, now)
+	return dueAt(b.Info, 0).Before(now) || slices.ContainsFunc(also, func(h string) bool { return !b.Covers(h) })
 }
 
 func (m *Manager) makeSelfSigned(ctx context.Context, s Settings, now time.Time) {
-	b, err := m.store.SelfSigned(s.PublicHost, now)
+	m.mu.Lock()
+	also := m.also
+	m.mu.Unlock()
+	b, err := m.store.SelfSigned(s.PublicHost, now, also...)
 	if err == nil {
 		err = m.store.Save(SourceSelfSigned, b)
 	}
@@ -515,7 +531,8 @@ func usable(b *Bundle, s Settings, now time.Time) bool {
 
 // choose picks the certificate in use: the chosen source's when it is
 // usable, else the one in use before when it still is (an ACME order
-// running, files gone for a moment), else the self-signed one.
+// running, files gone for a moment), else the self-signed one. One that
+// phones would refuse waits, and the one in use stays (change.go).
 func (m *Manager) choose(ctx context.Context, s Settings, now time.Time) {
 	m.mu.Lock()
 	src := s.Source
@@ -529,9 +546,33 @@ func (m *Manager) choose(ctx context.Context, s Settings, now time.Time) {
 		}
 	}
 	old := m.active.Load()
+	oldSource, goAhead := m.activeSource, m.goAhead
+	m.goAhead = ""
+	renewed := m.bundles[oldSource]
+	m.mu.Unlock()
+	differs := b != nil && old != nil && old.Info.Fingerprint != b.Info.Fingerprint
+	if differs && validAt(old, now) && goAhead != b.Info.Fingerprint && m.mustWait(ctx, old, b, src) {
+		m.wait(ctx, b, src, now)
+		// A renewal of the one in use does not wait with it
+		if b, src = old, oldSource; renewed != nil && validAt(renewed, now) && sameForPhones(old, renewed) {
+			b = renewed
+		}
+	} else {
+		m.mu.Lock()
+		if m.waits, m.goAhead = nil, ""; m.use.Waits != nil {
+			m.use.Waits = nil
+			m.saveUse()
+		}
+		m.mu.Unlock()
+	}
+	m.mu.Lock()
 	changed := b != nil && (old == nil || old.Info.Fingerprint != b.Info.Fingerprint)
-	oldSource := m.activeSource
 	if b != nil {
+		// Stand-in is what it was when it came into use, until it is chosen
+		standIn := src == SourceSelfSigned && s.Source != SourceSelfSigned && (oldSource != src || m.use.StandIn)
+		if changed || oldSource != src || m.use.StandIn != standIn || m.use.Fingerprint != b.Info.Fingerprint {
+			m.keepInUse(b, src, standIn)
+		}
 		m.active.Store(b)
 		m.activeSource = src
 	}
@@ -690,9 +731,9 @@ func (m *Manager) SaveUploaded(ctx context.Context, certPEM, keyPEM []byte) (Inf
 // failed commit leaves the old certificate in use.
 func (m *Manager) MakeSelfSigned() (*Bundle, error) {
 	m.mu.Lock()
-	s := m.settings
+	s, also := m.settings, m.also
 	m.mu.Unlock()
-	return m.store.SelfSigned(s.PublicHost, m.clock.Now())
+	return m.store.SelfSigned(s.PublicHost, m.clock.Now(), also...)
 }
 
 // KeepSelfSigned keeps a certificate MakeSelfSigned made as the

@@ -945,6 +945,7 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'SourceState=CertificateStatus.sources[]',
 		'ACMEState=CertificateStatus.acme',
 		'CertificateStatus',
+		'CertificateWaits',
 		'Certificate'
 	],
 	'chat.ts': ['ChatParty', 'ChatSystemLine', 'ChatPerson', 'ChatAbilities'],

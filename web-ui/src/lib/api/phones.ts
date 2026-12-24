@@ -74,6 +74,7 @@ const PhoneWarning = v.object({
 		'server_unchecked',
 		'authority_by_hand',
 		'authority_missing',
+		'authority_one_place',
 		'certificate_name'
 	]),
 	message: v.string()

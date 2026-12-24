@@ -10,6 +10,7 @@ import type {
 	ACMEState,
 	CertificateSettingsChange,
 	CertificateStatus,
+	CertificateWaits,
 	CertSource
 } from '#lib/api/certificates.ts';
 
@@ -97,6 +98,8 @@ export function certificateState(s: CertificateStatus): { tone: string; label: s
 	if (!a) return { tone: 'danger', label: 'certs.state_none' };
 	if (a.days_left <= 0) return { tone: 'danger', label: 'certs.state_expired' };
 	switch (s.warning) {
+		case 'waits_for_phones':
+			return { tone: 'warning', label: 'certs.state_waits' };
 		case 'fallback':
 			return { tone: 'warning', label: 'certs.state_fallback' };
 		case 'self_signed':
@@ -125,6 +128,14 @@ export function acmeLine(a: ACMEState): { key: string; at?: string | null; reaso
 export function keepPolling(s: CertificateStatus | null): boolean {
 	return !!s?.acme.ordering;
 }
+
+/** Why a phone is not ready for the certificate that waits (literal keys, so the language check finds them) */
+export const WAIT_REASON: Readonly<Record<CertificateWaits['phones'][number]['reason'], string>> = {
+	waits: 'certs.waits_reason_waits',
+	one_place: 'certs.waits_reason_one_place',
+	never: 'certs.waits_reason_never',
+	host: 'certs.waits_reason_host'
+};
 
 /** A host name or an IP address, as the server takes it; '' when it fits, else a key */
 export function checkHost(value: string): string {

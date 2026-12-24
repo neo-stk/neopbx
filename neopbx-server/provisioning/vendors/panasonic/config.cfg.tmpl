@@ -21,6 +21,9 @@ SIP_TLS_MODE_{{.N}}="1"
 SIP_TLS_VERIFY_{{.N}}={{q $.Verify}}
 {{- end}}
 SRTP_CONNECT_MODE_{{.N}}={{q .SRTP}}
+# Answers a page and an intercom call by itself, and takes calls from the server's address alone
+SIP_DETECT_SSAF_{{.N}}="Y"
+SIGNALING_AUTO_ANS_ENABLE_{{.N}}="Y"
 VM_NUMBER_{{.N}}={{q .Voicemail}}
 {{- range .Codecs}}
 CODEC_ENABLE{{.Index}}_{{$l.N}}={{q .Enable}}

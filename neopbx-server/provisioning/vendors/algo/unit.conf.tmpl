@@ -6,6 +6,18 @@ prov.server.static = {{v .ProvServer}}
 prov.download.method = https
 prov.download.cfgpath = {{v .Path}}
 sip.interop.checksync = conditional-reboot
+{{- if .AuthorityZip}}
+# The authorities of the server's certificate. The unit loads them from this folder after a restart, and
+# checks the server once it has them
+prov.download.fwpath = {{v .Path}}
+prov.data.cacert = {{v .AuthorityZip}}
+{{- if .CheckFetch}}
+prov.download.cert = 1
+{{- end}}
+{{- if .CheckSIP}}
+sip.tls.validate = 1
+{{- end}}
+{{- end}}
 {{- if .AdminPassword}}
 admin.pwd = {{v .AdminPassword}}
 {{- end}}

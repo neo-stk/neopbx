@@ -10,7 +10,7 @@ provisioning.schedule_mode = interval
 provisioning.resync_time = 1440
 provisioning.resync_mode = config_only
 
-# The authority of the server's certificate, which no public authority signed, and the check of the server
+# The authority of the server's certificate, and the check of the server
 file.provisioning.trusted.certificate = https://pbx.example.com/provisioning/7/TOKEN/neopbx-ca.pem
 file.sips.trusted.certificate.1 = https://pbx.example.com/provisioning/7/TOKEN/neopbx-ca.pem
 provisioning.check_trusted_certificate = 1

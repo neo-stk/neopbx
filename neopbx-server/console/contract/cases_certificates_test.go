@@ -72,6 +72,13 @@ func init() {
 			Roles: admin, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{
+			Name: "use-now-without-step-up", Method: "POST", Path: "/api/certificates/use-now", Roles: sysAdmin,
+		},
+		contract.Case{
+			Name: "use-now-nothing-waits", Method: "POST", Path: "/api/certificates/use-now",
+			Roles: admin, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
 			Name: "acme-order-no-challenge", Method: "POST", Path: "/api/certificates/acme/order",
 			Body: map[string]any{"force": true}, Roles: sysAdmin,
 		},

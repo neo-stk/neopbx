@@ -59,7 +59,7 @@ func snomVtechView(v *Vendor, base snomData, in RenderInput, warn func(string, .
 	// name the server. The check was off so far, so it goes on only where
 	// the certificate does
 	if in.Trust.Given() && in.Trust.Unnamed == "" {
-		d.AuthorityURL, d.OwnHTTPS = in.Trust.URL, in.Trust.HTTPS
+		d.AuthorityURL, d.AuthorityURLs, d.OwnHTTPS = in.Trust.URL, in.Trust.urls(9), in.Trust.HTTPS
 	}
 	d.Profile = p
 	if len(p.Lines) > m.Lines {
