@@ -436,3 +436,145 @@ func TestWhenAMakersAuthorityEnds(t *testing.T) {
 		t.Errorf("with the renewed one next to it: %s, want %s", got, renewed.NotAfter)
 	}
 }
+
+// sentWith is stateWith with every certificate the device sends, not its own
+// alone.
+func sentWith(t *testing.T, c tls.Certificate) *tls.ConnectionState {
+	t.Helper()
+	var state tls.ConnectionState
+	for _, der := range c.Certificate {
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state.PeerCertificates = append(state.PeerCertificates, cert)
+	}
+	return &state
+}
+
+// signed makes a certificate that names cn under the issuer's name, signed
+// with signer's key.
+func signed(t *testing.T, issuer *x509.Certificate, signer *ecdsa.PrivateKey, cn string, from, until time.Time) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// CreateCertificate wants the issuer's own key; a forger has none
+	named := *issuer
+	named.PublicKey = &signer.PublicKey
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: cn}, NotBefore: from, NotAfter: until}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, &named, &key.PublicKey, signer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+// TestAForgedCertificateGetsNothingOfAProvenDevice: what a stranger can make
+// or copy proves nothing, before the maker's authority ends and after: no
+// request with it gets a file of a device that proved itself, each counts
+// against the address, and the device stays bound to its certificate.
+func TestAForgedCertificateGetsNothingOfAProvenDevice(t *testing.T) {
+	for _, d := range certifiedDevices {
+		now := time.Now()
+		upper := strings.ToUpper(d.mac)
+		issuing, authorities := makerStandIn(t, d.maker, now.Add(10*time.Hour))
+		stranger, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		until := now.Add(20 * time.Hour)
+		lookalike, _ := makerStandIn(t, d.maker, until)
+		withChain := func(leaf tls.Certificate, rest ...[]byte) tls.Certificate {
+			leaf.Certificate = append(slices.Clone(leaf.Certificate), rest...)
+			return leaf
+		}
+		// Another device of the maker, whose owner has its key
+		own := issuing.device(t, "0000000000FF")
+		ownCert, err := x509.ParseCertificate(own.Certificate[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, cert := range map[string]tls.Certificate{
+			"in the authority's name":                     withChain(signed(t, issuing.cert, stranger, upper, now, until), issuing.cert.Raw),
+			"from an authority of the same names":         withChain(lookalike.device(t, upper), lookalike.cert.Raw, issuing.cert.Raw),
+			"signed by another device":                    withChain(signed(t, ownCert, own.PrivateKey.(*ecdsa.PrivateKey), upper, now, until), own.Certificate[0], issuing.cert.Raw),
+			"with the device's own copied behind it":      withChain(lookalike.device(t, upper), issuing.device(t, upper).Certificate[0]),
+			"signed by the authority, but after it ended": issuing.deviceBetween(t, upper, now.Add(11*time.Hour), until),
+		} {
+			for when, at := range map[string]time.Time{"before": now.Add(time.Minute), "after": now.Add(12 * time.Hour)} {
+				if at.Before(now.Add(10*time.Hour)) && strings.HasPrefix(name, "signed by the authority") {
+					continue
+				}
+				t.Run(d.maker+"/"+name+"/"+when, func(t *testing.T) {
+					e := newTestEnv(t)
+					e.svc.Now, e.svc.Guard.Now = func() time.Time { return at }, func() time.Time { return at }
+					e.svc.Catalog.Vendor(d.maker).UseClientCA(authorities...)
+					// Everything else speaks for the request
+					e.set.FirstContact = FirstContactOpen
+					ph := e.phone(d.mac, d.model, "17")
+					ph.CertifiedMAC, ph.KnownAddresses, ph.WindowUntil = ph.MAC, []string{"192.0.2.10"}, at.Add(time.Hour)
+					if err := e.store.UpdatePhone(context.Background(), ph); err != nil {
+						t.Fatal(err)
+					}
+					ph = e.reload(ph.ID)
+					req := e.own(ph, d.file, d.ua)
+					req.TLS = sentWith(t, cert)
+					if r := e.get(req); r.status != http.StatusNotFound || strings.Contains(r.body, "sip-pass") {
+						t.Errorf("HTTP %d\n%s", r.status, r.body)
+					}
+					if f := e.lastFetch(); f.Reason != ReasonCertRequired || f.Certificate != CertUnknown || e.refusals() != 1 {
+						t.Errorf("%+v, %d counted", f, e.refusals())
+					}
+					if !e.reload(ph.ID).CertificateBound() {
+						t.Error("the device no longer needs its certificate")
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestTheNextAuthorityNextToTheEndedOne: when a maker's next authority
+// ships, the ended one stays beside it, or the devices it signed would be
+// strangers' and those that proved themselves refused.
+func TestTheNextAuthorityNextToTheEndedOne(t *testing.T) {
+	const mac = "00005e0053a1"
+	now := time.Now()
+	c, _ := testDrivers(t)
+	v := c.Vendor("algo")
+	old, authorities := makerStandIn(t, "Algo", now.Add(time.Hour))
+	next, more := makerStandIn(t, "Algo", now.Add(20*time.Hour))
+	at := now.Add(2 * time.Hour)
+	v.UseClientCA(slices.Concat(authorities, more)...)
+	if got := CheckDeviceCertificate(stateWith(old.device(t, mac)), v, mac, at); got != CertAuthorityExpired {
+		t.Errorf("a device of the ended authority: %s", got)
+	}
+	if got := CheckDeviceCertificate(stateWith(next.device(t, mac)), v, mac, at); got != CertVerified {
+		t.Errorf("a device of the next: %s", got)
+	}
+	v.UseClientCA(more...)
+	if got := CheckDeviceCertificate(stateWith(old.device(t, mac)), v, mac, at); got != CertUnknown {
+		t.Errorf("without the ended authority: %s", got)
+	}
+}
+
+// TestOnlyTheFirstCertificatesSentCount: the authorities a device sends
+// behind its certificate complete the chain, but a long list is not searched.
+func TestOnlyTheFirstCertificatesSentCount(t *testing.T) {
+	const mac = "00005e0053a1"
+	c, _ := testDrivers(t)
+	v := c.Vendor("algo")
+	issuing, authorities := makerStandIn(t, "Algo", time.Now().Add(time.Hour))
+	v.UseClientCA(authorities[:2]...)
+	cert := issuing.device(t, mac)
+	other := newTestCA(t, "Fernhill IT CA").cert.Raw
+	for before, want := range map[int]string{0: CertVerified, maxSentAuthorities - 1: CertVerified, maxSentAuthorities: CertUnknown} {
+		sent := cert
+		sent.Certificate = slices.Concat(cert.Certificate, slices.Repeat([][]byte{other}, before), [][]byte{issuing.cert.Raw})
+		if got := CheckDeviceCertificate(sentWith(t, sent), v, mac, time.Now()); got != want {
+			t.Errorf("behind %d others: %s, want %s", before, got, want)
+		}
+	}
+}

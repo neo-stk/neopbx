@@ -167,8 +167,10 @@ const (
 )
 
 // maxSentAuthorities is how many of the certificates a phone sends after
-// its own are looked at to tell an ended chain from a stranger's.
-const maxSentAuthorities = 4
+// its own are looked at: the longest chain here has three (Algo's). The
+// check searches for a chain at several dates, and what a search costs grows
+// with every certificate sent.
+const maxSentAuthorities = 3
 
 // CheckDeviceCertificate checks the certificate a phone sent in the TLS
 // handshake: it must chain to its vendor's authority and name the phone's
@@ -179,6 +181,7 @@ func CheckDeviceCertificate(state *tls.ConnectionState, v *Vendor, mac string, n
 		return CertNone
 	}
 	leaf, sent := state.PeerCertificates[0], state.PeerCertificates[1:]
+	sent = sent[:min(len(sent), maxSentAuthorities)]
 	// Go refuses SHA-1 signatures in a chain, so a phone with an older
 	// SHA-1 certificate cannot prove itself: it counts as a phone without
 	// one (vendors/snom/ca/SOURCE.md), not as a forged certificate
@@ -212,7 +215,7 @@ func CheckDeviceCertificate(state *tls.ConnectionState, v *Vendor, mac string, n
 	// Not the vendor's, or out of its time? A chain that was ever valid was
 	// so when the last of its certificates began
 	var past [][]*x509.Certificate
-	for _, c := range slices.Concat([]*x509.Certificate{leaf}, v.authorities, sent[:min(len(sent), maxSentAuthorities)]) {
+	for _, c := range slices.Concat([]*x509.Certificate{leaf}, v.authorities, sent) {
 		past = append(past, chains(c.NotBefore)...)
 	}
 	if len(past) == 0 {
