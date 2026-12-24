@@ -3059,6 +3059,11 @@ cat >/dev/null
     printer.changes.add(const PrinterEvent('printouts'));
     await _settle(tester);
     expect(notice('2 printouts waiting since'), findsOneWidget);
+    // Both went: the notice goes with them instead of counting to nothing
+    printer.items.clear();
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    expect(find.byType(SnackBar), findsNothing);
   }, variant: linux);
 
   testWidgets('signing out of the same system closes the sender but keeps its pages for the next sign-in', (
