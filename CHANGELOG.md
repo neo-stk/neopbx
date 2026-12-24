@@ -1,6 +1,13 @@
 ## [Unreleased]
 
 ### Fixed
+- A native install always has a way back from an update with its SQLite database, also when the console installed it
+  and when 1.0.0 started it. The new version works on a copy until it is healthy, and the version before comes back
+  with its own database when it is not. `neopbx.sh rollback --with-database` works after every update and names the
+  copy, its version and what is lost. Without room for the copy, or with PostgreSQL, the Updates page says so
+  first (#3051).
+- `neopbx.sh update` on a native install really checks the free disk space before it copies the database; the check never
+  took effect (#3051).
 - A Docker install made from release tarballs takes the new version when it is updated from the next release's
   tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
   afterwards is not the new version (#3055).
@@ -399,13 +406,6 @@ The changes most people will notice:
   (#2827).
 
 ### Fixed
-- A native install always has a way back from an update with its SQLite database, also when the console installed it
-  and when 1.0.0 started it. The new version works on a copy until it is healthy, and the version before comes back
-  with its own database when it is not. `neopbx.sh rollback --with-database` works after every update and names the
-  copy, its version and what is lost. Without room for the copy, or with PostgreSQL, the Updates page says so
-  first (#3051).
-- `neopbx.sh update` on a native install really checks the free disk space before it copies the database; the check never
-  took effect (#3051).
 - After a restart of Asterisk, calls go out on a line that signs in within two seconds of its sign-in. It took up to 15
   seconds before. Emergency calls never waited.
 - The line under a chosen filter is straight. Its ends used to bend up.

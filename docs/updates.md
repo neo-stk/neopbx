@@ -163,6 +163,10 @@ server on the same data folder does not start, because the first holds the folde
 `rollback --with-database` changes nothing while another process holds it. A standby server has its
 own data folder and keeps its own copy. The SIP keeper does not open the database.
 
+What a server wrote besides the database in the seconds of a start that did not get through, such as a
+recording, has no entry in the database from before. The next version that starts notices this as after a
+restore: it deletes no such file for a while and lists them in Settings, Backup.
+
 ## Calls during an update
 
 An update of NeoPBX restarts the server, not Asterisk. Asterisk keeps every call up while the
