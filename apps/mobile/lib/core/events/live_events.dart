@@ -79,8 +79,10 @@ Duration liveReplacedBackoff(int attempt, {Random? random}) {
 }
 
 /// The live event socket of one phone system: opens it, splits batches,
-/// passes resync on (and emits a synthetic `resync` after a reconnect), and
-/// reconnects with a growing pause until the session ends or [stop] is called.
+/// passes resync on (and emits a synthetic `resync` when it opens and
+/// something was missed: a reconnect, failed attempts before the first open,
+/// or a read the server did not answer, see [unanswered]), and reconnects
+/// with a growing pause until the session ends or [stop] is called.
 class LiveEventSocket {
   LiveEventSocket(
     this._open, {
@@ -109,7 +111,9 @@ class LiveEventSocket {
   StreamSubscription<Object?>? _subscription;
   Timer? _retry;
   bool _running = false;
-  bool _hasOpened = false;
+  bool _behind = false;
+  int _opens = 0;
+  Timer? _again;
   DateTime? _openedAt;
   int _generation = 0;
   int _attempt = 0;
@@ -123,6 +127,35 @@ class LiveEventSocket {
   Stream<LiveConnection> get states => _states.stream;
 
   LiveConnection get state => _state;
+
+  /// How often the socket has opened: what a read notes at its start for
+  /// [unanswered].
+  int get opens => _opens;
+
+  /// A read that began when the socket had opened [opensAtStart] times got no
+  /// answer: whoever asked asks again once the socket is open. A read that
+  /// began while this socket was open is the asker's own to repeat.
+  void unanswered(int opensAtStart) {
+    if (_state.status != LiveStatus.open) {
+      _behind = true;
+    } else if (opensAtStart != _opens) {
+      // Asked before the socket opened and given up only now (a slow server). Reads end together: one
+      // resync for them all
+      _again ??= Timer(const Duration(milliseconds: 500), () {
+        _again = null;
+        if (_state.status == LiveStatus.open) {
+          _resync();
+        } else {
+          _behind = true;
+        }
+      });
+    }
+  }
+
+  void _resync() {
+    if (_messages.isClosed) return;
+    _messages.add(LiveMessage(LiveMessage.resync, _now().toUtc(), const {'type': LiveMessage.resync}));
+  }
 
   void _set(LiveConnection state) {
     _state = state;
@@ -157,15 +190,14 @@ class LiveEventSocket {
         await socket.close();
         return;
       }
-      final reconnected = _hasOpened;
-      _hasOpened = true;
+      final behind = _behind || _opens > 0;
+      _behind = false;
+      _opens++;
       _openedAt = _now();
       _socket = socket;
       _attempt = 0;
       _set(const LiveConnection(LiveStatus.open));
-      if (reconnected && !_messages.isClosed) {
-        _messages.add(LiveMessage(LiveMessage.resync, _now().toUtc(), const {'type': LiveMessage.resync}));
-      }
+      if (behind) _resync();
       _subscription = socket.listen(
         (data) {
           if (_running && gen == _generation) _frame(data);
@@ -256,6 +288,7 @@ class LiveEventSocket {
 
   void _scheduleRetry(int gen, {bool replaced = false}) {
     if (!_running || gen != _generation) return;
+    _behind = true;
     final Duration wait;
     final int reportedAttempt;
     if (replaced) {
@@ -284,7 +317,7 @@ class LiveEventSocket {
     _set(LiveConnection(status));
   }
 
-  /// Closes the socket and stops trying. Preserves [_hasOpened] so restarting
+  /// Closes the socket and stops trying. Preserves [opens] so restarting
   /// a shared socket emits a synthetic `resync` frame to existing listeners.
   Future<void> stop() async {
     _running = false;
@@ -294,6 +327,11 @@ class LiveEventSocket {
     _replacedAttempt = 0;
     _retry?.cancel();
     _retry = null;
+    if (_again case final again?) {
+      again.cancel();
+      _again = null;
+      _behind = true;
+    }
     final sub = _subscription;
     _subscription = null;
     final sock = _socket;
