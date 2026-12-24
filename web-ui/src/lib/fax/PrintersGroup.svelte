@@ -128,8 +128,8 @@
 					{#snippet sub()}
 						{#if p.problem}<span class="problem">{p.problem_text}</span
 							>{:else if p.model !== p.name}{p.model}{/if}
-						{waiting(p)}
 					{/snippet}
+					{#snippet end()}{waiting(p)}{/snippet}
 					{#snippet actions()}
 						{#if p.problem === 'certificate'}
 							<Button size="sm" onclick={() => void trust(p)}>{t('settings.fax.printer_trust')}</Button>

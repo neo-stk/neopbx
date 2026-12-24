@@ -259,7 +259,8 @@ class FaxController extends AsyncNotifier<FaxState> {
       return;
     }
     final known = current.items.where((f) => f.id == id).firstOrNull;
-    if (known != null && event != 'read' && event != 'unread' && event != 'received' && event != 'sent') {
+    const whole = {'read', 'unread', 'received', 'sent', 'print'};
+    if (known != null && !whole.contains(event)) {
       _replace(id, known.merge(m));
       return;
     }
@@ -352,6 +353,8 @@ class FaxController extends AsyncNotifier<FaxState> {
     ref.read(faxSendingProvider.notifier).follow(next);
     return next;
   }
+
+  Future<void> printFax(FaxItem f) async => put(await _repo.print(f.id));
 
   Future<void> forward(FaxItem f, List<String> to) => _repo.forward(f.id, to);
 }
