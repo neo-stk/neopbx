@@ -26,9 +26,9 @@ func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 			pbx := calls.Start(t, emergencyFormsSetup(mode == "failsafe"))
-			ctx := pbx.Context()
 			a1 := pbx.Phone("a1")
 			for _, dialled := range []string{"1%E2%8012", "1%FF12", "112%E2%80", "%E2%80112", "%FF112"} {
+				ctx := pbx.Context()
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -41,6 +41,7 @@ func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 			}
 			placed := []string{"1%C212", "112%A0", "%C2112"}
 			for _, dialled := range placed {
+				ctx := pbx.Context()
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				if err := out.WaitAnswered(ctx); err != nil {
@@ -49,8 +50,7 @@ func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
 			}
-			recs, err := pbx.Carrier.Records(ctx)
-			must(t, err)
+			recs := waitRecords(t, pbx, answeredEmergencies(len(placed)))
 			emergency := 0
 			for _, r := range recs {
 				if r.Emergency() && r.Number == "112" {
@@ -60,6 +60,7 @@ func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 			if len(recs) != len(placed) || emergency != len(placed) {
 				t.Errorf("the carrier saw %+v, want %d emergency calls to 112", recs, len(placed))
 			}
+			ctx := pbx.Context()
 			if mode == "engine" {
 				// Valid UTF-8 that is no number: the engine has it and refuses it
 				out, err := a1.Dial(ctx, "1%C3%A912")

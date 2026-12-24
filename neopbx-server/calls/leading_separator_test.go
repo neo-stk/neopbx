@@ -41,6 +41,7 @@ func TestAnEmergencyNumberWithASeparatorInFrontIsPlaced(t *testing.T) {
 				"/%20112",      // a slash and a space
 			}
 			for _, dialled := range placed {
+				ctx := pbx.Context()
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				if err := out.WaitAnswered(ctx); err != nil {
@@ -51,8 +52,7 @@ func TestAnEmergencyNumberWithASeparatorInFrontIsPlaced(t *testing.T) {
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
 			}
-			recs, err := pbx.Carrier.Records(ctx)
-			must(t, err)
+			recs := waitRecords(t, pbx, answeredEmergencies(len(placed)))
 			emergency := 0
 			for _, r := range recs {
 				if r.Emergency() && r.Number == "112" {
@@ -159,7 +159,7 @@ func TestTheEngineAndTheFailsafeReadALongStringWithASeparatorInFrontAlike(t *tes
 					}()
 				}
 				wg.Wait()
-				recs, err := pbx.Carrier.Records(ctx)
+				recs, err := pbx.Carrier.Records(pbx.Context())
 				must(t, err)
 				for _, r := range recs {
 					if r.Emergency() && r.Number != "112" {

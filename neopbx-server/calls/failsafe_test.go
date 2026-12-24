@@ -62,7 +62,7 @@ func TestFailsafeEmergencyCallReachesTheEmergencyTrunk(t *testing.T) {
 	must(t, out.HearsOnly(ctx, operator.Tone()))
 	must(t, in.HearsOnly(ctx, a1.Tone()))
 
-	rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Emergency() })
+	rec, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Emergency() })
 	must(t, err)
 	if rec.Number != "112" || rec.Trunk != carriersim.Address || rec.Source != "pbx" {
 		t.Errorf("the emergency call arrived as %q through %q from %q, want 112 through the address-based trunk", rec.Number, rec.Trunk, rec.Source)
@@ -103,13 +103,13 @@ func TestFailsafeEmergencyCallCarriesTheServersCallerID(t *testing.T) {
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
-	rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Emergency() && r.Answered() })
+	rec, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Emergency() && r.Answered() })
 	must(t, err)
 	if rec.Number != "110" || rec.CallerNumber != serverEmergencyCallerID || rec.Trunk != carriersim.Address {
 		t.Errorf("record %+v, want 110 from %s through the address-based trunk", rec, serverEmergencyCallerID)
 	}
 	must(t, out.Hangup(ctx))
-	if _, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Emergency() && r.Ended() }); err != nil {
+	if _, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Emergency() && r.Ended() }); err != nil {
 		t.Error(err)
 	}
 
@@ -122,7 +122,7 @@ func TestFailsafeEmergencyCallCarriesTheServersCallerID(t *testing.T) {
 	if code != 503 {
 		t.Errorf("an outside number with the engine down got %d, want 503", code)
 	}
-	recs, err := pbx.Carrier.Records(ctx)
+	recs, err := pbx.Carrier.Records(pbx.Context())
 	must(t, err)
 	if len(recs) != 1 {
 		t.Errorf("the carrier saw %d calls, want only the emergency call: %+v", len(recs), recs)
@@ -268,8 +268,7 @@ func TestAnEmergencyCallBeforeTheStoreWasReadIsJournalledAsOneOnceItIs(t *testin
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 	must(t, out.Hangup(ctx))
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
+	recs := waitRecords(t, pbx, answeredEmergencies(1))
 	if len(recs) != 1 || !recs[0].Emergency() || recs[0].Number != "112" {
 		t.Fatalf("the carrier saw %+v", recs)
 	}
@@ -365,8 +364,9 @@ func TestFailsafeTriesEveryLineOfALongEmergencyRoute(t *testing.T) {
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
+	recs := waitRecords(t, pbx, func(recs []carriersim.Record) bool {
+		return slices.ContainsFunc(recs, func(r carriersim.Record) bool { return r.Emergency() && r.Answered() })
+	})
 	refused, via := 0, carriersim.Trunk("")
 	for _, r := range recs {
 		if !r.Emergency() {

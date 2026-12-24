@@ -121,8 +121,7 @@ func TestEveryFormOfAnEmergencyNumberReachesTheEmergencySink(t *testing.T) {
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
 				seen++
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(seen))
 				if len(recs) != seen {
 					t.Fatalf("%s: the carrier saw %d calls, want %d", dialled, len(recs), seen)
 				}
@@ -186,6 +185,7 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 				}
 			} else {
 				for i, dialled := range lookalikes {
+					ctx := pbx.Context()
 					out, err := a1.Dial(ctx, dialled)
 					must(t, err)
 					if _, err := out.WaitFailed(ctx); err != nil {
@@ -198,12 +198,12 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 					}
 				}
 			}
-			recs, err := pbx.Carrier.Records(ctx)
+			recs, err := pbx.Carrier.Records(pbx.Context())
 			must(t, err)
 			if len(recs) != 0 {
 				t.Errorf("the carrier saw %+v", recs)
 			}
-			pbx.AssertIdle(ctx)
+			pbx.AssertIdle(pbx.Context())
 		})
 	}
 }
@@ -228,12 +228,12 @@ func TestASitesOwnEmergencyNumbersReachTheEmergencySink(t *testing.T) {
 				return nil
 			}
 			pbx := calls.Start(t, setup)
-			ctx := pbx.Context()
 			a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
 			seen := 0
 			for _, c := range []struct{ dialled, want string }{
 				{"133", "133"}, {"+43133", "133"}, {"0043133", "133"}, {"#31#144", "144"}, {"122", "122"}, {"112", "112"}, {"110", "110"},
 			} {
+				ctx := pbx.Context()
 				out, err := a1.Dial(ctx, c.dialled)
 				must(t, err)
 				if err := out.WaitAnswered(ctx); err != nil {
@@ -242,12 +242,12 @@ func TestASitesOwnEmergencyNumbersReachTheEmergencySink(t *testing.T) {
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
 				seen++
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(seen))
 				if r := recs[len(recs)-1]; len(recs) != seen || !r.Emergency() || r.Number != c.want {
 					t.Errorf("%s from the site reached the carrier as %+v", c.dialled, recs)
 				}
 			}
+			ctx := pbx.Context()
 			out, err := b1.Dial(ctx, "133")
 			must(t, err)
 			if mode == "engine" {
@@ -258,15 +258,15 @@ func TestASitesOwnEmergencyNumbersReachTheEmergencySink(t *testing.T) {
 				if err := out.WaitAnswered(ctx); err != nil {
 					t.Fatalf("133 from the head office through the failsafe: %v", err)
 				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
 				seen++
 			}
-			recs, err := pbx.Carrier.Records(ctx)
-			must(t, err)
+			recs := waitRecords(t, pbx, answeredEmergencies(seen))
 			if len(recs) != seen {
 				t.Errorf("the carrier saw %d calls, want %d: %+v", len(recs), seen, recs)
 			}
-			pbx.AssertIdle(ctx)
+			pbx.AssertIdle(pbx.Context())
 		})
 	}
 }
@@ -320,11 +320,11 @@ func TestTheDevicesOwnCountryReadsFirst(t *testing.T) {
 				return nil
 			}
 			pbx := calls.Start(t, setup)
-			ctx := pbx.Context()
 			for i, d := range []struct {
 				phone string
 				want  []string
 			}{{"a1", c.wantA}, {"b1", c.wantB}} {
+				ctx := pbx.Context()
 				out, err := pbx.Phone(d.phone).Dial(ctx, "9117")
 				must(t, err)
 				if err := out.WaitAnswered(ctx); err != nil {
@@ -332,13 +332,12 @@ func TestTheDevicesOwnCountryReadsFirst(t *testing.T) {
 				}
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(i+1))
 				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || !slices.Contains(d.want, r.Number) {
 					t.Errorf("9117 from %s reached the carrier as %+v, want %v", d.phone, recs, d.want)
 				}
 			}
-			pbx.AssertIdle(ctx)
+			pbx.AssertIdle(pbx.Context())
 		})
 	}
 }
@@ -396,8 +395,8 @@ func TestAFormTheOwnCountryLacksIsReadOverEveryCountry(t *testing.T) {
 				return nil
 			}
 			pbx := calls.Start(t, setup)
-			ctx := pbx.Context()
 			for i, d := range c.dials {
+				ctx := pbx.Context()
 				out, err := pbx.Phone(d.phone).Dial(ctx, d.dialled)
 				must(t, err)
 				if err := out.WaitAnswered(ctx); err != nil {
@@ -405,13 +404,12 @@ func TestAFormTheOwnCountryLacksIsReadOverEveryCountry(t *testing.T) {
 				}
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(i+1))
 				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || !slices.Contains(d.want, r.Number) {
 					t.Errorf("%s from %s reached the carrier as %+v, want %v", d.dialled, d.phone, recs, d.want)
 				}
 			}
-			pbx.AssertIdle(ctx)
+			pbx.AssertIdle(pbx.Context())
 		})
 	}
 }
@@ -448,8 +446,7 @@ func TestALineThatRunsIntoACodeLosesNoEmergencyNumber(t *testing.T) {
 				}
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(i+1))
 				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != d.want {
 					t.Errorf("%s reached the carrier as %+v, want %s", d.dialled, recs, d.want)
 				}
@@ -511,8 +508,7 @@ func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T
 				}
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(i+1))
 				want := "112"
 				if dialled == "9110" {
 					want = "110"
@@ -553,8 +549,7 @@ func TestTheDutchCodeWithAnOutsideLineReachesTheEmergencySink(t *testing.T) {
 				}
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(i+1))
 				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != "112" {
 					t.Errorf("%s reached the carrier as %+v", dialled, recs)
 				}
@@ -602,6 +597,7 @@ func TestTheFailsafeWithTheCapOfOutsideLinesLoadsInSeconds(t *testing.T) {
 	}
 	a1 := pbx.Phone("a1")
 	for i, c := range []struct{ dialled, want string }{{"47112", "112"}, {"912317", "17"}, {"9115", "15"}} {
+		ctx := pbx.Context()
 		call, err := a1.Dial(ctx, c.dialled)
 		must(t, err)
 		if err := call.WaitAnswered(ctx); err != nil {
@@ -609,13 +605,12 @@ func TestTheFailsafeWithTheCapOfOutsideLinesLoadsInSeconds(t *testing.T) {
 		}
 		must(t, call.HearsOnly(ctx, carriersim.EmergencyTone))
 		must(t, call.Hangup(ctx))
-		recs, err := pbx.Carrier.Records(ctx)
-		must(t, err)
+		recs := waitRecords(t, pbx, answeredEmergencies(i+1))
 		if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != c.want {
 			t.Errorf("%s reached the carrier as %+v, want %s", c.dialled, recs, c.want)
 		}
 	}
-	pbx.AssertIdle(ctx)
+	pbx.AssertIdle(pbx.Context())
 }
 
 // The server reads what the phone app reads before an emergency number:
@@ -644,8 +639,7 @@ func TestTheServerReadsStarSixtySevenBeforeAnEmergencyNumber(t *testing.T) {
 				}
 				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 				must(t, out.Hangup(ctx))
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(i+1))
 				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != d.want {
 					t.Errorf("%q reached the carrier as %+v, want %s", d.dialled, recs, d.want)
 				}

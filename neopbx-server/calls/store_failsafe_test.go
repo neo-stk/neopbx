@@ -153,32 +153,13 @@ func TestFailsafeFromTheStorePlacesEmergencyCalls(t *testing.T) {
 		NoEngine:  true,
 		Configure: f.configure,
 	})
-	ctx := pbx.WaitRegistered()
-	records := func() []carriersim.Record {
-		t.Helper()
-		var out []carriersim.Record
-		recs, err := pbx.Carrier.Records(ctx)
-		must(t, err)
-		for _, r := range recs {
-			if r.Emergency() {
-				out = append(out, r)
-			}
-		}
-		return out
-	}
+	pbx.WaitRegistered()
+	// ended waits for the n emergency calls placed so far and returns
+	// the records of every try.
 	ended := func(n int) []carriersim.Record {
 		t.Helper()
-		_, err := pbx.Carrier.WaitRecord(ctx, func(carriersim.Record) bool {
-			done := 0
-			for _, r := range records() {
-				if r.Ended() {
-					done++
-				}
-			}
-			return done >= n
-		})
-		must(t, err)
-		return records()
+		recs := waitRecords(t, pbx, answeredEmergencies(n))
+		return slices.DeleteFunc(recs, func(r carriersim.Record) bool { return !r.Emergency() })
 	}
 
 	// Sales: its own trunk (registration) first, with its caller ID, in
@@ -193,7 +174,7 @@ func TestFailsafeFromTheStorePlacesEmergencyCalls(t *testing.T) {
 	// Main: no server trunk, so every trunk in id order. The address-based
 	// trunk refuses with 503, and the failsafe goes on to the next.
 	emergencyCall(t, pbx, f.mainDev, "110")
-	recs = ended(3)
+	recs = ended(2)
 	if len(recs) != 3 {
 		t.Fatalf("records %+v", recs)
 	}
@@ -213,15 +194,15 @@ func TestFailsafeFromTheStorePlacesEmergencyCalls(t *testing.T) {
 	f.s.Changed()
 	next, err := f.model()
 	must(t, err)
-	if _, err := pbx.Reconfigure(ctx, func(c *astconf.Config) { *c = next }); err != nil {
+	if _, err := pbx.Reconfigure(pbx.Context(), func(c *astconf.Config) { *c = next }); err != nil {
 		t.Fatal(err)
 	}
 	emergencyCall(t, pbx, f.mainDev, "112")
-	recs = ended(4)
+	recs = ended(3)
 	if len(recs) != 4 || recs[3].Trunk != carriersim.Registration || !recs[3].Answered() || recs[3].Number != "112" {
 		t.Fatalf("main's call through the server's trunk: %+v", recs)
 	}
-	pbx.AssertIdle(ctx)
+	pbx.AssertIdle(pbx.Context())
 }
 
 // Emergency calls of two companies, set up in the store, with the engine
@@ -275,28 +256,16 @@ func TestEmergencyCallsOfTwoCompaniesFromTheStore(t *testing.T) {
 					return r
 				},
 			})
-			ctx := p.WaitRegistered()
-			seen := 0
+			p.WaitRegistered()
+			placed, seen := 0, 0
+			// tried waits for the call just placed and returns the
+			// trunks it tried.
 			tried := func() []carriersim.Trunk {
 				t.Helper()
-				_, err := p.Carrier.WaitRecord(ctx, func(carriersim.Record) bool {
-					recs, err := p.Carrier.Records(ctx)
-					if err != nil {
-						return false
-					}
-					for _, r := range recs {
-						if r.Emergency() && !r.Ended() {
-							return false
-						}
-					}
-					return true
-				})
-				must(t, err)
-				all, err := p.Carrier.Records(ctx)
-				must(t, err)
+				placed++
 				var out []carriersim.Trunk
 				n := 0
-				for _, r := range all {
+				for _, r := range waitRecords(t, p, answeredEmergencies(placed)) {
 					if r.Emergency() {
 						if n++; n > seen {
 							out = append(out, r.Trunk)
@@ -323,7 +292,7 @@ func TestEmergencyCallsOfTwoCompaniesFromTheStore(t *testing.T) {
 					}
 				}
 			}
-			p.AssertIdle(ctx)
+			p.AssertIdle(p.Context())
 		})
 	}
 }

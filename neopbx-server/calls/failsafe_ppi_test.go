@@ -34,7 +34,7 @@ func TestFailsafeEmergencyCallOnAPPILineCarriesTheCallerIDInPPI(t *testing.T) {
 	out, err := pbx.Phone("b1").Dial(ctx, "110")
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
-	rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Emergency() && r.Answered() })
+	rec, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Emergency() && r.Answered() })
 	must(t, err)
 	if rec.Trunk != carriersim.Address || !strings.Contains(rec.PPI, serverEmergencyCallerID) || rec.PAI != "" {
 		t.Errorf("record %+v, want the emergency caller ID %s in P-Preferred-Identity on the address-based trunk", rec, serverEmergencyCallerID)

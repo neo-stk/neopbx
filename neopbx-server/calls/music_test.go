@@ -96,7 +96,7 @@ func TestDeviceHeldToEmergencyCallsStillReachesTheEmergencySink(t *testing.T) {
 	out, err := a1.Dial(ctx, "112")
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Emergency() })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Emergency() })
 	must(t, err)
 	if sim.Number != "112" || sim.CallerNumber != aliceEmergencyCallerID {
 		t.Errorf("the emergency sink saw %+v", sim)

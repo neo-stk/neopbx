@@ -979,20 +979,31 @@ func (s *Sim) Records(ctx context.Context) ([]Record, error) {
 
 // WaitRecord waits for a record that match accepts and returns it.
 func (s *Sim) WaitRecord(ctx context.Context, match func(Record) bool) (Record, error) {
+	var found Record
+	_, err := s.WaitRecords(ctx, func(recs []Record) bool {
+		i := slices.IndexFunc(recs, match)
+		if i >= 0 {
+			found = recs[i]
+		}
+		return i >= 0
+	})
+	return found, err
+}
+
+// WaitRecords waits until done accepts the records and returns them.
+func (s *Sim) WaitRecords(ctx context.Context, done func([]Record) bool) ([]Record, error) {
 	var last []Record
 	for {
 		recs, err := s.Records(ctx)
 		if err == nil {
 			last = recs
-			for _, r := range recs {
-				if match(r) {
-					return r, nil
-				}
+			if done(recs) {
+				return recs, nil
 			}
 		}
 		select {
 		case <-ctx.Done():
-			return Record{}, fmt.Errorf("carriersim: no such call: %w; saw %s", ctx.Err(), describe(last))
+			return nil, fmt.Errorf("carriersim: no such call: %w; saw %s", ctx.Err(), describe(last))
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
