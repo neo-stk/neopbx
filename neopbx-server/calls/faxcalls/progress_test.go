@@ -251,6 +251,28 @@ func sendPageByPage(t *testing.T, t38 bool) {
 func TestAFaxGoesOutPageByPageOverT38(t *testing.T) { sendPageByPage(t, true) }
 func TestAFaxGoesOutPageByPageAsAudio(t *testing.T) { sendPageByPage(t, false) }
 
+// The top speed of the settings holds on the line, although the far end
+// could run faster: Asterisk itself does not hold a fax to it (docs/fax.md).
+func TestAFaxKeepsToTheTopSpeed(t *testing.T) {
+	t.Parallel()
+	results := make(chan engine.FaxResult, 1)
+	setup := faxSetup(false, results, nil)
+	pbx := calls.Start(t, setup)
+	ctx := faxContext(t)
+	_, tiff := progressPages(t, 1)
+	must(t, pbx.Asterisk.Put(ctx, sandbox.Upload{Dir: "/var/lib", Files: map[string][]byte{"neopbx-fax/out.tif": tiff}}))
+	_, err := pbx.Engine().SendFax(ctx, engine.FaxSendRequest{
+		ExtensionID: "alice", Number: carriersim.National(carriersim.AudioFaxNumber(4)), File: "/var/lib/neopbx-fax/out.tif", BoxID: "box7", Pages: 1,
+		Settings: engine.FaxSettings{ECM: true, MaxRate: 4800, StationID: "+49 30 23125101", MaxDuration: 5 * time.Minute},
+		Done:     func(r engine.FaxResult) { results <- r },
+	})
+	must(t, err)
+	if r := waitResult(t, ctx, results); !r.Success || r.RateBPS != 4800 {
+		t.Fatalf("result %+v", r)
+	}
+	pbx.AssertIdle(ctx)
+}
+
 func receivePageByPage(t *testing.T, t38 bool) {
 	t.Parallel()
 	results := make(chan engine.FaxResult, 1)

@@ -90,6 +90,20 @@ var (
 	faxRates       = map[int]bool{2400: true, 4800: true, 7200: true, 9600: true, 12000: true, 14400: true}
 )
 
+// faxModems are the modems a fax may use for a top speed: V.27ter runs at
+// 2400 and 4800 bit/s, V.29 at 7200 and 9600, V.17 at 7200 to 14400. They
+// are what holds the speed down (astconf.renderFax), so a fax runs at most
+// at 4800, 9600 or 14400: a setting in between allows the next of them.
+func faxModems(maxRate int) string {
+	switch {
+	case maxRate <= 4800:
+		return "v27"
+	case maxRate <= 9600:
+		return "v27,v29"
+	}
+	return "v17,v27,v29"
+}
+
 // faxVars turns the settings into the helper's channel variables. A value
 // that does not fit is refused, because the helper's application takes
 // them as arguments.
@@ -138,6 +152,7 @@ func faxVars(file string, s FaxSettings, send bool) (map[string]string, error) {
 		astconf.FaxVarFile:      file,
 		astconf.FaxVarOptions:   options,
 		astconf.FaxVarECM:       ecm,
+		astconf.FaxVarModems:    faxModems(maxRate),
 		astconf.FaxVarMinRate:   strconv.Itoa(minRate),
 		astconf.FaxVarMaxRate:   strconv.Itoa(maxRate),
 		astconf.FaxVarStationID: station,
