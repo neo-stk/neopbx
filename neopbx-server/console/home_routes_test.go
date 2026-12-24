@@ -863,16 +863,22 @@ func TestHomeFindsAFullMailboxAmongHundreds(t *testing.T) {
 		now := store.TimeValue(s.clock.Now())
 		department := parseInt64(t, firstDepartment(t, owner))
 		if err := db.InTx(t.Context(), func(tx *store.Tx) error {
-			var last int64
 			for i := range 510 {
+				holds := 10
+				if i == 509 {
+					holds = 1 // the last one is full with its one message
+				}
+				var box int64
 				if err := tx.QueryRow(t.Context(), `INSERT INTO voicemail_boxes (kind, department_id, name, enabled, max_messages, created_at, updated_at)
-					VALUES ('shared', ?, ?, 1, 1, ?, ?) RETURNING id`, department, fmt.Sprintf("Box %d", i), now, now).Scan(&last); err != nil {
+					VALUES ('shared', ?, ?, 1, ?, ?, ?) RETURNING id`, department, fmt.Sprintf("Box %d", i), holds, now, now).Scan(&box); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(t.Context(), `INSERT INTO voicemail_messages (box_id, call_id, caller_number, caller_name, received_at, duration_ms, size_bytes, file)
+					VALUES (?, ?, '+493023125999', 'Caller', ?, 5000, 512, 'm.wav')`, box, fmt.Sprintf("call-%d", i), now); err != nil {
 					return err
 				}
 			}
-			_, err := tx.Exec(t.Context(), `INSERT INTO voicemail_messages (box_id, call_id, caller_number, caller_name, received_at, duration_ms, size_bytes, file)
-				VALUES (?, 'full', '+493023125999', 'Caller', ?, 5000, 512, 'm.wav')`, last, now)
-			return err
+			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
