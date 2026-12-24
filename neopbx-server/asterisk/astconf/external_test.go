@@ -62,6 +62,9 @@ func TestTheAddressOfAnExternalHostNameStaysWithoutAnAnswer(t *testing.T) {
 		{"no such name", nil, &net.DNSError{Err: "no such host", IsNotFound: true}, "203.0.113.10", false},
 		{"an IPv6 address only", []netip.Addr{addr("2001:db8::1")}, nil, "203.0.113.10", false},
 		{"another address", []netip.Addr{addr("2001:db8::1"), addr("203.0.113.12")}, nil, "203.0.113.12", true},
+		{"the private address of a resolver inside", []netip.Addr{addr("192.168.7.2")}, nil, "203.0.113.10", false},
+		{"a loopback address while the router is offline", []netip.Addr{addr("127.0.0.1")}, nil, "203.0.113.10", false},
+		{"a private one before the public one", []netip.Addr{addr("10.0.0.2"), addr("203.0.113.12")}, nil, "203.0.113.12", true},
 		{"several with the one it had", []netip.Addr{addr("203.0.113.9"), was}, nil, "203.0.113.10", true},
 		{"several others, whatever their order", []netip.Addr{addr("203.0.113.12"), addr("203.0.113.11")}, nil, "203.0.113.11", true},
 	} {

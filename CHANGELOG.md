@@ -9,7 +9,8 @@
   line's provider sees (#156).
 - A host name as the external address is looked up by the server every minute. While the name server gives no answer,
   calls keep the last address, emergency calls included, also over a restart. A change of the external address or the
-  local networks needs no restart of Asterisk (#2980).
+  local networks needs no restart of Asterisk (#2980). Until the name had an address for the first time, calls to
+  outside numbers are refused on lines that need it. Emergency calls still go out.
 - With SIP over IPv6 on, a line follows its provider when that changes between IPv4 and IPv6, and goes by the
   provider's SRV records (#2972, #2981).
 - Backups hold uploaded music on hold, and meeting recordings unless you leave them out (#2916).

@@ -76,10 +76,16 @@ func (v NATView) ExternalIPs(ctx context.Context, s System) (ips []netip.Addr, o
 // LinesWithoutAddress are the ids of the lines whose provider would be told
 // a private address: the external address is a name the server never got an
 // address for, and it reaches the provider from a private address. Their
-// calls would have no sound.
+// calls would have no sound. A name that leads to a private address, as a
+// resolver inside may answer, takes no line away: its provider was told a
+// private address before too, and many send the sound back to where ours
+// comes from. NATExternalPrivate says so.
 func (v NATView) LinesWithoutAddress(ctx context.Context, cfg Config) []string {
 	s := cfg.System
 	if !s.ExternalUnresolved() {
+		return nil
+	}
+	if ips, _ := v.ExternalIPs(ctx, s); slices.ContainsFunc(ips, netip.Addr.IsPrivate) {
 		return nil
 	}
 	s.ExternalAddress = ""

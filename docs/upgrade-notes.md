@@ -16,7 +16,10 @@ public address of its own names that one. Admin home may name a problem with the
 that was there before.
 
 If the external address is a host name, the server looks it up every minute, and calls keep the last address while the
-name has no answer. A change of the external address or the local networks needs no restart of Asterisk any more.
+name has no answer. A change of the external address or the local networks needs no restart of Asterisk any more. After
+a new address the lines sign in again. Until the name had an address for the first time, calls to outside numbers are
+refused on lines whose provider would be told a private address, and Admin home says so. Emergency calls still go out.
+Only a public address of the name counts: if yours leads to a private one on purpose, enter the address itself.
 
 With SIP over IPv6 on, a line whose provider's name has no IPv4 address moves to IPv6. Every other line stays on IPv4.
 SRV records count before the name's own addresses, and a line follows when its provider changes them.

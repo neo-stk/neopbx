@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -87,6 +88,62 @@ func TestTheExternalAddressStaysWhileItsNameHasNoAnswer(t *testing.T) {
 	})
 	if files := h.status().Restart.Files; len(files) > 0 {
 		t.Errorf("a new address waits for a restart of Asterisk: %v", files)
+	}
+}
+
+// A name whose address changes at every look does not reload Asterisk and
+// sign the lines in again each time.
+func TestAnExternalAddressThatChangesAllTheTimeIsFollowedLessOften(t *testing.T) {
+	var says nameAnswer
+	says.v.Store("203.0.113.10")
+	h := newHarness(t, func(o *Options) { o.Lookup, o.SendsFrom = says.lookup, fromPrivate })
+	behindRouter(&h.src.model)
+	h.start()
+	turn := 10
+	flip := func() {
+		turn = 21 - turn
+		says.v.Store("203.0.113." + strconv.Itoa(turn))
+	}
+	for range movesAnHour {
+		flip()
+		h.eventually("the new address is written", func() bool {
+			h.clk.Advance(5 * time.Second)
+			return h.tells("203.0.113." + strconv.Itoa(turn))
+		})
+	}
+	flip()
+	for range 40 {
+		h.clk.Advance(15 * time.Second)
+		time.Sleep(5 * time.Millisecond)
+	}
+	if h.tells("203.0.113." + strconv.Itoa(turn)) {
+		t.Error("ten minutes after six changes in an hour the seventh is followed already")
+	}
+	h.eventually("the address is followed in the end", func() bool {
+		h.clk.Advance(15 * time.Second)
+		return h.tells("203.0.113." + strconv.Itoa(turn))
+	})
+}
+
+// A name that leads to a private address, as a resolver inside may answer, is
+// not written. Calls go out as before, and Admin Home says what is wrong.
+func TestAPrivateAddressOfTheExternalNameIsNotWritten(t *testing.T) {
+	var says nameAnswer
+	says.v.Store("192.168.7.2")
+	h := newHarness(t, func(o *Options) { o.Lookup, o.SendsFrom = says.lookup, fromPrivate })
+	behindRouter(&h.src.model)
+	h.start()
+	if conf := h.file(astconf.FilePJSIPTransport); strings.Contains(conf, "external_media_address") {
+		t.Errorf("the transports name a private address:\n%s", conf)
+	}
+	if ids := h.svc.withoutAddress.Load(); ids != nil && len(*ids) > 0 {
+		t.Errorf("lines %v take emergency calls only", *ids)
+	}
+	if p := h.svc.NATProblems(context.Background()); len(p) != 1 || p[0].Kind != astconf.NATExternalPrivate {
+		t.Errorf("Admin Home is told %+v", p)
+	}
+	if l := h.svc.CheckLineNAT(context.Background(), "7"); l.Kind != astconf.NATExternalPrivate {
+		t.Errorf("the connection test says %q", l.Kind)
 	}
 }
 

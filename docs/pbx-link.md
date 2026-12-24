@@ -83,7 +83,7 @@ from, at most once a minute (`pbx.Service.NATProblems`):
 
 | Problem | When |
 |---|---|
-| `external_unresolved` | the external address is a name the server never got an IPv4 address for, and a line needs it (Admin Home only; the connection test says `external_unknown`) |
+| `external_unresolved` | the external address is a name the server never got a public IPv4 address for, and a line needs it (Admin Home only; the connection test says `external_unknown`) |
 | `external_unknown` | the external address is a name without an IPv4 address |
 | `external_private` | the external address is a private one and a line's provider a public one |
 | `external_wrong` | the server reaches a provider from a public address of its own, and the external address is neither that nor another of its addresses; behind a NAT only the connection test can tell |
@@ -100,11 +100,16 @@ The server looks the name up, not Asterisk, and writes the address into the tran
 name server that is silent (48 s measured) and forget the address it had. So:
 
 - The name is looked up every minute. Another address is written and reloaded, without a restart, and
-  the lines that register sign in again. Of several addresses the server keeps the one it has.
+  the lines that register sign in again. Of several addresses the server keeps the one it has. After
+  six changes in an hour it looks every 15 minutes only, so a name that never settles does not reload
+  Asterisk all the time.
+- Only a public address counts. A private or loopback one, as from a resolver inside or a dynamic DNS
+  service whose router is offline, is never written: calls keep the last address. A server that has no
+  other names its own address, as without an external address, and Admin Home says `external_private`.
 - Without an answer, or when the name is gone, calls keep the last address: over any reload, a restart
   of Asterisk and one of the server, which reads it back from `pjsip_transports.conf`. A new name
   without an answer keeps the address of the setting before it.
-- A server that never got an address, such as a new one without DNS, names none. Calls inside work. A
+- A server whose name never gave an address, such as a new one without DNS, names none. Calls inside work. A
   line that would tell its provider a private address takes emergency calls only: other calls out are
   refused before the provider hears of them, and Admin Home says why. An emergency call goes out with
   the server's own address and may have no sound. Calls that come in ring. Phones outside may have no

@@ -34,6 +34,11 @@ type externalAddress struct {
 // lines' names up again.
 const lookupEvery = time.Minute
 
+const (
+	movesAnHour = 6
+	movesApart  = 15 * time.Minute
+)
+
 // externalIP is the address of the external host name for an apply. It asks
 // only for a name it has not asked for yet: watchAddresses follows one it
 // has, so no apply waits for a silent name server twice. A name without an
@@ -61,7 +66,7 @@ func (s *Service) externalIP(ctx context.Context, sys astconf.System, lookup ast
 			if e.ip.IsValid() {
 				has = "calls keep " + e.ip.String()
 			}
-			logging.Logf("pbx", "WARN: the external address %s has no IPv4 address now: %s", e.name, has)
+			logging.Logf("pbx", "WARN: the external address %s has no public IPv4 address now: %s", e.name, has)
 		}
 	}
 	return e.ip
@@ -167,10 +172,11 @@ func (s *Service) otherVersion(trunks []astconf.Trunk) []string {
 }
 
 // publicMoved reports whether the server has another public address of its
-// own than the one the lines' From names. Without one now it stays.
+// own than the one the lines' From names, or the first one, when the network
+// came up after the server. Without one now it stays.
 func (s *Service) publicMoved(ctx context.Context) bool {
 	f := s.families.Load()
-	if f == nil || !f.public.IsValid() {
+	if f == nil {
 		return false
 	}
 	now := astconf.WithPublicAddress(ctx, f.cfg, astconf.Remember(s.o.Lookup), s.o.SendsFrom).System.PublicAddress
@@ -184,12 +190,23 @@ func (s *Service) publicMoved(ctx context.Context) bool {
 // IPv4 route that is gone for a moment moves none; a call that is up stays
 // where it is. It looks sooner while no external address is known and before
 // a line moves.
+//
+// An answer that changes all the time, by accident or on purpose, does not
+// reload Asterisk and sign the lines in again all the time: after movesAnHour
+// changes the next look waits for movesApart.
 func (s *Service) watchAddresses(ctx context.Context) {
 	var moves map[string]bool
+	var moved []time.Time
 	for {
 		every := s.o.LookupEvery
 		if !s.externalKnown() || moves != nil {
 			every = min(every, nameRecheck)
+		}
+		now := s.clock.Now()
+		moved = slices.DeleteFunc(moved, func(at time.Time) bool { return now.Sub(at) >= time.Hour })
+		if len(moved) >= movesAnHour && s.externalKnown() {
+			every = max(every, movesApart)
+			logging.Logf("pbx", "WARN: names of the external address or of lines lead elsewhere all the time: the next look is in %s", every)
 		}
 		t := s.clock.NewTimer(every)
 		select {
@@ -216,6 +233,7 @@ func (s *Service) watchAddresses(ctx context.Context) {
 			moves = now
 		}
 		if changed && ctx.Err() == nil {
+			moved = append(moved, s.clock.Now())
 			s.Changed()
 		}
 	}

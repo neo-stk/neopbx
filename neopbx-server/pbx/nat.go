@@ -100,7 +100,7 @@ func (s *Service) CheckLineNAT(ctx context.Context, id string) LineNAT {
 	out.Behind = public.IsValid()
 	ips, known := v.ExternalIPs(ctx, cfg.System)
 	out.ExternalIPs = ips
-	if known && len(ips) == 0 && out.External != "" || cfg.System.ExternalUnresolved() {
+	if known && len(ips) == 0 && out.External != "" || cfg.System.ExternalUnresolved() && out.Kind != astconf.NATExternalPrivate {
 		out.Kind = astconf.NATExternalUnknown
 	}
 	if bind, err := netip.ParseAddr(cfg.System.UDP.Address); err == nil && !bind.IsUnspecified() {

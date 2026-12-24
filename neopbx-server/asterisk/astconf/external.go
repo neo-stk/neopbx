@@ -97,10 +97,15 @@ func WrittenExternalIP(conf []byte) netip.Addr {
 
 // LookupExternal asks for the address of an external host name. It returns
 // was while that is among the name's IPv4 addresses, so a name with several
-// does not change at each answer, else the first of them. ok is false when
-// there is none: no answer, or a name without an IPv4 address. was holds
-// then.
+// does not change at each answer, else the first of them. Only a public
+// address counts: a resolver inside may answer with the server's private one,
+// and some dynamic DNS services give a loopback address while the router is
+// offline. ok is false when there is none: no answer, or a name without a
+// public IPv4 address. was holds then.
 func LookupExternal(ctx context.Context, lookup Lookup, name string, was netip.Addr) (ip netip.Addr, ok bool) {
+	if !PublicIPv4(was) {
+		was = netip.Addr{}
+	}
 	if lookup == nil {
 		return was, false
 	}
@@ -112,7 +117,7 @@ func LookupExternal(ctx context.Context, lookup Lookup, name string, was netip.A
 	}
 	var v4 []netip.Addr
 	for _, a := range addrs {
-		if a = a.Unmap(); a.Is4() && !a.IsUnspecified() {
+		if a = a.Unmap(); PublicIPv4(a) {
 			v4 = append(v4, a)
 		}
 	}
@@ -133,7 +138,7 @@ func externalComment(s System) []string {
 	case s.ExternalAddress == "" || isAddress(s.ExternalAddress):
 		return nil
 	case s.ExternalUnresolved():
-		return []string{"The external address " + s.ExternalAddress + " has no IPv4 address yet."}
+		return []string{"The external address " + s.ExternalAddress + " has no public IPv4 address yet."}
 	}
 	return []string{"The external address is the one of " + s.ExternalAddress + ". The server looks it up."}
 }
