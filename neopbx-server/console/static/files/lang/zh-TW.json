@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "{network} 中的話機收到的是外部位址，這在辦公室內往往無法使用。請將該網路加入本機網路。",
     "att_nat_provider_local": "本機網路包含 {network}，服務商的位址 {address} 就在其中。請移除該網路。",
     "att_nat_title": "通話可能沒有聲音",
+    "att_nat_unresolved_title": "撥往外線號碼的通話遭拒絕",
     "att_number_emergency_detail": "撥打 {numbers} 會撥給緊急服務。",
     "att_number_emergency_title_one": "有一個內部號碼會撥給緊急服務",
     "att_number_emergency_title_other": "會撥給緊急服務的內部號碼：{count}",

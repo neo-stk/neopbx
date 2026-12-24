@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "Telefoner på {network} får den eksterne adresse, hvilket ofte ikke virker inde på kontoret. Føj det netværk til de lokale netværk.",
     "att_nat_provider_local": "De lokale netværk omfatter {network}, som indeholder udbyderens adresse {address}. Fjern det netværk.",
     "att_nat_title": "Opkald kan være uden lyd",
+    "att_nat_unresolved_title": "Opkald til eksterne numre afvises",
     "att_number_emergency_detail": "Den, der taster {numbers}, ringer til alarmcentralen.",
     "att_number_emergency_title_one": "Et internt nummer ringer til alarmcentralen",
     "att_number_emergency_title_other": "{count} interne numre ringer til alarmcentralen",

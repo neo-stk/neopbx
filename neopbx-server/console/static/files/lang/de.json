@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "Telefone im Netz {network} bekommen die externe Adresse genannt, was im Büro oft nicht funktioniert. Nimm dieses Netz in die lokalen Netze auf.",
     "att_nat_provider_local": "Die lokalen Netze enthalten {network}, darin liegt die Adresse des Anbieters {address}. Nimm dieses Netz heraus.",
     "att_nat_title": "Anrufe haben möglicherweise keinen Ton",
+    "att_nat_unresolved_title": "Anrufe nach draußen werden abgelehnt",
     "att_number_emergency_detail": "Wer {numbers} wählt, ruft den Notruf an.",
     "att_number_emergency_title_one": "Eine interne Nummer ruft den Notruf an",
     "att_number_emergency_title_other": "{count} interne Nummern rufen den Notruf an",

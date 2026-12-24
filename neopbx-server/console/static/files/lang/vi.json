@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "Điện thoại trong {network} nhận địa chỉ bên ngoài, thường không dùng được trong văn phòng. Hãy thêm mạng đó vào các mạng nội bộ.",
     "att_nat_provider_local": "Các mạng nội bộ gồm {network}, chứa địa chỉ của nhà cung cấp {address}. Hãy bỏ mạng đó ra.",
     "att_nat_title": "Cuộc gọi có thể không có tiếng",
+    "att_nat_unresolved_title": "Cuộc gọi tới số bên ngoài bị từ chối",
     "att_number_emergency_detail": "Quay {numbers} sẽ gọi dịch vụ khẩn cấp.",
     "att_number_emergency_title_one": "Một số nội bộ gọi dịch vụ khẩn cấp",
     "att_number_emergency_title_other": "{count} số nội bộ gọi dịch vụ khẩn cấp",

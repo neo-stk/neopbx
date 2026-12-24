@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "Les téléphones du réseau {network} reçoivent l'adresse externe, ce qui souvent ne fonctionne pas au bureau. Ajoutez ce réseau aux réseaux locaux.",
     "att_nat_provider_local": "Les réseaux locaux comprennent {network}, qui contient l'adresse du fournisseur {address}. Retirez ce réseau.",
     "att_nat_title": "Les appels peuvent être sans son",
+    "att_nat_unresolved_title": "Les appels vers l'extérieur sont refusés",
     "att_number_emergency_detail": "Composer {numbers} appelle les secours.",
     "att_number_emergency_title_one": "Un numéro interne appelle les secours",
     "att_number_emergency_title_other": "{count} numéros internes appellent les secours",

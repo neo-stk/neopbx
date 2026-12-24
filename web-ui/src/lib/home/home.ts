@@ -606,7 +606,8 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			};
 		case 'nat_address':
 			return {
-				title: t('home.att_nat_title'),
+				title:
+					d.problem === 'external_unresolved' ? t('home.att_nat_unresolved_title') : t('home.att_nat_title'),
 				detail: natProblemText(d.problem ?? '', d),
 				actionLabel: t('home.att_nat_action')
 			};

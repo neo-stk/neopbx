@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "Telefoner på {network} får den eksterne adressen, noe som ofte ikke virker inne på kontoret. Legg det nettverket til i de lokale nettverkene.",
     "att_nat_provider_local": "De lokale nettverkene omfatter {network}, som inneholder leverandørens adresse {address}. Fjern det nettverket.",
     "att_nat_title": "Samtaler kan mangle lyd",
+    "att_nat_unresolved_title": "Anrop til eksterne numre avvises",
     "att_number_emergency_detail": "Den som slår {numbers}, ringer nødetatene.",
     "att_number_emergency_title_one": "Et internt nummer ringer nødetatene",
     "att_number_emergency_title_other": "{count} interne numre ringer nødetatene",

@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "Telepon di {network} diberi alamat eksternal, yang sering tidak berfungsi di dalam kantor. Tambahkan jaringan itu ke jaringan lokal.",
     "att_nat_provider_local": "Jaringan lokal mencakup {network}, yang memuat alamat penyedia {address}. Keluarkan jaringan itu.",
     "att_nat_title": "Panggilan mungkin tanpa suara",
+    "att_nat_unresolved_title": "Panggilan ke nomor luar ditolak",
     "att_number_emergency_detail": "Memutar {numbers} menelepon layanan darurat.",
     "att_number_emergency_title_one": "Sebuah nomor internal menelepon layanan darurat",
     "att_number_emergency_title_other": "{count} nomor internal menelepon layanan darurat",

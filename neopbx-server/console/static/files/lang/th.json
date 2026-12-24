@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "โทรศัพท์ใน {network} ได้รับที่อยู่ภายนอก ซึ่งมักใช้ไม่ได้ภายในสำนักงาน เพิ่มเครือข่ายนั้นลงในเครือข่ายภายใน",
     "att_nat_provider_local": "เครือข่ายภายในมี {network} ซึ่งรวมที่อยู่ของผู้ให้บริการ {address} นำเครือข่ายนั้นออก",
     "att_nat_title": "สายโทรอาจไม่มีเสียง",
+    "att_nat_unresolved_title": "การโทรไปยังหมายเลขภายนอกถูกปฏิเสธ",
     "att_number_emergency_detail": "การกด {numbers} จะโทรหาบริการฉุกเฉิน",
     "att_number_emergency_title_one": "มีหมายเลขภายในที่โทรหาบริการฉุกเฉิน",
     "att_number_emergency_title_other": "หมายเลขภายในที่โทรหาบริการฉุกเฉิน: {count}",

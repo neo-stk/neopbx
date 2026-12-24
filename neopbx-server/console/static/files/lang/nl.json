@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "Telefoons in {network} krijgen het externe adres, wat binnen het kantoor vaak niet werkt. Voeg dat netwerk toe aan de lokale netwerken.",
     "att_nat_provider_local": "De lokale netwerken bevatten {network}, waarin het adres van de provider {address} ligt. Haal dat netwerk eruit.",
     "att_nat_title": "Gesprekken hebben mogelijk geen geluid",
+    "att_nat_unresolved_title": "Gesprekken naar externe nummers worden geweigerd",
     "att_number_emergency_detail": "Wie {numbers} kiest, belt de hulpdiensten.",
     "att_number_emergency_title_one": "Een intern nummer belt de hulpdiensten",
     "att_number_emergency_title_other": "{count} interne nummers bellen de hulpdiensten",

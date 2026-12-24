@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "A(z) {network} hálózat telefonjai a külső címet kapják, ami az irodán belül gyakran nem működik. Vedd fel azt a hálózatot a helyi hálózatok közé.",
     "att_nat_provider_local": "A helyi hálózatok között van a(z) {network}, amelyben a szolgáltató címe ({address}) található. Vedd ki azt a hálózatot.",
     "att_nat_title": "Előfordulhat, hogy a hívásoknak nincs hangja",
+    "att_nat_unresolved_title": "A külső számokra irányuló hívásokat a rendszer elutasítja",
     "att_number_emergency_detail": "A(z) {numbers} tárcsázása a segélyhívót hívja.",
     "att_number_emergency_title_one": "Egy belső szám a segélyhívót hívja",
     "att_number_emergency_title_other": "{count} belső szám a segélyhívót hívja",

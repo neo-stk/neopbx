@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "تتلقى الهواتف على {network} العنوان الخارجي، وهذا غالبًا لا يعمل داخل المكتب. أضف هذه الشبكة إلى الشبكات المحلية.",
     "att_nat_provider_local": "تشمل الشبكات المحلية {network} التي تضم عنوان المزوّد {address}. أزل هذه الشبكة.",
     "att_nat_title": "قد تكون المكالمات بلا صوت",
+    "att_nat_unresolved_title": "تُرفض المكالمات إلى الأرقام الخارجية",
     "att_number_emergency_detail": "طلب {numbers} يتصل بخدمات الطوارئ.",
     "att_number_emergency_title_one": "رقم داخلي يتصل بخدمات الطوارئ",
     "att_number_emergency_title_other": "أرقام داخلية تتصل بخدمات الطوارئ: {count}",

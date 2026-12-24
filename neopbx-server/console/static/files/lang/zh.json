@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "{network} 中的话机收到的是外部地址，这在办公室内往往无法使用。请将该网络添加到本地网络。",
     "att_nat_provider_local": "本地网络包含 {network}，运营商的地址 {address} 就在其中。请移除该网络。",
     "att_nat_title": "通话可能没有声音",
+    "att_nat_unresolved_title": "拨往外线号码的通话被拒绝",
     "att_number_emergency_detail": "拨打 {numbers} 会呼叫紧急服务。",
     "att_number_emergency_title_one": "有一个内部号码会呼叫紧急服务",
     "att_number_emergency_title_other": "会呼叫紧急服务的内部号码：{count}",

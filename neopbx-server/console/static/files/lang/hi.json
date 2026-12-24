@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "{network} के फ़ोन को बाहरी पता बताया जाता है, जो दफ़्तर के अंदर अक्सर काम नहीं करता। वह नेटवर्क स्थानीय नेटवर्क में जोड़ें।",
     "att_nat_provider_local": "स्थानीय नेटवर्क में {network} शामिल है, जिसमें प्रदाता का पता {address} है। वह नेटवर्क हटाएँ।",
     "att_nat_title": "कॉल में आवाज़ नहीं आ सकती है",
+    "att_nat_unresolved_title": "बाहरी नंबरों पर कॉल अस्वीकार हो रही हैं",
     "att_number_emergency_detail": "{numbers} डायल करने पर आपातकालीन सेवाओं को कॉल जाती है।",
     "att_number_emergency_title_one": "एक आंतरिक नंबर आपातकालीन सेवाओं को कॉल करता है",
     "att_number_emergency_title_other": "{count} आंतरिक नंबर आपातकालीन सेवाओं को कॉल करते हैं",

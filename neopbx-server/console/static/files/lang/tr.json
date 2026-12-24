@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "{network} ağındaki telefonlara dış adres bildiriliyor; bu, ofis içinde çoğu zaman çalışmaz. O ağı yerel ağlara ekle.",
     "att_nat_provider_local": "Yerel ağlar, sağlayıcının {address} adresini içeren {network} ağını kapsıyor. O ağı çıkar.",
     "att_nat_title": "Aramalarda ses olmayabilir",
+    "att_nat_unresolved_title": "Dış numaralara yapılan aramalar reddediliyor",
     "att_number_emergency_detail": "{numbers} çevirmek acil servisleri arar.",
     "att_number_emergency_title_one": "Bir dahili numara acil servisleri arıyor",
     "att_number_emergency_title_other": "Acil servisleri arayan dahili numaralar: {count}",

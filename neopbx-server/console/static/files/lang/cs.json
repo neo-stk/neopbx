@@ -5617,6 +5617,7 @@
     "att_nat_phones_not_local": "Telefony v síti {network} dostávají vnější adresu, což uvnitř kanceláře často nefunguje. Přidejte tuto síť do místních sítí.",
     "att_nat_provider_local": "Místní sítě obsahují {network}, ve které leží adresa poskytovatele {address}. Tuto síť odeberte.",
     "att_nat_title": "Hovory mohou být bez zvuku",
+    "att_nat_unresolved_title": "Hovory na vnější čísla se odmítají",
     "att_number_emergency_detail": "Vytočení {numbers} volá tísňové služby.",
     "att_number_emergency_title_one": "Interní číslo volá tísňové služby",
     "att_number_emergency_title_other": "Interní čísla, která volají tísňové služby: {count}",
