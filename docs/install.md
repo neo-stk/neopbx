@@ -323,10 +323,9 @@ for its own private, shared, loopback and link-local IPv4 addresses so Asterisk 
 external address for audio outside the local networks. Asterisk also uses the external address in
 Contact and Via for those peers, and in From when it sends a request to a desk phone on any
 network. Check the added routes in Settings › Network or run `neopbx settings network`.
-Restart Asterisk after changing the NAT settings.
 
-With a changing public address, enter a host name your router keeps current (dynamic DNS): Asterisk
-looks it up again every minute. Admin Home says when the external address is missing, private, or a
+With a changing public address, enter a host name your router keeps current (dynamic DNS): the server
+looks it up every minute and keeps the last address while the name gives no answer. Admin Home says when the external address is missing, private, or a
 name that leads nowhere, and **Test connection** on a line asks the line's provider at which address
 it sees the server and names a difference.
 

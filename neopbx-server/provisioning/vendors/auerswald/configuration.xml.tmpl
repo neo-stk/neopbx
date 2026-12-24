@@ -19,6 +19,9 @@
       <protocolType>{{.Protocol}}</protocolType>
       <secureConnection>{{.Secure}}</secureConnection>
       <srtp>{{.SRTP}}</srtp>
+{{- if and .Secure $.Authority}}
+      <certificate>{{$.Authority}}</certificate>
+{{- end}}
       <dtmfMethod>rtpPayload</dtmfMethod>
       <vmb>{{x .Voicemail}}</vmb>
       <audiocodecs>

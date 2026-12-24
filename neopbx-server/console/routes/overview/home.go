@@ -190,6 +190,15 @@ const (
 	// encryption than the base's own (#2628). count is the handsets,
 	// details names.
 	AttentionHandsetsDiffer = "handsets_differ"
+	// AttentionPhonesUntrusting: phones that do not have the authority of
+	// the server's certificate, which is not from a public one, so they
+	// refuse the server once they check it (#110). count is the phones.
+	AttentionPhonesUntrusting = "phones_without_authority"
+	// AttentionPhonesUnchecked: phones of models nothing hands that
+	// authority to, or every phone while the server does not have it: they do
+	// not check the server or need it by hand. count is the phones, details
+	// cause "model" or "missing".
+	AttentionPhonesUnchecked = "phones_cannot_check"
 	// The VM image's own items (#819), from what its root timer read
 	// (updater.OSStatus) and the update service's last result:
 	// security updates waiting longer than ApplianceSecurityGrace (details
@@ -663,6 +672,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			return
 		} else if ok {
 			attention = append(attention, item)
+		}
+		if items, err := h.authorityAttention(ctx); err != nil {
+			routeutil.Internal(w, r, "home phones and the certificate", err)
+			return
+		} else {
+			attention = append(attention, items...)
 		}
 		if item, ok, err := h.handsetsAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home handsets", err)
@@ -1261,7 +1276,7 @@ func kindRank(kind string) int {
 		return 3
 	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed:
 		return 4
-	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer:
+	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer, AttentionPhonesUntrusting, AttentionPhonesUnchecked:
 		return 5
 	case AttentionDiskFull, AttentionDiskLow, AttentionRecordingStorageFull:
 		return 6
@@ -1599,6 +1614,31 @@ func (h *homeHandlers) tlsAttention(ctx context.Context) (AttentionItem, bool, e
 		item.Href, item.Details["cause"] = "/admin/settings/network#phone-engine", "restart"
 	}
 	return item, true, nil
+}
+
+// authorityAttention says how many phones cannot check the server's
+// certificate, or would refuse it.
+func (h *homeHandlers) authorityAttention(ctx context.Context) ([]AttentionItem, error) {
+	if h.d.PhoneAuthority == nil {
+		return nil, nil
+	}
+	waits, never, err := h.d.PhoneAuthority(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var items []AttentionItem
+	if waits > 0 {
+		items = append(items, AttentionItem{Kind: AttentionPhonesUntrusting, Severity: SeverityWarning, Count: waits, Href: "/admin/devices", Details: map[string]string{}})
+	}
+	if never > 0 {
+		cause := "model"
+		if h.d.Certs != nil && len(h.d.Certs.Trust().Authorities) == 0 {
+			cause = "missing"
+		}
+		items = append(items, AttentionItem{Kind: AttentionPhonesUnchecked, Severity: SeverityWarning, Count: never,
+			Href: "/admin/settings/network#certificate-in-use", Details: map[string]string{"cause": cause}})
+	}
+	return items, nil
 }
 
 // handsetsAttention names the handsets that cannot work the way their base

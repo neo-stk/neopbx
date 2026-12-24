@@ -31,10 +31,11 @@
 		type PhoneConfig,
 		type PhoneModel,
 		type PhoneProvisioning,
-		type PhoneVendor
+		type PhoneVendor,
+		type PhoneWarning
 	} from '#lib/api/phones.ts';
 	import { getDeviceKeys, type DeviceKeys } from '#lib/api/presence.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
@@ -67,6 +68,8 @@
 	const id = $derived(page.params.id ?? '');
 
 	let phone = $state.raw<Phone | null>(null);
+	/** Only the phone's own answer has them, an action's has none */
+	let warnings = $state.raw<PhoneWarning[]>([]);
 	const canEdit = $derived(!!phone?.can_edit && canWrite('device.edit'));
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
@@ -89,6 +92,7 @@
 	async function load() {
 		try {
 			phone = await getPhone(id);
+			warnings = phone.warnings ?? [];
 			loadError = null;
 			notFound = false;
 			setPageTitle(t('phones.phone_title', { mac: phone.mac }));
@@ -361,7 +365,20 @@
 			<h2 id="phone-facts-title">{t('phones.facts_title')}</h2>
 			<Facts items={facts} label={t('phones.facts_title')} />
 			{#if phone.firmware_needed}
-				<p class="firmware-needed">{t('phones.firmware_needed', { version: phone.firmware_needed })}</p>
+				<p class="attention">{t('phones.firmware_needed', { version: phone.firmware_needed })}</p>
+			{/if}
+			{#each warnings as w (w.code)}<p class="attention">{w.message}</p>{/each}
+			{#if phone.config_waiting_since}
+				<p class="attention waiting">
+					{t('phones.config_waiting', { at: formatDateTime(phone.config_waiting_since) })}
+				</p>
+				{#if canEdit}
+					<div class="fetch-now">
+						<Button size="sm" busy={busy === 'resync'} onclick={() => void resync()}
+							>{t('phones.config_waiting_action')}</Button
+						>
+					</div>
+				{/if}
 			{/if}
 			{#if phone.device_id}
 				<a
@@ -513,7 +530,7 @@
 		margin: 0;
 		max-width: var(--measure);
 	}
-	.section .firmware-needed {
+	.section .attention {
 		margin-block-start: var(--space-3);
 		color: var(--np-amber);
 		font-weight: 500;

@@ -81,5 +81,8 @@ var _ = readsFirmwareSettings("snom", func(t *testing.T, body []byte) []string {
 	if len(s.Keys) > 0 {
 		out = append(out, "fkey")
 	}
+	if len(s.Certificates) > 0 {
+		out = append(out, "certificate")
+	}
 	return out
 })

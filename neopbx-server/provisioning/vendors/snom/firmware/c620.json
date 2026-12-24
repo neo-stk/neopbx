@@ -8,6 +8,7 @@
     }
   ],
   "settings": [
+    "file.certificate.x.url",
     "log.syslog_enable",
     "log.syslog_server_address",
     "log.syslog_server_port",
@@ -17,6 +18,7 @@
     "network.vlan.wan.priority",
     "profile.admin.access_password",
     "provisioning.bootup_check_enable",
+    "provisioning.check_trusted_certificate",
     "provisioning.firmware_url",
     "provisioning.remote_check_sync_enable",
     "provisioning.resync_mode",
@@ -26,6 +28,7 @@
     "sip_account.x.access_code_retrieve_voicemail",
     "sip_account.x.authentication_access_password",
     "sip_account.x.authentication_name",
+    "sip_account.x.check_trusted_certificate",
     "sip_account.x.codec_priority.n",
     "sip_account.x.display_name",
     "sip_account.x.dtmf_transport_method",

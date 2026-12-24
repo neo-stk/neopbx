@@ -72,6 +72,10 @@ type Config struct {
 	// a container, use an address the container can reach, such as the
 	// Docker bridge gateway.
 	IP string
+	// MediaIP is the address of the phone's RTP sockets and in its SDP when
+	// it is another than IP: a web caller outside, whose signalling comes
+	// from the server's own socket. Empty means IP.
+	MediaIP string
 	// Codecs lists the codecs the phone offers, best first. Empty means
 	// PCMU, then PCMA.
 	Codecs []Codec
@@ -141,6 +145,9 @@ type Config struct {
 	// Logf receives every log line of the phone as it is written, in
 	// addition to the phone's own log (see Log). It may be nil.
 	Logf func(line string)
+	// Headers ("Name: value") go on every request the phone sends, in and
+	// outside a call, except ACK, CANCEL, BYE and NOTIFY.
+	Headers []string
 	// UserAgent is the User-Agent header of every request. Empty means
 	// "phonefarm". Asterisk adds vendor parts to presence bodies by it.
 	UserAgent string
@@ -243,6 +250,11 @@ func NewPhone(cfg Config) (*Phone, error) {
 	ip := net.ParseIP(cfg.IP)
 	if ip == nil || ip.IsUnspecified() {
 		return nil, fmt.Errorf("phonefarm: IP must be one concrete address, not %q", cfg.IP)
+	}
+	if cfg.MediaIP != "" {
+		if ip = net.ParseIP(cfg.MediaIP); ip == nil || ip.IsUnspecified() {
+			return nil, fmt.Errorf("phonefarm: MediaIP must be one concrete address, not %q", cfg.MediaIP)
+		}
 	}
 	p := &Phone{
 		cfg:     cfg,
@@ -647,9 +659,18 @@ func (p *Phone) prepare(req *sip.Request) {
 	if req.GetHeader("User-Agent") == nil {
 		req.AppendHeader(sip.NewHeader("User-Agent", p.userAgent()))
 	}
+	p.addHeaders(req)
 	req.SetTransport(strings.ToUpper(p.network))
 	if p.cfg.Registrar != "" {
 		req.SetDestination(p.cfg.Registrar)
+	}
+}
+
+// addHeaders puts Config.Headers on a request.
+func (p *Phone) addHeaders(req *sip.Request) {
+	for _, h := range p.cfg.Headers {
+		name, value, _ := strings.Cut(h, ": ")
+		req.AppendHeader(sip.NewHeader(name, value))
 	}
 }
 

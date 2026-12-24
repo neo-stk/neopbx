@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gs_provision version="1">
+  <mac>00005e005302</mac>
+  <config version="1">
+    <P271>1</P271>
+    <P47>pbx.example.com:5061</P47>
+    <P35>dev-17</P35>
+    <P36>dev-17</P36>
+    <P34>sip-pass-17</P34>
+    <P3>Anna Fischer</P3>
+    <P31>1</P31>
+    <P270>201</P270>
+    <P90>0</P90>
+    <P33>*97</P33>
+    <P130>2</P130>
+    <P32>10</P32>
+    <P2311>1</P2311>
+    <P2367>1</P2367>
+    <P183>1</P183>
+    <P57>9</P57>
+    <P58>8</P58>
+    <P59>0</P59>
+    <P60>0</P60>
+    <P61>0</P61>
+    <P62>0</P62>
+    <P46>0</P46>
+    <P401>0</P401>
+    <P406></P406>
+    <P501>0</P501>
+    <P506></P506>
+    <P1363>0</P1363>
+    <P1364>0</P1364>
+    <P1465></P1465>
+    <P1466></P1466>
+    <P1365>0</P1365>
+    <P1366>0</P1366>
+    <P1467></P1467>
+    <P1468></P1468>
+    <P1367>0</P1367>
+    <P1368>0</P1368>
+    <P1469></P1469>
+    <P1470></P1470>
+    <P323>0</P323>
+    <P301>0</P301>
+    <P302></P302>
+    <P303></P303>
+    <P324>0</P324>
+    <P304>0</P304>
+    <P305></P305>
+    <P306></P306>
+    <P325>0</P325>
+    <P307>0</P307>
+    <P308></P308>
+    <P309></P309>
+    <P326>0</P326>
+    <P310>0</P310>
+    <P311></P311>
+    <P312></P312>
+    <P327>0</P327>
+    <P313>0</P313>
+    <P314></P314>
+    <P315></P315>
+    <P328>0</P328>
+    <P316>0</P316>
+    <P317></P317>
+    <P318></P318>
+    <P329>0</P329>
+    <P319>0</P319>
+    <P320></P320>
+    <P321></P321>
+    <P353>0</P353>
+    <P354>0</P354>
+    <P355></P355>
+    <P356></P356>
+    <P212>2</P212>
+    <P237>pbx.example.com/provisioning/7/TOKEN/</P237>
+    <P145>0</P145>
+    <P22030>1</P22030>
+    <P8463>1</P8463>
+    <P8502>2</P8502>
+    <P8433>-----BEGIN CERTIFICATE-----
+MIIBmjCCAT+gAwIBAgICA+gwCgYIKoZIzj0EAwIwMjEQMA4GA1UEChMHRXhhbXBs
+ZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgb25lMB4XDTI2MDEwMTAwMDAw
+MFoXDTM2MDEwMTAwMDAwMFowMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMV
+RXhhbXBsZSBhdXRob3JpdHkgb25lMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE
+uf5uotxjUyIuEoi6OX/EY+oinq10WCLXK3KSUvCvQNI9NBXDAWfWGrVdeJ8X9cnG
+dlik92lKncCVJY7kltUxTaNFMEMwDgYDVR0PAQH/BAQDAgIEMBIGA1UdEwEB/wQI
+MAYBAf8CAQAwHQYDVR0OBBYEFKBlawG67Ne6cj2jxt7Z8zsMEuCPMAoGCCqGSM49
+BAMCA0kAMEYCIQDFdM+2+R8QTnv4nh9t3HeuGplLeLB7eVFT8QES8E9xzAIhANYN
+QGQ6wSDf86ZATLoYqADlMH8e0saztfUvpR/SvbmG
+-----END CERTIFICATE-----</P8433>
+    <P8434>-----BEGIN CERTIFICATE-----
+MIIBmTCCAT+gAwIBAgICA+kwCgYIKoZIzj0EAwIwMjEQMA4GA1UEChMHRXhhbXBs
+ZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgdHdvMB4XDTI2MDEwMTAwMDAw
+MFoXDTM2MDEwMTAwMDAwMFowMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMV
+RXhhbXBsZSBhdXRob3JpdHkgdHdvMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE
+7SkCHxhjj6xunN4OVe3DislAoJNNf2Z8olo62vld//FSKPdoMKTuvcuYDN0apDNK
+ZA1PxiNS3UYoz/SEMoHYaqNFMEMwDgYDVR0PAQH/BAQDAgIEMBIGA1UdEwEB/wQI
+MAYBAf8CAQAwHQYDVR0OBBYEFL8TMhdy09/DsSzzi6OEX+6s5uDHMAoGCCqGSM49
+BAMCA0gAMEUCIQDojU7WLKMIUpqCF5vIpkoJC13kSNkzwLmBovk+DZT3rQIgA0hN
+oQ4T+IkRH7Tyyip0StCrb0r7wZTwFoZE6uSvzTY=
+-----END CERTIFICATE-----</P8434>
+    <P22293>12</P22293>
+    <P2>phone-admin-pw</P2>
+    <P64>CET-1CEST-2,M3.5.0/02:00:00,M10.5.0/03:00:00</P64>
+    <P143>0</P143>
+    <P30>ntp1.example.com</P30>
+    <P144>0</P144>
+    <P87>5</P87>
+    <P1684>1</P1684>
+    <P51>20</P51>
+    <P207></P207>
+    <P208>0</P208>
+    <P194>1</P194>
+    <P193>1440</P193>
+    <P182>0</P182>
+  </config>
+</gs_provision>

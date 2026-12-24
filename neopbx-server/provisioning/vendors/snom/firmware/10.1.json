@@ -34,7 +34,10 @@
   ],
   "settings": [
     "admin_mode_password",
+    "answer_after_policy",
+    "certificate",
     "codec_priority_list",
+    "filter_registrar",
     "firmware",
     "fkey",
     "http_pass",

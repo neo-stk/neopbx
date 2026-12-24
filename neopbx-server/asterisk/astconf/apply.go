@@ -38,7 +38,6 @@ type owner struct {
 var fileOwners = map[string]owner{
 	FileAsterisk:       {restart: true},
 	FileModules:        {restart: true},
-	FileDNS:            {restart: true},
 	FileLogger:         {module: "logger"},
 	FilePJSIP:          {module: "res_pjsip.so"},
 	FilePJSIPTransport: {module: "res_pjsip.so"},
@@ -80,8 +79,13 @@ var startOnlyCheck = map[string]func(old, data []byte) bool{
 	FilePJSIPTransport: transportsNeedRestart,
 }
 
+// reloadsOnTransport are the options of a transport a reload changes while
+// the transport runs: what it names to whom.
+var reloadsOnTransport = []string{"external_media_address", "external_signaling_address", "local_net"}
+
 // transportsNeedRestart reports whether a transport of the old
-// pjsip_transports.conf changed or is gone from the new one. A reload of
+// pjsip_transports.conf changed in more than reloadsOnTransport, or is gone
+// from the new one. A reload of
 // res_pjsip.so starts a transport new in the file. It keeps the options of
 // one that runs until Asterisk restarts ("not fully reloadable, not
 // reloading: protocol, bind, TLS (everything but certificate and private
@@ -93,6 +97,13 @@ var startOnlyCheck = map[string]func(old, data []byte) bool{
 // on the Asterisk image).
 func transportsNeedRestart(old, data []byte) bool {
 	before, after := confSections(old), confSections(data)
+	for _, sections := range []map[string]map[string][]string{before, after} {
+		for _, opts := range sections {
+			for _, o := range reloadsOnTransport {
+				delete(opts, o)
+			}
+		}
+	}
 	for name, was := range before {
 		if now, ok := after[name]; !ok || fmt.Sprint(was) != fmt.Sprint(now) {
 			return true

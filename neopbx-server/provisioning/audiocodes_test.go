@@ -15,7 +15,7 @@ const audiocodesTestAgent = "AudioCodes 445HD 3.5.1.1 00:00:5e:00:53:c0"
 // describes it: name=value, no spaces around =, one per line.
 func audiocodesParameters(t *testing.T, body []byte) (map[string][]string, []string) {
 	t.Helper()
-	line := regexp.MustCompile(`^([a-z_][a-z0-9_/]*)=(.*)$`)
+	line := regexp.MustCompile(`^([a-z_][A-Za-z0-9_/]*)=(.*)$`)
 	out := map[string][]string{}
 	var order []string
 	for i, l := range strings.Split(strings.TrimSuffix(string(body), "\n"), "\n") {

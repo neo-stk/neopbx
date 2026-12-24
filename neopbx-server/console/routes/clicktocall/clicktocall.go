@@ -538,7 +538,7 @@ func (h *handlers) place(w http.ResponseWriter, r *http.Request, extension, devi
 		return "", false
 	}
 	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: extension, DeviceID: device, Number: number,
-		Own: authn.SignedIn(r), Personal: true})
+		Own: authn.SignedIn(r), Personal: true, AnswersItself: authn.SignedIn(r) || pairedBrowser(r)})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
@@ -557,10 +557,17 @@ func (h *handlers) place(w http.ResponseWriter, r *http.Request, extension, devi
 // calls from the account's extension: when the account has none it is
 // told so, as a browser session is.
 func refuseScopedToken(w http.ResponseWriter, r *http.Request) bool {
-	if p := authn.From(r); p != nil && p.Token != nil && p.Token.Purpose == admintoken.PurposeClickToCall {
+	if pairedBrowser(r) {
 		return false
 	}
 	return routeutil.RefuseTokenNotForSelf(w, r)
+}
+
+// pairedBrowser reports whether the token of a browser extension the person
+// paired made the request.
+func pairedBrowser(r *http.Request) bool {
+	p := authn.From(r)
+	return p != nil && p.Token != nil && p.Token.Purpose == admintoken.PurposeClickToCall
 }
 
 // ownExtension is the account's extension for the routes of the paired

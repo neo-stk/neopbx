@@ -49,7 +49,8 @@ type Info struct {
 	Fingerprint string
 	// KeyType is "ECDSA P-256", "RSA 2048" and so on.
 	KeyType string
-	// SelfSigned is true when the leaf signed itself.
+	// SelfSigned is true when the leaf signed itself or the server's own
+	// authority signed it (the self-signed source).
 	SelfSigned bool
 	// ChainLength counts the certificates in the file, the leaf included.
 	ChainLength int

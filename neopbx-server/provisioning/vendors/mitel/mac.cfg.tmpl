@@ -3,6 +3,15 @@
 # Guide, Release 6.4 SP3.
 sip transport protocol: {{.Transport}}
 sip customized codec: {{v .Codecs}}
+{{- if .Authority}}
+# The authority of the server's certificate, for its files and for SIP over TLS
+https user certificates: {{v .Authority}}
+sips trusted certificates: {{v .Authority}}
+{{- end}}
+# Pages and intercom calls answer by themselves, not during a call, and calls come from the SIP server alone
+sip allow auto answer: 1
+sip intercom allow barge in: 0
+sip whitelist: 1
 {{- range .Lines}}
 sip line{{.N}} auth name: {{v .User}}
 sip line{{.N}} password: {{v .Password}}

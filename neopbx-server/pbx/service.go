@@ -88,6 +88,9 @@ type Options struct {
 	// the IP version a line reaches its provider's name over
 	// (astconf.WithTrunkFamilies). Nil takes every address as reachable.
 	HasRoute func(netip.Addr) bool
+	// LookupEvery is how often the external address and the lines' names are
+	// looked up again. Zero means a minute.
+	LookupEvery time.Duration
 	// SendsFrom is the address the machine sends from towards another, for the
 	// check of the NAT settings (NATProblems). Nil checks nothing.
 	SendsFrom func(netip.Addr) (netip.Addr, bool)
@@ -359,12 +362,14 @@ type Service struct {
 	// noSource holds Trunk.NoSource of the last written apply, by trunk
 	// id, in the same way.
 	noSource map[string][]string
-	// overIPv6 holds whether each server's name was reached over IPv6 at the
-	// last written apply, by name
-	overIPv6 map[string]bool
 	// localName holds which names led into the local networks, in the same way
 	localName map[string]bool
 	nat       natCheck
+	external  externalAddress
+	families  atomic.Pointer[lineFamilies]
+	// withoutAddress are the lines that take emergency calls only while
+	// the external address is unknown (noteLinesWithoutAddress).
+	withoutAddress atomic.Pointer[[]string]
 	// lastDevices holds the devices of the last model Asterisk got, by id, and
 	// keptDevices those of them that left the phone system and stay for an
 	// emergency call (keepEmergencyDevices). Only applies touch them.
@@ -499,6 +504,9 @@ func New(o Options) (*Service, error) {
 			o.MaxDelay = o.Debounce
 		}
 	}
+	if o.LookupEvery <= 0 {
+		o.LookupEvery = lookupEvery
+	}
 	if o.Journal == nil {
 		o.Journal = newRecentJournal(1000)
 	}
@@ -511,6 +519,10 @@ func New(o Options) (*Service, error) {
 		requests:   make(chan applyRequest),
 		linkUp:     make(chan struct{}, 1),
 		files:      make(chan struct{}, 1),
+	}
+	if o.Routing != nil {
+		o.Routing = &addressRouting{RoutingSource: o.Routing, s: s}
+		s.o.Routing = o.Routing
 	}
 	s.memory.noted = make(chan struct{}, 1)
 	s.st.since = o.Clock.Now()
@@ -595,6 +607,7 @@ func (s *Service) Start(ctx context.Context) {
 	run(func() { s.tap.run(ctx) })
 	run(func() { s.watchRegistrations(ctx) })
 	run(func() { s.watchNames(ctx) })
+	run(func() { s.watchAddresses(ctx) })
 	run(func() {
 		if err := s.eng.Run(ctx); err != nil {
 			logging.Logf("pbx", "ERROR: the call engine stopped: %v", err)
@@ -1099,9 +1112,13 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	slices.Sort(silent)
 	silent = slices.Compact(silent)
+	model.Asterisk.System.ExternalIP = s.externalIP(ctx, model.Asterisk.System, lookup)
 	model.Asterisk = astconf.WithTrunkSources(ctx, model.Asterisk, lookup)
 	var overIPv6 map[string]bool
-	model.Asterisk, overIPv6 = astconf.WithTrunkFamilies(ctx, model.Asterisk, lookup, s.o.HasRoute, s.overIPv6)
+	families := &lineFamilies{cfg: astconf.Config{System: model.Asterisk.System, Trunks: model.Asterisk.Trunks}}
+	model.Asterisk, overIPv6 = astconf.WithTrunkFamilies(ctx, model.Asterisk, lookup, s.o.HasRoute, s.overIPv6(), true)
+	model.Asterisk = astconf.WithPublicAddress(ctx, model.Asterisk, lookup, s.o.SendsFrom)
+	families.public = model.Asterisk.System.PublicAddress
 	var localName map[string]bool
 	model.Asterisk, localName = astconf.WithLocalTrunks(ctx, model.Asterisk, lookup, s.localName)
 	noSource := map[string][]string{}
@@ -1119,6 +1136,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	model.Asterisk.Trunks = s.noteSecondServers(model.Asterisk.Trunks)
 	// and the failsafe tries it there first, as the engine does
 	model.Asterisk = s.secondFirst(model.Asterisk)
+	nctx, ncancel := context.WithTimeout(ctx, natCheckBudget)
+	withoutAddress := astconf.NATView{Lookup: lookup, Source: s.o.SendsFrom}.LinesWithoutAddress(nctx, model.Asterisk)
+	ncancel()
 	files, err := astconf.Render(model.Asterisk)
 	if err != nil {
 		return fail(ErrCodeInvalid, err)
@@ -1209,6 +1229,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 
 	// The files are in place.
+	s.noteLinesWithoutAddress(withoutAddress)
 	s.lastDevices = devicesNow
 	s.keptEndpoints(devicesNow)
 	now := s.clock.Now().UTC()
@@ -1236,9 +1257,12 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.st.applied, s.st.revision = files, rev
 	s.st.emergency = emergencyStatus(model.Asterisk)
 	s.leftOut.Store(&leftOut)
-	s.refused, s.noSource, s.overIPv6, s.localName = refused, noSource, overIPv6, localName
+	s.refused, s.noSource, s.localName = refused, noSource, localName
+	families.over6 = overIPv6
+	s.families.Store(families)
 	s.silent.Store(&silent)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
+	moving := s.otherVersion(model.Asterisk.Trunks)
 	s.nat.applied(model.Asterisk)
 	s.st.writesTLS = model.Asterisk.System.TLS.Enabled
 	s.st.natMediaWarning = model.Asterisk.System.NATMayAdvertisePrivateMedia()
@@ -1269,7 +1293,13 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	held := s.st.aclHeld
 	s.mu.Unlock()
 	if err == nil && slices.Contains(res.Reloaded, "res_pjsip.so") && !rl.held {
-		s.signInNewLogins(model.Asterisk.Trunks)
+		// A reload nobody took leaves the address untold: the one that
+		// follows signs the lines in again
+		moved := !slices.Contains(rl.skipped, "res_pjsip.so") && s.externalTold(files)
+		s.signInNewLogins(model.Asterisk.Trunks, moved)
+		for _, name := range moving {
+			s.WatchRegistration(name)
+		}
 	}
 	if held {
 		s.cmu.Lock()
@@ -1957,7 +1987,7 @@ func (s *Service) heldBeforeStart(files astconf.Files) bool {
 	}
 	for _, c := range plan.Changes {
 		switch c.File {
-		case astconf.FilePJSIP, astconf.FilePJSIPDevices, astconf.FilePJSIPTrunks:
+		case astconf.FilePJSIP, astconf.FilePJSIPTransport, astconf.FilePJSIPDevices, astconf.FilePJSIPTrunks:
 			return false
 		}
 	}
@@ -1967,7 +1997,7 @@ func (s *Service) heldBeforeStart(files astconf.Files) bool {
 // pjsipOthersEqual reports whether the files res_pjsip.so reads, but for
 // pjsip_acl.conf, are the same in the applied and the new files.
 func pjsipOthersEqual(before, after astconf.Files) bool {
-	for _, name := range []string{astconf.FilePJSIP, astconf.FilePJSIPDevices, astconf.FilePJSIPTrunks} {
+	for _, name := range []string{astconf.FilePJSIP, astconf.FilePJSIPTransport, astconf.FilePJSIPDevices, astconf.FilePJSIPTrunks} {
 		if !bytes.Equal(before[name], after[name]) {
 			return false
 		}

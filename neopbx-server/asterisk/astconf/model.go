@@ -328,6 +328,14 @@ type System struct {
 	// networks that need no address rewriting.
 	ExternalAddress string
 	LocalNetworks   []string
+	// ExternalIP is the IPv4 address ExternalAddress has when it is a host
+	// name, as the server last learned it; the zero address while it never
+	// did (external.go).
+	ExternalIP netip.Addr
+	// PublicAddress is the machine's own public IPv4 address, the one it
+	// sends to the internet from, while no external address is set; the zero
+	// address without one (WithPublicAddress).
+	PublicAddress netip.Addr
 	// InterfaceAddresses are the addresses in Asterisk's network namespace.
 	InterfaceAddresses []netip.Addr
 
@@ -858,6 +866,14 @@ func (t Trunk) nextHop() string {
 		return t.OutboundProxy
 	}
 	return t.Host
+}
+
+// nextPort is the port of the next hop, 0 when none is set.
+func (t Trunk) nextPort() int {
+	if t.OutboundProxy != "" {
+		return t.OutboundProxyPort
+	}
+	return t.Port
 }
 
 // IPv6 reports whether the trunk reaches its next hop (its outbound proxy,

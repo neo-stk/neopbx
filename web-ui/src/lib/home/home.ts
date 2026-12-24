@@ -142,6 +142,8 @@ export function natProblemText(
 	switch (problem) {
 		case 'external_unknown':
 			return t('home.att_nat_external_unknown', values);
+		case 'external_unresolved':
+			return t('home.att_nat_external_unresolved', values);
 		case 'external_private':
 			return t('home.att_nat_external_private', values);
 		case 'external_wrong':
@@ -604,7 +606,8 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			};
 		case 'nat_address':
 			return {
-				title: t('home.att_nat_title'),
+				title:
+					d.problem === 'external_unresolved' ? t('home.att_nat_unresolved_title') : t('home.att_nat_title'),
 				detail: natProblemText(d.problem ?? '', d),
 				actionLabel: t('home.att_nat_action')
 			};
@@ -628,6 +631,25 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: t('home.att_handsets_differ_title'),
 				detail: t('home.att_handsets_differ_detail', { names: d.names ?? '' }),
 				actionLabel: t('home.att_handsets_differ_action')
+			};
+		case 'phones_without_authority':
+			return {
+				title: tn(
+					'home.att_phones_without_authority_one',
+					'home.att_phones_without_authority_other',
+					item.count
+				),
+				detail: t('home.att_phones_without_authority_detail'),
+				actionLabel: t('home.att_phone_refused_action_all')
+			};
+		case 'phones_cannot_check':
+			return {
+				title: tn('home.att_phones_cannot_check_one', 'home.att_phones_cannot_check_other', item.count),
+				detail:
+					d.cause === 'missing'
+						? t('home.att_phones_cannot_check_missing')
+						: t('home.att_phones_cannot_check_model'),
+				actionLabel: t('home.att_cert_action')
 			};
 		case 'appliance_security_updates':
 			return {

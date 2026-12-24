@@ -5,12 +5,12 @@
 {{- if .Numbered}}
   <config version="1">
 {{- range .Settings}}
-    <{{.Name}}>{{x .Value}}</{{.Name}}>
+    <{{.Name}}>{{if .PEM}}{{.PEM}}{{else}}{{x .Value}}{{end}}</{{.Name}}>
 {{- end}}
 {{- else}}
   <config version="2">
 {{- range .Settings}}
-    <item name="{{x .Name}}">{{x .Value}}</item>
+    <item name="{{x .Name}}">{{if .PEM}}{{.PEM}}{{else}}{{x .Value}}{{end}}</item>
 {{- end}}
 {{- end}}
   </config>

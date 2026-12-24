@@ -13,34 +13,134 @@ import (
 	"time"
 )
 
-// Lookup resolves a host name to its addresses.
+// Lookup resolves a host name to its addresses: those Asterisk takes for an
+// identify object's match entry, unless the context asks for others (ofHost,
+// ofServers).
 type Lookup func(ctx context.Context, name string) ([]netip.Addr, error)
 
-// NetLookup resolves a name with the system's resolver, as Asterisk does
-// for a trunk's match entry: a name without addresses of its own may have
-// SRV records that name servers.
+// lookupKind says in a Lookup's context which addresses of the name it is
+// about.
+type lookupKind struct{}
+
+const hostItself = "host"
+
+// ofHost asks for the addresses of the host itself, without SRV records: where
+// Asterisk sends to a name with a port, and what an external address is.
+func ofHost(ctx context.Context) context.Context {
+	return context.WithValue(ctx, lookupKind{}, hostItself)
+}
+
+// ofServers asks for the addresses of the servers the name's SRV records for
+// a transport lead to, not found without such records.
+func ofServers(ctx context.Context, t Transport) context.Context {
+	return context.WithValue(ctx, lookupKind{}, srvOf(t))
+}
+
+// srvOf is the prefix of the SRV records Asterisk asks for on a transport.
+func srvOf(t Transport) string {
+	switch t {
+	case TransportTLS:
+		return "_sips._tcp."
+	case TransportTCP:
+		return "_sip._tcp."
+	}
+	return "_sip._udp."
+}
+
+// NetLookup is LookupBy with the system's resolver.
 func NetLookup(ctx context.Context, name string) ([]netip.Addr, error) {
-	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", name)
-	if !notFound(err) {
-		return addrs, err
-	}
-	for _, s := range [][2]string{{"sip", "udp"}, {"sip", "tcp"}, {"sips", "tcp"}} {
-		_, servers, srvErr := net.DefaultResolver.LookupSRV(ctx, s[0], s[1], name)
-		if srvErr != nil && !notFound(srvErr) {
-			return nil, srvErr
+	return LookupBy(net.DefaultResolver)(ctx, name)
+}
+
+// srvPatience is how long the lookup of a match entry waits for its SRV
+// records once the host itself has an answer: some routers' name servers
+// never answer a question for SRV records.
+const srvPatience = time.Second
+
+// LookupBy resolves names with a resolver. For a match entry it goes as
+// Asterisk does: the servers of the name's SRV records, of whatever
+// transport, and the host itself only without any.
+func LookupBy(r *net.Resolver) Lookup {
+	host := func(ctx context.Context, name string) ([]netip.Addr, error) { return r.LookupNetIP(ctx, "ip", name) }
+	servers := func(ctx context.Context, name string) ([]netip.Addr, error) {
+		_, records, err := r.LookupSRV(ctx, "", "", name)
+		if err != nil {
+			return nil, err
 		}
-		for _, server := range servers {
-			got, hostErr := net.DefaultResolver.LookupNetIP(ctx, "ip", server.Target)
-			if hostErr != nil && !notFound(hostErr) {
-				return nil, hostErr
+		// A server without an answer does not hide where the others lead
+		var out []netip.Addr
+		var silent error
+		for _, s := range records {
+			got, err := host(ctx, s.Target)
+			if err != nil && !notFound(err) {
+				silent = err
 			}
-			addrs = append(addrs, got...)
+			out = append(out, got...)
+		}
+		if silent != nil {
+			return out, silent
+		}
+		if len(out) == 0 {
+			return nil, &net.DNSError{Err: "no server has an address", Name: name, IsNotFound: true}
+		}
+		return out, nil
+	}
+	return func(ctx context.Context, name string) ([]netip.Addr, error) {
+		switch kind, _ := ctx.Value(lookupKind{}).(string); kind {
+		case "":
+		case hostItself:
+			return host(ctx, name)
+		default:
+			return servers(ctx, kind+name)
+		}
+		sctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		kinds := []Transport{TransportUDP, TransportTCP, TransportTLS}
+		found, errs := make([][]netip.Addr, len(kinds)), make([]error, len(kinds))
+		var wg sync.WaitGroup
+		for i, t := range kinds {
+			wg.Go(func() { found[i], errs[i] = servers(sctx, srvOf(t)+name) })
+		}
+		own, ownErr := host(ctx, name)
+		if ownErr == nil {
+			defer time.AfterFunc(srvPatience, cancel).Stop()
+		}
+		wg.Wait()
+		if all := slices.Concat(found...); len(all) > 0 {
+			return all, nil
+		}
+		if notFound(ownErr) {
+			// Whether the name leads nowhere is known once each question
+			// has its answer
+			for _, err := range errs {
+				if err != nil && !notFound(err) {
+					return nil, err
+				}
+			}
+		}
+		return own, ownErr
+	}
+}
+
+// nextHopAddresses are the addresses Asterisk sends a trunk's requests to
+// when its next hop is a name: without a port, the servers of its SRV
+// records for the trunk's transport, else the host itself.
+func (t Trunk) nextHopAddresses(ctx context.Context, lookup Lookup) ([]netip.Addr, error) {
+	if t.nextPort() == 0 {
+		addrs, err := lookup(ofServers(ctx, t.Transport), t.nextHop())
+		if err == nil && len(addrs) > 0 || err != nil && !notFound(err) {
+			return addrs, err
 		}
 	}
-	if len(addrs) > 0 {
-		return addrs, nil
+	return lookup(ofHost(ctx), t.nextHop())
+}
+
+// nextHopKey names the question nextHopAddresses asks, for its last answer.
+func (t Trunk) nextHopKey() string {
+	if t.nextPort() == 0 {
+		return srvOf(t.Transport) + t.nextHop()
 	}
-	return nil, err
+	return t.nextHop()
 }
 
 // notFound reports the answer that a name has no records, as against a
@@ -50,7 +150,7 @@ func notFound(err error) bool {
 	return errors.As(err, &dns) && dns.IsNotFound
 }
 
-// Remember is lookup with each name asked once, for several at a time.
+// Remember is lookup with each question asked once, for several at a time.
 func Remember(lookup Lookup) Lookup {
 	if lookup == nil {
 		return nil
@@ -59,16 +159,19 @@ func Remember(lookup Lookup) Lookup {
 		addrs []netip.Addr
 		err   error
 	}
+	type question struct{ kind, name string }
 	var mu sync.Mutex
-	known := map[string]answer{}
+	known := map[question]answer{}
 	return func(ctx context.Context, name string) ([]netip.Addr, error) {
+		kind, _ := ctx.Value(lookupKind{}).(string)
+		q := question{kind, name}
 		mu.Lock()
-		a, ok := known[name]
+		a, ok := known[q]
 		mu.Unlock()
 		if !ok {
 			a.addrs, a.err = lookup(ctx, name)
 			mu.Lock()
-			known[name] = a
+			known[q] = a
 			mu.Unlock()
 		}
 		return a.addrs, a.err
@@ -153,9 +256,23 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
 	defer cancel()
 	var out []TrunkNameProblem
-	resolved := resolveNames(ctx, cfg.Trunks, lookup)
-	check := func(id, field, v string) {
-		for _, a := range resolved[v] {
+	// Asterisk sends to the name itself when the line has a port, whatever
+	// its SRV records say. Asked side by side: they share one budget
+	var resolved, hosts map[string][]netip.Addr
+	var wg sync.WaitGroup
+	wg.Go(func() { resolved = resolveNames(ctx, cfg.Trunks, lookup) })
+	wg.Go(func() {
+		hosts = resolveNames(ofHost(ctx), slices.DeleteFunc(slices.Clone(cfg.Trunks), func(t Trunk) bool {
+			return t.Port == 0 && (t.Second == nil || t.Second.Port == 0)
+		}), lookup)
+	})
+	wg.Wait()
+	check := func(id, field, v string, port int) {
+		addrs := resolved[v]
+		if port != 0 {
+			addrs = slices.Concat(addrs, hosts[v])
+		}
+		for _, a := range addrs {
 			a = a.Unmap().WithZone("")
 			p := TrunkNameProblem{TrunkID: id, Field: field, Name: v, Address: a}
 			if what := notTrunkSource(netip.PrefixFrom(a, a.BitLen())); what != "" {
@@ -172,13 +289,13 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 	for i, t := range cfg.Trunks {
 		f := fmt.Sprintf("trunks[%d]", i)
 		if t.Mode != TrunkPeer {
-			check(t.ID, f+".host", t.Host)
+			check(t.ID, f+".host", t.Host, t.Port)
 		}
 		for j, m := range t.Match {
-			check(t.ID, fmt.Sprintf("%s.match[%d]", f, j), m)
+			check(t.ID, fmt.Sprintf("%s.match[%d]", f, j), m, 0)
 		}
 		if t.Second != nil {
-			check(t.ID, f+".second.host", t.Second.Host)
+			check(t.ID, f+".second.host", t.Second.Host, t.Second.Port)
 		}
 	}
 	return out

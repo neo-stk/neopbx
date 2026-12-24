@@ -30,8 +30,8 @@ import (
 //
 // The machine sends what goes to the public network to the router, and the
 // router replaces the private source address with its own, as a router does.
-// It forwards the UDP ports it was told to the machine, with the sender's
-// address left as it is. A packet that names the private address cannot
+// It forwards the UDP and TCP ports it was told to the machine, with the
+// sender's address left as it is. A packet that names the private address cannot
 // come from or reach the outside, so audio flows only when Asterisk names
 // the public address.
 //
@@ -87,9 +87,9 @@ func (h *NATHost) Close(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// NATHost starts a machine behind a NAT whose router forwards the UDP
-// ports. On an error the host is returned with what exists of it.
-func (s *Sandbox) NATHost(ctx context.Context, ports []int) (*NATHost, error) {
+// NATHost starts a machine behind a NAT whose router forwards the UDP and
+// TCP ports. On an error the host is returned with what exists of it.
+func (s *Sandbox) NATHost(ctx context.Context, ports, tcpPorts []int) (*NATHost, error) {
 	h := &NATHost{s: s}
 	network, public, err := s.PublicNetwork(ctx)
 	if err != nil {
@@ -113,7 +113,7 @@ func (s *Sandbox) NATHost(ctx context.Context, ports []int) (*NATHost, error) {
 	if err != nil {
 		return h, err
 	}
-	args := roleArgs{Machine: h.IP, RouterInside: inside, RouterPublic: h.PublicIP, Public: public, Ports: ports}
+	args := roleArgs{Machine: h.IP, RouterInside: inside, RouterPublic: h.PublicIP, Public: public, Ports: ports, TCPPorts: tcpPorts}
 	if h.router, err = s.startRole(ctx, roleRouter, inside, args, map[string]string{network: h.PublicIP}); err != nil {
 		return h, err
 	}
@@ -126,29 +126,36 @@ func (s *Sandbox) NATHost(ctx context.Context, ports []int) (*NATHost, error) {
 // roleArgs are the addresses of the NAT, the same for both ends.
 type roleArgs struct {
 	Machine, RouterInside, RouterPublic, Public string
-	Ports                                       []int
+	Ports, TCPPorts                             []int
 }
 
 func (a roleArgs) String() string {
-	ports := make([]string, 0, len(a.Ports))
-	for _, p := range a.Ports {
-		ports = append(ports, strconv.Itoa(p))
+	list := func(ports []int) string {
+		out := []string{"0"} // never an empty field
+		for _, p := range ports {
+			out = append(out, strconv.Itoa(p))
+		}
+		return strings.Join(out, ",")
 	}
-	return strings.Join([]string{a.Machine, a.RouterInside, a.RouterPublic, a.Public, strings.Join(ports, ",")}, " ")
+	return strings.Join([]string{a.Machine, a.RouterInside, a.RouterPublic, a.Public, list(a.Ports), list(a.TCPPorts)}, " ")
 }
 
 func parseRoleArgs(v string) (roleArgs, error) {
 	f := strings.Fields(v)
-	if len(f) != 5 {
+	if len(f) != 6 {
 		return roleArgs{}, fmt.Errorf("sandbox: %s=%q", envRoleArgs, v)
 	}
 	a := roleArgs{Machine: f[0], RouterInside: f[1], RouterPublic: f[2], Public: f[3]}
-	for _, p := range strings.Split(f[4], ",") {
-		n, err := strconv.Atoi(p)
-		if err != nil {
-			return a, err
+	for i, to := range []*[]int{&a.Ports, &a.TCPPorts} {
+		for _, p := range strings.Split(f[4+i], ",") {
+			n, err := strconv.Atoi(p)
+			if err != nil {
+				return a, err
+			}
+			if n > 0 {
+				*to = append(*to, n)
+			}
 		}
-		a.Ports = append(a.Ports, n)
 	}
 	return a, nil
 }
@@ -204,8 +211,11 @@ func (s *Sandbox) startRole(ctx context.Context, role, ip string, args roleArgs,
 		// The test's name server (ServeNames), for Asterisk on the machine
 		DNS: []string{s.IP},
 	}
+	// The machine makes a device and a route, the router attaches a filter
+	// to its sockets (tcpRouter)
+	spec.CapAdd = []string{"NET_ADMIN"}
 	if role == roleMachine {
-		spec.CapAdd, spec.Devices = []string{"NET_ADMIN"}, []string{"/dev/net/tun"}
+		spec.Devices = []string{"/dev/net/tun"}
 	}
 	id, err := s.Docker.CreateContainer(ctx, spec)
 	if err != nil {
@@ -348,12 +358,19 @@ func runRouter(a roleArgs) error {
 			return err
 		}
 	}
+	tcp, err := newTCPRouter(machine, net.ParseIP(a.RouterPublic).To4(), a.TCPPorts, func(packet []byte) { _, _ = wire.WriteToUDP(packet, to) })
+	if err != nil {
+		return err
+	}
 	fmt.Println(roleReady)
 	buf := make([]byte, 65535)
 	for {
 		n, _, err := wire.ReadFromUDP(buf)
 		if err != nil {
 			return err
+		}
+		if tcp.fromMachine(buf[:n]) {
+			continue
 		}
 		src, dst, sport, dport, data, ok := readUDPPacket(buf[:n])
 		if !ok || !slices.Equal(src, machine) {

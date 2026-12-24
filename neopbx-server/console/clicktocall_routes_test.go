@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	intclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
@@ -218,13 +219,23 @@ func TestClickToCallTokenPlacesACallFromItsOwnExtension(t *testing.T) {
 // signed in: their click to call and their own call from the console. A
 // call made for them by someone with call.control, and a call by an API
 // token (the browser extension's), are not, and click to call places no
-// dial code at all.
+// dial code at all. Their desk phone is asked to answer by itself for a call
+// of their own and of the browser they paired, and for no other (#315).
 func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
+		const asks = "PJSIP_HEADER(add,Call-Info)"
+		plan, err := numbering.Get("DE")
+		if err != nil {
+			t.Fatal(err)
+		}
 		dir := t.TempDir()
 		src := &controlSource{dir: dir}
 		ast := fake.New(intclock.Real(), fake.Options{})
-		svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: src, Control: &pbxControl{}, Link: controlLink{ast}})
+		svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: src, Control: &pbxControl{}, Link: controlLink{ast},
+			Tune: func(c *engine.Config) {
+				c.Routing = engine.StaticRouting{R: &engine.Routing{Plan: plan}}
+				c.AnswersItself = func(engine.Device) map[string]string { return map[string]string{asks: "answer-after=0"} }
+			}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -263,7 +274,7 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 		imp := s.login("olivia", ownerPassword, "192.0.2.66")
 		imp.stepUp(ownerPassword)
 		imp.do("POST", "/api/impersonation/start", map[string]any{"user_id": benID, "reason": "Check Ben's calls"}).want(t, 200, "sign in as Ben")
-		handedOn := func(id string, phone *fake.Phone) bool {
+		handedOn := func(id string, phone *fake.Phone) (got, asked bool) {
 			t.Helper()
 			deadline := time.Now().Add(5 * time.Second)
 			for !phone.Ringing() {
@@ -272,7 +283,7 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
-			var got bool
+			v, _ := ast.Variable(context.Background(), asterisk.ChannelID(id+"-1"), asks)
 			if err := svc.WithCall(context.Background(), id, func(c *engine.Call) error { got = c.HandedOn(); return nil }); err != nil {
 				t.Fatal(err)
 			}
@@ -281,30 +292,41 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 				time.Sleep(10 * time.Millisecond)
 			}
 			time.Sleep(50 * time.Millisecond)
-			return got
+			return got, v != ""
 		}
 		for _, tc := range []struct {
 			name  string
 			call  func() answer
 			own   bool
+			asked bool
 			phone *fake.Phone
 		}{
-			{"Ben's click to call, signed in", func() answer { return benC.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}) }, true, benPhone},
-			{"Ben's own call from the console", func() answer { return benC.do("POST", "/api/calls", map[string]any{"number": "302"}) }, true, benPhone},
-			{"Olivia's own call from the console", func() answer { return owner.do("POST", "/api/calls", map[string]any{"number": "302"}) }, true, oliviaPhone},
+			{"Ben's click to call, signed in", func() answer { return benC.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}) }, true, true, benPhone},
+			{"Ben's own call from the console", func() answer { return benC.do("POST", "/api/calls", map[string]any{"number": "302"}) }, true, true, benPhone},
+			{"Olivia's own call from the console", func() answer { return owner.do("POST", "/api/calls", map[string]any{"number": "302"}) }, true, true, oliviaPhone},
 			{"a call for Ben by someone with call.control", func() answer {
 				return owner.do("POST", "/api/calls", map[string]any{"extension_id": x301, "number": "302"})
-			}, false, benPhone},
-			{"the browser extension's token", func() answer { return token.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}) }, false, benPhone},
-			{"Olivia's full API token for her own extension", func() answer { return full.do("POST", "/api/calls", map[string]any{"number": "302"}) }, false, oliviaPhone},
-			{"an administrator signed in as Ben", func() answer { return imp.do("POST", "/api/calls", map[string]any{"number": "302"}) }, false, benPhone},
+			}, false, false, benPhone},
+			{"the browser extension's token", func() answer { return token.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}) }, false, true, benPhone},
+			{"Olivia's full API token for her own extension", func() answer { return full.do("POST", "/api/calls", map[string]any{"number": "302"}) }, false, false, oliviaPhone},
+			{"an administrator signed in as Ben", func() answer { return imp.do("POST", "/api/calls", map[string]any{"number": "302"}) }, false, false, benPhone},
+			{"an administrator signed in as Ben, by click to call", func() answer {
+				return imp.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"})
+			}, false, false, benPhone},
+			{"Olivia's full API token, by click to call", func() answer {
+				return full.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"})
+			}, false, false, oliviaPhone},
 		} {
 			a := tc.call()
 			if a.status != 201 {
 				t.Fatalf("%s: %d %s", tc.name, a.status, a.raw)
 			}
-			if got := handedOn(a.data()["id"].(string), tc.phone); got == tc.own {
+			got, asked := handedOn(a.data()["id"].(string), tc.phone)
+			if got == tc.own {
 				t.Errorf("%s: handed on %v, want %v", tc.name, got, !tc.own)
+			}
+			if asked != tc.asked {
+				t.Errorf("%s: the phone is asked to answer: %v, want %v", tc.name, asked, tc.asked)
 			}
 		}
 		// An emergency form with a send key and a number with tones are
