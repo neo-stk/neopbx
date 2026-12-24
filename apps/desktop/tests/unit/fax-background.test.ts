@@ -59,6 +59,19 @@ function service(signedIn: boolean, toPage = vi.fn(), background = () => true, k
 }
 
 describe('the printer at sign-in', () => {
+	it('is started at sign-in by the app itself on Windows, with the paper and the icons alone', async () => {
+		const entries: (string[] | null)[] = [];
+		const app = service(true);
+		const d = (app as unknown as { d: { startAtSignIn: (a: string[] | null) => void; programArgs: string[]; dataDir: string } }).d;
+		d.startAtSignIn = (a) => entries.push(a);
+		d.programArgs = ['--manage=false', '--media=letter', '--icons=/icons'];
+		let attached = false;
+		vi.spyOn(PrinterLink.prototype, 'attach').mockImplementation(async () => attached || !(attached = true));
+		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+		await app.refresh();
+		expect(entries).toEqual([['run', '--background', '--dir', path.join(d.dataDir, 'fax-printer'), '--media=letter', '--icons=/icons']]);
+	});
+
 	it('keeps foreground printing and explains why an elevated app cannot start background printing', async () => {
 		elevated = true;
 		const app = service(true);

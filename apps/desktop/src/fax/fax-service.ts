@@ -39,6 +39,8 @@ export interface FaxDeps {
 	program: string;
 	/** The printer program's arguments after its folder: --manage=false, --media=letter, --icons=DIR */
 	programArgs: string[];
+	/** Windows: has the program start at the person's sign-in with these arguments, or no more (null); elsewhere the program does it itself. */
+	startAtSignIn?: (args: string[] | null) => void;
 	tr: () => T;
 	systems: () => FaxSystem[];
 	fetchFor: (systemId: string) => Fetch | null;
@@ -385,6 +387,7 @@ export class FaxService {
 				this.d.info('fax.background_not_installed');
 				return this.link.start();
 			}
+			if (started) this.d.startAtSignIn?.(['run', '--background', '--dir', this.printerDir, ...this.d.programArgs.filter((a) => /^--(media|icons)=/.test(a))]);
 			if (started && await this.link.attach()) return true;
 			if (started) {
 				// It runs, and what answers on its port does not prove itself: nothing is sent there, and the
@@ -407,6 +410,7 @@ export class FaxService {
 	/** The printer program at sign-in goes with the printer, and when the setting is off. */
 	private async backgroundOff(): Promise<void> {
 		if (this.link.running) await this.link.stopAndWait();
+		if (this.d.background) this.d.startAtSignIn?.(null);
 		if (this.d.background && (await runProgram(this.d.program, ['background', 'off', '--dir', this.printerDir])) !== true) {
 			this.d.warn('fax.background_stop_failed');
 			this.status = { state: 'storage-error' };

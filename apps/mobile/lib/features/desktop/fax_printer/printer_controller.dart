@@ -1049,9 +1049,13 @@ class FaxPrinterController extends Notifier<PrinterView> {
   /// The first printout on Windows: the program starts at the next sign-in
   /// of the person. The one that runs now holds the printout and stays.
   Future<void> _used() async {
-    if (!await ref.read(desktopSettingsProvider.notifier).faxPrinterUsed() || _disposed) return;
-    if ((await ref.read(desktopSettingsProvider.future)).faxRunsAtSignIn) {
-      ref.read(backgroundPrinterProvider)()?.enter();
+    try {
+      if (!await ref.read(desktopSettingsProvider.notifier).faxPrinterUsed() || _disposed) return;
+      if ((await ref.read(desktopSettingsProvider.future)).faxRunsAtSignIn) {
+        ref.read(backgroundPrinterProvider)()?.enter();
+      }
+    } on Object {
+      // The settings could not be kept: the next printout tries again
     }
   }
 

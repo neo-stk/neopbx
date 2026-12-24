@@ -857,7 +857,10 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       ProviderContainer at() {
         final c = ProviderContainer(
-          overrides: [policyLocationProvider.overrideWithValue((path: path, trustedFrom: dir.path, trustedUid: uid))],
+          overrides: [
+            preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
+            policyLocationProvider.overrideWithValue((path: path, trustedFrom: dir.path, trustedUid: uid)),
+          ],
         );
         addTearDown(c.dispose);
         return c;

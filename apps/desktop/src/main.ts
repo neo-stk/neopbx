@@ -984,17 +984,28 @@ function startFaxService(): void {
 	args.push(
 		`--icons=${app.isPackaged ? path.join(resources, 'fax-printer', 'icons') : path.join(__dirname, '..', 'build', 'icons')}`
 	);
+	const program = programPath({
+		packaged: app.isPackaged,
+		resources,
+		appDir: path.join(__dirname, '..'),
+		env: process.env,
+		platform: process.platform,
+		arch: process.arch
+	});
 	faxService = new FaxService({
 		dataDir: app.getPath('userData'),
-		program: programPath({
-			packaged: app.isPackaged,
-			resources,
-			appDir: path.join(__dirname, '..'),
-			env: process.env,
-			platform: process.platform,
-			arch: process.arch
-		}),
+		program,
 		programArgs: args,
+		startAtSignIn:
+			process.platform === 'win32' && !profile
+				? (start) =>
+						app.setLoginItemSettings({
+							openAtLogin: start !== null,
+							name: 'NeoPBX Fax',
+							path: program,
+							args: (start ?? []).map((a) => (/\s/.test(a) ? `"${a}"` : a))
+						})
+				: undefined,
 		tr: () => tr,
 		systems: () => settings.systems.map((s) => ({ id: s.id, name: s.name, origin: s.origin })),
 		fetchFor: (id) => {
