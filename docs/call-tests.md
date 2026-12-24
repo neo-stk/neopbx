@@ -87,13 +87,19 @@ fixed address ranges. Test packages and the tests in them run in parallel.
 A run that is killed can leave containers and a network behind; they carry the label
 `io.neopbx.sandbox.run`, and `.github/test-stack/clean.sh` removes them.
 
-CI runs them in the job "calls through Asterisk" on every pull request, after it pulled the image
-of the recipe (or built it with the registry's layer cache when the recipe changed). The job runs
-seven times side by side, `(rest-1)`, `(rest-2)`, `(rest-3)`, `(fax)`, `(tryout)`, `(slow)` and `(restart)` with
-`CALLS_PART`: together the call tests came close to Go's ten minutes per test binary (#1465, #1499),
-the calls package's rest alone took 540 of them and one half of it later 570 (so it runs in thirds), and pull requests ran only 8 of the 24 try-out
-comparisons (#1389). A new fax test goes into `calls/faxcalls`. A new test of a call
-across a restart goes into `calls/adopt_test.go`.
+A pull request that touches calls runs a core set of 38 tests (a call in and out, hold, transfer,
+queue, voicemail, recording, fax, emergency calls, the failsafe, a restart) in the job "calls of
+these changes", and beside it the tests of the areas its files belong to. `.github/ci/areas.py`
+holds the core set and the areas; a new test file goes into the `calls` of its area there, and a
+check says so when it is missing. The job's summary names what ran and why.
+
+Main, the nightly run and a run by hand run every test in the job "calls through Asterisk", in seven
+parts side by side with `CALLS_PART`: `(rest-1)`, `(rest-2)`, `(rest-3)`, `(fax)`, `(tryout)`,
+`(slow)` and `(restart)`. A new fax test goes into `calls/faxcalls`. A new test of a call across a
+restart goes into `calls/adopt_test.go`.
+
+The image of a recipe that is not on main yet is built once per run, by the static checks. With
+`GO=.github/ci/go`, `run.sh` repeats a failed test once ([flaky-tests.md](flaky-tests.md)).
 
 ## How the sandbox works
 

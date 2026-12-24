@@ -70,8 +70,10 @@ go build -o /tmp/neopbx-bin/neopbx-server . && go build -o /tmp/neopbx-bin/devse
 STACK_DB=postgres ../.github/test-stack/contract.sh cases /tmp/neopbx-bin
 ```
 
-The suite needs no web app in the binary. The CI job "contract" runs both layers on SQLite and on
-PostgreSQL. To run the tests against a server you started yourself:
+The suite needs no web app in the binary. A pull request that touches the server runs the matrix of
+every route and role, and the cases of the areas it touches, on SQLite (`CONTRACT_CASES`; the areas
+are in `.github/ci/areas.py`, where a new group gets its place). On main the CI job "contract" runs
+both layers on SQLite and on PostgreSQL. To run the tests against a server you started yourself:
 
 ```sh
 cd neopbx-server/console/contract
