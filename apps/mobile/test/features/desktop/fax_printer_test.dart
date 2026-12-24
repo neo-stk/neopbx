@@ -3066,6 +3066,33 @@ cat >/dev/null
     expect(find.byType(SnackBar), findsNothing);
   }, variant: linux);
 
+  testWidgets('the last printout leaves another notice alone and takes the waiting one behind it away', (tester) async {
+    final printer = _Printer(registered: true, waiting: (count: 0, since: null));
+    await _desktop(tester, printer, FakeFaxRepository());
+    ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
+        .showSnackBar(const SnackBar(content: Text('Another notice'), duration: Duration(seconds: 20)));
+    await _settle(tester);
+    printer.items.add(
+      Printout.fromJson({
+        'id': '0000000000000001',
+        'pages': 1,
+        'name': 'first',
+        'received_at': DateTime.now().toUtc().toIso8601String(),
+        'offer_only': true,
+      }),
+    );
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    printer.items.clear();
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    expect(find.text('Another notice'), findsOneWidget);
+    // Its time is over: the notice behind it has nothing left to say
+    await tester.pump(const Duration(seconds: 21));
+    await _settle(tester);
+    expect(find.byType(SnackBar), findsNothing);
+  }, variant: linux);
+
   testWidgets('signing out of the same system closes the sender but keeps its pages for the next sign-in', (
     tester,
   ) async {
