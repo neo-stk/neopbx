@@ -1535,8 +1535,10 @@ func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
 			`{"expected":false,"level":7,"recipe":"24.0.0-fdba04720a78","user":"neopbx level 7 24.0.0-fdba04720a78"}`},
 		{"Asterisk 24.0.0 built by neopbx level 8 24.0.0-a7021d28550d @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx level 8 24.0.0-a7021d28550d",
 			`{"expected":false,"level":8,"recipe":"24.0.0-a7021d28550d","user":"neopbx level 8 24.0.0-a7021d28550d"}`},
-		{"Asterisk 24.0.0 built by neopbx level 9 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
-			`{"expected":true,"level":9,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 9 24.0.0-b8bd3c992d89"}`},
+		{"Asterisk 24.0.0 built by neopbx level 9 24.0.0-6525b050e449 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx level 9 24.0.0-6525b050e449",
+			`{"expected":false,"level":9,"recipe":"24.0.0-6525b050e449","user":"neopbx level 9 24.0.0-6525b050e449"}`},
+		{"Asterisk 24.0.0 built by neopbx level 10 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
+			`{"expected":true,"level":10,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 10 24.0.0-b8bd3c992d89"}`},
 	} {
 		eachDB(t, func(t *testing.T, db *store.DB) {
 			s := newConnectedHomeServerWith(t, db, &versionControl{version: c.version})

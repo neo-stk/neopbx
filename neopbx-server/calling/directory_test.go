@@ -203,7 +203,7 @@ func TestPartWritesWhatAsteriskNeeds(t *testing.T) {
 			t.Errorf("pjsip_trunks.conf:\n%s", trunks)
 		}
 		for _, want := range []string{"exten => 201,hint,", "exten => 0112,1,Goto(neopbx-failsafe-emergency,112,1)",
-			"Set(NPBX_EMERGENCY_TRUNK_1=" + trk + ")", " same => n(ring),Dial(PJSIP/dev-"} {
+			"Set(NPBX_EMERGENCY_TRUNK_1=" + trk + ")", " same => n(ring),Set(_", " same => n,Dial(PJSIP/dev-"} {
 			if !strings.Contains(dialplan, want) {
 				t.Errorf("extensions.conf lacks %q", want)
 			}

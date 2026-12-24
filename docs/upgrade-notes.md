@@ -38,14 +38,6 @@ Yealink desk phones on firmware 83, 84 or 86, Snom desk phones, Mitel and Panaso
 intercom calls by themselves, and take calls from your server alone. They do so from the next time they fetch their
 settings. To have it at once, choose **Resync** for the phone.
 
-## Calls over a line end when the provider is gone
-
-With this version's Asterisk image, a call over a line or a bridge ends by itself when the other side is gone without
-ending it. After 60 seconds without audio NeoPBX asks the other side whether the call is still there. An answer keeps the
-call, so a call on hold, a muted person and a fax stay up. Without one the call ends about two minutes after the line went
-away, and the call log says "the other side was gone". Emergency calls are never asked. There is no setting for it. On an
-older image such a call stays up until somebody hangs up, as before, and Admin home says that the image is older.
-
 ## The external address
 
 Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider
