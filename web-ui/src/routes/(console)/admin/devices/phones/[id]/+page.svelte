@@ -373,9 +373,11 @@
 					{t('phones.config_waiting', { at: formatDateTime(phone.config_waiting_since) })}
 				</p>
 				{#if canEdit}
-					<Button class="fetch-now" size="sm" busy={busy === 'resync'} onclick={() => void resync()}
-						>{t('phones.config_waiting_action')}</Button
-					>
+					<div class="fetch-now">
+						<Button size="sm" busy={busy === 'resync'} onclick={() => void resync()}
+							>{t('phones.config_waiting_action')}</Button
+						>
+					</div>
 				{/if}
 			{/if}
 			{#if phone.device_id}
