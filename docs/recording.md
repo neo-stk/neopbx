@@ -124,8 +124,13 @@ notice. So a file has to run as the clock does. Asterisk throws a channel's audi
 key, so a file written from it lacks the length of each key pressed on the call (about 0.1 s). It runs behind the
 clock, and a cut made by the clock leaves that much too much in it. From build level 12 on
 (`docker/asterisk/recorder-time.patch`, #2996) the channel that records a bridge reads silence meanwhile, so the
-file is as long as the call, and still holds nothing of the keys, nor of what others say while one is pressed.
+file is as long as the call, and still holds nothing of the keys, nor of what others say while one is pressed. Only a
+phone or line that sends keys in the audio can leave a few milliseconds of each, from before Asterisk knows it for a key.
 A stereo recording has a track per person, which no key shortens.
+
+When a file that is cut is made, its length is compared with the time from its start to its end in Asterisk, on any
+build and for stereo too. What it lacks comes off the cut (`cutAt` in `recording/filetime.go`): an Asterisk that stood
+still for a while, as when its machine was paused, wrote nothing meanwhile.
 
 An older build goes on after an update of the server until Asterisk restarts. There, and while the server does
 not know which build runs, it cuts a mixed file earlier (`recording/filetime.go`):
@@ -133,14 +138,14 @@ not know which build runs, it cuts a mixed file earlier (`recording/filetime.go`
 - Each key takes its length off the cut, 100 ms at least, and 40 ms more: Asterisk drops whole pieces of 20 ms.
   That is counted as the keys come, so it is in the cut that is kept in Asterisk and in the row, and holds
   across a restart of the server.
-- When the file is made, its length is compared with the time from its start to its end in Asterisk. What it lacks
-  beyond the keys counted comes off as well: a key still held at the cut, or pressed while no server ran, or
-  before an update to a server that counts them.
+- What the file lacks beyond the keys counted comes off by the comparison above: a key still held at the cut, or
+  pressed while no server ran, or before an update to a server that counts them.
 
 So the file may lack its last moments, about 40 ms for each key, and holds nothing from after the cut. The entry
 says so: `duration_ms` is the length of the file, and `cut.from` of a conference is where the file ends. Pauses are
 silent in Asterisk itself and need no cut, but their times in the entry run ahead of such a file by its keys. Not
-covered on an older build: a server that dies between the cut and the file, with a key held at the cut.
+covered: a server that dies between the cut and the file, as the next one cannot compare. Then the file can hold too
+much by a key held at the cut on an older build, and by the time Asterisk stood still on any.
 
 ### Across a restart
 
