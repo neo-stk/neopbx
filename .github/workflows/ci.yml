@@ -61,8 +61,7 @@
 #                           neopbx-server/numbering/countries,
 #                           neopbx-server/numbering/testdata/emergency_*.json
 #   apps-macos              apps/desktop, web-ui/static/fonts
-#   desktop-fax             apps/desktop, neopbx-server/faxprinter,
-#                           neopbx-server/cmd/neopbx-fax-printer,
+#   desktop-fax             apps/desktop, @helper,
 #                           neopbx-server/console/routes/fax,
 #                           web-ui/src/lib/caller/FaxSendSheet.svelte,
 #                           web-ui/src/lib/caller/Sheet.svelte,
@@ -98,14 +97,12 @@
 #                           apps/mobile/tool/ci_android_fcm.py
 #   mobile-telecom-android  apps/mobile/packages/telecom
 #   mobile-telecom-ios      apps/mobile/packages/telecom
-#   desktop-app             apps/mobile
+#   desktop-app             apps/mobile, @helper
 #   desktop-app-macos       @macos
 #   desktop-packages        apps/mobile/linux, apps/mobile/windows,
 #                           apps/mobile/tool/package_*,
 #                           apps/mobile/tool/ci_desktop_packages.sh,
-#                           apps/mobile/tool/*fax_printer*,
-#                           neopbx-server/faxprinter,
-#                           neopbx-server/cmd/neopbx-fax-printer
+#                           apps/mobile/tool/*fax_printer*, @helper
 #   sip-core-linux          apps/mobile/packages/sip_core,
 #                           neopbx-server/calls/sipcore
 #   sip-core-macos          apps/mobile/packages/sip_core
@@ -121,12 +118,38 @@
 #                           neopbx-server/subcommands_appliance*.go,
 #                           neopbx-server/subcommands_update*.go,
 #                           neopbx-server/console/routes/sysadmin/updates.go
+#   @helper                 neopbx-server/cmd/neopbx-fax-printer,
+#                           neopbx-server/faxprinter, neopbx-server/winfiles,
+#                           neopbx-server/fax/ccitt,
+#                           neopbx-server/fax/document
+#   @windows                apps/mobile/windows,
+#                           apps/mobile/packages/*/windows,
+#                           apps/mobile/pubspec.yaml,
+#                           apps/mobile/pubspec.lock,
+#                           apps/mobile/lib/core/api/app_session.dart,
+#                           apps/mobile/lib/core/logging,
+#                           apps/mobile/lib/core/platform,
+#                           apps/mobile/lib/features/desktop,
+#                           apps/mobile/integration_test/desktop_smoke_test.dart,
+#                           apps/mobile/test/core/api/app_session_test.dart,
+#                           apps/mobile/test/core/platform/windows_registry_test.dart,
+#                           apps/mobile/test/features/desktop/update*,
+#                           apps/mobile/test/features/desktop/windows*,
+#                           apps/mobile/tool/ci_desktop_smoke.sh,
+#                           apps/mobile/tool/fake_server.dart,
+#                           apps/mobile/tool/fax_printer.sh,
+#                           apps/mobile/tool/src
 #   @ios                    apps/mobile/ios, apps/mobile/packages/*/ios,
 #                           apps/mobile/pubspec.yaml,
 #                           apps/mobile/pubspec.lock,
 #                           apps/mobile/packages/*/pubspec.yaml,
 #                           apps/mobile/packages/*/darwin
 #   @macos                  apps/mobile/macos, apps/mobile/packages/*/macos,
+#                           apps/mobile/integration_test/desktop_smoke_test.dart,
+#                           apps/mobile/test/core/api/app_session_test.dart,
+#                           apps/mobile/test/features/desktop/update*,
+#                           apps/mobile/tool/ci_desktop_packages.sh,
+#                           apps/mobile/tool/ci_desktop_smoke.sh,
 #                           apps/mobile/tool/package_macos.sh,
 #                           apps/mobile/tool/ci_desktop_sound_macos.sh,
 #                           apps/mobile/pubspec.yaml,
@@ -138,7 +161,8 @@
 #                           apps/mobile/pubspec.yaml,
 #                           apps/mobile/pubspec.lock,
 #                           apps/mobile/integration_test/sign_in_test.dart,
-#                           apps/mobile/test_driver
+#                           apps/mobile/test_driver,
+#                           apps/mobile/tool/ci_android_fcm.py
 #
 #   On main, at night and by hand; in a pull request only when its block
 #   of this file changes, else the job behind it stands for it:
