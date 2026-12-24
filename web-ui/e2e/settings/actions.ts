@@ -6,6 +6,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { UI, authFile, e2ePassword } from '../roles.ts';
+import { answerStepUps } from '../people/actions.ts';
 import { keptSession, write, type ApiSession } from '../stack.ts';
 
 const TAB_PATH: Record<'general' | 'appearance' | 'network' | 'signin', string> = {
@@ -26,6 +27,7 @@ export async function openTab(
 
 /** Saves the unsaved changes and waits for the bar to go */
 export async function saveChanges(page: Page): Promise<void> {
+	await answerStepUps(page);
 	const bar = page.getByRole('region', { name: 'Unsaved changes' });
 	await bar.getByRole('button', { name: 'Save changes' }).click();
 	await expect(bar).toBeHidden();

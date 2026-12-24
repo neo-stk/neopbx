@@ -8,22 +8,15 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test livechat
  */
-import type { Locator, Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, open, rowMenu, stepUp } from '../people/actions.ts';
-import { UI, e2ePassword } from '../roles.ts';
+import { confirm, dialog, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
+import { UI } from '../roles.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
 
 /** Step-up challenges on block/lift writes are expected */
 test.use({ allowProblems: /http 403: (POST|DELETE) .*\/api\/live-chat\/|status of 403/ });
-
-async function stepUpIfAsked(page: Page, done: Locator) {
-	const asked = dialog(page, 'Confirm it is you');
-	await expect(asked.or(done).first()).toBeVisible({ timeout: 30_000 });
-	if (await asked.isVisible()) await stepUp(page, e2ePassword());
-}
 
 const NAME = 'Contract site';
 

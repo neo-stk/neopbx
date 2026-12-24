@@ -20,6 +20,7 @@ import { UI, authFile, e2ePassword } from '../roles.ts';
 import { keptSession, signInApi, uniqueName, write } from '../stack.ts';
 import { SEARCH_INDEX } from '../../src/lib/settings/search-index.ts';
 import { placeHref, type PlaceId } from '../../src/lib/settings/tabs.ts';
+import { answerStepUps } from '../people/actions.ts';
 import { keepSettings, ownerSteppedUp } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -271,9 +272,10 @@ test.describe('One Save bar over several routes', () => {
 			async () => {
 				await ownerSteppedUp(baseURL!);
 				const sent = { accounts: 0, policy: 0 };
-				await page.route('**/api/settings/accounts', (route) => {
-					if (route.request().method() === 'PATCH') sent.accounts++;
-					return route.fallback();
+				await answerStepUps(page);
+				page.on('response', (r) => {
+					if (r.request().method() === 'PATCH' && r.url().endsWith('/api/settings/accounts') && r.ok())
+						sent.accounts++;
 				});
 				await page.route('**/api/security/password-policy', (route) => {
 					if (route.request().method() !== 'PUT') return route.fallback();

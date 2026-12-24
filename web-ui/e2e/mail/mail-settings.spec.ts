@@ -5,8 +5,8 @@
  * again, and the welcome mail of a new account with its password link.
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { UI, e2ePassword } from '../roles.ts';
-import { addPerson, dialog, open, stepUp } from '../people/actions.ts';
+import { UI } from '../roles.ts';
+import { addPerson, dialog, open, stepUpIfAsked } from '../people/actions.ts';
 import { linkIn, mailDir, uniqueName, waitForMail } from '../stack.ts';
 import { openMore } from '../settings/actions.ts';
 
@@ -51,21 +51,18 @@ test('saving the sender asks for the password again', async ({ page }) => {
 	);
 	await page.getByRole('button', { name: /^Save/ }).click();
 	// The owner's session may have stepped up in the last five minutes already
-	const ask = dialog(page, 'Confirm it is you');
-	await Promise.race([saved, ask.waitFor()]);
-	if (await ask.isVisible()) await stepUp(page, e2ePassword());
+	await stepUpIfAsked(page, saved);
 	const answer = (await (await saved).json()) as { data: { from_name: string; password_set: boolean } };
 	expect(answer.data.from_name).toBe('Fernhill IT Telefonanlage');
 	await expect(dialog(page, 'Confirm it is you')).toBeHidden();
 	await page.reload();
 	await expect(page.getByLabel('Sender name')).toHaveValue('Fernhill IT Telefonanlage');
-	// The step-up holds for five minutes: the change back saves at once
 	await page.getByLabel('Sender name').fill('Fernhill IT');
 	const back = page.waitForResponse(
 		(r) => r.request().method() === 'PUT' && r.url().endsWith('/api/settings/mail') && r.ok()
 	);
 	await page.getByRole('button', { name: /^Save/ }).click();
-	await back;
+	await stepUpIfAsked(page, back);
 });
 
 test('a new account with an address gets its password link by mail', async ({ page }) => {

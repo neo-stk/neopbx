@@ -11,7 +11,7 @@
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI } from '../roles.ts';
-import { bodyOf, confirm, dialog, nextRequest, rowMenu } from '../people/actions.ts';
+import { answerStepUps, bodyOf, confirm, dialog, nextRequest, rowMenu } from '../people/actions.ts';
 import { expectToast } from '../ringgroups/actions.ts';
 import { keepSettings, owner, ownerSteppedUp, saveChanges } from './actions.ts';
 import { write } from '../stack.ts';
@@ -45,7 +45,8 @@ async function openMedia(page: import('@playwright/test').Page): Promise<void> {
 	await expect(page.locator('#media-desk_phone')).toBeVisible();
 }
 
-test.beforeEach(async ({ baseURL }) => {
+test.beforeEach(async ({ page, baseURL }) => {
+	await answerStepUps(page);
 	await ownerSteppedUp(baseURL!);
 });
 

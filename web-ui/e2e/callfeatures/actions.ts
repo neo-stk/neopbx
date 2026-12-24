@@ -5,6 +5,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { authFile } from '../roles.ts';
+import { ownerSteppedUp } from '../settings/actions.ts';
 import { keptSession, write, type ApiSession } from '../stack.ts';
 
 let owner: ApiSession | null = null;
@@ -48,6 +49,7 @@ export async function roomId(baseURL: string, number: string): Promise<string> {
 
 /** Makes a desk phone on an extension as the owner; answers its id */
 export async function makeDeskPhone(baseURL: string, extension: string, name: string): Promise<string> {
+	await ownerSteppedUp(baseURL);
 	const s = await ownerApi(baseURL);
 	const out = await write<{ id: string } | { device: { id: string } }>(s, 'POST', '/api/devices', {
 		extension_id: await extensionId(baseURL, extension),

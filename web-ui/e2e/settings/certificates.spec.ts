@@ -13,11 +13,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, nextRequest, open, stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
-import { openMore } from './actions.ts';
+import { confirm, dialog, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
+import { openMore, ownerSteppedUp } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -37,17 +36,6 @@ async function openTab(page: Page) {
 
 /** The facts of the certificate in use */
 const inUse = (page: Page) => page.locator('dl[aria-label="Certificate in use"]');
-
-/**
- * Waits for the step-up dialog or for done, and confirms the password
- * when the server asked for it (a step-up of an earlier test may still
- * count)
- */
-async function stepUpIfAsked(page: Page, done: Locator) {
-	const asked = dialog(page, 'Confirm it is you');
-	await expect(asked.or(done).first()).toBeVisible();
-	if (await asked.isVisible()) await stepUp(page, e2ePassword());
-}
 
 /** Saves the form, with the step-up when the server asks for it */
 async function save(page: Page) {
@@ -161,10 +149,13 @@ test("Let's Encrypt is refused while the server answers no challenge, and the pa
 });
 
 test('an upload with a key of another certificate is refused in the dialog; the right one is used', async ({
-	page
+	page,
+	baseURL
 }) => {
 	test.skip(!hasOpenssl(), 'openssl makes the test certificates');
 	const pki = makeCertificate();
+	// The question for the password would close the dialog (#2994)
+	await ownerSteppedUp(baseURL!);
 	try {
 		await openTab(page);
 		await page.getByRole('radio', { name: /Uploaded/ }).check();

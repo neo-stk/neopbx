@@ -13,8 +13,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, open, rowMenu, stepUp } from '../people/actions.ts';
-import { UI, authFile, e2ePassword } from '../roles.ts';
+import { confirm, dialog, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
+import { UI, authFile } from '../roles.ts';
 import { keptSession } from '../stack.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -143,12 +143,6 @@ test.afterAll(async ({ baseURL }) => {
 const row = (page: Page) => page.getByRole('row', { name: new RegExp(NAME) });
 const toast = (page: Page, text: string) => page.locator('.toast-message', { hasText: text });
 
-async function confirmIfAsked(page: Page, done: () => Promise<boolean>): Promise<void> {
-	const asked = dialog(page, 'Confirm it is you');
-	await expect.poll(async () => (await asked.isVisible()) || (await done()), { timeout: SLOW }).toBe(true);
-	if (await asked.isVisible()) await stepUp(page, e2ePassword());
-}
-
 test('an admin adds a provider with OAuth 2 and signs in there', async ({ page }) => {
 	await open(page, '/admin/settings/integrations', 'Settings');
 	await page.getByRole('button', { name: 'Add provider' }).click();
@@ -171,12 +165,12 @@ test('an admin adds a provider with OAuth 2 and signs in there', async ({ page }
 	await s.getByRole('textbox', { name: /^Revocation endpoint/ }).fill(`${address}/revoke`);
 	await s.getByRole('button', { name: 'Add provider' }).click();
 	const added = toast(page, `${NAME} was added.`);
-	await confirmIfAsked(page, () => added.isVisible());
+	await stepUpIfAsked(page, added, SLOW);
 	await expect(row(page)).toContainText('Not signed in', { timeout: SLOW });
 
 	await row(page).getByRole('button', { name: 'Sign in' }).click();
 	const allow = page.getByRole('link', { name: 'Allow' });
-	await confirmIfAsked(page, () => allow.isVisible());
+	await stepUpIfAsked(page, allow, SLOW);
 	await allow.click();
 	await expect(toast(page, 'The server is signed in at the provider.')).toBeVisible({ timeout: SLOW });
 	await expect(page).not.toHaveURL(/lookup_sign_in|code=/);
@@ -233,7 +227,7 @@ test('a refused renewal shows on the provider and on Admin home, and an admin si
 	await rowMenu(page, `Actions for ${NAME}`, 'Sign out');
 	await confirm(page, 'Sign out', 'Sign out');
 	const out = toast(page, `${NAME} is signed out.`);
-	await confirmIfAsked(page, () => out.isVisible());
+	await stepUpIfAsked(page, out, SLOW);
 	await expect(row(page)).toContainText('Not signed in', { timeout: SLOW });
 	expect(crm.revoked.map((x) => x.replace(/-\d+$/, ''))).toEqual(['refresh', 'access']);
 	await expect(toast(page, 'did not confirm')).toHaveCount(0);
