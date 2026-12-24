@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The fixtures of the desk phone pages (tests/fixtures/phones, recorded
  * from a seeded server with the invented phones of Fernhill IT, the URL's

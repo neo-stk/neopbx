@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A console built for a base (NEOPBX_UI_BASE=/pbx) stays under it when the
  * session ends or changes: the sign-in page, sign-out and the end of

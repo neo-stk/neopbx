@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The phone system page's words for the link's status, read from answers
  * recorded with Asterisk switched off, connected, and owing a restart with

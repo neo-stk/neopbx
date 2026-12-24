@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { LIMITS, MAX_LIMIT, limitOf } from '#lib/settings/tabs/call-flow-limits.ts';
 

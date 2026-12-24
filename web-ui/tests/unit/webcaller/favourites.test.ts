@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The web caller's favourites are the account's (GET and PUT
  * /api/me/favourites), so a person without a web device has them, and

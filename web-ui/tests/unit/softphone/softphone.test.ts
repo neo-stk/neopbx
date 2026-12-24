@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ENDED_KEEP_MS, Softphone, endReason } from '#lib/softphone/softphone.ts';
 import { SoftphoneError } from '#lib/softphone/types.ts';

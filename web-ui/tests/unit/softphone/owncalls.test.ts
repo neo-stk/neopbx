@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { CallMove, MoveTarget, OwnCall } from '#lib/api/owndevices.ts';
 import { OwnCalls, sameNumber, type OwnCallsPhone } from '#lib/softphone/owncalls.ts';

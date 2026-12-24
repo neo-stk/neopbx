@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { shareChoices, sharesChanged } from '../../../src/lib/presence/rules.ts';
 

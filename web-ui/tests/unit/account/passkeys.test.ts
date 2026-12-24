@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { passkeyAddedLine, passkeyKind, removesLastFactor } from '../../../src/lib/account/passkeys.ts';
 import {

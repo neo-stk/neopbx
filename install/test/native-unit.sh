@@ -768,6 +768,7 @@ out=$(go_back "")
 check "the rollback puts both back, and the copy is used up" "0.0.8 0.0.9 old none" "$(now_is)"
 check "it names the copy, its version and its time" yes "$(grep -q 'database of 0.0.8, kept at 2026-12-24T12:00:00Z' <<<"$out" && echo yes || echo no)"
 updated 0.0.8 0.0.9 "$SETTLED"
+# shellcheck disable=SC2016 # expanded by the script under test
 out=$(go_back 'ask() { echo "$1"; return 1; }')
 check "the question says what is lost, and no changes nothing" "yes 0.0.9 0.0.8 new old" \
 	"$(grep -q 'is lost: settings, accounts, the call log' <<<"$out" && echo yes || echo no) $(now_is)"
@@ -802,6 +803,7 @@ out=$(go_back "")
 check "a copy whose time is over: it says so and points to the backups" yes "$(grep -q 'deleted it at 2027-01-07.*' <<<"$out" && grep -q 'Restore a backup instead' <<<"$out" && echo yes || echo no)"
 # An update that failed: only a copy it made itself goes back
 updated 0.0.8 0.0.9 ""
+# shellcheck disable=SC2016 # expanded by the script under test
 go_back 'COPY_BEFORE=$(copy_info) SNAPSHOT_MADE=false' rollback_server >/dev/null
 check "a copy of an earlier update stays where it is" "0.0.8 new old" "$(binary_version "$B") $(cat "$D/neopbx.db") $(cat "$D/before-update/neopbx.db")"
 updated 0.0.8 0.0.9 ""

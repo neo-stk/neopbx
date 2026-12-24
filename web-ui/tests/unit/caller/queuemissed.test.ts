@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The follow-up list of abandoned queue calls in the web caller (#309): the
  * server's list, handled entries leave at once, and the events that read

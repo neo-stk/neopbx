@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Contrast of every colour pair the console uses, in every built-in
  * palette (WCAG 1.4.3 and 1.4.11): text 4.5:1 on each surface, borders,

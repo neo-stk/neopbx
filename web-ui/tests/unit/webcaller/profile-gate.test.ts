@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The web caller asks for SIP credentials only once the profile says the
  * person has an extension (#828).

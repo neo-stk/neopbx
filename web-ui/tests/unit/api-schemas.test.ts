@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The valibot schemas the console reads answers with (src/lib/api) take
  * exactly what neopbx-server/openapi/openapi.json describes: the same

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic of the recording pages: the list's view in the address, how
  * parties and rule targets read, what the rule sheet sends and refuses,

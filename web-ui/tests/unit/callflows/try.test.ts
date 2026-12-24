@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A tried call played as it goes: the server answers with the whole call,
  * and the part shown ends at the first question nobody has answered yet.

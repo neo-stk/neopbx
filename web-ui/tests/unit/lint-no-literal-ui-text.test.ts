@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The lint rule local/no-literal-ui-text: text people read comes from the
  * language files. A word written into markup, or into an attribute people

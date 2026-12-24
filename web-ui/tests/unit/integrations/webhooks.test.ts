@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { EventType } from '#lib/api/webhooks.ts';
 import { component, type Schema } from '../helpers/openapi.ts';

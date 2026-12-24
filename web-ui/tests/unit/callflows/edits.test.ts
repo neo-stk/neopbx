@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * What a person does to a flow: adding, moving, removing, copying and
  * pasting steps and sending lines elsewhere, on the seeded order line, the

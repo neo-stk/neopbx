@@ -32,6 +32,8 @@ import (
 type pageDrawer struct {
 	drawn, now, most atomic.Int32
 	hold             time.Duration
+	// before, when set, runs before a page of that width is drawn
+	before func(width int)
 }
 
 func (p *pageDrawer) Rasterize(ctx context.Context, pdf []byte, dpi, maxPages int, maxInches float64, each func(*document.Gray) error) error {
@@ -51,6 +53,9 @@ func (p *pageDrawer) RasterizePage(ctx context.Context, pdf []byte, page, width 
 		}
 	}
 	p.drawn.Add(1)
+	if p.before != nil {
+		p.before(width)
+	}
 	time.Sleep(p.hold)
 	return &document.Gray{Width: width, Height: width * 138 / 100, Pix: bytes.Repeat([]byte{200}, width*width*138/100)}, nil
 }

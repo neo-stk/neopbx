@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The web caller's logic without a browser: numbers people type and
  * paste, history, lamps, favourites, call matching, the level

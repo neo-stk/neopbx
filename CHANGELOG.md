@@ -5,6 +5,10 @@
   again, also when it could not be reached at their start: the status, the last calls, the badges and the fax list no
   longer stay missing. In the fax window, **Send fax** says that it waits for the phone system and comes on as soon as
   it answers (#3086).
+- Removing the desktop app installed from the .msi takes the fax printer along while a printout waits: its background
+  program, its start entry, the printer and the app's folder go, as with the .exe (#3082).
+- A policy file an account may not read counts as unreadable for the desktop app on Windows, whatever rights the app
+  runs with.
 
 ---
 

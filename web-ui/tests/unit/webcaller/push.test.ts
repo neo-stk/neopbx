@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Switching push on for a browser: permission, subscription with the
  * server's key, saving it, and what each refusal says.

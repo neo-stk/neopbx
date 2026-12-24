@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * "Loading the console" is announced before the console's strings load, so
  * the console carries it in every language itself (#635): the table holds

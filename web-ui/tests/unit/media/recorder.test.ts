@@ -1,3 +1,4 @@
+// @vitest-environment node
 /** The WAV file a browser recording leaves as (the server reads WAV and MP3) */
 import { describe, expect, test } from 'vitest';
 import { encodeWAV } from '../../../src/lib/media/recorder.ts';
