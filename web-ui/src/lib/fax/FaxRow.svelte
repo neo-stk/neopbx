@@ -63,7 +63,7 @@
 			{/if}
 		{/snippet}
 		{#snippet sub()}
-			<span class="line">{line}</span>
+			<span class={['line', isLive(f, p) && 'whole']}>{line}</span>
 			{#if meter !== null}<FaxMeter pace={p?.pace ?? null} pages={p?.pages ?? 0} share={meter} />{/if}
 		{/snippet}
 		{#snippet end()}{whenText(f.created_at)}{/snippet}
@@ -99,6 +99,10 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* Where a running fax stands is read whole, also in a narrow list: its time stands at the end */
+	.line.whole {
+		white-space: normal;
 	}
 	.failed .line {
 		color: var(--np-ink);
