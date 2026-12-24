@@ -342,6 +342,8 @@ type Service struct {
 	// regMu serializes registration queries so an older background poll
 	// cannot overwrite a fresher on-demand status check.
 	regMu sync.Mutex
+	// lineOut wakes watchRegistrations when an answer names a line that is out.
+	lineOut chan struct{}
 	// regs holds the outbound registrations' states, by endpoint name.
 	regs atomic.Pointer[map[string]string]
 	// seconds holds the lines with a second server, by trunk id, under
@@ -524,6 +526,7 @@ func New(o Options) (*Service, error) {
 		namesWatch: make(chan struct{}, 1),
 		requests:   make(chan applyRequest),
 		linkUp:     make(chan struct{}, 1),
+		lineOut:    make(chan struct{}, 1),
 		files:      make(chan struct{}, 1),
 	}
 	if o.Routing != nil {

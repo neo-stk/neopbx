@@ -303,11 +303,24 @@ func (s *Service) pollRegistrationLines(ctx context.Context) (map[string]string,
 		return nil, nil, err
 	}
 	m := ParseRegistrations(text)
-	s.regs.Store(&m)
+	s.keepRegistrations(m)
 	s.regMu.Unlock()
 	s.followSecondServers(m)
 	s.liveTrunks()
 	return m, ParseRegistrationLines(text), nil
+}
+
+// keepRegistrations keeps an answer for trunkDown. When a line is out,
+// watchRegistrations looks again soon, whoever asked. regMu is held.
+func (s *Service) keepRegistrations(m map[string]string) {
+	s.regs.Store(&m)
+	if s.linesOut() == "" {
+		return
+	}
+	select {
+	case s.lineOut <- struct{}{}:
+	default:
+	}
 }
 
 // watchRegistrations keeps the trunks' registration states, which ARI
@@ -320,12 +333,14 @@ func (s *Service) watchRegistrations(ctx context.Context) {
 	defer t.Stop()
 	var out string
 	var since time.Time
+	look := true
 	for {
-		if s.Connected() {
+		if look && s.Connected() {
 			qctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			_ = s.PollSignIns(qctx)
 			cancel()
 		}
+		look = true
 		// Which lines are out, on which connection
 		if now := s.linesOut(); now != out {
 			out, since = now, s.clock.Now()
@@ -340,6 +355,8 @@ func (s *Service) watchRegistrations(ctx context.Context) {
 		case <-ctx.Done():
 		case <-t.C():
 		case <-again:
+		case <-s.lineOut:
+			look = false // that answer is fresh
 		}
 		if soon != nil {
 			soon.Stop()
