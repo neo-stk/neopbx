@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"unsafe"
 
@@ -43,7 +44,9 @@ var (
 // virtualPrinters make files or notes of a print, or are ours.
 var virtualPrinters = []string{"microsoft print to pdf", "microsoft xps document writer", "onenote", "microsoft shared fax", "send to onenote", "neopbx"}
 
-func (localWindows) list(flags uintptr) ([]LocalPrinter, error) {
+// list are the printers of the system without those on some ports, which ask for
+// a file or send a fax.
+func (localWindows) list(flags uintptr, without ...string) ([]LocalPrinter, error) {
 	var count uint32
 	buf, err := sized(func(b *byte, size uint32, needed *uint32) (uintptr, error) {
 		r, _, e := procEnumPrinters.Call(flags, 0, 2, uintptr(unsafe.Pointer(b)), uintptr(size), uintptr(unsafe.Pointer(needed)), uintptr(unsafe.Pointer(&count)))
@@ -57,7 +60,10 @@ func (localWindows) list(flags uintptr) ([]LocalPrinter, error) {
 		return out, nil
 	}
 	for _, p := range unsafe.Slice((*printerInfo2)(unsafe.Pointer(&buf[0])), count) {
-		name := windows.UTF16PtrToString(p.PrinterName)
+		name, port := windows.UTF16PtrToString(p.PrinterName), windows.UTF16PtrToString(p.PortName)
+		if slices.ContainsFunc(without, func(x string) bool { return strings.EqualFold(x, port) }) {
+			continue
+		}
 		out = append(out, LocalPrinter{Name: name, Label: ipp.Clean(name, 80), Model: ipp.Clean(windows.UTF16PtrToString(p.DriverName), 120)})
 	}
 	return out, nil
@@ -65,7 +71,7 @@ func (localWindows) list(flags uintptr) ([]LocalPrinter, error) {
 
 func (w localWindows) Printers(context.Context) ([]LocalPrinter, error) {
 	const connections = 0x4
-	list, err := w.list(printerEnumLocal | connections)
+	list, err := w.list(printerEnumLocal|connections, "FILE:", "PORTPROMPT:", "NUL:", "SHRFAX:")
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +91,7 @@ next:
 func (w localWindows) Ready(_ context.Context, printer string) string {
 	h, err := openSpoolPrinter(printer, printerAccessUse)
 	if err != nil {
-		if errors.Is(err, windows.ERROR_INVALID_PARAMETER) || strings.Contains(err.Error(), "invalid") {
+		if errors.Is(err, windows.ERROR_INVALID_PRINTER_NAME) {
 			return "missing"
 		}
 		return "stopped"
@@ -96,37 +102,47 @@ func (w localWindows) Ready(_ context.Context, printer string) string {
 	return ""
 }
 
-// The parts of DEVMODEW the job sets: both sides or one.
+// The parts of DEVMODEW the job sets: upright, once, on both sides or one.
 const (
-	devModeFieldsAt = 72
-	devModeDuplexAt = 94
-	fieldDuplex     = 0x1000
+	devModeFieldsAt      = 72
+	devModeOrientationAt = 76
+	devModeCopiesAt      = 86
+	devModeDuplexAt      = 94
+	fieldOrientation     = 0x1
+	fieldCopies          = 0x100
+	fieldDuplex          = 0x1000
 )
 
-// deviceMode are the printer's own settings with the sides of this job.
-func deviceMode(h *spoolPrinter, name *uint16, twoSided bool) []byte {
+// deviceMode are the person's own settings of the printer with the sides of this
+// job: what they chose for their letters, landscape or two copies, is not for
+// the faxes. both is whether it prints on both sides.
+func deviceMode(h *spoolPrinter, name *uint16, twoSided bool) (settings []byte, both bool) {
 	size, _, _ := procDocumentProperties.Call(0, uintptr(h.h), uintptr(unsafe.Pointer(name)), 0, 0, 0)
 	if int32(size) <= devModeDuplexAt+2 {
-		return nil
+		return nil, false
 	}
 	mode := make([]byte, int32(size))
 	const out, in = 2, 8
 	if r, _, _ := procDocumentProperties.Call(0, uintptr(h.h), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&mode[0])), 0, out); int32(r) < 0 {
-		return nil
+		return nil, false
 	}
-	fields := (*uint32)(unsafe.Pointer(&mode[devModeFieldsAt]))
-	if *fields&fieldDuplex == 0 {
-		return mode
+	fields := *(*uint32)(unsafe.Pointer(&mode[devModeFieldsAt]))
+	set := func(field uint32, at int, value int16) {
+		if fields&field != 0 {
+			*(*int16)(unsafe.Pointer(&mode[at])) = value
+		}
 	}
-	duplex := (*int16)(unsafe.Pointer(&mode[devModeDuplexAt]))
-	if *duplex = 1; twoSided {
-		*duplex = 2
+	set(fieldOrientation, devModeOrientationAt, 1)
+	set(fieldCopies, devModeCopiesAt, 1)
+	set(fieldDuplex, devModeDuplexAt, 1)
+	if both = twoSided && fields&fieldDuplex != 0; both {
+		set(fieldDuplex, devModeDuplexAt, 2)
 	}
 	merged := make([]byte, len(mode))
 	if r, _, _ := procDocumentProperties.Call(0, uintptr(h.h), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&merged[0])), uintptr(unsafe.Pointer(&mode[0])), out|in); int32(r) < 0 {
-		return mode
+		return mode, both
 	}
-	return merged
+	return merged, both
 }
 
 // docInfo is DOCINFOW.
@@ -167,12 +183,13 @@ func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number 
 		return true, err
 	}
 	var mode uintptr
-	settings := deviceMode(h, printer, j.TwoSided)
+	settings, both := deviceMode(h, printer, j.TwoSided)
 	if settings != nil {
 		mode = uintptr(unsafe.Pointer(&settings[0]))
 	}
 	driver, _ := windows.UTF16PtrFromString("WINSPOOL")
 	dc, _, e := procCreateDC.Call(uintptr(unsafe.Pointer(driver)), uintptr(unsafe.Pointer(printer)), 0, mode)
+	runtime.KeepAlive(settings) // mode is only its address
 	if dc == 0 {
 		return true, fmt.Errorf("faxprinter: the printer's page: %w", e)
 	}
@@ -213,7 +230,7 @@ func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number 
 				procAbortDoc.Call(dc)
 				return false, err
 			}
-			if j.TwoSided && j.Copies > 1 && n == count-1 && count%2 == 1 {
+			if both && j.Copies > 1 && n == count-1 && count%2 == 1 {
 				if err := drawPage(dc, room, paper.Side{}); err != nil {
 					procAbortDoc.Call(dc)
 					return false, err
@@ -295,7 +312,8 @@ func (w localWindows) Follow(_ context.Context, e localEntry) (LocalState, bool,
 		return LocalState{}, false, err
 	}
 	for _, j := range jobs {
-		if j.ID != e.Job && !(e.Job == 0 && j.Document == e.Name) {
+		// The spooler gives a number again after a restart
+		if j.Document != e.Name || e.Job != 0 && j.ID != e.Job {
 			continue
 		}
 		return windowsJobState(j.Status), false, nil
