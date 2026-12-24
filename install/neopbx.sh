@@ -3132,8 +3132,9 @@ install_kind() {
 # fewer. "migrate --status" lists them in every release since 1.0.0.
 
 # known_by BIN: how many migrations a server binary has, empty when it does
-# not say. It runs as the server's user on an empty folder of its own. That
-# takes a second, so the answer is kept with the file's inode, size and time.
+# not say. It runs on an empty folder of its own, as root like "version" does:
+# a new release's binary lies in a folder only root can enter. That takes a
+# second, so the answer is kept with the file's inode, size and time.
 known_by() {
 	local dir n id cache
 	[ -f "$1" ] || return 0
@@ -3142,8 +3143,7 @@ known_by() {
 	n=$(sed -n "s/^$id //p" "$cache" 2>/dev/null | tail -n 1)
 	[ -z "$n" ] || { printf '%s\n' "$n"; return; }
 	dir=$(mktemp -d) || return 0
-	chown "$SERVER_USER:$SERVER_USER" "$dir"
-	n=$(as_server env -i PATH=/usr/bin:/bin NEOPBX_DATA_DIR="$dir" timeout 30 "$1" migrate --status 2>/dev/null | grep -cE '^[0-9]{4}_[a-z0-9_]+ +pending$')
+	n=$(env -i PATH=/usr/bin:/bin NEOPBX_DATA_DIR="$dir" timeout 30 "$1" migrate --status 2>/dev/null | grep -cE '^[0-9]{4}_[a-z0-9_]+ +pending$')
 	rm -rf "$dir"
 	[ "$n" != 0 ] || return 0
 	{
