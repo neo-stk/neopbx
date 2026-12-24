@@ -100,9 +100,7 @@ test('a restore with a wrong passphrase is refused and changes nothing', async (
 	await expect(list(page)).toContainText('Before the phone rollout');
 });
 
-test('finds a backup on a target and refuses a wrong passphrase before it is fetched', async ({
-	page
-}) => {
+test('finds a backup on a target and refuses a wrong passphrase before it is fetched', async ({ page }) => {
 	const folder = '/tmp/neopbx-e2e-offsite';
 	try {
 		await openTab(page);

@@ -203,7 +203,7 @@
 - A new certificate of the server waits until every desk phone can check it: one from another authority, or without the
   host name the phones use. NeoPBX hands the phones what they need first. The certificates page and Admin home name or
   count the phones that are not ready, and **Use it now** goes ahead. An hour before the old certificate ends the new one
-  comes into use in any case (#2986, #2992).
+  comes into use in any case, and the page names that day (#2986, #2992, #3005).
 - Desk phones get the authority of the server's certificate with their settings where their maker documents a way, and
   check the server with it (#110). Panasonic, Mitel, Cisco ATA, Snom C520 and C620 and Algo get the one of a public
   certificate too (#2987).
@@ -350,6 +350,13 @@
   (#2827).
 
 ### Fixed
+- The file of a mixed recording ends exactly where the recording was stopped, or where somebody came into a
+  conference without having heard the announcement, however many keys were pressed before. It needs the new Asterisk
+  image; with an older one the server cuts a little more off (#2996).
+- A parked caller, or one who is transferred, is no longer hung up when Asterisk is slow to ring the next phone. The
+  server tries again, and a parked call waits on its slot meanwhile (#2995).
+- When a dialog asks for your password as you save, it stays open under the question. It keeps what you entered and
+  says why the server refused it (#2994).
 - An external address entered as a host name follows a changed IP address within a minute. Asterisk read it only at
   its start before (#156).
 - Behind a NAT, a line without a From domain tells its provider the external address in From and

@@ -177,11 +177,11 @@ test('an upload with a key of another certificate is refused in the dialog; the 
 		await d.getByRole('button', { name: 'Upload' }).click();
 		await question.getByRole('button', { name: 'Cancel' }).click();
 		await expect(question).toBeHidden();
-		await expect(d).toContainText('chain.pem');
+		await expect(d.getByLabel(/^Certificate/)).toHaveValue(/chain\.pem$/);
 		await d.getByRole('button', { name: 'Upload' }).click();
 		await stepUp(page, e2ePassword());
 		await expect(d.getByText('The private key does not belong to the certificate.')).toBeVisible();
-		await expect(d).toContainText('chain.pem');
+		await expect(d.getByLabel(/^Certificate/)).toHaveValue(/chain\.pem$/);
 		await answerStepUps(page);
 
 		await d.getByLabel('Private key').setInputFiles(pki.key);
