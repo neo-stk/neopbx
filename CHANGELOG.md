@@ -1,6 +1,11 @@
 ## [Unreleased]
 
 ### Added
+- A fax box can print each fax it receives, on a network printer you add once under **Settings**, **Mail and fax**.
+  The server finds printers in its network or takes a name or IP address. Every fax comes out once, also after a
+  restart. While the printer is off or out of paper, the fax waits, and the fax and Admin home say why. **Print** on
+  an open fax prints it again, also in the web caller and the apps. On the command line: `neopbx fax printer-add` and
+  `neopbx fax print` (#3036).
 - With SIP over IPv6 on, a line reaches its provider over IPv6 also by name: by itself when the name has no IPv4
   address the server can reach, or set on the line under **Internet protocol**. Sign-in, calls and audio go the
   same way. SIP over IPv6 stays off by default (#2657).

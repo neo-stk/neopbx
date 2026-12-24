@@ -1228,7 +1228,8 @@ A fax arrived.
   "finished_at": "2026-12-05T09:14:03.120Z",
   "stage": "done",
   "pages_done": 7,
-  "page": 0
+  "page": 0,
+  "print": null
 }
 ```
 
@@ -1268,7 +1269,8 @@ A fax went out.
   "finished_at": "2026-12-05T09:14:03.120Z",
   "stage": "done",
   "pages_done": 7,
-  "page": 0
+  "page": 0,
+  "print": null
 }
 ```
 
@@ -1308,7 +1310,8 @@ A fax could not be sent or received.
   "finished_at": "2026-12-05T09:14:03.120Z",
   "stage": "failed",
   "pages_done": 2,
-  "page": 0
+  "page": 0,
+  "print": null
 }
 ```
 
@@ -1348,7 +1351,8 @@ Someone stopped a fax.
   "finished_at": "2026-12-05T09:14:03.120Z",
   "stage": "cancelled",
   "pages_done": 2,
-  "page": 0
+  "page": 0,
+  "print": null
 }
 ```
 
@@ -1388,7 +1392,8 @@ A fax reached its next step: dialling, connected, sending, receiving or waiting 
   "finished_at": null,
   "stage": "retry_wait",
   "pages_done": 0,
-  "page": 0
+  "page": 0,
+  "print": null
 }
 ```
 
@@ -1428,7 +1433,8 @@ A fax started its next page.
   "finished_at": null,
   "stage": "sending",
   "pages_done": 2,
-  "page": 3
+  "page": 3,
+  "print": null
 }
 ```
 
