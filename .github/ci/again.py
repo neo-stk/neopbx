@@ -72,13 +72,22 @@ def is_guard(package, test):
     return bool(GUARDS.search(test)) or short in GUARD_PACKAGES
 
 
+def excerpt(log):
+    """The part of a log worth keeping: what the test itself said, then the
+    end. A call test prints pages of Asterisk's log behind its reason."""
+    if len(log) <= LOG_LIMIT:
+        return log
+    said = "".join(l for l in log.splitlines(True) if re.match(r"\s*\w+_test\.go:\d+: ", l))[:LOG_LIMIT // 2]
+    return said + ("[...]\n" if said else "") + log[-(LOG_LIMIT - len(said) - 6):]
+
+
 def record(kind, test, passed, log="", guard=False):
     """One test that had to be repeated, for the list."""
     folder = os.environ.get("CHANCE_DIR") or os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "chance")
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, uuid.uuid4().hex + ".json"), "w", encoding="utf-8") as f:
         json.dump({"kind": kind, "test": test, "second": "passed" if passed else "failed",
-                   "guard": guard, "log": log[-LOG_LIMIT:]}, f)
+                   "guard": guard, "log": excerpt(log)}, f)
     note("%s failed, and %s on the second try" % (test, "passed" if passed else "failed"), passed)
 
 

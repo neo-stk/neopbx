@@ -55,6 +55,11 @@ class Go(unittest.TestCase):
         self.assertTrue(got["forwarding"][0], "the changed package runs with the race detector")
         self.assertFalse(got["console"][0])
 
+    def test_the_changed_package_runs_first(self):
+        for f, package in (("neopbx-server/forwarding/ring.go", "forwarding"), ("neopbx-server/engine/transfer.go", "engine")):
+            firsts = [p["shard"]["runs"][0]["packages"] for p in plan.go_plan([f], SOURCE, SECONDS)[0]]
+            self.assertIn([package], firsts)
+
     def test_a_test_file_runs_its_package_alone(self):
         self.assertEqual({p for p in go("neopbx-server/forwarding/store_test.go") if p != "console/config"}, {"forwarding"})
 

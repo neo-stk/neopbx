@@ -82,6 +82,14 @@ class Go(unittest.TestCase):
         self.assertIn("-run=^(TestHiddenB)$", calls[1])
         self.assertNotIn("TestA", calls[1])
 
+    def test_a_long_log_keeps_what_the_test_itself_said(self):
+        log = "    x_test.go:93: Asterisk keeps [a]\n" + "        [22:37] VERBOSE asterisk.c\n" * 1000 + "--- FAIL: TestX\n"
+        kept = again.excerpt(log)
+        self.assertTrue(kept.startswith("    x_test.go:93: Asterisk keeps [a]\n[...]\n"))
+        self.assertTrue(kept.endswith("--- FAIL: TestX\n"))
+        self.assertLessEqual(len(kept), again.LOG_LIMIT)
+        self.assertEqual(again.excerpt("short"), "short")
+
     def test_a_test_that_fails_twice_is_red(self):
         code, records, _, _ = self.go(self.BAD, self.B_FAILS)
         self.assertEqual((code, records[0]["second"]), (1, "failed"))
