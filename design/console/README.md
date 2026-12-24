@@ -146,6 +146,8 @@ The exceptions, each named in the check's allow list:
 - A block of code (`CodeBlock`) sits on its own surface, so it reads and copies as one piece. A
   value to copy (`ValueField`) is the value as text with its copy button beside it.
 - A chart's plot area is drawn, not a container.
+- The steps on a call flow's map are drawn shapes with an outline, as in a diagram. The editor around
+  them follows the rules, and it is the one page that fills the window: one bar, then the map.
 
 ## Rules for builders
 

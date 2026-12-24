@@ -94,3 +94,11 @@ export function messageVariables(doc: FlowDocument): string[] {
 		...new Set(doc.nodes.filter((n) => n.type === 'record').map((n) => String(n.config.variable ?? '')))
 	].filter(Boolean);
 }
+
+/** A ready flow for someone who may not send recordings out: its mails go without the file */
+export const withoutAttachments = (doc: FlowDocument): FlowDocument => ({
+	...doc,
+	nodes: doc.nodes.map((n) =>
+		kindOf(n) === 'recordings' ? { ...n, config: { ...n.config, recording: '' } } : n
+	)
+});

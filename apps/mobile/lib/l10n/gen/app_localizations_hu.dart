@@ -2390,6 +2390,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'A szerver újraindult a fax közben, így lehet, hogy megérkezett a címzetthez. Mielőtt újra elküldöd, kérdezd meg őket.';
+
+  @override
   String get faxErrorNegotiationFailed => 'A faxok nem tudtak megegyezni a küldés módjáról.';
 
   @override
@@ -2477,6 +2481,20 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get faxFrom => 'Feladó';
+
+  @override
+  String get faxLeftMinute => 'még körülbelül 1 perc';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'még körülbelül $count perc';
+  }
+
+  @override
+  String get faxLeftSeconds => 'még néhány másodperc';
+
+  @override
+  String get faxLeftUnderMinute => 'még kevesebb mint egy perc';
 
   @override
   String get faxLoadFailed => 'A faxokat nem sikerült betölteni.';
@@ -2643,6 +2661,11 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '$page. oldal küldése / $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Küldésre vár';
 
   @override
@@ -2754,6 +2777,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF megosztása';
+
+  @override
+  String get faxStageDone => 'Kész';
 
   @override
   String get faxStatusCancelled => 'Megszakítva';

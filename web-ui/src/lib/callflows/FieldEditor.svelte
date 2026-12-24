@@ -2,8 +2,8 @@
   One setting of a node in the properties panel, edited by its kind (the
   catalogue's Field.kind): text, numbers, switches, choices, keys of the
   keypad, a destination, the flow's variables, and lists of rows for
-  prompts, branches, assignments, headers, values taken out of an answer,
-  times and dates. The server's findings about the setting show under it.
+  assignments, headers, values taken out of an answer, times and dates;
+  what a step says is SayField, a condition's branches ConditionField. The server's findings about the setting show under it.
   Every change goes to onchange with the whole new value.
 -->
 <script lang="ts">
@@ -24,7 +24,7 @@
 	import { choiceLabel, DAYS, EXAMPLE, fieldHint, fieldLabel } from './labels.ts';
 	import { findingsOfField, KEYS } from './model.ts';
 	import { isAttachment } from './restricted.ts';
-	import { itemsFromRows, varsText, type ItemRow } from './rows.ts';
+	import SayField from './SayField.svelte';
 
 	interface Option {
 		value: string;
@@ -42,8 +42,9 @@
 		findings: readonly Finding[];
 		departmentId: string;
 		disabled?: boolean;
-		/** Variable settings take a new name too (the story makes the variable) */
-		newVariables?: boolean;
+		/** The variables that hold a message, and the built-in values, for what a step says */
+		recordings?: readonly string[];
+		builtins?: readonly string[];
 		/** The catalogue's prompts by what they say; without them a prompt is typed as its key */
 		promptOptions?: Option[];
 		/** The queues the flow may check, for queue settings */
@@ -64,7 +65,8 @@
 		findings,
 		departmentId,
 		disabled = false,
-		newVariables = false,
+		recordings = [],
+		builtins = [],
 		promptOptions = [],
 		queues = [],
 		flows = [],
@@ -98,30 +100,6 @@
 		rowsChange(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
 	}
 
-	const itemKinds = $derived([
-		{ value: 'prompt', label: t('callflows.item_prompt') },
-		{ value: 'text', label: t('callflows.item_text') },
-		{ value: 'recording', label: t('callflows.item_recording') }
-	]);
-
-	function itemRows(v: unknown): ItemRow[] {
-		return list<Record<string, unknown>>(v).map((it) => ({
-			kind: it.text ? 'text' : it.recording ? 'recording' : 'prompt',
-			value: str(it.prompt) || str(it.text) || str(it.recording),
-			vars: varsText(it.vars as Record<string, string> | undefined)
-		}));
-	}
-
-	const prompts = $derived(field.kind === 'prompts' ? itemRows(value) : []);
-	/**
-	 * Whether a prompt row asks for placeholders: its text has one, or it
-	 * has some already; a prompt that says no value has no box for them
-	 */
-	function hasPlaceholders(row: ItemRow): boolean {
-		if (row.vars.trim() || !promptOptions.length) return true;
-		const text = promptOptions.find((o) => o.value === row.value)?.label;
-		return text === undefined || /\{\w+\}/.test(text);
-	}
 	const multiline = $derived(['body', 'message', 'numbers', 'text'].includes(field.name));
 	// The body's hint is about the request's secrets; a mail's body has none
 	const hint = $derived(
@@ -141,6 +119,11 @@
 	/>
 {/snippet}
 
+{#if ['variable', 'assignments', 'extracts'].includes(field.kind)}
+	<datalist id={`${listId}-vars`}>
+		{#each variables as v (v.name)}<option value={v.name}></option>{/each}
+	</datalist>
+{/if}
 {#if field.kind === 'boolean'}
 	<Checkbox
 		{label}
@@ -162,7 +145,7 @@
 				oninput={(e) => onchange(Number(e.currentTarget.value) || 0)}
 			/>{/snippet}
 	</Field>
-{:else if field.kind === 'variable' && newVariables && !attachment}
+{:else if field.kind === 'variable' && !attachment}
 	<Field {label} hint={fieldHint(field.name)} error={errorText} width="medium" required={field.required}>
 		{#snippet children(f)}<Input
 				{...f}
@@ -174,9 +157,6 @@
 				onchange={(e) => onchange(e.currentTarget.value.trim())}
 			/>{/snippet}
 	</Field>
-	<datalist id={`${listId}-vars`}>
-		{#each variables as v (v.name)}<option value={v.name}></option>{/each}
-	</datalist>
 {:else if field.kind === 'variable'}
 	<Field {label} hint={fieldHint(field.name)} error={errorText} width="medium" required={field.required}>
 		{#snippet children(f)}<Select
@@ -285,6 +265,7 @@
 				id={f.id}
 				describedby={f.describedby}
 				invalid={f.invalid}
+				{disabled}
 				department={departmentId}
 				value={(value as Destination | null) ?? null}
 				onchange={(d) => onchange(d)}
@@ -330,122 +311,21 @@
 			/>{/snippet}
 	</Field>
 {:else if field.kind === 'prompts'}
-	<fieldset class="rows prompt-list">
-		<legend>{label}</legend>
-		{#each prompts as row, i (i)}
-			<div class="row prompt-row">
-				<Select
-					aria-label={t('callflows.item_kind_of', { n: String(i + 1) })}
-					options={itemKinds}
-					value={row.kind}
-					{disabled}
-					onchange={(e) =>
-						onchange(
-							itemsFromRows(
-								prompts.map((r, j) =>
-									j === i ? { ...r, kind: e.currentTarget.value as ItemRow['kind'] } : r
-								)
-							)
-						)}
-				/>
-				{#if row.kind === 'prompt' && promptOptions.length}
-					<Select
-						aria-label={t('callflows.item_value_of', { n: String(i + 1) })}
-						options={promptOptions.some((o) => o.value === row.value)
-							? promptOptions
-							: [{ value: row.value, label: row.value || t('callflows.pick') }, ...promptOptions]}
-						value={row.value}
-						{disabled}
-						onchange={(e) =>
-							onchange(
-								itemsFromRows(prompts.map((r, j) => (j === i ? { ...r, value: e.currentTarget.value } : r)))
-							)}
-					/>
-				{:else}
-					<Input
-						aria-label={t('callflows.item_value_of', { n: String(i + 1) })}
-						placeholder={row.kind === 'prompt'
-							? EXAMPLE.prompt
-							: row.kind === 'text'
-								? ''
-								: EXAMPLE.recording}
-						value={row.value}
-						{disabled}
-						oninput={(e) =>
-							onchange(
-								itemsFromRows(prompts.map((r, j) => (j === i ? { ...r, value: e.currentTarget.value } : r)))
-							)}
-					/>
-				{/if}
-				{@render removeButton(i, label)}
-				{#if row.kind === 'prompt' && hasPlaceholders(row)}
-					<Input
-						class="row-wide"
-						aria-label={t('callflows.item_vars_of', { n: String(i + 1) })}
-						placeholder={t('callflows.item_vars_placeholder')}
-						value={row.vars}
-						{disabled}
-						oninput={(e) =>
-							onchange(
-								itemsFromRows(prompts.map((r, j) => (j === i ? { ...r, vars: e.currentTarget.value } : r)))
-							)}
-					/>
-				{/if}
-			</div>
-		{/each}
-		{#if errorText}<p class="row-error">{errorText}</p>{/if}
-		<Button
-			size="sm"
-			icon={ICONS.add}
-			{disabled}
-			onclick={() => onchange(itemsFromRows([...prompts, { kind: 'prompt', value: '', vars: '' }]))}
-			>{t('callflows.add_item')}</Button
-		>
-	</fieldset>
-{:else if field.kind === 'branches'}
-	{@const rows = list<{ id: string; label: string; when: string }>(value)}
-	<fieldset class="rows">
-		<legend>{label}</legend>
-		{#each rows as row, i (i)}
-			<div class="row">
-				<Input
-					aria-label={t('callflows.branch_label_of', { n: String(i + 1) })}
-					placeholder={t('callflows.branch_label_placeholder')}
-					value={row.label}
-					{disabled}
-					oninput={(e) => setRow(rows, i, { label: e.currentTarget.value })}
-				/>
-				<Input
-					aria-label={t('callflows.branch_id_of', { n: String(i + 1) })}
-					value={row.id}
-					width="short"
-					{disabled}
-					oninput={(e) => setRow(rows, i, { id: e.currentTarget.value })}
-				/>
-				{@render removeButton(i, label)}
-				<Input
-					class="row-wide"
-					aria-label={t('callflows.branch_when_of', { n: String(i + 1) })}
-					placeholder={EXAMPLE.when}
-					value={row.when}
-					{disabled}
-					oninput={(e) => setRow(rows, i, { when: e.currentTarget.value })}
-				/>
-			</div>
-		{/each}
-		{#if errorText}<p class="row-error">{errorText}</p>{/if}
-		<Button
-			size="sm"
-			icon={ICONS.add}
-			{disabled}
-			onclick={() => {
-				const taken = new Set(rows.map((r) => r.id));
-				let n = rows.length + 1;
-				while (taken.has(`branch_${n}`)) n++;
-				rowsChange([...rows, { id: `branch_${n}`, label: '', when: 'true' }]);
-			}}>{t('callflows.add_branch')}</Button
-		>
-	</fieldset>
+	<SayField
+		{label}
+		{value}
+		{promptOptions}
+		{recordings}
+		values={[...variables.map((v) => v.name), ...builtins]}
+		error={errorText}
+		missing={errors.flatMap((f) =>
+			f.code === 'prompt_placeholder_invalid' && f.params.name
+				? [{ line: Number(f.field.split('.')[1]) || 0, name: f.params.name }]
+				: []
+		)}
+		{disabled}
+		{onchange}
+	/>
 {:else if field.kind === 'assignments' || field.kind === 'extracts'}
 	{@const rows = list<Record<string, string>>(value)}
 	{@const second = field.kind === 'assignments' ? 'value' : 'path'}
@@ -453,12 +333,15 @@
 		<legend>{label}</legend>
 		{#each rows as row, i (i)}
 			<div class="row">
-				<Select
+				<Input
 					aria-label={t('callflows.row_variable_of', { n: String(i + 1) })}
-					options={variableOptions}
+					placeholder={t('callflows.row_variable')}
+					list={`${listId}-vars`}
+					autocomplete="off"
+					spellcheck={false}
 					value={row.variable ?? ''}
 					{disabled}
-					onchange={(e) => setRow(rows, i, { variable: e.currentTarget.value })}
+					onchange={(e) => setRow(rows, i, { variable: e.currentTarget.value.trim() })}
 				/>
 				<Input
 					aria-label={field.kind === 'assignments'
@@ -639,20 +522,6 @@
 	}
 	.row :global(.row-wide) {
 		grid-column: 1 / -1;
-	}
-	/* A narrow panel puts the prompt on a line of its own, below its kind
-	   and the remove button, so a long prompt name is not cut off (#1694) */
-	.prompt-list {
-		container-type: inline-size;
-	}
-	@container (max-width: 32rem) {
-		.prompt-row {
-			grid-template-columns: minmax(0, 1fr) auto;
-		}
-		.prompt-row > :global(:nth-child(2)) {
-			grid-column: 1 / -1;
-			grid-row: 2;
-		}
 	}
 	.row-times {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;

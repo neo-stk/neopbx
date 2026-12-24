@@ -83,10 +83,15 @@ type running struct {
 	done   int
 	rate   int
 	t38    bool
+	// pace is how far the page is and how long it takes (engine.FaxPace).
+	pace engine.FaxPace
 	// published is when the socket last heard of it; due is set while a
 	// change waits for its turn.
 	published time.Time
 	due       bool
+	// resumed is set for a fax that ran on while the server restarted
+	// (follow.go); only runResumed's goroutine changes what it holds.
+	resumed *resumed
 }
 
 type progressState struct {
@@ -139,9 +144,13 @@ func (s *Service) noteProgress(r *running, p engine.FaxProgress) {
 		return
 	}
 	s.prog.mu.Lock()
-	stageChanged := r.stage != stage
-	pageChanged := r.page != p.Page
-	r.stage, r.page, r.done, r.rate, r.t38 = stage, p.Page, p.PagesDone, p.RateBPS, p.T38
+	// The first look at a fax that ran on through a restart is no change
+	// of the fax: its webhooks went out before, unless it is a received one
+	// nobody saw yet
+	first := r.resumed != nil && r.stage == "" && (r.token == "" || r.paging)
+	stageChanged := r.stage != stage && !first
+	pageChanged := r.page != p.Page && !first
+	r.stage, r.page, r.done, r.rate, r.t38, r.pace = stage, p.Page, p.PagesDone, p.RateBPS, p.T38, p.Pace
 	r.due = true
 	id := r.faxID
 	paging := r.token != "" && stage == StageReceiving && !r.paging
@@ -236,10 +245,18 @@ func (s *Service) Overlay(f Fax) Fax {
 		if f.Direction == DirectionIn && f.PagesDone > f.Pages {
 			f.Pages = f.PagesDone
 		}
+		f.pace(cp.pace, s.now())
 		return f
 	}
 	f.Stage = stageOf(f)
 	return f
+}
+
+// pace gives a running fax how far its page is at now.
+func (f *Fax) pace(p engine.FaxPace, now time.Time) {
+	f.PageElapsedMS = p.Elapsed(now).Milliseconds()
+	f.PageEstimateMS = p.Page.Milliseconds()
+	f.LeftMS = p.Left(now).Milliseconds()
 }
 
 // OverlayAll is Overlay for a list.
@@ -342,6 +359,7 @@ func (s *Service) runHooks() {
 			f.RateBPS = job.snap.rate
 		}
 		f.T38 = f.T38 || job.snap.t38
+		f.pace(job.snap.pace, s.now())
 		if f.Direction == DirectionIn {
 			f.Pages = max(f.Pages, f.PagesDone)
 		}

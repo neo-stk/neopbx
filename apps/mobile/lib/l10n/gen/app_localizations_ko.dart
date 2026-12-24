@@ -2345,6 +2345,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent => '이 팩스를 보내는 중에 서버가 다시 시작되어 받는 사람에게 이미 도착했을 수 있습니다. 다시 보내기 전에 받는 사람에게 확인하세요.';
+
+  @override
   String get faxErrorNegotiationFailed => '팩스끼리 전송 방식을 맞추지 못했습니다.';
 
   @override
@@ -2432,6 +2435,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get faxFrom => '보내는 곳';
+
+  @override
+  String get faxLeftMinute => '약 1분 남음';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return '약 $count분 남음';
+  }
+
+  @override
+  String get faxLeftSeconds => '몇 초 남음';
+
+  @override
+  String get faxLeftUnderMinute => '1분 미만 남음';
 
   @override
   String get faxLoadFailed => '팩스를 불러올 수 없습니다.';
@@ -2597,6 +2614,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '$pages페이지 중 $page페이지 보내는 중';
+  }
+
+  @override
   String get faxProgressWaiting => '보내기 대기 중';
 
   @override
@@ -2707,6 +2729,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF 공유';
+
+  @override
+  String get faxStageDone => '완료';
 
   @override
   String get faxStatusCancelled => '취소됨';

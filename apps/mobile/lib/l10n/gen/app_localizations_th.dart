@@ -2365,6 +2365,10 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'เซิร์ฟเวอร์เริ่มใหม่ระหว่างส่งแฟกซ์นี้ แฟกซ์จึงอาจถึงผู้รับแล้ว ตรวจสอบกับผู้รับก่อนส่งอีกครั้ง';
+
+  @override
   String get faxErrorNegotiationFailed => 'เครื่องแฟกซ์ตกลงวิธีส่งกันไม่ได้';
 
   @override
@@ -2452,6 +2456,20 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get faxFrom => 'จาก';
+
+  @override
+  String get faxLeftMinute => 'เหลือประมาณ 1 นาที';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'เหลือประมาณ $count นาที';
+  }
+
+  @override
+  String get faxLeftSeconds => 'เหลือไม่กี่วินาที';
+
+  @override
+  String get faxLeftUnderMinute => 'เหลือไม่ถึงหนึ่งนาที';
 
   @override
   String get faxLoadFailed => 'โหลดแฟกซ์ไม่ได้';
@@ -2617,6 +2635,11 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'กำลังส่งหน้า $page จาก $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'รอส่ง';
 
   @override
@@ -2728,6 +2751,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get faxShare => 'แชร์ PDF';
+
+  @override
+  String get faxStageDone => 'เสร็จแล้ว';
 
   @override
   String get faxStatusCancelled => 'ยกเลิกแล้ว';

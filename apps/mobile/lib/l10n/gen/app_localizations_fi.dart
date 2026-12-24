@@ -2386,6 +2386,10 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Palvelin käynnistyi uudelleen tämän faksin aikana, joten se on ehkä mennyt perille. Tarkista vastaanottajalta ennen kuin lähetät sen uudelleen.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faksit eivät päässeet sopuun lähetystavasta.';
 
   @override
@@ -2473,6 +2477,20 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get faxFrom => 'Lähettäjä';
+
+  @override
+  String get faxLeftMinute => 'noin 1 minuutti jäljellä';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'noin $count minuuttia jäljellä';
+  }
+
+  @override
+  String get faxLeftSeconds => 'muutama sekunti jäljellä';
+
+  @override
+  String get faxLeftUnderMinute => 'alle minuutti jäljellä';
 
   @override
   String get faxLoadFailed => 'Fakseja ei voitu ladata.';
@@ -2638,6 +2656,11 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Lähettää sivua $page/$pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Odottaa lähetystä';
 
   @override
@@ -2749,6 +2772,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get faxShare => 'Jaa PDF';
+
+  @override
+  String get faxStageDone => 'Valmis';
 
   @override
   String get faxStatusCancelled => 'Peruttu';

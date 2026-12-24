@@ -18,6 +18,7 @@ import '../../settings/settings_providers.dart';
 import '../strip/strip_state.dart';
 import 'fax_popup.dart';
 import 'fax_process.dart';
+import 'fax_sent_view.dart';
 import 'printer_controller.dart';
 import 'printer_link.dart';
 
@@ -239,12 +240,22 @@ class FaxPopupSession {
     controller.popupFailed();
   }
 
+  /// The fax is on its way: the window shows how far it is from here on.
+  FaxSentView? _sent;
+
+  void _showSent(FaxItem fax) {
+    if (_closed) return;
+    final view = _sent = FaxSentView(ref, _window, _l10n, _state(), fax, controller.sentViewClosed);
+    controller.sentViewOpened(view);
+    close(action: PrintoutAction.sent);
+  }
+
   void close({PrintoutAction? action = PrintoutAction.detached}) {
     if (_closed) return;
     _closed = true;
     _searchTimer?.cancel();
     _lock.removeListener(_locked);
-    _window.close();
+    if (_sent == null) _window.close();
     onClosed();
     // A send under way decides: the printout stays held until it ends.
     if (action == PrintoutAction.detached && _sending) {
@@ -296,36 +307,37 @@ class FaxPopupSession {
   }
 
   void _render() {
-    if (_closed) return;
-    _window.update({
-      'locale': localeTag(_locale),
-      'theme': _mode.index,
-      'image': _image,
-      'name': printoutTitle((_item?.name.isNotEmpty ?? false) ? _item!.name : name, _l10n.desktopFaxPopupPrintout),
-      'page': _page,
-      'pages': _item?.pages ?? 0,
-      // Send stays off on the last known yes until the phone system confirms it (#2391)
-      'ready':
-          _document != null &&
-          _image != null &&
-          !_retry &&
-          !_refused &&
-          controller.accessConfirmed &&
-          _boxesFresh &&
-          _boxes.isNotEmpty,
-      'sending': _sending,
-      'busy': _busy,
-      'another': _another,
-      'error': _error,
-      'recipientError': _recipientError,
-      'retry': _retry,
-      'refused': refused,
-      'matches': _matches,
-      'boxes': [
-        for (final box in _boxes) [box.id, box.name, if (box.faxNumber.isNotEmpty) formatNumber(box.faxNumber) else ''],
-      ],
-    });
+    if (!_closed) _window.update(_state());
   }
+
+  PopupMessage _state() => {
+    'locale': localeTag(_locale),
+    'theme': _mode.index,
+    'image': _image,
+    'name': printoutTitle((_item?.name.isNotEmpty ?? false) ? _item!.name : name, _l10n.desktopFaxPopupPrintout),
+    'page': _page,
+    'pages': _item?.pages ?? 0,
+    // Send stays off on the last known yes until the phone system confirms it (#2391)
+    'ready':
+        _document != null &&
+        _image != null &&
+        !_retry &&
+        !_refused &&
+        controller.accessConfirmed &&
+        _boxesFresh &&
+        _boxes.isNotEmpty,
+    'sending': _sending,
+    'busy': _busy,
+    'another': _another,
+    'error': _error,
+    'recipientError': _recipientError,
+    'retry': _retry,
+    'refused': refused,
+    'matches': _matches,
+    'boxes': [
+      for (final box in _boxes) [box.id, box.name, if (box.faxNumber.isNotEmpty) formatNumber(box.faxNumber) else ''],
+    ],
+  };
 
   Future<void> _load() async {
     final item = _item!;
@@ -378,6 +390,7 @@ class FaxPopupSession {
   }
 
   void _action(PopupMessage message) {
+    if (_sent case final sent?) return sent.action(message);
     if (_closed) return;
     final action = message['action'];
     if (action == 'displayed') {
@@ -520,6 +533,7 @@ class FaxPopupSession {
       if (ref.mounted && ref.read(faxRepositoryProvider) == repo) {
         ref.read(faxControllerProvider.notifier).put(fax);
         ref.read(faxSendingProvider.notifier).follow(fax);
+        _showSent(fax);
       }
       close(action: PrintoutAction.sent);
     } on ApiException catch (error) {

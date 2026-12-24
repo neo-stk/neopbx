@@ -165,7 +165,7 @@ test.describe('IVR menus as the owner', () => {
 		await expect(page.getByText(/The call flow is published\./).first()).toBeVisible();
 		await expect(page.getByText(/Left out: .*dialling an extension during the menu/).first()).toBeVisible();
 		await expect(page.getByRole('list', { name: 'The flow, step by step' })).toBeVisible();
-		await expect(page.getByText(/Number 811\./).first()).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: /811/ })).toBeVisible();
 		await more(page, 'Delete call flow…');
 		await confirm(page, 'Delete Main menu?', 'Delete');
 		await page.goto(menuUrl);

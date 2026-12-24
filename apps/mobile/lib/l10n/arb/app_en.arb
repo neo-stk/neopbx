@@ -3430,6 +3430,10 @@
       }
     }
   },
+  "faxErrorMaybeSent": "The server restarted during this fax, so it may have reached the recipient. Check with them before you send it again.",
+  "@faxErrorMaybeSent": {
+    "description": "Product key fax.error.maybe_sent"
+  },
   "faxErrorNegotiationFailed": "The fax machines could not agree on how to send.",
   "@faxErrorNegotiationFailed": {
     "description": "Product key fax.error.negotiation_failed"
@@ -3557,6 +3561,27 @@
   "faxFrom": "From",
   "@faxFrom": {
     "description": "Product key caller.fax.from"
+  },
+  "faxLeftMinute": "about 1 minute left",
+  "@faxLeftMinute": {
+    "description": "Product key caller.fax.progress.left_minute"
+  },
+  "faxLeftMinutes": "about {count} minutes left",
+  "@faxLeftMinutes": {
+    "description": "Product key caller.fax.progress.left_minutes",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxLeftSeconds": "a few seconds left",
+  "@faxLeftSeconds": {
+    "description": "Product key caller.fax.progress.left_seconds"
+  },
+  "faxLeftUnderMinute": "less than a minute left",
+  "@faxLeftUnderMinute": {
+    "description": "Product key caller.fax.progress.left_under_minute"
   },
   "faxLoadFailed": "The faxes could not be loaded.",
   "@faxLoadFailed": {
@@ -3845,6 +3870,18 @@
       }
     }
   },
+  "faxProgressSendingPage": "Sending page {page} of {pages}",
+  "@faxProgressSendingPage": {
+    "description": "Product key caller.fax.progress.sending_page",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
   "faxProgressWaiting": "Waiting to be sent",
   "@faxProgressWaiting": {
     "description": "Product key caller.fax.progress.waiting"
@@ -4005,6 +4042,10 @@
   "faxShare": "Share PDF",
   "@faxShare": {
     "description": "Product key mobile.fax.share"
+  },
+  "faxStageDone": "Done",
+  "@faxStageDone": {
+    "description": "Product key fax.stage.done"
   },
   "faxStatusCancelled": "Cancelled",
   "@faxStatusCancelled": {

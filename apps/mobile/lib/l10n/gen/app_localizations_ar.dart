@@ -2365,6 +2365,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'أُعيد تشغيل الخادم أثناء هذا الفاكس، لذا ربما وصل إلى المستلم. تحقق معه قبل أن ترسله مرة أخرى.';
+
+  @override
   String get faxErrorNegotiationFailed => 'لم تتفق أجهزة الفاكس على طريقة الإرسال.';
 
   @override
@@ -2452,6 +2456,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get faxFrom => 'من';
+
+  @override
+  String get faxLeftMinute => 'حوالي دقيقة واحدة متبقية';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'حوالي $count د متبقية';
+  }
+
+  @override
+  String get faxLeftSeconds => 'بضع ثوانٍ متبقية';
+
+  @override
+  String get faxLeftUnderMinute => 'أقل من دقيقة متبقية';
 
   @override
   String get faxLoadFailed => 'تعذر تحميل الفاكسات.';
@@ -2617,6 +2635,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'إرسال الصفحة $page من $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'بانتظار الإرسال';
 
   @override
@@ -2727,6 +2750,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get faxShare => 'مشاركة PDF';
+
+  @override
+  String get faxStageDone => 'تم';
 
   @override
   String get faxStatusCancelled => 'ملغى';

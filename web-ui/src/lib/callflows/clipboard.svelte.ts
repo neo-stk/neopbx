@@ -6,7 +6,7 @@
  */
 
 import { copyText } from '#lib/ui/clipboard.svelte.ts';
-import { parseFragment, type Fragment } from '../story.ts';
+import { parseFragment, type Fragment } from './edits.ts';
 
 const KEY = 'neopbx.callflows.steps';
 
@@ -30,7 +30,10 @@ class StepClipboard {
 		} catch {
 			// The copy stays in memory for this page
 		}
+		// Without HTTPS the browser copies from a field of its own, which takes the keyboard
+		const at = document.activeElement;
 		await copyText(text);
+		if (at instanceof HTMLElement && document.activeElement !== at) at.focus({ preventScroll: true });
 	}
 
 	/** The steps in a paste event's text, or the kept copy */

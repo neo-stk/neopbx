@@ -584,12 +584,11 @@ type Call struct {
 	// faxCall is what the fax call is and how far it got, nil for a call
 	// that is no fax (faxprogress.go).
 	faxCall *FaxCall
-	// faxPageEnded is when the fax's last page ended (faxprogress.go).
-	faxPageEnded time.Time
-	// faxPageBegan is set once the fax machines agreed how to send, so
-	// the first page began (faxprogress.go, FaxResult.PageStarted).
-	faxPageBegan bool
-	saidWhy      bool
+	// faxFollow follows the fax page by page (faxprogress.go), faxPageBits
+	// gives the sizes of a sent fax's pages (FaxSendRequest.PageBits).
+	faxFollow   FaxFollower
+	faxPageBits func() []FaxPageBits
+	saidWhy     bool
 }
 
 // newCall starts a call for a channel that entered the application.

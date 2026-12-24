@@ -4345,6 +4345,12 @@ abstract class AppLocalizations {
   /// **'The line dropped at page {page}.'**
   String faxErrorLineDropped(String page);
 
+  /// Product key fax.error.maybe_sent
+  ///
+  /// In en, this message translates to:
+  /// **'The server restarted during this fax, so it may have reached the recipient. Check with them before you send it again.'**
+  String get faxErrorMaybeSent;
+
   /// Product key fax.error.negotiation_failed
   ///
   /// In en, this message translates to:
@@ -4506,6 +4512,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'From'**
   String get faxFrom;
+
+  /// Product key caller.fax.progress.left_minute
+  ///
+  /// In en, this message translates to:
+  /// **'about 1 minute left'**
+  String get faxLeftMinute;
+
+  /// Product key caller.fax.progress.left_minutes
+  ///
+  /// In en, this message translates to:
+  /// **'about {count} minutes left'**
+  String faxLeftMinutes(String count);
+
+  /// Product key caller.fax.progress.left_seconds
+  ///
+  /// In en, this message translates to:
+  /// **'a few seconds left'**
+  String get faxLeftSeconds;
+
+  /// Product key caller.fax.progress.left_under_minute
+  ///
+  /// In en, this message translates to:
+  /// **'less than a minute left'**
+  String get faxLeftUnderMinute;
 
   /// Product key caller.fax.load_failed
   ///
@@ -4765,6 +4795,12 @@ abstract class AppLocalizations {
   /// **'Sending page {page} of {pages}, {speed} kbit/s'**
   String faxProgressSendingOf(String page, String pages, String speed);
 
+  /// Product key caller.fax.progress.sending_page
+  ///
+  /// In en, this message translates to:
+  /// **'Sending page {page} of {pages}'**
+  String faxProgressSendingPage(String page, String pages);
+
   /// Product key caller.fax.progress.waiting
   ///
   /// In en, this message translates to:
@@ -4968,6 +5004,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share PDF'**
   String get faxShare;
+
+  /// Product key fax.stage.done
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get faxStageDone;
 
   /// Product key fax.status_cancelled
   ///

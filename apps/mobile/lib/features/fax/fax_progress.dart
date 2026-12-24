@@ -4,6 +4,7 @@ import '../../core/display_time.dart';
 import '../../l10n/l10n.dart';
 import '../dialpad/number_format.dart';
 import 'fax_models.dart';
+import 'fax_pace.dart';
 
 /// Who is on the other side: the name the fax carries, or the number.
 String faxPartyName(AppLocalizations l10n, FaxItem f, {String Function(String number)? known}) {
@@ -55,13 +56,27 @@ String faxProgressText(AppLocalizations l10n, FaxItem f) {
   }
 }
 
-/// The share of a live fax that is done, 0 to 1, for its meter; null when
-/// nothing moves or the count is unknown.
-double? faxShare(FaxItem f) {
+/// The line of a list, the strip and a notification: where the fax stands,
+/// with about how long it takes in place of the speed once that is known.
+String faxRowText(AppLocalizations l10n, FaxItem f, {int? nowMs}) {
+  final left = f.pace.left(l10n, nowMs ?? FaxPace.steadyMs());
+  if (f.stage != FaxStage.sending || left.isEmpty) return faxProgressText(l10n, f);
+  return '${faxPageText(l10n, f)}, $left';
+}
+
+/// "Sending page 1 of 4", without the speed.
+String faxPageText(AppLocalizations l10n, FaxItem f) {
+  if (f.stage != FaxStage.sending) return faxProgressText(l10n, f);
+  final page = f.page > 0 ? f.page : f.pagesDone + 1;
+  return l10n.faxProgressSendingPage('$page', '${f.pages > 0 ? f.pages : page}');
+}
+
+/// The share of a live fax that is done now, 0 to 1, for its meter; null
+/// when nothing moves: it waits, or it is over.
+double? faxShare(FaxItem f, {int? nowMs}) {
   if (!f.live) return null;
   return switch (f.stage) {
-    FaxStage.sending ||
-    FaxStage.receiving when f.pages > 0 => ((f.page > 0 ? f.page : f.pagesDone + 1) - 0.5).clamp(0, f.pages) / f.pages,
+    FaxStage.sending || FaxStage.receiving => f.pace.share(nowMs ?? FaxPace.steadyMs()),
     FaxStage.connected => 0.02,
     FaxStage.dialling => 0,
     _ => null,
@@ -105,6 +120,7 @@ String faxErrorText(AppLocalizations l10n, String code, {int pagesDone = 0}) => 
   'document_error' => l10n.faxErrorDocumentError,
   'timeout' => l10n.faxErrorTimeout,
   'interrupted' => l10n.faxErrorInterrupted,
+  'maybe_sent' => l10n.faxErrorMaybeSent,
   'fax_failed' => l10n.faxErrorFaxFailed,
   'incomplete' => l10n.faxErrorIncomplete,
   'no_pages' => l10n.faxErrorNoPages,

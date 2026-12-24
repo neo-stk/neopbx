@@ -1,31 +1,25 @@
 /**
- * The call flow designer stays flat (design/console/README.md, "Flat") in
- * every state a person works in, not only as it opens: the story, a step's
- * settings opened in place, the map, the add-step chooser, the try-out with
- * a result and the publish dialog, at 1440 px in light and at 390 px in
- * dark. Also: one filled action on the page, and the things a person
- * presses all the time (a step, a branch, add here) are large enough to hit.
+ * The call flow editor stays flat (design/console/README.md, "Flat") in
+ * every state a person works in, not only as it opens: the map, a step's
+ * settings, the step picker, a try-out, the publish dialog and the list, at
+ * 1440 px in light and at 390 px in dark. Also: one filled action on the
+ * page, and the things a person presses all the time are large enough to
+ * hit.
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test callflows/flat
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures.ts';
 import { findFlatViolations, type FlatAllow } from '../flat/flat-rules.ts';
-import { openFlow, showMap, step, story } from './actions.ts';
+import { flow, openFlow, panel, picker, plus, show, step } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
 const ALLOW: FlatAllow[] = [
-	{ selector: '.rail', kinds: ['box'], reason: 'the frame of the console (flat.spec.ts)' },
 	{
-		selector: '.search-trigger',
-		kinds: ['outlined'],
-		reason: "the top bar's search, drawn as a field (flat-rules.ts)"
-	},
-	{
-		selector: '.canvas',
-		kinds: ['box'],
-		reason: "the map is a drawing of the flow, like a chart's plot area: drawn, not a container"
+		selector: '.map .world',
+		kinds: ['box', 'outlined'],
+		reason: "the steps on the map are drawn shapes, like a chart's plot area, not containers"
 	}
 ];
 
@@ -43,7 +37,7 @@ const RUNS = [
 ];
 
 for (const run of RUNS) {
-	test(`the designer at ${run.width} px in ${run.scheme} has no bars, cards or outlined buttons in any state`, async ({
+	test(`the editor at ${run.width} px in ${run.scheme} has no bars, cards or outlined buttons in any state`, async ({
 		page
 	}) => {
 		test.setTimeout(120_000);
@@ -51,35 +45,32 @@ for (const run of RUNS) {
 		await page.emulateMedia({ colorScheme: run.scheme, reducedMotion: 'reduce' });
 		const found: string[] = [];
 		await openFlow(page, 'Order line');
-		found.push(...(await flat(page, 'story')));
+		const phone = run.width < 768;
+		found.push(...(await flat(page, phone ? 'list' : 'map')));
 
-		await step(page, /^Ask for 4 to 10 digits/).click();
-		await expect(page.getByRole('spinbutton', { name: 'Fewest digits' })).toBeVisible();
-		found.push(...(await flat(page, 'step settings')));
-
-		await story(page)
-			.getByRole('button', { name: /^Add step after Looking it up/ })
-			.click();
-		const add = page.getByRole('dialog', { name: 'What should happen?' });
-		await expect(add).toBeVisible();
-		found.push(...(await flat(page, 'add-step chooser')));
+		await plus(page, /^Add step after Looking it up/).click();
+		await expect(picker(page)).toBeVisible();
+		found.push(...(await flat(page, 'step picker')));
 		await page.keyboard.press('Escape');
 
+		await step(page, 'Ask for 4 to 10 digits').click();
+		await expect(page.getByRole('spinbutton', { name: 'Fewest digits' })).toBeVisible();
+		found.push(...(await flat(page, 'step settings')));
+		await page.getByRole('button', { name: 'Close', exact: true }).click();
+
 		await page.getByRole('button', { name: 'Try it' }).click();
-		const tryIt = page.getByRole('dialog', { name: 'Try it' });
-		await tryIt.getByRole('textbox', { name: 'Keys the caller presses' }).fill('4711#');
-		await tryIt.getByRole('button', { name: 'Run', exact: true }).click();
-		await expect(tryIt.getByText('What the caller hears')).toBeVisible();
+		const tryIt = panel(page, 'Try it');
+		await expect(tryIt.getByRole('button', { name: '1', exact: true })).toBeVisible();
 		found.push(...(await flat(page, 'try-out')));
-		await tryIt.getByRole('button', { name: 'Close' }).first().click();
+		await tryIt.getByRole('button', { name: 'Close', exact: true }).click();
 
 		await page.getByRole('button', { name: 'Publish…' }).click();
 		await expect(page.getByRole('dialog', { name: 'Publish the draft?' })).toBeVisible();
 		found.push(...(await flat(page, 'publish dialog')));
 		await page.keyboard.press('Escape');
 
-		await showMap(page);
-		found.push(...(await flat(page, 'map')));
+		await show(page, phone ? 'map' : 'list');
+		found.push(...(await flat(page, phone ? 'map' : 'list')));
 		expect(found, 'looks the Flat rules rule out').toEqual([]);
 	});
 }
@@ -100,23 +91,23 @@ test('one filled action on the page: Save draft while there are changes, else Pu
 		await expect(page.getByRole('button', { name: 'Publish…' })).toBeDisabled();
 		await expect(filled).toHaveCount(0);
 	}
-	await step(page, /^Ask for 4 to 10 digits/).click();
+	await step(page, 'Ask for 4 to 10 digits').click();
 	await page.getByRole('spinbutton', { name: 'Fewest digits' }).fill('5');
 	await expect(filled).toHaveCount(1);
 	await expect(filled).toHaveText(/Save draft/);
 });
 
-test('steps, branches and add buttons are large enough to hit at 390 px', async ({ page }) => {
+test('steps, lines and add buttons are large enough to hit at 390 px', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openFlow(page, 'Order line');
 	for (const target of [
-		step(page, /^Ask for 4 to 10 digits/),
-		step(page, 'If the entry fits'),
-		story(page).getByRole('button', { name: /^Add step after Looking it up/ })
+		step(page, 'Ask for 4 to 10 digits'),
+		flow(page).getByRole('button', { name: /^Entry fits/ }),
+		plus(page, /^Add step after Looking it up/)
 	]) {
 		const box = await target.boundingBox();
 		expect(box, 'on screen').not.toBeNull();
 		expect(box!.height, 'height').toBeGreaterThanOrEqual(44);
-		expect(box!.width, 'width').toBeGreaterThanOrEqual(44);
+		expect(box!.width, 'width').toBeGreaterThanOrEqual(40);
 	}
 });

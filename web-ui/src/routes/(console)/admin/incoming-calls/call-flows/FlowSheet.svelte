@@ -6,7 +6,9 @@
   Nothing is published yet; the designer opens next.
 -->
 <script lang="ts">
-	import { departmentHours } from '#lib/callflows/officehours.ts';
+	import { departmentHours, withHours } from '#lib/callflows/officehours.ts';
+	import { TEMPLATE_KEY } from '#lib/callflows/templates.ts';
+	import { blankDocument } from '#lib/callflows/editor.svelte.ts';
 	import { formatWords } from '#lib/i18n/format.ts';
 	import {
 		checkFlow,
@@ -19,10 +21,10 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import { freeNumbers } from '#lib/api/ivr.ts';
-	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
+	import { allSchedules } from '#lib/api/schedules.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import { parseImport } from '#lib/callflows/model.ts';
-	import { missing } from '#lib/callflows/restricted.ts';
+	import { missing, withoutAttachments } from '#lib/callflows/restricted.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -42,36 +44,6 @@
 	}
 
 	let { departments, onclose, onsaved }: Props = $props();
-
-	const TEMPLATE_KEY: Readonly<Record<string, { title: string; about: string }>> = {
-		closed_hours: {
-			title: 'callflows.template.closed_hours',
-			about: 'callflows.template.closed_hours_about'
-		},
-		queue_callback: {
-			title: 'callflows.template.queue_callback',
-			about: 'callflows.template.queue_callback_about'
-		},
-		customer_lookup: {
-			title: 'callflows.template.customer_lookup',
-			about: 'callflows.template.customer_lookup_about'
-		},
-		holiday: { title: 'callflows.template.holiday', about: 'callflows.template.holiday_about' },
-		recording_consent: {
-			title: 'callflows.template.recording_consent',
-			about: 'callflows.template.recording_consent_about'
-		},
-		survey_after_call: {
-			title: 'callflows.template.survey_after_call',
-			about: 'callflows.template.survey_after_call_about'
-		},
-		menu: { title: 'callflows.template.menu', about: 'callflows.template.menu_about' },
-		order_status: {
-			title: 'callflows.template.order_status',
-			about: 'callflows.template.order_status_about'
-		},
-		after_hours: { title: 'callflows.template.after_hours', about: 'callflows.template.after_hours_about' }
-	};
 
 	let templates = $state.raw<Template[]>([]);
 	$effect(() => {
@@ -117,23 +89,14 @@
 	 * only ones. Without one the step says to choose them.
 	 */
 	async function withOfficeHours(doc: FlowDocument, departmentId: string): Promise<FlowDocument> {
-		const open = doc.nodes.filter((n) => n.type === 'office_hours' && !n.config.schedule_id);
-		if (!open.length || !can('officehours.view')) return doc;
-		let list: Schedule[];
+		const open = doc.nodes.some((n) => n.type === 'office_hours' && !n.config.schedule_id);
+		if (!open || !can('officehours.view')) return doc;
 		try {
-			list = await allSchedules();
+			const dept = departmentId || departments.find((d) => d.is_default)?.id || '';
+			return withHours(doc, departmentHours(await allSchedules(), dept));
 		} catch {
 			return doc;
 		}
-		const dept = departmentId || departments.find((d) => d.is_default)?.id || '';
-		const pick = departmentHours(list, dept);
-		if (!pick) return doc;
-		return {
-			...doc,
-			nodes: doc.nodes.map((n) =>
-				open.includes(n) ? { ...n, config: { ...n.config, schedule_id: pick } } : n
-			)
-		};
 	}
 
 	const form = createForm({
@@ -147,15 +110,19 @@
 			if (v.start === 'import') {
 				if (!imported) return;
 				document = imported;
-			}
+			} else if (v.start === 'blank') document = blankDocument();
 			const template = templates.find((x) => x.id === v.start);
-			if (template && !document) document = await withOfficeHours(template.document, v.department_id);
+			if (template && !document) {
+				document = await withOfficeHours(template.document, v.department_id);
+				const lacks = await checkFlow(document, { departmentId: v.department_id });
+				if (lacks.recording_permission_required_in) document = withoutAttachments(document);
+			}
 			const saved = await createFlow({
 				number: v.number.trim(),
 				name: v.name.trim(),
 				description: v.description.trim(),
 				department_id: v.department_id || undefined,
-				template: v.start !== 'blank' && v.start !== 'import' && !document ? v.start : undefined,
+				template: document ? undefined : v.start,
 				document
 			});
 			toast.success(t('callflows.added_done', { name: saved.name, number: saved.number }));

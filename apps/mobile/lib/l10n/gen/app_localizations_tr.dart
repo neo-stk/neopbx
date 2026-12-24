@@ -2380,6 +2380,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Bu faks sırasında sunucu yeniden başladı, bu yüzden alıcıya ulaşmış olabilir. Yeniden göndermeden önce alıcıya sorun.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faks cihazları nasıl gönderileceğinde anlaşamadı.';
 
   @override
@@ -2467,6 +2471,20 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get faxFrom => 'Gönderen';
+
+  @override
+  String get faxLeftMinute => 'yaklaşık 1 dakika kaldı';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'yaklaşık $count dakika kaldı';
+  }
+
+  @override
+  String get faxLeftSeconds => 'birkaç saniye kaldı';
+
+  @override
+  String get faxLeftUnderMinute => 'bir dakikadan az kaldı';
 
   @override
   String get faxLoadFailed => 'Fakslar yüklenemedi.';
@@ -2632,6 +2650,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Sayfa $page/$pages gönderiliyor';
+  }
+
+  @override
   String get faxProgressWaiting => 'Gönderilmeyi bekliyor';
 
   @override
@@ -2743,6 +2766,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF paylaş';
+
+  @override
+  String get faxStageDone => 'Tamam';
 
   @override
   String get faxStatusCancelled => 'İptal edildi';

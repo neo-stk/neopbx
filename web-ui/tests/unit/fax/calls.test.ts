@@ -30,6 +30,9 @@ function fax(over: Partial<CallFax> = {}): CallFax {
 		page_count: 7,
 		rate_bps: 14400,
 		t38: true,
+		page_elapsed_ms: 0,
+		page_estimate_ms: 0,
+		left_ms: 0,
 		...over
 	};
 }

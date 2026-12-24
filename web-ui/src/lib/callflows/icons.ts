@@ -1,0 +1,35 @@
+/** The picture of each kind of step */
+const STEP_ICON: Readonly<Record<string, string>> = {
+	start: 'call_received',
+	play: 'volume_up',
+	menu: 'dialpad',
+	input: 'pin',
+	speech_input: 'mic',
+	record: 'voicemail',
+	transfer: 'phone_forwarded',
+	disconnect: 'call_end',
+	make_call: 'add_call',
+	set_language: 'language',
+	office_hours: 'schedule',
+	date_time: 'event',
+	condition: 'call_split',
+	loop: 'sync',
+	queue_status: 'support_agent',
+	sub_flow: 'open_in_new',
+	go_back: 'reply',
+	http_request: 'cloud',
+	lookup: 'contacts',
+	email: 'email',
+	send_sms: 'chat',
+	chat_post: 'forum',
+	webhook_event: 'webhook',
+	tag_call: 'sell',
+	show_caller_as: 'person',
+	record_call: 'radio_button_checked',
+	agent_login: 'login',
+	set: 'functions',
+	extension_status: 'monitor',
+	log: 'edit_note'
+};
+
+export const stepIcon = (type: string): string => STEP_ICON[type] ?? 'call';

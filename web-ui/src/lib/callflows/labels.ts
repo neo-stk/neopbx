@@ -6,6 +6,7 @@
 
 import type { FlowNode } from '#lib/api/callflows.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
+import { whenText } from './condition.ts';
 
 /** The names of the fixed ports */
 export const PORT_KEY: Readonly<Record<string, string>> = {
@@ -39,16 +40,28 @@ export const PORT_KEY: Readonly<Record<string, string>> = {
 	after_call: 'callflows.port.after_call'
 };
 
-/** A port's name: a menu's key, a condition's branch, or the fixed port's word */
+/** Outputs that mean something else at one kind of step */
+const PORT_AT: Readonly<Record<string, string>> = {
+	'input:invalid': 'callflows.port.wrong_entry',
+	'sub_flow:done': 'callflows.port.went_back',
+	'agent_login:done': 'callflows.port.agent_done'
+};
+
+/** What the server calls an output in a finding: it knows the output, not the step it is of */
+export const plainPort = (port: string): string =>
+	/^[0-9*#]$/.test(port) ? t('callflows.port_key', { key: port }) : textOf(PORT_KEY, port);
+
+/** When a way is taken, as the words on its line: "Presses 1", "No key", "Closed" */
 export function portLabel(node: FlowNode, port: string): string {
 	if (node.type === 'menu' && !(port in PORT_KEY)) return t('callflows.port_key', { key: port });
 	if (node.type === 'condition' && !(port in PORT_KEY)) {
 		const branches = Array.isArray(node.config.branches)
-			? (node.config.branches as { id: string; label?: string }[])
+			? (node.config.branches as { id: string; label?: string; when?: string }[])
 			: [];
-		return branches.find((b) => b.id === port)?.label || port;
+		const b = branches.find((x) => x.id === port);
+		return b?.label || whenText(b?.when ?? '') || t('callflows.port.no_condition');
 	}
-	const key = PORT_KEY[port];
+	const key = PORT_AT[`${node.type}:${port}`] ?? PORT_KEY[port];
 	return key ? t(key) : port;
 }
 
@@ -127,14 +140,6 @@ export function textOf(table: Readonly<Record<string, string>>, word: string, fa
 }
 
 export const typeName = (type: string) => textOf(TYPE_KEY, type);
-
-/** The categories of the palette */
-export const CATEGORY_KEY: Readonly<Record<string, string>> = {
-	call: 'callflows.category.call',
-	logic: 'callflows.category.logic',
-	tools: 'callflows.category.tools',
-	phone_system: 'callflows.category.phone_system'
-};
 
 /** The labels of the settings, by name; one word serves every component that has it */
 export const FIELD_KEY: Readonly<Record<string, string>> = {
@@ -258,25 +263,11 @@ export const RESULT_KEY: Readonly<Record<string, string>> = {
 	went_back: 'callflows.result.went_back'
 };
 
-/** The events of a trace */
-export const EVENT_KEY: Readonly<Record<string, string>> = {
-	entered: 'callflows.event.entered',
-	port: 'callflows.event.port',
-	said: 'callflows.event.said',
-	heard: 'callflows.event.heard',
-	request: 'callflows.event.request',
-	set: 'callflows.event.set',
-	log: 'callflows.event.log',
-	end: 'callflows.event.end'
-};
-
 /** The weekdays of a time rule, 1 for Monday */
 export const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 /** Examples of code the fields take; code is the same in every language */
 export const EXAMPLE = {
-	prompt: 'ivr.welcome',
-	recording: 'message',
 	when: "caller.number == '+493023125017'",
 	value: 'tries + 1',
 	path: 'customer.name',
@@ -316,3 +307,22 @@ export const ADD_KEY: Readonly<Record<string, string>> = {
 	tag_call: 'callflows.story.add.tag_call',
 	show_caller_as: 'callflows.story.add.show_caller_as'
 };
+
+/** The steps in the picker: the common ones first, then the rest by what they are for */
+export const STEP_GROUPS: readonly { key: string; types: readonly string[] }[] = [
+	{
+		key: 'callflows.story.group.common',
+		types: ['play', 'menu', 'transfer', 'office_hours', 'record', 'email', 'disconnect']
+	},
+	{ key: 'callflows.story.group.say', types: ['input', 'speech_input', 'set_language'] },
+	{ key: 'callflows.story.group.decide', types: ['condition', 'date_time', 'queue_status', 'loop'] },
+	{
+		key: 'callflows.story.group.systems',
+		types: ['http_request', 'lookup', 'send_sms', 'chat_post', 'webhook_event']
+	},
+	{ key: 'callflows.story.group.send', types: ['make_call', 'sub_flow', 'go_back'] },
+	{
+		key: 'callflows.story.group.keep',
+		types: ['record_call', 'tag_call', 'show_caller_as', 'agent_login', 'set', 'extension_status', 'log']
+	}
+];

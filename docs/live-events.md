@@ -152,7 +152,8 @@ The shape of `GET /api/calls/live` (`LiveCall` in openapi.json):
 - `kind` is `fax` for a call that became a fax (received into a box, detected, taken as a fax, or
   sent from a box from its first moment) and `voice` for every other. A fax call's `fax` has
   `box_id`, `direction` (`in`, `out`), `stage` (`dialling`, `connected`, `transferring`, `ended`),
-  `page`, `pages_done`, `page_count` (a sent fax's, 0 for a received one), `rate_bps` and `t38`;
+  `page`, `pages_done`, `page_count` (a sent fax's, 0 for a received one), `rate_bps`, `t38`,
+  `page_elapsed_ms`, `page_estimate_ms` and `left_ms`;
   a voice call's is null. `call.fax` carries a fax call whose fax got further (a page, the speed,
   the stage), at most once a second ([fax.md](fax.md#a-fax-call-in-the-call-data)). Webhooks do not
   get `call.fax`.
@@ -326,14 +327,15 @@ it is read, marked unread or deleted. `event` says what happened: `received`, `q
 `receiving`, `progress` (a running fax got further: a page, the speed, the stage), `sent`,
 `failed`, `retry_scheduled`, `cancelled`, `read`, `unread` or `deleted`. The message carries how far
 the fax got, with the members of `GET /api/faxes/{id}`: `stage`, `page`, `pages_done`, `pages`,
-`rate_bps`, `t38`, `attempts`, `max_attempts`, `next_attempt_at` and `error`
-([fax.md](fax.md#progress), which has the model and two example sequences). A running fax goes out
-at most once a second, with its newest state. The web caller's Fax tab loads its list and its unread
+`rate_bps`, `page_elapsed_ms`, `page_estimate_ms`, `left_ms`, `t38`, `attempts`, `max_attempts`,
+`next_attempt_at` and `error` ([fax.md](fax.md#progress), which has the model and two example
+sequences). A running fax goes out at most once a second, with its newest state; between two messages the
+client draws the movement of the page itself ([fax.md](fax.md#movement-within-a-page)). The web caller's Fax tab loads its list and its unread
 count again and tells about a fax that arrived ([fax.md](fax.md#reading-faxes-in-the-web-caller)).
 
 ```json
-{"type": "fax.changed", "at": "…", "fax": {"id": "41", "box_id": "3", "department_id": "2", "direction": "out", "status": "sending", "event": "progress", "stage": "sending", "page": 3, "pages_done": 2, "pages": 7, "rate_bps": 14400, "t38": true, "attempts": 1, "max_attempts": 3, "next_attempt_at": null, "error": ""}}
-{"type": "fax.changed", "at": "…", "fax": {"id": "31", "box_id": "4", "department_id": "1", "direction": "in", "status": "received", "event": "read", "stage": "done", "page": 0, "pages_done": 2, "pages": 2, "rate_bps": 9600, "t38": false, "attempts": 0, "max_attempts": 1, "next_attempt_at": null, "error": ""}}
+{"type": "fax.changed", "at": "…", "fax": {"id": "41", "box_id": "3", "department_id": "2", "direction": "out", "status": "sending", "event": "progress", "stage": "sending", "page": 3, "pages_done": 2, "pages": 7, "rate_bps": 14400, "page_elapsed_ms": 500, "page_estimate_ms": 21000, "left_ms": 102500, "t38": true, "attempts": 1, "max_attempts": 3, "next_attempt_at": null, "error": ""}}
+{"type": "fax.changed", "at": "…", "fax": {"id": "31", "box_id": "4", "department_id": "1", "direction": "in", "status": "received", "event": "read", "stage": "done", "page": 0, "pages_done": 2, "pages": 2, "rate_bps": 9600, "page_elapsed_ms": 0, "page_estimate_ms": 0, "left_ms": 0, "t38": false, "attempts": 0, "max_attempts": 1, "next_attempt_at": null, "error": ""}}
 ```
 
 ### missed_calls

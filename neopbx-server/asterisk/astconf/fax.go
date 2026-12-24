@@ -9,8 +9,8 @@ package astconf
 //	FaxReceiveContext  ReceiveFAX(${NPBX_FAX_FILE},${NPBX_FAX_OPTIONS})
 //	FaxSendContext     SendFAX(${NPBX_FAX_FILE},${NPBX_FAX_OPTIONS})
 //
-// Both apply FAXOPT(ecm), minrate, maxrate, localstationid and headerinfo
-// from the variables below, copy the result into the FaxResult variables
+// Both apply FAXOPT(ecm), modem, minrate, maxrate, localstationid and
+// headerinfo from the variables below, copy the result into the FaxResult variables
 // (also from a hangup handler, so a call that ends during the fax still
 // sets them) and return into Stasis with the argument FaxDoneArg.
 //
@@ -40,6 +40,7 @@ const (
 	FaxVarFile      = "NPBX_FAX_FILE"
 	FaxVarOptions   = "NPBX_FAX_OPTIONS"
 	FaxVarECM       = "NPBX_FAX_ECM"
+	FaxVarModems    = "NPBX_FAX_MODEMS"
 	FaxVarMinRate   = "NPBX_FAX_MINRATE"
 	FaxVarMaxRate   = "NPBX_FAX_MAXRATE"
 	FaxVarStationID = "NPBX_FAX_STATIONID"
@@ -71,6 +72,9 @@ func renderFax(w *confWriter, cfg Config) {
 		w.section(context, "The call engine sends a call here to "+what+": the settings come in NPBX_FAX_",
 			"variables, the result goes into NPBX_FAX_ variables, and the call returns to the engine.")
 		w.dialplan("exten => s,1,Set(FAXOPT(ecm)=${" + FaxVarECM + "})")
+		// The speed: Asterisk checks minrate and maxrate against the modems
+		// and hands the fax engine only the modems
+		w.dialplan(" same => n,Set(FAXOPT(modem)=${" + FaxVarModems + "})")
 		w.dialplan(" same => n,Set(FAXOPT(minrate)=${" + FaxVarMinRate + "})")
 		w.dialplan(" same => n,Set(FAXOPT(maxrate)=${" + FaxVarMaxRate + "})")
 		w.dialplan(" same => n,Set(FAXOPT(localstationid)=${" + FaxVarStationID + "})")
