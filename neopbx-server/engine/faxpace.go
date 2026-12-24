@@ -56,9 +56,11 @@ const (
 	// faxPageExtra is the training before a page and the word after it that
 	// it arrived, once per block of faxBlockBits.
 	faxPageExtra = 3700 * time.Millisecond
-	// faxFirstExtra is what the first page takes on top: the machines
-	// still train when Asterisk says they agreed.
-	faxFirstExtra = 3 * time.Second
+	// faxFirstOut and faxFirstIn are what the first page of a fax sent and
+	// received takes on top: the sender still trains when its Asterisk says
+	// that the machines agreed, the receiver is almost through with it.
+	faxFirstOut = 7 * time.Second
+	faxFirstIn  = time.Second
 	// faxBlockBits is the most error correction sends before it waits for
 	// the far end: 256 frames of 256 bytes.
 	faxBlockBits = 256 * 256 * 8
@@ -67,8 +69,9 @@ const (
 	faxTypicalBits = 300_000
 )
 
-// faxPageTime is how long a page of bits takes at rate.
-func faxPageTime(bits, rate int, ecm, first bool) time.Duration {
+// faxPageTime is how long a page of bits takes at rate; first is what it
+// takes on top as the fax's first page.
+func faxPageTime(bits, rate int, ecm bool, first time.Duration) time.Duration {
 	if bits <= 0 || rate <= 0 {
 		return 0
 	}
@@ -76,10 +79,7 @@ func faxPageTime(bits, rate int, ecm, first bool) time.Duration {
 	if ecm {
 		t += time.Duration((bits-1)/faxBlockBits) * faxPageExtra
 	}
-	if first {
-		t += faxFirstExtra
-	}
-	return t
+	return t + first
 }
 
 // faxPacer follows one fax page by page.
@@ -88,6 +88,8 @@ type faxPacer struct {
 	page int
 	rate int
 	ecm  bool
+	// in is set for a received fax.
+	in bool
 	// real is when the page began; whole is set while it goes over at one
 	// speed and was seen from its start, so its time can be learned from.
 	real  time.Time
@@ -99,6 +101,17 @@ type faxPacer struct {
 	// they would have had at their speed.
 	seen int
 	gone float64
+}
+
+// first is what page n takes on top for being the first.
+func (p *faxPacer) first(n int) time.Duration {
+	switch {
+	case n != 1:
+		return 0
+	case p.in:
+		return faxFirstIn
+	}
+	return faxFirstOut
 }
 
 // factor is how much longer the pages of this fax take than they should.
@@ -117,7 +130,7 @@ func (p *faxPacer) plan(n int, bits []FaxPageBits) (t time.Duration, known bool)
 		if p.ecm {
 			b = bits[n-1].ECM
 		}
-		if t = faxPageTime(b, p.rate, p.ecm, n == 1); t > 0 {
+		if t = faxPageTime(b, p.rate, p.ecm, p.first(n)); t > 0 {
 			return time.Duration(float64(t) * p.factor()), true
 		}
 	}
@@ -125,7 +138,7 @@ func (p *faxPacer) plan(n int, bits []FaxPageBits) (t time.Duration, known bool)
 	if p.seen > 0 {
 		size = int(p.gone / float64(p.seen))
 	}
-	return faxPageTime(size, p.rate, p.ecm, n == 1), false
+	return faxPageTime(size, p.rate, p.ecm, p.first(n)), false
 }
 
 // next takes what is known of the fax at now: page n (0 when none goes
@@ -179,10 +192,7 @@ func (p *faxPacer) over(now time.Time, bits []FaxPageBits) {
 	if took <= 0 {
 		return
 	}
-	extra := faxPageExtra
-	if p.page == 1 {
-		extra += faxFirstExtra
-	}
+	extra := faxPageExtra + p.first(p.page)
 	p.seen++
 	p.gone += max(0, (took-extra).Seconds()) * float64(p.rate) / faxFrames
 	if p.page <= len(bits) {
@@ -190,7 +200,7 @@ func (p *faxPacer) over(now time.Time, bits []FaxPageBits) {
 		if p.ecm {
 			b = bits[p.page-1].ECM
 		}
-		if t := faxPageTime(b, p.rate, p.ecm, p.page == 1); t > 0 {
+		if t := faxPageTime(b, p.rate, p.ecm, p.first(p.page)); t > 0 {
 			p.planned += t
 			p.took += took
 		}

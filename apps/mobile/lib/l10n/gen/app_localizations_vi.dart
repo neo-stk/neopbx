@@ -2380,6 +2380,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Máy chủ đã khởi động lại trong lúc gửi fax này nên fax có thể đã đến người nhận. Hãy hỏi họ trước khi gửi lại.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Các máy fax không thống nhất được cách gửi.';
 
   @override
@@ -2467,6 +2471,20 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get faxFrom => 'Từ';
+
+  @override
+  String get faxLeftMinute => 'còn khoảng 1 phút';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'còn khoảng $count phút';
+  }
+
+  @override
+  String get faxLeftSeconds => 'còn vài giây';
+
+  @override
+  String get faxLeftUnderMinute => 'còn chưa đến một phút';
 
   @override
   String get faxLoadFailed => 'Không tải được fax.';
@@ -2632,6 +2650,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Đang gửi trang $page/$pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Đang chờ gửi';
 
   @override
@@ -2743,6 +2766,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get faxShare => 'Chia sẻ PDF';
+
+  @override
+  String get faxStageDone => 'Xong';
 
   @override
   String get faxStatusCancelled => 'Đã hủy';

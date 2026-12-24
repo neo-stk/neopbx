@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart' show immutable;
 
 import '../../core/api/generated/neopbx_api.g.dart' as api;
+import 'fax_pace.dart';
 
 /// Which way a fax went.
 enum FaxDirection {
@@ -62,6 +63,7 @@ class FaxItem {
     this.hasDocument = false,
     this.sentBy,
     this.serverRetryable,
+    this.pace = const FaxPace(),
   });
 
   factory FaxItem.fromApi(api.Fax f) => FaxItem.fromJson(f.toJson());
@@ -97,8 +99,36 @@ class FaxItem {
       hasDocument: j['has_document'] == true,
       sentBy: j['sent_by'] == null ? null : '${j['sent_by']}',
       serverRetryable: j['retryable'] is bool ? j['retryable']! as bool : null,
+      pace: _paceOf(
+        j,
+        stage: FaxStage.parse(j['stage'] as String?),
+        incoming: j['direction'] != 'out',
+        page: _int(j['page']),
+        pagesDone: _int(j['pages_done']),
+        pages: _int(j['pages']),
+      ),
     );
   }
+
+  /// How far the page is, as [j] says it now; nothing while no page goes over.
+  static FaxPace _paceOf(
+    Map<String, Object?> j, {
+    required FaxStage? stage,
+    required bool incoming,
+    required int page,
+    required int pagesDone,
+    required int pages,
+  }) => stage != FaxStage.sending && stage != FaxStage.receiving
+      ? const FaxPace()
+      : FaxPace(
+          page: page,
+          pagesDone: pagesDone,
+          pages: incoming ? 0 : pages,
+          elapsedMs: _int(j['page_elapsed_ms']),
+          estimateMs: _int(j['page_estimate_ms']),
+          leftMs: _int(j['left_ms']),
+          atMs: _int(j['page_estimate_ms']) > 0 ? FaxPace.steadyMs() : 0,
+        );
 
   /// The stage a server without the stage model implies by its status.
   static FaxStage stageOfStatus(String status, {int attempts = 0, DateTime? next}) => switch (status) {
@@ -153,6 +183,9 @@ class FaxItem {
   /// extension, the pages kept); null from a server without the member.
   final bool? serverRetryable;
 
+  /// How far the page going over is, and when the server said so.
+  final FaxPace pace;
+
   bool get incoming => direction == FaxDirection.incoming;
 
   /// A received fax nobody opened.
@@ -204,6 +237,16 @@ class FaxItem {
       hasDocument: m.containsKey('has_document') ? m['has_document'] == true : hasDocument,
       sentBy: sentBy,
       serverRetryable: m['retryable'] is bool ? m['retryable']! as bool : serverRetryable,
+      pace: m.containsKey('page') || m.containsKey('stage') || m.containsKey('status')
+          ? _paceOf(
+              m,
+              stage: m.containsKey('stage') ? FaxStage.parse(m['stage'] as String?) ?? stage : stage,
+              incoming: m.containsKey('direction') ? m['direction'] != 'out' : incoming,
+              page: m.containsKey('page') ? _int(m['page']) : page,
+              pagesDone: m.containsKey('pages_done') ? _int(m['pages_done']) : pagesDone,
+              pages: m.containsKey('pages') ? _int(m['pages']) : pages,
+            )
+          : pace,
     );
   }
 
@@ -231,7 +274,32 @@ class FaxItem {
     hasDocument: hasDocument,
     sentBy: sentBy,
     serverRetryable: serverRetryable,
+    pace: pace,
   );
+
+  /// The members the fax window's own process needs to show where the fax
+  /// stands (fax_popup.dart): the ones of the API, as of this moment.
+  Map<String, Object?> progressJson() => {
+    'id': id,
+    'direction': incoming ? 'in' : 'out',
+    'status': status,
+    'stage': stage.wire,
+    'remote_number': remoteNumber,
+    'remote_name': remoteName,
+    'pages': pages,
+    'pages_done': pagesDone,
+    'page': page,
+    'rate_bps': rateBps,
+    'error': error,
+    'attempts': attempts,
+    'max_attempts': maxAttempts,
+    'next_attempt_at': nextAttemptAt?.toIso8601String(),
+    'created_at': createdAt.toIso8601String(),
+    'retryable': serverRetryable,
+    'page_elapsed_ms': pace.moves ? pace.elapsedMs + FaxPace.steadyMs() - pace.atMs : 0,
+    'page_estimate_ms': pace.estimateMs,
+    'left_ms': pace.leftMs > 0 ? (pace.leftMs - (FaxPace.steadyMs() - pace.atMs)).clamp(1000, pace.leftMs) : 0,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -250,7 +318,8 @@ class FaxItem {
       other.serverRetryable == serverRetryable &&
       other.remoteName == remoteName &&
       other.remoteNumber == remoteNumber &&
-      other.hasDocument == hasDocument;
+      other.hasDocument == hasDocument &&
+      other.pace == pace;
 
   @override
   int get hashCode => Object.hash(id, status, stage, page, pagesDone, pages, error, attempts, readAt);
@@ -413,6 +482,8 @@ const faxRetryReasons = {
   'transmission_failed',
   'timeout',
   'interrupted',
+  // The server restarted during the fax: the person decides
+  'maybe_sent',
   'fax_failed',
   'hung_up',
   'failed',

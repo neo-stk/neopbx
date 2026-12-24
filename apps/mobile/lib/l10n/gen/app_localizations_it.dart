@@ -2392,6 +2392,10 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Il server si è riavviato durante questo fax, quindi potrebbe essere arrivato al destinatario. Verifica con lui prima di inviarlo di nuovo.';
+
+  @override
   String get faxErrorNegotiationFailed => 'I fax non sono riusciti ad accordarsi su come inviare.';
 
   @override
@@ -2479,6 +2483,20 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get faxFrom => 'Da';
+
+  @override
+  String get faxLeftMinute => 'ancora circa 1 minuto';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'ancora circa $count minuti';
+  }
+
+  @override
+  String get faxLeftSeconds => 'ancora pochi secondi';
+
+  @override
+  String get faxLeftUnderMinute => 'ancora meno di un minuto';
 
   @override
   String get faxLoadFailed => 'Non è stato possibile caricare i fax.';
@@ -2644,6 +2662,11 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Invio pagina $page di $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'In attesa di invio';
 
   @override
@@ -2756,6 +2779,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get faxShare => 'Condividi PDF';
+
+  @override
+  String get faxStageDone => 'Fatto';
 
   @override
   String get faxStatusCancelled => 'Annullato';

@@ -295,6 +295,7 @@ func (w *FaxFollower) Note(now time.Time, f FaxCall, st FaxSessionState, bits []
 	if f.Page <= f.PagesDone {
 		running = 0
 	}
+	w.pacer.in = f.Direction == FaxIn
 	f.Pace = w.pacer.next(now, began, running, f.PageCount, f.RateBPS, st.ECM, !w.Resumed, bits)
 	if running > 0 {
 		w.Resumed = false

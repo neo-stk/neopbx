@@ -2384,6 +2384,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Server dimulai ulang saat faks ini, jadi faks mungkin sudah sampai ke penerima. Tanyakan kepada mereka sebelum Anda mengirimnya lagi.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Mesin faks tidak sepakat cara mengirim.';
 
   @override
@@ -2471,6 +2475,20 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get faxFrom => 'Dari';
+
+  @override
+  String get faxLeftMinute => 'sisa sekitar 1 menit';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'sisa sekitar $count menit';
+  }
+
+  @override
+  String get faxLeftSeconds => 'sisa beberapa detik';
+
+  @override
+  String get faxLeftUnderMinute => 'sisa kurang dari semenit';
 
   @override
   String get faxLoadFailed => 'Faks tidak dapat dimuat.';
@@ -2636,6 +2654,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Mengirim halaman $page dari $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Menunggu dikirim';
 
   @override
@@ -2748,6 +2771,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get faxShare => 'Bagikan PDF';
+
+  @override
+  String get faxStageDone => 'Selesai';
 
   @override
   String get faxStatusCancelled => 'Dibatalkan';

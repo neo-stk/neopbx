@@ -6,7 +6,8 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { Fax } from '../../../src/lib/api/fax.ts';
-import { kbit, progressOf, share, stateText } from '../../../src/lib/fax/faxes.ts';
+import { kbit, progressOf, timeLeft, stateText } from '../../../src/lib/fax/faxes.ts';
+import { faxShare } from '../../../src/lib/fax/pace.ts';
 import de from '../../../../neopbx-server/console/static/files/lang/de.json';
 import { formatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import { FaxStore } from '../../../src/lib/fax/store.svelte.ts';
@@ -176,12 +177,20 @@ describe('the progress fax.changed carries', () => {
 			stage: 'sending',
 			page: 3,
 			pages: 7,
-			rate_bps: 14400
+			pages_done: 2,
+			rate_bps: 14400,
+			page_elapsed_ms: 10_000,
+			page_estimate_ms: 40_000,
+			left_ms: 190_000
 		});
 		expect(store.state).toBe('loading');
 		const f = store.items[0]!;
-		expect(stateText(f, store.progressFor(f))).toBe('Sending page 3 of 7, 14.4 kbit/s');
-		expect(share(f, store.progressFor(f))).toBeCloseTo(2.5 / 7);
+		const p = store.progressFor(f)!;
+		expect(stateText(f, p)).toBe('Sending page 3 of 7, 14.4 kbit/s');
+		// The message counts from its arrival: a quarter of page 3, then half of it
+		expect(faxShare(p.pace!, p.pages, p.pace!.at)).toBeCloseTo(2.25 / 7);
+		expect(faxShare(p.pace!, p.pages, p.pace!.at + 10_000)).toBeCloseTo(2.5 / 7);
+		expect(timeLeft(p, p.pace!.at)).toBe('about 3 minutes left');
 	});
 
 	test('a retry names the try and the time; a received page has no count', () => {
@@ -194,9 +203,7 @@ describe('the progress fax.changed carries', () => {
 			max_attempts: 3,
 			next_attempt_at: '2026-12-11T13:05:00.000Z'
 		});
-		expect(stateText(out, wait!)).toMatch(
-			/^The line was busy\. Trying again at \d{1,2}:05( [AP]M)? \(2 of 3\)$/
-		);
+		expect(stateText(out, wait!)).toMatch(/^Busy, trying again at \d{1,2}:05( [AP]M)? \(2 of 3\)$/);
 		const inbound = fax({ id: '31', direction: 'in', status: 'receiving' });
 		const page = progressOf({ direction: 'in', stage: 'receiving', page: 2, pages: 1, rate_bps: 9600 });
 		expect(stateText(inbound, page!)).toBe('Receiving page 2, 9.6 kbit/s');
@@ -264,7 +271,10 @@ describe('a fax call on the call screen', () => {
 		pages_done: 0,
 		page_count: 7,
 		rate_bps: 0,
-		t38: true
+		t38: true,
+		page_elapsed_ms: 0,
+		page_estimate_ms: 0,
+		left_ms: 0
 	};
 	const box = (id: string) => (id === '4' ? 'Office fax' : '');
 
@@ -274,7 +284,8 @@ describe('a fax call on the call screen', () => {
 			direction: 'out',
 			box: 'Office fax',
 			page: null,
-			pages: 7
+			pages: 7,
+			fax: fx
 		});
 		expect(faxCallView({ kind: 'fax', fax: { ...fx, page: 3 } }, box)).toMatchObject({ page: 3, pages: 7 });
 		expect(faxCallView(null, box)).toBeNull();

@@ -1,13 +1,15 @@
 /**
- * The reader asks for a fax's page pictures only once its document is
- * there: a fax coming in counts pages before the server wrote it, and a
- * picture asked then is refused with 404.
+ * The reader asks only for pages that are there: of a fax coming in the
+ * ones that arrived whole, never the one on its way, and all of them once
+ * its document is written. While a fax goes out its strip says which pages
+ * are over and which one goes.
  */
 import { render } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { Fax } from '../../../src/lib/api/fax.ts';
 import FaxReader from '../../../src/lib/fax/FaxReader.svelte';
+import { FaxStore } from '../../../src/lib/fax/store.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
 type Strings = Parameters<typeof setStrings>[2];
@@ -86,12 +88,61 @@ function fax(over: Partial<Fax>): Fax {
 	};
 }
 
-test('asks for no page of a fax still coming in, and for its pages once it is there', async () => {
-	const coming = render(FaxReader, { fax: fax({}), side: true });
+const store = new FaxStore({ mine: true });
+const asked = (page: number) => fetched.some((u) => u.includes(`/api/faxes/16/pages/${page}?`));
+
+test('asks for the pages of a fax coming in that arrived, and for all once it is there', async () => {
+	const running = { stage: 'receiving' as const, page_estimate_ms: 40_000 };
+	const none = render(FaxReader, {
+		fax: fax({ ...running, pages: 0, pages_done: 0, page: 1 }),
+		store,
+		side: true
+	});
 	await new Promise((r) => setTimeout(r, 50));
 	expect(fetched.filter((u) => u.includes('/pages/'))).toEqual([]);
+	none.unmount();
+
+	const coming = render(FaxReader, {
+		fax: fax({ ...running, pages: 2, pages_done: 2, page: 3 }),
+		store,
+		side: true
+	});
+	await vi.waitFor(() => expect(asked(1) && asked(2)).toBe(true));
+	// The third is on its way: its paper stands in the strip, nobody asks for it
+	expect(coming.container.querySelector('.strip .coming .n')?.textContent).toBe('3');
+	expect(coming.container.querySelectorAll('.strip button')).toHaveLength(2);
+	expect(asked(3)).toBe(false);
 	coming.unmount();
 
-	render(FaxReader, { fax: fax({ status: 'received', has_document: true }), side: true });
-	await vi.waitFor(() => expect(fetched.some((u) => u.includes('/api/faxes/16/pages/1'))).toBe(true));
+	const there = render(FaxReader, {
+		fax: fax({ status: 'received', stage: 'done', pages: 3, pages_done: 3, has_document: true }),
+		store,
+		side: true
+	});
+	await vi.waitFor(() => expect(asked(3)).toBe(true));
+	expect(there.container.querySelector('.coming')).toBeNull();
+});
+
+test('says which pages of a fax going out are over, and moves with the one going', () => {
+	const out = fax({
+		direction: 'out',
+		status: 'sending',
+		stage: 'sending',
+		pages: 4,
+		pages_done: 2,
+		page: 3,
+		page_elapsed_ms: 10_000,
+		page_estimate_ms: 40_000,
+		has_document: true
+	});
+	const { container } = render(FaxReader, { fax: out, store, side: true });
+	const pages = [...container.querySelectorAll('.strip button')];
+	expect(pages.map((p) => p.getAttribute('aria-label'))).toEqual([
+		'Page 1, Done',
+		'Page 2, Done',
+		'Page 3',
+		'Page 4'
+	]);
+	const bars = pages.map((p) => p.querySelector<HTMLElement>('.np-fax-meter > span')?.style.inlineSize ?? '');
+	expect(bars.map((b) => Math.round(parseFloat(b)) || 0)).toEqual([0, 0, 25, 0]);
 });

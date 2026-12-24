@@ -2390,6 +2390,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Serverul a repornit în timpul acestui fax, deci poate a ajuns la destinatar. Verifică la el înainte să îl trimiți din nou.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faxurile nu au putut cădea de acord asupra trimiterii.';
 
   @override
@@ -2477,6 +2481,20 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get faxFrom => 'De la';
+
+  @override
+  String get faxLeftMinute => 'a mai rămas cam 1 minut';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'au mai rămas cam $count min';
+  }
+
+  @override
+  String get faxLeftSeconds => 'au mai rămas câteva secunde';
+
+  @override
+  String get faxLeftUnderMinute => 'a mai rămas sub un minut';
 
   @override
   String get faxLoadFailed => 'Faxurile nu au putut fi încărcate.';
@@ -2642,6 +2660,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Trimite pagina $page din $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Așteaptă trimiterea';
 
   @override
@@ -2753,6 +2776,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get faxShare => 'Partajează PDF';
+
+  @override
+  String get faxStageDone => 'Gata';
 
   @override
   String get faxStatusCancelled => 'Anulat';

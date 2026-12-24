@@ -115,6 +115,7 @@
 	import SupervisorsDialog from './queues/SupervisorsDialog.svelte';
 	import { allBoxes } from '#lib/api/fax.ts';
 	import { faxCallAllows, faxCallLine, isFaxCall } from '#lib/fax/calls.ts';
+	import FaxCallPace from '#lib/fax/FaxCallPace.svelte';
 
 	const baseAllowed = $derived(
 		session.isOwner ||
@@ -1211,6 +1212,7 @@
 														{#if fax}<span class="fax-kind"><Icon name="fax" />{t('fax.call_fax')}</span>{/if}
 														<strong>{callTitle(c)}</strong>
 														<span class="num">{callSubtitle(c)}</span>
+														{#if fax}<FaxCallPace fax={c.fax} />{/if}
 													</div>
 													<div class="call-timer-col">
 														<span class="call-timer num">

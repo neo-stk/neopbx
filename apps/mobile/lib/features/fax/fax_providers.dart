@@ -379,10 +379,15 @@ class FaxUploads extends Notifier<int> {
   }
 }
 
-/// Follows the faxes the person sent from this app until each ends, and
-/// says when one ends while the app is in the background.
+/// Follows the faxes the person sent until each ends, and says when one ends
+/// while the app is in the background: the ones from this app, and after a
+/// start of the app the ones of their own box that still run.
 class FaxSending extends Notifier<FaxItem?> {
   final _followed = <String, FaxItem>{};
+  final _changes = StreamController<FaxItem>.broadcast();
+
+  /// Every change of a followed fax, its end included.
+  Stream<FaxItem> get changes => _changes.stream;
 
   /// Called when a followed fax ends: done or failed.
   void Function(FaxItem fax)? onEnded;
@@ -405,7 +410,26 @@ class FaxSending extends Notifier<FaxItem?> {
       if (known == null) return;
       _update(known.merge(m));
     });
+    unawaited(_findRunning());
     return null;
+  }
+
+  /// The app started while a fax of the person's own box still goes out or
+  /// waits for its next try: it is followed from here on.
+  Future<void> _findRunning() async {
+    final repo = ref.read(faxRepositoryProvider);
+    if (repo == null) return;
+    try {
+      final own = (await repo.myBoxes()).where((b) => b.personal).firstOrNull;
+      if (own == null) return;
+      final page = await repo.list(boxId: own.id, limit: 20);
+      if (!ref.mounted || ref.read(faxRepositoryProvider) != repo) return;
+      for (final fax in page.items.reversed) {
+        if (fax.live && !fax.incoming && !_followed.containsKey(fax.id)) follow(fax);
+      }
+    } on Object {
+      // The Fax view still shows them.
+    }
   }
 
   Future<void> _reread() async {
@@ -438,6 +462,7 @@ class FaxSending extends Notifier<FaxItem?> {
     } else {
       if (_followed.remove(fax.id) != null) onEnded?.call(fax);
     }
+    _changes.add(fax);
     state = _followed.values.isEmpty ? null : _followed.values.last;
   }
 

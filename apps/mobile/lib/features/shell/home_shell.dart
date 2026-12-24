@@ -87,6 +87,7 @@ class HomeShell extends ConsumerWidget {
     final voicemailUnread = ref.watch(voicemailUnreadCountProvider);
     final hasFax = ref.watch(faxAvailableProvider);
     ref.watch(faxEndNotifierProvider);
+    ref.watch(faxProgressNotifierProvider);
     final faxUnread = hasFax ? ref.watch(faxUnreadCountProvider) : 0;
     final voicemailSemantic = voicemailUnread > 0 ? l10n.voicemailTabNewLabel('$voicemailUnread') : l10n.tabsVoicemail;
     // On a phone the Voicemail tab holds both, with one count.

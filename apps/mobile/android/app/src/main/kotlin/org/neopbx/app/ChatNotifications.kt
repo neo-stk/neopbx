@@ -90,6 +90,25 @@ class ChatNotifications(context: Context) {
                     result.success(null)
                 }
 
+                "showProgress" -> {
+                    val systemId = call.argument<String>("systemId") ?: ""
+                    val conversationId = call.argument<String>("conversationId") ?: ""
+                    if (systemId.isNotEmpty() && conversationId.isNotEmpty()) {
+                        showProgress(
+                            context = appContext,
+                            systemId = systemId,
+                            conversationId = conversationId,
+                            openConversationId = call.argument<String>("openConversationId") ?: conversationId,
+                            title = call.argument<String>("title") ?: "",
+                            body = call.argument<String>("body") ?: "",
+                            publicBody = call.argument<String>("publicBody") ?: "NeoPBX",
+                            progress = call.argument<Int>("progress") ?: -1,
+                            timeoutMs = call.argument<Number>("timeoutMs")?.toLong() ?: 0L,
+                        )
+                    }
+                    result.success(null)
+                }
+
                 "cancelConversation" -> {
                     val systemId = call.argument<String>("systemId") ?: ""
                     val conversationId = call.argument<String>("conversationId") ?: ""
@@ -126,6 +145,7 @@ class ChatNotifications(context: Context) {
     companion object {
         private const val CHANNEL = "org.neopbx.app/chat_notifications"
         private const val NOTIF_CHANNEL_ID = "neopbx_chat"
+        private const val PROGRESS_CHANNEL_ID = "neopbx_fax_progress"
         private const val REQ_NOTIFICATIONS = 4105
         const val ACTION_CHAT_REPLY = "org.neopbx.app.ACTION_CHAT_REPLY"
         const val ACTION_CHAT_READ = "org.neopbx.app.ACTION_CHAT_READ"
@@ -258,6 +278,60 @@ class ChatNotifications(context: Context) {
                     .build()
             }
 
+            manager.notify(notificationTag(systemId), id, notification)
+        }
+
+        /**
+         * How far a fax is, with the system's progress bar: silent, updated in place, and gone by
+         * itself after timeoutMs when the app was stopped before the fax ended. progress is 0 to
+         * 100, or -1 while nothing moves (the fax waits for its next try).
+         */
+        private fun showProgress(
+            context: Context,
+            systemId: String,
+            conversationId: String,
+            openConversationId: String,
+            title: String,
+            body: String,
+            publicBody: String,
+            progress: Int,
+            timeoutMs: Long,
+        ) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            manager.createNotificationChannel(
+                NotificationChannel(PROGRESS_CHANNEL_ID, publicBody, NotificationManager.IMPORTANCE_LOW),
+            )
+            val id = notificationId(systemId, conversationId)
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_SYSTEM_ID, systemId)
+                putExtra(EXTRA_CONVERSATION_ID, openConversationId)
+            }
+            val open = PendingIntent.getActivity(
+                context,
+                id,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+            fun builder(heading: String, text: String): Notification.Builder =
+                Notification.Builder(context, PROGRESS_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_neopbx)
+                    .setColor(context.getColor(R.color.neopbx_notification_accent))
+                    .setContentTitle(heading)
+                    .setContentText(text)
+                    .setCategory(Notification.CATEGORY_PROGRESS)
+                    .setOnlyAlertOnce(true)
+                    .setOngoing(true)
+                    .setContentIntent(open)
+                    .apply { if (progress >= 0) setProgress(100, progress.coerceAtMost(100), false) }
+
+            // The locked screen says only that a fax is on its way, not to whom
+            val notification = builder(title, body)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(builder("NeoPBX", publicBody).build())
+                .apply { if (timeoutMs > 0) setTimeoutAfter(timeoutMs) }
+                .build()
             manager.notify(notificationTag(systemId), id, notification)
         }
 

@@ -11,7 +11,9 @@
 	import Glyph from '#lib/caller/Glyph.svelte';
 	import Row from '#lib/caller/Row.svelte';
 	import { whenText } from '#lib/caller/when.ts';
-	import { isFailed, isLive, isUnread, share, stateText } from './faxes.ts';
+	import { faxNow, useFaxClock } from './clock.svelte.ts';
+	import FaxMeter from './FaxMeter.svelte';
+	import { isFailed, isLive, isUnread, rowText, startShare, stateText } from './faxes.ts';
 	import type { FaxStore } from './store.svelte.ts';
 
 	interface Props {
@@ -33,7 +35,7 @@
 	const failed = $derived(isFailed(f, p));
 	const line = $derived.by(() => {
 		const state = stateText(f, p);
-		if (state && (isLive(f, p) || failed || f.status === 'cancelled')) return state;
+		if (state && (isLive(f, p) || failed || f.status === 'cancelled')) return rowText(f, p, faxNow());
 		const parts = [f.subject || tn('caller.fax.pages_one', 'caller.fax.pages_other', f.pages)];
 		// A sentence of its own ends with a stop; inside the line it does not
 		if (state) parts.push(state.replace(/\.$/, ''));
@@ -41,7 +43,8 @@
 		if (box && store.boxName(box) === box.name) parts.push(box.name);
 		return joinParts(parts);
 	});
-	const meter = $derived(share(f, p));
+	const meter = $derived(startShare(f, p));
+	useFaxClock(() => !!p?.pace?.leftMs);
 </script>
 
 <div class={['np-fax-row', failed && 'failed']}>
@@ -61,9 +64,7 @@
 		{/snippet}
 		{#snippet sub()}
 			<span class="line">{line}</span>
-			{#if meter !== null}<span class="meter" aria-hidden="true"
-					><span style:inline-size={`${Math.round(meter * 100)}%`}></span></span
-				>{/if}
+			{#if meter !== null}<FaxMeter pace={p?.pace ?? null} pages={p?.pages ?? 0} share={meter} />{/if}
 		{/snippet}
 		{#snippet end()}{whenText(f.created_at)}{/snippet}
 	</Row>
@@ -101,21 +102,5 @@
 	}
 	.failed .line {
 		color: var(--np-ink);
-	}
-	.meter {
-		display: block;
-		block-size: 2px;
-		background: var(--np-line);
-	}
-	.meter > span {
-		display: block;
-		block-size: 100%;
-		background: var(--np-ink);
-		transition: inline-size 400ms var(--np-ease-out);
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.meter > span {
-			transition: none;
-		}
 	}
 </style>

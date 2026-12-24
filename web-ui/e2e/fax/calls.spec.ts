@@ -32,12 +32,15 @@ test('a fax call on the live board says fax, its box and its page, and offers on
 		fax: {
 			box_id: '1',
 			direction: 'out',
-			stage: 'connected',
+			stage: 'transferring',
 			page: 3,
 			pages_done: 2,
 			page_count: 10,
 			rate_bps: 14400,
-			t38: true
+			t38: true,
+			page_elapsed_ms: 20_000,
+			page_estimate_ms: 40_000,
+			left_ms: 170_000
 		}
 	};
 	await page.route(
@@ -55,6 +58,8 @@ test('a fax call on the live board says fax, its box and its page, and offers on
 	const card = page.locator(`.call-card[data-call-id="${String(first?.id)}"]`);
 	await expect(card).toContainText('Fax');
 	await expect(card).toContainText('From Office fax, Page 3 of 10');
+	await expect(card).toContainText('about 3 minutes left');
+	await expect(card.locator('.np-fax-meter')).toBeVisible();
 	await expect(card.getByRole('button', { name: 'End' })).toBeVisible();
 	for (const name of ['Listen', 'Whisper', 'Join', 'Transfer', 'Park', 'Pick up']) {
 		await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0);

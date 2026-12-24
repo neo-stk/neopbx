@@ -19,6 +19,7 @@ import '../policy.dart';
 import '../strip/strip_state.dart';
 import 'fax_popup.dart';
 import 'fax_popup_session.dart';
+import 'fax_sent_view.dart';
 import 'printer_link.dart';
 import 'printout_queue.dart';
 
@@ -237,6 +238,13 @@ final faxPrinterProvider = NotifierProvider<FaxPrinterController, PrinterView>(F
 class FaxPrinterController extends Notifier<PrinterView> {
   PrinterLink? _link;
   FaxPopupSession? _popup;
+
+  /// The fax window while it shows a fax that was sent from it.
+  FaxSentView? _sent;
+
+  void sentViewOpened(FaxSentView view) => _sent = view;
+
+  void sentViewClosed() => _sent = null;
   Map<String, PrinterJob>? _jobs;
   final _offerOnly = <String>{};
   bool _boundaryNeeded = false;
@@ -301,6 +309,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     ref.onDispose(() {
       _disposed = true;
       _popup?.close(action: null);
+      _sent?.close();
       _closeWaiting();
       timer.cancel();
       _retry?.cancel();
@@ -333,7 +342,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
           _offerOnly.addAll(jobs.keys);
           _boundaryNeeded = true;
         }
-        if (!refused) _popup?.close();
+        if (!refused) {
+          _popup?.close();
+          _sent?.close();
+        }
         _queue.pause();
       }
       if (next.isLoading) return;
@@ -398,6 +410,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
   void _showWaiting() {
     if (_popup != null || _waiting != null) return;
     faxPrinterLog('window', kind: 'waiting');
+    _sent?.handOver();
+    _sent = null;
     final window = _waiting = ref.read(faxPopupFactoryProvider)();
     unawaited(
       window
@@ -966,6 +980,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (_queue.held == null && !_disposed) scheduleMicrotask(_publish);
     });
     _popup = popup;
+    // One window: the printout takes it from the fax sent before
+    _sent?.handOver();
+    _sent = null;
     popup.open();
     return popup;
   }
