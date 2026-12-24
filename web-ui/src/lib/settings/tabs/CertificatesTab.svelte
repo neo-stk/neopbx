@@ -301,8 +301,10 @@
 			<SettingsGroup
 				id="certificate-next"
 				title={tn('certs.waits_one', 'certs.waits_other', waits.phones_total)}
-				description={t('certs.waits_since', { date: formatDateTime(waits.since) })}
 			>
+				<div class="source-actions">
+					<p class="source-line">{t('certs.waits_since', { date: formatDateTime(waits.since) })}</p>
+				</div>
 				<ul class="phones">
 					{#each waits.phones as p (p.id)}
 						<li>
@@ -668,13 +670,13 @@
 	}
 	.phones li {
 		display: grid;
-		grid-template-columns: 2fr 2fr 4fr 2fr;
+		grid-template-columns: 2fr 2fr 4fr max-content;
 		gap: var(--space-1) var(--space-3);
 		padding: var(--space-2) 0;
 		color: var(--text-muted);
 	}
 	.phones li + li {
-		border-top: 1px solid var(--border);
+		border-top: 1px solid var(--rule);
 	}
 	@media (max-width: 720px) {
 		.phones li {

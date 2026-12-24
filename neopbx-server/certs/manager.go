@@ -218,7 +218,7 @@ func NewManager(o Options) (*Manager, error) {
 		wake:       make(chan struct{}, 1),
 		base:       context.Background(),
 	}
-	if err := m.store.loadJSON(acmeStateFile, &m.acme); err != nil {
+	if err := m.store.loadJSON(SourceACME, acmeStateFile, &m.acme); err != nil {
 		log.Printf("WARN: certificates: %s does not read, starting with no ACME history: %v", acmeStateFile, err)
 	}
 	return m, nil
@@ -821,7 +821,7 @@ func (m *Manager) dropForeignBackoff(s Settings) {
 
 // saveACMEState keeps the ACME state over a restart. m.mu is held.
 func (m *Manager) saveACMEState() {
-	if err := m.store.saveJSON(acmeStateFile, m.acme); err != nil {
+	if err := m.store.saveJSON(SourceACME, acmeStateFile, m.acme); err != nil {
 		log.Printf("WARN: certificates: keep the ACME state: %v", err)
 	}
 }

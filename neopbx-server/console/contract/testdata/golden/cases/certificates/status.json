@@ -146,6 +146,7 @@
       },
       "source": "self_signed",
       "sources": [],
+      "waits": null,
       "warn_days": 21,
       "warning": "self_signed",
       "warning_text": "The certificate is self-signed, so browsers and phones warn about it."

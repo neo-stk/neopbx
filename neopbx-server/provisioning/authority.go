@@ -505,8 +505,10 @@ func (s *Service) takes(set Settings, ph FetchedPhone, m *Model, t certs.Trust, 
 		return AuthorityWaits
 	}
 	if next {
+		have := s.Trust()
 		for _, h := range ph.LastFetch.Hosts {
-			if !t.Names(h) {
+			// A name the certificate in use lacks too changes nothing
+			if have.Names(h) && !t.Names(h) {
 				return AuthorityHost
 			}
 		}
@@ -556,7 +558,10 @@ func (s *Service) Behind(set Settings, ph FetchedPhone) bool {
 	if AuthorityWay(m) == AuthorityInZip && have.Known(ph.LastFetch.Authorities) && !slices.Contains(ph.LastFetch.Authorities, checkedMark) {
 		return true
 	}
-	return len(ph.LastFetch.Hosts) > 0 && !slices.Equal(ph.LastFetch.Hosts, s.hostsFor(set, ph.Phone).tlsHosts(ph.OverTLS))
+	// All hosts of now count, also the one for SIP over TLS while a phone
+	// runs without it: the server may not offer it at the moment
+	hosts := s.hostsFor(set, ph.Phone).tlsHosts(true)
+	return slices.ContainsFunc(ph.LastFetch.Hosts, func(h string) bool { return !slices.Contains(hosts, h) })
 }
 
 // Hosts are the names phones reach the server by over TLS, by their files.

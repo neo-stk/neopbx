@@ -33,7 +33,7 @@ DATA_DIR/certs/                0700
   uploaded/cert.pem, key.pem   0600
   self_signed/cert.pem, key.pem 0600
   in_use/cert.pem, key.pem     0600   a copy of the certificate in use
-  in_use.json                  0600   which one it is, and since when another one waits
+  in_use/state.json            0600   which one it is, and since when another one waits
   authority.pem                0600   the server's own authority, its certificate and key
   authority-next.pem           0600   its successor, only in its last two years
 ```

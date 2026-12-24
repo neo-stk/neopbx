@@ -150,6 +150,21 @@ func TestAPhoneKeepsItsHostUntilTheCertificateNamesTheNewOne(t *testing.T) {
 	if got := e.reload(ph.ID); !slices.Equal(got.LastFetch.Hosts, []string{"new.example.com"}) || e.svc.Behind(e.set, FetchedPhone{Phone: got, OverTLS: true}) {
 		t.Errorf("after the move: hosts %v", got.LastFetch.Hosts)
 	}
+
+	// Another host for SIP, whether the phone runs over TLS now or not: it is
+	// asked once
+	e.set.SIPHost = "pbx.example.com"
+	fetch()
+	for _, tls := range []bool{true, false} {
+		if e.svc.Behind(e.set, FetchedPhone{Phone: e.reload(ph.ID), OverTLS: tls}) {
+			t.Errorf("over TLS %v: a phone that has its files is asked again", tls)
+		}
+	}
+	// A name the certificate in use lacks too holds nothing back
+	e.svc.Trust = named("new.example.com")
+	if _, why, _ := e.svc.Lacking(context.Background(), named("new.example.com")()); slices.Contains(why, AuthorityHost) {
+		t.Error("a name no certificate has holds the next one back")
+	}
 }
 
 // Phones that fetched before the server remembered their hosts get the ones

@@ -25,10 +25,10 @@ import (
 
 const (
 	// inUse is the folder with a copy of the certificate in use, and
-	// inUseFile what the server knows about it. The source's own files may
-	// hold its successor already.
+	// inUseFile in it what the server knows about it. The source's own files
+	// may hold its successor already.
 	inUse     Source = "in_use"
-	inUseFile        = "in_use.json"
+	inUseFile        = "state.json"
 
 	// maxAlsoNames is how many host names besides the public one a
 	// certificate carries for phones that still use them.
@@ -104,8 +104,8 @@ func (m *Manager) restore(now time.Time) {
 		return
 	}
 	m.restored = true
-	if err := m.store.loadJSON(inUseFile, &m.use); err != nil {
-		log.Printf("WARN: certificates: %s does not read, so what was in use before is not known: %v", inUseFile, err)
+	if err := m.store.loadJSON(inUse, inUseFile, &m.use); err != nil {
+		log.Printf("WARN: certificates: %s/%s does not read, so what was in use before is not known: %v", inUse, inUseFile, err)
 		return
 	}
 	b, err := m.store.Load(inUse)
@@ -132,7 +132,7 @@ func (m *Manager) keepInUse(b *Bundle, src Source, standIn bool) {
 }
 
 func (m *Manager) saveUse() {
-	if err := m.store.saveJSON(inUseFile, m.use); err != nil {
+	if err := m.store.saveJSON(inUse, inUseFile, m.use); err != nil {
 		log.Printf("WARN: certificates: keep which certificate is in use: %v", err)
 	}
 }

@@ -344,7 +344,7 @@ func (m *Manager) client(ctx context.Context, s Settings) (*acme.Client, error) 
 	c := &acme.Client{Key: key, DirectoryURL: s.ACMEDirectory, HTTPClient: m.o.HTTPClient,
 		UserAgent: m.o.UserAgent, RetryBackoff: retryBackoff}
 	var acct account
-	if err := m.store.loadJSON(accountFile, &acct); err != nil {
+	if err := m.store.loadJSON(SourceACME, accountFile, &acct); err != nil {
 		return nil, &OrderError{Code: ErrorStore, Detail: err.Error()}
 	}
 	var contact []string
@@ -358,7 +358,7 @@ func (m *Manager) client(ctx context.Context, s Settings) (*acme.Client, error) 
 				return nil, err
 			}
 			acct.Email = s.ACMEEmail
-			_ = m.store.saveJSON(accountFile, acct)
+			_ = m.store.saveJSON(SourceACME, accountFile, acct)
 		}
 		return c, nil
 	}
@@ -370,7 +370,7 @@ func (m *Manager) client(ctx context.Context, s Settings) (*acme.Client, error) 
 		return nil, err
 	}
 	acct = account{Directory: s.ACMEDirectory, URL: a.URI, Email: s.ACMEEmail}
-	if err := m.store.saveJSON(accountFile, acct); err != nil {
+	if err := m.store.saveJSON(SourceACME, accountFile, acct); err != nil {
 		return nil, &OrderError{Code: ErrorStore, Detail: err.Error()}
 	}
 	return c, nil
