@@ -13,6 +13,8 @@ import { UI } from '../roles.ts';
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
 test('the bar of a fax moves within one page and says about how long it takes', async ({ page }) => {
+	// The list is asked again when other faxes change: the page is further on then
+	const began = Date.now() - 2_000;
 	await page.route(
 		(url) => url.pathname === `${UI}/api/faxes`,
 		async (route) => {
@@ -29,7 +31,7 @@ test('the bar of a fax moves within one page and says about how long it takes', 
 				pages_done: 0,
 				page: 1,
 				rate_bps: 14400,
-				page_elapsed_ms: 2_000,
+				page_elapsed_ms: Date.now() - began,
 				page_estimate_ms: 20_000,
 				left_ms: 110_000,
 				has_document: false

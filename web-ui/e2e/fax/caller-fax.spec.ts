@@ -722,7 +722,7 @@ test.describe('the stages a fax keeps', () => {
 		const detail = page.locator('.np-fax-detail');
 		await expect(row(page, 'Stadtwerke')).toContainText('Waiting to be sent');
 		await expect(row(page, 'Caller from Berlin')).toContainText(
-			/Nobody answered\. Trying again at .+ \(2 of 3\)/
+			/No answer, trying again at .+ \(2 of 3\)/
 		);
 		// A number that is no fax machine: a new try changes nothing
 		await row(page, 'Reception').getByRole('button').click();
@@ -942,7 +942,7 @@ test.describe('a fax on its way, against the simulated phone system', () => {
 		const name = `Live ${Date.now()}`;
 		await sendThree(owner.ctx, name);
 		const r = row(page, name);
-		await expect(r).toContainText(/Sending page 1 of 3, [\d.,]+ kbit\/s/, { timeout: 20_000 });
+		await expect(r).toContainText(/Sending page 1 of 3, .+ left/, { timeout: 20_000 });
 		await expect(r).toContainText(/Sending page 2 of 3/, { timeout: 15_000 });
 		await expect(r).toContainText(/Sending page 3 of 3/, { timeout: 15_000 });
 		// Sent whole: the line names what it is again
