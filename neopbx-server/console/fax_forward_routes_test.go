@@ -101,7 +101,13 @@ func TestFaxPagesAreSharedFairly(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": t.TempDir(), "NEOPBX_ASTERISK_SPOOL_DIR": t.TempDir()})
 		w := newFaxWorld(t, s)
-		w.drawer.hold = 300 * time.Millisecond
+		// Tina's pages stay unfinished until vera has hers, 1728 wide
+		veraHasHers := make(chan struct{})
+		w.drawer.before = func(width int) {
+			if width != 1728 {
+				<-veraHasHers
+			}
+		}
 		var wg sync.WaitGroup
 		// Tina asks for 8 pictures at once, none from the cache
 		pics := [][2]int{}
@@ -115,15 +121,14 @@ func TestFaxPagesAreSharedFairly(t *testing.T) {
 				w.tina.do("GET", fmt.Sprintf("/api/faxes/%s/pages/%d?width=%d", w.salesFax, p[0], p[1]), nil)
 			}()
 		}
-		time.Sleep(50 * time.Millisecond)
-		start := time.Now()
-		w.vera.do("GET", fmt.Sprintf("/api/faxes/%s/pages/1?width=1728", w.salesFax), nil).want(t, 200, "vera's page")
-		took := time.Since(start)
-		wg.Wait()
-		// Behind tina's eight, two at a time, it would take about 1.2 s
-		if took > 900*time.Millisecond {
-			t.Errorf("vera's page took %v behind tina's", took)
+		for end := time.Now().Add(10 * time.Second); w.drawer.now.Load() == 0 && time.Now().Before(end); time.Sleep(time.Millisecond) {
 		}
+		time.Sleep(50 * time.Millisecond) // until her other requests wait too
+		w.vera.deadline = 20 * time.Second
+		got := w.vera.do("GET", fmt.Sprintf("/api/faxes/%s/pages/1?width=1728", w.salesFax), nil)
+		close(veraHasHers)
+		wg.Wait()
+		got.want(t, 200, "vera's page, while tina's first is still being drawn")
 		if most := w.drawer.most.Load(); most != 2 {
 			t.Errorf("%d pages drawn at once, want 2", most)
 		}
