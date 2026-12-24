@@ -252,9 +252,16 @@ type Engine struct {
 	legs        map[asterisk.ChannelID]*Leg
 	bridges     map[asterisk.BridgeID]*Call
 	media       map[string]*mediaRef
-	snoops      map[asterisk.ChannelID]*snoopRef
-	timers      map[*timer]struct{}
-	connected   bool
+	// givenUp are the recordings that must not be, late those that may begin
+	// later than asked for, settled the ones whose variable is being removed
+	// (unconfirmed.go).
+	givenUp   map[string]*givenUp
+	late      map[string]recordingTarget
+	settled   map[string]int
+	settles   int
+	snoops    map[asterisk.ChannelID]*snoopRef
+	timers    map[*timer]struct{}
+	connected bool
 	// guardAgain and guardWaits belong to the change of parties guarded
 	// runs (companion.go).
 	guardAgain bool
@@ -702,6 +709,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 			e.adopted = true
 			if !e.replaced {
 				e.adopt()
+				e.findUnconfirmed()
 			}
 		}
 		e.reconcile(!e.replaced)
@@ -713,6 +721,9 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.syncParkLamps()
 		// Snapshot writes that waited for the connection
 		e.snaps.next()
+		for name, g := range e.givenUp {
+			e.lookFor(name, g) // it may have begun unseen
+		}
 		for _, fn := range e.connectWatchers {
 			fn()
 		}
@@ -742,6 +753,10 @@ func (e *Engine) handle(ev asterisk.Event) {
 			e.faxReturned(ev.Channel)
 			return
 		}
+		if len(ev.Args) > 0 && (ev.Args[0] == "leg" || ev.Args[0] == "snoop") {
+			e.lateChannel(ev.Channel.ID, ev.Args[0])
+			return
+		}
 		e.newCall(ev)
 		return
 	case asterisk.BridgeDestroyed:
@@ -756,12 +771,15 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.mediaEvent(playbackKey(ev.Playback.ID), true, ev)
 		return
 	case asterisk.RecordingStarted:
+		e.recordingSeen(ev.Recording.Name, true)
 		e.mediaEvent(recordingKey(ev.Recording.Name), false, ev)
 		return
 	case asterisk.RecordingFinished:
+		e.recordingSeen(ev.Recording.Name, false)
 		e.mediaEvent(recordingKey(ev.Recording.Name), true, ev)
 		return
 	case asterisk.RecordingFailed:
+		e.recordingSeen(ev.Recording.Name, false)
 		e.mediaEvent(recordingKey(ev.Recording.Name), true, ev)
 		return
 	}

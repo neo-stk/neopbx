@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -158,6 +159,46 @@ func TestOriginateHangsUpWhenTheCreateGetsNoAnswer(t *testing.T) {
 	}
 	// Asterisk may have made the channel: it is hung up to be sure.
 	s.waitFor(t, "hang-up", func() []string { return s.seen }, "DELETE /channels/c1-1", 2*time.Second)
+}
+
+// Asterisk carries the create out after the client gave it up: the first
+// hang-ups find nothing, and it is hung up once it is there (#2964).
+func TestOriginateHangsUpAChannelThatIsMadeLate(t *testing.T) {
+	var hangups atomic.Int32
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method != http.MethodDelete:
+			select {
+			case <-r.Context().Done():
+			case <-release:
+			}
+		case hangups.Add(1) < 3:
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	c, err := New(Config{URL: srv.URL + "/ari", RequestTimeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := c.Originate(ctx, asterisk.OriginateRequest{ID: "c1-1", Endpoint: "PJSIP/dev-b1"}); !errors.Is(err, asterisk.ErrUnavailable) {
+		t.Fatalf("error %v, want unavailable", err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); hangups.Load() < 3; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d hang-ups, want them until the channel is there", hangups.Load())
+		}
+	}
+	time.Sleep(time.Second)
+	if n := hangups.Load(); n != 3 {
+		t.Errorf("%d hang-ups, want none after the channel was hung up", n)
+	}
 }
 
 func TestOriginateLeavesTheChannelAloneWhenAsteriskRefusedTheCreate(t *testing.T) {

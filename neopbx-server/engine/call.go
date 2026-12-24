@@ -1259,7 +1259,8 @@ func (c *Call) Play(leg *Leg, media ...string) (asterisk.PlaybackID, error) {
 
 // StartRecording records a leg, or the call's bridge when leg is nil,
 // into the file the request names. RecordingStarted and then
-// RecordingFinished or RecordingFailed go to the application's Event.
+// RecordingFinished or RecordingFailed go to the application's Event. After an
+// error nothing is recorded (Engine.record).
 func (c *Call) StartRecording(leg *Leg, req asterisk.RecordRequest) error {
 	if err := c.refuseOnHelpLine(); err != nil {
 		return err
@@ -1272,7 +1273,11 @@ func (c *Call) StartRecording(leg *Leg, req asterisk.RecordRequest) error {
 	key := recordingKey(req.Name)
 	c.e.media[key] = &mediaRef{call: c, leg: leg}
 	start := func() error {
-		return c.Do("record", func(ctx context.Context, p asterisk.Port) error { return p.Record(ctx, req) })
+		err := c.e.record(req, false)
+		if err != nil {
+			c.Logger().Warn("Asterisk command failed", "op", "record", "err", err)
+		}
+		return err
 	}
 	if leg != nil && leg.placed && c.throughBridge(leg, func() {
 		if c.ended {

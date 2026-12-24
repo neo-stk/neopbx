@@ -84,14 +84,17 @@ func (f *Fake) StoredRecording(ctx context.Context, name string, w io.Writer) er
 	return err
 }
 
-// StoredRecordings lists the names of the finished recordings.
+// StoredRecordings lists the names of the recordings that have a file, also the
+// ones that are still written, as Asterisk does.
 func (f *Fake) StoredRecordings(ctx context.Context) ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.checkLocked(ctx, "list stored recordings"); err != nil {
 		return nil, err
 	}
-	return slices.Sorted(maps.Keys(f.stored)), nil
+	names := slices.AppendSeq(slices.Collect(maps.Keys(f.stored)), maps.Keys(f.recordings))
+	slices.Sort(names)
+	return slices.Compact(names), nil
 }
 
 // DeleteStoredRecording removes the file of a finished recording.

@@ -159,6 +159,14 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 			s.dropTracks(ctx, s.recordings(), tracks)
 			continue
 		}
+		if never, err := s.neverRan(ctx, id); err != nil {
+			done = false
+			continue
+		} else if never {
+			s.log.Warn("removed the audio of a recording that never ran", "recording", id)
+			done = s.dropEmpty(ctx, id, tracks) && done
+			continue
+		}
 		slices.Sort(tracks)
 		w, err := s.leftSpan(ctx, id)
 		if err != nil {
@@ -220,6 +228,18 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 func (s *Service) wasDeleted(ctx context.Context, id string) (bool, error) {
 	var one int
 	err := s.o.Store.QueryRow(ctx, `SELECT 1 FROM audit_log WHERE action = 'recording.deleted' AND target_type = 'recording' AND target_id = ? LIMIT 1`, id).Scan(&one)
+	if noRows(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// neverRan reports whether the journal says that a recording ended as it was
+// asked for: Asterisk refused it, or did not confirm that it began, and the
+// people on the call were told that nothing is recorded.
+func (s *Service) neverRan(ctx context.Context, id string) (bool, error) {
+	var one int
+	err := s.o.Store.QueryRow(ctx, `SELECT 1 FROM call_segments WHERE recording_id = ? AND kind = 'recording' AND result = 'failed' AND ended_at = started_at LIMIT 1`, id).Scan(&one)
 	if noRows(err) {
 		return false, nil
 	}

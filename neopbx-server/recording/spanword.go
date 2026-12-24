@@ -197,9 +197,5 @@ func (s *Service) endLeft(ctx context.Context, m started, e ended) error {
 	return nil
 }
 
-// forgetSpan removes the word of a recording Asterisk refused to make.
-func forgetSpan(d doer, id string) {
-	_ = d.Do("forget a recording", func(ctx context.Context, p asterisk.Port) error {
-		return p.SetGlobalVariable(ctx, spanPrefix+id, "")
-	})
-}
+// notRecorded removes the word of a recording that never ran.
+type notRecorded struct{ id string }

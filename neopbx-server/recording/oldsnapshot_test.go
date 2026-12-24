@@ -35,7 +35,7 @@ func (d *dying) StopRecording(ctx context.Context, name string) error {
 		return ctx.Err()
 	}
 	if d.dead.Load() {
-		return nil
+		return asterisk.NewError("stop recording", asterisk.ErrUnavailable, "the server is gone")
 	}
 	return d.Port.StopRecording(ctx, name)
 }
@@ -83,6 +83,14 @@ func (h *harness) control(action string) {
 	}
 }
 
+// stopUnheard asks for a stop that a dying server does not get to Asterisk.
+func (h *harness) stopUnheard() {
+	h.t.Helper()
+	if _, err := h.svc.Control(h.t.Context(), h.eng.WithCall, "c1", ActionStop, "1", 0); !errors.Is(err, ErrStopFailed) {
+		h.t.Fatal(err)
+	}
+}
+
 func (h *harness) live(id string, stereo bool) bool {
 	h.t.Helper()
 	tracks := []string{NamePrefix + id + "-m"}
@@ -116,7 +124,7 @@ func TestARecordingWhoseStopIsSavedIsNotTakenOver(t *testing.T) {
 			old := h.snapshots()
 			if c.journal {
 				port.dead.Store(true)
-				h.control(ActionStop)
+				h.stopUnheard()
 				h.settle()
 				port.dead.Store(false)
 			} else if _, err := writeEnd(t.Context(), h.db, ended{ID: id, At: h.clk.Now(), LimitMS: 3000}); err != nil {
@@ -427,7 +435,11 @@ func TestWhatWasAskedHoldsWhileTheDatabaseStandsStill(t *testing.T) {
 			j.still = true
 			at := h.clk.Now()
 			port.dead.Store(c.action == ActionStop)
-			h.control(c.action)
+			if c.action == ActionStop {
+				h.stopUnheard()
+			} else {
+				h.control(c.action)
+			}
 			h.settle()
 			if !c.old {
 				snapshots = h.snapshots()
