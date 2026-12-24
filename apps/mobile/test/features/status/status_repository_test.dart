@@ -172,6 +172,19 @@ void main() {
     HttpOverrides.global = null;
   });
 
+  test('a status the server did not answer at the start is there once the live connection is', () async {
+    final server = await _LocalStatusServer.start();
+    addTearDown(server.close);
+    final conn = server.connection();
+    addTearDown(conn.close);
+    final repo = ServerStatusRepository(getConnection: () async => conn);
+    addTearDown(repo.dispose);
+    server.statusGetStatus = 503;
+    await expectLater(repo.load(), throwsA(isA<ApiException>()));
+    server.statusGetStatus = 200;
+    expect((await repo.watch().first.timeout(const Duration(seconds: 5))).hasExtension, isTrue);
+  });
+
   test('loads status, custom names and profiles from the server', () async {
     final server = await _LocalStatusServer.start();
     addTearDown(server.close);

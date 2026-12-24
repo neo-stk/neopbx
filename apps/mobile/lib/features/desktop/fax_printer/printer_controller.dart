@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
 import '../../../core/api/api_caller.dart';
+import '../../../core/events/live_events.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/storage/stores.dart';
 import '../../fax/fax_models.dart';
@@ -262,6 +264,12 @@ class FaxPrinterController extends Notifier<PrinterView> {
   // The access is the last known yes, not yet the server's answer (#2391)
   bool _provisional = false;
 
+  // The last answer on the fax permission was none: it is asked again, at the latest after [_accessDelay]
+  // seconds
+  bool _accessUnanswered = false;
+  Timer? _accessRetry;
+  int _accessDelay = 5;
+
   // The fax window before its printout is there, after a print started the app (#2391)
   FaxPopupWindow? _waiting;
   PrinterStatus _status = const PrinterStatus('off');
@@ -319,11 +327,18 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _retry?.cancel();
       _drainRetry?.cancel();
       _resumeRetry?.cancel();
+      _accessRetry?.cancel();
       unawaited(_events?.cancel());
       unawaited(_link?.stop());
     });
+    ref.listen(liveEventMessagesProvider, (_, next) {
+      if (next.value?.type != LiveMessage.resync) return;
+      if (_accessUnanswered) refresh();
+      _popup?.serverBack();
+    });
     ref.listen(printerAccessProvider, (_, next) {
       final value = next.value ?? _unknown;
+      if (!next.isLoading) _askAccessAgain(unanswered: value.want == null);
       // A print on its way counts as new for what it was printed under: only a change of the system,
       // the permission or the sign-in starts another generation. A check again with the same answer, or
       // the phone system confirming the last known yes while a print that started the app waits, leaves
@@ -386,6 +401,22 @@ class FaxPrinterController extends Notifier<PrinterView> {
   }
 
   void refresh() => ref.invalidate(printerAccessProvider);
+
+  void _askAccessAgain({required bool unanswered}) {
+    _accessRetry?.cancel();
+    final changed = _accessUnanswered != unanswered;
+    _accessUnanswered = unanswered;
+    if (unanswered) {
+      _accessRetry = Timer(Duration(seconds: _accessDelay), refresh);
+      _accessDelay = min(_accessDelay * 2, 60);
+    } else {
+      _accessDelay = 5;
+    }
+    if (changed) _popup?.accessChanged();
+  }
+
+  /// The phone system did not answer on the fax permission yet: Send waits for it.
+  bool get accessUnanswered => _provisional && _accessUnanswered;
 
   /// The fax permission is the server's answer, not the last known yes (#2391).
   bool get accessConfirmed => !_provisional;

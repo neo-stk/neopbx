@@ -9,9 +9,12 @@
  * The server sends at most one frame per moment: a message, or a "batch"
  * whose `events` the listeners get one by one, in order. "resync" says
  * messages were left out (too many changed at once): pages that show
- * live state load it again. docs/live-events.md is the contract.
+ * live state load it again. The socket says so itself when it opens and
+ * something was missed: it was open before, an attempt failed, or a read
+ * got no answer since the page opened. docs/live-events.md is the contract.
  */
 
+import { setReadWatcher } from '#lib/api/client.ts';
 import { socket, type LiveSocket } from '#lib/state/live.ts';
 
 export const EVENTS_PATH = '/ws/console-events';
@@ -30,7 +33,25 @@ export function onConsoleEvents(fn: Listener): () => void {
 }
 
 let sock: LiveSocket | null = null;
-let openedOnce = false;
+let open = false;
+let opens = 0;
+let behind = false;
+let again: ReturnType<typeof setTimeout> | null = null;
+
+setReadWatcher(() => {
+	const began = opens;
+	return () => {
+		if (!open) behind = true;
+		// Asked before the socket opened and given up only now (a slow
+		// server). Reads end together: one resync for them all
+		else if (began !== opens)
+			again ??= setTimeout(() => {
+				again = null;
+				if (open) dispatch({ type: 'resync' });
+				else behind = true;
+			}, 500);
+	};
+});
 
 /** Hand a frame of the socket to the listeners (exported for tests) */
 export function dispatch(data: unknown): void {
@@ -47,14 +68,18 @@ export function dispatch(data: unknown): void {
 /** Open the socket (the shell calls it once) */
 export function startLiveEvents(): void {
 	if (sock) return;
-	openedOnce = false;
 	sock = socket(EVENTS_PATH, {
 		onmessage: dispatch,
 		onstatus: (status) => {
-			if (status === 'open') {
-				if (openedOnce) dispatch({ type: 'resync' });
-				openedOnce = true;
-			}
+			// The end of a socket that stopLiveEvents closed
+			if (!sock) return;
+			open = status === 'open';
+			if (status === 'closed') behind = true;
+			if (!open) return;
+			opens++;
+			const missed = behind;
+			behind = false;
+			if (missed) dispatch({ type: 'resync' });
 		}
 	});
 }
@@ -62,7 +87,9 @@ export function startLiveEvents(): void {
 export function stopLiveEvents(): void {
 	sock?.close();
 	sock = null;
-	openedOnce = false;
+	open = behind = false;
+	if (again) clearTimeout(again);
+	again = null;
 }
 
 /** Close the socket and forget the listeners (sign-out) */

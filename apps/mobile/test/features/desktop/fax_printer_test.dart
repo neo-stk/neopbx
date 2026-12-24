@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
@@ -2049,6 +2050,56 @@ void main() {
     expect(repo.sent.single.documents.single.name, 'letter.tif');
     repo.reply.complete();
     await _settle(tester);
+  }, variant: linux);
+
+  testWidgets('Send says what it waits for while the phone system does not answer, and comes on when it does', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    var asked = 0;
+    var answers = false;
+    final live = StreamController<LiveMessage>.broadcast();
+    addTearDown(live.close);
+    final links = StreamController<String>.broadcast();
+    addTearDown(links.close);
+    final container = await _desktop(
+      tester,
+      printer,
+      FakeFaxRepository(),
+      popup: popup,
+      extraPrefs: {lastFaxAccessKey: 'fernhill'},
+      extra: [
+        desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream)),
+        liveEventMessagesProvider.overrideWith((ref) => live.stream),
+        printerAccessProvider.overrideWith((ref) async {
+          asked++;
+          return (want: answers ? true : null, keep: false, active: 'fernhill');
+        }),
+      ],
+    );
+    await container.read(desktopWindowProvider).hide();
+    popup.mount(tester);
+    links.add('neopbx-fax://printouts');
+    await _settle(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('fax-popup-to')), '030 23125999');
+    await _settle(tester);
+    NeoButton send() => tester.widget<NeoButton>(find.byKey(const ValueKey('fax-popup-send')));
+    expect(send().onPressed, isNull);
+    expect(find.text('Waiting for the phone system.'), findsOneWidget);
+
+    answers = true;
+    final before = asked;
+    live.add(LiveMessage(LiveMessage.resync, null, const {'type': LiveMessage.resync}));
+    await _settle(tester);
+    expect(asked, before + 1);
+    expect(send().onPressed, isNotNull);
+    expect(find.text('Waiting for the phone system.'), findsNothing);
+    // Answered: nothing asks again by itself
+    await tester.pump(const Duration(minutes: 2));
+    expect(asked, before + 1);
   }, variant: linux);
 
   for (final signedIn in [true, false]) {

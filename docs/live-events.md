@@ -53,7 +53,11 @@ The server sends at most one frame per 250 ms to each socket. A frame is one of:
   shell hands them to the listeners one by one;
 - `{"type": "resync"}`: messages were left out, because more than 200 things changed in one
   frame or the server dropped messages under load. A page that shows live state loads it again
-  from its route (`GET /api/calls/live`, `GET /api/overview`).
+  from its route (`GET /api/calls/live`, `GET /api/overview`). The console and the apps
+  hand their pages the same message when their socket opens and something was missed: it was
+  open before, an attempt to open it failed, or a read (a GET) got no answer. A read that
+  began before the socket opened and gets no answer afterwards brings one too. At a start
+  where every read is answered there is none, so nothing loads twice.
 
 Within a frame the newest message about a thing replaces the older ones: a call that started and
 started ringing within 250 ms arrives once, as `call.ringing`. Each message carries the whole

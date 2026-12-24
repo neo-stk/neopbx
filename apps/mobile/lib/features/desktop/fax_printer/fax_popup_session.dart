@@ -227,8 +227,13 @@ class FaxPopupSession {
     _render();
   }
 
-  /// The phone system answered on the fax permission: Send may come on.
+  /// The phone system answered on the fax permission, or did not: Send may come on, or says what it waits for.
   void accessChanged() => _render();
+
+  /// The connection to the phone system stands again: what it did not answer is asked once more.
+  void serverBack() {
+    if (!_closed && _item != null && _retry && !_sending) unawaited(_load());
+  }
 
   void _locked() {
     if (_lock.isCovered || _lock.isLocked) close();
@@ -329,7 +334,7 @@ class FaxPopupSession {
     'sending': _sending,
     'busy': _busy,
     'another': _another,
-    'error': _error,
+    'error': _error ?? (!_refused && controller.accessUnanswered ? _l10n.desktopFaxPopupWaitingServer : null),
     'recipientError': _recipientError,
     'retry': _retry,
     'refused': refused,
