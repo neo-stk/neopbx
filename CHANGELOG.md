@@ -371,6 +371,11 @@
   machine transmits. Numbers already in the call log stay (#2886). Asterisk hides them from the first step of the
   call on, also in conference rooms (#2909). With the new Asterisk image they stay hidden until the call ends,
   whatever the provider sends about them during it (#2933).
+- A person who hides their number for a call stays anonymous to the other side until the call ends, also once it
+  is answered, held or passed on, towards a line and over a bridge. It needs the new Asterisk image (#2936).
+- A call goes on when the provider asks to carry it on over a new connection: NeoPBX refuses the new connection and
+  keeps the one the call has. A caller who withholds their number stays anonymous then too. It needs the new
+  Asterisk image (#2940).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).

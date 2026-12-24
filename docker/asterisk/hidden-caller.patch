@@ -1,8 +1,16 @@
-Keep the caller of a marked call as they are on their channel until the call ends, in
-res_pjsip_caller_id.c of Asterisk 24.0.0: when the dial plan set NPBX_CALLER_HIDDEN on the
-channel, no later request or response of the call changes the channel's caller or queues a
-connected line update. Calls without the mark go on as before, and the mark is looked up
-only when an update would be queued.
+Keep people who hide their number hidden until the call ends, in res_pjsip_caller_id.c of
+Asterisk 24.0.0. Two marks, one for each direction, both read from the channel:
+
+NPBX_CALLER_HIDDEN, set by the dial plan on the call of a caller from a line: no later
+request or response of the call changes the channel's caller or queues a connected line
+update. The mark is looked up only when an update would be queued.
+
+NPBX_NUMBER_HIDDEN, set by the server on the leg to a line for a person here: no request or
+response after the first INVITE gets P-Asserted-Identity or Remote-Party-ID. With the value
+"id" each of them gets "Privacy: id", as the first INVITE of such a line has it. The mark is
+looked up once for each later INVITE or UPDATE and for each answer to one.
+
+Calls without a mark go on as before.
 Applies to the pristine release on its own.
 
 --- a/res/res_pjsip_caller_id.c
@@ -53,3 +61,75 @@ Applies to the pristine release on its own.
  			queue_connected_line_update(session, &id);
  		}
  	}
+@@ -523,6 +546,52 @@
+ }
+ 
+ /*!
++ * \brief Channel variable the server sets on the leg to a line for a person who hides their number
++ *
++ * The value "id" says that the line's provider hides the number because of a Privacy
++ * header, so the later messages of the call carry one as the first INVITE does.
++ */
++#define NUMBER_HIDDEN_VAR "NPBX_NUMBER_HIDDEN"
++
++/*!
++ * \internal
++ * \brief Keep who is on a call out of its later messages when they hide their number
++ *
++ * The first INVITE goes out as the server built it. Everything after it says who is on the
++ * channel's other side by then, which is not what the first INVITE said.
++ *
++ * \param session The session on which the message will be sent
++ * \param tdata The outbound message
++ * \retval 0 The message is the first INVITE, or the server did not mark the call
++ * \retval non-zero The message gets no identification headers
++ */
++static int number_stays_hidden(const struct ast_sip_session *session, pjsip_tx_data *tdata)
++{
++	static const pj_str_t pj_privacy_name = { "Privacy", 7 };
++	static const pj_str_t pj_privacy_value = { "id", 2 };
++	const char *mark;
++	int hidden;
++	int privacy;
++
++	if (session->inv_session->state < PJSIP_INV_STATE_EARLY) {
++		return 0;
++	}
++
++	/* The value belongs to the channel: it is read while the lock is held */
++	ast_channel_lock(session->channel);
++	mark = pbx_builtin_getvar_helper(session->channel, NUMBER_HIDDEN_VAR);
++	hidden = !ast_strlen_zero(mark);
++	privacy = hidden && !strcmp(mark, "id");
++	ast_channel_unlock(session->channel);
++
++	if (privacy && !pjsip_msg_find_hdr_by_name(tdata->msg, &pj_privacy_name, NULL)) {
++		pjsip_msg_add_hdr(tdata->msg, (pjsip_hdr *) pjsip_generic_string_hdr_create(
++			tdata->pool, &pj_privacy_name, &pj_privacy_value));
++	}
++	return hidden;
++}
++
++/*!
+  * \internal
+  * \brief Add any appropriate identification headers to an outbound SIP message
+  *
+@@ -562,7 +631,7 @@
+ 	struct ast_party_id effective_id;
+ 	struct ast_party_id connected_id;
+ 
+-	if (!session->channel) {
++	if (!session->channel || number_stays_hidden(session, tdata)) {
+ 		return;
+ 	}
+ 
+@@ -593,7 +662,8 @@
+ 	if (!session->channel
+ 		|| (!session->endpoint->id.send_connected_line
+ 			&& session->inv_session
+-			&& session->inv_session->state >= PJSIP_INV_STATE_EARLY)) {
++			&& session->inv_session->state >= PJSIP_INV_STATE_EARLY)
++		|| number_stays_hidden(session, tdata)) {
+ 		return;
+ 	}
+ 

@@ -46,10 +46,16 @@ const LevelPhonesReturn = 6
 // docker/asterisk/hidden-caller.patch).
 const LevelHiddenCallers = 7
 
+// LevelHiddenNumbers is the first level of NeoPBX's Asterisk build that
+// keeps a person here who hides their number hidden until the call ends
+// (#2936, docker/asterisk/hidden-caller.patch) and refuses to move a line's
+// call to a new connection (#2940, docker/asterisk/refuse-replaces.patch).
+const LevelHiddenNumbers = 8
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = LevelHiddenCallers
+const ExpectedAsteriskLevel = LevelHiddenNumbers
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".

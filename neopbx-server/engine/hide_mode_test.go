@@ -4,6 +4,10 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
 // A hidden call goes out as the line's provider takes it (P161 (2)). Carrier
@@ -61,6 +65,14 @@ func TestAHiddenCallGoesOutAsTheLinesProviderTakesIt(t *testing.T) {
 			if got, ok := d.Variables["PJSIP_HEADER(add,Privacy)"]; ok != tc.wantPrivacyHeader || ok && got != "id" {
 				t.Errorf("Privacy header %q (present %v), want present %v", got, ok, tc.wantPrivacyHeader)
 			}
+			// The mark that keeps the rest of the call hidden (#2936)
+			wantMark := "1"
+			if tc.mode == HidePrivacy {
+				wantMark = astconf.NumberHiddenPrivacy
+			}
+			if got := d.Variables[astconf.NumberHiddenVar]; got != wantMark {
+				t.Errorf("mark %q, want %q", got, wantMark)
+			}
 			h.a1.HangUp()
 			h.settle()
 			if rec := h.call("c1"); !rec.Anonymous || rec.CallerIDPresented != "anonymous" {
@@ -69,6 +81,40 @@ func TestAHiddenCallGoesOutAsTheLinesProviderTakesIt(t *testing.T) {
 			h.assertClean()
 		})
 	}
+}
+
+// A hidden call that a line's first server cannot take stays hidden on every
+// further leg: the one to the line's second server and the one to the next
+// line, each marked as its own provider hides a number (#2936).
+func TestAHiddenCallIsMarkedOnEveryLineItTries(t *testing.T) {
+	h, second := newSecondHarness(t, nil, func(r *Routing) {
+		tr := r.Trunks["2"]
+		tr.HideMode = HidePrivacy
+		r.Trunks["2"] = tr
+	})
+	h.carrierA.SetNumber("+494066969503", fake.Behaviour{FailCause: asterisk.CauseCongestion})
+	second.SetNumber("+494066969503", fake.Behaviour{FailCause: asterisk.CauseCongestion})
+	h.a1.Dial("#31#04066969503")
+	h.advance(2 * time.Second)
+	for _, tc := range []struct {
+		name  string
+		dials []fake.Dialled
+		want  string
+	}{
+		{"first server", h.carrierA.Dials(), "1"},
+		{"second server", second.Dials(), "1"},
+		{"next line", h.carrierB.Dials(), astconf.NumberHiddenPrivacy},
+	} {
+		if len(tc.dials) != 1 {
+			t.Fatalf("%s: dials %+v", tc.name, tc.dials)
+		}
+		if got := tc.dials[0].Variables[astconf.NumberHiddenVar]; got != tc.want {
+			t.Errorf("%s: mark %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
 }
 
 // A shown call and an emergency call on a line that hides on Privacy: id
@@ -96,6 +142,9 @@ func TestAShownOrEmergencyCallOnAPrivacyLineCarriesNoPrivacyHeader(t *testing.T)
 					}
 					if got := d.Variables["CALLERID(pres)"]; got != "allowed" {
 						t.Errorf("%s: presentation %q, want allowed", d.Number, got)
+					}
+					if got, ok := d.Variables[astconf.NumberHiddenVar]; ok {
+						t.Errorf("%s: a call that shows the number is marked %q", d.Number, got)
 					}
 				}
 				h.a1.HangUp()
