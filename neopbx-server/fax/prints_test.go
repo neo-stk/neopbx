@@ -964,3 +964,36 @@ func TestADocumentThatNeverLeftWaits(t *testing.T) {
 	f.later(time.Minute)
 	f.want(x.ID, PrintPrinted, "", 1)
 }
+
+// The box gets another printer while the old one is still asked: what the old
+// one's turn writes then is not about the fax any more.
+func TestAnOldPrintersAnswerLeavesAMovedFaxAlone(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newPrinting(t, db)
+		x := f.arrives()
+		read := func() printJob {
+			j, err := scanPrint(db.QueryRow(f.ctx, `SELECT `+printColumns+` FROM fax_prints WHERE fax_id = ?`, x.ID))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return j
+		}
+		old := read()
+		other := f.addPrinter(ipptest.New(t, false), nil)
+		b := f.box
+		b.PrinterID = &other.ID
+		f.tx(func(tx *store.Tx) error { return UpdateBox(f.ctx, tx, b, f.now) })
+		want := read()
+		kept, ended := old, old
+		kept.attempts = 2
+		if err := f.s.keep(f.ctx, &kept, PrintNoPaper, time.Hour); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.s.end(f.ctx, &ended, PrintFailed, PrintGaveUp); err != nil {
+			t.Fatal(err)
+		}
+		if got := read(); got != want {
+			t.Errorf("the print is %+v, want %+v", got, want)
+		}
+	})
+}
