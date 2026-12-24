@@ -48,11 +48,11 @@ func (h *handlers) runWaiting(ctx context.Context) {
 }
 
 // tellAuthority asks phones that wait for the authority of the server's
-// certificate to fetch their files, over the connection they registered
-// with. One that is not registered is asked again in a minute, the others
-// once a day until they have it.
+// certificate, or for the one that signs its successor, to fetch their files,
+// over the connection they registered with. One that is not registered is
+// asked again in a minute, the others once a day until they have it.
 func (h *handlers) tellAuthority(ctx context.Context, asked map[string]time.Time) error {
-	if h.svc.Trust == nil || h.svc.Trust().Public {
+	if h.svc.Trust == nil || !h.svc.Trust().HandedOver() {
 		return nil
 	}
 	set, err := h.svc.Settings(ctx)
@@ -65,7 +65,7 @@ func (h *handlers) tellAuthority(ctx context.Context, asked map[string]time.Time
 	}
 	now, left := h.now(), authorityAtOnce
 	for _, p := range phones {
-		if h.svc.Authority(set, p) != prov.AuthorityWaits {
+		if stands := h.svc.Authority(set, p); stands != prov.AuthorityWaits && stands != prov.AuthorityNext {
 			delete(asked, p.ID)
 			continue
 		}
@@ -103,7 +103,7 @@ func (h *handlers) tellAuthority(ctx context.Context, asked map[string]time.Time
 // phoneAuthority counts the phones that do not have the authority of the
 // server's certificate yet, and those nothing hands it to (kit.Deps).
 func (h *handlers) phoneAuthority(ctx context.Context) (waits, never int, err error) {
-	if h.svc.Trust == nil || h.svc.Trust().Public {
+	if h.svc.Trust == nil || !h.svc.Trust().HandedOver() {
 		return 0, 0, nil
 	}
 	set, err := h.svc.Settings(ctx)

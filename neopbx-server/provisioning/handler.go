@@ -369,7 +369,7 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 		return s.logPhonebook(req, s.decidePhonebook(ctx, set, req, d, m, &ph))
 	}
 	if spec == nil && strings.EqualFold(req.File, AuthorityFile) {
-		return s.decideAuthority(ctx, set, req, d, m, &ph)
+		return s.decideAuthority(ctx, set, req, m, &ph)
 	}
 	if spec == nil {
 		// The token is right: a name the phone probes on its way, such as

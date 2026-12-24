@@ -255,6 +255,19 @@ func TestAPhoneLoadsTheServersAuthority(t *testing.T) {
 		t.Errorf("a phone that has the authority: %q", got)
 	}
 
+	// The server makes its next authority: the phone goes on, and is asked to
+	// fetch it before it signs
+	trust.Authorities = testAuthorities(t, 3)
+	if got := stands(ph.ID); got != AuthorityNext {
+		t.Errorf("a phone without the server's next authority: %q", got)
+	}
+	trust.Authorities = nil
+	trust.StandIn = true
+	if got := stands(ph.ID); got != AuthorityFine {
+		t.Errorf("while another certificate stands in: %q", got)
+	}
+	trust.StandIn = false
+
 	// The next certificate is checked by the second authority, which the
 	// phone has already; a third one it does not have
 	trust.Authorities = list[1:]

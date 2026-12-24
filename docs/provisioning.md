@@ -577,8 +577,8 @@ The phone's page and the list say in words when a model is not given the authori
 not name the address phones use (`certificate_name`). Admin Home counts the phones that cannot get
 it (`phones_cannot_check`) and those that have not fetched it yet (`phones_without_authority`). The
 server remembers which authorities each phone took (`last_fetch_authorities`) and asks a phone
-that lacks the one in use to fetch its files, over the connection it registered with: at once when
-the phone is registered, then once a day.
+that lacks the one in use, or the one that comes after it, to fetch its files, over the connection it
+registered with: at once when the phone is registered, then once a day.
 
 #### What protects the first hand-over
 

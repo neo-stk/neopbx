@@ -150,13 +150,32 @@ func (s *Store) addAuthority(name string, now time.Time) (*authority, error) {
 		return nil, err
 	}
 	defer os.Remove(tmp)
-	if err := os.Link(tmp, path); errors.Is(err, fs.ErrExist) {
+	err = os.Link(tmp, path)
+	if err != nil && !errors.Is(err, fs.ErrExist) {
+		// The file system takes no hard link, such as a network share
+		err = writeNew(path, data)
+	}
+	if errors.Is(err, fs.ErrExist) {
 		return s.readAuthority(name)
 	} else if err != nil {
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	syncDir(s.dir)
 	return a, nil
+}
+
+// writeNew writes a file that is not there yet, fs.ErrExist when it is.
+func writeNew(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(data)
+	if err := errors.Join(werr, f.Sync(), f.Close()); err != nil {
+		os.Remove(path)
+		return err
+	}
+	return nil
 }
 
 // authorities are the server's own authorities, the one that signs first.
@@ -216,6 +235,12 @@ type Trust struct {
 	// Public: it leads to an authority the system trusts, and phones and
 	// browsers do too.
 	Public bool
+	// StandIn: the self-signed certificate serves for now, because the chosen
+	// source has none to use: an ACME order runs or failed, a file is gone.
+	// Phones are told nothing about it. One that got the server's own
+	// authority and checks with nothing else would refuse the chosen
+	// source's certificate once it is there.
+	StandIn bool
 	// Authorities check a certificate that is not Public: the one that
 	// checks the certificate in use first, then those that will check its
 	// successors. Empty when the server does not have the authority: an
@@ -225,6 +250,9 @@ type Trust struct {
 	// Leaf is the certificate in use.
 	Leaf *x509.Certificate
 }
+
+// HandedOver reports whether phones are given the authorities at all.
+func (t Trust) HandedOver() bool { return !t.Public && !t.StandIn }
 
 // Names reports whether the certificate in use names a host.
 func (t Trust) Names(host string) bool {
@@ -255,13 +283,17 @@ func Fingerprint(c *x509.Certificate) string {
 // Trust says what a phone needs to check the certificate in use.
 func (m *Manager) Trust() Trust {
 	m.mu.Lock()
-	b, src, own := m.active.Load(), m.activeSource, m.own
+	b, src, own, chosen := m.active.Load(), m.activeSource, m.own, m.settings.Source
 	m.mu.Unlock()
 	if b == nil {
 		return Trust{Public: true}
 	}
 	t := Trust{Public: b.Info.Trusted, Leaf: b.TLS.Leaf}
 	if t.Public {
+		return t
+	}
+	if src == SourceSelfSigned && chosen != SourceSelfSigned {
+		t.StandIn = true
 		return t
 	}
 	add := func(c *x509.Certificate) {

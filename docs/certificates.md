@@ -53,10 +53,15 @@ trusting the server when the certificate is renewed or names another host.
   authentication only. It is valid for ten years, which ends before 2038, where the clock of an old
   phone ends.
 - Two years before its end the server makes the next one and hands out both. The next one signs from
-  one year before the end on, so phones have both for a year.
+  one year before the end on, so phones have both for a year. The server asks a phone that lacks it
+  to fetch its files.
 - A server from before this has a certificate that signed itself. It stays until its renewal, and for
   at least 30 days phones get both it and the authority, unless the certificate ends sooner or the
-  host name changes.
+  host name changes. Grandstream GRP2610 to GRP2670, GXV33xx and GAC2570 have one place for an authority and
+  hold only the one in use: they need the next one by hand after such a change.
+- While the self-signed certificate only stands in for the chosen source (an ACME order runs or
+  failed, a file is gone), phones are told nothing about it (`Trust.StandIn`). Some check only with the
+  authorities they were given and would refuse the chosen source's certificate afterwards.
 - A restore of an encrypted backup brings the authority back, and phones go on. Without it (a backup
   without a passphrase, a new machine, a lost data folder) the server makes a new one, which no phone
   knows: Admin Home then counts the phones that do not have it (`phones_without_authority`). A phone

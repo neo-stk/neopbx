@@ -3,6 +3,8 @@ package certs
 import (
 	"context"
 	"crypto/x509"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -121,6 +123,22 @@ func TestAnUnreadableAuthorityIsPutAsideAndReplaced(t *testing.T) {
 	}
 }
 
+// Where the file system takes no hard link, a second writer still finds the
+// first one's authority.
+func TestAnAuthorityIsWrittenOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), authorityFile)
+	if err := writeNew(path, []byte("first")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeNew(path, []byte("second")); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("a second writer: %v", err)
+	}
+	fi, err := os.Stat(path)
+	if data, _ := os.ReadFile(path); err != nil || string(data) != "first" || fi.Mode().Perm() != 0o600 {
+		t.Errorf("the file holds %q, mode %v, %v", data, fi.Mode(), err)
+	}
+}
+
 // What a phone needs, for each kind of certificate.
 func TestTrustNamesWhatChecksTheCertificateInUse(t *testing.T) {
 	upload := func(t *testing.T, f *fixture, ca *testCA, withRoot bool) {
@@ -167,6 +185,24 @@ func TestTrustNamesWhatChecksTheCertificateInUse(t *testing.T) {
 		upload(t, f, newTestCA(t), false)
 		if got := f.m.Trust(); got.Public || len(got.Authorities) != 0 {
 			t.Errorf("public %v with %d authorities", got.Public, len(got.Authorities))
+		}
+	})
+	// The self-signed certificate serves until the chosen source has one:
+	// phones that got its authority would refuse the one that comes
+	t.Run("the server's own for a moment", func(t *testing.T) {
+		f := newFixture(t, named)
+		upload(t, f, f.ca, true)
+		f.set.set(func(s *Settings) { s.PublicHost = "other.example.com" })
+		f.m.Refresh(context.Background())
+		if _, src := f.m.Active(); src != SourceSelfSigned {
+			t.Fatalf("the certificate in use is the %s one", src)
+		}
+		if got := f.m.Trust(); got.HandedOver() || len(got.Authorities) != 0 {
+			t.Errorf("phones are given %d authorities of a certificate that stands in", len(got.Authorities))
+		}
+		f.use(SourceSelfSigned)
+		if got := f.m.Trust(); !got.HandedOver() || len(got.Authorities) != 1 {
+			t.Errorf("once it is the chosen one, phones are given %d authorities", len(got.Authorities))
 		}
 	})
 	t.Run("the server's own", func(t *testing.T) {

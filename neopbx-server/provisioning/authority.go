@@ -172,7 +172,7 @@ func (s *Service) phoneTrust(set Settings, ph Phone, sip bool) *PhoneTrust {
 		return nil
 	}
 	have := s.Trust()
-	if have.Public {
+	if !have.HandedOver() {
 		return nil
 	}
 	t := &PhoneTrust{Authorities: have.Authorities, HTTPS: set.OwnHTTPS, SIP: sip}
@@ -220,6 +220,9 @@ const (
 	// AuthorityWaits: the phone gets the authority with its settings and has
 	// not fetched them since.
 	AuthorityWaits = "waits"
+	// AuthorityNext: the phone checks the certificate in use and lacks the
+	// authority that signs one of its successors.
+	AuthorityNext = "next"
 	// AuthorityNever: nothing hands its model the authority.
 	AuthorityNever = "never"
 )
@@ -233,22 +236,27 @@ func (s *Service) Authority(set Settings, ph FetchedPhone) string {
 	}
 	have := s.Trust()
 	switch way := AuthorityWay(m); {
-	case have.Public:
+	case !have.HandedOver():
 		return AuthorityFine
 	case way == AuthorityCheckOff || way == AuthorityByHand || len(have.Authorities) == 0:
 		return AuthorityNever
-	case have.Known(ph.LastFetch.Authorities):
-		return AuthorityFine
+	case !have.Known(ph.LastFetch.Authorities):
+		return AuthorityWaits
 	}
-	return AuthorityWaits
+	for _, f := range (&PhoneTrust{Authorities: have.Authorities}).fingerprints(m) {
+		if !slices.Contains(ph.LastFetch.Authorities, f) {
+			return AuthorityNext
+		}
+	}
+	return AuthorityFine
 }
 
 // decideAuthority answers a phone that loads the server's authority with the
 // right token. The certificate is no secret, the server sends it with every
 // TLS handshake, so the request needs neither the phone's own program nor
-// its own certificate, which some phones leave out here. Only the phone's
-// own program counts as the phone having it.
-func (s *Service) decideAuthority(ctx context.Context, set Settings, req PhoneRequest, d Driver, m *Model, ph *Phone) outcome {
+// its own certificate, which some phones leave out here. Whoever has the
+// phone's token counts as the phone.
+func (s *Service) decideAuthority(ctx context.Context, set Settings, req PhoneRequest, m *Model, ph *Phone) outcome {
 	o := outcome{phone: ph, mac: ph.MAC, cert: CertNone}
 	t := s.phoneTrust(set, *ph, true)
 	if !t.Given() || !req.Secure {
