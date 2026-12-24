@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -69,6 +71,24 @@ func printLocal(t *testing.T, l *Local, d time.Duration) []LocalState {
 	var got []LocalState
 	_ = l.Print(ctx, LocalJob{ID: "7-0123456789ab", Printer: "office", Copies: 1, PDF: faxPDF(t)}, func(s LocalState) { got = append(got, s) })
 	return got
+}
+
+// giveLocal gives a job to the print system and ends the program once it has it.
+func giveLocal(t *testing.T, l *Local, p *ipptest.Printer) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	go func() {
+		for ctx.Err() == nil {
+			p.Set(func(p *ipptest.Printer) {
+				if len(p.Jobs) > 0 && p.Jobs[0].Document != nil {
+					cancel()
+				}
+			})
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	_ = l.Print(ctx, LocalJob{ID: "7-0123456789ab", Printer: "office", Copies: 1, PDF: faxPDF(t)}, func(LocalState) {})
 }
 
 func TestAComputerPrintsAJobOnce(t *testing.T) {
@@ -199,7 +219,7 @@ func (*endsTheProgram) Follow(context.Context, localEntry) (LocalState, bool, er
 	return LocalState{}, true, nil
 }
 
-func (*endsTheProgram) Cancel(context.Context, localEntry) error { return nil }
+func (*endsTheProgram) Cancel(context.Context, localEntry) (bool, error) { return true, nil }
 
 func TestAFaxThatEndsTheProgramIsGivenUp(t *testing.T) {
 	dir, system := t.TempDir(), &endsTheProgram{}
@@ -216,42 +236,75 @@ func TestAFaxThatEndsTheProgramIsGivenUp(t *testing.T) {
 	}
 }
 
-// A fax deleted on the server while the computer's printer has no paper is
-// taken back, by an app started anew too, and never printed again.
+// A fax the server wants no more is taken back, by an app started anew too, and
+// never printed again. Where the print system had begun, nobody knows what is on
+// paper.
 func TestAJobIsTakenBack(t *testing.T) {
-	dir := t.TempDir()
-	l, p := localOn(t, dir)
-	p.Set(func(p *ipptest.Printer) { p.Finish = false })
-	printLocal(t, l, 300*time.Millisecond)
 	const id = "7-0123456789ab"
-	if o, err := l.Offer(context.Background()); err != nil || !slices.Equal(o.Held, []string{id}) {
-		t.Fatalf("it holds %v, %v", o.Held, err)
-	}
-	if err := l.Drop(context.Background(), id); err != nil {
-		t.Fatal(err)
-	}
-	if p.Set(func(p *ipptest.Printer) { p.Finish = true }); len(p.Jobs) != 1 || p.Jobs[0].State != 7 {
-		t.Errorf("the job at the printer: %+v", p.Jobs[0])
-	}
-	if got := printLocal(t, l, time.Second); !slices.Equal(got, []LocalState{{localFailed, "cancelled_there"}}) || p.Count() != 0 {
-		t.Errorf("handed out again: %v, %d came out", got, p.Count())
-	}
-	if o, err := l.Offer(context.Background()); err != nil || len(o.Held) != 0 {
-		t.Errorf("it still holds %v, %v", o.Held, err)
+	for name, tc := range map[string]struct {
+		begun, printed bool
+		want           LocalState
+	}{
+		"in the queue": {false, false, LocalState{localFailed, "cancelled_there"}},
+		"begun":        {true, false, LocalState{localUnsure, ""}},
+		"printed":      {true, true, LocalState{localPrinted, ""}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l, p := localOn(t, t.TempDir())
+			p.Set(func(p *ipptest.Printer) { p.Finish, p.Hold = false, !tc.begun })
+			giveLocal(t, l, p)
+			if o, err := l.Offer(context.Background()); err != nil || !slices.Equal(o.Held, []string{id}) {
+				t.Fatalf("it holds %v, %v", o.Held, err)
+			}
+			if tc.printed {
+				p.Set(func(p *ipptest.Printer) { p.Print(p.Jobs[0]) })
+			}
+			if err := l.Drop(context.Background(), id); err != nil {
+				t.Fatal(err)
+			}
+			papers := p.Count()
+			if p.Set(func(p *ipptest.Printer) { p.Finish, p.Hold = true, false }); len(p.Jobs) != 1 || !tc.printed && p.Jobs[0].State != 7 {
+				t.Errorf("the job at the printer: %+v", p.Jobs[0])
+			}
+			if got := printLocal(t, l, time.Second); !slices.Equal(got, []LocalState{tc.want}) || p.Count() != papers {
+				t.Errorf("handed out again: %v, %d came out", got, p.Count())
+			}
+			if o, err := l.Offer(context.Background()); err != nil || len(o.Held) != 0 {
+				t.Errorf("it still holds %v, %v", o.Held, err)
+			}
+		})
 	}
 	// One that never came is not printed either
-	if err := l.Drop(context.Background(), "8-0123456789ab"); err != nil {
+	l, p := localOn(t, t.TempDir())
+	if err := l.Drop(context.Background(), id); err != nil {
 		t.Error(err)
 	}
-	// Printed meanwhile stays printed
-	done, q := localOn(t, t.TempDir())
-	q.Set(func(p *ipptest.Printer) { p.Finish = false })
-	printLocal(t, done, 300*time.Millisecond)
-	q.Set(func(p *ipptest.Printer) { p.Print(p.Jobs[0]) })
-	if err := done.Drop(context.Background(), id); err != nil {
+	if got := printLocal(t, l, time.Second); !slices.Equal(got, []LocalState{{localFailed, "cancelled_there"}}) || p.Count() != 0 {
+		t.Errorf("never here: %v, %d came out", got, p.Count())
+	}
+}
+
+// Two phone systems, or two accounts of one, share a computer and nothing else.
+func TestEachPhoneSystemHasItsOwnJournal(t *testing.T) {
+	dir := t.TempDir()
+	first, p := localOn(t, dir)
+	p.Set(func(p *ipptest.Printer) { p.Hold = true })
+	first.For = "fernhill/1"
+	second := &Local{Dir: dir, For: "fernhill/2", system: first.system, pause: first.pause}
+	giveLocal(t, first, p)
+	a, _ := first.Offer(context.Background())
+	b, _ := second.Offer(context.Background())
+	if a.Computer == b.Computer || len(a.Held) != 1 || len(b.Held) != 0 {
+		t.Errorf("the first is %s with %v, the second %s with %v", a.Computer, a.Held, b.Computer, b.Held)
+	}
+	if err := second.Drop(context.Background(), a.Held[0]); err != nil || p.Jobs[0].State != 4 {
+		t.Errorf("the second took the first one's job back: %+v, %v", p.Jobs[0], err)
+	}
+	outside := &Local{Dir: dir, For: "../../elsewhere", system: first.system, pause: first.pause}
+	if _, err := outside.Offer(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := printLocal(t, done, time.Second); !slices.Equal(got, []LocalState{{localPrinted, ""}}) || q.Count() != 1 {
-		t.Errorf("printed before it was taken back: %v, %d came out", got, q.Count())
+	if entries, _ := os.ReadDir(filepath.Join(dir, "paper")); len(entries) != 3 {
+		t.Errorf("%d folders", len(entries))
 	}
 }

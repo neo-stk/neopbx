@@ -113,5 +113,6 @@ type SpoolJob struct {
 	UntilTime uint32    `json:"until"`
 	Position  uint32    `json:"position"`
 	Pages     uint32    `json:"pages"`
+	Printed   uint32    `json:"-"`
 	Size      uint32    `json:"size"`
 }

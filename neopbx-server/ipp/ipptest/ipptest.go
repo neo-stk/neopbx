@@ -25,6 +25,8 @@ type Job struct {
 	State   int32
 	Reasons []string
 	Sheets  int32
+	// Began is whether the printer ever worked on it.
+	Began bool
 }
 
 // Printer is the scripted printer. Change its fields inside Set.
@@ -46,6 +48,8 @@ type Printer struct {
 	Printed [][]byte
 	// Finish prints a document at once; off leaves the job processing.
 	Finish bool
+	// Hold leaves a document in the queue, not begun.
+	Hold bool
 	// Lose drops the connection after an operation was done.
 	Lose map[uint16]bool
 	// Refuse answers an operation with a status.
@@ -96,6 +100,7 @@ func (p *Printer) Count() int {
 // Print finishes a job on paper; call it inside Set.
 func (p *Printer) Print(j *Job) {
 	j.State, j.Sheets, j.Reasons = 9, 1, []string{"job-completed-successfully"}
+	j.Began = true
 	p.Printed = append(p.Printed, j.Document)
 }
 
@@ -149,7 +154,11 @@ func (p *Printer) answer(m, out *ipp.Message) {
 		if len(why) == 0 {
 			why = []string{"none"}
 		}
-		out.Groups = append(out.Groups, ipp.Group{Tag: ipp.TagJob, Attrs: []ipp.Attr{ipp.AInt("job-id", j.ID), ipp.AName("job-name", j.Name),
+		at := ipp.ANoValue("time-at-processing")
+		if j.Began {
+			at = ipp.AInt("time-at-processing", 1)
+		}
+		out.Groups = append(out.Groups, ipp.Group{Tag: ipp.TagJob, Attrs: []ipp.Attr{at, ipp.AInt("job-id", j.ID), ipp.AName("job-name", j.Name),
 			ipp.AEnum("job-state", j.State), ipp.AKw("job-state-reasons", why...), ipp.AInt("job-impressions-completed", j.Sheets)}})
 	}
 	create := func() *Job {
@@ -169,7 +178,11 @@ func (p *Printer) answer(m, out *ipp.Message) {
 			out.Code = 0x040a
 			return false
 		}
-		j.Document, j.State, j.Reasons = m.Data, 5, nil
+		j.Document, j.State, j.Reasons, j.Began = m.Data, 5, nil, true
+		if p.Hold {
+			j.State, j.Reasons, j.Began = 4, []string{"job-hold-until-specified"}, false
+			return true
+		}
 		if p.Finish {
 			p.Print(j)
 		}

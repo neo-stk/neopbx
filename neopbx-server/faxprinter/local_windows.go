@@ -295,11 +295,13 @@ func drawPage(dc uintptr, on room, one paper.Side) error {
 const (
 	jobError        = 0x2
 	jobDeleting     = 0x4
+	jobPrinting     = 0x10
 	jobOffline      = 0x20
 	jobPaperOut     = 0x40
 	jobPrinted      = 0x80
 	jobDeleted      = 0x100
 	jobIntervention = 0x400
+	jobRestart      = 0x800
 	jobComplete     = 0x1000
 	jobPaused       = 0x1
 
@@ -322,20 +324,30 @@ func (localWindows) find(h *spoolPrinter, e localEntry) (*SpoolJob, error) {
 	return nil, nil
 }
 
-func (w localWindows) Cancel(_ context.Context, e localEntry) error {
+func (w localWindows) Cancel(_ context.Context, e localEntry) (bool, error) {
 	h, err := openSpoolPrinter(e.Printer, printerAccessUse)
 	if errors.Is(err, windows.ERROR_INVALID_PRINTER_NAME) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer h.Close()
 	j, err := w.find(h, e)
-	if err != nil || j == nil || windowsJobState(j.Status).State == localPrinted {
-		return err
+	if err != nil || j == nil {
+		return false, err
 	}
-	return h.ControlJob(j.ID, jobControlDelete)
+	// Paused, a job that has not begun does not begin any more
+	paused := h.ControlJob(j.ID, jobControlPause) == nil
+	if j, err = w.find(h, e); err != nil || j == nil {
+		return false, err
+	}
+	const begun = jobPrinting | jobPrinted | jobComplete | jobDeleting | jobDeleted | jobError | jobRestart
+	untouched := paused && j.Status&jobPaused != 0 && j.Status&begun == 0 && j.Printed == 0
+	if windowsJobState(j.Status).State == localPrinted {
+		return false, nil
+	}
+	return untouched, h.ControlJob(j.ID, jobControlDelete)
 }
 
 func (w localWindows) Follow(_ context.Context, e localEntry) (LocalState, bool, error) {

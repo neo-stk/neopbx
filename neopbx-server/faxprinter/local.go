@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -94,22 +95,31 @@ type localSystem interface {
 	// Follow says how a job is that was given, by its number or its name.
 	Follow(ctx context.Context, e localEntry) (LocalState, bool, error)
 	// Cancel takes a job back that was given; one that is gone is no error.
-	Cancel(ctx context.Context, e localEntry) error
+	// untouched is whether the print system says that it never began with it.
+	Cancel(ctx context.Context, e localEntry) (untouched bool, err error)
 }
 
-// Local prints for the app. Dir is its folder for the printer.
+// Local prints for the app. Dir is its folder for the printer. For names the
+// phone system and the account there it prints for: each has a journal and a
+// computer id of its own, so none hears of another's jobs or printers.
 type Local struct {
 	Dir    string
+	For    string
 	system localSystem
 	pause  time.Duration
 }
 
-// NewLocal is this computer's print system with the journal in dir.
-func NewLocal(dir string) *Local {
-	return &Local{Dir: dir, system: newLocalSystem(), pause: 2 * time.Second}
+// NewLocal is this computer's print system with the journal of one phone system
+// and account in dir.
+func NewLocal(dir, whom string) *Local {
+	return &Local{Dir: dir, For: whom, system: newLocalSystem(), pause: 2 * time.Second}
 }
 
-func (l *Local) folder() string { return filepath.Join(l.Dir, "paper") }
+func (l *Local) folder() string {
+	// Whatever the name holds, the folder is one below paper
+	sum := sha256.Sum256([]byte(l.For))
+	return filepath.Join(l.Dir, "paper", hex.EncodeToString(sum[:16]))
+}
 
 var reLocalJob = regexp.MustCompile(`^[0-9]{1,19}-[0-9a-f]{12}$`)
 
@@ -210,6 +220,7 @@ func (l *Local) Offer(ctx context.Context) (LocalOffer, error) {
 
 // Drop takes a job back that the server wants no more: its fax was deleted, or
 // is printed elsewhere. The journal keeps its end, so it is never printed here.
+// What the print system had may be on paper, unless it says that it never began.
 func (l *Local) Drop(ctx context.Context, id string) error {
 	if !reLocalJob.MatchString(id) {
 		return errors.New("faxprinter: not a job")
@@ -225,8 +236,12 @@ func (l *Local) Drop(ctx context.Context, id string) error {
 	}
 	end := LocalState{localFailed, "cancelled_there"}
 	if there && !e.Waits {
-		if err := l.system.Cancel(ctx, e); err != nil {
+		untouched, err := l.system.Cancel(ctx, e)
+		if err != nil {
 			return err
+		}
+		if !untouched {
+			end = LocalState{localUnsure, ""}
 		}
 		if s, nothing, err := l.system.Follow(ctx, e); err == nil && !nothing && s.State == localPrinted {
 			end = s

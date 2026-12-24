@@ -122,16 +122,24 @@ func (c localCUPS) Give(ctx context.Context, j LocalJob, name string, number fun
 	return false, err
 }
 
-func (c localCUPS) Cancel(ctx context.Context, e localEntry) error {
+func (c localCUPS) Cancel(ctx context.Context, e localEntry) (bool, error) {
 	if e.Job == 0 {
-		return nil // its document never left
+		return true, nil // its document never left
 	}
 	p := c.client(e.Printer)
 	st, err := p.Status(ctx, int32(e.Job))
-	if err != nil || st.State != ipp.StateWaiting && st.State != ipp.StateEmpty {
-		return err
+	if err != nil || st.State == ipp.StateGone {
+		return false, err
 	}
-	return p.Cancel(ctx, int32(e.Job))
+	if st.State != ipp.StateWaiting && st.State != ipp.StateEmpty {
+		return st.Untouched, nil
+	}
+	if err := p.Cancel(ctx, int32(e.Job)); err != nil {
+		return false, err
+	}
+	// Asked after it ended: it may have begun until then
+	after, err := p.Status(ctx, int32(e.Job))
+	return err == nil && after.State == ipp.StateStopped && after.Untouched, nil
 }
 
 func (c localCUPS) Follow(ctx context.Context, e localEntry) (LocalState, bool, error) {

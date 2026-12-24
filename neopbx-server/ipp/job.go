@@ -52,7 +52,10 @@ type Status struct {
 	Printed, Known bool
 	// Started is whether the printer works on it already.
 	Started bool
-	Reasons []string
+	// Untouched is whether the printer says for certain that it never began with
+	// it; false also when it does not say.
+	Untouched bool
+	Reasons   []string
 }
 
 func (j Job) template() []Attr {
@@ -146,7 +149,7 @@ func maybe(sent bool, err error) error {
 	return errors.Join(ErrMaybe, err)
 }
 
-var jobAttributes = []string{"job-id", "job-name", "job-state", "job-state-reasons", "job-impressions-completed", "job-media-sheets-completed"}
+var jobAttributes = []string{"job-id", "job-name", "job-state", "job-state-reasons", "job-impressions-completed", "job-media-sheets-completed", "time-at-processing"}
 
 // Status asks how far a job is. A printer that does not know it answers
 // StateGone.
@@ -180,6 +183,9 @@ func statusOf(g Group) Status {
 		if v, ok := find(n).First().(int32); ok {
 			s.Known, s.Printed = true, s.Printed || v > 0
 		}
+	}
+	if at := find("time-at-processing"); at != nil {
+		s.Untouched = at.Tag == TagNoValue && !s.Printed
 	}
 	state := ToInt32(find("job-state").First())
 	s.Started = state == 5 || state == 6
