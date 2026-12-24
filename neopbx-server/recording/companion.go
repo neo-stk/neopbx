@@ -1270,7 +1270,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		// however late Asterisk stops (or never does).
 		e.LimitMS = max(1, (now.Sub(first) - sp.lost).Milliseconds())
 	}
-	if e.LimitMS > 0 && !sp.stereo {
+	if e.LimitMS > 0 {
 		e.Began, e.Lost = first, sp.lost
 	}
 	// The next server knows of the cut before anything else runs (P138b)

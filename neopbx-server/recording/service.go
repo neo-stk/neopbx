@@ -263,8 +263,8 @@ type ended struct {
 	// ends where it stopped, also when Asterisk stopped the tracks late
 	// or never. The row keeps it (limit_ms) for recover.
 	LimitMS int64
-	// Began is when Asterisk began the one track of a mixed file, and Lost what
-	// LimitMS leaves out for the keys pressed since (filetime.go).
+	// Began is when Asterisk began the first track, and Lost what LimitMS leaves
+	// out for the keys pressed since (filetime.go).
 	Began time.Time     `json:",omitzero"`
 	Lost  time.Duration `json:",omitempty"`
 	// NoTranscript: neverTranscribed of the call by now, or of one that was
@@ -1020,7 +1020,7 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 		return err
 	}
 	defer os.Remove(merged.Name())
-	limitMS, earlier := s.cutAt(parts, cut)
+	limitMS, earlier := cutAt(parts, cut)
 	duration, channels, err := mergeTracks(merged, parts, limitMS)
 	if cerr := merged.Close(); err == nil {
 		err = cerr

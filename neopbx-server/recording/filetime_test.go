@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // An Asterisk that writes nothing while a key is pressed makes a file that runs
@@ -94,41 +95,65 @@ func TestAConferencesCutLeavesOutWhatKeysTookOutOfTheFile(t *testing.T) {
 }
 
 // What a file lacks beyond the keys the server heard comes off its cut too: a key
-// that was still held, or was pressed while no server ran.
+// that was still held, or was pressed while no server ran, and the time Asterisk
+// stood still.
 func TestAShortFileIsCutByWhatItLacks(t *testing.T) {
-	h := newHarness(t, nil)
-	path := filepath.Join(t.TempDir(), "track.wav")
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatal(err)
+	lasts := func(seconds int) string {
+		path := filepath.Join(t.TempDir(), "track.wav")
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := writeWAVHeader(f, 8000, 1, int64(16000*seconds)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write(make([]byte, 16000*seconds)); err != nil {
+			t.Fatal(err)
+		}
+		return path
 	}
-	if err := writeWAVHeader(f, 8000, 1, 16*18000); err != nil { // 18 seconds
-		t.Fatal(err)
-	}
-	if _, err := f.Write(make([]byte, 16*18000)); err != nil {
-		t.Fatal(err)
-	}
-	f.Close()
-	one := []track{{Path: path}}
+	long := lasts(18)
+	one := []track{{Path: long}}
 	for _, tc := range []struct {
 		name  string
-		old   bool
 		parts []track
 		cut   fileCut
 		want  int64
 	}{
-		{"two seconds missing", true, one, fileCut{LimitMS: 10000, Began: start, Over: start.Add(20 * time.Second)}, 8000},
-		{"half of them heard", true, one, fileCut{LimitMS: 9000, Lost: time.Second, Began: start, Over: start.Add(20 * time.Second)}, 8000},
-		{"nothing missing", true, one, fileCut{LimitMS: 10000, Began: start, Over: start.Add(18 * time.Second)}, 10000},
-		{"nobody knows when it ended", true, one, fileCut{LimitMS: 10000, Began: start}, 10000},
-		{"no cut", true, one, fileCut{Began: start, Over: start.Add(20 * time.Second)}, 0},
-		{"more missing than was before the cut", true, one, fileCut{LimitMS: 1000, Began: start, Over: start.Add(20 * time.Second)}, 1},
-		{"an Asterisk that keeps the time", false, one, fileCut{LimitMS: 10000, Began: start, Over: start.Add(20 * time.Second)}, 10000},
-		{"stereo", true, append(one, one...), fileCut{LimitMS: 10000, Began: start, Over: start.Add(20 * time.Second)}, 10000},
+		{"two seconds missing", one, fileCut{LimitMS: 10000, Began: start, Over: start.Add(20 * time.Second)}, 8000},
+		{"half of them heard", one, fileCut{LimitMS: 9000, Lost: time.Second, Began: start, Over: start.Add(20 * time.Second)}, 8000},
+		{"nothing missing", one, fileCut{LimitMS: 10000, Began: start, Over: start.Add(18 * time.Second)}, 10000},
+		{"nobody knows when it ended", one, fileCut{LimitMS: 10000, Began: start}, 10000},
+		{"no cut", one, fileCut{Began: start, Over: start.Add(20 * time.Second)}, 0},
+		{"more missing than was before the cut", one, fileCut{LimitMS: 1000, Began: start, Over: start.Add(20 * time.Second)}, 1},
+		{"both sides of a stereo file", []track{{Path: long}, {Path: long, OffsetMS: 500}}, fileCut{LimitMS: 10000, Began: start, Over: start.Add(20 * time.Second)}, 8500},
+		{"a side that ended before", []track{{Path: long}, {Path: lasts(3), OffsetMS: 500}}, fileCut{LimitMS: 10000, Began: start, Over: start.Add(18 * time.Second)}, 10000},
 	} {
-		h.oldAsterisk = tc.old
-		if got, _ := h.svc.cutAt(tc.parts, tc.cut); got != tc.want {
+		if got, _ := cutAt(tc.parts, tc.cut); got != tc.want {
 			t.Errorf("%s: cut at %d ms, want %d", tc.name, got, tc.want)
 		}
+	}
+}
+
+// The entry of a conference whose file lacks something says where the file ends.
+func TestTheEntrySaysWhereAShortFileIsCut(t *testing.T) {
+	h := newHarness(t, nil)
+	const id = "0123456789abcdef"
+	track := NamePrefix + id + "-r"
+	h.ast.Store(track, 18*time.Second)
+	at := func(seconds int) time.Time { return start.Add(time.Duration(seconds) * time.Second) }
+	if _, err := h.db.Exec(t.Context(), `INSERT INTO recordings (id, call_id, reason, started_at, ended_at, state, cut_reason, cut_from, created_at)
+		VALUES (?, 'c9', ?, ?, ?, ?, ?, ?, ?)`, id, ReasonRule, store.TimeValue(start), store.TimeValue(at(20)), StateProcessing, CutHalted,
+		store.TimeValue(at(10)), store.TimeValue(start)); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.makeFile(t.Context(), id, []trackInfo{{Name: track}}, nil, start, at(20),
+		fileCut{LimitMS: 10000, Began: start, Over: at(20)}, false); err != nil {
+		t.Fatal(err)
+	}
+	r := h.recordings()[0]
+	if r.DurationMS != 8000 || r.Cut == nil || !r.Cut.From.Equal(at(8)) {
+		t.Errorf("the entry says %d ms, cut %+v, want both at 8 s", r.DurationMS, r.Cut)
 	}
 }

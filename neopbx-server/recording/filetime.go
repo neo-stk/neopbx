@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"math"
 	"os"
 	"time"
 )
@@ -12,7 +13,9 @@ import (
 // leave that much too much in it. There the server takes the keys off the cut. It
 // does not know their length in the file to the millisecond, so it takes a little
 // more: the file may lack its last moments, and holds nothing from after the cut.
-// A stereo recording has a track per person, which no key shortens.
+// A stereo recording has a track per person, which no key shortens. An Asterisk
+// that stood still wrote nothing meanwhile in any file, so each is measured before
+// it is cut (cutAt).
 
 const (
 	// shortestKey is what Asterisk makes of a shorter key.
@@ -41,8 +44,8 @@ type fileCut struct {
 	// LimitMS is its longest length, 0 for no limit; Lost is left out in it.
 	LimitMS int64
 	Lost    time.Duration
-	// Began and Over are when Asterisk began and ended the one track of a mixed
-	// file, zero when nobody knows.
+	// Began and Over are when Asterisk began the first track and ended the last,
+	// zero when nobody knows.
 	Began, Over time.Time
 }
 
@@ -50,28 +53,41 @@ func (e *ended) cutAt(over time.Time) fileCut {
 	return fileCut{LimitMS: e.LimitMS, Lost: e.Lost, Began: e.Began, Over: over}
 }
 
-// cutAt is the length a file is cut at, 0 for none. The file of an Asterisk that
-// writes nothing while keys are pressed is measured: what it is shorter than the
-// time Asterisk recorded, and the server has not heard of, comes off as well, such
-// as a key that was still held at the cut or was pressed while no server ran.
-// earlier reports that something did.
-func (s *Service) cutAt(parts []track, cut fileCut) (limitMS int64, earlier bool) {
-	if cut.LimitMS <= 0 || len(parts) != 1 || cut.Began.IsZero() || !cut.Over.After(cut.Began) || s.keyLoss(0) == 0 {
+// cutAt is the length a file is cut at, 0 for none. The file is measured, whichever
+// Asterisk wrote it: what it is shorter than the time Asterisk recorded, and the
+// server has not heard of, comes off as well. That is a key that was still held at
+// the cut or was pressed while no server ran, on an Asterisk that writes nothing
+// meanwhile, and on any the time it stood still. Of several tracks the one that
+// lacks least counts: another may have ended before. earlier reports that something
+// came off.
+func cutAt(parts []track, cut fileCut) (limitMS int64, earlier bool) {
+	if cut.LimitMS <= 0 || cut.Began.IsZero() || !cut.Over.After(cut.Began) {
 		return cut.LimitMS, false
 	}
-	f, err := os.Open(parts[0].Path)
-	if err != nil {
+	more := int64(math.MaxInt64)
+	for _, t := range parts {
+		has, err := wavLength(t.Path)
+		if err != nil {
+			return cut.LimitMS, false
+		}
+		more = min(more, (cut.Over.Sub(cut.Began)-has-cut.Lost).Milliseconds()-t.OffsetMS)
+	}
+	if more <= 0 || len(parts) == 0 {
 		return cut.LimitMS, false
+	}
+	return max(1, cut.LimitMS-more), true
+}
+
+// wavLength is how long the audio of a file lasts.
+func wavLength(path string) (time.Duration, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
 	}
 	defer f.Close()
 	info, err := readWAVHeader(f)
 	if err != nil {
-		return cut.LimitMS, false
+		return 0, err
 	}
-	has := time.Duration(info.DataBytes/int64(2*info.Channels)) * time.Second / time.Duration(info.Rate)
-	more := (cut.Over.Sub(cut.Began) - has - cut.Lost).Milliseconds()
-	if more <= 0 {
-		return cut.LimitMS, false
-	}
-	return max(1, cut.LimitMS-more), true
+	return time.Duration(info.DataBytes/int64(2*info.Channels)) * time.Second / time.Duration(info.Rate), nil
 }
