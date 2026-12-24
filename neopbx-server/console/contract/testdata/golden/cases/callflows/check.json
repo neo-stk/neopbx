@@ -155,7 +155,7 @@
        {
         "code": "port_unconnected",
         "field": "",
-        "message": "The output Next leads nowhere.",
+        "message": "Nothing happens yet at: Next.",
         "node_id": "<id>",
         "params": {
          "port": "next"

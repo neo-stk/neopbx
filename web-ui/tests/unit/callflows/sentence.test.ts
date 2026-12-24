@@ -1,12 +1,12 @@
 /**
  * Steps as sentences with the real English strings: settings in the
- * sentence, prompts by what they say, branch headings joined as choices,
- * and the language step.
+ * sentence, prompts by what they say, and the words on the lines.
  */
 import { beforeEach, describe, expect, test } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { FlowNode } from '../../../src/lib/api/callflows.ts';
-import { sentence, saysLine, wayText, type Names } from '../../../src/lib/callflows/sentence.ts';
+import { portLabel } from '../../../src/lib/callflows/labels.ts';
+import { sentence, saysLine, type Names } from '../../../src/lib/callflows/sentence.ts';
 import { setStrings, t } from '#lib/i18n/i18n.svelte.ts';
 
 type Strings = Parameters<typeof setStrings>[2];
@@ -101,10 +101,11 @@ describe('sentence', () => {
 		expect(sentence(node('queue_status', { queue_id: '' }), names, t)).toBe(
 			'Check a queue (none chosen yet)'
 		);
-		expect(wayText(q, ['available'], t, names)).toBe('If an agent is free');
-		expect(wayText(q, ['busy', 'nobody'], t, names)).toBe(
-			'If all agents are busy or if no agent is logged in'
-		);
+		expect(['available', 'busy', 'nobody'].map((p) => portLabel(q, p))).toEqual([
+			'Agent free',
+			'All busy',
+			'Nobody logged in'
+		]);
 	});
 
 	test('the agent login says what it does to which queues, and its ways whether the caller is an agent there', () => {
@@ -119,8 +120,8 @@ describe('sentence', () => {
 		expect(sentence(node('agent_login', { action: 'logout', queue_id: '7' }), names, t)).toBe(
 			'Log the caller out of the queue Support queue (801)'
 		);
-		expect(wayText(login, ['done'], t, names)).toBe('If they are an agent there');
-		expect(wayText(login, ['not_agent'], t, names)).toBe('If they are no agent there');
+		expect(portLabel(login, 'done')).toBe('Done');
+		expect(portLabel(login, 'not_agent')).toBe('Not an agent there');
 	});
 
 	test('the recording step says whether the call is recorded', () => {
@@ -158,8 +159,8 @@ describe('sentence', () => {
 		expect(sentence(node('sub_flow', { flow_id: '', inputs: [], outputs: [] }), names, t)).toBe(
 			'Run another flow (none chosen yet)'
 		);
-		expect(wayText(sub, ['done'], t, names)).toBe('When it goes back');
-		expect(wayText(node('loop', { count: 3 }), ['done'], t, names)).toBe('After the last round');
+		expect(portLabel(sub, 'done')).toBe('Came back');
+		expect(portLabel(node('loop', { count: 3 }), 'done')).toBe('After the last round');
 		expect(sentence(node('go_back', {}), names, t)).toBe('Go back to the flow that ran this one');
 	});
 
@@ -189,13 +190,16 @@ describe('sentence', () => {
 		expect(saysLine(node('play', { prompts: [{ text: 'Hi' }] }), names, t)).toBe('');
 	});
 
-	test('a branch heading joins the ways that lead to one place as choices', () => {
-		const hours = node('office_hours', { schedule_id: '1' });
-		expect(wayText(hours, ['closed', 'break', 'holiday'], t, names)).toBe(
-			'When closed or on a break or on a holiday'
+	test('a line says when it is taken: the key, the condition in words or its own name, never an id', () => {
+		expect(portLabel(node('menu', { options: ['1'] }), '1')).toBe('Presses 1');
+		expect(portLabel(node('menu', { options: ['1'] }), 'invalid')).toBe('Wrong key');
+		expect(portLabel(node('input', {}), 'invalid')).toBe('Wrong entry');
+		const check = (label: string, when: string) =>
+			node('condition', { branches: [{ id: 'branch_2', label, when }] });
+		expect(portLabel(check('', "starts_with(caller.number, '+49')"), 'branch_2')).toBe(
+			"The caller's number starts with +49"
 		);
-		const menu = node('menu', { options: ['1', '2'] });
-		expect(wayText(menu, ['1'], t, names)).toBe('If they press 1');
-		expect(wayText(menu, ['1', '2'], t, names)).toBe('If they press 1 or 2');
+		expect(portLabel(check('From Germany', 'true'), 'branch_2')).toBe('From Germany');
+		expect(portLabel(check('', ''), 'branch_2')).toBe('No condition yet');
 	});
 });

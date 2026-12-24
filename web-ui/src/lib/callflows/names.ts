@@ -9,6 +9,7 @@
 import * as v from 'valibot';
 import { allAnnouncements, type Announcement } from '#lib/api/announcements.ts';
 import { api, wrapped } from '#lib/api/client.ts';
+import { promptLanguages } from '#lib/api/prompts.ts';
 import { pageOf } from '#lib/api/users.ts';
 import type { DestinationOption } from '#lib/api/trunks.ts';
 import { formatWeekday, formatWords, languageName } from '#lib/i18n/format.ts';
@@ -26,8 +27,14 @@ const Prompt = v.object({
 export type Prompt = v.InferOutput<typeof Prompt>;
 const PromptPage = pageOf(v.looseObject(Prompt.entries));
 
-/** The catalogue's prompts with their texts in a language, then the announcements; [] when the person may not read them */
-export async function loadPrompts(language: string, signal?: AbortSignal): Promise<Prompt[]> {
+/**
+ * The catalogue's prompts with their texts in a language, English where the
+ * server speaks none of it, then the announcements; [] when the person may
+ * not read them
+ */
+export async function loadPrompts(wanted: string, signal?: AbortSignal): Promise<Prompt[]> {
+	const spoken = await promptLanguages(signal);
+	const language = spoken.includes(wanted) ? wanted : 'en';
 	const out: Prompt[] = [];
 	for (let offset = 0; offset < 2000; offset += 500) {
 		const page = await api(wrapped(PromptPage), '/api/prompts', {

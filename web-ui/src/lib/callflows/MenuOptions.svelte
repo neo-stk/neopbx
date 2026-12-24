@@ -12,7 +12,7 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { ICONS } from '#lib/util/display.ts';
-	import type { FlowEditor } from '../editor.svelte.ts';
+	import type { Designer } from './designer.svelte.ts';
 	import {
 		addOption,
 		freeKeys,
@@ -22,26 +22,14 @@
 		saidWith,
 		setOptionKey,
 		setOptionSays
-	} from '../menu.ts';
-	import { targetOf } from '../model.ts';
+	} from './menu.ts';
+	import WaySelect from './WaySelect.svelte';
 
-	interface Option {
-		value: string;
-		label: string;
-	}
+	let { d, node }: { d: Designer; node: FlowNode } = $props();
 
-	interface Props {
-		editor: FlowEditor;
-		node: FlowNode;
-		promptOptions: readonly Option[];
-		/** The steps a way can lead to */
-		targets: readonly Option[];
-		readonly?: boolean;
-		onsend?: (port: string, to: string) => void;
-	}
-
-	let { editor, node, promptOptions, targets, readonly = false, onsend }: Props = $props();
-
+	const editor = $derived(d.editor);
+	const readonly = $derived(d.readonly);
+	const promptOptions = $derived(d.promptOptions);
 	const options = $derived(menuOptions(node));
 	const free = $derived(freeKeys(node));
 	const sayings = $derived(promptOptions.filter((p) => OPTION_PROMPT.test(p.value)));
@@ -67,7 +55,7 @@
 							editor.apply(setOptionKey(editor.doc, node, o.key, e.currentTarget.value), `opt:${node.id}`)}
 					/>{/snippet}
 			</Field>
-			<Field label={t('callflows.story.option_says')} width="host">
+			<Field label={t('callflows.story.option_says')}>
 				{#snippet children(f)}<Select
 						{...f}
 						options={[
@@ -80,15 +68,6 @@
 							editor.apply(setOptionSays(editor.doc, node, o.key, e.currentTarget.value), `opt:${node.id}`)}
 					/>{/snippet}
 			</Field>
-			<Field label={t('callflows.story.option_goes')} width="host">
-				{#snippet children(f)}<Select
-						{...f}
-						options={[{ value: '', label: t('callflows.story.nothing_yet') }, ...targets]}
-						value={targetOf(editor.doc, node.id, o.key)}
-						disabled={readonly}
-						onchange={(e) => onsend?.(o.key, e.currentTarget.value)}
-					/>{/snippet}
-			</Field>
 			{#if !readonly}
 				<IconButton
 					icon={ICONS.delete}
@@ -97,12 +76,14 @@
 					onclick={() => editor.apply(removeOption(editor.doc, node, o.key))}
 				/>
 			{/if}
+			<div class="goes"><WaySelect {d} {node} port={o.key} label={t('callflows.story.option_goes')} /></div>
 		</div>
 	{/each}
 	{#if !readonly}
 		<div>
 			<Button
 				size="sm"
+				flush
 				icon={ICONS.add}
 				disabled={!free.length}
 				onclick={() => editor.apply(addOption(editor.doc, node, nextSaying))}
@@ -110,6 +91,8 @@
 			>
 		</div>
 	{/if}
+	<WaySelect {d} {node} port="timeout" label={t('callflows.port.timeout')} />
+	<WaySelect {d} {node} port="invalid" label={t('callflows.port.invalid')} />
 </fieldset>
 
 <style>
@@ -128,13 +111,18 @@
 		font-weight: 600;
 	}
 	.option-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-3);
-		align-items: flex-end;
+		display: grid;
+		grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+		gap: var(--space-2);
+		align-items: end;
+		padding-block-end: var(--space-3);
+		border-block-end: 1px solid var(--rule);
 	}
-	/* The row's gap spaces the fields; the remove button stands level with them */
-	.option-row :global(.form-group) {
+	.goes {
+		grid-column: 2 / 3;
+	}
+	/* The gaps space the fields; the remove button stands level with them */
+	.menu-options :global(.form-group) {
 		margin-bottom: 0;
 	}
 </style>

@@ -1,8 +1,7 @@
 /**
  * Each step of a flow as one sentence in plain words, with its settings in
- * it ("Put the call through to Support line (600)"), what it says as a
- * second line, and each way on as the words that head its branch ("If
- * they press 1"). No DOM: the page passes the names it knows (prompts by
+ * it ("Put the call through to Support line (600)"), and what it says as a
+ * second line. No DOM: the page passes the names it knows (prompts by
  * what they say, destinations, office hours, extensions) and a translation
  * function, so tests run without the app. Keys built from a word at run
  * time are tables of literal keys, so the language test finds them.
@@ -48,7 +47,7 @@ function clipped(text: string): string {
 }
 
 /** The words of the built-in values, for templates in sentences */
-const VALUE_KEY: Readonly<Record<string, string>> = {
+export const VALUE_KEY: Readonly<Record<string, string>> = {
 	'caller.number': 'callflows.story.value.caller_number',
 	'caller.name': 'callflows.story.value.caller_name',
 	'caller.original': 'callflows.story.value.caller_original',
@@ -77,7 +76,7 @@ function promptText(key: string, names: Names): string {
 }
 
 /** A prompt's placeholders filled with its values: a quoted literal as it is, an expression as written */
-function fillVars(text: string, vars: Record<string, string> | undefined): string {
+export function fillVars(text: string, vars: Record<string, string> | undefined): string {
 	return text.replace(/\{(\w+)\}/g, (all, name: string) => {
 		const v = vars?.[name]?.trim();
 		if (!v) return all;
@@ -296,63 +295,4 @@ export function saysLine(node: FlowNode, names: Names, t: Translate): string {
 	}
 	const what = sayText(node.config.prompts, names, t);
 	return what ? t('callflows.story.says', { what }) : '';
-}
-
-/** The words that head the branch of a port */
-export const WAY_KEY: Readonly<Record<string, string>> = {
-	next: 'callflows.story.way.next',
-	timeout: 'callflows.story.way.timeout',
-	invalid: 'callflows.story.way.invalid',
-	valid: 'callflows.story.way.valid',
-	recorded: 'callflows.story.way.recorded',
-	empty: 'callflows.story.way.empty',
-	not_kept: 'callflows.story.way.not_kept',
-	recognized: 'callflows.story.way.recognized',
-	no_match: 'callflows.story.way.no_match',
-	error: 'callflows.story.way.error',
-	else: 'callflows.story.way.else',
-	match: 'callflows.story.way.match',
-	open: 'callflows.story.way.open',
-	closed: 'callflows.story.way.closed',
-	break: 'callflows.story.way.break',
-	holiday: 'callflows.story.way.holiday',
-	repeat: 'callflows.story.way.repeat',
-	done: 'callflows.story.way.done',
-	not_agent: 'callflows.story.way.not_agent',
-	ok: 'callflows.story.way.ok',
-	found: 'callflows.story.way.found',
-	not_found: 'callflows.story.way.not_found',
-	sent: 'callflows.story.way.sent',
-	failed: 'callflows.story.way.failed',
-	available: 'callflows.story.way.available',
-	busy: 'callflows.story.way.busy',
-	nobody: 'callflows.story.way.nobody',
-	after_call: 'callflows.story.way.after_call'
-};
-
-/** The words of one port: a menu's key, a condition's branch, or the fixed port's words */
-function wayWord(node: FlowNode, port: string, t: Translate): string {
-	if (node.type === 'menu' && !(port in WAY_KEY)) return t('callflows.story.way.key', { key: port });
-	if (node.type === 'sub_flow' && port === 'done') return t('callflows.story.way.went_back');
-	if (node.type === 'agent_login' && port === 'done') return t('callflows.story.way.agent_done');
-	if (node.type === 'condition' && !(port in WAY_KEY)) {
-		const b = arr<{ id: string; label?: string; when?: string }>(node.config.branches).find(
-			(x) => x.id === port
-		);
-		return t('callflows.story.way.when', { when: b?.label || b?.when || port });
-	}
-	const key = WAY_KEY[port];
-	return key ? t(key) : port;
-}
-
-const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
-
-/**
- * The heading of a branch: the words of its ports ("if they press 1"),
- * joined as choices when several lead to one place, first letter upper.
- */
-export function wayText(node: FlowNode, ports: readonly string[], t: Translate, names: Names): string {
-	if (node.type === 'menu' && ports.length > 1 && ports.every((p) => !(p in WAY_KEY)))
-		return upperFirst(t('callflows.story.way.keys', { keys: names.either([...ports]) }));
-	return upperFirst(names.either(ports.map((p) => wayWord(node, p, t))));
 }
