@@ -83,6 +83,7 @@ OWN = {
     "web": [WEB, PLANS, FORMS, "design/**"],
     "install": [INSTALL, "@image"],
     "native-install": [INSTALL, "docker/Dockerfile", "docker/fetch-sounds.sh", "@update"],
+    "native-walk": [INSTALL, "@update"],
     "vm-image": ["appliance/**", INSTALL, "@update", ".github/workflows/vm-image.yml", ".github/actions/vm-image/**"],
     "helm": ["deploy/**", "@image"],
     "meetings": ["neopbx-server/meetings/**", "neopbx-server/meetingsfence/**", "neopbx-server/console/routes/meetings/**",
@@ -200,6 +201,8 @@ GROUPS = {
     # The server's own update, which the installs and the VM image run
     "@update": [
         "neopbx-server/updater/**",
+        "neopbx-server/dbupdate/**",
+        "neopbx-server/serve_update.go",
         "neopbx-server/cmd/releasesign/**",
         "neopbx-server/subcommands_appliance*.go",
         "neopbx-server/subcommands_update*.go",

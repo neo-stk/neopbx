@@ -4,11 +4,13 @@
 # install, with neopbx.sh's own functions and servers that are scripts
 # (docs/updates.md, "Ways through updates and rollbacks").
 #
-#   install/test/native-walk.sh [same|other|mute]
+#   install/test/native-walk.sh [same|cuts|other|mute]...
 #
-# same: the database is on the disk of the data folder. other: on another one.
+# same: the database is on the disk of the data folder. cuts: the same, with the
+# power gone in one of the first two steps. other: on another disk.
 # mute: the server 1.1.1 does not say what it has or what a database has.
-# Without a part all three run side by side.
+# Without a part all four run side by side, several one after the other. The
+# last two walk three steps, with the power gone in the first two as well.
 #
 # Every start of a server that comes up leaves its own mark in its database. A
 # step is wrong when a mark is gone everywhere, except when the script said that
@@ -20,9 +22,14 @@
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
+if [ $# -gt 1 ]; then
+	bad=0
+	for part in "$@"; do "$here/$(basename "$0")" "$part" || bad=1; done
+	exit "$bad"
+fi
 if [ $# = 0 ]; then
 	bad=0 pids=()
-	for part in same other mute; do
+	for part in same cuts other mute; do
 		"$here/$(basename "$0")" "$part" &
 		pids+=($!)
 	done
@@ -77,6 +84,7 @@ if [ "\${2:-}" != --status ]; then
 fi
 # Asking opens the file, which changes its header
 [ -z "\$db" ] || echo "\$db" >>"$walk/asked"
+[ -z "\$db" ] || [ ! -f "\$db" ] || touch "\$db"
 for ((i = 1; i <= $n; i++)); do
 	[ "\$i" -le "\$have" ] && s="applied 2026-12-24" || s=pending
 	printf '%04d_step  %s\n' "\$i" "\$s"
@@ -335,6 +343,8 @@ good() { # WAY RAN MARKS HELD KEPT: what holds after each step
 	local named here=$R there
 	while read -r named; do
 		[ -n "$named" ] || continue
+		# Once for each state
+		mkdir "$walk/named-$(key | cat - <(echo "$named") | cksum | tr -d ' ')" 2>/dev/null || continue
 		there=$(mktemp -d -p "$walk")
 		copy "$here" "$there"
 		use "$there"
@@ -393,10 +403,16 @@ echo "" >"$R/way"
 declare -A SEEN
 states=0 taken=0 level=("$walk/start") steps=${WALK_STEPS:-4}
 room() { while [ "$(jobs -rp | wc -l)" -ge "${WALK_JOBS:-2}" ]; do wait -n; done; }
+case "$part" in
+same) WALK_CUT_DEPTH=0 ;;
+other | mute) steps=${WALK_STEPS:-3} ;;
+esac
 for ((depth = 1; depth <= steps && ${#level[@]} > 0; depth++)); do
 	n=0
 	for from in "${level[@]}"; do
 		way=$(cat "$from/way")
+		# The part "same" goes on from where no power was cut
+		[ "$part" != cuts ] || [ "$depth" -le 2 ] || [[ $way == *cut* ]] || continue
 		for s in "${STEPS[@]}"; do
 			n=$((n + 1))
 			room

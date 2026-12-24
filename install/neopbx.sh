@@ -3166,38 +3166,39 @@ ask_server() {
 	as_server env NEOPBX_ENV_FILE="$(at "$ENV_FILE")" timeout 30 "$bin" "$@"
 }
 
-# applied_in BIN: how many migrations the server's database has, as BIN lists
-# them. 1.0.0 to 1.1.0-rc.2 list no more than they have themselves. Empty when
-# it cannot tell.
+# listed COMMAND: how many migrations a database has, from "COMMAND migrate
+# --status" of a server that has KNOWN of them. 1.0.0 to 1.1.0-rc.2 list no more
+# than they have themselves. When all of theirs are applied, "migrate" has
+# nothing to do, and with a database that has more it stops before it does
+# anything: that counts as one more. Empty when it cannot tell.
+listed() { # KNOWN COMMAND...
+	local known=$1 out n
+	shift
+	out=$("$@" migrate --status 2>/dev/null) || return 0
+	n=$(grep -cE '^[0-9]{4}_[a-z0-9_]+ +applied ' <<<"$out") || true
+	if [ "$n" = "$known" ] && ! out=$("$@" migrate 2>&1); then
+		grep -q 'newer release' <<<"$out" || return 0
+		n=$((n + 1))
+	fi
+	printf '%s\n' "$n"
+}
+
+# applied_in BIN: how many migrations the server's database has, as BIN says
 applied_in() {
-	local file out
+	local file known
 	# A question makes no database
 	file=$(db_file || true)
 	[ -z "$file" ] || [ -f "$file" ] || return 0
-	out=$(ask_server "$1" migrate --status 2>/dev/null) || return 0
-	grep -cE '^[0-9]{4}_[a-z0-9_]+ +applied ' <<<"$out" || true
+	known=$(known_by "$1")
+	[ -z "$known" ] || listed "$known" ask_server "$1"
 }
 
 # opens BIN: yes, no, or unknown: BIN can open the server's database
 opens() {
-	local known have out
+	local known have
 	known=$(known_by "$1")
 	have=$(applied_in "$1")
-	if [ -z "$known" ] || [ -z "$have" ]; then
-		echo unknown
-	elif [ "$have" -gt "$known" ]; then
-		echo no
-	elif [ "$have" -lt "$known" ]; then
-		echo yes
-	elif out=$(ask_server "$1" migrate 2>&1); then
-		# It has all of them, so "migrate" had nothing to do; with a database
-		# that has more it stops before it does anything
-		echo yes
-	elif grep -q 'newer release' <<<"$out"; then
-		echo no
-	else
-		echo unknown
-	fi
+	if [ -z "$known" ] || [ -z "$have" ]; then echo unknown; elif [ "$have" -le "$known" ]; then echo yes; else echo no; fi
 }
 
 # opens_new BIN: the same for a release that is not in place yet, whose file
@@ -3243,8 +3244,7 @@ migrations_of() {
 	dir=$(mktemp -d "${TMPDIR:-/var/tmp}/neopbx-copy.XXXXXX") || return 0
 	if cp "$1" "$dir/db" && { [ ! -f "$1-wal" ] || cp "$1-wal" "$dir/db-wal"; }; then
 		chown -R "$SERVER_USER:$SERVER_USER" "$dir"
-		n=$(as_server env -i PATH=/usr/bin:/bin NEOPBX_DATA_DIR="$dir" NEOPBX_DATABASE_URL="sqlite://$dir/db" timeout 60 "$best" migrate --status 2>/dev/null) &&
-			{ grep -cE '^[0-9]{4}_[a-z0-9_]+ +applied ' <<<"$n" || true; }
+		listed "$most" as_server env -i PATH=/usr/bin:/bin NEOPBX_DATA_DIR="$dir" NEOPBX_DATABASE_URL="sqlite://$dir/db" timeout 60 "$best"
 	fi
 	rm -rf "$dir"
 }
@@ -3422,7 +3422,8 @@ restore_prepare() {
 	fi
 }
 
-# The database a rollback sets aside: beside it, under a name with the time.
+# The database a rollback sets aside: beside it, under a name with the time and
+# the version that ran on it.
 # No server of any release removes it at a start (1.1.0-rc.2 does that with
 # neopbx.db.undo). The script removes it once the version before runs. After a
 # cut it may hold the only newest data, so it stays: a server deletes it after
@@ -3436,7 +3437,7 @@ set_aside() {
 	local db
 	db=$(db_file) || return 1
 	[ ! -s "$db-wal" ] || ask_server "$(at "$OPT/bin/neopbx-server")" migrate --status >/dev/null 2>&1 || true
-	ASIDE=$db.before-rollback-$(date -u +%Y%m%dT%H%M%SZ)
+	ASIDE=$db.before-rollback-$(date -u +%Y%m%dT%H%M%SZ)-$(binary_version "$(at "$OPT/bin/neopbx-server")" 2>/dev/null | tr -cd '0-9A-Za-z.-')
 	while [ -e "$ASIDE" ]; do ASIDE=${ASIDE}x; done
 	if ! ln "$db" "$ASIDE" || { [ -s "$db-wal" ] && ! ln "$db-wal" "$ASIDE-wal"; }; then
 		rm -f "$ASIDE" "$ASIDE-wal"
@@ -3888,7 +3889,11 @@ cmd_update() {
 undo_rollback() {
 	local base whole="Nothing changed."
 	journal "$SERVER_UNIT"
-	warn "The server $2 does not come up; going back to $1."
+	if [ "$3" = true ]; then
+		warn "The server $2 does not come up; going back to $1."
+	else
+		warn "The server $2 does not come up with the kept database either; putting back the one that was there."
+	fi
 	systemctl stop "$SERVER_UNIT" || true
 	if [ "$3" = true ]; then
 		swap_binaries || die "The binary of $1 could not be put back.${ASIDE:+ The database from before the rollback lies in $ASIDE.}" "$(way_on)"
@@ -3904,15 +3909,20 @@ undo_rollback() {
 	if wait_server "$base"; then
 		die "The server $2 did not come up, so $1 runs again. $whole" "The log of $2 is above, and in: sudo bash $OPT/neopbx.sh logs server"
 	fi
+	[ "$3" = true ] || die "The server $1 comes up with neither database. Its log: sudo bash $OPT/neopbx.sh logs server"
 	die "Neither $2 nor $1 comes up. Their log: sudo bash $OPT/neopbx.sh logs server" "$(way_on)"
 }
 
 # opener FILE: which server here opens a database that was set aside: now,
-# before, or empty when none is known to
+# before, or empty when none is known to. The version that ran on it goes first:
+# the other one may be the one that did not come up.
 opener() {
-	local bin
+	local bin of
 	bin=$(at "$OPT/bin/neopbx-server")
-	if [ "$(opens_copy "$bin" "$1")" = yes ]; then
+	of=${1##*.before-rollback-} of=${of#*-}
+	if [ -f "$bin.prev" ] && [ "$(binary_version "$bin.prev")" = "$of" ] && [ "$(binary_version "$bin")" != "$of" ] && [ "$(opens_copy "$bin.prev" "$1")" = yes ]; then
+		echo before
+	elif [ "$(opens_copy "$bin" "$1")" = yes ]; then
 		echo now
 	elif [ -f "$bin.prev" ] && [ "$(opens_copy "$bin.prev" "$1")" = yes ]; then
 		echo before

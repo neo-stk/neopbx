@@ -48,6 +48,7 @@
 #   install                 install, @image
 #   native-install          install, docker/Dockerfile,
 #                           docker/fetch-sounds.sh, @update
+#   native-walk             install, @update
 #   vm-image                appliance, install, @update,
 #                           .github/workflows/vm-image.yml,
 #                           .github/actions/vm-image
@@ -309,7 +310,6 @@ jobs:
         run: |
           install/test/unit.sh
           install/test/native-unit.sh
-          install/test/native-walk.sh
           install/test/remote-update.sh
           install/test/release.sh
           appliance/test/unit.sh
@@ -1209,6 +1209,23 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: contract-${{ matrix.db }}
+
+  # Every way of up to four steps through updates and rollbacks of the native
+  # install, with servers that are scripts (docs/updates.md)
+  native-walk:
+    needs: [changes, static]
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'native-walk')
+    name: ways through updates and rollbacks (${{ matrix.parts }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ github.event_name == 'pull_request' && 10 || 2 }}
+      matrix:
+        parts: [same, cuts, other mute]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: WALK_JOBS=5 install/test/native-walk.sh ${{ matrix.parts }}
 
   # The native install from start to end on each supported system, in a
   # container that boots systemd (install/test/native-container.sh), with the
@@ -4291,7 +4308,7 @@ jobs:
           $native/trusttest.sh after "$RUNNER_TEMP/trust" xcrun simctl spawn "$sim" "$PWD/$cli"
 
   passed:
-    needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
+    needs: [changes, static, go-changed, calls-changed, screens-changed, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-walk, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest
