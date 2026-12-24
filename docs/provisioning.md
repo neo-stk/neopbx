@@ -272,7 +272,7 @@ groups.
 | Template section | Fields used |
 |---|---|
 | Account General, SIP and Codec Settings | `account.N.enable`, `name`, `sip.server.1.address`, `sip.userid`, `sip.subscriber.userid`, `sip.subscriber.password`, `sip.subscriber.name`, `sip.voicemail.number`, `sip.transport`, `sip.registerExpiration`, `sip.validate.domainCertificates`, `sip.validate.certificationChain`, `audio.srtpMode`, `codec.choice.N` |
-| Account Call Settings and Intercom | `account.N.call.autoAnswer` is for lines set to answer all calls. The GRP26xx administration guide names Call-Info and Alert-Info, with `alert-autoanswer` as the default Alert-Info token. The driver switches header-based auto answer off and leaves that policy to the operator |
+| Account Call Settings and Intercom | `account.N.call.autoAnswer` is for lines set to answer all calls. The GRP26xx administration guide names Call-Info and Alert-Info, with `alert-autoanswer` as the default Alert-Info token. The driver switches answering by header off ([ring-groups.md](ring-groups.md#auto-answer-headers-per-vendor)) |
 | System Settings | `security.minimum.TLS.version`, `users.admin.password`, `language.gui`, `dateTime.ntp.server.N`, `dateTime.ntp.updateInterval`, `dateTime.timezone`, the DHCP overrides for NTP and time zone |
 | Programmable keys | `pks.vpk.N` for virtual keys, `pks.mpk.N` for separate physical keys and `pks.ext.N` for GBX20 or GXP2200EXT keys. Each record has `keyMode`, `account`, `description` and `value`. Line mode is available on fixed virtual keys. The GBX20 Quick Installation Guide gives 40 positions per module and four modules |
 | Network, phonebook and diagnostics | `network.lldp.enable`, `network.port.eth.1.vlan.*`, `phonebook.download.*`, `maintain.syslog.*` and `multicast.listening.N.*`. The GRP guides document the optional syslog port. SSL/TLS and UDP are the supported syslog transports |
@@ -436,8 +436,15 @@ owner's acceptance run):
   is added); the parser takes it from anywhere in the header. That `reboot_force` after the
   bootstrap file makes the phone fetch from its new URL after the reboot. That a duplicated
   parameter takes the last value (NeoPBX writes each parameter once, so only the user password is
-  left out). The phone's default trust list holds ISRG Root X1, so Let's Encrypt certificates work;
-  a self-signed server certificate needs the phone to trust it first, which NeoPBX does not do yet.
+  left out). The phone's default trust list holds ISRG Root X1, so Let's Encrypt certificates work.
+- The authority of the server's certificate, on every maker: that the phone loads it the way its
+  document says and checks the server with it at the next fetch and at the registration; for the
+  phones that load it from an address, that they do so before the check goes on, and that loading the
+  same file again at each provisioning does not fill the phone's list (Yealink holds ten). That a phone
+  whose file holds two certificates reads both.
+- Answering by header: that a Yealink, Snom and Mitel phone answers a page and an intercom call, rings
+  for every other call, and still takes calls with the setting that lets in the server alone
+  (`sip.trust_ctrl`, `filter_registrar`, `sip whitelist`).
 - Older Yealink phones (nobody here has one; the list a person with a T46G checks is in the pull
   request that added them): that firmware 83 takes `static.lang.gui` (V83.10) and the 84 line
   `lang.gui`; that 28.83.0.136 completes TLS 1.2 with an ECDSA certificate and AES-GCM (the guide
@@ -518,7 +525,7 @@ a value that holds one. A phone fetches `startup.cfg`, then `<model>.cfg` (`6930
 | By hand | the phone's own folder as its configuration server (web: Advanced Settings, Configuration Server: HTTPS server, port and path) |
 | Resync | NOTIFY `check-sync` compares and loads the files |
 | Device certificate | none documented |
-| Left on the phone | language (Mitel loads language packs), tones, phone book, paging, firmware, auto answer, bottom softkeys, and for SIP over TLS the server's CA in sips trusted certificates |
+| Left on the phone | language (Mitel loads language packs), tones, phone book, paging, firmware, auto answer of every call, bottom softkeys, and with a certificate from a public authority its CA in sips trusted certificates, if the phone lacks it |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names Mitel
 or Aastra and a 68xx or 69xx model); that the phone takes the new configuration server from
@@ -527,12 +534,79 @@ public authority without a CA loaded by hand.
 
 ### A server certificate no public authority signed
 
-Yealink phones check the server against their trust list and Snom phones on firmware 10 always
-check it. A certificate from Let's Encrypt (the `acme` source of [certificates.md](certificates.md))
-works on both, because both trust ISRG Root X1. With a self-signed certificate or one from a
-company CA, upload that CA into the phone's trusted certificates in its own web interface before
-its first HTTPS fetch. NeoPBX does not hand the CA out over plain HTTP: a phone that took a CA from
-an unauthenticated answer would trust whatever a machine on the path sends it (#225).
+A phone checks the server's certificate when it fetches its files and when it registers over TLS. A
+certificate from a public authority (the `acme` source of [certificates.md](certificates.md)) is
+checked with the phone's own list, and NeoPBX writes nothing about it into the files. Any other
+certificate has an authority phones do not know: the server's own (the `self_signed` source), a
+company's, or the certificate itself. NeoPBX then hands the authority to the phones, so the check
+stays on. `provisioning.AuthorityWay` says how for each model:
+
+| Phones | How they get it | Document |
+|---|---|---|
+| Yealink, all | `static.trusted_certificates.url`, and `static.security.ca_cert` 2 (the phone's own list and the loaded certificates); `trust_certificates` and `cn_validation` stay on | V83.10, V80.14, V86.60, DECT V85.30, W80 V83.80 |
+| Snom D1xx to D8xx, PA1+, SP800 | in the file, in the `certificates` tag as base64: "immediately available after processing the line" | Service Hub, "certificates tag" |
+| Snom C520 | `file.provisioning.trusted.certificate`, `file.sips.trusted.certificate.x`, and both `check_trusted_certificate` settings on | C520 manual Rev. 2 |
+| Snom C620 | `file.certificate.1.url`, and both `check_trusted_certificate` settings on | C620 manual Rev. 3 |
+| Grandstream GRP26xx, GRP260x, GHP6xx, WP8x6 | in the file, `trustedCACertificates.trustedCACertificate.N` with `trustedCACertificates.load` on All Certificates | templates of 2026-12-02 |
+| Grandstream WP820, GXV34x0, GXV33xx, GAC2570 | in the file, `CACertificates.N` | the same |
+| Grandstream GXP16xx, DP75x, DP755 | in the file, `P8433` and `P8434` with `P8502` = 2 | the same |
+| Grandstream HT8xx V2, GDS372x | in the file, `P2386` and `P2486` with `P8502` = 2 | the same |
+| Grandstream GDS37xx | in the file, `P8433` and `P8434` | the same |
+| Mitel | `https user certificates` and `sips trusted certificates` name the file in the phone's folder | 6.4 SP3 |
+| Avaya | `TRUSTCERTS` names the file in the phone's folder | 4.0.11 |
+| AudioCodes | `security/ca_certificate/0/uri`, `security/SSLCertificateErrorsMode` Disallow | 3.5.1 |
+| Panasonic | `CFG_ROOT_CERTIFICATE_PATH`, `SIP_TLS_ROOT_CERT_PATH`, and `HTTP_SSL_VERIFY` and `SIP_TLS_VERIFY_n` 2 (1 while the certificate does not name the server) | 2019-02 |
+| Cisco ATA 191, 192 | `Custom_CA_URL` | provisioning guide of 2018-02-05 |
+| Auerswald | in the file, `certificate` of each identity on TLS | settings 1.34.0 |
+| Grandstream GXP21xx, GXP17xx, GHP63x, WP810/822/825, WP856 | not at all: their templates have no setting for a certificate. NeoPBX turns the check off for these models, and only while the certificate is not from a public authority | templates of 2026-12-02 |
+| Fanvil, Snom M300 to M900, Alcatel-Lucent, Mediatrix, Algo | the documents read name no setting for the file: a person loads the authority on the phone | |
+
+Phones meet the server's certificate in two places, and the files treat them apart (`PhoneTrust.HTTPS`
+and `SIP`): when they fetch, if the address for phones is one of the server's own HTTPS listeners
+(`Settings.OwnHTTPS`), and when they register, if their device is on TLS. Behind a reverse proxy they
+meet the proxy's certificate at the fetch, which NeoPBX takes for one from a public authority. A phone
+that meets the server's certificate in neither place is told nothing about it.
+
+The phones that load it from an address get `neopbx-ca.pem` in their own folder, with the right
+token and over HTTPS only. It holds public certificates, no key, and is in the preview of the phone's
+files, where it can be copied for a phone that needs it by hand.
+
+The phone's page and the list say in words when a model is not given the authority
+(`server_unchecked`, `authority_by_hand`), when the server does not have the authority itself
+(`authority_missing`: the uploaded certificate file ends before it), and when the certificate does
+not name the address phones use (`certificate_name`). Admin Home counts the phones that cannot get
+it (`phones_cannot_check`) and those that have not fetched it yet (`phones_without_authority`). The
+server remembers which authorities each phone took (`last_fetch_authorities`) and asks a phone
+that lacks the one in use, or the one that comes after it, to fetch its files, over the connection it
+registered with: at once when the phone is registered, then once a day.
+
+#### What protects the first hand-over
+
+A phone that takes the authority from its files trusts whoever answered that fetch. The phone's own
+URL, its window, the MAC address and a factory certificate prove the phone to the server. None of
+them proves the server to the phone. So the first hand-over is as safe as the phone's own check of
+that one fetch:
+
+| Phones | At the first fetch from a server they do not know |
+|---|---|
+| Yealink, Mitel, AudioCodes, Snom desk phones on firmware 10, Cisco ATA | The phone refuses the server (its check is on from the factory). A person loads the authority on the phone by hand once. The server's next authority then comes with the files, while the phone still trusts the one before |
+| Grandstream, Panasonic, Snom C520 and C620 | The phone does not check from the factory and takes the authority with that fetch. Somebody who controls the network between the phone and the server at that moment can give it another one. Set these phones up in a network you trust |
+| Avaya, Auerswald | The documents do not say what the phone does before it has the authority |
+
+NeoPBX does not hand the authority out over plain HTTP (#225).
+
+A phone keeps the authorities it was given. When the server changes to a certificate of another
+authority, a phone that has only the old one refuses it until the new authority is loaded by hand. The
+server's own certificate does not have this problem: its authority stays when the certificate is
+renewed or the host name changes, and its successor is handed out a year ahead
+([certificates.md](certificates.md#the-servers-own-authority)). Before a change to a certificate
+from a public authority, phones that check only with the authorities they were given (Panasonic, Mitel,
+Cisco, Snom C520 and C620) need that public authority loaded by hand, or a factory reset after it.
+
+Asterisk checks the certificate of every server it connects to and would check a phone's too. It never
+has to: a device on TLS is called over the connection it registered with (`rewrite_contact`, also with
+`nat` off), never over one Asterisk opens to the phone. When that connection is gone, the phone is
+reached again once it registers anew (#110).
 
 ### AudioCodes
 
@@ -1108,6 +1182,18 @@ Event = check-sync\;reboot=false
 Event = check-sync\;reboot=true
 ```
 
+### A base that has not fetched yet
+
+That Asterisk sent the NOTIFY does not say that a DECT base fetched its file, and a change of one
+handset's person leaves the others on the base waiting for it. So the server marks the configuration a
+base took (`last_fetch_config`, a keyed hash of its files) once it has fetched all its files, and
+compares it with the one of now every minute and whenever the base's page is read
+(`Service.Waiting`). While they differ, `config_waiting_since` of `GET /api/phones/{id}` says since
+when, and the base's page shows it with a button that sends the resync again, with the same
+permission and the same window as Resync. Only a fetch of all files of the current configuration ends
+it, or the change being taken back. A base that has not fetched since the update that brought this says
+nothing until its next fetch (#1619).
+
 A vendor with other events needs a section there and a line in `notifyTypes` (`notify.go`).
 Fanvil events need confirmation before the driver can send them.
 
@@ -1207,6 +1293,7 @@ none. `provisioning.MemoryStore` stays for the engine's own tests.
 | `Phone`, `PhoneByMAC`, `Phones` | the `phones` table joined to the device and its extension for the department, the device's name and the extension's number and name; ordered by MAC address |
 | `CreatePhone`, `UpdatePhone`, `DeletePhone` | in a transaction that names `ErrMACTaken`, `ErrDeviceTaken` and a missing device; unique indexes hold the rule against a race. `UpdatePhone` never writes the last fetch |
 | `RecordPhoneFetch` | one transaction (`FOR UPDATE` on PostgreSQL) that reads the known addresses and writes them with the last fetch, nothing else |
+| `SetWaiting`, `Fetched` | write since when a base waits, unless it fetched in between; list the phones that fetched with the authorities they took |
 | `SetWindow` | writes the window and the address it is bound to, nothing else |
 | `Device` | core calling's device with its SIP password unsealed, the extension's name and number, the language of its person, enabled only when device and extension are, and the device's keys |
 | `RecordFetch`, `Fetches` | the `phone_fetches` table, newest first; a deleted phone's lines stay without the phone. The housekeeping rule `phone fetch log` deletes lines after 30 days |
@@ -1226,6 +1313,8 @@ The `phones` table:
 | `admin_password` | text | sealed with the server's secret (purpose `neopbx phone admin passwords`) |
 | `redirect` | text | `yealink-rps`, `snom-sraps` or empty |
 | `last_fetch_at`, `last_fetch_address`, `last_fetch_user_agent`, `last_fetch_firmware` | time, text | |
+| `last_fetch_authorities` | text | the SHA-256 of the authorities the phone took, separated by spaces |
+| `last_fetch_config`, `config_waiting_since` | text; time, nullable | the mark of the configuration a DECT base took, and since when it is another one |
 | `created_at`, `updated_at` | time | |
 
 The department of a phone is its device's; a phone without a device belongs to none and only system
@@ -1291,8 +1380,9 @@ link to the device's keys page (`/admin/devices/<id>/keys`), the preview of its 
 and Delete. The seed (`cmd/devseed`, step `phones`) gives Fernhill IT four phones, one per vendor,
 and a fetch log.
 
-A maker without tones for the phone's country, or a phone with none of its device's codecs, shows as a
-warning under the phone in the list (`warnings` of `GET /api/desk-phones`) in the reader's language.
+A maker without tones for the phone's country, a phone with none of its device's codecs, and a phone
+that cannot check the server or refuses it show as a warning under the phone in the list and on its page
+(`warnings` of `GET /api/desk-phones` and `GET /api/phones/{id}`) in the reader's language.
 The tones' country is a choice in the phone's sheet. The preview of a phone's files translates its
 warnings about tones and codecs; the drivers' other warnings are in English.
 

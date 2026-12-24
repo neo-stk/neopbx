@@ -46,6 +46,12 @@ type CallRequest struct {
 	// queue callback or a call made for someone else is not personal and
 	// shows the number as before.
 	Personal bool
+	// AnswersItself says the person sits at the device and asked for the call
+	// from it: a desk phone set up for it answers by itself, so they need
+	// not lift the handset first (Config.AnswersItself). Only a request of the
+	// person themselves sets it, never a token of somebody else, an
+	// administrator signed in as them or the server.
+	AnswersItself bool
 	// pickup is the ringing call the devices ring for (PickUp): they show
 	// its caller.
 	pickup *Call
@@ -173,6 +179,7 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	e.calls[c.ID] = c
 	e.order = append(e.order, c)
 	c.app = app
+	ask := e.asksToAnswer(c, req, u, devices)
 	for _, dev := range devices {
 		if req.DeviceID != "" && dev.ID != req.DeviceID {
 			continue
@@ -181,7 +188,7 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 		if !known {
 			continue
 		}
-		leg, err := c.Dial(dev, e.cfg.RingTimeout)
+		leg, err := c.DialWith(dev, e.cfg.RingTimeout, ask)
 		if err != nil && !on {
 			// Not registered: nothing rang, so the record does not list it.
 			c.dropLeg(leg)
@@ -208,6 +215,39 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	c.publish(LiveCallStarted)
 	c.save()
 	return c.ID, nil
+}
+
+// asksToAnswer are the headers that ask the extension's phone to answer the
+// call its own person placed (CallRequest.AnswersItself), nil when it rings:
+// more than one device would ring, the phone or the person is in a call, or
+// the number may be an emergency number, which nobody but a person calls.
+func (e *Engine) asksToAnswer(c *Call, req CallRequest, u Extension, devices []Device) map[string]string {
+	if !req.AnswersItself || e.cfg.AnswersItself == nil || req.Then != nil || req.pickup != nil || c.ExtensionInEmergencyCall(u.ID) {
+		return nil
+	}
+	var one []Device
+	for _, dev := range devices {
+		if req.DeviceID != "" && dev.ID != req.DeviceID {
+			continue
+		}
+		if c.DeviceInCall(dev.ID) {
+			return nil
+		}
+		if known, _ := endpointState(c, dev); known {
+			one = append(one, dev)
+		}
+	}
+	if len(one) != 1 {
+		return nil
+	}
+	r := e.lastRouting()
+	if r == nil || r.Plan == nil || e.isHelpLine(req.Number, one...) {
+		return nil
+	}
+	if _, emergency := r.EmergencyNumber(req.Number, u.DepartmentID, one[0]); emergency {
+		return nil
+	}
+	return e.cfg.AnswersItself(one[0])
 }
 
 // HangUp ends a live call for every party. With ForAnother it refuses an

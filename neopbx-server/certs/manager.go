@@ -110,10 +110,13 @@ type Manager struct {
 	bundles      map[Source]*Bundle
 	loadErr      map[Source]error
 	stamps       map[Source]fileStamp
-	asteriskID   string
-	asteriskErr  error
-	acme         acmeState
-	ordering     bool
+	// own are the server's own authorities while the self-signed source is
+	// chosen or in use (loadOwn).
+	own         []*x509.Certificate
+	asteriskID  string
+	asteriskErr error
+	acme        acmeState
+	ordering    bool
 	// asking says a question for renewal information runs.
 	asking bool
 	// started is set by Start: only then does a check start an ACME order
@@ -360,6 +363,9 @@ func (m *Manager) check(ctx context.Context) {
 		m.reloadStored(src)
 	}
 	m.reloadFiles(s)
+	if _, src := m.Active(); s.Source == SourceSelfSigned || src == SourceSelfSigned {
+		m.loadOwn(now)
+	}
 	if m.needSelfSigned(s, now) {
 		m.makeSelfSigned(ctx, s, now)
 	}
@@ -474,19 +480,19 @@ func trusted(b *Bundle, roots *x509.CertPool) bool {
 // than a third of its time left.
 func (m *Manager) needSelfSigned(s Settings, now time.Time) bool {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	b := m.bundles[SourceSelfSigned]
+	m.mu.Unlock()
 	if b == nil {
 		return true
 	}
 	if s.PublicHost != "" && !b.Covers(s.PublicHost) {
 		return true
 	}
-	return dueAt(b.Info, 0).Before(now)
+	return dueAt(b.Info, 0).Before(now) && !m.waitsForAuthority(b, now)
 }
 
 func (m *Manager) makeSelfSigned(ctx context.Context, s Settings, now time.Time) {
-	b, err := SelfSigned(s.PublicHost, now)
+	b, err := m.store.SelfSigned(s.PublicHost, now)
 	if err == nil {
 		err = m.store.Save(SourceSelfSigned, b)
 	}
@@ -686,7 +692,7 @@ func (m *Manager) MakeSelfSigned() (*Bundle, error) {
 	m.mu.Lock()
 	s := m.settings
 	m.mu.Unlock()
-	return SelfSigned(s.PublicHost, m.clock.Now())
+	return m.store.SelfSigned(s.PublicHost, m.clock.Now())
 }
 
 // KeepSelfSigned keeps a certificate MakeSelfSigned made as the

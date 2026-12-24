@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -335,4 +336,48 @@ func TestTheAutoAnswerDataNamesItsSources(t *testing.T) {
 	if vars["PJSIP_HEADER(add,Call-Info)"] != "answer-after=0" || len(vars) != 1 {
 		t.Errorf("grandstream variables %v", vars)
 	}
+}
+
+// The engine knows which provisioned phone uses a device, a DECT base's
+// handsets too, and learns of a change when the routes say so (#315).
+func TestTheStoreKnowsThePhoneOfADevice(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		device := func(number string) (id int64) {
+			t.Helper()
+			ext := f.extension(number, f.main)
+			f.tx(func(tx *store.Tx) (err error) {
+				id, _, err = f.calls.CreateDevice(f.ctx, tx, calling.Device{ExtensionID: ext, Name: "Desk", Kind: calling.DeviceDeskPhone, Enabled: true})
+				return err
+			})
+			return id
+		}
+		desk, base, handset, other := device("201"), device("202"), device("203"), device("204")
+		phone := func(mac, model string, dev int64) {
+			t.Helper()
+			f.tx(func(tx *store.Tx) error {
+				now := store.TimeValue(time.Now())
+				_, err := tx.Exec(f.ctx, `INSERT INTO phones (mac, model, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`, mac, model, dev, now, now)
+				return err
+			})
+		}
+		phone("000413aabb01", "snom-m900", base)
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `INSERT INTO phone_handsets (phone_id, slot, device_id) SELECT id, 2, ? FROM phones`, handset)
+			return err
+		})
+		want := func(when string, models map[int64]string) {
+			t.Helper()
+			for dev, model := range models {
+				if got := f.s.PhoneModel(f.ctx, idText(dev)); got != model {
+					t.Errorf("%s: device %d is on %q, want %q", when, dev, got, model)
+				}
+			}
+		}
+		f.calls.Changed()
+		want("with a base", map[int64]string{base: "snom-m900", handset: "snom-m900", desk: "", other: ""})
+		phone("001565aabb01", "yealink-t54w", desk)
+		f.s.Invalidate()
+		want("after a new phone", map[int64]string{base: "snom-m900", desk: "yealink-t54w", other: ""})
+	})
 }

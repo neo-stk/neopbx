@@ -52,6 +52,7 @@ var (
 // codec n.
 func vtechGeneric(name string) string {
 	name = vtechAccountIndex.ReplaceAllString(name, "sip_account.x.")
+	name = regexp.MustCompile(`^(file\.(?:sips\.trusted\.)?certificate\.)[0-9]+`).ReplaceAllString(name, "${1}x")
 	return vtechCodecIndex.ReplaceAllString(name, ".codec_priority.n")
 }
 

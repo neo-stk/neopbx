@@ -56,6 +56,8 @@ func (d *grandstreamDriver) ParseUserAgent(header string) (UserAgent, bool) {
 type grandstreamSetting struct {
 	Name  string
 	Value string
+	// PEM is a certificate, whose lines stay lines
+	PEM string
 }
 
 type grandstreamConfig struct {
@@ -65,6 +67,8 @@ type grandstreamConfig struct {
 	// them
 	Lower    bool
 	Settings []grandstreamSetting
+	// Trust is what the phone needs to check the server
+	Trust *PhoneTrust
 }
 
 func (c *grandstreamConfig) set(name, value string) {
@@ -83,7 +87,7 @@ func gsYes(b bool) string {
 
 func grandstreamView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any)) (any, error) {
 	m := in.Model
-	cfg := &grandstreamConfig{MAC: in.MAC, Numbered: m.Vars["format"] == "numbered", Lower: m.Family == "GHP63x"}
+	cfg := &grandstreamConfig{MAC: in.MAC, Numbered: m.Vars["format"] == "numbered", Lower: m.Family == "GHP63x", Trust: in.Trust}
 	if !macPattern.MatchString(cfg.MAC) {
 		return nil, invalid("mac", "is not 12 lowercase hex digits")
 	}
@@ -263,8 +267,8 @@ func (c *grandstreamConfig) desktop(v *Vendor, m *Model, p *Profile, warn func(s
 		set("sip.voicemail.number", l.VoicemailNumber)
 		set("sip.transport", transport)
 		set("sip.registerExpiration", strconv.Itoa((p.Server.RegisterSeconds+59)/60))
-		set("sip.validate.domainCertificates", gsYes(p.Server.Transport == TransportTLS))
-		set("sip.validate.certificationChain", gsYes(p.Server.Transport == TransportTLS))
+		set("sip.validate.domainCertificates", gsYes(p.Server.Transport == TransportTLS && c.Trust.checksSIP(m)))
+		set("sip.validate.certificationChain", gsYes(p.Server.Transport == TransportTLS && c.Trust.checksSIP(m)))
 		set("audio.srtpMode", srtp)
 		set("call.autoAnswer", gsYes(l.AutoAnswer))
 		if writesCallHistory(m) {
@@ -275,8 +279,8 @@ func (c *grandstreamConfig) desktop(v *Vendor, m *Model, p *Profile, warn func(s
 			}
 			set("call.callLog", log)
 		}
-		// Header-based auto answer needs a trusted sender policy. The
-		// Android phones have no such setting.
+		// Answering by header stays off (AnswersByHeader). The Android
+		// phones have no such setting.
 		if !own.noIntercom {
 			set("intercom.allowAutoAnswer", "No")
 		}

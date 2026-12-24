@@ -395,6 +395,7 @@ type snomSettings struct {
 		Label   string `xml:"label,attr"`
 		Value   string `xml:",chardata"`
 	} `xml:"functionKeys>fkey"`
+	Certificates []string `xml:"certificates>certificate"`
 }
 
 func (s snomSettings) settings(name string) []string {

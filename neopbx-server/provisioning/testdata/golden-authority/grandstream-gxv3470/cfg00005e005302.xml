@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gs_provision version="1">
+  <mac>00005e005302</mac>
+  <config version="2">
+    <item name="account.1.enable">Yes</item>
+    <item name="account.1.name">201</item>
+    <item name="account.1.sip.server.1.address">pbx.example.com:5061</item>
+    <item name="account.1.sip.userid">dev-17</item>
+    <item name="account.1.sip.subscriber.userId">dev-17</item>
+    <item name="account.1.sip.subscriber.password">sip-pass-17</item>
+    <item name="account.1.sip.subscriber.name">Anna Fischer</item>
+    <item name="account.1.sip.voicemail.number">*97</item>
+    <item name="account.1.sip.transport">TlsOrTcp</item>
+    <item name="account.1.sip.registerExpiration">10</item>
+    <item name="account.1.sip.validate.domainCertificates">Yes</item>
+    <item name="account.1.sip.validate.certificationChain">Yes</item>
+    <item name="account.1.audio.srtpMode">Optional</item>
+    <item name="account.1.call.autoAnswer">No</item>
+    <item name="account.1.call.callLog">All</item>
+    <item name="account.1.sip.notify.checkSync.defaultReboot.enable">No</item>
+    <item name="account.1.codec.choice.1">G_722</item>
+    <item name="account.1.codec.choice.2">PCMA</item>
+    <item name="account.1.codec.choice.3">PCMU</item>
+    <item name="account.1.codec.choice.4">PCMU</item>
+    <item name="account.1.codec.choice.5">PCMU</item>
+    <item name="account.1.codec.choice.6">PCMU</item>
+    <item name="account.1.codec.choice.7">PCMU</item>
+    <item name="account.1.codec.choice.8">PCMU</item>
+    <item name="account.2.enable">No</item>
+    <item name="account.2.sip.subscriber.password"></item>
+    <item name="account.3.enable">No</item>
+    <item name="account.3.sip.subscriber.password"></item>
+    <item name="account.4.enable">No</item>
+    <item name="account.4.sip.subscriber.password"></item>
+    <item name="account.5.enable">No</item>
+    <item name="account.5.sip.subscriber.password"></item>
+    <item name="account.6.enable">No</item>
+    <item name="account.6.sip.subscriber.password"></item>
+    <item name="account.7.enable">No</item>
+    <item name="account.7.sip.subscriber.password"></item>
+    <item name="account.8.enable">No</item>
+    <item name="account.8.sip.subscriber.password"></item>
+    <item name="account.9.enable">No</item>
+    <item name="account.9.sip.subscriber.password"></item>
+    <item name="account.10.enable">No</item>
+    <item name="account.10.sip.subscriber.password"></item>
+    <item name="account.11.enable">No</item>
+    <item name="account.11.sip.subscriber.password"></item>
+    <item name="account.12.enable">No</item>
+    <item name="account.12.sip.subscriber.password"></item>
+    <item name="account.13.enable">No</item>
+    <item name="account.13.sip.subscriber.password"></item>
+    <item name="account.14.enable">No</item>
+    <item name="account.14.sip.subscriber.password"></item>
+    <item name="account.15.enable">No</item>
+    <item name="account.15.sip.subscriber.password"></item>
+    <item name="account.16.enable">No</item>
+    <item name="account.16.sip.subscriber.password"></item>
+    <item name="security.tls.minversion">TLS1.2</item>
+    <item name="users.admin.password">phone-admin-pw</item>
+    <item name="language.gui">de</item>
+    <item name="dateTime.timezone">Europe/Amsterdam</item>
+    <item name="dateTime.override.dhcp.allowOption2">No</item>
+    <item name="dateTime.ntp.server.1">ntp1.example.com</item>
+    <item name="dateTime.override.dhcp.allowOption42">No</item>
+    <item name="dateTime.ntp.updateInterval">60</item>
+    <item name="provisioning.config.protocol">HTTPS</item>
+    <item name="provisioning.config.serverPath">https://pbx.example.com/provisioning/7/TOKEN/</item>
+    <item name="provisioning.override.dhcp.allowCommonOptions">No</item>
+    <item name="provisioning.config.processAll.enable">No</item>
+    <item name="provisioning.validateCertificationChain.enable">Yes</item>
+    <item name="CACertificates.1">-----BEGIN CERTIFICATE-----
+MIIBmjCCAT+gAwIBAgICA+gwCgYIKoZIzj0EAwIwMjEQMA4GA1UEChMHRXhhbXBs
+ZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgb25lMB4XDTI2MDEwMTAwMDAw
+MFoXDTM2MDEwMTAwMDAwMFowMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMV
+RXhhbXBsZSBhdXRob3JpdHkgb25lMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE
+uf5uotxjUyIuEoi6OX/EY+oinq10WCLXK3KSUvCvQNI9NBXDAWfWGrVdeJ8X9cnG
+dlik92lKncCVJY7kltUxTaNFMEMwDgYDVR0PAQH/BAQDAgIEMBIGA1UdEwEB/wQI
+MAYBAf8CAQAwHQYDVR0OBBYEFKBlawG67Ne6cj2jxt7Z8zsMEuCPMAoGCCqGSM49
+BAMCA0kAMEYCIQDFdM+2+R8QTnv4nh9t3HeuGplLeLB7eVFT8QES8E9xzAIhANYN
+QGQ6wSDf86ZATLoYqADlMH8e0saztfUvpR/SvbmG
+-----END CERTIFICATE-----</item>
+    <item name="CACertificates.2">-----BEGIN CERTIFICATE-----
+MIIBmTCCAT+gAwIBAgICA+kwCgYIKoZIzj0EAwIwMjEQMA4GA1UEChMHRXhhbXBs
+ZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgdHdvMB4XDTI2MDEwMTAwMDAw
+MFoXDTM2MDEwMTAwMDAwMFowMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMV
+RXhhbXBsZSBhdXRob3JpdHkgdHdvMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE
+7SkCHxhjj6xunN4OVe3DislAoJNNf2Z8olo62vld//FSKPdoMKTuvcuYDN0apDNK
+ZA1PxiNS3UYoz/SEMoHYaqNFMEMwDgYDVR0PAQH/BAQDAgIEMBIGA1UdEwEB/wQI
+MAYBAf8CAQAwHQYDVR0OBBYEFL8TMhdy09/DsSzzi6OEX+6s5uDHMAoGCCqGSM49
+BAMCA0gAMEUCIQDojU7WLKMIUpqCF5vIpkoJC13kSNkzwLmBovk+DZT3rQIgA0hN
+oQ4T+IkRH7Tyyip0StCrb0r7wZTwFoZE6uSvzTY=
+-----END CERTIFICATE-----</item>
+    <item name="provisioning.auto.mode">CheckbyPeriod</item>
+    <item name="provisioning.auto.minute">1440</item>
+    <item name="network.lldp.enable">Yes</item>
+    <item name="network.port.eth.1.vlan.tag">20</item>
+    <item name="network.port.eth.1.vlan.priority">5</item>
+    <item name="maintain.syslog.server"></item>
+    <item name="maintain.syslog.level">None</item>
+    <item name="phonebook.download.mode">Disabled</item>
+    <item name="multicast.listening.1.address"></item>
+    <item name="multicast.listening.1.label"></item>
+    <item name="multicast.listening.2.address"></item>
+    <item name="multicast.listening.2.label"></item>
+    <item name="multicast.listening.3.address"></item>
+    <item name="multicast.listening.3.label"></item>
+    <item name="multicast.listening.4.address"></item>
+    <item name="multicast.listening.4.label"></item>
+    <item name="multicast.listening.5.address"></item>
+    <item name="multicast.listening.5.label"></item>
+    <item name="multicast.listening.6.address"></item>
+    <item name="multicast.listening.6.label"></item>
+    <item name="multicast.listening.7.address"></item>
+    <item name="multicast.listening.7.label"></item>
+    <item name="multicast.listening.8.address"></item>
+    <item name="multicast.listening.8.label"></item>
+    <item name="multicast.listening.9.address"></item>
+    <item name="multicast.listening.9.label"></item>
+    <item name="multicast.listening.10.address"></item>
+    <item name="multicast.listening.10.label"></item>
+  </config>
+</gs_provision>

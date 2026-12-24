@@ -19,6 +19,12 @@ sip.notify_reboot_enable = 0
 static.security.default_ssl_method = {{.SSLMethod}}
 static.security.trust_certificates = 1
 static.security.cn_validation = 1
+{{- if .AuthorityURL}}
+## The authority of the server's certificate, which no public authority signed: the phone loads it and
+## trusts it beside its own list (ca_cert 2).
+static.security.ca_cert = 2
+static.trusted_certificates.url = {{v .AuthorityURL}}
+{{- end}}
 {{- if .AdminPassword}}
 static.security.user_password = admin:{{v .AdminPassword}}
 {{- end}}

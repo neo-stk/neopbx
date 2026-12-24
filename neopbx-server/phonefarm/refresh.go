@@ -133,6 +133,7 @@ func (p *Phone) credentials(req *sip.Request, res *sip.Response) sip.Header {
 // nil.
 func (c *Call) request(ctx context.Context, build func() *sip.Request) (*sip.Response, sip.Header, error) {
 	req := build()
+	c.p.addHeaders(req)
 	c.p.bind(req)
 	res, err := c.dialog().Do(ctx, req)
 	if err != nil {
@@ -144,6 +145,7 @@ func (c *Call) request(ctx context.Context, build func() *sip.Request) (*sip.Res
 	}
 	req = build()
 	req.AppendHeader(auth)
+	c.p.addHeaders(req)
 	c.p.bind(req)
 	res, err = c.dialog().Do(ctx, req)
 	return res, auth, err

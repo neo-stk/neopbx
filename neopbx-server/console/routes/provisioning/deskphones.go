@@ -65,6 +65,14 @@ type phoneWarning struct {
 	Message string `json:"message"`
 }
 
+// warnings are what an admin should act on for a phone (ListWarnings).
+func (h *handlers) warnings(r *http.Request, set prov.Settings, ph prov.Phone) (out []phoneWarning) {
+	for _, w := range h.svc.ListWarnings(r.Context(), set, ph) {
+		out = append(out, phoneWarning{Code: w.Code, Message: warningMessage(r, w)})
+	}
+	return out
+}
+
 func warningMessage(r *http.Request, w prov.Warning) string {
 	vars := kit.Vars{}
 	for k, v := range w.Vars {
@@ -221,9 +229,7 @@ func (h *handlers) deskPhones(w http.ResponseWriter, r *http.Request) {
 		if page[i].phone == nil {
 			continue
 		}
-		for _, warning := range h.svc.ListWarnings(r.Context(), set, *page[i].phone) {
-			page[i].Warnings = append(page[i].Warnings, phoneWarning{Code: warning.Code, Message: warningMessage(r, warning)})
-		}
+		page[i].Warnings = h.warnings(r, set, *page[i].phone)
 	}
 	kit.OK(w, r, kit.Page[deskPhoneView]{Items: page, Total: len(all), Limit: limit, Offset: offset})
 }

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NeoPBX writes this file for the Auerswald COMfortel D-400 00:00:5e:00:53:04 alone. It holds the SIP
+     passwords and is sent only over HTTPS. Sections and elements after the commented file
+     structures of the Auerswald DokuWiki, settings version 1.34.0. -->
+<configuration>
+  <identities version="1.34.0" patch="true">
+    <identity>
+      <active>true</active>
+      <username>dev-17</username>
+      <authenticationUsername>dev-17</authenticationUsername>
+      <password>sip-pass-17</password>
+      <displayname>Anna Fischer</displayname>
+      <registrar>pbx.example.com</registrar>
+      <registrarPort>5061</registrarPort>
+      <registrarPortOffsetForSecureConnections>0</registrarPortOffsetForSecureConnections>
+      <registerInterval>10</registerInterval>
+      <protocolType>tcp</protocolType>
+      <secureConnection>true</secureConnection>
+      <srtp>optional</srtp>
+      <certificate>-----BEGIN CERTIFICATE-----
+MIIBmjCCAT+gAwIBAgICA+gwCgYIKoZIzj0EAwIwMjEQMA4GA1UEChMHRXhhbXBs
+ZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgb25lMB4XDTI2MDEwMTAwMDAw
+MFoXDTM2MDEwMTAwMDAwMFowMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMV
+RXhhbXBsZSBhdXRob3JpdHkgb25lMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE
+uf5uotxjUyIuEoi6OX/EY+oinq10WCLXK3KSUvCvQNI9NBXDAWfWGrVdeJ8X9cnG
+dlik92lKncCVJY7kltUxTaNFMEMwDgYDVR0PAQH/BAQDAgIEMBIGA1UdEwEB/wQI
+MAYBAf8CAQAwHQYDVR0OBBYEFKBlawG67Ne6cj2jxt7Z8zsMEuCPMAoGCCqGSM49
+BAMCA0kAMEYCIQDFdM+2+R8QTnv4nh9t3HeuGplLeLB7eVFT8QES8E9xzAIhANYN
+QGQ6wSDf86ZATLoYqADlMH8e0saztfUvpR/SvbmG
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+MIIBmTCCAT+gAwIBAgICA+kwCgYIKoZIzj0EAwIwMjEQMA4GA1UEChMHRXhhbXBs
+ZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgdHdvMB4XDTI2MDEwMTAwMDAw
+MFoXDTM2MDEwMTAwMDAwMFowMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMV
+RXhhbXBsZSBhdXRob3JpdHkgdHdvMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE
+7SkCHxhjj6xunN4OVe3DislAoJNNf2Z8olo62vld//FSKPdoMKTuvcuYDN0apDNK
+ZA1PxiNS3UYoz/SEMoHYaqNFMEMwDgYDVR0PAQH/BAQDAgIEMBIGA1UdEwEB/wQI
+MAYBAf8CAQAwHQYDVR0OBBYEFL8TMhdy09/DsSzzi6OEX+6s5uDHMAoGCCqGSM49
+BAMCA0gAMEUCIQDojU7WLKMIUpqCF5vIpkoJC13kSNkzwLmBovk+DZT3rQIgA0hN
+oQ4T+IkRH7Tyyip0StCrb0r7wZTwFoZE6uSvzTY=
+-----END CERTIFICATE-----</certificate>
+      <dtmfMethod>rtpPayload</dtmfMethod>
+      <vmb>*97</vmb>
+      <audiocodecs>
+        <audiocodec>G.722</audiocodec>
+        <audiocodec>G.711</audiocodec>
+      </audiocodecs>
+    </identity>
+    <identity>
+      <active>false</active>
+      <password></password>
+    </identity>
+    <identity>
+      <active>false</active>
+      <password></password>
+    </identity>
+    <identity>
+      <active>false</active>
+      <password></password>
+    </identity>
+    <identity>
+      <active>false</active>
+      <password></password>
+    </identity>
+    <identity>
+      <active>false</active>
+      <password></password>
+    </identity>
+  </identities>
+  <provisioning version="1.34.0" patch="true">
+    <active>true</active>
+    <dhcp>false</dhcp>
+    <redirect>false</redirect>
+    <pbx>false</pbx>
+    <url>https://pbx.example.com/provisioning/7/TOKEN/</url>
+    <sip>
+      <active>true</active>
+      <allowlist>
+        <allowlistEntry>pbx.example.com</allowlistEntry>
+      </allowlist>
+    </sip>
+  </provisioning>
+  <timeAndDate version="1.34.0" patch="true">
+    <ntpServer>ntp1.example.com</ntpServer>
+    <timezone>Europe/Berlin</timezone>
+  </timeAndDate>
+  <locales version="1.34.0" patch="true">
+    <deviceLanguage>de_DE</deviceLanguage>
+    <webserverLanguage>de_DE</webserverLanguage>
+    <deviceLocation>de_DE</deviceLocation>
+  </locales>
+</configuration>

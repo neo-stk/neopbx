@@ -121,7 +121,7 @@ func TestAMultiCellManagerDropsTheHandsetsThatAreGone(t *testing.T) {
 	fetch := func() {
 		t.Helper()
 		ph := e.reload(id)
-		if o := e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonConfig, nil, ""); o.status != 200 {
+		if o := e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonConfig, nil, "", "", nil); o.status != 200 {
 			t.Fatalf("status %d", o.status)
 		}
 	}
@@ -137,7 +137,7 @@ func TestAMultiCellManagerDropsTheHandsetsThatAreGone(t *testing.T) {
 	}
 	// Another file in between changes nothing
 	ph := e.reload(id)
-	e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonBootstrap, nil, "")
+	e.svc.served(ctx, e.set, PhoneRequest{Address: "192.0.2.80"}, &ph, outcome{}, ReasonBootstrap, nil, "", "", nil)
 	if got := line(); got != "02A1B2C3D4,02A1B2C3D5" {
 		t.Errorf("after another file drops %q", got)
 	}
