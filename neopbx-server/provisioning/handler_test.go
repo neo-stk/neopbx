@@ -390,12 +390,18 @@ func newTestCA(t *testing.T, name string) *testCA {
 // device makes a device certificate with cn as the common name.
 func (ca *testCA) device(t *testing.T, cn string) tls.Certificate {
 	t.Helper()
+	return ca.deviceUntil(t, cn, time.Now().Add(24*time.Hour))
+}
+
+// deviceUntil is device with the end of the certificate.
+func (ca *testCA) deviceUntil(t *testing.T, cn string, until time.Time) tls.Certificate {
+	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: cn},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: until,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.cert, &key.PublicKey, ca.key)
 	if err != nil {
