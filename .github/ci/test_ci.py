@@ -520,7 +520,7 @@ class Workflow(unittest.TestCase):
             text = source.read()
         _, parts = jobs.blocks(text)
         self.assertNotIn("    if:", parts["repo"].split("steps:")[0])
-        for part in ("go", "web", "mobile", "build"):
+        for part in ("go", "web", "mobile", "build", "native"):
             self.assertIn("if: contains(fromJSON(inputs.parts), '%s')" % part, parts[part])
         for command in ("gofmt -l .", "go vet ./...", "go vet -tags calls", "npx eslint", "svelte-check", "prettier --check",
                         "flutter analyze", "shellcheck:", "unittest discover -s .github/ci", "repotool check-js"):

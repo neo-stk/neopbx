@@ -1213,9 +1213,8 @@ jobs:
           name: contract-${{ matrix.db }}
 
   # The native install from start to end on each supported system, in a
-  # container that boots systemd (install/test/native-container.sh): the
-  # server binary and the Asterisk tarball are built here as the publish
-  # workflows build them, plus a second server build for the update
+  # container that boots systemd (install/test/native-container.sh), with the
+  # builds of the static checks (static.yml, job native)
   native-install:
     needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'native-install')
@@ -1242,80 +1241,16 @@ jobs:
 
       - uses: ./.github/actions/docker-mirror
 
-      - name: Name the builds
-        id: meta
+      # The Asterisk tarball and two builds of the server, made once for every
+      # system by the static checks as the publish workflows make them
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: native-builds
+          path: dist
+
+      - name: What an artifact does not keep, the files' modes
         run: |
-          . docker/asterisk/versions.env
-          {
-            echo "version=$(tr -d '[:space:]' < VERSION)"
-            echo "commit=$(git rev-parse --short=12 HEAD)"
-            echo "date=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
-            echo "ref=$(docker/asterisk/ref.sh)"
-            echo "asterisk=$ASTERISK_VERSION"
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-        with:
-          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
-          buildkitd-config-inline: |
-            [registry."docker.io"]
-              mirrors = ["mirror.gcr.io"]
-
-      # Read access to the layer caches the publish workflows keep
-      - uses: ./.github/actions/ghcr
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build the Asterisk tarball
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: docker/asterisk
-          target: tarball
-          platforms: linux/amd64
-          outputs: type=local,dest=dist/first
-          build-args: |
-            RECIPE_REF=${{ steps.meta.outputs.ref }}
-            ASTERISK_VERSION=${{ steps.meta.outputs.asterisk }}
-          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
-
-      - name: Build the server binary
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/Dockerfile
-          target: binary
-          platforms: linux/amd64
-          outputs: type=local,dest=dist/bin-first
-          build-args: |
-            COMMIT=${{ steps.meta.outputs.commit }}
-            BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
-
-      - name: Build a second server binary for the update
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: docker/Dockerfile
-          target: binary
-          platforms: linux/amd64
-          outputs: type=local,dest=dist/bin-second
-          build-args: |
-            COMMIT=${{ steps.meta.outputs.commit }}-second
-            BUILD_DATE=${{ steps.meta.outputs.date }}
-          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
-
-      - name: Lay the builds out as the installer takes them
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          f=neopbx-server-$VERSION-linux-amd64
-          mkdir -p dist/second
-          mv dist/bin-first/neopbx-server "dist/first/$f"
-          mv dist/bin-second/neopbx-server "dist/second/$f"
-          for d in first second; do
-            chmod 0755 "dist/$d/$f"
-            (cd "dist/$d" && sha256sum "$f" > "$f.sha256")
-          done
+          chmod 0755 dist/first/neopbx-server-*-linux-amd64 dist/second/neopbx-server-*-linux-amd64
           ls -l dist/first dist/second
 
       # LiveKit SIP and Valkey for the dial-in part (#2257) come from their

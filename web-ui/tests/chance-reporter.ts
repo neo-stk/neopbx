@@ -24,7 +24,10 @@ export default class ChanceReporter implements Reporter {
 					test: `web-ui/${module.relativeModuleId}: ${test.fullName}`,
 					second: result.state === 'passed' ? 'passed' : 'failed',
 					guard: /emergency|112|permission|hidden|withh|anonym|consent/i.test(test.fullName),
-					log: (result.errors ?? []).map((e) => e.message).join('\n').slice(-6000)
+					log: (result.errors ?? [])
+						.map((e) => e.message)
+						.join('\n')
+						.slice(-6000)
 				};
 				fs.writeFileSync(path.join(folder, `${randomUUID()}.json`), JSON.stringify(record));
 			}

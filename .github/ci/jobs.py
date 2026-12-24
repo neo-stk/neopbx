@@ -473,6 +473,8 @@ def outputs(picked):
         static.append("mobile")
     if any(j in run for j in BUILT):
         static.append("build")
+    if "native-install" in run:
+        static.append("native")
     out = {
         "jobs": list(run),
         "why": {"run": run, "skipped": picked["skipped"]},

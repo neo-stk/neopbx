@@ -24,11 +24,7 @@ export default defineConfig({
 	// In CI a failed test runs once more, at once; when it passes then, it goes
 	// on the list "Tests that fail by chance" (docs/flaky-tests.md)
 	retries: process.env.CI ? 1 : 0,
-	reporter: [
-		['list'],
-		['json', { outputFile: 'test-results/e2e.json' }],
-		['./e2e/chance-reporter.ts']
-	],
+	reporter: [['list'], ['json', { outputFile: 'test-results/e2e.json' }], ['./e2e/chance-reporter.ts']],
 	globalSetup: './e2e/global-setup.ts',
 	webServer: fixtures
 		? {

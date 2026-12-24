@@ -30,7 +30,10 @@ export default class ChanceReporter implements Reporter {
 				kind: 'browser',
 				test: name,
 				second: test.outcome() === 'flaky' ? 'passed' : 'failed',
-				guard: /emergency|112|permission|not allowed|no access|role|hidden|withh|anonym|consent|recording notice/i.test(name),
+				guard:
+					/emergency|112|permission|not allowed|no access|role|hidden|withh|anonym|consent|recording notice/i.test(
+						name
+					),
 				// eslint-disable-next-line no-control-regex -- the colours of Playwright's messages
 				log: log.replace(/\u001b\[[0-9;]*m/g, '').slice(-6000)
 			};

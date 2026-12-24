@@ -250,6 +250,112 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # What the native install installs and updates to: the Asterisk tarball and
+  # the server twice, built as the publish workflows build them
+  native:
+    if: contains(fromJSON(inputs.parts), 'native')
+    name: build for the native install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          fetch-depth: 1
+
+      - uses: ./.github/actions/docker-mirror
+
+      - name: Name the builds
+        id: meta
+        run: |
+          . docker/asterisk/versions.env
+          {
+            echo "version=$(tr -d '[:space:]' < VERSION)"
+            echo "commit=$(git rev-parse --short=12 HEAD)"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+            echo "ref=$(docker/asterisk/ref.sh)"
+            echo "asterisk=$ASTERISK_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+
+      # Read access to the layer caches the publish workflows keep
+      - uses: ./.github/actions/ghcr
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the Asterisk tarball
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/asterisk
+          target: tarball
+          platforms: linux/amd64
+          outputs: type=local,dest=dist/first
+          build-args: |
+            RECIPE_REF=${{ steps.meta.outputs.ref }}
+            ASTERISK_VERSION=${{ steps.meta.outputs.asterisk }}
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx-asterisk:buildcache-amd64
+
+      - name: Build the server binary
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: binary
+          platforms: linux/amd64
+          outputs: type=local,dest=dist/bin-first
+          build-args: |
+            COMMIT=${{ steps.meta.outputs.commit }}
+            BUILD_DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
+
+      - name: Build a second server binary for the update
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: binary
+          platforms: linux/amd64
+          outputs: type=local,dest=dist/bin-second
+          build-args: |
+            COMMIT=${{ steps.meta.outputs.commit }}-second
+            BUILD_DATE=${{ steps.meta.outputs.date }}
+          cache-from: type=registry,ref=ghcr.io/neo-stk/neopbx:buildcache-amd64
+
+      - name: Lay the builds out as the installer takes them
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          f=neopbx-server-$VERSION-linux-amd64
+          mkdir -p dist/second
+          mv dist/bin-first/neopbx-server "dist/first/$f"
+          mv dist/bin-second/neopbx-server "dist/second/$f"
+          for d in first second; do
+            chmod 0755 "dist/$d/$f"
+            (cd "dist/$d" && sha256sum "$f" > "$f.sha256")
+          done
+          ls -l dist/first dist/second
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-builds
+          path: |
+            dist/first
+            dist/second
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 3
+
   web:
     if: contains(fromJSON(inputs.parts), 'web')
     name: web lint and types
