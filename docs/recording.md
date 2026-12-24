@@ -67,12 +67,16 @@ When the call is answered the recorder applies the rules (below). When they say 
    engine's loop (`engine.Call.StopRecordingLater`), and every other call goes on meanwhile.
    A stop Asterisk refuses is asked once more the same way. Either way the span ends in the
    journal at the moment the stop was asked for, and its file is cut there, measured from the
-   moment Asterisk started the file, so nothing it writes after that is kept. The cut goes
+   moment Asterisk started the file, so nothing it writes after that is kept. Asterisk answers the stop
+   of a recording it has not begun yet with success and records all the same, so the ARI client asks until the
+   recording is over (`Client.StopRecording`, #2944). The cut goes
    into the recording's variable in Asterisk in the step that asks for the stop, before anything
    else runs (below, "Across a restart"), and into its row (`limit_ms`) beside it, so a server that
    stops right after, or restarts while Asterisk still writes, cuts the file there too, and no
    call waits for the database. A track that never reported its start has no place in the
-   file and is left out. While the answer is out, and when the stop still fails:
+   file and is left out. A recording that ended within five seconds before any track reported its start leaves
+   nothing: its entry goes at once and its audio as soon as Asterisk lets it be removed, also by the next server
+   (`heldNothing`, #2944). While the answer is out, and when the stop still fails:
    - A party who leaves: the others go on talking. No second recording starts next to the one
      Asterisk may still be writing; a new one starts only once the stop worked.
    - A stop someone asked for (dial code or API): both sides hear `recording.stopped` once

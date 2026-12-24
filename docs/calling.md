@@ -812,9 +812,15 @@ them, a main number included, never takes a default destination of another.
 
 The emergency service calling back is never refused: within an hour of an emergency call that can be
 called back at the number (the rule of #2581), a call for it goes where the number's own trunk sends it,
-also while that trunk takes no calls, and one that names no number goes to the default destination.
+also while that trunk takes no calls, and one that names no number goes to the default destination. A
+server that starts asks the journal for the last hour's emergency calls until it answers. Until then every
+outside call that comes in counts as a possible call back. Then the calls that are up are decided again: one that
+cannot be a call back gets its longest duration, counted from then (#2941).
 
 ## The call journal and the live calls
+
+A server that took a call over before the database said what the call did so far marks its record
+(`CallRecord.Continued`). The journal then puts the rows it has before the new ones as it writes (#2942).
 
 The engine saves the whole record of a call at every change (`engine.Journal`). `calling.Journal`
 queues the newest version of each call and writes them in batches of 200 in one transaction, at
@@ -941,9 +947,14 @@ as "Why it went there".
   the departments' time zones in one query. A login at a shared phone and a status set by phone count at
   once, until a reading has them. The jobs start after the engine, so the server has each store read
   once before the engine begins (`engineReads`), for ten seconds at most.
+- `refresh.Readings` knows which of these readings lacks a change, and since when (`Behind`). Admin Home shows it
+  as `call_settings_old`: at once when a read failed, after five seconds when the database says nothing. The live
+  event `settings.readings` has Home look again when it begins and ends (#2943). A store the engine starts to ask
+  belongs in `startPBX`'s `readings.Add`.
 - So a call to an emergency number asks the database nothing, however it is placed. One placed by a
   transfer or a join does not wait for the entry of the recording it ends either
-  ([recording.md](recording.md)).
+  ([recording.md](recording.md)). Click to call and `POST /api/calls` from the person's own extension know the
+  number from the directory too (`Directory.OwnEmergency`, #2937); only the request's sign-in reads the database.
 - `Directory.Fresh` waits for a reading that includes every change made before it was called. The
   `pbx.Part` and the dry runs of the API use it, so Asterisk's configuration and the engine come
   from the same reading. Without Run (tests, tools) the directory reads the tables on demand.

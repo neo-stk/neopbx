@@ -342,6 +342,14 @@
   transferred there. Other calls no longer wait either for what was changed in the settings to be read again (#2927).
 - A server that starts while the database is slow takes over all calls at once, and their recordings go on. Each
   recorded call made all calls wait for up to nine seconds, and its recording ended (#2922).
+- A stop also ends a recording Asterisk has not begun yet. A recording that is stopped before it holds anything leaves
+  no failed entry, and a conference's recording that was stopped no longer stays open in the server (#2944).
+- Click to call and `POST /api/calls` from your own extension to an emergency number no longer wait for the
+  database (#2937).
+- When the last hour's emergency calls cannot be read as the server starts, it asks until the database answers. Before,
+  every outside call counted as a possible call back for an hour (#2941).
+- The call log keeps what a call did before a restart when the database answers late (#2942).
+- Admin Home says since when calls run on older settings because the database cannot be read (#2943).
 - A paused recording that cannot go on says so: the call hears that it stopped, the API answers 409
   `recording_resume_failed`, and nobody believes that they have a recording (#2899).
 - A conference room's recording keeps nobody who had not heard the announcement, also when nothing could be saved
