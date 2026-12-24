@@ -2,6 +2,7 @@ node_modules
 /build
 /.svelte-kit
 /test-results
+/test-results-first
 /playwright-report
 /coverage
 /e2e/.auth
