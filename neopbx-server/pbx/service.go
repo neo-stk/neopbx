@@ -1148,7 +1148,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	ncancel()
 	model.Asterisk = astconf.WithoutFallbackOver(model.Asterisk, withoutAddress)
 	if s.o.Lookup != nil {
-		model.Asterisk.Names = s.names.Records(model.Asterisk.Trunks)
+		model.Asterisk.Names = s.names.Records(model.Asterisk.System, model.Asterisk.Trunks)
 	}
 	files, err := astconf.Render(model.Asterisk)
 	if err != nil {

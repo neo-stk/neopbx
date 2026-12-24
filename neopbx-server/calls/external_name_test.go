@@ -93,14 +93,10 @@ func (s *namedServer) start() {
 	client, err := ari.New(ari.Config{URL: "http://" + net.JoinHostPort(s.sys.Asterisk.IP, "8088") + "/ari",
 		Username: astconf.ARIUser, Password: s.sys.Config.System.ARIPassword, MinBackoff: 100 * time.Millisecond, MaxBackoff: 500 * time.Millisecond})
 	must(s.t, err)
-	// The server's own resolver, asking the test's name server
-	resolver := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "udp", net.JoinHostPort(s.sys.Sandbox.IP, "53"))
-	}}
 	s.svc, err = pbx.New(pbx.Options{Source: s, ConfigDir: s.dir, Directory: s.sys.Directory,
 		Link: syncLink{Client: client, dir: s.dir, ast: s.sys.Asterisk}, Control: cliControl{dir: s.dir, ast: s.sys.Asterisk},
 		Routing:  engine.StaticRouting{R: s.routing()},
-		Debounce: 100 * time.Millisecond, Lookup: astconf.LookupBy(resolver), LookupEvery: time.Second, HasRoute: s.hasRoute,
+		Debounce: 100 * time.Millisecond, Lookup: s.sys.Lookup(), LookupEvery: time.Second, HasRoute: s.hasRoute,
 		// The test process is not the machine behind the NAT
 		SendsFrom: func(netip.Addr) (netip.Addr, bool) { return netip.MustParseAddr(s.sys.Asterisk.IP), true }})
 	must(s.t, err)

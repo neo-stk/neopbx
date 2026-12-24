@@ -50,6 +50,9 @@ type Target struct {
 
 // NameRecords is what Asterisk is told about a host name.
 type NameRecords struct {
+	// Known says that the name leads somewhere, also when none of it is for
+	// the lines at it.
+	Known bool
 	// Host are the addresses of the host itself.
 	Host []netip.Addr
 	// Servers are the targets of its SRV records, by the prefix Asterisk
@@ -440,20 +443,71 @@ func (s *nameState) sourceList() []netip.Addr {
 	return slices.SortedFunc(maps.Keys(s.sources), netip.Addr.Compare)
 }
 
-// Records are the names of trunks with what is known, for Config.Names.
-func (n *Names) Records(trunks []Trunk) map[string]NameRecords {
+// nameUse is what trunks have a host name for.
+type nameUse struct {
+	// over4 and over6 are the IP versions of the trunks at the name
+	over4, over6 bool
+	// provider: it is more than an outbound proxy, which may be on this
+	// server (proxySource)
+	provider bool
+}
+
+func nameUses(trunks []Trunk) map[string]nameUse {
+	out := map[string]nameUse{}
+	add := func(host string, at Trunk, provider bool) {
+		if isHostName(host) {
+			u := out[nameKey(host)]
+			over6 := at.IPv6()
+			out[nameKey(host)] = nameUse{over4: u.over4 || !over6, over6: u.over6 || over6, provider: u.provider || provider}
+		}
+	}
+	for _, t := range trunks {
+		for _, m := range t.Match {
+			add(m, t, true)
+		}
+		if t.Mode != TrunkPeer {
+			add(t.Host, t, true)
+			add(t.OutboundProxy, t, false)
+		}
+		if t.Second != nil {
+			at := t.atSecond()
+			add(at.Host, at, true)
+			add(at.OutboundProxy, at, false)
+		}
+	}
+	return out
+}
+
+// Records are the names of trunks with where they lead, for Config.Names.
+// Every address in it was checked here (System.notASource), so FileNames has
+// none that was not, whichever of the name's records a trunk's requests go
+// by; a trunk whose own requests would go to a refused one is not among
+// trunks any more (TrunkNameProblems). A name has the addresses of the IP
+// version its trunks run over: Asterisk asks for both, and a request to one
+// of the other version would not be sent (#3008).
+func (n *Names) Records(sys System, trunks []Trunk) map[string]NameRecords {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	out := map[string]NameRecords{}
-	for _, name := range TrunkNames(trunks) {
+	for name, use := range nameUses(trunks) {
 		r := NameRecords{Servers: map[string][]Target{}}
 		if st := n.names[name]; st != nil {
-			r.Host, r.Sources = targetAddrs(st.host.now), st.sourceList()
+			refused := func(a netip.Addr) bool { return sys.notASource(a) != "" }
+			drop := func(t Target) bool {
+				over := use.over4
+				if t.Addr.Is6() {
+					over = use.over6
+				}
+				return !over || use.provider && refused(t.Addr)
+			}
+			r.Known = st.known()
+			r.Host = targetAddrs(slices.DeleteFunc(slices.Clone(st.host.now), drop))
 			for service, t := range st.srv {
-				if len(t.now) > 0 {
-					r.Servers[service] = slices.Clone(t.now)
+				if to := slices.DeleteFunc(slices.Clone(t.now), drop); len(to) > 0 {
+					r.Servers[service] = to
 				}
 			}
+			r.Sources = slices.DeleteFunc(st.sourceList(), refused)
 		}
 		out[name] = r
 	}
@@ -502,10 +556,9 @@ func (n *Names) Restore(conf []byte) {
 // only changed is left out: Asterisk re-registers it on the new address by
 // itself, and touching it could disturb a call or a reachable contact.
 func FirstLed(trunks []Trunk, before, now map[string]NameRecords) (endpoints, signIn []string) {
-	had := func(r NameRecords) bool { return len(r.Host)+len(r.Servers) > 0 }
 	look := func(t Trunk, endpoint, registration string) {
 		name := nameKey(t.nextHop())
-		if had(before[name]) || !had(now[name]) {
+		if before[name].Known || !now[name].Known {
 			return
 		}
 		endpoints = append(endpoints, endpoint)

@@ -39,16 +39,18 @@ func (w *nameWorld) lookup(ctx context.Context, name string) ([]netip.Addr, erro
 }
 
 func (w *nameWorld) look(apply bool, names ...string) Changed {
-	return w.names.Look(w.t.Context(), w.lookup, Look{Names: names, Apply: apply, Now: w.now, System: System{HTTP: HTTPServer{Address: "192.0.2.80"}}})
+	return w.names.Look(w.t.Context(), w.lookup, Look{Names: names, Apply: apply, Now: w.now, System: w.system()})
 }
 
+func (w *nameWorld) system() System { return System{HTTP: HTTPServer{Address: "192.0.2.80"}} }
+
 func (w *nameWorld) hosts(name string) string {
-	r := w.names.Records([]Trunk{{Host: name}})[name]
+	r := w.names.Records(w.system(), []Trunk{{Host: name}})[name]
 	return fmt.Sprint(r.Host, r.Servers[srvOf(TransportUDP)])
 }
 
 func (w *nameWorld) sources(name string) string {
-	return fmt.Sprint(w.names.Records([]Trunk{{Host: name}})[name].Sources)
+	return fmt.Sprint(w.names.Records(w.system(), []Trunk{{Host: name}})[name].Sources)
 }
 
 func newNameWorld(t *testing.T, records map[string]string) *nameWorld {
@@ -77,8 +79,9 @@ func TestANameKeepsItsLastAnswer(t *testing.T) {
 		}
 	}
 	// An apply sees where the name leads now, and back
-	if w.look(true, sipName); w.hosts(sipName) != "[192.0.2.80] []" || w.sources(sipName) != "[203.0.113.5]" {
-		t.Errorf("an apply sees %s, calls from %s", w.hosts(sipName), w.sources(sipName))
+	w.look(true, sipName)
+	if to, _ := w.names.Lookup(nil)(ofHost(t.Context()), sipName); fmt.Sprint(to) != "[192.0.2.80]" || w.hosts(sipName) != "[] []" || w.sources(sipName) != "[203.0.113.5]" {
+		t.Errorf("an apply sees %s and writes %s, calls from %s", to, w.hosts(sipName), w.sources(sipName))
 	}
 	w.records[sipName] = "203.0.113.5"
 	if c := w.look(false, sipName); !c.Targets || c.Sources || w.hosts(sipName) != "[203.0.113.5] []" {
@@ -139,7 +142,7 @@ func TestTheAddressesOfANameAreBounded(t *testing.T) {
 		w.look(false, sipName)
 	}
 	last := w.records[sipName]
-	r := w.names.Records([]Trunk{{Host: sipName}})[sipName]
+	r := w.names.Records(w.system(), []Trunk{{Host: sipName}})[sipName]
 	if len(r.Sources) != maxNameAddresses || !slices.Contains(r.Sources, netip.MustParseAddr(last)) || fmt.Sprint(r.Host) != "["+last+"]" {
 		t.Errorf("%d sources, requests to %v, want %d with the last one %s", len(r.Sources), r.Host, maxNameAddresses, last)
 	}
@@ -195,7 +198,8 @@ func TestTheServersOfANameAreKept(t *testing.T) {
 func TestTheWrittenNamesAreReadBack(t *testing.T) {
 	names := map[string]NameRecords{
 		"sip.example.net": {
-			Host: []netip.Addr{netip.MustParseAddr("198.51.100.1"), netip.MustParseAddr("2001:db8::5")},
+			Known: true,
+			Host:  []netip.Addr{netip.MustParseAddr("198.51.100.1"), netip.MustParseAddr("2001:db8::5")},
 			Servers: map[string][]Target{"_sips._tcp.": {
 				{Priority: 10, Weight: 5, Port: 5061, Addr: netip.MustParseAddr("203.0.113.1")},
 				{Priority: 20, Port: 5063, Addr: netip.MustParseAddr("2001:db8::1")}}},
@@ -207,16 +211,122 @@ func TestTheWrittenNamesAreReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	trunks := []Trunk{{Host: "SIP.example.net."}, {Host: "quiet.example.net"}}
+	trunks := []Trunk{{Host: "SIP.example.net."}, {Host: "sip.example.net", IPVersion: IPv6}, {Host: "quiet.example.net"}}
 	var back Names
 	back.Restore(conf)
-	if got := back.Records(trunks); fmt.Sprint(got) != fmt.Sprint(names) {
+	if got := back.Records(System{}, trunks); fmt.Sprint(got) != fmt.Sprint(names) {
 		t.Errorf("read back:\n%v\nwant\n%v", got, names)
 	}
 	var half Names
 	half.Restore(conf[:len(conf)-len("complete = yes\n")])
-	if got := half.Records(trunks)["sip.example.net"]; len(got.Host) > 0 {
+	if got := half.Records(System{}, trunks)["sip.example.net"]; len(got.Host) > 0 {
 		t.Errorf("half a file was taken: %v", got)
+	}
+}
+
+// asteriskFinds are the addresses Asterisk finds in the written file for a
+// trunk's requests, by the questions it asks: the SRV records of the trunk's
+// transport unless it has a port, and the host itself without any.
+func asteriskFinds(names map[string]NameRecords, at Trunk) []netip.Addr {
+	r := names[nameKey(at.nextHop())]
+	if to := r.Servers[srvOf(at.Transport)]; at.nextPort() == 0 && len(to) > 0 {
+		return targetAddrs(to)
+	}
+	return r.Host
+}
+
+// A line's requests go only to addresses the server checked, whichever of the
+// name's records they go by: a line that would send to another one is
+// refused, and the file has none for a line that stays (#3011).
+func TestALinesRequestsGoOnlyToCheckedAddresses(t *testing.T) {
+	const udp, tcp, tls = "_sip._udp.", "_sip._tcp.", "_sips._tcp."
+	const good, other, here, http = "203.0.113.5", "203.0.113.6", "127.0.0.1", "192.0.2.80"
+	for _, tc := range []struct {
+		title   string
+		trunk   Trunk
+		records map[string]string
+		refused bool
+		// found is what Asterisk finds for a line that stays
+		found string
+	}{
+		{"SRV records for another transport only", Trunk{}, map[string]string{tcp: good, "": other}, false, other},
+		{"SRV records for another transport only, the host here", Trunk{}, map[string]string{tcp: good, "": here}, true, ""},
+		{"the same, the host Asterisk's HTTP server", Trunk{}, map[string]string{tcp: good, "": http}, true, ""},
+		{"the same over TCP", Trunk{Transport: TransportTCP}, map[string]string{udp: good, tls: good, "": here}, true, ""},
+		{"the same over TLS", Trunk{Transport: TransportTLS}, map[string]string{udp: good, "": here}, true, ""},
+		{"the same at the second server", Trunk{Host: "192.0.2.9", Second: &TrunkServer{Host: sipName}}, map[string]string{tcp: good, "": here}, true, ""},
+		{"no SRV records, the host here", Trunk{}, map[string]string{"": here}, true, ""},
+		{"no answer for the SRV records, the host here", Trunk{}, map[string]string{udp: "", tcp: good, "": here}, true, ""},
+		{"no answer for the SRV records", Trunk{}, map[string]string{udp: "", "": good}, false, good},
+		{"a port, the host here", Trunk{Port: 5070}, map[string]string{udp: good, "": here}, true, ""},
+		{"a port", Trunk{Port: 5070}, map[string]string{udp: good, "": other}, false, other},
+		{"SRV records here", Trunk{}, map[string]string{udp: good + " " + here, "": good}, true, ""},
+		{"SRV records, and a host here nothing goes to", Trunk{}, map[string]string{udp: good, "": here}, false, good},
+		{"a proxy on this server", Trunk{Host: "192.0.2.9", OutboundProxy: sipName, OutboundProxyPort: 5080}, map[string]string{"": here}, false, here},
+	} {
+		t.Run(tc.title, func(t *testing.T) {
+			records := map[string]string{}
+			for kind, v := range tc.records {
+				records[kind+sipName] = v
+			}
+			w := newNameWorld(t, records)
+			w.look(true, sipName)
+			tr := tc.trunk
+			if tr.ID = "7"; tr.Host == "" {
+				tr.Host = sipName
+			}
+			known := w.names.Lookup(nil)
+			problems := TrunkNameProblems(t.Context(), Config{System: w.system(), Trunks: []Trunk{tr}}, known)
+			if len(problems) > 0 != tc.refused {
+				t.Errorf("refused for %+v, want refused %v", problems, tc.refused)
+			}
+			// What is written has no other address, also for a line that
+			// should have been refused
+			conf, err := renderNames(Config{Names: w.names.Records(w.system(), []Trunk{tr})}).bytes()
+			if err != nil {
+				t.Fatal(err)
+			}
+			written := writtenNames(conf)
+			if tr.OutboundProxy == "" && (strings.Contains(string(conf), " "+here) || strings.Contains(string(conf), " "+http)) {
+				t.Errorf("Asterisk is told an address the check refuses:\n%s", conf)
+			}
+			if tc.refused {
+				return
+			}
+			found := asteriskFinds(written, tr)
+			if goes, err := tr.nextHopAddresses(t.Context(), known); err != nil || !slices.Equal(goes, found) || fmt.Sprint(found) != "["+tc.found+"]" {
+				t.Errorf("Asterisk finds %v, and the server goes by %v (%v), want %s", found, goes, err, tc.found)
+			}
+		})
+	}
+}
+
+// Asterisk is told the addresses of the IP version a line runs over, in all
+// its records and with every server of that version (#3008). Lines of both
+// versions at one name have both.
+func TestANameHasTheAddressesOfItsLinesIPVersion(t *testing.T) {
+	w := newNameWorld(t, map[string]string{sipName: "203.0.113.5 203.0.113.6 2001:db8::5",
+		srvOf(TransportUDP) + sipName: "203.0.113.7 2001:db8::7 203.0.113.8 2001:db8::8"})
+	w.look(true, sipName)
+	four, six := Trunk{Host: sipName}, Trunk{Host: sipName, NameOverIPv6: true}
+	only4, only6 := "[203.0.113.5 203.0.113.6] [203.0.113.7 203.0.113.8]", "[2001:db8::5] [2001:db8::7 2001:db8::8]"
+	for _, tc := range []struct {
+		title  string
+		trunks []Trunk
+		want   string
+	}{
+		{"IPv4", []Trunk{four}, only4},
+		{"the server chose IPv6", []Trunk{six}, only6},
+		{"set to IPv6", []Trunk{{Host: sipName, IPVersion: IPv6}}, only6},
+		{"set to IPv4", []Trunk{{Host: sipName, IPVersion: IPv4, NameOverIPv6: true}}, only4},
+		{"a second server over IPv6", []Trunk{{Host: "192.0.2.9", Second: &TrunkServer{Host: sipName, NameOverIPv6: true}}}, only6},
+		{"a proxy over IPv6", []Trunk{{Host: "192.0.2.9", OutboundProxy: sipName, NameOverIPv6: true}}, only6},
+		{"lines of both", []Trunk{four, six}, "[203.0.113.5 203.0.113.6 2001:db8::5] [203.0.113.7 203.0.113.8 2001:db8::7 2001:db8::8]"},
+	} {
+		r := w.names.Records(w.system(), tc.trunks)[sipName]
+		if got := fmt.Sprint(r.Host, targetAddrs(r.Servers[srvOf(TransportUDP)])); got != tc.want || !r.Known {
+			t.Errorf("%s: %s (known %v), want %s", tc.title, got, r.Known, tc.want)
+		}
 	}
 }
 
