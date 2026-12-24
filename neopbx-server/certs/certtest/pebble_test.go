@@ -318,7 +318,7 @@ func TestACMEAgainstPebble(t *testing.T) {
 	})
 
 	t.Run("tls-alpn-01 on the HTTPS port alone", func(t *testing.T) {
-		clk := clock.NewManual(time.Now())
+		clk := clock.NewManual(time.Now().Add(time.Minute))
 		set := &settings{s: certs.Settings{Source: certs.SourceACME, PublicHost: host, WarnDays: 21,
 			ACMEDirectory: p.directory, ACMEChallenge: certs.ChallengeAuto}}
 		m := newACMEManager(t, p, set, clk, false)
@@ -350,7 +350,7 @@ func TestACMEAgainstPebble(t *testing.T) {
 			desk := &deskPhone{host: before}
 			set := &settings{s: certs.Settings{Source: certs.SourceSelfSigned, PublicHost: before, WarnDays: 21,
 				ACMEDirectory: p.directory, ACMEChallenge: certs.ChallengeHTTP01}}
-			m := newACMEManager(t, p, set, clock.NewManual(time.Now()), true)
+			m := newACMEManager(t, p, set, clock.NewManual(time.Now().Add(time.Minute)), true)
 			l := listen(t, m, true)
 			m.SetPhones(desk)
 			if err := m.Start(context.Background()); err != nil {
@@ -395,7 +395,9 @@ func TestACMEAgainstPebble(t *testing.T) {
 		both.roots = p.roots.Clone()
 		both.roots.AddCert(second.root)
 		desk := &deskPhone{host: host}
-		clk := clock.NewManual(time.Now())
+		// Ahead of Pebble, which dates its certificates from now: a change does
+		// not wait behind one that is not valid yet
+		clk := clock.NewManual(time.Now().Add(time.Minute))
 		set := &settings{s: certs.Settings{Source: certs.SourceACME, PublicHost: host, WarnDays: 21,
 			ACMEDirectory: p.directory, ACMEChallenge: certs.ChallengeHTTP01}}
 		m := newACMEManager(t, &both, set, clk, true)
@@ -413,6 +415,9 @@ func TestACMEAgainstPebble(t *testing.T) {
 		if st := m.Status(); st.Waits != nil {
 			t.Fatal("a renewal under the same root waits")
 		}
+		// A certificate is in use a moment before its order has ended, and a
+		// check that comes during an order starts none
+		waitFor(t, "the end of the renewal", 30*time.Second, func() bool { return !m.Status().ACME.Ordering })
 		set.set(func(s *certs.Settings) { s.ACMEDirectory = second.directory })
 		m.Refresh(context.Background())
 		waitFor(t, "the order under the other root", 60*time.Second, func() bool { return m.Status().Waits != nil })
