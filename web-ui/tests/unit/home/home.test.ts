@@ -369,12 +369,12 @@ describe('attentionCopy describes each condition', () => {
 				kind: 'fax_printer_left',
 				severity: 'warning',
 				count: 2,
-				href: '/admin/settings/mail#fax-printers',
+				href: '/supervisor/calls/faxes?tab=boxes&edit=3',
 				details: { printer: 'Office', computer: 'Front desk' }
 			},
 			title: 'Office prints no more faxes',
 			detail: 'The account signed in on Front desk was deleted. Choose another printer for its fax boxes.',
-			action: 'Open fax settings'
+			action: 'Choose another printer'
 		},
 		{
 			item: {

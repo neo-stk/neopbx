@@ -381,7 +381,7 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			return {
 				title: t('home.att_fax_printer_left_title', { printer: d.printer ?? '' }),
 				detail: t('home.att_fax_printer_left_detail', { computer: d.computer ?? '' }),
-				actionLabel: t('home.att_fax_archive_action')
+				actionLabel: t('home.att_fax_printer_left_action')
 			};
 		case 'recording_archive_failed':
 			return {

@@ -105,7 +105,12 @@
 
 	onMount(() => {
 		const linked = page.url.searchParams.get('fax') ?? '';
-		void store.load().then(() => (/^\d+$/.test(linked) ? openLinked(linked) : undefined));
+		const box = page.url.searchParams.get('edit') ?? '';
+		void store.load().then(() => {
+			// Home's link to a box that needs another printer opens the box
+			if (box && canEditBoxes) editing = store.boxes.find((b) => b.id === box);
+			if (/^\d+$/.test(linked)) return openLinked(linked);
+		});
 		const off = onConsoleEvents((e) => {
 			if (e.type === 'fax.changed' && e.fax && typeof e.fax === 'object')
 				void store.changed(e.fax as FaxEvent);
