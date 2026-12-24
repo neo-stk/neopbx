@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -156,11 +157,14 @@ func PinOf(c *x509.Certificate) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// neverPrinter: link-local addresses (a cloud's metadata service is one) and
-// what is no single machine. A CUPS on the server itself is a printer.
+// metadata are the metadata services of clouds outside the link-local range.
+var metadata = []netip.Addr{netip.MustParseAddr("fd00:ec2::254"), netip.MustParseAddr("100.100.100.200")}
+
+// neverPrinter: link-local addresses, a cloud's metadata service and what is
+// no single machine. A CUPS on the server itself is a printer.
 func neverPrinter(ip netip.Addr) bool {
 	ip = ip.Unmap().WithZone("")
-	return !ip.IsValid() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() ||
+	return !ip.IsValid() || slices.Contains(metadata, ip) || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() ||
 		ip == netip.AddrFrom4([4]byte{255, 255, 255, 255})
 }
 

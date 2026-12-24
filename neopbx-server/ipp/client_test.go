@@ -37,7 +37,7 @@ func TestThePrinterIsFoundByItsAddressAlone(t *testing.T) {
 }
 
 func TestOnlyAddressesOfPrintersAreTaken(t *testing.T) {
-	for _, bad := range []string{"", "169.254.169.254", "ipp://169.254.169.254/latest", "0.0.0.0", "224.0.0.1", "fe80::1", "a b", "file:///etc/passwd",
+	for _, bad := range []string{"", "169.254.169.254", "ipp://169.254.169.254/latest", "0.0.0.0", "224.0.0.1", "fe80::1", "fd00:ec2::254", "100.100.100.200", "a b", "file:///etc/passwd",
 		"ipp://user:word@printer/", "printer?x=1", "printer:70000", "-printer"} {
 		if got, err := ipp.Candidates(bad); err == nil {
 			t.Errorf("%q gives %v", bad, got)
@@ -79,7 +79,7 @@ func TestHostileAnswers(t *testing.T) {
 		"huge":     {func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(bytes.Repeat([]byte{2}, 5<<20)) }, ipp.ErrNotPrinter},
 		"web page": {func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>hello</html>")) }, ipp.ErrNotPrinter},
 		"redirect": {func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+			http.Redirect(w, r, other.URL, http.StatusFound)
 		}, ipp.ErrNotPrinter},
 		"slow":  {func(_ http.ResponseWriter, r *http.Request) { time.Sleep(400 * time.Millisecond) }, ipp.ErrUnreachable},
 		"login": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }, ipp.ErrLogin},

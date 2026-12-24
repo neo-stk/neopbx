@@ -238,7 +238,21 @@ func (s *Service) PreparePrinter(ctx context.Context, p Printer, in PrinterInput
 		}
 		ctx, cancel := context.WithTimeout(ctx, findWait)
 		defer cancel()
-		at, info, err := ipp.Find(ctx, address, p.Username, password)
+		var at ipp.Address
+		var info ipp.Info
+		if moved {
+			at, info, err = ipp.Find(ctx, address, p.Username, password)
+		} else {
+			// Another login is no reason to trust another certificate
+			at = p.at
+			at.User, at.Password = p.Username, password
+			info, err = (&ipp.Client{Address: at, Wait: 8 * time.Second}).Info(ctx)
+			if errors.Is(err, ipp.ErrCertificateChanged) {
+				// The login is kept and goes out once somebody trusts it
+				s.printerState(ctx, p.ID, PrintCertificate)
+				info, err = ipp.Info{Model: p.Model, Formats: []string{ipp.FormatPDF}}, nil
+			}
+		}
 		if err != nil {
 			return p, findError(err)
 		}
@@ -246,10 +260,6 @@ func (s *Service) PreparePrinter(ctx context.Context, p Printer, in PrinterInput
 			return p, ErrPrinterFormat
 		}
 		at.User, at.Password = p.Username, ""
-		if !moved && p.at.Pin != "" && at.Pin != p.at.Pin {
-			// Another login is no reason to trust another certificate
-			at.Pin = p.at.Pin
-		}
 		p.at, p.Address, p.Model = at, at.URI(), info.Model
 		if p.Name == "" {
 			if p.Name = info.Name; p.Name == "" {
@@ -471,10 +481,11 @@ func (s *Service) TrustPrinter(ctx context.Context, p Printer) (Printer, error) 
 	at.Pin, at.User, at.Password = "", "", ""
 	var seen *x509.Certificate
 	c := &ipp.Client{Address: at, Seen: func(x *x509.Certificate) { seen = x }}
-	if _, err := c.Info(ctx); err != nil && !errors.Is(err, ipp.ErrLogin) {
-		return p, findError(err)
-	}
-	if seen == nil {
+	// Whatever it answers, busy too: the certificate is what counts
+	if _, err := c.Info(ctx); seen == nil {
+		if err != nil {
+			return p, findError(err)
+		}
 		return p, ErrPrinterUnreachable
 	}
 	p.at.Pin = ipp.PinOf(seen)

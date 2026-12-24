@@ -45,7 +45,9 @@ type Status struct {
 	// Printed is whether any sheet came out; false also when the printer does
 	// not say and Known is false.
 	Printed, Known bool
-	Reasons        []string
+	// Started is whether the printer works on it already.
+	Started bool
+	Reasons []string
 }
 
 func (j Job) template() []Attr {
@@ -171,7 +173,9 @@ func statusOf(g Group) Status {
 			s.Known, s.Printed = true, s.Printed || v > 0
 		}
 	}
-	switch ToInt32(find("job-state").First()) {
+	state := ToInt32(find("job-state").First())
+	s.Started = state == 5 || state == 6
+	switch state {
 	case 7:
 		s.State, s.Cancelled = StateStopped, true
 	case 8:

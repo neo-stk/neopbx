@@ -1032,8 +1032,8 @@ the box's own per fax. Each printer gets one fax at a time, in the order they ar
 | `waiting` | It waits for the printer; `reason` says why, empty when nothing is wrong |
 | `sending`, `printing` | On its way to the printer; the printer has it |
 | `printed` | The printer finished it, or forgot it without having been off since |
-| `failed` | It did not come out: cancelled at the printer, broken off three times before a sheet, no format in common, or nothing taken for two weeks |
-| `unsure` | It may have come out: the printer was switched off with the job, broke it off after a sheet, or the server was restored from a backup made before. The server does not print it again by itself; a person looks and decides with **Print again** |
+| `failed` | It did not come out: cancelled at the printer, broken off or not taken whole three times before a sheet, no format in common, or nothing taken for two weeks |
+| `unsure` | It may have come out: the printer was switched off with the job, broke it off after a sheet, lost the connection while it printed, or the server was restored from a backup made before. The server does not print it again by itself; a person looks and decides with **Print again** |
 | `cancelled` | Its printer was deleted |
 
 `reason` is `unreachable`, `no_paper`, `jam`, `no_toner`, `open`, `stopped`, `busy`, `login`, `certificate`,
@@ -1042,10 +1042,11 @@ the box's own per fax. Each printer gets one fax at a time, in the order they ar
 
 A printer in trouble is tried again after 20 seconds at first and every 15 minutes later on, and at once when
 the next fax arrives, somebody presses **Print**, or an administrator tests or changes the printer. Admin home
-names it once faxes have waited for two minutes (`fax_printer_stopped`).
+names it once faxes have waited for two minutes (`fax_printer_stopped`), also when the printer took a fax and
+has not finished it after half an hour. **Print** on a waiting fax moves it to the printer its box has now.
 
 A deleted fax, also one the retention deletes, is not printed any more, and a job the printer already has is
-cancelled there.
+cancelled there, as soon as the printer can be reached again.
 
 ### Print by hand
 

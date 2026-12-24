@@ -419,3 +419,206 @@ func TestARestoredBackupPrintsNothingByItself(t *testing.T) {
 		t.Error("a fax that came after the restore was not printed")
 	}
 }
+
+// The database refuses one write right after the document went out.
+func TestADatabaseErrorAfterSendingPrintsNothingTwice(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	x := f.arrives()
+	if _, err := f.db.Exec(f.ctx, `CREATE TRIGGER broken BEFORE UPDATE ON fax_prints WHEN NEW.state = 'printing' BEGIN SELECT RAISE(ABORT, 'disk'); END`); err != nil {
+		t.Fatal(err)
+	}
+	f.step()
+	if _, err := f.db.Exec(f.ctx, `DROP TRIGGER broken`); err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		f.later(2 * time.Minute)
+	}
+	f.want(x.ID, PrintPrinted, "", 1)
+}
+
+// A printer that prints while it receives: the connection breaks after two sheets.
+func TestAFaxThatBeganToComeOutIsNotSentAgain(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) {
+		p.Finish = false
+		p.Lose[ipp.OpSendDocument] = true
+		p.Lose[ipp.OpGetJobAttributes] = true
+	})
+	x := f.arrives()
+	f.step()
+	f.restart()
+	f.p.Set(func(p *ipptest.Printer) {
+		p.Lose = map[uint16]bool{}
+		p.Jobs[0].State, p.Jobs[0].Reasons, p.Jobs[0].Sheets = 5, []string{"job-incoming", "job-printing"}, 2
+	})
+	for range 4 {
+		f.later(2 * time.Minute)
+	}
+	if n := len(f.p.Jobs); n != 1 {
+		t.Errorf("sent %d times after two sheets were out", n)
+	}
+	f.want(x.ID, PrintUnsure, "", 0)
+}
+
+// Somebody presses Cancel at the printer while the document is still going there.
+func TestAFaxCancelledAtThePrinterWhileItIsSentStaysCancelled(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) { p.Refuse[ipp.OpSendDocument] = 0x0508 })
+	x := f.arrives()
+	f.step()
+	f.p.Set(func(p *ipptest.Printer) { p.Refuse = map[uint16]uint16{} })
+	for range 4 {
+		f.later(time.Minute)
+	}
+	f.want(x.ID, PrintFailed, PrintCancelledThere, 0)
+}
+
+// Retention deletes a fax whose job sits in a printer that is off.
+func TestADeletedFaxIsTakenBackOnceThePrinterIsOnAgain(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) { p.Finish = false })
+	x := f.arrives()
+	f.step()
+	f.later(48 * time.Hour)
+	f.p.Set(func(p *ipptest.Printer) {
+		p.Lose[ipp.OpCancelJob] = true
+		p.Lose[ipp.OpGetJobAttributes] = true
+		p.Handler = func(http.ResponseWriter, *http.Request) bool { panic(http.ErrAbortHandler) }
+	})
+	f.tx(func(tx *store.Tx) error { _, err := DeleteFax(f.ctx, tx, x.ID); return err })
+	f.later(20 * time.Minute)
+	f.later(20 * time.Minute)
+	f.p.Set(func(p *ipptest.Printer) { p.Lose = map[uint16]bool{}; p.Handler = nil })
+	f.later(20 * time.Minute)
+	f.later(20 * time.Minute)
+	if s := f.p.Jobs[0].State; s != 7 {
+		t.Errorf("the deleted fax's job is still at the printer, state %d", s)
+	}
+}
+
+// A printer takes a job and never prints it.
+func TestAJobThatNeverFinishesIsReported(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) { p.Finish = false })
+	f.arrives()
+	f.arrives()
+	for range 60 {
+		f.later(time.Hour)
+	}
+	in, err := PrintersInTrouble(f.ctx, f.db, f.now.Add(-2*time.Minute))
+	if len(in) == 0 {
+		t.Errorf("after 60 hours Admin home says nothing, %v", err)
+	}
+}
+
+// The printer refuses the document as too large.
+func TestADocumentThePrinterNeverTakesEnds(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	n := 0
+	f.p.Set(func(p *ipptest.Printer) {
+		p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
+			if r.ContentLength > 1000 {
+				n++
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				return true
+			}
+			return false
+		}
+	})
+	x := f.arrives()
+	for range 60 {
+		f.later(time.Minute)
+	}
+	f.want(x.ID, PrintFailed, PrintGaveUp, 0)
+	if n != maxGivenUp {
+		t.Errorf("the document went out %d times in an hour", n)
+	}
+}
+
+// The box gets another printer while its fax waits for the dead one.
+func TestPrintTakesTheBoxsNewPrinter(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) { p.State = 5 })
+	x := f.arrives()
+	f.step()
+	other := ipptest.New(t, false)
+	np := f.addPrinter(other, nil)
+	b := f.box
+	b.PrinterID = &np.ID
+	f.tx(func(tx *store.Tx) error { return UpdateBox(f.ctx, tx, b, f.now) })
+	if _, err := f.s.PrintFax(f.ctx, x, f.jana, func(*store.Tx, string) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		f.later(time.Minute)
+	}
+	if other.Count() != 1 {
+		t.Errorf("Print does nothing: the fax still waits for the old printer")
+	}
+}
+
+// PrintOnce read the row before another run finished it.
+func TestAPrintThatMovedOnIsNotSetBack(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.arrives()
+	f.p.Set(func(p *ipptest.Printer) { p.Finish = false })
+	old, err := scanPrint(f.db.QueryRow(f.ctx, `SELECT `+printColumns+` FROM fax_prints`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.step()
+	f.p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 5, []string{"media-empty"} })
+	if err := f.s.print(f.ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	f.p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 3, nil; p.Print(p.Jobs[0]) })
+	for range 5 {
+		f.later(time.Minute)
+	}
+	if n := len(f.p.Jobs); n != 1 {
+		t.Errorf("sent %d times", n)
+	}
+}
+
+// A new password for a printer whose certificate is another one now.
+func TestANewPasswordWaitsForATrustedCertificate(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	secure := ipptest.New(t, true)
+	got := ""
+	secure.Set(func(p *ipptest.Printer) {
+		p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
+			if _, word, ok := r.BasicAuth(); ok {
+				got = word
+				return false
+			}
+			w.Header().Set("WWW-Authenticate", `Basic realm="p"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return true
+		}
+	})
+	user, word, next := "fax", "first", "second"
+	address := secure.Address()
+	p, err := f.s.PreparePrinter(f.ctx, Printer{}, PrinterInput{Address: &address, Username: &user, Password: &word})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.at.Pin, got = 7, "another", ""
+	if _, err = f.s.PreparePrinter(f.ctx, p, PrinterInput{Password: &next}); err != nil {
+		t.Error(err)
+	}
+	if got != "" {
+		t.Errorf("the certificate is not the trusted one, and it got the password %q", got)
+	}
+}
+
+func TestABusyPrintersCertificateIsTrusted(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	secure := ipptest.New(t, true)
+	p := f.addPrinter(secure, nil)
+	secure.Set(func(p *ipptest.Printer) { p.Refuse[ipp.OpGetPrinterAttributes] = 0x0507 })
+	p.at.Pin = "another"
+	if _, err := f.s.TrustPrinter(f.ctx, p); err != nil {
+		t.Error(err)
+	}
+}
