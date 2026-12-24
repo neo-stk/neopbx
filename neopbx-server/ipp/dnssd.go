@@ -38,7 +38,7 @@ func Browse(ctx context.Context, wait time.Duration) ([]Announced, error) {
 	answers := make(chan []byte)
 	var reading sync.WaitGroup
 	for _, c := range sockets() {
-		if _, err := c.WriteToUDP(question, &net.UDPAddr{IP: net.IPv4(224, 0, 0, 251), Port: 5353}); err != nil {
+		if _, err := c.WriteToUDP(question, group); err != nil {
 			c.Close()
 			continue
 		}
@@ -69,14 +69,18 @@ func Browse(ctx context.Context, wait time.Duration) ([]Announced, error) {
 	return seen.printers(), nil
 }
 
-// sockets are one on the address of each network card, so the question leaves
-// through every one and not only the default. The answers come back to the
-// port that asked.
+// group is where mDNS asks and answers.
+var group = &net.UDPAddr{IP: net.IPv4(224, 0, 0, 251), Port: 5353}
+
+// sockets are two on each network card, so the question leaves through every
+// one and not only the default. A printer answers the one with a port of its
+// own directly, which a firewall may drop since the question went elsewhere;
+// it answers the member of the group to the group, which firewalls let in.
 func sockets() []*net.UDPConn {
 	var out []*net.UDPConn
 	cards, _ := net.Interfaces()
 	for _, card := range cards {
-		if card.Flags&net.FlagUp == 0 || card.Flags&net.FlagMulticast == 0 || card.Flags&net.FlagLoopback != 0 || len(out) >= 16 {
+		if card.Flags&net.FlagUp == 0 || card.Flags&net.FlagMulticast == 0 || card.Flags&net.FlagLoopback != 0 || len(out) >= 128 {
 			continue
 		}
 		addrs, _ := card.Addrs()
@@ -86,6 +90,9 @@ func sockets() []*net.UDPConn {
 				continue
 			}
 			if c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: p.Addr().AsSlice()}); err == nil {
+				out = append(out, c)
+			}
+			if c, err := net.ListenMulticastUDP("udp4", &card, group); err == nil {
 				out = append(out, c)
 			}
 			break
