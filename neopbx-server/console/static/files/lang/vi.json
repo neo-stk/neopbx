@@ -5249,6 +5249,7 @@
       "action": "In",
       "again": "In lại",
       "reason": {
+        "box_changed": "Hộp fax không còn in trên máy in này.",
         "busy": "Máy in đang bận.",
         "cancelled_there": "Có người đã hủy tại máy in.",
         "certificate": "Máy in đưa ra chứng chỉ mới.",
@@ -5264,6 +5265,7 @@
         "no_toner": "Máy in hết mực.",
         "not_a_printer": "Không có máy in nào trả lời ở địa chỉ này.",
         "open": "Một nắp của máy in đang mở.",
+        "other_department": "Máy in này thuộc phòng ban khác.",
         "stopped": "Máy in đã dừng.",
         "too_late": "Máy in không nhận gì trong hai tuần.",
         "unreachable": "Máy in đang tắt hoặc không thể kết nối."

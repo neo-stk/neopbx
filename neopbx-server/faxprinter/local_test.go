@@ -114,3 +114,18 @@ func TestAComputerKeepsItsNumberWithItsJournal(t *testing.T) {
 		t.Errorf("%s, %s, %s", first, second, third)
 	}
 }
+
+// A fax the print system refuses each time ends, so the next one gets its turn;
+// a busy one is waited for.
+func TestAFaxTheComputerRefusesEnds(t *testing.T) {
+	l, p := localOn(t, t.TempDir())
+	p.Set(func(p *ipptest.Printer) { p.Refuse[ipp.OpSendDocument] = 0x0408 })
+	if got := printLocal(t, l, 5*time.Second); len(got) == 0 || got[len(got)-1] != (LocalState{localFailed, "gave_up"}) || p.Count() != 0 {
+		t.Errorf("%v, %d came out", got, p.Count())
+	}
+	busy, p := localOn(t, t.TempDir())
+	p.Set(func(p *ipptest.Printer) { p.Refuse[ipp.OpSendDocument] = 0x0507 })
+	if got := printLocal(t, busy, 400*time.Millisecond); len(got) == 0 || got[len(got)-1].final() {
+		t.Errorf("busy: %v", got)
+	}
+}

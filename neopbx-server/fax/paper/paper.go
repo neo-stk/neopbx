@@ -56,6 +56,10 @@ func Lay(pages document.Pages, info ipp.Info, o Options) (ipp.Job, error) {
 	media := info.Paper(tallest)
 	job := ipp.Job{Format: format, Media: media.Name, TwoSided: o.TwoSided && info.TwoSided, Copies: max(1, o.Copies)}
 	s := sheet{pages: pages, media: media, marginX: max(edge, info.MarginX), marginY: max(edge, info.MarginY)}
+	if media.Width <= 2*s.marginX || media.Height <= 2*s.marginY {
+		// It names a paper with no room between its edges
+		return job, ErrFormat
+	}
 	once := s.plan()
 	sheets := once
 	if job.Copies > info.Copies {
@@ -67,6 +71,7 @@ func Lay(pages document.Pages, info ipp.Info, o Options) (ipp.Job, error) {
 		sheets = slices.Repeat(once, job.Copies)
 		job.Copies = 1
 	}
+	job.Sheets = len(sheets)
 	switch format {
 	case ipp.FormatPDF:
 		job.Write = func(w io.Writer) error { return s.pdf(w, once, len(sheets)/len(once)) }
@@ -87,6 +92,8 @@ const (
 	// again is how much of a long page the next sheet repeats, in inches, so a
 	// line at the end of a sheet is whole on one of the two.
 	again = 0.25
+	// most is how many sheets a page may take; a longer one gets small instead.
+	most = 40
 )
 
 // part is what goes on one side of a sheet: some rows of a page, or nothing
@@ -108,11 +115,13 @@ func (s sheet) plan() []part {
 	for i := range s.pages.Len() {
 		w, h := s.pages.Size(i)
 		wide := min(1, (s.media.Width-2*s.marginX)/w)
-		if h <= max(tall, s.media.Height*1.1) || h*wide <= room {
+		rows := room / wide
+		// Where a sheet holds hardly more than it repeats, going over several
+		// helps nobody
+		if h <= max(tall, s.media.Height*1.1) || h <= rows || rows < 4*again || (h-again)/(rows-again) > most {
 			out = append(out, part{page: i, upto: h, scale: min(wide, room/h)})
 			continue
 		}
-		rows := room / wide
 		for from := 0.0; ; from += rows - again {
 			out = append(out, part{page: i, from: from, upto: min(h, from+rows), scale: wide, split: true})
 			if from+rows >= h {

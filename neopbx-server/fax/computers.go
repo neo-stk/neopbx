@@ -281,6 +281,9 @@ func (s *Service) computerWork(ctx context.Context, computer string, reported ma
 		if err != nil {
 			continue
 		}
+		if j.state == PrintWaiting {
+			j.sentAt = httpx.TimeOf(s.now())
+		}
 		j.state, j.seenAt = PrintSending, httpx.TimeOf(s.now())
 		if err := s.keep(ctx, &j, "", computerAway); err != nil {
 			return nil, err
@@ -345,7 +348,7 @@ func (s *Service) onComputer(ctx context.Context, p Printer, j *printJob) error 
 	if !j.fax.Valid {
 		return s.takeBack(ctx, nil, *j)
 	}
-	if s.now().Sub(j.createdAt.Time) > printWait {
+	if j.since(s.now()) > printWait {
 		if j.state == PrintWaiting {
 			return s.end(ctx, j, PrintFailed, PrintTooLate)
 		}

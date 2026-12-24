@@ -5249,6 +5249,7 @@
       "action": "Cetak",
       "again": "Cetak lagi",
       "reason": {
+        "box_changed": "Kotak faks tidak lagi mencetak di printer ini.",
         "busy": "Printer sedang sibuk.",
         "cancelled_there": "Seseorang membatalkannya di printer.",
         "certificate": "Printer menunjukkan sertifikat baru.",
@@ -5264,6 +5265,7 @@
         "no_toner": "Toner atau tinta printer habis.",
         "not_a_printer": "Tidak ada printer yang menjawab di alamat ini.",
         "open": "Penutup printer terbuka.",
+        "other_department": "Printer ini milik departemen lain.",
         "stopped": "Printer dihentikan.",
         "too_late": "Printer tidak menerima apa pun selama dua minggu.",
         "unreachable": "Printer mati atau tidak dapat dijangkau."

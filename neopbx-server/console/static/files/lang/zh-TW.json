@@ -5249,6 +5249,7 @@
       "action": "列印",
       "again": "重新列印",
       "reason": {
+        "box_changed": "此傳真信箱不再使用此印表機列印。",
         "busy": "印表機忙碌中。",
         "cancelled_there": "有人在印表機上取消了它。",
         "certificate": "印表機出示了新憑證。",
@@ -5264,6 +5265,7 @@
         "no_toner": "印表機的碳粉或墨水已用完。",
         "not_a_printer": "此位址沒有印表機回應。",
         "open": "印表機的蓋板開著。",
+        "other_department": "此印表機屬於其他部門。",
         "stopped": "印表機已停止。",
         "too_late": "印表機兩週內沒有接收任何內容。",
         "unreachable": "印表機已關閉或無法連線。"

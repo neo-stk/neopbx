@@ -5249,6 +5249,7 @@
       "action": "Print",
       "again": "Print again",
       "reason": {
+        "box_changed": "The fax box no longer prints on this printer.",
         "busy": "The printer is busy.",
         "cancelled_there": "Somebody cancelled it at the printer.",
         "certificate": "The printer shows a new certificate.",
@@ -5264,6 +5265,7 @@
         "no_toner": "The printer is out of toner or ink.",
         "not_a_printer": "No printer answers at this address.",
         "open": "A cover of the printer is open.",
+        "other_department": "This printer belongs to another department.",
         "stopped": "The printer is stopped.",
         "too_late": "The printer took nothing for two weeks.",
         "unreachable": "The printer is off or cannot be reached."

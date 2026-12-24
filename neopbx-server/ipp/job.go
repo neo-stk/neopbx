@@ -20,6 +20,8 @@ type Job struct {
 	// Write writes the document. It may run more than once, and writes the
 	// same each time.
 	Write func(w io.Writer) error
+	// Sheets is how many sides the document has, for how long it may take.
+	Sheets int
 }
 
 // State is how far a job got at the printer.
@@ -100,14 +102,14 @@ func jobID(a *Message) (int32, error) {
 	return id, nil
 }
 
-// ErrMaybe is a document that went out whole without an answer: the printer
-// may have it.
+// ErrMaybe is a document of which something left without an answer: the printer
+// may have it, or printed some of it.
 var ErrMaybe = errors.New("ipp: the printer may have the document")
 
 // Send gives a job made by Create its document.
 func (c *Client) Send(ctx context.Context, id int32, j Job) error {
 	m := c.request(OpSendDocument, AInt("job-id", id), AName("requesting-user-name", c.user()), AMime("document-format", j.Format), ABool("last-document", true))
-	_, sent, err := c.do(ctx, m, j.Write)
+	_, sent, err := c.do(ctx, m, &j)
 	return maybe(sent, err)
 }
 
@@ -116,7 +118,7 @@ func (c *Client) Send(ctx context.Context, id int32, j Job) error {
 func (c *Client) Print(ctx context.Context, j Job) (int32, error) {
 	m := c.request(OpPrintJob, AName("requesting-user-name", c.user()), AName("job-name", j.Name), AMime("document-format", j.Format))
 	m.Groups = append(m.Groups, Group{Tag: TagJob, Attrs: j.template()})
-	a, sent, err := c.do(ctx, m, j.Write)
+	a, sent, err := c.do(ctx, m, &j)
 	if err != nil {
 		return 0, maybe(sent, err)
 	}
@@ -138,7 +140,7 @@ func (c *Client) Deliver(ctx context.Context, j Job, i Info) (int32, error) {
 
 func maybe(sent bool, err error) error {
 	var refused *StatusError
-	if err == nil || !sent || errors.As(err, &refused) || errors.Is(err, ErrDocument) {
+	if err == nil || !sent || errors.As(err, &refused) || errors.Is(err, ErrLogin) || errors.Is(err, ErrPlainLogin) {
 		return err
 	}
 	return errors.Join(ErrMaybe, err)

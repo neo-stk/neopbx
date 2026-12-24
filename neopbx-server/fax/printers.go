@@ -581,20 +581,44 @@ func (s *Service) FindPrinters(ctx context.Context) ([]FoundPrinter, error) {
 	return out, nil
 }
 
-// clearPrinter takes the printer from a box whose person changed company: its
-// faxes print there no more, also the ones that wait.
-func clearPrinter(ctx context.Context, q store.Querier, box int64, now time.Time) error {
+// movePrints takes the faxes of a box that wait along to the printer the box has
+// now; without one they are not printed.
+func movePrints(ctx context.Context, q store.Querier, b Box, now time.Time) error {
+	at := store.TimeValue(now)
+	if b.PrinterID == nil {
+		_, err := q.Exec(ctx, `UPDATE fax_prints SET state = 'failed', reason = ?, finished_at = ? WHERE state = 'waiting' AND fax_id IN (SELECT id FROM faxes WHERE box_id = ?)`,
+			PrintBoxChanged, at, b.ID)
+		return err
+	}
+	p, err := GetPrinter(ctx, q, *b.PrinterID)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `UPDATE fax_prints SET printer_id = ?, printer_name = ?, reason = ?, attempts = 0, next_at = ?
+		WHERE state = 'waiting' AND printer_id <> ? AND fax_id IN (SELECT id FROM faxes WHERE box_id = ?)`, p.ID, p.Name, p.Problem, at, p.ID, b.ID)
+	return err
+}
+
+// clearPrinter takes the printer from a box whose person changed company, when
+// the box may not use it any more, and with it what waits there.
+func clearPrinter(ctx context.Context, q store.Querier, box, from int64, now time.Time) error {
 	b, err := GetBox(ctx, q, box)
-	if err != nil || b.PrinterID == nil {
+	if err != nil {
+		return err
+	}
+	if err := checkBoxPrinter(ctx, q, b); err == nil {
+		return nil
+	} else if _, refused := AsProblem(err); !refused {
 		return err
 	}
 	if _, err := q.Exec(ctx, `UPDATE fax_boxes SET printer_id = NULL WHERE id = ?`, box); err != nil {
 		return err
 	}
-	if _, err := q.Exec(ctx, `UPDATE fax_prints SET state = 'cancelled', reason = '', finished_at = ? WHERE state = 'waiting' AND fax_id IN (SELECT id FROM faxes WHERE box_id = ?)`,
-		store.TimeValue(now), box); err != nil {
+	name := b.PrinterName
+	b.PrinterID = nil
+	if err := movePrints(ctx, q, b, now); err != nil {
 		return err
 	}
-	return auditlog.Write(ctx, q, systemActor, auditlog.Entry{Action: "fax_box.printer_cleared", TargetType: "fax_box", TargetID: idText(box), DepartmentID: b.DepartmentID,
-		Details: map[string]any{"box": b.Name, "printer": b.PrinterName}})
+	return auditlog.Write(ctx, q, systemActor, auditlog.Entry{Action: "fax_box.printer_cleared", TargetType: "fax_box", TargetID: idText(box), DepartmentID: from,
+		Details: map[string]any{"box": b.Name, "printer": name}})
 }

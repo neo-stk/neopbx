@@ -5249,6 +5249,7 @@
       "action": "Tipărește",
       "again": "Tipărește din nou",
       "reason": {
+        "box_changed": "Căsuța de fax nu mai tipărește la această imprimantă.",
         "busy": "Imprimanta este ocupată.",
         "cancelled_there": "Cineva a anulat-o la imprimantă.",
         "certificate": "Imprimanta prezintă un certificat nou.",
@@ -5264,6 +5265,7 @@
         "no_toner": "Imprimanta nu mai are toner sau cerneală.",
         "not_a_printer": "Nicio imprimantă nu răspunde la această adresă.",
         "open": "Un capac al imprimantei este deschis.",
+        "other_department": "Această imprimantă aparține altui departament.",
         "stopped": "Imprimanta este oprită temporar.",
         "too_late": "Imprimanta nu a acceptat nimic timp de două săptămâni.",
         "unreachable": "Imprimanta este oprită sau inaccesibilă."

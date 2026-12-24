@@ -5249,6 +5249,7 @@
       "action": "Drukuj",
       "again": "Drukuj ponownie",
       "reason": {
+        "box_changed": "Skrzynka faksowa nie drukuje już na tej drukarce.",
         "busy": "Drukarka jest zajęta.",
         "cancelled_there": "Ktoś anulował to przy drukarce.",
         "certificate": "Drukarka pokazuje nowy certyfikat.",
@@ -5264,6 +5265,7 @@
         "no_toner": "W drukarce skończył się toner lub tusz.",
         "not_a_printer": "Pod tym adresem nie odpowiada żadna drukarka.",
         "open": "Pokrywa drukarki jest otwarta.",
+        "other_department": "Ta drukarka należy do innego działu.",
         "stopped": "Drukarka jest zatrzymana.",
         "too_late": "Drukarka nic nie przyjęła przez dwa tygodnie.",
         "unreachable": "Drukarka jest wyłączona lub nieosiągalna."

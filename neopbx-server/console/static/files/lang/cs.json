@@ -5249,6 +5249,7 @@
       "action": "Tisknout",
       "again": "Vytisknout znovu",
       "reason": {
+        "box_changed": "Faxová schránka už na této tiskárně netiskne.",
         "busy": "Tiskárna je zaneprázdněná.",
         "cancelled_there": "Někdo to na tiskárně zrušil.",
         "certificate": "Tiskárna ukazuje nový certifikát.",
@@ -5264,6 +5265,7 @@
         "no_toner": "V tiskárně došel toner nebo inkoust.",
         "not_a_printer": "Na této adrese žádná tiskárna neodpovídá.",
         "open": "Kryt tiskárny je otevřený.",
+        "other_department": "Tato tiskárna patří jinému oddělení.",
         "stopped": "Tiskárna je zastavená.",
         "too_late": "Tiskárna dva týdny nic nepřijala.",
         "unreachable": "Tiskárna je vypnutá nebo nedostupná."

@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
+	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
 )
 
 // The other direction (docs/fax.md, Through a computer): the app prints the
@@ -171,6 +173,15 @@ func (l *Local) Offer(ctx context.Context) (id, name string, printers []LocalPri
 	return id, name, printers, err
 }
 
+// localRefusals is how often a print system may refuse a fax.
+const localRefusals = 3
+
+// refusedLocally reports a refusal of this fax and no trouble with the printer.
+func refusedLocally(err error) bool {
+	var refused *ipp.StatusError
+	return errors.As(err, &refused) && !ipp.Later(err) || errors.Is(err, paper.ErrFormat)
+}
+
 // Print prints a job, or follows it when the journal has it, and reports each
 // change until it ended.
 func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) error {
@@ -198,6 +209,7 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 			return nil
 		}
 	}
+	refusals := 0
 	for {
 		e, there, err := l.read(j.ID)
 		if err != nil {
@@ -230,7 +242,13 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 			case errors.Is(err, document.ErrUnsupported), errors.Is(err, document.ErrCorrupt), errors.Is(err, document.ErrTooLarge):
 				return end(e, LocalState{localFailed, "no_document"})
 			case again:
-				// Nothing of it was printed: it starts anew
+				// Nothing of it was printed: it starts anew, unless the print
+				// system refuses this fax each time, which holds up the next one
+				if refusedLocally(err) {
+					if refusals++; refusals == localRefusals {
+						return end(e, LocalState{localFailed, "gave_up"})
+					}
+				}
 				if err := os.Remove(l.entryFile(j.ID)); err != nil {
 					return err
 				}

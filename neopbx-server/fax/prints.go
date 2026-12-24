@@ -61,6 +61,11 @@ const (
 	// PrintCancelledThere: somebody cancelled the job at the printer.
 	PrintCancelledThere = "cancelled_there"
 	PrintNoDocument     = "no_document"
+	// PrintBoxChanged: the box got no printer, or its person another company,
+	// while the fax waited.
+	PrintBoxChanged = "box_changed"
+	// PrintOther: the box's printer belongs to another department.
+	PrintOther = "other_department"
 	// PrintTooLate: the printer took nothing for printWeeks.
 	PrintTooLate = "too_late"
 )
@@ -103,17 +108,19 @@ const printStuck = 30 * time.Minute
 const maxGivenUp = 3
 
 type printJob struct {
-	id        int64
-	fax       sql.NullInt64
-	printer   sql.NullInt64
-	state     string
-	reason    string
-	name      string
-	job       int32
-	oneStep   bool
-	attempts  int
-	nextAt    httpx.Time
-	seenAt    httpx.Time
+	id       int64
+	fax      sql.NullInt64
+	printer  sql.NullInt64
+	state    string
+	reason   string
+	name     string
+	job      int32
+	oneStep  bool
+	attempts int
+	nextAt   httpx.Time
+	seenAt   httpx.Time
+	// sentAt is when its document last began to go out.
+	sentAt    httpx.Time
 	createdAt httpx.Time
 	// told is what the browsers know: the state and the reason.
 	told string
@@ -122,28 +129,40 @@ type printJob struct {
 	was string
 }
 
-const printColumns = `id, fax_id, printer_id, state, reason, job_name, job_id, one_step, attempts, next_at, seen_at, created_at`
+// since is how long the printer has had the print, or how long it waits.
+func (j printJob) since(now time.Time) time.Duration {
+	if j.state != PrintWaiting && !j.sentAt.IsZero() {
+		return now.Sub(j.sentAt.Time)
+	}
+	return now.Sub(j.createdAt.Time)
+}
+
+const printColumns = `id, fax_id, printer_id, state, reason, job_name, job_id, one_step, attempts, next_at, seen_at, sent_at, created_at`
 
 func scanPrint(s interface{ Scan(...any) error }) (printJob, error) {
 	var j printJob
 	var one int
-	err := s.Scan(&j.id, &j.fax, &j.printer, &j.state, &j.reason, &j.name, &j.job, &one, &j.attempts, &j.nextAt, &j.seenAt, &j.createdAt)
+	err := s.Scan(&j.id, &j.fax, &j.printer, &j.state, &j.reason, &j.name, &j.job, &one, &j.attempts, &j.nextAt, &j.seenAt, &j.sentAt, &j.createdAt)
 	j.oneStep, j.told, j.was = one != 0, j.state+" "+j.reason, j.state
 	return j, err
 }
 
 // queueReceived stores the print of a fax a box received, in the transaction
-// that stores the fax. A box without a printer, or with one it may not use any
-// more, prints nothing.
+// that stores the fax. A box without a printer prints nothing, and one that may
+// not use its printer any more says so on the fax.
 func (s *Service) queueReceived(ctx context.Context, tx *store.Tx, faxID, boxID int64, now time.Time) error {
 	b, err := GetBox(ctx, tx, boxID)
 	if err != nil || b.PrinterID == nil {
 		return err
 	}
 	if err := checkBoxPrinter(ctx, tx, b); err != nil {
-		if _, refused := AsProblem(err); refused {
-			return nil
+		if _, refused := AsProblem(err); !refused {
+			return err
 		}
+		// It says on the fax why it does not come out
+		at := store.TimeValue(now)
+		_, err := tx.Exec(ctx, `INSERT INTO fax_prints (fax_id, printer_id, printer_name, automatic, state, reason, job_name, next_at, created_at, finished_at)
+			VALUES (?, ?, ?, 1, 'failed', ?, '', ?, ?, ?) ON CONFLICT DO NOTHING`, faxID, *b.PrinterID, b.PrinterName, PrintOther, at, at, at)
 		return err
 	}
 	return insertPrint(ctx, tx, faxID, *b.PrinterID, true, nil, now)
@@ -359,7 +378,7 @@ func (s *Service) print(ctx context.Context, j printJob) error {
 	if !j.fax.Valid {
 		return s.takeBack(ctx, c, j)
 	}
-	if s.now().Sub(j.createdAt.Time) > printWait {
+	if j.since(s.now()) > printWait {
 		if j.state == PrintWaiting {
 			return s.end(ctx, &j, PrintFailed, PrintTooLate)
 		}
@@ -375,7 +394,7 @@ func (s *Service) print(ctx context.Context, j printJob) error {
 // the printer answered. A printer that is off may still hold the job, so it is
 // asked for as long as a print waits.
 func (s *Service) takeBack(ctx context.Context, c *ipp.Client, j printJob) error {
-	if j.state != PrintWaiting && s.now().Sub(j.createdAt.Time) <= printWait {
+	if j.state != PrintWaiting && j.since(s.now()) <= printWait {
 		id, err := j.job, error(nil)
 		if id == 0 && j.oneStep {
 			id, _, err = c.FindJob(ctx, j.name)
@@ -429,8 +448,7 @@ func (s *Service) send(ctx context.Context, c *ipp.Client, p Printer, j *printJo
 	}
 	if err != nil {
 		// Its drive or copy is away, which says nothing about the fax
-		_, dberr := s.o.DB.Exec(ctx, `UPDATE fax_prints SET attempts = attempts - 1 WHERE id = ? AND state = 'waiting'`, j.id)
-		return errors.Join(err, dberr)
+		return errors.Join(err, s.untried(ctx, j))
 	}
 	defer done()
 	for {
@@ -452,6 +470,51 @@ func (s *Service) send(ctx context.Context, c *ipp.Client, p Printer, j *printJo
 	}
 }
 
+// untried gives back a try that says nothing about the fax, also while the
+// server stops.
+func (s *Service) untried(ctx context.Context, j *printJob) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	_, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET attempts = attempts - 1 WHERE id = ? AND attempts > 0`, j.id)
+	j.attempts = max(0, j.attempts-1)
+	return err
+}
+
+// takeOff cancels a job at the printer that has no use any more, also while the
+// server stops.
+func takeOff(ctx context.Context, c *ipp.Client, id int32) {
+	if id > 0 {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = c.Cancel(ctx, id)
+	}
+}
+
+// troubled reports an error that every fax would meet at the printer: it is
+// off or busy, or somebody has to look at its login or certificate.
+func troubled(err error) bool {
+	switch reasonOfPrinter(err, ipp.Info{}) {
+	case PrintLogin, PrintPlainLogin, PrintCertificate:
+		return true
+	}
+	return ipp.Later(err)
+}
+
+// refused puts a fax back that the printer did not take and of which nothing
+// was printed. Trouble with the printer costs no try; a refusal of this fax
+// does, so the faxes behind it get their turn.
+func (s *Service) refused(ctx context.Context, j *printJob, info ipp.Info, err error) error {
+	j.state, j.job, j.oneStep = PrintWaiting, 0, false
+	if troubled(err) {
+		j.attempts = max(0, j.attempts-1)
+		return s.hold(ctx, j, reasonOfPrinter(err, info))
+	}
+	if j.attempts >= maxGivenUp {
+		return s.end(ctx, j, PrintFailed, PrintGaveUp)
+	}
+	return s.keep(ctx, j, "", 20*time.Second)
+}
+
 // deliver makes the job at the printer and sends its document. The state goes
 // to sending before the document leaves, so a restart in between asks the
 // printer first.
@@ -462,26 +525,28 @@ func (s *Service) deliver(ctx context.Context, c *ipp.Client, info ipp.Info, j *
 	if steps {
 		if id, err = c.Create(ctx, job); err != nil {
 			// A job without a document prints nothing
-			if ipp.WrongFormat(err) || errors.Is(err, context.Canceled) {
+			if ipp.WrongFormat(err) {
 				return err
 			}
-			j.attempts--
-			return s.hold(ctx, j, reasonOfPrinter(err, info))
+			if errors.Is(err, context.Canceled) {
+				return errors.Join(err, s.untried(ctx, j))
+			}
+			return s.refused(ctx, j, info, err)
 		}
 	}
-	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = 'sending', reason = '', job_id = ?, one_step = ?, seen_at = ? WHERE id = ? AND state = 'waiting' AND fax_id IS NOT NULL AND printer_id = ?`,
-		id, boolInt(!steps), store.TimeValue(s.now()), j.id, j.printer.Int64)
+	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = 'sending', reason = '', job_id = ?, one_step = ?, seen_at = ?, sent_at = ? WHERE id = ? AND state = 'waiting' AND fax_id IS NOT NULL AND printer_id = ?`,
+		id, boolInt(!steps), store.TimeValue(s.now()), store.TimeValue(s.now()), j.id, j.printer.Int64)
 	if err != nil {
-		return err
+		takeOff(ctx, c, id)
+		return errors.Join(err, s.untried(ctx, j))
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		// The fax was deleted or its printer removed at this moment
-		if steps {
-			_ = c.Cancel(ctx, id)
-		}
-		return nil
+		// The fax was deleted, or got another printer, at this moment
+		takeOff(ctx, c, id)
+		return s.untried(ctx, j)
 	}
 	j.state, j.job, j.oneStep, j.seenAt = PrintSending, id, !steps, httpx.TimeOf(s.now())
+	j.sentAt = j.seenAt
 	j.told, j.was = PrintSending+" ", PrintSending
 	s.printed(ctx, j)
 	if steps {
@@ -509,19 +574,27 @@ func (s *Service) deliver(ctx context.Context, c *ipp.Client, info ipp.Info, j *
 		case st.Cancelled, ipp.IsStatus(err, 0x0508):
 			return s.end(ctx, j, PrintFailed, PrintCancelledThere)
 		}
-		j.state, j.job = PrintWaiting, 0
 		if ipp.WrongFormat(err) {
+			j.state, j.job = PrintWaiting, 0
 			_, dberr := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = 'waiting', job_id = 0 WHERE id = ? AND state = 'sending'`, j.id)
 			j.was = PrintWaiting
 			return errors.Join(dberr, err)
 		}
-		j.attempts--
-		return s.hold(ctx, j, reasonOfPrinter(err, info))
+		return s.refused(ctx, j, info, err)
 	}
 	if ctx.Err() != nil {
-		return err // the next start follows it
+		// The next start follows it
+		return errors.Join(err, s.untried(ctx, j))
 	}
-	if errors.Is(err, ipp.ErrDocument) && unreadable(err) {
+	if !errors.Is(err, ipp.ErrMaybe) {
+		// Nothing of the document left the server
+		takeOff(ctx, c, id)
+		if unreadable(err) {
+			return s.end(ctx, j, PrintFailed, PrintNoDocument)
+		}
+		return s.refused(ctx, j, info, err)
+	}
+	if unreadable(err) {
 		// The pages before the one that does not read may be out
 		var st ipp.Status
 		if steps {
@@ -604,12 +677,12 @@ func (s *Service) follow(ctx context.Context, c *ipp.Client, j *printJob) error 
 	reason := ""
 	if info.Stopped {
 		reason = reasonOfPrinter(nil, info)
-	} else if s.now().Sub(j.createdAt.Time) > printStuck {
+	} else if j.since(s.now()) > printStuck {
 		reason = PrintBusy
 	}
 	s.printerState(ctx, j.printer.Int64, reason)
 	pause := 3 * time.Second
-	switch age := s.now().Sub(j.createdAt.Time); {
+	switch age := j.since(s.now()); {
 	case age > time.Hour:
 		pause = time.Minute
 	case age > 2*time.Minute:
@@ -656,8 +729,8 @@ func (s *Service) hold(ctx context.Context, j *printJob, reason string) error {
 // keep writes a job that goes on after a pause.
 func (s *Service) keep(ctx context.Context, j *printJob, reason string, pause time.Duration) error {
 	j.reason = reason
-	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = ?, reason = ?, job_id = ?, one_step = ?, attempts = ?, seen_at = ?, next_at = ? WHERE id = ? AND state = ?`,
-		j.state, reason, j.job, boolInt(j.oneStep), j.attempts, timeOrNil(j.seenAt.Time), store.TimeValue(s.now().Add(pause)), j.id, j.was)
+	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = ?, reason = ?, job_id = ?, one_step = ?, attempts = ?, seen_at = ?, sent_at = ?, next_at = ? WHERE id = ? AND state = ?`,
+		j.state, reason, j.job, boolInt(j.oneStep), j.attempts, timeOrNil(j.seenAt.Time), timeOrNil(j.sentAt.Time), store.TimeValue(s.now().Add(pause)), j.id, j.was)
 	if err != nil {
 		return err
 	}

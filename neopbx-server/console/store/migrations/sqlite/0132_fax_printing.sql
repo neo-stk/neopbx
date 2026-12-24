@@ -38,8 +38,9 @@ ALTER TABLE fax_boxes ADD COLUMN printer_id INTEGER REFERENCES fax_printers (id)
 -- it), 'printed', 'failed', 'unsure' (nobody knows whether it came out) or
 -- 'cancelled'. job_name finds the job at the printer, job_id is its number
 -- there, one_step says the job went out in one request. seen_at is when the
--- printer last knew the job. fax_id is NULL once the fax is deleted: then the
--- job is taken back from the printer and the row goes.
+-- printer last knew the job, sent_at when its document last began to go out.
+-- fax_id is NULL once the fax is deleted: then the job is taken back from the
+-- printer and the row goes.
 CREATE TABLE fax_prints (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     fax_id INTEGER REFERENCES faxes (id) ON DELETE SET NULL,
@@ -55,6 +56,7 @@ CREATE TABLE fax_prints (
     attempts INTEGER NOT NULL DEFAULT 0,
     next_at TEXT NOT NULL,
     seen_at TEXT,
+    sent_at TEXT,
     created_at TEXT NOT NULL,
     finished_at TEXT
 );

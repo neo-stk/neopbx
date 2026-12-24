@@ -5249,6 +5249,7 @@
       "action": "Udskriv",
       "again": "Udskriv igen",
       "reason": {
+        "box_changed": "Faxboksen udskriver ikke længere på denne printer.",
         "busy": "Printeren er optaget.",
         "cancelled_there": "Nogen annullerede det ved printeren.",
         "certificate": "Printeren viser et nyt certifikat.",
@@ -5264,6 +5265,7 @@
         "no_toner": "Printeren mangler toner eller blæk.",
         "not_a_printer": "Ingen printer svarer på denne adresse.",
         "open": "En låge på printeren er åben.",
+        "other_department": "Denne printer hører til en anden afdeling.",
         "stopped": "Printeren er stoppet.",
         "too_late": "Printeren tog intet imod i to uger.",
         "unreachable": "Printeren er slukket eller kan ikke nås."

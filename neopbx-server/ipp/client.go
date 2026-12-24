@@ -138,17 +138,21 @@ const (
 	maxDrain      = 64 << 10
 	dialTimeout   = 5 * time.Second
 	answerTimeout = 20 * time.Second
-	// documentTimeout covers a document: a slow printer takes it no faster
-	// than it prints.
-	documentTimeout = 30 * time.Minute
+	// documentPause is how long a printer may take nothing of a document: one
+	// that is warming up or waits for paper. A document may take documentBase
+	// and sheetTime for each side, since a slow printer takes it no faster than
+	// it prints.
+	documentPause = 10 * time.Minute
+	documentBase  = 20 * time.Minute
+	sheetTime     = time.Minute
 )
 
 // Client speaks to one printer. The zero value of every field but Address
 // works.
 type Client struct {
 	Address Address
-	// Wait is how long an answer may take, zero for answerTimeout; a document
-	// has DocumentWait, zero for documentTimeout.
+	// Wait is how long an answer may take, zero for answerTimeout. A document
+	// may stand still for DocumentWait, zero for documentPause.
 	Wait, DocumentWait time.Duration
 	// Seen gets the certificate the printer showed, when it speaks TLS.
 	Seen func(cert *x509.Certificate)
@@ -263,16 +267,24 @@ func (c *Client) request(op uint16, attrs ...Attr) *Message {
 	return &Message{Major: 2, Minor: 0, Code: op, RequestID: c.id.Add(1), Groups: []Group{{Tag: TagOperation, Attrs: append(head, attrs...)}}}
 }
 
-// do sends a request, followed by the document that doc writes, and reads the
-// answer. sent reports whether the printer may have read the whole request: only
-// then can a lost answer hide a job. The document is never in memory as a whole.
-func (c *Client) do(ctx context.Context, m *Message, doc func(io.Writer) error) (answer *Message, sent bool, err error) {
-	wait := cmp.Or(c.Wait, answerTimeout)
-	if doc != nil {
-		wait = cmp.Or(c.DocumentWait, documentTimeout)
+// do sends a request, followed by the document of a job, and reads the answer.
+// sent reports whether anything of the document left: only then can a lost
+// answer hide paper. The document is never in memory as a whole.
+func (c *Client) do(parent context.Context, m *Message, j *Job) (answer *Message, sent bool, err error) {
+	wait, pause := cmp.Or(c.Wait, answerTimeout), time.Duration(0)
+	var doc func(io.Writer) error
+	if j != nil {
+		doc, pause = j.Write, cmp.Or(c.DocumentWait, documentPause)
+		wait = documentBase + time.Duration(j.Sheets)*sheetTime
 	}
-	ctx, cancel := context.WithTimeout(ctx, wait)
+	ctx, cancel := context.WithTimeout(parent, wait)
 	defer cancel()
+	moved := func() {}
+	if j != nil {
+		still := time.AfterFunc(pause, cancel)
+		defer still.Stop()
+		moved = func() { still.Reset(pause) }
+	}
 	t := c.transport()
 	defer t.CloseIdleConnections()
 	client := &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -283,7 +295,7 @@ func (c *Client) do(ctx context.Context, m *Message, doc func(io.Writer) error) 
 		size = int64(len(head))
 	}
 	for {
-		body := newBody(head, doc, size)
+		body := newBody(head, doc, moved)
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Address.url(), body)
 		if err != nil {
 			body.Close()
@@ -308,9 +320,12 @@ func (c *Client) do(ctx context.Context, m *Message, doc func(io.Writer) error) 
 		if err != nil {
 			body.Close()
 			if made := body.failed(); made != nil {
-				return nil, false, errors.Join(ErrDocument, made)
+				return nil, body.began.Load(), errors.Join(ErrDocument, made)
 			}
-			return nil, body.done.Load(), c.failure(err)
+			if ctx.Err() != nil && parent.Err() == nil {
+				err = ErrUnreachable // it took too long
+			}
+			return nil, body.began.Load(), c.failure(err)
 		}
 		if ip := c.reached.Load(); res.StatusCode == http.StatusBadRequest && c.byIP.Load() == nil && ip != nil {
 			// CUPS and others answer only to names they know as their own, and
@@ -338,18 +353,19 @@ func (c *Client) do(ctx context.Context, m *Message, doc func(io.Writer) error) 
 			if err != nil {
 				return nil, false, ErrLogin
 			}
-			if !c.Address.TLS && !c.Address.Plain && strings.HasPrefix(login, "Basic ") {
+			if !c.Address.TLS && !c.Address.Plain {
+				// A digest can be guessed from too
 				return nil, false, ErrPlainLogin
 			}
 			continue
 		}
-		answer, sent, err := read(res, m)
+		answer, err := read(res, m)
 		drain(res)
 		body.Close()
 		if made := body.failed(); made != nil && answer == nil {
-			return nil, false, errors.Join(ErrDocument, made)
+			err = errors.Join(ErrDocument, made)
 		}
-		return answer, sent, err
+		return answer, body.began.Load(), err
 	}
 }
 
@@ -361,18 +377,19 @@ func (c *counter) Write(p []byte) (int, error) { *c += counter(len(p)); return l
 // body is a request with its document, which is made while it is sent.
 type body struct {
 	*io.PipeReader
-	size, n int64
-	// done is set once all of it was read for sending.
-	done atomic.Bool
-	made chan struct{}
-	err  error
+	head, n int64
+	// began is set once something after the head was read for sending.
+	began atomic.Bool
+	moved func()
+	made  chan struct{}
+	err   error
 }
 
 var errBodyClosed = errors.New("ipp: the request ended")
 
-func newBody(head []byte, doc func(io.Writer) error, size int64) *body {
+func newBody(head []byte, doc func(io.Writer) error, moved func()) *body {
 	r, w := io.Pipe()
-	b := &body{PipeReader: r, size: size, made: make(chan struct{})}
+	b := &body{PipeReader: r, head: int64(len(head)), moved: moved, made: make(chan struct{})}
 	go func() {
 		defer close(b.made)
 		_, err := w.Write(head)
@@ -387,9 +404,10 @@ func newBody(head []byte, doc func(io.Writer) error, size int64) *body {
 
 func (b *body) Read(p []byte) (int, error) {
 	n, err := b.PipeReader.Read(p)
-	if b.n += int64(n); errors.Is(err, io.EOF) || b.size >= 0 && b.n >= b.size {
-		b.done.Store(true)
+	if b.n += int64(n); b.n > b.head {
+		b.began.Store(true)
 	}
+	b.moved()
 	return n, err
 }
 
@@ -414,35 +432,35 @@ func drain(res *http.Response) {
 }
 
 // read reads the printer's answer to m.
-func read(res *http.Response, m *Message) (*Message, bool, error) {
+func read(res *http.Response, m *Message) (*Message, error) {
 	switch {
 	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
-		return nil, false, ErrLogin
+		return nil, ErrLogin
 	case res.StatusCode >= 500:
 		// It broke somewhere after the request arrived
-		return nil, true, fmt.Errorf("%w: HTTP %d", ErrUnreachable, res.StatusCode)
+		return nil, fmt.Errorf("%w: HTTP %d", ErrUnreachable, res.StatusCode)
 	case res.StatusCode != http.StatusOK:
 		// A redirect too: it is not followed
-		return nil, false, fmt.Errorf("%w: HTTP %d", ErrNotPrinter, res.StatusCode)
+		return nil, fmt.Errorf("%w: HTTP %d", ErrNotPrinter, res.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
 	if err != nil {
-		return nil, true, fmt.Errorf("%w: the answer broke off", ErrUnreachable)
+		return nil, fmt.Errorf("%w: the answer broke off", ErrUnreachable)
 	}
 	if len(raw) > maxAnswer {
-		return nil, true, fmt.Errorf("%w: the answer is too long", ErrNotPrinter)
+		return nil, fmt.Errorf("%w: the answer is too long", ErrNotPrinter)
 	}
 	answer, err := Decode(raw)
 	if err != nil {
-		return nil, true, fmt.Errorf("%w: %v", ErrNotPrinter, err)
+		return nil, fmt.Errorf("%w: %v", ErrNotPrinter, err)
 	}
 	if answer.RequestID != m.RequestID {
-		return nil, true, fmt.Errorf("%w: it answers another request", ErrNotPrinter)
+		return nil, fmt.Errorf("%w: it answers another request", ErrNotPrinter)
 	}
 	if answer.Code >= 0x0100 {
-		return answer, false, &StatusError{Code: answer.Code, Text: Clean(answer.Find(TagOperation, "status-message").Str(), 200)}
+		return answer, &StatusError{Code: answer.Code, Text: Clean(answer.Find(TagOperation, "status-message").Str(), 200)}
 	}
-	return answer, true, nil
+	return answer, nil
 }
 
 // failure is what went wrong with a connection, without its address.

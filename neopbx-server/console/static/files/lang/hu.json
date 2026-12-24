@@ -5249,6 +5249,7 @@
       "action": "Nyomtatás",
       "again": "Nyomtatás újra",
       "reason": {
+        "box_changed": "A faxfiók már nem erre a nyomtatóra nyomtat.",
         "busy": "A nyomtató foglalt.",
         "cancelled_there": "Valaki törölte a nyomtatónál.",
         "certificate": "A nyomtató új tanúsítványt mutat.",
@@ -5264,6 +5265,7 @@
         "no_toner": "A nyomtatóból kifogyott a toner vagy a tinta.",
         "not_a_printer": "Ezen a címen nem válaszol nyomtató.",
         "open": "A nyomtató egyik fedele nyitva van.",
+        "other_department": "Ez a nyomtató másik részleghez tartozik.",
         "stopped": "A nyomtató le van állítva.",
         "too_late": "A nyomtató két hétig semmit sem fogadott el.",
         "unreachable": "A nyomtató ki van kapcsolva vagy nem érhető el."
