@@ -497,6 +497,8 @@ jobs:
         run: |
           grep=$(python3 -I -c 'import sys; sys.path.insert(0, "../.github/ci"); import areas; print(areas.CORE_BROWSER_CALL)')
           ../.github/retry.sh 2 180 docker pull --quiet "mcr.microsoft.com/playwright:v$(node -p "require('../web-ui/node_modules/@playwright/test/package.json').version")-noble"
+          # The relay's run starts too, with no spec of it picked (coturnImage in calls/browsercalls/relay_test.go)
+          ../.github/retry.sh 2 120 docker pull --quiet mirror.gcr.io/coturn/coturn:4.7.0
           ../.github/ci/go test -tags browsercalls -count=1 -timeout 10m -v -run '^TestWebCallerInChromium$' ./calls/browsercalls/ -calls.grep "$grep"
 
       - name: The servers' logs
