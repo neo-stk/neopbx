@@ -446,6 +446,8 @@ FIREWALL=neopbx-sip-firewall.service
 helper_table() { nft list table inet "$FW_TABLE"; }
 
 FW_PASSWORD=$(owner_password)
+# Debian 13 waits for the count of a quiet minute
+! grep -qx 'VERSION_ID="13"' /etc/os-release || FW_QUIET_MINUTE=1
 fw_acl_check journalctl -u "$ASTERISK" -o cat --no-pager
 
 step "the firewall helper: update --sip-firewall adds it, the server holds no right to the firewall"
