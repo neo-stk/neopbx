@@ -1,5 +1,32 @@
 ## [Unreleased]
 
+### Fixed
+- A Docker install made from release tarballs takes the new version when it is updated from the next release's
+  tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
+  afterwards is not the new version (#3055).
+
+---
+
+## [1.1.0-rc.1] — 2026-12-24
+
+This is a release candidate: it is only offered to servers on the pre-release update channel. It has a new build of
+Asterisk, so read [Upgrading from 1.0.0](#upgrading-from-100) first.
+
+The changes most people will notice:
+
+- **Lines:** a line behind a router tells its provider the right address, follows its provider's DNS records and keeps
+  working while the name server is away. Admin Home says when an address is missing or leads nowhere.
+- **Emergency calls:** they go out also while the external address is unknown, the name server is away or the server is
+  restarting, and the phones of the department stay reachable for an hour afterwards.
+- **Faxes:** the console, the web caller and the apps show how far a fax is and how long it still takes.
+- **Desk phones:** they check the server's certificate, answer pages and intercom calls by themselves, and load the
+  phonebook. A shared phone takes the settings of whoever is logged in.
+- **Call flows:** the editor is one map that fills the window, and everything is done on it. **Try it** plays a call.
+- **Door stations:** the camera shows while it rings, and the people you list open the door from the call.
+- **Conference rooms:** record them, call outside numbers into them, and have them call people when they open.
+- **Recordings and voicemail:** transcripts per queue, extension and mailbox, a mood score, recordings in the apps, and
+  backups that hold greetings, music and meeting recordings.
+
 ### Added
 - With SIP over IPv6 on, a line reaches its provider over IPv6 also by name: by itself when the name has no IPv4
   address the server can reach, or set on the line under **Internet protocol**. Sign-in, calls and audio go the
@@ -214,6 +241,9 @@
   devices after that day (#3012).
 
 ### Changed
+- The call flow editor is one map that fills the window. Steps are added, connected, moved and set up right there, and
+  problems show where they are. On a phone and for screen readers the same flow is a list with the same functions.
+  **Try it** plays a call: you press keys and choose what the office hours, queues and lookups answer (#586).
 - From the first release of 2027, versions are year, release and fix: `27.1.0` is the first release of 2027, `27.1.1` a fix for it.
   The server and the apps of a release share the first two numbers.
 - A device certificate that is not the maker's counts as none, so a Snom phone that sends one gets its settings by the
@@ -745,7 +775,7 @@
 answers 403 now. GitHub forwards the old release and API addresses, so the update itself works.
 
 - Docker: update from the console's Updates page, or run
-  `sudo bash /opt/neopbx/neopbx-docker.sh update --release X.Y.Z`. The 1.0.0 manager downloads and
+  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0-rc.1`. The 1.0.0 manager downloads and
   checks the release and hands over to the release's own manager, which puts its `compose.yml` and
   itself into `/opt/neopbx`, pulls the images from `ghcr.io/neo-stk` and fixes `.env`. Only
   `compose.yml.prev` keeps the old path, for the way back with `neopbx-docker.sh rollback`.
@@ -755,9 +785,23 @@ answers 403 now. GitHub forwards the old release and API addresses, so the updat
   (#2596). Nothing restarts for it. For the release's Asterisk build run
   `sudo bash /opt/neopbx/neopbx.sh update --download` afterwards; it changes Asterisk only while no
   call is up. Without the Updates page:
-  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/vX.Y.Z/neopbx.sh && sudo bash neopbx.sh update --download`.
+  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/v1.1.0-rc.1/neopbx.sh && sudo bash neopbx.sh update --download`.
 - Desktop app on Linux: nothing to do. Once the new app replaces the fax printer's program, the
   program knows how the app was installed and goes with a removed deb or rpm.
+
+After the update, look at these. [upgrade-notes.md](docs/upgrade-notes.md) has every change of behaviour.
+
+- **Docker with HTTPS on:** the plain HTTP port 3376 stays open on every address until `/opt/neopbx/.env` has
+  `NEOPBX_PLAIN_HOST=127.0.0.1`. Add that line and run `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0-rc.1`,
+  unless a reverse proxy on another machine uses the port. New installs have it closed (#857).
+- **External address:** behind a router without one, Admin Home says that calls may have no sound. Enter the router's
+  public address or host name under **Settings**, **Network and certificates**.
+- **Desk phones:** leave them switched on. They fetch their settings and from then on refuse a server whose certificate
+  they cannot check.
+- **Highest fax speed:** the setting had no effect and holds now. Set it back to 14400 if you once lowered it and your
+  line carries more.
+- **S3 backup targets with an archive:** the access key needs `s3:ListBucket`.
+- **Greetings of menus:** backups from before the update do not hold them, so make a new one.
 
 ---
 
@@ -830,3 +874,4 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
 [1.0.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.1
 [1.0.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.2
 [1.0.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0
+[1.1.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.1

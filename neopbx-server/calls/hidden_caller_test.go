@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
+
+// recordTimes are the times in a call record printed with %+v.
+var recordTimes = regexp.MustCompile(`\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\S*( [+-]\d{4} \w+)?( m=\S+)?`)
 
 // A caller who withholds their number is anonymous on the phone, in the
 // record and for the block of anonymous callers, whichever way the provider
@@ -76,7 +80,8 @@ func TestACallerWhoHidesTheirNumberIsSeenByNobody(t *testing.T) {
 			n++
 			rec, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", n))
 			must(t, err)
-			if all := fmt.Sprintf("%+v", rec); strings.Contains(all, digits) == w.hidden || strings.Contains(all, "Weber") == w.hidden || rec.Anonymous != w.hidden {
+			// Without its times, whose digits may be those of the number
+			if all := recordTimes.ReplaceAllString(fmt.Sprintf("%+v", rec), ""); strings.Contains(all, digits) == w.hidden || strings.Contains(all, "Weber") == w.hidden || rec.Anonymous != w.hidden {
 				t.Errorf("the record is %s", all)
 			}
 			w.req.To = carriersim.AddressDID(3)
@@ -141,7 +146,7 @@ func TestABlockedNumberIsRefusedWhenItsCallerHidesIt(t *testing.T) {
 				n++
 				rec, err := pbx.WaitEnded(pbx.Context(), fmt.Sprintf("c%d", n))
 				must(t, err)
-				if all := fmt.Sprintf("%+v", rec); !rec.Anonymous || strings.Contains(all, from[len(from)-6:]) || (rec.Outcome == engine.OutcomeBlocked) != (from == blocked) {
+				if all := recordTimes.ReplaceAllString(fmt.Sprintf("%+v", rec), ""); !rec.Anonymous || strings.Contains(all, from[len(from)-6:]) || (rec.Outcome == engine.OutcomeBlocked) != (from == blocked) {
 					t.Errorf("the record of %+v is %s", way, all)
 				}
 			}
