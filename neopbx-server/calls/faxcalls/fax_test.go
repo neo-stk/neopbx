@@ -51,6 +51,9 @@ func faxSetup(t38 bool, results chan engine.FaxResult, change func(r *engine.Rou
 			cfg.Fax.Enabled = true
 			for i := range cfg.Trunks {
 				cfg.Trunks[i].T38 = t38
+				// The line is asked again and again whether the call is
+				// still there, which must not disturb a fax (#2959)
+				cfg.Trunks[i].SilenceSeconds = 1
 			}
 			return nil
 		},

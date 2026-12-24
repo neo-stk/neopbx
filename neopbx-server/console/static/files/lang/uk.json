@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "Відхилено на іншому пристрої",
     "result_failed": "помилка",
     "result_hung_up": "поклав слухавку",
+    "result_line_lost": "інша сторона зникла",
     "result_moved": "Перенесено на інший пристрій",
     "result_no_answer": "без відповіді",
     "result_rec_agreed": "абонент погодився",

@@ -112,7 +112,12 @@ apply end-subscriptions.patch
 # A caller the dial plan marked as hidden stays so until the call ends,
 # whatever the line sends about them during the call (#2933), and so does a
 # person here who hides their number, whatever changes on this side (#2936).
+# Any other call on a line keeps the caller ID it went out with (#2950).
 apply hidden-caller.patch
+
+# A line that sends nothing on an answered call is asked whether the call is
+# still there, and only a line that does not answer loses it (#2959).
+apply silent-line.patch
 
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes

@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "在另一台裝置上拒接",
     "result_failed": "失敗",
     "result_hung_up": "已掛斷",
+    "result_line_lost": "對方已無回應",
     "result_moved": "已轉到另一台裝置",
     "result_no_answer": "未接聽",
     "result_rec_agreed": "來電者已同意",

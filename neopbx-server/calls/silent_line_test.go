@@ -1,0 +1,313 @@
+//go:build calls
+
+package calls_test
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+)
+
+// silentCallerPerl calls from the carrier's address and sends no audio at
+// all, neither RTP nor RTCP. Its arguments are host, called number, Call-ID,
+// the methods it allows and the direction its audio has once the call is
+// answered. It answers every request of the call until the file
+// /tmp/gone-<Call-ID> is there, then nothing any more; with /tmp/forgot-<...>
+// it answers that it knows no such call. It prints how often it was asked.
+const silentCallerPerl = `use strict; use IO::Socket::INET; use IO::Select;
+sub now { open(my $f, "<", "/proc/uptime") or die; return (split / /, <$f>)[0]; } # the image has no Time::HiRes
+my ($host, $to, $cid, $allow, $dir) = @ARGV;
+my $s = IO::Socket::INET->new(PeerAddr=>$host, PeerPort=>5060, Proto=>"udp") or die "sock $!";
+my $ip = $s->sockhost; my $me = "$ip:".$s->sockport; my $sel = IO::Select->new($s);
+my ($cseq, $tag, $asked, $until, $first) = (1, "", 0, now() + 170, "From: <sip:+493023125703\@$ip>;tag=1\r\n");
+sub sdp { my $d = shift; return "v=0\r\no=- 1 $cseq IN IP4 $ip\r\ns=-\r\nc=IN IP4 $ip\r\nt=0 0\r\nm=audio 40000 RTP/AVP 8\r\na=rtpmap:8 PCMA/8000\r\na=$d\r\n"; }
+sub body { my $b = shift; return ($b ? "Content-Type: application/sdp\r\n" : "")."Content-Length: ".length($b)."\r\n\r\n$b"; }
+sub req { my ($m, $c, $b) = @_;
+  $s->send("$m sip:$to\@$host SIP/2.0\r\nVia: SIP/2.0/UDP $me;branch=z9hG4bK$cid-$c-$m;rport\r\nMax-Forwards: 70\r\n${first}To: <sip:$to\@$host>$tag\r\nCall-ID: $cid\r\nCSeq: $c $m\r\nContact: <sip:x\@$me>\r\nAllow: $allow\r\n".body($b)); }
+req("INVITE", 1, sdp("sendrecv"));
+while (now() < $until) {
+  if (-e "/tmp/end-$cid") { req("BYE", ++$cseq, ""); last; }
+  next unless $sel->can_read(0.1);
+  my $m; $s->recv($m, 65535);
+  last if -e "/tmp/gone-$cid";
+  if ($m =~ /^SIP\/2\.0 (\d+)/) {
+    my $code = $1; my ($c, $of) = $m =~ /^CSeq: (\d+) (\w+)/mi;
+    if (!$tag && $code > 100 && $m =~ /^To:[^\r\n]*(;tag=[^\r\n;]+)/mi) { $tag = $1; }
+    next if $code < 200 || $of ne "INVITE";
+    req("ACK", $c, "");
+    last if $code >= 300;
+    if ($c == 1 && $cseq == 1 && $dir ne "sendrecv") { $cseq = 2; req("INVITE", 2, sdp($dir)); }
+    next;
+  }
+  my ($m0) = $m =~ /^(\w+) /; next if $m0 eq "ACK";
+  my ($via) = $m =~ /^((?:Via:[^\r\n]*\r\n)+)/mi; my ($f) = $m =~ /^(From:[^\r\n]*\r\n)/mi; my ($t) = $m =~ /^(To:[^\r\n]*\r\n)/mi; my ($cs) = $m =~ /^(CSeq:[^\r\n]*\r\n)/mi;
+  my $line = -e "/tmp/forgot-$cid" && $m0 ne "BYE" ? "481 Call/Transaction Does Not Exist" : "200 OK";
+  $s->send("SIP/2.0 $line\r\n$via$f$t${cs}Call-ID: $cid\r\nContact: <sip:x\@$me>\r\nAllow: $allow\r\n".body($m0 eq "INVITE" && $line =~ /^2/ ? sdp($dir) : ""));
+  last if $m0 eq "BYE"; $asked++;
+}
+print "asked $asked\n";
+`
+
+// silentCaller is a call over a line that sends nothing once it is answered.
+type silentCaller struct {
+	id   string
+	done chan string
+}
+
+// The methods a silent caller allows: Asterisk asks with UPDATE where the
+// other side takes it, else with a re-INVITE.
+const (
+	takesUpdate   = "INVITE, ACK, BYE, CANCEL, UPDATE"
+	takesNoUpdate = "INVITE, ACK, BYE, CANCEL"
+)
+
+func callInSilence(ctx context.Context, pbx *calls.PBX, id, to, allow, direction string) *silentCaller {
+	c := &silentCaller{id: id, done: make(chan string, 1)}
+	go func() {
+		out, _, err := pbx.Carrier.Asterisk().Exec(ctx, "perl", "-e", silentCallerPerl, pbx.Asterisk.IP, to, id, allow, direction)
+		if err != nil {
+			out += err.Error()
+		}
+		c.done <- out
+	}()
+	return c
+}
+
+// becomes makes the caller "gone", or one that "forgot" the call, or "end"s it.
+func (c *silentCaller) becomes(t *testing.T, ctx context.Context, pbx *calls.PBX, what string) {
+	t.Helper()
+	_, _, err := pbx.Carrier.Asterisk().Exec(ctx, "touch", "/tmp/"+what+"-"+c.id)
+	must(t, err)
+}
+
+var askedTimes = regexp.MustCompile(`asked (\d+)`)
+
+func (c *silentCaller) asked(t *testing.T, ctx context.Context, want int) {
+	t.Helper()
+	select {
+	case out := <-c.done:
+		m := askedTimes.FindStringSubmatch(out)
+		if m == nil {
+			t.Fatalf("%s: the caller says %q", c.id, out)
+		}
+		n, _ := strconv.Atoi(m[1])
+		if n < want {
+			t.Errorf("%s: the line was asked %d times, want %d or more", c.id, n, want)
+		}
+		t.Logf("%s: asked %d times", c.id, n)
+	case <-ctx.Done():
+		t.Fatalf("%s: the caller did not end", c.id)
+	}
+}
+
+// testSilence is the time without audio in these tests, and noAnswerTime how
+// long a call stays up after a question nobody answers: 32 seconds until
+// Asterisk gives the question up (SIP's timer F) and as long for its BYE, with
+// room for a slow runner.
+const (
+	testSilence  = 3
+	noAnswerTime = 2*32*time.Second + 15*time.Second
+)
+
+// silenceSetup is changesSetup with a short silence, more numbers and the
+// first line of a department that calls 112.
+func silenceSetup() calls.Setup {
+	setup := changesSetup()
+	setup.Routing = func(p *calls.PBX) *engine.Routing {
+		r := calls.SimRouting(p, map[string]string{carriersim.AddressDID(1): "alice", carriersim.AddressDID(2): "bob",
+			carriersim.AddressDID(3): "bob", carriersim.AddressDID(4): "carol"})
+		d := r.DIDs[carriersim.AddressDID(3)]
+		d.Destination = engine.Ref{Kind: engine.DestinationConferenceRoom, ID: "r1"}
+		r.DIDs[d.Number] = d
+		return r
+	}
+	setup.Configure = func(_ *calls.PBX, cfg *astconf.Config) error {
+		for i := range cfg.Trunks {
+			cfg.Trunks[i].SilenceSeconds = testSilence
+		}
+		cfg.InboundFallback = astconf.InboundFallback{DeviceIDs: []string{"b1"}, RingSeconds: 20}
+		return nil
+	}
+	setup.PhoneTimeout = 170 * time.Second
+	return setup
+}
+
+// lostLine checks a record: the line's leg says that the line was gone, and
+// nobody on the call is said to have ended it.
+func lostLine(t *testing.T, what string, rec engine.CallRecord) {
+	t.Helper()
+	lost := slices.ContainsFunc(rec.Legs, func(l engine.LegRecord) bool { return l.TrunkID != "" && l.Result == engine.LegLineLost })
+	if !lost || rec.Outcome != engine.OutcomeAnswered || rec.EndedBy != engine.EndedBySystem {
+		t.Errorf("%s: outcome %s, ended by %s, legs %+v", what, rec.Outcome, rec.EndedBy, rec.Legs)
+	}
+}
+
+// A call over a line whose other side sends nothing goes on as long as that
+// side answers: one that is silent, one it holds, one it holds without any
+// audio, one held here and one in a conference room. Once it is gone, or knows
+// no such call any more, the call ends by itself and the record says why
+// (#2959).
+func TestASilentLineKeepsItsCallsUntilItIsGone(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, silenceSetup())
+	ctx := pbx.WaitRegistered()
+	silent := callInSilence(ctx, pbx, "silent", carriersim.AddressDID(2), takesUpdate, "sendrecv")
+	bob, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, bob.Answer(ctx))
+	holds := callInSilence(ctx, pbx, "holds", carriersim.AddressDID(4), takesNoUpdate, "sendonly")
+	carol, err := pbx.Phone("c1").WaitCall(ctx)
+	must(t, err)
+	must(t, carol.Answer(ctx))
+	inactive := callInSilence(ctx, pbx, "inactive", carriersim.AddressDID(1), takesNoUpdate, "inactive")
+	alice, err := pbx.Phone("a1").WaitCall(ctx)
+	must(t, err)
+	must(t, alice.Answer(ctx))
+	member := callInSilence(ctx, pbx, "member", carriersim.AddressDID(3), takesUpdate, "sendrecv")
+	time.Sleep(4 * time.Second)
+	must(t, bob.Hold(ctx))
+
+	// Longer than any of them would have if an answer did not count
+	time.Sleep(testSilence*time.Second + 45*time.Second)
+	ids := map[string]string{}
+	for _, id := range []string{"c1", "c2", "c3", "c4"} {
+		rec, ok := pbx.Journal.Get(id)
+		if !ok || rec.Ended() || rec.AnsweredAt.IsZero() {
+			t.Fatalf("a call that is only silent ended: %s %+v", id, rec)
+		}
+		ids[rec.DID] = id
+	}
+	must(t, bob.Resume(ctx))
+
+	silent.becomes(t, ctx, pbx, "gone")
+	inactive.becomes(t, ctx, pbx, "gone")
+	holds.becomes(t, ctx, pbx, "forgot")
+	member.becomes(t, ctx, pbx, "forgot")
+	start := time.Now()
+	for _, c := range []struct {
+		what, did string
+		within    time.Duration
+	}{
+		{"held by the line, which knows no such call", carriersim.AddressDID(4), 15 * time.Second},
+		{"in a room, the line knows no such call", carriersim.AddressDID(3), 15 * time.Second},
+		{"silent, the line is gone", carriersim.AddressDID(2), testSilence*time.Second + noAnswerTime},
+		{"held without audio, the line is gone", carriersim.AddressDID(1), testSilence*time.Second + noAnswerTime},
+	} {
+		rec, err := pbx.WaitEnded(ctx, ids[c.did])
+		must(t, err)
+		if took := time.Since(start); took > c.within {
+			t.Errorf("%s: ended after %s", c.what, took)
+		} else {
+			t.Logf("%s: ended after %s", c.what, took)
+		}
+		lostLine(t, c.what, rec)
+	}
+	must(t, bob.WaitEnded(ctx))
+	must(t, alice.WaitEnded(ctx))
+	must(t, carol.WaitEnded(ctx))
+	for c, want := range map[*silentCaller]int{silent: 5, holds: 5, inactive: 5, member: 5} {
+		c.asked(t, ctx, want)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// freeze stops the carrier as a provider that is gone from one moment to the
+// next: it says nothing any more, not even goodbye.
+func freeze(t *testing.T, ctx context.Context, pbx *calls.PBX) {
+	t.Helper()
+	docker, id := sandbox.Get(t).Docker, pbx.Carrier.Asterisk().ID
+	must(t, docker.PauseContainer(ctx, id))
+	t.Cleanup(func() { _ = docker.UnpauseContainer(context.Background(), id) })
+}
+
+// When the whole provider is gone, the calls that went out on it end, also
+// with the server down. An emergency call never does, nor one that may be the
+// emergency service calling back: people there may hold a line that seems
+// dead, and only they end it (#2959).
+func TestALineThatIsGoneEndsNoEmergencyCall(t *testing.T) {
+	t.Parallel()
+	stays := testSilence*time.Second + noAnswerTime + 5*time.Second
+	t.Run("with the server", func(t *testing.T) {
+		t.Parallel()
+		pbx := calls.Start(t, silenceSetup())
+		ctx := pbx.WaitRegistered()
+		help, err := pbx.Phone("b1").Dial(ctx, "112")
+		must(t, err)
+		must(t, help.WaitAnswered(ctx))
+		out, err := pbx.Phone("a1").Dial(ctx, carriersim.National(carriersim.ToneNumber(phonefarm.Tones[5])))
+		must(t, err)
+		must(t, out.WaitAnswered(ctx))
+		_, err = pbx.Carrier.Call(ctx, carriersim.CallRequest{Trunk: carriersim.Address, To: carriersim.AddressDID(4),
+			From: "+493023125704", Tone: phonefarm.Tones[4]})
+		must(t, err)
+		back, err := pbx.Phone("c1").WaitCall(ctx)
+		must(t, err)
+		must(t, back.Answer(ctx))
+		time.Sleep(2 * time.Second)
+		freeze(t, ctx, pbx)
+		start := time.Now()
+		rec, err := pbx.WaitEnded(ctx, "c2")
+		must(t, err)
+		t.Logf("the ordinary call ended after %s", time.Since(start))
+		lostLine(t, "the ordinary call", rec)
+		must(t, out.WaitEnded(ctx))
+		time.Sleep(time.Until(start.Add(stays)))
+		for id, what := range map[string]string{"c1": "the emergency call", "c3": "the call that may be a call back"} {
+			if rec, ok := pbx.Journal.Get(id); !ok || rec.Ended() || rec.AnsweredAt.IsZero() {
+				t.Errorf("%s ended: %+v", what, rec)
+			}
+		}
+		must(t, help.Hangup(ctx))
+		must(t, back.Hangup(ctx))
+		for _, id := range []string{"c1", "c3"} {
+			_, err = pbx.WaitEnded(ctx, id)
+			must(t, err)
+		}
+	})
+	t.Run("without the server", func(t *testing.T) {
+		t.Parallel()
+		pbx := calls.Start(t, silenceSetup())
+		ctx := pbx.WaitRegistered()
+		pbx.StopEngine()
+		help, err := pbx.Phone("a1").Dial(ctx, "112")
+		must(t, err)
+		must(t, help.WaitAnswered(ctx))
+		gone := callInSilence(ctx, pbx, "failsafe", carriersim.AddressDID(2), takesUpdate, "sendrecv")
+		bob, err := pbx.Phone("b1").WaitCall(ctx)
+		must(t, err)
+		must(t, bob.Answer(ctx))
+		time.Sleep(5 * time.Second)
+		gone.becomes(t, ctx, pbx, "gone")
+		freeze(t, ctx, pbx)
+		start := time.Now()
+		must(t, bob.WaitEnded(ctx))
+		t.Logf("the ordinary call ended after %s", time.Since(start))
+		time.Sleep(time.Until(start.Add(stays)))
+		channels, err := pbx.Asterisk.CLI(ctx, "core show channels concise")
+		must(t, err)
+		if help.EndedByRemote() || !regexp.MustCompile(`(?m)^PJSIP/trk-\S*!Up!`).MatchString(upChannels(channels)) {
+			t.Errorf("the emergency call ended:\n%s", channels)
+		}
+		must(t, help.Hangup(ctx))
+	})
+}
+
+// upChannels keeps the name and the state of "core show channels concise".
+func upChannels(concise string) string {
+	var out string
+	for _, l := range regexp.MustCompile(`(?m)^([^!\n]+)!(?:[^!\n]*!){3}([^!\n]*)!`).FindAllStringSubmatch(concise, -1) {
+		out += fmt.Sprintf("%s!%s!\n", l[1], l[2])
+	}
+	return out
+}

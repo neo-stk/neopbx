@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "Auf einem anderen Gerät abgelehnt",
     "result_failed": "fehlgeschlagen",
     "result_hung_up": "aufgelegt",
+    "result_line_lost": "die Gegenseite war weg",
     "result_moved": "Auf ein anderes Gerät gewechselt",
     "result_no_answer": "nicht angenommen",
     "result_rec_agreed": "Anrufer hat zugestimmt",

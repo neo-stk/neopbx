@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "Respins pe alt dispozitiv",
     "result_failed": "eșuat",
     "result_hung_up": "închis",
+    "result_line_lost": "cealaltă parte dispăruse",
     "result_moved": "Mutat pe alt dispozitiv",
     "result_no_answer": "nepreluat",
     "result_rec_agreed": "apelantul a acceptat",

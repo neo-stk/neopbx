@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "Avvisat på en annan enhet",
     "result_failed": "misslyckades",
     "result_hung_up": "lade på",
+    "result_line_lost": "den andra sidan var borta",
     "result_moved": "Flyttat till en annan enhet",
     "result_no_answer": "obesvarat",
     "result_rec_agreed": "den som ringde godkände",

@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "Hylätty toisessa laitteessa",
     "result_failed": "epäonnistui",
     "result_hung_up": "katkaistu",
+    "result_line_lost": "toinen osapuoli oli kadonnut",
     "result_moved": "Siirretty toiseen laitteeseen",
     "result_no_answer": "ei vastattu",
     "result_rec_agreed": "soittaja suostui",

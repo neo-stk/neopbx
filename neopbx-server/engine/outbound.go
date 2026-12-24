@@ -611,6 +611,8 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	if choice.Emergency || c.rec.Emergency {
 		// No orphan clean-up ends a channel of an emergency call (#2016).
 		vars[EmergencyVar] = emergencyMark(c.ID, RoleCallee)
+		// Silence never ends it either (#2959)
+		vars[astconf.LineStaysVar] = "1"
 	}
 	pres := "allowed"
 	// A hidden call goes out as the line's provider takes it (P161 (2)):

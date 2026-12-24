@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "ถูกปฏิเสธบนอุปกรณ์อื่น",
     "result_failed": "ล้มเหลว",
     "result_hung_up": "วางสาย",
+    "result_line_lost": "อีกฝั่งหายไป",
     "result_moved": "ย้ายไปอุปกรณ์อื่นแล้ว",
     "result_no_answer": "ไม่ได้รับสาย",
     "result_rec_agreed": "ผู้โทรยินยอม",

@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "رُفضت على جهاز آخر",
     "result_failed": "فشل",
     "result_hung_up": "أُغلق الخط",
+    "result_line_lost": "لم يعد الطرف الآخر موجودًا",
     "result_moved": "نُقلت إلى جهاز آخر",
     "result_no_answer": "لم يتم الرد",
     "result_rec_agreed": "وافق المتصل",

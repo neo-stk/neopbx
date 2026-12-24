@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "Rifiutata su un altro dispositivo",
     "result_failed": "non riuscita",
     "result_hung_up": "riagganciata",
+    "result_line_lost": "l'altro lato non c'era più",
     "result_moved": "Passata a un altro dispositivo",
     "result_no_answer": "senza risposta",
     "result_rec_agreed": "il chiamante ha accettato",

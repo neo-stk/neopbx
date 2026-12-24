@@ -3622,6 +3622,7 @@
     "result_declined_elsewhere": "다른 기기에서 거절됨",
     "result_failed": "실패",
     "result_hung_up": "끊음",
+    "result_line_lost": "상대방이 사라짐",
     "result_moved": "다른 기기로 옮김",
     "result_no_answer": "받지 않음",
     "result_rec_agreed": "발신자가 동의함",
