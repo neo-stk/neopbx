@@ -61,6 +61,9 @@ type AsteriskSpec struct {
 	// address or none, so Asterisk sees their addresses as its own from
 	// the start.
 	AlsoOn map[string]string
+	// HostIP is the address the machine's own name leads to; empty leaves it
+	// to Docker, which takes one of its networks.
+	HostIP string
 	// DNS are the container's name servers (Sandbox.ServeNames); empty
 	// leaves Docker's, which know the run's containers only.
 	DNS []string
@@ -114,12 +117,18 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 		spec.Role = "asterisk"
 	}
 	name := s.Name(spec.Role)
+	hostname := ""
+	if spec.HostIP != "" {
+		hostname = spec.Role
+	}
 	shares := ""
 	if spec.Host != nil {
 		shares = spec.Host.id
 	}
 	id, err := s.Docker.CreateContainer(ctx, docker.ContainerSpec{
 		ShareNetworkOf: shares,
+		Hostname:       hostname,
+		HostIP:         spec.HostIP,
 		DNS:            spec.DNS,
 
 		Name:  name,

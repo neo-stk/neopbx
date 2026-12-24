@@ -468,8 +468,12 @@ func Start(t *testing.T, s Setup) *PBX {
 		p.ip = ip
 	}
 	alsoOn := map[string]string{}
+	hostIP := ""
 	if s.Outside == OwnPublicAddress {
 		alsoOn[p.Public.Network] = p.PublicIP
+		// Asterisk takes the machine's own name for its address: it finds the
+		// private one, as on a hosted server with an internal network (#2973)
+		hostIP = p.ip
 	}
 	if s.IPv6 {
 		self, err := sandbox.FixedIP(v6cidr, 1)
@@ -540,6 +544,7 @@ func Start(t *testing.T, s Setup) *PBX {
 		LogFiles:        []string{"full.log"},
 		IP:              p.ip,
 		AlsoOn:          alsoOn,
+		HostIP:          hostIP,
 		Host:            host,
 		DNS:             dns,
 	})

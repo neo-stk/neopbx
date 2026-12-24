@@ -314,6 +314,9 @@ type ContainerSpec struct {
 	// another container this client made, by id, instead of on Network: it
 	// has that container's addresses and routes.
 	ShareNetworkOf string
+	// Hostname is the container's host name, and HostIP the address that
+	// name leads to first inside it; empty leaves both to Docker.
+	Hostname, HostIP string
 	// CapAdd are more kernel capabilities, such as NET_ADMIN, and Devices
 	// the host's devices the container gets under the same path.
 	CapAdd  []string
@@ -355,6 +358,9 @@ func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, 
 	if len(s.DNS) > 0 {
 		host["Dns"] = s.DNS
 	}
+	if s.Hostname != "" && s.HostIP != "" {
+		host["ExtraHosts"] = []string{s.Hostname + ":" + s.HostIP}
+	}
 	if len(s.CapAdd) > 0 {
 		host["CapAdd"] = s.CapAdd
 	}
@@ -369,6 +375,7 @@ func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, 
 		"Image":      s.Image,
 		"Env":        s.Env,
 		"User":       s.User,
+		"Hostname":   s.Hostname,
 		"WorkingDir": s.WorkingDir,
 		"Labels":     s.Labels,
 		"HostConfig": host,
