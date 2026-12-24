@@ -247,17 +247,39 @@ class _Item extends DBusObject {
   }
 }
 
-/// The menu as com.canonical.dbusmenu: one level, row ids from 1.
+/// The menu as com.canonical.dbusmenu: one level, row ids from 1. A row
+/// keeps its id when the menu changes, and no other row gets it: the panel
+/// keeps what it knows of an id, so another row would show its shortcut or
+/// its checkbox.
 class _Menu extends DBusObject {
-  _Menu(this._items, this._onClick) : super(DBusObjectPath('/MenuBar'));
+  _Menu(this._items, this._onClick) : super(DBusObjectPath('/MenuBar')) {
+    _number();
+  }
 
   List<TrayItem> _items;
   final void Function(String id) _onClick;
   int _revision = 1;
+  final _ids = <String, int>{};
+
+  /// The ids of [_items], in their order.
+  List<int> _rows = const [];
+
+  void _number() {
+    final seen = <String, int>{};
+    _rows = [
+      for (final item in _items)
+        () {
+          final row = '${item.id} ${item.keys}';
+          final nth = seen[row] = (seen[row] ?? 0) + 1;
+          return _ids.putIfAbsent('$row $nth', () => _ids.length + 1);
+        }(),
+    ];
+  }
 
   Future<void> update(List<TrayItem> items) async {
     if (_sameRows(items, _items)) return;
     _items = items;
+    _number();
     _revision++;
     await emitSignal(_menuInterface, 'LayoutUpdated', [DBusUint32(_revision), const DBusInt32(0)]);
   }
@@ -272,7 +294,7 @@ class _Menu extends DBusObject {
 
   Map<String, DBusValue> _props(int id) {
     if (id == 0) return {'children-display': const DBusString('submenu')};
-    final item = _items[id - 1];
+    final item = _items[_rows.indexOf(id)];
     if (item.separator) return {'type': const DBusString('separator')};
     return {
       // An underscore marks the access key in dbusmenu; a name's own is doubled.
@@ -298,7 +320,7 @@ class _Menu extends DBusObject {
     DBusDict.stringVariant(_props(id)),
     DBusArray.variant([
       if (children && id == 0)
-        for (var i = 1; i <= _items.length; i++) _layout(i, children: false),
+        for (final row in _rows) _layout(row, children: false),
     ]),
   ]);
 
@@ -326,7 +348,7 @@ class _Menu extends DBusObject {
         : const {},
   );
 
-  bool _known(int id) => id >= 0 && id <= _items.length;
+  bool _known(int id) => id == 0 || _rows.contains(id);
 
   @override
   Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async {
@@ -340,7 +362,7 @@ class _Menu extends DBusObject {
         final ids = call.values[0].asInt32Array().toList();
         return DBusMethodSuccessResponse([
           DBusArray(DBusSignature('(ia{sv})'), [
-            for (final id in ids.isEmpty ? [for (var i = 0; i <= _items.length; i++) i] : ids)
+            for (final id in ids.isEmpty ? [0, ..._rows] : ids)
               if (_known(id)) DBusStruct([DBusInt32(id), DBusDict.stringVariant(_props(id))]),
           ]),
         ]);
@@ -370,8 +392,8 @@ class _Menu extends DBusObject {
   }
 
   void _event(int id, String event) {
-    if (event != 'clicked' || id < 1 || id > _items.length) return;
-    final item = _items[id - 1];
+    if (event != 'clicked' || !_rows.contains(id)) return;
+    final item = _items[_rows.indexOf(id)];
     if (!item.separator && item.enabled) _onClick(item.id);
   }
 }

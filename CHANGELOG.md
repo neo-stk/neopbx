@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Fixed
+- The tray menu of the desktop app on Linux shows its shortcut and its checkbox beside their own entries only (#3117).
 - The desktop and phone apps, the web caller and the console load what they could not load once the server answers
   again, also when it could not be reached at their start: the status, the last calls, the badges and the fax list no
   longer stay missing. In the fax window, **Send fax** says that it waits for the phone system and comes on as soon as
