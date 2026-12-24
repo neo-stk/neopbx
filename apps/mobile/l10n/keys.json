@@ -557,6 +557,8 @@
   "desktopOpenSystemSettings": "mobile.desktop.open_system_settings",
   "desktopPasskeyNone": "mobile.desktop.passkey_none",
   "desktopPhoneLinks": "mobile.desktop.phone_links",
+  "desktopPolicyClosed": "mobile.desktop.policy_closed",
+  "desktopPolicyLastKnown": "mobile.desktop.policy_last_known",
   "desktopPolicyNote": "mobile.desktop.policy_note",
   "desktopPolicyReasonJson": "mobile.desktop.policy_reason_json",
   "desktopPolicyReasonLink": "mobile.desktop.policy_reason_link",

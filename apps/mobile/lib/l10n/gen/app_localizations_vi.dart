@@ -1905,6 +1905,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopPhoneLinks => 'Mở liên kết điện thoại bằng NeoPBX';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'Không đọc được chính sách trên máy tính này: $reason. Máy in fax và khởi động khi đăng nhập vẫn tắt cho đến khi đọc được.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Không đọc được chính sách trên máy tính này: $reason. Những gì nó đặt lần trước vẫn được áp dụng.';
+  }
+
+  @override
   String get desktopPolicyNote => 'Quản trị viên của bạn đã đặt một số cài đặt này cho máy tính này.';
 
   @override

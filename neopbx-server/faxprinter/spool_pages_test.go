@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -203,24 +202,6 @@ func TestAPagesPreviewShowsAsSoonAsItIsWritten(t *testing.T) {
 	<-taken
 	if list := jobs.List(); len(list) != 1 || len(list[0].Pages) != 1 {
 		t.Fatalf("printouts after the drawing: %v", list)
-	}
-}
-
-// Windows' warm renderer writes each page under another name and names it
-// once complete, so a page named page-NNNN.png is always whole.
-func TestTheWarmRendererNamesAPageOnlyOnceItIsWritten(t *testing.T) {
-	script := WindowsWarmRenderScript(MaxPages)
-	create := strings.Index(script, "File]::Create($part)")
-	move := strings.Index(script, "File]::Move($part")
-	dispose := strings.Index(script, "$stream.Dispose()")
-	if create < 0 || move < 0 || !(create < dispose && dispose < move) {
-		t.Fatalf("the page is not written as .part, closed, then named:\n%s", script)
-	}
-	if small, loop := strings.Index(script, "'first.part'"), strings.Index(script, "for ($i = 0"); small < 0 || small > loop {
-		t.Error("the small first page is not drawn before the pages")
-	}
-	if strings.Contains(script, "File]::Create([System.IO.Path]::Combine(") {
-		t.Error("a page is still created under its final name")
 	}
 }
 

@@ -7660,6 +7660,8 @@
       "open_system_settings": "Systemeinstellungen öffnen",
       "passkey_none": "Auf diesem Computer wurde kein Passkey für diese Telefonanlage gefunden.",
       "phone_links": "Telefonlinks mit NeoPBX öffnen",
+      "policy_closed": "Die Richtlinie auf diesem Computer kann nicht gelesen werden: {reason}. Der Faxdrucker und der Start bei der Anmeldung bleiben aus, bis das wieder geht.",
+      "policy_last_known": "Die Richtlinie auf diesem Computer kann nicht gelesen werden: {reason}. Was sie zuletzt festgelegt hat, gilt weiter.",
       "policy_note": "Deine Administration hat einige dieser Einstellungen für diesen Computer festgelegt.",
       "policy_reason_json": "die Datei ist kein gültiges JSON",
       "policy_reason_link": "die Datei ist eine Verknüpfung",

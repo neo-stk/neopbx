@@ -1,7 +1,6 @@
 package faxprinter
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -10,7 +9,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf16"
 )
 
 // Windows puts the printer on Windows' own "Microsoft Print To PDF"
@@ -113,23 +111,6 @@ func (w Windows) own(rows []winPrinter, r Registration) *winPrinter {
 	return nil
 }
 
-// PSQuote quotes a string for PowerShell the way PowerShell's own escaping
-// does, for scripts that run with the account's own rights only (the
-// printout's render). Nothing raised runs a script (P146c (1)).
-func PSQuote(s string) string {
-	var b strings.Builder
-	b.WriteByte('\'')
-	for _, r := range s {
-		b.WriteRune(r)
-		switch r {
-		case '\'', '\u2018', '\u2019', '\u201a', '\u201b':
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('\'')
-	return b.String()
-}
-
 var sidRE = regexp.MustCompile(`^S-1-[0-9-]+$`)
 
 // PrinterSDDL is the security descriptor of the account's printer
@@ -155,10 +136,6 @@ func PrinterSDDL(sid string) (string, error) {
 		"(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)" +
 		"(A;;SWRCSD;;;" + sid + ")(A;CIIO;GX;;;" + sid + ")(A;OIIO;RPWPSDRC;;;" + sid + ")" +
 		"(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)", nil
-}
-
-func powershell(script string, timeout time.Duration) (string, string, int) {
-	return run("", timeout, "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(script))
 }
 
 type winPrinter struct{ Name, Port string }
@@ -299,15 +276,6 @@ func (w Windows) Actual(r Registration) string {
 		return p.Name
 	}
 	return ""
-}
-
-func encodedCommand(script string) string {
-	u := utf16.Encode([]rune(script))
-	b := make([]byte, 2*len(u))
-	for i, c := range u {
-		b[2*i], b[2*i+1] = byte(c), byte(c>>8)
-	}
-	return base64.StdEncoding.EncodeToString(b)
 }
 
 // runStep runs the administrator's step: with the account's own rights, or

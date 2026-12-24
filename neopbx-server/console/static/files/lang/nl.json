@@ -7660,6 +7660,8 @@
       "open_system_settings": "Systeeminstellingen openen",
       "passkey_none": "Er is op deze computer geen toegangssleutel voor deze telefooncentrale gevonden.",
       "phone_links": "Telefoonlinks openen met NeoPBX",
+      "policy_closed": "Het beleid op deze computer kan niet worden gelezen: {reason}. De faxprinter en het starten bij aanmelden blijven uit tot dat wel kan.",
+      "policy_last_known": "Het beleid op deze computer kan niet worden gelezen: {reason}. Wat het de vorige keer instelde, blijft gelden.",
       "policy_note": "Je beheerder heeft een deel van deze instellingen voor deze computer vastgelegd.",
       "policy_reason_json": "het bestand is geen geldige JSON",
       "policy_reason_link": "het bestand is een koppeling",

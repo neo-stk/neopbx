@@ -7660,6 +7660,8 @@
       "open_system_settings": "Avaa järjestelmäasetukset",
       "passkey_none": "Tältä tietokoneelta ei löytynyt pääsyavainta tähän puhelinjärjestelmään.",
       "phone_links": "Avaa puhelinlinkit NeoPBX:llä",
+      "policy_closed": "Tämän tietokoneen käytäntöä ei voi lukea: {reason}. Faksitulostin ja käynnistys kirjautuessa ovat pois päältä, kunnes sen voi lukea.",
+      "policy_last_known": "Tämän tietokoneen käytäntöä ei voi lukea: {reason}. Sen viimeksi asettamat asetukset ovat edelleen voimassa.",
       "policy_note": "Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.",
       "policy_reason_json": "tiedosto ei ole kelvollista JSONia",
       "policy_reason_link": "tiedosto on linkki",

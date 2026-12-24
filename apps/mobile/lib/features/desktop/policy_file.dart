@@ -1,15 +1,11 @@
 // How the desktop app finds, checks and reads the administrator's policy
-// file (policy.dart says what it holds). Plain Dart, no Flutter: the Windows
-// check is also run by a small program of its own on the Windows runner
-// (tool/policy_check_probe.dart), with a person's own SystemRoot.
+// file (policy.dart says what it holds). Plain Dart, no Flutter.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
 import '../../core/platform/windows_paths.dart';
-
-export '../../core/platform/windows_paths.dart' show windowsSystemDirectory;
 
 /// The systems a policy file is looked for on.
 enum PolicySystem { linux, macOS, windows }
@@ -46,8 +42,10 @@ class _JsonMark {
 const maxPolicyBytes = 64 * 1024;
 
 /// How long finding, checking and reading the file may take in all before
-/// it is not used.
-const policyDeadline = Duration(seconds: 5);
+/// it is not used. Long: an antivirus program can hold up a program's first
+/// start for several seconds, and until the answer is there nothing the file
+/// could forbid is switched on.
+const policyDeadline = Duration(seconds: 30);
 
 /// Runs a helper program and answers its exit code and output.
 typedef PolicyRunner = Future<({int exitCode, String stdout, String stderr})> Function(
@@ -72,8 +70,9 @@ typedef PolicyRunner = Future<({int exitCode, String stdout, String stderr})> Fu
 /// append to, change, delete, re-permission or take the file, nor delete,
 /// rename, re-permission or take a folder (adding files to a folder is
 /// fine: it is how ProgramData's folders are); none is a reparse point.
-/// The script reads the bytes through the handle it opened first, which
-/// nobody may write, delete or rename while it is open.
+/// The app's own helper does it (neopbx-server/winfiles) and reads the bytes
+/// through the handle it opened first, which nobody may write, delete or
+/// rename while it is open.
 ///
 /// The whole lookup runs on an isolate of its own; one taking longer than
 /// [deadline] in all is ended and the answer is `file_timeout`. A file over
@@ -90,7 +89,7 @@ Future<PolicyFile> readPolicyFileOn(
   Map<String, String>? environment,
   Future<void> Function()? afterCheck,
   Duration stall = Duration.zero,
-  String? systemDirectory,
+  String? helper,
   void Function(Isolate worker)? onWorker,
 }) async {
   final job = _PolicyJob(
@@ -103,7 +102,7 @@ Future<PolicyFile> readPolicyFileOn(
     maxBytes: maxBytes,
     environment: environment,
     stall: stall,
-    systemDirectory: systemDirectory,
+    helper: helper,
   );
   if (!job.windows && !job.posix) return PolicyFile.none;
   // Helpers the tests hand in cannot go to another isolate: those run here.
@@ -163,7 +162,7 @@ class _PolicyJob {
     required this.maxBytes,
     required this.environment,
     required this.stall,
-    required this.systemDirectory,
+    required this.helper,
   });
 
   final String path;
@@ -176,8 +175,8 @@ class _PolicyJob {
   final Map<String, String>? environment;
   final Duration stall;
 
-  /// Windows' system folder; null: asked of Windows ([windowsSystemDirectory]).
-  final String? systemDirectory;
+  /// The helper program on Windows; null: the one next to the app ([windowsHelper]).
+  final String? helper;
 
   Future<PolicyFile> read({PolicyRunner? run, Future<void> Function()? afterCheck}) async {
     try {
@@ -195,15 +194,7 @@ class _PolicyJob {
     final r = await Process.run(
       executable,
       arguments,
-      // Windows' own folders for a helper on Windows, whatever the app's
-      // environment says (a person can set SystemRoot for their programs).
-      environment: {
-        ...?environment,
-        ...?(windows ? windowsHelperEnvironment() : null),
-        'LC_ALL': 'C',
-        'LANG': 'C',
-        'LANGUAGE': 'C',
-      },
+      environment: {...?environment, 'LC_ALL': 'C', 'LANG': 'C', 'LANGUAGE': 'C'},
       includeParentEnvironment: environment == null,
     );
     return (exitCode: r.exitCode, stdout: '${r.stdout}', stderr: '${r.stderr}');
@@ -304,28 +295,17 @@ class _PolicyJob {
   // ---- Windows --------------------------------------------------------------
 
   Future<PolicyFile> _readWindows(PolicyRunner run) async {
-    // No file, no helper: most computers have none, and the check starts
-    // PowerShell only for one that is there.
+    // No file, no helper: most computers have none.
     if (FileSystemEntity.typeSync(path, followLinks: false) == FileSystemEntityType.notFound) return PolicyFile.none;
-    // Windows' own folder, asked of Windows: the environment (SystemRoot)
-    // is the person's to set, and could start a program of theirs instead.
-    final powershell = windowsPowerShell(systemDirectory: systemDirectory);
-    if (powershell == null) return const PolicyFile.refused('file_unchecked');
     final ({int exitCode, String stdout, String stderr}) r;
     try {
-      r = await run(powershell, [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        _windowsScript.replaceAll('__MAX__', '$maxBytes'),
-      ]);
+      r = await run(helper ?? windowsHelper(), ['policy', '$maxBytes']);
     } on Object {
-      // PowerShell is not there.
+      // The helper is not there, or something keeps it from starting.
       return const PolicyFile.refused('file_unchecked');
     }
     final out = r.stdout.trim().split('\n').last.trim();
-    // The check could not run here (PowerShell's Constrained Language mode
-    // refuses its helper): not the file's fault.
+    // The check could not run here: not the file's fault.
     if (r.exitCode != 0) return const PolicyFile.refused('file_unchecked');
     if (out == 'NONE') return PolicyFile.none;
     if (out.startsWith('REFUSED ')) {
@@ -366,84 +346,3 @@ String? macAccessListProblem(Iterable<String> lines) {
   }
   return null;
 }
-
-/// The Windows check and read; it answers `NONE`, `REFUSED <code>` or
-/// `OK <base64>`.
-const _windowsScript = r'''
-$ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @"
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-public static class NeoPbxPolicy {
-  [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
-  static extern int NetLocalGroupGetMembers(string server, string group, int level, out IntPtr buffer, int max, out int read, out int total, IntPtr resume);
-  [DllImport("netapi32.dll")]
-  static extern int NetApiBufferFree(IntPtr buffer);
-  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-  static extern bool ConvertSidToStringSidW(IntPtr sid, out IntPtr text);
-  [DllImport("kernel32.dll")]
-  static extern IntPtr LocalFree(IntPtr memory);
-  // The direct members of a local group, by SID: no names, no network.
-  public static string[] Members(string group) {
-    IntPtr buffer; int read, total;
-    if (NetLocalGroupGetMembers(null, group, 0, out buffer, -1, out read, out total, IntPtr.Zero) != 0) return new string[0];
-    var list = new List<string>();
-    try {
-      for (int i = 0; i < read; i++) {
-        IntPtr sid = Marshal.ReadIntPtr(buffer, i * IntPtr.Size);
-        IntPtr text;
-        if (ConvertSidToStringSidW(sid, out text)) { list.Add(Marshal.PtrToStringUni(text)); LocalFree(text); }
-      }
-    } finally { NetApiBufferFree(buffer); }
-    return list.ToArray();
-  }
-}
-"@
-$max = __MAX__
-$root = [Environment]::GetFolderPath('CommonApplicationData').TrimEnd('\')
-$path = Join-Path $root 'NeoPBX\policy.json'
-try { [void][System.IO.File]::GetAttributes($path) }
-catch [System.IO.FileNotFoundException] { 'NONE'; exit 0 }
-catch [System.IO.DirectoryNotFoundException] { 'NONE'; exit 0 }
-catch { 'REFUSED file_unreadable'; exit 0 }
-$fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
-try {
-  $sid = [System.Security.Principal.SecurityIdentifier]
-  $admins = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')
-  $group = $admins.Translate([System.Security.Principal.NTAccount]).Value.Split('\')[-1]
-  $trusted = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464') + [NeoPbxPolicy]::Members($group)
-  $R = [System.Security.AccessControl.FileSystemRights]
-  $fileChanges = $R::WriteData -bor $R::AppendData -bor $R::WriteAttributes -bor $R::WriteExtendedAttributes -bor $R::Delete -bor $R::ChangePermissions -bor $R::TakeOwnership
-  $folderChanges = $R::DeleteSubdirectoriesAndFiles -bor $R::Delete -bor $R::ChangePermissions -bor $R::TakeOwnership
-  $items = @()
-  $p = $path
-  while ($p -and -not ($p -ieq $root)) { $items += $p; $p = [System.IO.Path]::GetDirectoryName($p) }
-  if (-not $p) { 'REFUSED file_unreadable'; exit 0 }
-  $isFile = $true
-  foreach ($i in $items) {
-    if ([System.IO.File]::GetAttributes($i) -band [System.IO.FileAttributes]::ReparsePoint) { 'REFUSED file_link'; exit 0 }
-    $acl = Get-Acl -LiteralPath $i
-    if ($trusted -notcontains $acl.GetOwner($sid).Value) { 'REFUSED file_owner'; exit 0 }
-    foreach ($rule in $acl.GetAccessRules($true, $true, $sid)) {
-      if ($rule.AccessControlType -ne 'Allow') { continue }
-      if ($rule.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
-      if ($trusted -contains $rule.IdentityReference.Value) { continue }
-      $rights = [int64][int]$rule.FileSystemRights
-      if ($isFile) {
-        if (($rule.FileSystemRights -band $fileChanges) -ne 0 -or ($rights -band 0x50000000) -ne 0) { 'REFUSED file_writable'; exit 0 }
-      } else {
-        if (($rule.FileSystemRights -band $folderChanges) -ne 0 -or ($rights -band 0x10000000) -ne 0) { 'REFUSED file_writable'; exit 0 }
-      }
-    }
-    $isFile = $false
-  }
-  if ($fs.Length -gt $max) { 'REFUSED file_too_large'; exit 0 }
-  $buf = New-Object byte[] ([int]$fs.Length)
-  $n = 0
-  while ($n -lt $buf.Length) { $k = $fs.Read($buf, $n, $buf.Length - $n); if ($k -le 0) { break }; $n += $k }
-  'OK ' + [Convert]::ToBase64String($buf, 0, $n)
-} finally {
-  $fs.Dispose()
-}
-''';

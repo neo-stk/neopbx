@@ -1913,6 +1913,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopPhoneLinks => 'Abrir enlaces telefónicos con NeoPBX';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'No se puede leer la política de este ordenador: $reason. La impresora de fax y el inicio al iniciar sesión quedan desactivados hasta que se pueda.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'No se puede leer la política de este ordenador: $reason. Sigue vigente lo que estableció la última vez.';
+  }
+
+  @override
   String get desktopPolicyNote => 'Tu administrador fijó algunos de estos ajustes para este ordenador.';
 
   @override

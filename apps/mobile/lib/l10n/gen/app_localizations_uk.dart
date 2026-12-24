@@ -1908,6 +1908,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopPhoneLinks => 'Відкривати телефонні посилання в NeoPBX';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'Не вдається прочитати політику на цьому комп’ютері: $reason. Факс-принтер і запуск під час входу залишаються вимкненими, доки це не вдасться.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Не вдається прочитати політику на цьому комп’ютері: $reason. Далі діє те, що вона встановила востаннє.';
+  }
+
+  @override
   String get desktopPolicyNote => 'Адміністратор задав деякі з цих налаштувань для цього комп\'ютера.';
 
   @override

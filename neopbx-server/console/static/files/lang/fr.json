@@ -7660,6 +7660,8 @@
       "open_system_settings": "Ouvrir les réglages du système",
       "passkey_none": "Aucune clé d'accès pour ce système téléphonique n'a été trouvée sur cet ordinateur.",
       "phone_links": "Ouvrir les liens téléphoniques avec NeoPBX",
+      "policy_closed": "La stratégie de cet ordinateur ne peut pas être lue : {reason}. L’imprimante fax et le démarrage à l’ouverture de session restent désactivés en attendant.",
+      "policy_last_known": "La stratégie de cet ordinateur ne peut pas être lue : {reason}. Ce qu’elle avait défini la dernière fois reste en vigueur.",
       "policy_note": "Votre administrateur a défini certains de ces réglages pour cet ordinateur.",
       "policy_reason_json": "le fichier n’est pas un JSON valide",
       "policy_reason_link": "le fichier est un lien",

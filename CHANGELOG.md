@@ -7,6 +7,12 @@
 - A Docker install made from release tarballs takes the new version when it is updated from the next release's
   tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
   afterwards is not the new version (#3055).
+- The desktop app on Windows is left alone by antivirus programs that watch what programs do: one took the app away
+  seconds after the first sign-in. NeoPBX now starts everything from the folder it is installed in, starts no
+  command-line tools of Windows, and its fax printer starts with the computer only once somebody uses it (#3060).
+- A policy file the desktop app cannot read never gives a managed computer more than its administrator allowed: the
+  policy read last applies, or the fax printer and the start at sign-in stay off, and Settings says so (#3060).
+- The desktop app's Windows packages no longer bring a test program along (#3058).
 - The desktop and phone apps take calls again right after signing out and in, without a restart. When an app's phone is
   not registered for 15 seconds, the app says so with the reason on every page and keeps trying (#3059).
 - A native install installs its sound packs, so callers hear the spoken prompts, the tone after a voicemail greeting and

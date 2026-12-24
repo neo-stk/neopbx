@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
 )
 
 // The desktop app's update on Windows (P155, P155a), as steps of this
@@ -193,11 +195,20 @@ func waitForApp(sys updateSystem, app int, cancel string) bool {
 	}
 }
 
+// endFaxPrinter asks the account's printer at sign-in to end: it runs from the install folder, and its
+// files are replaced next. One that holds printouts stays.
+var endFaxPrinter = func() {
+	if roaming, _ := faxprinter.AccountAppData(""); roaming != "" {
+		_ = stopAgent(filepath.Join(roaming, "NeoPBX", "fax-printer"), false)
+	}
+}
+
 // waitForFaxPrinters waits for this session's fax printer programs of dir to
 // end; false when they did not within faxPrinterWait.
 func waitForFaxPrinters(sys updateSystem, dir string) bool {
 	until := time.Now().Add(faxPrinterWait)
 	for {
+		endFaxPrinter()
 		here, _, err := sys.running(dir, "neopbx-fax-printer.exe")
 		if err == nil && here == 0 {
 			return true
@@ -314,6 +325,8 @@ func updateWait(args []string, sys updateSystem) int {
 	if !waitForApp(sys, a.app, a.cancel) {
 		return 0
 	}
+	// The raised step waits for the account's printer at sign-in, which only the account can ask to end
+	endFaxPrinter()
 	result := filepath.Join(a.work, "result")
 	pid := readPid(filepath.Join(a.work, "pid"))
 	for !exists(result) {

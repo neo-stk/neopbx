@@ -3298,6 +3298,9 @@ class _Background implements BackgroundCommands {
   final String build;
 
   @override
+  void enter() => calls.add('enter');
+
+  @override
   String elsewhereHost = '';
 
   @override

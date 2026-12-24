@@ -558,6 +558,8 @@
   "desktopOpenSystemSettings": "開啟系統設定",
   "desktopPasskeyNone": "此電腦上找不到此電話系統的通行金鑰。",
   "desktopPhoneLinks": "使用 NeoPBX 開啟電話連結",
+  "desktopPolicyClosed": "無法讀取此電腦上的原則：{reason}。在能夠讀取之前，傳真印表機和登入時啟動會保持關閉。",
+  "desktopPolicyLastKnown": "無法讀取此電腦上的原則：{reason}。它上次設定的內容仍然有效。",
   "desktopPolicyNote": "管理員已為這台電腦設定其中部分設定。",
   "desktopPolicyReasonJson": "檔案不是有效的 JSON",
   "desktopPolicyReasonLink": "檔案是連結",

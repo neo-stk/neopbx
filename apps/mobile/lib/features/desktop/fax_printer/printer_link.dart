@@ -693,9 +693,9 @@ class LocalPrinter implements PrinterLink {
 enum BackgroundStart { started, elevated, notInstalled, elsewhere, failed }
 
 /// The commands of the fax printer program for its start at the computer's
-/// sign-in (#1720, docs/desktop-fax.md): the program itself writes the
-/// sign-in entry, keeps the queue's secret in the system's key store and
-/// refuses to run elevated.
+/// sign-in (#1720, docs/desktop-fax.md): on Linux and macOS the program
+/// itself writes the sign-in entry, on Windows the app does. It keeps the
+/// queue's secret in the system's key store and refuses to run elevated.
 /// What [choosePrinter] needs of the program's sign-in commands.
 abstract interface class BackgroundCommands {
   Future<BackgroundStart> on();
@@ -703,6 +703,10 @@ abstract interface class BackgroundCommands {
   /// The computer that runs the printer at sign-in, after [on] said elsewhere.
   String get elsewhereHost;
   Future<bool> off();
+
+  /// Windows: has the program start at the person's sign-in from now on,
+  /// without starting it now.
+  void enter();
   Future<String> version();
 
   /// [version] once it is known, else null: the printer's start does not wait for it (#2401).
@@ -766,7 +770,13 @@ Future<PrinterLink?> choosePrinter({
 }
 
 class BackgroundPrinter implements BackgroundCommands {
-  BackgroundPrinter({required this.program, required this.directory, required this.handshake, this.args = const []});
+  BackgroundPrinter({
+    required this.program,
+    required this.directory,
+    required this.handshake,
+    this.args = const [],
+    this.setEntry,
+  });
 
   final String program;
   final String directory;
@@ -774,6 +784,16 @@ class BackgroundPrinter implements BackgroundCommands {
 
   /// The paper and the icons, as the app starts the program itself.
   final List<String> args;
+
+  /// Windows: makes the start at sign-in with this command, or takes it out
+  /// (null); elsewhere the program does it itself.
+  final void Function(List<String>? command)? setEntry;
+
+  /// What starts the program at the person's sign-in.
+  List<String> get entryCommand => [program, 'run', '--background', '--dir', directory, ...args];
+
+  @override
+  void enter() => setEntry?.call(entryCommand);
 
   @override
   String elsewhereHost = '';
@@ -812,6 +832,7 @@ class BackgroundPrinter implements BackgroundCommands {
         return BackgroundStart.elsewhere;
       }
     }
+    if (code == 0) enter();
     return switch (code) {
       0 => BackgroundStart.started,
       4 => BackgroundStart.elevated,
@@ -824,6 +845,7 @@ class BackgroundPrinter implements BackgroundCommands {
   /// queue's secret; false when it holds printouts or failed.
   @override
   Future<bool> off() async {
+    setEntry?.call(null);
     try {
       final result = await Process.run(program, [
         'background',

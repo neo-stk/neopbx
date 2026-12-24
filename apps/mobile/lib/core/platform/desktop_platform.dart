@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 
+import 'windows_open.dart';
+
 /// Whether the app runs on Windows, macOS or Linux. Follows
 /// [defaultTargetPlatform], so a widget test that sets
 /// `debugDefaultTargetPlatformOverride` sees the desktop too.
@@ -70,35 +72,45 @@ Future<({int exitCode, String stdout})> runProgram(String executable, List<Strin
 }
 
 /// Opens the folder [path] in the system's file manager (the log folder).
-Future<bool> openFolder(String path, {ProgramRunner? run, TargetPlatform? platform}) async {
+Future<bool> openFolder(
+  String path, {
+  ProgramRunner? run,
+  TargetPlatform? platform,
+  TargetOpener openOnWindows = windowsOpen,
+}) async {
   final runner = run ?? runProgram;
   try {
+    if ((platform ?? defaultTargetPlatform) == TargetPlatform.windows) return await openOnWindows(path);
     final r = switch (platform ?? defaultTargetPlatform) {
-      TargetPlatform.windows => await runner('explorer.exe', [path]),
       TargetPlatform.macOS => await runner('open', [path]),
       TargetPlatform.linux => await runner('xdg-open', [path]),
       _ => (exitCode: 1, stdout: ''),
     };
-    // Explorer answers 1 also when it opened the folder.
-    return r.exitCode == 0 || (platform ?? defaultTargetPlatform) == TargetPlatform.windows;
+    return r.exitCode == 0;
   } on Object {
     return false;
   }
 }
 
+/// Opens a link or a file with the program the computer has for it.
+typedef TargetOpener = Future<bool> Function(String target);
+
 /// Opens [url] in the person's default browser. Only `https` (and `http`
 /// for this computer's own addresses, the test stack) is opened: never a
 /// link of another scheme. False when nothing could open it.
-Future<bool> openInSystemBrowser(Uri url, {ProgramRunner? run, TargetPlatform? platform}) async {
+Future<bool> openInSystemBrowser(
+  Uri url, {
+  ProgramRunner? run,
+  TargetPlatform? platform,
+  TargetOpener openOnWindows = windowsOpen,
+}) async {
   final local = url.host == 'localhost' || url.host == '127.0.0.1' || url.host == '::1';
   if (!(url.scheme == 'https' || (url.scheme == 'http' && local)) || url.host.isEmpty) return false;
   final runner = run ?? runProgram;
   final text = url.toString();
   try {
+    if ((platform ?? defaultTargetPlatform) == TargetPlatform.windows) return await openOnWindows(text);
     final r = switch (platform ?? defaultTargetPlatform) {
-      // url.dll hands the address to the default browser without a shell,
-      // so "&" in it stays part of the address.
-      TargetPlatform.windows => await runner('rundll32', ['url.dll,FileProtocolHandler', text]),
       TargetPlatform.macOS => await runner('open', [text]),
       TargetPlatform.linux => await runner('xdg-open', [text]),
       _ => (exitCode: 1, stdout: ''),
