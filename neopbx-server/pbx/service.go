@@ -1262,6 +1262,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.families.Store(families)
 	s.silent.Store(&silent)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
+	moving := s.otherVersion(model.Asterisk.Trunks)
 	s.nat.applied(model.Asterisk)
 	s.st.writesTLS = model.Asterisk.System.TLS.Enabled
 	s.st.natMediaWarning = model.Asterisk.System.NATMayAdvertisePrivateMedia()
@@ -1294,6 +1295,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	if err == nil && slices.Contains(res.Reloaded, "res_pjsip.so") && !rl.held {
 		moved := s.externalTold(files) && !slices.Contains(rl.skipped, "res_pjsip.so")
 		s.signInNewLogins(model.Asterisk.Trunks, moved)
+		for _, name := range moving {
+			s.WatchRegistration(name)
+		}
 	}
 	if held {
 		s.cmu.Lock()

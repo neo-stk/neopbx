@@ -85,6 +85,9 @@ func TestLinesFollowTheirProvidersDNSRecords(t *testing.T) {
 			var last string
 			for _, m := range contact.FindAllStringSubmatch(out, -1) {
 				if last = m[1]; last == at {
+					// The server follows a line that moved every two seconds and
+					// gives it calls from then on
+					time.Sleep(3 * time.Second)
 					return
 				}
 			}
@@ -163,6 +166,7 @@ func TestLinesFollowTheirProvidersDNSRecords(t *testing.T) {
 	noIPv4.Store(false)
 	before := invites(four)
 	s.waitTransport(calls.TrunkRegistration, "transport-udp")
+	registered("the way to IPv4 is back", four)
 	s.outside("the way to IPv4 is back")
 	if n := invites(four); n != before+1 {
 		t.Errorf("the call after the way to IPv4 came back is not on IPv4: %d calls there, %d before", n, before)

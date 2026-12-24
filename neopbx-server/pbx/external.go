@@ -146,6 +146,26 @@ func (s *Service) familiesNow(ctx context.Context) map[string]bool {
 	return now
 }
 
+// otherVersion are the registrations of the lines that sign in over another
+// IP version than in the last apply. Asterisk signs them in there by itself.
+// The server must see it at once: until its next poll it would take a look
+// in between for a line that is down, and give it no calls.
+func (s *Service) otherVersion(trunks []astconf.Trunk) []string {
+	s.nat.mu.Lock()
+	defer s.nat.mu.Unlock()
+	was := map[string]bool{}
+	for _, t := range s.nat.cfg.Trunks {
+		was[t.ID] = t.IPv6()
+	}
+	var out []string
+	for _, t := range trunks {
+		if v, ok := was[t.ID]; ok && t.Mode == astconf.TrunkRegister && v != t.IPv6() {
+			out = append(out, astconf.TrunkEndpoint(t.ID))
+		}
+	}
+	return out
+}
+
 // publicMoved reports whether the server has another public address of its
 // own than the one the lines' From names. Without one now it stays.
 func (s *Service) publicMoved(ctx context.Context) bool {
