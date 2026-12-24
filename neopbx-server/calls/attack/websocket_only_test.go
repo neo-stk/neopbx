@@ -15,6 +15,7 @@ import (
 // works only on the server's own socket, which checks the session, so a
 // login that leaked or outlived its session is of no use elsewhere.
 func TestAWebCallerLoginWorksOnlyThroughTheServer(t *testing.T) {
+	t.Parallel()
 	p := calls.Start(t, calls.Setup{
 		Extensions: []calls.Extension{
 			{ID: "ada", Number: "201", Name: "Ada Lang", Devices: []calls.Device{{ID: "w1", WebRTC: true}, {ID: "a1"}}},

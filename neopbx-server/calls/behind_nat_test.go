@@ -25,6 +25,7 @@ import (
 // local networks, read from the messages each of them received, with the
 // audio of a call both ways (#156).
 func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		title   string
 		outside calls.Outside

@@ -414,6 +414,7 @@ var (
 )
 
 func TestCallFlowChecksTheQueueAndGoesOnByItsAgents(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		loggedIn  bool
@@ -586,6 +587,7 @@ func TestCallFlowAsksForASurveyAfterTheOtherSideHangsUp(t *testing.T) {
 // "yes" and no rule the call is recorded (reason call_flow) with both
 // voices in it; with "no" and a rule that records always nothing is.
 func TestCallFlowRecordsTheCallByTheCallersAnswer(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		answer string
@@ -666,6 +668,7 @@ func TestCallFlowRecordsTheCallByTheCallersAnswer(t *testing.T) {
 // Asterisk refuses after a delay, the first file still ends with the first
 // conversation: the prompt after it is not in it.
 func TestCallFlowRecordsTheSecondConversationAfterAYes(t *testing.T) {
+	t.Parallel()
 	for _, failedStop := range []bool{false, true} {
 		name := "stereo"
 		if failedStop {
@@ -792,6 +795,7 @@ func secondConversationAfterAYes(t *testing.T, failedStop bool) {
 // NeoDesk knows puts the caller through to Bob, one it does not know takes
 // the "not found" way and its prompt.
 func TestCallFlowLooksTheCallerUpWithTheLookupProviders(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		number string
@@ -894,6 +898,7 @@ func (b *smsBox) Send(_ context.Context, m channel.Outbound) (string, error) {
 // of the test, reached through the guard with loopback allowed), and the
 // caller is put through to Bob at once, with the audio checked both ways.
 func TestCallFlowTextsPostsAndTellsTheWebhooks(t *testing.T) {
+	t.Parallel()
 	db := storetest.Migrated(t)
 	ctx := context.Background()
 	now := store.TimeValue(time.Now())
@@ -1054,6 +1059,7 @@ func TestCallFlowTextsPostsAndTellsTheWebhooks(t *testing.T) {
 // that, and the first flow puts the caller through to Bob, with the audio
 // checked both ways. The journal has both flows' segments.
 func TestCallFlowRunsAnotherFlowAndGoesOnWithWhatItHandsBack(t *testing.T) {
+	t.Parallel()
 	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 	outer := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
 		Variables: []callflows.Variable{{Name: "order", Type: "string", Default: "4711"}, {Name: "state", Type: "string"}},
@@ -1124,6 +1130,7 @@ func TestCallFlowRunsAnotherFlowAndGoesOnWithWhatItHandsBack(t *testing.T) {
 // "VIP" and their number: Bob's phone rings with that name, the audio goes
 // both ways, and the journal keeps the tag.
 func TestCallFlowTagsTheCallAndShowsTheCallerAs(t *testing.T) {
+	t.Parallel()
 	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 	d := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion, Variables: []callflows.Variable{},
 		Nodes: []callflows.Node{
@@ -1174,6 +1181,7 @@ func TestCallFlowTagsTheCallAndShowsTheCallerAs(t *testing.T) {
 // as the menu did: the caller hears the greeting, presses 1 and is put
 // through to Bob, with the audio checked both ways.
 func TestAMenuTurnedIntoACallFlowAnswersLikeTheMenu(t *testing.T) {
+	t.Parallel()
 	m := ivr.Menu{ID: 3, Number: "800", Name: "Front desk", TimeoutSeconds: 8, Repeats: 1, MaxInvalid: 2,
 		Greetings: []ivr.Greeting{{Prompt: "ivr.welcome"}},
 		Options: []ivr.Option{{Key: "1", Action: ivr.ActionDestination,
@@ -1216,6 +1224,7 @@ func TestAMenuTurnedIntoACallFlowAnswersLikeTheMenu(t *testing.T) {
 // the draft's prompt and talks with Bob. A call from outside to the same
 // number still hears the published goodbye.
 func TestADraftIsCalledFromOnesOwnExtension(t *testing.T) {
+	t.Parallel()
 	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 	published := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion, Variables: []callflows.Variable{},
 		Nodes: []callflows.Node{

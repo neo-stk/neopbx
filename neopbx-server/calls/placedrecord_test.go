@@ -88,6 +88,7 @@ func TestAFlowRecordsAllOfAPersonTheServerCalled(t *testing.T) {
 // A voicemail message left through click to call holds all the person said,
 // and # ends it (#2787).
 func TestAMessageLeftThroughClickToCallIsWhole(t *testing.T) {
+	t.Parallel()
 	o := startVoicemail(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()

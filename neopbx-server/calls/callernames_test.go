@@ -23,6 +23,7 @@ import (
 // the name it then finds shows on the phone that still rings; a CRM that
 // refuses the server's sign-in changes nothing about the call (#594).
 func TestALookupProviderNeverHoldsACallUp(t *testing.T) {
+	t.Parallel()
 	const slow = 3 * time.Second
 	for _, tc := range []struct {
 		name  string

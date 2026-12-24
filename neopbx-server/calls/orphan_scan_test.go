@@ -26,6 +26,7 @@ const unreportedExten = "999123"
 // the first was more than 30 s before (#1942). An answered call through
 // the same lines is left alone.
 func TestTheOrphanScanEndsAnUnreportedChannelOnTheRealAsterisk(t *testing.T) {
+	t.Parallel()
 	setup := outsideSetup(nil)
 	setup.Carrier = &carriersim.Options{}
 	setup.CustomFiles = map[string]string{
