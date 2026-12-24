@@ -17,7 +17,7 @@
 	} from '#lib/api/backups.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { failureText } from '#lib/people/step-up.svelte.ts';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -58,7 +58,10 @@
 		submit: async (v) => {
 			try {
 				const body = targetBody(v);
-				const saved = editing ? await updateBackupTarget(editing.id, body) : await createBackupTarget(body);
+				// The target of a standby that takes over by itself is a sign-in setting
+				const saved = await withStepUp(() =>
+					editing ? updateBackupTarget(editing.id, body) : createBackupTarget(body)
+				);
 				onsaved(saved);
 				onclose();
 			} catch (err) {
