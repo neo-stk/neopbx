@@ -1910,6 +1910,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopPhoneLinks => 'फ़ोन लिंक NeoPBX में खोलें';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'इस कंप्यूटर की नीति पढ़ी नहीं जा सकती: $reason। जब तक यह पढ़ी न जा सके, फ़ैक्स प्रिंटर, साइन-इन पर शुरू होना और अपडेट बंद रहेंगे।';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'इस कंप्यूटर की नीति पढ़ी नहीं जा सकती: $reason। इसने पिछली बार जो तय किया था, वही लागू है।';
+  }
+
+  @override
   String get desktopPolicyNote => 'आपके व्यवस्थापक ने इस कंप्यूटर के लिए इनमें से कुछ सेटिंग सेट की हैं।';
 
   @override

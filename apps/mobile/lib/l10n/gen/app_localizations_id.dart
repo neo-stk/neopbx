@@ -1912,6 +1912,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopPhoneLinks => 'Buka tautan telepon dengan NeoPBX';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'Kebijakan di komputer ini tidak dapat dibaca: $reason. Printer faks, mulai saat masuk, dan pembaruan tetap nonaktif sampai kebijakan dapat dibaca.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Kebijakan di komputer ini tidak dapat dibaca: $reason. Pengaturan yang ditetapkannya terakhir kali tetap berlaku.';
+  }
+
+  @override
   String get desktopPolicyNote => 'Administrator Anda mengatur sebagian pengaturan ini untuk komputer ini.';
 
   @override

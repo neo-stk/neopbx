@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -5,6 +6,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart';
 import '../../core/api/server_address.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/platform/desktop_platform.dart';
@@ -45,7 +47,19 @@ class DesktopPolicy {
     this.updates,
     this.updateChannel,
     this.problems = const [],
+    this.unread,
   });
+
+  /// The policy while the file cannot be read and no earlier one is known:
+  /// what a policy could forbid stays off, so a managed computer never gets
+  /// more than its administrator allowed.
+  factory DesktopPolicy.closed(List<String> problems) => DesktopPolicy(
+    startAtSignIn: false,
+    faxPrinter: false,
+    updates: false,
+    problems: problems,
+    unread: UnreadPolicy.closed,
+  );
 
   /// [json]: the text as the worker decoded it ([PolicyFile.json]); when
   /// left out it is decoded here.
@@ -173,6 +187,20 @@ class DesktopPolicy {
 
   static const none = DesktopPolicy();
 
+  /// This policy, read earlier, standing in for a file that cannot be read now.
+  DesktopPolicy asLastKnown(List<String> problems) => DesktopPolicy(
+    server: server,
+    startAtSignIn: startAtSignIn,
+    openPhoneLinks: openPhoneLinks,
+    faxPrinter: faxPrinter,
+    shortcuts: shortcuts,
+    callPage: callPage,
+    updates: updates,
+    updateChannel: updateChannel,
+    problems: problems,
+    unread: UnreadPolicy.lastKnown,
+  );
+
   final String? server;
   final bool? startAtSignIn;
   final bool? openPhoneLinks;
@@ -203,9 +231,32 @@ class DesktopPolicy {
   String? get refusedReason =>
       problems.where((p) => p.startsWith('file_') || p == 'not_json' || p == 'not_object').firstOrNull;
 
+  /// What stands in for a file that is there and cannot be read; null when
+  /// it was read, or proven not to be an administrator's.
+  final UnreadPolicy? unread;
+
+  /// Whether the file was looked at and is not an administrator's: anybody
+  /// could have put it there, so it sets nothing and forbids nothing.
+  bool get notAnAdministrators => const {
+    'file_owner',
+    'file_writable',
+    'file_access_list',
+    'file_link',
+    'file_not_regular',
+  }.contains(refusedReason);
+
   /// Whether anything is fixed for the person.
   bool get locksSomething =>
       startAtSignIn != null || openPhoneLinks != null || faxPrinter != null || shortcuts.isNotEmpty || callPage != null;
+}
+
+/// What the app goes by while a policy file is there and cannot be read.
+enum UnreadPolicy {
+  /// What the file could forbid is off.
+  closed,
+
+  /// The policy as it was read last.
+  lastKnown,
 }
 
 /// A field name from the file as a problem code may show it: letters,
@@ -257,7 +308,7 @@ Future<PolicyFile> readPolicyFile(
   @visibleForTesting Map<String, String>? environment,
   @visibleForTesting Future<void> Function()? afterCheck,
   @visibleForTesting Duration stall = Duration.zero,
-  @visibleForTesting String? systemDirectory,
+  @visibleForTesting String? helper,
   @visibleForTesting void Function(Isolate worker)? onWorker,
 }) async {
   final system = switch (platform) {
@@ -278,7 +329,7 @@ Future<PolicyFile> readPolicyFile(
     environment: environment,
     afterCheck: afterCheck,
     stall: stall,
-    systemDirectory: systemDirectory,
+    helper: helper,
     onWorker: onWorker,
   );
 }
@@ -288,6 +339,12 @@ Future<PolicyFile> readPolicyFile(
 final policyLocationProvider = Provider<({String? path, String trustedFrom, int trustedUid})>(
   (ref) => (path: policyFilePath(defaultTargetPlatform, Platform.environment), trustedFrom: '/', trustedUid: 0),
 );
+
+/// Where the text of the policy read last is kept.
+const lastPolicyKey = 'desktop.policy.last';
+
+/// How long after a policy file could not be read the app looks again.
+final policyRetryProvider = Provider<Duration>((ref) => const Duration(minutes: 1));
 
 /// Reads the policy file ([readPolicyFile]).
 final policyReaderProvider = Provider<Future<PolicyFile> Function()>((ref) {
@@ -304,13 +361,30 @@ final policyReaderProvider = Provider<Future<PolicyFile> Function()>((ref) {
   };
 });
 
+///
+/// A file that is there and cannot be read, checked or understood never
+/// gives more than the administrator allowed: the policy read last applies,
+/// and without one what a policy could forbid stays off ([UnreadPolicy]).
 final desktopPolicyProvider = FutureProvider<DesktopPolicy>((ref) async {
   if (!isDesktopPlatform) return DesktopPolicy.none;
+  final prefs = ref.read(preferencesProvider);
   final file = await ref.watch(policyReaderProvider)();
   final text = file.text;
-  if (text != null) return DesktopPolicy.parse(text, json: file.json);
-  final problem = file.problem;
-  return problem == null ? DesktopPolicy.none : DesktopPolicy(problems: [problem]);
+  if (text == null && file.problem == null) {
+    await prefs.remove(lastPolicyKey);
+    return DesktopPolicy.none;
+  }
+  final policy = text != null ? DesktopPolicy.parse(text, json: file.json) : DesktopPolicy(problems: [file.problem!]);
+  if (policy.refusedReason == null) {
+    await prefs.setString(lastPolicyKey, text!);
+    return policy;
+  }
+  if (policy.notAnAdministrators) return policy;
+  // There and not readable now: looked at again, a slow computer answers later
+  final again = Timer(ref.read(policyRetryProvider), ref.invalidateSelf);
+  ref.onDispose(again.cancel);
+  final last = await prefs.getString(lastPolicyKey);
+  return last == null ? DesktopPolicy.closed(policy.problems) : DesktopPolicy.parse(last).asLastKnown(policy.problems);
 });
 
 /// Where the server preset at the first start came from.

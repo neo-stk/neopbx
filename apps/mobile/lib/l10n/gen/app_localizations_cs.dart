@@ -1906,6 +1906,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopPhoneLinks => 'Otevírat telefonní odkazy v NeoPBX';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'Zásady na tomto počítači nelze přečíst: $reason. Faxová tiskárna, spouštění při přihlášení a aktualizace zůstanou vypnuté, dokud to nepůjde.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Zásady na tomto počítači nelze přečíst: $reason. Dál platí nastavení, která určily naposledy.';
+  }
+
+  @override
   String get desktopPolicyNote => 'Správce nastavil některá z těchto nastavení pro tento počítač.';
 
   @override
