@@ -3763,6 +3763,7 @@
     "valid_until": "有効期限",
     "valid_until_value": "{date}(残り {days})",
     "waits_fetched": "最終取得 {date}",
+    "waits_latest": "遅くとも {date} に使用開始",
     "waits_more": "ほか {count} 台",
     "waits_one": "{count} 台の電話機が新しい証明書に未対応です",
     "waits_other": "{count} 台の電話機が新しい証明書に未対応です",

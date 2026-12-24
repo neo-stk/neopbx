@@ -3763,6 +3763,7 @@
     "valid_until": "Platný do",
     "valid_until_value": "{date} (zbývá {days})",
     "waits_fetched": "Poslední stažení {date}",
+    "waits_latest": "Začne se používat nejpozději {date}",
     "waits_more": "a další: {count}",
     "waits_one": "Telefony nepřipravené na nový certifikát: {count}",
     "waits_other": "Telefony nepřipravené na nový certifikát: {count}",

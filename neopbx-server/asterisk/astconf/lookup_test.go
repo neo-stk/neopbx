@@ -132,10 +132,12 @@ func TestANameLeadsWhereAsteriskGoes(t *testing.T) {
 func TestTheCheckOfALinesNamesSeesEveryAddressAsteriskGoesBy(t *testing.T) {
 	lookup := LookupBy(zone{
 		addrs: map[string][]string{"good.example": {"198.51.100.1"}, "sip1.example": {"198.51.100.3"}, "inside.example": {"127.0.0.1"},
-			"mapped.example": {"::1"}, "half.example": {"198.51.100.4"}, "self.example": {"127.0.0.1"}, "six.example": {"198.51.100.5"}},
+			"mapped.example": {"::1"}, "half.example": {"198.51.100.4"}, "self.example": {"127.0.0.1"}, "six.example": {"198.51.100.5"},
+			"other.example": {"127.0.0.1"}, "unsaid.example": {"127.0.0.1"}},
 		srv: map[string][]string{"_sip._udp.good.example": {"sip1.example"}, "_sip._udp.half.example": {"inside.example", "gone.example"},
-			"_sip._udp.self.example": {"sip1.example"}, "_sips._tcp.six.example": {"sip1.example", "mapped.example"}},
-		silent: map[string]bool{"gone.example": true},
+			"_sip._udp.self.example": {"sip1.example"}, "_sips._tcp.six.example": {"sip1.example", "mapped.example"},
+			"_sip._tcp.other.example": {"sip1.example"}, "_sip._tcp.unsaid.example": {"sip1.example"}},
+		silent: map[string]bool{"gone.example": true, "_sip._udp.unsaid.example": true},
 	}.resolver(t))
 	for _, tc := range []struct {
 		title, host string
@@ -147,6 +149,8 @@ func TestTheCheckOfALinesNamesSeesEveryAddressAsteriskGoesBy(t *testing.T) {
 		{"one server here, one without an answer", "half.example", 0, "127.0.0.1"},
 		{"the second server here, over IPv6", "six.example", 0, "::1"},
 		{"the name itself here, with a port", "self.example", 5060, "127.0.0.1"},
+		{"the name itself here, servers for another transport only", "other.example", 0, "127.0.0.1"},
+		{"the same, no answer for the line's transport", "unsaid.example", 0, "127.0.0.1"},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
 			t.Parallel()

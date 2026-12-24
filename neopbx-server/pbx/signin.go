@@ -65,10 +65,36 @@ const LevelLines = 9
 // with which the failsafe remembers an emergency call that is up (#2976).
 const LevelLineConnections = 10
 
+// LevelNames is the first level of NeoPBX's Asterisk build that sends a
+// line's requests to the addresses the server looked up and checked
+// (docker/asterisk/res_neopbx_names.c, #2991). An older one asks DNS for the
+// lines' names itself.
+const LevelNames = 11
+
+// LevelRecorderTime is the first level of NeoPBX's Asterisk build whose
+// mixed recordings hold silence while somebody presses a key. Before it the
+// file is shorter by as much, and the server cuts it earlier (#2996,
+// docker/asterisk/recorder-time.patch).
+const LevelRecorderTime = 12
+
+// RecordersKeepTime reports whether the connected Asterisk's mixed recordings
+// keep their time while keys are pressed (LevelRecorderTime), false while the
+// server does not know which Asterisk runs.
+func (s *Service) RecordersKeepTime() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.build.Level >= LevelRecorderTime
+}
+
+// LevelAnyStream is the first level of NeoPBX's Asterisk build that keeps a
+// web caller's call up while media arrives on any of its streams (#3016,
+// docker/asterisk/rtp-timeout-any-stream.patch).
+const LevelAnyStream = 13
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = LevelLineConnections
+const ExpectedAsteriskLevel = LevelAnyStream
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".

@@ -2330,13 +2330,13 @@
 	}
 	/* Like the kit's segmented control: the chosen one underlined in ink */
 	.chip {
+		position: relative;
 		min-height: var(--control-h-sm);
 		padding: 0 var(--control-pad-x-sm);
 		border: 0;
 		border-radius: var(--seg-radius);
 		background: transparent;
 		color: var(--text-muted);
-		box-shadow: inset 0 calc(-1 * var(--tab-mark-h)) 0 transparent;
 		font: inherit;
 		font-size: 12px;
 		font-weight: var(--control-weight);
@@ -2348,7 +2348,14 @@
 	.chip[aria-pressed='true'] {
 		background: var(--seg-on-bg);
 		color: var(--seg-on-ink);
-		box-shadow: inset 0 calc(-1 * var(--tab-mark-h)) 0 var(--seg-on-mark);
+	}
+	.chip[aria-pressed='true']::after {
+		position: absolute;
+		inset-inline: 0;
+		bottom: 0;
+		height: var(--tab-mark-h);
+		background: var(--seg-on-mark);
+		content: '';
 	}
 	@media (forced-colors: active) {
 		.chip {
@@ -2359,6 +2366,9 @@
 			background: Highlight;
 			color: HighlightText;
 			forced-color-adjust: none;
+		}
+		.chip[aria-pressed='true']::after {
+			content: none;
 		}
 	}
 

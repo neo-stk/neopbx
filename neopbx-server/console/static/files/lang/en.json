@@ -3763,6 +3763,7 @@
     "valid_until": "Valid until",
     "valid_until_value": "{date} ({days} left)",
     "waits_fetched": "Last fetch {date}",
+    "waits_latest": "In use on {date} at the latest",
     "waits_more": "and {count} more",
     "waits_one": "{count} phone is not ready for the new certificate",
     "waits_other": "{count} phones are not ready for the new certificate",

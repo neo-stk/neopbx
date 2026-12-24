@@ -3763,6 +3763,7 @@
     "valid_until": "Giltigt till",
     "valid_until_value": "{date} ({days} kvar)",
     "waits_fetched": "Senast hämtat {date}",
+    "waits_latest": "Används senast {date}",
     "waits_more": "och {count} till",
     "waits_one": "{count} telefon är inte redo för det nya certifikatet",
     "waits_other": "{count} telefoner är inte redo för det nya certifikatet",

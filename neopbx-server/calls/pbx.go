@@ -180,6 +180,9 @@ type Setup struct {
 	// certificate of Asterisk's own TLS listener, so it needs a device with
 	// SRTP.
 	Streams bool
+	// StreamNames are host names on that certificate besides the addresses,
+	// for a line on TLS whose provider is a name.
+	StreamNames []string
 	// Country is the server's country, whose emergency numbers Asterisk
 	// and the simulator's sink know; empty means "DE".
 	Country string
@@ -453,7 +456,7 @@ func Start(t *testing.T, s Setup) *PBX {
 				if host != nil {
 					addresses = append(addresses, host.IP, p.PublicIP)
 				}
-				if p.tls, err = newTestCert(addresses...); err != nil {
+				if p.tls, err = newTestCert(append(addresses, s.StreamNames...)...); err != nil {
 					return nil, nil, err
 				}
 				return p.tls.certPEM, p.tls.keyPEM, nil
@@ -668,12 +671,11 @@ func (p *PBX) serveNames(ctx context.Context) []string {
 	return []string{p.Sandbox.IP}
 }
 
-// Lookup resolves Names, as astconf.NetLookup does with real names.
-func (p *PBX) Lookup(_ context.Context, name string) ([]netip.Addr, error) {
-	if a := p.Names[name]; len(a) > 0 {
-		return a, nil
-	}
-	return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
+// Lookup is the server's own resolver, asking the test's name server.
+func (p *PBX) Lookup() astconf.Lookup {
+	return astconf.LookupBy(&net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "udp", net.JoinHostPort(p.Sandbox.IP, "53"))
+	}})
 }
 
 // natRTP is the audio port range of a server behind a NAT: the router
@@ -1009,8 +1011,14 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 		return cfg, err
 	}
 	if len(p.Names) > 0 {
-		// As the server does before every apply (pbx.Service)
-		cfg, _ = astconf.WithTrunkFamilies(ctx, cfg, p.Lookup, nil, nil, false)
+		// As the server does before every apply (pbx.Service), which a test
+		// without the engine runs itself
+		var names astconf.Names
+		names.Look(ctx, p.Lookup(), astconf.Look{Names: astconf.TrunkNames(cfg.Trunks), System: cfg.System, Apply: true, Now: time.Now()})
+		cfg, _ = astconf.WithTrunkFamilies(ctx, cfg, names.Lookup(nil), nil, nil, false)
+		if !s.NoEngine {
+			cfg.Names = names.Records(cfg.System, cfg.Trunks)
+		}
 	}
 	return cfg, nil
 }

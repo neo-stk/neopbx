@@ -3763,6 +3763,7 @@
     "valid_until": "유효 기간",
     "valid_until_value": "{date}까지 ({days} 남음)",
     "waits_fetched": "마지막으로 가져온 시간 {date}",
+    "waits_latest": "늦어도 {date}에 사용 시작",
     "waits_more": "외 {count}대",
     "waits_one": "전화기 {count}대가 새 인증서를 쓸 준비가 되지 않았습니다",
     "waits_other": "전화기 {count}대가 새 인증서를 쓸 준비가 되지 않았습니다",

@@ -69,7 +69,8 @@ test.describe('Lookup providers', () => {
 		const d = dialog(page, 'Test Fernhill CRM');
 		await d.getByRole('textbox', { name: /^Number/ }).fill('+49 30 23125700');
 		await d.getByRole('button', { name: 'Ask' }).click();
-		await expect(d.getByText('The provider could not be reached.').first()).toBeVisible();
+		// Looking up a host nobody has takes a name server its time
+		await expect(d.getByText('The provider could not be reached.').first()).toBeVisible({ timeout: SLOW });
 	});
 
 	test('adds a provider from the generic template after a step-up, moves it, switches it off and deletes it', async ({

@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import {
 	ADA,
 	BROWSER_TONE,
@@ -214,4 +214,90 @@ test('a call with a colleague whose department has video calls off stays audio',
 	await page.getByRole('button', { name: 'Hang up' }).click();
 	await expectCallState(page, id, 'ended');
 	await erik.context().close();
+});
+
+/** Longer than Asterisk waits for media of a web call (rtp_timeout, 45 seconds), with room to spare. */
+const PAST_THE_TIMEOUT = 65_000;
+
+test('a web call without a camera goes on past the audio timeout, talking and on hold, and ends in time once the browser is gone (#3016)', async ({
+	page
+}) => {
+	test.setTimeout(240_000);
+	await open(page, ADA);
+	// A browser process of its own for Dana, to be killed
+	const process = await chromium.launchServer(test.info().project.use.launchOptions);
+	const dana = await colleague(await chromium.connect(process.wsEndpoint()), DANA);
+	const ben = phone('b1');
+	const benTone = await ben.tone();
+	const id = await dial(page, '202');
+	const benCall = await ben.waitCall();
+	await benCall.do('answer');
+	await expectCallState(page, id, 'active');
+	const cleo = phone('c1');
+	const cleoTone = await cleo.tone();
+	const danaId = await dial(dana, '203');
+	const cleoCall = await cleo.waitCall();
+	await cleoCall.do('answer');
+	await expectCallState(dana, danaId, 'active');
+	await phoneDo(dana, 'hold', danaId);
+	await expectCallState(dana, danaId, 'held');
+
+	await page.waitForTimeout(PAST_THE_TIMEOUT);
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, benTone);
+	await benCall.do('hears-only', { hz: BROWSER_TONE });
+	await expectCallState(dana, danaId, 'held');
+	await phoneDo(dana, 'resume', danaId);
+	await browserHearsOnly(dana, danaId, cleoTone);
+	await cleoCall.do('hears-only', { hz: BROWSER_TONE });
+
+	await benCall.do('hangup');
+	await expectCallState(page, id, 'ended');
+
+	// Dana's browser is killed soon after the hold: Cleo's call ends as fast as
+	// one that was never held, not after the longer time for a hold
+	const gone = Date.now();
+	await process.kill();
+	await expect
+		.poll(
+			() =>
+				cleoCall.do('wait-ended').then(
+					() => true,
+					() => false
+				),
+			{ timeout: 75_000 }
+		)
+		.toBe(true);
+	expect(Date.now() - gone).toBeGreaterThan(40_000);
+});
+
+test('a video call goes on once the camera is off, and ends when the browser is gone (#3016)', async ({
+	page
+}) => {
+	test.setTimeout(240_000);
+	await open(page, ADA);
+	// A browser process of its own for Dana, to be killed
+	const process = await chromium.launchServer(test.info().project.use.launchOptions);
+	const dana = await colleague(await chromium.connect(process.wsEndpoint()), DANA);
+	const id = await dial(page, '204');
+	const danaId = await answer(dana);
+	await expectCallState(page, id, 'active');
+	await expect(camera(page)).toBeVisible({ timeout: 40_000 });
+	await camera(page).click();
+	await expect.poll(() => showsPictures(dana, 'video.far'), { timeout: 20_000 }).toBe(true);
+	await camera(page).click();
+	await expect(camera(page)).toHaveAttribute('aria-pressed', 'false');
+
+	await page.waitForTimeout(PAST_THE_TIMEOUT);
+	await expectCallState(page, id, 'active');
+	await expectCallState(dana, danaId, 'active');
+	await browserHearsOnly(page, id, BROWSER_TONE);
+	await browserHearsOnly(dana, danaId, BROWSER_TONE);
+
+	// Dana's browser is killed: no BYE, and nothing on any stream any more. The
+	// server takes that for a lost connection, so Asterisk's timeout ends the call.
+	const gone = Date.now();
+	await process.kill();
+	await expectCallState(page, id, 'ended', 75_000);
+	expect(Date.now() - gone).toBeGreaterThan(40_000);
 });

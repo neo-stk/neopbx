@@ -68,6 +68,7 @@ export const CertificateWaits = v.object({
 	source: Source,
 	certificate: Certificate,
 	since: v.string(),
+	latest_at: v.string(),
 	/** How many phones are not ready; phones names at most 50 the person may see */
 	phones_total: v.number(),
 	phones: v.array(

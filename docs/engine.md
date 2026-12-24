@@ -336,6 +336,16 @@ call, the cause, every leg with its times and result, and the segments (ringing,
 form follows the formats standard: snake_case names, timestamps in RFC 3339 UTC with milliseconds
 and `Z`, `ring_ms` and `talk_ms` in whole milliseconds, null for what has not happened.
 
+### A dial Asterisk does not answer
+
+When Asterisk does not answer the dial of a device within the command timeout, nobody knows whether it makes the
+channel, and somebody waits for that phone. So the leg stays, without a channel, and the engine dials again a second
+later beside its loop, for half a minute at most (`engine/dialagain.go`, #2995). Each try has a channel id of its own; the
+ARI client hangs up a channel of an earlier try should Asterisk make it after all. The ring time begins once every dial
+of the call went out (`AfterDials`). When the last try fails too, the device counts as out of reach. This goes for all
+that rings a device: a call, a transfer and its return, ring groups, queues, forwarding, a call the API places. An
+emergency call never waits. A dial over a line goes on with the next line.
+
 ### Restarts
 
 Asterisk keeps a call's channels and bridge while the server restarts or updates. A fresh engine

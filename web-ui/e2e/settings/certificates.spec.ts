@@ -15,8 +15,18 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
-import { openMore, ownerSteppedUp } from './actions.ts';
+import {
+	answerStepUps,
+	askForPassword,
+	confirm,
+	dialog,
+	nextRequest,
+	open,
+	stepUp,
+	stepUpIfAsked
+} from '../people/actions.ts';
+import { e2ePassword } from '../roles.ts';
+import { openMore } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -149,13 +159,10 @@ test("Let's Encrypt is refused while the server answers no challenge, and the pa
 });
 
 test('an upload with a key of another certificate is refused in the dialog; the right one is used', async ({
-	page,
-	baseURL
+	page
 }) => {
 	test.skip(!hasOpenssl(), 'openssl makes the test certificates');
 	const pki = makeCertificate();
-	// The question for the password would close the dialog (#2994)
-	await ownerSteppedUp(baseURL!);
 	try {
 		await openTab(page);
 		await page.getByRole('radio', { name: /Uploaded/ }).check();
@@ -163,10 +170,19 @@ test('an upload with a key of another certificate is refused in the dialog; the 
 		const d = dialog(page, 'Upload a certificate');
 		await d.getByLabel(/^Certificate/).setInputFiles(pki.chain);
 		await d.getByLabel('Private key').setInputFiles(pki.otherKey);
+		// The question for the password sits on the dialog, which is as it was after a
+		// Cancel, and shows the refusal after the password (#2994)
+		const question = dialog(page, 'Confirm it is you');
+		await askForPassword(page, '**/api/certificates/upload', 2);
 		await d.getByRole('button', { name: 'Upload' }).click();
-		const refused = d.getByText('The private key does not belong to the certificate.');
-		await stepUpIfAsked(page, refused);
-		await expect(refused).toBeVisible();
+		await question.getByRole('button', { name: 'Cancel' }).click();
+		await expect(question).toBeHidden();
+		await expect(d.getByLabel(/^Certificate/)).toHaveValue(/chain\.pem$/);
+		await d.getByRole('button', { name: 'Upload' }).click();
+		await stepUp(page, e2ePassword());
+		await expect(d.getByText('The private key does not belong to the certificate.')).toBeVisible();
+		await expect(d.getByLabel(/^Certificate/)).toHaveValue(/chain\.pem$/);
+		await answerStepUps(page);
 
 		await d.getByLabel('Private key').setInputFiles(pki.key);
 		const sent = nextRequest(page, 'POST', /^\/api\/certificates\/upload$/);

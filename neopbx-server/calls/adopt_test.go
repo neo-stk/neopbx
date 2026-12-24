@@ -506,6 +506,7 @@ func recordingRestartSetup(t *testing.T, rules []recording.RuleRow, settings fun
 		must(t, s.Preload(ctx))
 		s.CheckStorage(ctx)
 		s.SetPort(cfg.Recordings)
+		s.SetFileTime(keepsTime(cfg.Recordings))
 		dests := engine.NewDestinations(20 * time.Second)
 		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
 		cfg.Destinations = dests

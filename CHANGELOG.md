@@ -13,6 +13,16 @@
   outside numbers are refused on lines that need it. Emergency calls still go out.
 - With SIP over IPv6 on, a line follows its provider when that changes between IPv4 and IPv6, and goes by the
   provider's SRV records (#2972, #2981).
+- A line whose provider is a host name is resolved by the server, which writes the addresses for Asterisk. Calls on
+  such a line, emergency calls included, keep working while the name server is away, over a reload and a restart, as the
+  external address does. A line's requests go only to addresses the server looked up and checked. This needs the new
+  Asterisk image; an older one resolves a line's names itself as before (#2991).
+- When a provider moves to other addresses while its line is unreachable, calls go out again within seconds, emergency
+  calls included. Until now it took up to a minute (#3024).
+- A line no longer follows its provider's NAPTR records, so its IP version is the same whether or not the provider
+  publishes them (#2998).
+- While the server is down, the inbound fallback does not dial its outside number over a line that has no address to
+  name to its provider, since the call would have no sound; the fallback's own devices still ring (#2997).
 - Backups hold uploaded music on hold, and meeting recordings unless you leave them out (#2916).
 - When another server with the same id uses a backup target, such as a copy of the whole install, neither of the two
   removes anything there until an administrator says which one goes on. Admin home and the target say so (#2924).
@@ -212,7 +222,7 @@
 - A new certificate of the server waits until every desk phone can check it: one from another authority, or without the
   host name the phones use. NeoPBX hands the phones what they need first. The certificates page and Admin home name or
   count the phones that are not ready, and **Use it now** goes ahead. An hour before the old certificate ends the new one
-  comes into use in any case (#2986, #2992).
+  comes into use in any case, and the page names that day (#2986, #2992, #3005).
 - Desk phones get the authority of the server's certificate with their settings where their maker documents a way, and
   check the server with it (#110). Panasonic, Mitel, Cisco ATA, Snom C520 and C620 and Algo get the one of a public
   certificate too (#2987).
@@ -359,6 +369,16 @@
   (#2827).
 
 ### Fixed
+- After a restart of Asterisk, calls go out on a line that signs in within two seconds of its sign-in. It took up to 15
+  seconds before. Emergency calls never waited.
+- The line under a chosen filter is straight. Its ends used to bend up.
+- The file of a mixed recording ends exactly where the recording was stopped, or where somebody came into a
+  conference without having heard the announcement, however many keys were pressed before. It needs the new Asterisk
+  image; with an older one the server cuts a little more off (#2996).
+- A parked caller, or one who is transferred, is no longer hung up when Asterisk is slow to ring the next phone. The
+  server tries again, and a parked call waits on its slot meanwhile (#2995).
+- When a dialog asks for your password as you save, it stays open under the question. It keeps what you entered and
+  says why the server refused it (#2994).
 - When one side of a call hangs up after Asterisk stood still while the server restarted, the other side is hung up
   too. The server noticed only sometimes that it got no more events, and not while a call was up (#3013).
 - A call that is up while the server restarts goes on when Asterisk is too busy to answer a question about it. It was
@@ -431,6 +451,9 @@
   or internal number of anybody here, and nothing at all when somebody else takes the call over (#2950).
 - On a line whose provider needs the real number, the messages that keep a hidden call's session alive are marked
   private like the call itself. It needs the new Asterisk image (#2958).
+- A call of the web caller no longer ends after 45 seconds while both sides hear each other and nobody has a camera on.
+  It happened with **Video calls between colleagues** on for the department, which is the default. It needs the new
+  Asterisk image (#3016).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).

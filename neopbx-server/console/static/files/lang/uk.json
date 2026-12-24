@@ -3763,6 +3763,7 @@
     "valid_until": "Дійсний до",
     "valid_until_value": "{date} (лишилося {days})",
     "waits_fetched": "Останнє отримання {date}",
+    "waits_latest": "Почне використовуватися не пізніше {date}",
     "waits_more": "і ще {count}",
     "waits_one": "Телефони, не готові до нового сертифіката: {count}",
     "waits_other": "Телефони, не готові до нового сертифіката: {count}",

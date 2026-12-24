@@ -137,6 +137,7 @@ type Service struct {
 	dirty     atomic.Bool
 	lag       refresh.Lag
 	port      atomic.Pointer[portBox]
+	fileTime  atomic.Pointer[func() bool]
 
 	mu    sync.Mutex
 	queue []any
@@ -262,6 +263,10 @@ type ended struct {
 	// ends where it stopped, also when Asterisk stopped the tracks late
 	// or never. The row keeps it (limit_ms) for recover.
 	LimitMS int64
+	// Began is when Asterisk began the first track, and Lost what LimitMS leaves
+	// out for the keys pressed since (filetime.go).
+	Began time.Time     `json:",omitzero"`
+	Lost  time.Duration `json:",omitempty"`
 	// NoTranscript: neverTranscribed of the call by now, or of one that was
 	// in the room.
 	NoTranscript bool
@@ -284,6 +289,8 @@ func heldNothing(began, asked, now time.Time, result string) bool {
 type trackDone struct {
 	Name   string
 	Failed bool
+	// At is when it ended as Asterisk's event says, Heard when the server knew.
+	At, Heard time.Time
 }
 
 // pending is a span the service waits on: for its end and its tracks.
@@ -292,6 +299,9 @@ type pending struct {
 	end     *ended
 	done    map[string]bool
 	endedAt time.Time
+	// overAt is when Asterisk ended the last track, told as overSaid by an event.
+	overAt   time.Time
+	overSaid bool
 	// noRow: the queue could not write the row either (lateRow). noEnd: it has
 	// no end yet. noLimit: nor the limit of a room's recording that runs.
 	noRow, noEnd, noLimit bool
@@ -511,11 +521,13 @@ func (s *Service) publish(c *engine.Call, what, id string) {
 
 // trackDone notes a finished Asterisk recording; Observe and the recorder
 // both call it, the second call does nothing.
-func (s *Service) trackDone(name string, failed bool) {
+func (s *Service) trackDone(name string, failed bool) { s.trackDoneAt(name, failed, time.Time{}) }
+
+func (s *Service) trackDoneAt(name string, failed bool, at time.Time) {
 	if !strings.HasPrefix(name, NamePrefix) {
 		return
 	}
-	s.enqueue(trackDone{Name: name, Failed: failed})
+	s.enqueue(trackDone{Name: name, Failed: failed, At: at, Heard: s.o.Now()})
 }
 
 // Observe sees every event from Asterisk (pbx.Options.Observe), so a
@@ -524,9 +536,9 @@ func (s *Service) trackDone(name string, failed bool) {
 func (s *Service) Observe(ev asterisk.Event) {
 	switch e := ev.(type) {
 	case asterisk.RecordingFinished:
-		s.trackDone(e.Recording.Name, e.Recording.State == asterisk.RecordingStateFailed)
+		s.trackDoneAt(e.Recording.Name, e.Recording.State == asterisk.RecordingStateFailed, e.At.At)
 	case asterisk.RecordingFailed:
-		s.trackDone(e.Recording.Name, true)
+		s.trackDoneAt(e.Recording.Name, true, e.At.At)
 	}
 }
 
@@ -739,6 +751,11 @@ func (s *Service) handle(ctx context.Context, m any) {
 			return
 		}
 		p.done[m.Name] = true
+		if !m.At.IsZero() {
+			p.overAt, p.overSaid = m.At, true
+		} else if !p.overSaid && p.overAt.IsZero() {
+			p.overAt = m.Heard
+		}
 		s.maybeFinish(ctx, id, p)
 	}
 }
@@ -858,7 +875,7 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		until := s.keepUntil(*p.start)
 		keep = &until
 	}
-	err := s.makeFile(ctx, id, p.end.Tracks, keep, start, p.end.At, p.end.LimitMS, p.keepCopy)
+	err := s.makeFile(ctx, id, p.end.Tracks, keep, start, p.end.At, p.end.cutAt(p.overAt), p.keepCopy)
 	if err != nil {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
@@ -944,11 +961,11 @@ func errorCode(err error) string {
 
 // makeFile fetches a span's tracks from Asterisk, joins them into one
 // file in the media folder (encrypted when the setting says so) and marks
-// the recording ready. keep says until when it stays, nil for what the row has; limitMS > 0
-// cuts the file at that length; keepCopy leaves Asterisk's
+// the recording ready. keep says until when it stays, nil for what the row has; cut
+// says where the file ends; keepCopy leaves Asterisk's
 // recordings, unless the row is gone. While the drive with the recordings is
 // away the file goes into WaitingDir.
-func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, keep *time.Time, start, end time.Time, limitMS int64, keepCopy bool) error {
+func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, keep *time.Time, start, end time.Time, cut fileCut, keepCopy bool) error {
 	port := s.recordings()
 	if port == nil {
 		return errors.New("recording: no link to Asterisk")
@@ -1003,6 +1020,7 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 		return err
 	}
 	defer os.Remove(merged.Name())
+	limitMS, earlier := cutAt(parts, cut)
 	duration, channels, err := mergeTracks(merged, parts, limitMS)
 	if cerr := merged.Close(); err == nil {
 		err = cerr
@@ -1034,6 +1052,11 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 	if keep != nil {
 		q += `, keep_until = ?`
 		args = append(args, orNull(*keep))
+	}
+	if earlier {
+		// The entry of a conference says where its file was cut
+		q += `, cut_from = CASE WHEN cut_reason LIKE ? OR cut_reason = ? THEN ? ELSE cut_from END`
+		args = append(args, CutNoticeMissed+"%", CutHalted, store.TimeValue(cut.Began.Add(time.Duration(limitMS)*time.Millisecond)))
 	}
 	if !end.IsZero() {
 		q += `, ended_at = COALESCE(ended_at, ?)`
@@ -1231,7 +1254,7 @@ func (s *Service) recover(ctx context.Context) bool {
 			until := s.keepUntil(started{Reason: l.reason, At: l.at, RetentionDays: l.retention})
 			keep = &until
 		}
-		err := s.makeFile(ctx, l.id, tracks, keep, l.at, time.Time{}, l.limit, false)
+		err := s.makeFile(ctx, l.id, tracks, keep, l.at, time.Time{}, fileCut{LimitMS: l.limit}, false)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false

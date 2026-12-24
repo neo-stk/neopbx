@@ -3763,6 +3763,7 @@
     "valid_until": "Berlaku hingga",
     "valid_until_value": "{date} (sisa {days})",
     "waits_fetched": "Terakhir mengambil {date}",
+    "waits_latest": "Digunakan paling lambat {date}",
     "waits_more": "dan {count} lagi",
     "waits_one": "{count} telepon belum siap untuk sertifikat baru",
     "waits_other": "{count} telepon belum siap untuk sertifikat baru",

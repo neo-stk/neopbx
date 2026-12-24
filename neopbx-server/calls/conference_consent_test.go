@@ -61,7 +61,7 @@ func openRecordedRoom(t *testing.T) *recordedRoom {
 }
 
 // openRecordedRoomWith does it on an Asterisk that freezes, when f is set.
-func openRecordedRoomWith(t *testing.T, f *frozen) *recordedRoom {
+func openRecordedRoomWith(t *testing.T, f *frozen, change ...func(*calls.Setup, *engine.ConferenceRoom)) *recordedRoom {
 	t.Helper()
 	src := &roomSource{room: engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1", Announce: engine.AnnounceNone}}
 	setup, svc := recordingRestartSetup(t, nil, func(*recording.Settings) {})
@@ -91,6 +91,9 @@ func openRecordedRoomWith(t *testing.T, f *frozen) *recordedRoom {
 	}
 	if f != nil {
 		f.install(&setup)
+	}
+	for _, fn := range change {
+		fn(&setup, &src.room)
 	}
 	r := &recordedRoom{t: t, pbx: calls.Start(t, setup), src: src, svc: svc}
 	if f != nil {

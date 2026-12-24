@@ -3763,6 +3763,7 @@
     "valid_until": "有效期至",
     "valid_until_value": "{date}（还剩 {days}）",
     "waits_fetched": "上次获取 {date}",
+    "waits_latest": "最迟于 {date} 启用",
     "waits_more": "另有 {count} 台",
     "waits_one": "{count} 台话机还没有为新证书做好准备",
     "waits_other": "{count} 台话机还没有为新证书做好准备",

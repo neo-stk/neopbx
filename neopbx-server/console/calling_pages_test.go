@@ -308,7 +308,7 @@ func (c *signInControl) Command(_ context.Context, cmd string) (string, error) {
 		if c.version != "" {
 			return c.version, nil
 		}
-		return "Asterisk 24.0.0 built by neopbx level 10 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", nil
+		return "Asterisk 24.0.0 built by neopbx level 13 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", nil
 	case cmd == "pjsip show registrations":
 		return c.shows, nil
 	case strings.HasPrefix(cmd, "pjsip send register "):

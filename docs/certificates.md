@@ -89,7 +89,8 @@ file, an ACME order that succeeded by itself, a renewal by another authority, a 
    needs, when an admin goes ahead (**Use it now**, `POST /api/certificates/use-now`), or an hour before the
    one in use ends (earlier than that only for a certificate of less than ten hours: a tenth of its time).
 
-The status says `warning: waits_for_phones` and names the phones with the reason and their last fetch,
+The status says `warning: waits_for_phones`, since when it waits and by when it comes into use at the latest
+(`waits.since`, `waits.latest_at`), and names the phones with the reason and their last fetch,
 Admin Home counts them, and the page of a model that cannot hold both authorities says so before
 the change. Without desk phones, or with phones that meet neither HTTPS nor SIP over TLS of this server,
 nothing waits.

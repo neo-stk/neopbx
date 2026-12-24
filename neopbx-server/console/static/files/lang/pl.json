@@ -3763,6 +3763,7 @@
     "valid_until": "Ważny do",
     "valid_until_value": "{date} (zostało {days})",
     "waits_fetched": "Ostatnie pobranie {date}",
+    "waits_latest": "W użyciu najpóźniej {date}",
     "waits_more": "i jeszcze {count}",
     "waits_one": "Telefony niegotowe na nowy certyfikat: {count}",
     "waits_other": "Telefony niegotowe na nowy certyfikat: {count}",
