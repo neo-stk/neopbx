@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The Security page without DOM: its tabs and addresses, the end of a new
  * entry, the check of what is typed, and the conversions between the

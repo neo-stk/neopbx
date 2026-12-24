@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › Appearance without DOM: values from the recorded answer, the
  * request with the changed fields, the contrast warnings of what the

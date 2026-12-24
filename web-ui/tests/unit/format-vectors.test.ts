@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The console and the server write the same text for the same reader:
  * the kit's format.ts against neopbx-server/humanize/testdata/intl-vectors.json,

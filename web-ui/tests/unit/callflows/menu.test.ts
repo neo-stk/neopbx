@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A menu's options are set by key, what the caller hears and where it
  * goes, and the three stay in step (#1017).

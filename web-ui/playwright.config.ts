@@ -37,7 +37,9 @@ export default defineConfig({
 		baseURL: fixtures
 			? `http://localhost:${fixturePort}`
 			: (process.env.NEOPBX_URL ?? 'http://localhost:3376'),
-		trace: 'retain-on-failure',
+		// CI keeps no trace, as it holds the sign-ins, and recording one for every
+		// test takes a sixth of the time
+		trace: process.env.CI ? 'off' : 'retain-on-failure',
 		screenshot: 'only-on-failure'
 	},
 	projects: [

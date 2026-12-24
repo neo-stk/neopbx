@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { ScheduleRange } from '../../../src/lib/api/schedules.ts';
 import {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The designer's logic without DOM, with the catalogue and the order line
  * recorded from a seeded server (tests/fixtures/callflows).

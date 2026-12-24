@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The supervisor pages' logic without DOM: the wallboard's sentences and
  * agent groups, the kiosk token in the address, the switchboard's search

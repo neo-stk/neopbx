@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The fixtures of the BLF and presence pages (tests/fixtures/presence,
  * recorded from a seeded server with the invented people of Fernhill IT)

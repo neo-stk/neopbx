@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The lint rule format/no-raw-format: outside src/lib/i18n/format.ts and
  * the files it allows by name, nothing formats dates, times, numbers or

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The build's version (vite-plugins/version.ts): the same sources give the
  * same one wherever they lie and whenever they were written (#2585), and a

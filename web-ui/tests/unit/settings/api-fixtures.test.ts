@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The fixtures of the settings pages and the phone system page
  * (tests/fixtures/settings, answers recorded from a seeded server, the

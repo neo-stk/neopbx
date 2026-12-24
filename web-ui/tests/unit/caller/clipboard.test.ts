@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Smart paste on the dial pad (lib/caller/clipboard.ts): a number on the
  * clipboard is offered only when the page may read it without asking; a

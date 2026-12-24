@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The speech pages' logic without DOM: transcript lines, states, the
  * install, the roles that leave the server, the settings change and the

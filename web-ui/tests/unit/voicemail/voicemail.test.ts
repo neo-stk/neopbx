@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic of the voicemail pages: naming callers and boxes, which box a
  * page opens, what the box form and the server settings send, and which

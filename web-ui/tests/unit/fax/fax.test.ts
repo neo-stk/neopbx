@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Words of faxes and boxes (src/lib/fax/fax.ts) and the fax settings as
  * the settings page edits them. The list, the reader, the progress and
