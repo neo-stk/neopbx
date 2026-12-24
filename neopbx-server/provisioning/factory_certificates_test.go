@@ -1,6 +1,7 @@
 package provisioning
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -12,10 +13,13 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"io"
+	"log"
 	"math/big"
 	"net"
 	"net/http"
+	"os"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,19 +42,15 @@ func (ca *testCA) issuer(t *testing.T, name string, until time.Time) *testCA {
 	return &testCA{cert: cert, key: key}
 }
 
-// algoStandIn is an authority with the shape of Algo's: a root, an
-// intermediate and the issuing authority that signs the units.
-func algoStandIn(t *testing.T) (issuing *testCA, pool *x509.CertPool) {
+// makerStandIn is an authority with the shape of Algo's: a root, an
+// intermediate and the issuing authority that signs the devices, which ends
+// at the given time. authorities are what the server trusts.
+func makerStandIn(t *testing.T, maker string, until time.Time) (issuing *testCA, authorities []*x509.Certificate) {
 	t.Helper()
-	root := newTestCA(t, "Algo Root Certificate Authority")
-	until := time.Now().Add(24 * time.Hour)
-	middle := root.issuer(t, "Algo Intermediate Certificate Authority", until)
-	issuing = middle.issuer(t, "Algo Issuing Certificate Authority", until)
-	pool = x509.NewCertPool()
-	for _, ca := range []*testCA{root, middle, issuing} {
-		pool.AddCert(ca.cert)
-	}
-	return issuing, pool
+	root := newTestCA(t, maker+" Root Certificate Authority")
+	middle := root.issuer(t, maker+" Intermediate Certificate Authority", time.Now().Add(24*time.Hour))
+	issuing = middle.issuer(t, maker+" Issuing Certificate Authority", until)
+	return issuing, []*x509.Certificate{root.cert, middle.cert, issuing.cert}
 }
 
 // TestTheAlgoAuthorityIsTheOneAlgoPublishes pins the shipped files to the
@@ -94,16 +94,15 @@ func TestTheAlgoAuthorityIsTheOneAlgoPublishes(t *testing.T) {
 
 func TestAnAlgoUnitsFactoryCertificate(t *testing.T) {
 	const mac = "00005e0053a1"
-	issuing, pool := algoStandIn(t)
+	now := time.Now()
+	issuing, authorities := makerStandIn(t, "Algo", now.Add(24*time.Hour))
 	c, _ := testDrivers(t)
 	v := c.Vendor("algo")
-	shipped := v.pool
-	v.pool = pool
+	shipped := v.authorities
+	v.UseClientCA(authorities...)
 	snom := newTestCA(t, "Snom stand-in CA")
-	c.Vendor("snom").pool = snom.pool
-	lookalike, _ := algoStandIn(t)
-	ends := time.Now().Add(-time.Minute)
-	now := time.Now()
+	c.Vendor("snom").UseClientCA(snom.cert)
+	lookalike, _ := makerStandIn(t, "Algo", now.Add(24*time.Hour))
 	for _, tc := range []struct {
 		name string
 		cert tls.Certificate
@@ -114,9 +113,11 @@ func TestAnAlgoUnitsFactoryCertificate(t *testing.T) {
 		{"the MAC address with colons", issuing.device(t, "00:00:5e:00:53:a1"), now, CertVerified},
 		{"another unit's", issuing.device(t, "00005E0053A2"), now, CertInvalid},
 		{"no MAC address in it", issuing.device(t, "Algo 8301"), now, CertInvalid},
-		{"expired", issuing.deviceUntil(t, "00005E0053A1", ends), now, CertInvalid},
-		{"an authority with the same names", lookalike.device(t, "00005E0053A1"), now, CertInvalid},
-		{"another maker's authority", snom.device(t, "00005E0053A1"), now, CertInvalid},
+		{"expired", issuing.deviceBetween(t, "00005E0053A1", now.Add(-time.Hour), now.Add(-time.Minute)), now, CertExpired},
+		{"not valid yet", issuing.deviceBetween(t, "00005E0053A1", now.Add(time.Hour), now.Add(2*time.Hour)), now, CertInvalid},
+		{"an authority with the same names", lookalike.device(t, "00005E0053A1"), now, CertUnknown},
+		{"another maker's authority", snom.device(t, "00005E0053A1"), now, CertUnknown},
+		{"an expired one of another authority", lookalike.deviceBetween(t, "00005E0053A1", now.Add(-time.Hour), now.Add(-time.Minute)), now, CertUnknown},
 	} {
 		if got := CheckDeviceCertificate(stateWith(tc.cert), v, mac, tc.at); got != tc.want {
 			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
@@ -126,8 +127,8 @@ func TestAnAlgoUnitsFactoryCertificate(t *testing.T) {
 		t.Errorf("no certificate: %s", got)
 	}
 	// The files NeoPBX ships do not take the stand-in
-	v.pool = shipped
-	if got := CheckDeviceCertificate(stateWith(issuing.device(t, "00005E0053A1")), v, mac, now); got != CertInvalid {
+	v.UseClientCA(shipped...)
+	if got := CheckDeviceCertificate(stateWith(issuing.device(t, "00005E0053A1")), v, mac, now); got != CertUnknown {
 		t.Errorf("the stand-in against Algo's own authority: %s", got)
 	}
 }
@@ -139,8 +140,8 @@ func TestAnAlgoUnitsFactoryCertificate(t *testing.T) {
 func TestAnAlgoUnitFetchesWithItsFactoryCertificate(t *testing.T) {
 	e := newTestEnv(t)
 	e.svc.Now, e.svc.Guard.Now = time.Now, time.Now
-	issuing, pool := algoStandIn(t)
-	e.svc.Catalog.Vendor("algo").UseClientCA(pool)
+	issuing, authorities := makerStandIn(t, "Algo", time.Now().Add(24*time.Hour))
+	e.svc.Catalog.Vendor("algo").UseClientCA(authorities...)
 
 	server := newTestCA(t, "Server stand-in CA")
 	cert := server.serverCertificate(t, "127.0.0.1")
@@ -214,10 +215,224 @@ func TestAnAlgoUnitFetchesWithItsFactoryCertificate(t *testing.T) {
 	}
 	refused("no certificate after a verified fetch", cur, nil, ReasonCertRequired)
 
+	// A certificate an admin loaded onto a unit proves nothing and keeps
+	// nothing from it
+	own = newTestCA(t, "Fernhill IT CA").device(t, "speaker.fernhill.example")
+	refused("an admin's certificate after a verified fetch", cur, &own, ReasonCertRequired)
 	old := e.phone("00005e0053a3", "algo-8301", "18")
+	if code, body := fetch(old, &own); code != http.StatusOK || !strings.Contains(body, "sip-pass-18") || e.lastFetch().Certificate != CertUnknown {
+		t.Errorf("a unit with an admin's certificate in its window: HTTP %d, %+v", code, e.lastFetch())
+	}
 	if code, body := fetch(old, nil); code != http.StatusOK || !strings.Contains(body, "sip-pass-18") {
 		t.Errorf("a unit without a certificate in its window: HTTP %d", code)
 	}
 	e.set.ClientCertificates = CertificatesRequire
 	refused("a unit without a certificate under require", e.reload(old.ID), nil, ReasonCertRequired)
+}
+
+// certifiedDevice is a device of a maker whose certificates NeoPBX checks.
+type certifiedDevice struct{ maker, model, mac, file, ua string }
+
+var certifiedDevices = []certifiedDevice{
+	{"snom", "snom-d385", "000413aabb01", "snom-000413AABB01.xml", snomUAStr},
+	{"algo", "algo-8301", "00005e0053a1", algoFileName("00005e0053a1"), "Algo 8301 5.5"},
+}
+
+// refusals is how many refused requests count against the tests' address.
+func (e *testEnv) refusals() int {
+	e.svc.Guard.mu.Lock()
+	defer e.svc.Guard.mu.Unlock()
+	if w := e.svc.Guard.failures["192.0.2.10"]; w != nil {
+		return w.count
+	}
+	return 0
+}
+
+// TestWhatEachCertificateGets: a certificate that is not the maker's counts
+// as none, under each setting and for a device in each state. The maker's
+// for another device, an expired one and one that is not valid yet are
+// refused. Once the maker's authority has ended, the device's own certificate
+// counts as none too, but a device that proved itself keeps its settings, and
+// its refusals do not count against the address.
+func TestWhatEachCertificateGets(t *testing.T) {
+	states := []struct {
+		name    string
+		prepare func(e *testEnv, ph *Phone)
+	}{
+		{"in its window", func(*testEnv, *Phone) {}},
+		{"after its window", func(_ *testEnv, ph *Phone) { ph.WindowUntil = time.Time{} }},
+		{"at a known address", func(_ *testEnv, ph *Phone) {
+			ph.WindowUntil, ph.KnownAddresses = time.Time{}, []string{"192.0.2.10"}
+		}},
+		{"proven, in its window", func(_ *testEnv, ph *Phone) { ph.CertifiedMAC = ph.MAC }},
+		{"require, in its window", func(e *testEnv, _ *Phone) { e.set.ClientCertificates = CertificatesRequire }},
+		{"first contact open, after its window", func(e *testEnv, ph *Phone) {
+			e.set.FirstContact, ph.WindowUntil = FirstContactOpen, time.Time{}
+		}},
+	}
+	const (
+		ok       = "served"
+		invalid  = "certificate_invalid, counted"
+		required = "certificate_required, counted"
+		contact  = "first_contact, counted"
+	)
+	all := func(s string) []string { return slices.Repeat([]string{s}, len(states)) }
+	asNone := []string{ok, contact, ok, required, required, ok}
+	for _, d := range certifiedDevices {
+		now := time.Now()
+		upper := strings.ToUpper(d.mac)
+		live, liveList := makerStandIn(t, d.maker, now.Add(20*time.Hour))
+		short, shortList := makerStandIn(t, d.maker, now.Add(10*time.Hour))
+		for _, tc := range []struct {
+			name        string
+			authorities []*x509.Certificate
+			cert        *tls.Certificate
+			want        []string
+			logged      string
+		}{
+			{"no certificate", liveList, nil, asNone, CertNone},
+			{"another authority's", liveList, new(newTestCA(t, "Fernhill IT CA").device(t, upper)), asNone, CertUnknown},
+			{"its own", liveList, new(live.device(t, upper)), all(ok), CertVerified},
+			{"another device's", liveList, new(live.device(t, "0000000000FF")), all(invalid), CertInvalid},
+			{"expired", liveList, new(live.deviceBetween(t, upper, now, now.Add(time.Hour))), all(invalid), CertExpired},
+			{"not valid yet", liveList, new(live.deviceBetween(t, upper, now.Add(15*time.Hour), now.Add(16*time.Hour))), all(invalid), CertInvalid},
+			{"its own, the authority ended", shortList, new(short.device(t, upper)),
+				[]string{ok, "first_contact", ok, ok, "certificate_required", ok}, CertAuthorityExpired},
+			{"another device's, the authority ended", shortList, new(short.device(t, "0000000000FF")), all(invalid), CertInvalid},
+		} {
+			for i, st := range states {
+				t.Run(d.maker+"/"+tc.name+"/"+st.name, func(t *testing.T) {
+					e := newTestEnv(t)
+					at := now.Add(12 * time.Hour)
+					e.svc.Now, e.svc.Guard.Now = func() time.Time { return at }, func() time.Time { return at }
+					e.svc.Catalog.Vendor(d.maker).UseClientCA(tc.authorities...)
+					ph := e.phone(d.mac, d.model, "17")
+					st.prepare(e, &ph)
+					if err := e.store.UpdatePhone(context.Background(), ph); err != nil {
+						t.Fatal(err)
+					}
+					ph = e.reload(ph.ID)
+					req := e.own(ph, d.file, d.ua)
+					if tc.cert != nil {
+						req.TLS = stateWith(*tc.cert)
+					}
+					r, f := e.get(req), e.lastFetch()
+					got := ok
+					if r.status != http.StatusOK {
+						if got = f.Reason; e.refusals() > 0 {
+							got += ", counted"
+						}
+					}
+					if got != tc.want[i] || strings.Contains(r.body, "sip-pass-17") != (got == ok) {
+						t.Errorf("%s, want %s", got, tc.want[i])
+					}
+					if f.Certificate != tc.logged {
+						t.Errorf("the fetch log says %q, want %q", f.Certificate, tc.logged)
+					}
+					if bound := e.reload(ph.ID).CertificateBound(); bound != (ph.CertificateBound() || tc.logged == CertVerified) {
+						t.Errorf("needs its certificate from now on: %t", bound)
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestACertificateThatProvesNothingLocksNobodyOut: more requests than lock
+// an address, with an admin's certificate in the window or with one whose
+// authority ended under "require", leave the address free for other phones.
+func TestACertificateThatProvesNothingLocksNobodyOut(t *testing.T) {
+	for _, d := range certifiedDevices {
+		t.Run(d.maker, func(t *testing.T) {
+			e := newTestEnv(t)
+			at := time.Now()
+			e.svc.Now, e.svc.Guard.Now = func() time.Time { return at }, func() time.Time { return at }
+			issuing, authorities := makerStandIn(t, d.maker, at.Add(time.Hour))
+			e.svc.Catalog.Vendor(d.maker).UseClientCA(authorities...)
+			ph := e.phone(d.mac, d.model, "17")
+			ask := func(cert tls.Certificate, want int) {
+				t.Helper()
+				req := e.own(ph, d.file, d.ua)
+				req.TLS = stateWith(cert)
+				for range e.svc.Guard.MaxFailures + 1 {
+					if r := e.get(req); r.status != want {
+						t.Fatalf("%d, want %d: %+v", r.status, want, e.lastFetch())
+					}
+				}
+				if n := e.refusals(); n != 0 {
+					t.Errorf("%d refusals count against the address", n)
+				}
+			}
+			ask(newTestCA(t, "Fernhill IT CA").device(t, "speaker.fernhill.example"), http.StatusOK)
+			at = at.Add(2 * time.Hour)
+			e.set.ClientCertificates = CertificatesRequire
+			ask(issuing.device(t, strings.ToUpper(d.mac)), http.StatusNotFound)
+			other := e.phone("001565aabb01", "yealink-t54w", "18")
+			if r := e.get(e.own(other, "001565aabb01.cfg", yealinkUAStr)); r.status != http.StatusOK {
+				t.Errorf("another phone at the address: %d %+v", r.status, e.lastFetch())
+			}
+		})
+	}
+}
+
+// TestTheLogsNameACertificateThatProvedNothing: the audit entry and the
+// server's log have the subject and the fingerprint, in one line and without
+// the certificate itself. A phone that proved itself leaves neither.
+func TestTheLogsNameACertificateThatProvedNothing(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	e := newTestEnv(t)
+	e.svc.Now, e.svc.Guard.Now = time.Now, time.Now
+	issuing, authorities := makerStandIn(t, "Algo", time.Now().Add(time.Hour))
+	e.svc.Catalog.Vendor("algo").UseClientCA(authorities...)
+	d := certifiedDevices[1]
+	ph := e.phone(d.mac, d.model, "17")
+	req := e.own(ph, d.file, d.ua)
+	cert := newTestCA(t, "Fernhill IT CA").device(t, "speaker\nERROR: "+strings.Repeat("x", 400))
+	req.TLS = stateWith(cert)
+	if r := e.get(req); r.status != http.StatusOK {
+		t.Fatalf("in its window: %d", r.status)
+	}
+	sum := sha256.Sum256(cert.Certificate[0])
+	details := e.audits[len(e.audits)-1].Details
+	subject, _ := details["certificate_subject"].(string)
+	if details["certificate"] != CertUnknown || details["certificate_sha256"] != hex.EncodeToString(sum[:]) ||
+		!strings.HasPrefix(subject, "CN=speaker?ERROR: xxx") || len(subject) > 256 {
+		t.Errorf("the audit entry: %+v", details)
+	}
+	if line := logged.String(); !strings.Contains(line, "not from Algo's authority") || !strings.Contains(line, hex.EncodeToString(sum[:])) || strings.Count(line, "\n") != 1 {
+		t.Errorf("the server's log: %q", line)
+	}
+	logged.Reset()
+	req.TLS = stateWith(issuing.device(t, d.mac))
+	if r := e.get(req); r.status != http.StatusOK || e.lastFetch().Certificate != CertVerified {
+		t.Fatalf("with its own: %d %+v", r.status, e.lastFetch())
+	}
+	if _, ok := e.audits[len(e.audits)-1].Details["certificate_sha256"]; ok || logged.Len() > 0 {
+		t.Errorf("a proven phone's certificate is in the logs: %+v %q", e.audits[len(e.audits)-1].Details, logged.String())
+	}
+}
+
+// TestWhenAMakersAuthorityEnds: the first of its authorities counts, and of
+// one renewed with its key the last certificate.
+func TestWhenAMakersAuthorityEnds(t *testing.T) {
+	c, _ := testDrivers(t)
+	if got := c.Vendor("algo").ClientCAEnds().Format(time.DateOnly); got != "2028-12-14" {
+		t.Errorf("Algo's: %s", got)
+	}
+	if got := c.Vendor("snom").ClientCAEnds().Format(time.DateOnly); got != "2037-12-31" {
+		t.Errorf("Snom's: %s", got)
+	}
+	if got := c.Vendor("yealink").ClientCAEnds(); !got.IsZero() {
+		t.Errorf("a maker without one: %s", got)
+	}
+	issuing, authorities := makerStandIn(t, "Algo", time.Now().Add(time.Hour))
+	renewed := *issuing.cert
+	renewed.NotAfter = time.Now().Add(20 * time.Hour)
+	v := c.Vendor("algo")
+	v.UseClientCA(append(authorities, &renewed)...)
+	if got := v.ClientCAEnds(); !got.Equal(renewed.NotAfter) {
+		t.Errorf("with the renewed one next to it: %s, want %s", got, renewed.NotAfter)
+	}
 }

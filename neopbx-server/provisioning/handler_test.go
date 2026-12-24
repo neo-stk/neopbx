@@ -390,18 +390,18 @@ func newTestCA(t *testing.T, name string) *testCA {
 // device makes a device certificate with cn as the common name.
 func (ca *testCA) device(t *testing.T, cn string) tls.Certificate {
 	t.Helper()
-	return ca.deviceUntil(t, cn, time.Now().Add(24*time.Hour))
+	return ca.deviceBetween(t, cn, time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour))
 }
 
-// deviceUntil is device with the end of the certificate.
-func (ca *testCA) deviceUntil(t *testing.T, cn string, until time.Time) tls.Certificate {
+// deviceBetween is device with the days of the certificate.
+func (ca *testCA) deviceBetween(t *testing.T, cn string, from, until time.Time) tls.Certificate {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: cn},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: until,
+		NotBefore: from, NotAfter: until,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.cert, &key.PublicKey, ca.key)
 	if err != nil {
@@ -420,7 +420,7 @@ func TestDeviceCertificates(t *testing.T) {
 	e.svc.Now = time.Now
 	e.svc.Guard.Now = time.Now
 	vendorCA := newTestCA(t, "Snom stand-in CA")
-	e.svc.Catalog.Vendor("snom").pool = vendorCA.pool
+	e.svc.Catalog.Vendor("snom").UseClientCA(vendorCA.cert)
 	ph := e.phone("000413aabb01", "snom-d385", "17")
 	ph.WindowUntil = time.Time{}
 	if err := e.store.UpdatePhone(context.Background(), ph); err != nil {
@@ -441,8 +441,8 @@ func TestDeviceCertificates(t *testing.T) {
 		t.Errorf("with another phone's certificate: %d, %s", got.status, e.lastFetch().Reason)
 	}
 	req.TLS = stateWith(newTestCA(t, "Other CA").device(t, "000413AABB01"))
-	if got := e.get(req); got.status != 404 || e.lastFetch().Reason != ReasonCertInvalid {
-		t.Errorf("with a certificate of another authority: %d, %s", got.status, e.lastFetch().Reason)
+	if got := e.get(req); got.status != 404 || e.lastFetch().Reason != ReasonCertRequired || e.lastFetch().Certificate != CertUnknown {
+		t.Errorf("with a certificate of another authority: %d, %+v", got.status, e.lastFetch())
 	}
 	// require: the window does not help a phone without a certificate
 	e.set.ClientCertificates = CertificatesRequire

@@ -4,9 +4,13 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 )
 
 // Guard limits the requests of one address and locks an address out after
@@ -144,10 +148,27 @@ func (g *Guard) prune(now time.Time) {
 
 // The results of a device certificate check.
 const (
+	// CertVerified: the vendor's certificate for this phone.
 	CertVerified = "verified"
-	CertNone     = "none"
-	CertInvalid  = "invalid"
+	// CertNone: no certificate, or none that can be checked.
+	CertNone = "none"
+	// CertUnknown: a certificate that is not the vendor's, such as one an
+	// admin loaded onto the phone. It proves nothing and counts as none.
+	CertUnknown = "unknown"
+	// CertAuthorityExpired: the vendor's certificate for this phone, whose
+	// authority has ended. It counts as none.
+	CertAuthorityExpired = "authority_expired"
+	// CertExpired: the vendor's certificate for this phone, which has ended
+	// itself.
+	CertExpired = "expired"
+	// CertInvalid: the vendor's certificate for another phone, or one that
+	// is not valid yet.
+	CertInvalid = "invalid"
 )
+
+// maxSentAuthorities is how many of the certificates a phone sends after
+// its own are looked at to tell an ended chain from a stranger's.
+const maxSentAuthorities = 4
 
 // CheckDeviceCertificate checks the certificate a phone sent in the TLS
 // handshake: it must chain to its vendor's authority and name the phone's
@@ -157,7 +178,7 @@ func CheckDeviceCertificate(state *tls.ConnectionState, v *Vendor, mac string, n
 	if state == nil || len(state.PeerCertificates) == 0 || v == nil || v.pool == nil {
 		return CertNone
 	}
-	leaf := state.PeerCertificates[0]
+	leaf, sent := state.PeerCertificates[0], state.PeerCertificates[1:]
 	// Go refuses SHA-1 signatures in a chain, so a phone with an older
 	// SHA-1 certificate cannot prove itself: it counts as a phone without
 	// one (vendors/snom/ca/SOURCE.md), not as a forged certificate
@@ -167,22 +188,61 @@ func CheckDeviceCertificate(state *tls.ConnectionState, v *Vendor, mac string, n
 		}
 	}
 	inter := x509.NewCertPool()
-	for _, c := range state.PeerCertificates[1:] {
+	for _, c := range sent {
 		inter.AddCert(c)
 	}
-	_, err := leaf.Verify(x509.VerifyOptions{
-		Roots: v.pool, Intermediates: inter, CurrentTime: now,
-		// Phones' certificates are made for TLS servers and clients alike;
-		// the vendors do not document their key usages
-		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
-	})
-	if err != nil {
-		return CertInvalid
+	chains := func(at time.Time) [][]*x509.Certificate {
+		found, err := leaf.Verify(x509.VerifyOptions{
+			Roots: v.pool, Intermediates: inter, CurrentTime: at,
+			// Phones' certificates are made for TLS servers and clients alike;
+			// the vendors do not document their key usages
+			KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
+		})
+		if err != nil {
+			return nil
+		}
+		return found
+	}
+	if len(chains(now)) > 0 {
+		if !certificateNamesMAC(leaf, mac) {
+			return CertInvalid
+		}
+		return CertVerified
+	}
+	// Not the vendor's, or out of its time? A chain that was ever valid was
+	// so when the last of its certificates began
+	var past [][]*x509.Certificate
+	for _, c := range slices.Concat([]*x509.Certificate{leaf}, v.authorities, sent[:min(len(sent), maxSentAuthorities)]) {
+		past = append(past, chains(c.NotBefore)...)
+	}
+	if len(past) == 0 {
+		return CertUnknown
 	}
 	if !certificateNamesMAC(leaf, mac) {
 		return CertInvalid
 	}
-	return CertVerified
+	ended := func(c *x509.Certificate) bool { return now.After(c.NotAfter) }
+	if !slices.ContainsFunc(past, func(chain []*x509.Certificate) bool { return !slices.ContainsFunc(chain[1:], ended) }) {
+		return CertAuthorityExpired
+	}
+	if ended(leaf) {
+		return CertExpired
+	}
+	return CertInvalid
+}
+
+// sentCertificate names the certificate a phone sent, for the logs: its
+// subject, cut and without characters that do not print, and its SHA-256
+// fingerprint.
+func sentCertificate(state *tls.ConnectionState) (subject, fingerprint string) {
+	c := state.PeerCertificates[0]
+	subject = strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return '?'
+		}
+		return r
+	}, c.Subject.String())
+	return strings.ToValidUTF8(truncate(subject, 256), ""), certs.Fingerprint(c)
 }
 
 // certificateNamesMAC looks for the MAC address in the subject's common
