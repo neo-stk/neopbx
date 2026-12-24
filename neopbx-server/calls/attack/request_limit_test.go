@@ -260,6 +260,13 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	if err == nil {
 		t.Error("an ordinary call of a phone that did not register got through the flood")
 	}
+	if ordinary != nil {
+		// The phone sends its INVITE again until it gives up, also once the flood
+		// is over, and would get through then (#3003)
+		if err := ordinary.Hangup(p.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	sent, answered = stop()
 	if answered*4 > sent {
 		t.Errorf("a flood under many names: %d of %d answered", answered, sent)
