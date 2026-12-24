@@ -203,10 +203,6 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callEndUnavailable => 'Senkit sem lehetett elérni.';
 
   @override
-  String get callErrorDeviceDisabled =>
-      'A webes telefonod ki van kapcsolva. Kérd meg egy rendszergazdát, hogy kapcsolja be.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Már annyi eszközt használsz, amennyit szabad. Távolíts el egyet a beállítások Saját eszközök részében.';
 
@@ -3158,6 +3154,23 @@ class AppLocalizationsHu extends AppLocalizations {
   String get password => 'Jelszó';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Ez az eszköz ki van kapcsolva a hívásokhoz. Kérd meg egy rendszergazdát, hogy kapcsolja be.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Ez az eszköz el lett távolítva. Csatlakozzon újra, ha innen szeretne hívásokat indítani és fogadni.';
+
+  @override
+  String get phoneNoCalls => 'Ezen az eszközön most nincsenek hívások.';
+
+  @override
+  String get phoneReplaced => 'A telefont az alkalmazás egy másik példányában nyitották meg.';
+
+  @override
+  String get phoneServerRefused => 'A szerver nem fogadta el ezt az eszközt.';
+
+  @override
   String get phoneSetupCopy => 'Hivatkozás másolása';
 
   @override
@@ -3184,6 +3197,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'A telefonos alkalmazás beállítása';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Az alkalmazás nem tudja olvasni a mentett bejelentkezést. Oldd fel a kulcstartót, vagy jelentkezz be újra.';
 
   @override
   String get pushCheckBattery =>

@@ -198,9 +198,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callEndUnavailable => '아무에게도 연결되지 않았습니다.';
 
   @override
-  String get callErrorDeviceDisabled => '웹 전화가 꺼져 있습니다. 관리자에게 켜 달라고 요청하세요.';
-
-  @override
   String get callErrorDeviceLimit => '허용된 만큼의 기기를 이미 사용하고 있습니다. 설정의 내 기기에서 하나를 제거하세요.';
 
   @override
@@ -3099,6 +3096,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get password => '비밀번호';
 
   @override
+  String get phoneDeviceDisabled => '이 기기의 통화가 꺼져 있습니다. 관리자에게 켜 달라고 요청하세요.';
+
+  @override
+  String get phoneDeviceRemoved => '이 기기가 제거되었습니다. 여기서 전화를 걸고 받으려면 다시 연결하세요.';
+
+  @override
+  String get phoneNoCalls => '지금은 이 기기에서 통화할 수 없습니다.';
+
+  @override
+  String get phoneReplaced => '전화가 이 앱의 다른 사본에서 열렸습니다.';
+
+  @override
+  String get phoneServerRefused => '서버가 이 기기를 받아들이지 않았습니다.';
+
+  @override
   String get phoneSetupCopy => '링크 복사';
 
   @override
@@ -3124,6 +3136,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => '전화 앱 설정';
+
+  @override
+  String get phoneSignInUnreadable => '앱이 저장된 로그인을 읽을 수 없습니다. 키링의 잠금을 해제하거나 다시 로그인하세요.';
 
   @override
   String get pushCheckBattery => 'NeoPBX가 백그라운드에 있을 때 배터리 절약 기능 때문에 통화 벨이 울리지 않을 수 있습니다.';

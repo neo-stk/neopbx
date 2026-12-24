@@ -7760,6 +7760,13 @@
       "switch": "Pesan suara atau faks",
       "tab_new": "Pesan suara dan faks, {count} baru"
     },
+    "phone": {
+      "device_disabled": "Perangkat ini dimatikan untuk panggilan. Minta administrator untuk menyalakannya.",
+      "no_calls": "Saat ini tidak ada panggilan di perangkat ini.",
+      "replaced": "Telepon dibuka di salinan lain aplikasi ini.",
+      "server": "Server tidak menerima perangkat ini.",
+      "sign_in_unreadable": "Aplikasi tidak dapat membaca info masuk yang tersimpan. Buka kunci keyring atau masuk lagi."
+    },
     "push": {
       "check_battery": "Penghemat baterai dapat menghalangi panggilan berdering saat NeoPBX berjalan di latar belakang.",
       "check_do_not_disturb": "Jangan Ganggu menahan panggilan. Izinkan panggilan dari siapa saja agar terdengar berdering.",

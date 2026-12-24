@@ -202,9 +202,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get callEndUnavailable => 'Não foi possível contactar ninguém.';
 
   @override
-  String get callErrorDeviceDisabled => 'O seu telefone web está desligado. Peça a um administrador que o ligue.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Você já usa todos os dispositivos permitidos. Remova um em Seus dispositivos, nas configurações.';
 
@@ -3161,6 +3158,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get password => 'Palavra-passe';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Este dispositivo está desligado para chamadas. Peça a um administrador que o ligue.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Este dispositivo foi removido. Ligue-se novamente para fazer e receber chamadas aqui.';
+
+  @override
+  String get phoneNoCalls => 'De momento não há chamadas neste dispositivo.';
+
+  @override
+  String get phoneReplaced => 'O telefone foi aberto noutra cópia desta aplicação.';
+
+  @override
+  String get phoneServerRefused => 'O servidor não aceitou este dispositivo.';
+
+  @override
   String get phoneSetupCopy => 'Copiar ligação';
 
   @override
@@ -3187,6 +3201,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Configurar a aplicação no telemóvel';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'A aplicação não consegue ler o início de sessão guardado. Desbloqueie o porta-chaves ou inicie sessão novamente.';
 
   @override
   String get pushCheckBattery =>

@@ -202,9 +202,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get callEndUnavailable => 'Tidak ada yang bisa dihubungi.';
 
   @override
-  String get callErrorDeviceDisabled => 'Telepon web Anda dimatikan. Minta administrator untuk menyalakannya.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Anda sudah memakai perangkat sebanyak yang diizinkan. Hapus satu di Perangkat Anda pada pengaturan.';
 
@@ -3152,6 +3149,22 @@ class AppLocalizationsId extends AppLocalizations {
   String get password => 'Kata sandi';
 
   @override
+  String get phoneDeviceDisabled => 'Perangkat ini dimatikan untuk panggilan. Minta administrator untuk menyalakannya.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Perangkat ini telah dihapus. Hubungkan kembali untuk melakukan dan menerima panggilan di sini.';
+
+  @override
+  String get phoneNoCalls => 'Saat ini tidak ada panggilan di perangkat ini.';
+
+  @override
+  String get phoneReplaced => 'Telepon dibuka di salinan lain aplikasi ini.';
+
+  @override
+  String get phoneServerRefused => 'Server tidak menerima perangkat ini.';
+
+  @override
   String get phoneSetupCopy => 'Salin tautan';
 
   @override
@@ -3178,6 +3191,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Siapkan aplikasi di ponsel';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Aplikasi tidak dapat membaca info masuk yang tersimpan. Buka kunci keyring atau masuk lagi.';
 
   @override
   String get pushCheckBattery =>

@@ -7760,6 +7760,13 @@
       "switch": "語音信箱或傳真",
       "tab_new": "語音信箱和傳真，{count} 則新項目"
     },
+    "phone": {
+      "device_disabled": "此裝置的通話功能已關閉。請管理員將它開啟。",
+      "no_calls": "此裝置目前無法通話。",
+      "replaced": "電話已在此應用程式的另一個副本中開啟。",
+      "server": "伺服器未接受此裝置。",
+      "sign_in_unreadable": "應用程式無法讀取已儲存的登入資訊。請解鎖金鑰圈，或重新登入。"
+    },
     "push": {
       "check_battery": "NeoPBX 在背景時，省電功能可能讓來電不響鈴。",
       "check_do_not_disturb": "勿擾模式擋住了來電。允許所有人的來電才能聽到響鈴。",

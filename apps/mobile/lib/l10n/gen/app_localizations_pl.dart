@@ -202,10 +202,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callEndUnavailable => 'Nie udało się nikogo osiągnąć.';
 
   @override
-  String get callErrorDeviceDisabled =>
-      'Twój telefon w przeglądarce jest wyłączony. Poproś administratora o jego włączenie.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Używasz już tylu urządzeń, ile możesz. Usuń jedno w sekcji Twoje urządzenia w ustawieniach.';
 
@@ -3159,6 +3155,23 @@ class AppLocalizationsPl extends AppLocalizations {
   String get password => 'Hasło';
 
   @override
+  String get phoneDeviceDisabled =>
+      'To urządzenie jest wyłączone dla połączeń. Poproś administratora o jego włączenie.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'To urządzenie zostało usunięte. Połącz ponownie, aby dzwonić i odbierać połączenia tutaj.';
+
+  @override
+  String get phoneNoCalls => 'Na tym urządzeniu nie ma teraz połączeń.';
+
+  @override
+  String get phoneReplaced => 'Telefon otwarto w innej kopii tej aplikacji.';
+
+  @override
+  String get phoneServerRefused => 'Serwer nie przyjął tego urządzenia.';
+
+  @override
   String get phoneSetupCopy => 'Skopiuj link';
 
   @override
@@ -3184,6 +3197,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Skonfiguruj aplikację na telefonie';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Aplikacja nie może odczytać zapisanego logowania. Odblokuj pęk kluczy lub zaloguj się ponownie.';
 
   @override
   String get pushCheckBattery => 'Oszczędzanie baterii może blokować dzwonienie połączeń, gdy NeoPBX działa w tle.';

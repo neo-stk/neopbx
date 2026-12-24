@@ -7760,6 +7760,13 @@
       "switch": "Hangposta vagy fax",
       "tab_new": "Hangposta és fax, {count} új"
     },
+    "phone": {
+      "device_disabled": "Ez az eszköz ki van kapcsolva a hívásokhoz. Kérd meg egy rendszergazdát, hogy kapcsolja be.",
+      "no_calls": "Ezen az eszközön most nincsenek hívások.",
+      "replaced": "A telefont az alkalmazás egy másik példányában nyitották meg.",
+      "server": "A szerver nem fogadta el ezt az eszközt.",
+      "sign_in_unreadable": "Az alkalmazás nem tudja olvasni a mentett bejelentkezést. Oldd fel a kulcstartót, vagy jelentkezz be újra."
+    },
     "push": {
       "check_battery": "Az akkumulátorkímélés megakadályozhatja a hívások csörgését, amikor a NeoPBX a háttérben fut.",
       "check_do_not_disturb": "A Ne zavarjanak mód visszatartja a hívásokat. Engedélyezze mindenki hívását, hogy csörögjenek.",

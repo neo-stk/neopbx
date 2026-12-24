@@ -1,11 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../core/api/api_caller.dart';
 import '../../core/api/generated/neopbx_api.g.dart';
 import '../../core/display_time.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../calls/call_providers.dart';
+import '../calls/call_service.dart';
+import '../calls/phone_watch.dart';
+import '../shell/home_shell.dart' show phoneSystemReachabilityText;
 import 'status_repository.dart';
 
 /// The status's name in the person's language, preferring server or extension
@@ -73,7 +78,19 @@ class StatusPickerButton extends ConsumerWidget {
         ),
       );
     }
-    if (!snapshot.hasExtension) return const SizedBox(height: NeoSize.touch);
+    if (!snapshot.hasExtension) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: NeoSize.touch),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: NeoSpace.s2),
+            child: Text(l10n.callErrorNoExtension, style: NeoText.caption.copyWith(color: context.neo.ink2)),
+          ),
+        ),
+      );
+    }
     final baseLabel = statusLabel(l10n, snapshot.status, names: snapshot.names);
     final buttonLabel = snapshot.until == null
         ? baseLabel
@@ -89,6 +106,57 @@ class StatusPickerButton extends ConsumerWidget {
     );
   }
 }
+
+/// Says that this app takes no calls and why, once its phone has been missing for a while; the app
+/// goes on trying, and Try again does so at once. Nothing while the phone is registered.
+class PhoneProblemRow extends ConsumerWidget {
+  const PhoneProblemRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final system = ref.watch(activeSystemProvider);
+    final problem = ref.watch(phoneProblemsProvider.select((p) => p[system?.id]));
+    if (system == null || !system.signedIn || problem == null) return const SizedBox.shrink();
+    // What the server or its certificate said is closer than "cannot be reached"
+    final block = ref.watch(activeReachabilityBlockProvider);
+    final reason = block != null && problem == PhoneProblem.network
+        ? phoneSystemReachabilityText(l10n, block)
+        : phoneProblemText(l10n, problem);
+    return Padding(
+      key: const ValueKey('phone-problem'),
+      padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s4, NeoSpace.s1, NeoSpace.s4, NeoSpace.s1),
+      child: Row(
+        children: [
+          Expanded(
+            child: NoticeBox(text: '${l10n.phoneNoCalls} $reason', icon: NeoIcons.problem),
+          ),
+          const SizedBox(width: NeoSpace.s2),
+          NeoButton(
+            label: l10n.commonRetry,
+            onPressed: () {
+              final source = ref.read(callStateSourceProvider);
+              if (source is MobileCallService) source.connectPhone(system.id);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why no phone is registered, in one sentence.
+String phoneProblemText(AppLocalizations l10n, PhoneProblem problem) => switch (problem) {
+  PhoneProblem.network => l10n.callErrorNetwork,
+  PhoneProblem.server => l10n.phoneServerRefused,
+  PhoneProblem.signInUnreadable => l10n.phoneSignInUnreadable,
+  PhoneProblem.deviceDisabled => l10n.phoneDeviceDisabled,
+  PhoneProblem.deviceRemoved => l10n.phoneDeviceRemoved,
+  PhoneProblem.deviceLimit => l10n.callErrorDeviceLimit,
+  PhoneProblem.replaced => l10n.phoneReplaced,
+  PhoneProblem.refused => l10n.callErrorRegistrationRefused,
+  PhoneProblem.signedOut => l10n.callErrorSignedOut,
+};
 
 /// Opens the status sheet.
 Future<void> showStatusSheet(BuildContext context, WidgetRef ref, {BuildContext? anchor}) => showNeoSheet<void>(

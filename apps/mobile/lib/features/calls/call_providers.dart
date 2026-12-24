@@ -23,6 +23,7 @@ import '../team/pictures.dart';
 import 'call_service.dart';
 import 'call_state.dart';
 import 'call_tones.dart';
+import 'phone_watch.dart';
 
 /// Places a call from the dial pad, a row or a detail page.
 abstract interface class CallStarter {
@@ -207,7 +208,11 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
         activeSystemId: systems.activeId,
         connectionFor: (id) async {
           try {
-            return await ref.read(connectionProvider(id).future);
+            // One that could not be made stays so until it is asked for anew
+            final last = ref.read(connectionProvider(id));
+            if (!last.isLoading && last.value == null) ref.invalidate(connectionProvider(id));
+            // A keyring that waits at its prompt does not hold up the other phone systems
+            return await ref.read(connectionProvider(id).future).timeout(const Duration(seconds: 10));
           } on Object {
             return null;
           }
@@ -346,6 +351,23 @@ final elsewhereCallProvider = StreamProvider<ElsewhereCall?>((ref) async* {
   yield source.elsewhereCall;
   yield* source.elsewhereChanges;
 });
+
+/// The phone systems signed in here whose phone is not registered, and why, once that has lasted
+/// ([PhoneWatch]).
+final phoneProblemsProvider = NotifierProvider<PhoneProblems, Map<String, PhoneProblem>>(PhoneProblems.new);
+
+class PhoneProblems extends Notifier<Map<String, PhoneProblem>> {
+  @override
+  Map<String, PhoneProblem> build() {
+    final source = ref.watch(callStateSourceProvider);
+    if (source is! MobileCallService) return const {};
+    final told = source.phoneWatch.told;
+    void follow() => state = told.value;
+    told.addListener(follow);
+    ref.onDispose(() => told.removeListener(follow));
+    return told.value;
+  }
+}
 
 /// Transient call notices (emergency handoff, errors, move outcomes).
 final callNoticesProvider = StreamProvider<CallNotice>((ref) {

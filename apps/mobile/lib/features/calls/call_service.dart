@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:call_engine/call_engine.dart' as ce;
@@ -27,6 +28,7 @@ import 'call_quality.dart';
 import 'call_state.dart';
 import 'call_tones.dart';
 import 'emergency_numbers.dart';
+import 'phone_watch.dart';
 import 'telecom_audio_bridge.dart';
 
 typedef CallEngineBuilder = ce.CallEngine Function(String systemId, ce.CallEngineConfig config);
@@ -85,12 +87,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     this.emergencyRegistrationWait = const Duration(seconds: 20),
     this.emergencyCheckWait = const Duration(seconds: 2),
     this.ringsItself = false,
+    Duration phoneMissingAfter = const Duration(seconds: 15),
+    this.phoneRetryAfter = const Duration(seconds: 5),
+    this.removeLimit = const Duration(seconds: 10),
     this.mayRing,
     this.callerPicture,
     RingToneFileWriter? ringToneFile,
     CallDiagnosticsLog? diagnosticsLog,
     PreferencesStore? preferences,
-  }) : _telecom = telecom,
+  }) : phoneWatch = PhoneWatch(tellAfter: phoneMissingAfter),
+       _telecom = telecom,
        _preferences = preferences ?? MemoryPreferencesStore(),
        diagnostics = diagnosticsLog ?? CallDiagnosticsLog(),
        _ringToneFile = ringToneFile ?? writeRingToneFile,
@@ -622,11 +628,101 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     required String? activeSystemId,
     required Future<ServerConnection?> Function(String systemId) connectionFor,
   }) {
+    _syncAgain = () => syncSystems(systems, activeSystemId: activeSystemId, connectionFor: connectionFor);
+    // Before the wait for the sync under way: a phone that waits behind it is missing too
+    final wanted = {
+      for (final s in systems)
+        if (s.signedIn && !_closedForSignOut.contains(s.id)) s.id,
+    };
+    if (!_disposed) {
+      phoneWatch.missingIds.where((id) => !wanted.contains(id)).toList(growable: false).forEach(phoneWatch.settled);
+      wanted.where((id) => !_slots.containsKey(id)).forEach(phoneWatch.missing);
+    }
     final run = _syncChain.then(
       (_) => _syncSystemsSerial(systems, activeSystemId: activeSystemId, connectionFor: connectionFor),
     );
     _syncChain = run.catchError((Object _) {});
     return run;
+  }
+
+  /// The phone systems whose phone is missing here, and why (#3059).
+  final PhoneWatch phoneWatch;
+
+  /// The first wait before the app tries by itself for a phone that is missing; each next one is
+  /// twice as long, up to 12 times this one.
+  final Duration phoneRetryAfter;
+
+  /// How long the other phone systems wait for the end of one that was signed out; longer than
+  /// [hangupWaitOnSignOut].
+  final Duration removeLimit;
+
+  /// The last sync, asked for again while a phone system has no connection.
+  Future<void> Function()? _syncAgain;
+  Timer? _phoneRetry;
+  int _phoneRetries = 0;
+
+  /// Registers [systemId]'s phone now, on the person's word.
+  void connectPhone(String systemId) {
+    if (_disposed) return;
+    final slot = _slots[systemId];
+    if (slot == null) {
+      unawaited(_syncAgain?.call());
+    } else {
+      _connectSlot(slot);
+    }
+  }
+
+  void _connectSlot(_SystemSlot slot) {
+    final reg = slot.engine.state.registration;
+    if (reg == ce.RegistrationState.failed || reg == ce.RegistrationState.off) {
+      unawaited(slot.engine.start());
+    } else {
+      unawaited(slot.engine.reconnectNow());
+    }
+  }
+
+  bool _waitsForRetry(String systemId) {
+    final slot = _slots[systemId];
+    if (slot == null) return true;
+    final state = slot.engine.state;
+    // An engine that is not failed tries by itself
+    return state.registration == ce.RegistrationState.failed &&
+        PhoneProblem.of(state.error ?? ce.CallEngineErrorCode.network).triesAgain;
+  }
+
+  /// Tries again for the phones nothing else brings back: one without a connection, and one whose
+  /// engine gave up.
+  void _armPhoneRetry() {
+    if (_disposed || !phoneWatch.missingIds.any(_waitsForRetry)) {
+      _phoneRetry?.cancel();
+      _phoneRetry = null;
+      if (phoneWatch.missingIds.isEmpty) _phoneRetries = 0;
+      return;
+    }
+    _phoneRetry ??= Timer(phoneRetryAfter * math.min(1 << math.min(_phoneRetries, 4), 12), () {
+      _phoneRetry = null;
+      _phoneRetries++;
+      final waiting = phoneWatch.missingIds.where(_waitsForRetry).toList(growable: false);
+      if (waiting.any((id) => !_slots.containsKey(id))) unawaited(_syncAgain?.call());
+      for (final id in waiting) {
+        final slot = _slots[id];
+        if (slot != null) _connectSlot(slot);
+      }
+      _armPhoneRetry();
+    });
+  }
+
+  void _watchPhone(_SystemSlot slot, ce.CallEngineState state) {
+    if (!identical(_slots[slot.system.id], slot)) return;
+    if (state.registration == ce.RegistrationState.registered ||
+        slot.sleeping ||
+        state.error == ce.CallEngineErrorCode.noExtension) {
+      phoneWatch.settled(slot.system.id);
+    } else {
+      final error = state.error;
+      phoneWatch.missing(slot.system.id, error == null ? null : PhoneProblem.of(error));
+    }
+    _armPhoneRetry();
   }
 
   Future<void> _syncSystemsSerial(
@@ -652,8 +748,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           sys.username != existing.system.username ||
           sys.installKeyId != existing.system.installKeyId;
       if (!wantedIds.contains(existingId) || identityChanged) {
-        await _removeSlot(existingId);
+        // The slot is out of the list at once; what is left of its end holds nobody else's phone up
+        await _removeSlot(existingId).timeout(removeLimit, onTimeout: () {});
       }
+    }
+
+    // An older sync that ran meanwhile may have noted one that is signed out now
+    for (final id in phoneWatch.missingIds.toList(growable: false)) {
+      if (!wantedIds.contains(id) || _closedForSignOut.contains(id)) phoneWatch.settled(id);
     }
 
     // Start engines for all signed-in systems.
@@ -663,10 +765,17 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         _slots[sys.id]!.system = sys;
         continue;
       }
+      phoneWatch.missing(sys.id);
       final conn = await connectionFor(sys.id);
-      if (_disposed || conn == null || _slots.containsKey(sys.id)) continue;
+      if (_disposed) return;
+      if (_slots.containsKey(sys.id)) continue;
+      if (conn == null) {
+        phoneWatch.missing(sys.id, PhoneProblem.signInUnreadable);
+        continue;
+      }
       await _addSlot(sys, conn);
     }
+    _armPhoneRetry();
 
     await _reconcileLiveLeases();
     await refreshOwnState();
@@ -698,6 +807,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
       _idleTimer?.cancel();
       _idleTimer = null;
       _reachAsked = false;
+      // A computer's app runs on behind other windows: what it said there still holds
+      if (!ringsItself) phoneWatch.restart();
       for (final slot in _slots.values) {
         if (!slot.sleeping) continue;
         slot.sleeping = false;
@@ -1977,8 +2088,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         // A person without an extension may get one later: resuming the app
         // asks again, and says "no extension" only once (#1614)
         final noExtension = state.error == ce.CallEngineErrorCode.noExtension;
-        if (!noExtension || !slot.noExtensionShown) _emitRegistrationError(state.error);
-        slot.noExtensionShown = noExtension;
+        // Said once: the tries after it are the app's own
+        if (state.error != slot.errorShown) _emitRegistrationError(state.error);
+        slot.errorShown = state.error;
         if (noExtension) {
           slot.retryOnResume = true;
           // The calling device went with the extension: push moves to the
@@ -1997,10 +2109,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     }
     if (state.registration == ce.RegistrationState.registered && prevReg != ce.RegistrationState.registered) {
       slot.retryOnResume = false;
-      slot.noExtensionShown = false;
+      slot.errorShown = null;
       unawaited(_refreshSlotOwnState(slot.system.id));
       _askTakesAgain(slot.system.id);
     }
+
+    _watchPhone(slot, state);
 
     for (final snap in state.calls) {
       _processCallSnapshot(slot, snap);
@@ -3927,6 +4041,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _micRetry = null;
     _signOutWatch?.cancel();
     _signOutWatch = null;
+    _phoneRetry?.cancel();
+    _phoneRetry = null;
+    phoneWatch.dispose();
     for (final entry in _expectedTakes.values) {
       entry.timer.cancel();
     }
@@ -4118,9 +4235,9 @@ class _SystemSlot {
 
   bool retryOnResume = false;
 
-  // "No extension" was said for this phone system since its last
+  // The registration error said for this phone system since its last
   // registration (#1614).
-  bool noExtensionShown = false;
+  ce.CallEngineErrorCode? errorShown;
 
   // The server said this sign-in has no extension, and has issued no SIP
   // credentials since: push registers for the account (#1614).

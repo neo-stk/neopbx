@@ -7760,6 +7760,13 @@
       "switch": "Sesli mesaj veya faks",
       "tab_new": "Sesli mesaj ve faks, {count} yeni"
     },
+    "phone": {
+      "device_disabled": "Bu cihaz aramalar için kapalı. Bir yöneticiden açmasını isteyin.",
+      "no_calls": "Şu anda bu cihazda arama yapılamıyor.",
+      "replaced": "Telefon bu uygulamanın başka bir kopyasında açıldı.",
+      "server": "Sunucu bu cihazı kabul etmedi.",
+      "sign_in_unreadable": "Uygulama kayıtlı oturumu okuyamıyor. Anahtarlığın kilidini açın veya yeniden oturum açın."
+    },
     "push": {
       "check_battery": "NeoPBX arka plandayken pil tasarrufu aramaların çalmasını engelleyebilir.",
       "check_do_not_disturb": "Rahatsız Etmeyin aramaları tutuyor. Çaldığını duymak için herkesten gelen aramalara izin ver.",
