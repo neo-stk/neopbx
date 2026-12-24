@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"fmt"
 	"net"
@@ -23,11 +24,14 @@ func abandonDials(t *testing.T, pbx *calls.PBX, n int) {
 	t.Helper()
 	auth := base64.StdEncoding.EncodeToString([]byte(astconf.ARIUser + ":" + pbx.Config.System.ARIPassword))
 	for range n {
+		nonce := make([]byte, 16)
+		_, err := rand.Read(nonce)
+		must(t, err)
 		conn, err := net.DialTimeout("tcp", net.JoinHostPort(pbx.Asterisk.IP, "8088"), 5*time.Second)
 		must(t, err)
 		_, err = fmt.Fprintf(conn, "GET /ari/events?app=%s,%s-holder&subscribeAll=false HTTP/1.1\r\nHost: asterisk\r\n"+
 			"Authorization: Basic %s\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n"+
-			"Sec-WebSocket-Key: ZXhhbXBsZS1ub25jZS0xMg==\r\n\r\n", asterisk.AppName, asterisk.AppName, auth)
+			"Sec-WebSocket-Key: %s\r\n\r\n", asterisk.AppName, asterisk.AppName, auth, base64.StdEncoding.EncodeToString(nonce))
 		must(t, err)
 		must(t, conn.Close())
 	}
