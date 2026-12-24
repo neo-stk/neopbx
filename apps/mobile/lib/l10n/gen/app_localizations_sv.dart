@@ -3440,6 +3440,26 @@ class AppLocalizationsSv extends AppLocalizations {
   String get recordingsLoadFailed => 'Inspelningarna gick inte att läsa in.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: inte inspelad';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: inte inspelad från $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: inte inspelad från $from till $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: inte inspelad före $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Den här inspelningen har ingen fil att spela.';
 
   @override

@@ -3435,6 +3435,26 @@ class AppLocalizationsTr extends AppLocalizations {
   String get recordingsLoadFailed => 'Kayıtlar yüklenemedi.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: kaydedilmedi';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: $from anından sonra kaydedilmedi';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: $from ile $to arası kaydedilmedi';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: $to anına kadar kaydedilmedi';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Bu kaydın çalınacak dosyası yok.';
 
   @override

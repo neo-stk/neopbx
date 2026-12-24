@@ -3438,6 +3438,26 @@ class AppLocalizationsUk extends AppLocalizations {
   String get recordingsLoadFailed => 'Не вдалося завантажити записи.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: не записано';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: не записано з $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: не записано з $from до $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: не записано до $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Цей запис не має файлу для відтворення.';
 
   @override

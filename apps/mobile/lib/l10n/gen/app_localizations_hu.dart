@@ -3449,6 +3449,26 @@ class AppLocalizationsHu extends AppLocalizations {
   String get recordingsLoadFailed => 'A felvételeket nem lehetett betölteni.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: nincs felvéve';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: nincs felvéve ettől: $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: nincs felvéve $from és $to között';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: nincs felvéve eddig: $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Ennek a felvételnek nincs lejátszható fájlja.';
 
   @override

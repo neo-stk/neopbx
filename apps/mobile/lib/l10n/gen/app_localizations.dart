@@ -6259,6 +6259,30 @@ abstract class AppLocalizations {
   /// **'The recordings could not be loaded.'**
   String get recordingsLoadFailed;
 
+  /// Product key recordings.missing_all
+  ///
+  /// In en, this message translates to:
+  /// **'{party}: not recorded'**
+  String recordingsMissingAll(String party);
+
+  /// Product key recordings.missing_from
+  ///
+  /// In en, this message translates to:
+  /// **'{party}: not recorded from {from} on'**
+  String recordingsMissingFrom(String from, String party);
+
+  /// Product key recordings.missing_range
+  ///
+  /// In en, this message translates to:
+  /// **'{party}: not recorded from {from} to {to}'**
+  String recordingsMissingRange(String from, String party, String to);
+
+  /// Product key recordings.missing_until
+  ///
+  /// In en, this message translates to:
+  /// **'{party}: not recorded until {to}'**
+  String recordingsMissingUntil(String party, String to);
+
   /// Product key recordings.not_playable
   ///
   /// In en, this message translates to:

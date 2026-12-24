@@ -587,15 +587,13 @@ func (c *Client) StopRecording(ctx context.Context, name string) error {
 		if err := c.do(ctx, "stop recording", http.MethodPost, "recordings/live/"+seg(name)+"/stop", nil, nil, nil, nil); err != nil && !errors.Is(err, asterisk.ErrConflict) {
 			return err
 		}
-		var live struct {
-			State asterisk.RecordingState `json:"state"`
-		}
-		if err := c.do(ctx, "get live recording", http.MethodGet, "recordings/live/"+seg(name), nil, nil, &live, nil); errors.Is(err, asterisk.ErrNotFound) {
+		state, err := c.RecordingState(ctx, name)
+		if errors.Is(err, asterisk.ErrNotFound) {
 			return nil
 		} else if err != nil {
 			return err
 		}
-		switch live.State {
+		switch state {
 		case asterisk.RecordingStateCanceled, asterisk.RecordingStateQueued, asterisk.RecordingStateRecording, asterisk.RecordingStatePaused:
 		default:
 			return nil

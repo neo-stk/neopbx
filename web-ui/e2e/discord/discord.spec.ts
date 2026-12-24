@@ -8,23 +8,16 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test discord
  */
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, open, rowMenu, stepUp } from '../people/actions.ts';
-import { e2ePassword, stackSecret } from '../roles.ts';
+import { confirm, dialog, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
+import { stackSecret } from '../roles.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
 
 /** The step-up the first change of a bot asks for is no failure */
 test.use({ allowProblems: /http 403: (POST|DELETE) .*\/api\/discord\/bots|status of 403/ });
-
-/** Confirms the password when asked: an earlier spec's step-up may still hold */
-async function stepUpIfAsked(page: Page, done: Locator) {
-	const asked = dialog(page, 'Confirm it is you');
-	await expect(asked.or(done).first()).toBeVisible();
-	if (await asked.isVisible()) await stepUp(page, e2ePassword());
-}
 
 /** What a toast says; the page's announcer holds the same text */
 const toast = (page: Page, text: string) => page.getByText(text).first();

@@ -9,8 +9,8 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { UI, e2ePassword, stackSecret } from '../roles.ts';
-import { confirm, dialog, open, rowMenu, stepUp } from '../people/actions.ts';
+import { UI, stackSecret } from '../roles.ts';
+import { confirm, dialog, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { uniqueName } from '../stack.ts';
 import { consoleDrawn } from '../shell/frame.ts';
 
@@ -133,12 +133,8 @@ test.describe('Settings › Single sign-on', () => {
 		await sheet.getByRole('textbox', { name: /^Client ID/ }).fill('neopbx-partner');
 		await sheet.getByRole('checkbox', { name: /Show on the sign-in page/ }).uncheck();
 		await sheet.getByRole('button', { name: 'Add provider' }).click();
-		// The password again, unless this session proved it within the last five minutes
 		const saved = toastSaying(page, `${name} saved.`);
-		const asked = dialog(page, 'Confirm it is you');
-		await expect(saved.or(asked)).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
-		await expect(saved).toBeVisible();
+		await stepUpIfAsked(page, saved);
 		const row = page
 			.getByRole('list', { name: 'Identity providers' })
 			.getByRole('listitem')
@@ -176,11 +172,7 @@ test.describe('Settings › Directory', () => {
 			await page.getByRole('button', { name: 'Sync now…' }).click();
 			const nothing = page.locator('#ldap-sync').getByText('Everything is up to date.');
 			const plan = dialog(page, 'Sync the accounts with the directory?');
-			// Asked only when nobody confirmed the password in the last minutes
-			const confirmFirst = dialog(page, 'Confirm it is you');
-			await expect(confirmFirst.or(nothing).or(plan)).toBeVisible();
-			if (await confirmFirst.isVisible()) await stepUp(page, e2ePassword());
-			await expect(nothing.or(plan)).toBeVisible();
+			await stepUpIfAsked(page, nothing.or(plan));
 			if (await plan.isVisible()) {
 				await expect(plan.getByText(/People found: \d+\./)).toBeVisible();
 				await confirm(page, 'Sync the accounts with the directory?', 'Sync');

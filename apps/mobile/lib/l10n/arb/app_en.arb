@@ -4951,6 +4951,54 @@
   "@recordingsLoadFailed": {
     "description": "Product key recordings.list_failed"
   },
+  "recordingsMissingAll": "{party}: not recorded",
+  "@recordingsMissingAll": {
+    "description": "Product key recordings.missing_all",
+    "placeholders": {
+      "party": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingsMissingFrom": "{party}: not recorded from {from} on",
+  "@recordingsMissingFrom": {
+    "description": "Product key recordings.missing_from",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "party": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingsMissingRange": "{party}: not recorded from {from} to {to}",
+  "@recordingsMissingRange": {
+    "description": "Product key recordings.missing_range",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "party": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "recordingsMissingUntil": "{party}: not recorded until {to}",
+  "@recordingsMissingUntil": {
+    "description": "Product key recordings.missing_until",
+    "placeholders": {
+      "party": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "recordingsNotPlayable": "This recording has no file to play.",
   "@recordingsNotPlayable": {
     "description": "Product key recordings.not_playable"

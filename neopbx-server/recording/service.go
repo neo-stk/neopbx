@@ -253,8 +253,10 @@ type ended struct {
 	ID     string
 	At     time.Time
 	Pauses []Pause
-	Result string
-	Tracks []trackInfo
+	// Missing says where the file of a stereo span lacks a side.
+	Missing []MissingSide `json:",omitempty"`
+	Result  string
+	Tracks  []trackInfo
 	// LimitMS is the longest the file may be, 0 for no limit: a span
 	// that ended while the call went on (stopped, new parties, a fax)
 	// ends where it stopped, also when Asterisk stopped the tracks late
@@ -963,6 +965,7 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 	}
 	var parts []track
 	var fetched []string
+	var lost []trackInfo
 	defer func() {
 		for _, t := range parts {
 			os.Remove(t.Path)
@@ -981,6 +984,7 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 			os.Remove(f.Name())
 			if errors.Is(err, asterisk.ErrNotFound) {
 				s.log.Warn("Asterisk has no file of a track", "track", t.Name)
+				lost = append(lost, t)
 				continue
 			}
 			return err
@@ -990,6 +994,9 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 	}
 	if len(parts) == 0 {
 		return ErrNoAudio
+	}
+	if len(lost) > 0 {
+		s.lostSides(ctx, id, lost, tracks)
 	}
 	merged, err := os.CreateTemp(tmp, "merged-*.wav")
 	if err != nil {
@@ -1696,7 +1703,6 @@ func writeEnd(ctx context.Context, q store.Querier, m ended) (bool, error) {
 		_, err := q.Exec(ctx, `DELETE FROM recordings WHERE id = ? AND state = ?`, m.ID, StateRecording)
 		return err == nil, err
 	}
-	pauses, _ := json.Marshal(m.Pauses)
 	var paused int64
 	for _, ps := range m.Pauses {
 		paused += ps.ToMS - ps.FromMS
@@ -1704,7 +1710,7 @@ func writeEnd(ctx context.Context, q store.Querier, m ended) (bool, error) {
 	res, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ?,
 		cut_reason = ?, cut_from = ?, cut_to = ?,
 		no_transcript = CASE WHEN ? = 1 THEN 1 ELSE no_transcript END WHERE id = ? AND state = ?`,
-		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS,
+		store.TimeValue(m.At), StateProcessing, storedStretches(m.Pauses, m.Missing), paused, m.LimitMS,
 		m.Cut.stored(), optTimeValue(m.Cut.From), optTimeValue(m.Cut.To), boolInt(m.NoTranscript), m.ID, StateRecording)
 	if err != nil {
 		return false, err

@@ -341,6 +341,9 @@ class _FakeRecentServer {
               'location': 'local',
               'archived_at': null,
               'keep_until': null,
+              'missing_sides': [
+                {'side': 'to', 'from_ms': 0, 'to_ms': 5000},
+              ],
               'delete_failed_at': null,
               'conference_room_id': '',
               'transcript_state': 'done',

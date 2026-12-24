@@ -9,8 +9,8 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { authFile, e2ePassword } from '../roles.ts';
-import { confirm, dialog, open, stepUp } from '../people/actions.ts';
+import { authFile } from '../roles.ts';
+import { confirm, dialog, open, stepUpIfAsked } from '../people/actions.ts';
 import { ownerSteppedUp } from '../settings/actions.ts';
 import { keptSession, mailDir, waitForMail, write } from '../stack.ts';
 
@@ -36,15 +36,6 @@ async function openTab(page: Page, tab: string, _name: string): Promise<void> {
 			await more.locator('> summary').click();
 		}
 	}
-}
-
-/** Clicks a button whose request may first ask for the owner's password */
-async function steppedUp(page: Page, click: () => Promise<void>, done: Promise<unknown>): Promise<void> {
-	await click();
-	const ask = dialog(page, 'Confirm it is you');
-	await Promise.race([done, ask.waitFor()]);
-	if (await ask.isVisible()) await stepUp(page, e2ePassword());
-	await done;
 }
 
 test('the updates tab finds no newer version in the local release list', async ({ page }) => {
@@ -106,13 +97,11 @@ test.describe.serial('the notification settings', () => {
 		await expect(topic).not.toBeChecked();
 		await topic.check();
 		try {
-			await steppedUp(
-				page,
-				() => page.getByRole('button', { name: 'Save changes' }).click(),
-				page.waitForResponse(
-					(r) => r.request().method() === 'PUT' && r.url().endsWith('/api/settings/alerts') && r.ok()
-				)
+			const saved = page.waitForResponse(
+				(r) => r.request().method() === 'PUT' && r.url().endsWith('/api/settings/alerts') && r.ok()
 			);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			await stepUpIfAsked(page, saved);
 			await expect(page.getByRole('region', { name: 'Unsaved changes' })).toBeHidden();
 			await page.reload();
 			await expect(page.getByRole('checkbox', { name: 'A trunk goes down' })).toBeChecked();
@@ -170,19 +159,16 @@ test('a changed mail text shows in the preview, is saved and taken back', async 
 	await expect(sheet.getByText('Fernhill voicemail at 82%', { exact: true })).toBeVisible();
 
 	try {
-		await steppedUp(
-			page,
-			() => sheet.getByRole('button', { name: 'Save' }).click(),
-			page.waitForResponse(
-				(r) =>
-					r.request().method() === 'PUT' && r.url().endsWith('/api/mail-templates/voicemail_quota') && r.ok()
-			)
+		const saved = page.waitForResponse(
+			(r) =>
+				r.request().method() === 'PUT' && r.url().endsWith('/api/mail-templates/voicemail_quota') && r.ok()
 		);
+		await sheet.getByRole('button', { name: 'Save' }).click();
+		await stepUpIfAsked(page, saved);
 		await expect(sheet.getByText('Saved.')).toBeVisible();
 		await sheet.getByRole('button', { name: 'Take back all changes…' }).click();
-		// The step-up of the save can have run out by now
-		const back = sheet.getByText('The texts are back to their defaults.');
-		await steppedUp(page, () => confirm(page, 'Take back all changes?', 'Take back'), back.waitFor());
+		await confirm(page, 'Take back all changes?', 'Take back');
+		await stepUpIfAsked(page, sheet.getByText('The texts are back to their defaults.'));
 		await expect(subject).toHaveValue('Voicemail is {percent}% full');
 	} finally {
 		await ownerSteppedUp(baseURL!);

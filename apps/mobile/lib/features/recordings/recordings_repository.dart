@@ -9,11 +9,35 @@ import '../../core/phone_systems/connection.dart';
 class RecordingSide {
   const RecordingSide({this.name = '', this.number = '', this.own = false});
 
+  factory RecordingSide.of(api.RecordingParty p, {String own = ''}) =>
+      RecordingSide(name: p.name.trim(), number: p.number.trim(), own: own.isNotEmpty && p.extensionId == own);
+
   final String name;
   final String number;
 
   /// The person's own extension.
   final bool own;
+}
+
+/// Where a recording lacks one of its sides, from its start.
+@immutable
+class MissingSide {
+  const MissingSide({required this.side, required this.from, this.to});
+
+  final RecordingSide side;
+  final Duration from;
+
+  /// Null when it is missing to the end.
+  final Duration? to;
+
+  static List<MissingSide> of(api.Recording r, {String own = ''}) => [
+    for (final m in r.missingSides)
+      MissingSide(
+        side: RecordingSide.of(m.side == 'from' ? r.from : r.to, own: own),
+        from: Duration(milliseconds: m.fromMs),
+        to: m.toMs == null ? null : Duration(milliseconds: m.toMs!),
+      ),
+  ];
 }
 
 /// A call recording the person may play, as the server lists it.
@@ -27,6 +51,7 @@ class RecordingEntry {
     required this.from,
     required this.to,
     required this.mayDelete,
+    this.missing = const [],
   });
 
   final String id;
@@ -41,6 +66,8 @@ class RecordingEntry {
   /// Whether the server lets the person delete it (recording.delete in the
   /// recording's department).
   final bool mayDelete;
+
+  final List<MissingSide> missing;
 }
 
 /// The person's recordings: those of their own calls, and those of the
@@ -70,8 +97,6 @@ class ServerRecordingsRepository implements RecordingsRepository {
     if (page.items.isEmpty) return (items: const <RecordingEntry>[], total: page.total);
     final own = await (_ownExtension ??= _loadOwn(server));
     final (everywhere, departments) = await (_deleteRights ??= _loadRights(server));
-    RecordingSide side(api.RecordingParty p) =>
-        RecordingSide(name: p.name.trim(), number: p.number.trim(), own: own.isNotEmpty && p.extensionId == own);
     return (
       items: [
         for (final r in page.items)
@@ -80,9 +105,10 @@ class ServerRecordingsRepository implements RecordingsRepository {
             state: r.state,
             startedAt: DateTime.parse(r.startedAt).toLocal(),
             duration: Duration(milliseconds: r.durationMs),
-            from: side(r.from),
-            to: side(r.to),
+            from: RecordingSide.of(r.from, own: own),
+            to: RecordingSide.of(r.to, own: own),
             mayDelete: everywhere || departments.contains(r.departmentId),
+            missing: MissingSide.of(r),
           ),
       ],
       total: page.total,

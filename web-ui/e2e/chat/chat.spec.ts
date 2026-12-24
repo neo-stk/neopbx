@@ -9,8 +9,8 @@
  */
 import { request, type Browser, type Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { stepUp } from '../people/actions.ts';
-import { authFile, e2ePassword, UI, type Role } from '../roles.ts';
+import { stepUpIfAsked } from '../people/actions.ts';
+import { authFile, UI, type Role } from '../roles.ts';
 import { keptSession } from '../stack.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -256,16 +256,7 @@ test.describe('Chat', () => {
 		await expect(page.getByRole('heading', { level: 1, name: /^(Messaging|Team chat)$/ })).toBeVisible();
 		await page.getByLabel('Messages can be changed for (minutes)').fill('45');
 		await page.getByRole('button', { name: 'Save settings' }).click();
-		// The server's settings need the password again from a browser (once in five minutes)
-		const confirm = page.getByRole('dialog', { name: 'Confirm it is you' });
-		if (
-			await confirm.waitFor({ timeout: 3000 }).then(
-				() => true,
-				() => false
-			)
-		)
-			await stepUp(page, e2ePassword());
-		await expect(page.getByText('The settings were saved.')).toBeVisible();
+		await stepUpIfAsked(page, page.getByText('The settings were saved.'));
 		await page.reload();
 		await expect(page.getByLabel('Messages can be changed for (minutes)')).toHaveValue('45');
 		await page.getByRole('tab', { name: 'Quick replies' }).click();

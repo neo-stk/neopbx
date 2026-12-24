@@ -8,10 +8,8 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test speech
  */
-import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { bodyOf, dialog, nextRequest, open, stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
+import { bodyOf, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
 import { sheet } from '../recordings/actions.ts';
 import { openMore } from '../settings/actions.ts';
 import { openQueues, queueMenu } from '../queues/actions.ts';
@@ -20,15 +18,6 @@ test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
 
 test.use({ allowProblems: /http 4(00|03|09): (PATCH|POST) .*\/api\/speech|status of 4(00|03|09)/ });
-
-/** A browser session asks for the password again unless it did so a few minutes ago */
-async function stepUpIfAsked(page: Page): Promise<void> {
-	const asked = await dialog(page, 'Confirm it is you')
-		.waitFor({ state: 'visible', timeout: 5_000 })
-		.then(() => true)
-		.catch(() => false);
-	if (asked) await stepUp(page, e2ePassword());
-}
 
 test.describe('Transcripts', () => {
 	test('redirects /supervisor/calls/transcripts, finds a voicemail by what the caller said and shows its transcript and summary; axe finds nothing', async ({
@@ -176,13 +165,12 @@ test.describe('Settings › Speech', () => {
 		).toBeVisible();
 		const save = nextRequest(page, 'PATCH', /\/api\/speech\/settings$/);
 		await page.getByRole('button', { name: 'Save changes' }).click();
-		await stepUpIfAsked(page);
+		await stepUpIfAsked(page, page.getByText(/^Saved: /));
 		const body = bodyOf(await save);
 		expect(body).toMatchObject({
 			transcription: 'openai',
 			service: { base_url: 'https://llm.example.com/v1', speech_to_text_model: 'whisper-1' }
 		});
-		await expect(page.getByText(/^Saved: /).first()).toBeVisible();
 		await page.reload();
 		await expect(
 			page.getByText('Sent to llm.example.com: audio for transcripts.', { exact: false })
@@ -196,10 +184,10 @@ test.describe('Settings › Speech', () => {
 			.getByRole('radio', { name: 'On this server' })
 			.check();
 		await page.getByRole('button', { name: 'Save changes' }).click();
-		await stepUpIfAsked(page);
-		await expect(
+		await stepUpIfAsked(
+			page,
 			page.getByText('Nothing leaves this server: no audio or text is sent to a service.')
-		).toBeVisible();
+		);
 	});
 });
 
@@ -216,8 +204,7 @@ test.describe('Recording transcripts of a queue', () => {
 				(r) => r.request().method() === 'PATCH' && /\/api\/queues\/\d+$/.test(r.url()) && r.status() === 200
 			);
 			await s.getByRole('button', { name: 'Save', exact: true }).click();
-			await stepUpIfAsked(page);
-			await saved;
+			await stepUpIfAsked(page, saved);
 			await expect(s).toBeHidden();
 		};
 		const differ = page.getByText('Some queues or extensions have their own setting.', { exact: false });

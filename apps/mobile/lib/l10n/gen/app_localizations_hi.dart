@@ -3432,6 +3432,26 @@ class AppLocalizationsHi extends AppLocalizations {
   String get recordingsLoadFailed => 'रिकॉर्डिंग लोड नहीं हो सकीं।';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: रिकॉर्ड नहीं हुआ';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: $from से आगे रिकॉर्ड नहीं हुआ';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: $from से $to तक रिकॉर्ड नहीं हुआ';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: $to तक रिकॉर्ड नहीं हुआ';
+  }
+
+  @override
   String get recordingsNotPlayable => 'इस रिकॉर्डिंग में चलाने के लिए कोई फ़ाइल नहीं है।';
 
   @override

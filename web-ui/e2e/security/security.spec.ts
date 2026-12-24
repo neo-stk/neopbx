@@ -10,10 +10,17 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test security
  */
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
+import {
+	answerStepUps,
+	confirm,
+	dialog,
+	nextRequest,
+	open,
+	rowMenu,
+	stepUpIfAsked
+} from '../people/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -47,12 +54,7 @@ const rowOf = (page: Page, name: string | RegExp, listName?: string) =>
 		.getByRole('listitem')
 		.filter({ hasText: name });
 
-/** Waits for the step-up dialog or for done, and confirms the password when asked */
-async function stepUpIfAsked(page: Page, done: Locator) {
-	const asked = dialog(page, 'Confirm it is you');
-	await expect(asked.or(done).first()).toBeVisible();
-	if (await asked.isVisible()) await stepUp(page, e2ePassword());
-}
+test.beforeEach(({ page }) => answerStepUps(page));
 
 test('shows the seeded addresses with their reasons, in light and dark, and axe finds nothing', async ({
 	page

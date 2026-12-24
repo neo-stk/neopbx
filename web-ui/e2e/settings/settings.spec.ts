@@ -11,7 +11,7 @@
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI, authFile, e2ePassword } from '../roles.ts';
-import { stepUp } from '../people/actions.ts';
+import { answerStepUps, stepUp } from '../people/actions.ts';
 import { keptSession, write } from '../stack.ts';
 import { keepSettings, openMore, openTab, ownerSteppedUp, saveChanges } from './actions.ts';
 
@@ -162,6 +162,7 @@ test.describe('Network', () => {
 	test.describe('a refusal', () => {
 		test.use({ allowProblems: /http 400: PATCH .*\/api\/settings\/network$|status of 400/ });
 		test('the server refuses a SIP port the console uses, and says so', async ({ page, baseURL }) => {
+			await answerStepUps(page);
 			const port = Number(new URL(baseURL!).port);
 			await openTab(page, 'network');
 			await page.getByLabel('SIP port (UDP and TCP)').fill(String(port));
@@ -190,6 +191,7 @@ test.describe('Appearance', () => {
 		page,
 		baseURL
 	}) => {
+		await answerStepUps(page);
 		await keepSettings(
 			baseURL!,
 			'/api/settings/appearance',

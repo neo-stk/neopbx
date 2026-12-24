@@ -3380,6 +3380,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recordingsLoadFailed => '无法加载录音。';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party：未录音';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party：$from 之后未录音';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party：从 $from 到 $to 未录音';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party：$to 之前未录音';
+  }
+
+  @override
   String get recordingsNotPlayable => '这条录音没有可播放的文件。';
 
   @override
@@ -8021,6 +8041,26 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get recordingsLoadFailed => '無法載入錄音。';
+
+  @override
+  String recordingsMissingAll(String party) {
+    return '$party：未錄音';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party：$from 之後未錄音';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party：從 $from 到 $to 未錄音';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party：$to 之前未錄音';
+  }
 
   @override
   String get recordingsNotPlayable => '這筆錄音沒有可播放的檔案。';

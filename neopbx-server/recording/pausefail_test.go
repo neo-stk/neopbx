@@ -16,6 +16,8 @@ import (
 type muteFailer struct {
 	asterisk.Recordings
 	fails, unmuteFails bool
+	// waits: Asterisk has not begun the recording
+	waits bool
 }
 
 func (m *muteFailer) UnmuteRecording(ctx context.Context, name string) error {
@@ -26,6 +28,9 @@ func (m *muteFailer) UnmuteRecording(ctx context.Context, name string) error {
 }
 
 func (m *muteFailer) MuteRecording(ctx context.Context, name string) error {
+	if m.waits {
+		return asterisk.NewError("mute recording", asterisk.ErrConflict, "Recording not in session")
+	}
 	if m.fails {
 		return errors.New("recording mute failed")
 	}
@@ -117,9 +122,11 @@ func TestATrackThatIsNotSilencedAtItsStartStopsTheRecording(t *testing.T) {
 		r := c.Companion(CompanionName).(*recorder)
 		track := r.span.tracks[0]
 		track.started = time.Time{} // Asterisk has not said it began
+		m.waits = true
 		if err := r.control(c, ActionPause, "1", 0); err != nil {
 			return err
 		}
+		m.waits = false
 		r.Event(c, nil, asterisk.RecordingStarted{At: asterisk.At{At: c.Now()}, Recording: asterisk.Recording{Name: track.name}})
 		return nil
 	}); err != nil {

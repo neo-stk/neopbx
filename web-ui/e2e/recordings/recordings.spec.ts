@@ -10,7 +10,15 @@
  */
 import fs from 'node:fs';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
+import {
+	answerStepUps,
+	bodyOf,
+	confirm,
+	nextRequest,
+	open,
+	rowMenu,
+	stepUpIfAsked
+} from '../people/actions.ts';
 import { e2ePassword } from '../roles.ts';
 import { expectToast, sheet } from './actions.ts';
 import { openMore } from '../settings/actions.ts';
@@ -234,9 +242,7 @@ test.describe('Recording rules', () => {
 		});
 		// Fewer days than the server's take the password
 		const added = page.locator('.toast-message', { hasText: 'The rule Reception desk is added.' });
-		const asked = dialog(page, 'Confirm it is you');
-		await expect(asked.or(added).first()).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, added);
 		await expectToast(page, 'The rule Reception desk is added.');
 		await rowMenu(page, 'Actions for Reception desk', 'Turn off');
 		await expectToast(page, 'The rule Reception desk is off.');
@@ -247,6 +253,7 @@ test.describe('Recording rules', () => {
 	});
 
 	test("picks a queue of the rule's department from a list (#419)", async ({ page }) => {
+		await answerStepUps(page);
 		await open(page, '/admin/settings/recording/rules', 'Settings');
 		await page.getByRole('button', { name: 'Add rule' }).click();
 		const s = sheet(page, 'Add a recording rule');
@@ -307,9 +314,7 @@ test.describe('Settings › Recordings', () => {
 		// A browser session proves the password before a settings change,
 		// unless a step-up of an earlier test still counts
 		const saved = page.locator('.toast-message', { hasText: /Saved: Keep recordings for \(days\) 30/ });
-		const asked = dialog(page, 'Confirm it is you');
-		await expect(asked.or(saved).first()).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, saved);
 		// The saved values replace the form when the save ends, so type the
 		// next change only after the bar of unsaved changes is gone
 		await expect(page.getByRole('region', { name: 'Unsaved changes' })).toBeHidden();

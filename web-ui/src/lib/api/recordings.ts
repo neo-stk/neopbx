@@ -21,6 +21,14 @@ export type RecordingPause = v.InferOutput<typeof RecordingPause>;
 export const RECORDING_STATES = ['recording', 'processing', 'ready', 'failed'] as const;
 export type RecordingState = (typeof RECORDING_STATES)[number];
 
+/** Where a stereo recording lacks one of its sides; to_ms is null to its end */
+export const RecordingMissingSide = v.object({
+	side: v.picklist(['from', 'to']),
+	from_ms: v.number(),
+	to_ms: v.nullable(v.number())
+});
+export type RecordingMissingSide = v.InferOutput<typeof RecordingMissingSide>;
+
 /** Where and why the file of a conference room ends early, or that somebody is not in it (left_out) */
 export const RecordingCut = v.object({
 	reason: v.picklist(['notice_missed', 'halted', 'left_out']),
@@ -51,6 +59,7 @@ export const Recording = v.object({
 	duration_ms: v.number(),
 	paused_ms: v.number(),
 	pauses: v.array(RecordingPause),
+	missing_sides: v.array(RecordingMissingSide),
 	state: v.picklist(RECORDING_STATES),
 	error: v.string(),
 	/** 2 for stereo (a party per channel), 1 for mixed */
