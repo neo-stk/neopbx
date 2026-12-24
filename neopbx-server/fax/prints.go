@@ -126,6 +126,7 @@ type printJob struct {
 	told string
 	// was is the state the row had when it was read or written last: a print
 	// that moved on meanwhile is never set back, which would print it twice.
+	// One that moved to another printer is that printer's.
 	was string
 }
 
@@ -431,7 +432,7 @@ func (s *Service) send(ctx context.Context, c *ipp.Client, p Printer, j *printJo
 	}
 	// Counted before the document is touched: one that ends the server is not
 	// tried for ever
-	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET attempts = attempts + 1 WHERE id = ? AND state = 'waiting'`, j.id)
+	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET attempts = attempts + 1 WHERE id = ? AND state = 'waiting' AND printer_id = ?`, j.id, j.printer.Int64)
 	if err != nil {
 		return err
 	}
@@ -726,8 +727,8 @@ func (s *Service) hold(ctx context.Context, j *printJob, reason string) error {
 // keep writes a job that goes on after a pause.
 func (s *Service) keep(ctx context.Context, j *printJob, reason string, pause time.Duration) error {
 	j.reason = reason
-	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = ?, reason = ?, job_id = ?, one_step = ?, attempts = ?, seen_at = ?, next_at = ? WHERE id = ? AND state = ?`,
-		j.state, reason, j.job, boolInt(j.oneStep), j.attempts, timeOrNil(j.seenAt.Time), store.TimeValue(s.now().Add(pause)), j.id, j.was)
+	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = ?, reason = ?, job_id = ?, one_step = ?, attempts = ?, seen_at = ?, next_at = ? WHERE id = ? AND state = ? AND COALESCE(printer_id, 0) = ?`,
+		j.state, reason, j.job, boolInt(j.oneStep), j.attempts, timeOrNil(j.seenAt.Time), store.TimeValue(s.now().Add(pause)), j.id, j.was, j.printer.Int64)
 	if err != nil {
 		return err
 	}
@@ -746,8 +747,8 @@ func (s *Service) keep(ctx context.Context, j *printJob, reason string, pause ti
 // did not.
 func (s *Service) end(ctx context.Context, j *printJob, state, reason string) error {
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
-		res, err := tx.Exec(ctx, `UPDATE fax_prints SET state = ?, reason = ?, finished_at = ? WHERE id = ? AND state = ?`,
-			state, reason, store.TimeValue(s.now()), j.id, j.was)
+		res, err := tx.Exec(ctx, `UPDATE fax_prints SET state = ?, reason = ?, finished_at = ? WHERE id = ? AND state = ? AND COALESCE(printer_id, 0) = ?`,
+			state, reason, store.TimeValue(s.now()), j.id, j.was, j.printer.Int64)
 		if err != nil {
 			return err
 		}
