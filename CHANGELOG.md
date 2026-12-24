@@ -12,6 +12,8 @@
 - A native install installs its sound packs, so callers hear the spoken prompts, the tone after a voicemail greeting and
   the music on hold. Installs that lack them get them at the first start after the update. Admin Home says when a
   sound pack could not be installed (#3065).
+- The desktop and phone apps work with a server that has not been updated yet: forwarding, voicemail, the call list,
+  recordings, contacts and the team are read, and a forwarding exception can be saved (#3068).
 
 ---
 

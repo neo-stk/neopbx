@@ -13,6 +13,6 @@ void main() {
   final source = File(openApiPath).readAsStringSync();
   File(apiDartPath)
     ..parent.createSync(recursive: true)
-    ..writeAsStringSync(generateApi(source));
+    ..writeAsStringSync(generateApi(source, File(olderServersPath).readAsStringSync()));
   stdout.writeln('wrote $apiDartPath');
 }
