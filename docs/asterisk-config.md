@@ -219,11 +219,16 @@ The names the call engine relies on (decision P8):
   seconds, beside the applies, and applies again once an answer comes, so a line whose name leads to
   this server is taken out then (#2810). A line that is out for a name stays out while that name gets
   no answer.
-- The server resolves a line's host names itself and writes the addresses (A, AAAA and the SRV
-  records of the line's transport) into `neopbx_names.conf`; NeoPBX's Asterisk module
+- The server resolves a line's host names itself and writes the addresses (of the host and of the
+  servers of its SRV records) into `neopbx_names.conf`; NeoPBX's Asterisk module
   `res_neopbx_names` answers Asterisk's lookups for those names from that file and asks no name
   server, so a line's requests go only to addresses the server looked up and checked, and no reload
   or restart of Asterisk waits for a name server (#2991, needs the Asterisk image of build level 11).
+  Every address is checked when it is written, whichever of the name's records a line goes by
+  (#3011). Only addresses of the IP version the line runs over are written, so Asterisk does not try
+  one its transport cannot send to (#3008); a name that lines of both versions share has both.
+  Lookups for any other name wait in a queue with a bound of 400; one that finds it full has the
+  answer that the name server failed.
   The host name stays in the Request-URI, the From and To domain and in the TLS server name and
   certificate check. The server keeps a name's last addresses while its answer is gone, follows a
   change within about a minute, and on a cold start without DNS writes a line's first addresses as
