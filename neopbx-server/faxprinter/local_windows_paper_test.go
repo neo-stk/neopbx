@@ -120,7 +120,16 @@ func networkPrinter(t *testing.T) (string, *ipptest.Printer) {
 		return true
 	}
 	powershellFor(t, "Add-Printer -Name "+PSQuote(name)+" -IppURL http://"+p.Address()+"/ipp/print; Get-Printer")
-	t.Cleanup(func() { removePrinter(t, name) })
+	// Windows makes the printer again from its device as long as that is there
+	device, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", "(Get-Printer -Name "+PSQuote(name)+").PortName").Output()
+	t.Cleanup(func() {
+		if port := strings.TrimSpace(string(device)); err == nil && strings.HasPrefix(port, "WSD-") {
+			if out, err := exec.Command("pnputil", "/remove-device", `SWD\PRINTENUM\`+port).CombinedOutput(); err != nil {
+				t.Logf("removing the device: %v %s", err, out)
+			}
+		}
+		removePrinter(t, name)
+	})
 	return name, p
 }
 
