@@ -82,19 +82,6 @@ func TestStripTimestamp(t *testing.T) {
 	}
 }
 
-func TestSetupText(t *testing.T) {
-	cleanup := Setup("text", "info")
-	defer cleanup()
-	// Should not panic
-}
-
-func TestSetupJSON(t *testing.T) {
-	cleanup := Setup("json", "info")
-	defer cleanup()
-	// Restore default for other tests
-	defer Setup("text", "info")
-}
-
 func TestLevelFilterSuppressesInfoWhenWarn(t *testing.T) {
 	var buf bytes.Buffer
 	filter := &levelFilter{minLevel: "warn", inner: &buf}

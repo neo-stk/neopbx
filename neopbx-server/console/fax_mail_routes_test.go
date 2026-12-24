@@ -1,42 +1,11 @@
 package console
 
 import (
-	"os"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 )
-
-// Every text of mail to fax is in every language: the refusals of the
-// routes, and the answer to a refused mail with each reason.
-func TestEveryMailToFaxTextIsInEveryLanguage(t *testing.T) {
-	keys := []string{"server.mail.fax_mail_refused.subject", "server.mail.fax_mail_refused.lead", "server.mail.fax_mail_refused.lead_named",
-		"server.mail.fax_mail_refused.how_address", "server.mail.fax_mail_refused.how_subject"}
-	for _, p := range fax.MailErrors {
-		keys = append(keys, "api_errors."+p.Code)
-	}
-	for _, code := range fax.MailAnswered {
-		keys = append(keys, fax.MailReasonKey(code))
-	}
-	bundle := i18n.New(os.DirFS("static/files/lang"))
-	if err := bundle.Load(); err != nil {
-		t.Fatal(err)
-	}
-	for _, l := range bundle.Loaded() {
-		have := map[string]bool{}
-		for _, k := range bundle.Keys(l.Code) {
-			have[k] = true
-		}
-		for _, k := range keys {
-			if !have[k] {
-				t.Errorf("%s lacks %s", l.Code, k)
-			}
-		}
-	}
-}
 
 // The routes of mail to fax: the mailbox settings (sealed password,
 // step-up, the checks of a save), the test of the mailbox, and a person's

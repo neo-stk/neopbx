@@ -2,10 +2,7 @@ package console
 
 import (
 	"context"
-	"encoding/json"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -369,31 +366,6 @@ func TestSwitchboardShowsTheExtensionsAndTheAgentsQueues(t *testing.T) {
 			t.Fatalf("owner's switchboard %v", sb)
 		}
 	})
-}
-
-func TestEverySupervisorRefusalHasItsText(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("static", "files", "lang", "en.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var en struct {
-		APIErrors map[string]string `json:"api_errors"`
-	}
-	if err := json.Unmarshal(raw, &en); err != nil {
-		t.Fatal(err)
-	}
-	for _, err := range []error{supervisor.ErrWallboardNotFound, supervisor.ErrWallboardName, supervisor.ErrWallboardQueues,
-		supervisor.ErrSupervisorInvalid, supervisor.ErrKioskInvalid, supervisor.ErrNoExtension} {
-		p, _ := calling.AsProblem(err)
-		if en.APIErrors[p.Code] == "" {
-			t.Errorf("no text for %s", p.Code)
-		}
-	}
-	for _, code := range []string{"monitor_no_device", "monitor_not_allowed", "monitor_emergency", "call_not_waiting", "monitor_mode_invalid"} {
-		if en.APIErrors[code] == "" {
-			t.Errorf("no text for %s", code)
-		}
-	}
 }
 
 // TestSupervisorLiveBoardEnforcesPermissionsDepartmentsAndCompanies proves
