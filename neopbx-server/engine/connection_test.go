@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -478,4 +479,55 @@ func TestReconnectPutsAPartyBackIntoTheBridge(t *testing.T) {
 			s.assertClean()
 		})
 	}
+}
+
+// Only an answer that says so gives up a call that was up at the start: while
+// Asterisk is silent about its bridge, a channel or its snapshot, both people go
+// on talking and the call is the engine's as soon as Asterisk answers (#3022).
+func TestRestartedEngineWaitsForAnAnswerAboutACall(t *testing.T) {
+	for _, c := range []struct {
+		op string
+		n  int
+	}{{"get bridge", 3}, {"get channel", 3}, {"get global variable", 40}} {
+		for _, reconnect := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s reconnect=%v", c.op, reconnect), func(t *testing.T) {
+				s := talkThenRestart(t, func(s *twoUsers, _ []asterisk.ChannelID) {
+					s.cfg.CommandTimeout = 20 * time.Millisecond
+					s.ast.Stall(c.op, c.n)
+				})
+				if live := s.liveCalls(); len(live) != 0 {
+					t.Fatalf("live calls %+v", live)
+				}
+				if reconnect {
+					s.ast.Disconnect()
+					s.ast.Reconnect()
+				}
+				s.advance(2 * time.Minute)
+				if live := s.liveCalls(); len(live) != 1 || live[0].ID != "c1" || !s.a1.TalksTo(s.b1) {
+					t.Fatalf("live calls %+v: %v", live, s.ast.Leftovers())
+				}
+				s.a1.HangUp()
+				s.settle()
+				if s.b1.Calls() != 0 {
+					t.Fatalf("the callee stays in the call: %v", s.ast.Leftovers())
+				}
+				s.assertClean()
+			})
+		}
+	}
+}
+
+// A call that ended while Asterisk was silent about it leaves nobody behind
+// (#3022).
+func TestACallInDoubtThatEndedLeavesNobody(t *testing.T) {
+	s := talkThenRestart(t, func(s *twoUsers, _ []asterisk.ChannelID) {
+		s.cfg.CommandTimeout = 20 * time.Millisecond
+		s.ast.Stall("get bridge", 3)
+	})
+	s.a1.HangUp()
+	s.advance(time.Minute)
+	if s.b1.Calls() != 0 {
+		t.Fatalf("the callee stays in a call whose caller is gone: %v", s.ast.Leftovers())
+	}
+	s.assertClean()
 }

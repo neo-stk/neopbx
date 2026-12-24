@@ -127,7 +127,8 @@ When a talking call of two has only one party in its bridge, seen twice within t
 other is put back, as after a hold Asterisk carried out late. When Asterisk refuses that, the call
 ends. Calls held through the API, emergency calls and possible call backs are left alone. What
 Asterisk gave no answer about is asked again every 5 s while the connection is up, beside the
-engine's loop, so no other call waits for it.
+engine's loop, so no other call waits for it. A call that was up at the start is kept meanwhile and
+taken over once Asterisk answers: only an answer gives it up (#3022).
 
 What Asterisk 24.0.0 does, checked with the integration tests and the samples in
 `asterisk/ari/testdata/asterisk-24.0.0`, and what the fake does the same way:

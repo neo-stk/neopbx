@@ -295,6 +295,9 @@ type Engine struct {
 	retryTimer  *timer
 	heldChans   map[asterisk.ChannelID]bool
 	heldBridges map[asterisk.BridgeID]bool
+	// doubts are the takeovers Asterisk gave no answer about (doubt): each
+	// lets go of what it keeps in heldChans and heldBridges.
+	doubts map[*func()]struct{}
 	// contacts are the registered contacts of PJSIP endpoints as the
 	// ContactStatusChange events tell them, by resource and URI;
 	// offlineChecked is the device endpointState last found offline,
@@ -1020,6 +1023,13 @@ const stockAgain = 5 * time.Second
 // in it would stay there (#3013). ours says the channels are this engine's and
 // not another client's: only then it takes calls over and removes orphans.
 func (e *Engine) takeStock(ours bool) {
+	if ours && len(e.doubts) > 0 {
+		// The questions still out went with the last connection
+		for settle := range e.doubts {
+			(*settle)()
+		}
+		e.adopted = false
+	}
 	if !e.adopted {
 		// A fresh engine takes over the talking calls a former one
 		// left before anything counts as an orphan (#2016). After a
