@@ -4,8 +4,12 @@ package calls_test
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/netip"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -245,6 +249,104 @@ func TestALinesRequestsGoOnlyWhereTheServerChecked(t *testing.T) {
 	s.reload("Lines Out")
 	if out := s.svc.LeftOut(); len(out) != 2 {
 		t.Errorf("the lines left out are %v, want both", out)
+	}
+}
+
+// Lookups for names that are no line's wait in a queue with a bound. One that
+// finds it full has an answer at once, also the STUN server's, which Asterisk
+// looks up again and again, and Asterisk goes on. It says nothing about the
+// name: the lines' names keep their addresses, and a name that got such an
+// answer works as soon as a line has it (#2991).
+func TestALookupThatFindsTheQueueFullHasAnAnswer(t *testing.T) {
+	t.Parallel()
+	const stun, later, contacts, bound = "stun.full.other-names.invalid", "later.full.line-names.invalid", 200, 400
+	others, err := sandbox.ServeNames(map[string][]netip.Addr{stun: {netip.MustParseAddr("192.0.2.1")}})
+	must(t, err)
+	t.Cleanup(func() { _ = others.Close() })
+	s, _, _ := startNamedLines(t, "full", func(setup *calls.Setup) {
+		configure := setup.Configure
+		setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+			cfg.System.STUNServer = stun
+			return configure(p, cfg)
+		}
+	})
+	s.names.Set(later, netip.MustParseAddr(s.sys.Carrier.IP()))
+	s.start()
+	ctx := s.sys.Context()
+	cli := func(command string) string {
+		t.Helper()
+		out, err := s.sys.Asterisk.CLI(ctx, command)
+		must(t, err)
+		return out
+	}
+	// ask has Asterisk look up the names of some of the contacts
+	ask := func(from, to int) {
+		t.Helper()
+		_, _, err := s.sys.Asterisk.Exec(ctx, "sh", "-c", fmt.Sprintf(`PATH="$PATH:/opt/neopbx/asterisk/sbin"; i=%d
+			while [ $i -lt %d ]; do asterisk -rx "pjsip qualify other-$i" >/dev/null 2>&1 & i=$((i+1)); [ $((i %% 20)) -eq 0 ] && wait; done; wait`, from, to))
+		must(t, err)
+	}
+	full := func(when string) {
+		t.Helper()
+		ask(0, 5) // for the lookups that ended by now
+		m := regexp.MustCompile(`neopbx/names-system +\d+ +(\d+)`).FindStringSubmatch(cli("core show taskprocessors"))
+		if m == nil {
+			t.Fatalf("%s: Asterisk has no queue for other names", when)
+		}
+		if n, _ := strconv.Atoi(m[1]); n > bound || n < bound-1 {
+			t.Fatalf("%s: %d lookups wait, want %d", when, n, bound)
+		}
+	}
+	var conf strings.Builder
+	contact := func(id, host string) {
+		fmt.Fprintf(&conf, "[%s]\ntype=aor\nqualify_frequency=0\ncontact=sip:x@%s\n\n[%s]\ntype=endpoint\naors=%s\ncontext=none\ndisallow=all\nallow=alaw\n\n", id, host, id, id)
+	}
+	contact("later", later)
+	for i := range contacts {
+		id := fmt.Sprintf("other-%d", i)
+		others.Set(id+".full.other-names.invalid", netip.MustParseAddr("192.0.2.1"))
+		contact(id, id+".full.other-names.invalid")
+	}
+	must(t, s.sys.Asterisk.Put(ctx, sandbox.Upload{Dir: sandbox.ConfigDir, Files: map[string][]byte{"custom/pjsip_other_names.conf": []byte(conf.String())}}))
+	cli("module reload res_pjsip.so")
+
+	// The answer holds for 5 seconds; Asterisk asks again 2 seconds later
+	cli("rtp resolve stun hostname")
+	for !slices.Contains(others.Asked(), sandbox.Question{From: s.sys.Asterisk.IP, Name: stun, Kind: "A"}) {
+		must(t, ctx.Err())
+		time.Sleep(20 * time.Millisecond)
+	}
+	again := time.Now().Add(9 * time.Second)
+	others.Silence(true)
+	ask(0, contacts)
+	full("before the STUN server's name is looked up again")
+	if left := time.Until(again); left < 3*time.Second {
+		t.Fatalf("the queue was full %s before the next lookup, too late for it", left-2*time.Second)
+	}
+	s.emergency("the queue is full", true)
+	for time.Now().Before(again) {
+		full("while the STUN server's name is looked up again")
+	}
+	cli("rtp resolve stun hostname")
+	cli("pjsip qualify later")
+	s.emergency("lookups found the queue full", true)
+
+	carrier := s.sys.Carrier.Asterisk()
+	_, err = carrier.CLI(ctx, "pjsip set logger on")
+	must(t, err)
+	s.mu.Lock()
+	s.model.Asterisk.Trunks = slices.Clone(s.model.Asterisk.Trunks)
+	for i := range s.model.Asterisk.Trunks {
+		s.model.Asterisk.Trunks[i].Host = later
+	}
+	s.mu.Unlock()
+	s.reload("Later Name")
+	s.emergency("a line at a name that found the queue full", true)
+	full("at the end")
+	log, err := carrier.ReadFile(ctx, sandbox.LogDir+"/carrier.log")
+	must(t, err)
+	if !strings.Contains(log, "INVITE sip:112@"+later) {
+		t.Error("the provider got no emergency call at the new name")
 	}
 }
 

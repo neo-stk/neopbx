@@ -48,6 +48,7 @@
 #include <netdb.h>
 #include <resolv.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "asterisk/astobj2.h"
 #include "asterisk/config.h"
@@ -68,7 +69,7 @@
 #define NAME_SIZE 254
 /*! \brief The most entries of the file */
 #define MAX_ENTRIES 20000
-/*! \brief The most lookups that wait for the system's name server; more have no answer */
+/*! \brief The most lookups that wait for the system's name server; more fail at once */
 #define MAX_WAITING 400
 /*! \brief Priority, weight, port and an address as a name */
 #define SRV_SIZE (6 + INET6_ADDRSTRLEN + 2)
@@ -338,7 +339,30 @@ static struct name *name_find(struct ao2_container *table, const char *key)
 	return name;
 }
 
-/*! \brief Give a query its answer: the records of its type, or none */
+/*!
+ * \brief End a query, once, and give back the reference names_resolve took
+ *
+ * Every query that names_resolve takes ends here, and always with a result: those who ask
+ * read it. One that has none by now, since the queue was full or memory ran out, has the
+ * answer of a name server that failed, which says nothing about the name.
+ */
+static int end_query(struct ast_dns_query *query)
+{
+	while (!ast_dns_query_get_result(query)
+		&& ast_dns_resolver_set_result(query, 0, 0, ns_r_servfail, ast_dns_query_get_name(query), "", 0)) {
+		/* Not even that much memory now */
+		usleep(100000);
+	}
+	ast_dns_resolver_completed(query);
+	ao2_ref(query, -1);
+	return 0;
+}
+
+/*!
+ * \brief Give a query its answer: the records of its type, or none
+ *
+ * Without memory for all of them the name server failed (end_query).
+ */
 static void answer(struct ast_dns_query *query, const struct record *records, size_t count)
 {
 	const char *question = ast_dns_query_get_name(query);
@@ -364,9 +388,10 @@ static void answer(struct ast_dns_query *query, const struct record *records, si
 		for (i = 0; i < count; i++) {
 			const struct record *record = &records[(first + i) % count];
 
-			if (record->type == type) {
-				ast_dns_resolver_add_record(query, type, C_IN, ANSWER_TTL,
-					(const char *) record->data, record->size);
+			if (record->type == type && ast_dns_resolver_add_record(query, type, C_IN, ANSWER_TTL,
+				(const char *) record->data, record->size)) {
+				ast_dns_resolver_set_result(query, 0, 0, ns_r_servfail, question, "", 0);
+				break;
 			}
 		}
 	}
@@ -395,9 +420,7 @@ static int names_task(void *data)
 		}
 		ao2_cleanup(table);
 	}
-	ast_dns_resolver_completed(query);
-	ao2_ref(query, -1);
-	return 0;
+	return end_query(query);
 }
 
 static int system_response(void *context, unsigned char *response, int len, int rcode)
@@ -426,9 +449,7 @@ static int system_task(void *data)
 
 	ast_search_dns_ex(query, ast_dns_query_get_name(query), ast_dns_query_get_rr_class(query),
 		ast_dns_query_get_rr_type(query), system_response, system_record);
-	ast_dns_resolver_completed(query);
-	ao2_ref(query, -1);
-	return 0;
+	return end_query(query);
 }
 
 /*! \brief Whether the file answers for a question */
@@ -454,17 +475,17 @@ static int is_held(const char *question)
 	return held;
 }
 
-/*! \brief A query too many: it ends without a result, as one the name server never answered */
+/*! \brief A query too many: its answer is that the name server failed */
 static int refused_task(void *data)
 {
-	struct ast_dns_query *query = data;
-
-	ast_dns_resolver_completed(query);
-	ao2_ref(query, -1);
-	return 0;
+	return end_query(data);
 }
 
-/*! \brief Runs on the thread that asks, so it only puts the query in a queue */
+/*!
+ * \brief Runs on the thread that asks, so it only puts the query in a queue
+ *
+ * A query that is in no queue is not completed here: the one who asked is told with -1.
+ */
 static int names_resolve(struct ast_dns_query *query)
 {
 	struct ast_taskprocessor *tp = names_tp;
