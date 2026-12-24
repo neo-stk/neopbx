@@ -97,11 +97,11 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 				setup := emergencyFormsSetup(mode == "failsafe")
 				setup.Country = tc.country
 				pbx := calls.Start(t, setup)
-				ctx := pbx.Context()
 				a1 := pbx.Phone("a1")
 				seen, placed := 0, 0
 				for dialled, want := range tc.forms {
 					placed++
+					ctx := pbx.Context()
 					out, err := a1.Dial(ctx, dialled)
 					must(t, err)
 					if err := out.WaitAnswered(ctx); err != nil {
@@ -111,8 +111,7 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 					must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
 					must(t, out.Hangup(ctx))
 					seen++
-					recs, err := pbx.Carrier.Records(ctx)
-					must(t, err)
+					recs := waitRecords(t, pbx, answeredEmergencies(seen))
 					if len(recs) != seen {
 						t.Fatalf("%s: the carrier saw %d calls, want %d", dialled, len(recs), seen)
 					}
@@ -140,6 +139,7 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 				if mode == "failsafe" {
 					// Each waits for the server a few seconds before the
 					// refusal (#2357): all at once
+					ctx := pbx.Context()
 					var outs []*phonefarm.Call
 					for _, dialled := range tc.lookalikes {
 						out, err := a1.Dial(ctx, dialled)
@@ -154,6 +154,7 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 				} else {
 					for _, dialled := range tc.lookalikes {
 						placed++
+						ctx := pbx.Context()
 						out, err := a1.Dial(ctx, dialled)
 						must(t, err)
 						if _, err := out.WaitFailed(ctx); err != nil {
@@ -166,12 +167,11 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 						}
 					}
 				}
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, answeredEmergencies(seen))
 				if len(recs) != seen {
 					t.Errorf("the carrier saw %d calls, want %d: %+v", len(recs), seen, recs)
 				}
-				pbx.AssertIdle(ctx)
+				pbx.AssertIdle(pbx.Context())
 			})
 		}
 	}

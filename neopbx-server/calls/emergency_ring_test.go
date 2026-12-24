@@ -238,8 +238,15 @@ func TestAnEmergencyCallEveryLineRefusesEndsInTheFailsafe(t *testing.T) {
 	if took := time.Since(start); code != 503 || took > 10*time.Second {
 		t.Errorf("the call ended with %d after %s, want 503 within seconds", code, took)
 	}
-	recs, err := p.Carrier.Records(ctx)
-	must(t, err)
+	recs := waitRecords(t, p, func(recs []carriersim.Record) bool {
+		ended := 0
+		for _, r := range recs {
+			if r.Emergency() && r.Ended() {
+				ended++
+			}
+		}
+		return ended >= 3
+	})
 	refused := 0
 	for _, r := range recs {
 		switch {

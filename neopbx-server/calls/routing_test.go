@@ -257,7 +257,7 @@ func TestEmergencyCallFromABarredDeviceThroughTheEngine(t *testing.T) {
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, operator.Tone()))
 	must(t, in.HearsOnly(ctx, a1.Tone()))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Emergency() })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Emergency() })
 	must(t, err)
 	if sim.Number != "112" || sim.Trunk != carriersim.Address || sim.CallerNumber != aliceEmergencyCallerID ||
 		!strings.Contains(sim.PAI, aliceEmergencyCallerID) {
@@ -360,8 +360,9 @@ func TestEmergencyCallsTryTheCompanysOwnLinesFirst(t *testing.T) {
 			return r
 		},
 	})
-	ctx := pbx.WaitRegistered()
+	pbx.WaitRegistered()
 	for i, c := range callers {
+		ctx := pbx.Context()
 		out, err := pbx.Phone(c.id[:1]+"1").Dial(ctx, "112")
 		must(t, err)
 		must(t, out.WaitAnswered(ctx))
@@ -372,8 +373,7 @@ func TestEmergencyCallsTryTheCompanysOwnLinesFirst(t *testing.T) {
 		if !rec.Emergency || rec.Outcome != engine.OutcomeAnswered {
 			t.Errorf("%s: record %+v", c.id, rec)
 		}
-		recs, err := pbx.Carrier.Records(ctx)
-		must(t, err)
+		recs := waitRecords(t, pbx, answeredEmergencies(i+1))
 		var tried []carriersim.Trunk
 		for _, r := range recs {
 			if r.Emergency() && r.CallerNumber == c.callerID {
@@ -384,7 +384,7 @@ func TestEmergencyCallsTryTheCompanysOwnLinesFirst(t *testing.T) {
 			t.Errorf("%s's emergency call tried %v, want %v", c.id, tried, c.want)
 		}
 	}
-	pbx.AssertIdle(ctx)
+	pbx.AssertIdle(pbx.Context())
 }
 
 // An emergency call over the carrier simulator's two lines with the
@@ -432,8 +432,7 @@ func TestEmergencyCallsTryALineWithOutgoingCallsOffLast(t *testing.T) {
 			if !rec.Emergency || rec.Outcome != engine.OutcomeAnswered {
 				t.Errorf("record %+v", rec)
 			}
-			recs, err := pbx.Carrier.Records(ctx)
-			must(t, err)
+			recs := waitRecords(t, pbx, answeredEmergencies(1))
 			var tried []carriersim.Trunk
 			for _, r := range recs {
 				if r.Emergency() {
@@ -530,16 +529,16 @@ func TestAPhoneAtASiteShowsTheSitesNumberOnAnEmergencyCall(t *testing.T) {
 		Carrier: &carriersim.Options{},
 		Routing: func(p *calls.PBX) *engine.Routing { return calls.SimRouting(p, nil) },
 	})
-	ctx := pbx.WaitRegistered()
+	pbx.WaitRegistered()
 	for _, c := range []struct{ phone, want string }{{"a1", site}, {"b1", calls.DefaultEmergencyCallerID}} {
+		ctx := pbx.Context()
 		out, err := pbx.Phone(c.phone).Dial(ctx, "112")
 		must(t, err)
 		must(t, out.WaitAnswered(ctx))
 		must(t, out.Hangup(ctx))
-		if _, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Emergency() && r.Ended() && r.CallerNumber == c.want }); err != nil {
-			recs, _ := pbx.Carrier.Records(ctx)
-			t.Fatalf("%s's emergency call: %v; the carrier saw %+v", c.phone, err, recs)
+		if _, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Emergency() && r.Ended() && r.CallerNumber == c.want }); err != nil {
+			t.Fatalf("%s's emergency call: %v", c.phone, err)
 		}
 	}
-	pbx.AssertIdle(ctx)
+	pbx.AssertIdle(pbx.Context())
 }
