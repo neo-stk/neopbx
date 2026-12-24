@@ -68,15 +68,15 @@ type phoneView struct {
 	// HandsetsOverSets are the slots of a DECT base's handsets that get
 	// the base's transport, encryption and codecs, because the base takes
 	// no further set of them (#2616); only on one phone's own answer.
-	HandsetsOverSets []int      `json:"handsets_over_sets,omitempty"`
+	HandsetsOverSets []int `json:"handsets_over_sets,omitempty"`
 	// ConfigWaitingSince is since when a DECT base has not fetched its
 	// configuration of now; null when it has, and for every other phone.
 	ConfigWaitingSince *httpx.Time `json:"config_waiting_since"`
 	// Warnings are what an admin should act on (ListWarnings); only on one
 	// phone's own answer.
 	Warnings  []phoneWarning `json:"warnings,omitempty"`
-	CreatedAt          httpx.Time  `json:"created_at"`
-	UpdatedAt          httpx.Time  `json:"updated_at"`
+	CreatedAt httpx.Time     `json:"created_at"`
+	UpdatedAt httpx.Time     `json:"updated_at"`
 }
 
 type lastFetchView struct {
@@ -653,6 +653,8 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	if newDevice != 0 && h.d.Calling != nil {
 		h.d.Calling.Changed()
+	} else {
+		h.phonesChanged()
 	}
 	if lines > 0 {
 		h.logins.Added(r, created.DeviceID)

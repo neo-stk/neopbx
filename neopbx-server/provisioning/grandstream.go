@@ -279,8 +279,8 @@ func (c *grandstreamConfig) desktop(v *Vendor, m *Model, p *Profile, warn func(s
 			}
 			set("call.callLog", log)
 		}
-		// Header-based auto answer needs a trusted sender policy. The
-		// Android phones have no such setting.
+		// Answering by header stays off (AnswersByHeader). The Android
+		// phones have no such setting.
 		if !own.noIntercom {
 			set("intercom.allowAutoAnswer", "No")
 		}

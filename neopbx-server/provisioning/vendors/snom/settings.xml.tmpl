@@ -56,6 +56,10 @@
     <!-- An extension key pressed during a call transfers it (quick_transfer: blind, attended) -->
     <quick_transfer perm="RW">{{x .QuickTransfer}}</quick_transfer>
 {{- end}}
+    <!-- Pages and intercom calls answer by themselves, not during a call; packets from anywhere but the
+         registrar are ignored (answer_after_policy, filter_registrar) -->
+    <answer_after_policy perm="R">not_busy</answer_after_policy>
+    <filter_registrar perm="R">on</filter_registrar>
 {{- range .Accounts}}
     <!-- Identity {{.N}}: user_outbound carries the transport, codecs in order of preference -->
     <user_active idx="{{.N}}" perm="R">on</user_active>

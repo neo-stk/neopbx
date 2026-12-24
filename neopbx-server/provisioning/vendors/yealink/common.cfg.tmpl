@@ -31,6 +31,13 @@ static.trusted_certificates.url = {{v .AuthorityURL}}
 {{- if .AdminPassword}}
 static.security.user_password = admin:{{v .AdminPassword}}
 {{- end}}
+{{- if .AnswersByHeader}}
+
+## Intercom ("Incoming Intercom Configuration", "Accept SIP Trust Server Only"): the phone answers a page
+## or an intercom call by itself, and takes calls from the SIP server alone.
+features.intercom.allow = 1
+sip.trust_ctrl = 1
+{{- end}}
 
 ## Time ("Time and Date"): the zone with daylight saving time from the phone's AutoDST file.
 {{- if .TimeZoneOffset}}

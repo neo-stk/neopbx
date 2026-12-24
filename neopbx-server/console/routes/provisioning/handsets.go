@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
 )
 
 // A DECT base is one phone with several handsets (docs/provisioning.md,
@@ -417,8 +418,18 @@ func (h *handlers) changeAssignment(r *http.Request, before prov.Phone, after *p
 	})
 	if err == nil && (create != nil || shared || len(released) > 0) {
 		h.d.Calling.Changed()
+	} else if err == nil {
+		h.phonesChanged()
 	}
 	return err
+}
+
+// phonesChanged has the engine read again which phone uses a device: its
+// maker decides how the phone is asked to answer by itself.
+func (h *handlers) phonesChanged() {
+	if h.d.Calling != nil {
+		ringgroups.For(h.d.Calling).Invalidate()
+	}
 }
 
 func resyncResult(code *string) string {
