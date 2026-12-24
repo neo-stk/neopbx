@@ -282,7 +282,8 @@ type ConnectionRestored struct{ At }
 
 // ContactsListed brings Asterisk's list of contacts, once after every
 // ConnectionRestored. It comes from the server (pbx.Service), not from
-// Asterisk. Failed says the list could not be read; it may follow later.
+// Asterisk. Failed says the list kept failing: Contacts are then the endpoints
+// that are online, and the list may still follow in another event.
 type ContactsListed struct {
 	At
 	Contacts []ListedContact

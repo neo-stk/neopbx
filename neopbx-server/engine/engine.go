@@ -694,7 +694,10 @@ func (e *Engine) handle(ev asterisk.Event) {
 	case asterisk.ContactStatusChange:
 		e.contacts.Note(ev)
 	case asterisk.ContactsListed:
-		if !ev.Failed {
+		if ev.Failed {
+			// The events have to do until a list comes
+			e.contacts.List(nil)
+		} else {
 			e.contacts.List(ev.Contacts)
 		}
 		return

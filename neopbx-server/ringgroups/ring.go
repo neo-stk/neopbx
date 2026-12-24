@@ -254,10 +254,19 @@ func (a *ringGroupApp) ring(c *engine.Call, id string, timeout time.Duration) bo
 	}
 	for _, dev := range online {
 		leg, err := c.Dial(dev, timeout)
+		if err != nil {
+			if _, on := c.EndpointState(dev); !on {
+				// It had no registration after all and never rang
+				c.DropLeg(leg)
+				if c.OfferWake(dev) {
+					m.wake = append(m.wake, dev.ID)
+				}
+				continue
+			}
+		}
 		m.legs = append(m.legs, leg)
-		// A phone app that had no registration after all, or a registered
-		// one that has been silent and may be frozen (#868).
-		if err != nil && c.OfferWake(dev) || c.OfferSilentWake(dev) {
+		// A registered phone app that has been silent may be frozen (#868).
+		if c.OfferSilentWake(dev) {
 			m.wake = append(m.wake, dev.ID)
 		}
 	}

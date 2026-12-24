@@ -103,7 +103,7 @@ func (s *Service) TrunkRegistrations(ctx context.Context, resources []string) (m
 		// A trunk whose contacts Asterisk does not qualify (NonQual) has
 		// no measured reachability: its endpoint shows offline, but that
 		// says nothing about the provider (#428).
-		if text, err := s.o.Control.Command(ctx, "pjsip show contacts"); err == nil {
+		if text, err := s.o.Control.Command(ctx, listContacts); err == nil {
 			for name := range unqualifiedTrunks(ParseContacts(text)) {
 				if reg, ok := out[name]; ok {
 					reg.Reachable = nil
@@ -164,7 +164,7 @@ func (s *Service) ContactAddresses(ctx context.Context) ([]netip.Addr, error) {
 	if s.o.Control == nil {
 		return nil, ErrNotRunning
 	}
-	text, err := s.o.Control.Command(ctx, "pjsip show contacts")
+	text, err := s.o.Control.Command(ctx, listContacts)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +279,7 @@ func (s *Service) PollSignIns(ctx context.Context) error {
 	}
 	// Which trunks Asterisk does not qualify, before the registrations
 	// pass the trunks' state on
-	if text, err := s.o.Control.Command(ctx, "pjsip show contacts"); err == nil {
+	if text, err := s.o.Control.Command(ctx, listContacts); err == nil {
 		unq := unqualifiedTrunks(ParseContacts(text))
 		s.mu.Lock()
 		s.st.trunkUnqualified = unq

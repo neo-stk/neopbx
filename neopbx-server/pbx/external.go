@@ -238,7 +238,7 @@ func (s *Service) askUnreachable(ctx context.Context, endpoints []string) {
 		case <-time.After(wait):
 		}
 		look, cancel := context.WithTimeout(ctx, 5*time.Second)
-		text, err := s.o.Control.Command(look, "pjsip show contacts")
+		text, err := s.o.Control.Command(look, listContacts)
 		contacts := ParseContactLines(text)
 		for _, endpoint := range endpoints {
 			if err != nil || contacts[endpoint].Status != "Unavail" {

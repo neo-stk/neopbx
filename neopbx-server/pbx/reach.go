@@ -28,9 +28,15 @@ const (
 	// Asterisk gives up on a phone after 3 seconds (qualify_timeout).
 	checkAgain  = 5 * time.Second
 	checkRounds = 3
-	// listAgain is the wait after a list that failed, such as from an
-	// Asterisk that has not loaded its SIP part yet.
-	listAgain = time.Second
+	// listAgain is the wait after a list that failed: an Asterisk that
+	// starts may not have loaded its SIP part yet. After listGiveUp the
+	// server goes on without the list, and the wait doubles up to
+	// listAgainMax.
+	listAgain    = time.Second
+	listGiveUp   = 5 * time.Second
+	listAgainMax = 5 * time.Minute
+	// listTold is how often the log says that the list still fails.
+	listTold = time.Hour
 )
 
 var errNoContactList = errors.New("asterisk printed no list of contacts")
@@ -87,36 +93,53 @@ func (s *Service) watchContacts(ctx context.Context) {
 }
 
 // learnContacts reads the contacts and passes them to everybody who follows
-// the events. Without the control socket, or until it answers, only the
-// phones Asterisk calls online are known.
+// the events. When the list keeps failing, or without the control socket, only
+// the phones Asterisk calls online are known, and what the events tell; a list
+// that comes later is still taken.
 func (s *Service) learnContacts(ctx context.Context, conn int) bool {
-	for try := 0; s.sameConnection(conn); try++ {
-		err := ErrNotRunning
-		if s.o.Control != nil {
-			var text string
-			var list []asterisk.ListedContact
-			cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			text, err = s.o.Control.Command(cctx, "pjsip show contacts")
-			cancel()
-			if err == nil {
-				list, err = ParseContactList(text)
-			}
-			if err == nil {
-				s.tap.tell(ctx, conn, asterisk.ContactsListed{At: asterisk.At{At: s.clock.Now()}, Contacts: list})
-				return true
-			}
+	began, pause := s.clock.Now(), listAgain
+	var told time.Time
+	for s.sameConnection(conn) {
+		list, err := s.listContacts(ctx)
+		if err == nil {
+			s.tap.tell(ctx, conn, asterisk.ContactsListed{At: asterisk.At{At: s.clock.Now()}, Contacts: list})
+			return true
 		}
-		if try == 0 {
-			if s.o.Control != nil {
-				logging.Logf("pbx", "WARN: Asterisk did not list its contacts, asking again: %v", err)
-			}
-			s.tap.tell(ctx, conn, asterisk.ContactsListed{At: asterisk.At{At: s.clock.Now()}, Contacts: s.onlineEndpoints(ctx), Failed: true})
+		if ctx.Err() != nil {
+			return false
 		}
-		if s.o.Control == nil || !s.wait(ctx, listAgain) {
+		now := s.clock.Now()
+		if s.o.Control == nil || now.Sub(began) >= listGiveUp {
+			if told.IsZero() {
+				s.tap.tell(ctx, conn, asterisk.ContactsListed{At: asterisk.At{At: now}, Contacts: s.onlineEndpoints(ctx), Failed: true})
+			}
+			if s.o.Control == nil {
+				return false
+			}
+			if told.IsZero() || now.Sub(told) >= listTold {
+				told = now
+				logging.Logf("pbx", "WARN: Asterisk does not list its contacts: calls to a phone it has not checked since its start may not ring: %v", err)
+			}
+			pause = min(2*pause, listAgainMax)
+		}
+		if !s.wait(ctx, pause) {
 			return false
 		}
 	}
 	return false
+}
+
+func (s *Service) listContacts(ctx context.Context) ([]asterisk.ListedContact, error) {
+	if s.o.Control == nil {
+		return nil, ErrNotRunning
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	text, err := s.o.Control.Command(ctx, listContacts)
+	if err != nil {
+		return nil, err
+	}
+	return ParseContactList(text)
 }
 
 // onlineEndpoints asks for each device's endpoint.
@@ -199,7 +222,9 @@ func (s *Service) wait(ctx context.Context, d time.Duration) bool {
 // is newer and stays.
 func (s *Service) takeContacts(ev asterisk.ContactsListed) {
 	s.mu.Lock()
-	if !ev.Failed {
+	if ev.Failed {
+		s.st.contacts.List(nil)
+	} else {
 		s.st.contacts.List(ev.Contacts)
 	}
 	maps.DeleteFunc(s.st.online, func(r string, _ bool) bool { return !s.st.heard[r] })

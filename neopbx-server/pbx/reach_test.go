@@ -3,6 +3,7 @@ package pbx
 import (
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -65,5 +66,45 @@ func TestTheServerHasThePhonesCheckedAfterAConnect(t *testing.T) {
 		if c == "pjsip qualify dev-gone" || c == "pjsip qualify "+last {
 			t.Errorf("%s although Asterisk had checked it", c)
 		}
+	}
+}
+
+// An Asterisk that has not loaded its SIP part yet cannot list its contacts:
+// nobody is told that every phone is offline while the server asks again.
+func TestNobodyIsOfflineWhileAsteriskLoadsItsSIPPart(t *testing.T) {
+	h := newHarness(t)
+	rec := &liveRecorder{devices: map[string]bool{}, trunks: map[string]live.Registration{}}
+	h.svc.o.Live = rec
+	var loaded atomic.Bool
+	h.control.reply = func(command string) string {
+		if command != listContacts {
+			return ""
+		}
+		if !loaded.Load() {
+			return "No such command 'pjsip show contacts'"
+		}
+		return "  Contact:  dev-alice1/sip:alice1@203.0.113.10 0123456789 Avail         1.0\n"
+	}
+	h.start()
+	h.connect(time.Now())
+	asked := func() (n int) {
+		for _, c := range h.control.got() {
+			if c == listContacts {
+				n++
+			}
+		}
+		return n
+	}
+	// The lines' state reads the list once too
+	h.eventually("the first lists", func() bool { return asked() >= 2 })
+	if h.svc.DevicesKnown() {
+		t.Error("the devices count as known after a list that failed")
+	}
+	loaded.Store(true)
+	h.eventually("the contacts", func() bool { h.clk.Advance(listAgain); return h.svc.DevicesKnown() })
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if len(rec.connect) != 1 || !rec.connect[0]["dev-alice1"] {
+		t.Errorf("told: %v", rec.connect)
 	}
 }

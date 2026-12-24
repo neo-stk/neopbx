@@ -56,7 +56,7 @@ func (s *Service) NATProblems(ctx context.Context) []astconf.NATProblem {
 	defer cancel()
 	var phones []netip.Addr
 	if s.o.Control != nil {
-		if text, err := s.o.Control.Command(ctx, "pjsip show contacts"); err == nil {
+		if text, err := s.o.Control.Command(ctx, listContacts); err == nil {
 			phones = ParsePhoneAddresses(text)
 		}
 	}

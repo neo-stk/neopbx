@@ -1503,7 +1503,7 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 	if s.o.Control == nil {
 		return
 	}
-	text, err := s.o.Control.Command(ctx, "pjsip show contacts")
+	text, err := s.o.Control.Command(ctx, listContacts)
 	if err != nil {
 		return
 	}

@@ -117,9 +117,9 @@ func (r *RingExtension) Enter(c *Call) {
 // An offline device is dialled only while it has a contact Asterisk has
 // not checked yet: Asterisk 24 reports a device that just registered, and
 // every device after its own restart, as offline until the first OPTIONS to
-// it is answered (#125, #3064), and dials its contact anyway. Dial refuses one without such a contact before Asterisk
-// would log an error for it (#255). Any other error counts as online, so
-// the dial decides.
+// it is answered (#125, #3064), and dials its contact anyway. Dial refuses
+// one without such a contact before Asterisk would log an error for it
+// (#255). Any other error counts as online, so the dial decides.
 func endpointState(c *Call, dev Device) (known, on bool) {
 	var ep asterisk.Endpoint
 	err := c.Do("get endpoint", func(ctx context.Context, p asterisk.Port) error {

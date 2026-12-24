@@ -78,3 +78,31 @@ func TestAPhoneGoneSinceTheRestartKeepsNobodyWaiting(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// While Asterisk's list of contacts keeps failing, the events decide: a phone
+// that is offline is not dialled for good. A list that comes later counts.
+func TestWithoutAListOfContactsAnOfflinePhoneIsNotDialled(t *testing.T) {
+	h := newHarness(t, func(c *Config) { c.ListsContacts = true })
+	alice, bob := h.user("alice", "201", "Alice"), h.user("bob", "202", "Bob")
+	a1 := h.device(alice, "a1", fake.Behaviour{})
+	b1 := h.device(bob, "b1", fake.Behaviour{Unqualified: true})
+	h.settle()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.ast.Tell(asterisk.ContactsListed{Failed: true})
+	h.settle()
+	a1.Dial("202")
+	h.settle()
+	if rec := h.call("c1"); rec.Outcome != OutcomeUnavailable || b1.Ringing() {
+		t.Errorf("without a list: outcome %q, the phone rings %v", rec.Outcome, b1.Ringing())
+	}
+	h.ast.Tell(asterisk.ContactsListed{Contacts: []asterisk.ListedContact{{Resource: "dev-b1", Key: "1", Status: asterisk.ContactNonQualified}}})
+	h.settle()
+	a1.Dial("202")
+	h.settle()
+	if !b1.Ringing() {
+		t.Error("the phone does not ring after the list came")
+	}
+	a1.HangUp()
+	h.assertClean()
+}
