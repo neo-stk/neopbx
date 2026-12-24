@@ -374,6 +374,8 @@
   with its own database when it is not. `neopbx.sh rollback --with-database` works after every update and names the
   copy, its version and what is lost. Without room for the copy, or with PostgreSQL, the Updates page says so
   first (#3051).
+- `neopbx.sh update` on a native install really checks the free disk space before it copies the database; the check never
+  took effect (#3051).
 - After a restart of Asterisk, calls go out on a line that signs in within two seconds of its sign-in. It took up to 15
   seconds before. Emergency calls never waited.
 - The line under a chosen filter is straight. Its ends used to bend up.
