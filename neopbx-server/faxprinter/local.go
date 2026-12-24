@@ -1,6 +1,7 @@
 package faxprinter
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -262,12 +263,7 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 	}
 }
 
-// localPages are the pages of a job, as often and with the empty backs its
-// copies need, for a print system that is given pictures.
-func localPages(j LocalJob) ([]*document.Page, error) {
-	var pages []*document.Page
-	if _, err := document.ReadPDF(j.PDF, document.ReceiveLimits, func(p *document.Page) error { pages = append(pages, p); return nil }); err != nil {
-		return nil, err
-	}
-	return pages, nil
+// localPages are the pages of a job, read one at a time.
+func localPages(j LocalJob) (document.Pages, error) {
+	return document.OpenPDF(bytes.NewReader(j.PDF), int64(len(j.PDF)), document.ReceiveLimits)
 }

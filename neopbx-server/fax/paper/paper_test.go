@@ -1,16 +1,22 @@
-package paper
+package paper_test
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"math"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
 	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
 	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
 )
+
+// edge is the border every sheet keeps, in inches.
+const edge = 0.17
 
 // framed is a fax page with a line along each edge, so a cut shows, and a
 // block in its upper left quarter, so a turn shows.
@@ -34,6 +40,15 @@ func framed(rows int, yres float64) *document.Page {
 		}
 	}
 	return p
+}
+
+func written(t *testing.T, job ipp.Job) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := job.Write(&b); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }
 
 // inked is the box of black dots on a drawn sheet, in inches, and how much of
@@ -75,11 +90,11 @@ func TestAFaxFitsThePaperWhole(t *testing.T) {
 			info := ipp.Info{Formats: []string{ipp.FormatPWG, ipp.FormatURF}, Ready: tc.ready, PWGTypes: tc.types, Copies: 1,
 				PWG: []ipp.Resolution{{X: 300, Y: 300, Units: 3}}, URF: []string{"W8", "RS300"}}
 			for _, format := range []string{ipp.FormatPWG, ipp.FormatURF} {
-				job, err := Lay([]*document.Page{tc.page}, info, Options{Format: format})
+				job, err := paper.Lay(document.PageList{tc.page}, info, paper.Options{Format: format})
 				if err != nil || job.Media != tc.want.Name {
 					t.Fatalf("%s: %s %v", format, job.Media, err)
 				}
-				n, err := faxprinter.ReadDocument(format, job.Data, 5, func(p faxprinter.GrayPage) error {
+				n, err := faxprinter.ReadDocument(format, written(t, job), 5, func(p faxprinter.GrayPage) error {
 					l, top, r, b, _, _ := inked(p)
 					w, h := float64(p.Width)/p.XDPI, float64(p.Height)/p.YDPI
 					if math.Abs(w-tc.want.Width) > 0.01 || math.Abs(h-tc.want.Height) > 0.01 {
@@ -113,33 +128,33 @@ func TestThePDFHoldsTheFaxDotForDot(t *testing.T) {
 	if err := w.Close("Fax", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	var read []*document.Page
-	if _, err := document.ReadPDF(kept.Bytes(), document.ReceiveLimits, func(p *document.Page) error { read = append(read, p); return nil }); err != nil {
+	read, err := document.OpenPDF(bytes.NewReader(kept.Bytes()), int64(kept.Len()), document.ReceiveLimits)
+	if err != nil || read.Len() != 1 {
 		t.Fatal(err)
 	}
-	if len(read) != 1 || !bytes.Equal(read[0].Bits, page.Bits) || math.Abs(read[0].XRes-204) > 0.1 || math.Abs(read[0].YRes-196) > 0.1 {
-		t.Fatalf("read back %d pages", len(read))
+	if p, err := read.Page(0); err != nil || !bytes.Equal(p.Bits, page.Bits) || math.Abs(p.XRes-204) > 0.1 || math.Abs(p.YRes-196) > 0.1 {
+		t.Fatalf("read back another page: %v", err)
 	}
-	job, err := Lay(read, ipp.Info{Formats: []string{ipp.FormatPDF}, Copies: 1}, Options{})
+	job, err := paper.Lay(read, ipp.Info{Formats: []string{ipp.FormatPDF}, Copies: 1}, paper.Options{})
 	if err != nil || job.Format != ipp.FormatPDF {
 		t.Fatal(job.Format, err)
 	}
-	if !bytes.Contains(job.Data, []byte("/MediaBox [0 0 595.28 841.89]")) {
+	if !bytes.Contains(written(t, job), []byte("/MediaBox [0 0 595.28 841.89]")) {
 		t.Error("the PDF is not A4")
 	}
 }
 
 func TestCopiesAndBothSides(t *testing.T) {
-	pages := []*document.Page{framed(400, 98), framed(400, 98), framed(400, 98)}
+	pages := document.PageList{framed(400, 98), framed(400, 98), framed(400, 98)}
 	info := ipp.Info{Formats: []string{ipp.FormatPWG}, Copies: 1, TwoSided: true, SheetBack: "rotated", PWG: []ipp.Resolution{{X: 150, Y: 150, Units: 3}}}
-	job, err := Lay(pages, info, Options{TwoSided: true, Copies: 2})
+	job, err := paper.Lay(pages, info, paper.Options{TwoSided: true, Copies: 2})
 	if err != nil || job.Copies != 1 || !job.TwoSided {
 		t.Fatal(job.Copies, job.TwoSided, err)
 	}
 	// Three pages and an empty back, twice
 	want := []string{"front", "back", "front", "empty", "front", "back", "front", "empty"}
 	var got []string
-	if _, err := faxprinter.ReadPWG(job.Data, 20, func(p faxprinter.GrayPage) error {
+	if _, err := faxprinter.ReadPWG(written(t, job), 20, func(p faxprinter.GrayPage) error {
 		switch _, _, _, _, first, last := inked(p); {
 		case first+last == 0:
 			got = append(got, "empty")
@@ -155,7 +170,92 @@ func TestCopiesAndBothSides(t *testing.T) {
 }
 
 func TestNoFormat(t *testing.T) {
-	if _, err := Lay([]*document.Page{framed(100, 98)}, ipp.Info{Formats: []string{"application/postscript"}}, Options{}); err != ErrFormat {
+	if _, err := paper.Lay(document.PageList{framed(100, 98)}, ipp.Info{Formats: []string{"application/postscript"}}, paper.Options{}); err != paper.ErrFormat {
 		t.Error(err)
+	}
+}
+
+// A page much longer than the paper goes over several sheets in its own size,
+// and one a little longer still fits one.
+func TestALongPageGoesOverSeveralSheets(t *testing.T) {
+	info := ipp.Info{Formats: []string{ipp.FormatPWG}, Ready: []ipp.Media{ipp.A4}, PWGTypes: []string{"black_1"}, Copies: 1, PWG: []ipp.Resolution{{X: 300, Y: 300, Units: 3}}}
+	for name, tc := range map[string]struct {
+		inches float64
+		sheets int
+	}{"A4": {11.69, 1}, "a tenth longer": {12.8, 1}, "a third longer": {15.6, 2}, "nearly three pages": {33, 3}} {
+		t.Run(name, func(t *testing.T) {
+			// A short line every half inch, each at its own place, so none is lost
+			// or counted for another
+			page := document.NewPage(document.FaxWidth, int(tc.inches*196), document.FaxXRes, 196)
+			lines := int(tc.inches*2) - 1
+			for i := range lines {
+				for y := range 6 {
+					for x := range 16 {
+						page.Set(20+i*24+x, (i+1)*98+y)
+					}
+				}
+			}
+			job, err := paper.Lay(document.PageList{page}, info, paper.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen := make([]int, lines)
+			n, err := faxprinter.ReadPWG(written(t, job), 20, func(p faxprinter.GrayPage) error {
+				// As wide as any other page, unless one sheet has to do
+				scale := (8.27 - 2*edge) / (float64(document.FaxWidth) / document.FaxXRes)
+				if tc.sheets == 1 {
+					scale = min(scale, (11.69-2*edge)/tc.inches)
+				}
+				left := (8.27 - float64(document.FaxWidth)/document.FaxXRes*scale) / 2
+				for i := range lines {
+					x := int((left + float64(20+i*24+8)/document.FaxXRes*scale) * p.XDPI)
+					for y := range p.Height {
+						if p.Pix[y*p.Width+x] < 128 {
+							seen[i]++
+							break
+						}
+					}
+				}
+				return nil
+			})
+			if err != nil || n != tc.sheets {
+				t.Errorf("%d sheets, want %d: %v", n, tc.sheets, err)
+			}
+			for i, times := range seen {
+				if times == 0 {
+					t.Errorf("line %d of %d is on no sheet", i+1, lines)
+				}
+			}
+		})
+	}
+}
+
+func TestABrokenPageEndsTheDocument(t *testing.T) {
+	var kept bytes.Buffer
+	w := document.NewPDF(&kept)
+	for range 2 {
+		if err := w.AddPage(framed(400, 98)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close("Fax", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	raw := kept.Bytes()
+	at := bytes.LastIndex(raw, []byte("/FlateDecode"))
+	at += bytes.Index(raw[at:], []byte("stream\n")) + 7
+	copy(raw[at:], make([]byte, 40))
+	pages, err := document.OpenPDF(bytes.NewReader(raw), int64(len(raw)), document.ReceiveLimits)
+	if err != nil || pages.Len() != 2 {
+		t.Fatal(err)
+	}
+	for _, format := range []string{ipp.FormatPDF, ipp.FormatPWG, ipp.FormatURF} {
+		job, err := paper.Lay(pages, ipp.Info{Formats: []string{format}, Copies: 1}, paper.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := job.Write(io.Discard); !errors.Is(err, document.ErrCorrupt) {
+			t.Errorf("%s: %v", format, err)
+		}
 	}
 }

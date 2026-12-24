@@ -92,7 +92,7 @@ var infoAttributes = []string{"printer-make-and-model", "printer-info", "printer
 
 // Info asks the printer about itself.
 func (c *Client) Info(ctx context.Context) (Info, error) {
-	m, _, err := c.do(ctx, c.request(OpGetPrinterAttributes, AKw("requested-attributes", infoAttributes...)))
+	m, _, err := c.do(ctx, c.request(OpGetPrinterAttributes, AKw("requested-attributes", infoAttributes...)), nil)
 	if err != nil {
 		return Info{}, err
 	}
@@ -296,7 +296,7 @@ func Candidates(typed string) ([]Address, error) {
 	var out []Address
 	for _, w := range ways {
 		for _, p := range list {
-			out = append(out, Address{Host: strings.ToLower(u.Hostname()), Port: w.port, Path: p, TLS: w.tls})
+			out = append(out, Address{Host: strings.ToLower(u.Hostname()), Port: w.port, Path: p, TLS: w.tls, Plain: !w.tls && scheme != ""})
 		}
 	}
 	return out, nil
@@ -356,7 +356,7 @@ func Find(ctx context.Context, typed, user, password string) (Address, Info, err
 		switch {
 		case errors.Is(err, ErrUnreachable):
 			dead[at] = true
-		case errors.Is(err, ErrAddress), errors.Is(err, ErrLogin):
+		case errors.Is(err, ErrAddress), errors.Is(err, ErrLogin), errors.Is(err, ErrPlainLogin), errors.Is(err, ErrLocalPort):
 			// A login the printer refuses is not tried on every path
 			return Address{}, Info{}, err
 		default:
@@ -377,7 +377,7 @@ type Queue struct {
 func (c *Client) Queues(ctx context.Context) ([]Queue, error) {
 	const cupsGetPrinters = 0x4002
 	m, _, err := c.do(ctx, c.request(cupsGetPrinters, AName("requesting-user-name", c.user()),
-		AKw("requested-attributes", "printer-name", "printer-info", "printer-make-and-model", "device-uri", "printer-type")))
+		AKw("requested-attributes", "printer-name", "printer-info", "printer-make-and-model", "device-uri", "printer-type")), nil)
 	if IsStatus(err, statusNotFound) {
 		return nil, nil // CUPS's answer without a queue
 	}

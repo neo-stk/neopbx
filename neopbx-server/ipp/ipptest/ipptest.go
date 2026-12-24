@@ -62,6 +62,7 @@ type Printer struct {
 // New starts a printer that takes PDF and prints at once.
 func New(t *testing.T, tls bool) *Printer {
 	t.Helper()
+	ipp.AllowLocalPortsForTest(true)
 	p := &Printer{Formats: []string{ipp.FormatPDF, ipp.FormatPWG}, Ready: []string{ipp.A4.Name}, State: 3, UpTime: 100_000, Finish: true,
 		Lose: map[uint16]bool{}, Refuse: map[uint16]uint16{}}
 	p.Server = httptest.NewUnstartedServer(p)

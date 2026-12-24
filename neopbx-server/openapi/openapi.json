@@ -56900,7 +56900,7 @@
           "fax"
         ],
         "summary": "Add a printer",
-        "description": "The server asks the printer at the address before it stores it, and trusts the certificate it sees there from then on. A browser session needs a step-up; an API token does not (decision P26). 422 `fax_printer_address_invalid`, `fax_printer_unreachable`, `fax_printer_none_there` (something else answers), `fax_printer_login_refused`, `fax_printer_format` (it takes neither PDF nor PWG raster nor Apple raster), `fax_printer_password_required` or `fax_printer_invalid`.",
+        "description": "The server asks the printer at the address before it stores it, and trusts the certificate it sees there from then on. A browser session needs a step-up; an API token does not (decision P26). 422 `fax_printer_address_invalid`, `fax_printer_unreachable`, `fax_printer_none_there` (something else answers), `fax_printer_login_refused`, `fax_printer_plain_login` (the password would go out unencrypted: an address entered with ipp:// or http:// allows that), `fax_printer_local_port` (on the server itself only port 631 can be a printer), `fax_printer_format` (it takes neither PDF nor PWG raster nor Apple raster), `fax_printer_password_required` or `fax_printer_invalid`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -57132,7 +57132,7 @@
           "fax"
         ],
         "summary": "Change a printer",
-        "description": "Only what is sent changes. The server asks the printer again when the address or the login changes. A browser session needs a step-up. 409 `fax_printer_in_use` when it goes to one department while boxes of others print on it. 422 `fax_printer_address_invalid`, `fax_printer_unreachable`, `fax_printer_none_there` (something else answers), `fax_printer_login_refused`, `fax_printer_format` (it takes neither PDF nor PWG raster nor Apple raster), `fax_printer_password_required` or `fax_printer_invalid`.",
+        "description": "Only what is sent changes. The server asks the printer again when the address or the login changes. A browser session needs a step-up. 409 `fax_printer_in_use` when it goes to one department while boxes of others print on it. 422 `fax_printer_address_invalid`, `fax_printer_unreachable`, `fax_printer_none_there` (something else answers), `fax_printer_login_refused`, `fax_printer_plain_login` (the password would go out unencrypted: an address entered with ipp:// or http:// allows that), `fax_printer_local_port` (on the server itself only port 631 can be a printer), `fax_printer_format` (it takes neither PDF nor PWG raster nor Apple raster), `fax_printer_password_required` or `fax_printer_invalid`.",
         "x-permission": "server.config",
         "security": [
           {
@@ -96966,7 +96966,7 @@
           },
           "address": {
             "type": "string",
-            "description": "Where the server reaches it; empty without server.config."
+            "description": "Where the server reaches it; empty without server.config. Without ipp:// in front the connection is unencrypted and no password goes over it."
           },
           "username": {
             "type": "string",
@@ -96998,6 +96998,7 @@
               "stopped",
               "busy",
               "login",
+              "login_plain",
               "certificate",
               "not_a_printer",
               "computer_off",
@@ -97032,11 +97033,11 @@
           },
           "waiting": {
             "type": "integer",
-            "description": "The faxes that wait for it."
+            "description": "The faxes that wait for it, of the departments whose fax boxes the reader may edit."
           },
           "boxes": {
             "type": "integer",
-            "description": "The fax boxes that print on it."
+            "description": "The fax boxes that print on it, of the departments whose boxes the reader may edit."
           },
           "created_at": {
             "type": "string",
@@ -97148,6 +97149,7 @@
               "stopped",
               "busy",
               "login",
+              "login_plain",
               "certificate",
               "not_a_printer",
               "computer_off",
@@ -97213,6 +97215,7 @@
               "stopped",
               "busy",
               "login",
+              "login_plain",
               "certificate",
               "not_a_printer",
               "computer_off",
@@ -97258,7 +97261,6 @@
           "delete",
           "unread",
           "forward",
-          "print",
           "edit"
         ],
         "additionalProperties": false,

@@ -113,7 +113,8 @@ func (c localCUPS) Give(ctx context.Context, j LocalJob, name string, number fun
 	}
 	err = p.Send(ctx, id, job)
 	var refused *ipp.StatusError
-	if errors.As(err, &refused) {
+	if errors.As(err, &refused) || errors.Is(err, ipp.ErrDocument) {
+		// CUPS prints nothing of a document it has not got whole
 		_ = p.Cancel(ctx, id)
 		return true, err
 	}

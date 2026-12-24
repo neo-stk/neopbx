@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -337,8 +339,16 @@ func TestThePasswordStaysWithItsPrinter(t *testing.T) {
 		}
 	})
 	user, word := "fax", "open sesame"
-	p, err := f.s.PreparePrinter(f.ctx, f.printer, PrinterInput{Username: &user, Password: &word})
-	if err != nil || !p.PasswordSet || len(words) == 0 {
+	// Unencrypted only where the address says so
+	if _, err := f.s.PreparePrinter(f.ctx, f.printer, PrinterInput{Username: &user, Password: &word}); !errors.Is(err, ErrPrinterPlainLogin) || len(words) != 0 {
+		t.Fatal(err, words)
+	}
+	if strings.Contains(f.printer.Address, "://") {
+		t.Errorf("the address looks as if somebody entered %q", f.printer.Address)
+	}
+	plain := "ipp://" + f.printer.Address
+	p, err := f.s.PreparePrinter(f.ctx, f.printer, PrinterInput{Username: &user, Password: &word, Address: &plain})
+	if err != nil || !p.PasswordSet || len(words) == 0 || p.Address != plain {
 		t.Fatal(err, words)
 	}
 	elsewhere := ipptest.New(t, false).Address()
@@ -417,5 +427,356 @@ func TestARestoredBackupPrintsNothingByItself(t *testing.T) {
 	f.step()
 	if f.p.Count() != 1 {
 		t.Error("a fax that came after the restore was not printed")
+	}
+}
+
+// The database refuses one write right after the document went out.
+func TestADatabaseErrorAfterSendingPrintsNothingTwice(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	x := f.arrives()
+	if _, err := f.db.Exec(f.ctx, `CREATE TRIGGER broken BEFORE UPDATE ON fax_prints WHEN NEW.state = 'printing' BEGIN SELECT RAISE(ABORT, 'disk'); END`); err != nil {
+		t.Fatal(err)
+	}
+	f.step()
+	if _, err := f.db.Exec(f.ctx, `DROP TRIGGER broken`); err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		f.later(2 * time.Minute)
+	}
+	f.want(x.ID, PrintPrinted, "", 1)
+}
+
+// A printer that prints while it receives: the connection breaks after two sheets.
+func TestAFaxThatBeganToComeOutIsNotSentAgain(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) {
+		p.Finish = false
+		p.Lose[ipp.OpSendDocument] = true
+		p.Lose[ipp.OpGetJobAttributes] = true
+	})
+	x := f.arrives()
+	f.step()
+	f.restart()
+	f.p.Set(func(p *ipptest.Printer) {
+		p.Lose = map[uint16]bool{}
+		p.Jobs[0].State, p.Jobs[0].Reasons, p.Jobs[0].Sheets = 5, []string{"job-incoming", "job-printing"}, 2
+	})
+	for range 4 {
+		f.later(2 * time.Minute)
+	}
+	if n := len(f.p.Jobs); n != 1 {
+		t.Errorf("sent %d times after two sheets were out", n)
+	}
+	f.want(x.ID, PrintUnsure, "", 0)
+}
+
+// Somebody presses Cancel at the printer while the document is still going there.
+func TestAFaxCancelledAtThePrinterWhileItIsSentStaysCancelled(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) { p.Refuse[ipp.OpSendDocument] = 0x0508 })
+	x := f.arrives()
+	f.step()
+	f.p.Set(func(p *ipptest.Printer) { p.Refuse = map[uint16]uint16{} })
+	for range 4 {
+		f.later(time.Minute)
+	}
+	f.want(x.ID, PrintFailed, PrintCancelledThere, 0)
+}
+
+// Retention deletes a fax whose job sits in a printer that is off.
+func TestADeletedFaxIsTakenBackOnceThePrinterIsOnAgain(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) { p.Finish = false })
+	x := f.arrives()
+	f.step()
+	f.later(48 * time.Hour)
+	f.p.Set(func(p *ipptest.Printer) {
+		p.Lose[ipp.OpCancelJob] = true
+		p.Lose[ipp.OpGetJobAttributes] = true
+		p.Handler = func(http.ResponseWriter, *http.Request) bool { panic(http.ErrAbortHandler) }
+	})
+	f.tx(func(tx *store.Tx) error { _, err := DeleteFax(f.ctx, tx, x.ID); return err })
+	f.later(20 * time.Minute)
+	f.later(20 * time.Minute)
+	f.p.Set(func(p *ipptest.Printer) { p.Lose = map[uint16]bool{}; p.Handler = nil })
+	f.later(20 * time.Minute)
+	f.later(20 * time.Minute)
+	if s := f.p.Jobs[0].State; s != 7 {
+		t.Errorf("the deleted fax's job is still at the printer, state %d", s)
+	}
+}
+
+// A printer takes a job and never prints it.
+func TestAJobThatNeverFinishesIsReported(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) { p.Finish = false })
+	f.arrives()
+	f.arrives()
+	for range 60 {
+		f.later(time.Hour)
+	}
+	in, err := PrintersInTrouble(f.ctx, f.db, f.now.Add(-2*time.Minute))
+	if len(in) == 0 {
+		t.Errorf("after 60 hours Admin home says nothing, %v", err)
+	}
+}
+
+// The printer refuses the document as too large.
+func TestADocumentThePrinterNeverTakesEnds(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	n := 0
+	f.p.Set(func(p *ipptest.Printer) {
+		p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
+			if r.ContentLength < 0 { // a document
+				n++
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				return true
+			}
+			return false
+		}
+	})
+	x := f.arrives()
+	for range 60 {
+		f.later(time.Minute)
+	}
+	f.want(x.ID, PrintFailed, PrintGaveUp, 0)
+	if n != maxGivenUp {
+		t.Errorf("the document went out %d times in an hour", n)
+	}
+}
+
+// The box gets another printer while its fax waits for the dead one.
+func TestPrintTakesTheBoxsNewPrinter(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.p.Set(func(p *ipptest.Printer) { p.State = 5 })
+	x := f.arrives()
+	f.step()
+	other := ipptest.New(t, false)
+	np := f.addPrinter(other, nil)
+	b := f.box
+	b.PrinterID = &np.ID
+	f.tx(func(tx *store.Tx) error { return UpdateBox(f.ctx, tx, b, f.now) })
+	if _, err := f.s.PrintFax(f.ctx, x, f.jana, func(*store.Tx, string) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		f.later(time.Minute)
+	}
+	if other.Count() != 1 {
+		t.Errorf("Print does nothing: the fax still waits for the old printer")
+	}
+}
+
+// PrintOnce read the row before another run finished it.
+func TestAPrintThatMovedOnIsNotSetBack(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	f.arrives()
+	f.p.Set(func(p *ipptest.Printer) { p.Finish = false })
+	old, err := scanPrint(f.db.QueryRow(f.ctx, `SELECT `+printColumns+` FROM fax_prints`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.step()
+	f.p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 5, []string{"media-empty"} })
+	if err := f.s.print(f.ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	f.p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 3, nil; p.Print(p.Jobs[0]) })
+	for range 5 {
+		f.later(time.Minute)
+	}
+	if n := len(f.p.Jobs); n != 1 {
+		t.Errorf("sent %d times", n)
+	}
+}
+
+// A new password for a printer whose certificate is another one now.
+func TestANewPasswordWaitsForATrustedCertificate(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	secure := ipptest.New(t, true)
+	got := ""
+	secure.Set(func(p *ipptest.Printer) {
+		p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
+			if _, word, ok := r.BasicAuth(); ok {
+				got = word
+				return false
+			}
+			w.Header().Set("WWW-Authenticate", `Basic realm="p"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return true
+		}
+	})
+	user, word, next := "fax", "first", "second"
+	address := secure.Address()
+	p, err := f.s.PreparePrinter(f.ctx, Printer{}, PrinterInput{Address: &address, Username: &user, Password: &word})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.ID, p.at.Pin, got = 7, "another", ""
+	if _, err = f.s.PreparePrinter(f.ctx, p, PrinterInput{Password: &next}); err != nil {
+		t.Error(err)
+	}
+	if got != "" {
+		t.Errorf("the certificate is not the trusted one, and it got the password %q", got)
+	}
+}
+
+func TestABusyPrintersCertificateIsTrusted(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	secure := ipptest.New(t, true)
+	p := f.addPrinter(secure, nil)
+	secure.Set(func(p *ipptest.Printer) { p.Refuse[ipp.OpGetPrinterAttributes] = 0x0507 })
+	p.at.Pin = "another"
+	if _, err := f.s.TrustPrinter(f.ctx, p); err != nil {
+		t.Error(err)
+	}
+}
+
+// A fax whose document ends the server is not tried for ever.
+func TestAFaxThatEndsTheServerIsGivenUp(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newPrinting(t, db)
+		x := f.arrives()
+		// The server ended each time before the document left
+		for range maxGivenUp - 1 {
+			f.tx(func(tx *store.Tx) error {
+				_, err := tx.Exec(f.ctx, `UPDATE fax_prints SET attempts = attempts + 1`)
+				return err
+			})
+			f.restart()
+		}
+		var seen int
+		f.p.Set(func(p *ipptest.Printer) {
+			p.Handler = func(_ http.ResponseWriter, r *http.Request) bool {
+				if r.ContentLength < 0 {
+					// As the server would find it if it ended here
+					seen = f.count(`SELECT attempts FROM fax_prints`)
+				}
+				return false
+			}
+			p.Refuse[ipp.OpSendDocument] = 0x0400
+		})
+		f.step()
+		if seen != maxGivenUp {
+			t.Errorf("%d tries were stored when the document went out, want %d", seen, maxGivenUp)
+		}
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE fax_prints SET attempts = ?, state = 'waiting'`, maxGivenUp)
+			return err
+		})
+		f.p.Set(func(p *ipptest.Printer) { p.Refuse = map[uint16]uint16{} })
+		f.later(time.Hour)
+		f.want(x.ID, PrintFailed, PrintGaveUp, 0)
+	})
+}
+
+// A printer that is off, busy or out of paper costs a fax none of its tries.
+func TestAPrinterInTroubleCostsNoTry(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	x := f.arrives()
+	f.p.Set(func(p *ipptest.Printer) { p.Refuse[ipp.OpCreateJob] = 0x0507 })
+	for range 6 {
+		f.later(20 * time.Minute)
+	}
+	f.p.Set(func(p *ipptest.Printer) { p.Refuse = map[uint16]uint16{ipp.OpSendDocument: 0x0507} })
+	for range 6 {
+		f.later(20 * time.Minute)
+	}
+	if n := f.count(`SELECT attempts FROM fax_prints`); n != 0 {
+		t.Errorf("%d tries are used", n)
+	}
+	f.p.Set(func(p *ipptest.Printer) { p.Refuse = map[uint16]uint16{} })
+	f.later(20 * time.Minute)
+	f.later(time.Minute)
+	f.want(x.ID, PrintPrinted, "", 1)
+}
+
+// A document with a page that does not read is reported, not sent for ever.
+func TestADocumentThatDoesNotRead(t *testing.T) {
+	f := newPrinting(t, storetest.Migrated(t))
+	x := f.arrives()
+	raw, err := os.ReadFile(f.s.document(x.file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := bytes.Index(raw, []byte("/FlateDecode"))
+	at += bytes.Index(raw[at:], []byte("stream\n")) + 7
+	copy(raw[at:], make([]byte, 20))
+	if err := os.WriteFile(f.s.document(x.file), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.step()
+	f.want(x.ID, PrintFailed, PrintNoDocument, 0)
+}
+
+// A printer of several companies tells each only of its own faxes and boxes.
+func TestASharedPrinterCountsPerDepartment(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newPrinting(t, db)
+		f.p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 5, []string{"media-empty-error"} })
+		theirs := f.fixture.box(Box{DepartmentID: f.sales, Name: "Sales fax", Kind: KindDepartment, PrinterID: &f.printer.ID})
+		f.arrives()
+		for range 2 {
+			id := f.receivedFax(theirs)
+			f.tx(func(tx *store.Tx) error { return insertPrint(f.ctx, tx, id, f.printer.ID, true, nil, f.now) })
+		}
+		for name, tc := range map[string]struct {
+			scope          access.Scope
+			waiting, boxes int
+		}{
+			"Main":  {access.Scope{IDs: []int64{f.main}}, 1, 1},
+			"Sales": {access.Scope{IDs: []int64{f.sales}}, 2, 1},
+			"both":  {access.Scope{IDs: []int64{f.main, f.sales}}, 3, 2},
+			"all":   {access.Scope{All: true}, 3, 2},
+		} {
+			list, _, err := ListPrinters(f.ctx, db, PrinterFilter{Scope: tc.scope}, 10, 0)
+			if err != nil || len(list) != 1 || list[0].Waiting != tc.waiting || list[0].Boxes != tc.boxes {
+				t.Errorf("%s: %+v %v", name, list, err)
+			}
+		}
+	})
+}
+
+// A person who changes company leaves the printer behind, and what waits for
+// it. In another department of the same company they keep it.
+func TestABoxThatChangesCompanyLosesItsPrinter(t *testing.T) {
+	for name, multi := range map[string]string{"another company": "1", "another department": "0"} {
+		t.Run(name, func(t *testing.T) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+				f := newPrinting(t, db)
+				kim := f.account("kim", "kim@fernhill.example", f.main)
+				ext := f.extension("202", f.main, kim)
+				f.ensure()
+				b := f.personBox(kim)
+				waits := f.receivedFax(b)
+				if err := db.SetConfig(f.ctx, access.MultiCompanyKey, multi); err != nil {
+					t.Fatal(err)
+				}
+				f.tx(func(tx *store.Tx) error {
+					if _, err := tx.Exec(f.ctx, `UPDATE fax_boxes SET printer_id = ? WHERE id = ?`, f.printer.ID, b.ID); err != nil {
+						return err
+					}
+					if err := insertPrint(f.ctx, tx, waits, f.printer.ID, true, nil, f.now); err != nil {
+						return err
+					}
+					_, err := tx.Exec(f.ctx, `UPDATE extensions SET department_id = ? WHERE id = ?`, f.sales, ext)
+					return err
+				})
+				f.ensure()
+				b = f.personBox(kim)
+				var state string
+				if err := db.QueryRow(f.ctx, `SELECT state FROM fax_prints WHERE fax_id = ?`, waits).Scan(&state); err != nil {
+					t.Fatal(err)
+				}
+				gone, entries, want := multi == "1", 0, PrintWaiting
+				if gone {
+					entries, want = 1, PrintCancelled
+				}
+				if b.DepartmentID != f.sales || (b.PrinterID == nil) != gone || state != want || f.audits("fax_box.printer_cleared") != entries {
+					t.Errorf("department %d, printer %v, print %s, %d audit entries", b.DepartmentID, b.PrinterID, state, f.audits("fax_box.printer_cleared"))
+				}
+			})
+		})
 	}
 }

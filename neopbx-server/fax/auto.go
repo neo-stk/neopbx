@@ -114,7 +114,19 @@ func EnsureBoxes(ctx context.Context, q store.Querier, now time.Time) (bool, err
 	if err != nil {
 		return false, err
 	}
+	multi := false
+	if len(moved) > 0 {
+		if multi, err = access.MultiCompany(ctx, q); err != nil {
+			return false, err
+		}
+	}
 	for _, id := range moved {
+		if multi {
+			// The printer is in the company they left
+			if err := clearPrinter(ctx, q, id, now); err != nil {
+				return false, err
+			}
+		}
 		if _, err := q.Exec(ctx, `UPDATE fax_boxes SET department_id = (SELECT e.department_id FROM extensions e WHERE e.account_id = fax_boxes.account_id),
 			updated_at = ? WHERE id = ?`, ts, id); err != nil {
 			return false, err

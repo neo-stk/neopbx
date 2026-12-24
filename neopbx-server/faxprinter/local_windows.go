@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/paper"
 	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
 )
 
@@ -177,6 +177,11 @@ func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number 
 		return true, fmt.Errorf("faxprinter: the printer's page: %w", e)
 	}
 	defer procDeleteDC.Call(dc)
+	room, err := roomOn(dc)
+	if err != nil {
+		return true, err
+	}
+	count, side := paper.Sides(pages, room.width/room.xdpi, room.height/room.ydpi)
 	title, _ := windows.UTF16PtrFromString(name)
 	doc := docInfo{Name: title}
 	doc.Size = int32(unsafe.Sizeof(doc))
@@ -195,17 +200,21 @@ func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number 
 		return true, err
 	}
 	for range max(1, j.Copies) {
-		for n, p := range pages {
+		for n := range count {
 			if ctx.Err() != nil {
 				procAbortDoc.Call(dc)
 				return false, ctx.Err()
 			}
-			if err := drawPage(dc, p); err != nil {
+			one, err := side(n)
+			if err == nil {
+				err = drawPage(dc, room, one)
+			}
+			if err != nil {
 				procAbortDoc.Call(dc)
 				return false, err
 			}
-			if j.TwoSided && j.Copies > 1 && n == len(pages)-1 && len(pages)%2 == 1 {
-				if err := drawPage(dc, nil); err != nil {
+			if j.TwoSided && j.Copies > 1 && n == count-1 && count%2 == 1 {
+				if err := drawPage(dc, room, paper.Side{}); err != nil {
 					procAbortDoc.Call(dc)
 					return false, err
 				}
@@ -218,21 +227,29 @@ func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number 
 	return false, nil
 }
 
-// drawPage draws a page as large as it is, made smaller where the printer
-// cannot print to its edges, in the middle; nil is an empty sheet.
-func drawPage(dc uintptr, p *document.Page) error {
+// room is the part of the paper a printer prints on, in its dots.
+type room struct{ width, height, xdpi, ydpi float64 }
+
+func roomOn(dc uintptr) (room, error) {
+	caps := func(i uintptr) float64 { r, _, _ := procGetDeviceCaps.Call(dc, i); return float64(int32(r)) }
+	r := room{caps(8), caps(10), caps(88), caps(90)}
+	if r.width <= 0 || r.height <= 0 || r.xdpi <= 0 || r.ydpi <= 0 {
+		return r, errors.New("faxprinter: the printer has no page size")
+	}
+	return r, nil
+}
+
+// drawPage draws one side of a sheet; one without a page is empty.
+func drawPage(dc uintptr, on room, one paper.Side) error {
 	if r, _, e := procStartPage.Call(dc); int32(r) <= 0 {
 		return fmt.Errorf("faxprinter: a page: %w", e)
 	}
-	if p != nil {
-		caps := func(i uintptr) float64 { r, _, _ := procGetDeviceCaps.Call(dc, i); return float64(int32(r)) }
-		width, height, xdpi, ydpi := caps(8), caps(10), caps(88), caps(90)
-		if width <= 0 || height <= 0 || xdpi <= 0 || ydpi <= 0 {
-			return errors.New("faxprinter: the printer has no page size")
+	if p := one.Page; p != nil {
+		w, h := float64(p.Width)/p.XRes*on.xdpi*one.Scale, float64(p.Height)/p.YRes*on.ydpi*one.Scale
+		left, top := (on.width-w)/2, (on.height-h)/2
+		if one.Top {
+			top = 0
 		}
-		w, h := float64(p.Width)/p.XRes*xdpi, float64(p.Height)/p.YRes*ydpi
-		scale := min(1, width/w, height/h)
-		w, h = w*scale, h*scale
 		stride := (p.Width + 31) / 32 * 4
 		bits := make([]byte, stride*p.Height)
 		for y := range p.Height {
@@ -242,7 +259,7 @@ func drawPage(dc uintptr, p *document.Page) error {
 		// Black dots win when the page gets smaller, so no thin line is lost
 		const blackOnWhite, sourceCopy = 1, 0x00CC0020
 		procSetStretchBltMode.Call(dc, blackOnWhite)
-		r, _, e := procStretchDIBits.Call(dc, uintptr(int32((width-w)/2)), uintptr(int32((height-h)/2)), uintptr(int32(w)), uintptr(int32(h)),
+		r, _, e := procStretchDIBits.Call(dc, uintptr(int32(left)), uintptr(int32(top)), uintptr(int32(w)), uintptr(int32(h)),
 			0, 0, uintptr(p.Width), uintptr(p.Height), uintptr(unsafe.Pointer(&bits[0])), uintptr(unsafe.Pointer(&info)), 0, sourceCopy)
 		if int32(r) <= 0 {
 			return fmt.Errorf("faxprinter: drawing a page: %w", e)

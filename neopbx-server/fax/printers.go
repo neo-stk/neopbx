@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
@@ -72,8 +73,14 @@ var (
 	ErrPrinterUnreachable = problem(http.StatusUnprocessableEntity, "fax_printer_unreachable")
 	ErrPrinterNone        = problem(http.StatusUnprocessableEntity, "fax_printer_none_there")
 	ErrPrinterLogin       = problem(http.StatusUnprocessableEntity, "fax_printer_login_refused")
-	ErrPrinterFormat      = problem(http.StatusUnprocessableEntity, "fax_printer_format")
-	ErrPrinterPassword    = problem(http.StatusUnprocessableEntity, "fax_printer_password_required")
+	// ErrPrinterPlainLogin refuses a printer that takes the password only
+	// unencrypted, unless its address says so (ipp://, http://).
+	ErrPrinterPlainLogin = problem(http.StatusUnprocessableEntity, "fax_printer_plain_login")
+	// ErrPrinterLocalPort refuses a port of the server itself that is not
+	// CUPS's.
+	ErrPrinterLocalPort = problem(http.StatusUnprocessableEntity, "fax_printer_local_port")
+	ErrPrinterFormat    = problem(http.StatusUnprocessableEntity, "fax_printer_format")
+	ErrPrinterPassword  = problem(http.StatusUnprocessableEntity, "fax_printer_password_required")
 	// ErrPrinterOnComputer refuses what only a printer the server reaches
 	// itself has: an address, a login, a test page, a certificate.
 	ErrPrinterOnComputer = problem(http.StatusConflict, "fax_printer_on_computer")
@@ -88,27 +95,41 @@ var (
 	ErrNotPrintable = problem(http.StatusConflict, "fax_not_printable")
 )
 
-const printerColumns = `p.id, p.name, p.department_id, p.host, p.port, p.path, p.tls, p.pin, p.username, p.password_sealed, p.model, p.two_sided,
+// printerColumns are the columns of a printer p. boxes and faxes are the
+// conditions on what is counted: the fax boxes b and the faxes f.
+func printerColumns(boxes, faxes string) string {
+	return `p.id, p.name, p.department_id, p.host, p.port, p.path, p.tls, p.plain_login, p.pin, p.username, p.password_sealed, p.model, p.two_sided,
 	p.copies, p.problem, p.problem_since, p.created_at, p.updated_at, p.computer_id, p.computer_name, p.account_id, p.seen_at,
-	(SELECT COUNT(*) FROM fax_prints x WHERE x.printer_id = p.id AND x.fax_id IS NOT NULL AND x.state IN ('waiting', 'sending', 'printing')),
-	(SELECT COUNT(*) FROM fax_boxes b WHERE b.printer_id = p.id)`
+	(SELECT COUNT(*) FROM fax_prints x JOIN faxes f ON f.id = x.fax_id WHERE x.printer_id = p.id AND x.state IN ('waiting', 'sending', 'printing') AND ` + faxes + `),
+	(SELECT COUNT(*) FROM fax_boxes b WHERE b.printer_id = p.id AND ` + boxes + `)`
+}
 
 func scanPrinter(s interface{ Scan(...any) error }) (Printer, error) {
 	var p Printer
 	var dept, account sql.NullInt64
-	var tls, two int
-	err := s.Scan(&p.ID, &p.Name, &dept, &p.at.Host, &p.at.Port, &p.at.Path, &tls, &p.at.Pin, &p.Username, &p.sealed, &p.Model, &two,
+	var tls, plain, two int
+	err := s.Scan(&p.ID, &p.Name, &dept, &p.at.Host, &p.at.Port, &p.at.Path, &tls, &plain, &p.at.Pin, &p.Username, &p.sealed, &p.Model, &two,
 		&p.Copies, &p.Problem, &p.ProblemSince, &p.CreatedAt, &p.UpdatedAt,
 		&p.computerID, &p.Computer, &account, &p.SeenAt, &p.Waiting, &p.Boxes)
 	if dept.Valid {
 		p.DepartmentID = &dept.Int64
 	}
-	p.at.TLS, p.TwoSided = tls != 0, two != 0
+	p.at.TLS, p.at.Plain, p.TwoSided = tls != 0, plain != 0, two != 0
 	p.at.User = p.Username
 	if p.PasswordSet, p.accountID = p.sealed != "", account.Int64; p.computerID == "" {
-		p.Address = p.at.URI()
+		p.Address = showAddress(p.at)
 	}
 	return p, err
+}
+
+// showAddress is a printer's address as the settings show it. One without
+// encryption that nobody entered as such has no scheme: with ipp:// in front it
+// says that a password may go there unencrypted.
+func showAddress(a ipp.Address) string {
+	if a.TLS || a.Plain {
+		return a.URI()
+	}
+	return strings.TrimPrefix(a.URI(), "ipp://")
 }
 
 // PrinterFilter narrows a list of printers: Scope to those the boxes of its
@@ -127,7 +148,11 @@ func ListPrinters(ctx context.Context, q store.Querier, f PrinterFilter, limit, 
 			cond, args = "1 = 1", nil
 		}
 	}
-	rows, err := q.Query(ctx, `SELECT `+printerColumns+` FROM fax_printers p WHERE `+cond, args...)
+	// A printer of several companies tells each only of its own faxes
+	faxes, count := f.Scope.SQL("f.department_id")
+	boxes, more := f.Scope.SQL("b.department_id")
+	args = append(append(count, more...), args...)
+	rows, err := q.Query(ctx, `SELECT `+printerColumns(boxes, faxes)+` FROM fax_printers p WHERE `+cond, args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -152,7 +177,7 @@ func ListPrinters(ctx context.Context, q store.Querier, f PrinterFilter, limit, 
 
 // GetPrinter reads a printer.
 func GetPrinter(ctx context.Context, q store.Querier, id int64) (Printer, error) {
-	p, err := scanPrinter(q.QueryRow(ctx, `SELECT `+printerColumns+` FROM fax_printers p WHERE p.id = ?`, id))
+	p, err := scanPrinter(q.QueryRow(ctx, `SELECT `+printerColumns("1 = 1", "1 = 1")+` FROM fax_printers p WHERE p.id = ?`, id))
 	if isNoRows(err) {
 		return p, ErrPrinterNotFound
 	}
@@ -177,6 +202,10 @@ func findError(err error) error {
 	switch {
 	case errors.Is(err, ipp.ErrInvalid), errors.Is(err, ipp.ErrAddress):
 		return ErrPrinterAddress
+	case errors.Is(err, ipp.ErrPlainLogin):
+		return ErrPrinterPlainLogin
+	case errors.Is(err, ipp.ErrLocalPort):
+		return ErrPrinterLocalPort
 	case errors.Is(err, ipp.ErrLogin):
 		return ErrPrinterLogin
 	case errors.Is(err, ipp.ErrUnreachable), errors.Is(err, context.DeadlineExceeded):
@@ -260,7 +289,21 @@ func (s *Service) PreparePrinter(ctx context.Context, p Printer, in PrinterInput
 		}
 		ctx, cancel := context.WithTimeout(ctx, findWait)
 		defer cancel()
-		at, info, err := ipp.Find(ctx, address, p.Username, password)
+		var at ipp.Address
+		var info ipp.Info
+		if moved {
+			at, info, err = ipp.Find(ctx, address, p.Username, password)
+		} else {
+			// Another login is no reason to trust another certificate
+			at = p.at
+			at.User, at.Password = p.Username, password
+			info, err = (&ipp.Client{Address: at, Wait: 8 * time.Second}).Info(ctx)
+			if errors.Is(err, ipp.ErrCertificateChanged) {
+				// The login is kept and goes out once somebody trusts it
+				s.printerState(ctx, p.ID, PrintCertificate)
+				info, err = ipp.Info{Model: p.Model, Formats: []string{ipp.FormatPDF}}, nil
+			}
+		}
 		if err != nil {
 			return p, findError(err)
 		}
@@ -268,11 +311,7 @@ func (s *Service) PreparePrinter(ctx context.Context, p Printer, in PrinterInput
 			return p, ErrPrinterFormat
 		}
 		at.User, at.Password = p.Username, ""
-		if !moved && p.at.Pin != "" && at.Pin != p.at.Pin {
-			// Another login is no reason to trust another certificate
-			at.Pin = p.at.Pin
-		}
-		p.at, p.Address, p.Model = at, at.URI(), info.Model
+		p.at, p.Address, p.Model = at, showAddress(at), info.Model
 		if p.Name == "" {
 			if p.Name = info.Name; p.Name == "" {
 				p.Name = info.Model
@@ -308,9 +347,9 @@ func SavePrinter(ctx context.Context, tx *store.Tx, p Printer, now time.Time) (i
 	}
 	at := store.TimeValue(now)
 	if p.ID == 0 {
-		return tx.Insert(ctx, `INSERT INTO fax_printers (name, department_id, host, port, path, tls, pin, username, password_sealed, model, two_sided, copies,
-			created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, p.Name, extensionValue(p.DepartmentID), p.at.Host, p.at.Port, p.at.Path,
-			boolInt(p.at.TLS), p.at.Pin, p.Username, p.sealed, p.Model, boolInt(p.TwoSided), p.Copies, at, at)
+		return tx.Insert(ctx, `INSERT INTO fax_printers (name, department_id, host, port, path, tls, plain_login, pin, username, password_sealed, model, two_sided, copies,
+			created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, p.Name, extensionValue(p.DepartmentID), p.at.Host, p.at.Port, p.at.Path,
+			boolInt(p.at.TLS), boolInt(p.at.Plain), p.at.Pin, p.Username, p.sealed, p.Model, boolInt(p.TwoSided), p.Copies, at, at)
 	}
 	if p.DepartmentID != nil {
 		multi, err := access.MultiCompany(ctx, tx)
@@ -325,9 +364,9 @@ func SavePrinter(ctx context.Context, tx *store.Tx, p Printer, now time.Time) (i
 			return 0, ErrPrinterInUse
 		}
 	}
-	_, err := tx.Exec(ctx, `UPDATE fax_printers SET name = ?, department_id = ?, host = ?, port = ?, path = ?, tls = ?, pin = ?, username = ?,
+	_, err := tx.Exec(ctx, `UPDATE fax_printers SET name = ?, department_id = ?, host = ?, port = ?, path = ?, tls = ?, plain_login = ?, pin = ?, username = ?,
 		password_sealed = ?, model = ?, two_sided = ?, copies = ?, updated_at = ? WHERE id = ?`, p.Name, extensionValue(p.DepartmentID), p.at.Host, p.at.Port, p.at.Path,
-		boolInt(p.at.TLS), p.at.Pin, p.Username, p.sealed, p.Model, boolInt(p.TwoSided), p.Copies, at, p.ID)
+		boolInt(p.at.TLS), boolInt(p.at.Plain), p.at.Pin, p.Username, p.sealed, p.Model, boolInt(p.TwoSided), p.Copies, at, p.ID)
 	return p.ID, err
 }
 
@@ -431,7 +470,7 @@ func (s *Service) TestPrinter(ctx context.Context, p Printer, lines []string) (T
 	if err != nil {
 		return t, err
 	}
-	job, err := paper.Lay([]*document.Page{page}, info, paper.Options{})
+	job, err := paper.Lay(document.PageList{page}, info, paper.Options{})
 	if err != nil {
 		return stop(err, info)
 	}
@@ -499,10 +538,11 @@ func (s *Service) TrustPrinter(ctx context.Context, p Printer) (Printer, error) 
 	at.Pin, at.User, at.Password = "", "", ""
 	var seen *x509.Certificate
 	c := &ipp.Client{Address: at, Seen: func(x *x509.Certificate) { seen = x }}
-	if _, err := c.Info(ctx); err != nil && !errors.Is(err, ipp.ErrLogin) {
-		return p, findError(err)
-	}
-	if seen == nil {
+	// Whatever it answers, busy too: the certificate is what counts
+	if _, err := c.Info(ctx); seen == nil {
+		if err != nil {
+			return p, findError(err)
+		}
 		return p, ErrPrinterUnreachable
 	}
 	p.at.Pin = ipp.PinOf(seen)
@@ -539,4 +579,22 @@ func (s *Service) FindPrinters(ctx context.Context) ([]FoundPrinter, error) {
 			Added: known[net.JoinHostPort(f.Address.Host, strconv.Itoa(f.Address.Port))+f.Address.Path]})
 	}
 	return out, nil
+}
+
+// clearPrinter takes the printer from a box whose person changed company: its
+// faxes print there no more, also the ones that wait.
+func clearPrinter(ctx context.Context, q store.Querier, box int64, now time.Time) error {
+	b, err := GetBox(ctx, q, box)
+	if err != nil || b.PrinterID == nil {
+		return err
+	}
+	if _, err := q.Exec(ctx, `UPDATE fax_boxes SET printer_id = NULL WHERE id = ?`, box); err != nil {
+		return err
+	}
+	if _, err := q.Exec(ctx, `UPDATE fax_prints SET state = 'cancelled', reason = '', finished_at = ? WHERE state = 'waiting' AND fax_id IN (SELECT id FROM faxes WHERE box_id = ?)`,
+		store.TimeValue(now), box); err != nil {
+		return err
+	}
+	return auditlog.Write(ctx, q, systemActor, auditlog.Entry{Action: "fax_box.printer_cleared", TargetType: "fax_box", TargetID: idText(box), DepartmentID: b.DepartmentID,
+		Details: map[string]any{"box": b.Name, "printer": b.PrinterName}})
 }

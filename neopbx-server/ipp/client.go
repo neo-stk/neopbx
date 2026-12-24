@@ -1,7 +1,7 @@
 package ipp
 
 import (
-	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -43,6 +44,10 @@ type Address struct {
 	Path string
 	// TLS speaks IPPS.
 	TLS bool
+	// Plain is whether an administrator entered the address as one without
+	// encryption (ipp:// or http://). Only then the password goes there
+	// unencrypted.
+	Plain bool
 	// User and Password answer the printer when it asks for a login.
 	User, Password string
 	// Pin is the certificate trusted for the printer (PinOf). Nearly every
@@ -76,6 +81,14 @@ var (
 	ErrAddress = errors.New("ipp: not an address a printer may have")
 	// ErrLogin is a printer that wants another user name or password.
 	ErrLogin = errors.New("ipp: the printer refuses the login")
+	// ErrPlainLogin is a printer that takes the password only unencrypted at an
+	// address nobody entered as such.
+	ErrPlainLogin = errors.New("ipp: the printer takes the password only unencrypted")
+	// ErrLocalPort is a port of this computer other than the one of CUPS.
+	ErrLocalPort = errors.New("ipp: on this computer only port 631 is a printer")
+	// ErrDocument is a document that could not be made; the printer has not got
+	// all of it.
+	ErrDocument = errors.New("ipp: the document cannot be written")
 	// ErrNotPrinter is something that answers without speaking IPP.
 	ErrNotPrinter = errors.New("ipp: no printer answers there")
 	// ErrCertificateChanged is a printer that shows another certificate than
@@ -127,7 +140,7 @@ const (
 	answerTimeout = 20 * time.Second
 	// documentTimeout covers a document: a slow printer takes it no faster
 	// than it prints.
-	documentTimeout = 10 * time.Minute
+	documentTimeout = 30 * time.Minute
 )
 
 // Client speaks to one printer. The zero value of every field but Address
@@ -161,12 +174,39 @@ func PinOf(c *x509.Certificate) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// neverPrinter: link-local addresses (a cloud's metadata service is one) and
-// what is no single machine. A CUPS on the server itself is a printer.
+// metadata are the metadata services of clouds outside the link-local range.
+var metadata = []netip.Addr{netip.MustParseAddr("fd00:ec2::254"), netip.MustParseAddr("100.100.100.200")}
+
+// neverPrinter: link-local addresses, a cloud's metadata service and what is
+// no single machine. A CUPS on the server itself is a printer.
 func neverPrinter(ip netip.Addr) bool {
 	ip = ip.Unmap().WithZone("")
-	return !ip.IsValid() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() ||
+	return !ip.IsValid() || slices.Contains(metadata, ip) || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() ||
 		ip == netip.AddrFrom4([4]byte{255, 255, 255, 255})
+}
+
+// cupsPort is the one port of this computer that is a printer's.
+const cupsPort = 631
+
+var anyLocalPort atomic.Bool
+
+// AllowLocalPortsForTest lets a test's printer stand on any port of this
+// computer, or takes that back.
+func AllowLocalPortsForTest(on bool) { anyLocalPort.Store(on) }
+
+// ownAddress reports whether an address is this computer's.
+func ownAddress(ip netip.Addr) bool {
+	if ip = ip.Unmap().WithZone(""); ip.IsLoopback() {
+		return true
+	}
+	own, err := net.InterfaceAddrs()
+	if err != nil {
+		return true
+	}
+	return slices.ContainsFunc(own, func(a net.Addr) bool {
+		p, err := netip.ParsePrefix(a.String())
+		return err == nil && p.Addr().Unmap() == ip
+	})
 }
 
 func (c *Client) transport() *http.Transport {
@@ -175,6 +215,9 @@ func (c *Client) transport() *http.Transport {
 		ap, err := netip.ParseAddrPort(address)
 		if err != nil || neverPrinter(ap.Addr()) {
 			return ErrAddress
+		}
+		if ap.Port() != cupsPort && !anyLocalPort.Load() && ownAddress(ap.Addr()) {
+			return ErrLocalPort
 		}
 		c.reached.Store(&address)
 		return nil
@@ -220,33 +263,34 @@ func (c *Client) request(op uint16, attrs ...Attr) *Message {
 	return &Message{Major: 2, Minor: 0, Code: op, RequestID: c.id.Add(1), Groups: []Group{{Tag: TagOperation, Attrs: append(head, attrs...)}}}
 }
 
-// do sends a request, with the document in m.Data, and reads the answer. sent
-// reports whether the printer may have read the whole request: only then can a
-// lost answer hide a job.
-func (c *Client) do(ctx context.Context, m *Message) (answer *Message, sent bool, err error) {
-	wait := c.Wait
-	if wait <= 0 {
-		wait = answerTimeout
-	}
-	if len(m.Data) > 0 {
-		if wait = c.DocumentWait; wait <= 0 {
-			wait = documentTimeout
-		}
+// do sends a request, followed by the document that doc writes, and reads the
+// answer. sent reports whether the printer may have read the whole request: only
+// then can a lost answer hide a job. The document is never in memory as a whole.
+func (c *Client) do(ctx context.Context, m *Message, doc func(io.Writer) error) (answer *Message, sent bool, err error) {
+	wait := cmp.Or(c.Wait, answerTimeout)
+	if doc != nil {
+		wait = cmp.Or(c.DocumentWait, documentTimeout)
 	}
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	t := c.transport()
 	defer t.CloseIdleConnections()
 	client := &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	raw := Encode(m)
+	head := Encode(m)
 	login := ""
+	size := int64(-1)
+	if doc == nil {
+		size = int64(len(head))
+	}
 	for {
-		body := &countingReader{r: bytes.NewReader(raw), size: int64(len(raw))}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Address.url(), io.NopCloser(body))
+		body := newBody(head, doc, size)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Address.url(), body)
 		if err != nil {
+			body.Close()
 			return nil, false, ErrAddress
 		}
-		req.ContentLength = int64(len(raw))
+		// Without a size it goes in chunks, which every IPP printer has to take
+		req.ContentLength = size
 		req.Header.Set("Content-Type", "application/ipp")
 		req.Header.Set("Accept", "application/ipp")
 		req.Header.Set("User-Agent", "NeoPBX")
@@ -262,6 +306,10 @@ func (c *Client) do(ctx context.Context, m *Message) (answer *Message, sent bool
 		}
 		res, err := client.Do(req)
 		if err != nil {
+			body.Close()
+			if made := body.failed(); made != nil {
+				return nil, false, errors.Join(ErrDocument, made)
+			}
 			return nil, body.done.Load(), c.failure(err)
 		}
 		if ip := c.reached.Load(); res.StatusCode == http.StatusBadRequest && c.byIP.Load() == nil && ip != nil {
@@ -269,20 +317,95 @@ func (c *Client) do(ctx context.Context, m *Message) (answer *Message, sent bool
 			// always to their address
 			c.byIP.Store(ip)
 			drain(res)
+			body.Close()
+			continue
+		}
+		if res.StatusCode == http.StatusLengthRequired && doc != nil && size < 0 {
+			// One that wants to know the size first
+			drain(res)
+			body.Close()
+			var n counter
+			if err := doc(&n); err != nil {
+				return nil, false, errors.Join(ErrDocument, err)
+			}
+			size = int64(len(head)) + int64(n)
 			continue
 		}
 		if res.StatusCode == http.StatusUnauthorized && login == "" && c.Address.User != "" {
 			login, err = httplogin.Answer(res.Header.Values("WWW-Authenticate"), http.MethodPost, req.URL.RequestURI(), c.Address.User, c.Address.Password)
 			drain(res)
+			body.Close()
 			if err != nil {
 				return nil, false, ErrLogin
+			}
+			if !c.Address.TLS && !c.Address.Plain && strings.HasPrefix(login, "Basic ") {
+				return nil, false, ErrPlainLogin
 			}
 			continue
 		}
 		answer, sent, err := read(res, m)
 		drain(res)
+		body.Close()
+		if made := body.failed(); made != nil && answer == nil {
+			return nil, false, errors.Join(ErrDocument, made)
+		}
 		return answer, sent, err
 	}
+}
+
+// counter counts what is written.
+type counter int64
+
+func (c *counter) Write(p []byte) (int, error) { *c += counter(len(p)); return len(p), nil }
+
+// body is a request with its document, which is made while it is sent.
+type body struct {
+	*io.PipeReader
+	size, n int64
+	// done is set once all of it was read for sending.
+	done atomic.Bool
+	made chan struct{}
+	err  error
+}
+
+var errBodyClosed = errors.New("ipp: the request ended")
+
+func newBody(head []byte, doc func(io.Writer) error, size int64) *body {
+	r, w := io.Pipe()
+	b := &body{PipeReader: r, size: size, made: make(chan struct{})}
+	go func() {
+		defer close(b.made)
+		_, err := w.Write(head)
+		if err == nil && doc != nil {
+			err = doc(w)
+		}
+		b.err = err
+		_ = w.CloseWithError(err)
+	}()
+	return b
+}
+
+func (b *body) Read(p []byte) (int, error) {
+	n, err := b.PipeReader.Read(p)
+	if b.n += int64(n); errors.Is(err, io.EOF) || b.size >= 0 && b.n >= b.size {
+		b.done.Store(true)
+	}
+	return n, err
+}
+
+// Close ends the making of the document too.
+func (b *body) Close() error {
+	_ = b.CloseWithError(errBodyClosed)
+	<-b.made
+	return nil
+}
+
+// failed is why the document could not be made; call it after Close.
+func (b *body) failed() error {
+	if b.err == nil || errors.Is(b.err, errBodyClosed) || errors.Is(b.err, io.ErrClosedPipe) {
+		return nil
+	}
+	return b.err
 }
 
 func drain(res *http.Response) {
@@ -324,7 +447,7 @@ func read(res *http.Response, m *Message) (*Message, bool, error) {
 
 // failure is what went wrong with a connection, without its address.
 func (c *Client) failure(err error) error {
-	for _, known := range []error{ErrCertificateChanged, ErrAddress} {
+	for _, known := range []error{ErrCertificateChanged, ErrAddress, ErrLocalPort} {
 		if errors.Is(err, known) {
 			return known
 		}
@@ -337,22 +460,6 @@ func (c *Client) failure(err error) error {
 		return fmt.Errorf("%w: no TLS there", ErrNotPrinter)
 	}
 	return ErrUnreachable
-}
-
-// countingReader knows whether the whole request was read for sending.
-type countingReader struct {
-	r    *bytes.Reader
-	n    int64
-	size int64
-	done atomic.Bool
-}
-
-func (c *countingReader) Read(p []byte) (int, error) {
-	n, err := c.r.Read(p)
-	if c.n += int64(n); c.n >= c.size {
-		c.done.Store(true)
-	}
-	return n, err
 }
 
 // Clean makes a printer's text fit to show: one line without control

@@ -211,7 +211,12 @@ func (r *records) printers() []Announced {
 			a := list[0]
 			a.TLS = service == services[0]
 			name := r.found[key]
+			// Whoever picks it from the list did not ask for a password without
+			// encryption, so an address without it goes without its scheme
 			find := a.URI()
+			if !a.TLS && len(path) > 1 {
+				find = netip.AddrPortFrom(ip, srv.Port).String() + path
+			}
 			if plain, both := r.srv[label+"."+services[1]]; both && a.TLS && plain.Port == srv.Port && len(path) > 1 {
 				find = netip.AddrPortFrom(ip, srv.Port).String() + path
 			}

@@ -20,7 +20,7 @@ export const FaxAllowed = v.object({
 	unread: v.boolean(),
 	forward: v.boolean(),
 	/** Off while the box has no printer */
-	print: v.boolean(),
+	print: v.optional(v.boolean()),
 	edit: v.boolean()
 });
 export type FaxAllowed = v.InferOutput<typeof FaxAllowed>;
