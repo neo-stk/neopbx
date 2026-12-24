@@ -39,6 +39,15 @@ func (s System) AutomaticLocalNetworks() []string {
 	return slices.Compact(added)
 }
 
+// local reports whether a host is an address in the local networks.
+func (s System) local(host string) bool {
+	ip, err := netip.ParseAddr(host)
+	return err == nil && slices.ContainsFunc(s.LocalNetworks, func(n string) bool {
+		p, err := netip.ParsePrefix(n)
+		return err == nil && p.Contains(ip.Unmap())
+	})
+}
+
 func localIPv4(ip netip.Addr) bool {
 	return ip.Is4() && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || sharedAddressSpace.Contains(ip))
 }

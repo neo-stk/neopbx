@@ -1,0 +1,219 @@
+//go:build calls
+
+package calls_test
+
+import (
+	"net/netip"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+)
+
+// The addresses the server names in its SIP messages and its SDP, towards
+// the provider, towards a phone outside and towards a phone inside its
+// local networks, read from the messages each of them received, with the
+// audio of a call both ways (#156).
+func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		outside calls.Outside
+		// configure sets the NAT settings; nil leaves them empty.
+		configure func(p *calls.PBX, s *astconf.System)
+	}{
+		{"behind a NAT with the public address set", calls.BehindNAT, func(p *calls.PBX, s *astconf.System) {
+			s.ExternalAddress = p.PublicIP
+			s.LocalNetworks = []string{p.Sandbox.IP + "/32"}
+			s.InterfaceAddresses = []netip.Addr{netip.MustParseAddr(s.HTTP.Address)}
+		}},
+		{"with a public address of its own", calls.OwnPublicAddress, nil},
+		{"with its own public address set as the external one", calls.OwnPublicAddress, func(p *calls.PBX, s *astconf.System) {
+			s.ExternalAddress = p.PublicIP
+			s.LocalNetworks = []string{p.Sandbox.IP + "/32"}
+			s.InterfaceAddresses = []netip.Addr{netip.MustParseAddr(s.HTTP.Address), netip.MustParseAddr(p.PublicIP)}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			const caller, outside = "+493023125041", "+493023125042"
+			pbx := calls.Start(t, calls.Setup{
+				Outside: tc.outside,
+				Extensions: []calls.Extension{
+					{ID: "alice", Number: "201", Name: "Alice Example", DepartmentID: "d1", OutboundCallerID: caller, Devices: []calls.Device{{ID: "a1"}}},
+					{ID: "bob", Number: "202", Name: "Bob Example", DepartmentID: "d1", Devices: []calls.Device{{ID: "b1", Offline: true}}},
+				},
+				// UseSDPForRTP: the provider sends its audio where the SDP
+				// says, and not back to where ours comes from
+				Carrier:      &carriersim.Options{Phones: []carriersim.Phone{{User: "outside", Number: outside}}, UseSDPForRTP: true},
+				PhoneTimeout: 20 * time.Second,
+				Configure: func(p *calls.PBX, cfg *astconf.Config) error {
+					if tc.configure != nil {
+						tc.configure(p, &cfg.System)
+					}
+					return nil
+				},
+				Routing: func(p *calls.PBX) *engine.Routing {
+					r := calls.SimRouting(p, map[string]string{carriersim.AddressDID(1): "alice", carriersim.RegistrationDID(1): "alice"})
+					r.Outbound[0].TrunkIDs = []string{calls.TrunkAddress}
+					return r
+				},
+			})
+			ctx := pbx.Context()
+			carrier := pbx.Carrier.Asterisk()
+			_, err := carrier.CLI(ctx, "pjsip set logger on")
+			must(t, err)
+
+			// Bob's phone is at home: on the public network, registered at
+			// the public address
+			home := phonefarm.New(t, phonefarm.WithRegistrar(pbx.PublicIP+":5060"), phonefarm.WithIP(pbx.Public.IP), phonefarm.WithTimeout(20*time.Second))
+			bob := home.Phone(astconf.DeviceEndpoint("b1"), phonefarm.Password(pbx.DevicePassword("b1")), phonefarm.Tone(phonefarm.Tones[3]))
+			must(t, bob.Register(ctx))
+			must(t, pbx.WaitOnline(ctx, "b1"))
+			alice := pbx.Phone("a1")
+			far, err := pbx.Carrier.RegisterPhone(ctx, home, "outside", phonefarm.Tone(phonefarm.Tones[4]))
+			must(t, err)
+			must(t, pbx.Carrier.WaitRegistered(ctx, carriersim.RegistrationUser))
+
+			call := func(name string, from, to *phonefarm.Phone, number string) {
+				t.Helper()
+				ctx := pbx.Context()
+				out, err := from.Dial(ctx, number)
+				must(t, err)
+				in, err := to.WaitCall(ctx)
+				must(t, err)
+				must(t, in.Answer(ctx))
+				must(t, out.WaitAnswered(ctx))
+				// Each way for longer than a tone's start, twice
+				for range 2 {
+					if err := in.HearsOnly(ctx, from.Tone()); err != nil {
+						t.Errorf("%s: the called side: %v", name, err)
+					}
+					if err := out.HearsOnly(ctx, to.Tone()); err != nil {
+						t.Errorf("%s: the caller: %v", name, err)
+					}
+				}
+				must(t, out.Hangup(ctx))
+				must(t, in.WaitEnded(ctx))
+				pbx.AssertIdle(ctx)
+			}
+			call("inside to the provider", alice, far, carriersim.National(outside))
+			call("the provider to inside", far, alice, carriersim.AddressDID(1))
+			call("the provider to inside on the registration", far, alice, carriersim.RegistrationDID(1))
+			call("outside to the provider", bob, far, carriersim.National(outside))
+			call("inside to outside", alice, bob, "202")
+			call("outside to inside", bob, alice, "201")
+
+			private := pbx.Asterisk.IP
+			log, err := carrier.ReadFile(ctx, sandbox.LogDir+"/carrier.log")
+			must(t, err)
+			// From and P-Asserted-Identity carry the external address for
+			// everybody (#277), else an address of Asterisk's choice
+			other := func(outside bool) string {
+				if outside && tc.configure != nil {
+					return private
+				}
+				return ""
+			}
+			namesOnly(t, "the provider", asteriskReceived(log, pbx.PublicIP), pbx.PublicIP, other(true), "REGISTER", "INVITE", "SIP/2.0 200 INVITE")
+			namesOnly(t, "the phone outside", phoneReceived(bob.Log()), pbx.PublicIP, other(true), "INVITE", "SIP/2.0 200 INVITE")
+			namesOnly(t, "the phone inside", phoneReceived(alice.Log()), private, other(false), "INVITE", "SIP/2.0 200 INVITE")
+		})
+	}
+}
+
+// asteriskReceived returns the SIP messages an Asterisk with its SIP logger
+// on received from an address.
+func asteriskReceived(log, from string) []string {
+	var out []string
+	for _, b := range strings.Split(strings.ReplaceAll(log, "\r", ""), "<--- ")[1:] {
+		if head, body, _ := strings.Cut(b, "\n"); strings.HasPrefix(head, "Received SIP") && strings.Contains(head, ":"+from+":") {
+			// The next line of the log starts with its time in brackets
+			body, _, _ = strings.Cut(body, "\n[")
+			out = append(out, strings.TrimSpace(body))
+		}
+	}
+	return out
+}
+
+var reTraced = regexp.MustCompile(`(?m)^.*sip: (received|sent) over .*\n((?:    .*\n?)*)`)
+
+// phoneReceived returns the SIP messages a phone of the farm received.
+func phoneReceived(log string) []string {
+	var out []string
+	for _, m := range reTraced.FindAllStringSubmatch(log, -1) {
+		if m[1] == "received" {
+			out = append(out, strings.ReplaceAll(strings.TrimSpace(m[2]), "\n    ", "\n"))
+		}
+	}
+	return out
+}
+
+var (
+	reVia     = regexp.MustCompile(`(?mi)^Via: *SIP/2\.0/\w+ +([^\s;:]+)`)
+	reContact = regexp.MustCompile(`(?mi)^Contact: *(?:"[^"]*" *)?<sip:(?:[^@>]*@)?([^>;:]+)`)
+	reMedia   = regexp.MustCompile(`(?m)^c=IN IP4 (\S+)`)
+	reCSeq    = regexp.MustCompile(`(?mi)^CSeq: *\d+ (\w+)`)
+)
+
+// namesOnly checks the server's messages one side received: Via of a
+// request, Contact and the SDP name want, and no line at all names never,
+// unless it is empty. kinds are messages that must be among them: a request by its method,
+// an answer as "SIP/2.0 <code> <method>".
+func namesOnly(t *testing.T, who string, messages []string, want, never string, kinds ...string) {
+	t.Helper()
+	seen := map[string]bool{}
+	for _, m := range messages {
+		start, _, _ := strings.Cut(m, "\n")
+		method := ""
+		if f := reCSeq.FindStringSubmatch(m); f != nil {
+			method = f[1]
+		}
+		request := !strings.HasPrefix(start, "SIP/2.0")
+		kind := method
+		if !request {
+			kind = start[:min(len("SIP/2.0 200"), len(start))] + " " + method
+		}
+		check := func(what string, re *regexp.Regexp, must bool) {
+			f := re.FindStringSubmatch(m)
+			if f == nil {
+				if must {
+					t.Errorf("%s got a %s without %s:\n%s", who, kind, what, m)
+				}
+				return
+			}
+			if f[1] != want {
+				t.Errorf("%s got a %s with %s in %s, want %s:\n%s", who, kind, f[1], what, want, m)
+			}
+		}
+		sdp := strings.Contains(m, "\nm=audio")
+		if request {
+			check("Via", reVia, true)
+		}
+		if request && (method == "INVITE" || method == "REGISTER") || !request && method == "INVITE" && sdp {
+			check("Contact", reContact, true)
+		}
+		if sdp {
+			check("the SDP", reMedia, true)
+		}
+		for _, l := range strings.Split(m, "\n") {
+			if never != "" && strings.Contains(l, never) {
+				t.Errorf("%s got a %s that names %s: %s", who, kind, never, l)
+			}
+		}
+		if request || sdp {
+			seen[kind] = true
+		}
+	}
+	for _, k := range kinds {
+		if !seen[k] {
+			t.Errorf("%s got no %s among %d messages", who, k, len(messages))
+		}
+	}
+}

@@ -24,10 +24,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -130,13 +132,37 @@ const (
 	tlsKeyPath  = "/etc/neopbx/tls/key.pem"
 )
 
+// Outside says how the server reaches the public network of a test.
+type Outside int
+
+const (
+	// NoOutside: everything is on the run's one network.
+	NoOutside Outside = iota
+	// BehindNAT: the server has a private address behind a router.
+	BehindNAT
+	// OwnPublicAddress: the server has a public address itself.
+	OwnPublicAddress
+)
+
 // Setup describes the phone system of one test.
 type Setup struct {
 	OmitFailureLogs bool
 	// IPv6 puts the PBX's Asterisk on an IPv6 network of the run too, so
 	// it has a global IPv6 host address as a hosted server does (#256).
 	// The phones stay on IPv4.
-	IPv6       bool
+	IPv6 bool
+	// Outside puts the carrier simulator on a public network of its own
+	// next to the run's network, which is then the office's private one
+	// (sandbox.NATHost). BehindNAT gives Asterisk only a private address
+	// and a router that forwards its ports; OwnPublicAddress gives it an
+	// address on both networks, as a hosted server has. PBX.Public is the
+	// test process's place on the public network, for phones outside.
+	Outside Outside
+	// Names are host names that lead to the carrier simulator, for a line
+	// that reaches it by name: "4", "6" or "46" for the versions of the
+	// addresses they have. Asterisk asks a name server of the test for them;
+	// with a 6 the simulator speaks IPv6 too, which needs IPv6.
+	Names      map[string]string
 	Extensions []Extension
 	// RingTimeout is how long devices ring; zero means 20 seconds.
 	RingTimeout time.Duration
@@ -258,6 +284,15 @@ type PBX struct {
 	// AltIP is Asterisk's IPv4 address on the IPv6 network (Setup.IPv6),
 	// which the test process reaches too; empty without it.
 	AltIP string
+	// Public is the test process's place on the public network and
+	// PublicIP the server's address there, its router's behind a NAT
+	// (Setup.Outside).
+	Public   *sandbox.Sandbox
+	PublicIP string
+	// IPv6 is Asterisk's IPv6 address with Setup.IPv6, and Names the
+	// addresses of Setup.Names.
+	IPv6  string
+	Names map[string][]netip.Addr
 
 	amiOnce sync.Once
 	ami     *amiReader
@@ -382,29 +417,45 @@ func Start(t *testing.T, s Setup) *PBX {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
+	host := p.outside(ctx)
+	var v6, v6cidr string
+	if s.IPv6 {
+		var err error
+		if v6, v6cidr, err = p.Sandbox.IPv6Network(ctx, "v6"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if s.Carrier != nil {
 		opts := *s.Carrier
+		opts.Sandbox = p.Public
+		if len(s.Names) > 0 {
+			opts.IPv6Network = v6
+		}
 		if len(opts.EmergencyNumbers) == 0 {
 			opts.EmergencyNumbers = astconf.EmergencyNumbersFor(p.country())
 		}
 		p.Carrier = carriersim.Start(t, opts)
 	}
-	ip, err := p.Sandbox.NewIP(ctx)
-	if err != nil {
-		t.Fatal(err)
+	dns := p.serveNames(ctx)
+	if host != nil {
+		p.ip = host.IP
+	} else {
+		ip, err := p.Sandbox.NewIP(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.ip = ip
 	}
-	p.ip = ip
 	alsoOn := map[string]string{}
+	if s.Outside == OwnPublicAddress {
+		alsoOn[p.Public.Network] = p.PublicIP
+	}
 	if s.IPv6 {
-		v6, cidr, err := p.Sandbox.IPv6Network(ctx, "v6")
+		self, err := sandbox.FixedIP(v6cidr, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		self, err := sandbox.FixedIP(cidr, 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if p.AltIP, err = sandbox.FixedIP(cidr, 2); err != nil {
+		if p.AltIP, err = sandbox.FixedIP(v6cidr, 2); err != nil {
 			t.Fatal(err)
 		}
 		if err := p.Sandbox.Docker.ConnectNetwork(ctx, v6, p.Sandbox.Self(), self); err != nil {
@@ -467,7 +518,14 @@ func Start(t *testing.T, s Setup) *PBX {
 		LogFiles:        []string{"full.log"},
 		IP:              p.ip,
 		AlsoOn:          alsoOn,
+		Host:            host,
+		DNS:             dns,
 	})
+	if v6 != "" {
+		if p.IPv6, err = p.Asterisk.IPv6(ctx, v6); err != nil {
+			t.Fatal(err)
+		}
+	}
 	cancel()
 	ctx, stop := context.WithTimeout(context.Background(), time.Minute)
 	defer stop()
@@ -480,7 +538,11 @@ func Start(t *testing.T, s Setup) *PBX {
 		t.Fatalf("Asterisk warned while loading NeoPBX's configuration:\n%s", strings.Join(problems, "\n"))
 	}
 	if p.Carrier != nil {
-		if err := p.Carrier.ConnectPBX(ctx, p.Asterisk.IP, 5060); err != nil {
+		pbx := p.Asterisk.IP
+		if p.PublicIP != "" {
+			pbx = p.PublicIP
+		}
+		if err := p.Carrier.ConnectPBX(ctx, pbx, 5060); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -537,6 +599,85 @@ func Start(t *testing.T, s Setup) *PBX {
 	running.Store(t.Name(), p)
 	t.Cleanup(func() { running.Delete(t.Name()) })
 	return p
+}
+
+// serveNames starts the test's name server (Setup.Names) and returns its
+// address for Asterisk.
+func (p *PBX) serveNames(ctx context.Context) []string {
+	if len(p.setup.Names) == 0 {
+		return nil
+	}
+	p.Names = map[string][]netip.Addr{}
+	for name, versions := range p.setup.Names {
+		if !strings.HasSuffix(name, ".invalid") {
+			p.t.Fatalf("calls: the name %s must end in .invalid, which no real name server knows", name)
+		}
+		if strings.Contains(versions, "6") {
+			ip, err := p.Carrier.IPv6(ctx)
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			p.Names[name] = append(p.Names[name], netip.MustParseAddr(ip))
+		}
+		if strings.Contains(versions, "4") {
+			p.Names[name] = append(p.Names[name], netip.MustParseAddr(p.Carrier.IP()))
+		}
+	}
+	server, err := sandbox.ServeNames(p.Names)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	p.t.Cleanup(func() { _ = server.Close() })
+	return []string{p.Sandbox.IP}
+}
+
+// Lookup resolves Names, as astconf.NetLookup does with real names.
+func (p *PBX) Lookup(_ context.Context, name string) ([]netip.Addr, error) {
+	if a := p.Names[name]; len(a) > 0 {
+		return a, nil
+	}
+	return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
+}
+
+// natRTP is the audio port range of a server behind a NAT: the router
+// opens a socket for each port.
+var natRTP = [2]int{10100, 10139}
+
+// outside makes the public network and, behind a NAT, the machine and its
+// router (Setup.Outside).
+func (p *PBX) outside(ctx context.Context) *sandbox.NATHost {
+	t := p.t
+	switch p.setup.Outside {
+	case BehindNAT:
+		ports := []int{5060}
+		for port := natRTP[0]; port <= natRTP[1]; port++ {
+			ports = append(ports, port)
+		}
+		h, err := p.Sandbox.NATHost(ctx, ports)
+		t.Cleanup(func() { _ = h.Close(context.Background()) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Public, p.PublicIP = h.Public, h.PublicIP
+		return h
+	case OwnPublicAddress:
+		network, cidr, err := p.Sandbox.ExtraNetwork(ctx, "public")
+		if err != nil {
+			t.Fatal(err)
+		}
+		self, err := sandbox.FixedIP(cidr, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.PublicIP, err = sandbox.FixedIP(cidr, 2); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Sandbox.Docker.ConnectNetwork(ctx, network, p.Sandbox.Self(), self); err != nil {
+			t.Fatal(err)
+		}
+		p.Public = p.Sandbox.On(network, self)
+	}
+	return nil
 }
 
 // waitOnline waits until Asterisk reports the device's endpoint online.
@@ -722,6 +863,9 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 	// The test process's sockets (the web caller's, the guests') reach
 	// Asterisk from its address on the sandbox network.
 	cfg.System.HTTP.Peers = []string{p.Sandbox.IP + "/32"}
+	if s.Outside == BehindNAT {
+		cfg.System.RTPPortStart, cfg.System.RTPPortEnd = natRTP[0], natRTP[1]
+	}
 	cfg.MusicOnHold = []astconf.MusicOnHoldClass{{Name: "default", Directory: "/var/lib/neopbx/moh/default", Sort: "alpha"}}
 	seen := map[string]bool{}
 	for _, u := range s.Extensions {
@@ -806,8 +950,21 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 			return cfg, err
 		}
 	}
-	if err := CheckTrunkHosts(cfg, append([]string{host}, s.Peers...)); err != nil {
+	// The names lead to the simulator (serveNames): the check is for
+	// everything else
+	check := cfg
+	check.Trunks = slices.Clone(cfg.Trunks)
+	for i := range check.Trunks {
+		if p.Names[check.Trunks[i].Host] != nil {
+			check.Trunks[i].Host = host
+		}
+	}
+	if err := CheckTrunkHosts(check, append([]string{host}, s.Peers...)); err != nil {
 		return cfg, err
+	}
+	if len(p.Names) > 0 {
+		// As the server does before every apply (pbx.Service)
+		cfg, _ = astconf.WithTrunkFamilies(ctx, cfg, p.Lookup, nil, nil)
 	}
 	return cfg, nil
 }

@@ -589,8 +589,8 @@ func renderTrunks(cfg Config) *confWriter {
 		if t.FromUser != "" {
 			w.set("from_user", t.FromUser)
 		}
-		if t.FromDomain != "" {
-			w.set("from_domain", t.FromDomain)
+		if d := trunkFromDomain(cfg.System, t); d != "" {
+			w.set("from_domain", d)
 		}
 		if t.SRTP || t.SRTPOptional {
 			w.set("media_encryption", "sdes")
@@ -694,8 +694,7 @@ func renderTrunks(cfg Config) *confWriter {
 				// The same sign-in at the second server, for the same
 				// endpoint (#213)
 				sec := *t.Second
-				at := t
-				at.Host, at.Port, at.OutboundProxy, at.OutboundProxyPort = sec.Host, sec.Port, sec.OutboundProxy, sec.OutboundProxyPort
+				at := t.atSecond()
 				var since []string
 				if !t.SecondSince.IsZero() {
 					since = []string{secondSinceComment + t.SecondSince.UTC().Format(time.RFC3339)}
@@ -841,10 +840,8 @@ func SecondServersSince(conf []byte) map[string]time.Time {
 // the second server's address and proxy and the line's own login. Calls
 // in from the second server stay the line's own endpoint's (identify).
 func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
-	sec := *t.Second
 	name := SecondEndpoint(t.ID)
-	at := t
-	at.Host, at.Port, at.OutboundProxy, at.OutboundProxyPort = sec.Host, sec.Port, sec.OutboundProxy, sec.OutboundProxyPort
+	at := t.atSecond()
 	w.section(name)
 	w.set("type", "endpoint")
 	w.set("context", TrunkContext)
@@ -881,8 +878,8 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 	if t.FromUser != "" {
 		w.set("from_user", t.FromUser)
 	}
-	if t.FromDomain != "" {
-		w.set("from_domain", t.FromDomain)
+	if d := trunkFromDomain(cfg.System, at); d != "" {
+		w.set("from_domain", d)
 	}
 	if t.SRTP || t.SRTPOptional {
 		w.set("media_encryption", "sdes")
@@ -919,8 +916,21 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 	}
 }
 
+// trunkFromDomain is the domain in From and P-Asserted-Identity of what a
+// line sends. A line without one of its own gets the external address: the
+// NAT settings change Contact, Via and the SDP, and Asterisk would put the
+// machine's private address into these two (#277 for phones, #156 for
+// lines). A provider at an address in the local networks, a bridge and a
+// line over IPv6 keep what they had.
+func trunkFromDomain(s System, t Trunk) string {
+	if t.FromDomain != "" || s.ExternalAddress == "" || t.Bridge || t.Mode == TrunkPeer || t.IPv6() || s.local(t.nextHop()) {
+		return t.FromDomain
+	}
+	return s.ExternalAddress
+}
+
 // trunkTransport names the transport a trunk's requests leave on: the
-// IPv6 one when the next hop is an IPv6 address and the IPv6 transports
+// IPv6 one when it reaches its next hop over IPv6 and the IPv6 transports
 // exist. A listener bound to one IPv6 address (no IPv6Address) is itself
 // the IPv6 transport.
 func trunkTransport(s System, t Trunk) string {

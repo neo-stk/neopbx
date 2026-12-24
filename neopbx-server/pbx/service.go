@@ -84,6 +84,10 @@ type Options struct {
 	// refuses a configuration whose names lead to the server itself
 	// (#112). Nil leaves names unresolved.
 	Lookup astconf.Lookup
+	// HasRoute reports whether the machine has a way to an address, for
+	// the IP version a line reaches its provider's name over
+	// (astconf.WithTrunkFamilies). Nil takes every address as reachable.
+	HasRoute func(netip.Addr) bool
 	// RingTimeout is the engine's ring time when a user has none. Zero
 	// means the engine's default.
 	RingTimeout time.Duration
@@ -352,6 +356,9 @@ type Service struct {
 	// noSource holds Trunk.NoSource of the last written apply, by trunk
 	// id, in the same way.
 	noSource map[string][]string
+	// overIPv6 holds whether each server's name was reached over IPv6 at the
+	// last written apply, by name
+	overIPv6 map[string]bool
 	// lastDevices holds the devices of the last model Asterisk got, by id, and
 	// keptDevices those of them that left the phone system and stay for an
 	// emergency call (keepEmergencyDevices). Only applies touch them.
@@ -1087,6 +1094,8 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	slices.Sort(silent)
 	silent = slices.Compact(silent)
 	model.Asterisk = astconf.WithTrunkSources(ctx, model.Asterisk, lookup)
+	var overIPv6 map[string]bool
+	model.Asterisk, overIPv6 = astconf.WithTrunkFamilies(ctx, model.Asterisk, lookup, s.o.HasRoute, s.overIPv6)
 	noSource := map[string][]string{}
 	for i := range model.Asterisk.Trunks {
 		t := &model.Asterisk.Trunks[i]
@@ -1219,7 +1228,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.st.applied, s.st.revision = files, rev
 	s.st.emergency = emergencyStatus(model.Asterisk)
 	s.leftOut.Store(&leftOut)
-	s.refused, s.noSource = refused, noSource
+	s.refused, s.noSource, s.overIPv6 = refused, noSource, overIPv6
 	s.silent.Store(&silent)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
 	s.st.writesTLS = model.Asterisk.System.TLS.Enabled

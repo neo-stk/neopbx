@@ -259,8 +259,8 @@ type System struct {
 	// "::" for every IPv6 address. pjproject needs a transport per
 	// address family. Devices then send audio over IPv6 too. The NAT
 	// settings stay on the IPv4 transports: IPv6 has no NAT. Empty means
-	// SIP and audio over IPv4 only. Trunks stay on IPv4 unless their next
-	// hop is an IPv6 address (see Trunk.IPv6).
+	// SIP and audio over IPv4 only. Which trunks run over IPv6 says
+	// Trunk.IPv6.
 	IPv6Address string
 	// WebSocket adds the "ws" transport for web calling. It runs on
 	// Asterisk's HTTP server (see HTTP); the server proxies it.
@@ -536,6 +536,15 @@ type TrunkServer struct {
 	Port              int
 	OutboundProxy     string
 	OutboundProxyPort int
+	// NameOverIPv6 is Trunk.NameOverIPv6 for this server.
+	NameOverIPv6 bool
+}
+
+// atSecond is the trunk as it reaches its second server.
+func (t Trunk) atSecond() Trunk {
+	sec := *t.Second
+	t.Host, t.Port, t.OutboundProxy, t.OutboundProxyPort, t.NameOverIPv6 = sec.Host, sec.Port, sec.OutboundProxy, sec.OutboundProxyPort, sec.NameOverIPv6
+	return t
 }
 
 // SecondRegistration names the registration of a line's second server.
@@ -599,6 +608,12 @@ type Trunk struct {
 	// NoSource are host names of the trunk's servers its calls cannot come
 	// from now (WithTrunkSources).
 	NoSource []string
+	// IPVersion says over which IP version the trunk reaches the host names
+	// of its servers. An address says it itself.
+	IPVersion IPVersion
+	// NameOverIPv6 is the answer for the name of the next hop while
+	// IPVersion is IPAuto (WithTrunkFamilies).
+	NameOverIPv6 bool
 	// Codecs in order of preference.
 	Codecs []string
 	// SRTP turns on SDES-SRTP. It needs the TLS transport.
@@ -793,17 +808,25 @@ func (t Trunk) Servers() []string {
 	return slices.DeleteFunc(out, func(h string) bool { return h == "" })
 }
 
-// IPv6 reports whether the trunk's next hop (its outbound proxy, or else
-// its host) is an IPv6 address. Such a trunk sends on the IPv6 transport
-// and its audio runs over IPv6, so it needs System.IPv6Address. A host
-// name stays on IPv4.
-func (t Trunk) IPv6() bool {
-	hop := t.Host
+// nextHop is where the trunk's requests go: its outbound proxy, or else its
+// host.
+func (t Trunk) nextHop() string {
 	if t.OutboundProxy != "" {
-		hop = t.OutboundProxy
+		return t.OutboundProxy
 	}
-	ip, err := netip.ParseAddr(hop)
-	return err == nil && ip.Is6() && !ip.Is4In6()
+	return t.Host
+}
+
+// IPv6 reports whether the trunk reaches its next hop (its outbound proxy,
+// or else its host) over IPv6: at an IPv6 address, or at a name with
+// IPVersion IPv6 or NameOverIPv6. Such a trunk sends on the IPv6 transport
+// and its audio runs over IPv6, so it needs System.IPv6Address.
+func (t Trunk) IPv6() bool {
+	ip, err := netip.ParseAddr(t.nextHop())
+	if err == nil {
+		return ip.Is6() && !ip.Is4In6()
+	}
+	return t.IPVersion == IPv6 || t.IPVersion == IPAuto && t.NameOverIPv6
 }
 
 // FirstHopWithoutCallerID returns the first trunk of an emergency route

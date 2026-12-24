@@ -296,15 +296,18 @@ func Validate(cfg Config) error {
 		if t.OutboundProxy != "" {
 			c.host(f+".outbound_proxy", t.OutboundProxy, true)
 		}
+		if t.IPVersion != IPAuto && t.IPVersion != IPv4 && t.IPVersion != IPv6 {
+			c.add(f+".ip_version", "must be empty, ipv4 or ipv6")
+		}
 		if t.Mode != TrunkPeer && t.IPv6() {
 			field := f + ".host"
 			if t.OutboundProxy != "" {
 				field = f + ".outbound_proxy"
 			}
 			if !cfg.System.ReachesIPv6(t.Transport) {
-				c.add(field, "is an IPv6 address: turn on SIP over IPv6 for trunks to reach it")
+				c.add(field, "is reached over IPv6: turn on SIP over IPv6 for trunks to reach it")
 			} else if ip, err := netip.ParseAddr(cfg.System.MediaAddress); err == nil && !ip.Is6() {
-				c.add(field, "is an IPv6 address, but the media address binds audio to IPv4")
+				c.add(field, "is reached over IPv6, but the media address binds audio to IPv4")
 			}
 		}
 		if t.OutboundProxyPort < 0 || t.OutboundProxyPort > 65535 || (t.OutboundProxyPort != 0 && t.OutboundProxy == "") {
