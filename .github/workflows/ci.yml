@@ -663,8 +663,8 @@ jobs:
     name: calls through Asterisk (${{ matrix.part }})
     runs-on: ubuntu-latest
     # The tests have 15 minutes (their step). A pull request that changes
-    # the Asterisk recipe builds the image here first, 5 to 11 minutes.
-    timeout-minutes: 30
+    # the Asterisk recipe builds the image here first, 5 to 19 minutes.
+    timeout-minutes: 45
     # The fax tests run beside the rest: together they came close to Go's
     # ten minutes per test binary and the job's limit (#1465). The tests
     # of calls across a restart have their own part for the same reason,
