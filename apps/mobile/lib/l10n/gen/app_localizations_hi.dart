@@ -1876,6 +1876,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopLinkTitle => 'फ़ोन लिंक से कॉल करें';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX लॉग नहीं लिख रहा है, क्योंकि वह इस फ़ोल्डर को निजी नहीं बना सकता। फ़ोल्डर हटाएँ, फिर NeoPBX को फिर से शुरू करें।';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX लॉग नहीं लिख रहा है, क्योंकि वह इस फ़ोल्डर में लिख नहीं सकता। डिस्क में खाली जगह जाँचें, फिर NeoPBX को फिर से शुरू करें।';
+
+  @override
   String get desktopMicText =>
       'कॉल करने और लेने के लिए NeoPBX को माइक्रोफ़ोन चाहिए। कंप्यूटर की सेटिंग में NeoPBX के लिए माइक्रोफ़ोन की अनुमति दें, फिर वापस आएँ।';
 

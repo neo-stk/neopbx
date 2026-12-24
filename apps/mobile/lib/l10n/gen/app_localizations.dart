@@ -3427,6 +3427,18 @@ abstract class AppLocalizations {
   /// **'Call from phone link'**
   String get desktopLinkTitle;
 
+  /// Product key mobile.desktop.log_not_private
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX writes no log because it can\'t make this folder private. Delete the folder, then restart NeoPBX.'**
+  String get desktopLogNotPrivate;
+
+  /// Product key mobile.desktop.log_not_written
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX writes no log because it can\'t write to this folder. Check the free disk space, then restart NeoPBX.'**
+  String get desktopLogNotWritten;
+
   /// Product key mobile.desktop.mic_text
   ///
   /// In en, this message translates to:

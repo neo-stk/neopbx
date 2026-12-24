@@ -1882,6 +1882,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopLinkTitle => 'Zadzwoń z linku telefonicznego';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX nie zapisuje dziennika, ponieważ nie może ustawić tego folderu jako prywatnego. Usuń folder i uruchom NeoPBX ponownie.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX nie zapisuje dziennika, ponieważ nie może zapisywać w tym folderze. Sprawdź wolne miejsce na dysku i uruchom NeoPBX ponownie.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX potrzebuje mikrofonu, aby dzwonić i odbierać połączenia. Zezwól NeoPBX na mikrofon w ustawieniach komputera, a potem wróć.';
 

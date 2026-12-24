@@ -1853,6 +1853,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopLinkTitle => '전화 링크에서 발신';
 
   @override
+  String get desktopLogNotPrivate => '이 폴더를 비공개로 만들 수 없어 NeoPBX가 로그를 기록하지 않습니다. 폴더를 삭제한 다음 NeoPBX를 다시 시작하세요.';
+
+  @override
+  String get desktopLogNotWritten => '이 폴더에 쓸 수 없어 NeoPBX가 로그를 기록하지 않습니다. 남은 디스크 공간을 확인한 다음 NeoPBX를 다시 시작하세요.';
+
+  @override
   String get desktopMicText => '전화를 걸고 받으려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 돌아오세요.';
 
   @override

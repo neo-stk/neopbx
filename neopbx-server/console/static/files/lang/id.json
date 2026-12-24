@@ -7652,6 +7652,8 @@
       "link_no_system": "Tambahkan sistem telepon terlebih dahulu, lalu buka tautannya lagi.",
       "link_prefill": "Masukkan ke papan tombol",
       "link_title": "Telepon dari tautan telepon",
+      "log_not_private": "NeoPBX tidak menulis log karena tidak dapat menjadikan folder ini pribadi. Hapus folder tersebut, lalu mulai ulang NeoPBX.",
+      "log_not_written": "NeoPBX tidak menulis log karena tidak dapat menulis ke folder ini. Periksa ruang disk yang kosong, lalu mulai ulang NeoPBX.",
       "mic_text": "NeoPBX memerlukan mikrofon untuk melakukan dan menerima panggilan. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu kembali.",
       "move_back": "Pindahkan kembali ke komputer ini",
       "name_on_computer": "Nama di komputer ini",

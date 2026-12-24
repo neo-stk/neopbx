@@ -1881,6 +1881,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopLinkTitle => 'Apelează dintr-un link de telefon';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX nu scrie niciun jurnal, deoarece nu poate face privat acest folder. Ștergeți folderul, apoi reporniți NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX nu scrie niciun jurnal, deoarece nu poate scrie în acest folder. Verificați spațiul liber pe disc, apoi reporniți NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX are nevoie de microfon pentru a face și a primi apeluri. Permite microfonul pentru NeoPBX în setările computerului, apoi revino.';
 

@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Voeg eerst een telefooncentrale toe en open de link daarna opnieuw.",
   "desktopLinkPrefill": "In kiestoetsen zetten",
   "desktopLinkTitle": "Bellen via telefoonlink",
+  "desktopLogNotPrivate": "NeoPBX schrijft geen logboek omdat het deze map niet privé kan maken. Verwijder de map en start NeoPBX opnieuw.",
+  "desktopLogNotWritten": "NeoPBX schrijft geen logboek omdat het niet in deze map kan schrijven. Controleer de vrije schijfruimte en start NeoPBX opnieuw.",
   "desktopMicText": "NeoPBX heeft de microfoon nodig om te bellen en gebeld te worden. Sta de microfoon toe voor NeoPBX in de instellingen van de computer en kom dan terug.",
   "desktopMoveBack": "Terugzetten naar deze computer",
   "desktopNameOnComputer": "Naam op deze computer",

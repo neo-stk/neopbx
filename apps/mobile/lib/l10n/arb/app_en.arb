@@ -2735,6 +2735,14 @@
   "@desktopLinkTitle": {
     "description": "Product key mobile.desktop.link_title"
   },
+  "desktopLogNotPrivate": "NeoPBX writes no log because it can't make this folder private. Delete the folder, then restart NeoPBX.",
+  "@desktopLogNotPrivate": {
+    "description": "Product key mobile.desktop.log_not_private"
+  },
+  "desktopLogNotWritten": "NeoPBX writes no log because it can't write to this folder. Check the free disk space, then restart NeoPBX.",
+  "@desktopLogNotWritten": {
+    "description": "Product key mobile.desktop.log_not_written"
+  },
   "desktopMicText": "NeoPBX needs the microphone to make and take calls. Allow the microphone for NeoPBX in the computer's settings, then come back.",
   "@desktopMicText": {
     "description": "Product key mobile.desktop.mic_text"

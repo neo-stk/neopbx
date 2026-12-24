@@ -1864,6 +1864,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopLinkTitle => 'الاتصال من رابط هاتف';
 
   @override
+  String get desktopLogNotPrivate =>
+      'لا يكتب NeoPBX سجلًا لأنه لا يستطيع جعل هذا المجلد خاصًا. احذف المجلد ثم أعد تشغيل NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'لا يكتب NeoPBX سجلًا لأنه لا يستطيع الكتابة في هذا المجلد. تحقق من المساحة الخالية على القرص ثم أعد تشغيل NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'يحتاج NeoPBX إلى الميكروفون لإجراء المكالمات واستقبالها. اسمح باستخدام الميكروفون لـ NeoPBX في إعدادات الكمبيوتر، ثم عُد.';
 

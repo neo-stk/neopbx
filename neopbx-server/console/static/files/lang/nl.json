@@ -7652,6 +7652,8 @@
       "link_no_system": "Voeg eerst een telefooncentrale toe en open de link daarna opnieuw.",
       "link_prefill": "In kiestoetsen zetten",
       "link_title": "Bellen via telefoonlink",
+      "log_not_private": "NeoPBX schrijft geen logboek omdat het deze map niet privé kan maken. Verwijder de map en start NeoPBX opnieuw.",
+      "log_not_written": "NeoPBX schrijft geen logboek omdat het niet in deze map kan schrijven. Controleer de vrije schijfruimte en start NeoPBX opnieuw.",
       "mic_text": "NeoPBX heeft de microfoon nodig om te bellen en gebeld te worden. Sta de microfoon toe voor NeoPBX in de instellingen van de computer en kom dan terug.",
       "move_back": "Terugzetten naar deze computer",
       "name_on_computer": "Naam op deze computer",

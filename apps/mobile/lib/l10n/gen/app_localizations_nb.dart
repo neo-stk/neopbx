@@ -1875,6 +1875,14 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopLinkTitle => 'Ring fra telefonlenke';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX skriver ingen logg fordi det ikke kan gjøre denne mappen privat. Slett mappen, og start NeoPBX på nytt.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX skriver ingen logg fordi det ikke kan skrive til denne mappen. Kontroller ledig diskplass, og start NeoPBX på nytt.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX trenger mikrofonen for å ringe og ta imot anrop. Tillat mikrofonen for NeoPBX i datamaskinens innstillinger, og kom så tilbake.';
 

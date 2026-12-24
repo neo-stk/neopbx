@@ -1882,6 +1882,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopLinkTitle => 'Llamar desde enlace de teléfono';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX no escribe ningún registro porque no puede hacer privada esta carpeta. Elimina la carpeta y reinicia NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX no escribe ningún registro porque no puede escribir en esta carpeta. Comprueba el espacio libre en disco y reinicia NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX necesita el micrófono para hacer y recibir llamadas. Permite el micrófono para NeoPBX en los ajustes del ordenador y vuelve.';
 

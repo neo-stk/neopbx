@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Tambahkan sistem telepon terlebih dahulu, lalu buka tautannya lagi.",
   "desktopLinkPrefill": "Masukkan ke papan tombol",
   "desktopLinkTitle": "Telepon dari tautan telepon",
+  "desktopLogNotPrivate": "NeoPBX tidak menulis log karena tidak dapat menjadikan folder ini pribadi. Hapus folder tersebut, lalu mulai ulang NeoPBX.",
+  "desktopLogNotWritten": "NeoPBX tidak menulis log karena tidak dapat menulis ke folder ini. Periksa ruang disk yang kosong, lalu mulai ulang NeoPBX.",
   "desktopMicText": "NeoPBX memerlukan mikrofon untuk melakukan dan menerima panggilan. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu kembali.",
   "desktopMoveBack": "Pindahkan kembali ke komputer ini",
   "desktopNameOnComputer": "Nama di komputer ini",

@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Najpierw dodaj system telefoniczny, a potem otwórz link ponownie.",
   "desktopLinkPrefill": "Wpisz na klawiaturze",
   "desktopLinkTitle": "Zadzwoń z linku telefonicznego",
+  "desktopLogNotPrivate": "NeoPBX nie zapisuje dziennika, ponieważ nie może ustawić tego folderu jako prywatnego. Usuń folder i uruchom NeoPBX ponownie.",
+  "desktopLogNotWritten": "NeoPBX nie zapisuje dziennika, ponieważ nie może zapisywać w tym folderze. Sprawdź wolne miejsce na dysku i uruchom NeoPBX ponownie.",
   "desktopMicText": "NeoPBX potrzebuje mikrofonu, aby dzwonić i odbierać połączenia. Zezwól NeoPBX na mikrofon w ustawieniach komputera, a potem wróć.",
   "desktopMoveBack": "Przenieś z powrotem na ten komputer",
   "desktopNameOnComputer": "Nazwa na tym komputerze",

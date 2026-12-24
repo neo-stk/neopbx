@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Önce bir telefon sistemi ekle, sonra bağlantıyı yeniden aç.",
   "desktopLinkPrefill": "Tuş takımına yerleştir",
   "desktopLinkTitle": "Telefon bağlantısından ara",
+  "desktopLogNotPrivate": "NeoPBX bu klasörü özel yapamadığı için günlük yazmıyor. Klasörü silin, ardından NeoPBX'i yeniden başlatın.",
+  "desktopLogNotWritten": "NeoPBX bu klasöre yazamadığı için günlük yazmıyor. Boş disk alanını kontrol edin, ardından NeoPBX'i yeniden başlatın.",
   "desktopMicText": "NeoPBX'in arama yapmak ve almak için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra geri gel.",
   "desktopMoveBack": "Bu bilgisayara geri taşı",
   "desktopNameOnComputer": "Bu bilgisayardaki ad",

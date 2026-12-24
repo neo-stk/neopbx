@@ -1874,6 +1874,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopLinkTitle => 'Gọi từ liên kết điện thoại';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX không ghi nhật ký vì không thể đặt thư mục này thành riêng tư. Hãy xóa thư mục rồi khởi động lại NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX không ghi nhật ký vì không thể ghi vào thư mục này. Hãy kiểm tra dung lượng đĩa còn trống rồi khởi động lại NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX cần micrô để gọi và nhận cuộc gọi. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi quay lại.';
 

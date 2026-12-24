@@ -1877,6 +1877,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopLinkTitle => 'Виклик за телефонним посиланням';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX не веде журнал, бо не може зробити цю теку приватною. Видаліть теку й перезапустіть NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX не веде журнал, бо не може записувати в цю теку. Перевірте вільне місце на диску й перезапустіть NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX потрібен мікрофон, щоб телефонувати й приймати дзвінки. Дозвольте мікрофон для NeoPBX у налаштуваннях комп\'ютера й поверніться.';
 

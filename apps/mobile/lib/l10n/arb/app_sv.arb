@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Lägg först till ett telefonsystem och öppna sedan länken igen.",
   "desktopLinkPrefill": "Fyll i på knappsatsen",
   "desktopLinkTitle": "Ring från telefonlänk",
+  "desktopLogNotPrivate": "NeoPBX skriver ingen logg eftersom det inte kan göra den här mappen privat. Ta bort mappen och starta om NeoPBX.",
+  "desktopLogNotWritten": "NeoPBX skriver ingen logg eftersom det inte kan skriva till den här mappen. Kontrollera ledigt diskutrymme och starta om NeoPBX.",
   "desktopMicText": "NeoPBX behöver mikrofonen för att ringa och ta emot samtal. Tillåt mikrofonen för NeoPBX i datorns inställningar och kom sedan tillbaka.",
   "desktopMoveBack": "Flytta tillbaka till den här datorn",
   "desktopNameOnComputer": "Namn på den här datorn",

@@ -7652,6 +7652,8 @@
       "link_no_system": "Önce bir telefon sistemi ekle, sonra bağlantıyı yeniden aç.",
       "link_prefill": "Tuş takımına yerleştir",
       "link_title": "Telefon bağlantısından ara",
+      "log_not_private": "NeoPBX bu klasörü özel yapamadığı için günlük yazmıyor. Klasörü silin, ardından NeoPBX'i yeniden başlatın.",
+      "log_not_written": "NeoPBX bu klasöre yazamadığı için günlük yazmıyor. Boş disk alanını kontrol edin, ardından NeoPBX'i yeniden başlatın.",
       "mic_text": "NeoPBX'in arama yapmak ve almak için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra geri gel.",
       "move_back": "Bu bilgisayara geri taşı",
       "name_on_computer": "Bu bilgisayardaki ad",

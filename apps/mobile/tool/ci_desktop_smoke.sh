@@ -52,6 +52,10 @@ fi
 root_policy=optional
 if [ "$device" != windows ] && sudo -n true 2>/dev/null; then root_policy=required; fi
 
+# On Windows the app needs its helper program next to it, as the installed one
+# has it: the log's folder and the policy file are its work.
+if [ "$device" = windows ]; then bash tool/fax_printer.sh build/windows/x64/runner/Debug windows; fi
+
 flutter test integration_test/desktop_smoke_test.dart -d "$device" \
   --dart-define=NEOPBX_ALLOW_HTTP=true \
   --dart-define="NEOPBX_TEST_URL=http://127.0.0.1:$port" \
