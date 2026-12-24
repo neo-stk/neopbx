@@ -111,8 +111,10 @@ func (s *Service) CheckLineNAT(ctx context.Context, id string) LineNAT {
 
 // SeenAt adds the address the provider sees the server at: another one than
 // the external address is the wrong setting, and a missing one is known now.
+// The other side can write anything there, so only a public address counts,
+// and all it does is name an address for the admin to look at.
 func (l LineNAT) SeenAt(seen netip.Addr) LineNAT {
-	if !l.Behind || !seen.Is4() || seen.IsPrivate() {
+	if !l.Behind || !astconf.PublicIPv4(seen) {
 		return l
 	}
 	switch {

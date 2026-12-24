@@ -39,6 +39,44 @@ func TestAnApplyKeepsALinesIPVersionWithoutAnAnswer(t *testing.T) {
 	}
 }
 
+// A line at a name that leads into the local networks, such as the router's,
+// keeps the server's own address in From, as one at the address does (#156).
+func TestALineAtALocalNameKeepsTheServersAddressInFrom(t *testing.T) {
+	h := newHarness(t)
+	var silent atomic.Bool
+	h.svc.o.Lookup = func(_ context.Context, name string) ([]netip.Addr, error) {
+		switch {
+		case silent.Load():
+			return nil, &net.DNSError{Err: "i/o timeout", Name: name, IsTimeout: true}
+		case name == "router.example":
+			return []netip.Addr{netip.MustParseAddr("fd00::1"), netip.MustParseAddr("192.168.7.1")}, nil
+		}
+		return []netip.Addr{netip.MustParseAddr("198.51.100.7")}, nil
+	}
+	h.start()
+	h.change(func(m *Model) {
+		m.Asterisk.System.ExternalAddress, m.Asterisk.System.LocalNetworks = "203.0.113.10", []string{"192.168.7.0/24"}
+		for id, host := range map[string]string{"7": "router.example", "8": "sip.example.net"} {
+			m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{ID: id, Mode: astconf.TrunkAddress, Host: host,
+				Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
+		}
+	})
+	check := func(when string) {
+		t.Helper()
+		for id, want := range map[string]bool{"7": false, "8": true} {
+			_, endpoint, _ := strings.Cut(h.file(astconf.FilePJSIPTrunks), "\n["+astconf.TrunkEndpoint(id)+"]\ntype = endpoint\n")
+			endpoint, _, _ = strings.Cut(endpoint, "\n[")
+			if endpoint == "" || strings.Contains(endpoint, "from_domain = 203.0.113.10") != want {
+				t.Errorf("%s: line %s names the external address: want %v in\n%s", when, id, want, endpoint)
+			}
+		}
+	}
+	check("with an answer")
+	silent.Store(true)
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12002 })
+	check("without an answer")
+}
+
 // What the provider sees settles what the server cannot know behind a NAT
 // (#156): a missing external address gets a value to enter, and another one
 // than the set one is wrong.
@@ -57,6 +95,8 @@ func TestWhatTheProviderSeesNamesTheWrongExternalAddress(t *testing.T) {
 		{"another address", behind, other, astconf.NATExternalWrong, other},
 		{"no external address set", missing, other, astconf.NATExternalMissing, other},
 		{"a private address, through a VPN", behind, netip.MustParseAddr("10.0.0.7"), "", netip.Addr{}},
+		{"an address of the carrier's own network", behind, netip.MustParseAddr("100.64.0.7"), "", netip.Addr{}},
+		{"nonsense for a missing one", missing, netip.MustParseAddr("127.0.0.1"), astconf.NATExternalMissing, netip.Addr{}},
 		{"not behind a NAT", LineNAT{External: set.String(), ExternalIPs: []netip.Addr{set}}, other, "", netip.Addr{}},
 	} {
 		if got := tc.line.SeenAt(tc.seen); got.Kind != tc.kind || got.Address != tc.addr {
