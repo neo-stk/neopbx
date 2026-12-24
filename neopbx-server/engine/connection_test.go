@@ -531,3 +531,82 @@ func TestACallInDoubtThatEndedLeavesNobody(t *testing.T) {
 	}
 	s.assertClean()
 }
+
+// Calls in which somebody is out of the talk for a good reason, or a change is
+// under way, are as they were after a reconnect (#3013).
+func TestReconnectLeavesACallWithAChangeUnderWayAlone(t *testing.T) {
+	three := func(t *testing.T, then func(s *threeUsers)) *harness {
+		s := newThreeUsers(t, defaults(), noAnswer())
+		then(s)
+		return s.harness
+	}
+	hold := func(t *testing.T, h *harness, who string) {
+		if err := h.eng.Hold(t.Context(), "c1", who); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, set := range map[string]func(t *testing.T) *harness{
+		"held from the phone": func(t *testing.T) *harness { return three(t, func(s *threeUsers) { s.talking(); s.b1.Hold() }) },
+		"held by the caller's API": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) { s.talking(); hold(t, s.harness, "alice") })
+		},
+		"a blind transfer rings": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) { s.talking(); s.b1.Transfer("203") })
+		},
+		"asking before the transfer": func(t *testing.T) *harness { return three(t, func(s *threeUsers) { s.consulting() }) },
+		"both calls held while asking": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) { s.consulting(); hold(t, s.harness, "bob") })
+		},
+		"one of three stepped out": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) {
+				s.consulting()
+				if err := s.eng.Merge(t.Context(), "c1", "c2", "bob"); err != nil {
+					t.Fatal(err)
+				}
+				hold(t, s.harness, "bob")
+			})
+		},
+		"a third phone rings to join": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) {
+				s.talking()
+				if err := s.eng.AddParty(t.Context(), "c1", "bob", "203"); err != nil {
+					t.Fatal(err)
+				}
+			})
+		},
+		"moving to another device": func(t *testing.T) *harness {
+			s := newTwoDevices(t)
+			s.talkingOn()
+			if _, err := s.move(MoveRequest{ExtensionID: "bob", DeviceID: "b2"}); err != nil {
+				t.Fatal(err)
+			}
+			return s.harness
+		},
+		"parked": func(t *testing.T) *harness {
+			w := newParkWorld(t, twoSlots())
+			w.talking()
+			w.b1.Transfer("701")
+			return w.harness
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := set(t)
+			h.settle()
+			state := func() []string {
+				l := h.ast.Leftovers()
+				slices.Sort(l)
+				return l
+			}
+			before, calls := state(), len(h.liveCalls())
+			if calls == 0 {
+				t.Fatal("no call is up")
+			}
+			h.ast.Disconnect()
+			h.ast.Reconnect()
+			h.advance(2 * stockAgain)
+			if after := state(); !slices.Equal(before, after) || len(h.liveCalls()) != calls {
+				t.Fatalf("%d calls, before %d\n before %v\n after  %v", len(h.liveCalls()), calls, before, after)
+			}
+		})
+	}
+}
