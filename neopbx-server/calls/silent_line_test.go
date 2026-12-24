@@ -234,7 +234,7 @@ func freeze(t *testing.T, ctx context.Context, pbx *calls.PBX) {
 // When the whole provider is gone, the calls that went out on it end, also
 // with the server down. An emergency call never does, nor one that may be the
 // emergency service calling back: people there may hold a line that seems
-// dead, and only they end it (#2959).
+// dead, and only they end it (#2959, #2976).
 func TestALineThatIsGoneEndsNoEmergencyCall(t *testing.T) {
 	t.Parallel()
 	stays := testSilence*time.Second + noAnswerTime + 5*time.Second
@@ -277,18 +277,32 @@ func TestALineThatIsGoneEndsNoEmergencyCall(t *testing.T) {
 	})
 	t.Run("without the server", func(t *testing.T) {
 		t.Parallel()
-		pbx := calls.Start(t, silenceSetup())
+		setup := silenceSetup()
+		configure := setup.Configure
+		setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+			err := configure(p, cfg)
+			cfg.InboundFallback.DeviceIDs = []string{"b1", "c1"}
+			return err
+		}
+		pbx := calls.Start(t, setup)
 		ctx := pbx.WaitRegistered()
 		pbx.StopEngine()
+		// Before the emergency call, so nobody can be calling back
+		callInSilence(ctx, pbx, "ordinary", carriersim.AddressDID(2), takesUpdate, "sendrecv")
+		bob, err := pbx.Phone("b1").WaitCall(ctx)
+		must(t, err)
+		elsewhere, err := pbx.Phone("c1").WaitCall(ctx)
+		must(t, err)
+		must(t, bob.Answer(ctx))
+		must(t, elsewhere.WaitEnded(ctx))
 		help, err := pbx.Phone("a1").Dial(ctx, "112")
 		must(t, err)
 		must(t, help.WaitAnswered(ctx))
-		gone := callInSilence(ctx, pbx, "failsafe", carriersim.AddressDID(2), takesUpdate, "sendrecv")
-		bob, err := pbx.Phone("b1").WaitCall(ctx)
+		callInSilence(ctx, pbx, "back", carriersim.AddressDID(2), takesUpdate, "sendrecv")
+		back, err := pbx.Phone("c1").WaitCall(ctx)
 		must(t, err)
-		must(t, bob.Answer(ctx))
+		must(t, back.Answer(ctx))
 		time.Sleep(5 * time.Second)
-		gone.becomes(t, ctx, pbx, "gone")
 		freeze(t, ctx, pbx)
 		start := time.Now()
 		must(t, bob.WaitEnded(ctx))
@@ -296,11 +310,70 @@ func TestALineThatIsGoneEndsNoEmergencyCall(t *testing.T) {
 		time.Sleep(time.Until(start.Add(stays)))
 		channels, err := pbx.Asterisk.CLI(ctx, "core show channels concise")
 		must(t, err)
-		if help.EndedByRemote() || !regexp.MustCompile(`(?m)^PJSIP/trk-\S*!Up!`).MatchString(upChannels(channels)) {
-			t.Errorf("the emergency call ended:\n%s", channels)
+		if up := regexp.MustCompile(`(?m)^PJSIP/trk-\S*!Up!`).FindAllString(upChannels(channels), -1); help.EndedByRemote() || back.EndedByRemote() || len(up) != 2 {
+			t.Errorf("the emergency call or the call that may be a call back ended (%v, %v):\n%s", help.EndedByRemote(), back.EndedByRemote(), channels)
 		}
 		must(t, help.Hangup(ctx))
+		must(t, back.Hangup(ctx))
 	})
+}
+
+// With the server down the failsafe marks a call that may be the emergency
+// service calling back, so its line is never asked: within the hour after an
+// emergency call, of the server's or its own, also while that is up and after
+// Asterisk forgot its variables, and no other call (#2976).
+func TestTheFailsafeKnowsACallThatMayBeACallBack(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, silenceSetup())
+	ctx := pbx.WaitRegistered()
+	cli := func(command string) string {
+		t.Helper()
+		out, err := pbx.Asterisk.CLI(ctx, command)
+		must(t, err)
+		return out
+	}
+	marked := func(what string, want bool) {
+		t.Helper()
+		id := "m" + strconv.Itoa(int(time.Now().UnixNano()))
+		c := callInSilence(ctx, pbx, id, carriersim.AddressDID(2), takesUpdate, "sendrecv")
+		bob, err := pbx.Phone("b1").WaitCall(ctx)
+		must(t, err)
+		must(t, bob.Answer(ctx))
+		var got bool
+		for _, l := range regexp.MustCompile(`(?m)^PJSIP/trk-[^!]*!neopbx-failsafe-inbound!`).FindAllString(cli("core show channels concise"), -1) {
+			got = regexp.MustCompile(`(?m)^\s*_?NPBX_LINE_STAYS=1\s*$`).MatchString(cli("core show channel " + l[:len(l)-len("!neopbx-failsafe-inbound!")]))
+		}
+		if got != want {
+			t.Errorf("%s: marked %v, want %v\n%s", what, got, want, cli("core show channels concise"))
+		}
+		must(t, bob.Hangup(ctx))
+		c.asked(t, ctx, 0)
+	}
+	ago := func(d time.Duration) string { return strconv.FormatInt(time.Now().Add(-d).Unix(), 10) }
+
+	help, err := pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, help.WaitAnswered(ctx))
+	must(t, help.Hangup(ctx))
+	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	pbx.StopEngine()
+	marked("after an emergency call the server placed", true)
+	cli("dialplan set global " + astconf.EmergencyAtVar + " " + ago(time.Hour+time.Minute))
+	marked("an hour after it", false)
+
+	help, err = pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, help.WaitAnswered(ctx))
+	marked("while an emergency call of the failsafe is up", true)
+	must(t, help.Hangup(ctx))
+	for !regexp.MustCompile(`Value: \d+`).MatchString(cli("database get neopbx-failsafe emergency")) {
+		time.Sleep(100 * time.Millisecond)
+	}
+	cli("dialplan set global NPBX_FS_EMERGENCY_AT " + ago(2*time.Hour))
+	marked("after it, when only the database knows", true)
+	cli("database put neopbx-failsafe emergency " + ago(time.Hour+time.Minute))
+	marked("an hour after that", false)
 }
 
 // upChannels keeps the name and the state of "core show channels concise".
@@ -310,4 +383,148 @@ func upChannels(concise string) string {
 		out += fmt.Sprintf("%s!%s!\n", l[1], l[2])
 	}
 	return out
+}
+
+// streamCallerPerl is silentCallerPerl over a connection, "tcp" or "tls". Its
+// arguments are host, protocol, called number, Call-ID, the methods it allows
+// and its own port. Once /tmp/gone-<Call-ID> is there it closes the
+// connection, and nothing listens on its port, so a new one is refused. With
+// /tmp/back-<...> it listens there again (TCP only) and answers, and with
+// /tmp/audio-<...> it sends audio.
+const streamCallerPerl = `use strict; use IO::Socket::INET; use IO::Select; use IPC::Open2;
+sub now { open(my $f, "<", "/proc/uptime") or die; return (split / /, <$f>)[0]; }
+my ($host, $proto, $to, $cid, $allow, $port) = @ARGV; $| = 1;
+my $rtp = IO::Socket::INET->new(PeerAddr=>$host, PeerPort=>9, Proto=>"udp") or die "udp $!"; my $ip = $rtp->sockhost;
+my ($in, $out, $pid, $listen);
+if ($proto eq "tls") { $pid = open2($in, $out, "openssl", "s_client", "-quiet", "-verify_quiet", "-bind", "$ip:$port", "-connect", "$host:5061") or die "tls $!"; }
+else { $in = $out = IO::Socket::INET->new(PeerAddr=>$host, PeerPort=>5060, LocalAddr=>$ip, LocalPort=>$port, ReuseAddr=>1, Proto=>"tcp") or die "tcp $!"; }
+my ($up, $me, $tag, $asked, $until, $buf, $media, $seq) = (uc $proto, "$ip:$port", "", 0, now() + 170, "", 0, 0);
+my $first = "From: <sip:+493023125703\@$ip>;tag=1\r\n"; my $contact = "Contact: <sip:x\@$me;transport=$proto>\r\n";
+sub sdp { return "v=0\r\no=- 1 1 IN IP4 $ip\r\ns=-\r\nc=IN IP4 $ip\r\nt=0 0\r\nm=audio 40000 RTP/AVP 8\r\na=rtpmap:8 PCMA/8000\r\na=sendrecv\r\n"; }
+sub body { my $b = shift; return ($b ? "Content-Type: application/sdp\r\n" : "")."Content-Length: ".length($b)."\r\n\r\n$b"; }
+sub out { syswrite($out, $_[0]); }
+sub req { my ($m, $c, $b) = @_; out("$m sip:$to\@$host;transport=$proto SIP/2.0\r\nVia: SIP/2.0/$up $me;branch=z9hG4bK$cid-$c-$m\r\nMax-Forwards: 70\r\n${first}To: <sip:$to\@$host>$tag\r\nCall-ID: $cid\r\nCSeq: $c $m\r\n${contact}Allow: $allow\r\n".body($b)); }
+sub took { my $m = shift;
+  if ($m =~ /^SIP\/2\.0 (\d+)/) { my $code = $1; my ($c, $of) = $m =~ /^CSeq: (\d+) (\w+)/mi;
+    if (!$tag && $code > 100 && $m =~ /^To:[^\r\n]*(;tag=[^\r\n;]+)/mi) { $tag = $1; }
+    $media = $1 if $m =~ /^m=audio (\d+)/m; req("ACK", $c, "") if $code >= 200 && $of eq "INVITE"; return 1; }
+  my ($m0) = $m =~ /^(\w+) /; return 1 if $m0 eq "ACK";
+  my ($via) = $m =~ /^((?:Via:[^\r\n]*\r\n)+)/mi; my ($f) = $m =~ /^(From:[^\r\n]*\r\n)/mi; my ($t) = $m =~ /^(To:[^\r\n]*\r\n)/mi; my ($cs) = $m =~ /^(CSeq:[^\r\n]*\r\n)/mi;
+  out("SIP/2.0 200 OK\r\n$via$f$t${cs}Call-ID: $cid\r\n${contact}Allow: $allow\r\n".body($m0 eq "INVITE" ? sdp() : ""));
+  $asked++; return $m0 ne "BYE"; }
+req("INVITE", 1, sdp());
+while (now() < $until) {
+  last if -e "/tmp/end-$cid";
+  if ($in && !$listen && -e "/tmp/gone-$cid") { if ($pid) { kill 9, $pid; waitpid $pid, 0; } close $in; close $out if $out != $in; $in = $out = undef; print "closed\n"; }
+  if (!$listen && -e "/tmp/back-$cid") { $listen = IO::Socket::INET->new(LocalAddr=>$ip, LocalPort=>$port, Listen=>5, ReuseAddr=>1, Proto=>"tcp") or die "listen $!"; print "back\n"; }
+  if ($media && -e "/tmp/audio-$cid") { send($rtp, pack("CCnNN", 128, 8, ++$seq & 65535, $seq * 160, 7).("\xd5" x 160), 0, sockaddr_in($media, inet_aton($host))) for 1; }
+  my $s = IO::Select->new(grep { $_ } $in, $listen); if (!$s->count) { select(undef, undef, undef, 0.02); next; }
+  for my $r ($s->can_read(0.02)) {
+    if ($listen && $r == $listen) { $in = $out = $listen->accept; $buf = ""; next; }
+    if (!sysread($r, $buf, 65535, length $buf)) { $in = $out = undef; next; }
+    while ($buf =~ /^(.*?\r\n\r\n)/s) { my $h = $1; my ($l) = $h =~ /^(?:Content-Length|l):\s*(\d+)/mi; $l ||= 0;
+      last if length($buf) < length($h) + $l; took(substr($buf, 0, length($h) + $l, "")) or $until = 0; }
+  }
+}
+kill 9, $pid if $pid; print "asked $asked\n";
+`
+
+// A call over a line that takes no new connection ends like one whose line
+// gives no answer: after 32 seconds and several questions, not after one. It
+// stays when the line takes connections again or sends audio meanwhile, and
+// when Asterisk cannot ask at all, because the call came over a connection the
+// line is not set to (#2975).
+func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
+	t.Parallel()
+	type caller struct {
+		name, proto, allow, then string
+		ends                     bool
+	}
+	for _, line := range []struct {
+		transport astconf.Transport
+		callers   []caller
+	}{
+		{astconf.TransportTCP, []caller{{"update", "tcp", takesUpdate, "", true}, {"invite", "tcp", takesNoUpdate, "", true},
+			{"back", "tcp", takesUpdate, "back", false}, {"audio", "tcp", takesUpdate, "audio", false}}},
+		{astconf.TransportTLS, []caller{{"update", "tls", takesUpdate, "", true}, {"invite", "tls", takesNoUpdate, "", true}}},
+		{astconf.TransportUDP, []caller{{"unaskable", "tcp", takesUpdate, "", false}}},
+	} {
+		t.Run(string(line.transport), func(t *testing.T) {
+			t.Parallel()
+			setup := silenceSetup()
+			// A phone over TLS, so Asterisk listens there
+			setup.Extensions[0].Devices = append(setup.Extensions[0].Devices, calls.Device{ID: "a9", SRTP: true})
+			configure := setup.Configure
+			setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+				for i := range cfg.Trunks {
+					if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
+						tr.Transport, tr.QualifySeconds = line.transport, -1
+					}
+				}
+				return configure(p, cfg)
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.WaitRegistered()
+			callers := map[string]*silentCaller{}
+			for i, tc := range line.callers {
+				c := &silentCaller{id: tc.name, done: make(chan string, 1)}
+				callers[tc.name] = c
+				go func() {
+					out, errOut, err := pbx.Carrier.Asterisk().Exec(ctx, "perl", "-e", streamCallerPerl, pbx.Asterisk.IP, tc.proto,
+						carriersim.AddressDID(3), tc.name, tc.allow, strconv.Itoa(45000+i))
+					c.done <- fmt.Sprint(out, errOut, err)
+				}()
+				// One after the other, so the call's id says which one it is
+				must(t, waitAnswered(ctx, pbx, fmt.Sprintf("c%d", i+1)))
+			}
+			time.Sleep(2*testSilence*time.Second + time.Second)
+			for _, c := range callers {
+				c.becomes(t, ctx, pbx, "gone")
+			}
+			start := time.Now()
+			time.Sleep(testSilence*time.Second + 12*time.Second) // two questions at least could not be sent
+			for _, tc := range line.callers {
+				if tc.then != "" {
+					callers[tc.name].becomes(t, ctx, pbx, tc.then)
+				}
+			}
+			for i, tc := range line.callers {
+				if !tc.ends {
+					continue
+				}
+				rec, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", i+1))
+				must(t, err)
+				took := rec.EndedAt.Sub(start)
+				if took < 30*time.Second || took > testSilence*time.Second+55*time.Second {
+					t.Errorf("%s: ended after %s", tc.name, took)
+				}
+				t.Logf("%s: ended after %s", tc.name, took)
+				lostLine(t, tc.name, rec)
+			}
+			time.Sleep(time.Until(start.Add(65 * time.Second)))
+			for i, tc := range line.callers {
+				if rec, ok := pbx.Journal.Get(fmt.Sprintf("c%d", i+1)); !tc.ends && (!ok || rec.Ended()) {
+					t.Errorf("%s: the call ended: %+v", tc.name, rec)
+				}
+				callers[tc.name].becomes(t, ctx, pbx, "end")
+				if want := map[string]int{"update": 1, "invite": 1, "back": 5}[tc.name]; want > 0 {
+					callers[tc.name].asked(t, ctx, want)
+				}
+			}
+		})
+	}
+}
+
+// waitAnswered waits until the call's record says it was answered.
+func waitAnswered(ctx context.Context, pbx *calls.PBX, id string) error {
+	for {
+		if rec, ok := pbx.Journal.Get(id); ok && !rec.AnsweredAt.IsZero() {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("%s was not answered: %w", id, ctx.Err())
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 }

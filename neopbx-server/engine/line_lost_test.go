@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -73,7 +74,7 @@ func TestACallSaysThatItsLineWasGone(t *testing.T) {
 // that may be the emergency service calling back, and of no other (#2959).
 func TestOnlyAnEmergencyCallsLineIsNeverAsked(t *testing.T) {
 	h := newRoutingHarness(t)
-	marked := func(what string, want string) {
+	marked := func(what string, want string, on ...int) {
 		t.Helper()
 		app, err := h.ast.Application(context.Background())
 		if err != nil {
@@ -97,8 +98,8 @@ func TestOnlyAnEmergencyCallsLineIsNeverAsked(t *testing.T) {
 				t.Errorf("%s: %s has the mark %q, want %q", what, ch.Name, v, want)
 			}
 		}
-		if lines != 1 {
-			t.Errorf("%s: %d channels on a line, want 1", what, lines)
+		if n := append(on, 1)[0]; lines != n {
+			t.Errorf("%s: %d channels on a line, want %d", what, lines, n)
 		}
 	}
 	from := asterisk.Party{Number: "04066969123"}
@@ -118,9 +119,30 @@ func TestOnlyAnEmergencyCallsLineIsNeverAsked(t *testing.T) {
 	marked("an emergency call", "1")
 	h.a1.HangUp()
 	h.settle()
+	// The failsafe learns from Asterisk when it was (#2976)
+	at, err := h.ast.GlobalVariable(context.Background(), astconf.EmergencyAtVar)
+	if want := strconv.FormatInt(h.eng.now().Unix(), 10); err != nil || at != want {
+		t.Errorf("Asterisk has %q as the time of the last emergency call, want %q (%v)", at, want, err)
+	}
+	// One that started again has forgotten it and is told once more
+	if err := h.ast.SetGlobalVariable(context.Background(), astconf.EmergencyAtVar, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.ast.Disconnect()
+	h.settle()
+	h.ast.Reconnect()
+	h.settle()
+	if again, err := h.ast.GlobalVariable(context.Background(), astconf.EmergencyAtVar); err != nil || again != at {
+		t.Errorf("after a reconnect Asterisk has %q as the time of the last emergency call, want %q (%v)", again, at, err)
+	}
 	h.carrierA.CallIn("03023125001", from, nil)
 	h.settle()
 	marked("a call that may be the emergency service calling back", "1")
+	h.a1.Answer()
+	h.settle()
+	h.a1.Transfer("04066969123")
+	h.settle()
+	marked("that call passed on to a number outside", "1", 2)
 	h.carrierA.HangUp()
 	h.settle()
 }

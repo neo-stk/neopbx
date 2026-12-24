@@ -16,12 +16,17 @@
       "title": "BroadSoft Partner Configuration Guide, Algo 8186/8188/8301 Paging Devices (sample algom<MAC>.conf)",
       "version": "as of 2026-12-10",
       "url": "https://www.algosolutions.com/wp-content/uploads/2021/08/Broadworks_Algo_8186_8188_8301-Paging-Devices.pdf"
+    },
+    {
+      "title": "Algo: TLS and Mutual Authentication (the factory device certificate and its authority)",
+      "version": "2021-12-28",
+      "url": "https://www.algosolutions.com/wp-content/uploads/2022/02/TLS-and-Mutual-Authentication-Guide.pdf"
     }
   ],
-  "client_ca": [],
+  "client_ca": ["algo-root-ca.crt", "algo-intermediate-ca.crt", "algo-issuing-ca.crt"],
   "unconfirmed": [
     "user_agent_form",
-    "device_ca_missing",
+    "device_certificate_mac",
     "first_contact_switch",
     "tls_versions"
   ],

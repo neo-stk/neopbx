@@ -40,7 +40,7 @@ export NEOPBX_ASTERISK_IMAGE=${NEOPBX_ASTERISK_IMAGE:-neopbx-asterisk:dev}
 go=${GO:-go}
 part=${CALLS_PART:-}
 tryout='^TestTheTryOutTakesTheWayARealCallTakes$'
-slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying|TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister|TestAnExplicitUnregisterCancelsTheDeferredSignIn|TestChangingThePasswordWhileTheUnregisterWaits|TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider|TestSessionTimersKeepACallUp|TestSessionRefreshesSayWhatTheFirstInviteSaid|TestASilentLineKeepsItsCallsUntilItIsGone|TestALineThatIsGoneEndsNoEmergencyCall)$'
+slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying|TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister|TestAnExplicitUnregisterCancelsTheDeferredSignIn|TestChangingThePasswordWhileTheUnregisterWaits|TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider|TestSessionTimersKeepACallUp|TestSessionRefreshesSayWhatTheFirstInviteSaid|TestASilentLineKeepsItsCallsUntilItIsGone|TestALineThatIsGoneEndsNoEmergencyCall|TestALineThatRefusesConnectionsLosesItsCalls)$'
 # Every test calls/adopt_test.go defines, so a new one there is in the part
 restart="^($(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' calls/adopt_test.go | paste -sd '|'))\$"
 # A part has 12 of the step's 15 minutes per test binary; "$@" may say

@@ -60,6 +60,32 @@ describe('Admin Home API schema and fixtures', () => {
 describe('attentionCopy describes each condition', () => {
 	const cases: { item: HomeAttentionItem; title: string; detail: string; action: string }[] = [
 		{
+			// A maker's authority that ends in the coming year (#3012)
+			item: {
+				kind: 'phone_maker_authority_ending',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/backup#system-updates',
+				details: { maker: 'Algo', ends: '2028-12-14T20:21:11.000Z', ended: 'false', required: 'false' }
+			},
+			title: 'NeoPBX can check Algo device certificates only until December 14, 2028',
+			detail: 'Otherwise these phones count as phones without a device certificate from then on.',
+			action: 'Open updates'
+		},
+		{
+			item: {
+				kind: 'phone_maker_authority_ending',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/backup#system-updates',
+				details: { maker: 'Algo', ends: '2028-12-14T20:21:11.000Z', ended: 'true', required: 'true' }
+			},
+			title: 'NeoPBX can no longer check Algo device certificates',
+			detail:
+				'Until then these phones count as phones without a device certificate. Without one they get no settings',
+			action: 'Open updates'
+		},
+		{
 			item: {
 				kind: 'call_flow_messages_lost',
 				severity: 'warning',

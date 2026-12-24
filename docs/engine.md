@@ -506,31 +506,37 @@ is left at the takeover, the caller's phone is told to ring again, unless the br
 
 ### A line that is gone
 
-A provider can lose a call without ending it: its server restarts, or the way to it is cut. No BYE
-comes, and nothing in the audio tells such a call from one that is only silent. So Asterisk asks
-(build level 9, `docker/asterisk/silent-line.patch`, #2959). When an answered call on a line or a
-bridge got neither RTP nor RTCP for 60 seconds (`NPBX_LINE_SILENCE_SECONDS` on the endpoint,
-`astconf.LineSilenceSeconds`), it sends a refresh of the session: an UPDATE where the other side
-takes it, else a re-INVITE with the audio as it is.
+Calls over a line do not end by themselves for now when the provider is gone: a fault in Asterisk, details with
+the lead. Such a call stays up until somebody on it hangs up.
+
+What ends them is built and tested, but no line has it (`astconf.AskSilentLines` is off, #2959). The call tests
+turn it on for their lines (`Trunk.SilenceSeconds`). With it on, `docker/asterisk/silent-line.patch` sends a
+refresh of the session when an answered call on a line or a bridge got neither RTP nor RTCP for 60 seconds
+(`NPBX_LINE_SILENCE_SECONDS` on the endpoint): an UPDATE where the other side takes it, else a re-INVITE with the
+audio as it is.
 
 - Any answer but 481 and 408 keeps the call up, a refusal too, and the question comes again after the next
-  60 silent seconds. A call on hold in either direction, a muted member of a conference room, a fax and an
-  announcement that only goes one way therefore stay up.
-- With 481 (no such call) or 408 the call ends at once. Without any answer Asterisk waits 32 seconds for
-  one and 32 more for the answer to its BYE, so the call ends about two minutes after the line went away.
-  The line's leg has the result `line_lost` and the call `ended_by` `system`. The call log says "the other
-  side was gone".
-- On a line over TCP or TLS the call stays up while the other side's address refuses the connection:
-  the question then never goes out. It comes again after the next 60 silent seconds.
-- During a T.38 fax nobody is asked: the audio is off, and the clock with it. The fax has its own longest
-  duration.
-- An emergency call is never asked and never ends for silence, nor does a call that may be the
-  emergency service calling back. The engine sets `NPBX_LINE_STAYS` on their line's channel, and the
-  failsafe on an emergency call's. Such a call ends when somebody on it hangs up, or when the provider
-  agreed to a session timer and that runs out, as before.
+  60 silent seconds. With 481 or 408 the call ends at once.
+- Without any answer the call ends about two minutes after the line went away: 60 seconds, 32 for the question and
+  32 for the BYE. The line's leg has the result `line_lost`, the call `ended_by` `system`, and the call log says
+  "the other side was gone".
+- On a line over TCP or TLS that refuses the connection the question is tried again every 8 seconds. After 32
+  seconds without one the call ends in the same way (build level 10, #2975). It stays when the line takes a
+  connection again or sends audio meanwhile. A question Asterisk cannot even try to send, because the call came
+  over another transport than the line is set to, ends nothing.
+- During a T.38 fax nobody is asked. The fax has its own longest duration.
 
-It works the same with the server down, except that nothing knows then which incoming call may be a call
-back: those are asked like any other. The time is no setting: being asked costs a call nothing.
+An emergency call is never asked, nor is a call that may be the emergency service calling back. Their channels on
+a line have the mark `NPBX_LINE_STAYS`, whether the question is on or off, also when the call goes on to a number
+outside. With the server up the engine sets it, for the numbers a call back can reach. With the server down the
+failsafe sets it on its emergency calls and on every call that comes in within an hour of the last emergency call
+(#2976), since it knows no departments. It takes the time of that call from three places: the global variable
+`NPBX_EMERGENCY_AT`, which the engine sets when an emergency call goes out, when it ends and when it connects to
+Asterisk; and, for the failsafe's own emergency calls, the global variable `NPBX_FS_EMERGENCY_AT` from the start on
+and the entry `neopbx-failsafe/emergency` of Asterisk's database from the end on. An emergency call waits for no
+disk, so the database gets nothing at its start. When the server stops during an emergency call, the hour counts
+from that call's start.
+
 A session timer that runs out also ends the leg with `line_lost`.
 
 ### Companions

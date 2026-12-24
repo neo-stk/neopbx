@@ -191,7 +191,7 @@ func TestASnomPhoneProvisionsFromTheDatabaseThroughThePhonesListener(t *testing.
 	set := prov.DefaultSettings()
 	svc, err := prov.NewService(phones, prov.NewTokens(testSecret), func(context.Context) (prov.Settings, error) { return set, nil })
 	must(t, err)
-	svc.Catalog.Vendor("snom").UseClientCA(ca.pool)
+	svc.Catalog.Vendor("snom").UseClientCA(ca.cert)
 	svc.Notifier, svc.Contacts = cli{p}, cli{p}
 
 	// The phones' listener with the server's certificate

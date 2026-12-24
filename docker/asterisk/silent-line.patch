@@ -3,8 +3,9 @@ Asterisk 24.0.0. The channel variable NPBX_LINE_SILENCE_SECONDS, set on the endp
 line, says after how many seconds without RTP and RTCP, on an answered call, held or not.
 The question is a refresh of the session (UPDATE where the other side takes it, else a
 re-INVITE). Any answer keeps the call up, and the question comes again after the same time.
-Without an answer, or with 481, PJSIP ends the call. A channel with NPBX_LINE_STAYS is never
-asked. An endpoint with rtp_timeout and without the variables is cut as before.
+Without an answer, or with 481, PJSIP ends the call. A line that takes no connection for the
+question, over TCP or TLS, is asked again every 8 seconds, and after 32 seconds the call ends
+like one without an answer. A channel with NPBX_LINE_STAYS is never asked. An endpoint with rtp_timeout and without the variables is cut as before.
 Applies to the pristine release on its own.
 
 --- a/res/res_pjsip_sdp_rtp.c
@@ -18,7 +19,7 @@ Applies to the pristine release on its own.
  
  #include "asterisk/res_pjsip.h"
  #include "asterisk/res_pjsip_session.h"
-@@ -101,6 +103,81 @@
+@@ -101,6 +103,258 @@
  	return (keepalive - interval) * 1000;
  }
  
@@ -57,28 +58,205 @@ Applies to the pristine release on its own.
 +}
 +
 +/*!
++ * \brief Milliseconds between two tries to ask a line that takes no connection, and the
++ * seconds after which such a line counts as one that gives no answer (SIP's timer F)
++ */
++#define LINE_RETRY_MS 8000
++#define LINE_NO_ANSWER_SECONDS 32
++
++/*! \brief What a silent line was asked, only touched in its session's serializer */
++struct silent_line {
++	/*! A question is on its way */
++	unsigned int asked:1;
++	/*! Since when no question could be sent, 0 for one that was */
++	time_t unreachable;
++};
++
++static const struct ast_datastore_info silent_line_info = {
++	.type = "neopbx_silent_line",
++	.destroy = ast_free_ptr,
++};
++
++static struct silent_line *silent_line_get(struct ast_sip_session *session)
++{
++	struct ast_datastore *datastore;
++	struct silent_line *line = NULL;
++
++	datastore = ast_sip_session_get_datastore(session, silent_line_info.type);
++	if (!datastore) {
++		datastore = ast_sip_session_alloc_datastore(&silent_line_info, silent_line_info.type);
++		if (datastore && ((datastore->data = ast_calloc(1, sizeof(*line))) == NULL
++			|| ast_sip_session_add_datastore(session, datastore))) {
++			ao2_ref(datastore, -1);
++			datastore = NULL;
++		}
++	}
++	if (datastore) {
++		/* The session keeps the datastore until it ends */
++		line = datastore->data;
++		ao2_ref(datastore, -1);
++	}
++	return line;
++}
++
++/*!
++ * \brief Whether a line may be asked now, and its call may end for want of an answer
++ *
++ * Not once the call has ended, during a T.38 fax, or when the call was marked meanwhile.
++ */
++static int silent_line_counts(struct ast_sip_session *session)
++{
++	unsigned int silence;
++
++	return session->channel && session->inv_session
++		&& session->inv_session->state == PJSIP_INV_STATE_CONFIRMED
++		&& session->active_media_state
++		&& session->active_media_state->default_session[AST_MEDIA_TYPE_AUDIO]
++		&& session->active_media_state->default_session[AST_MEDIA_TYPE_AUDIO]->rtp
++		&& line_silence(session->channel, &silence) && silence;
++}
++
++/*! \brief The other side answered the question, whatever it said */
++static int silent_line_answered(struct ast_sip_session *session, pjsip_rx_data *rdata)
++{
++	struct silent_line *line = silent_line_get(session);
++
++	if (line && rdata->msg_info.msg->line.status.code >= 200) {
++		line->asked = 0;
++		line->unreachable = 0;
++	}
++	return 0;
++}
++
++static void silent_line_tsx_state(pjsip_transaction *tsx, pjsip_event *e);
++
++/*! \brief Hears on the dialog of a line's call when a question could not be sent */
++static pjsip_module silent_line_module = {
++	.name = { "Silent Line Module", 18 },
++	.priority = PJSIP_MOD_PRIORITY_APPLICATION + 1,
++	.on_tsx_state = silent_line_tsx_state,
++};
++
++/*!
 + * \brief Ask a line that sends no media whether the call is still there
 + *
 + * The question is a refresh of the session, which every SIP system has to answer. Whatever
 + * the answer is, the call goes on: a call may be silent for good reasons. Only when there is
 + * none, or when the other side says that it knows no such call (481), PJSIP ends the call.
++ * It does not when the question cannot be sent, on a connection the other side refuses:
++ * silent_line_not_sent() sees to that.
 + */
++static void silent_line_ask(struct ast_sip_session *session, struct silent_line *line)
++{
++	pjsip_dlg_add_usage(session->inv_session->dlg, &silent_line_module, NULL);
++	line->asked = 1;
++	if (session->inv_session->options & PJSIP_INV_SUPPORT_UPDATE) {
++		ast_sip_session_refresh(session, NULL, NULL, silent_line_answered,
++			AST_SIP_SESSION_REFRESH_METHOD_UPDATE, 0, NULL);
++	} else {
++		ast_sip_session_refresh(session, NULL, NULL, silent_line_answered,
++			AST_SIP_SESSION_REFRESH_METHOD_INVITE, 1, NULL);
++	}
++}
++
 +static int ask_silent_line(void *data)
 +{
 +	struct ast_sip_session *session = data;
++	struct silent_line *line;
 +
-+	if (session->inv_session && session->inv_session->state == PJSIP_INV_STATE_CONFIRMED) {
-+		if (session->inv_session->options & PJSIP_INV_SUPPORT_UPDATE) {
-+			ast_sip_session_refresh(session, NULL, NULL, NULL,
-+				AST_SIP_SESSION_REFRESH_METHOD_UPDATE, 0, NULL);
-+		} else if (session->active_media_state->default_session[AST_MEDIA_TYPE_AUDIO]) {
-+			/* Not during a T.38 fax: an INVITE speaks about the media */
-+			ast_sip_session_refresh(session, NULL, NULL, NULL,
-+				AST_SIP_SESSION_REFRESH_METHOD_INVITE, 1, NULL);
++	/* While a line takes no connection, silent_line_again() asks */
++	if (silent_line_counts(session) && (line = silent_line_get(session)) && !line->unreachable) {
++		silent_line_ask(session, line);
++	}
++	ao2_ref(session, -1);
++	return 0;
++}
++
++/*! \brief Ask a line again that took no connection for the last question */
++static int silent_line_again(void *data)
++{
++	struct ast_sip_session *session = data;
++	struct silent_line *line = silent_line_get(session);
++
++	if (!line || !line->unreachable) {
++		return 0;
++	}
++	if (!silent_line_counts(session) || ast_rtp_instance_get_last_rx(
++		session->active_media_state->default_session[AST_MEDIA_TYPE_AUDIO]->rtp) > line->unreachable) {
++		/* There is audio again, or nobody asks any more */
++		line->unreachable = 0;
++		return 0;
++	}
++	silent_line_ask(session, line);
++	return 0;
++}
++
++/*! \brief A question could not be sent: try again, or end the call like one without an answer */
++static int silent_line_not_sent(void *data)
++{
++	struct ast_sip_session *session = data;
++	struct silent_line *line = silent_line_get(session);
++	time_t now = time(NULL);
++	pjsip_tx_data *tdata = NULL;
++
++	if (!line || !line->asked) {
++		ao2_ref(session, -1);
++		return 0;
++	}
++	line->asked = 0;
++	if (!line->unreachable) {
++		line->unreachable = now;
++	}
++	if (!silent_line_counts(session)) {
++		line->unreachable = 0;
++	} else if (now - line->unreachable < LINE_NO_ANSWER_SECONDS) {
++		struct ast_sip_sched_task *again;
++
++		/* Without a name it gets one of its own: two tasks may not have the same */
++		again = ast_sip_schedule_task(session->serializer, LINE_RETRY_MS, silent_line_again,
++			NULL, session,
++			AST_SIP_SCHED_TASK_ONESHOT | AST_SIP_SCHED_TASK_DATA_AO2);
++		if (again) {
++			ao2_ref(again, -1);
++		} else {
++			line->unreachable = 0;
++		}
++	} else if (ast_rtp_instance_get_last_rx(
++		session->active_media_state->default_session[AST_MEDIA_TYPE_AUDIO]->rtp) > line->unreachable) {
++		line->unreachable = 0;
++	} else {
++		ast_log(LOG_NOTICE, "%s: the line takes no connection for %d seconds, ending the call\n",
++			ast_channel_name(session->channel), (int) (now - line->unreachable));
++		if (pjsip_inv_end_session(session->inv_session, PJSIP_SC_REQUEST_TIMEOUT, NULL, &tdata) == PJ_SUCCESS
++			&& tdata) {
++			ast_sip_session_send_request(session, tdata);
 +		}
 +	}
 +	ao2_ref(session, -1);
 +	return 0;
++}
++
++/*!
++ * \brief Hear that a request of the call found no connection
++ *
++ * Runs in any thread, with the dialog locked. A request Asterisk could not even try to send
++ * (PJSIP_EVENT_USER) does not count: the line is set to another transport than the one the
++ * call came over, which says nothing about the other side.
++ */
++static void silent_line_tsx_state(pjsip_transaction *tsx, pjsip_event *e)
++{
++	struct ast_sip_session *session;
++	pjsip_dialog *dlg;
++
++	if (tsx->role != PJSIP_ROLE_UAC || tsx->state != PJSIP_TSX_STATE_TERMINATED
++		|| e->type != PJSIP_EVENT_TSX_STATE || e->body.tsx_state.type != PJSIP_EVENT_TRANSPORT_ERROR
++		|| tsx->method.id == PJSIP_BYE_METHOD || !(dlg = pjsip_tsx_get_dlg(tsx))) {
++		return;
++	}
++	session = ast_sip_dialog_get_session(dlg);
++	if (session && ast_sip_push_task(session->serializer, silent_line_not_sent, session)) {
++		ao2_ref(session, -1);
++	}
 +}
 +
 +static void push_ask_silent_line(struct ast_channel *chan)
@@ -100,7 +278,7 @@ Applies to the pristine release on its own.
  /*! \brief Check whether RTP is being received or not */
  static int rtp_check_timeout(const void *data)
  {
-@@ -110,6 +187,7 @@
+@@ -110,6 +364,7 @@
  	int elapsed;
  	int now;
  	int timeout;
@@ -108,7 +286,7 @@ Applies to the pristine release on its own.
  
  	if (!rtp) {
  		return 0;
-@@ -143,6 +221,17 @@
+@@ -143,6 +398,17 @@
  		return (timeout - elapsed) * 1000;
  	}
  
@@ -118,7 +296,7 @@ Applies to the pristine release on its own.
 +				ast_channel_name(chan), elapsed);
 +			push_ask_silent_line(chan);
 +		}
-+		ast_rtp_instance_set_last_rx(rtp, now);
++		/* The time of the last media stays: it says whether some came since the question */
 +		ast_channel_unref(chan);
 +		return timeout * 1000;
 +	}
@@ -126,7 +304,7 @@ Applies to the pristine release on its own.
  	ast_log(LOG_NOTICE, "Disconnecting channel '%s' for lack of %s RTP activity in %d seconds\n",
  		ast_channel_name(chan), ast_codec_media_type2str(session_media->type), elapsed);
  
-@@ -2405,6 +2494,16 @@
+@@ -2405,6 +2671,16 @@
  
  	rtp_timeout = ast_rtp_instance_get_timeout(session_media->rtp);
  
@@ -143,3 +321,23 @@ Applies to the pristine release on its own.
  	if (rtp_timeout) {
  		session_media->timeout_sched_id = ast_sched_add_variable(sched,	rtp_timeout*1000, rtp_check_timeout,
  			session_media, 1);
+@@ -2514,6 +2790,7 @@
+ static int unload_module(void)
+ {
+ 	ast_sip_session_unregister_supplement(&video_info_supplement);
++	ast_sip_unregister_service(&silent_line_module);
+ 	ast_sip_session_unregister_sdp_handler(&video_sdp_handler, STR_VIDEO);
+ 	ast_sip_session_unregister_sdp_handler(&audio_sdp_handler, STR_AUDIO);
+ 
+@@ -2552,6 +2829,11 @@
+ 		goto end;
+ 	}
+ 
++	if (ast_sip_register_service(&silent_line_module)) {
++		ast_log(LOG_ERROR, "Unable to register the module that asks silent lines\n");
++		goto end;
++	}
++
+ 	if (ast_sip_session_register_sdp_handler(&audio_sdp_handler, STR_AUDIO)) {
+ 		ast_log(LOG_ERROR, "Unable to register SDP handler for %s stream type\n", STR_AUDIO);
+ 		goto end;
