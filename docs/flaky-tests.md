@@ -17,6 +17,11 @@ the contract, `retries` of Playwright and `retry` of vitest for the browser and 
 - Code that does not compile and a run in which no test matched are red at once. When a test
   binary dies, every test it had not come to runs in the second try too.
 
+The first try of the Go tests keeps its temporary files in 2 GB of memory, since SQLite waits for the
+disk at every commit; the second try uses the disk. A test that fills the memory is named in the
+job's summary and is not on the list. With less than 6 GB of memory free, the first try uses the
+disk too.
+
 A job or a Go package that used 80 % of its time limit is on the list too, as "Time limit".
 
 `.github/workflows/chance.yml` writes the list after each run of CI, from main's own copy, since a
