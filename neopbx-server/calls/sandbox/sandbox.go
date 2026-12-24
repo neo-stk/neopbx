@@ -375,7 +375,8 @@ type Sandbox struct {
 // (ExtraNetwork): containers started with it are on that network. ip is the
 // test process's own address there.
 func (s *Sandbox) On(network, ip string) *Sandbox {
-	return &Sandbox{Docker: s.Docker, Network: network, Run: s.Run, IP: ip, Image: s.Image, home: s}
+	// The first two fixed addresses are the test process's and the server's
+	return &Sandbox{Docker: s.Docker, Network: network, Run: s.Run, IP: ip, Image: s.Image, home: s, fixed: 2}
 }
 
 var (

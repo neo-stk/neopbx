@@ -31,7 +31,6 @@ const (
 	FilePJSIPACL       = "pjsip_acl.conf"
 	FileManager        = "manager.conf"
 	FileLimits         = "neopbx_limits.conf"
-	FileDNS            = "dnsmgr.conf"
 )
 
 // staticFiles are written so that every module NeoPBX's Asterisk build
@@ -116,13 +115,6 @@ func Render(cfg Config) (Files, error) {
 		}
 		out[name] = b
 	}
-	if s := cfg.System; s.ExternalAddress != "" && !isAddress(s.ExternalAddress) {
-		b, err := renderDNS().bytes()
-		if err != nil {
-			return nil, err
-		}
-		out[FileDNS] = b
-	}
 	for name, f := range staticFiles {
 		w := newConfWriter(name)
 		w.comment("", f.comment)
@@ -139,19 +131,6 @@ func Render(cfg Config) (Files, error) {
 		out[name] = b
 	}
 	return out, nil
-}
-
-// renderDNS has Asterisk look the external address up again and again when
-// it is a host name, for a server whose public address changes: it reads the
-// name once otherwise and tells everybody the old address until it restarts
-// (#156). Only such a server has the file.
-func renderDNS() *confWriter {
-	w := newConfWriter(FileDNS)
-	w.comment("", "Looks the external address of pjsip_transports.conf up again every minute.")
-	w.section("general")
-	w.setBool("enable", true)
-	w.setInt("refreshinterval", 60)
-	return w
 }
 
 // renderIndications writes the call progress tones of the server's zone.
@@ -305,10 +284,13 @@ func renderPJSIP(cfg Config) *confWriter {
 
 func renderTransports(cfg Config) *confWriter {
 	w := newConfWriter(FilePJSIPTransport)
-	w.comment("", "A reload starts a new transport. A changed or removed transport keeps",
-		"running as before until a restart; a new certificate under the same file",
-		"name needs none.")
+	w.comment("", "A reload starts a new transport and takes new external addresses and local",
+		"networks. Everything else of a changed or removed transport stays as before",
+		"until a restart; a new certificate under the same file name needs none.")
 	s := cfg.System
+	if about := externalComment(s); about != nil {
+		w.comment(about...)
+	}
 	nat := func() {
 		nets := make([]string, 0, len(s.LocalNetworks))
 		for _, n := range s.LocalNetworks {
@@ -322,9 +304,9 @@ func renderTransports(cfg Config) *confWriter {
 				w.set("local_net", n)
 			}
 		}
-		if s.ExternalAddress != "" {
-			w.set("external_media_address", s.ExternalAddress)
-			w.set("external_signaling_address", s.ExternalAddress)
+		if external := s.externalAddress(); external != "" {
+			w.set("external_media_address", external)
+			w.set("external_signaling_address", external)
 		}
 	}
 	tlsOptions := func(t Transport) {
@@ -485,11 +467,11 @@ func renderDevices(cfg Config) *confWriter {
 			if d.ICE {
 				w.setBool("ice_support", true)
 			}
-			if cfg.System.ExternalAddress != "" {
+			if from := cfg.System.fromAddress(); from != "" {
 				// Contact and Via carry the external address (res_pjsip_nat),
 				// From would carry the machine's own: phones show it and
 				// call it back (#277).
-				w.set("from_domain", cfg.System.ExternalAddress)
+				w.set("from_domain", from)
 			}
 		}
 		if d.SRTP || d.SRTPOptional {
@@ -959,16 +941,17 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 }
 
 // trunkFromDomain is the domain in From and P-Asserted-Identity of what a
-// line sends. A line without one of its own gets the external address: the
+// line sends. A line without one of its own gets the external address, or
+// the server's own public one (fromAddress): the
 // NAT settings change Contact, Via and the SDP, and Asterisk would put the
 // machine's private address into these two (#277 for phones, #156 for
 // lines). A provider in the local networks, a bridge and a line over IPv6
 // keep what they had.
 func trunkFromDomain(s System, t Trunk) string {
-	if t.FromDomain != "" || s.ExternalAddress == "" || t.Bridge || t.Mode == TrunkPeer || t.IPv6() || t.NameLocal || s.local(t.nextHop()) {
+	if t.FromDomain != "" || t.Bridge || t.Mode == TrunkPeer || t.IPv6() || t.NameLocal || s.local(t.nextHop()) {
 		return t.FromDomain
 	}
-	return s.ExternalAddress
+	return s.fromAddress()
 }
 
 // trunkTransport names the transport a trunk's requests leave on: the

@@ -181,6 +181,12 @@ type Options struct {
 	// (sandbox.IPv6Network): it then speaks SIP and audio over both
 	// versions, and IPv6 says where.
 	IPv6Network string
+	// Certificate makes the simulator speak SIP over TCP and TLS too, with
+	// the certificate and key it returns for the simulator's address, in PEM.
+	Certificate func(ip string) (cert, key []byte, err error)
+	// PBXTransport is how the address-based trunk calls NeoPBX: "tcp", or
+	// "" for UDP. It needs Certificate.
+	PBXTransport string
 	// UseSDPForRTP sends media to the address in the offer, even when
 	// incoming RTP comes from a different address.
 	UseSDPForRTP bool
@@ -281,6 +287,8 @@ type templateData struct {
 	RegistrationPassword string
 	ARIPassword          string
 	Network              string
+	Streams              bool
+	PBXTransport         string
 	PBXHost              string
 	PBXPort              int
 	Phones               []Phone
@@ -429,6 +437,8 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 		FailsafeMark:         opts.FailsafeMark,
 		UseSDPForRTP:         opts.UseSDPForRTP,
 		IPv6:                 opts.IPv6Network != "",
+		Streams:              opts.Certificate != nil,
+		PBXTransport:         opts.PBXTransport,
 		RegistrationUser:     RegistrationUser,
 		EmergencyNumbers:     []string{"110", "112"},
 		RegistrationPassword: secret(),
@@ -508,8 +518,19 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 	if opts.IPv6Network != "" {
 		alsoOn[opts.IPv6Network] = ""
 	}
+	ip := ""
+	if opts.Certificate != nil {
+		if ip, err = sb.NewIP(ctx); err != nil {
+			return nil, err
+		}
+		cert, key, err := opts.Certificate(ip)
+		if err != nil {
+			return nil, err
+		}
+		tones["carriersim/tls/cert.pem"], tones["carriersim/tls/key.pem"] = cert, key
+	}
 	ast, err := sb.StartAsterisk(ctx, sandbox.AsteriskSpec{
-		Role: "carrier", AlsoOn: alsoOn,
+		Role: "carrier", AlsoOn: alsoOn, IP: ip,
 		Uploads: []sandbox.Upload{
 			{Dir: sandbox.ConfigDir, Files: files},
 			{Dir: "/var/lib", Files: tones},

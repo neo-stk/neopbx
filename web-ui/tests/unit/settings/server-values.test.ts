@@ -47,7 +47,8 @@ test('the network values, and the request names only the changed fields', () => 
 
 test('which changes need a restart of Asterisk', () => {
 	expect(needsRestart(['sip_port'])).toBe(true);
-	expect(needsRestart(['external_address'])).toBe(true);
+	// A reload takes the NAT settings (#2980)
+	expect(needsRestart(['external_address', 'local_networks'])).toBe(false);
 	expect(needsRestart(['sip_ipv6'])).toBe(true);
 	expect(needsRestart(['rtp_port_start', 'rtp_port_end'])).toBe(false);
 });

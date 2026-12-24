@@ -144,19 +144,21 @@ container, and the report says so.
 `Setup.Outside` puts the carrier simulator on a second network, the public one, and leaves the run's
 network as the office. With `calls.BehindNAT`, Asterisk's machine has a private address only, and a
 router container holds the public address (`sandbox.NATHost`). The router replaces the machine's
-address in the IP header and forwards port 5060 and the audio ports; it changes nothing in the SIP
+address in the IP header and forwards port 5060 over UDP and TCP, port 5061 and the audio ports; it changes nothing in the SIP
 messages. With `calls.OwnPublicAddress` Asterisk has an address on both networks. `PBX.Public.IP` is
 the test process's address outside, for phones at home, and `PBX.PublicIP` the server's. The public
 network takes addresses from 198.18.0.0/15, which code that tells public from private addresses takes
 as public, and has no route out either.
 
 Machine and router are the test binary in another role, so no other image is needed. The machine's
-way out is a tun device, which needs `/dev/net/tun` on the host. UDP only.
+way out is a tun device, which needs `/dev/net/tun` on the host.
 `NATHost.Run` runs a function of `sandbox.Checks` on the machine, where the kernel's addresses and
 routes are those of a server behind a NAT.
 
 `Setup.Names` gives the simulator host names under `.invalid`, with an IPv4 address, an IPv6 address
-or both. A name server in the test process answers Asterisk's queries.
+or both. A name server in the test process answers Asterisk's queries. `PBX.NameServer` changes the
+addresses during a test, serves SRV records, and can fall silent. `Setup.Streams` lets the simulator
+speak SIP over TCP and TLS too.
 
 ## The harness
 
@@ -349,8 +351,11 @@ result. The dialplan writes them as `SIMREC` lines to `carrier.log`, and `Record
 | File | Tests |
 |---|---|
 | `calls/calls_test.go` | a call both ways, caller and callee hang up, two devices where the first answer wins, the caller gives up while it rings, the ring timeout, busy on every device, one busy and one ringing, a callee that is not registered, an unknown number, two calls at once, DTMF both ways, hold with music on hold, desk phones on TLS with SDES-SRTP calling each other and a plain RTP phone, a G.722 phone calling a G.711 phone, an Opus phone and a G.711 phone calling each other, a WebRTC phone of the farm (WebSocket, ICE, DTLS-SRTP, Opus) and a desk phone calling each other |
-| `calls/behind_nat_test.go` | the addresses in Via, Contact, From and the SDP and the audio of calls between an inside phone, a phone at home and the provider: behind a NAT, with a host name whose address changed, and with a public address of its own; the check of the external address on a machine behind a NAT (#156) |
+| `calls/behind_nat_test.go` | the addresses in Via, Contact, From and the SDP and the audio of calls between an inside phone, a phone at home and the provider: behind a NAT over UDP, and over TCP and TLS, and with a public address of its own; the check of the external address on a machine behind a NAT (#156) |
 | `calls/ipv6_line_test.go` | a line that reaches its provider by name over IPv6: a name with an IPv6 address only, with both, and with both set to IPv6; registration, calls and audio on that version (#2657) |
+| `calls/external_name_test.go` | the server's own service behind a NAT with a host name as the external address: 112 and calls outside after a change of the address, a reload without a record, a reload with a silent name server, restarts of Asterisk and of the server in silence, in the failsafe, and with no address ever known (#2980) |
+| `calls/provider_dns_test.go` | the server's own service with SIP over IPv6 on: a line follows its provider's name and the server's routes between IPv6 and IPv4 while a call stays up, and goes where the SRV records lead (#2972, #2981) |
+| `calls/web_caller_outside_test.go` | a web caller on the public network and a server behind a NAT, calls each way with audio by ICE (#2971) |
 | `calls/farm_test.go` | abilities of the farm's phones that the product's configuration does not ask for, turned on in Asterisk's custom folder for the test: a registration and a subscription granted for four seconds are renewed, and a phone that does not renew is no longer called; early media both ways with PRACK on both legs; a phone with symmetric RTP heard by a server whose SDP names a wrong address, and one without it not; keys as SIP INFO turned into RFC 4733 and back; a phone on IPv6 and one on IPv4 calling each other; session timers refreshed by the phone on one leg and by Asterisk on the other |
 | `calls/connection_test.go` | the engine loses ARI during a call and gets it back (the call goes on, new calls take the failsafe), a call that ended meanwhile is cleaned up, a new engine clears calls it does not know, registrations reach the engine once the first device exists |
 | `calls/transfer_test.go` | a blind transfer by a phone with the connected line on both phones, ring back to the transferrer, an attended transfer by a phone, call waiting and switching between calls, hold through the API, a call of three, an inbound call transferred to an outside number of the simulator ([transfers.md](transfers.md)) |
