@@ -25,7 +25,7 @@ import {
 	stepUp,
 	stepUpIfAsked
 } from '../people/actions.ts';
-import { e2ePassword } from '../secrets.ts';
+import { e2ePassword } from '../roles.ts';
 import { openMore } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
