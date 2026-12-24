@@ -495,7 +495,10 @@ func TestALineThatRefusesConnectionsLosesItsCalls(t *testing.T) {
 				rec, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", i+1))
 				must(t, err)
 				took := rec.EndedAt.Sub(start)
-				if took < 30*time.Second || took > testSilence*time.Second+55*time.Second {
+				// Over TLS Asterisk may miss that the connection was refused. The last
+				// question, after 32 seconds, and the BYE then wait like ones without
+				// an answer.
+				if took < 30*time.Second || took > testSilence*time.Second+32*time.Second+noAnswerTime {
 					t.Errorf("%s: ended after %s", tc.name, took)
 				}
 				t.Logf("%s: ended after %s", tc.name, took)
