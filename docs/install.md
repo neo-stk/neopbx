@@ -466,6 +466,8 @@ checks the folders, loads or pulls the images, and:
    server does not run, the update stops before it changes anything; `--no-backup` updates
    without it, and without a way back.
 2. Recreates the server when its image or configuration changed, and waits until it is healthy.
+   When the server that runs then is not the new version, the update fails and names both. Only a
+   `SERVER_TAG` of your own in `.env` keeps another version, and the update says so at its end.
    Calls that are up go on ([updates.md](updates.md#calls-during-an-update)); new calls take the
    failsafe for those seconds.
 3. Recreates Asterisk only when its image changed and no call is up. Asterisk counts the calls
@@ -907,7 +909,7 @@ pulls exactly the images the signature covers. A tag set in `.env` (`SERVER_TAG`
 
 - with `--images-from`, for the server, Asterisk and each meetings image a tarball brought, since a
   loaded tarball carries no registry digest; a meetings image no tarball brought keeps its digest;
-  an update without `--images-from` removes the lines;
+  the next update from tarballs sets them to its own, and one without `--images-from` removes them;
 - at `rollback`, which runs the image from before the update under its tag; the next update removes
   the lines.
 

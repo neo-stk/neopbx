@@ -1,7 +1,9 @@
 ## [Unreleased]
 
-### Changed
-- _(none yet)_
+### Fixed
+- A Docker install made from release tarballs takes the new version when it is updated from the next release's
+  tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
+  afterwards is not the new version (#3055).
 
 ---
 
