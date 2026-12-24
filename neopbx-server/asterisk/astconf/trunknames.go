@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -259,6 +261,7 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 	}
 	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
 	defer cancel()
+	lookup = withShortAddresses(lookup)
 	var out []TrunkNameProblem
 	// Asked side by side: they share one budget
 	var resolved, to map[string][]netip.Addr
@@ -312,6 +315,46 @@ func isHostName(h string) bool {
 	_, notAddr := netip.ParseAddr(h)
 	_, notNet := netip.ParsePrefix(h)
 	return h != "" && notAddr != nil && notNet != nil
+}
+
+// withShortAddresses answers for a host that Asterisk takes for an IPv4
+// address before it asks any name server, though it is not written as one.
+func withShortAddresses(lookup Lookup) Lookup {
+	return func(ctx context.Context, host string) ([]netip.Addr, error) {
+		if a, ok := shortAddress(host); ok {
+			return []netip.Addr{a}, nil
+		}
+		return lookup(ctx, host)
+	}
+}
+
+// shortAddress reads an IPv4 address the way inet_aton does: one to four
+// numbers, decimal, octal after a 0 or hexadecimal after 0x, of which the
+// last one fills the bytes that are left, so 10.1 is 10.0.0.1.
+func shortAddress(host string) (netip.Addr, bool) {
+	parts := strings.Split(host, ".")
+	if len(parts) > 4 {
+		return netip.Addr{}, false
+	}
+	var v uint64
+	for i, p := range parts {
+		base := 10
+		if hex := strings.TrimPrefix(strings.ToLower(p), "0x"); len(hex) < len(p) {
+			p, base = hex, 16
+		} else if len(p) > 1 && p[0] == '0' {
+			base = 8
+		}
+		n, err := strconv.ParseUint(p, base, 32)
+		bits := 8
+		if i == len(parts)-1 {
+			bits = 8 * (4 - i)
+		}
+		if err != nil || n>>bits != 0 {
+			return netip.Addr{}, false
+		}
+		v = v<<bits | n
+	}
+	return netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}), true
 }
 
 // direct is the trunk without its outbound proxy.

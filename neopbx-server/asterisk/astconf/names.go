@@ -556,8 +556,7 @@ func (n *Names) Restore(conf []byte) {
 // only changed is left out: Asterisk re-registers it on the new address by
 // itself, and touching it could disturb a call or a reachable contact.
 func FirstLed(trunks []Trunk, before, now map[string]NameRecords) (endpoints, signIn []string) {
-	look := func(t Trunk, endpoint, registration string) {
-		name := nameKey(t.nextHop())
+	eachNamed(trunks, func(name, endpoint, registration string) {
 		if before[name].Known || !now[name].Known {
 			return
 		}
@@ -565,7 +564,27 @@ func FirstLed(trunks []Trunk, before, now map[string]NameRecords) (endpoints, si
 		if registration != "" {
 			signIn = append(signIn, registration)
 		}
-	}
+	})
+	return endpoints, signIn
+}
+
+// LedElsewhere are the endpoints of trunks whose name leads to other addresses
+// now than before. Asterisk checks a line once in its interval (a minute): one
+// whose last check went to an address that is gone stays unreachable until the
+// next, and takes no call, though the provider answers at the new address.
+func LedElsewhere(trunks []Trunk, before, now map[string]NameRecords) (endpoints []string) {
+	eachNamed(trunks, func(name, endpoint, _ string) {
+		was, is := before[name], now[name]
+		if was.Known && is.Known && (!slices.Equal(was.Host, is.Host) || !maps.EqualFunc(was.Servers, is.Servers, slices.Equal)) {
+			endpoints = append(endpoints, endpoint)
+		}
+	})
+	return endpoints
+}
+
+// eachNamed calls fn with the name each trunk's requests go to, for the trunk
+// and its second server, their endpoint, and their registration, "" for none.
+func eachNamed(trunks []Trunk, fn func(name, endpoint, registration string)) {
 	for _, t := range trunks {
 		if t.Mode == TrunkPeer {
 			continue
@@ -577,12 +596,11 @@ func FirstLed(trunks []Trunk, before, now map[string]NameRecords) (endpoints, si
 				second = SecondRegistration(t.ID)
 			}
 		}
-		look(t, TrunkEndpoint(t.ID), registration)
+		fn(nameKey(t.nextHop()), TrunkEndpoint(t.ID), registration)
 		if t.Second != nil {
-			look(t.atSecond(), SecondEndpoint(t.ID), second)
+			fn(nameKey(t.atSecond().nextHop()), SecondEndpoint(t.ID), second)
 		}
 	}
-	return endpoints, signIn
 }
 
 // TrunkNames are the host names among the trunks' hosts, match entries and
@@ -598,6 +616,10 @@ func TrunkNames(trunks []Trunk) []string {
 	return slices.Compact(out)
 }
 
+// maxNamesLines is the most lines the module takes (MAX_ENTRIES in
+// docker/asterisk/res_neopbx_names.c); it refuses a longer file as a whole.
+const maxNamesLines = 20000
+
 func renderNames(cfg Config) *confWriter {
 	w := newConfWriter(FileNames)
 	w.comment("", "Where the lines' host names lead (docs/asterisk-config.md). The server looks",
@@ -605,8 +627,13 @@ func renderNames(cfg Config) *confWriter {
 		"A source is an address the name's calls come from.")
 	w.section("names")
 	addr := func(a netip.Addr) string { return a.String() }
+	lines := 1 // the last one
 	for _, name := range slices.Sorted(maps.Keys(cfg.Names)) {
 		r := cfg.Names[name]
+		lines += 1 + len(r.Host) + len(r.Sources)
+		for _, service := range nameServices {
+			lines += len(r.Servers[service])
+		}
 		w.set("name", name)
 		for _, service := range nameServices {
 			for _, t := range r.Servers[service] {
@@ -619,6 +646,9 @@ func renderNames(cfg Config) *confWriter {
 		for _, a := range r.Sources {
 			w.set("source", name+" "+addr(a))
 		}
+	}
+	if lines > maxNamesLines {
+		w.fail("the lines' host names lead to too many addresses: %d lines, Asterisk takes %d", lines, maxNamesLines)
 	}
 	// The module takes no file without it
 	w.setBool("complete", true)

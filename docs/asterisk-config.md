@@ -232,7 +232,10 @@ The names the call engine relies on (decision P8):
   The host name stays in the Request-URI, the From and To domain and in the TLS server name and
   certificate check. The server keeps a name's last addresses while its answer is gone, follows a
   change within about a minute, and on a cold start without DNS writes a line's first addresses as
-  soon as they resolve. Asterisk follows its own SRV order and fails over to the next server as
+  soon as they resolve. A server the provider took out of its records gets no more requests from
+  then on. A line that Asterisk holds for unreachable when its addresses change is asked again at
+  once instead of at its next check, up to a minute later (#3024). The file has at most 20,000
+  lines; an apply that would write more fails, and Asterisk keeps the names it has. Asterisk follows its own SRV order and fails over to the next server as
   before. Asterisk no longer asks for a line's NAPTR records, so a line's IP version never differs
   from where its calls go (#2998). An older Asterisk image ignores the file and resolves the names
   itself as before.

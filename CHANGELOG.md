@@ -17,6 +17,8 @@
   such a line, emergency calls included, keep working while the name server is away, over a reload and a restart, as the
   external address does. A line's requests go only to addresses the server looked up and checked. This needs the new
   Asterisk image; an older one resolves a line's names itself as before (#2991).
+- When a provider moves to other addresses while its line is unreachable, calls go out again within seconds, emergency
+  calls included. Until now it took up to a minute (#3024).
 - A line no longer follows its provider's NAPTR records, so its IP version is the same whether or not the provider
   publishes them (#2998).
 - While the server is down, the inbound fallback does not dial its outside number over a line that has no address to

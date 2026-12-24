@@ -378,3 +378,49 @@ func TestTheFailsafeLeavesOutANumberOverALineWithoutAnAddress(t *testing.T) {
 		t.Error("a server without a fallback has one")
 	}
 }
+
+// The module refuses a file over its limit as a whole, so the server does
+// not write one.
+func TestTheNamesFileHasNoMoreLinesThanTheModuleTakes(t *testing.T) {
+	many := make([]netip.Addr, maxNamesLines-2)
+	for i := range many {
+		many[i] = netip.AddrFrom4([4]byte{198, 18, byte(i >> 8), byte(i)})
+	}
+	render := func(addrs []netip.Addr) error {
+		_, err := renderNames(Config{Names: map[string]NameRecords{"sip.example.net": {Host: addrs}}}).bytes()
+		return err
+	}
+	if err := render(many); err != nil {
+		t.Errorf("as many lines as the module takes: %v", err)
+	}
+	if err := render(append(many, many[0])); err == nil {
+		t.Error("one line too many was written")
+	}
+}
+
+// The lines asked again after a change are those whose requests go elsewhere,
+// not those of a name that is new, gone or only has other sources.
+func TestTheLinesThatLeadElsewhere(t *testing.T) {
+	a, b := netip.MustParseAddr("198.51.100.1"), netip.MustParseAddr("198.51.100.2")
+	at := func(host netip.Addr, servers ...netip.Addr) NameRecords {
+		r := NameRecords{Known: true, Host: []netip.Addr{host}, Servers: map[string][]Target{}}
+		for _, s := range servers {
+			r.Servers["_sip._udp."] = append(r.Servers["_sip._udp."], Target{Port: 5060, Addr: s})
+		}
+		return r
+	}
+	sources := at(a)
+	sources.Sources = []netip.Addr{b}
+	before := map[string]NameRecords{"host.test": at(a), "srv.test": at(a, b), "same.test": at(a, b), "sources.test": at(a), "gone.test": at(a), "new.test": {}}
+	now := map[string]NameRecords{"host.test": at(b), "srv.test": at(a), "same.test": at(a, b), "sources.test": sources, "gone.test": {}, "new.test": at(a)}
+	var trunks []Trunk
+	for i, host := range []string{"host.test", "SRV.test.", "same.test", "sources.test", "gone.test", "new.test"} {
+		trunks = append(trunks, Trunk{ID: fmt.Sprint(i), Mode: TrunkAddress, Host: host})
+	}
+	trunks = append(trunks, Trunk{ID: "6", Mode: TrunkAddress, Host: "same.test", Second: &TrunkServer{Host: "host.test"}},
+		Trunk{ID: "7", Mode: TrunkPeer, Host: "host.test"})
+	want := []string{TrunkEndpoint("0"), TrunkEndpoint("1"), SecondEndpoint("6")}
+	if got := LedElsewhere(trunks, before, now); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

@@ -67,6 +67,8 @@
 /*! \brief The time to live in an answer; Asterisk asks again for every request */
 #define ANSWER_TTL 60
 #define NAME_SIZE 254
+/*! \brief A name with the longest prefix of a service, "_sips._tcp." */
+#define SERVICE_SIZE (NAME_SIZE + 11)
 /*! \brief The most entries of the file */
 #define MAX_ENTRIES 20000
 /*! \brief The most lookups that wait for the system's name server; more fail at once */
@@ -177,14 +179,14 @@ static int read_address(struct ao2_container *table, const char *value)
 /*! \brief "srv = <service>.<name> <priority> <weight> <port> <address>" */
 static int read_srv(struct ao2_container *table, const char *value)
 {
-	char key[NAME_SIZE], text[INET6_ADDRSTRLEN], rest;
+	char key[SERVICE_SIZE], text[INET6_ADDRSTRLEN], rest;
 	unsigned short priority, weight, port;
 	struct record record, address;
 	unsigned char *at = record.data;
 	const char *label;
 	size_t len;
 
-	if (sscanf(value, "%253s %5hu %5hu %5hu %45s %c", key, &priority, &weight, &port, text, &rest) != 5
+	if (sscanf(value, "%264s %5hu %5hu %5hu %45s %c", key, &priority, &weight, &port, text, &rest) != 5
 		|| address_record(text, &address)) {
 		return -1;
 	}
@@ -206,7 +208,36 @@ static int read_srv(struct ao2_container *table, const char *value)
 	return name_add(table, key, &record);
 }
 
-/*! \brief The names of the last table that are not in the new one stay for a while */
+/*! \brief The host name in a question: without the prefix of a service */
+static const char *host_of(const char *question)
+{
+	static const char *services[] = { "_sip._udp.", "_sip._tcp.", "_sips._tcp." };
+	size_t i;
+
+	for (i = 0; i < ARRAY_LEN(services); i++) {
+		if (!strncasecmp(question, services[i], strlen(services[i]))) {
+			return question + strlen(services[i]);
+		}
+	}
+	return question;
+}
+
+/*! \brief Whether the file has a name; one that is only kept does not count */
+static int in_file(struct ao2_container *table, const char *key)
+{
+	struct name *name = ao2_find(table, key, OBJ_SEARCH_KEY);
+	int res = name && !name->until;
+
+	ao2_cleanup(name);
+	return res;
+}
+
+/*!
+ * \brief The names of the last table that are not in the new one stay for a while
+ *
+ * Only whole names: when the file has the host, it also says which services the host has,
+ * and one it no longer lists is gone at once.
+ */
 static int keep_names(struct ao2_container *table, struct ao2_container *last)
 {
 	struct ao2_iterator it = ao2_iterator_init(last, 0);
@@ -215,14 +246,11 @@ static int keep_names(struct ao2_container *table, struct ao2_container *last)
 	int res = 0;
 
 	for (; !res && (old = ao2_iterator_next(&it)); ao2_ref(old, -1)) {
-		struct name *kept = ao2_find(table, old->name, OBJ_SEARCH_KEY);
+		struct name *kept;
 		size_t i;
 
-		if (kept) {
-			ao2_ref(kept, -1);
-			continue;
-		}
-		if (old->until && old->until <= now) {
+		if (in_file(table, old->name) || in_file(table, host_of(old->name))
+			|| (old->until && old->until <= now)) {
 			continue;
 		}
 		if (!(kept = name_get(table, old->name))) {
@@ -241,15 +269,13 @@ static int keep_names(struct ao2_container *table, struct ao2_container *last)
 
 static int names_load(int reload)
 {
-	struct ast_flags flags = { reload ? CONFIG_FLAG_FILEUNCHANGED : 0 };
+	/* Read each time: a file that could not be used must fail the next reload too */
+	struct ast_flags flags = { 0 };
 	struct ast_config *cfg = ast_config_load(CONFIG_FILE, flags);
 	struct ao2_container *table, *last;
 	struct ast_variable *var;
 	int res = 0, entries = 0, complete = 0;
 
-	if (cfg == CONFIG_STATUS_FILEUNCHANGED) {
-		return 0;
-	}
 	if (cfg == CONFIG_STATUS_FILEMISSING && !reload) {
 		/* A server from before this module: every name is the system's */
 		return 0;
@@ -312,20 +338,6 @@ static void plain(const char *question, char *key, size_t size)
 	if (len > 1 && key[len - 1] == '.') {
 		key[len - 1] = '\0';
 	}
-}
-
-/*! \brief The host name in a question: without the prefix of a service */
-static const char *host_of(const char *question)
-{
-	static const char *services[] = { "_sip._udp.", "_sip._tcp.", "_sips._tcp." };
-	size_t i;
-
-	for (i = 0; i < ARRAY_LEN(services); i++) {
-		if (!strncasecmp(question, services[i], strlen(services[i]))) {
-			return question + strlen(services[i]);
-		}
-	}
-	return question;
 }
 
 static struct name *name_find(struct ao2_container *table, const char *key)

@@ -395,6 +395,73 @@ func TestACallGoesOnToTheNextServerOfALinesName(t *testing.T) {
 	}
 }
 
+// A server the provider takes out of its SRV records is gone for Asterisk with
+// the next file, though the host name stays: the calls go to the host's own
+// address. A file the module cannot use fails every reload and changes nothing.
+func TestALineLeavesTheServersItsProviderTookAway(t *testing.T) {
+	t.Parallel()
+	const gone = "gone.leaves.line-names.invalid"
+	s, address, _ := startNamedLines(t, "leaves", nil)
+	s.names.Set(gone, netip.MustParseAddr("192.0.2.1"))
+	s.names.Serve("_sip._udp."+address, net.SRV{Target: gone, Port: 5060})
+	routing := s.routing
+	s.routing = func() *engine.Routing {
+		r := routing()
+		r.Outbound[0].TrunkIDs = []string{calls.TrunkAddress}
+		return r
+	}
+	s.start()
+	ctx := s.sys.Context()
+	inAsterisk := func() string {
+		t.Helper()
+		got, err := s.sys.Asterisk.ReadFile(ctx, sandbox.ConfigDir+"/"+astconf.FileNames)
+		must(t, err)
+		return string(got)
+	}
+	const record = "srv = _sip._udp."
+	if !strings.Contains(inAsterisk(), record) {
+		t.Fatal("Asterisk never had the SRV records")
+	}
+	s.names.Serve("_sip._udp." + address)
+	for strings.Contains(inAsterisk(), record) {
+		must(t, ctx.Err())
+		time.Sleep(200 * time.Millisecond)
+	}
+	// Asterisk's last check went to the server that is gone, the next one of
+	// its own is up to a minute away (#3024)
+	changed := time.Now()
+	for reachable := false; !reachable; {
+		out, err := s.sys.Asterisk.CLI(ctx, "pjsip show contacts")
+		must(t, err)
+		reachable = pbx.ParseContactLines(out)[astconf.TrunkEndpoint(calls.TrunkAddress)].Status == "Avail"
+		if time.Since(changed) > 15*time.Second {
+			t.Fatal("the line is still unreachable 15 seconds after the change")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	s.outside("the provider took its SRV records away")
+
+	whole := inAsterisk()
+	put := func(content string) {
+		t.Helper()
+		must(t, s.sys.Asterisk.Put(ctx, sandbox.Upload{Dir: sandbox.ConfigDir, Files: map[string][]byte{astconf.FileNames: []byte(content)}}))
+	}
+	reload := func(when string, works bool) {
+		t.Helper()
+		out, err := s.sys.Asterisk.CLI(ctx, "module reload "+astconf.ModuleNames)
+		must(t, err)
+		if strings.Contains(out, "reloaded successfully") != works {
+			t.Errorf("%s: %q, want it to work: %v", when, out, works)
+		}
+	}
+	put(strings.Replace(whole, "complete = yes", "", 1))
+	reload("half a file", false)
+	reload("half a file, once more", false)
+	s.outside("half a file")
+	put(whole)
+	reload("the whole file again", true)
+}
+
 // A line on TLS goes to the address the server looked up and checks the
 // certificate against the provider's name: one for another name is refused.
 func TestALineOnTLSChecksTheNameOfItsProvider(t *testing.T) {

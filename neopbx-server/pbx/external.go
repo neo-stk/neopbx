@@ -174,7 +174,8 @@ func (s *Service) lookAgain(ctx context.Context) astconf.Changed {
 // somewhere for the first time, so a call out or in works without waiting for
 // the scheduled registration or qualify. A name that only changed is left to
 // Asterisk, which re-registers it by itself; touching it could disturb a call
-// or a reachable contact.
+// or a reachable contact. Only a line Asterisk holds for unreachable then is
+// asked again (askUnreachable).
 func (s *Service) followNames(cfg astconf.Config) {
 	before := s.ledTo
 	s.ledTo = cfg.Names
@@ -182,7 +183,8 @@ func (s *Service) followNames(cfg astconf.Config) {
 		return
 	}
 	endpoints, signIn := astconf.FirstLed(cfg.Trunks, before, cfg.Names)
-	if len(endpoints) == 0 {
+	moved := astconf.LedElsewhere(cfg.Trunks, before, cfg.Names)
+	if len(endpoints) == 0 && len(moved) == 0 {
 		return
 	}
 	register := map[string]bool{}
@@ -192,6 +194,9 @@ func (s *Service) followNames(cfg astconf.Config) {
 	life := s.life
 	if life == nil {
 		life = context.Background()
+	}
+	if len(moved) > 0 {
+		go s.askUnreachable(life, moved)
 	}
 	go func() {
 		for _, endpoint := range endpoints {
@@ -214,6 +219,37 @@ func (s *Service) followNames(cfg astconf.Config) {
 			}
 		}
 	}()
+}
+
+// askAgainAfter are the waits between askUnreachable's looks: Asterisk's own
+// check at the reload may still be on its way to an address that is gone.
+var askAgainAfter = []time.Duration{500 * time.Millisecond, time.Second, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
+
+// askUnreachable asks the providers of lines whose names lead elsewhere now,
+// as long as Asterisk holds a line for unreachable: the last check may have
+// gone to the old address, and until the next one, up to a minute away, no
+// call goes out on the line, emergency calls included (#3024). A line that is
+// reachable is not asked, so nothing that works is disturbed.
+func (s *Service) askUnreachable(ctx context.Context, endpoints []string) {
+	for _, wait := range askAgainAfter {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		look, cancel := context.WithTimeout(ctx, 5*time.Second)
+		text, err := s.o.Control.Command(look, "pjsip show contacts")
+		contacts := ParseContactLines(text)
+		for _, endpoint := range endpoints {
+			if err != nil || contacts[endpoint].Status != "Unavail" {
+				continue
+			}
+			if err := s.Qualify(look, endpoint); err != nil && ctx.Err() == nil {
+				logging.Logf("pbx", "WARN: Asterisk did not ask the provider of %s at its new address: %v", endpoint, err)
+			}
+		}
+		cancel()
+	}
 }
 
 // overIPv6 are the decided IP versions.
