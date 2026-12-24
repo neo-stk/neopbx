@@ -721,6 +721,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.syncParkLamps()
 		// Snapshot writes that waited for the connection
 		e.snaps.next()
+		e.tellFailsafe() // an Asterisk that started again has forgotten it
 		for name, g := range e.givenUp {
 			e.lookFor(name, g) // it may have begun unseen
 		}

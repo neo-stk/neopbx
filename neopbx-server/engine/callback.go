@@ -3,7 +3,10 @@ package engine
 import (
 	"context"
 	"slices"
+	"strconv"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // EmergencyCallBackWindow is how long after an emergency call the longest
@@ -13,7 +16,7 @@ import (
 // ordinary incoming call: a limit must not cut the control room off. An
 // hour covers a control room's call-backs. It is no setting, because no
 // admin can weigh it against anything.
-const EmergencyCallBackWindow = 60 * time.Minute
+const EmergencyCallBackWindow = astconf.CallBackSeconds * time.Second
 
 // recentEmergency is an emergency call the engine remembers for the
 // call-back window: when it was last up and the departments whose number
@@ -87,6 +90,27 @@ func (e *Engine) noteEmergency(dept, trunk, shown string, at time.Time) {
 	now := e.now()
 	e.emergencies = slices.DeleteFunc(e.emergencies, func(x recentEmergency) bool { return now.Sub(x.at) > EmergencyCallBackWindow })
 	e.emergencies = append(e.emergencies, e.recentOf(dept, trunk, shown, at))
+	e.tellFailsafe()
+}
+
+// tellFailsafe gives Asterisk the time of the last emergency call: with the
+// server down the failsafe takes the call back, and keeps it from ending for
+// silence (#2976).
+func (e *Engine) tellFailsafe() {
+	var last time.Time
+	for _, x := range e.emergencies {
+		if x.at.After(last) {
+			last = x.at
+		}
+	}
+	if last.IsZero() || !e.connected {
+		return // told once connected (ConnectionRestored)
+	}
+	ctx, cancel := e.command()
+	defer cancel()
+	if err := e.port.SetGlobalVariable(ctx, astconf.EmergencyAtVar, strconv.FormatInt(last.Unix(), 10)); err != nil {
+		e.log.Warn("could not tell Asterisk when the last emergency call was", "err", err)
+	}
 }
 
 // recentOf is who an emergency call that was last up at at can be called back at.
@@ -120,6 +144,7 @@ func (c *Call) noteEmergencyEnd() {
 		x := *c.callBack
 		x.at = c.e.now()
 		c.e.emergencies = append(c.e.emergencies, x)
+		c.e.tellFailsafe()
 		return
 	}
 	if (c.rec.Emergency || c.rec.EmergencyTime > 0) && c.rec.CallerIDPresented != "" {
@@ -240,6 +265,7 @@ func (e *Engine) takeEmergencies(recs []CallRecord, start time.Time) {
 		all = append(all, e.recentOf(r.DepartmentID, r.TrunkID, r.CallerIDPresented, at))
 	}
 	e.emergencies = all
+	e.tellFailsafe()
 	for _, c := range e.calls {
 		for _, l := range c.legs {
 			if l.doubted != nil {
