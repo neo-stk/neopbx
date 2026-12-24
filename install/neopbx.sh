@@ -3370,7 +3370,12 @@ cmd_update() {
 	warn_setup_open
 	audio_ports_note
 	[ -z "$WORK" ] || rm -rf "$WORK"
-	ok "Updated. Console: $(console_url)"
+	local have
+	have=$(api /api/health | sed -n 's/.*"version":"\([^"]*\)".*/\1/p') || true
+	[ "$have" = "$NEW_SERVER_VERSION" ] ||
+		die "The update did not end on $NEW_SERVER_VERSION: the server that runs says ${have:-no version}." \
+			"Restart it: systemctl restart $SERVER_UNIT; its log: sudo bash $OPT/neopbx.sh logs server"
+	ok "Updated to $NEW_SERVER_VERSION. Console: $(console_url)"
 }
 
 cmd_rollback() {
