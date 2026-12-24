@@ -85,6 +85,7 @@
     "static.network.vlan.internet_port_enable",
     "static.network.vlan.internet_port_priority",
     "static.network.vlan.internet_port_vid",
+    "static.security.ca_cert",
     "static.security.cn_validation",
     "static.security.default_ssl_method",
     "static.security.trust_certificates",
@@ -94,6 +95,7 @@
     "static.syslog.server",
     "static.syslog.server_port",
     "static.syslog.transport_type",
+    "static.trusted_certificates.url",
     "transfer.dsskey_deal_type",
     "voice.tone.country",
     "voice_mail.number.X"

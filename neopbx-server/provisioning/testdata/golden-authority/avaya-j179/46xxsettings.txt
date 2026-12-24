@@ -1,0 +1,5 @@
+## NeoPBX's settings file for Avaya J100 phones, the same for every phone. Its own file follows:
+## the GET ends this file, so it stays the last line.
+SET ENABLE_3PCC_ENVIRONMENT "1"
+SET 3PCC_SERVER_MODE "0"
+GET $MACADDR.txt

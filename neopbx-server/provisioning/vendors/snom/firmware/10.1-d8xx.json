@@ -29,6 +29,7 @@
   ],
   "settings": [
     "admin_mode_password",
+    "certificate",
     "codec_priority_list",
     "firmware",
     "fkey",

@@ -69,7 +69,8 @@ func FetchRule() housekeeping.Rule {
 const phoneColumns = `p.id, p.mac, p.model, p.device_id, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
 	COALESCE(e.number, ''), COALESCE(e.name, ''), p.keys, p.settings, p.token_generation,
 	p.window_until, p.window_address, p.known_addresses, p.admin_password, p.redirect, p.last_fetch_at,
-	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.last_fetch_ipuis, p.certified_mac, p.ipui, p.created_at, p.updated_at`
+	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.last_fetch_ipuis,
+	p.last_fetch_authorities, p.last_fetch_config, p.config_waiting_since, p.certified_mac, p.ipui, p.created_at, p.updated_at`
 
 const phoneFrom = ` FROM phones p LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id`
 
@@ -78,10 +79,11 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	var id int64
 	var device sql.NullInt64
 	var keys, settings, known, sealed string
-	var window, lastAt, created, updated httpx.Time
-	var lastAddr, lastUA, lastFW, lastIPUIs string
+	var window, lastAt, waiting, created, updated httpx.Time
+	var lastAddr, lastUA, lastFW, lastIPUIs, lastAuthorities, lastConfig string
 	if err := row.Scan(&id, &p.MAC, &p.Model, &device, &p.DepartmentID, &p.DeviceName, &p.ExtensionNumber, &p.ExtensionName, &keys, &settings, &p.TokenGeneration,
-		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &lastIPUIs, &p.CertifiedMAC, &p.IPUI, &created, &updated); err != nil {
+		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &lastIPUIs,
+		&lastAuthorities, &lastConfig, &waiting, &p.CertifiedMAC, &p.IPUI, &created, &updated); err != nil {
 		return p, err
 	}
 	p.ID = strconv.FormatInt(id, 10)
@@ -106,8 +108,10 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	}
 	p.WindowUntil = window.Time
 	if !lastAt.IsZero() {
-		p.LastFetch = &prov.LastFetch{At: lastAt.Time, Address: lastAddr, UserAgent: lastUA, Firmware: lastFW, IPUIs: strings.Fields(lastIPUIs)}
+		p.LastFetch = &prov.LastFetch{At: lastAt.Time, Address: lastAddr, UserAgent: lastUA, Firmware: lastFW, IPUIs: strings.Fields(lastIPUIs),
+			Authorities: strings.Fields(lastAuthorities), Config: lastConfig}
 	}
+	p.WaitingSince = waiting.Time
 	p.CreatedAt, p.UpdatedAt = created.Time, updated.Time
 	p.Version = p.UpdatedAt
 	return p, nil
@@ -495,6 +499,10 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 		if last.Certified {
 			certified = 1
 		}
+		settles := 0
+		if last.Settles {
+			settles = 1
+		}
 		// What the endpoints of the phone's devices do as the file is
 		// written: a phone whose endpoints move later without being told
 		// is told at the next start or change of SIP over TLS (#2573)
@@ -503,9 +511,11 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE phones SET known_addresses = ?, last_fetch_at = ?, last_fetch_address = ?,
-			last_fetch_user_agent = ?, last_fetch_firmware = ?, last_fetch_ipuis = ?, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
+			last_fetch_user_agent = ?, last_fetch_firmware = ?, last_fetch_ipuis = ?, last_fetch_authorities = ?, last_fetch_config = ?,
+			config_waiting_since = CASE WHEN ? = 1 THEN NULL ELSE config_waiting_since END, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
 			served_endpoint = ? WHERE id = ?`,
-			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, strings.Join(last.IPUIs, " "), certified, served[strconv.FormatInt(n, 10)], n)
+			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, strings.Join(last.IPUIs, " "),
+			strings.Join(last.Authorities, " "), last.Config, settles, certified, served[strconv.FormatInt(n, 10)], n)
 		return err
 	})
 }
@@ -582,6 +592,42 @@ func (s *Store) SetWindow(ctx context.Context, id string, until time.Time, addre
 		return prov.ErrNotFound
 	}
 	return nil
+}
+
+// SetWaiting implements provisioning.Store.
+func (s *Store) SetWaiting(ctx context.Context, id, config string, since time.Time) error {
+	n, ok := parseID(id)
+	if !ok {
+		return prov.ErrNotFound
+	}
+	var at any
+	if !since.IsZero() {
+		at = store.TimeValue(since)
+	}
+	_, err := s.db.Exec(ctx, `UPDATE phones SET config_waiting_since = ? WHERE id = ? AND last_fetch_config = ?`, at, n, config)
+	return err
+}
+
+// Fetched implements provisioning.Store.
+func (s *Store) Fetched(ctx context.Context) ([]prov.Phone, error) {
+	rows, err := s.db.Query(ctx, `SELECT id, model, last_fetch_at, last_fetch_authorities FROM phones WHERE last_fetch_at IS NOT NULL ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []prov.Phone
+	for rows.Next() {
+		var id int64
+		var at httpx.Time
+		var authorities string
+		p := prov.Phone{}
+		if err := rows.Scan(&id, &p.Model, &at, &authorities); err != nil {
+			return nil, err
+		}
+		p.ID, p.LastFetch = strconv.FormatInt(id, 10), &prov.LastFetch{At: at.Time, Authorities: strings.Fields(authorities)}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 // Device implements provisioning.Store: core calling's device with its

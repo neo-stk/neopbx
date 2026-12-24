@@ -58,6 +58,9 @@ type RenderInput struct {
 	MAC string
 	// PhoneURL is the phone's own URL, for bootstrap files.
 	PhoneURL string
+	// Trust is what the phone needs to check the server's certificate, nil
+	// for one from a public authority.
+	Trust *PhoneTrust
 	// Redacted renders passwords as "********", for the preview in the
 	// console.
 	Redacted bool
@@ -175,6 +178,7 @@ func (d *templateDriver) Render(spec FileSpec, in RenderInput) (Rendered, error)
 		for _, l := range in.Profile.LeftOut {
 			warnCode(warn, l.Code, l.Value)
 		}
+		in.Trust.warn(in.Model, warn)
 		if in.Profile.DoorCode != "" && !writesDoorCode(in.Model) {
 			warnCode(warn, WarnDoorCode, in.Model.Name)
 		}

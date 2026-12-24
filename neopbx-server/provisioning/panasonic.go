@@ -108,7 +108,8 @@ type panasonicData struct {
 	Syslog                              string
 	SyslogOff                           bool
 	SyslogPort                          int
-	ProvisioningURL                     string
+	ProvisioningURL, AuthorityURL       string
+	Verify                              int
 	ResyncMinutes                       int
 }
 
@@ -233,7 +234,16 @@ func panasonicView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, .
 			d.SyslogPort = 514
 		}
 	}
-	d.ProvisioningURL = p.ProvisioningURL
+	d.ProvisioningURL, d.AuthorityURL = p.ProvisioningURL, in.Trust.givenURL()
+	if d.AuthorityURL != "" {
+		// 2 also checks the server's name. The check was off so far: a
+		// certificate that does not name the server keeps the phone working
+		// with 1, which checks everything else
+		d.Verify = 2
+		if in.Trust.Unnamed != "" {
+			d.Verify = 1
+		}
+	}
 	if p.ResyncMinutes > 40320 {
 		warn("Panasonic checks its file at most every 40320 minutes")
 	}

@@ -743,9 +743,13 @@ func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, reader
 		p.Phonebook = &pb
 	}
 	m := s.Catalog.Model(ph.Model)
+	trust := s.phoneTrust(set, ph)
+	if trust != nil {
+		trust.URL = strings.Replace(trust.URL, "/"+token+"/", "/"+redactedPassword+"/", 1)
+	}
 	var out []RenderedFile
 	for _, spec := range d.Files(m, ph.MAC) {
-		r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: ph.MAC, Redacted: true})
+		r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: ph.MAC, Redacted: true, Trust: trust})
 		if err != nil {
 			return nil, err
 		}
@@ -755,11 +759,16 @@ func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, reader
 		}
 		out = append(out, RenderedFile{Name: spec.Name, Content: string(r.Body), Warnings: w, Coded: r.Coded})
 	}
+	if way := AuthorityWay(m); trust.Given() && (way == AuthorityByURL || way == AuthorityByHand) {
+		// What the phone loads, or a person loads on it
+		out = append(out, RenderedFile{Name: AuthorityFile, Content: string(trust.file()), Warnings: []string{}})
+	}
 	return out, nil
 }
 
 // ListWarnings are the warnings an admin acts on, for the list of phones:
-// calls that sound wrong or fail (WarnNoTones, WarnNoCodec), each once. A
+// calls that sound wrong or fail (WarnNoTones, WarnNoCodec), and a server
+// the phone does not check or refuses (PhoneTrust), each once. A
 // phone whose files cannot be written yet (no device, a disabled one) has
 // none.
 func (s *Service) ListWarnings(ctx context.Context, set Settings, ph Phone) []Warning {
@@ -776,7 +785,7 @@ func (s *Service) ListWarnings(ctx context.Context, set Settings, ph Phone) []Wa
 		}
 	}
 	var out []Warning
-	for _, code := range []string{WarnNoCodec, WarnNoTones} {
+	for _, code := range []string{WarnNoCodec, WarnNoTones, WarnServerUnchecked, WarnAuthorityByHand, WarnAuthorityMissing, WarnCertificateName} {
 		if w, ok := found[code]; ok {
 			out = append(out, w)
 		}

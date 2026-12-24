@@ -222,9 +222,9 @@ func certSelfSigned(args []string, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	defer db.Close()
-	b, err := certs.SelfSigned(cfg.PublicHost, time.Now())
+	st := certs.NewStore(cfg.DataDir)
+	b, err := st.SelfSigned(cfg.PublicHost, time.Now())
 	if err == nil {
-		st := certs.NewStore(cfg.DataDir)
 		err = st.Save(certs.SourceSelfSigned, b)
 		ownLikeTheDataFolder(cfg.DataDir, st.Path())
 	}

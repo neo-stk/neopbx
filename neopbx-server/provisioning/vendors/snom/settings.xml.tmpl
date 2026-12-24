@@ -82,6 +82,14 @@
     <pa1_nr_to_dial perm="RW">{{x .PA1Dial}}</pa1_nr_to_dial>
 {{- end}}
   </phone-settings>
+{{- if .Authorities}}
+  <!-- The authority of the server's certificate, which no public authority signed (certificates tag) -->
+  <certificates>
+{{- range .Authorities}}
+    <certificate type="base64">{{x .}}</certificate>
+{{- end}}
+  </certificates>
+{{- end}}
   <!-- Function keys: idx from 0 on the phone, expansion modules from the model's first index -->
   <functionKeys>
 {{- range .Keys}}

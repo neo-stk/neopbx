@@ -53,6 +53,12 @@ func vtechText(field, s string) error {
 func snomVtechView(v *Vendor, base snomData, in RenderInput, warn func(string, ...any)) (any, error) {
 	m, p := in.Model, in.Profile
 	d := snomVtechData{snomData: base}
+	// Neither manual says whether the phone also wants the certificate to
+	// name the server. The check was off so far, so it goes on only where
+	// the certificate does
+	if in.Trust.Given() && in.Trust.Unnamed == "" {
+		d.AuthorityURL = in.Trust.URL
+	}
 	d.Profile = p
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s holds %d lines", m.Name, m.Lines)

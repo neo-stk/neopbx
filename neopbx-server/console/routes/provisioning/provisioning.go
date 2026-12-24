@@ -59,6 +59,9 @@ func NewService(d *kit.Deps, store prov.Store, secret string, sealer *auth.Seale
 	if d.I18n != nil {
 		svc.Text = func(lang, key string, vars map[string]any) string { return d.I18n.T(lang, key, vars) }
 	}
+	if d.Certs != nil {
+		svc.Trust = d.Certs.Trust
+	}
 	if d.PBX != nil {
 		svc.Notifier = pbxNotifier{d.PBX}
 		svc.Contacts = d.PBX
@@ -108,6 +111,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.TellPhones = h.tellPhones
 	d.ResyncPhones = h.resyncPhones
 	d.KeysChanged = h.keysChanged
+	d.PhoneAuthority = h.phoneAuthority
 	d.DoorChanged = h.doorChanged
 	d.SharedBases = nil
 	for _, v := range svc.Catalog.Vendors() {
@@ -161,6 +165,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	if d.Jobs != nil {
 		d.Job("provisioning-pnp", func(ctx context.Context) { runPnP(ctx, svc) })
 		d.Job("shared-phones", h.runSharedPhones)
+		d.Job("phones-waiting", h.runWaiting)
 	}
 }
 

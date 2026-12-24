@@ -66,8 +66,9 @@ func TestFilesUseOnlyTheirFirmwaresSettings(t *testing.T) {
 				mac := macFor(vendor)
 				p := richProfile(m, mac)
 				d := drivers[vendor]
+				trust := &PhoneTrust{Authorities: testAuthorities(t, 2), URL: "https://pbx.example.com/provisioning/7/TOKEN/" + AuthorityFile}
 				for _, spec := range d.Files(m, mac) {
-					r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: mac})
+					r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: mac, Trust: trust})
 					if err != nil {
 						t.Fatalf("%s: %v", spec.Name, err)
 					}

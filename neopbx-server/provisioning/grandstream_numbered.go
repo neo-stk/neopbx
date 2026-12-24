@@ -98,9 +98,10 @@ func (c *grandstreamConfig) configServer(m *Model, url string) {
 		if m.Family != "GXP17xx" && m.Family != "GDS37xx" {
 			// GXP17xx 1.0.1.133 and the GDS37xx templates have no
 			// setting for the hostname check
-			c.integer(22030, 1)
+			c.integer(22030, gsBit(c.Trust.checks(m)))
 		}
-		c.integer(8463, gsBit(m.Family != "GDS372x"))
+		c.integer(8463, gsBit(c.Trust.checks(m) != (m.Family == "GDS372x")))
+		c.authority(m)
 		return
 	}
 	c.set("provisioning.config.protocol", "HTTPS")
@@ -108,7 +109,56 @@ func (c *grandstreamConfig) configServer(m *Model, url string) {
 	c.set("provisioning.override.dhcp.allowCommonOptions", "No")
 	c.set("provisioning.config.processAll.enable", "No")
 	for _, name := range grandstreamDialectOf(m).certificates {
-		c.set(name, "Yes")
+		c.set(name, gsYes(c.Trust.checks(m)))
+	}
+	c.authority(m)
+}
+
+// grandstreamAuthority names a family's settings for authorities beside the
+// phone's own list: the slots, which take a certificate as PEM text, and
+// the switch that makes the phone use both lists.
+type grandstreamAuthority struct {
+	slots       []string
+	load, value string
+}
+
+// grandstreamAuthorityOf follows the families' templates of the archive of
+// 2026-12-02 ("Trusted CA Certificates", "Load CA Certificates"). The
+// templates of the GXP21xx, WP810/822/825 and GHP63x have the switch and no
+// slot, those of the GXP17xx and the WP856 neither.
+func grandstreamAuthorityOf(m *Model) grandstreamAuthority {
+	const slot, load = "trustedCACertificates.trustedCACertificate.", "trustedCACertificates.load"
+	switch m.Family {
+	case "GRP26xx", "GRP26xx Pro":
+		// Their templates write slot 1's name for all six
+		return grandstreamAuthority{[]string{slot + "1"}, load, "All Certificates"}
+	case "GRP260x", "GHP6xx", "WP8x6":
+		return grandstreamAuthority{[]string{slot + "1", slot + "2"}, load, "All Certificates"}
+	case "WP820", "GXV34x0":
+		return grandstreamAuthority{slots: []string{"CACertificates.1", "CACertificates.2"}}
+	case "GXV33xx", "GAC2570":
+		return grandstreamAuthority{slots: []string{"CACertificates.1"}}
+	case "GXP16xx", "DP75x", "DP755":
+		return grandstreamAuthority{[]string{"P8433", "P8434"}, "P8502", "2"}
+	case "HT80x V2", "HT81x V2", "GDS372x":
+		return grandstreamAuthority{[]string{"P2386", "P2486"}, "P8502", "2"}
+	case "GDS37xx":
+		return grandstreamAuthority{slots: []string{"P8433", "P8434"}}
+	}
+	return grandstreamAuthority{}
+}
+
+// authority writes the authority of the server's certificate.
+func (c *grandstreamConfig) authority(m *Model) {
+	a := grandstreamAuthorityOf(m)
+	if !c.Trust.Given() || len(a.slots) == 0 {
+		return
+	}
+	if a.load != "" {
+		c.set(a.load, a.value)
+	}
+	for i, text := range c.Trust.pems()[:min(len(c.Trust.Authorities), len(a.slots))] {
+		c.Settings = append(c.Settings, grandstreamSetting{Name: a.slots[i], PEM: text})
 	}
 }
 
@@ -192,7 +242,7 @@ func (c *grandstreamConfig) numberedAccounts(m *Model, p *Profile, codecs []stri
 		} else if line.VoicemailNumber != "" {
 			warn("line %d has no provisioned voicemail key", i+1)
 		}
-		c.numberedSIP(own.Server, a, false)
+		c.numberedSIP(own.Server, a, c.Trust.checks(m), false)
 		opus := a.opus
 		if opus == 0 {
 			opus = 123
@@ -201,7 +251,7 @@ func (c *grandstreamConfig) numberedAccounts(m *Model, p *Profile, codecs []stri
 	}
 }
 
-func (c *grandstreamConfig) numberedSIP(s Server, a grandstreamAccount, dect bool) {
+func (c *grandstreamConfig) numberedSIP(s Server, a grandstreamAccount, check, dect bool) {
 	transport := map[string]int{TransportUDP: 0, TransportTCP: 1, TransportTLS: 2}[s.Transport]
 	srtp := map[string]int{SRTPOff: 0, SRTPOptional: 1, SRTPRequired: 2}[s.SRTP]
 	if dect && s.SRTP == SRTPOptional {
@@ -209,9 +259,9 @@ func (c *grandstreamConfig) numberedSIP(s Server, a grandstreamAccount, dect boo
 	}
 	c.integer(a.transport, transport)
 	c.integer(a.expiry, (s.RegisterSeconds+59)/60)
-	c.integer(a.domain, gsBit(s.Transport == TransportTLS))
+	c.integer(a.domain, gsBit(s.Transport == TransportTLS && check))
 	if a.chain != 0 {
-		c.integer(a.chain, gsBit(s.Transport == TransportTLS))
+		c.integer(a.chain, gsBit(s.Transport == TransportTLS && check))
 	}
 	c.integer(a.srtp, srtp)
 }
@@ -275,7 +325,7 @@ func (c *grandstreamConfig) sharedAccounts(m *Model, p *Profile, codecs []string
 	}
 	c.number(47, net.JoinHostPort(p.Server.Host, strconv.Itoa(p.Server.Port)))
 	c.integer(31, 1)
-	c.numberedSIP(p.Server, grandstreamFXS[0], dect)
+	c.numberedSIP(p.Server, grandstreamFXS[0], c.Trust.checks(m), dect)
 	opus := 123
 	if dect {
 		opus = 125

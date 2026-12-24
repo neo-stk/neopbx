@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NeoPBX writes this file for the Snom D385 00:04:13:aa:bb:01 alone. It holds the SIP
+     passwords and is sent only over HTTPS. Settings named after the Snom Service Hub's setting
+     pages; perm="R" keeps a setting from being changed on the phone ("Permission Flags"). -->
+<settings>
+  <phone-settings>
+    <!-- Provisioning: the phone's own URL, a resync timer, firmware updates only with a firmware -->
+    <setting_server perm="R">https://pbx.example.com/provisioning/7/TOKEN/</setting_server>
+    <settings_refresh_timer perm="R">86400</settings_refresh_timer>
+    <update_policy perm="R">settings_only</update_policy>
+    <!-- The phone's web interface and admin menu -->
+    <http_user perm="R">admin</http_user>
+    <http_pass perm="R">phone-admin-pw</http_pass>
+    <admin_mode_password perm="R">phone-admin-pw</admin_mode_password>
+    <!-- Language, time and tones -->
+    <language perm="RW">Deutsch</language>
+    <web_language perm="RW">Deutsch</web_language>
+    <timezone perm="RW">GER+1</timezone>
+    <tone_scheme perm="RW">GER</tone_scheme>
+    <ntp_server perm="R">ntp1.example.com ntp2.example.com</ntp_server>
+    <ntp_refresh_timer perm="R">3600</ntp_refresh_timer>
+    <!-- Network: VLAN and LLDP -->
+    <vlan_id perm="R">20</vlan_id>
+    <vlan_qos perm="R">5</vlan_qos>
+    <lldp_enable perm="R">on</lldp_enable>
+    <syslog_server perm="R"></syslog_server>
+    <!-- Identity 1: user_outbound carries the transport, codecs in order of preference -->
+    <user_active idx="1" perm="R">on</user_active>
+    <user_realname idx="1" perm="R">Anna Fischer</user_realname>
+    <user_name idx="1" perm="R">dev-17</user_name>
+    <user_pass idx="1" perm="R">sip-pass-17</user_pass>
+    <user_host idx="1" perm="R">pbx.example.com</user_host>
+    <user_outbound idx="1" perm="R">pbx.example.com:5061;transport=tls</user_outbound>
+    <user_expiry idx="1" perm="R">600</user_expiry>
+    <user_srtp idx="1" perm="R">on</user_srtp>
+    <user_savp idx="1" perm="R">off</user_savp>
+    <codec_priority_list idx="1" perm="R">g722,pcma,pcmu,telephone-event</codec_priority_list>
+    <user_dtmf_info idx="1" perm="R">off</user_dtmf_info>
+    <user_auto_connect idx="1" perm="R">off</user_auto_connect>
+    <user_mailbox idx="1" perm="R">*97</user_mailbox>
+    <user_active idx="2" perm="R">off</user_active>
+    <user_active idx="3" perm="R">off</user_active>
+    <user_active idx="4" perm="R">off</user_active>
+    <user_active idx="5" perm="R">off</user_active>
+    <user_active idx="6" perm="R">off</user_active>
+    <user_active idx="7" perm="R">off</user_active>
+    <user_active idx="8" perm="R">off</user_active>
+    <user_active idx="9" perm="R">off</user_active>
+    <user_active idx="10" perm="R">off</user_active>
+    <user_active idx="11" perm="R">off</user_active>
+    <user_active idx="12" perm="R">off</user_active>
+  </phone-settings>
+  <!-- The authority of the server's certificate, which no public authority signed (certificates tag) -->
+  <certificates>
+    <certificate type="base64">MIIBmjCCAT+gAwIBAgICA+gwCgYIKoZIzj0EAwIwMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgb25lMB4XDTI2MDEwMTAwMDAwMFoXDTM2MDEwMTAwMDAwMFowMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgb25lMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEuf5uotxjUyIuEoi6OX/EY+oinq10WCLXK3KSUvCvQNI9NBXDAWfWGrVdeJ8X9cnGdlik92lKncCVJY7kltUxTaNFMEMwDgYDVR0PAQH/BAQDAgIEMBIGA1UdEwEB/wQIMAYBAf8CAQAwHQYDVR0OBBYEFKBlawG67Ne6cj2jxt7Z8zsMEuCPMAoGCCqGSM49BAMCA0kAMEYCIQDFdM+2+R8QTnv4nh9t3HeuGplLeLB7eVFT8QES8E9xzAIhANYNQGQ6wSDf86ZATLoYqADlMH8e0saztfUvpR/SvbmG</certificate>
+    <certificate type="base64">MIIBmTCCAT+gAwIBAgICA+kwCgYIKoZIzj0EAwIwMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgdHdvMB4XDTI2MDEwMTAwMDAwMFoXDTM2MDEwMTAwMDAwMFowMjEQMA4GA1UEChMHRXhhbXBsZTEeMBwGA1UEAxMVRXhhbXBsZSBhdXRob3JpdHkgdHdvMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7SkCHxhjj6xunN4OVe3DislAoJNNf2Z8olo62vld//FSKPdoMKTuvcuYDN0apDNKZA1PxiNS3UYoz/SEMoHYaqNFMEMwDgYDVR0PAQH/BAQDAgIEMBIGA1UdEwEB/wQIMAYBAf8CAQAwHQYDVR0OBBYEFL8TMhdy09/DsSzzi6OEX+6s5uDHMAoGCCqGSM49BAMCA0gAMEUCIQDojU7WLKMIUpqCF5vIpkoJC13kSNkzwLmBovk+DZT3rQIgA0hNoQ4T+IkRH7Tyyip0StCrb0r7wZTwFoZE6uSvzTY=</certificate>
+  </certificates>
+  <!-- Function keys: idx from 0 on the phone, expansion modules from the model's first index -->
+  <functionKeys>
+    <fkey idx="0" context="1" label="" perm="RW">line</fkey>
+    <fkey idx="1" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="2" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="3" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="4" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="5" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="6" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="7" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="8" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="9" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="10" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="11" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="12" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="13" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="14" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="15" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="16" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="17" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="18" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="19" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="20" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="21" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="22" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="23" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="24" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="25" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="26" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="27" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="28" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="29" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="30" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="31" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="32" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="33" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="34" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="35" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="36" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="37" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="38" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="39" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="40" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="41" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="42" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="43" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="44" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="45" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="46" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="47" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="174" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="175" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="176" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="177" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="178" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="179" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="180" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="181" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="182" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="183" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="184" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="185" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="186" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="187" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="188" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="189" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="190" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="191" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="192" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="193" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="194" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="195" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="196" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="197" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="198" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="199" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="200" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="201" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="202" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="203" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="204" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="205" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="206" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="207" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="208" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="209" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="210" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="211" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="212" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="213" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="214" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="215" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="216" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="217" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="218" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="219" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="220" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="221" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="222" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="223" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="224" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="225" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="226" context="active" label="" perm="RW">none</fkey>
+    <fkey idx="227" context="active" label="" perm="RW">none</fkey>
+  </functionKeys>
+</settings>

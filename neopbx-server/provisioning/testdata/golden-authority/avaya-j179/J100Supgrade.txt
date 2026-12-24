@@ -1,0 +1,3 @@
+## NeoPBX's upgrade script for Avaya J100 phones: no firmware, only the settings file.
+## A phone that finds no J100Supgrade.txt looks in the server's root instead, so NeoPBX serves this one.
+GET 46xxsettings.txt

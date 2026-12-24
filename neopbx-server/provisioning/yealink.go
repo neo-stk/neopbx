@@ -233,6 +233,7 @@ type yealinkData struct {
 	KeyTransfer                                int
 	WritesCallHistory                          bool
 	FirmwareURL, PhoneURL, CommonFile, MACFile string
+	AuthorityURL                               string
 }
 
 // yealinkKeyTypes are linekey.X.type's values (Administrator's Guide
@@ -262,7 +263,7 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 		return d, nil
 	}
 	p := in.Profile
-	d.Profile = p
+	d.Profile, d.AuthorityURL = p, in.Trust.givenURL()
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s holds %d lines", m.Name, m.Lines)
 	}

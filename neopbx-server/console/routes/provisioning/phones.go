@@ -69,8 +69,14 @@ type phoneView struct {
 	// the base's transport, encryption and codecs, because the base takes
 	// no further set of them (#2616); only on one phone's own answer.
 	HandsetsOverSets []int      `json:"handsets_over_sets,omitempty"`
-	CreatedAt        httpx.Time `json:"created_at"`
-	UpdatedAt        httpx.Time `json:"updated_at"`
+	// ConfigWaitingSince is since when a DECT base has not fetched its
+	// configuration of now; null when it has, and for every other phone.
+	ConfigWaitingSince *httpx.Time `json:"config_waiting_since"`
+	// Warnings are what an admin should act on (ListWarnings); only on one
+	// phone's own answer.
+	Warnings  []phoneWarning `json:"warnings,omitempty"`
+	CreatedAt          httpx.Time  `json:"created_at"`
+	UpdatedAt          httpx.Time  `json:"updated_at"`
 }
 
 type lastFetchView struct {
@@ -123,6 +129,14 @@ func (h *handlers) readerKeys(r *http.Request, keys []prov.Key) []prov.Key {
 }
 
 func (h *handlers) viewOf(r *http.Request, ph prov.Phone) phoneView {
+	v := h.listed(r, ph)
+	v.ConfigWaitingSince = h.waitingSince(r, ph)
+	return v
+}
+
+// listed is a phone in a list: whether a base waits is as of the last look
+// (runWaiting).
+func (h *handlers) listed(r *http.Request, ph prov.Phone) phoneView {
 	canEdit := reaches(r, "device.edit", ph)
 	v := phoneView{ID: ph.ID, MAC: prov.FormatMAC(ph.MAC), Model: ph.Model, Keys: h.readerKeys(r, ph.Keys), Settings: ph.Settings,
 		CertificateBound:    ph.CertificateBound(),
@@ -130,7 +144,8 @@ func (h *handlers) viewOf(r *http.Request, ph prov.Phone) phoneView {
 		CanResetCertificate: canEdit && ph.CertificateBound() && authn.Grants(r).Has("server.config"),
 		DeviceName:          ph.DeviceName, ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
 		Redirect: ph.Redirect, WindowUntil: routeutil.TimeOrNil(ph.WindowUntil), Handsets: handsetViews(ph), IPUI: ph.IPUI,
-		CreatedAt: httpx.TimeOf(ph.CreatedAt), UpdatedAt: httpx.TimeOf(ph.UpdatedAt)}
+		ConfigWaitingSince: routeutil.TimeOrNil(ph.WaitingSince),
+		CreatedAt:          httpx.TimeOf(ph.CreatedAt), UpdatedAt: httpx.TimeOf(ph.UpdatedAt)}
 	if m := h.svc.Catalog.Model(ph.Model); m != nil {
 		v.Vendor = m.VendorID
 	}
@@ -207,7 +222,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]phoneView, 0, len(items))
 	for _, ph := range items {
-		out = append(out, h.viewOf(r, ph))
+		out = append(out, h.listed(r, ph))
 	}
 	kit.OK(w, r, kit.Page[phoneView]{Items: out, Total: total, Limit: limit, Offset: offset})
 }
@@ -235,6 +250,12 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "phone handsets", err)
 		return
 	}
+	set, err := h.svc.Settings(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "provisioning settings", err)
+		return
+	}
+	v.Warnings = h.warnings(r, set, ph)
 	kit.OK(w, r, v)
 }
 

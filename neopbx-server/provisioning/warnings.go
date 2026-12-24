@@ -38,6 +38,19 @@ const (
 	// WarnHistoryStays: a shared phone keeps its list of calls from one
 	// person to the next, because the model's file has no setting for it.
 	WarnHistoryStays = "history_stays"
+	// WarnServerUnchecked: the server's certificate is not from a public
+	// authority and the model cannot be given the authority, so its file
+	// turns the check of the server off.
+	WarnServerUnchecked = "server_unchecked"
+	// WarnAuthorityByHand: the same, for a model whose maker documents no
+	// setting: the authority is loaded on the phone.
+	WarnAuthorityByHand = "authority_by_hand"
+	// WarnAuthorityMissing: the server does not have the authority of its
+	// certificate, so it cannot hand it to phones.
+	WarnAuthorityMissing = "authority_missing"
+	// WarnCertificateName: the server's certificate does not name the host
+	// the phone reaches it by, so the phone refuses it.
+	WarnCertificateName = "certificate_name"
 )
 
 // warningText is a warning's English sentence, for the drivers' warn, and
@@ -59,7 +72,14 @@ var warningTexts = map[string]warningText{
 	WarnIPUIMissing:     {"handset %d has no IPUI yet, so the base does not take it in", []string{"slot"}},
 	WarnHistoryStays: {"the %s keeps its list of calls when the next person logs in, so they see the calls of the one before; clear it on the phone",
 		[]string{"model"}},
-	WarnSyslogOutside: {"the log server %s is outside the server's networks or its name is unknown, so the file leaves it out", []string{"host"}},
+	WarnServerUnchecked: {"the %s does not check the server's certificate: it is not from a public authority, and nothing hands this model the server's own. Use a certificate from a public authority, for example Let's Encrypt, to turn the check on",
+		[]string{"model"}},
+	WarnAuthorityByHand: {"load the server's certificate authority on the %s itself, or use a certificate from a public authority, for example Let's Encrypt: its maker names no setting for the file",
+		[]string{"model"}},
+	WarnAuthorityMissing: {"the %s cannot check the server's certificate: the server does not have the authority that signed it. Add the authority's certificate to the end of the certificate file",
+		[]string{"model"}},
+	WarnCertificateName: {"the server's certificate does not name %s, the address the phone uses, so the phone refuses the server", []string{"host"}},
+	WarnSyslogOutside:   {"the log server %s is outside the server's networks or its name is unknown, so the file leaves it out", []string{"host"}},
 }
 
 // warnCode warns with a code: the sentence and values go through a

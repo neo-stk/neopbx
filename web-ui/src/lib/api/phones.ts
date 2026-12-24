@@ -67,6 +67,19 @@ export const PhoneSettings = v.object({
 });
 export type PhoneSettings = v.InferOutput<typeof PhoneSettings>;
 
+const PhoneWarning = v.object({
+	code: v.picklist([
+		'no_tones',
+		'no_codec',
+		'server_unchecked',
+		'authority_by_hand',
+		'authority_missing',
+		'certificate_name'
+	]),
+	message: v.string()
+});
+export type PhoneWarning = v.InferOutput<typeof PhoneWarning>;
+
 export const Phone = v.object({
 	id: v.string(),
 	mac: v.string(),
@@ -105,6 +118,10 @@ export const Phone = v.object({
 	// change at its next fetch
 	resync_error: v.optional(v.string()),
 	firmware_needed: v.nullable(v.string()),
+	// A DECT base only: since when it has not fetched its configuration of now
+	config_waiting_since: v.nullable(v.string()),
+	// Only getPhone's answer has them
+	warnings: v.optional(v.array(PhoneWarning)),
 	// Handsets that get a Snom base's settings: it holds no further set
 	handsets_over_sets: v.optional(v.array(v.number())),
 	created_at: v.string(),
@@ -304,7 +321,7 @@ export const DeskPhone = v.object({
 	login_change_pending: v.optional(v.boolean()),
 	/** What an admin should change for the phone to sound right (#1285) */
 	warnings: v.optional(
-		v.array(v.object({ code: v.picklist(['no_tones', 'no_codec']), message: v.string() }))
+		v.array(PhoneWarning)
 	),
 	last_fetch_at: v.nullable(v.string())
 });

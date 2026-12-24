@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -30,6 +31,9 @@ type Service struct {
 	Guard *Guard
 	// books limits how often each phone loads its phonebook
 	books *Guard
+	// taken are the files of its configuration each DECT base took (took)
+	takenMu sync.Mutex
+	taken   map[string]map[string]string
 	// bookLoads are the phones' last loads in the logs (logPhonebook)
 	bookLoadsMu sync.Mutex
 	bookLoads   map[string]bookLoad
@@ -40,6 +44,9 @@ type Service struct {
 	Redirector func(ctx context.Context, service string) (Redirector, error)
 	// PnP answers SIP PnP and lists the phones that asked.
 	PnP *PnP
+	// Trust is what checks the certificate the server uses now; nil counts
+	// as one from a public authority.
+	Trust func() certs.Trust
 	// Audit writes an audit entry for a fetch; nil writes none.
 	Audit func(ctx context.Context, e AuditEvent)
 	// Contacts finds the addresses a device is registered from, for the
@@ -186,6 +193,7 @@ func socketAddress(r *http.Request) string {
 const (
 	ReasonConfig       = "config"
 	ReasonPhonebook    = "phonebook"
+	ReasonAuthority    = "authority"
 	ReasonBootstrap    = "bootstrap"
 	ReasonPlaceholder  = "placeholder"
 	ReasonLocked       = "address_locked"
@@ -360,6 +368,9 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 	if spec == nil && phonebookName.MatchString(req.File) {
 		return s.logPhonebook(req, s.decidePhonebook(ctx, set, req, d, m, &ph))
 	}
+	if spec == nil && strings.EqualFold(req.File, AuthorityFile) {
+		return s.decideAuthority(ctx, set, req, d, m, &ph)
+	}
 	if spec == nil {
 		// The token is right: a name the phone probes on its way, such as
 		// a Yealink boot file, is no attack
@@ -376,17 +387,26 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 		n.phone, n.mac, n.cert = &ph, ph.MAC, o.cert
 		return n
 	}
+	// Before the file is written: a change in between leaves the base
+	// waiting rather than fine
+	mark := ""
+	if m.DECTHandsets > 0 {
+		if mark, err = s.configMark(ctx, set, ph); err != nil {
+			mark = ""
+		}
+	}
 	p, err := s.Profile(ctx, set, ph)
 	if err != nil {
 		logging.Logf("provisioning", "WARN: %s asked for %s, which cannot be written: %v", ph, spec.Name, err)
 		return notReady()
 	}
-	r, err := d.Render(*spec, RenderInput{Profile: &p, Model: m, MAC: ph.MAC})
+	trust := s.phoneTrust(set, ph)
+	r, err := d.Render(*spec, RenderInput{Profile: &p, Model: m, MAC: ph.MAC, Trust: trust})
 	if err != nil {
 		logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 		return notReady()
 	}
-	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType)
+	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, s.took(d, m, &ph, spec.Name, mark))
 }
 
 // decideMAC answers a request on the MAC path.
@@ -459,12 +479,12 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 		if err != nil {
 			return notReady()
 		}
-		r, err := d.Render(spec, RenderInput{Model: m, MAC: ph.MAC, PhoneURL: url})
+		r, err := d.Render(spec, RenderInput{Model: m, MAC: ph.MAC, PhoneURL: url, Trust: s.phoneTrust(set, ph)})
 		if err != nil {
 			logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 			return notReady()
 		}
-		return s.served(ctx, set, req, &ph, o, ReasonBootstrap, r.Body, spec.ContentType)
+		return s.served(ctx, set, req, &ph, o, ReasonBootstrap, r.Body, spec.ContentType, "")
 	}
 	return refuse(ReasonUnknownFile, false)
 }
@@ -585,8 +605,9 @@ func userAgentForm(raw string, ua UserAgent) string {
 	return macInText.ReplaceAllString(raw, "")
 }
 
-// served records what the phone showed and answers the file.
-func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph *Phone, o outcome, reason string, body []byte, ctype string) outcome {
+// served records what the phone showed and answers the file. config marks the
+// configuration the phone has whole with this file (took), "" for none.
+func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph *Phone, o outcome, reason string, body []byte, ctype, config string) outcome {
 	now := s.now()
 	remember := ""
 	if s.windowOpen(ph, req.Address) && !req.Proxied {
@@ -600,6 +621,16 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	case ph.LastFetch != nil:
 		// Another file told the manager nothing about its handsets
 		last.IPUIs = ph.LastFetch.IPUIs
+	}
+	switch m := s.Catalog.Model(ph.Model); {
+	case reason == ReasonConfig && AuthorityWay(m) == AuthorityInFile:
+		last.Authorities = s.phoneTrust(set, *ph).fingerprints(m)
+	case ph.LastFetch != nil:
+		// It loads the authority with a request of its own
+		last.Authorities = ph.LastFetch.Authorities
+	}
+	if last.Config, last.Settles = config, config != ""; config == "" && ph.LastFetch != nil {
+		last.Config = ph.LastFetch.Config
 	}
 	if err := s.Store.RecordPhoneFetch(ctx, ph.ID, last, remember); err != nil {
 		logging.Logf("provisioning", "ERROR: remember the fetch of %s: %v", ph, err)
