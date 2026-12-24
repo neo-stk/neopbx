@@ -572,8 +572,8 @@ def make(files, root=".", keys=(), diff="", everything=False):
     }
 
 
-def git_diff(base):
-    r = subprocess.run(["git", "diff", "-U6", base, "HEAD", "--", "neopbx-server/*.go"],
+def git_diff(base, paths=("neopbx-server/*.go",), around=6):
+    r = subprocess.run(["git", "diff", "-U%d" % around, base, "HEAD", "--", *paths],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.stdout
 

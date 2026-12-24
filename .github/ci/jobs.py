@@ -170,6 +170,28 @@ NIGHTLY = {
 DOCS_ONLY = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "TRADEMARKS.md", "NOTICE.md", "LICENSE",
              "THIRD_PARTY_NOTICES.md", "VERSION"]
 
+# Files that name the version of something built elsewhere: a change of those
+# lines alone wakes no job of their folder. The tag follows the Asterisk recipe
+# (docker/asterisk), whose own job runs it on four systems while the static
+# checks compare the tag; main installs it.
+FOLLOWS = {
+    "install/compose.yml": r"\$\{ASTERISK_TAG:-",
+    "deploy/helm/neopbx/values.yaml": r"^\s*tag: \"[0-9.]+-[0-9a-f]{12}\"$",
+    "apps/mobile/pubspec.yaml": r"^version: ",
+}
+
+
+def followers(diff):
+    """The files of FOLLOWS of which a git diff changes no other line."""
+    lines, current = {}, None
+    for line in diff.split("\n"):
+        if line.startswith("+++ b/"):
+            current = lines.setdefault(line[6:], [])
+        elif line.startswith(("+", "-")) and not line.startswith(("+++", "---")) and current is not None:
+            current.append(line[1:])
+    return {f for f, changed in lines.items() if f in FOLLOWS and changed and all(re.search(FOLLOWS[f], c) for c in changed)}
+
+
 # A name that starts with "@" stands for a group of patterns
 GROUPS = {
     # The server's image
@@ -353,7 +375,7 @@ def documents(files):
     return bool(files) and all(f.endswith(".md") or f in DOCS_ONLY or matches(f, DOCS) for f in files)
 
 
-def pick(files, event="pull_request", workflow=None, keys=None, root=".", diff=""):
+def pick(files, event="pull_request", workflow=None, keys=None, root=".", diff="", follow=()):
     """What a run has: {jobs: {job: why}, skipped: {job: why}, plan, ...}."""
     files = [f.strip() for f in files if f.strip()]
     if event == "push" and documents(files):
@@ -377,7 +399,7 @@ def pick(files, event="pull_request", workflow=None, keys=None, root=".", diff="
             everything = everything or (f if every else None)
         elif any(matches(f, p) for p in EVERYTHING) or not any(matches(f, p) for p in known()):
             everything = everything or f
-        for j in OWN:
+        for j in OWN if f not in follow else ():
             if any(matches(f, p) for p in patterns(j)):
                 run.setdefault(j, f)
         if f.startswith(LANG) and app_shows(keys, root):
@@ -586,13 +608,14 @@ def main(argv):
         print("\n".join(table()))
         return 0
     files = [f.strip() for f in sys.stdin.read().splitlines() if f.strip()]
-    workflow, keys, diff = None, None, ""
+    workflow, keys, diff, follow = None, None, "", ()
     if args.base_rev:
         import plan as planner
 
         workflow, keys = from_git(args.base_rev, files)
         diff = planner.git_diff(args.base_rev)
-    picked = pick(files, args.event, workflow, keys, diff=diff)
+        follow = followers(planner.git_diff(args.base_rev, list(FOLLOWS), 0))
+    picked = pick(files, args.event, workflow, keys, diff=diff, follow=follow)
     print(outputs(picked))
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:

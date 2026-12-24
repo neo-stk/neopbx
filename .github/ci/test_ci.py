@@ -89,6 +89,22 @@ class Rules(unittest.TestCase):
         # The Asterisk recipe is no part of the server's image
         self.assertEqual(run("docker/asterisk/versions.env") & {"install", "helm", "native-install"}, set())
 
+    def test_a_tag_that_follows_the_asterisk_recipe_wakes_no_install(self):
+        def diff(f, *lines):
+            return "diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n%s\n" % (f, f, f, f, "\n".join(lines))
+
+        old, new = "image: a:${ASTERISK_TAG:-24.0.0-9d43eb7f240d}", "image: a:${ASTERISK_TAG:-24.0.0-ac865952ee2f}"
+        compose, values = "install/compose.yml", "deploy/helm/neopbx/values.yaml"
+        both = diff(compose, "-    " + old, "+    " + new) + diff(values, '-  tag: "24.0.0-9d43eb7f240d"', '+  tag: "24.0.0-ac865952ee2f"')
+        self.assertEqual(jobs.followers(both), {compose, values})
+        self.assertEqual(jobs.followers(diff(compose, "-    " + old, "+    " + new, "+    user: root")), set())
+        self.assertEqual(jobs.followers(diff("install/neopbx.sh", "-x", "+ASTERISK_TAG")), set())
+        files = ["docker/asterisk/versions.env", compose, values]
+        got = jobs.pick(files, root=ROOT, follow=jobs.followers(both))["jobs"]
+        self.assertEqual(set(got) & OWN, {"asterisk"})
+        self.assertIn("calls-changed", got)
+        self.assertIn("install", jobs.pick(files, root=ROOT)["jobs"])
+
     def test_the_parts_of_a_job_run_for_their_own_files(self):
         def parts(job, *files, **kw):
             return [p["part"] for p in jobs.job_parts(job, pick(*files, **kw))]
