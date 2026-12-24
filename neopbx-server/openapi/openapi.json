@@ -17605,7 +17605,7 @@
           "backups"
         ],
         "summary": "Take files back in",
-        "description": "Makes the entries of files with `can_adopt`: a message goes to its mailbox as new and without its caller, a fax to its box without the other number, a recording into the list of recordings, with its call when the journal still has it, a meeting recording to the meeting its name says. A copy on a target belongs to its entry again and goes with it. A mailbox or box made after the backup gets none. What is taken back does not go for its age before `kept_until`. Only a signed-in person after a step-up (403 `step_up_required`); an API token gets 403 `found_files_need_console`. The audit log names the files. Needs `backup.restore`.",
+        "description": "Makes the entries of files with `can_adopt`: a message goes to its mailbox as new and without its caller, a fax to its box without the other number, a recording into the list of recordings, with its call when the journal still has it, a meeting recording to the meeting its name says. A copy on a target counts only when this server made it and it is still that file (`found_file_changed`); it belongs to its entry again and goes with it. A mailbox or box made after the backup gets none. What is taken back does not go for its age before `kept_until`. Only a signed-in person after a step-up (403 `step_up_required`); an API token gets 403 `found_files_need_console`. The audit log names the files. Needs `backup.restore`.",
         "x-permission": "backup.restore",
         "security": [
           {
@@ -32473,7 +32473,7 @@
           "ivr"
         ],
         "summary": "Upload the recording of a greeting",
-        "description": "A WAV or MP3 file, up to 50 MB and 10 minutes, as the form field file. It is kept as 16-bit mono WAV at 8 kHz and plays instead of the prompts.",
+        "description": "A WAV or MP3 file, up to 50 MB and 10 minutes, as the form field file. It is kept as 16-bit mono WAV at 8 kHz and plays instead of the prompts. While the drive with the greetings is away it is refused (409 `prompt_drive_away`).",
         "x-permission": "ivr.edit",
         "security": [
           {
@@ -32539,6 +32539,9 @@
           "404": {
             "$ref": "#/components/responses/Error"
           },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -32549,7 +32552,7 @@
             "$ref": "#/components/responses/RateLimited"
           },
           "500": {
-            "description": "The recording could not be written into the greetings folder below NEOPBX_ASTERISK_SPOOL_DIR.",
+            "description": "The recording could not be written into `menu-greetings` in the media folder.",
             "content": {
               "application/json": {
                 "schema": {
@@ -77104,7 +77107,8 @@
           "target_id",
           "target",
           "into",
-          "can_adopt"
+          "can_adopt",
+          "reason"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77121,7 +77125,8 @@
               "prompt",
               "chat_file",
               "meeting_recording",
-              "music"
+              "music",
+              "menu_greeting"
             ]
           },
           "file": {
@@ -77154,6 +77159,15 @@
           "can_adopt": {
             "type": "boolean",
             "description": "Whether the server can make its entry."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "",
+              "no_owner",
+              "unproven"
+            ],
+            "description": "Why it cannot be taken back, empty for one that can: `no_owner`, nothing says whose it is or that owner is gone; `unproven`, nothing shows that this server made the copy."
           }
         }
       },
@@ -77230,7 +77244,8 @@
                     "prompt",
                     "chat_file",
                     "meeting_recording",
-                    "music"
+                    "music",
+                    "menu_greeting"
                   ]
                 },
                 "target": {
@@ -77276,6 +77291,7 @@
                     "found_file_gone",
                     "found_file_unreadable",
                     "found_file_no_owner",
+                    "found_file_changed",
                     "found_file_failed"
                   ]
                 },

@@ -124,10 +124,10 @@ func (s *Service) rename(ctx context.Context, t target.Target, c movedCopy) erro
 		}
 		local = f.Name()
 	}
-	hash, err := copies.HashPart(ctx, local)
+	name, err := s.archiveName(ctx, m, b.Number, local)
 	if err != nil {
 		return err
 	}
-	_, err = archive.Replace(ctx, s.o.DB, t, c.target, m.ID, c.name, archiveName(m, b.Number, hash), local, s.o.Now())
+	_, err = archive.Replace(ctx, s.o.DB, t, c.target, m.ID, c.name, name, local, s.o.Now())
 	return err
 }

@@ -52,7 +52,7 @@ func TestFaxesAreCopiedToABackupTarget(t *testing.T) {
 		// Two faxes went between the boxes: each was sent and received
 		run()
 		got := copies(t, dir)
-		names := regexp.MustCompile(`/fax/[^/]+/fax-\d{8}-\d{6}-(in|out)-box\d+-sha[0-9a-f]{64}-[0-9a-f]{32}\.pdf$`)
+		names := regexp.MustCompile(`/fax/[^/]+/fax-\d{8}-\d{6}-(in|out)-box\d+-sha[0-9a-f]{64}-code[0-9a-f]{64}-[0-9a-f]{32}\.pdf$`)
 		if len(got) != 4 {
 			t.Fatalf("the target holds %v", got)
 		}

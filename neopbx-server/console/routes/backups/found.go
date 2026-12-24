@@ -16,7 +16,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/ivrmenus"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/music"
 )
@@ -47,7 +49,7 @@ func (h *handlers) registerFound(d *kit.Deps, view, restore kit.Middleware) {
 		sources = append(sources, d.Media.Found(), music.New(d.Store, d.Media).Found())
 	}
 	if d.Config != nil && d.Config.MediaDir != "" {
-		sources = append(sources, chat.FoundFiles(d.Store, filepath.Join(d.Config.MediaDir, chat.FilesFolder)))
+		sources = append(sources, chat.FoundFiles(d.Store, filepath.Join(d.Config.MediaDir, chat.FilesFolder)), ivr.Found(d.Store, &ivr.Recordings{Dir: ivrmenus.GreetingsDir(d.Config)}))
 	}
 	sources = append(sources, d.FoundSources...)
 	d.Found = found.New(found.Options{DB: d.Store, Now: h.a.Now, Sources: sources, Targets: func(ctx context.Context) ([]found.TargetRef, error) {

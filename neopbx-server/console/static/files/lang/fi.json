@@ -1818,6 +1818,7 @@
     "found_remove_title": "Poistetaanko tämä tiedosto pysyvästi?",
     "found_text": "Palautettu tietokanta ei tunne näitä tiedostoja. Ota takaisin ne, jotka tarvitset.",
     "found_title": "Tiedostot ilman merkintää",
+    "found_unproven": "Tämä palvelin ei pysty toteamaan, onko kopio sen tekemä",
     "found_until": "Alkaen {date} palvelin poistaa omalta levyltään vastaajaviestit, faksit ja tiedotteet, joilla ei vieläkään ole merkintää.",
     "frequency": "Toistuvuus",
     "frequency_daily": "Joka päivä",

@@ -1818,6 +1818,7 @@
     "found_remove_title": "Eliminare definitivamente questo file?",
     "found_text": "Il database ripristinato non conosce questi file. Recupera quelli che ti servono.",
     "found_title": "File senza voce",
+    "found_unproven": "Questo server non può stabilire se ha creato questa copia",
     "found_until": "Dal {date} il server elimina dal proprio disco i messaggi vocali, i fax e gli annunci ancora senza voce.",
     "frequency": "Frequenza",
     "frequency_daily": "Ogni giorno",

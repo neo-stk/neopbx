@@ -26,6 +26,20 @@ const WaitingDir = "meeting-recordings-waiting"
 // failed.
 const keyWaitingError = "meeting.waiting_last_error"
 
+// AwayDir is the folder in Settings.ConfigDir in which Egress writes a recording
+// that starts while the drive is away. Egress has that folder too, and the drive
+// does not cover it once it is back, also for a server that was restarted
+// meanwhile (#2949).
+const AwayDir = "recordings-away"
+
+// awayPath is where the file is then, "" for a server without that folder.
+func (s *Service) awayPath(file string) string {
+	if s.settings.ConfigDir == "" {
+		return ""
+	}
+	return filepath.Join(s.settings.ConfigDir, AwayDir, file)
+}
+
 // takeInFor is how long after its end a recording is taken from below the mount
 // point. A drive that is there but counts as away, as without its marker, does
 // not come over whole that way.
@@ -41,7 +55,10 @@ func (s *Service) waitingPath(file string) string {
 
 // recordingPath is where the file of a recording is.
 func (s *Service) recordingPath(file string) string {
-	if path := s.waitingPath(file); path != "" && file != "" {
+	for _, path := range []string{s.waitingPath(file), s.awayPath(file)} {
+		if path == "" || file == "" {
+			continue
+		}
 		if _, err := os.Stat(path); err == nil {
 			return path
 		}

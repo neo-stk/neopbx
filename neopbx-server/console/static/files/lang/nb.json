@@ -1818,6 +1818,7 @@
     "found_remove_title": "Slette denne filen for godt?",
     "found_text": "Den gjenopprettede databasen kjenner ikke disse filene. Ta tilbake det du trenger.",
     "found_title": "Filer uten oppføring",
+    "found_unproven": "Denne serveren kan ikke se om den har laget kopien",
     "found_until": "Fra {date} sletter serveren talemeldinger, fakser og meldinger på sin egen disk som fortsatt ikke har en oppføring.",
     "frequency": "Hvor ofte",
     "frequency_daily": "Hver dag",

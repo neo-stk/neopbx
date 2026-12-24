@@ -44,6 +44,9 @@ func (f foundRecordings) Find(ctx context.Context, g found.Gap, _ []found.Target
 	if s.dataDir != "" {
 		dirs = append(dirs, s.waitingPath(""))
 	}
+	if dir := s.awayPath(""); dir != "" {
+		dirs = append(dirs, dir)
+	}
 	listed := map[string]bool{}
 	for _, dir := range dirs {
 		var names []string

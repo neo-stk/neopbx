@@ -11,7 +11,6 @@
 package copies
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -45,8 +44,9 @@ type Kind struct {
 	// Names is what a copy's name looks like. The feature builds names
 	// from its own values only, never from what a sender or a file says.
 	Names *regexp.Regexp
-	// Table holds the rows, Removals the copies still to remove.
-	Table, Removals string
+	// Table holds the rows, Removals the copies still to remove. Size is the
+	// table's column with the size of the file.
+	Table, Removals, Size string
 	// Config starts the keys of the state in server_config, such as
 	// "voicemail".
 	Config string
@@ -68,6 +68,19 @@ type Targets struct {
 	ServerID func(ctx context.Context) (string, error)
 	// DataDir is the server's data folder (Place.DataDir).
 	DataDir string
+	// Secret is the server's secret, for the code in a copy's name.
+	Secret string
+	// noted is where NoteOlder wrote its list, by target (notedMu).
+	noted map[int64]string
+}
+
+// server is the server's id, which names its folder on a target.
+func (a *Targets) server(ctx context.Context) (string, error) {
+	id, err := a.ServerID(ctx)
+	if err == nil && (id == "" || strings.ContainsAny(id, "/\\.")) {
+		err = fmt.Errorf("the server's id %q does not name a folder", id)
+	}
+	return id, err
 }
 
 // Open opens the feature's folder on the target id. Close it. One that does
@@ -89,10 +102,7 @@ func (k Kind) place(ctx context.Context, a *Targets, id int64) (set target.Setti
 	if set, err = a.Target(ctx, id); err != nil {
 		return set, "", err
 	}
-	server, err := a.ServerID(ctx)
-	if err == nil && (server == "" || strings.ContainsAny(server, "/\\.")) {
-		err = fmt.Errorf("the server's id %q does not name a folder", server)
-	}
+	server, err := a.server(ctx)
 	return set, k.Dir + "/" + server, err
 }
 
@@ -470,37 +480,92 @@ func (k Kind) removeFrom(ctx context.Context, db *store.DB, a *Targets, targetID
 	return failed
 }
 
-// List lists the copies on the target id, also those no row names.
-func (k Kind) List(ctx context.Context, db *store.DB, a *Targets, id int64, now time.Time) ([]target.Object, error) {
-	t, err := k.Open(ctx, db, a, id, now)
-	if err != nil {
-		return nil, err
-	}
-	defer t.Close()
-	return t.List(ctx)
+// Copy is a copy on a target. Made says that this server gave it its name and
+// its size; whether it still is that file says Fetch.
+type Copy struct {
+	target.Object
+	Made bool
 }
 
-// ErrChanged: a copy is not the file it was made of.
-var ErrChanged = errors.New("the copy is not the file it was made of")
-
-// Fetch reads the copy name from the target id. One whose name has the hash of
-// its file (HashPart) has to be that file, else the error is ErrChanged.
-func (k Kind) Fetch(ctx context.Context, db *store.DB, a *Targets, id int64, name string, now time.Time) ([]byte, error) {
-	t, err := k.Open(ctx, db, a, id, now)
+// List lists the copies on the target id, also those no row names.
+func (k Kind) List(ctx context.Context, db *store.DB, a *Targets, id int64, now time.Time) ([]Copy, error) {
+	t, o, err := k.openOwn(ctx, db, a, id, now)
 	if err != nil {
 		return nil, err
 	}
 	defer t.Close()
-	var b bytes.Buffer
+	list, err := t.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []Copy
+	for _, c := range list {
+		if c.Name != OlderFile {
+			out = append(out, Copy{c, o.made(c.Name, c.SizeBytes)})
+		}
+	}
+	return out, nil
+}
+
+// openOwn opens the target id with what tells this server's copies there.
+func (k Kind) openOwn(ctx context.Context, db *store.DB, a *Targets, id int64, now time.Time) (target.Target, own, error) {
+	t, err := k.Open(ctx, db, a, id, now)
+	if err != nil {
+		return nil, own{}, err
+	}
+	o, err := k.ownOf(ctx, a)
+	if err == nil {
+		o.noted, err = o.list().Read(ctx, t)
+	}
+	if err != nil {
+		t.Close()
+		return nil, own{}, err
+	}
+	return t, o, nil
+}
+
+// ErrChanged: a copy is not a file this server archived under that name.
+var ErrChanged = errors.New("the copy is not the file this server archived")
+
+// Fetch reads the copy name, which no row names, from the target id. It has to
+// be one this server made and still the file it was made of, else the error is
+// ErrChanged.
+func (k Kind) Fetch(ctx context.Context, db *store.DB, a *Targets, id int64, name string, now time.Time) ([]byte, error) {
+	t, o, err := k.openOwn(ctx, db, a, id, now)
+	if err != nil {
+		return nil, err
+	}
+	defer t.Close()
+	size, there, err := t.(*placed).Has(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if !there {
+		return nil, os.ErrNotExist
+	}
+	if size > maxReadBack || !o.made(name, size) {
+		return nil, ErrChanged
+	}
+	b := capped{max: size}
 	if err := t.Get(ctx, name, &b); err != nil {
 		return nil, err
 	}
-	if sum := hashPart.FindStringSubmatch(name); sum != nil {
-		if have := sha256.Sum256(b.Bytes()); hex.EncodeToString(have[:]) != sum[1] {
-			return nil, ErrChanged
-		}
+	if sum := sha256.Sum256(b.Bytes()); !o.is(name, int64(b.Len()), hex.EncodeToString(sum[:])) {
+		return nil, ErrChanged
 	}
 	return b.Bytes(), nil
+}
+
+// CopyOf reports whether the copy name on the target id is one this server made
+// of a file with this content.
+func (k Kind) CopyOf(ctx context.Context, db *store.DB, a *Targets, id int64, name string, data []byte, now time.Time) (bool, error) {
+	t, o, err := k.openOwn(ctx, db, a, id, now)
+	if err != nil {
+		return false, err
+	}
+	defer t.Close()
+	sum := sha256.Sum256(data)
+	return o.is(name, int64(len(data)), hex.EncodeToString(sum[:])), nil
 }
 
 // RemoveOne removes the copy name, which no row names, from the target id.
@@ -516,8 +581,13 @@ func (k Kind) RemoveOne(ctx context.Context, db *store.DB, a *Targets, id int64,
 	return nil
 }
 
-// Adopted notes in the row id that the target has its copy name.
-func (k Kind) Adopted(ctx context.Context, q store.Querier, id, targetID int64, name string, now time.Time) error {
-	_, err := q.Exec(ctx, `UPDATE `+k.Table+` SET archive_target_id = ?, archive_name = ?, archived_at = ? WHERE id = ?`, targetID, name, store.TimeValue(now), id)
+// Adopted notes in the row id that the target has its copy name. One that is not
+// whole is another file: it goes when the row's file is archived again.
+func (k Kind) Adopted(ctx context.Context, q store.Querier, id, targetID int64, name string, whole bool, now time.Time) error {
+	var at any
+	if whole {
+		at = store.TimeValue(now)
+	}
+	_, err := q.Exec(ctx, `UPDATE `+k.Table+` SET archive_target_id = ?, archive_name = ?, archived_at = ? WHERE id = ?`, targetID, name, at, id)
 	return err
 }

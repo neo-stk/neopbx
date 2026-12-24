@@ -1818,6 +1818,7 @@
     "found_remove_title": "永久删除此文件？",
     "found_text": "恢复的数据库不认识这些文件。请取回需要的文件。",
     "found_title": "没有记录的文件",
+    "found_unproven": "此服务器无法确定该副本是否由它创建",
     "found_until": "从 {date} 起，服务器会从自己的磁盘删除仍没有记录的语音信箱留言、传真和提示音。",
     "frequency": "频率",
     "frequency_daily": "每天",

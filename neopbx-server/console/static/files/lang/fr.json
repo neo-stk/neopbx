@@ -1818,6 +1818,7 @@
     "found_remove_title": "Supprimer définitivement ce fichier ?",
     "found_text": "La base de données restaurée ne connaît pas ces fichiers. Reprenez ceux dont vous avez besoin.",
     "found_title": "Fichiers sans entrée",
+    "found_unproven": "Ce serveur ne peut pas dire s'il a fait cette copie",
     "found_until": "À partir du {date}, le serveur supprime de son propre disque les messages vocaux, les fax et les annonces qui n'ont toujours pas d'entrée.",
     "frequency": "Fréquence",
     "frequency_daily": "Chaque jour",

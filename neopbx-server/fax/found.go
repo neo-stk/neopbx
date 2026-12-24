@@ -29,7 +29,7 @@ type foundFaxes struct{ s *Service }
 func (foundFaxes) Kinds() []string { return []string{found.KindFax} }
 
 var (
-	reCopy = regexp.MustCompile(`^fax-([0-9]{8}-[0-9]{6})-(in|out)-box([0-9]{1,19})-(?:sha[0-9a-f]{64}-)?([0-9a-f]{32})\.pdf$`)
+	reCopy = regexp.MustCompile(`^fax-([0-9]{8}-[0-9]{6})-(in|out)-box([0-9]{1,19})-(?:sha[0-9a-f]{64}-(?:code[0-9a-f]{64}-)?)?([0-9a-f]{32})\.pdf$`)
 	rePage = regexp.MustCompile(`/Type\s*/Page[^s]`)
 )
 
@@ -122,13 +122,16 @@ func (f foundFaxes) Find(ctx context.Context, g found.Gap, targets []found.Targe
 				continue
 			}
 			it := add(c.token)
-			it.AddCopy(t, o.Name, o.SizeBytes)
-			it.MadeAt, it.Box = httpx.TimeOf(c.at), c.box
+			if it.AddCopy(t, o.Name, o.SizeBytes, o.Made) {
+				it.MadeAt, it.Box = httpx.TimeOf(c.at), c.box
+			}
 		}
 	}
 	for _, token := range order {
 		it := faxes[token]
-		if b, err := f.box(ctx, s.o.DB, g, it.Box); err == nil {
+		if it.Copy != "" && !it.Made {
+			it.Reason = found.ReasonUnproven
+		} else if b, err := f.box(ctx, s.o.DB, g, it.Box); err == nil {
 			it.CanAdopt, it.Into = true, strings.TrimSpace(b.Number+" "+b.Name)
 		} else if !errors.Is(err, found.ErrNoOwner) {
 			return nil, nil, err
@@ -168,11 +171,15 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 	}
 	var pdf []byte
 	var err error
-	written := false
+	written, own := false, false
 	if it.OnServer {
-		pdf, err = os.ReadFile(s.document(c.token))
+		if pdf, err = os.ReadFile(s.document(c.token)); err == nil {
+			// The name of the copy says whose the fax is, so it has to be one
+			// this server made of this document
+			own, err = archive.CopyOf(ctx, s.o.DB, s.archive.Load(), targetID, it.Copy, pdf, s.now())
+		}
 	}
-	if !it.OnServer || errors.Is(err, os.ErrNotExist) {
+	if err == nil && !own || errors.Is(err, os.ErrNotExist) {
 		pdf, err = archive.Fetch(ctx, s.o.DB, s.archive.Load(), targetID, it.Copy, s.now())
 		written = err == nil
 	}
@@ -193,7 +200,7 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 	}
 	if written {
 		if it.OnServer {
-			// A folder without its document
+			// A folder without its document, or with a damaged one
 			if err := s.removeFolder(c.token); err != nil {
 				return err
 			}
@@ -223,7 +230,7 @@ func (f foundFaxes) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 		if _, err := tx.Exec(ctx, `UPDATE faxes SET finished_at = ? WHERE id = ?`, store.TimeValue(c.at), id); err != nil {
 			return err
 		}
-		return archive.Adopted(ctx, tx, id, targetID, it.Copy, s.now())
+		return archive.Adopted(ctx, tx, id, targetID, it.Copy, true, s.now())
 	})
 	if err != nil && !it.OnServer && !errors.Is(err, found.ErrGone) {
 		_ = s.removeFolder(c.token)

@@ -1818,6 +1818,7 @@
     "found_remove_title": "Radera den här filen för gott?",
     "found_text": "Den återställda databasen känner inte till de här filerna. Ta tillbaka det du behöver.",
     "found_title": "Filer utan post",
+    "found_unproven": "Den här servern kan inte avgöra om den har gjort kopian",
     "found_until": "Från {date} raderar servern röstmeddelanden, fax och meddelanden på sin egen disk som fortfarande saknar post.",
     "frequency": "Hur ofta",
     "frequency_daily": "Varje dag",

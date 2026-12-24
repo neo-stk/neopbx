@@ -285,6 +285,36 @@ func TestUploadsAreConvertedToEightKilohertzMono(t *testing.T) {
 	}
 }
 
+// Greetings of an earlier version move to their new folder once, and never over
+// one uploaded since.
+func TestGreetingsOfAnEarlierVersionMove(t *testing.T) {
+	root := t.TempDir()
+	old, r := filepath.Join(root, "spool"), &Recordings{Dir: filepath.Join(root, "media", GreetingsFolder)}
+	if err := r.TakeOver(old); err != nil {
+		t.Fatalf("without any: %v", err)
+	}
+	put := func(dir, file, text string) {
+		t.Helper()
+		if err := errors.Join(os.MkdirAll(dir, 0o750), os.WriteFile(filepath.Join(dir, file), []byte(text), 0o640)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(old, "ivr-3-de.wav", "old")
+	put(old, "ivr-4-default.wav", "old")
+	put(r.Dir, "ivr-4-default.wav", "new")
+	if err := r.TakeOver(old); err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{r.Path(3, "de"): "old", r.Path(4, ""): "new"} {
+		if b, err := os.ReadFile(file); err != nil || string(b) != want {
+			t.Errorf("%s says %q, %v, want %q", file, b, err, want)
+		}
+	}
+	if left, _ := os.ReadDir(old); len(left) != 0 {
+		t.Errorf("left are %v", left)
+	}
+}
+
 func TestRecordingsAreKeptPerMenuAndLanguage(t *testing.T) {
 	r := &Recordings{Dir: filepath.Join(t.TempDir(), "greetings")}
 	if err := r.Save(context.Background(), 3, "", wav(8000, 1, 16, 440, time.Second)); err != nil {

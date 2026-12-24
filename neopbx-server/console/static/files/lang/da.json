@@ -1818,6 +1818,7 @@
     "found_remove_title": "Slet denne fil for altid?",
     "found_text": "Den gendannede database kender ikke disse filer. Tag det tilbage, du har brug for.",
     "found_title": "Filer uden post",
+    "found_unproven": "Denne server kan ikke se, om den har lavet kopien",
     "found_until": "Fra {date} sletter serveren telefonsvarerbeskeder, faxer og meddelelser på sin egen disk, der stadig ikke har en post.",
     "frequency": "Hvor ofte",
     "frequency_daily": "Hver dag",

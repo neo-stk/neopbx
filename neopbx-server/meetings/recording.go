@@ -106,6 +106,10 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 	if err := s.roomToRecord(ctx); err != nil {
 		return nil, err
 	}
+	away, err := s.FilesAway(ctx)
+	if err != nil {
+		return nil, err
+	}
 	running, err := runningRecording(ctx, s.db, m.id)
 	if err != nil {
 		return nil, err
@@ -132,8 +136,16 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 	if err != nil {
 		return nil, err
 	}
-	s.openFolder(r.id)
-	egress, err := s.sfu.StartRecording(ctx, RoomName(m.id, m.session), filepath.Join(s.settings.RecordingsDir, r.file), false)
+	path := filepath.Join(s.settings.RecordingsDir, r.file)
+	if toAway := s.awayPath(r.file); away && toAway != "" {
+		if err := os.MkdirAll(filepath.Dir(toAway), 0o770); err != nil {
+			s.log.Warn("the folder for recordings while their drive is away could not be made", "err", err)
+		} else {
+			path = toAway
+		}
+	}
+	s.openFolder(r.id, filepath.Dir(path))
+	egress, err := s.sfu.StartRecording(ctx, RoomName(m.id, m.session), path, false)
 	if err != nil {
 		s.log.Warn("the egress did not start a recording", "meeting", m.ID, "err", err)
 		_, _ = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ?`, "start", store.TimeValue(s.now()), r.id)
@@ -248,7 +260,7 @@ func (s *Service) removeRecordingFile(file string) error {
 	}
 	s.waitMu.Lock()
 	defer s.waitMu.Unlock()
-	for _, path := range []string{filepath.Join(s.settings.RecordingsDir, file), s.waitingPath(file)} {
+	for _, path := range []string{filepath.Join(s.settings.RecordingsDir, file), s.waitingPath(file), s.awayPath(file)} {
 		if err := os.Remove(path); path != "" && err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

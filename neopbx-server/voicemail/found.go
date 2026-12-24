@@ -101,10 +101,14 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 				continue
 			}
 			it := add(found.Item{ID: found.KindVoicemail + ":" + token(o.Name), Kind: found.KindVoicemail})
-			it.AddCopy(t, o.Name, o.SizeBytes)
+			if !it.AddCopy(t, o.Name, o.SizeBytes, o.Made) {
+				continue
+			}
 			// The name says when it came better than the file does
-			it.MadeAt = httpx.TimeOf(at)
-			if it.Box == 0 {
+			if o.Made || !it.OnServer {
+				it.MadeAt = httpx.TimeOf(at)
+			}
+			if !it.OnServer {
 				it.Box = box
 			}
 		}
@@ -113,6 +117,8 @@ func (f foundFiles) Find(ctx context.Context, g found.Gap, targets []found.Targe
 		it := messages[tok]
 		if !reToken.MatchString(tok) {
 			// Nothing this server wrote
+		} else if !it.OnServer && it.Box != 0 && !it.Made {
+			it.Reason = found.ReasonUnproven
 		} else if b, err := f.box(ctx, s.o.DB, g, it.Box); err == nil {
 			it.CanAdopt, it.Into = true, strings.TrimSpace(b.Number+" "+b.Name)
 		} else if !errors.Is(err, found.ErrNoOwner) {
@@ -177,13 +183,16 @@ func (f foundFiles) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 	targetID, copied := it.Copied()
 	var data []byte
 	var err error
-	file := it.File
+	file, whole := it.File, true
 	if it.OnServer {
 		p, perr := s.mediaPath(file)
 		if perr != nil {
 			return perr
 		}
 		data, err = os.ReadFile(p)
+		if err == nil && copied {
+			whole, err = archive.CopyOf(ctx, s.o.DB, s.archiveTargets(), targetID, it.Copy, data, s.o.Now())
+		}
 	} else {
 		file = Folder + "/messages/" + idText(it.Box) + "/" + token(it.Copy) + ".wav"
 		data, err = archive.Fetch(ctx, s.o.DB, s.archiveTargets(), targetID, it.Copy, s.o.Now())
@@ -218,7 +227,7 @@ func (f foundFiles) Adopt(ctx context.Context, g found.Gap, it found.Item) error
 		if err != nil || !copied {
 			return err
 		}
-		return archive.Adopted(ctx, tx, id, targetID, it.Copy, s.o.Now())
+		return archive.Adopted(ctx, tx, id, targetID, it.Copy, whole, s.o.Now())
 	})
 	if err != nil && !it.OnServer && !errors.Is(err, found.ErrGone) {
 		s.removeFile(file)

@@ -22,6 +22,7 @@ func TestUploadsAreRefusedWhileTheirDriveIsAway(t *testing.T) {
 		_, box := vmExtension(t, s, owner, "201", "Ben", defaultDepartment(t, owner), "")
 		set := owner.do("GET", "/api/prompts/sets", nil).want(t, 200, "sets").items()[0].(map[string]any)["id"].(string)
 		owner.do("POST", "/api/music/classes", map[string]any{"name": "lobby", "sort": "alpha"}).want(t, 201, "class")
+		menu := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "500", "name": "Main menu"}).want(t, 201, "menu").data()["id"].(string)
 		wav := speechWAV(16000)
 		kinds := []struct {
 			folder, code string
@@ -32,6 +33,9 @@ func TestUploadsAreRefusedWhileTheirDriveIsAway(t *testing.T) {
 			}},
 			{"custom", "prompt_drive_away", func() answer {
 				return owner.upload("/api/prompts/sets/"+set+"/sounds/queue.full?language=en", "file", "full.wav", wav)
+			}},
+			{"menu-greetings", "prompt_drive_away", func() answer {
+				return owner.uploadWith("PUT", "/api/ivr-menus/"+menu+"/greetings/default/recording", "file", "greeting.wav", wav)
 			}},
 			{"moh", "music_drive_away", func() answer {
 				return owner.uploadWith("POST", "/api/music/classes/lobby/files", "file", "song.wav", wav)

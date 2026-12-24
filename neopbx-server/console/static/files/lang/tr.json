@@ -1818,6 +1818,7 @@
     "found_remove_title": "Bu dosya kalıcı olarak silinsin mi?",
     "found_text": "Geri yüklenen veritabanı bu dosyaları tanımıyor. İhtiyacın olanları geri al.",
     "found_title": "Kaydı olmayan dosyalar",
+    "found_unproven": "Bu sunucu bu kopyayı kendisinin yapıp yapmadığını belirleyemiyor",
     "found_until": "{date} tarihinden itibaren sunucu, hâlâ kaydı olmayan sesli mesajları, faksları ve anonsları kendi diskinden siler.",
     "frequency": "Sıklık",
     "frequency_daily": "Her gün",

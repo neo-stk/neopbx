@@ -1818,6 +1818,7 @@
     "found_remove_title": "Diese Datei endgültig löschen?",
     "found_text": "Die wiederhergestellte Datenbank kennt diese Dateien nicht. Übernimm, was du brauchst.",
     "found_title": "Dateien ohne Eintrag",
+    "found_unproven": "Dieser Server kann nicht erkennen, ob die Kopie von ihm stammt",
     "found_until": "Ab dem {date} löscht der Server auf seiner eigenen Platte Voicemail, Faxe und Ansagen, die dann noch keinen Eintrag haben.",
     "frequency": "Wie oft",
     "frequency_daily": "Jeden Tag",

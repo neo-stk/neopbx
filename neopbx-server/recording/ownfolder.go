@@ -1,17 +1,10 @@
 package recording
 
 import (
-	"bytes"
 	"context"
-	"crypto/hmac"
-	"errors"
 	"fmt"
-	"os"
 	"path"
-	"path/filepath"
 	"regexp"
-	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
@@ -130,7 +123,7 @@ func (s *Service) copiesWhere(ctx context.Context, where string, args ...any) ([
 	var out []namedCopy
 	for rows.Next() {
 		var c namedCopy
-		if err := rows.Scan(&c.name, &c.size, &c.sum); err != nil {
+		if err := rows.Scan(&c.name, &c.Size, &c.Sum); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -209,28 +202,12 @@ func (s *Service) noteSharedOn(ctx context.Context, id string, targetID int64) e
 	if !changed {
 		return nil
 	}
-	list := make([]string, 0, len(noted))
-	for name, p := range noted {
-		if p.size > 0 && p.sum != "" {
-			name = fmt.Sprintf("%s %d %s", name, p.size, p.sum)
-		}
-		list = append(list, name)
-	}
-	slices.Sort(list)
-	tmp := filepath.Join(s.Dir(), ".tmp")
-	if err := os.MkdirAll(tmp, 0o750); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(tmp, "copies-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.WriteString(s.signCopies(dir, list) + "\n" + strings.Join(list, "\n") + "\n")
-	if err := errors.Join(err, f.Close()); err != nil {
-		return err
-	}
-	return t.Put(ctx, SharedCopiesFile, f.Name())
+	return s.sharedList(dir).Write(ctx, t, noted)
+}
+
+// sharedList is SharedCopiesFile of the server dir.
+func (s *Service) sharedList(dir string) copies.SignedList {
+	return copies.SignedList{File: SharedCopiesFile, Sign: func(lines []string) string { return s.signCopies(dir, lines) }}
 }
 
 // signCopies signs the sorted lines in SharedCopiesFile of the server dir.
@@ -241,32 +218,7 @@ func (s *Service) signCopies(dir string, lines []string) string {
 // sharedCopies reads SharedCopiesFile from the folder t of the server dir, none
 // when it is not there or not as the server wrote it.
 func (s *Service) sharedCopies(ctx context.Context, t target.Target, dir string) (map[string]proof, error) {
-	out := map[string]proof{}
-	list, err := t.List(ctx)
-	if err != nil || !slices.ContainsFunc(list, func(o target.Object) bool { return o.Name == SharedCopiesFile }) {
-		return out, err
-	}
-	var b bytes.Buffer
-	if err := t.Get(ctx, SharedCopiesFile, &b); err != nil {
-		return nil, err
-	}
-	signature, rest, _ := strings.Cut(b.String(), "\n")
-	lines := strings.FieldsFunc(rest, func(r rune) bool { return r == '\n' })
-	if !hmac.Equal([]byte(signature), []byte(s.signCopies(dir, lines))) {
-		s.log.Warn("the list of older copies of recordings on a target is not as this server wrote it and does not count", "file", dir+"/"+SharedCopiesFile)
-		return out, nil
-	}
-	for _, line := range lines {
-		var p proof
-		f := strings.Fields(line)
-		if len(f) == 3 {
-			if size, err := strconv.ParseInt(f[1], 10, 64); err == nil {
-				p = proof{size, f[2]}
-			}
-		}
-		out[f[0]] = p
-	}
-	return out, nil
+	return s.sharedList(dir).Read(ctx, t)
 }
 
 // ownCopy is a copy of this server, named as an entry names it. provable says
@@ -303,7 +255,7 @@ func (s *Service) copiesOf(ctx context.Context, id string, known map[string]bool
 		if copyNames.MatchString(o.Name) {
 			_, code := localName(o.Name)
 			o.Name = path.Join(dir, o.Name)
-			out = append(out, ownCopy{o, code || noted[o.Name].size > 0})
+			out = append(out, ownCopy{o, code || noted[o.Name].Size > 0})
 		}
 	}
 	shared, err := s.openArchive(ctx, id, "")
@@ -316,7 +268,7 @@ func (s *Service) copiesOf(ctx context.Context, id string, known map[string]bool
 	}
 	for _, o := range list {
 		if p, there := noted[o.Name]; there || known[idOf(o.Name)] {
-			out = append(out, ownCopy{o, p.size > 0})
+			out = append(out, ownCopy{o, p.Size > 0})
 		}
 	}
 	return out, nil
@@ -339,5 +291,5 @@ func (s *Service) archived(ctx context.Context, id, name string, p proof) (bool,
 	}
 	defer own.Close()
 	noted, err := s.sharedCopies(ctx, own, server)
-	return err == nil && noted[name].is(p.size, p.sum), err
+	return err == nil && noted[name].Is(p.Size, p.Sum), err
 }

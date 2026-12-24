@@ -22,10 +22,11 @@ const (
 	KindRecording = "recording"
 	KindPrompt    = "prompt"
 	KindChatFile  = "chat_file"
-	// KindMeetingRecording and KindMusic are never deleted for lacking an
+	// KindMeetingRecording, KindMusic and KindMenuGreeting are never deleted for lacking an
 	// entry, also later.
 	KindMeetingRecording = "meeting_recording"
 	KindMusic            = "music"
+	KindMenuGreeting     = "menu_greeting"
 )
 
 // Item is a file without an entry: on the server, as a copy on a backup
@@ -44,11 +45,23 @@ type Item struct {
 	// Into names the mailbox or the fax box it belongs to, "" for none.
 	Into     string `json:"into"`
 	CanAdopt bool   `json:"can_adopt"`
+	// Reason is why it cannot be taken back, "" for one that can.
+	Reason string `json:"reason"`
 
 	// Copy is the copy's name, Box the box's id, for the source.
 	Copy string `json:"-"`
 	Box  int64  `json:"-"`
+	// Made: this server made the copy, as far as its name and its size say.
+	Made bool `json:"-"`
 }
+
+// The reasons of an item that cannot be taken back.
+const (
+	// ReasonNoOwner: nothing says whose it is, or whose it was is gone.
+	ReasonNoOwner = "no_owner"
+	// ReasonUnproven: nothing shows that this server made the copy.
+	ReasonUnproven = "unproven"
+)
 
 // Copied reports the id of the target with the item's copy.
 func (it Item) Copied() (int64, bool) {
@@ -56,15 +69,17 @@ func (it Item) Copied() (int64, bool) {
 	return id, err == nil && it.Copy != ""
 }
 
-// AddCopy notes a copy on a target; the first one counts.
-func (it *Item) AddCopy(t TargetRef, name string, size int64) {
-	if it.Copy != "" {
-		return
+// AddCopy notes a copy on a target and reports whether it did: the first one
+// this server made counts, else the first one.
+func (it *Item) AddCopy(t TargetRef, name string, size int64, made bool) bool {
+	if it.Copy != "" && (it.Made || !made) {
+		return false
 	}
-	it.TargetID, it.Target, it.Copy = strconv.FormatInt(t.ID, 10), t.Name, name
+	it.TargetID, it.Target, it.Copy, it.Made = strconv.FormatInt(t.ID, 10), t.Name, name, made
 	if !it.OnServer {
 		it.File, it.SizeBytes = name, size
 	}
+	return true
 }
 
 // TargetRef is a backup target to look on.
@@ -208,7 +223,10 @@ func (s *Service) scan(ctx context.Context) error {
 		}
 		for i := range items {
 			if !g.Ours(items[i]) {
-				items[i].CanAdopt, items[i].Into = false, ""
+				items[i].CanAdopt, items[i].Into, items[i].Reason = false, "", ""
+			}
+			if !items[i].CanAdopt && items[i].Reason == "" {
+				items[i].Reason = ReasonNoOwner
 			}
 		}
 		out.Items, out.NotLooked = append(out.Items, items...), append(out.NotLooked, not...)
@@ -248,6 +266,9 @@ type Failure struct {
 // Adopt makes entries for the items with these ids.
 func (s *Service) Adopt(ctx context.Context, ids []string, actor auditlog.Actor) (done int, failed []Failure, err error) {
 	return s.each(ctx, ids, actor, "backup.files_adopted", func(it Item) string { return it.Into }, func(src Source, g Gap, it Item) error {
+		if it.Reason == ReasonUnproven {
+			return ErrChanged
+		}
 		if !it.CanAdopt {
 			return ErrNoOwner
 		}

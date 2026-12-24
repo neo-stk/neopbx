@@ -319,7 +319,7 @@ func (s *Service) archive(ctx context.Context, t target.Target, r Row, targetID 
 		// Its copy would not play, and a move removes the file
 		return false, errors.New("the file of the recording is not the one the server made; it is not copied"), nil
 	}
-	file := s.copyName(dir, filepath.Base(r.File), proof{size, sum})
+	file := s.copyName(dir, filepath.Base(r.File), proof{Size: size, Sum: sum})
 	name := path.Join(dir, file)
 	if r.ArchiveName != "" && (r.ArchiveTargetID != idText(targetID) || r.ArchiveName != name) {
 		// What an earlier try may have left on another target, or in the

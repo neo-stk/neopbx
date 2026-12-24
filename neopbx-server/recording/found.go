@@ -113,11 +113,14 @@ func (f foundRecordings) Find(ctx context.Context, g found.Gap, targets []found.
 			}
 			_, file := splitCopy(o.Name)
 			it := add(found.Item{File: file, SizeBytes: o.SizeBytes, MadeAt: httpx.TimeOf(at)})
-			if !it.OnServer && it.Copy == "" && !known[id] {
-				it.CanAdopt = o.provable
+			if !it.AddCopy(t, o.Name, o.SizeBytes, o.provable) || it.OnServer {
+				continue
 			}
-			if it.AddCopy(t, o.Name, o.SizeBytes); !it.OnServer {
-				it.File = file
+			if it.File = file; !known[id] {
+				it.CanAdopt, it.Reason = o.provable, ""
+				if !o.provable {
+					it.Reason = found.ReasonUnproven
+				}
 			}
 		}
 	}
@@ -156,7 +159,7 @@ func (f foundRecordings) Adopt(ctx context.Context, g found.Gap, it found.Item) 
 			return err
 		}
 		os.Remove(tmp)
-		if !p.is(row.SizeBytes, row.SHA256) {
+		if !p.Is(row.SizeBytes, row.SHA256) {
 			return found.ErrChanged
 		}
 		_, err = s.update(ctx, `location = ?, archive_target_id = ?, archive_name = ?, archived_at = ? WHERE id = ?`, LocationArchive, targetID, it.Copy, store.TimeValue(s.o.Now()), id)
@@ -182,7 +185,7 @@ func (f foundRecordings) Adopt(ctx context.Context, g found.Gap, it found.Item) 
 	if copied {
 		// Others may write to the target: the copy counts only when it is what
 		// this server made
-		if whole, err = s.archived(ctx, it.TargetID, it.Copy, proof{size, sum}); err != nil {
+		if whole, err = s.archived(ctx, it.TargetID, it.Copy, proof{Size: size, Sum: sum}); err != nil {
 			return err
 		} else if !whole && !it.OnServer {
 			return found.ErrChanged

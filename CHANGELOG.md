@@ -327,11 +327,19 @@
   (#2827).
 
 ### Fixed
+- After a restore, a voicemail message or a fax is taken back only from an archive copy this server made that is still
+  the same file. **Files without an entry** says why another one cannot be taken back. Let the archive run once after
+  the update before you restore an older backup (#2945).
+- Uploaded greetings of IVR menus are in every backup, and can be uploaded in a Docker or native install (#2948).
+- A meeting recording that starts while its drive is away has its file also when the server was restarted
+  meanwhile (#2949).
+- A voicemail message that was moved to another mailbox after a backup plays from its archive copy when that backup is
+  restored without the voicemail (#2956).
 - A recording in the archive plays, and is taken back after a restore, only when its copy is the file the server
   archived (#2926).
 - A voicemail message whose file is gone from the server can be forwarded before anybody played it (#2919), and the
   archive copy of a message that was moved names its new mailbox (#2918).
-- A greeting, prompt, music or chat file uploaded while its drive is away is refused with the reason. A greeting
+- A greeting, also one of a menu, a prompt, music or a chat file uploaded while its drive is away is refused with the reason. A greeting
   spoken on the phone waits and moves to the drive once that is back (#2917).
 - A meeting recording is kept when its drive goes or comes back while it runs, and ends before the server's own disk
   is full. One without a file says so (#2925).

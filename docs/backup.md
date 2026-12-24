@@ -11,7 +11,7 @@ server itself. A restore puts the whole install back, on the same server or on a
 |---|---|---|
 | `database` | SQLite: a copy made with `VACUUM INTO`, consistent while the server writes. PostgreSQL: `pg_dump` of the server's schema, plain SQL without owners and grants. | Always |
 | `asterisk_custom` | `NEOPBX_ASTERISK_CONFIG_DIR/custom/`, the files people add to Asterisk's configuration | Always, when Asterisk is on |
-| `prompts` | `NEOPBX_MEDIA_DIR/custom/`, the recordings admins uploaded for prompt sets; the sound packs come back from the packs at the next start | Always |
+| `prompts` | `NEOPBX_MEDIA_DIR/custom/`, the recordings admins uploaded for prompt sets, and `NEOPBX_MEDIA_DIR/menu-greetings/`, the uploaded greetings of IVR menus (#2948); the sound packs come back from the packs at the next start | Always |
 | `music` | `NEOPBX_MEDIA_DIR/moh/`, the uploaded music on hold (#2916); the link to the default music pack is made at the next start | Always |
 | `meeting_recordings` | `NEOPBX_MEETINGS_RECORDINGS_DIR` and `DATA_DIR/meeting-recordings-waiting` (#2916). A file something wrote to in the last minute is a recording that still runs and is left out | Unless left out |
 | `keys` | The server secret (`DATA_DIR/secret`, or `NEOPBX_SECRET`), the ARI password, the certificates in `DATA_DIR/certs` | Only with a passphrase |
@@ -128,9 +128,9 @@ the database names them. The server deletes none of it for that reason (`neopbx-
 | File | What says whose it is | Its new entry |
 |---|---|---|
 | A voicemail message on the server | The mailbox's id in its path | New, without its caller |
-| Its copy on a target | The mailbox's id in the name | The same; the file comes back to the server |
+| Its copy on a target that this server made ([below](#which-copies-count)) | The mailbox's id in the name | The same; the file comes back to the server |
 | Its copy from before the name had the id | The mailbox's number, which may be another person's by now | None: only to delete |
-| A fax with a copy on a target | Direction, time and the box's id in the name | Without the other side's number |
+| A fax with a copy on a target that this server made ([below](#which-copies-count)) | Direction, time and the box's id in the name | Without the other side's number |
 | A fax without a copy | Nothing | None: only to delete |
 | A recording, on the server or as a copy that is the file the server archived ([recording.md](recording.md#retention-archive-encryption-backups)) | Nothing, or its call when the journal still has it | "Found without its call"; no transcript, as nobody can say whether it was an emergency call |
 | A recording that waits for its drive (`recordings-waiting` in the data folder, [recording.md](recording.md)) | As for a recording | The same; it moves to the drive like the others. While the drive is away only these are looked for |
@@ -138,8 +138,25 @@ the database names them. The server deletes none of it for that reason (`neopbx-
 | Voicemail, faxes and meeting recordings that wait for their drive (`voicemail-waiting`, `fax-waiting`, `meeting-recordings-waiting`) | As for the others of their kind | The same. While the drive is away only these are looked for |
 | A meeting recording | The meeting's id in its name | Without who started it, and without its length |
 | A fax Asterisk received and the server had not read yet | Nothing | None: only to delete |
-| A copy of a recording that is another file, or from before the server could tell | Nothing | None: only to delete |
-| Greetings, prompts, music, chat files | Nothing | None: only to delete |
+| A copy of a recording, a message or a fax that is another file, or that the server cannot tell from one | Nothing, and the list says so (`reason` `unproven`) | None: only to delete |
+| Greetings of mailboxes and menus, prompts, music, chat files | Nothing | None: only to delete |
+
+#### Which copies count
+
+Others may write to a backup target. A copy that no entry names counts only when this server made it and it is still
+that file (`backup/copies/proof.go`, #2945):
+
+- The name of a copy has the file's SHA-256 and a code made with the server's secret. For voicemail and faxes the code
+  covers the server, the rest of the name (with the mailbox or box, the time and the SHA-256) and the size; for recordings the
+  server, the recording, the size and the SHA-256.
+- For copies from before their name had the code, a list in the server's folder on the target has the size and the SHA-256
+  of each: `older-copies.txt` for voicemail and faxes, `copies-in-recordings.txt` for recordings. The server signs it with
+  its secret and writes it when the archive runs, also when the archive is off by now. A copy whose name has no SHA-256 gets
+  on the list only while its file is on the server. The copies keep their names, as older backups name them.
+- As long as the database has the message or the fax, its copy is read by the entry's own size and SHA-256, with or without
+  a code.
+
+A server that is restored without its keys has another secret, so its older copies are only listed then.
 
 A mailbox or fax box made after the backup gets nothing: its id may have been another person's. When the restored database is another server's (its id is in the mark), the files on this
 server's disk get no entry at all.
@@ -147,7 +164,7 @@ server's disk get no entry at all.
 | | Deleted | Kept |
 |---|---|---|
 | For 30 days after the server noticed | nothing without an entry | all of it, on the server and on the targets |
-| After that | voicemail, greetings, faxes and prompts on the server's disk that still have no entry, within the hour (prompts at the next start) | recordings of calls and meetings, music, chat files and all copies on targets, until somebody deletes them |
+| After that | voicemail, greetings, faxes and prompts on the server's disk that still have no entry, within the hour (prompts at the next start) | recordings of calls and meetings, music, greetings of menus, chat files and all copies on targets, until somebody deletes them |
 | What an admin deletes | the file and its copy, once the audit log names them | a file that has an entry, also the copy of a recording whose own file is gone: take it back first |
 
 A look at a target that does not answer changes nothing, and the page names it. Files that Asterisk
