@@ -5,8 +5,10 @@ instead of reading it, so a flaky test is a bug and gets a fix like any other.
 
 ## What CI does with one
 
-A job repeats only its failed tests, once, at once (`.github/ci/again.py` for Go, the phone app and
-the contract, `retries` of Playwright and `retry` of vitest for the browser and web unit tests):
+A job repeats only what failed, once, at once (`.github/ci/again.py`; vitest and the Electron app's
+tests by their own setting). A Go test, a test of the phone app and a web unit test repeat alone. A
+browser spec repeats as a whole file, on servers put back to their seed, and the contract on a
+server of its own: a test leaves things behind, and the tests of a file lean on each other.
 
 - Passed on the second try: the job stays green, and the test goes on the list in the issue "Tests
   that fail by chance", with how often, since when and the last run.

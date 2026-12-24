@@ -8,10 +8,22 @@
 #   live    seeded, with the simulated Asterisk, for the live calls
 #
 #   browser-stacks.sh <bin dir>      the server built with the web app
+#   browser-stacks.sh reset          puts the four back to how they started, at
+#                                    the same addresses, for a second try
 set -euo pipefail
 bin="${1:?usage: browser-stacks.sh <bin dir>}"
 up="$(dirname "$0")/up.sh"
 pids=()
+if [ "$bin" = reset ]; then
+    for name in main fresh idle live; do
+        "$up" reset "$name" >/dev/null &
+        pids+=($!)
+    done
+    for pid in "${pids[@]}"; do
+        wait "$pid"
+    done
+    exit 0
+fi
 STACK_SESSION_LIMIT=off "$up" start main "$bin" &
 pids+=($!)
 STACK_SEED=0 "$up" start fresh "$bin" &

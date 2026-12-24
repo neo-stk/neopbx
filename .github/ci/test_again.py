@@ -140,6 +140,71 @@ class Go(unittest.TestCase):
                 self.assertEqual(len(f.readlines()), 2)
 
 
+class Browser(unittest.TestCase):
+    """again.py browser with a Playwright that reports what the case scripts."""
+
+    def play(self, *tries, args=("--project=chromium", "--shard=2/3"), reset=True):
+        """The exit code, the records, Playwright's arguments and whether the
+        servers were reset. A try is {title: status} of tests in fax/fax.spec.ts
+        and chat/chat.spec.ts (titles that begin with "chat")."""
+        with tempfile.TemporaryDirectory() as d:
+            for i, tests in enumerate(tries, 1):
+                files = {}
+                for title, status in (tests or {}).items():
+                    file = "chat/chat.spec.ts" if title.startswith("chat") else "fax/fax.spec.ts"
+                    files.setdefault(file, []).append({"title": title, "file": file, "tests": [{
+                        "projectName": "chromium", "status": status,
+                        "results": [{"errors": [{"message": "why"}] if status == "unexpected" else []}]}]})
+                report = {"suites": [{"title": f, "file": f, "specs": [], "suites": [{"title": "as the owner", "specs": s}]}
+                                     for f, s in files.items()]}
+                with open(os.path.join(d, "report%d" % i), "w") as f:
+                    f.write(json.dumps(report) if tests is not None else "")
+                with open(os.path.join(d, "code%d" % i), "w") as f:
+                    f.write("1" if tests is None or "unexpected" in tests.values() else "0")
+            with open(os.path.join(d, "npx"), "w") as f:
+                f.write('#!/bin/sh\necho "$*" >>calls\nn=$(wc -l <calls)\nmkdir -p test-results\n'
+                        'cp report$((n)) test-results/e2e.json\nexit $(cat code$((n)))\n')
+            os.chmod(os.path.join(d, "npx"), 0o755)
+            env = dict(os.environ, PATH=d + ":" + os.environ["PATH"], CHANCE_DIR=os.path.join(d, "chance"))
+            env.pop("GITHUB_STEP_SUMMARY", None)
+            how = ["--reset", "echo reset >>calls.reset"] if reset else []
+            code = subprocess.run([sys.executable, "-I", os.path.join(HERE, "again.py"), "browser", *how, "--", *args],
+                                  env=env, cwd=d, capture_output=True).returncode
+            records = chance_list.read(env["CHANCE_DIR"]) if os.path.isdir(env["CHANCE_DIR"]) else []
+            with open(os.path.join(d, "calls")) as f:
+                calls = f.read().splitlines()
+            return code, {r["test"]: r["second"] for r in records}, calls, os.path.exists(os.path.join(d, "calls.reset"))
+
+    def test_a_green_run_is_not_repeated(self):
+        self.assertEqual(self.play({"a": "expected", "b": "skipped"})[::2], (0, ["playwright test --project=chromium --shard=2/3"]))
+
+    def test_the_whole_file_runs_again_on_servers_as_seeded(self):
+        code, records, calls, reset = self.play({"a": "expected", "b": "unexpected", "chat": "expected"},
+                                                {"a": "expected", "b": "expected"})
+        self.assertEqual((code, reset), (0, True))
+        self.assertEqual(calls[1], "playwright test --project=chromium e2e/fax/fax.spec.ts")
+        self.assertEqual(records, {"(chromium) e2e/fax/fax.spec.ts › as the owner › b": "passed"})
+        # Firefox's runs keep their project, given as two words
+        _, _, calls, _ = self.play({"b": "unexpected"}, {"b": "expected"},
+                                   args=("e2e/fax/fax.spec.ts", "e2e/chat", "--project", "firefox", "--workers=1"))
+        self.assertEqual(calls[1], "playwright test --project firefox --workers=1 e2e/fax/fax.spec.ts")
+
+    def test_what_fails_twice_or_is_not_reached_again_is_red(self):
+        self.assertEqual(self.play({"b": "unexpected"}, {"b": "unexpected"})[0], 1)
+        # A chain that broke earlier skips the test, or never names it
+        self.assertEqual(self.play({"b": "unexpected"}, {"a": "expected", "b": "skipped"})[0], 1)
+        self.assertEqual(self.play({"b": "unexpected"}, {"a": "expected"})[0], 1)
+
+    def test_a_test_that_passed_at_first_and_fails_now_is_listed(self):
+        code, records, _, _ = self.play({"a": "expected", "b": "unexpected"}, {"a": "unexpected", "b": "expected"})
+        self.assertEqual((code, len(records)), (0, 2))
+
+    def test_a_broken_start_and_many_failures_are_red_at_once(self):
+        self.assertEqual((self.play(None)[0], len(self.play(None)[2])), (1, 1))
+        many = {"t%d" % i: "unexpected" for i in range(again.MOST_SPECS + 1)}
+        self.assertEqual(len(self.play(many)[2]), 1)
+
+
 class Limits(unittest.TestCase):
     def test_a_package_near_its_limit_is_reported(self):
         for took, reported in ((590, True), (400, False)):

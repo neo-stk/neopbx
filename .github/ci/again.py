@@ -6,6 +6,8 @@
   again.py shard <file>                          the Go tests of one part of a pull
                                                  request's plan (.github/ci/plan.py)
   again.py flutter [flutter test arguments]      flutter test
+  again.py browser [--reset <command>] -- <playwright test arguments>
+                                                 the browser specs of web-ui
   again.py command <name> -- <command ...>       a test that is one command
 
 A test that fails and then passes failed by chance: the run goes on, and the
@@ -24,6 +26,7 @@ import collections
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -38,6 +41,8 @@ GUARDS = re.compile(
     r"Hid(e|es|den|ing)|Anonym|Withh|Privacy|"
     r"Consent|Notice|Agree|Announcement.*Record|Record.*(Pause|Stop|Consent|Notice|Kept|Cut)",
 )
+BROWSER_GUARDS = re.compile(
+    r"emergency|112|permission|not allowed|no access|role|hidden|withh|anonym|consent|recording notice", re.I)
 GUARD_PACKAGES = ("console/access", "auth", "engine/hiddencases")
 LOG_LIMIT = 6000
 # A package or a job that used this share of its time limit is reported
@@ -413,6 +418,87 @@ def run_flutter(args):
     return bad
 
 
+# More failed browser tests than this are no chance: the second try would only
+# keep the red result waiting
+MOST_SPECS = 20
+PLAYWRIGHT = ("npx", "playwright", "test")
+
+
+def browser_results(folder):
+    """{(project, file, title): (status, error)} of Playwright's report
+    test-results/e2e.json (web-ui/playwright.config.ts)."""
+    out = {}
+
+    def walk(suite, titles):
+        for s in suite.get("suites", []):
+            walk(s, titles + [s["title"]])
+        for spec in suite.get("specs", []):
+            for t in spec["tests"]:
+                errors = [e.get("message", "") for r in t["results"] for e in r.get("errors", [])]
+                out[(t["projectName"], spec["file"], " › ".join(titles + [spec["title"]]))] = (
+                    t["status"], re.sub(r"\x1b\[[0-9;]*m", "", "\n".join(errors)))
+
+    try:
+        with open(os.path.join(folder, "e2e.json"), encoding="utf-8") as f:
+            report = json.load(f)
+    except (OSError, ValueError):
+        return out
+    for file in report.get("suites", []):
+        walk(file, [])
+    return out
+
+
+def run_browser(args, reset=None):
+    """playwright test; the files with a failed test run once more, whole, on
+    servers put back to their seed by the command reset. A test leaves things
+    behind, a flow with its name or a fax that went out, and the tests of a file
+    can lean on each other: neither a single test nor the same server could
+    show whether the failure was chance."""
+    folder = "test-results"
+    shutil.rmtree(folder, ignore_errors=True)
+    code = subprocess.call([*PLAYWRIGHT, *args])
+    first = browser_results(folder)
+    failed = {k: error for k, (status, error) in first.items() if status == "unexpected"}
+    if code == 0:
+        return 0
+    if not failed or len(failed) > MOST_SPECS:
+        print("::error::%s" % ("%d browser tests failed: too many for chance, nothing is repeated" % len(failed) if failed
+                               else "Playwright failed before a test did; nothing is repeated"))
+        return code
+    # The first try's pictures stay beside the second's
+    shutil.rmtree(folder + "-first", ignore_errors=True)
+    shutil.move(folder, folder + "-first")
+    if reset and subprocess.call(["sh", "-c", reset]) != 0:
+        print("::error::The servers could not be put back to their seed")
+        return code
+    options, skip = [], False
+    for i, a in enumerate(args):
+        if skip or a.startswith("--shard"):
+            skip = not skip and a == "--shard"
+        elif a.startswith("-"):
+            options.append(a)
+            if "=" not in a and i + 1 < len(args) and a in ("--project", "--workers", "--config"):
+                options.append(args[i + 1])
+                skip = True
+    files = sorted({"e2e/" + file for _, file, _ in failed})
+    print("::group::The second try of %s" % ", ".join(files), flush=True)
+    subprocess.call([*PLAYWRIGHT, *options, *files])
+    print("::endgroup::", flush=True)
+    second, bad = browser_results(folder), 0
+    for key, (status, error) in sorted(second.items()):
+        if status == "unexpected" and key not in failed:
+            # Passed at first and failed now: chance too, once of two
+            failed[key] = error
+            second[key] = ("expected", "")
+    for key, error in sorted(failed.items()):
+        good = second.get(key, ("missing", ""))[0] == "expected"
+        bad |= 0 if good else 1
+        project, file, title = key
+        name = "[%s] e2e/%s › %s" % (project, file, title)
+        record("browser", name, good, error, bool(BROWSER_GUARDS.search(name)))
+    return bad
+
+
 def run_command(name, command):
     for i in (1, 2):
         code = subprocess.call(command)
@@ -433,6 +519,9 @@ def main(argv):
         return run_shard(argv[1])
     if argv[0] == "flutter":
         return run_flutter(argv[1:])
+    if argv[0] == "browser" and "--" in argv:
+        i = argv.index("--")
+        return run_browser(argv[i + 1:], argv[2] if argv[1:2] == ["--reset"] else None)
     if argv[0] == "command" and "--" in argv:
         i = argv.index("--")
         return run_command(" ".join(argv[1:i]), argv[i + 1:])
