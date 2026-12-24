@@ -119,7 +119,8 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 		shares = spec.Host.id
 	}
 	id, err := s.Docker.CreateContainer(ctx, docker.ContainerSpec{
-		ShareNetworkOf: shares, DNS: spec.DNS,
+		ShareNetworkOf: shares,
+		DNS:            spec.DNS,
 
 		Name:  name,
 		Image: s.Image,

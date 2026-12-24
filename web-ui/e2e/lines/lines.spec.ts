@@ -153,6 +153,44 @@ test.describe('Providers', () => {
 		expect(asked.get('/api/trunks/states')).toBe(2);
 	});
 
+	test('offers the internet protocol of a line while the server speaks IPv6, and saves it (#2657)', async ({
+		page,
+		baseURL
+	}) => {
+		const api = await ownerApi(baseURL!);
+		const id = await trunkId(api, 'Fernhill backup line');
+		// The setting itself needs a restart of Asterisk, which other tests
+		// share: the page is told that IPv6 is on
+		let on = false;
+		await page.route('**/api/settings/network', async (route) => {
+			const res = await route.fetch();
+			const body = (await res.json()) as { data: { sip_ipv6: string } };
+			body.data.sip_ipv6 = on ? 'on' : 'off';
+			await route.fulfill({ response: res, json: body });
+		});
+		const choice = page.getByRole('combobox', { name: /^Internet protocol/ });
+		await open(page, `/admin/lines/providers/${id}`, 'Fernhill backup line');
+		await expect(page.getByRole('combobox', { name: 'Calls to numbers nobody has' })).toBeVisible();
+		await expect(choice).toHaveCount(0);
+		on = true;
+		await page.reload();
+		try {
+			await expect(choice.locator('option:checked')).toHaveText('Automatic');
+			await choice.selectOption({ label: 'IPv4' });
+			const set = nextRequest(page, 'PATCH', /^\/api\/trunks\/\d+$/);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			const body = bodyOf(await set) as { settings?: object; inputs?: object };
+			expect(body.settings ?? body.inputs).toMatchObject({ ip_version: 'ipv4' });
+			await expect(toast(page, 'Fernhill backup line saved.')).toBeVisible();
+			await page.reload();
+			await expect(choice.locator('option:checked')).toHaveText('IPv4');
+		} finally {
+			await choice.selectOption({ label: 'Automatic' });
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			await expect(toast(page, 'Fernhill backup line saved.')).toBeVisible();
+		}
+	});
+
 	test('adds a line from a known provider with only the fields the provider names', async ({
 		page,
 		baseURL

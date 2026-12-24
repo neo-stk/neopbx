@@ -73,7 +73,7 @@ folder the group Asterisk runs with and the setgid bit, so new files get that gr
 | `pjsip_transports.conf` | the UDP, TCP, TLS and WebSocket transports, NAT settings, TLS files; with `System.IPv6Address` an IPv6 transport per SIP listener (`transport-udp6`, `-tcp6`, `-tls6`) without the NAT settings | `res_pjsip.so` | reload for a transport new in the file; restart for a changed or removed one |
 | `pjsip_acl.conf` | the address list of every SIP request: the blocked networks, then the allowed ones and the trunks' addresses ([security.md](security.md)) | `res_pjsip.so` | reload |
 | `pjsip_devices.conf` | one endpoint, aor and auth per device (`dev-<id>`); with IPv6 the endpoints of phones name no transport, so pjproject picks the one of the contact's address family, and send audio on `::` (`rtp_ipv6`) | `res_pjsip.so` | reload |
-| `pjsip_trunks.conf` | endpoint, aor, auth, registration and identify per trunk (`trk-<id>`); a trunk whose outbound proxy, or else host, is an IPv6 address uses the IPv6 transport (`transport-udp6` and so on) and `rtp_ipv6`, and needs `System.IPv6Address` or a listener bound to an IPv6 address | `res_pjsip.so` | reload |
+| `pjsip_trunks.conf` | endpoint, aor, auth, registration and identify per trunk (`trk-<id>`); a trunk that reaches its outbound proxy, or else host, over IPv6 (an IPv6 address, or a name by `Trunk.IPVersion` and `WithTrunkFamilies`) uses the IPv6 transport (`transport-udp6` and so on) and `rtp_ipv6`, and needs `System.IPv6Address` or a listener bound to an IPv6 address | `res_pjsip.so` | reload |
 | `rtp.conf` | RTP port range, ICE, STUN | `res_rtp_asterisk.so` | reload |
 | `http.conf` | Asterisk's HTTP server for ARI and the WebSocket transport, on 127.0.0.1:8088 (see below) | `http` | reload |
 | `ari.conf` | the ARI user `neopbx` and its password | `res_ari.so` | reload |
@@ -82,6 +82,7 @@ folder the group Asterisk runs with and the setgid bit, so new files get that gr
 | `cdr.conf`, `cel.conf` | Asterisk's own call records, turned off | `cdr`, `cel` | reload |
 | `indications.conf` | call progress tones (dial tone, busy, ringing) of the server's tone zone | `indications` | reload |
 | `manager.conf` | the manager interface (AMI): off, or with `System.AMI` on the HTTP server's address with one user, `neopbx-security`, that reads the security events and sends no command ([security.md](security.md)) | `manager` | reload |
+| `dnsmgr.conf` | only while the external address is a host name: Asterisk looks it up again every 60 seconds instead of once at its start | core | restart |
 | `acl.conf`, `ccss.conf`, `chan_websocket.conf`, `features.conf`, `pjproject.conf`, `pjsip_notify.conf`, `res_fax.conf`, `res_stun_monitor.conf`, `stasis.conf`, `udptl.conf`, `websocket_client.conf` | Asterisk's defaults (T.38 on UDP 4000 to 4999), except that `pjproject.conf` logs pjproject's errors as warnings, because any packet from the internet can make its SIP parser fail | their modules | restart |
 
 The last row does not depend on the settings. They exist because every module the
@@ -158,6 +159,9 @@ The names the call engine relies on (decision P8):
   `from_domain = neopbx.invalid`, because Asterisk's host name, which it would put there instead,
   is not a valid SIP host when it starts with a digit, and the browser drops such requests. Other devices can use SDES-SRTP, but only over TLS, because the keys travel in
   the SDP.
+- With an external address, a trunk without a From domain gets it as `from_domain`, as devices do:
+  Asterisk would put the machine's private address into From and P-Asserted-Identity. Not a bridge, a
+  trunk over IPv6 and one to an address in the local networks.
 - A device holds one registration by default; a newer one replaces it.
 - Trunks get `allow_transfer = no`: a line hands no call on and moves none to a new connection
   ([transfers.md](transfers.md#how-a-phones-refer-reaches-the-engine)).

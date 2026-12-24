@@ -133,7 +133,12 @@ export function natProblemText(
 	problem: string,
 	d: { address?: string; external?: string; network?: string; names?: string }
 ): string {
-	const values = { address: d.address ?? '', external: d.external ?? '', network: d.network ?? '', names: d.names ?? '' };
+	const values = {
+		address: d.address ?? '',
+		external: d.external ?? '',
+		network: d.network ?? '',
+		names: d.names ?? ''
+	};
 	switch (problem) {
 		case 'external_unknown':
 			return t('home.att_nat_external_unknown', values);

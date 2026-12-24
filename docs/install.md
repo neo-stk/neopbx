@@ -325,6 +325,11 @@ Contact and Via for those peers, and in From when it sends a request to a desk p
 network. Check the added routes in Settings › Network or run `neopbx settings network`.
 Restart Asterisk after changing the NAT settings.
 
+With a changing public address, enter a host name your router keeps current (dynamic DNS): Asterisk
+looks it up again every minute. Admin Home says when the external address is missing, private, or a
+name that leads nowhere, and **Test connection** on a line asks the line's provider at which address
+it sees the server and names a difference.
+
 The Docker install shares the host's network with Asterisk. If you run both on a Docker bridge,
 they need to share a network namespace for the server to see the addresses Asterisk uses.
 

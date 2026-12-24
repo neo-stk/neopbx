@@ -84,7 +84,14 @@ and `resync` and take the calls from `trunk.calls`. They never ask on a timer.
    waits for the provider's answer to it, up to 30 seconds: `signed_in`, `rejected` (refused while
    the provider answers its checks), `no_answer` (the provider does not answer its checks), or
    `still_trying` when no answer came in time.
-7. After `still_trying`, `no_answer` or `rejected` the server watches the line's sign-in once the
+7. When the provider was looked up, the test checks the external address and the local networks for
+   this line (`nat_problem`, the table in [pbx-link.md](pbx-link.md#settings)). From behind a NAT the
+   server cannot know its public address, but the provider does: a SIP server writes the address a
+   request came from into its answer (`received` in Via). The server sends the line's provider one
+   OPTIONS request of its own, over the line's transport (`lines.SeenAddress`), and compares. Another
+   address than the external one is `external_wrong`; without an external one the page names the
+   address to enter. The setting never changes by itself.
+8. After `still_trying`, `no_answer` or `rejected` the server watches the line's sign-in once the
    test is over (`pbx.Service.WatchRegistration`, see below), and the line's state says when the
    answer comes.
 
@@ -202,6 +209,25 @@ state does; an event written before it kept that says the refusal by Asterisk's 
 
 The event log leaves out a line's first state while it is Unregistered (a new line, or every line
 after a start, before the provider first answers), so a new line does not start with "Went down".
+
+## IPv4 or IPv6
+
+With SIP over IPv6 on (`NEOPBX_SIP_IPV6`, off by default), a line can reach its provider over
+either. A line at an IP address uses that address. A line at a name (its outbound proxy, or else its
+server) has the choice **Internet protocol** (`ip_version` in `settings` or `inputs`):
+
+- Automatic (missing or empty): IPv4 while the name has an IPv4 address and the server has a route
+  to it, else IPv6. IPv4 wins where both work, because turning IPv6 on, for phones above all, must
+  not move a line that works: the provider may know the server by its IPv4 address.
+- `ipv4` or `ipv6`: that version only. `ipv6` is for a provider that serves a connection over IPv6
+  alone although its name has both, as some do for DS-Lite. The server refuses it while SIP over
+  IPv6 is off (400 `trunk_ipv6_off`).
+
+Sign-in, calls and audio go over the same version. The server decides it each time it writes
+Asterisk's configuration (`astconf.WithTrunkFamilies`), because Asterisk looks up only addresses of
+the transport the line is on. A name without an answer keeps what it had. When a provider changes
+which addresses its name has, the line follows at the next change of any setting or the next start.
+The second server's name has its own answer.
 
 ## A second server
 
