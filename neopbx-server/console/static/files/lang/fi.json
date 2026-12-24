@@ -5246,6 +5246,7 @@
       "action": "Tulosta",
       "again": "Tulosta uudelleen",
       "reason": {
+        "box_changed": "Faksilaatikko ei enää tulosta tällä tulostimella.",
         "busy": "Tulostin on varattu.",
         "cancelled_there": "Joku peruutti sen tulostimella.",
         "certificate": "Tulostin näyttää uuden varmenteen.",
@@ -5259,6 +5260,7 @@
         "no_toner": "Tulostimesta on väriaine tai muste loppu.",
         "not_a_printer": "Tässä osoitteessa ei vastaa tulostin.",
         "open": "Tulostimen kansi on auki.",
+        "other_department": "Tämä tulostin kuuluu toiselle osastolle.",
         "stopped": "Tulostin on pysäytetty.",
         "too_late": "Tulostin ei ottanut mitään vastaan kahteen viikkoon.",
         "unreachable": "Tulostin on pois päältä tai siihen ei saada yhteyttä."

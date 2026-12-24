@@ -5246,6 +5246,7 @@
       "action": "Stampa",
       "again": "Stampa di nuovo",
       "reason": {
+        "box_changed": "La casella fax non stampa più su questa stampante.",
         "busy": "La stampante è occupata.",
         "cancelled_there": "Qualcuno lo ha annullato sulla stampante.",
         "certificate": "La stampante mostra un nuovo certificato.",
@@ -5259,6 +5260,7 @@
         "no_toner": "La stampante ha finito il toner o l'inchiostro.",
         "not_a_printer": "Nessuna stampante risponde a questo indirizzo.",
         "open": "Uno sportello della stampante è aperto.",
+        "other_department": "Questa stampante appartiene a un altro reparto.",
         "stopped": "La stampante è ferma.",
         "too_late": "La stampante non ha accettato nulla per due settimane.",
         "unreachable": "La stampante è spenta o non raggiungibile."

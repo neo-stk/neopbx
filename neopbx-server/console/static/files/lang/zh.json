@@ -5246,6 +5246,7 @@
       "action": "打印",
       "again": "重新打印",
       "reason": {
+        "box_changed": "该传真箱不再使用此打印机打印。",
         "busy": "打印机正忙。",
         "cancelled_there": "有人在打印机上取消了它。",
         "certificate": "打印机出示了新证书。",
@@ -5259,6 +5260,7 @@
         "no_toner": "打印机的墨粉或墨水已用完。",
         "not_a_printer": "此地址没有打印机应答。",
         "open": "打印机的盖板打开着。",
+        "other_department": "此打印机属于其他部门。",
         "stopped": "打印机已停止。",
         "too_late": "打印机两周内没有接收任何内容。",
         "unreachable": "打印机已关闭或无法连接。"

@@ -5246,6 +5246,7 @@
       "action": "Yazdır",
       "again": "Yeniden yazdır",
       "reason": {
+        "box_changed": "Faks kutusu artık bu yazıcıda yazdırmıyor.",
         "busy": "Yazıcı meşgul.",
         "cancelled_there": "Biri yazıcıda iptal etti.",
         "certificate": "Yazıcı yeni bir sertifika gösteriyor.",
@@ -5259,6 +5260,7 @@
         "no_toner": "Yazıcıda toner veya mürekkep bitti.",
         "not_a_printer": "Bu adreste yanıt veren yazıcı yok.",
         "open": "Yazıcının bir kapağı açık.",
+        "other_department": "Bu yazıcı başka bir departmana ait.",
         "stopped": "Yazıcı durduruldu.",
         "too_late": "Yazıcı iki hafta boyunca hiçbir şey almadı.",
         "unreachable": "Yazıcı kapalı veya ulaşılamıyor."

@@ -1004,8 +1004,8 @@ What the server allows itself:
   **Trust new certificate** pins the new one.
 - A password is kept sealed with the server secret, answered nowhere, and sent only to the printer it was
   entered for: another address or user name needs it again. Digest is preferred to Basic.
-  Where Basic would send it unencrypted, the server refuses (`fax_printer_plain_login`), unless the address
-  was entered with `ipp://` or `http://`.
+  Without encryption the server gives neither (`fax_printer_plain_login`), unless the address was entered
+  with `ipp://` or `http://`.
 - A printer's answer is untrusted: at most 2 MiB, bounded in attributes and depth, with time limits. Its
   texts are cut to one line without control characters.
 
@@ -1016,12 +1016,14 @@ refuses it gets the next format. The pages come from the stored document dot for
 the server takes the one that is loaded (`media-ready`), with both the one the fax's page fits on, else the
 printer's own default. The page is made smaller where the paper or its edges need it and is never cut. One
 more than a tenth longer than the paper goes over several sheets in its own size, each repeating the last
-quarter of an inch of the one before.
+quarter of an inch of the one before. Where that takes more than 40 sheets, or the paper is hardly higher than what
+repeats, the page goes on one sheet.
 Every dot stays black or white, at 600 dpi where the printer has it. Copies (1 to 10) and both sides are
 settings of the printer.
 
 The document is made while it is sent, page by page and again for each copy, so a long fax takes no more
 memory than a short one. A printer that wants its size first (HTTP 411) gets it.
+It may take nothing for ten minutes, and 20 minutes plus one for each side in all.
 
 ### Every fax comes out once
 
@@ -1040,24 +1042,28 @@ the box's own per fax. Each printer gets one fax at a time, in the order they ar
 | `waiting` | It waits for the printer; `reason` says why, empty when nothing is wrong |
 | `sending`, `printing` | On its way to the printer; the printer has it |
 | `printed` | The printer finished it, or forgot it without having been off since |
-| `failed` | It did not come out: cancelled at the printer, broken off or not taken whole three times before a sheet, no format in common, a page that does not read, or nothing taken for two weeks |
+| `failed` | It did not come out: cancelled at the printer, broken off or not taken whole three times before a sheet, no format in common, a page that does not read, a printer its box may not use or does not print on any more, or nothing taken for two weeks |
 | `unsure` | It may have come out: the printer was switched off with the job, broke it off after a sheet, lost the connection while it printed, or the server was restored from a backup made before. The server does not print it again by itself; a person looks and decides with **Print again** |
-| `cancelled` | Its printer was deleted, or its box went to another company |
+| `cancelled` | Its printer was deleted |
 
 `reason` is `unreachable`, `no_paper`, `jam`, `no_toner`, `open`, `stopped`, `busy`, `login`, `login_plain`,
-`certificate`, `not_a_printer`, `format`, `gave_up`, `cancelled_there`, `no_document` or `too_late`, each
-with the text `fax.print.reason.<code>`.
+`certificate`, `not_a_printer`, `format`, `gave_up`, `cancelled_there`, `no_document`, `too_late`,
+`box_changed` or `other_department`, each with the text `fax.print.reason.<code>`.
 
 A printer in trouble is tried again after 20 seconds at first and every 15 minutes later on, and at once when
 the next fax arrives, somebody presses **Print**, or an administrator tests or changes the printer. Admin home
 names it once faxes have waited for two minutes (`fax_printer_stopped`), also when the printer took a fax and
-has not finished it after half an hour. **Print** on a waiting fax moves it to the printer its box has now.
+has not finished it half an hour after it went out. **Print** on a waiting fax moves it to the printer its box has now.
 
-Each try is counted before the document is opened, so a fax that ends the server is given up after three. A
-printer that is off or busy costs no try.
+Each try is counted before the document is opened, so a fax that ends the server is given up after three, and
+so is one the printer refuses each time; the next fax is printed then. A printer that is off, busy or refuses
+the login costs no try, nor does a stop of the server. When nothing of a document left the server, the fax
+waits again without a question to the printer.
 
-In multi-company mode the automatic box of a person who goes to another company loses its printer, and what
-waits there is not printed (`fax_box.printer_cleared` in the audit log).
+When a box gets another printer, its waiting faxes go to the new one; without one they are not printed. In
+multi-company mode the automatic box of a person who goes to another company loses a printer that belongs to
+the old one (`fax_box.printer_cleared` in the audit log). A fax that arrives while its box may not use its
+printer says so.
 
 A deleted fax, also one the retention deletes, is not printed any more, and a job the printer already has is
 cancelled there, as soon as the printer can be reached again.

@@ -124,6 +124,12 @@ func TestTheLoginAnswersThePrinter(t *testing.T) {
 
 // Unencrypted a password goes out only to an address entered as such.
 func TestAPasswordGoesOutUnencryptedOnlyWhereSomebodySaidSo(t *testing.T) {
+	for _, ask := range []string{`Basic realm="printer"`, `Digest realm="printer", nonce="abc", qop="auth"`} {
+		t.Run(strings.Fields(ask)[0], func(t *testing.T) { unencryptedPassword(t, ask) })
+	}
+}
+
+func unencryptedPassword(t *testing.T, ask string) {
 	for name, tc := range map[string]struct {
 		secure bool
 		scheme string
@@ -138,11 +144,11 @@ func TestAPasswordGoesOutUnencryptedOnlyWhereSomebodySaidSo(t *testing.T) {
 			p := ipptest.New(t, tc.secure)
 			sent := false
 			p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
-				if _, _, ok := r.BasicAuth(); ok {
+				if r.Header.Get("Authorization") != "" {
 					sent = true
 					return false
 				}
-				w.Header().Set("WWW-Authenticate", `Basic realm="printer"`)
+				w.Header().Set("WWW-Authenticate", ask)
 				w.WriteHeader(http.StatusUnauthorized)
 				return true
 			}
@@ -184,6 +190,42 @@ func TestOnlyCUPSAnswersOnTheComputerItself(t *testing.T) {
 	}
 }
 
+// A document may take long as long as it moves, and ends when it stands still.
+func TestADocumentThatStandsStill(t *testing.T) {
+	p := ipptest.New(t, false)
+	c, _ := find(t, p)
+	c.DocumentWait = 300 * time.Millisecond
+	slow := func(pause time.Duration, times int) ipp.Job {
+		return ipp.Job{Name: "a", Format: ipp.FormatPDF, Media: ipp.A4.Name, Copies: 1, Write: func(w io.Writer) error {
+			for range times {
+				if _, err := io.WriteString(w, "%PDF"); err != nil {
+					return err
+				}
+				time.Sleep(pause)
+			}
+			return nil
+		}}
+	}
+	if _, err := c.Print(context.Background(), slow(40*time.Millisecond, 15)); err != nil || p.Count() != 1 {
+		t.Errorf("slow: %v, %d printed", err, p.Count())
+	}
+	if _, err := c.Print(context.Background(), slow(time.Second, 2)); !errors.Is(err, ipp.ErrMaybe) || !errors.Is(err, ipp.ErrUnreachable) || p.Count() != 1 {
+		t.Errorf("standing still: %v, %d printed", err, p.Count())
+	}
+}
+
+// Of a document that never began to leave nothing can be on paper.
+func TestADocumentThatNeverLeft(t *testing.T) {
+	p := ipptest.New(t, false)
+	c, _ := find(t, p)
+	p.Server.Close()
+	_, err := c.Print(context.Background(), ipp.Job{Name: "a", Format: ipp.FormatPDF, Media: ipp.A4.Name, Copies: 1,
+		Write: func(w io.Writer) error { _, err := io.WriteString(w, "%PDF"); return err }})
+	if !errors.Is(err, ipp.ErrUnreachable) || errors.Is(err, ipp.ErrMaybe) {
+		t.Error(err)
+	}
+}
+
 // Some printers take a document only with its size.
 func TestAPrinterThatWantsTheSizeFirst(t *testing.T) {
 	p := ipptest.New(t, false)
@@ -207,15 +249,15 @@ func TestAPrinterThatWantsTheSizeFirst(t *testing.T) {
 	}
 }
 
-// A document that breaks off never looks whole to the printer, and is no lost
-// answer.
+// A document that breaks off never looks whole to the printer, which may have
+// printed what it got.
 func TestADocumentThatCannotBeMade(t *testing.T) {
 	p := ipptest.New(t, false)
 	c, _ := find(t, p)
 	broken := errors.New("broken")
 	_, err := c.Print(context.Background(), ipp.Job{Name: "a", Format: ipp.FormatPDF, Media: ipp.A4.Name, Copies: 1,
 		Write: func(w io.Writer) error { _, _ = io.WriteString(w, "%PDF"); return broken }})
-	if !errors.Is(err, ipp.ErrDocument) || !errors.Is(err, broken) || errors.Is(err, ipp.ErrMaybe) || p.Count() != 0 {
+	if !errors.Is(err, ipp.ErrDocument) || !errors.Is(err, broken) || !errors.Is(err, ipp.ErrMaybe) || p.Count() != 0 {
 		t.Errorf("%v, %d printed", err, p.Count())
 	}
 }

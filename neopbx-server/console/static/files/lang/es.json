@@ -5246,6 +5246,7 @@
       "action": "Imprimir",
       "again": "Imprimir de nuevo",
       "reason": {
+        "box_changed": "El buzón de fax ya no imprime en esta impresora.",
         "busy": "La impresora está ocupada.",
         "cancelled_there": "Alguien lo canceló en la impresora.",
         "certificate": "La impresora muestra un certificado nuevo.",
@@ -5259,6 +5260,7 @@
         "no_toner": "La impresora no tiene tóner o tinta.",
         "not_a_printer": "Ninguna impresora responde en esta dirección.",
         "open": "Una tapa de la impresora está abierta.",
+        "other_department": "Esta impresora pertenece a otro departamento.",
         "stopped": "La impresora está detenida.",
         "too_late": "La impresora no aceptó nada durante dos semanas.",
         "unreachable": "La impresora está apagada o no se puede alcanzar."

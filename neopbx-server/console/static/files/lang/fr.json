@@ -5246,6 +5246,7 @@
       "action": "Imprimer",
       "again": "Réimprimer",
       "reason": {
+        "box_changed": "La boîte de fax n'imprime plus sur cette imprimante.",
         "busy": "L'imprimante est occupée.",
         "cancelled_there": "Quelqu'un l'a annulé sur l'imprimante.",
         "certificate": "L'imprimante présente un nouveau certificat.",
@@ -5259,6 +5260,7 @@
         "no_toner": "L'imprimante n'a plus de toner ou d'encre.",
         "not_a_printer": "Aucune imprimante ne répond à cette adresse.",
         "open": "Un capot de l'imprimante est ouvert.",
+        "other_department": "Cette imprimante appartient à un autre service.",
         "stopped": "L'imprimante est arrêtée.",
         "too_late": "L'imprimante n'a rien accepté pendant deux semaines.",
         "unreachable": "L'imprimante est éteinte ou injoignable."

@@ -448,6 +448,7 @@ func (h *handlers) updateBox(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "update box", err)
 		return
 	}
+	h.s.WakePrints()
 	h.s.Changed(r.Context())
 	got, err := fax.GetBox(r.Context(), h.d.Store, b.ID)
 	if err != nil {

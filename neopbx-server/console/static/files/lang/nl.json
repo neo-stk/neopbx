@@ -5246,6 +5246,7 @@
       "action": "Afdrukken",
       "again": "Opnieuw afdrukken",
       "reason": {
+        "box_changed": "De faxbox drukt niet meer af op deze printer.",
         "busy": "De printer is bezig.",
         "cancelled_there": "Iemand heeft het bij de printer geannuleerd.",
         "certificate": "De printer toont een nieuw certificaat.",
@@ -5259,6 +5260,7 @@
         "no_toner": "De toner of inkt van de printer is op.",
         "not_a_printer": "Er antwoordt geen printer op dit adres.",
         "open": "Een klep van de printer staat open.",
+        "other_department": "Deze printer hoort bij een andere afdeling.",
         "stopped": "De printer is gestopt.",
         "too_late": "De printer heeft twee weken niets aangenomen.",
         "unreachable": "De printer staat uit of is niet bereikbaar."

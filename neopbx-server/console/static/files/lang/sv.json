@@ -5246,6 +5246,7 @@
       "action": "Skriv ut",
       "again": "Skriv ut igen",
       "reason": {
+        "box_changed": "Faxlådan skriver inte längre ut på den här skrivaren.",
         "busy": "Skrivaren är upptagen.",
         "cancelled_there": "Någon avbröt det vid skrivaren.",
         "certificate": "Skrivaren visar ett nytt certifikat.",
@@ -5259,6 +5260,7 @@
         "no_toner": "Skrivaren har slut på toner eller bläck.",
         "not_a_printer": "Ingen skrivare svarar på den här adressen.",
         "open": "En lucka på skrivaren är öppen.",
+        "other_department": "Den här skrivaren hör till en annan avdelning.",
         "stopped": "Skrivaren är stoppad.",
         "too_late": "Skrivaren tog inte emot något på två veckor.",
         "unreachable": "Skrivaren är av eller kan inte nås."

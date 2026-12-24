@@ -5246,6 +5246,7 @@
       "action": "Drucken",
       "again": "Noch einmal drucken",
       "reason": {
+        "box_changed": "Das Faxpostfach druckt nicht mehr auf diesem Drucker.",
         "busy": "Der Drucker ist beschäftigt.",
         "cancelled_there": "Jemand hat es am Drucker abgebrochen.",
         "certificate": "Der Drucker zeigt ein neues Zertifikat.",
@@ -5259,6 +5260,7 @@
         "no_toner": "Der Drucker hat keinen Toner oder keine Tinte mehr.",
         "not_a_printer": "Unter dieser Adresse antwortet kein Drucker.",
         "open": "Eine Klappe des Druckers ist offen.",
+        "other_department": "Dieser Drucker gehört zu einer anderen Abteilung.",
         "stopped": "Der Drucker ist angehalten.",
         "too_late": "Der Drucker hat zwei Wochen lang nichts angenommen.",
         "unreachable": "Der Drucker ist aus oder nicht erreichbar."

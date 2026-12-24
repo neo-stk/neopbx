@@ -5246,6 +5246,7 @@
       "action": "Skriv ut",
       "again": "Skriv ut igjen",
       "reason": {
+        "box_changed": "Faksboksen skriver ikke lenger ut på denne skriveren.",
         "busy": "Skriveren er opptatt.",
         "cancelled_there": "Noen avbrøt den ved skriveren.",
         "certificate": "Skriveren viser et nytt sertifikat.",
@@ -5259,6 +5260,7 @@
         "no_toner": "Skriveren er tom for toner eller blekk.",
         "not_a_printer": "Ingen skriver svarer på denne adressen.",
         "open": "Et deksel på skriveren er åpent.",
+        "other_department": "Denne skriveren hører til en annen avdeling.",
         "stopped": "Skriveren er stoppet.",
         "too_late": "Skriveren tok ikke imot noe på to uker.",
         "unreachable": "Skriveren er av eller kan ikke nås."

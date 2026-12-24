@@ -602,6 +602,9 @@ func UpdateBox(ctx context.Context, tx *store.Tx, b Box, now time.Time) error {
 			return err
 		}
 	}
+	if err := movePrints(ctx, tx, b, now); err != nil {
+		return err
+	}
 	return writeMembers(ctx, tx, b)
 }
 

@@ -96879,7 +96879,9 @@
               "gave_up",
               "cancelled_there",
               "no_document",
-              "too_late"
+              "too_late",
+              "box_changed",
+              "other_department"
             ],
             "description": "What holds it up or why it failed; empty for nothing."
           },
