@@ -366,6 +366,10 @@ type Service struct {
 	localName map[string]bool
 	nat       natCheck
 	external  externalAddress
+	// names is what the server knows about the lines' host names (#2991);
+	// readNames says that the written ones were read, only applies touch it.
+	names     astconf.Names
+	readNames bool
 	families  atomic.Pointer[lineFamilies]
 	// withoutAddress are the lines that take emergency calls only while
 	// the external address is unknown (noteLinesWithoutAddress).
@@ -1072,7 +1076,8 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	leftOut := map[string]netip.Addr{}
 	refused := map[string][]string{}
 	wasOut := s.LeftOut()
-	lookup := astconf.Remember(s.o.Lookup)
+	lookup := s.lookNames(ctx, model.Asterisk)
+	names := astconf.TrunkNames(model.Asterisk.Trunks)
 	problems := astconf.TrunkNameProblems(ctx, model.Asterisk, lookup)
 	unanswered := astconf.Unanswered(ctx, model.Asterisk.Trunks, lookup)
 	for _, p := range problems {
@@ -1115,7 +1120,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	model.Asterisk.System.ExternalIP = s.externalIP(ctx, model.Asterisk.System, lookup)
 	model.Asterisk = astconf.WithTrunkSources(ctx, model.Asterisk, lookup)
 	var overIPv6 map[string]bool
-	families := &lineFamilies{cfg: astconf.Config{System: model.Asterisk.System, Trunks: model.Asterisk.Trunks}}
+	families := &lineFamilies{names: names, cfg: astconf.Config{System: model.Asterisk.System, Trunks: model.Asterisk.Trunks}}
 	model.Asterisk, overIPv6 = astconf.WithTrunkFamilies(ctx, model.Asterisk, lookup, s.o.HasRoute, s.overIPv6(), true)
 	model.Asterisk = astconf.WithPublicAddress(ctx, model.Asterisk, lookup, s.o.SendsFrom)
 	families.public = model.Asterisk.System.PublicAddress
@@ -1139,6 +1144,10 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	nctx, ncancel := context.WithTimeout(ctx, natCheckBudget)
 	withoutAddress := astconf.NATView{Lookup: lookup, Source: s.o.SendsFrom}.LinesWithoutAddress(nctx, model.Asterisk)
 	ncancel()
+	model.Asterisk = astconf.WithoutFallbackOver(model.Asterisk, withoutAddress)
+	if s.o.Lookup != nil {
+		model.Asterisk.Names = s.names.Records(model.Asterisk.Trunks)
+	}
 	files, err := astconf.Render(model.Asterisk)
 	if err != nil {
 		return fail(ErrCodeInvalid, err)
@@ -1559,15 +1568,19 @@ type reloader struct {
 }
 
 // reloadLink reloads a module over ARI. An Asterisk from before the module
-// that limits SIP requests (LevelRequestLimit) does not know it, and there
-// is nothing to reload.
+// that limits SIP requests (LevelRequestLimit) or the one with the lines'
+// names (LevelNames) does not know it, and there is nothing to reload.
 func (s *Service) reloadLink(ctx context.Context, name string) error {
 	err := s.o.Link.ReloadModule(ctx, name)
-	if name == astconf.ModuleLimits && errors.Is(err, asterisk.ErrNotFound) {
+	if ownModule(name) && errors.Is(err, asterisk.ErrNotFound) {
 		return nil
 	}
 	return err
 }
+
+// ownModule reports whether a module is one of ours, which an older build
+// lacks.
+func ownModule(name string) bool { return name == astconf.ModuleLimits || name == astconf.ModuleNames }
 
 func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 	if name == "res_pjsip.so" && !r.holdPJSIP && r.recheck != nil && r.recheck(ctx) {
@@ -1605,7 +1618,7 @@ func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 		r.skipped = append(r.skipped, name)
 		return nil
 	}
-	if err == nil && !reloaded(out) && !(name == astconf.ModuleLimits && strings.Contains(strings.ToLower(out), "no such module")) {
+	if err == nil && !reloaded(out) && !(ownModule(name) && strings.Contains(strings.ToLower(out), "no such module")) {
 		err = fmt.Errorf("module reload %s not confirmed", name)
 	}
 	if err != nil {

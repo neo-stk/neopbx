@@ -36,7 +36,7 @@ func (c *natCheck) applied(cfg astconf.Config) {
 }
 
 func (s *Service) natView() astconf.NATView {
-	return astconf.NATView{Lookup: astconf.Remember(s.o.Lookup), Source: s.o.SendsFrom}
+	return astconf.NATView{Lookup: s.knownNames(), Source: s.o.SendsFrom}
 }
 
 // NATProblems says what is wrong with the external address and the local

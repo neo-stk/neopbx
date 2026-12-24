@@ -76,6 +76,9 @@ func LookupBy(r *net.Resolver) Lookup {
 				silent = err
 			}
 			out = append(out, got...)
+			if sink, ok := ctx.Value(targetSink{}).(*[]Target); ok {
+				*sink = append(*sink, srvTargets(s, got)...)
+			}
 		}
 		if silent != nil {
 			return out, silent
@@ -244,9 +247,9 @@ type TrunkNameProblem struct {
 // as a literal: loopback, unspecified, link-local, multicast, or the
 // address of Asterisk's HTTP server (#112). Every request from such an
 // address would be the trunk's, without a password. A name that does not
-// resolve, or not in time, passes: Asterisk resolves it again when it
-// loads the trunk, so this is a guard, not a guarantee; Unanswered names
-// those to look up again. The names are
+// resolve, or not in time, passes; Unanswered names those to look up again.
+// Asterisk does not look the names up itself: it uses the addresses checked
+// here (Names). The names are
 // looked up side by side: one without an answer takes no time from the
 // others. A nil lookup finds nothing.
 func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNameProblem {
@@ -274,16 +277,10 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 		}
 		for _, a := range addrs {
 			a = a.Unmap().WithZone("")
-			p := TrunkNameProblem{TrunkID: id, Field: field, Name: v, Address: a}
-			if what := notTrunkSource(netip.PrefixFrom(a, a.BitLen())); what != "" {
-				p.Problem = fmt.Sprintf("resolves to %s, which is in %s; no provider calls from there", a, what)
-			} else if http, err := netip.ParseAddr(cfg.System.HTTP.Address); err == nil && http.Unmap() == a {
-				p.Problem = fmt.Sprintf("resolves to %s, the address of Asterisk's HTTP server, which the web callers' requests come from", a)
-			} else {
-				continue
+			if problem := cfg.System.notASource(a); problem != "" {
+				out = append(out, TrunkNameProblem{TrunkID: id, Field: field, Name: v, Address: a, Problem: problem})
+				return
 			}
-			out = append(out, p)
-			return
 		}
 	}
 	for i, t := range cfg.Trunks {
@@ -422,6 +419,17 @@ func WithoutTrunks(cfg Config, out map[string]bool) Config {
 	cfg.InboundFallback.Blocks.TrunksWithoutPlus = slices.DeleteFunc(slices.Clone(cfg.InboundFallback.Blocks.TrunksWithoutPlus),
 		func(id string) bool { return out[id] })
 	if out[cfg.InboundFallback.TrunkID] {
+		cfg.InboundFallback.Number, cfg.InboundFallback.TrunkID = "", ""
+	}
+	return cfg
+}
+
+// WithoutFallbackOver returns cfg without the outside number of the inbound
+// fallback when its trunk is one of ids, the lines without an address to name
+// to their provider: the call would have no sound (#2997). The fallback's
+// devices still ring. cfg itself is not changed.
+func WithoutFallbackOver(cfg Config, ids []string) Config {
+	if slices.Contains(ids, cfg.InboundFallback.TrunkID) {
 		cfg.InboundFallback.Number, cfg.InboundFallback.TrunkID = "", ""
 	}
 	return cfg

@@ -121,10 +121,53 @@ func (s *Service) externalTold(files astconf.Files) bool {
 // apply decides only for a name that has none yet; watchAddresses changes
 // one, so a change of a setting moves no line.
 type lineFamilies struct {
-	cfg   astconf.Config
+	cfg astconf.Config
+	// names are the host names of all lines, also of those left out
+	names []string
 	over6 map[string]bool
 	// public is the server's own public address in From (#2973)
 	public netip.Addr
+}
+
+// lookNames asks for the lines' names before an apply and returns the lookup
+// everything in it goes by: what is checked is what is written. The first
+// apply starts from the answers in the written file.
+func (s *Service) lookNames(ctx context.Context, cfg astconf.Config) astconf.Lookup {
+	if s.o.Lookup == nil {
+		return nil
+	}
+	if !s.readNames {
+		s.readNames = true
+		if b, err := os.ReadFile(filepath.Join(s.o.ConfigDir, astconf.FileNames)); err == nil {
+			s.names.Restore(b)
+		}
+	}
+	names := astconf.TrunkNames(cfg.Trunks)
+	s.names.Keep(names)
+	s.names.Look(ctx, s.o.Lookup, astconf.Look{Names: names, System: cfg.System, Apply: true, Now: s.clock.Now()})
+	return s.knownNames()
+}
+
+// knownNames answers for the lines' names from what is known, and asks for
+// any other name once.
+func (s *Service) knownNames() astconf.Lookup {
+	if s.o.Lookup == nil {
+		return nil
+	}
+	return s.names.Lookup(astconf.Remember(s.o.Lookup))
+}
+
+// lookAgain looks the lines' names up between applies.
+func (s *Service) lookAgain(ctx context.Context) astconf.Changed {
+	f := s.families.Load()
+	if f == nil {
+		return astconf.Changed{}
+	}
+	c := s.names.Look(ctx, s.o.Lookup, astconf.Look{Names: f.names, System: f.cfg.System, Now: s.clock.Now()})
+	if c.Targets || c.Sources {
+		logging.Logf("pbx", "The host names of lines lead to other addresses now")
+	}
+	return c
 }
 
 // overIPv6 are the decided IP versions.
@@ -143,7 +186,7 @@ func (s *Service) familiesNow(ctx context.Context) map[string]bool {
 	if f == nil {
 		return nil
 	}
-	_, now := astconf.WithTrunkFamilies(ctx, f.cfg, astconf.Remember(s.o.Lookup), s.o.HasRoute, f.over6, false)
+	_, now := astconf.WithTrunkFamilies(ctx, f.cfg, s.knownNames(), s.o.HasRoute, f.over6, false)
 	maps.DeleteFunc(now, func(name string, v bool) bool { return f.over6[name] == v })
 	if len(now) == 0 {
 		return nil
@@ -179,13 +222,13 @@ func (s *Service) publicMoved(ctx context.Context) bool {
 	if f == nil {
 		return false
 	}
-	now := astconf.WithPublicAddress(ctx, f.cfg, astconf.Remember(s.o.Lookup), s.o.SendsFrom).System.PublicAddress
+	now := astconf.WithPublicAddress(ctx, f.cfg, s.knownNames(), s.o.SendsFrom).System.PublicAddress
 	return now.IsValid() && now != f.public
 }
 
 // watchAddresses looks names up again and again and has the configuration
-// applied when an answer changes it: the external host name's address, and
-// the IP version of a line whose provider's name, or this server's way to
+// applied when an answer changes it: the external host name's address, the
+// addresses the lines' names lead to (#2991), and the IP version of a line whose provider's name, or this server's way to
 // it, changed (#2972). A line moves once two looks in a row say so, so an
 // IPv4 route that is gone for a moment moves none; a call that is up stays
 // where it is. It looks sooner while no external address is known and before
@@ -193,7 +236,9 @@ func (s *Service) publicMoved(ctx context.Context) bool {
 //
 // An answer that changes all the time, by accident or on purpose, does not
 // reload Asterisk and sign the lines in again all the time: after movesAnHour
-// changes the next look waits for movesApart.
+// changes the next look waits for movesApart. Requests that go to another
+// address calls came from before do not count: that reloads only Asterisk's
+// list of the names, not its SIP configuration.
 func (s *Service) watchAddresses(ctx context.Context) {
 	var moves map[string]bool
 	var moved []time.Time
@@ -215,7 +260,8 @@ func (s *Service) watchAddresses(ctx context.Context) {
 			return
 		case <-t.C():
 		}
-		changed := s.lookExternal(ctx) || s.publicMoved(ctx)
+		names := s.lookAgain(ctx)
+		changed := s.lookExternal(ctx) || s.publicMoved(ctx) || names.Sources
 		if now := s.familiesNow(ctx); now != nil && maps.Equal(now, moves) {
 			f := *s.families.Load()
 			f.over6 = maps.Clone(f.over6)
@@ -232,8 +278,10 @@ func (s *Service) watchAddresses(ctx context.Context) {
 		} else {
 			moves = now
 		}
-		if changed && ctx.Err() == nil {
+		if changed {
 			moved = append(moved, s.clock.Now())
+		}
+		if (changed || names.Targets) && ctx.Err() == nil {
 			s.Changed()
 		}
 	}

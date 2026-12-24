@@ -1677,7 +1677,7 @@ func TestAProxyThatLedToTheServerStaysNoSourceWithoutAnAnswer(t *testing.T) {
 		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{ID: "7", Mode: astconf.TrunkAddress, Host: "sip.example.net",
 			OutboundProxy: "proxy.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
 	})
-	source := func() bool { return strings.Contains(h.file(astconf.FilePJSIPTrunks), "match = proxy.example.net") }
+	source := func() bool { return strings.Contains(h.file(astconf.FilePJSIPTrunks), "match = 127.0.0.1\n") }
 	if source() {
 		t.Fatal("the proxy is a source while it leads to the server")
 	}
@@ -1705,7 +1705,7 @@ func TestAnApplyKnowsALineBehindAProxyByTheProxy(t *testing.T) {
 			OutboundProxy: "proxy.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
 	})
 	conf := h.file(astconf.FilePJSIPTrunks)
-	if !strings.Contains(conf, "endpoint = trk-7\nmatch = proxy.example.net\n") || strings.Contains(conf, "match = sip-domain.example.net") {
+	if !strings.Contains(conf, "endpoint = trk-7\nmatch = 203.0.113.30\n") || strings.Contains(conf, "example.net\nmatch") || strings.Contains(conf, "match = sip-domain") {
 		t.Errorf("the line's calls are matched by:\n%s", conf)
 	}
 }

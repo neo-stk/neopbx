@@ -59,10 +59,16 @@ const LevelHiddenNumbers = 8
 // (#2959, docker/asterisk/silent-line.patch).
 const LevelLines = 9
 
+// LevelNames is the first level of NeoPBX's Asterisk build that sends a
+// line's requests to the addresses the server looked up and checked
+// (docker/asterisk/res_neopbx_names.c, #2991). An older one asks DNS for the
+// lines' names itself.
+const LevelNames = 11
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = LevelLines
+const ExpectedAsteriskLevel = LevelNames
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".
