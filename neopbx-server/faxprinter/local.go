@@ -1,0 +1,273 @@
+package faxprinter
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+)
+
+// The other direction (docs/fax.md, Through a computer): the app prints the
+// faxes its server receives on this computer's printers. The program writes a
+// job down before the computer's print system gets it, so a job it is given a
+// second time is followed and not printed again.
+
+// LocalPrinter is a printer of this computer.
+type LocalPrinter struct {
+	// Name is the system's, Label what people see.
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	Model string `json:"model"`
+}
+
+// LocalJob is a fax to print.
+type LocalJob struct {
+	// ID is the server's.
+	ID       string
+	Printer  string
+	Copies   int
+	TwoSided bool
+	// PDF is the fax as the server keeps it.
+	PDF []byte
+}
+
+// LocalState is how far a job is, as the server takes it: printing, printed,
+// failed or unsure, with a reason of the server's list.
+type LocalState struct {
+	State  string `json:"state"`
+	Reason string `json:"reason"`
+}
+
+// The states.
+const (
+	localPrinting = "printing"
+	localPrinted  = "printed"
+	localFailed   = "failed"
+	localUnsure   = "unsure"
+)
+
+func (s LocalState) final() bool { return s.State != localPrinting }
+
+// localEntry is a job in the journal. It is there from the moment before the
+// print system gets the document.
+type localEntry struct {
+	Printer string `json:"printer"`
+	Name    string `json:"name"`
+	// Job is the print system's number, 0 while it is not known.
+	Job uint32    `json:"job"`
+	At  time.Time `json:"at"`
+	// Taken: the print system has the document for certain.
+	Taken bool `json:"taken"`
+	// End is how it ended, nil while it goes on.
+	End *LocalState `json:"end,omitempty"`
+}
+
+// localSystem is the computer's print system.
+type localSystem interface {
+	Printers(ctx context.Context) ([]LocalPrinter, error)
+	// Ready says why a printer takes nothing now, "" when it does.
+	Ready(ctx context.Context, printer string) (reason string)
+	// Give hands the document over. number runs with the job's number before
+	// the document goes. An error with again set printed nothing for certain.
+	Give(ctx context.Context, j LocalJob, name string, number func(uint32) error) (again bool, err error)
+	// Follow says how a job is that was given, by its number or its name.
+	Follow(ctx context.Context, e localEntry) (LocalState, bool, error)
+}
+
+// Local prints for the app. Dir is its folder for the printer.
+type Local struct {
+	Dir    string
+	system localSystem
+	pause  time.Duration
+}
+
+// NewLocal is this computer's print system with the journal in dir.
+func NewLocal(dir string) *Local {
+	return &Local{Dir: dir, system: newLocalSystem(), pause: 2 * time.Second}
+}
+
+func (l *Local) folder() string { return filepath.Join(l.Dir, "paper") }
+
+var reLocalJob = regexp.MustCompile(`^[0-9]{1,19}$`)
+
+func (l *Local) entryFile(id string) string { return filepath.Join(l.folder(), id+".json") }
+
+// writeWhole writes a file so that it is there whole or not at all, also after
+// the computer lost its power.
+func writeWhole(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), ".new-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if _, err = f.Write(data); err == nil {
+		err = f.Sync()
+	}
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func (l *Local) write(id string, e localEntry) error {
+	raw, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	return writeWhole(l.entryFile(id), raw)
+}
+
+func (l *Local) read(id string) (localEntry, bool, error) {
+	var e localEntry
+	raw, err := os.ReadFile(l.entryFile(id))
+	if errors.Is(err, os.ErrNotExist) {
+		return e, false, nil
+	}
+	if err != nil {
+		return e, false, err
+	}
+	return e, true, json.Unmarshal(raw, &e)
+}
+
+// localKeep is how long the journal remembers a job: longer than the server
+// offers one.
+const localKeep = 60 * 24 * time.Hour
+
+// Offer lists the printers of this computer and names it. The id lives beside
+// the journal: without the journal the computer is a new one, and no job of the
+// old one is printed again.
+func (l *Local) Offer(ctx context.Context) (id, name string, printers []LocalPrinter, err error) {
+	file := filepath.Join(l.folder(), "computer")
+	raw, err := os.ReadFile(file)
+	if id = strings.TrimSpace(string(raw)); err != nil || len(id) != 32 {
+		b := make([]byte, 16)
+		_, _ = rand.Read(b)
+		id = hex.EncodeToString(b)
+		if err := writeWhole(file, []byte(id+"\n")); err != nil {
+			return "", "", nil, err
+		}
+	}
+	entries, _ := os.ReadDir(l.folder())
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && strings.HasSuffix(e.Name(), ".json") && time.Since(info.ModTime()) > localKeep {
+			_ = os.Remove(filepath.Join(l.folder(), e.Name()))
+		}
+	}
+	name, _ = os.Hostname()
+	name = strings.TrimSuffix(name, ".local")
+	printers, err = l.system.Printers(ctx)
+	return id, name, printers, err
+}
+
+// Print prints a job, or follows it when the journal has it, and reports each
+// change until it ended.
+func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) error {
+	if !reLocalJob.MatchString(j.ID) {
+		return errors.New("faxprinter: not a job")
+	}
+	last := LocalState{}
+	tell := func(s LocalState) {
+		if s != last {
+			last = s
+			report(s)
+		}
+	}
+	end := func(e localEntry, s LocalState) error {
+		e.End = &s
+		err := l.write(j.ID, e)
+		tell(s)
+		return err
+	}
+	wait := func(d time.Duration) error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(d):
+			return nil
+		}
+	}
+	for {
+		e, there, err := l.read(j.ID)
+		if err != nil {
+			return err
+		}
+		if e.End != nil {
+			tell(*e.End)
+			return nil
+		}
+		if !there {
+			if reason := l.system.Ready(ctx, j.Printer); reason != "" {
+				tell(LocalState{localPrinting, reason})
+				if err := wait(10 * l.pause); err != nil {
+					return err
+				}
+				continue
+			}
+			e = localEntry{Printer: j.Printer, Name: "NeoPBX fax " + j.ID, At: time.Now().UTC()}
+			if err := l.write(j.ID, e); err != nil {
+				return err
+			}
+			tell(LocalState{localPrinting, ""})
+			again, err := l.system.Give(ctx, j, e.Name, func(n uint32) error { e.Job = n; return l.write(j.ID, e) })
+			switch {
+			case err == nil:
+				e.Taken = true
+				if err := l.write(j.ID, e); err != nil {
+					return err
+				}
+			case errors.Is(err, document.ErrUnsupported), errors.Is(err, document.ErrCorrupt), errors.Is(err, document.ErrTooLarge):
+				return end(e, LocalState{localFailed, "no_document"})
+			case again:
+				// Nothing of it was printed: it starts anew
+				if err := os.Remove(l.entryFile(j.ID)); err != nil {
+					return err
+				}
+				tell(LocalState{localPrinting, "busy"})
+				if err := wait(10 * l.pause); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		s, nothing, err := l.system.Follow(ctx, e)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case err != nil:
+			tell(LocalState{localPrinting, "stopped"})
+		case nothing:
+			if err := os.Remove(l.entryFile(j.ID)); err != nil {
+				return err
+			}
+			continue
+		case s.final():
+			return end(e, s)
+		default:
+			tell(s)
+		}
+		if err := wait(l.pause); err != nil {
+			return err
+		}
+	}
+}
+
+// localPages are the pages of a job, as often and with the empty backs its
+// copies need, for a print system that is given pictures.
+func localPages(j LocalJob) ([]*document.Page, error) {
+	var pages []*document.Page
+	if _, err := document.ReadPDF(j.PDF, document.ReceiveLimits, func(p *document.Page) error { pages = append(pages, p); return nil }); err != nil {
+		return nil, err
+	}
+	return pages, nil
+}

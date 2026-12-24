@@ -1,0 +1,307 @@
+//go:build windows
+
+package faxprinter
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"runtime"
+	"strings"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neodeskapp/neopbx/neopbx-server/ipp"
+)
+
+// localWindows prints through the Windows print spooler: the pages are drawn
+// with GDI, which every printer driver takes.
+type localWindows struct {
+	// output is a file to print into instead of the printer's port (tests).
+	output string
+}
+
+func newLocalSystem() localSystem { return localWindows{} }
+
+var (
+	gdi32                  = windows.NewLazySystemDLL("gdi32.dll")
+	procCreateDC           = gdi32.NewProc("CreateDCW")
+	procDeleteDC           = gdi32.NewProc("DeleteDC")
+	procStartDoc           = gdi32.NewProc("StartDocW")
+	procEndDoc             = gdi32.NewProc("EndDoc")
+	procAbortDoc           = gdi32.NewProc("AbortDoc")
+	procStartPage          = gdi32.NewProc("StartPage")
+	procEndPage            = gdi32.NewProc("EndPage")
+	procGetDeviceCaps      = gdi32.NewProc("GetDeviceCaps")
+	procSetStretchBltMode  = gdi32.NewProc("SetStretchBltMode")
+	procStretchDIBits      = gdi32.NewProc("StretchDIBits")
+	procDocumentProperties = winspool.NewProc("DocumentPropertiesW")
+)
+
+// virtualPrinters make files or notes of a print, or are ours.
+var virtualPrinters = []string{"microsoft print to pdf", "microsoft xps document writer", "onenote", "microsoft shared fax", "send to onenote", "neopbx"}
+
+func (localWindows) list(flags uintptr) ([]LocalPrinter, error) {
+	var count uint32
+	buf, err := sized(func(b *byte, size uint32, needed *uint32) (uintptr, error) {
+		r, _, e := procEnumPrinters.Call(flags, 0, 2, uintptr(unsafe.Pointer(b)), uintptr(size), uintptr(unsafe.Pointer(needed)), uintptr(unsafe.Pointer(&count)))
+		return r, e
+	})
+	if err != nil {
+		return nil, fmt.Errorf("faxprinter: the printers: %w", err)
+	}
+	var out []LocalPrinter
+	if count == 0 {
+		return out, nil
+	}
+	for _, p := range unsafe.Slice((*printerInfo2)(unsafe.Pointer(&buf[0])), count) {
+		name := windows.UTF16PtrToString(p.PrinterName)
+		out = append(out, LocalPrinter{Name: name, Label: ipp.Clean(name, 80), Model: ipp.Clean(windows.UTF16PtrToString(p.DriverName), 120)})
+	}
+	return out, nil
+}
+
+func (w localWindows) Printers(context.Context) ([]LocalPrinter, error) {
+	const connections = 0x4
+	list, err := w.list(printerEnumLocal | connections)
+	if err != nil {
+		return nil, err
+	}
+	out := []LocalPrinter{}
+next:
+	for _, p := range list {
+		for _, v := range virtualPrinters {
+			if strings.HasPrefix(strings.ToLower(p.Name), v) || strings.HasPrefix(strings.ToLower(p.Model), v) {
+				continue next
+			}
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (w localWindows) Ready(_ context.Context, printer string) string {
+	h, err := openSpoolPrinter(printer, printerAccessUse)
+	if err != nil {
+		if errors.Is(err, windows.ERROR_INVALID_PARAMETER) || strings.Contains(err.Error(), "invalid") {
+			return "missing"
+		}
+		return "stopped"
+	}
+	h.Close()
+	// What is wrong with the printer shows on the job: Windows keeps it until
+	// the printer is ready
+	return ""
+}
+
+// The parts of DEVMODEW the job sets: both sides or one.
+const (
+	devModeFieldsAt = 72
+	devModeDuplexAt = 94
+	fieldDuplex     = 0x1000
+)
+
+// deviceMode are the printer's own settings with the sides of this job.
+func deviceMode(h *spoolPrinter, name *uint16, twoSided bool) []byte {
+	size, _, _ := procDocumentProperties.Call(0, uintptr(h.h), uintptr(unsafe.Pointer(name)), 0, 0, 0)
+	if int32(size) <= devModeDuplexAt+2 {
+		return nil
+	}
+	mode := make([]byte, int32(size))
+	const out, in = 2, 8
+	if r, _, _ := procDocumentProperties.Call(0, uintptr(h.h), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&mode[0])), 0, out); int32(r) < 0 {
+		return nil
+	}
+	fields := (*uint32)(unsafe.Pointer(&mode[devModeFieldsAt]))
+	if *fields&fieldDuplex == 0 {
+		return mode
+	}
+	duplex := (*int16)(unsafe.Pointer(&mode[devModeDuplexAt]))
+	if *duplex = 1; twoSided {
+		*duplex = 2
+	}
+	merged := make([]byte, len(mode))
+	if r, _, _ := procDocumentProperties.Call(0, uintptr(h.h), uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&merged[0])), uintptr(unsafe.Pointer(&mode[0])), out|in); int32(r) < 0 {
+		return mode
+	}
+	return merged
+}
+
+// docInfo is DOCINFOW.
+type docInfo struct {
+	Size     int32
+	Name     *uint16
+	Output   *uint16
+	Datatype *uint16
+	Type     uint32
+}
+
+// bitmapInfo is BITMAPINFO of two colours.
+type bitmapInfo struct {
+	Size                uint32
+	Width, Height       int32
+	Planes, BitCount    uint16
+	Compression         uint32
+	SizeImage           uint32
+	XPels, YPels        int32
+	ColorsUsed, Colours uint32
+	White, Black        uint32
+}
+
+func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number func(uint32) error) (bool, error) {
+	pages, err := localPages(j)
+	if err != nil {
+		return false, err
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	h, err := openSpoolPrinter(j.Printer, printerAccessUse)
+	if err != nil {
+		return true, err
+	}
+	defer h.Close()
+	printer, err := windows.UTF16PtrFromString(j.Printer)
+	if err != nil {
+		return true, err
+	}
+	var mode uintptr
+	settings := deviceMode(h, printer, j.TwoSided)
+	if settings != nil {
+		mode = uintptr(unsafe.Pointer(&settings[0]))
+	}
+	driver, _ := windows.UTF16PtrFromString("WINSPOOL")
+	dc, _, e := procCreateDC.Call(uintptr(unsafe.Pointer(driver)), uintptr(unsafe.Pointer(printer)), 0, mode)
+	if dc == 0 {
+		return true, fmt.Errorf("faxprinter: the printer's page: %w", e)
+	}
+	defer procDeleteDC.Call(dc)
+	title, _ := windows.UTF16PtrFromString(name)
+	doc := docInfo{Name: title}
+	doc.Size = int32(unsafe.Sizeof(doc))
+	if w.output != "" {
+		doc.Output, _ = windows.UTF16PtrFromString(w.output)
+	}
+	id, _, e := procStartDoc.Call(dc, uintptr(unsafe.Pointer(&doc)))
+	if int32(id) <= 0 {
+		return true, fmt.Errorf("faxprinter: the job: %w", e)
+	}
+	// Until EndDoc the job can be taken back: Windows prints a job that is
+	// still being written only where the printer is set to start at once, so
+	// a failure from the first page on counts as unknown
+	if err := number(uint32(id)); err != nil {
+		procAbortDoc.Call(dc)
+		return true, err
+	}
+	for range max(1, j.Copies) {
+		for n, p := range pages {
+			if ctx.Err() != nil {
+				procAbortDoc.Call(dc)
+				return false, ctx.Err()
+			}
+			if err := drawPage(dc, p); err != nil {
+				procAbortDoc.Call(dc)
+				return false, err
+			}
+			if j.TwoSided && j.Copies > 1 && n == len(pages)-1 && len(pages)%2 == 1 {
+				if err := drawPage(dc, nil); err != nil {
+					procAbortDoc.Call(dc)
+					return false, err
+				}
+			}
+		}
+	}
+	if r, _, e := procEndDoc.Call(dc); int32(r) <= 0 {
+		return false, fmt.Errorf("faxprinter: the end of the job: %w", e)
+	}
+	return false, nil
+}
+
+// drawPage draws a page as large as it is, made smaller where the printer
+// cannot print to its edges, in the middle; nil is an empty sheet.
+func drawPage(dc uintptr, p *document.Page) error {
+	if r, _, e := procStartPage.Call(dc); int32(r) <= 0 {
+		return fmt.Errorf("faxprinter: a page: %w", e)
+	}
+	if p != nil {
+		caps := func(i uintptr) float64 { r, _, _ := procGetDeviceCaps.Call(dc, i); return float64(int32(r)) }
+		width, height, xdpi, ydpi := caps(8), caps(10), caps(88), caps(90)
+		if width <= 0 || height <= 0 || xdpi <= 0 || ydpi <= 0 {
+			return errors.New("faxprinter: the printer has no page size")
+		}
+		w, h := float64(p.Width)/p.XRes*xdpi, float64(p.Height)/p.YRes*ydpi
+		scale := min(1, width/w, height/h)
+		w, h = w*scale, h*scale
+		stride := (p.Width + 31) / 32 * 4
+		bits := make([]byte, stride*p.Height)
+		for y := range p.Height {
+			copy(bits[y*stride:], p.Row(y))
+		}
+		info := bitmapInfo{Size: 40, Width: int32(p.Width), Height: -int32(p.Height), Planes: 1, BitCount: 1, ColorsUsed: 2, White: 0xffffff}
+		// Black dots win when the page gets smaller, so no thin line is lost
+		const blackOnWhite, sourceCopy = 1, 0x00CC0020
+		procSetStretchBltMode.Call(dc, blackOnWhite)
+		r, _, e := procStretchDIBits.Call(dc, uintptr(int32((width-w)/2)), uintptr(int32((height-h)/2)), uintptr(int32(w)), uintptr(int32(h)),
+			0, 0, uintptr(p.Width), uintptr(p.Height), uintptr(unsafe.Pointer(&bits[0])), uintptr(unsafe.Pointer(&info)), 0, sourceCopy)
+		if int32(r) <= 0 {
+			return fmt.Errorf("faxprinter: drawing a page: %w", e)
+		}
+	}
+	if r, _, e := procEndPage.Call(dc); int32(r) <= 0 {
+		return fmt.Errorf("faxprinter: the end of a page: %w", e)
+	}
+	return nil
+}
+
+// The states of a job in the spooler (JOB_STATUS_*).
+const (
+	jobError        = 0x2
+	jobDeleting     = 0x4
+	jobOffline      = 0x20
+	jobPaperOut     = 0x40
+	jobPrinted      = 0x80
+	jobDeleted      = 0x100
+	jobIntervention = 0x400
+	jobComplete     = 0x1000
+	jobPaused       = 0x1
+)
+
+func (w localWindows) Follow(_ context.Context, e localEntry) (LocalState, bool, error) {
+	h, err := openSpoolPrinter(e.Printer, printerAccessUse)
+	if err != nil {
+		return LocalState{}, false, err
+	}
+	defer h.Close()
+	jobs, err := h.Jobs()
+	if err != nil {
+		return LocalState{}, false, err
+	}
+	for _, j := range jobs {
+		if j.ID != e.Job && !(e.Job == 0 && j.Document == e.Name) {
+			continue
+		}
+		return windowsJobState(j.Status), false, nil
+	}
+	// Windows drops a job once it is printed or deleted
+	if e.Taken {
+		return LocalState{localPrinted, ""}, false, nil
+	}
+	return LocalState{localUnsure, ""}, false, nil
+}
+
+func windowsJobState(status uint32) LocalState {
+	switch {
+	case status&(jobPrinted|jobComplete) != 0:
+		return LocalState{localPrinted, ""}
+	case status&(jobDeleted|jobDeleting) != 0:
+		return LocalState{localFailed, "cancelled_there"}
+	case status&jobPaperOut != 0:
+		return LocalState{localPrinting, "no_paper"}
+	case status&jobOffline != 0:
+		return LocalState{localPrinting, "unreachable"}
+	case status&(jobError|jobIntervention|jobPaused) != 0:
+		return LocalState{localPrinting, "stopped"}
+	}
+	return LocalState{localPrinting, ""}
+}
