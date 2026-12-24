@@ -80,6 +80,9 @@ type Options struct {
 
 // MainWith is Main with options.
 func MainWith(m *testing.M, o Options) int {
+	if role := os.Getenv(envRole); role != "" {
+		return runRole(role)
+	}
 	if os.Getenv(envInside) != "" {
 		return m.Run()
 	}
@@ -166,10 +169,10 @@ func runInside(o Options) (int, error) {
 	if err := os.MkdirAll(cores, 0o755); err != nil {
 		return 0, fmt.Errorf("the folder for Asterisk's cores: %w", err)
 	}
-	env := []string{envInside + "=" + network + "/" + run, EnvImage + "=" + image, envCores + "=" + cores}
+	env := []string{envInside + "=" + network + "/" + run, EnvImage + "=" + image, envCores + "=" + cores, envBinary + "=" + exe}
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if name == envInside || name == EnvImage || name == envCores || name == "DOCKER_HOST" {
+		if name == envInside || name == EnvImage || name == envCores || name == envBinary || name == "DOCKER_HOST" {
 			continue
 		}
 		if strings.HasPrefix(name, "NEOPBX_") || passEnv[name] {
@@ -359,10 +362,20 @@ type Sandbox struct {
 	// Image is the Asterisk image.
 	Image string
 
+	// home is the sandbox On was called on, nil for the run's own.
+	home *Sandbox
+
 	mu      sync.Mutex
 	seq     int
 	fixed   int
 	modules []string
+}
+
+// On returns the sandbox as seen from another of the run's networks
+// (ExtraNetwork): containers started with it are on that network. ip is the
+// test process's own address there.
+func (s *Sandbox) On(network, ip string) *Sandbox {
+	return &Sandbox{Docker: s.Docker, Network: network, Run: s.Run, IP: ip, Image: s.Image, home: s}
 }
 
 var (
@@ -463,6 +476,9 @@ func ownIP() (string, error) {
 // Name returns a new container name for a role ("pbx", "carrier"), unique
 // in the run.
 func (s *Sandbox) Name(role string) string {
+	if s.home != nil {
+		return s.home.Name(role)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.seq++
@@ -495,6 +511,37 @@ func (s *Sandbox) ExtraNetwork(ctx context.Context, role string) (string, string
 	}
 	s.Docker.AllowNetwork(name)
 	return name, n.IPAM.Config[0].Subnet, nil
+}
+
+// PublicNetwork is ExtraNetwork with public addresses, for the outside world
+// of a server behind a NAT: the range is one of the blocks for measurements
+// between networks (198.18.0.0/15, RFC 2544), which no machine has and which
+// code that tells public from private addresses takes as public. It too has
+// no route out.
+func (s *Sandbox) PublicNetwork(ctx context.Context) (string, string, error) {
+	name := s.Name("public")
+	var err error
+	for range 20 {
+		b := make([]byte, 2)
+		if _, err = rand.Read(b); err != nil {
+			return "", "", err
+		}
+		subnet := fmt.Sprintf("198.%d.%d.0/24", 18+b[0]%2, b[1])
+		if _, err = s.Docker.CreateNetwork(ctx, name, true, subnet, map[string]string{LabelRun: s.Run}); err != nil {
+			continue // another run has the range
+		}
+		n, ierr := s.Docker.InspectNetwork(ctx, name)
+		if ierr != nil {
+			return "", "", ierr
+		}
+		if !n.Internal {
+			_ = s.Docker.RemoveNetwork(ctx, name)
+			return "", "", fmt.Errorf("sandbox: network %s is not internal", name)
+		}
+		s.Docker.AllowNetwork(name)
+		return name, subnet, nil
+	}
+	return "", "", err
 }
 
 // IPv6Network makes an internal network of the run with IPv6 on, for a
@@ -603,6 +650,9 @@ func fixedIP(cidr string, n int) (string, error) {
 // ModuleList returns the Asterisk modules of the image, read from its
 // share/neopbx/modules.txt.
 func (s *Sandbox) ModuleList(ctx context.Context) ([]string, error) {
+	if s.home != nil {
+		return s.home.ModuleList(ctx)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.modules != nil {

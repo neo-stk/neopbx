@@ -42,6 +42,7 @@
 		type TrunkFields,
 		type TrunkStatus
 	} from '#lib/api/trunks.ts';
+	import { getNetworkSettings } from '#lib/api/settings.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import {
 		allBoxes,
@@ -55,6 +56,7 @@
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
+	import { natProblemText } from '#lib/home/home.ts';
 	import { changesState, historyKey, lineWords, sinceKey, sinceKind, testWords } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -95,6 +97,8 @@
 	let places = $state.raw<TrunkCalledPlace[]>([]);
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
+	/** SIP over IPv6 is on, so the line can reach its provider over it */
+	let ipv6On = $state(false);
 	/** The box the line's calls for unknown numbers take faxes into, null when they take none */
 	let fax = $state.raw<DIDFax | null>(null);
 	let faxNote = $state.raw<Line | null>(null);
@@ -113,6 +117,8 @@
 		host: string;
 		proxy: string;
 		bulk_registration: boolean;
+		/** ipv4 or ipv6 towards the provider's name, '' for the server's choice (#2657) */
+		ip_version: string;
 		g_host: string;
 		g_port: string;
 		g_username: string;
@@ -153,6 +159,7 @@
 			host: tr.inputs.host,
 			proxy: tr.inputs.proxy,
 			bulk_registration: !!tr.inputs.bulk_registration,
+			ip_version: (tr.template_id === GENERIC ? tr.settings.ip_version : tr.inputs.ip_version) ?? '',
 			g_host: tr.settings.host,
 			g_port: tr.settings.port ? String(tr.settings.port) : '',
 			g_username: tr.settings.username,
@@ -242,7 +249,8 @@
 					v.g_second_host !== before.g_second_host ||
 					v.g_second_port !== before.g_second_port ||
 					v.g_second_register !== before.g_second_register ||
-					v.g_bulk_registration !== before.g_bulk_registration
+					v.g_bulk_registration !== before.g_bulk_registration ||
+					v.ip_version !== before.ip_version
 				) {
 					const was = tr.settings.second_server;
 					const second = v.g_second_host.trim()
@@ -272,6 +280,7 @@
 						outbound_proxy_port: v.g_proxy.trim() ? Number(v.g_proxy_port) || 0 : 0,
 						second_server: second,
 						bulk_registration: v.g_bulk_registration,
+						ip_version: v.ip_version,
 						...place
 					};
 				}
@@ -286,6 +295,10 @@
 				}
 				if (v.bulk_registration !== before.bulk_registration) {
 					inputs.bulk_registration = v.bulk_registration;
+					changed = true;
+				}
+				if (v.ip_version !== before.ip_version) {
+					inputs.ip_version = v.ip_version;
 					changed = true;
 				}
 				if (changed) body.inputs = inputs;
@@ -314,6 +327,7 @@
 			void loadHistory();
 			void loadPlaces();
 			void loadFax();
+			void loadIPv6();
 			if (tr.template_id !== GENERIC)
 				getProvider(tr.template_id).then(
 					(p) => gen === generation && (template = p),
@@ -352,6 +366,15 @@
 		if (!chosen) throw new Error(t('fax.switch_no_box'));
 		const l = await setLineDetection(tr.id, chosen);
 		return { box_id: l.box_id, box_name: l.box_name };
+	}
+
+	async function loadIPv6() {
+		if (!can('server.config')) return;
+		try {
+			ipv6On = (await getNetworkSettings()).sip_ipv6 !== 'off';
+		} catch {
+			ipv6On = false;
+		}
 	}
 
 	async function loadStatus() {
@@ -461,7 +484,20 @@
 		try {
 			const res = await testTrunk(trunk.id);
 			const w = testWords(res.result);
-			testLine = { message: t(w.key, { host: res.host || t('lines.provider_address') }), tone: w.tone };
+			const message = t(w.key, { host: res.host || t('lines.provider_address') });
+			testLine = res.nat_problem
+				? {
+						message: `${message} ${t('lines.test_nat', {
+							problem: natProblemText(res.nat_problem, {
+								address: res.nat_address,
+								external: res.external_address,
+								network: res.nat_network,
+								names: trunk.name
+							})
+						})}`,
+						tone: 'error'
+					}
+				: { message, tone: w.tone };
 			void loadStatus();
 		} catch (err) {
 			testLine = {
@@ -846,6 +882,23 @@
 								/>
 							</div>
 						{/if}
+					{/if}
+					{#if ipv6On || form.values.ip_version}
+						<div class="row">
+							<label for="pr-ip_version"
+								>{t('lines.ip_version')}<span class="hint">{t('lines.ip_version_hint')}</span></label
+							>
+							<Select
+								id="pr-ip_version"
+								disabled={!canEdit}
+								options={[
+									{ value: '', label: t('lines.ip_version_auto') },
+									{ value: 'ipv4', label: 'IPv4' },
+									{ value: 'ipv6', label: 'IPv6' }
+								]}
+								bind:value={form.values.ip_version}
+							/>
+						</div>
 					{/if}
 					{#if canEdit}
 						<div class="row">

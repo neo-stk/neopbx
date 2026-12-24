@@ -174,6 +174,13 @@ type Phone struct {
 // Options say what a simulator offers besides its fixed number plan.
 type Options struct {
 	ExtraRegistrationDID string
+	// Sandbox puts the simulator on another network of the run
+	// (sandbox.NATHost.Public); nil is the run's own.
+	Sandbox *sandbox.Sandbox
+	// IPv6Network puts the simulator on this IPv6 network of the run too
+	// (sandbox.IPv6Network): it then speaks SIP and audio over both
+	// versions, and IPv6 says where.
+	IPv6Network string
 	// UseSDPForRTP sends media to the address in the offer, even when
 	// incoming RTP comes from a different address.
 	UseSDPForRTP bool
@@ -269,6 +276,7 @@ type Sim struct {
 type templateData struct {
 	ExtraRegistrationDID string
 	UseSDPForRTP         bool
+	IPv6                 bool
 	RegistrationUser     string
 	RegistrationPassword string
 	ARIPassword          string
@@ -389,7 +397,11 @@ func Start(t testing.TB, opts Options) *Sim {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	s, err := StartIn(ctx, sandbox.Get(t), opts)
+	sb := opts.Sandbox
+	if sb == nil {
+		sb = sandbox.Get(t)
+	}
+	s, err := StartIn(ctx, sb, opts)
 	if s != nil && s.ast != nil {
 		t.Cleanup(func() {
 			if t.Failed() {
@@ -416,6 +428,7 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 		KeepsFailsafeMark:    opts.KeepsFailsafeMark || opts.FailsafeMark != "",
 		FailsafeMark:         opts.FailsafeMark,
 		UseSDPForRTP:         opts.UseSDPForRTP,
+		IPv6:                 opts.IPv6Network != "",
 		RegistrationUser:     RegistrationUser,
 		EmergencyNumbers:     []string{"110", "112"},
 		RegistrationPassword: secret(),
@@ -491,8 +504,12 @@ func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, erro
 	for _, hz := range s.data.Tones {
 		tones[fmt.Sprintf("carriersim/tones/%d/tone.wav", hz)] = sandbox.ToneWAV([]float64{float64(hz)}, 10*time.Second)
 	}
+	alsoOn := map[string]string{}
+	if opts.IPv6Network != "" {
+		alsoOn[opts.IPv6Network] = ""
+	}
 	ast, err := sb.StartAsterisk(ctx, sandbox.AsteriskSpec{
-		Role: "carrier",
+		Role: "carrier", AlsoOn: alsoOn,
 		Uploads: []sandbox.Upload{
 			{Dir: sandbox.ConfigDir, Files: files},
 			{Dir: "/var/lib", Files: tones},
@@ -581,6 +598,11 @@ func (s *Sim) Asterisk() *sandbox.Asterisk { return s.ast }
 // IP returns the simulator's address. NeoPBX's trunks point here.
 func (s *Sim) IP() string { return s.ast.IP }
 
+// IPv6 returns the simulator's IPv6 address (Options.IPv6Network).
+func (s *Sim) IPv6(ctx context.Context) (string, error) {
+	return s.ast.IPv6(ctx, s.opts.IPv6Network)
+}
+
 // Addr returns the simulator's SIP address, host:port.
 func (s *Sim) Addr() string { return s.ast.IP + ":5060" }
 
@@ -617,6 +639,9 @@ func (s *Sim) ConnectPBX(ctx context.Context, host string, port int) error {
 	defer s.mu.Unlock()
 	if port == 0 {
 		port = 5060
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
 	}
 	s.data.PBXHost, s.data.PBXPort = host, port
 	files, err := s.render()

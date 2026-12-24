@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/providers"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
@@ -290,6 +291,9 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
+	if !h.ipv6Ready(w, r, t, "") {
+		return
+	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
@@ -381,6 +385,9 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.s.CheckTrunkHosts(r.Context(), t); err != nil {
 		problem(w, r, err)
+		return
+	}
+	if !h.ipv6Ready(w, r, t, before.IPVersion()) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
@@ -807,4 +814,24 @@ func btoi(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// ipv6Ready refuses a line newly set to reach its provider over IPv6 while
+// the server has SIP over IPv6 off: Asterisk would not get the line at all
+// (calling.Part).
+func (h *handlers) ipv6Ready(w http.ResponseWriter, r *http.Request, t calling.Trunk, was string) bool {
+	if t.IPVersion() != string(astconf.IPv6) || was == string(astconf.IPv6) || h.d.Config == nil {
+		return true
+	}
+	saved, err := h.d.Store.AllConfig(r.Context())
+	if err != nil {
+		routeutil.Internal(w, r, "network settings", err)
+		return false
+	}
+	cfg, _ := h.d.Config.Reload(saved)
+	if cfg == nil || pbx.SystemConfig(cfg, "", nil).System.ReachesIPv6(astconf.Transport(t.Transport)) {
+		return true
+	}
+	problem(w, r, calling.ErrTrunkIPv6Off)
+	return false
 }

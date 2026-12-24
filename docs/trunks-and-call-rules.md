@@ -53,7 +53,7 @@ Asterisk before it saves it (`trunk_invalid`).
 A line's page shows its state at the top with **Test connection**, which says what failed in
 plain words ([lines.md](lines.md#test-connection)). One form below changes the connection (the
 template's fields or the server, port, transport, user name, From domain and second server of a
-line set up by hand, and a new password; empty keeps the old one), the outgoing number, the calls at once, which calls it carries
+line set up by hand, with SIP over IPv6 on the internet protocol, and a new password; empty keeps the old one), the outgoing number, the calls at once, which calls it carries
 and where calls to numbers nobody has go, with one Save that sends only what changed. Then come the
 numbers on the line, the departments that may use it with their limits (a sheet), and what
 happened to it lately. The switch in the head turns it on and off after asking; Delete is at the

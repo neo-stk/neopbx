@@ -174,12 +174,31 @@ func (s *Service) ContactAddresses(ctx context.Context) ([]netip.Addr, error) {
 // host name gives none.
 func ParseContactAddresses(text string) []netip.Addr {
 	var out []netip.Addr
+	eachContact(text, func(_, _ string, a netip.Addr) { out = append(out, a) })
+	return out
+}
+
+// ParsePhoneAddresses are ParseContactAddresses of the devices' contacts
+// alone, without those of web callers, whose calls find their way with ICE.
+func ParsePhoneAddresses(text string) []netip.Addr {
+	var out []netip.Addr
+	eachContact(text, func(aor, uri string, a netip.Addr) {
+		if strings.HasPrefix(aor, "dev-") && !strings.Contains(strings.ToLower(uri), "transport=ws") {
+			out = append(out, a)
+		}
+	})
+	return out
+}
+
+// eachContact calls fn with the AOR, the URI and the IP address of each
+// contact in the output of "pjsip show contacts".
+func eachContact(text string, fn func(aor, uri string, a netip.Addr)) {
 	for _, line := range strings.Split(text, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 4 || f[0] != "Contact:" {
 			continue
 		}
-		_, uri, ok := strings.Cut(f[1], "/")
+		aor, uri, ok := strings.Cut(f[1], "/")
 		if !ok || strings.HasPrefix(f[1], "<") {
 			continue
 		}
@@ -201,10 +220,9 @@ func ParseContactAddresses(text string) []netip.Addr {
 			host = h
 		}
 		if a, err := netip.ParseAddr(host); err == nil {
-			out = append(out, a.Unmap().WithZone(""))
+			fn(aor, uri, a.Unmap().WithZone(""))
 		}
 	}
-	return out
 }
 
 // ParseRegistrations reads the output of "pjsip show registrations": a

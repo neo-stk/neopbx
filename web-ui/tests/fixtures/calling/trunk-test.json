@@ -17,6 +17,10 @@
 			"calls_up": 0,
 			"server": "",
 			"server_since": null
-		}
+		},
+		"nat_problem": "",
+		"nat_address": "",
+		"nat_network": "",
+		"external_address": ""
 	}
 }

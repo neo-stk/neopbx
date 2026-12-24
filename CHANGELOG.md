@@ -1,6 +1,12 @@
 ## [Unreleased]
 
 ### Added
+- With SIP over IPv6 on, a line reaches its provider over IPv6 also by name: by itself when the name has no IPv4
+  address the server can reach, or set on the line under **Internet protocol**. Sign-in, calls and audio go the
+  same way. SIP over IPv6 stays off by default (#2657).
+- Admin home says when the external address is missing, private or leads nowhere, or when the local networks do not fit,
+  so that calls may have no sound. **Test connection** on a line compares the external address with the one the
+  line's provider sees (#156).
 - Backups hold uploaded music on hold, and meeting recordings unless you leave them out (#2916).
 - When another server with the same id uses a backup target, such as a copy of the whole install, neither of the two
   removes anything there until an administrator says which one goes on. Admin home and the target say so (#2924).
@@ -327,6 +333,10 @@
   (#2827).
 
 ### Fixed
+- An external address entered as a host name follows a changed IP address within a minute. Asterisk read it only at
+  its start before (#156).
+- Behind a NAT, a line without a From domain tells its provider the external address in From and
+  P-Asserted-Identity, not the server's private one (#156).
 - After a restore, a voicemail message or a fax is taken back only from an archive copy this server made that is still
   the same file. **Files without an entry** says why another one cannot be taken back. Let the archive run once after
   the update before you restore an older backup (#2945).
