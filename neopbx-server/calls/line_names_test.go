@@ -466,6 +466,7 @@ func TestALineLeavesTheServersItsProviderTookAway(t *testing.T) {
 // A line on TLS goes to the address the server looked up and checks the
 // certificate against the provider's name: one for another name is refused.
 func TestALineOnTLSChecksTheNameOfItsProvider(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		title string
 		right bool

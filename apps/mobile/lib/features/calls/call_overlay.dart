@@ -260,7 +260,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
 
   static String? _noticeText(AppLocalizations l10n, CallNotice notice) => switch (notice.kind) {
     CallNoticeKind.noExtension => l10n.callErrorNoExtension,
-    CallNoticeKind.deviceDisabled => l10n.callErrorDeviceDisabled,
+    CallNoticeKind.deviceDisabled => l10n.phoneDeviceDisabled,
     CallNoticeKind.deviceLimit => l10n.callErrorDeviceLimit,
     CallNoticeKind.signedOut => l10n.callErrorSignedOut,
     CallNoticeKind.registrationRefused => l10n.callErrorRegistrationRefused,

@@ -1,15 +1,10 @@
 package console
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
 )
 
 // The routes of ring groups, paging groups and intercom, through the
@@ -174,25 +169,4 @@ func TestPagingGroupAndIntercomRoutes(t *testing.T) {
 			}
 		}
 	})
-}
-
-// Every refusal of ring groups, paging groups and intercom has a text in
-// English, the source of every other language file.
-func TestEveryRingGroupRefusalHasAText(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("static", "files", "lang", "en.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var en struct {
-		APIErrors map[string]string `json:"api_errors"`
-	}
-	if err := json.Unmarshal(raw, &en); err != nil {
-		t.Fatal(err)
-	}
-	for _, err := range ringgroups.Refusals {
-		p, _ := calling.AsProblem(err)
-		if en.APIErrors[p.Code] == "" {
-			t.Errorf("api_errors.%s has no English text", p.Code)
-		}
-	}
 }

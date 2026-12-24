@@ -80,7 +80,8 @@ the calls package's other tests by the last byte of the MD5 of each test's name,
 runs in the same third and a new test needs no list; all three skip the tests the other parts run.
 `rest-1` also runs the calls package's other packages, `rest-2` the carrier simulator and
 provisioning, `rest-3` the phone farm, the gateway, ARI, the certificates and the server's link. With `CALLS_PART` set, every `go test` has
-`-timeout 12m`, below the CI step's 15 minutes, so a test that hangs shows up in a stack dump. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
+`-timeout 12m`, below the CI step's 15 minutes, so a test that hangs shows up in a stack dump.
+It also has `-parallel 8`: the tests mostly wait, so eight at once fit a runner's four cores. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
 may name another one) and need nothing else: no Docker command line inside, no published ports, no
 fixed address ranges. Test packages and the tests in them run in parallel.
 
@@ -238,7 +239,9 @@ simulator's records, every phone's SIP log and NeoPBX's Asterisk log with the di
 
 Rules for call tests:
 
-- Mark them `t.Parallel()`. Each test has its own Asterisk and runs alone in it.
+- Mark them `t.Parallel()`. Each test has its own Asterisk and runs alone in it. A test without it
+  holds up all others until it is over. Leave it out only when a test measures to a few milliseconds or counts
+  requests per second.
 - Never sleep; wait for a condition (`Wait...`, `Hears...`, `WaitRecord`, `WaitEvent`).
 - A phone sees the answer before the engine has bridged the call. Wait for the record's
   `AnsweredAt` before you cut the connection or check what only the bridge does.

@@ -21,6 +21,7 @@ import '../fax/fax_notifications.dart';
 import '../fax/fax_providers.dart';
 import '../fax/fax_shell.dart';
 import '../recent/recent_providers.dart';
+import '../status/status_view.dart';
 import '../voicemail/voicemail_providers.dart';
 
 /// The tabs in their order; the router's branches follow it.
@@ -237,6 +238,7 @@ class HomeShell extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(NeoSpace.s4, NeoSpace.s2, NeoSpace.s4, NeoSpace.s2),
                     child: NoticeBox(text: reachabilityBannerText, icon: NeoIcons.problem),
                   ),
+                if (reachabilityBannerText == null) const PhoneProblemRow(),
                 if (signedOutBannerText != null && activeSystem != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(NeoSpace.s4, NeoSpace.s2, NeoSpace.s4, NeoSpace.s2),

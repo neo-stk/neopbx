@@ -203,9 +203,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callEndUnavailable => 'Nu a putut fi contactat nimeni.';
 
   @override
-  String get callErrorDeviceDisabled => 'Telefonul tău web este oprit. Cere unui administrator să îl pornească.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Folosești deja câte dispozitive ai voie. Elimină unul din Dispozitivele tale, în setări.';
 
@@ -3158,6 +3155,23 @@ class AppLocalizationsRo extends AppLocalizations {
   String get password => 'Parolă';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Acest dispozitiv este oprit pentru apeluri. Cere unui administrator să îl pornească.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Acest dispozitiv a fost eliminat. Conectează-te din nou pentru a efectua și primi apeluri aici.';
+
+  @override
+  String get phoneNoCalls => 'Momentan nu sunt posibile apeluri pe acest dispozitiv.';
+
+  @override
+  String get phoneReplaced => 'Telefonul a fost deschis în altă copie a acestei aplicații.';
+
+  @override
+  String get phoneServerRefused => 'Serverul nu a acceptat acest dispozitiv.';
+
+  @override
   String get phoneSetupCopy => 'Copiază linkul';
 
   @override
@@ -3184,6 +3198,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Configurează aplicația pe telefon';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Aplicația nu poate citi autentificarea salvată. Deblochează portcheiul sau autentifică-te din nou.';
 
   @override
   String get pushCheckBattery =>

@@ -7760,6 +7760,13 @@
       "switch": "Thư thoại hoặc fax",
       "tab_new": "Thư thoại và fax, {count} mới"
     },
+    "phone": {
+      "device_disabled": "Thiết bị này đang tắt chức năng gọi. Hãy nhờ quản trị viên bật lên.",
+      "no_calls": "Hiện không thể gọi trên thiết bị này.",
+      "replaced": "Điện thoại đã được mở trong một bản khác của ứng dụng này.",
+      "server": "Máy chủ không chấp nhận thiết bị này.",
+      "sign_in_unreadable": "Ứng dụng không đọc được thông tin đăng nhập đã lưu. Hãy mở khóa chuỗi khóa hoặc đăng nhập lại."
+    },
     "push": {
       "check_battery": "Tiết kiệm pin có thể khiến cuộc gọi không đổ chuông khi NeoPBX chạy nền.",
       "check_do_not_disturb": "Không làm phiền đang chặn cuộc gọi. Cho phép cuộc gọi từ mọi người để nghe chuông.",
