@@ -26,6 +26,7 @@ import (
 // new connection, the audio goes on both ways, and the far end's BYE
 // reaches the app over the new socket (#2325).
 func TestAnAppsCallGoesOnOverANewSocketAfterTheOldOneWasLost(t *testing.T) {
+	t.Parallel()
 	const device = "app1"
 	pbx := calls.Start(t, calls.Setup{
 		Extensions: []calls.Extension{

@@ -20,6 +20,7 @@ import (
 // written number, or a tab inside it (#1944). The next number up still rings, and the
 // cut of the caller number writes no warning or error.
 func TestABlockedCallerNumberStaysBlockedWithSomethingAfterIt(t *testing.T) {
+	t.Parallel()
 	pbx := calls.Start(t, calls.Setup{
 		PhoneTimeout: 40 * time.Second,
 		Extensions:   failsafeUsers(),

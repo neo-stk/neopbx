@@ -25,6 +25,7 @@ import (
 // connection to Asterisk when the browser left, and the new socket gets a
 // new one.
 func TestARegisterAfterTheBrowserLeftIsAnsweredThroughTheKeeper(t *testing.T) {
+	t.Parallel()
 	const device = "web1"
 	pbx := calls.Start(t, calls.Setup{Extensions: []calls.Extension{
 		{ID: "ada", Number: "201", Name: "Ada Lang", Devices: []calls.Device{{ID: device, WebRTC: true}}},

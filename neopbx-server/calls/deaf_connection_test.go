@@ -43,6 +43,7 @@ func abandonDials(t *testing.T, pbx *calls.PBX, n int) {
 // Whenever a party of the call hangs up, the other one does not stay in it
 // (#3013).
 func TestNobodyStaysInACallAfterAsteriskStoodStillAtARestart(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		// after is when the caller hangs up after Asterisk goes on

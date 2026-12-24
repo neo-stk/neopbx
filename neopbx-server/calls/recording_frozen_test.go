@@ -125,6 +125,7 @@ func (f *frozen) notRecorded(ctx context.Context, name string) {
 // waits, and carries the request out afterwards. The call says that it is not
 // recorded, and it is not, also when the server restarts meanwhile (#2963).
 func TestACallIsNotRecordedAfterItsStartWasGivenUp(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name          string
 		restart, down bool

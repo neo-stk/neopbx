@@ -42,6 +42,7 @@ func (p slowPhone) Originate(ctx context.Context, req asterisk.OriginateRequest)
 // call comes back or a transferred one is to ring: the caller is not hung up, the
 // phone rings a moment later, and no channel of the tries before stays (#2995).
 func TestACallerIsNotHungUpWhenTheNextPhonesChannelIsSlow(t *testing.T) {
+	t.Parallel()
 	for _, way := range []string{"a parked call comes back", "a transfer"} {
 		t.Run(way, func(t *testing.T) {
 			t.Parallel()

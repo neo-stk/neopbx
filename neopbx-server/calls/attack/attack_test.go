@@ -205,6 +205,7 @@ func aclOf(t *testing.T, sec *security.Service, cfg astconf.Config) astconf.ACL 
 }
 
 func TestASIPScannerIsBlockedAndARealPhoneKeepsCalling(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := storetest.Migrated(t)
 	sec := security.New(security.Options{DB: db})

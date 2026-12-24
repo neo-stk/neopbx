@@ -22,6 +22,7 @@ import (
 // who is not listed opens nothing, and the recording of the call holds
 // silence while the code goes out (#1197).
 func TestADoorStationGetsItsCodeFromTheEngineAlone(t *testing.T) {
+	t.Parallel()
 	for _, tones := range []string{"rfc4733", "info"} {
 		t.Run(tones, func(t *testing.T) {
 			t.Parallel()
@@ -134,6 +135,7 @@ func TestADoorStationGetsItsCodeFromTheEngineAlone(t *testing.T) {
 // INFO, so nobody opens the door from such a call (#2783). The other phone
 // of the fallback gets the keys as ever.
 func TestWithTheServerDownNoKeyReachesADoorStation(t *testing.T) {
+	t.Parallel()
 	for _, tones := range []string{"rfc4733", "info"} {
 		t.Run(tones, func(t *testing.T) {
 			t.Parallel()
@@ -439,6 +441,7 @@ func TestAnOutsidePhoneOpensNoDoorThatDoesNotLetIt(t *testing.T) {
 // them on to people or not, for those who were there before the station came
 // and also when only one person is with it (#2768).
 func TestKeysInARoomNeverReachADoorStation(t *testing.T) {
+	t.Parallel()
 	for name, passes := range map[string]bool{"a room that passes keys on": true, "an ordinary room": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

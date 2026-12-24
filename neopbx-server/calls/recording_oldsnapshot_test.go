@@ -64,6 +64,7 @@ func (j dyingJournal) Save(ctx context.Context, rec engine.CallRecord) error {
 // told: a stopped recording ends at the stop, and a paused one holds nothing
 // more, although Asterisk went on (#2878).
 func TestAStopAndAPauseHoldWhenTheServerDiesRightAfter(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		action string
 		stereo bool

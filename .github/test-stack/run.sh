@@ -43,10 +43,12 @@ tryout='^TestTheTryOutTakesTheWayARealCallTakes$'
 slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying|TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister|TestAnExplicitUnregisterCancelsTheDeferredSignIn|TestChangingThePasswordWhileTheUnregisterWaits|TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider|TestSessionTimersKeepACallUp|TestSessionRefreshesSayWhatTheFirstInviteSaid|TestASilentLineKeepsItsCallsUntilItIsGone|TestALineThatIsGoneEndsNoEmergencyCall|TestALineThatRefusesConnectionsLosesItsCalls)$'
 # Every test calls/adopt_test.go defines, so a new one there is in the part
 restart="^($(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' calls/adopt_test.go | paste -sd '|'))\$"
-# A part has 12 of the step's 15 minutes per test binary; "$@" may say
-# otherwise, the last -timeout wins
+# A part has 12 of the step's 15 minutes per test binary. A call test waits
+# for most of its time, on ringing, audio and Asterisk's timers, so eight run
+# at once: Go's own limit is one per core, four on a runner, and left it
+# idle. "$@" may say otherwise, the last flag wins
 limit=()
-[ -z "$part" ] || limit=(-timeout 12m)
+[ -z "$part" ] || limit=(-timeout 12m -parallel 8)
 
 # third N: the calls package's tests of third N (1 to 3), as a -run pattern
 third() {

@@ -30,6 +30,7 @@ const maxCallSeconds = 20
 // its maximum duration, and a number in a country that is not allowed
 // never reaches the trunk.
 func TestCallLimitsHoldOnRealCalls(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := storetest.Migrated(t)
 	l := security.DefaultLimits()
@@ -172,6 +173,7 @@ func TestCallLimitsHoldOnRealCalls(t *testing.T) {
 // second one at the same time is refused before any trunk, and the
 // forwarded call ends by itself at its maximum duration.
 func TestCallLimitsHoldOnForwardedCalls(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := storetest.Migrated(t)
 	l := security.DefaultLimits()
