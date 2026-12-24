@@ -33,6 +33,7 @@
 	import { formatModemRate, formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
+	import PrintersGroup from '#lib/fax/PrintersGroup.svelte';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -419,6 +420,8 @@
 					/>{/snippet}
 			</SettingRow>
 		</SettingsGroup>
+
+		<PrintersGroup />
 
 		{#if canArchive}
 			<SettingsGroup

@@ -371,6 +371,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: d.error ?? '',
 				actionLabel: t('home.att_fax_archive_action')
 			};
+		case 'fax_printer_stopped':
+			return {
+				title: tn('home.att_fax_printer_title_one', 'home.att_fax_printer_title_other', item.count),
+				detail: d.reason ? `${d.printer}: ${t(`fax.print.reason.${d.reason}`)}` : (d.printer ?? ''),
+				actionLabel: t('home.att_fax_archive_action')
+			};
 		case 'recording_archive_failed':
 			return {
 				title: t('home.att_recording_archive_title'),

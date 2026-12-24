@@ -122,6 +122,7 @@ describe('an action the server refuses', () => {
 		delete: true,
 		unread: true,
 		forward: true,
+		print: false,
 		edit: false
 	});
 	const failed = {
@@ -218,5 +219,44 @@ describe('an action the server refuses', () => {
 		api.retryFax.mockRejectedValue(new ApiError('Try again in a moment.', 503, { code: 'fax_busy' }));
 		await expect(store.retry(store.items[0]!)).rejects.toThrow('Try again in a moment.');
 		expect(api.listBoxes.mock.calls.length).toBe(before);
+	});
+});
+
+describe('printing a fax', () => {
+	const allowed = (print: boolean) => ({
+		read: true,
+		send: true,
+		retry: true,
+		cancel: true,
+		delete: true,
+		unread: true,
+		forward: true,
+		print,
+		edit: false
+	});
+	const fax = (state?: string) => ({
+		id: '5',
+		box_id: '2',
+		direction: 'in',
+		status: 'received',
+		stage: 'done',
+		pages: 1,
+		has_document: true,
+		print: state ? { state, reason: '', reason_text: '', printer_name: 'Office' } : null
+	});
+
+	test.each([
+		[true, undefined, true],
+		[true, 'unsure', true],
+		[true, 'printed', true],
+		[true, 'waiting', false],
+		[true, 'printing', false],
+		[false, undefined, false]
+	])('box prints %s, last print %s: offered %s', async (print, state, want) => {
+		api.listBoxes.mockResolvedValue(page([{ ...box('2'), allowed: allowed(print) }]));
+		api.listFaxes.mockResolvedValue(page([fax(state)]));
+		const store = new FaxStore({ mine: true });
+		await store.load();
+		expect(store.allows(store.items[0]!, 'print')).toBe(want);
 	});
 });

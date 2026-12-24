@@ -12,6 +12,7 @@
 	import type { Snippet } from 'svelte';
 	import { formatWords } from '#lib/i18n/format.ts';
 	import { documentURL, type Fax } from '#lib/api/fax.ts';
+	import FaxPrint from '#lib/fax/FaxPrint.svelte';
 	import FaxState from '#lib/fax/FaxState.svelte';
 	import type { FaxStore } from '#lib/fax/store.svelte.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
@@ -61,6 +62,14 @@
 		try {
 			await what();
 			toast.success(done);
+		} catch (err) {
+			failed(err);
+		}
+	}
+
+	async function print() {
+		try {
+			await store.print(f);
 		} catch (err) {
 			failed(err);
 		}
@@ -133,6 +142,7 @@
 	</div>
 
 	<FaxState fax={f} {store} />
+	<FaxPrint fax={f} />
 
 	<div class="actions">
 		{#if store.allows(f, 'cancel')}
@@ -153,6 +163,11 @@
 		{/if}
 		{#if f.has_document}
 			<Button icon={ICONS.download} href={documentURL(f.id, true)}>{t('caller.fax.download_pdf')}</Button>
+		{/if}
+		{#if store.allows(f, 'print')}
+			<Button class="fax-print" icon="print" onclick={() => void print()}
+				>{t(f.print ? 'fax.print.again' : 'fax.print.action')}</Button
+			>
 		{/if}
 		<span class="apart">
 			<MenuButton kebab label={t('caller.fax.more', { name })}>

@@ -13,11 +13,21 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Department } from '#lib/api/departments.ts';
-	import { createBox, deleteBox, updateBox, type BoxFields, type FaxBox } from '#lib/api/fax.ts';
+	import {
+		createBox,
+		deleteBox,
+		listPrinters,
+		updateBox,
+		type BoxFields,
+		type FaxBox,
+		type FaxPrinter
+	} from '#lib/api/fax.ts';
 	import type { ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import type { User } from '#lib/api/users.ts';
 	import { KIND_HINT_KEY, KIND_KEY, mailList } from '#lib/fax/fax.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { link } from '#lib/nav.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
@@ -75,7 +85,8 @@
 			station_id: box?.station_id ?? '',
 			header: box?.header ?? '',
 			mail_to: (box?.mail_to ?? []).join('\n'),
-			mail_members: box?.mail_members ?? true
+			mail_members: box?.mail_members ?? true,
+			printer_id: box?.printer_id ?? ''
 		})),
 		validate: (v) => ({
 			name: v.name.trim() || automatic ? undefined : t('fax.box_name_required'),
@@ -98,7 +109,8 @@
 				station_id: v.station_id.trim(),
 				header: v.header.trim(),
 				mail_to: mailList(v.mail_to),
-				mail_members: v.mail_members
+				mail_members: v.mail_members,
+				printer_id: v.printer_id
 			};
 			// A person's box goes into their extension's department, any other
 			// into the one chosen or the default department (the server's rule)
@@ -159,6 +171,25 @@
 					!box.mail_members)
 			)
 	);
+
+	/** The printers an administrator set up in the fax settings, of the box's department or of all */
+	let printers = $state.raw<FaxPrinter[]>([]);
+	$effect(() => {
+		untrack(() => {
+			listPrinters()
+				.then((list) => (printers = list))
+				.catch(() => undefined);
+		});
+	});
+	const printerOptions = $derived([
+		{ value: '', label: t('fax.box_printer_none') },
+		...printers.map((p) => ({ value: p.id, label: p.name })),
+		// Until the list is here, and for a printer out of reach
+		...(box?.printer_id && !printers.some((p) => p.id === box.printer_id)
+			? [{ value: box.printer_id, label: box.printer_name ?? '' }]
+			: [])
+	]);
+	const setsUpPrinters = can('server.config');
 
 	let deleting = $state(false);
 
@@ -262,6 +293,20 @@
 					<p class="note">{t('fax.box_members_none')}</p>
 				{/if}
 			</ShowWhen>
+		{/if}
+
+		{#if printerOptions.length > 1 || setsUpPrinters}
+			<Field label={t('fax.box_printer')} width="medium">
+				{#snippet children(f)}<Select
+						{...f}
+						class="fax-box-printer"
+						options={printerOptions}
+						bind:value={form.values.printer_id}
+					/>{/snippet}
+			</Field>
+			{#if setsUpPrinters && printerOptions.length === 1}
+				<a class="note" href={link('/admin/settings/mail#fax-printers')}>{t('fax.box_printer_setup')}</a>
+			{/if}
 		{/if}
 
 		<Disclosure id="fax-box-more" class="fax-box-more" title={t('fax.box_more')} level={3} open={moreSet}>
