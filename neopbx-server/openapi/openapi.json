@@ -92269,6 +92269,37 @@
           }
         }
       },
+      "RecordingMissingSide": {
+        "type": "object",
+        "required": [
+          "side",
+          "from_ms",
+          "to_ms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "from",
+              "to"
+            ],
+            "description": "Whose side: the recording's from or to."
+          },
+          "from_ms": {
+            "type": "integer",
+            "description": "From the start of the recording."
+          },
+          "to_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "null when it is missing to the end."
+          }
+        },
+        "description": "A stretch of a recording that lacks one of its sides."
+      },
       "Recording": {
         "type": "object",
         "required": [
@@ -92288,6 +92319,7 @@
           "duration_ms",
           "paused_ms",
           "pauses",
+          "missing_sides",
           "state",
           "error",
           "channels",
@@ -92378,6 +92410,13 @@
             "items": {
               "$ref": "#/components/schemas/RecordingPause"
             }
+          },
+          "missing_sides": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordingMissingSide"
+            },
+            "description": "Where a recording that keeps its sides apart lacks one, because Asterisk began to record it late or never. Empty for one that has both, and for a mixed one."
           },
           "state": {
             "type": "string",

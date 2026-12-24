@@ -18,6 +18,7 @@ export const recording = (over: Partial<Recording> = {}): Recording => ({
 	duration_ms: 32000,
 	paused_ms: 0,
 	pauses: [],
+	missing_sides: [],
 	state: 'ready',
 	error: '',
 	channels: 2,

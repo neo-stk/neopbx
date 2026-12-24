@@ -77,6 +77,8 @@ type trackState struct {
 	// RecordingStarted reached the old one starts the track there (#2140).
 	askedAt time.Time
 	done    bool
+	// ended is when Asterisk reported its end while the span went on.
+	ended time.Time
 	// earlier are the pieces before the party's last move, part counts
 	// them.
 	earlier []piece
@@ -85,8 +87,8 @@ type trackState struct {
 
 // piece is a finished piece of a stereo track.
 type piece struct {
-	name    string
-	started time.Time
+	name           string
+	started, ended time.Time
 }
 
 // span is one recorded stretch of a call: one file.
@@ -794,14 +796,14 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		r.finishedTrack(e.Recording.Name)
 		r.svc.trackDone(e.Recording.Name, e.Recording.State == asterisk.RecordingStateFailed)
 		if t := r.trackByName(e.Recording.Name); t != nil {
-			t.done = true
+			t.done, t.ended = true, c.Now()
 			c.SnapshotChanged()
 		}
 	case asterisk.RecordingFailed:
 		r.finishedTrack(e.Recording.Name)
 		r.svc.trackDone(e.Recording.Name, true)
 		if t := r.trackByName(e.Recording.Name); t != nil {
-			t.done = true
+			t.done, t.ended = true, c.Now()
 			c.SnapshotChanged()
 			c.Logger().Warn("a recording failed", "recording", e.Recording.Name, "cause", e.Recording.Cause)
 		}
@@ -1199,7 +1201,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 			early(p.started)
 		}
 	}
-	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result, NoTranscript: neverTranscribed(c)}
+	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Missing: sp.missingSides(first, now), Result: result, NoTranscript: neverTranscribed(c)}
 	for i, t := range sp.tracks {
 		channel := 0
 		if len(t.earlier) > 0 {
@@ -1284,11 +1286,11 @@ func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
 		if t.snoop != "" {
 			c.HangupSnoop(t.snoop)
 		}
-		t.earlier = append(t.earlier, piece{name: t.name, started: t.started})
+		t.earlier = append(t.earlier, piece{name: t.name, started: t.started, ended: c.Now()})
 		t.part++
 		t.name = fmt.Sprintf("%s%s-%dm%d", NamePrefix, sp.id, i+1, t.part)
 		t.snoop = asterisk.ChannelID(fmt.Sprintf("%s%s-s%dm%d", NamePrefix, sp.id, i+1, t.part))
-		t.leg, t.started, t.asked, t.done = to, time.Time{}, false, false
+		t.leg, t.started, t.ended, t.asked, t.done = to, time.Time{}, time.Time{}, false, false
 		if err := c.SnoopFor(r, to, t.snoop, asterisk.DirectionIn); err != nil {
 			c.Logger().Warn("could not follow a party that moved; its side of the recording stops", "err", err)
 			t.snoop = ""

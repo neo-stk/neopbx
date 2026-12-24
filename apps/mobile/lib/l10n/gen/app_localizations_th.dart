@@ -3413,6 +3413,26 @@ class AppLocalizationsTh extends AppLocalizations {
   String get recordingsLoadFailed => 'โหลดการบันทึกไม่ได้';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: ไม่ได้บันทึก';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: ไม่ได้บันทึกตั้งแต่ $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: ไม่ได้บันทึกตั้งแต่ $from ถึง $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: ไม่ได้บันทึกจนถึง $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'การบันทึกนี้ไม่มีไฟล์ให้เล่น';
 
   @override

@@ -3432,6 +3432,26 @@ class AppLocalizationsCs extends AppLocalizations {
   String get recordingsLoadFailed => 'Nahrávky nešlo načíst.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: nenahráno';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: nenahráno od $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: nenahráno od $from do $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: nenahráno do $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Tato nahrávka nemá soubor k přehrání.';
 
   @override

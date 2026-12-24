@@ -3434,6 +3434,26 @@ class AppLocalizationsDa extends AppLocalizations {
   String get recordingsLoadFailed => 'Optagelserne kunne ikke indlæses.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: ikke optaget';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: ikke optaget fra $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: ikke optaget fra $from til $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: ikke optaget indtil $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Denne optagelse har ingen fil at afspille.';
 
   @override

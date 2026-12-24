@@ -538,16 +538,18 @@ type Row struct {
 	DurationMS           int64       `json:"duration_ms"`
 	PausedMS             int64       `json:"paused_ms"`
 	Pauses               []Pause     `json:"pauses"`
-	State                string      `json:"state"`
-	Error                string      `json:"error"`
-	Channels             int         `json:"channels"`
-	Stereo               bool        `json:"stereo"`
-	Encrypted            bool        `json:"encrypted"`
-	SizeBytes            int64       `json:"size_bytes"`
-	SHA256               string      `json:"sha256"`
-	Location             string      `json:"location"`
-	ArchivedAt           *httpx.Time `json:"archived_at"`
-	KeepUntil            *httpx.Time `json:"keep_until"`
+	// MissingSides says where a recording that kept its sides apart lacks one.
+	MissingSides []MissingSide `json:"missing_sides"`
+	State        string        `json:"state"`
+	Error        string        `json:"error"`
+	Channels     int           `json:"channels"`
+	Stereo       bool          `json:"stereo"`
+	Encrypted    bool          `json:"encrypted"`
+	SizeBytes    int64         `json:"size_bytes"`
+	SHA256       string        `json:"sha256"`
+	Location     string        `json:"location"`
+	ArchivedAt   *httpx.Time   `json:"archived_at"`
+	KeepUntil    *httpx.Time   `json:"keep_until"`
 	// DeleteFailedAt is when deleting it last failed, nil while nothing did.
 	// It stays until its copy and its file can go; the server tries again
 	// every hour.
@@ -671,10 +673,7 @@ func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	r.EndedAt, r.ArchivedAt, r.KeepUntil = optTime(ended), optTime(archived), optTime(keep)
 	r.DeleteFailedAt = optTime(deleteFailed)
 	r.Cut = CutViewOf(cutOfRow(cutReason, cutFrom.Time, cutTo.Time))
-	_ = json.Unmarshal([]byte(pauses), &r.Pauses)
-	if r.Pauses == nil {
-		r.Pauses = []Pause{}
-	}
+	r.Pauses, r.MissingSides = stretchesOf(pauses)
 	_ = json.Unmarshal([]byte(tracks), &r.Tracks)
 	r.ExtensionIDs = []string{}
 	return r, nil
