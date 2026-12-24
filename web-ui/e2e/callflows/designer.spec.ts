@@ -171,7 +171,12 @@ test.describe('call flows as the owner', () => {
 		await openEnds(page).first().focus();
 		await key('Enter');
 		await pickIt('hang up');
+		// The button is off while the draft is still on its way, too
+		const saved = page.waitForResponse(
+			(r) => r.request().method() === 'PUT' && r.url().endsWith('/draft') && r.ok()
+		);
 		await key('Control+s');
+		await saved;
 		await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 		await expectClosedHours(page);
 		// Move: the + it can go to are marked, Enter puts it there, Ctrl+Z takes it back
