@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "긴급 회선 {line}이(가) 꺼져 있습니다. 켜질 때까지 {numbers}을(를) 눌러도 아무에게도 연결되지 않습니다.",
     "att_site_line_title_one": "{site}의 긴급 전화가 아무에게도 연결되지 않을 수 있습니다",
     "att_site_line_title_other": "사이트 {count}곳의 긴급 전화가 아무에게도 연결되지 않을 수 있습니다",
+    "att_sound_packs_detail": "서버가 다음 사운드 팩을 설치하지 못했습니다: {packs}. 시작할 때마다 다시 시도하며, 이유는 서버 로그에 있습니다.",
+    "att_sound_packs_title": "통화에 안내 음성이나 음악이 없습니다",
     "att_standby_sync_action": "대기 서버 설정 열기",
     "att_standby_sync_from": "확인된 최신 백업은 {date}의 것입니다.",
     "att_standby_sync_none": "확인된 백업이 아직 없습니다.",

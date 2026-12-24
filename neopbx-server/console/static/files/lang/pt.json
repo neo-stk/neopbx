@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "A sua linha de emergência {line} está desligada. Até estar ligada, quem marcar {numbers} não chega a ninguém.",
     "att_site_line_title_one": "As chamadas de emergência de {site} podem não chegar a ninguém",
     "att_site_line_title_other": "As chamadas de emergência de {count} locais podem não chegar a ninguém",
+    "att_sound_packs_detail": "O servidor não conseguiu instalar estes pacotes de som: {packs}. Tenta novamente a cada arranque, e o seu registo indica o motivo.",
+    "att_sound_packs_title": "Faltam mensagens ou música nas chamadas",
     "att_standby_sync_action": "Abrir definições do servidor de reserva",
     "att_standby_sync_from": "A cópia de segurança verificada mais recente é de {date}.",
     "att_standby_sync_none": "Ainda não há nenhuma cópia de segurança verificada.",

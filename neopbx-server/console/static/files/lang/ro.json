@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Linia sa de urgență {line} este oprită. Până este pornită, cine formează {numbers} nu ajunge la nimeni.",
     "att_site_line_title_one": "Apelurile de urgență de la {site} s-ar putea să nu ajungă la nimeni",
     "att_site_line_title_other": "Apelurile de urgență de la {count} sedii s-ar putea să nu ajungă la nimeni",
+    "att_sound_packs_detail": "Serverul nu a putut instala aceste pachete de sunete: {packs}. Încearcă din nou la fiecare pornire, iar jurnalul lui arată motivul.",
+    "att_sound_packs_title": "În apeluri lipsesc mesaje sau muzica",
     "att_standby_sync_action": "Deschide setările serverului de rezervă",
     "att_standby_sync_from": "Cea mai nouă copie verificată este din {date}.",
     "att_standby_sync_none": "Nu există încă nicio copie verificată.",

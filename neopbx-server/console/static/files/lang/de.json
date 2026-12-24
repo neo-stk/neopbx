@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Die Notrufleitung {line} ist aus. Bis sie an ist, erreicht niemand, wer {numbers} wählt.",
     "att_site_line_title_one": "Notrufe von {site} erreichen vielleicht niemanden",
     "att_site_line_title_other": "Notrufe von {count} Standorten erreichen vielleicht niemanden",
+    "att_sound_packs_detail": "Der Server konnte diese Soundpakete nicht installieren: {packs}. Er versucht es bei jedem Start erneut, und sein Log nennt den Grund.",
+    "att_sound_packs_title": "In Anrufen fehlen Ansagen oder Musik",
     "att_standby_sync_action": "Standby-Einstellungen öffnen",
     "att_standby_sync_from": "Das neueste geprüfte Backup ist vom {date}.",
     "att_standby_sync_none": "Es gibt noch kein geprüftes Backup.",

@@ -10,6 +10,9 @@
 - A policy file the desktop app cannot read never gives a managed computer more than its administrator allowed: the
   policy read last applies, or the fax printer, the start at sign-in and updates stay off, and Settings says so (#3060).
 - The desktop app's Windows packages no longer bring a test program along (#3058).
+- A native install installs its sound packs, so callers hear the spoken prompts, the tone after a voicemail greeting and
+  the music on hold. Installs that lack them get them at the first start after the update. Admin Home says when a
+  sound pack could not be installed (#3065).
 
 ---
 

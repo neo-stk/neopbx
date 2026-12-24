@@ -18,8 +18,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 )
+
+func init() { backup.UseTestCost() }
 
 const passphrase = "fernhill standby passphrase"
 
@@ -44,6 +47,7 @@ func newServer(t *testing.T, name string) *server {
 	if _, err := cfg.LoadSecret(); err != nil {
 		t.Fatal(err)
 	}
+	storetest.CopyMigrated(t, cfg.DatabasePath)
 	s := &server{t: t, cfg: cfg}
 	s.open()
 	return s

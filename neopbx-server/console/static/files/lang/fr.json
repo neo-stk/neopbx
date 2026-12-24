@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Sa ligne d'urgence {line} est coupée. Tant qu'elle l'est, composer {numbers} ne joint personne.",
     "att_site_line_title_one": "Les appels d'urgence de {site} risquent de ne joindre personne",
     "att_site_line_title_other": "Les appels d'urgence de {count} sites risquent de ne joindre personne",
+    "att_sound_packs_detail": "Le serveur n'a pas pu installer ces packs de sons : {packs}. Il réessaie à chaque démarrage, et son journal en donne la raison.",
+    "att_sound_packs_title": "Des annonces ou de la musique manquent dans les appels",
     "att_standby_sync_action": "Ouvrir les réglages du serveur de secours",
     "att_standby_sync_from": "La sauvegarde vérifiée la plus récente date du {date}.",
     "att_standby_sync_none": "Il n'y a pas encore de sauvegarde vérifiée.",
