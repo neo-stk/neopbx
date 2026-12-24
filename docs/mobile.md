@@ -662,8 +662,10 @@ PushKit and Android self-managed `ConnectionService`).
   so with the reason on every page, on a computer under the search field and on a phone under the top
   bar, with Try again. The app also tries by itself: the engine after a lost connection, and the
   service after 5 seconds, then slower up to once a minute, when the stored sign-in could not be read
-  or the server refused the device. A device somebody removed (`4404`) and one another app took over
-  (`4000`) come back only with Try again or a restart. A person without an extension has no phone to
+  or the server refused the device. A device somebody removed (`4404`), one another app took over
+  (`4000`) and one whose password Asterisk refused come back only with Try again or a restart: each
+  try with a refused password counts towards the automatic block of the address, which an office
+  shares. A person without an extension has no phone to
   miss: the dial pad's status says that they have no extension.
 - **The connection after a sign-in**: `connectionProvider` changes in the same step as the phone
   systems, so whoever asks right after a sign-in gets the new session's connection and never the one

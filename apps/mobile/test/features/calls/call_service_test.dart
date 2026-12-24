@@ -396,9 +396,16 @@ class _FakeSipUa implements ce.SipUserAgent {
     Future<void>.microtask(() {
       if (stopped) return;
       onConnected?.call();
-      if (registers) onRegistered?.call();
+      if (refuses) {
+        onRegistrationFailed?.call(403);
+      } else if (registers) {
+        onRegistered?.call();
+      }
     });
   }
+
+  /// Whether Asterisk refuses the password of each REGISTER.
+  bool refuses = false;
 
   /// Whether the phone system answers REGISTER (false: down, unreachable).
   bool registers = true;
@@ -1235,6 +1242,9 @@ void main() {
     late int vibrateCount;
     late Map<String, Uint8List> pictures;
     late List<CallNotice> notices;
+    // Phone systems whose Asterisk refuses the password, and the SIP connections made
+    late Set<String> refusing;
+    late int uaStarts;
     late MobileCallService service;
     late MobileCallService Function({Duration phoneMissingAfter, Duration phoneRetryAfter, Duration removeLimit}) build;
     // Phone systems with a sign-out that waits for their last call
@@ -1264,6 +1274,8 @@ void main() {
       media = _FakeMediaEngine();
       uas = <String, _FakeSipUa>{};
       down = <String>{};
+      refusing = <String>{};
+      uaStarts = 0;
       callers = <String, _FakeApiCaller>{};
       now = DateTime.utc(2026, 12, 7, 14, 0, 0);
       missedCalls = <(String, CallParty)>[];
@@ -1314,7 +1326,10 @@ void main() {
                 mergeDelegate: config.mergeDelegate,
                 mediaEngine: media,
                 userAgentFactory: (uaCfg) {
-                  final ua = _FakeSipUa(uaCfg)..registers = !down.contains(systemId);
+                  uaStarts++;
+                  final ua = _FakeSipUa(uaCfg)
+                    ..registers = !down.contains(systemId)
+                    ..refuses = refusing.contains(systemId);
                   uas[systemId] = ua;
                   return ua;
                 },
@@ -4762,6 +4777,51 @@ void main() {
       await until(() => told().isEmpty);
       expect(uas['fernhill'], isNot(same(removed)));
     });
+
+    // A refused password counts towards the block of the address, which an office shares (docs/security.md)
+    for (final (reason, code, passwords) in const [
+      (PhoneProblem.refused, '', 1),
+      (PhoneProblem.deviceLimit, 'device_limit', 0),
+      (PhoneProblem.deviceDisabled, 'device_disabled', 0),
+      (PhoneProblem.signedOut, 'token_invalid', 0),
+    ]) {
+      testWidgets('ten minutes of ${reason.name} send $passwords passwords to Asterisk (#3059)', (tester) async {
+        unawaited(service.dispose());
+        await tester.pump();
+        final api = callers['fernhill'] = _FakeApiCaller();
+        if (code.isNotEmpty) {
+          api.credentialsError = ApiException(
+            ApiFailure.refused,
+            status: reason == PhoneProblem.signedOut ? 401 : 409,
+            code: code,
+          );
+        }
+        refusing.add('fernhill');
+        service = build();
+        final sys = _system('fernhill');
+        unawaited(service.syncSystems([sys], activeSystemId: sys.id, connectionFor: (_) async => _conn(sys, api)));
+        for (var second = 0; second < 600; second++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        expect(service.phoneWatch.told.value, {'fernhill': reason});
+        expect(uaStarts, passwords);
+        final asked = api.requests.where((r) => r.path.endsWith('credentials')).length;
+        expect(
+          asked,
+          reason == PhoneProblem.refused ? 2 : greaterThan(5),
+          reason: 'the others go on asking the server',
+        );
+
+        // The person's own try goes out at once
+        api.credentialsError = null;
+        refusing.clear();
+        service.connectPhone('fernhill');
+        await tester.pump(const Duration(seconds: 1));
+        expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+        unawaited(service.dispose());
+        await tester.pump(const Duration(seconds: 1));
+      }, timeout: const Timeout(Duration(seconds: 25)));
+    }
 
     test('a sign-out that never ends is said, and does not keep the next sign-in from its phone (#3059)', () async {
       await noticeSub?.cancel();

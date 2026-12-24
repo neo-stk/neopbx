@@ -31,9 +31,12 @@ enum PhoneProblem {
     _ => network,
   };
 
-  /// Whether trying again by itself can help and harms nobody: a device somebody removed comes back
+  /// Whether trying again by itself can help and harms nobody. A device somebody removed comes back
   /// only when the person asks, and two apps on one device would take it from each other without end.
-  bool get triesAgain => this != deviceRemoved && this != replaced;
+  /// A refused registration is a wrong password to the server, and enough of them block the address
+  /// the whole office shares (docs/security.md). The others end at the server's own answer, before
+  /// Asterisk, and count as no failed sign-in.
+  bool get triesAgain => this != deviceRemoved && this != replaced && this != refused;
 }
 
 /// The phone systems whose phone should be registered here and is not, and why. A problem is told
