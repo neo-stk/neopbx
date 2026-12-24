@@ -192,10 +192,11 @@ func (s *firstStart) finish(ctx context.Context, addr net.Addr, db *store.DB) er
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	s.limit.Stop()
+	// The limit holds for this too: the start may end at any moment of it
 	if err := s.trial.Commit(ctx, db, s.replaced); err != nil {
 		return err
 	}
+	s.limit.Stop()
 	s.check.Done()
 	log.Printf("The database of %s is in place; the one from before the update is in %s", version(), updater.BeforeUpdateDir(s.files.DataDir))
 	return nil
