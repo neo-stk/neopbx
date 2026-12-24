@@ -222,12 +222,13 @@ type Trust struct {
 	// upload without it.
 	Authorities []*x509.Certificate
 
-	leaf *x509.Certificate
+	// Leaf is the certificate in use.
+	Leaf *x509.Certificate
 }
 
 // Names reports whether the certificate in use names a host.
 func (t Trust) Names(host string) bool {
-	return t.leaf == nil || t.leaf.VerifyHostname(host) == nil
+	return t.Leaf == nil || t.Leaf.VerifyHostname(host) == nil
 }
 
 // Known reports whether one of the fingerprints (Fingerprint) is an
@@ -259,7 +260,7 @@ func (m *Manager) Trust() Trust {
 	if b == nil {
 		return Trust{Public: true}
 	}
-	t := Trust{Public: b.Info.Trusted, leaf: b.TLS.Leaf}
+	t := Trust{Public: b.Info.Trusted, Leaf: b.TLS.Leaf}
 	if t.Public {
 		return t
 	}

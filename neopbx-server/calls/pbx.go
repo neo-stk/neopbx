@@ -132,6 +132,10 @@ const (
 
 // Setup describes the phone system of one test.
 type Setup struct {
+	// Certificate makes the certificate chain and key of Asterisk's TLS
+	// listener, in PEM, for its address and the test process's; nil makes one
+	// for the test that is its own authority.
+	Certificate     func(asterisk, tests string) (certPEM, keyPEM []byte, err error)
 	OmitFailureLogs bool
 	// IPv6 puts the PBX's Asterisk on an IPv6 network of the run too, so
 	// it has a global IPv6 host address as a hosted server does (#256).
@@ -452,6 +456,9 @@ func Start(t *testing.T, s Setup) *PBX {
 	}
 	if cfg.System.TLS.Enabled {
 		p.tls, err = newTestCert(p.ip, p.Sandbox.IP)
+		if err == nil && s.Certificate != nil {
+			p.tls.certPEM, p.tls.keyPEM, err = s.Certificate(p.ip, p.Sandbox.IP)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

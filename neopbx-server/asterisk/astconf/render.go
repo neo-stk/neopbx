@@ -456,7 +456,11 @@ func renderDevices(cfg Config) *confWriter {
 		} else {
 			w.setBool("rtp_symmetric", !d.NATOff)
 			w.setBool("force_rport", !d.NATOff)
-			w.setBool("rewrite_contact", !d.NATOff)
+			// A phone on TLS is always reached over the connection it opened,
+			// whose server certificate it checked. Asterisk would check the
+			// certificate of a phone it connects to itself, and a phone's is
+			// signed by its maker or by itself (#110)
+			w.setBool("rewrite_contact", !d.NATOff || d.Transport == TransportTLS)
 			if d.ICE {
 				w.setBool("ice_support", true)
 			}

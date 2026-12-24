@@ -82,7 +82,7 @@ func TestACallerCannotMakeAPhoneAnswerByItself(t *testing.T) {
 			},
 		})
 		ctx := pbx.WaitRegistered()
-		asksRaw(t, ctx, pbx, pbx, 5081, strings.TrimPrefix(carriersim.AddressDID(2), "+"), "", "", pbx.Phone("b1"))
+		asksRaw(t, ctx, pbx, pbx, 5081, carriersim.AddressDID(2), "", "", pbx.Phone("b1"))
 		asksRaw(t, ctx, pbx, pbx, 5082, "202", astconf.DeviceEndpoint("c1"), pbx.DevicePassword("c1"), pbx.Phone("b1"))
 	})
 	t.Run("a bridge", func(t *testing.T) {

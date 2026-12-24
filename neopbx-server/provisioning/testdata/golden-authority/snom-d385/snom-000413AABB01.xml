@@ -24,6 +24,10 @@
     <vlan_qos perm="R">5</vlan_qos>
     <lldp_enable perm="R">on</lldp_enable>
     <syslog_server perm="R"></syslog_server>
+    <!-- Pages and intercom calls answer by themselves, not during a call; packets from anywhere but the
+         registrar are ignored (answer_after_policy, filter_registrar) -->
+    <answer_after_policy perm="R">not_busy</answer_after_policy>
+    <filter_registrar perm="R">on</filter_registrar>
     <!-- Identity 1: user_outbound carries the transport, codecs in order of preference -->
     <user_active idx="1" perm="R">on</user_active>
     <user_realname idx="1" perm="R">Anna Fischer</user_realname>
