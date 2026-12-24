@@ -231,7 +231,7 @@ func TestASentFaxShowsEveryStageWaitsForARetryAndGoesOut(t *testing.T) {
 			lf.MaxAttempts != 3 || lf.NextAttemptAt == nil || m.Type != live.TypeFax {
 			t.Fatalf("live %+v", lf)
 		}
-		f.now = f.now.Add(6 * time.Minute)
+		f.advance(6 * time.Minute)
 		f.s.RunOnce(f.ctx)
 		if len(snd.reqs) != 2 {
 			t.Fatalf("%d tries", len(snd.reqs))
@@ -280,7 +280,7 @@ func TestDeletingAFaxMidPageStopsItsCallAndDeletesIt(t *testing.T) {
 			t.Fatalf("the fax is still there: %v", err)
 		}
 		snd.workers.Wait()
-		f.now = f.now.Add(time.Hour)
+		f.advance(time.Hour)
 		f.s.RunOnce(f.ctx)
 		if len(snd.reqs) != 1 {
 			t.Fatalf("%d tries after deleting", len(snd.reqs))
@@ -319,7 +319,7 @@ func TestCancellingAFaxMidPageKeepsItsPagesAndStartsNoRetry(t *testing.T) {
 		}
 		// No retry, and no delivery report for a fax the person stopped.
 		snd.workers.Wait()
-		f.now = f.now.Add(time.Hour)
+		f.advance(time.Hour)
 		f.s.RunOnce(f.ctx)
 		if len(snd.reqs) != 1 {
 			t.Fatalf("%d tries after cancelling", len(snd.reqs))
@@ -367,7 +367,7 @@ func TestARunningFaxGoesOnlyToWhoMaySeeIt(t *testing.T) {
 		snd := &fakeSender{}
 		f.s.Attach(snd)
 		f.s.RunOnce(f.ctx)
-		f.now = f.now.Add(2 * publishEvery)
+		f.advance(2 * publishEvery)
 		ctx, cancel := context.WithCancel(f.ctx)
 		defer cancel()
 		go f.s.runProgress(ctx)
@@ -483,8 +483,8 @@ func TestARestartFinishesFaxesWhoseCallEndedAndWaitsForTheOthers(t *testing.T) {
 		// sends the second fax.
 		running, _ := GetFax(f.ctx, db, runs.ID)
 		sendFile := filepath.Join(f.s.folder(running.file), tifName)
-		f.now = f.now.Add(time.Minute)
-		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now },
+		f.advance(time.Minute)
+		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: f.clock,
 			Sessions: fakeSessions{sendFile: {}}})
 		_ = f.s.Reload(f.ctx)
 		f.s.Attach(&fakeSender{})
@@ -618,7 +618,7 @@ func TestAFaxWhoseSenderLeftNeverShowsAsDialling(t *testing.T) {
 		if slices.Contains(hooks, "fax.progress:dialling") || !slices.Contains(hooks, "fax.failed:failed") {
 			t.Errorf("hooks %v", hooks)
 		}
-		f.now = f.now.Add(time.Hour)
+		f.advance(time.Hour)
 		f.s.RunOnce(f.ctx)
 		if got, _ := GetFax(f.ctx, db, x.ID); len(snd.reqs) != 0 || got.Status != StatusFailed || got.Error != ReasonSenderLeft || got.Attempts != 1 {
 			t.Fatalf("after an hour: %d calls, %+v", len(snd.reqs), got)
@@ -729,7 +729,7 @@ func TestATryCarriesItsCallIDBeforeItsCallIsPlaced(t *testing.T) {
 		f.s.RunOnce(f.ctx)
 		// The second try fails in a way that does not say whether the
 		// engine placed the call: its own id stays, the first try's went.
-		f.now = f.now.Add(time.Hour)
+		f.advance(time.Hour)
 		snd.err = engine.ErrStopped
 		f.s.RunOnce(f.ctx)
 		f.s.RunOnce(f.ctx)
@@ -747,15 +747,15 @@ func TestATryCarriesItsCallIDBeforeItsCallIsPlaced(t *testing.T) {
 		}
 		// The third try is handed over, and the server dies before the
 		// engine's answer is stored: a restart finds its call id.
-		f.now = f.now.Add(time.Hour)
+		f.advance(time.Hour)
 		snd.err = nil
 		f.s.RunOnce(f.ctx)
 		third := snd.reqs[len(snd.reqs)-1].CallID
 		if len(snd.stored) != 4 || snd.stored[3] != third || third == first {
 			t.Fatalf("the third try: stored %q, asked for %q", snd.stored, third)
 		}
-		f.now = f.now.Add(time.Minute)
-		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now },
+		f.advance(time.Minute)
+		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: f.clock,
 			Sessions: fakeSessions{}})
 		_ = f.s.Reload(f.ctx)
 		again := &fakeSender{}
@@ -790,12 +790,12 @@ func TestARestartReadsTheResultAsteriskStored(t *testing.T) {
 		f.s.Attach(&fakeSender{})
 		f.s.RunOnce(f.ctx)
 		sent, _ := GetFax(f.ctx, db, x.ID)
-		f.now = f.now.Add(time.Minute)
+		f.advance(time.Minute)
 		stored := fakeResults{
 			sent.file: fmt.Sprintf("%d|SUCCESS||2|9600|yes|audio|+49 30 23125960", f.now.Unix()),
 			"old":     fmt.Sprintf("%d|FAILED|HANGUP|0|0|no|audio|", f.now.Add(-25*time.Hour).Unix()),
 		}
-		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now },
+		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: f.clock,
 			Sessions: fakeSessions{}, Results: stored})
 		_ = f.s.Reload(f.ctx)
 		f.s.Attach(&fakeSender{})
