@@ -323,6 +323,18 @@ func offersPrinters(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
+// computerOf is the computer a request speaks for, with the departments its
+// person may serve now.
+func (h *handlers) computerOf(w http.ResponseWriter, r *http.Request) (fax.Computer, bool) {
+	g := authn.Grants(r)
+	depts, err := fax.ComputerDepartments(r.Context(), h.d.Store, g.HasSystem("server.config"), g.Scope("fax.edit"))
+	if err != nil {
+		routeutil.Internal(w, r, "computer", err)
+		return fax.Computer{}, false
+	}
+	return fax.Computer{ID: r.PathValue("computer"), AccountID: accountID(r), Departments: depts}, true
+}
+
 func (h *handlers) reportComputer(w http.ResponseWriter, r *http.Request) {
 	if !offersPrinters(w, r) {
 		return
@@ -331,18 +343,16 @@ func (h *handlers) reportComputer(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	g := authn.Grants(r)
-	depts, err := fax.ComputerDepartments(r.Context(), h.d.Store, g.HasSystem("server.config"), g.Scope("fax.edit"))
-	if err != nil {
-		routeutil.Internal(w, r, "report computer", err)
+	c, ok := h.computerOf(w, r)
+	if !ok {
 		return
 	}
 	var dept int64 // that a new printer is for
-	if len(depts) > 0 {
-		dept = depts[0]
+	if len(c.Departments) > 0 {
+		dept = c.Departments[0]
 	}
-	answer, err := h.s.ReportComputer(r.Context(), fax.Computer{ID: r.PathValue("computer"), Name: in.Name, AccountID: accountID(r), Departments: depts,
-		Printers: in.Printers, Jobs: in.Jobs, Held: in.Held}, func(tx *store.Tx, names []string) error {
+	c.Name, c.Printers, c.Jobs, c.Held = in.Name, in.Printers, in.Jobs, in.Held
+	answer, err := h.s.ReportComputer(r.Context(), c, func(tx *store.Tx, names []string) error {
 		return audit(r, tx, auditlog.Entry{Action: "fax_printer.computer_offered", TargetType: "fax_printer", TargetID: "", DepartmentID: dept,
 			Details: map[string]any{"computer": in.Name, "printers": names}})
 	})
@@ -373,7 +383,11 @@ func (h *handlers) computerDocument(w http.ResponseWriter, r *http.Request) {
 	if !offersPrinters(w, r) {
 		return
 	}
-	data, err := h.s.ComputerDocument(r.Context(), r.PathValue("computer"), accountID(r), r.PathValue("job"))
+	c, ok := h.computerOf(w, r)
+	if !ok {
+		return
+	}
+	data, err := h.s.ComputerDocument(r.Context(), c, r.PathValue("job"))
 	if err != nil {
 		fail(w, r, "computer document", err)
 		return

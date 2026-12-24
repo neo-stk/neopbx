@@ -1218,7 +1218,13 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			for _, p := range left {
 				boxes += p.Boxes
 			}
-			attention = append(attention, AttentionItem{Kind: AttentionFaxPrinterLeft, Severity: SeverityWarning, Count: boxes, Href: "/admin/settings/mail#fax-printers",
+			// The box opens with its printers to choose from
+			box, err := fax.BoxOn(ctx, h.d.Store, left[0].ID)
+			if err != nil {
+				routeutil.Internal(w, r, "home fax printers", err)
+				return
+			}
+			attention = append(attention, AttentionItem{Kind: AttentionFaxPrinterLeft, Severity: SeverityWarning, Count: boxes, Href: "/supervisor/calls/faxes?tab=boxes&edit=" + strconv.FormatInt(box, 10),
 				Details: map[string]string{"printer": left[0].Name, "computer": left[0].Computer}})
 		}
 		// And the recordings' archive

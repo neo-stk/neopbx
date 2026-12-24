@@ -91,6 +91,9 @@ var (
 	ErrPrinterOther = problem(http.StatusUnprocessableEntity, "fax_printer_other_department")
 	// ErrNoPrinter refuses printing a fax of a box without a printer.
 	ErrNoPrinter = problem(http.StatusConflict, "fax_no_printer")
+	// ErrStillPrinting refuses printing a fax on another printer while one has
+	// it.
+	ErrStillPrinting = problem(http.StatusConflict, "fax_still_printing")
 	// ErrNotPrintable refuses printing a fax without pages.
 	ErrNotPrintable = problem(http.StatusConflict, "fax_not_printable")
 )

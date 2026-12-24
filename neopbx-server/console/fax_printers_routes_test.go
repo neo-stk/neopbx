@@ -208,7 +208,7 @@ func TestAComputerWithAFaxThatNeverComesBack(t *testing.T) {
 		if got := w.owner.do("GET", "/api/fax/boxes/"+w.salesBox, nil).want(t, 200, "the box").data(); got["printer_id"] != upstairs {
 			t.Errorf("the box prints on %v", got["printer_id"])
 		}
-		if item := home("fax_printer_left"); item == nil || item["count"].(float64) != 1 || item["details"].(map[string]any)["computer"] != "Front desk" {
+		if item := home("fax_printer_left"); item == nil || item["count"].(float64) != 1 || item["details"].(map[string]any)["computer"] != "Front desk" || item["href"] != "/supervisor/calls/faxes?tab=boxes&edit="+w.salesBox {
 			t.Errorf("home says %v", item)
 		}
 		if log := string(w.owner.do("GET", "/api/audit-log?limit=100", nil).want(t, 200, "audit").raw); !strings.Contains(log, `"fax_printer.computer_left"`) {

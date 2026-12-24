@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neodeskapp/neopbx/neopbx-server/ipp/ipptest"
 )
 
 // A computer's printer: the computer gets the fax with its report, an answer
@@ -40,9 +41,6 @@ func TestAFaxIsPrintedThroughAComputer(t *testing.T) {
 		b := f.box
 		b.PrinterID = &id
 		f.tx(func(tx *store.Tx) error { return UpdateBox(f.ctx, tx, b, f.now) })
-		if _, err := f.s.ReportComputer(f.ctx, Computer{ID: "0123456789abcdef0123456789abcdef", Name: "Other", AccountID: f.jana}, nil); !errors.Is(err, ErrComputerNotFound) {
-			t.Errorf("another account reports the computer: %v", err)
-		}
 		x := f.arrives()
 		f.step()
 		f.want(x.ID, PrintWaiting, "", 0)
@@ -52,10 +50,10 @@ func TestAFaxIsPrintedThroughAComputer(t *testing.T) {
 			t.Fatalf("the work: %v, then %v", first, second)
 		}
 		job := first[0].ID
-		if _, err := f.s.ComputerDocument(f.ctx, "0123456789abcdef0123456789abcdef", f.jana, job); !errors.Is(err, ErrComputerNotFound) {
+		if _, err := f.s.ComputerDocument(f.ctx, Computer{ID: frontDesk, AccountID: f.jana}, job); !errors.Is(err, ErrComputerNotFound) {
 			t.Errorf("another account got the document: %v", err)
 		}
-		if pdf, err := f.s.ComputerDocument(f.ctx, "0123456789abcdef0123456789abcdef", clara, job); err != nil || len(pdf) == 0 {
+		if pdf, err := f.s.ComputerDocument(f.ctx, Computer{ID: frontDesk, AccountID: clara}, job); err != nil || len(pdf) == 0 {
 			t.Errorf("the document: %d bytes, %v", len(pdf), err)
 		}
 		if work := report(ComputerJob{ID: first[0].ID, State: PrintPrinting, Reason: PrintNoPaper}); len(work) != 0 {
@@ -64,7 +62,7 @@ func TestAFaxIsPrintedThroughAComputer(t *testing.T) {
 		f.want(x.ID, PrintPrinting, PrintNoPaper, 0)
 		report(ComputerJob{ID: first[0].ID, State: PrintPrinted})
 		f.want(x.ID, PrintPrinted, "", 0)
-		if _, err := f.s.ComputerDocument(f.ctx, "0123456789abcdef0123456789abcdef", clara, job); !errors.Is(err, ErrComputerNotFound) {
+		if _, err := f.s.ComputerDocument(f.ctx, Computer{ID: frontDesk, AccountID: clara}, job); !errors.Is(err, ErrComputerNotFound) {
 			t.Errorf("the document of a printed job: %v", err)
 		}
 
@@ -194,7 +192,7 @@ func TestAComputerReadsEveryDocument(t *testing.T) {
 	if err := os.WriteFile(f.s.document(x.file), []byte("%PDF-1.4 %pages=1"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	pdf, err := f.s.ComputerDocument(f.ctx, frontDesk, clara, f.offer(clara, nil)[0].ID)
+	pdf, err := f.s.ComputerDocument(f.ctx, Computer{ID: frontDesk, AccountID: clara}, f.offer(clara, nil)[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,70 +246,269 @@ func TestAComputerDropsADeletedFax(t *testing.T) {
 	})
 }
 
-// The printers of a deleted account stay with their boxes and wait for who signs
-// in there next.
-func TestADeletedAccountsPrintersStay(t *testing.T) {
+// deleteAccount deletes an account with what its computers offered.
+func (f *printing) deleteAccount(id int64) {
+	f.t.Helper()
+	f.tx(func(tx *store.Tx) error {
+		if err := leaveComputers(f.ctx, tx, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(f.ctx, `DELETE FROM accounts WHERE id = ?`, id)
+		return err
+	})
+}
+
+// The printer of a deleted account stays with its box as one whose computer is
+// off. Nobody takes it over: who signs in there next, of the same company or
+// another, offers a printer of their own and gets a fax only once somebody
+// chose that one.
+func TestADeletedAccountsPrinterIsNobodysNext(t *testing.T) {
+	for name, tc := range map[string]struct {
+		multi, other, administrator bool
+	}{
+		"one company":                      {false, false, false},
+		"several, the same one":            {true, false, false},
+		"several, another one":             {true, true, false},
+		"several, an administrator":        {true, false, true},
+		"one company, another department":  {false, true, false},
+		"one company, a new administrator": {false, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+				f := newPrinting(t, db)
+				f.setMulti(tc.multi)
+				departments := func(id int64) []int64 {
+					if !tc.multi || tc.administrator {
+						return nil
+					}
+					return []int64{id}
+				}
+				clara := f.throughComputer(departments(f.main))
+				left := f.computerPrinter()
+				x := f.arrives()
+				f.deleteAccount(clara)
+				f.want(x.ID, PrintWaiting, PrintComputerOff, 0)
+				next := f.main
+				if tc.other {
+					next = f.sales
+				}
+				tom := f.account("tom", "tom@fernhill.example", next)
+				if got := f.offer(tom, departments(next)); len(got) != 0 {
+					t.Fatalf("the next person gets %v", got)
+				}
+				b, err := GetBox(f.ctx, db, f.box.ID)
+				if err != nil || b.PrinterID == nil || *b.PrinterID != left {
+					t.Fatalf("the box prints on %v, %v", b.PrinterID, err)
+				}
+				if n := f.audits("fax_printer.computer_left"); n != 1 {
+					t.Errorf("%d audit entries", n)
+				}
+				if all, err := PrintersLeft(f.ctx, db); err != nil || len(all) != 1 || all[0].ID != left {
+					t.Errorf("Home names %+v, %v", all, err)
+				}
+				if got, err := BoxOn(f.ctx, db, left); err != nil || got != b.ID {
+					t.Errorf("Home leads to box %d, %v", got, err)
+				}
+				var own int64
+				if err := db.QueryRow(f.ctx, `SELECT id FROM fax_printers WHERE computer_id = ? AND account_id = ?`, frontDesk, tom).Scan(&own); err != nil || own == left {
+					t.Fatalf("the next person's printer is %d, %v", own, err)
+				}
+				// Chosen for the box: only where it may serve it
+				b.PrinterID = &own
+				err = db.InTx(f.ctx, func(tx *store.Tx) error { return UpdateBox(f.ctx, tx, b, f.now) })
+				if tc.multi && tc.other {
+					if !errors.Is(err, ErrPrinterOther) {
+						t.Errorf("another company's printer: %v", err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := f.offer(tom, departments(next)); len(got) != 1 {
+					t.Errorf("chosen for the box: %v", got)
+				}
+				f.step()
+				if n := f.count(`SELECT COUNT(*) FROM fax_printers WHERE id = ?`, left); n != 0 {
+					t.Error("the old printer stays without a box")
+				}
+			})
+		})
+	}
+}
+
+// Two accounts at one computer see nothing of each other's printers and jobs.
+func TestTwoAccountsAtOneComputer(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newPrinting(t, db)
 		clara := f.throughComputer(nil)
 		x := f.arrives()
-		f.tx(func(tx *store.Tx) error {
-			if err := leaveComputers(f.ctx, tx, clara); err != nil {
-				return err
-			}
-			_, err := tx.Exec(f.ctx, `DELETE FROM accounts WHERE id = ?`, clara)
-			return err
-		})
-		f.want(x.ID, PrintWaiting, PrintComputerOff, 0)
-		b, err := GetBox(f.ctx, db, f.box.ID)
-		if err != nil || b.PrinterID == nil || *b.PrinterID != f.computerPrinter() {
-			t.Errorf("the box prints on %v, %v", b.PrinterID, err)
+		id := f.report(clara, nil).Jobs[0].ID
+		tom := f.account("tom", "tom@fernhill.example", f.main)
+		if got := f.report(tom, nil, ComputerJob{ID: id, State: PrintPrinted}); len(got.Jobs) != 0 {
+			t.Errorf("the other account gets %+v", got)
 		}
-		if n := f.audits("fax_printer.computer_left"); n != 1 {
-			t.Errorf("%d audit entries", n)
+		f.want(x.ID, PrintSending, "", 0)
+		if _, err := f.s.ComputerDocument(f.ctx, Computer{ID: frontDesk, AccountID: tom}, id); !errors.Is(err, ErrComputerNotFound) {
+			t.Errorf("the other account's document: %v", err)
 		}
-		if left, err := PrintersLeft(f.ctx, db); err != nil || len(left) != 1 || left[0].Computer != "Front desk" {
-			t.Errorf("Home names %+v, %v", left, err)
-		}
-		if got := f.report(f.jana, nil); len(got.Jobs) != 1 {
-			t.Errorf("who signs in there next gets %+v", got)
-		}
-		if left, err := PrintersLeft(f.ctx, db); err != nil || len(left) != 0 {
-			t.Errorf("Home still names %+v, %v", left, err)
-		}
-		if _, err := f.s.ReportComputer(f.ctx, Computer{ID: frontDesk, Name: "Other", AccountID: f.account("tom", "tom@fernhill.example", f.main)}, nil); !errors.Is(err, ErrComputerNotFound) {
-			t.Errorf("a third account: %v", err)
+		f.tx(func(tx *store.Tx) error { _, err := RemoveComputer(f.ctx, tx, frontDesk, tom, f.now); return err })
+		if got := f.report(clara, nil); len(got.Jobs) != 1 {
+			t.Errorf("switched off by the other account: %+v", got)
 		}
 	})
 }
 
-// A printer an administrator deleted comes back only by hand.
+// A printer an administrator deleted comes back only by hand, whoever is signed
+// in there, and also when its account was deleted before.
 func TestADeletedPrinterStaysAway(t *testing.T) {
+	for name, left := range map[string]bool{"in use": false, "of a deleted account": true} {
+		t.Run(name, func(t *testing.T) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+				f := newPrinting(t, db)
+				clara := f.throughComputer(nil)
+				p, err := GetPrinter(f.ctx, db, f.computerPrinter())
+				if err != nil {
+					t.Fatal(err)
+				}
+				remove := func() {
+					f.tx(func(tx *store.Tx) error {
+						p, err := GetPrinter(f.ctx, tx, p.ID)
+						return errors.Join(err, RefusePrinter(f.ctx, tx, p, f.now), DeletePrinter(f.ctx, tx, p.ID, f.now))
+					})
+				}
+				if !left {
+					remove()
+				}
+				f.deleteAccount(clara)
+				if left {
+					remove()
+				}
+				tom := f.account("tom", "tom@fernhill.example", f.main)
+				for range 2 {
+					if got := f.report(tom, nil); len(got.Refused) != 1 || got.Refused[0] != "HP Office" {
+						t.Errorf("the next report: %+v", got)
+					}
+				}
+				if n := f.count(`SELECT COUNT(*) FROM fax_printers WHERE computer_id = ?`, frontDesk); n != 0 {
+					t.Error("the printer is back")
+				}
+				// Off and on
+				f.tx(func(tx *store.Tx) error { _, err := RemoveComputer(f.ctx, tx, frontDesk, tom, f.now); return err })
+				if got := f.report(tom, nil); len(got.Refused) != 0 {
+					t.Errorf("offered by hand: %+v", got)
+				}
+				f.computerPrinter()
+			})
+		})
+	}
+}
+
+// A print somebody sent to a computer by hand is held to its department when it
+// is handed out, and when its document is fetched: the box prints elsewhere, so
+// no change of the box would catch it.
+func TestAPrintSentToAComputerKeepsToItsDepartment(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newPrinting(t, db)
+		f.setMulti(true)
+		clara := f.account("clara", "clara@fernhill.example", f.main)
+		f.offer(clara, nil) // an administrator's computer: for every department
+		printer := f.computerPrinter()
+		byHand := func() Fax {
+			t.Helper()
+			f.p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 5, []string{"media-empty-error"} })
+			x := f.arrives()
+			if _, err := f.s.PrintFax(f.ctx, x, f.jana, printer, func(*store.Tx, string) error { return nil }); err != nil {
+				t.Fatal(err)
+			}
+			return x
+		}
+		waits := byHand()
+		if got := f.offer(clara, []int64{f.sales}); len(got) != 0 {
+			t.Errorf("handed out: %v", got)
+		}
+		f.want(waits.ID, PrintFailed, PrintOther, 0)
+
+		// Handed out before, fetched after
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE fax_printers SET department_id = NULL WHERE id = ?`, printer)
+			return err
+		})
+		got := byHand()
+		work := f.offer(clara, nil)
+		if len(work) != 1 {
+			t.Fatalf("an administrator gets %v", work)
+		}
+		if _, err := f.s.ComputerDocument(f.ctx, Computer{ID: frontDesk, AccountID: clara, Departments: []int64{f.sales}}, work[0].ID); !errors.Is(err, ErrComputerNotFound) {
+			t.Errorf("the document: %v", err)
+		}
+		if _, err := f.s.ComputerDocument(f.ctx, Computer{ID: frontDesk, AccountID: clara}, work[0].ID); err != nil {
+			t.Errorf("an administrator's document: %v", err)
+		}
+		if answer := f.offer(clara, []int64{f.sales}, ComputerJob{ID: work[0].ID, State: PrintPrinting}); len(answer) != 0 {
+			t.Errorf("then %v", answer)
+		}
+		f.want(got.ID, PrintUnsure, "", 0)
+		if n := f.audits("fax.print_failed"); n != 2 {
+			t.Errorf("%d audit entries", n)
+		}
+	})
+}
+
+// Printing on another printer is refused while one has the fax.
+func TestAnotherPrinterWhileOneHasTheFax(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newPrinting(t, db)
 		clara := f.throughComputer(nil)
-		p, err := GetPrinter(f.ctx, db, f.computerPrinter())
-		if err != nil {
+		x := f.arrives()
+		f.report(clara, nil)
+		_, err := f.s.PrintFax(f.ctx, x, f.jana, f.printer.ID, func(*store.Tx, string) error { return nil })
+		if !errors.Is(err, ErrStillPrinting) {
+			t.Errorf("while the computer has it: %v", err)
+		}
+		f.want(x.ID, PrintSending, "", 0)
+		f.later(25 * time.Hour)
+		if _, err := f.s.PrintFax(f.ctx, x, f.jana, f.printer.ID, func(*store.Tx, string) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
-		f.tx(func(tx *store.Tx) error {
-			return errors.Join(RefusePrinter(f.ctx, tx, p, f.now), DeletePrinter(f.ctx, tx, p.ID, f.now))
-		})
-		for range 2 {
-			if got := f.report(clara, nil); len(got.Refused) != 1 || got.Refused[0] != "HP Office" {
-				t.Errorf("the next report: %+v", got)
-			}
+		var details string
+		if err := db.QueryRow(f.ctx, `SELECT details FROM audit_log WHERE action = 'fax.print_failed'`).Scan(&details); err != nil || !strings.Contains(details, PrintComputerGone) || !strings.Contains(details, "Front desk") {
+			t.Errorf("the audit entry of the old one: %s, %v", details, err)
 		}
-		if n := f.count(`SELECT COUNT(*) FROM fax_printers WHERE computer_id = ?`, frontDesk); n != 0 {
-			t.Error("the printer is back")
-		}
-		// Off and on
-		f.tx(func(tx *store.Tx) error { _, err := RemoveComputer(f.ctx, tx, frontDesk, clara, f.now); return err })
-		if got := f.report(clara, nil); len(got.Refused) != 0 {
-			t.Errorf("offered by hand: %+v", got)
-		}
-		f.computerPrinter()
 	})
+}
+
+// A fax without its document ends, so the ones behind it get their turn.
+func TestAComputerGetsPastAFaxWithoutItsDocument(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newPrinting(t, db)
+		clara := f.throughComputer(nil)
+		x := f.arrives()
+		if err := os.Remove(f.s.document(x.file)); err != nil {
+			t.Fatal(err)
+		}
+		next := f.arrives()
+		id := f.report(clara, nil).Jobs[0].ID
+		if _, err := f.s.ComputerDocument(f.ctx, Computer{ID: frontDesk, AccountID: clara}, id); !errors.Is(err, ErrComputerNotFound) {
+			t.Errorf("the document: %v", err)
+		}
+		f.want(x.ID, PrintFailed, PrintNoDocument, 0)
+		if got := f.report(clara, nil); len(got.Jobs) != 1 || got.Jobs[0].ID == id {
+			t.Errorf("then %+v", got)
+		}
+		f.want(next.ID, PrintSending, "", 0)
+	})
+}
+
+func (f *printing) setMulti(on bool) {
+	f.t.Helper()
+	v := "0"
+	if on {
+		v = "1"
+	}
+	if err := f.db.SetConfig(f.ctx, access.MultiCompanyKey, v); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 // A computer that never comes back: after a day the fax can go to another
@@ -329,9 +526,6 @@ func TestAFaxOfAComputerThatIsGone(t *testing.T) {
 			}
 		}
 		f.later(time.Hour)
-		f.want(x.ID, PrintSending, PrintComputerOff, 0)
-		again(f.printer.ID)
-		f.step()
 		f.want(x.ID, PrintSending, PrintComputerOff, 0)
 		f.later(24 * time.Hour)
 		f.want(x.ID, PrintSending, PrintComputerGone, 0)

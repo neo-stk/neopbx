@@ -55349,7 +55349,7 @@
           "fax"
         ],
         "summary": "Print a fax",
-        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. `printer_id` prints it on another printer the box may use, for who may edit the box: one that waits moves there, and one on a computer that has been off for more than a day is printed there again, since nobody knows whether it came out; that computer drops it when it comes back. 404 `fax_printer_not_found`, 409 `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages, 422 `fax_printer_other_department`.",
+        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. `printer_id` prints it on another printer the box may use, for who may edit the box: one that waits moves there, and one on a computer that has been off for more than a day is printed there again, since nobody knows whether it came out; that computer drops it when it comes back. 404 `fax_printer_not_found`, 409 `fax_still_printing` while another printer than `printer_id` has the fax, `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages, 422 `fax_printer_other_department`.",
         "security": [
           {
             "session": []
@@ -57470,7 +57470,7 @@
           "fax"
         ],
         "summary": "Offer a computer's printers and get the faxes to print",
-        "description": "For the desktop app of a computer that reaches printers the server does not. The body names the computer's printers and how far the jobs are that it holds; printers that are new appear among the printers for faxes, ones that are gone leave it unless a box prints on them. The answer lists the faxes to print, at most one for each printer. A job stays in the answer until the computer reports it, so the app writes a job down before the computer's print system gets it and prints none twice. `drop` names jobs the computer has that are not to be printed any more, because the fax was deleted or is printed elsewhere, and `refused` the printers an administrator deleted: they are offered again after DELETE of the computer. The printers of a deleted account go to the account that reports the computer next. Needs server.config or fax.edit, and in multi-company mode the printers of someone without server.config are for their department only. 404 `fax_computer_not_found` when another account offers this computer, 422 `fax_computer_invalid`. The live message `fax.print_waiting` says when to ask again; without it once a minute, or the printers count as off after three minutes.",
+        "description": "For the desktop app of a computer that reaches printers the server does not. The body names the computer's printers and how far the jobs are that it holds; printers that are new appear among the printers for faxes, ones that are gone leave it unless a box prints on them. The answer lists the faxes to print, at most one for each printer. A job stays in the answer until the computer reports it, so the app writes a job down before the computer's print system gets it and prints none twice. `drop` names jobs the computer has that are not to be printed any more, because the fax was deleted or is printed elsewhere, and `refused` the printers an administrator deleted: they are offered again after DELETE of the computer. Each account has printers of its own at a computer: those of a deleted account stay with their boxes until somebody picks others, and no other account takes them over. Needs server.config or fax.edit, and in multi-company mode the printers of someone without server.config are for their department only. 422 `fax_computer_invalid`. The live message `fax.print_waiting` says when to ask again; without it once a minute, or the printers count as off after three minutes.",
         "security": [
           {
             "session": []
@@ -57729,7 +57729,7 @@
           "fax"
         ],
         "summary": "Get the document of a job",
-        "description": "The fax as PDF, for the computer that got the job and only until it reported its end. 404 `fax_computer_not_found` otherwise.",
+        "description": "The fax as PDF, for the computer that got the job, while its account may serve the fax's box and only until it reported its end. 404 `fax_computer_not_found` otherwise.",
         "security": [
           {
             "session": []

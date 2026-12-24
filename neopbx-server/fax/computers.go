@@ -170,24 +170,18 @@ func (s *Service) ReportComputer(ctx context.Context, c Computer, added func(tx 
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		clear(known)
 		out.Refused = []string{}
-		left := false
-		rows, err := tx.Query(ctx, `SELECT id, system_name, account_id FROM fax_printers WHERE computer_id = ?`, c.ID)
+		// Only this account's: what another one offered here, also one that was
+		// deleted, stays as it is
+		rows, err := tx.Query(ctx, `SELECT id, system_name FROM fax_printers WHERE computer_id = ? AND account_id = ?`, c.ID, c.AccountID)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
 			var id int64
 			var name string
-			var account sql.NullInt64
-			if err := rows.Scan(&id, &name, &account); err != nil {
+			if err := rows.Scan(&id, &name); err != nil {
 				rows.Close()
 				return err
-			}
-			// The printers of a deleted account go to who signs in there next and
-			// offers them
-			if left = left || !account.Valid; account.Valid && account.Int64 != c.AccountID {
-				rows.Close()
-				return ErrComputerNotFound
 			}
 			known[name] = id
 		}
@@ -200,19 +194,11 @@ func (s *Service) ReportComputer(ctx context.Context, c Computer, added func(tx 
 			return err
 		}
 		var names []string
-		if left {
-			if _, err := tx.Exec(ctx, `UPDATE fax_printers SET account_id = ? WHERE computer_id = ?`, c.AccountID, c.ID); err != nil {
-				return err
-			}
-		}
 		refused, err := refusedPrinters(ctx, tx, c)
 		if err != nil {
 			return err
 		}
 		for _, p := range c.Printers {
-			if left {
-				names = append(names, p.Label)
-			}
 			if refused[p.Name] {
 				out.Refused = append(out.Refused, p.Label)
 				continue
@@ -229,9 +215,7 @@ func (s *Service) ReportComputer(ctx context.Context, c Computer, added func(tx 
 				return err
 			}
 			known[p.Name] = id
-			if !left {
-				names = append(names, p.Label)
-			}
+			names = append(names, p.Label)
 		}
 		if len(names) > 0 {
 			if err := added(tx, names); err != nil {
@@ -257,10 +241,17 @@ func (s *Service) ReportComputer(ctx context.Context, c Computer, added func(tx 
 	if err != nil {
 		return out, err
 	}
+	multi, err := access.MultiCompany(ctx, s.o.DB)
+	if err != nil {
+		return out, err
+	}
+	if err := s.endUnserved(ctx, c, multi); err != nil {
+		return out, err
+	}
 	reported := map[int64]bool{}
 	for _, r := range c.Jobs {
 		id, _, _ := parseJob(r.ID)
-		j, err := s.computerJob(ctx, c.ID, r.ID)
+		j, err := s.computerJob(ctx, c, r.ID)
 		if isNoRows(err) {
 			// Ended or deleted meanwhile
 			if r.State == PrintPrinting {
@@ -287,22 +278,23 @@ func (s *Service) ReportComputer(ctx context.Context, c Computer, added func(tx 
 		if slices.ContainsFunc(c.Jobs, func(j ComputerJob) bool { return j.ID == id }) {
 			continue
 		}
-		if _, err := s.computerJob(ctx, c.ID, id); isNoRows(err) {
+		if _, err := s.computerJob(ctx, c, id); isNoRows(err) {
 			out.Drop = append(out.Drop, id)
 		} else if err != nil {
 			return out, err
 		}
 	}
-	work, err := s.computerWork(ctx, c.ID, reported)
+	work, err := s.computerWork(ctx, c, multi, reported)
 	if err == nil {
 		out.Jobs = work
 	}
 	return out, err
 }
 
-// refusedPrinters are the printers of a computer an administrator deleted.
+// refusedPrinters are the printers of a computer an administrator deleted,
+// whoever had offered them.
 func refusedPrinters(ctx context.Context, q store.Querier, c Computer) (map[string]bool, error) {
-	rows, err := q.Query(ctx, `SELECT system_name FROM fax_printer_refusals WHERE computer_id = ? AND account_id = ?`, c.ID, c.AccountID)
+	rows, err := q.Query(ctx, `SELECT system_name FROM fax_printer_refusals WHERE computer_id = ?`, c.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -321,16 +313,17 @@ func refusedPrinters(ctx context.Context, q store.Querier, c Computer) (map[stri
 // RefusePrinter keeps a printer of a computer that an administrator deletes from
 // coming back with the computer's next report; call it before DeletePrinter.
 func RefusePrinter(ctx context.Context, tx *store.Tx, p Printer, now time.Time) error {
-	if p.computerID == "" || p.accountID == 0 {
+	if p.computerID == "" {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO fax_printer_refusals (computer_id, system_name, account_id, created_at)
-		SELECT computer_id, system_name, account_id, ? FROM fax_printers WHERE id = ? ON CONFLICT DO NOTHING`, store.TimeValue(now), p.ID)
+	_, err := tx.Exec(ctx, `INSERT INTO fax_printer_refusals (computer_id, system_name, created_at)
+		SELECT computer_id, system_name, ? FROM fax_printers WHERE id = ? ON CONFLICT DO NOTHING`, store.TimeValue(now), p.ID)
 	return err
 }
 
-// leaveComputers keeps the printers of a deleted account's computers, with their
-// boxes, as ones whose computer is off, and says so in the audit log.
+// leaveComputers keeps the printers of a deleted account's computers that boxes
+// print on, as ones whose computer is off, and says so in the audit log. The
+// others go.
 func leaveComputers(ctx context.Context, tx *store.Tx, account int64) error {
 	now := time.Now()
 	rows, err := tx.Query(ctx, `SELECT id FROM fax_printers WHERE account_id = ? AND computer_id <> '' ORDER BY id`, account)
@@ -345,6 +338,12 @@ func leaveComputers(ctx context.Context, tx *store.Tx, account int64) error {
 		p, err := GetPrinter(ctx, tx, id)
 		if err != nil {
 			return err
+		}
+		if p.Boxes == 0 {
+			if err := DeletePrinter(ctx, tx, id, now); err != nil {
+				return err
+			}
+			continue
 		}
 		var person string
 		if err := tx.QueryRow(ctx, `SELECT username FROM accounts WHERE id = ?`, account).Scan(&person); err != nil {
@@ -376,7 +375,7 @@ func keepToDepartments(ctx context.Context, tx *store.Tx, c Computer, now time.T
 		return nil
 	}
 	in, may := access.Scope{IDs: c.Departments}.SQL("department_id")
-	rows, err := tx.Query(ctx, `SELECT id FROM fax_printers WHERE computer_id = ? AND (department_id IS NULL OR NOT (`+in+`))`, append([]any{c.ID}, may...)...)
+	rows, err := tx.Query(ctx, `SELECT id FROM fax_printers WHERE computer_id = ? AND account_id = ? AND (department_id IS NULL OR NOT (`+in+`))`, append([]any{c.ID, c.AccountID}, may...)...)
 	if err != nil {
 		return err
 	}
@@ -405,9 +404,57 @@ func keepToDepartments(ctx context.Context, tx *store.Tx, c Computer, now time.T
 				return err
 			}
 		}
-		// What the computer got already may be on paper, and is not given again
-		if _, err := tx.Exec(ctx, `UPDATE fax_prints SET state = 'unsure', reason = '', finished_at = ? WHERE printer_id = ? AND state IN ('sending', 'printing')
-			AND fax_id IN (SELECT id FROM faxes WHERE department_id <> ?)`, store.TimeValue(now), id, c.Departments[0]); err != nil {
+	}
+	return nil
+}
+
+// serves reports whether a computer may have a fax of a department on one of its
+// printers now, whatever was true when the print was asked for.
+func (c Computer) serves(multi bool, printer *int64, department int64) bool {
+	return !multi || (printer == nil || *printer == department) && (len(c.Departments) == 0 || slices.Contains(c.Departments, department))
+}
+
+// endUnserved ends the prints of a computer whose fax it may not have any more:
+// what waits is not printed, what it got already may be on paper.
+func (s *Service) endUnserved(ctx context.Context, c Computer, multi bool) error {
+	if !multi {
+		return nil
+	}
+	rows, err := s.o.DB.Query(ctx, `SELECT x.id, x.job_name, p.department_id, f.department_id FROM fax_prints x JOIN fax_printers p ON p.id = x.printer_id JOIN faxes f ON f.id = x.fax_id
+		WHERE p.computer_id = ? AND p.account_id = ? AND x.state IN ('waiting', 'sending', 'printing') ORDER BY x.id`, c.ID, c.AccountID)
+	if err != nil {
+		return err
+	}
+	var names []string
+	for rows.Next() {
+		var j printJob
+		var printer *int64
+		var department int64
+		if err := rows.Scan(&j.id, &j.name, &printer, &department); err != nil {
+			rows.Close()
+			return err
+		}
+		if !c.serves(multi, printer, department) {
+			names = append(names, jobName(j))
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, name := range names {
+		j, err := s.computerJob(ctx, c, name)
+		if isNoRows(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		state, reason := PrintFailed, PrintOther
+		if j.state != PrintWaiting {
+			state, reason = PrintUnsure, ""
+		}
+		if err := s.end(ctx, &j, state, reason); err != nil {
 			return err
 		}
 	}
@@ -444,10 +491,10 @@ func (s *Service) computerState(ctx context.Context, id int64, problem string) {
 	s.printerState(ctx, id, problem)
 }
 
-func (s *Service) computerJob(ctx context.Context, computer, name string) (printJob, error) {
+func (s *Service) computerJob(ctx context.Context, c Computer, name string) (printJob, error) {
 	id, _, _ := parseJob(name)
 	j, err := scanPrint(s.o.DB.QueryRow(ctx, `SELECT `+printColumns+` FROM fax_prints WHERE id = ? AND fax_id IS NOT NULL AND state IN ('waiting', 'sending', 'printing')
-		AND printer_id IN (SELECT id FROM fax_printers WHERE computer_id = ?)`, id, computer))
+		AND printer_id IN (SELECT id FROM fax_printers WHERE computer_id = ? AND account_id = ?)`, id, c.ID, c.AccountID))
 	if err == nil && jobName(j) != name {
 		return j, sql.ErrNoRows
 	}
@@ -469,10 +516,12 @@ func (s *Service) computerReport(ctx context.Context, j *printJob, r ComputerJob
 }
 
 // computerWork are the jobs a computer has not reported yet, one for each
-// printer. They count as with the computer from here on.
-func (s *Service) computerWork(ctx context.Context, computer string, reported map[int64]bool) ([]ComputerWork, error) {
-	rows, err := s.o.DB.Query(ctx, `SELECT x.id, x.printer_id, x.job_name, p.system_name, p.two_sided, p.copies FROM fax_prints x JOIN fax_printers p ON p.id = x.printer_id
-		WHERE p.computer_id = ? AND x.fax_id IS NOT NULL AND x.state IN ('waiting', 'sending', 'printing') AND p.problem <> ? ORDER BY x.printer_id, x.id`, computer, PrintMissing)
+// printer. They count as with the computer from here on. A fax the computer may
+// not have is never among them.
+func (s *Service) computerWork(ctx context.Context, c Computer, multi bool, reported map[int64]bool) ([]ComputerWork, error) {
+	rows, err := s.o.DB.Query(ctx, `SELECT x.id, x.printer_id, x.job_name, p.system_name, p.two_sided, p.copies, p.department_id, f.department_id
+		FROM fax_prints x JOIN fax_printers p ON p.id = x.printer_id JOIN faxes f ON f.id = x.fax_id
+		WHERE p.computer_id = ? AND p.account_id = ? AND x.state IN ('waiting', 'sending', 'printing') AND p.problem <> ? ORDER BY x.printer_id, x.id`, c.ID, c.AccountID, PrintMissing)
 	if err != nil {
 		return nil, err
 	}
@@ -483,9 +532,14 @@ func (s *Service) computerWork(ctx context.Context, computer string, reported ma
 		var printer int64
 		var w ComputerWork
 		var two int
-		if err := rows.Scan(&j.id, &printer, &j.name, &w.Printer, &two, &w.Copies); err != nil {
+		var printerDept *int64
+		var department int64
+		if err := rows.Scan(&j.id, &printer, &j.name, &w.Printer, &two, &w.Copies, &printerDept, &department); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if !c.serves(multi, printerDept, department) {
+			continue
 		}
 		first := printer != last
 		if last = printer; !first || reported[j.id] {
@@ -499,7 +553,7 @@ func (s *Service) computerWork(ctx context.Context, computer string, reported ma
 		return nil, err
 	}
 	for _, w := range out {
-		j, err := s.computerJob(ctx, computer, w.ID)
+		j, err := s.computerJob(ctx, c, w.ID)
 		if err != nil {
 			continue
 		}
@@ -514,27 +568,46 @@ func (s *Service) computerWork(ctx context.Context, computer string, reported ma
 	return out, nil
 }
 
-// ComputerDocument is the document of a job the computer of an account got.
-func (s *Service) ComputerDocument(ctx context.Context, computer string, account int64, job string) ([]byte, error) {
+// ComputerDocument is the document of a job a computer got, while it may have
+// the fax. A fax without a document that reads ends there: the faxes behind it
+// wait for it.
+func (s *Service) ComputerDocument(ctx context.Context, c Computer, job string) ([]byte, error) {
 	id, _, ok := parseJob(job)
 	if !ok {
 		return nil, ErrComputerNotFound
 	}
-	var faxID int64
-	j := printJob{id: id}
-	err := s.o.DB.QueryRow(ctx, `SELECT x.fax_id, x.job_name FROM fax_prints x JOIN fax_printers p ON p.id = x.printer_id
-		WHERE x.id = ? AND p.computer_id = ? AND p.account_id = ? AND x.fax_id IS NOT NULL AND x.state IN ('sending', 'printing')`, id, computer, account).Scan(&faxID, &j.name)
-	if isNoRows(err) || err == nil && jobName(j) != job {
+	multi, err := access.MultiCompany(ctx, s.o.DB)
+	if err != nil {
+		return nil, err
+	}
+	var printer *int64
+	var department int64
+	err = s.o.DB.QueryRow(ctx, `SELECT p.department_id, f.department_id FROM fax_prints x JOIN fax_printers p ON p.id = x.printer_id JOIN faxes f ON f.id = x.fax_id
+		WHERE x.id = ? AND p.computer_id = ? AND p.account_id = ?`, id, c.ID, c.AccountID).Scan(&printer, &department)
+	if isNoRows(err) || err == nil && !c.serves(multi, printer, department) {
 		return nil, ErrComputerNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	f, err := GetFax(ctx, s.o.DB, faxID)
+	j, err := s.computerJob(ctx, c, job)
+	if isNoRows(err) || err == nil && j.state == PrintWaiting {
+		return nil, ErrComputerNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	f, err := GetFax(ctx, s.o.DB, j.fax.Int64)
+	if errors.Is(err, ErrFaxNotFound) {
+		return nil, ErrComputerNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
 	data, err := s.Document(ctx, f)
+	if errors.Is(err, ErrNoDocument) {
+		return nil, errors.Join(s.end(ctx, &j, PrintFailed, PrintNoDocument), ErrComputerNotFound)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -544,7 +617,7 @@ func (s *Service) ComputerDocument(ctx context.Context, computer string, account
 	// The computer reads our own PDF only; another writer's is drawn here
 	pages, done, err := s.pagesToPrint(ctx, f)
 	if errors.Is(err, ErrNoDocument) {
-		return data, nil
+		return nil, errors.Join(s.end(ctx, &j, PrintFailed, PrintNoDocument), ErrComputerNotFound)
 	}
 	if err != nil {
 		return nil, err
@@ -581,7 +654,7 @@ func RemoveComputer(ctx context.Context, tx *store.Tx, computer string, account 
 		}
 	}
 	// Switched on again, the person offers all of them by hand
-	if _, err := tx.Exec(ctx, `DELETE FROM fax_printer_refusals WHERE computer_id = ? AND account_id = ?`, computer, account); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM fax_printer_refusals WHERE computer_id = ?`, computer); err != nil {
 		return 0, err
 	}
 	return len(ids), nil

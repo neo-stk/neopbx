@@ -222,10 +222,30 @@ func (s *Service) PrintFax(ctx context.Context, f Fax, by, printer int64, audit 
 			}
 			// What the computer had may be on paper; when it comes back it is
 			// told to drop it
-			if _, err := tx.Exec(ctx, `UPDATE fax_prints SET state = 'unsure', reason = ?, finished_at = ? WHERE fax_id = ? AND state IN ('sending', 'printing')
-				AND printer_id IN (SELECT id FROM fax_printers WHERE computer_id <> '' AND id <> ? AND (seen_at IS NULL OR seen_at < ?))`,
-				PrintComputerGone, store.TimeValue(now), f.ID, printer, store.TimeValue(now.Add(-computerGone))); err != nil {
+			rows, err := tx.Query(ctx, `SELECT x.id FROM fax_prints x JOIN fax_printers p ON p.id = x.printer_id WHERE x.fax_id = ? AND x.state IN ('sending', 'printing')
+				AND p.computer_id <> '' AND p.id <> ? AND (p.seen_at IS NULL OR p.seen_at < ?)`, f.ID, printer, store.TimeValue(now.Add(-computerGone)))
+			if err != nil {
 				return err
+			}
+			gone, err := idsOf(rows)
+			if err != nil {
+				return err
+			}
+			for _, id := range gone {
+				if _, err := tx.Exec(ctx, `UPDATE fax_prints SET state = 'unsure', reason = ?, finished_at = ? WHERE id = ?`, PrintComputerGone, store.TimeValue(now), id); err != nil {
+					return err
+				}
+				if err := endEntry(ctx, tx, id, f, PrintUnsure, PrintComputerGone); err != nil {
+					return err
+				}
+			}
+			// Another printer has it: two would print it
+			var elsewhere int
+			if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM fax_prints WHERE fax_id = ? AND state IN ('sending', 'printing') AND printer_id <> ?`, f.ID, printer).Scan(&elsewhere); err != nil {
+				return err
+			}
+			if elsewhere > 0 {
+				return ErrStillPrinting
 			}
 		}
 		if b.PrinterID == nil || checkBoxPrinter(ctx, tx, b) != nil {
@@ -328,6 +348,11 @@ func (s *Service) PrintOnce(ctx context.Context) (time.Duration, error) {
 	const idle = time.Minute
 	// What is left of deleted faxes
 	if _, err := s.o.DB.Exec(ctx, `DELETE FROM fax_prints WHERE fax_id IS NULL AND state NOT IN ('waiting', 'sending', 'printing')`); err != nil {
+		return idle, err
+	}
+	// A deleted account's printer goes once no box and no fax needs it
+	if _, err := s.o.DB.Exec(ctx, `DELETE FROM fax_printers WHERE computer_id <> '' AND account_id IS NULL AND NOT EXISTS (SELECT 1 FROM fax_boxes b WHERE b.printer_id = fax_printers.id)
+		AND NOT EXISTS (SELECT 1 FROM fax_prints x WHERE x.printer_id = fax_printers.id AND x.state IN ('waiting', 'sending', 'printing'))`); err != nil {
 		return idle, err
 	}
 	rows, err := s.o.DB.Query(ctx, `SELECT `+printColumns+` FROM fax_prints WHERE state IN ('waiting', 'sending', 'printing') ORDER BY printer_id, id`)
@@ -443,6 +468,14 @@ func (s *Service) send(ctx context.Context, c *ipp.Client, p Printer, j *printJo
 	}
 	if err != nil {
 		return err
+	}
+	if p.DepartmentID != nil && *p.DepartmentID != f.DepartmentID {
+		// The printer went to another company while the fax waited
+		if multi, err := access.MultiCompany(ctx, s.o.DB); err != nil {
+			return err
+		} else if multi {
+			return s.end(ctx, j, PrintFailed, PrintOther)
+		}
 	}
 	info, err := c.Info(ctx)
 	if err != nil || info.Stopped || !info.Accepting {
@@ -786,26 +819,31 @@ func (s *Service) end(ctx context.Context, j *printJob, state, reason string) er
 		if err != nil {
 			return err
 		}
-		action := "fax.printed"
-		if state != PrintPrinted {
-			action = "fax.print_failed"
-		}
-		var name, computer, account string
-		if err := tx.QueryRow(ctx, `SELECT x.printer_name, COALESCE(p.computer_name, ''), COALESCE(a.username, '') FROM fax_prints x
-			LEFT JOIN fax_printers p ON p.id = x.printer_id LEFT JOIN accounts a ON a.id = p.account_id WHERE x.id = ?`, j.id).Scan(&name, &computer, &account); err != nil {
-			return err
-		}
-		details := map[string]any{"box": f.BoxName, "printer": name, "pages": f.Pages, "state": state, "error": reason}
-		if computer != "" {
-			// Whose computer had the pages
-			details["computer"], details["account"] = computer, account
-		}
-		return auditlog.Write(ctx, tx, systemActor, auditlog.Entry{Action: action, TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID, Details: details})
+		return endEntry(ctx, tx, j.id, f, state, reason)
 	})
 	if err == nil {
 		s.printed(ctx, j)
 	}
 	return err
+}
+
+// endEntry is the audit entry of a print that ended.
+func endEntry(ctx context.Context, tx *store.Tx, id int64, f Fax, state, reason string) error {
+	action := "fax.printed"
+	if state != PrintPrinted {
+		action = "fax.print_failed"
+	}
+	var name, computer, account string
+	if err := tx.QueryRow(ctx, `SELECT x.printer_name, COALESCE(p.computer_name, ''), COALESCE(a.username, '') FROM fax_prints x
+		LEFT JOIN fax_printers p ON p.id = x.printer_id LEFT JOIN accounts a ON a.id = p.account_id WHERE x.id = ?`, id).Scan(&name, &computer, &account); err != nil {
+		return err
+	}
+	details := map[string]any{"box": f.BoxName, "printer": name, "pages": f.Pages, "state": state, "error": reason}
+	if computer != "" {
+		// Whose computer had the pages
+		details["computer"], details["account"] = computer, account
+	}
+	return auditlog.Write(ctx, tx, systemActor, auditlog.Entry{Action: action, TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID, Details: details})
 }
 
 // printed tells whoever sees the fax that its print changed.
@@ -1002,4 +1040,14 @@ func OldestPrint(ctx context.Context, q store.Querier, printer int64) (int64, er
 		return 0, nil
 	}
 	return id.Int64, err
+}
+
+// BoxOn is the first box that prints on a printer; 0 for none.
+func BoxOn(ctx context.Context, q store.Querier, printer int64) (int64, error) {
+	var id int64
+	err := q.QueryRow(ctx, `SELECT id FROM fax_boxes WHERE printer_id = ? ORDER BY id LIMIT 1`, printer).Scan(&id)
+	if isNoRows(err) {
+		return 0, nil
+	}
+	return id, err
 }

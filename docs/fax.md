@@ -1031,7 +1031,12 @@ The protocol is one request, `PUT /api/fax/computers/{computer}`, once a minute 
 
 The answer also names jobs to drop: the fax was deleted, or is printed elsewhere. The app sends the jobs of its
 journal without an end with each report, so this reaches a job too that the computer's print system has while the
-app was started anew. `neopbx-fax-printer paper-drop` takes the job back from the print system.
+app was started anew. `neopbx-fax-printer paper-drop` takes the job back from the print system. The program notes
+such a job as `unsure`, unless the print system says that it never began with it. Looking at another phone system
+in the app drops nothing.
+
+A job whose document the server refuses three times, or that fails ten times on the way, ends as failed, so the
+faxes behind it get their turn.
 
 The program writes a job's number, its printer and how it ended into a journal in the app's folder, before the
 computer's print system gets the pages (`faxprinter/local.go`). The journal has no pages; the print system keeps
@@ -1050,13 +1055,20 @@ somebody deleted from the queue; where it cannot, and where the program ended in
 A computer that has not reported for three minutes counts as off (`computer_off`), a printer it no longer has as
 `missing`. After a day (`computer_gone`) Admin home links the fax, and whoever may edit its box chooses **Print on
 another printer** there (`printer_id` of `POST /api/faxes/{id}/print`): the old print ends as `unsure`, and the
-computer drops it when it comes back. Without that the fax waits for the two weeks every print has.
+computer drops it when it comes back. While another printer has the fax and its computer is not gone, that is
+refused (409 `fax_still_printing`). Without that the fax waits for the two weeks every print has.
 
 A printer an administrator deletes stays away: the app says so, and offers it again once the person there
 switches the printers off and on. When the account of a computer is deleted, its printers stay with their boxes
 as ones whose computer is off, the audit log has `fax_printer.computer_left`, and Admin home names them
-(`fax_printer_left`). They go to who switches the printers on there next. A person who may no longer serve a box,
-since they changed company or administer the server no more, loses it with the next report.
+(`fax_printer_left`) with a link to the box, until somebody picks another printer for it. Nobody takes them over:
+each account has printers of its own at a computer, also under the same name, so a new person there gets a fax
+only once somebody chose their printer. The switch in the app, the journal and the computer's id belong to one
+phone system and one account there.
+
+Which department a fax belongs to is checked when it is handed out and again when its document is fetched,
+whatever the box or the request said before. A person who may no longer serve a box, since they changed company
+or administer the server no more, loses it with the next report.
 
 The server cannot reach these printers itself, so they have no address, no login and no test page here (409
 `fax_printer_on_computer`). The Electron app has no such switch.
