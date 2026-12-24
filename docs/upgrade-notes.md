@@ -5,11 +5,15 @@ release notes of each version repeat its paragraph.
 
 ## The external address
 
-Only with an external address set. Lines without a From domain now tell their provider the external address in From and
-P-Asserted-Identity instead of the server's private one. If a provider expects something else there, enter it as the
-line's **From domain**. If the external address is a host name, Asterisk needs one restart (**Settings**, **Network and
-certificates**) before it follows changes of the address. Admin home may name a problem with the external address or the
-local networks that was there before.
+Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider
+copes with that. Enter the router's public IPv4 address (**Settings**, **Network and certificates**), or a host name your
+router keeps current if that address changes.
+
+With an external address set, lines without a From domain now tell their provider that address in From and
+P-Asserted-Identity instead of the server's private one, unless the provider is in the local networks. If a provider
+expects something else there, enter it as the line's **From domain**. If the external address is a host name, Asterisk
+needs one restart (on the same page) before it follows changes of the address. Admin home may name a problem with the
+external address or the local networks that was there before.
 
 With SIP over IPv6 on, a line whose provider's name has no IPv4 address moves to IPv6. Every other line stays on IPv4.
 
