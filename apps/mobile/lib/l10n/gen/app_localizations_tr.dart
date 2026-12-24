@@ -1874,6 +1874,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopLinkTitle => 'Telefon bağlantısından ara';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX bu klasörü özel yapamadığı için günlük yazmıyor. Klasörü silin, ardından NeoPBX\'i yeniden başlatın.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX bu klasöre yazamadığı için günlük yazmıyor. Boş disk alanını kontrol edin, ardından NeoPBX\'i yeniden başlatın.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX\'in arama yapmak ve almak için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra geri gel.';
 

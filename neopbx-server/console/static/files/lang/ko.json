@@ -7652,6 +7652,8 @@
       "link_no_system": "먼저 전화 시스템을 추가한 다음 링크를 다시 여세요.",
       "link_prefill": "키패드에 입력",
       "link_title": "전화 링크에서 발신",
+      "log_not_private": "이 폴더를 비공개로 만들 수 없어 NeoPBX가 로그를 기록하지 않습니다. 폴더를 삭제한 다음 NeoPBX를 다시 시작하세요.",
+      "log_not_written": "이 폴더에 쓸 수 없어 NeoPBX가 로그를 기록하지 않습니다. 남은 디스크 공간을 확인한 다음 NeoPBX를 다시 시작하세요.",
       "mic_text": "전화를 걸고 받으려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 돌아오세요.",
       "move_back": "이 컴퓨터로 다시 옮기기",
       "name_on_computer": "이 컴퓨터에서의 이름",

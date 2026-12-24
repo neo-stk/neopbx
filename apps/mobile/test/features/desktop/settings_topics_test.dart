@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/diagnostics_exporter.dart';
@@ -68,6 +69,14 @@ Future<ProviderContainer> _show(
   container.read(stripProvider.notifier).show(StripSection.settings);
   await tester.pumpAndSettle();
   return container;
+}
+
+/// A log that writes nothing; the test sets its problem.
+class _SilentLog extends AppLog {
+  _SilentLog() : super('/nowhere/logs');
+
+  @override
+  void log(String event, [Map<String, Object?> fields = const {}]) {}
 }
 
 Finder _topic(String name) => find.byKey(ValueKey('topic-$name'));
@@ -264,6 +273,27 @@ void main() {
     await _search(tester, 'exceptions');
     await openSettingsTopic(tester, 'forwarding');
     expect(find.text('Exceptions').hitTestable(), findsOneWidget);
+  }, variant: _desktop);
+
+  testWidgets('About says when no log is written and what to do', (tester) async {
+    final log = appLog = _SilentLog();
+    addTearDown(() => appLog = null);
+    const private =
+        "NeoPBX writes no log because it can't make this folder private. Delete the folder, then restart NeoPBX.";
+    const written =
+        "NeoPBX writes no log because it can't write to this folder. Check the free disk space, then restart NeoPBX.";
+    for (final (problem, said) in [(null, null), ('folder_link', private), ('write', written)]) {
+      log.problem = problem;
+      await _show(tester);
+      await tester.ensureVisible(_topic('about'));
+      await tester.tap(_topic('about'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('open-log-folder'), skipOffstage: false), findsOneWidget);
+      for (final text in [private, written]) {
+        expect(find.text(text, skipOffstage: false), text == said ? findsOneWidget : findsNothing, reason: '$problem');
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   }, variant: _desktop);
 
   testWidgets('About opens licences, saves diagnostics and restarts setup', (tester) async {

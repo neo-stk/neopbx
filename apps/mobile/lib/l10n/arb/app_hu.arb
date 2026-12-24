@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Előbb adj hozzá egy telefonrendszert, aztán nyisd meg újra a linket.",
   "desktopLinkPrefill": "Beírás a tárcsázóba",
   "desktopLinkTitle": "Hívás telefonhivatkozásból",
+  "desktopLogNotPrivate": "A NeoPBX nem ír naplót, mert ezt a mappát nem tudja priváttá tenni. Törölje a mappát, majd indítsa újra a NeoPBX-et.",
+  "desktopLogNotWritten": "A NeoPBX nem ír naplót, mert nem tud írni ebbe a mappába. Ellenőrizze a szabad lemezterületet, majd indítsa újra a NeoPBX-et.",
   "desktopMicText": "A NeoPBX-nek mikrofon kell a hívások indításához és fogadásához. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd gyere vissza.",
   "desktopMoveBack": "Vissza erre a számítógépre",
   "desktopNameOnComputer": "Név ezen a számítógépen",

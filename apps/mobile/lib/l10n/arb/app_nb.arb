@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "Legg til et telefonsystem først, og åpne lenken på nytt.",
   "desktopLinkPrefill": "Sett inn på tastaturet",
   "desktopLinkTitle": "Ring fra telefonlenke",
+  "desktopLogNotPrivate": "NeoPBX skriver ingen logg fordi det ikke kan gjøre denne mappen privat. Slett mappen, og start NeoPBX på nytt.",
+  "desktopLogNotWritten": "NeoPBX skriver ingen logg fordi det ikke kan skrive til denne mappen. Kontroller ledig diskplass, og start NeoPBX på nytt.",
   "desktopMicText": "NeoPBX trenger mikrofonen for å ringe og ta imot anrop. Tillat mikrofonen for NeoPBX i datamaskinens innstillinger, og kom så tilbake.",
   "desktopMoveBack": "Flytt tilbake til denne datamaskinen",
   "desktopNameOnComputer": "Navn på denne datamaskinen",

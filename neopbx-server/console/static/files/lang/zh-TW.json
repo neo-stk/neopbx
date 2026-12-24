@@ -7652,6 +7652,8 @@
       "link_no_system": "請先新增電話系統，再重新開啟連結。",
       "link_prefill": "填入撥號盤",
       "link_title": "透過電話連結撥號",
+      "log_not_private": "NeoPBX 無法將此資料夾設為私人，因此沒有寫入記錄檔。請刪除該資料夾，然後重新啟動 NeoPBX。",
+      "log_not_written": "NeoPBX 無法寫入此資料夾，因此沒有寫入記錄檔。請檢查可用磁碟空間，然後重新啟動 NeoPBX。",
       "mic_text": "NeoPBX 需要麥克風才能撥打和接聽電話。請在電腦設定中允許 NeoPBX 使用麥克風，然後返回。",
       "move_back": "移回此電腦",
       "name_on_computer": "在此電腦上的名稱",

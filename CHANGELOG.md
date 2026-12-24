@@ -6,6 +6,7 @@
   forward again replaced the kept database with one the older version refuses. `rollback --with-database` also works
   right after such a rollback. When the version before does not come up, the newer one runs again with all its data,
   and after a power cut in the middle `rollback --undo` takes the newest database back (#3101).
+- Settings of the desktop app says when NeoPBX writes no log on this computer, why, and what to do about it (#3096).
 - The desktop and phone apps, the web caller and the console load what they could not load once the server answers
   again, also when it could not be reached at their start: the status, the last calls, the badges and the fax list no
   longer stay missing. In the fax window, **Send fax** says that it waits for the phone system and comes on as soon as

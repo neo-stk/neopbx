@@ -93,7 +93,7 @@ OWN = {
     "apps-macos": ["apps/desktop/**", "web-ui/static/fonts/**"],
     # The fax printer on Windows and macOS: the desktop app, its printer
     # program, the fax routes it sends through and the sender it opens (#1909)
-    "desktop-fax": ["apps/desktop/**", "neopbx-server/faxprinter/**", "neopbx-server/cmd/neopbx-fax-printer/**",
+    "desktop-fax": ["apps/desktop/**", "@helper",
                     "neopbx-server/console/routes/fax/**", "web-ui/src/lib/caller/FaxSendSheet.svelte",
                     "web-ui/src/lib/caller/Sheet.svelte", "web-ui/src/lib/fax/printouts.svelte.ts",
                     "web-ui/src/lib/api/fax.ts", "web-ui/src/routes/(caller)/phone/fax/**"],
@@ -120,11 +120,11 @@ OWN = {
     "mobile-telecom-ios": ["apps/mobile/packages/telecom/**"],
     # The phone app on a desktop. Its Linux part places calls and sends a fax
     # through Asterisk, so every change of the app runs it.
-    "desktop-app": ["apps/mobile/**"],
+    "desktop-app": ["apps/mobile/**", "@helper"],
     "desktop-app-macos": ["@macos"],
     "desktop-packages": ["apps/mobile/linux/**", "apps/mobile/windows/**", "apps/mobile/tool/package_*",
                          "apps/mobile/tool/ci_desktop_packages.sh", "apps/mobile/tool/*fax_printer*",
-                         "neopbx-server/faxprinter/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
+                         "@helper"],
     "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/sipcore/**"],
     "sip-core-macos": ["apps/mobile/packages/sip_core/**"],
     "sip-core-windows": ["apps/mobile/packages/sip_core/**"],
@@ -138,8 +138,7 @@ JOBS = list(PLANNED) + list(FULL) + list(OWN)
 PARTS = {
     "mobile": [("checks", "ubuntu-latest", None), ("android", "ubuntu-latest", ["@android"])],
     "desktop-app": [("linux", "ubuntu-latest", None),
-                    ("windows", "windows-latest", ["apps/mobile/windows/**", "apps/mobile/packages/*/windows/**",
-                                                   "apps/mobile/lib/core/platform/windows*"])],
+                    ("windows", "windows-latest", ["@windows", "@helper"])],
 }
 # The native install: one system in a pull request, every one elsewhere
 NATIVE_SYSTEMS = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"]
@@ -208,10 +207,44 @@ GROUPS = {
         "neopbx-server/subcommands_update*.go",
         "neopbx-server/console/routes/sysadmin/updates.go",
     ],
+    # The desktop apps' helper program and what it is built from: the fax
+    # printer, and on Windows the folders and files only the account may read
+    "@helper": [
+        "neopbx-server/cmd/neopbx-fax-printer/**",
+        "neopbx-server/faxprinter/**",
+        "neopbx-server/winfiles/**",
+        "neopbx-server/fax/ccitt/**",
+        "neopbx-server/fax/document/**",
+    ],
+    # What is different on Windows in the phone app, and the tests its job runs there
+    "@windows": [
+        "apps/mobile/windows/**",
+        "apps/mobile/packages/*/windows/**",
+        "apps/mobile/pubspec.yaml",
+        "apps/mobile/pubspec.lock",
+        "apps/mobile/lib/core/api/app_session.dart",
+        "apps/mobile/lib/core/logging/**",
+        "apps/mobile/lib/core/platform/**",
+        "apps/mobile/lib/features/desktop/**",
+        "apps/mobile/integration_test/desktop_smoke_test.dart",
+        "apps/mobile/test/core/api/app_session_test.dart",
+        "apps/mobile/test/core/platform/windows_registry_test.dart",
+        "apps/mobile/test/features/desktop/update*",
+        "apps/mobile/test/features/desktop/windows*",
+        "apps/mobile/tool/ci_desktop_smoke.sh",
+        "apps/mobile/tool/fake_server.dart",
+        "apps/mobile/tool/fax_printer.sh",
+        "apps/mobile/tool/src/**",
+    ],
     "@ios": ["apps/mobile/ios/**", "apps/mobile/packages/*/ios/**"] + APPLE,
     "@macos": [
         "apps/mobile/macos/**",
         "apps/mobile/packages/*/macos/**",
+        "apps/mobile/integration_test/desktop_smoke_test.dart",
+        "apps/mobile/test/core/api/app_session_test.dart",
+        "apps/mobile/test/features/desktop/update*",
+        "apps/mobile/tool/ci_desktop_packages.sh",
+        "apps/mobile/tool/ci_desktop_smoke.sh",
         "apps/mobile/tool/package_macos.sh",
         "apps/mobile/tool/ci_desktop_sound_macos.sh",
     ]
@@ -223,6 +256,7 @@ GROUPS = {
         "apps/mobile/pubspec.lock",
         "apps/mobile/integration_test/sign_in_test.dart",
         "apps/mobile/test_driver/**",
+        "apps/mobile/tool/ci_android_fcm.py",
     ],
 }
 

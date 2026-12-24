@@ -1872,6 +1872,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopLinkTitle => 'Call from phone link';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX writes no log because it can\'t make this folder private. Delete the folder, then restart NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX writes no log because it can\'t write to this folder. Check the free disk space, then restart NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX needs the microphone to make and take calls. Allow the microphone for NeoPBX in the computer\'s settings, then come back.';
 

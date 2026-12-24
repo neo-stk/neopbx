@@ -6,7 +6,7 @@
  * faxes picked and deleted at once, a file that is no fax refused, a box
  * made with a name only and deleted, the defaults under More, a person's
  * own box, the settings on top and under Advanced, and what a user sees.
- * Taking faxes on numbers is in listen.spec.ts. The tests change the seeded
+ * Taking faxes on numbers is in listen.spec.ts, mail to fax in caller-fax.spec.ts. The tests change the seeded
  * faxes, so they run in order.
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test fax
@@ -403,40 +403,6 @@ test.describe('fax as the owner', () => {
 			await target.selectOption('');
 			expect(await save(true)).toEqual({ archive_target_id: '' });
 			await expect(archive.getByLabel('Archive after (days)')).toBeHidden();
-		});
-
-		test('mail to fax saves its own settings and never shows the password', async ({ page }) => {
-			await open(page, '/settings?tab=fax', 'Settings');
-			await openMore(page, 'Mail to fax');
-			await expect(page.locator('#fax-mail-group').getByRole('heading', { name: 'Mailbox' })).toBeVisible();
-			await page.getByLabel('Address of the fax mailbox').fill('fax@fernhill.example.com');
-			await page.getByLabel('IMAP server').fill('imap.fernhill.example.com');
-			// The mail server on the same page has a user name and a password too
-			const mailToFax = page.locator('#fax-mail-group');
-			await mailToFax.getByLabel('User name', { exact: true }).fill('fax@fernhill.example.com');
-			await mailToFax.getByLabel('Password', { exact: true }).fill('e2e-imap-password');
-			await page.getByLabel('Trusted mail server').fill('mx.fernhill.example.com');
-			const sent = nextRequest(page, 'PATCH', /^\/api\/fax\/mail-to-fax$/);
-			const saved = page.waitForResponse(
-				(r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/fax/mail-to-fax') && r.ok()
-			);
-			await page.getByRole('button', { name: /^Save/ }).click();
-			await stepUpIfAsked(page, saved);
-			const answer = await saved;
-			expect(bodyOf(await sent)).toEqual({
-				address: 'fax@fernhill.example.com',
-				host: 'imap.fernhill.example.com',
-				username: 'fax@fernhill.example.com',
-				password: 'e2e-imap-password',
-				authserv_id: 'mx.fernhill.example.com'
-			});
-			expect(await answer.text()).not.toContain('e2e-imap-password');
-			await page.reload();
-			await openMore(page, 'Mail to fax');
-			await expect(page.getByLabel('IMAP server')).toHaveValue('imap.fernhill.example.com');
-			await expect(mailToFax.getByLabel('Password', { exact: true })).toHaveValue('');
-			await expect(page.getByText('A password is stored. Type a new one to replace it.')).toBeVisible();
-			await expectNoAxeViolations(page);
 		});
 	});
 });

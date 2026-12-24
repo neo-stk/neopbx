@@ -7652,6 +7652,8 @@
       "link_no_system": "Előbb adj hozzá egy telefonrendszert, aztán nyisd meg újra a linket.",
       "link_prefill": "Beírás a tárcsázóba",
       "link_title": "Hívás telefonhivatkozásból",
+      "log_not_private": "A NeoPBX nem ír naplót, mert ezt a mappát nem tudja priváttá tenni. Törölje a mappát, majd indítsa újra a NeoPBX-et.",
+      "log_not_written": "A NeoPBX nem ír naplót, mert nem tud írni ebbe a mappába. Ellenőrizze a szabad lemezterületet, majd indítsa újra a NeoPBX-et.",
       "mic_text": "A NeoPBX-nek mikrofon kell a hívások indításához és fogadásához. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd gyere vissza.",
       "move_back": "Vissza erre a számítógépre",
       "name_on_computer": "Név ezen a számítógépen",

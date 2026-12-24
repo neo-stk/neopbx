@@ -1852,6 +1852,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopLinkTitle => '通过电话链接拨号';
 
   @override
+  String get desktopLogNotPrivate => 'NeoPBX 无法将此文件夹设为私有，因此没有写入日志。请删除该文件夹，然后重新启动 NeoPBX。';
+
+  @override
+  String get desktopLogNotWritten => 'NeoPBX 无法写入此文件夹，因此没有写入日志。请检查可用磁盘空间，然后重新启动 NeoPBX。';
+
+  @override
   String get desktopMicText => 'NeoPBX 需要麦克风才能拨打和接听电话。请在电脑设置中允许 NeoPBX 使用麦克风，然后返回。';
 
   @override
@@ -6563,6 +6569,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopLinkTitle => '透過電話連結撥號';
+
+  @override
+  String get desktopLogNotPrivate => 'NeoPBX 無法將此資料夾設為私人，因此沒有寫入記錄檔。請刪除該資料夾，然後重新啟動 NeoPBX。';
+
+  @override
+  String get desktopLogNotWritten => 'NeoPBX 無法寫入此資料夾，因此沒有寫入記錄檔。請檢查可用磁碟空間，然後重新啟動 NeoPBX。';
 
   @override
   String get desktopMicText => 'NeoPBX 需要麥克風才能撥打和接聽電話。請在電腦設定中允許 NeoPBX 使用麥克風，然後返回。';

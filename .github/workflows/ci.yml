@@ -62,8 +62,7 @@
 #                           neopbx-server/numbering/countries,
 #                           neopbx-server/numbering/testdata/emergency_*.json
 #   apps-macos              apps/desktop, web-ui/static/fonts
-#   desktop-fax             apps/desktop, neopbx-server/faxprinter,
-#                           neopbx-server/cmd/neopbx-fax-printer,
+#   desktop-fax             apps/desktop, @helper,
 #                           neopbx-server/console/routes/fax,
 #                           web-ui/src/lib/caller/FaxSendSheet.svelte,
 #                           web-ui/src/lib/caller/Sheet.svelte,
@@ -99,14 +98,12 @@
 #                           apps/mobile/tool/ci_android_fcm.py
 #   mobile-telecom-android  apps/mobile/packages/telecom
 #   mobile-telecom-ios      apps/mobile/packages/telecom
-#   desktop-app             apps/mobile
+#   desktop-app             apps/mobile, @helper
 #   desktop-app-macos       @macos
 #   desktop-packages        apps/mobile/linux, apps/mobile/windows,
 #                           apps/mobile/tool/package_*,
 #                           apps/mobile/tool/ci_desktop_packages.sh,
-#                           apps/mobile/tool/*fax_printer*,
-#                           neopbx-server/faxprinter,
-#                           neopbx-server/cmd/neopbx-fax-printer
+#                           apps/mobile/tool/*fax_printer*, @helper
 #   sip-core-linux          apps/mobile/packages/sip_core,
 #                           neopbx-server/calls/sipcore
 #   sip-core-macos          apps/mobile/packages/sip_core
@@ -117,17 +114,44 @@
 #   @image                  docker/Dockerfile, docker/Dockerfile.dockerignore,
 #                           docker/entrypoint.sh, docker/healthcheck.sh,
 #                           docker/fetch-sounds.sh, docker/whisper
-#   @update                 neopbx-server/updater,
+#   @update                 neopbx-server/updater, neopbx-server/dbupdate,
+#                           neopbx-server/serve_update.go,
 #                           neopbx-server/cmd/releasesign,
 #                           neopbx-server/subcommands_appliance*.go,
 #                           neopbx-server/subcommands_update*.go,
 #                           neopbx-server/console/routes/sysadmin/updates.go
+#   @helper                 neopbx-server/cmd/neopbx-fax-printer,
+#                           neopbx-server/faxprinter, neopbx-server/winfiles,
+#                           neopbx-server/fax/ccitt,
+#                           neopbx-server/fax/document
+#   @windows                apps/mobile/windows,
+#                           apps/mobile/packages/*/windows,
+#                           apps/mobile/pubspec.yaml,
+#                           apps/mobile/pubspec.lock,
+#                           apps/mobile/lib/core/api/app_session.dart,
+#                           apps/mobile/lib/core/logging,
+#                           apps/mobile/lib/core/platform,
+#                           apps/mobile/lib/features/desktop,
+#                           apps/mobile/integration_test/desktop_smoke_test.dart,
+#                           apps/mobile/test/core/api/app_session_test.dart,
+#                           apps/mobile/test/core/platform/windows_registry_test.dart,
+#                           apps/mobile/test/features/desktop/update*,
+#                           apps/mobile/test/features/desktop/windows*,
+#                           apps/mobile/tool/ci_desktop_smoke.sh,
+#                           apps/mobile/tool/fake_server.dart,
+#                           apps/mobile/tool/fax_printer.sh,
+#                           apps/mobile/tool/src
 #   @ios                    apps/mobile/ios, apps/mobile/packages/*/ios,
 #                           apps/mobile/pubspec.yaml,
 #                           apps/mobile/pubspec.lock,
 #                           apps/mobile/packages/*/pubspec.yaml,
 #                           apps/mobile/packages/*/darwin
 #   @macos                  apps/mobile/macos, apps/mobile/packages/*/macos,
+#                           apps/mobile/integration_test/desktop_smoke_test.dart,
+#                           apps/mobile/test/core/api/app_session_test.dart,
+#                           apps/mobile/test/features/desktop/update*,
+#                           apps/mobile/tool/ci_desktop_packages.sh,
+#                           apps/mobile/tool/ci_desktop_smoke.sh,
 #                           apps/mobile/tool/package_macos.sh,
 #                           apps/mobile/tool/ci_desktop_sound_macos.sh,
 #                           apps/mobile/pubspec.yaml,
@@ -139,7 +163,8 @@
 #                           apps/mobile/pubspec.yaml,
 #                           apps/mobile/pubspec.lock,
 #                           apps/mobile/integration_test/sign_in_test.dart,
-#                           apps/mobile/test_driver
+#                           apps/mobile/test_driver,
+#                           apps/mobile/tool/ci_android_fcm.py
 #
 #   On main, at night and by hand; in a pull request only when its block
 #   of this file changes, else the job behind it stands for it:
@@ -476,7 +501,7 @@ jobs:
           NEOPBX_FIXTURES: '1'
           SPECS: ${{ matrix.specs }}
         # shellcheck disable=SC2086
-        run: npx playwright test --project=chromium $SPECS
+        run: python3 -I ../.github/ci/again.py browser -- --project=chromium $SPECS
 
       - name: Start the test stack
         run: .github/test-stack/browser-stacks.sh "$RUNNER_TEMP/bin-web"
@@ -486,7 +511,7 @@ jobs:
         env:
           SPECS: ${{ matrix.specs }}
         # shellcheck disable=SC2086
-        run: npx playwright test --project=chromium $SPECS
+        run: python3 -I ../.github/ci/again.py browser --reset '../.github/test-stack/browser-stacks.sh reset' -- --project=chromium $SPECS
 
       - uses: ./.github/actions/asterisk-image
         if: matrix.first && !cancelled()
@@ -519,8 +544,8 @@ jobs:
         with:
           name: screens-report-${{ matrix.part }}
           path: |
-            web-ui/test-results
-            !web-ui/test-results/**/trace.zip
+            web-ui/test-results*
+            !web-ui/test-results*/**/trace.zip
           retention-days: 7
 
       - uses: ./.github/actions/chance
@@ -954,14 +979,14 @@ jobs:
         working-directory: web-ui
         env:
           NEOPBX_FIXTURES: '1'
-        run: npx playwright test --project chromium
+        run: python3 -I ../.github/ci/again.py browser -- --project chromium
 
       - name: The People pages and a refused start in Firefox against the fixture server
         if: matrix.part == 1
         working-directory: web-ui
         env:
           NEOPBX_FIXTURES: '1'
-        run: npx playwright test e2e/people/people.spec.ts e2e/shell/rate-limited.spec.ts --project firefox
+        run: python3 -I ../.github/ci/again.py browser -- e2e/people/people.spec.ts e2e/shell/rate-limited.spec.ts --project firefox
 
       # main: seeded, for every flow; fresh: no seed, for the first-run
       # setup; idle: seeded, sessions end after a minute without activity;
@@ -973,27 +998,27 @@ jobs:
         working-directory: web-ui
         env:
           PART: ${{ matrix.part }}
-        run: npx playwright test --project chromium --shard="$PART/3"
+        run: python3 -I ../.github/ci/again.py browser --reset '../.github/test-stack/browser-stacks.sh reset' -- --project chromium --shard="$PART/3"
 
       - name: The web caller, the shell, People, Incoming calls, Admin Home and Settings in Firefox
         if: matrix.part == 2
         working-directory: web-ui
-        run: npx playwright test e2e/shell/caller-shell.spec.ts e2e/webcaller/app.spec.ts e2e/shell/rate-limited.spec.ts e2e/people/people-stack.spec.ts e2e/people/invitation-stack.spec.ts e2e/incoming e2e/officehours e2e/home/home.spec.ts e2e/settings/unified.spec.ts --project firefox
+        run: python3 -I ../.github/ci/again.py browser --reset '../.github/test-stack/browser-stacks.sh reset' -- e2e/shell/caller-shell.spec.ts e2e/webcaller/app.spec.ts e2e/shell/rate-limited.spec.ts e2e/people/people-stack.spec.ts e2e/people/invitation-stack.spec.ts e2e/incoming e2e/officehours e2e/home/home.spec.ts e2e/settings/unified.spec.ts --project firefox
 
       - name: A website visitor and the web caller's chat in Firefox
         if: matrix.part == 1
         working-directory: web-ui
-        run: npx playwright test e2e/livechat/caller-chat.spec.ts --project firefox --workers=1
+        run: python3 -I ../.github/ci/again.py browser --reset '../.github/test-stack/browser-stacks.sh reset' -- e2e/livechat/caller-chat.spec.ts --project firefox --workers=1
 
       - name: The supervisor pages in Firefox
         if: matrix.part == 3
         working-directory: web-ui
-        run: npx playwright test e2e/supervisor/supervisor.spec.ts e2e/supervisor/live.spec.ts e2e/call-pages/live.spec.ts e2e/call-pages/calllog.spec.ts --project firefox --workers=1
+        run: python3 -I ../.github/ci/again.py browser --reset '../.github/test-stack/browser-stacks.sh reset' -- e2e/supervisor/supervisor.spec.ts e2e/supervisor/live.spec.ts e2e/call-pages/live.spec.ts e2e/call-pages/calllog.spec.ts --project firefox --workers=1
 
       - name: The Lines pages in Firefox
         if: matrix.part == 3
         working-directory: web-ui
-        run: npx playwright test e2e/lines/lines.spec.ts --project firefox --workers=1
+        run: python3 -I ../.github/ci/again.py browser --reset '../.github/test-stack/browser-stacks.sh reset' -- e2e/lines/lines.spec.ts --project firefox --workers=1
 
       # A console built for a base path, which the server serves under it,
       # and the sign-in through the provider staying there (#2563), on a
@@ -1006,7 +1031,7 @@ jobs:
           $s start base "$RUNNER_TEMP/bin-web" NEOPBX_WEB_UI_DIR="$RUNNER_TEMP/build-pbx"
           cd web-ui
           NEOPBX_UI_BASE=/pbx NEOPBX_URL="$(../$s url base)" E2E_SECRETS_DIR="$(../$s secrets base)" \
-            npx playwright test e2e/identity/base-path.spec.ts --project chromium
+            python3 -I ../.github/ci/again.py browser -- e2e/identity/base-path.spec.ts --project chromium
 
       # Two step-ups in one authentik session, past the server's window
       # (docs/identity.md, "Step-up"), on a stack of their own
@@ -1024,7 +1049,7 @@ jobs:
           $s start authentik "$RUNNER_TEMP/bin-web"
           cd web-ui
           AUTHENTIK_ENV="$(../.github/authentik/up.sh env-file nightly)" NEOPBX_URL="$(../$s url authentik)" \
-            E2E_SECRETS_DIR="$(../$s secrets authentik)" npx playwright test e2e/identity/authentik-step-up.spec.ts --project chromium
+            E2E_SECRETS_DIR="$(../$s secrets authentik)" python3 -I ../.github/ci/again.py browser -- e2e/identity/authentik-step-up.spec.ts --project chromium
 
       - name: The servers' logs
         if: failure()
@@ -1040,8 +1065,8 @@ jobs:
         with:
           name: e2e-report-${{ matrix.part }}
           path: |
-            web-ui/test-results
-            !web-ui/test-results/**/trace.zip
+            web-ui/test-results*
+            !web-ui/test-results*/**/trace.zip
           retention-days: 7
 
       - name: Stop the test stack
@@ -1395,7 +1420,7 @@ jobs:
 
       - name: Meetings with two and three browsers
         working-directory: web-ui
-        run: npx playwright test e2e/meetings/room.spec.ts --project chromium
+        run: python3 -I ../.github/ci/again.py browser -- e2e/meetings/room.spec.ts --project chromium
 
       - name: The server's and the SFU's logs
         if: failure()
@@ -1409,8 +1434,8 @@ jobs:
         with:
           name: meetings-report
           path: |
-            web-ui/test-results
-            !web-ui/test-results/**/trace.zip
+            web-ui/test-results*
+            !web-ui/test-results*/**/trace.zip
           retention-days: 7
 
       - name: Stop

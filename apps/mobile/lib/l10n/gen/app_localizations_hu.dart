@@ -1880,6 +1880,14 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopLinkTitle => 'Hívás telefonhivatkozásból';
 
   @override
+  String get desktopLogNotPrivate =>
+      'A NeoPBX nem ír naplót, mert ezt a mappát nem tudja priváttá tenni. Törölje a mappát, majd indítsa újra a NeoPBX-et.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'A NeoPBX nem ír naplót, mert nem tud írni ebbe a mappába. Ellenőrizze a szabad lemezterületet, majd indítsa újra a NeoPBX-et.';
+
+  @override
   String get desktopMicText =>
       'A NeoPBX-nek mikrofon kell a hívások indításához és fogadásához. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd gyere vissza.';
 

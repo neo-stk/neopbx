@@ -118,6 +118,33 @@ class Rules(unittest.TestCase):
             self.assertEqual(parts("mobile", "apps/mobile/lib/main.dart", event=event), ["checks", "android"])
             self.assertEqual(parts("desktop-app", "apps/mobile/lib/main.dart", event=event), ["linux", "windows"])
 
+    def test_what_differs_on_windows_runs_the_desktop_app_there(self):
+        for f in ("apps/mobile/lib/core/logging/app_log.dart", "apps/mobile/lib/features/desktop/policy.dart",
+                  "apps/mobile/tool/fax_printer.sh", "neopbx-server/cmd/neopbx-fax-printer/main.go",
+                  "neopbx-server/winfiles/x.go", "neopbx-server/fax/document/x.go", "apps/mobile/pubspec.lock"):
+            with self.subTest(f=f):
+                self.assertIn("windows", [p["part"] for p in jobs.job_parts("desktop-app", pick(f))])
+                self.assertIn("desktop-app", run(f))
+        self.assertIn("desktop-fax", run("neopbx-server/winfiles/x.go"))
+
+    def test_a_script_or_a_test_a_job_names_wakes_that_job(self):
+        _, blocks = jobs.blocks(ci_yml())
+        named = re.compile(r"(?<![\w/-])(?:apps/mobile/)?((?:tool|integration_test|test_driver|test)/[\w./-]+\.(?:sh|dart|py|ps1))\b")
+        lost = []
+        for job in OWN:
+            for step in re.split(r"\n      - ", blocks[job]):
+                part = re.search(r"matrix\.part == '(\w+)'", step)
+                for path in sorted(set(named.findall(step))):
+                    path = "apps/mobile/" + path
+                    # The generator of the API client runs in the app's checks on Linux, too
+                    if not os.path.isfile(os.path.join(ROOT, path)) or "ShellCheck" in step or path.endswith("/gen_api.dart"):
+                        continue
+                    got = pick(path)
+                    if job not in got["jobs"] or part and job in jobs.PARTS and part.group(1) not in [
+                            p["part"] for p in jobs.job_parts(job, got)]:
+                        lost.append("%s%s: %s" % (job, " (%s)" % part.group(1) if part else "", path))
+        self.assertEqual(lost, [])
+
     def test_the_native_install_runs_on_one_system_in_a_pull_request_and_on_all_elsewhere(self):
         def systems(event):
             out = dict(l.split("=", 1) for l in jobs.outputs(pick("install/neopbx.sh", event=event)).split("\n"))
@@ -560,7 +587,7 @@ class Workflow(unittest.TestCase):
         _, blocks = jobs.blocks(ci_yml())
         names = []
         for job, block in blocks.items():
-            if re.search(r"again\.py|ci/go test|npx playwright test|npx vitest|contract\.sh|CALLS_PART", block):
+            if re.search(r"again\.py|ci/go test|npx playwright test|again\.py|npx vitest|contract\.sh|CALLS_PART", block):
                 with self.subTest(job=job):
                     m = re.search(r"uses: \./\.github/actions/chance\n        if: \$\{\{ !cancelled\(\) \}\}\n        with:\n          name: (.+)", block)
                     self.assertIsNotNone(m)
