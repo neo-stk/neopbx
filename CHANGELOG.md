@@ -209,6 +209,8 @@
   devices after that day (#3012).
 
 ### Changed
+- From the first release of 2027, versions are year, release and fix: `27.1.0` is the first release of 2027, `27.1.1` a fix for it.
+  The server and the apps of a release share the first two numbers.
 - A device certificate that is not the maker's counts as none, so a Snom phone that sends one gets its settings by the
   same rules as a phone without. The fetch log says whether a certificate was not the maker's or has expired, and the
   audit log has its subject and fingerprint (#3010).

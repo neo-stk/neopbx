@@ -18,13 +18,12 @@ import (
 // bumpVersion is "bump-version": the product version lives in VERSION
 // and is repeated in the files of versionRules. --verify checks that they
 // all name VERSION's version, --sync writes it into those that drifted,
-// and --patch, --minor and --set X.Y.Z bump it everywhere. --minor and
+// and --patch, --release and --set X.Y.Z bump it everywhere. --release and
 // --set make a release and open its section in CHANGELOG.md. --patch is
 // the development build's bump after every push to main: it leaves the
 // changelog alone, so entries stay under Unreleased until a release. A
 // version may carry a pre-release suffix (1.2.0-rc.1, for a release
-// candidate tagged v1.2.0-rc.1); --patch and --minor bump its numbers
-// and drop the suffix. --list-paths prints the files a bump can write,
+// candidate tagged v1.2.0-rc.1). --list-paths prints the files a bump can write,
 // for "git add" in the bump workflows.
 func bumpVersion(root string, args []string, stdout, stderr io.Writer) int {
 	b := versionBump{root: root, stdout: stdout, stderr: stderr, now: time.Now, getenv: os.Getenv}
@@ -36,18 +35,34 @@ func bumpVersion(root string, args []string, stdout, stderr io.Writer) int {
 	return code
 }
 
-const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --minor | --set X.Y.Z[-rc.N]] [--dry-run] [--verify] [--list-paths]
+const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --release | --set X.Y.Z[-rc.N]] [--dry-run] [--verify] [--list-paths]
 
   --patch       The bump after a push to main, a build below the next release; CHANGELOG.md
                 stays as it is: 1.2.0 becomes 1.2.1-dev.1, 1.2.1-dev.1 becomes 1.2.1-dev.2,
                 1.2.0-rc.1 becomes 1.2.0-rc.1.dev.1
-  --minor       Bump minor (+0.1.0, reset patch) and open the version's CHANGELOG.md section
+  --release     Next feature release, year.release.fix: 27.1.3 becomes 27.2.0, the first one of 2028 is
+                28.1.0; opens its CHANGELOG.md section
   --set X.Y.Z   Set explicit version, or X.Y.Z-rc.N for a release candidate (1.2.0-rc.1), and open its CHANGELOG.md section
   --verify      Exit 1 if a version file disagrees with VERSION
   --sync        Write VERSION into the version files that drifted (no bump)
   --list-paths  Print managed file paths (one per line) for CI git add
   --dry-run     Print planned version without writing files
 `
+
+// nextRelease is the next feature release after major.minor.patch with the
+// pre-release suffix (empty, "-dev.N", "-rc.N"). Versions are YY.R.F: the
+// release's year, its number in that year and the fix. The first release of
+// a year is YY.1.0, and a candidate of YY.R.0 becomes YY.R.0.
+func nextRelease(major, minor, patch int, suffix string, now time.Time) string {
+	year := now.UTC().Year() % 100
+	switch {
+	case major < year:
+		return fmt.Sprintf("%d.1.0", year)
+	case patch == 0 && suffix != "":
+		return fmt.Sprintf("%d.%d.0", major, minor)
+	}
+	return fmt.Sprintf("%d.%d.0", major, minor+1)
+}
 
 // reSemver is a version: X.Y.Z, with a pre-release suffix of semver's
 // dot-separated identifiers (1.2.0-rc.1) or without.
@@ -63,7 +78,7 @@ var devSuffix = regexp.MustCompile(`(^|\.)dev\.(\d+)$`)
 
 // devBuild is the version of the next build on main after
 // major.minor.patch with the pre-release pre: always below the next
-// release, so a release made later with --set or --minor is newer than
+// release, so a release made later with --set or --release is newer than
 // every build before it. After a release the next patch's first build
 // (1.2.1-dev.1), after a pre-release its first build (1.2.0-rc.1.dev.1),
 // after a build the next one.
@@ -189,7 +204,7 @@ func (b versionBump) run(args []string) (int, error) {
 	// Only a release gets a section in the changelog
 	release := !slices.Contains(args, "--patch")
 	switch {
-	case slices.Contains(args, "--patch"), slices.Contains(args, "--minor"):
+	case slices.Contains(args, "--patch"), slices.Contains(args, "--release"):
 		canonical, err := b.canonical()
 		if err != nil {
 			return 1, err
@@ -201,7 +216,7 @@ func (b versionBump) run(args []string) (int, error) {
 		if slices.Contains(args, "--patch") {
 			next = devBuild(major, minor, patch, strings.TrimPrefix(m[4], "-"))
 		} else {
-			next = fmt.Sprintf("%d.%d.%d", major, minor+1, 0)
+			next = nextRelease(major, minor, patch, m[4], b.now())
 		}
 	default:
 		if i := slices.Index(args, "--set"); i >= 0 && i+1 < len(args) && args[i+1] != "" {
