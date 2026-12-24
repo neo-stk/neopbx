@@ -170,6 +170,38 @@ func TestAnAdminCanGoAheadAndAnEndDoesNotWait(t *testing.T) {
 	}
 }
 
+// The server's own certificate renews itself, and so may files. The change
+// still comes with the end of the one that was in use when the wait began,
+// and before it, never after.
+func TestAWaitEndsBeforeTheCertificateItStartedBehind(t *testing.T) {
+	ctx := context.Background()
+	long := leafOpts{notAfter: time.Now().AddDate(3, 0, 0)}
+	upload := func(f *fixture, ca *testCA) {
+		t.Helper()
+		leaf, inter, root, key := ca.leaf(t, []string{host}, long)
+		if _, err := f.m.SaveUploaded(ctx, cat(leaf, inter, root), key); err != nil {
+			t.Fatal(err)
+		}
+		f.use(SourceUploaded)
+	}
+	f, _ := withPhones(t, &phone{})
+	upload(f, f.ca)
+	f.serves(t, SourceSelfSigned, true)
+	end := f.m.Status().Active.NotAfter
+	for f.clock.Now().Add(2 * waitEndsBefore).Before(end) {
+		f.serves(t, SourceSelfSigned, true)
+		f.clock.Advance(min(30*24*time.Hour, end.Sub(f.clock.Now())-waitEndsBefore-time.Minute))
+		f.m.Refresh(ctx)
+	}
+	f.serves(t, SourceSelfSigned, true)
+	f.clock.Advance(2 * time.Minute)
+	f.m.Refresh(ctx)
+	f.serves(t, SourceUploaded, false)
+	if !f.clock.Now().Before(end) {
+		t.Error("the change came after the end")
+	}
+}
+
 // A renewal by the same authority never waits, whatever phones have, nor
 // does any change without phones.
 func TestARenewalDoesNotWait(t *testing.T) {

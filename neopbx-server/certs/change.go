@@ -19,7 +19,7 @@ import (
 // what it lacks. So a certificate phones are not ready for waits (#2986):
 // the server goes on with the one in use, hands phones the next one's
 // authority with their settings, and changes once every phone took them, an
-// admin says so (UseNow), or the certificate in use ends. That holds for
+// admin says so (UseNow), or shortly before the certificate in use ends. That holds for
 // every reason a certificate changes: another source, an upload, a file that
 // was replaced, an ACME order that succeeded by itself, a new host name.
 
@@ -29,6 +29,10 @@ const (
 	// may hold its successor already.
 	inUse     Source = "in_use"
 	inUseFile        = "state.json"
+
+	// waitEndsBefore is how long before the end of the certificate in use the
+	// one that waits takes its place, but at most a tenth of its time.
+	waitEndsBefore = time.Hour
 
 	// maxAlsoNames is how many host names besides the public one a
 	// certificate carries for phones that still use them.
@@ -139,6 +143,13 @@ func (m *Manager) saveUse() {
 
 func validAt(b *Bundle, now time.Time) bool {
 	return !now.Before(b.TLS.Leaf.NotBefore) && now.Before(b.TLS.Leaf.NotAfter)
+}
+
+// mayWait reports whether a change can still wait behind a certificate: not
+// once it ends within waitEndsBefore.
+func mayWait(old *Bundle, now time.Time) bool {
+	margin := min(waitEndsBefore, old.Info.NotAfter.Sub(old.Info.NotBefore)/10)
+	return validAt(old, now.Add(margin))
 }
 
 // setTrust finds out what checks a bundle.

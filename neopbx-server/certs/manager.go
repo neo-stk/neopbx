@@ -551,10 +551,11 @@ func (m *Manager) choose(ctx context.Context, s Settings, now time.Time) {
 	renewed := m.bundles[oldSource]
 	m.mu.Unlock()
 	differs := b != nil && old != nil && old.Info.Fingerprint != b.Info.Fingerprint
-	if differs && validAt(old, now) && goAhead != b.Info.Fingerprint && m.mustWait(ctx, old, b, src) {
+	if differs && mayWait(old, now) && goAhead != b.Info.Fingerprint && m.mustWait(ctx, old, b, src) {
 		m.wait(ctx, b, src, now)
-		// A renewal of the one in use does not wait with it
-		if b, src = old, oldSource; renewed != nil && validAt(renewed, now) && sameForPhones(old, renewed) {
+		// The one in use gets a new name, and is not renewed otherwise: the wait
+		// ends with it
+		if b, src = old, oldSource; renewed != nil && validAt(renewed, now) && sameForPhones(old, renewed) && !sameForPhones(renewed, old) {
 			b = renewed
 		}
 	} else {
