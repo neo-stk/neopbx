@@ -721,9 +721,7 @@ test.describe('the stages a fax keeps', () => {
 		await open(page, '/phone/fax', 'Fax');
 		const detail = page.locator('.np-fax-detail');
 		await expect(row(page, 'Stadtwerke')).toContainText('Waiting to be sent');
-		await expect(row(page, 'Caller from Berlin')).toContainText(
-			/No answer, trying again at .+ \(2 of 3\)/
-		);
+		await expect(row(page, 'Caller from Berlin')).toContainText(/No answer, trying again at .+ \(2 of 3\)/);
 		// A number that is no fax machine: a new try changes nothing
 		await row(page, 'Reception').getByRole('button').click();
 		await expect(detail.getByRole('status')).toHaveText(
