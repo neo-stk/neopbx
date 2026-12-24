@@ -12,7 +12,18 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   await loadFonts();
   configureGoldens();
+  IOOverrides.global = _MemoryTemp();
   await testMain();
+}
+
+/// On Linux the temporary folder is in memory. The app flushes its files, and on a disk other jobs
+/// keep busy one flush can take longer than a test may.
+final class _MemoryTemp extends IOOverrides {
+  static final _memory = Directory('/dev/shm');
+
+  @override
+  Directory getSystemTempDirectory() =>
+      Platform.isLinux && _memory.existsSync() ? _memory : super.getSystemTempDirectory();
 }
 
 Future<void> loadFonts() async {

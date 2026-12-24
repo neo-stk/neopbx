@@ -362,6 +362,18 @@ class _StoppingFile implements File {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The time of a waiter at the refresh lock: it passes only in the pauses between two looks.
+class _LockTime {
+  Duration now = Duration.zero;
+  void Function()? passed;
+
+  Future<void> pause(Duration time) async {
+    now += time;
+    passed?.call();
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
 /// Worker entry point for the real cross-isolate [FileSessionRefreshLock] test.
 Future<void> _isolateLockWorker(Map<String, Object?> args) async {
   final sendPort = args['port']! as SendPort;
@@ -665,7 +677,8 @@ void main() {
     final port = ReceivePort();
     addTearDown(port.close);
     // It hung once in 280 runs under load (#2349): a run still going after
-    // 25 s says what it waits for, the lock files and the trace
+    // 25 s says what it waits for, the lock files and the trace. A worker
+    // that waits too long for the lock sends that as its error
     final hangReport = Timer(const Duration(seconds: 25), () {
       stderr.writeln('isolate lock test still running after 25 s; its folder:');
       for (final f in tempDir.listSync()) {
@@ -750,7 +763,7 @@ void main() {
     now = now.add(const Duration(minutes: 11));
     await Future.wait([c1.caller.json('GET', '/api/me'), c2.caller.json('GET', '/api/me')]);
     expect(server.refreshHits, 1, reason: 'second manager must read rotated tokens from storage under lock');
-  });
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('a reused refresh token triggers sign-out callback with refreshReused reason', () async {
     var now = DateTime.utc(2026, 12, 7, 15, 0);
@@ -1403,10 +1416,13 @@ void main(List<String> args) {
       final other = await otherProcess('sys-1', 1, 'hold');
       addTearDown(() => end(other));
       expect(await said(other), 'holds');
+      final time = _LockTime();
       final waiting = FileSessionRefreshLock(
         () async => dir.path,
         leaseDuration: const Duration(milliseconds: 100),
         acquireTimeout: const Duration(seconds: 1),
+        elapsed: () => time.now,
+        pause: time.pause,
         clock: () => DateTime.now().add(const Duration(minutes: 5)),
         oneProcess: false,
       );
@@ -1427,37 +1443,51 @@ void main(List<String> args) {
       final other = await otherProcess('sys-1', 1, 'hold');
       addTearDown(() => end(other));
       expect(await said(other), 'holds');
-      Future<Duration> giveUp({required Duration ahead}) async {
+      Future<Duration> giveUp({void Function(Duration now)? passed}) async {
+        final time = _LockTime();
+        time.passed = () => passed?.call(time.now);
         final waiting = FileSessionRefreshLock(
           () async => dir.path,
           leaseDuration: const Duration(seconds: 2),
           acquireTimeout: const Duration(seconds: 3),
-          clock: () => DateTime.now().add(ahead),
+          elapsed: () => time.now,
+          pause: time.pause,
+          clock: () => DateTime.now().add(const Duration(minutes: 5)),
           oneProcess: false,
         );
-        final waited = Stopwatch()..start();
         await expectLater(waiting.runExclusive('sys-1', () async {}), throwsA(isA<ApiException>()));
-        return waited.elapsed;
+        return time.now;
       }
 
-      expect(await giveUp(ahead: const Duration(minutes: 5)), lessThan(const Duration(seconds: 2)));
+      // A fifth of the lease
+      expect((await giveUp()).inMilliseconds, inInclusiveRange(400, 500));
 
       // One that runs renews its lease, also when the clock jumped ahead
       final held = dir.listSync().whereType<File>().firstWhere((f) => f.path.endsWith('.1.lock'));
-      final renewal = Timer.periodic(
-        const Duration(milliseconds: 100),
-        (_) => held.setLastModifiedSync(DateTime.now()),
+      final from = held.lastModifiedSync();
+      var renewals = 0;
+      final waited = await giveUp(
+        passed: (now) {
+          if (now.inMilliseconds ~/ 100 > renewals) held.setLastModifiedSync(from.add(Duration(seconds: ++renewals)));
+        },
       );
-      addTearDown(renewal.cancel);
-      expect(await giveUp(ahead: const Duration(minutes: 5)), greaterThan(const Duration(seconds: 3)));
+      expect(waited, greaterThan(const Duration(seconds: 3)));
     });
 
     test('and takes over in half the lease from an isolate of its own process that ended (#2660)', () async {
       final hash = sha256.convert(utf8.encode('sys-1')).toString().substring(0, 24);
-      File('${dir.path}${Platform.pathSeparator}refresh_$hash.1.lock').writeAsStringSync('$pid');
-      final waited = Stopwatch()..start();
-      await owner(lease: const Duration(seconds: 2)).runExclusive('sys-1', () => hold(Duration.zero));
-      expect(waited.elapsedMilliseconds, inInclusiveRange(900, 1900));
+      final held = File('${dir.path}${Platform.pathSeparator}refresh_$hash.1.lock')..writeAsStringSync('$pid');
+      final renewed = held.lastModifiedSync();
+      final time = _LockTime();
+      final lock = FileSessionRefreshLock(
+        () async => dir.path,
+        leaseDuration: const Duration(seconds: 2),
+        elapsed: () => time.now,
+        pause: time.pause,
+        clock: () => renewed,
+      );
+      await lock.runExclusive('sys-1', () async {});
+      expect(time.now.inMilliseconds, inInclusiveRange(1000, 1100));
     });
 
     test('as another process sees while this one holds it (#2660)', () async {
