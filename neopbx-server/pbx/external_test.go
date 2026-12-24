@@ -147,6 +147,49 @@ func TestAPrivateAddressOfTheExternalNameIsNotWritten(t *testing.T) {
 	}
 }
 
+// A line that registers signs in again after a new external address, so its
+// calls in do not go to the old one until the next registration. While another
+// sign-in is under way the new one waits for it.
+func TestALineSignsInAgainWithANewExternalAddress(t *testing.T) {
+	var says nameAnswer
+	says.v.Store("203.0.113.10")
+	ctrl := &commandControl{answers: map[string]string{
+		"core show version":        patchedVersion,
+		"pjsip show registrations": " trk-7/sip:198.51.100.7   trk-7   Unregistered   (exp. 5s)\n",
+	}}
+	h := newHarness(t, func(o *Options) { o.Lookup, o.SendsFrom, o.Control = says.lookup, fromPrivate, ctrl })
+	behindRouter(&h.src.model)
+	line := &h.src.model.Asterisk.Trunks[len(h.src.model.Asterisk.Trunks)-1]
+	line.Mode, line.Username, line.Password, line.FromUser = astconf.TrunkRegister, "3023125", "test-only-trunk-password", "3023125"
+	h.start()
+	h.connect(testStart)
+	sent := func() (n int) {
+		for _, c := range ctrl.got() {
+			if c == "pjsip send register trk-7" {
+				n++
+			}
+		}
+		return n
+	}
+	h.eventually("the sign-in with the first address", func() bool { return sent() == 1 })
+	// Under way until Asterisk shows its answer
+	h.svc.keepSignIn("trk-7", h.svc.now().Add(time.Hour), RegistrationLine{Known: true, Status: "Unregistered", Next: 5})
+	says.v.Store("203.0.113.11")
+	h.eventually("the new address is written", func() bool {
+		h.clk.Advance(time.Second)
+		return h.tells("203.0.113.11")
+	})
+	time.Sleep(200 * time.Millisecond)
+	if sent() > 1 {
+		t.Error("a sign-in went out while another one was under way")
+	}
+	ctrl.setAnswer("pjsip show registrations", " trk-7/sip:198.51.100.7   trk-7   Registered   (exp. 3500s)\n")
+	h.eventually("the line signs in again", func() bool {
+		h.clk.Advance(500 * time.Millisecond)
+		return sent() == 2
+	})
+}
+
 type outgoing struct{ r *engine.Routing }
 
 func (o outgoing) Routing(context.Context) (*engine.Routing, error) { return o.r, nil }

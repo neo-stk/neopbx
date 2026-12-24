@@ -457,6 +457,17 @@ func trunkLogin(t astconf.Trunk) string {
 	return strings.Join([]string{t.Username, t.AuthUsername, t.Password, t.Realm, t.ServerUser, t.ClientDomain}, "\x00")
 }
 
+// signInAgain is how long a line's sign-in for a new external address waits
+// before it tries again while another one is under way.
+const signInAgain = 2 * time.Second
+
+// signInNow is RefreshRegistration with a limit of its own.
+func (s *Service) signInNow(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return s.RefreshRegistration(ctx, name)
+}
+
 // signInNewLogins signs in at once every line the provider refused whose
 // login the reload just brought to Asterisk. Asterisk tries a refused
 // sign-in again only after five minutes (#922) and does not try earlier
@@ -499,9 +510,20 @@ func (s *Service) signInNewLogins(trunks []astconf.Trunk, moved bool) {
 	}
 	for _, name := range send {
 		go func() {
-			ctx, cancel := context.WithTimeout(life, 30*time.Second)
-			defer cancel()
-			if err := s.RefreshRegistration(ctx, name); err != nil {
+			// A sign-in under way may still name the old address, so the one
+			// for a new address waits for it instead of giving up
+			err := s.signInNow(life, name)
+			for until := s.now().Add(signInLimit); moved && errors.Is(err, ErrSignInUnderWay) && s.now().Before(until); {
+				t := s.clock.NewTimer(signInAgain)
+				select {
+				case <-life.Done():
+					t.Stop()
+					return
+				case <-t.C():
+				}
+				err = s.signInNow(life, name)
+			}
+			if err != nil {
 				logging.Logf("pbx", "WARN: %s has a new login or the server a new address, the sign-in did not go out: %v", name, err)
 				return
 			}
