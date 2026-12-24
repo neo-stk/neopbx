@@ -101,14 +101,16 @@
 					confirmIcon: ICONS.approve
 				});
 				if (!trust) return;
-				await updateBackupTarget(tg.id, { ...targetBody(targetValues(tg)), host_key: r.host_key.presented });
+				const key = r.host_key.presented;
+				await withStepUp(() => updateBackupTarget(tg.id, { ...targetBody(targetValues(tg)), host_key: key }));
 				toast.success(t('backups.host_key_trusted'));
 				void load();
 				return;
 			}
 			toast.error(r.error ?? t('backups.test_failed'));
 		} catch (err) {
-			toast.error(failureText(err, t('backups.test_failed')) ?? t('backups.test_failed'));
+			const why = failureText(err, t('backups.test_failed'));
+			if (why) toast.error(why);
 		}
 	}
 
@@ -140,11 +142,12 @@
 		});
 		if (!ok) return;
 		try {
-			await deleteBackupTarget(tg.id);
+			await withStepUp(() => deleteBackupTarget(tg.id));
 			toast.success(t('backups.target_removed', { name: tg.name }));
 			void load();
 		} catch (err) {
-			toast.error(failureText(err, t('backups.target_remove_failed')) ?? t('backups.target_remove_failed'));
+			const why = failureText(err, t('backups.target_remove_failed'));
+			if (why) toast.error(why);
 		}
 	}
 </script>

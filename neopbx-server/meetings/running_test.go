@@ -2,9 +2,11 @@ package meetings
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -172,8 +174,8 @@ func TestAMeetingRecordingIsKeptWhileItsDriveComesBackOrGoes(t *testing.T) {
 	if n := len(w.svc.folders); n != 0 {
 		t.Errorf("%d folders stay open", n)
 	}
-	if lost, cut, err := w.svc.Trouble(w.ctx); lost != 0 || cut != 0 || err != nil {
-		t.Errorf("%d lost, %d cut, %v", lost, cut, err)
+	if had, err := w.svc.Trouble(w.ctx); had != (Troubles{}) || err != nil {
+		t.Errorf("%+v, %v", had, err)
 	}
 }
 
@@ -267,8 +269,8 @@ func TestAMeetingRecordingWithoutAFileSaysSo(t *testing.T) {
 	w.back()
 	w.job()
 	w.is(lost, "with the drive there", RecordingFailed, ErrorNoFile, "")
-	if n, _, err := w.svc.Trouble(w.ctx); n != 1 || err != nil {
-		t.Errorf("%d are lost, %v", n, err)
+	if had, err := w.svc.Trouble(w.ctx); had != (Troubles{Lost: 1}) || err != nil {
+		t.Errorf("%+v, %v, want one lost", had, err)
 	}
 	if err := os.WriteFile(filepath.Join(w.dir, lost.file), mp4(true), 0o600); err != nil {
 		t.Fatal(err)
@@ -301,8 +303,8 @@ func TestAMeetingRecordingEndsBeforeTheServersDiskIsFull(t *testing.T) {
 	w.end(r, f)
 	w.job()
 	w.is(r, "ended by the server", RecordingDone, ErrorDiskFull, w.dir)
-	if _, cut, err := w.svc.Trouble(w.ctx); cut != 1 || err != nil {
-		t.Errorf("%d were cut, %v", cut, err)
+	if had, err := w.svc.Trouble(w.ctx); had != (Troubles{Cut: 1}) || err != nil {
+		t.Errorf("%+v, %v, want one cut", had, err)
 	}
 	if _, err := w.svc.StartRecording(w.ctx, w.m, actor(w.anna), "Anna"); !errors.Is(err, ErrNoRoom) {
 		t.Errorf("one starts on a full disk: %v", err)
@@ -331,4 +333,109 @@ func TestAMeetingRecordingWhoseEndTheServerMissed(t *testing.T) {
 			w.is(r, "with half a file", RecordingFailed, errorTimeout, "")
 		}
 	}
+}
+
+// fail is Egress, which gives a recording up.
+func (w *runningWorld) fail(r *Recording, status, says string) {
+	w.t.Helper()
+	if err := w.svc.HandleEvent(w.ctx, &Event{Event: "egress_ended", EgressInfo: &EgressInfo{EgressID: r.egressID, Status: status, Error: says}}); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// told counts how often the meeting was told to look at its recording.
+func (w *runningWorld) told() int {
+	n := 0
+	for _, c := range w.sfu.Calls("SendData") {
+		data, _ := base64.StdEncoding.DecodeString(fmt.Sprint(c.Body["data"]))
+		if strings.Contains(string(data), `"`+UpdateRecording+`"`) {
+			n++
+		}
+	}
+	return n
+}
+
+// When Egress cannot write a recording, its meeting is told once, with the
+// reason as far as the server knows it, and Admin home counts it (#2962).
+func TestAMeetingIsToldThatEgressDidNotWriteItsRecording(t *testing.T) {
+	const denied = "open /recordings/meeting.mp4: permission denied"
+	for _, c := range []struct {
+		name, says string
+		away, full bool
+		row, why   string
+	}{
+		{"not writable", denied, false, false, ErrorNotWritable, ErrorNotWritable},
+		{"GStreamer does not open it", `Could not open file "/recordings/meeting.mp4" for writing.`, false, false, ErrorNotWritable, ErrorNotWritable},
+		{"disk full", "write /recordings/meeting.mp4: no space left on device", false, false, ErrorDiskFull, ErrorDiskFull},
+		{"GStreamer does not write on", "Error while writing to file", false, true, ErrorDiskFull, ErrorDiskFull},
+		{"drive away", denied, true, false, ErrorDriveAway, ErrorDriveAway},
+		{"something else", "chrome crashed", true, true, "chrome crashed", ReasonUnknown},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newRunningWorld(t)
+			first := w.start()
+			w.end(first, w.egress(first))
+			w.job()
+			if _, err := w.svc.ExpireRecordings(w.ctx); err != nil { // marks the folder
+				t.Fatal(err)
+			}
+			if c.away {
+				w.goes()
+			}
+			r := w.start()
+			if c.full {
+				w.svc.diskFull = func(context.Context, int64) bool { return true }
+			}
+			before := w.told()
+			w.fail(r, "EGRESS_FAILED", c.says)
+			w.fail(r, "EGRESS_FAILED", c.says)
+			w.is(r, c.name, RecordingFailed, c.row, "")
+			if n := w.told() - before; n != 1 {
+				t.Errorf("the meeting was told %d times", n)
+			}
+			if why, err := RecordingProblem(w.ctx, w.db, w.m); why != c.why || err != nil {
+				t.Errorf("who runs the meeting reads %q, %v, want %q", why, err, c.why)
+			}
+			if had, err := w.svc.Trouble(w.ctx); had != (Troubles{Failed: 1, Why: c.why}) || err != nil {
+				t.Errorf("Admin home has %+v, %v", had, err)
+			}
+			w.svc.diskFull = nil
+			w.start()
+			if why, err := RecordingProblem(w.ctx, w.db, w.m); why != "" || err != nil {
+				t.Errorf("with a new recording it still reads %q, %v", why, err)
+			}
+		})
+	}
+}
+
+// A recording somebody stopped before Egress began, and one of an earlier
+// session, are no problem of the meeting; one Egress never began is.
+func TestWhatIsNoProblemOfAMeetingsRecording(t *testing.T) {
+	w := newRunningWorld(t)
+	problem := func(want string) {
+		t.Helper()
+		if why, err := RecordingProblem(w.ctx, w.db, w.m); why != want || err != nil {
+			t.Errorf("it reads %q, %v, want %q", why, err, want)
+		}
+	}
+	r := w.start()
+	if err := w.svc.StopRecording(w.ctx, w.m, actor(w.anna)); err != nil {
+		t.Fatal(err)
+	}
+	w.fail(r, "EGRESS_ABORTED", "Stop called before pipeline could start")
+	problem("")
+	if had, err := w.svc.Trouble(w.ctx); had != (Troubles{}) || err != nil {
+		t.Errorf("Admin home has %+v, %v", had, err)
+	}
+
+	w.start()
+	before := w.told()
+	w.now = w.now.Add(recordingStartTimeout)
+	w.job()
+	problem(ReasonUnknown)
+	if n := w.told() - before; n != 1 {
+		t.Errorf("the meeting was told %d times", n)
+	}
+	w.m.session++
+	problem("")
 }

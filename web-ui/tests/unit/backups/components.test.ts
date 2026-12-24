@@ -13,6 +13,7 @@ import type { Backup, BackupStatus, BackupTarget } from '../../../src/lib/api/ba
 import BackupSheet from '../../../src/lib/backups/BackupSheet.svelte';
 import RestoreDialog from '../../../src/lib/backups/RestoreDialog.svelte';
 import TargetsGroup from '../../../src/lib/backups/TargetsGroup.svelte';
+import { stepUpRequest } from '../../../src/lib/people/step-up.svelte.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 import DialogHost from '#lib/ui/DialogHost.svelte';
@@ -216,6 +217,24 @@ describe('TargetsGroup', () => {
 		await say('Go on here');
 		await waitFor(() => expect(screen.queryByText(/^Another server with the same id/)).toBeNull());
 		expect(server.posted(path)).toHaveLength(1);
+	});
+
+	test("asks for the password when a standby's target is removed, and removes it then", async () => {
+		const tg = targets.data.items[0]!;
+		const path = `DELETE /api/backup-targets/${tg.id}`;
+		server.reply('GET /api/backup-targets', { body: targets });
+		server.reply(path, fail(403, 'step_up_required', 'This change needs your password again.'), {
+			body: { success: true, data: { deleted: true } }
+		});
+		render(DialogHost);
+		render(TargetsGroup);
+		const user = userEvent.setup();
+		await user.click(await screen.findByRole('button', { name: `Actions for ${tg.name}` }));
+		await user.click(await screen.findByRole('menuitem', { name: en.backups.target_remove_menu }));
+		await user.click(await screen.findByRole('button', { name: en.backups.target_remove }));
+		await waitFor(() => expect(stepUpRequest.open).toBe(true));
+		stepUpRequest.finish(true);
+		await waitFor(() => expect(server.posted(path)).toHaveLength(2));
 	});
 
 	test('restores a backup that is only on the target, and warns when it has no signature', async () => {

@@ -92,7 +92,7 @@ func TestAFaxFromAnAdaptersMachineReachesAnOutsideMachineOverT38(t *testing.T) {
 	to := carriersim.National(carriersim.FaxNumber(2))
 	key, err := a.SendFax(ctx, to, tiff)
 	must(t, err)
-	got, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Number == to && rec.Fax != nil })
+	got, err := pbx.Carrier.WaitRecord(faxContext(t), func(rec carriersim.Record) bool { return rec.Number == to && rec.Fax != nil })
 	must(t, err)
 	if got.Fax.Status != "SUCCESS" || got.Fax.Pages != 1 || got.Fax.Mode != "T38" || got.CallerNumber != carriersim.AddressDID(1) {
 		t.Fatalf("the simulator received %+v (%+v)", got, got.Fax)
@@ -127,7 +127,7 @@ func TestAFaxFromOutsideReachesAnAdaptersMachineOverT38(t *testing.T) {
 		must(t, err)
 		got, err := a.WaitFaxNumber(ctx, carriersim.Received, n)
 		must(t, err)
-		sent, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Key == key && rec.Fax != nil })
+		sent, err := pbx.Carrier.WaitRecord(faxContext(t), func(rec carriersim.Record) bool { return rec.Key == key && rec.Fax != nil })
 		must(t, err)
 		if sent.Fax.Mode != "T38" {
 			t.Fatalf("the simulator sent %+v, the machine received %+v", sent.Fax, got)

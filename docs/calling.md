@@ -483,7 +483,16 @@ rule for `0` takes ` 030 23125100`.
      line left, the call is refused (`cannot_hide`, in the call log and the dry run, and the
      phone hears that the number cannot be reached this way).
 
-   An emergency call is never hidden, so none of this touches it.
+   It stays so until the call ends (#2936). All of the above is the first INVITE. The engine marks the
+   leg with the channel variable `NPBX_NUMBER_HIDDEN`, and Asterisk (build level 8,
+   `docker/asterisk/hidden-caller.patch`) then writes no P-Asserted-Identity into any later request or
+   answer of that leg: not once the call is answered, held, resumed, or passed on to somebody else
+   here. Over a bridge the other server learns no more either. Where From holds the real number
+   (`privacy`), each INVITE and UPDATE that a change in the call causes, and each answer to one, carries
+   `Privacy: id` like the first. No other channel of the call inherits the mark, so the phones here show
+   as ever who is on the line.
+
+   An emergency call is never hidden, so none of this touches it, and its leg never has the mark.
 
 A call from a device that the engine refuses says why before it ends (#276): `Call.Refuse` sends
 early media (183 with audio), plays the prompt and then ends the call with the cause the phone

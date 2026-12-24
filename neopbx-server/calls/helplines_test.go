@@ -117,8 +117,7 @@ func TestCallsToHelpLinesKeepTheirNumberNowhere(t *testing.T) {
 					must(t, in.HearsOnly(ctx, phone.Tone()))
 				}
 				must(t, out.Hangup(ctx))
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, placedCalls(i+1, ""))
 				// The simulator records the number as the trunk sent it: the
 				// national form, or the short code.
 				if r := recs[len(recs)-1]; r.Number != c.sim && r.Number != strings.ReplaceAll(c.dialled, "-", "") {
@@ -236,10 +235,8 @@ func TestAHelpLineOfASitesCountryLeavesOnTheSitesLine(t *testing.T) {
 	must(t, out.HearsOnly(ctx, hl.Tone()))
 	must(t, in.HearsOnly(ctx, phone.Tone()))
 	must(t, out.Hangup(ctx))
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
 	var pbxCalls []carriersim.Record
-	for _, r := range recs {
+	for _, r := range waitRecords(t, pbx, placedCalls(1, "")) {
 		if r.Source == "pbx" {
 			pbxCalls = append(pbxCalls, r)
 		}

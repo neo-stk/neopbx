@@ -217,7 +217,7 @@ func TestABusyFaxPeerGivesTheRetryStateThenTheFaxGoesOut(t *testing.T) {
 	if got.Attempts != 2 || got.PagesDone != 2 || got.Error != "" || sending.Attempts != 2 {
 		t.Fatalf("sent %+v (while sending %+v)", got, sending)
 	}
-	rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Number == carriersim.National(to) && r.Fax != nil })
+	rec, err := pbx.Carrier.WaitRecord(faxContext(t), func(r carriersim.Record) bool { return r.Number == carriersim.National(to) && r.Fax != nil })
 	must(t, err)
 	if rec.Fax.Status != "SUCCESS" || rec.Fax.Pages != 2 {
 		t.Fatalf("the far end got %+v", rec.Fax)
@@ -243,14 +243,14 @@ func TestACancelledFaxKeepsItsPagesAndIsNotTriedAgain(t *testing.T) {
 	if got.Status != fax.StatusCancelled || got.Stage != fax.StageCancelled || got.PagesDone != 1 || got.Pages != 3 {
 		t.Fatalf("cancelled %+v", got)
 	}
-	rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Number == carriersim.National(to) && r.Fax != nil })
+	rec, err := pbx.Carrier.WaitRecord(faxContext(t), func(r carriersim.Record) bool { return r.Number == carriersim.National(to) && r.Fax != nil })
 	must(t, err)
 	if rec.Fax.Pages != 1 || rec.Fax.Status == "SUCCESS" {
 		t.Fatalf("the far end got %+v", rec.Fax)
 	}
 	f.advance(10 * time.Minute)
 	time.Sleep(2 * time.Second)
-	records, err := pbx.Carrier.Records(ctx)
+	records, err := pbx.Carrier.Records(pbx.Context())
 	must(t, err)
 	n := 0
 	for _, r := range records {

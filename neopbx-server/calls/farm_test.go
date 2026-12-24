@@ -284,7 +284,7 @@ func TestAnIPv6PhoneCallsOutsideOverAnIPv4Line(t *testing.T) {
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, outside.Tone()))
 	must(t, in.HearsOnly(ctx, a1.Tone()))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.CallerNumber != carriersim.AddressDID(1) {
 		t.Errorf("the provider saw %s, want %s", sim.CallerNumber, carriersim.AddressDID(1))

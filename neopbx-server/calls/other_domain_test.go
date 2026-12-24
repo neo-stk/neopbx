@@ -80,7 +80,7 @@ func TestAURIOfAnotherDomainIsRoutedByItsNumber(t *testing.T) {
 					}
 				}
 				must(t, out.HearsOnly(ctx, pbx.Phone("b1").Tone()))
-				short, cancel := context.WithTimeout(ctx, 2*time.Second)
+				short, cancel := context.WithTimeout(pbx.Context(), 2*time.Second)
 				defer cancel()
 				if _, err := pbx.Carrier.WaitRecord(short, func(carriersim.Record) bool { return true }); err == nil {
 					t.Error("the carrier saw a call")
@@ -91,7 +91,7 @@ func TestAURIOfAnotherDomainIsRoutedByItsNumber(t *testing.T) {
 				return
 			}
 			must(t, err)
-			rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Number == "0"+outside[3:] })
+			rec, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Number == "0"+outside[3:] })
 			must(t, err)
 			if rec.Trunk == "" {
 				t.Errorf("record %+v", rec)

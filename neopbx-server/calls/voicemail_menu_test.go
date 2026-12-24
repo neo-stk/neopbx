@@ -186,7 +186,7 @@ func TestTheVoicemailMenuDialsOutAsTheExtension(t *testing.T) {
 	call := login()
 	must(t, call.SendDTMF(ctx, carriersim.National(carriersim.ToneNumber(tone))+"#"))
 	must(t, call.Hears(ctx, tone))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.CallerNumber != carriersim.AddressDID(1) || sim.Number != carriersim.National(carriersim.ToneNumber(tone)) {
 		t.Errorf("the provider saw %+v", sim)
@@ -277,8 +277,8 @@ func TestTheVoicemailMenuCallsNoEmergencyNumberBack(t *testing.T) {
 	time.Sleep(time.Second)
 	// Still new: it has no file here, so nobody heard it
 	refused("c2", in, "1")
-	if recs, err := pbx.Carrier.Records(ctx); err != nil || len(recs) != 1 {
-		t.Errorf("the simulator got more than the call from outside: %+v %v", recs, err)
+	if recs := waitRecords(t, pbx, func(recs []carriersim.Record) bool { return len(recs) >= 1 }); len(recs) != 1 {
+		t.Errorf("the simulator got more than the call from outside: %+v", recs)
 	}
 
 	direct, err := b1.Dial(ctx, "112")

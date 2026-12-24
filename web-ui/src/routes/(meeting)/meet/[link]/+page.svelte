@@ -62,6 +62,14 @@
 		other: 'meet.ended_other'
 	} as const;
 
+	const RECORDING_FAILED_KEY = {
+		disk_full: 'meet.recording_failed_disk_full',
+		not_writable: 'meet.recording_failed_not_writable',
+		drive_away: 'meet.recording_failed_drive_away',
+		unknown: 'meet.recording_failed_unknown'
+	} as const;
+	const recordingProblem = $derived(session.meeting?.recording_problem || null);
+
 	const big = $derived(session.layout === 'speaker' ? featured(session.peers, new Map()) : null);
 	const tiles = $derived(session.tiles);
 	const rest = $derived(big ? tiles.filter((p) => p.identity !== big.identity) : tiles);
@@ -173,6 +181,14 @@
 					<Button size="sm" icon={ICONS.copy} onclick={() => void copyLink()}>{t('meet.copy_link')}</Button>
 				{/if}
 			</div>
+			{#if recordingProblem}
+				<Notice
+					class="recording-problem"
+					tone="danger"
+					role="alert"
+					message={`${t('meet.recording_failed')} ${t(RECORDING_FAILED_KEY[recordingProblem])}`}
+				/>
+			{/if}
 		</header>
 
 		<section class="stage" class:speaker={!!big} aria-label={t('meet.stage')}>
@@ -335,6 +351,9 @@
 	.meeting-head h1 {
 		margin: 0;
 		font-size: var(--text-lg);
+	}
+	.meeting-head :global(.recording-problem) {
+		flex-basis: 100%;
 	}
 	.head-end {
 		margin-inline-start: auto;

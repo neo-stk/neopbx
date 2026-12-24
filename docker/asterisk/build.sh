@@ -96,6 +96,11 @@ apply bulk-registration.patch
 # channel while it reports its progress to the application.
 apply refer-replaces-channel.patch
 
+# An endpoint that may not transfer (a line) may not move a call with an
+# INVITE with Replaces either (#2940). It changes the file
+# refer-replaces-channel.patch changes, so it comes after it.
+apply refuse-replaces.patch
+
 # Each endpoint sends only so many texts, and none that is too long, before
 # they reach the server (#2715).
 apply message-limits.patch
@@ -105,7 +110,8 @@ apply message-limits.patch
 apply end-subscriptions.patch
 
 # A caller the dial plan marked as hidden stays so until the call ends,
-# whatever the line sends about them during the call (#2933).
+# whatever the line sends about them during the call (#2933), and so does a
+# person here who hides their number, whatever changes on this side (#2936).
 apply hidden-caller.patch
 
 # Build the bundled pjproject libraries one after the other where its own

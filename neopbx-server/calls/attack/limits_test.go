@@ -56,7 +56,7 @@ func TestCallLimitsHoldOnRealCalls(t *testing.T) {
 	})
 	pctx := p.Context()
 	reached := func(number string) bool {
-		recs, err := p.Carrier.Records(pctx)
+		recs, err := p.Carrier.Records(p.Context())
 		if err != nil {
 			t.Fatal(err)
 		}

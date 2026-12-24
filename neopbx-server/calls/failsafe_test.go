@@ -164,7 +164,7 @@ func TestFailsafeRingsTheFallbackForInboundCalls(t *testing.T) {
 
 	must(t, in2.Hangup(ctx))
 	must(t, out.WaitEnded(ctx))
-	rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "phone" && r.Ended() })
+	rec, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "phone" && r.Ended() })
 	must(t, err)
 	if rec.DialStatus != "ANSWER" {
 		t.Errorf("the carrier's call to NeoPBX ended with %q, want ANSWER", rec.DialStatus)
@@ -201,7 +201,7 @@ func TestFailsafeInboundThroughTheRegistrationTrunk(t *testing.T) {
 		t.Errorf("the fallback sees the caller as %q", got)
 	}
 	must(t, in.Hangup(ctx))
-	rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Key == key && r.Ended() })
+	rec, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Key == key && r.Ended() })
 	must(t, err)
 	if !rec.Answered() || rec.DialStatus != "ANSWER" {
 		t.Errorf("record %+v", rec)
@@ -581,9 +581,8 @@ func TestTheFailsafeFollowsNoRedirect(t *testing.T) {
 	must(t, in.Redirect(ctx, "sip:PJSIP%2F%2B493023125999%40"+astconf.TrunkEndpoint(calls.TrunkAddress)+"@203.0.113.9"))
 	must(t, out.WaitEnded(ctx))
 	time.Sleep(2 * time.Second)
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
-	for _, r := range recs {
+	over := func(r carriersim.Record) bool { return r.Source == "phone" && r.Ended() }
+	for _, r := range waitRecords(t, pbx, func(recs []carriersim.Record) bool { return slices.ContainsFunc(recs, over) }) {
 		if r.Source != "phone" {
 			t.Errorf("the redirect placed a call: %+v", r)
 		}

@@ -223,12 +223,11 @@ func TestAQueueRingsTheMobileOnceAnOfferWhenTheAppIsKeptAsleep(t *testing.T) {
 	p.RingMobile, p.Push = true, false
 	state.Profiles = map[forwarding.Status]forwarding.Profile{forwarding.Available: p}
 	src.Set(state)
-	placed := func() int {
+	// The calls to the mobile, once want of them were placed
+	placed := func(want int) int {
 		t.Helper()
-		recs, err := pbx.Carrier.Records(ctx)
-		must(t, err)
 		n := 0
-		for _, r := range recs {
+		for _, r := range waitRecords(t, pbx, placedCalls(want, "")) {
 			if r.Source == "pbx" {
 				n++
 			}
@@ -247,7 +246,7 @@ func TestAQueueRingsTheMobileOnceAnOfferWhenTheAppIsKeptAsleep(t *testing.T) {
 	if d := time.Since(began); d < ring-2*time.Second {
 		t.Errorf("the mobile rang %s of the offer's %s", d.Round(time.Second), ring)
 	}
-	if n := placed(); n != 1 {
+	if n := placed(1); n != 1 {
 		t.Errorf("%d outside calls for the first offer, want one", n)
 	}
 	second, err := mobile.WaitCall(ctx)
@@ -257,7 +256,7 @@ func TestAQueueRingsTheMobileOnceAnOfferWhenTheAppIsKeptAsleep(t *testing.T) {
 	must(t, second.SendDTMF(ctx, "1"))
 	must(t, out.HearsOnly(ctx, mobile.Tone()))
 	must(t, second.HearsOnly(ctx, pbx.Phone("a1").Tone()))
-	if n := placed(); n != 2 {
+	if n := placed(2); n != 2 {
 		t.Errorf("%d outside calls for two offers", n)
 	}
 	must(t, out.Hangup(ctx))
