@@ -74,6 +74,10 @@ type PhoneTrust struct {
 	// URL is where the phone loads them (AuthorityFile), "" without an
 	// address for phones.
 	URL string
+	// HTTPS and SIP say where the phone meets the certificate: when it
+	// fetches its files, unless a reverse proxy answers there with its own, and
+	// when it registers, if it does so over TLS.
+	HTTPS, SIP bool
 	// Unnamed is a host the phone reaches the server by that the
 	// certificate does not name, "" when it names them all.
 	Unnamed string
@@ -124,10 +128,15 @@ func (t *PhoneTrust) file() []byte {
 	return b.Bytes()
 }
 
-// checks reports whether a file of the model may turn the check on: not
-// while the model has no way to get the authority the check needs.
-func (t *PhoneTrust) checks(m *Model) bool {
-	return t == nil || AuthorityWay(m) != AuthorityCheckOff
+// checksFetch and checksSIP report whether a file of the model may turn the
+// check of the server on, for its fetches and for SIP over TLS: not where the
+// phone meets the certificate and the model has no way to get the authority.
+func (t *PhoneTrust) checksFetch(m *Model) bool {
+	return t == nil || !t.HTTPS || AuthorityWay(m) != AuthorityCheckOff
+}
+
+func (t *PhoneTrust) checksSIP(m *Model) bool {
+	return t == nil || !t.SIP || AuthorityWay(m) != AuthorityCheckOff
 }
 
 // warn names what a person has to do about the certificate.
@@ -149,22 +158,32 @@ func (t *PhoneTrust) warn(m *Model, warn func(string, ...any)) {
 	}
 }
 
-// phoneTrust is what the phone's files say about the certificate in use,
-// nil for one from a public authority.
-func (s *Service) phoneTrust(set Settings, ph Phone) *PhoneTrust {
-	if s.Trust == nil {
+// overTLS reports whether a line of the profile registers over TLS.
+func (p *Profile) overTLS() bool {
+	return p.Server.Transport == TransportTLS ||
+		slices.ContainsFunc(p.Lines, func(l Line) bool { return l.Media != nil && l.Media.Transport == TransportTLS })
+}
+
+// phoneTrust is what the phone's files say about the certificate in use:
+// nil for one from a public authority, and for a phone that never meets it,
+// as one behind a reverse proxy that does not register over TLS (sip).
+func (s *Service) phoneTrust(set Settings, ph Phone, sip bool) *PhoneTrust {
+	if s.Trust == nil || !set.OwnHTTPS && !sip {
 		return nil
 	}
 	have := s.Trust()
 	if have.Public {
 		return nil
 	}
-	t := &PhoneTrust{Authorities: have.Authorities}
+	t := &PhoneTrust{Authorities: have.Authorities, HTTPS: set.OwnHTTPS, SIP: sip}
 	if folder, err := s.FolderURL(set, ph); err == nil {
 		t.URL = strings.TrimSuffix(folder, "/") + "/" + AuthorityFile
 	}
-	hosts := []string{set.sipHost()}
-	if u, err := url.Parse(set.Base()); err == nil {
+	var hosts []string
+	if sip {
+		hosts = append(hosts, set.sipHost())
+	}
+	if u, err := url.Parse(set.Base()); err == nil && set.OwnHTTPS {
 		hosts = append(hosts, u.Hostname())
 	}
 	for _, h := range hosts {
@@ -205,11 +224,11 @@ const (
 	AuthorityNever = "never"
 )
 
-// Authority says how a phone stands to the certificate in use. A phone that
-// never fetched its settings is fine: it is not set up yet.
-func (s *Service) Authority(ph Phone) string {
+// Authority says how a phone of Fetched stands to the certificate in use. One
+// that never fetched its settings is fine: it is not set up yet.
+func (s *Service) Authority(set Settings, ph FetchedPhone) string {
 	m := s.Catalog.Model(ph.Model)
-	if s.Trust == nil || m == nil || ph.LastFetch == nil {
+	if s.Trust == nil || m == nil || ph.LastFetch == nil || !set.OwnHTTPS && !ph.OverTLS {
 		return AuthorityFine
 	}
 	have := s.Trust()
@@ -231,7 +250,7 @@ func (s *Service) Authority(ph Phone) string {
 // own program counts as the phone having it.
 func (s *Service) decideAuthority(ctx context.Context, set Settings, req PhoneRequest, d Driver, m *Model, ph *Phone) outcome {
 	o := outcome{phone: ph, mac: ph.MAC, cert: CertNone}
-	t := s.phoneTrust(set, *ph)
+	t := s.phoneTrust(set, *ph, true)
 	if !t.Given() || !req.Secure {
 		o.status, o.reason = http.StatusNotFound, ReasonUnknownFile
 		if !req.Secure {

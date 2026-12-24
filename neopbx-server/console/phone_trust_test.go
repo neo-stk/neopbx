@@ -29,7 +29,9 @@ func TestAPhonesPageSaysWhatItMissesFromTheServer(t *testing.T) {
 		if err := m.Load(ctx); err != nil {
 			t.Fatal(err)
 		}
-		s := newServerWith(t, db, nil, func(o *Options) { o.PhoneNotifier, o.Certs = n, m })
+		// Phones fetch from the server's own HTTPS listener
+		env := map[string]string{"NEOPBX_HTTPS": "on", "NEOPBX_PUBLIC_HOST": "pbx.example.com"}
+		s := newServerWith(t, db, env, func(o *Options) { o.PhoneNotifier, o.Certs = n, m })
 		owner := s.setup()
 		head := defaultDepartment(t, owner)
 		owner.stepUp(ownerPassword)

@@ -50,7 +50,7 @@ type Store interface {
 	SetWaiting(ctx context.Context, id, config string, since time.Time) error
 	// Fetched lists the phones that fetched a file, by id, with their model
 	// and the authorities they got.
-	Fetched(ctx context.Context) ([]Phone, error)
+	Fetched(ctx context.Context) ([]FetchedPhone, error)
 
 	// Device returns a device's SIP identity, ErrNotFound for none.
 	Device(ctx context.Context, id string) (Device, error)
@@ -146,6 +146,13 @@ func NextPhoneVersion(previous, now time.Time) time.Time {
 		return previous.Add(time.Millisecond)
 	}
 	return now
+}
+
+// FetchedPhone is a phone that fetched a file. OverTLS says one of its
+// devices is set to TLS.
+type FetchedPhone struct {
+	Phone
+	OverTLS bool
 }
 
 // Handset is a DECT handset of a base and the device whose SIP identity
@@ -593,14 +600,19 @@ func (s *MemoryStore) SetWaiting(_ context.Context, id, config string, since tim
 	return nil
 }
 
-func (s *MemoryStore) Fetched(context.Context) ([]Phone, error) {
+func (s *MemoryStore) Fetched(context.Context) ([]FetchedPhone, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []Phone
+	var out []FetchedPhone
 	for _, p := range s.phones {
-		if p.LastFetch != nil {
-			out = append(out, clonePhone(p))
+		if p.LastFetch == nil {
+			continue
 		}
+		f := FetchedPhone{Phone: clonePhone(p)}
+		for _, id := range p.Devices() {
+			f.OverTLS = f.OverTLS || s.devices[id].Transport == TransportTLS
+		}
+		out = append(out, f)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil

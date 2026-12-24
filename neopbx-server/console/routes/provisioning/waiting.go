@@ -55,13 +55,17 @@ func (h *handlers) tellAuthority(ctx context.Context, asked map[string]time.Time
 	if h.svc.Trust == nil || h.svc.Trust().Public {
 		return nil
 	}
+	set, err := h.svc.Settings(ctx)
+	if err != nil {
+		return err
+	}
 	phones, err := h.svc.Store.Fetched(ctx)
 	if err != nil {
 		return err
 	}
 	now, left := h.now(), authorityAtOnce
 	for _, p := range phones {
-		if h.svc.Authority(p) != prov.AuthorityWaits {
+		if h.svc.Authority(set, p) != prov.AuthorityWaits {
 			delete(asked, p.ID)
 			continue
 		}
@@ -102,12 +106,16 @@ func (h *handlers) phoneAuthority(ctx context.Context) (waits, never int, err er
 	if h.svc.Trust == nil || h.svc.Trust().Public {
 		return 0, 0, nil
 	}
+	set, err := h.svc.Settings(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
 	phones, err := h.svc.Store.Fetched(ctx)
 	if err != nil {
 		return 0, 0, err
 	}
 	for _, p := range phones {
-		switch h.svc.Authority(p) {
+		switch h.svc.Authority(set, p) {
 		case prov.AuthorityWaits:
 			waits++
 		case prov.AuthorityNever:

@@ -609,21 +609,24 @@ func (s *Store) SetWaiting(ctx context.Context, id, config string, since time.Ti
 }
 
 // Fetched implements provisioning.Store.
-func (s *Store) Fetched(ctx context.Context) ([]prov.Phone, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, model, last_fetch_at, last_fetch_authorities FROM phones WHERE last_fetch_at IS NOT NULL ORDER BY id`)
+func (s *Store) Fetched(ctx context.Context) ([]prov.FetchedPhone, error) {
+	rows, err := s.db.Query(ctx, `SELECT p.id, p.model, p.last_fetch_at, p.last_fetch_authorities,
+		(SELECT COUNT(*) FROM devices d WHERE d.transport = 'tls' AND (d.id = p.device_id OR d.id IN (SELECT h.device_id FROM phone_handsets h WHERE h.phone_id = p.id)))
+		FROM phones p WHERE p.last_fetch_at IS NOT NULL ORDER BY p.id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []prov.Phone
+	var out []prov.FetchedPhone
 	for rows.Next() {
-		var id int64
+		var id, tls int64
 		var at httpx.Time
 		var authorities string
-		p := prov.Phone{}
-		if err := rows.Scan(&id, &p.Model, &at, &authorities); err != nil {
+		p := prov.FetchedPhone{}
+		if err := rows.Scan(&id, &p.Model, &at, &authorities, &tls); err != nil {
 			return nil, err
 		}
+		p.OverTLS = tls > 0
 		p.ID, p.LastFetch = strconv.FormatInt(id, 10), &prov.LastFetch{At: at.Time, Authorities: strings.Fields(authorities)}
 		out = append(out, p)
 	}

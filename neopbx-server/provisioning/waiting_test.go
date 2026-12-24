@@ -118,7 +118,7 @@ func TestABaseWaitsForChangesOfItsConfigurationAlone(t *testing.T) {
 	ctx := context.Background()
 	e := newTestEnv(t)
 	trust := certs.Trust{Public: true}
-	e.svc.Trust = func() certs.Trust { return trust }
+	e.svc.Trust, e.set.OwnHTTPS = func() certs.Trust { return trust }, true
 	ph := e.phone("000413aabb01", "snom-m900", "17")
 	ph.Settings.Firmware = &FirmwareSet{URL: "https://pbx.example.com/firmware/m900.fwu", Version: "4.50.0005"}
 	if err := e.store.UpdatePhone(ctx, ph); err != nil {

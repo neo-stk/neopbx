@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -291,7 +292,23 @@ func loadSettings(ctx context.Context, d *kit.Deps) (prov.Settings, error) {
 			s.apply(&set)
 		}
 	}
+	set.OwnHTTPS = cfg != nil && ownHTTPS(cfg, set.Base())
 	return set, nil
+}
+
+// ownHTTPS reports whether an address for phones is one of the server's own
+// HTTPS listeners. Behind a reverse proxy the server's plain port answers, and
+// phones see the proxy's certificate.
+func ownHTTPS(cfg *config.Config, base string) bool {
+	u, err := url.Parse(base)
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	port := 443
+	if p := u.Port(); p != "" {
+		port, _ = strconv.Atoi(p)
+	}
+	return cfg.HTTPS && port == cfg.HTTPSPort || cfg.ProvisioningPort > 0 && port == cfg.ProvisioningPort
 }
 
 // savedSettings are the settings an admin changes, as saved and as the API

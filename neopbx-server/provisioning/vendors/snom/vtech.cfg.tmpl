@@ -22,14 +22,18 @@ provisioning.resync_mode = config_only
 
 # The authority of the server's certificate, which no public authority signed, and the check of the server
 {{- if eq .ModelName "C520"}}
+{{- if .OwnHTTPS}}
 file.provisioning.trusted.certificate = {{t .AuthorityURL}}
+{{- end}}
 {{- range .Accounts}}
 file.sips.trusted.certificate.{{.N}} = {{t $.AuthorityURL}}
 {{- end}}
 {{- else}}
 file.certificate.1.url = {{t .AuthorityURL}}
 {{- end}}
+{{- if .OwnHTTPS}}
 provisioning.check_trusted_certificate = 1
+{{- end}}
 {{- end}}
 {{- if .AdminPassword}}
 

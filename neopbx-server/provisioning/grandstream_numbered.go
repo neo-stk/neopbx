@@ -98,9 +98,9 @@ func (c *grandstreamConfig) configServer(m *Model, url string) {
 		if m.Family != "GXP17xx" && m.Family != "GDS37xx" {
 			// GXP17xx 1.0.1.133 and the GDS37xx templates have no
 			// setting for the hostname check
-			c.integer(22030, gsBit(c.Trust.checks(m)))
+			c.integer(22030, gsBit(c.Trust.checksFetch(m)))
 		}
-		c.integer(8463, gsBit(c.Trust.checks(m) != (m.Family == "GDS372x")))
+		c.integer(8463, gsBit(c.Trust.checksFetch(m) != (m.Family == "GDS372x")))
 		c.authority(m)
 		return
 	}
@@ -109,7 +109,7 @@ func (c *grandstreamConfig) configServer(m *Model, url string) {
 	c.set("provisioning.override.dhcp.allowCommonOptions", "No")
 	c.set("provisioning.config.processAll.enable", "No")
 	for _, name := range grandstreamDialectOf(m).certificates {
-		c.set(name, gsYes(c.Trust.checks(m)))
+		c.set(name, gsYes(c.Trust.checksFetch(m)))
 	}
 	c.authority(m)
 }
@@ -242,7 +242,7 @@ func (c *grandstreamConfig) numberedAccounts(m *Model, p *Profile, codecs []stri
 		} else if line.VoicemailNumber != "" {
 			warn("line %d has no provisioned voicemail key", i+1)
 		}
-		c.numberedSIP(own.Server, a, c.Trust.checks(m), false)
+		c.numberedSIP(own.Server, a, c.Trust.checksSIP(m), false)
 		opus := a.opus
 		if opus == 0 {
 			opus = 123
@@ -325,7 +325,7 @@ func (c *grandstreamConfig) sharedAccounts(m *Model, p *Profile, codecs []string
 	}
 	c.number(47, net.JoinHostPort(p.Server.Host, strconv.Itoa(p.Server.Port)))
 	c.integer(31, 1)
-	c.numberedSIP(p.Server, grandstreamFXS[0], c.Trust.checks(m), dect)
+	c.numberedSIP(p.Server, grandstreamFXS[0], c.Trust.checksSIP(m), dect)
 	opus := 123
 	if dect {
 		opus = 125

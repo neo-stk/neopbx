@@ -62,9 +62,11 @@ SYSLOG_PORT={{q .SyslogPort}}
 SYSLOG_ADDR=""
 {{- end}}
 {{- if .AuthorityURL}}
-CFG_ROOT_CERTIFICATE_PATH={{q .AuthorityURL}}
 SIP_TLS_ROOT_CERT_PATH={{q .AuthorityURL}}
+{{- if .OwnHTTPS}}
+CFG_ROOT_CERTIFICATE_PATH={{q .AuthorityURL}}
 HTTP_SSL_VERIFY={{q .Verify}}
+{{- end}}
 {{- end}}
 {{- if .ProvisioningURL}}
 CFG_STANDARD_FILE_PATH={{q .ProvisioningURL}}

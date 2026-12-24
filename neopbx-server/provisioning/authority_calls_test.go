@@ -192,7 +192,7 @@ func TestPhonesCheckTheServerWithEachKindOfCertificate(t *testing.T) {
 
 			env := newTestEnv(t)
 			env.svc.Now, env.svc.Guard.Now = time.Now, time.Now
-			env.svc.Trust = func() certs.Trust { return trust }
+			env.svc.Trust, env.set.OwnHTTPS = func() certs.Trust { return trust }, true
 			env.store.AddDevice(Device{ID: "a1", DepartmentID: 1, Username: "dev-a1", Password: pbx.DevicePassword("a1"), Name: "Alice Example", Extension: "201",
 				Enabled: true, Codecs: []string{CodecPCMU, CodecPCMA}, Transport: TransportTLS, SRTP: SRTPRequired})
 			mux := http.NewServeMux()

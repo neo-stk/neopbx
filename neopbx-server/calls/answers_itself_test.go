@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
@@ -40,6 +41,8 @@ func askedToAnswer(in *phonefarm.Call) (out []string) {
 // the test reads what it got.
 func asksRaw(t *testing.T, ctx context.Context, pbx *calls.PBX, from *calls.PBX, port int, ruser, user, password string, phone *phonefarm.Phone) {
 	t.Helper()
+	_, err := pbx.Asterisk.CLI(ctx, "pjsip set logger on")
+	must(t, err)
 	// The script writes the Call-ID as it is given, so more headers follow it
 	id := fmt.Sprintf("answers-%d@x", port) + `\x0d\x0a` + strings.Join(answerHeaders, `\x0d\x0a`)
 	args := []string{"perl", "-e", rawInvitePerl, pbx.Asterisk.IP, fmt.Sprint(port), ruser, id}
@@ -65,6 +68,15 @@ func asksRaw(t *testing.T, ctx context.Context, pbx *calls.PBX, from *calls.PBX,
 	}
 	must(t, in.Reject(ctx, 486))
 	<-done
+	// Asterisk did get them
+	log, err := pbx.Asterisk.ReadFile(ctx, sandbox.LogDir+"/full.log")
+	must(t, err)
+	_, got, _ := strings.Cut(string(log), fmt.Sprintf("answers-%d@x", port))
+	for _, h := range answerHeaders {
+		if !strings.Contains(got, h) {
+			t.Errorf("the call did not carry %q", h)
+		}
+	}
 }
 
 // Only the server asks a phone to answer by itself: a call from a line, from

@@ -400,13 +400,13 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 		logging.Logf("provisioning", "WARN: %s asked for %s, which cannot be written: %v", ph, spec.Name, err)
 		return notReady()
 	}
-	trust := s.phoneTrust(set, ph)
+	trust := s.phoneTrust(set, ph, p.overTLS())
 	r, err := d.Render(*spec, RenderInput{Profile: &p, Model: m, MAC: ph.MAC, Trust: trust})
 	if err != nil {
 		logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 		return notReady()
 	}
-	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, s.took(d, m, &ph, spec.Name, mark))
+	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, s.took(d, m, &ph, spec.Name, mark), trust)
 }
 
 // decideMAC answers a request on the MAC path.
@@ -479,12 +479,12 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 		if err != nil {
 			return notReady()
 		}
-		r, err := d.Render(spec, RenderInput{Model: m, MAC: ph.MAC, PhoneURL: url, Trust: s.phoneTrust(set, ph)})
+		r, err := d.Render(spec, RenderInput{Model: m, MAC: ph.MAC, PhoneURL: url, Trust: s.phoneTrust(set, ph, false)})
 		if err != nil {
 			logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 			return notReady()
 		}
-		return s.served(ctx, set, req, &ph, o, ReasonBootstrap, r.Body, spec.ContentType, "")
+		return s.served(ctx, set, req, &ph, o, ReasonBootstrap, r.Body, spec.ContentType, "", nil)
 	}
 	return refuse(ReasonUnknownFile, false)
 }
@@ -606,8 +606,9 @@ func userAgentForm(raw string, ua UserAgent) string {
 }
 
 // served records what the phone showed and answers the file. config marks the
-// configuration the phone has whole with this file (took), "" for none.
-func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph *Phone, o outcome, reason string, body []byte, ctype, config string) outcome {
+// configuration the phone has whole with this file (took), "" for none, and
+// trust is what the file handed over.
+func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph *Phone, o outcome, reason string, body []byte, ctype, config string, trust *PhoneTrust) outcome {
 	now := s.now()
 	remember := ""
 	if s.windowOpen(ph, req.Address) && !req.Proxied {
@@ -624,7 +625,7 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	}
 	switch m := s.Catalog.Model(ph.Model); {
 	case reason == ReasonConfig && AuthorityWay(m) == AuthorityInFile:
-		last.Authorities = s.phoneTrust(set, *ph).fingerprints(m)
+		last.Authorities = trust.fingerprints(m)
 	case ph.LastFetch != nil:
 		// It loads the authority with a request of its own
 		last.Authorities = ph.LastFetch.Authorities

@@ -68,6 +68,10 @@ type Settings struct {
 	// (phonebook.go). It is on for new servers; one from before keeps it off
 	// until an admin turns it on (migration 0126).
 	Phonebook bool
+	// OwnHTTPS says that Base is this server's own HTTPS listener, so phones
+	// meet its certificate when they fetch their files. Behind a reverse
+	// proxy they meet the proxy's. It is not saved.
+	OwnHTTPS bool
 	// LocalNetworks are the networks the network settings name as local
 	// (CIDR). They are not saved here.
 	LocalNetworks []string
@@ -743,7 +747,7 @@ func (s *Service) PreviewFor(ctx context.Context, set Settings, ph Phone, reader
 		p.Phonebook = &pb
 	}
 	m := s.Catalog.Model(ph.Model)
-	trust := s.phoneTrust(set, ph)
+	trust := s.phoneTrust(set, ph, p.overTLS())
 	if trust != nil {
 		trust.URL = strings.Replace(trust.URL, "/"+token+"/", "/"+redactedPassword+"/", 1)
 	}

@@ -233,13 +233,7 @@
         "phone_id": "<id>",
         "registration": "unknown",
         "setup": "automatic",
-        "vendor": "snom",
-        "warnings": [
-         {
-          "code": "certificate_name",
-          "message": "The server's certificate does not name pbx.fernhill.example, the address this phone uses, so the phone refuses the server."
-         }
-        ]
+        "vendor": "snom"
        },
        {
         "department_id": "<id>",
@@ -267,13 +261,7 @@
         "phone_id": "<id>",
         "registration": "unknown",
         "setup": "automatic",
-        "vendor": "yealink",
-        "warnings": [
-         {
-          "code": "certificate_name",
-          "message": "The server's certificate does not name pbx.fernhill.example, the address this phone uses, so the phone refuses the server."
-         }
-        ]
+        "vendor": "yealink"
        },
        {
         "department_id": "<id>",
@@ -287,13 +275,7 @@
         "phone_id": "<id>",
         "registration": "unknown",
         "setup": "automatic",
-        "vendor": "fanvil",
-        "warnings": [
-         {
-          "code": "authority_by_hand",
-          "message": "The X303 cannot get the authority of the server's certificate from NeoPBX. Load it on the phone itself, or use a certificate from a public authority, for example Let's Encrypt."
-         }
-        ]
+        "vendor": "fanvil"
        },
        {
         "department_id": "<id>",

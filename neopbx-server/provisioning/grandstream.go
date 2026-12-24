@@ -267,8 +267,8 @@ func (c *grandstreamConfig) desktop(v *Vendor, m *Model, p *Profile, warn func(s
 		set("sip.voicemail.number", l.VoicemailNumber)
 		set("sip.transport", transport)
 		set("sip.registerExpiration", strconv.Itoa((p.Server.RegisterSeconds+59)/60))
-		set("sip.validate.domainCertificates", gsYes(p.Server.Transport == TransportTLS && c.Trust.checks(m)))
-		set("sip.validate.certificationChain", gsYes(p.Server.Transport == TransportTLS && c.Trust.checks(m)))
+		set("sip.validate.domainCertificates", gsYes(p.Server.Transport == TransportTLS && c.Trust.checksSIP(m)))
+		set("sip.validate.certificationChain", gsYes(p.Server.Transport == TransportTLS && c.Trust.checksSIP(m)))
 		set("audio.srtpMode", srtp)
 		set("call.autoAnswer", gsYes(l.AutoAnswer))
 		if writesCallHistory(m) {

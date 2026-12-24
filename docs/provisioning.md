@@ -561,6 +561,12 @@ stays on. `provisioning.AuthorityWay` says how for each model:
 | Grandstream GXP21xx, GXP17xx, GHP63x, WP810/822/825, WP856 | not at all: their templates have no setting for a certificate. NeoPBX turns the check off for these models, and only while the certificate is not from a public authority | templates of 2026-12-02 |
 | Fanvil, Snom M300 to M900, Alcatel-Lucent, Mediatrix, Algo | the documents read name no setting for the file: a person loads the authority on the phone | |
 
+Phones meet the server's certificate in two places, and the files treat them apart (`PhoneTrust.HTTPS`
+and `SIP`): when they fetch, if the address for phones is one of the server's own HTTPS listeners
+(`Settings.OwnHTTPS`), and when they register, if their device is on TLS. Behind a reverse proxy they
+meet the proxy's certificate at the fetch, which NeoPBX takes for one from a public authority. A phone
+that meets the server's certificate in neither place is told nothing about it.
+
 The phones that load it from an address get `neopbx-ca.pem` in their own folder, with the right
 token and over HTTPS only. It holds public certificates, no key, and is in the preview of the phone's
 files, where it can be copied for a phone that needs it by hand.

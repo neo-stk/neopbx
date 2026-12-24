@@ -123,7 +123,7 @@ func TestAPhoneGetsWhatChecksTheServer(t *testing.T) {
 					}
 				}
 
-				own, codes := render(&PhoneTrust{Authorities: authorities, URL: testAuthorityURL})
+				own, codes := render(&PhoneTrust{HTTPS: true, SIP: true, Authorities: authorities, URL: testAuthorityURL})
 				way := AuthorityWay(m)
 				if got := strings.Contains(strings.ReplaceAll(own, "\n", ""), encoded); got != (way == AuthorityInFile) {
 					t.Errorf("way %s: the file holds the authority: %v", way, got)
@@ -152,7 +152,7 @@ func TestAPhoneGetsWhatChecksTheServer(t *testing.T) {
 
 				// The server does not have its authority: nothing to hand over,
 				// and a phone that checks goes on checking
-				missing, codes := render(&PhoneTrust{})
+				missing, codes := render(&PhoneTrust{HTTPS: true, SIP: true})
 				if way != AuthorityCheckOff && missing != public {
 					t.Error("without the authority the file changed")
 				}
@@ -184,7 +184,7 @@ func TestGoldenFilesWithTheServersAuthority(t *testing.T) {
 			}
 			for _, spec := range d.Files(m, mac) {
 				r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: mac,
-					Trust: &PhoneTrust{Authorities: testAuthorities(t, 2), URL: testAuthorityURL}})
+					Trust: &PhoneTrust{HTTPS: true, SIP: true, Authorities: testAuthorities(t, 2), URL: testAuthorityURL}})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -200,7 +200,7 @@ func TestAGrandstreamPhoneChecksFromItsBootstrapOn(t *testing.T) {
 	for id, check := range map[string]string{"grandstream-grp2614": "Yes", "grandstream-gxp2130": "No"} {
 		spec, mac, _ := d.BootstrapFile("cfg00005e005302.xml")
 		r, err := d.Render(spec, RenderInput{Model: c.Model(id), MAC: mac, PhoneURL: "https://pbx.example.com/provisioning/7/TOKEN/",
-			Trust: &PhoneTrust{Authorities: testAuthorities(t, 1)}})
+			Trust: &PhoneTrust{HTTPS: true, SIP: true, Authorities: testAuthorities(t, 1)}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,16 +217,17 @@ func TestAPhoneLoadsTheServersAuthority(t *testing.T) {
 	e := newTestEnv(t)
 	list := testAuthorities(t, 2)
 	trust := certs.Trust{Authorities: list}
-	e.svc.Trust = func() certs.Trust { return trust }
+	e.svc.Trust, e.set.OwnHTTPS = func() certs.Trust { return trust }, true
+	stands := func(id string) string { return e.svc.Authority(e.set, FetchedPhone{Phone: e.reload(id)}) }
 	ph := e.phone("001565aabb01", "yealink-t54w", "17")
-	if got := e.svc.Authority(e.reload(ph.ID)); got != AuthorityFine {
+	if got := stands(ph.ID); got != AuthorityFine {
 		t.Errorf("a phone that never fetched: %q", got)
 	}
 	if got := e.get(e.own(ph, "y000000000096.cfg", yealinkUAStr)); got.status != 200 ||
 		!strings.Contains(got.body, "static.trusted_certificates.url = https://pbx.example.com/provisioning/"+ph.ID+"/"+e.svc.Tokens.For(ph.ID, 0)+"/"+AuthorityFile+"\n") {
 		t.Fatalf("the common file: %d\n%s", got.status, got.body)
 	}
-	if got := e.svc.Authority(e.reload(ph.ID)); got != AuthorityWaits {
+	if got := stands(ph.ID); got != AuthorityWaits {
 		t.Errorf("before the phone loaded the authority: %q", got)
 	}
 
@@ -250,22 +251,22 @@ func TestAPhoneLoadsTheServersAuthority(t *testing.T) {
 	if got.status != 200 || got.body != want.String() || e.lastFetch().Reason != ReasonAuthority {
 		t.Fatalf("the authority: %d (%s)\n%s", got.status, e.lastFetch().Reason, got.body)
 	}
-	if got := e.svc.Authority(e.reload(ph.ID)); got != AuthorityFine {
+	if got := stands(ph.ID); got != AuthorityFine {
 		t.Errorf("a phone that has the authority: %q", got)
 	}
 
 	// The next certificate is checked by the second authority, which the
 	// phone has already; a third one it does not have
 	trust.Authorities = list[1:]
-	if got := e.svc.Authority(e.reload(ph.ID)); got != AuthorityFine {
+	if got := stands(ph.ID); got != AuthorityFine {
 		t.Errorf("after the change to the second authority: %q", got)
 	}
 	trust.Authorities = testAuthorities(t, 3)[2:]
-	if got := e.svc.Authority(e.reload(ph.ID)); got != AuthorityWaits {
+	if got := stands(ph.ID); got != AuthorityWaits {
 		t.Errorf("after the change to an authority the phone does not have: %q", got)
 	}
 	trust = certs.Trust{Public: true}
-	if got := e.get(e.own(ph, AuthorityFile, yealinkUAStr)); got.status != 404 || e.svc.Authority(e.reload(ph.ID)) != AuthorityFine {
+	if got := e.get(e.own(ph, AuthorityFile, yealinkUAStr)); got.status != 404 || stands(ph.ID) != AuthorityFine {
 		t.Errorf("with a public certificate: %d", got.status)
 	}
 }
@@ -273,6 +274,7 @@ func TestAPhoneLoadsTheServersAuthority(t *testing.T) {
 func TestThePreviewHasTheAuthorityWithoutTheToken(t *testing.T) {
 	e := newTestEnv(t)
 	e.svc.Trust = func() certs.Trust { return certs.Trust{Authorities: testAuthorities(t, 1)} }
+	e.set.OwnHTTPS = true
 	ph := e.phone("001565aabb01", "yealink-t54w", "17")
 	files, err := e.svc.Preview(context.Background(), e.set, ph)
 	if err != nil {
@@ -284,6 +286,49 @@ func TestThePreviewHasTheAuthorityWithoutTheToken(t *testing.T) {
 	for _, f := range files {
 		if strings.Contains(f.Content, e.svc.Tokens.For(ph.ID, 0)) {
 			t.Errorf("%s shows the phone's token", f.Name)
+		}
+	}
+}
+
+// Behind a reverse proxy a phone meets the proxy's certificate when it
+// fetches. The server's own matters to it for SIP over TLS alone, and not at
+// all when it registers without TLS.
+func TestBehindAProxyTheServersCertificateIsForSIPAlone(t *testing.T) {
+	e := newTestEnv(t)
+	e.svc.Trust = func() certs.Trust { return certs.Trust{Authorities: testAuthorities(t, 1)} }
+	device := func(transport string) {
+		e.store.AddDevice(Device{ID: "17", DepartmentID: 1, Username: "dev-17", Password: "sip-pass-17", Name: "Anna Fischer", Extension: "201", Enabled: true, Transport: transport})
+	}
+	for _, tc := range []struct{ model, ua, file, fetch, sip string }{
+		{"panasonic-hdv230", panasonicTestAgent, "Config00005e0053e5.cfg", "HTTP_SSL_VERIFY", "SIP_TLS_VERIFY_1"},
+		{"grandstream-gxp2130", "Grandstream GXP2130 1.0.11.106", "cfg00005e0053e5.xml", "security.validate.serverCertificate", "account.1.sip.validate.certificationChain"},
+	} {
+		ph := e.phone("00005e0053e5", tc.model, "17")
+		body := func(transport string) string {
+			t.Helper()
+			device(transport)
+			got := e.get(e.own(ph, tc.file, tc.ua))
+			if got.status != 200 {
+				t.Fatalf("%s: %d (%s)", tc.model, got.status, e.lastFetch().Reason)
+			}
+			return got.body
+		}
+		udp, tls := body(TransportUDP), body(TransportTLS)
+		if strings.Contains(udp, AuthorityFile) || len(e.svc.ListWarnings(context.Background(), e.set, e.reload(ph.ID))) != map[string]int{"panasonic-hdv230": 0, "grandstream-gxp2130": 1}[tc.model] {
+			t.Errorf("%s: a phone that never meets the certificate is told of it", tc.model)
+		}
+		switch tc.model {
+		case "panasonic-hdv230":
+			if v := settingValues(tls, tc.fetch); len(v) != 0 || !slices.Equal(settingValues(tls, tc.sip), []string{"2"}) {
+				t.Errorf("%s: %s %v, %s %v", tc.model, tc.fetch, v, tc.sip, settingValues(tls, tc.sip))
+			}
+		default:
+			if !slices.Equal(settingValues(tls, tc.fetch), []string{"Yes"}) || !slices.Equal(settingValues(tls, tc.sip), []string{"No"}) {
+				t.Errorf("%s: %s %v, %s %v", tc.model, tc.fetch, settingValues(tls, tc.fetch), tc.sip, settingValues(tls, tc.sip))
+			}
+		}
+		if err := e.store.DeletePhone(context.Background(), ph.ID); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

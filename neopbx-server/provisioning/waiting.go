@@ -42,7 +42,7 @@ func (s *Service) configMark(ctx context.Context, set Settings, ph Phone) (strin
 		if spec.Kind != FileConfig {
 			continue
 		}
-		r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: ph.MAC, Trust: s.phoneTrust(set, ph)})
+		r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: ph.MAC, Trust: s.phoneTrust(set, ph, p.overTLS())})
 		if err != nil {
 			return "", err
 		}
