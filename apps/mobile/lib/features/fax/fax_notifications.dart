@@ -142,7 +142,6 @@ final faxProgressNotifierProvider = Provider<void>((ref) {
   if (!notification.supported) return;
   String? shownFor;
   Timer? again;
-  late final AppLifecycleListener lifecycle;
 
   Future<void> draw() async {
     again?.cancel();
@@ -173,11 +172,21 @@ final faxProgressNotifierProvider = Provider<void>((ref) {
     );
   }
 
-  lifecycle = AppLifecycleListener(onStateChange: (_) => unawaited(draw()));
+  final lifecycle = _LifecycleChanges(() => unawaited(draw()));
+  WidgetsBinding.instance.addObserver(lifecycle);
   ref.listen(faxSendingProvider, (_, _) => unawaited(draw()));
   ref.onDispose(() {
     again?.cancel();
-    lifecycle.dispose();
+    WidgetsBinding.instance.removeObserver(lifecycle);
     if (shownFor case final id?) unawaited(notification.cancel(id));
   });
 });
+
+class _LifecycleChanges with WidgetsBindingObserver {
+  _LifecycleChanges(this.changed);
+
+  final void Function() changed;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => changed();
+}
