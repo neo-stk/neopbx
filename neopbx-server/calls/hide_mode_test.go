@@ -56,7 +56,7 @@ func TestWhatTheLineReceivesForAHiddenCall(t *testing.T) {
 			out, err := pbx.Phone("a1").Dial(ctx, "#31#"+carriersim.National(carriersim.ToneNumber(tone)))
 			must(t, err)
 			must(t, out.WaitAnswered(ctx))
-			sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+			sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 			must(t, err)
 			number := carriersim.AddressDID(1)
 			if sim.Trunk == carriersim.Registration {
@@ -112,7 +112,7 @@ func TestAnEmergencyCallOnAPrivacyLineWithoutIdentityHeaderShowsTheNumber(t *tes
 	out, err := pbx.Phone("a1").Dial(ctx, "#31#112")
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if !sim.Emergency() || sim.Privacy != "" || strings.Contains(strings.ToLower(sim.FromHeader), "anonymous") {
 		t.Errorf("the emergency call went out hidden: From %q, Privacy %q, emergency %v", sim.FromHeader, sim.Privacy, sim.Emergency())
@@ -147,9 +147,7 @@ func TestALineThatCannotHideNeverSeesAHiddenCall(t *testing.T) {
 	if rec.Outcome != engine.OutcomeCannotHide {
 		t.Errorf("outcome %q, want %q", rec.Outcome, engine.OutcomeCannotHide)
 	}
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
-	for _, r := range recs {
+	for _, r := range waitRecords(t, pbx, placedCalls(0, "")) {
 		if r.Source == "pbx" {
 			t.Errorf("the line got the hidden call: %+v", r)
 		}

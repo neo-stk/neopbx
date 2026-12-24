@@ -95,7 +95,7 @@ func TestAnOutsidePartyAddedToACall(t *testing.T) {
 	must(t, in.Hears(ctx, outside.Tone()))
 	must(t, out.Hears(ctx, tone))
 	must(t, out.Hears(ctx, a1.Tone()))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.Number != carriersim.National(carriersim.ToneNumber(tone)) || sim.CallerNumber != carriersim.AddressDID(1) {
 		t.Errorf("the simulator saw %+v; want the number from alice with her caller ID", sim)

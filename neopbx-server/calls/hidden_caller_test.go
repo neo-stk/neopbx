@@ -148,9 +148,8 @@ func TestABlockedNumberIsRefusedWhenItsCallerHidesIt(t *testing.T) {
 		}
 	}
 	causes := map[int]int{}
-	records, err := pbx.Carrier.Records(pbx.Context())
-	must(t, err)
-	for _, r := range records {
+	// fallbackRings waited for the end of each call
+	for _, r := range waitRecords(t, pbx, placedCalls(0, "")) {
 		if r.Source == "test" && r.CallerNumber == blocked {
 			causes[r.Cause]++
 		}

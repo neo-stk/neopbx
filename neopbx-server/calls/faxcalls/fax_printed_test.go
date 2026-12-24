@@ -109,7 +109,7 @@ func sendPrinted(t *testing.T, t38 bool) {
 	if !r.Success || r.Pages != len(pages) || r.T38 != t38 {
 		t.Fatalf("result %+v", r)
 	}
-	got, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Number == carriersim.National(to) && rec.Fax != nil })
+	got, err := pbx.Carrier.WaitRecord(faxContext(t), func(rec carriersim.Record) bool { return rec.Number == carriersim.National(to) && rec.Fax != nil })
 	must(t, err)
 	if got.Fax.Status != "SUCCESS" || got.Fax.Pages != len(pages) {
 		t.Fatalf("the simulator received %+v", got)

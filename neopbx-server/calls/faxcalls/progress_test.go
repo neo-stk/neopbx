@@ -187,7 +187,7 @@ func sendPageByPage(t *testing.T, t38 bool) {
 	if got := liveFaxPages(pbx); !slices.Equal(got, []int{1, 2, 3}) {
 		t.Fatalf("call.fax named pages %v", got)
 	}
-	got, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Number == carriersim.National(to) && rec.Fax != nil })
+	got, err := pbx.Carrier.WaitRecord(faxContext(t), func(rec carriersim.Record) bool { return rec.Number == carriersim.National(to) && rec.Fax != nil })
 	must(t, err)
 	data, err := pbx.Carrier.ReadFile(ctx, got.Fax.File)
 	must(t, err)
@@ -275,7 +275,7 @@ func TestCancellingAFaxMidPageEndsItsCall(t *testing.T) {
 	if !r.Cancelled || r.Success || r.Pages != 1 {
 		t.Fatalf("result %+v", r)
 	}
-	got, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Number == carriersim.National(to) && rec.Fax != nil })
+	got, err := pbx.Carrier.WaitRecord(faxContext(t), func(rec carriersim.Record) bool { return rec.Number == carriersim.National(to) && rec.Fax != nil })
 	must(t, err)
 	if got.Fax.Status == "SUCCESS" || got.Fax.Pages != 1 {
 		t.Fatalf("the far end got %+v", got.Fax)

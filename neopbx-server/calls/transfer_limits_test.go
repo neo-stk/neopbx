@@ -80,7 +80,7 @@ func TestATransferToARingingOutsideCallFollowsTheCallLimits(t *testing.T) {
 			must(t, err)
 			must(t, consult.WaitRinging(ctx))
 			// The number rings at the simulator, not only in bob's ear.
-			_, err = pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Number == national })
+			_, err = pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Number == national })
 			must(t, err)
 			if tc.refused {
 				tc.guard.spend(target)
@@ -103,8 +103,7 @@ func TestATransferToARingingOutsideCallFollowsTheCallLimits(t *testing.T) {
 				if consult.WaitEnded(short) == nil {
 					t.Fatal("the ringing consultation call ended")
 				}
-				recs, err := pbx.Carrier.Records(ctx)
-				must(t, err)
+				recs := waitRecords(t, pbx, placedCalls(1, national))
 				if len(recs) != 1 || recs[0].Number != national || recs[0].Ended() {
 					t.Fatalf("the carrier saw %+v, want the one call still ringing", recs)
 				}
@@ -122,12 +121,11 @@ func TestATransferToARingingOutsideCallFollowsTheCallLimits(t *testing.T) {
 			must(t, in.WaitEnded(ctx))
 			// The consultation call ended and alice's call rings the
 			// number instead.
-			_, err = pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Number == national && r.Ended() })
+			_, err = pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Number == national && r.Ended() })
 			must(t, err)
-			_, err = pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Number == national && !r.Ended() })
+			_, err = pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Number == national && !r.Ended() })
 			must(t, err)
-			recs, err := pbx.Carrier.Records(ctx)
-			must(t, err)
+			recs := waitRecords(t, pbx, placedCalls(2, national))
 			if len(recs) != 2 {
 				t.Errorf("the carrier saw %d calls, want the ended consultation call and alice's", len(recs))
 			}
@@ -174,8 +172,8 @@ func TestARefusedTransferToARingingOutsideCallKeepsBothCallsWithAudio(t *testing
 	must(t, in.Resume(ctx))
 	must(t, in.HearsOnly(ctx, pbx.Phone("a1").Tone()))
 	must(t, first.HearsOnly(ctx, pbx.Phone("b1").Tone()))
-	if recs, err := pbx.Carrier.Records(ctx); err != nil || len(recs) != 1 {
-		t.Errorf("the carrier saw %+v %v, want only the consultation call", recs, err)
+	if recs := waitRecords(t, pbx, placedCalls(1, national)); len(recs) != 1 {
+		t.Errorf("the carrier saw %+v, want only the consultation call", recs)
 	}
 	must(t, consult.Hangup(ctx))
 	must(t, ringing.WaitEnded(ctx))

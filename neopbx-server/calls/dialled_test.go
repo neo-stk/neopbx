@@ -33,12 +33,7 @@ func TestShowNumberCodeAndTonesReachTheOutsidePhone(t *testing.T) {
 	must(t, in.WaitDTMF(ctx, "5"))
 	must(t, out.HearsOnly(ctx, outside.Tone()))
 	must(t, in.HearsOnly(ctx, pbx.Phone("a1").Tone()))
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
-	if len(recs) == 0 {
-		t.Fatal("the carrier saw no call")
-	}
-	if r := recs[0]; r.Source != "pbx" || r.CallerNumber != carriersim.AddressDID(1) || r.Privacy != "" {
+	if r := waitRecords(t, pbx, func(recs []carriersim.Record) bool { return len(recs) >= 1 })[0]; r.Source != "pbx" || r.CallerNumber != carriersim.AddressDID(1) || r.Privacy != "" {
 		t.Errorf("the carrier saw %+v, want the caller's number %s shown", r, carriersim.AddressDID(1))
 	}
 	must(t, out.Hangup(ctx))
