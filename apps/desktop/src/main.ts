@@ -47,7 +47,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import table from 'neopbx:strings';
-import { autostartEntry, autostartFile } from './autostart.ts';
+import { autostartEntry, autostartFile, FAX_ENTRY, faxSignInItem } from './autostart.ts';
 import { retryDelayMs } from './backoff.ts';
 import { renderOverlayBadgeBitmap, renderTrayIconBitmap } from './badge.ts';
 import {
@@ -973,9 +973,6 @@ const LETTER = new Set([
 	'BZ'
 ]);
 
-/** The name of the fax printer's entry among the programs Windows starts at sign-in */
-const FAX_ENTRY = 'NeoPBX Fax';
-
 /**
  * Whether the fax printer runs from the person's sign-in: on Windows only once somebody uses it, or
  * when an earlier version made the entry; elsewhere always.
@@ -1010,13 +1007,7 @@ function startFaxService(): void {
 		programArgs: args,
 		startAtSignIn:
 			process.platform === 'win32' && !profile
-				? (start) =>
-						app.setLoginItemSettings({
-							openAtLogin: start !== null,
-							name: FAX_ENTRY,
-							path: program,
-							args: (start ?? []).map((a) => (/\s/.test(a) ? `"${a}"` : a))
-						})
+				? (start) => app.setLoginItemSettings(faxSignInItem(program, start))
 				: undefined,
 		tr: () => tr,
 		systems: () => settings.systems.map((s) => ({ id: s.id, name: s.name, origin: s.origin })),

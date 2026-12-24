@@ -3,6 +3,8 @@
 ### Fixed
 - Removing the desktop app installed from the .msi takes the fax printer along while a printout waits: its background
   program, its start entry, the printer and the app's folder go, as with the .exe (#3082).
+- The fax printer of the Electron desktop app starts with Windows also when the person's folder has a space in its
+  name (#3091).
 - A policy file an account may not read counts as unreadable for the desktop app on Windows, whatever rights the app
   runs with.
 
