@@ -7660,7 +7660,7 @@
       "open_system_settings": "Open system settings",
       "passkey_none": "No passkey for this phone system was found on this computer.",
       "phone_links": "Open phone links with NeoPBX",
-      "policy_closed": "The policy on this computer can't be read: {reason}. The fax printer, the start at sign-in and updates stay off until it can.",
+      "policy_closed": "The policy on this computer can't be read: {reason}. The fax printer and the start at sign-in stay off until it can.",
       "policy_last_known": "The policy on this computer can't be read: {reason}. What it set last time still applies.",
       "policy_note": "Your administrator set some of these settings for this computer.",
       "policy_reason_json": "the file is not valid JSON",

@@ -1923,7 +1923,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Die Richtlinie auf diesem Computer kann nicht gelesen werden: $reason. Der Faxdrucker, der Start bei der Anmeldung und Updates bleiben aus, bis das wieder geht.';
+    return 'Die Richtlinie auf diesem Computer kann nicht gelesen werden: $reason. Der Faxdrucker und der Start bei der Anmeldung bleiben aus, bis das wieder geht.';
   }
 
   @override

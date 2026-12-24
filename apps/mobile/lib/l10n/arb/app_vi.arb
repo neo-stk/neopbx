@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Mở cài đặt hệ thống",
   "desktopPasskeyNone": "Không tìm thấy khóa truy cập cho hệ thống điện thoại này trên máy tính này.",
   "desktopPhoneLinks": "Mở liên kết điện thoại bằng NeoPBX",
-  "desktopPolicyClosed": "Không đọc được chính sách trên máy tính này: {reason}. Máy in fax, khởi động khi đăng nhập và cập nhật vẫn tắt cho đến khi đọc được.",
+  "desktopPolicyClosed": "Không đọc được chính sách trên máy tính này: {reason}. Máy in fax và khởi động khi đăng nhập vẫn tắt cho đến khi đọc được.",
   "desktopPolicyLastKnown": "Không đọc được chính sách trên máy tính này: {reason}. Những gì nó đặt lần trước vẫn được áp dụng.",
   "desktopPolicyNote": "Quản trị viên của bạn đã đặt một số cài đặt này cho máy tính này.",
   "desktopPolicyReasonJson": "tệp không phải JSON hợp lệ",

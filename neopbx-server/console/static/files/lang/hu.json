@@ -7660,7 +7660,7 @@
       "open_system_settings": "Rendszerbeállítások megnyitása",
       "passkey_none": "Ezen a számítógépen nem található hozzáférési kulcs ehhez a telefonrendszerhez.",
       "phone_links": "Telefonhivatkozások megnyitása a NeoPBX-ben",
-      "policy_closed": "A számítógép házirendje nem olvasható: {reason}. A faxnyomtató, a bejelentkezéskori indítás és a frissítések kikapcsolva maradnak, amíg nem olvasható.",
+      "policy_closed": "A számítógép házirendje nem olvasható: {reason}. A faxnyomtató és a bejelentkezéskori indítás kikapcsolva marad, amíg nem olvasható.",
       "policy_last_known": "A számítógép házirendje nem olvasható: {reason}. Továbbra is érvényes, amit legutóbb beállított.",
       "policy_note": "A rendszergazda ezen a számítógépen beállított néhányat ezek közül.",
       "policy_reason_json": "a fájl nem érvényes JSON",

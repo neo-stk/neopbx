@@ -1910,7 +1910,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Policyen på denne datamaskinen kan ikke leses: $reason. Faksskriveren, start ved pålogging og oppdateringer er av til den kan leses.';
+    return 'Policyen på denne datamaskinen kan ikke leses: $reason. Faksskriveren og start ved pålogging er av til den kan leses.';
   }
 
   @override

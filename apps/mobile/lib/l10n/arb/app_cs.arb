@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Otevřít nastavení systému",
   "desktopPasskeyNone": "Na tomto počítači nebyl nalezen žádný přístupový klíč pro tuto telefonní ústřednu.",
   "desktopPhoneLinks": "Otevírat telefonní odkazy v NeoPBX",
-  "desktopPolicyClosed": "Zásady na tomto počítači nelze přečíst: {reason}. Faxová tiskárna, spouštění při přihlášení a aktualizace zůstanou vypnuté, dokud to nepůjde.",
+  "desktopPolicyClosed": "Zásady na tomto počítači nelze přečíst: {reason}. Faxová tiskárna a spouštění při přihlášení zůstanou vypnuté, dokud to nepůjde.",
   "desktopPolicyLastKnown": "Zásady na tomto počítači nelze přečíst: {reason}. Dál platí nastavení, která určily naposledy.",
   "desktopPolicyNote": "Správce nastavil některá z těchto nastavení pro tento počítač.",
   "desktopPolicyReasonJson": "soubor není platný JSON",

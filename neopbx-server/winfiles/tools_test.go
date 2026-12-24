@@ -11,7 +11,7 @@ import (
 
 // Windows' command-line tools: antivirus programs watch who starts them, and an app that does can be
 // taken for a harmful one and removed (#3060).
-var toolRE = regexp.MustCompile(`(?i)\b(powershell|pwsh|csc|certutil|rundll32|whoami|schtasks|bitsadmin|mshta|wscript|cscript|(cmd|sc|reg|net|icacls|taskkill)\.exe)\b`)
+var toolRE = regexp.MustCompile(`(?i)\b(powershell|pwsh|csc|certutil|rundll32|whoami|schtasks|bitsadmin|mshta|wscript|cscript|(cmd|sc|reg|net|icacls|taskkill|explorer)\.exe)\b`)
 
 // Nothing of the desktop app's own starts one: not the app, not its helper, not the installers.
 func TestNoPartOfTheDesktopAppStartsWindowsTools(t *testing.T) {

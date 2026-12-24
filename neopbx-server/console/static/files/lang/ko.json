@@ -7660,7 +7660,7 @@
       "open_system_settings": "시스템 설정 열기",
       "passkey_none": "이 컴퓨터에서 이 전화 시스템의 패스키를 찾지 못했습니다.",
       "phone_links": "NeoPBX로 전화 링크 열기",
-      "policy_closed": "이 컴퓨터의 정책을 읽을 수 없습니다: {reason}. 읽을 수 있을 때까지 팩스 프린터, 로그인 시 시작, 업데이트가 꺼진 상태로 유지됩니다.",
+      "policy_closed": "이 컴퓨터의 정책을 읽을 수 없습니다: {reason}. 읽을 수 있을 때까지 팩스 프린터와 로그인 시 시작이 꺼진 상태로 유지됩니다.",
       "policy_last_known": "이 컴퓨터의 정책을 읽을 수 없습니다: {reason}. 마지막으로 정한 설정이 계속 적용됩니다.",
       "policy_note": "관리자가 이 컴퓨터의 일부 설정을 지정했습니다.",
       "policy_reason_json": "파일이 올바른 JSON이 아닙니다",

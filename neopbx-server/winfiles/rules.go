@@ -89,3 +89,19 @@ func onlyMine(a access, me string, protected bool) string {
 	}
 	return ""
 }
+
+// othersMayAdd reports whether somebody other than the administrators could put a file into a folder.
+func othersMayAdd(a access, trusted []string) bool {
+	if a.open || !slices.Contains(trusted, a.owner) {
+		return true
+	}
+	for _, e := range a.entries {
+		if e.kind == entryDeny || e.flags&entryInheritOnly != 0 || slices.Contains(trusted, e.sid) {
+			continue
+		}
+		if e.kind != entryAllow || e.rights&(rightWriteData|folderChanges|rightGenericWrite) != 0 {
+			return true
+		}
+	}
+	return false
+}

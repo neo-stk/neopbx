@@ -1919,7 +1919,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Het beleid op deze computer kan niet worden gelezen: $reason. De faxprinter, het starten bij aanmelden en updates blijven uit tot dat wel kan.';
+    return 'Het beleid op deze computer kan niet worden gelezen: $reason. De faxprinter en het starten bij aanmelden blijven uit tot dat wel kan.';
   }
 
   @override

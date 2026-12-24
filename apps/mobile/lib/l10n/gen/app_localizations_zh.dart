@@ -1886,7 +1886,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return '无法读取此计算机上的策略：$reason。在能够读取之前，传真打印机、登录时启动和更新保持关闭。';
+    return '无法读取此计算机上的策略：$reason。在能够读取之前，传真打印机和登录时启动保持关闭。';
   }
 
   @override
@@ -6584,7 +6584,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return '無法讀取此電腦上的原則：$reason。在能夠讀取之前，傳真印表機、登入時啟動和更新會保持關閉。';
+    return '無法讀取此電腦上的原則：$reason。在能夠讀取之前，傳真印表機和登入時啟動會保持關閉。';
   }
 
   @override

@@ -59,3 +59,22 @@ func TestTheLogIsTheAccountsAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestWhoCouldPutAFileIntoAFolder(t *testing.T) {
+	trusted := []string{admins, system}
+	readers := entry{sid: users, rights: 0x1200A9}
+	for name, c := range map[string]struct {
+		a    access
+		want bool
+	}{
+		"administrators alone":    {access{owner: admins, entries: []entry{{sid: admins, rights: rightsAll}, readers}}, false},
+		"as ProgramData gives it": {access{owner: admins, entries: []entry{readers, {sid: users, rights: 0x116}}}, true},
+		"somebody's own folder":   {access{owner: clara, entries: []entry{readers}}, true},
+		"no list":                 {access{owner: admins, open: true}, true},
+		"a denial":                {access{owner: admins, entries: []entry{{kind: entryDeny, sid: users, rights: rightsAll}, readers}}, false},
+	} {
+		if got := othersMayAdd(c.a, trusted); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

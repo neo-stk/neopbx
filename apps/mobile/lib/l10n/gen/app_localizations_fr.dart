@@ -1923,7 +1923,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'La stratégie de cet ordinateur ne peut pas être lue : $reason. L’imprimante fax, le démarrage à l’ouverture de session et les mises à jour restent désactivés en attendant.';
+    return 'La stratégie de cet ordinateur ne peut pas être lue : $reason. L’imprimante fax et le démarrage à l’ouverture de session restent désactivés en attendant.';
   }
 
   @override

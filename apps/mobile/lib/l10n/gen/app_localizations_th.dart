@@ -1899,7 +1899,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'อ่านนโยบายบนคอมพิวเตอร์เครื่องนี้ไม่ได้: $reason เครื่องพิมพ์แฟกซ์ การเริ่มเมื่อลงชื่อเข้าใช้ และการอัปเดตจะปิดอยู่จนกว่าจะอ่านได้';
+    return 'อ่านนโยบายบนคอมพิวเตอร์เครื่องนี้ไม่ได้: $reason เครื่องพิมพ์แฟกซ์และการเริ่มเมื่อลงชื่อเข้าใช้จะปิดอยู่จนกว่าจะอ่านได้';
   }
 
   @override

@@ -83,13 +83,13 @@ void main() {
     });
 
     test('the file is machine-wide', () {
-      expect(policyFilePath(TargetPlatform.linux, const {}), '/etc/neopbx/policy.json');
+      expect(policyFilePath(TargetPlatform.linux), '/etc/neopbx/policy.json');
       expect(
-        policyFilePath(TargetPlatform.windows, const {'ProgramData': r'D:\ProgramData'}),
+        policyFilePath(TargetPlatform.windows, programData: r'D:\ProgramData'),
         r'D:\ProgramData\NeoPBX\policy.json',
       );
-      expect(policyFilePath(TargetPlatform.macOS, const {}), '/Library/Application Support/NeoPBX/policy.json');
-      expect(policyFilePath(TargetPlatform.android, const {}), isNull);
+      expect(policyFilePath(TargetPlatform.macOS), '/Library/Application Support/NeoPBX/policy.json');
+      expect(policyFilePath(TargetPlatform.android), isNull);
     });
   });
 
@@ -542,7 +542,7 @@ void main() {
           untrusted.contains(code)
               ? 'A policy file was found but is not used: $words.'
               : "The policy on this computer can't be read: $words. "
-                    'The fax printer, the start at sign-in and updates stay off until it can.',
+                    'The fax printer and the start at sign-in stay off until it can.',
         ),
         findsOneWidget,
       );
@@ -577,12 +577,15 @@ void main() {
       const PolicyFile.refused('file_too_large'),
       const PolicyFile.text('{"updates": fal'),
     ]) {
-      test('${broken.problem ?? 'not JSON'}: what a policy could forbid stays off', () async {
-        file = broken;
-        final policy = await app().read(desktopPolicyProvider.future);
-        expect((policy.faxPrinter, policy.startAtSignIn, policy.updates), (false, false, false));
-        expect(policy.unread, UnreadPolicy.closed);
-      });
+      test(
+        '${broken.problem ?? 'not JSON'}: the fax printer and the start at sign-in stay off, updates go on',
+        () async {
+          file = broken;
+          final policy = await app().read(desktopPolicyProvider.future);
+          expect((policy.faxPrinter, policy.startAtSignIn, policy.updates), (false, false, null));
+          expect(policy.unread, UnreadPolicy.closed);
+        },
+      );
     }
 
     test('the policy read last applies meanwhile, and the file once it can be read', () async {
@@ -600,6 +603,31 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 60));
       final now = await c.read(desktopPolicyProvider.future);
       expect((now.updates, now.faxPrinter, now.unread), (true, null, null));
+    });
+
+    test('a kept text that is no policy any more counts as none', () async {
+      await prefs.setString(lastPolicyKey, '{"updates": fal');
+      file = const PolicyFile.refused('file_timeout');
+      final policy = await app().read(desktopPolicyProvider.future);
+      expect((policy.unread, policy.faxPrinter), (UnreadPolicy.closed, false));
+    });
+
+    test('a slow answer holds nothing up: the stand-in applies, then the file', () async {
+      final slow = Completer<PolicyFile>();
+      final c = ProviderContainer(
+        overrides: [
+          preferencesProvider.overrideWithValue(prefs),
+          policyReaderProvider.overrideWithValue(() => slow.future),
+          policyPatienceProvider.overrideWithValue(const Duration(milliseconds: 10)),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(desktopPolicyProvider, (_, _) {});
+      expect((await c.read(desktopPolicyProvider.future)).unread, UnreadPolicy.closed);
+      slow.complete(const PolicyFile.text('{"fax_printer": true}'));
+      await pumpEventQueue();
+      final now = await c.read(desktopPolicyProvider.future);
+      expect((now.unread, now.faxPrinter), (null, true));
     });
 
     test('a policy the administrator took away is not kept', () async {

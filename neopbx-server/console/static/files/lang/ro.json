@@ -7660,7 +7660,7 @@
       "open_system_settings": "Deschide setările sistemului",
       "passkey_none": "Pe acest computer nu a fost găsită nicio cheie de acces pentru acest sistem telefonic.",
       "phone_links": "Deschide linkurile telefonice cu NeoPBX",
-      "policy_closed": "Politica de pe acest computer nu poate fi citită: {reason}. Imprimanta fax, pornirea la conectare și actualizările rămân oprite până când poate fi citită.",
+      "policy_closed": "Politica de pe acest computer nu poate fi citită: {reason}. Imprimanta fax și pornirea la conectare rămân oprite până când poate fi citită.",
       "policy_last_known": "Politica de pe acest computer nu poate fi citită: {reason}. Rămâne valabil ce a stabilit ultima dată.",
       "policy_note": "Administratorul a setat unele dintre aceste setări pentru acest computer.",
       "policy_reason_json": "fișierul nu este JSON valid",

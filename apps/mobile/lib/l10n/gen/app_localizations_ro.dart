@@ -1917,7 +1917,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Politica de pe acest computer nu poate fi citită: $reason. Imprimanta fax, pornirea la conectare și actualizările rămân oprite până când poate fi citită.';
+    return 'Politica de pe acest computer nu poate fi citită: $reason. Imprimanta fax și pornirea la conectare rămân oprite până când poate fi citită.';
   }
 
   @override

@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Sistem ayarlarını aç",
   "desktopPasskeyNone": "Bu bilgisayarda bu telefon sistemi için geçiş anahtarı bulunamadı.",
   "desktopPhoneLinks": "Telefon bağlantılarını NeoPBX ile aç",
-  "desktopPolicyClosed": "Bu bilgisayardaki ilke okunamıyor: {reason}. Okunabilene kadar faks yazıcısı, oturum açılışında başlatma ve güncellemeler kapalı kalır.",
+  "desktopPolicyClosed": "Bu bilgisayardaki ilke okunamıyor: {reason}. Okunabilene kadar faks yazıcısı ve oturum açılışında başlatma kapalı kalır.",
   "desktopPolicyLastKnown": "Bu bilgisayardaki ilke okunamıyor: {reason}. Son belirlediği ayarlar geçerli olmaya devam ediyor.",
   "desktopPolicyNote": "Yöneticiniz bu bilgisayar için bu ayarların bazılarını belirledi.",
   "desktopPolicyReasonJson": "dosya geçerli bir JSON değil",

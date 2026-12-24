@@ -1919,7 +1919,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Não é possível ler a política deste computador: $reason. A impressora de fax, o arranque ao iniciar sessão e as atualizações ficam desligados até ser possível.';
+    return 'Não é possível ler a política deste computador: $reason. A impressora de fax e o arranque ao iniciar sessão ficam desligados até ser possível.';
   }
 
   @override

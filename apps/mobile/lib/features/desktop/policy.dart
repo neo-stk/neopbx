@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +9,7 @@ import '../../app/providers.dart';
 import '../../core/api/server_address.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/platform/desktop_platform.dart';
+import '../../core/platform/windows_paths.dart';
 import '../../core/platform/windows_registry.dart';
 import 'call_page.dart';
 import 'desktop_providers.dart';
@@ -51,15 +51,11 @@ class DesktopPolicy {
   });
 
   /// The policy while the file cannot be read and no earlier one is known:
-  /// what a policy could forbid stays off, so a managed computer never gets
-  /// more than its administrator allowed.
-  factory DesktopPolicy.closed(List<String> problems) => DesktopPolicy(
-    startAtSignIn: false,
-    faxPrinter: false,
-    updates: false,
-    problems: problems,
-    unread: UnreadPolicy.closed,
-  );
+  /// the fax printer and the start at sign-in stay off, so a managed computer
+  /// never gets more than its administrator allowed. Updates go on: one may
+  /// bring the repair, and only a policy that is known holds them off.
+  factory DesktopPolicy.closed(List<String> problems) =>
+      DesktopPolicy(startAtSignIn: false, faxPrinter: false, problems: problems, unread: UnreadPolicy.closed);
 
   /// [json]: the text as the worker decoded it ([PolicyFile.json]); when
   /// left out it is decoded here.
@@ -264,8 +260,11 @@ enum UnreadPolicy {
 String policyProblemField(String name) => RegExp(r'^[A-Za-z0-9_]{1,32}$').hasMatch(name) ? name : '?';
 
 /// Where the policy file is: machine-wide, writable by administrators only.
-String? policyFilePath(TargetPlatform platform, Map<String, String> environment) => switch (platform) {
-  TargetPlatform.windows => '${environment['ProgramData'] ?? r'C:\ProgramData'}\\NeoPBX\\policy.json',
+///
+/// [programData] is Windows' folder as Windows names it, never as the
+/// environment says: that is the person's to set.
+String? policyFilePath(TargetPlatform platform, {String? programData}) => switch (platform) {
+  TargetPlatform.windows => '${programData ?? r'C:\ProgramData'}\\NeoPBX\\policy.json',
   TargetPlatform.macOS => '/Library/Application Support/NeoPBX/policy.json',
   TargetPlatform.linux => '/etc/neopbx/policy.json',
   _ => null,
@@ -337,14 +336,17 @@ Future<PolicyFile> readPolicyFile(
 /// Where the policy file is on this computer, and from where the folders
 /// above it must be an administrator's.
 final policyLocationProvider = Provider<({String? path, String trustedFrom, int trustedUid})>(
-  (ref) => (path: policyFilePath(defaultTargetPlatform, Platform.environment), trustedFrom: '/', trustedUid: 0),
+  (ref) =>
+      (path: policyFilePath(defaultTargetPlatform, programData: windowsProgramData()), trustedFrom: '/', trustedUid: 0),
 );
 
 /// Where the text of the policy read last is kept.
 const lastPolicyKey = 'desktop.policy.last';
 
-/// How long after a policy file could not be read the app looks again.
+/// How long after a policy file could not be read the app looks again; twice
+/// as long after each further time, up to [policyRetryAtMost].
 final policyRetryProvider = Provider<Duration>((ref) => const Duration(minutes: 1));
+const policyRetryAtMost = Duration(hours: 1);
 
 /// Reads the policy file ([readPolicyFile]).
 final policyReaderProvider = Provider<Future<PolicyFile> Function()>((ref) {
@@ -361,30 +363,80 @@ final policyReaderProvider = Provider<Future<PolicyFile> Function()>((ref) {
   };
 });
 
+/// How long anything waits for the policy file. After that the app goes by
+/// what stands in for it, and takes the file's answer when it comes.
+final policyPatienceProvider = Provider<Duration>((ref) => const Duration(seconds: 3));
+
+/// What a look at the policy file leaves for the next one.
+class _PolicyLooks {
+  /// The answer that came after the app stopped waiting for it.
+  PolicyFile? late;
+
+  /// How often in a row the file could not be read.
+  int failed = 0;
+}
+
+final _policyLooksProvider = Provider<_PolicyLooks>((ref) => _PolicyLooks());
+
+/// The administrator's policy for this computer.
 ///
 /// A file that is there and cannot be read, checked or understood never
 /// gives more than the administrator allowed: the policy read last applies,
-/// and without one what a policy could forbid stays off ([UnreadPolicy]).
+/// and without one the fax printer and the start at sign-in stay off
+/// ([UnreadPolicy]).
 final desktopPolicyProvider = FutureProvider<DesktopPolicy>((ref) async {
   if (!isDesktopPlatform) return DesktopPolicy.none;
   final prefs = ref.read(preferencesProvider);
-  final file = await ref.watch(policyReaderProvider)();
+  final looks = ref.read(_policyLooksProvider);
+  final reader = ref.watch(policyReaderProvider);
+  var file = looks.late;
+  looks.late = null;
+  var coming = false;
+  if (file == null) {
+    final reading = reader();
+    file = await reading.timeout(
+      ref.read(policyPatienceProvider),
+      onTimeout: () {
+        coming = true;
+        return const PolicyFile.refused('file_timeout');
+      },
+    );
+    if (coming) {
+      unawaited(
+        reading.then((answer) {
+          if (!ref.mounted) return;
+          looks.late = answer;
+          ref.invalidateSelf();
+        }),
+      );
+    }
+  }
   final text = file.text;
   if (text == null && file.problem == null) {
+    looks.failed = 0;
     await prefs.remove(lastPolicyKey);
     return DesktopPolicy.none;
   }
   final policy = text != null ? DesktopPolicy.parse(text, json: file.json) : DesktopPolicy(problems: [file.problem!]);
   if (policy.refusedReason == null) {
+    looks.failed = 0;
     await prefs.setString(lastPolicyKey, text!);
     return policy;
   }
   if (policy.notAnAdministrators) return policy;
-  // There and not readable now: looked at again, a slow computer answers later
-  final again = Timer(ref.read(policyRetryProvider), ref.invalidateSelf);
-  ref.onDispose(again.cancel);
-  final last = await prefs.getString(lastPolicyKey);
-  return last == null ? DesktopPolicy.closed(policy.problems) : DesktopPolicy.parse(last).asLastKnown(policy.problems);
+  if (!coming) {
+    // Looked at again, ever more seldom
+    final wait = ref.read(policyRetryProvider) * (1 << looks.failed.clamp(0, 6));
+    looks.failed++;
+    final again = Timer(wait < policyRetryAtMost ? wait : policyRetryAtMost, ref.invalidateSelf);
+    ref.onDispose(again.cancel);
+  }
+  final kept = await prefs.getString(lastPolicyKey);
+  final last = kept == null ? null : DesktopPolicy.parse(kept);
+  // A kept text that is no policy any more says nothing about what was allowed
+  return last == null || last.refusedReason != null
+      ? DesktopPolicy.closed(policy.problems)
+      : last.asLastKnown(policy.problems);
 });
 
 /// Where the server preset at the first start came from.

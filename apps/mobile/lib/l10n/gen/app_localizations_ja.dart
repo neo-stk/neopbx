@@ -1887,7 +1887,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'このコンピューターのポリシーを読み取れません: $reason。読み取れるようになるまで、FAXプリンター、サインイン時の起動、更新はオフのままです。';
+    return 'このコンピューターのポリシーを読み取れません: $reason。読み取れるようになるまで、FAXプリンターとサインイン時の起動はオフのままです。';
   }
 
   @override

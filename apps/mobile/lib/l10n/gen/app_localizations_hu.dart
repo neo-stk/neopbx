@@ -1916,7 +1916,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'A számítógép házirendje nem olvasható: $reason. A faxnyomtató, a bejelentkezéskori indítás és a frissítések kikapcsolva maradnak, amíg nem olvasható.';
+    return 'A számítógép házirendje nem olvasható: $reason. A faxnyomtató és a bejelentkezéskori indítás kikapcsolva marad, amíg nem olvasható.';
   }
 
   @override

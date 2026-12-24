@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'app_permissions.dart';
 import 'desktop_platform.dart';
+import 'windows_open.dart';
 import 'windows_registry.dart';
 
 /// [AppPermissions] on a computer.
@@ -19,16 +20,15 @@ class DesktopAppPermissions implements AppPermissions {
   DesktopAppPermissions({
     TargetPlatform? platform,
     AppPermissions? macOS,
-    ProgramRunner? run,
+    this.openOnWindows = windowsOpen,
     WindowsRegistry? registry,
   }) : _platform = platform ?? defaultTargetPlatform,
        _macOS = macOS ?? const PlatformAppPermissions(),
-       _run = run ?? runProgram,
        _registry = registry ?? windowsRegistry;
 
   final TargetPlatform _platform;
   final AppPermissions _macOS;
-  final ProgramRunner _run;
+  final TargetOpener openOnWindows;
   final WindowsRegistry _registry;
 
   static const _consentStore =
@@ -85,12 +85,7 @@ class DesktopAppPermissions implements AppPermissions {
   Future<bool> openAppSettings() async {
     if (_isMac) return _macOS.openAppSettings();
     if (_isWindows) {
-      try {
-        await _run('explorer.exe', ['ms-settings:privacy-microphone']);
-        return true;
-      } on Object {
-        return false;
-      }
+      return openOnWindows('ms-settings:privacy-microphone');
     }
     return false;
   }

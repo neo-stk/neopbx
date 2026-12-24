@@ -106,9 +106,66 @@ func TestThePolicyIsReadOnlyWhenAdministratorsWroteIt(t *testing.T) {
 	if why, _ := readPolicy(root, path, 100); why != "file_writable" {
 		t.Errorf("one everybody may write: %q", why)
 	}
+	if err := os.Link(path, filepath.Join(root, "second.json")); err != nil {
+		t.Fatal(err)
+	}
+	setList(t, path, good)
+	if why, _ := readPolicy(root, path, 100); why != "file_link" {
+		t.Errorf("one with a second name: %q", why)
+	}
 	for _, m := range administrators() {
 		if !strings.HasPrefix(m, "S-1-") {
 			t.Errorf("a member that is no account: %q", m)
 		}
+	}
+}
+
+// Somebody may put a file where they can and keep everybody from reading it, or hold an
+// administrator's open. The first counts for nothing, the second is an administrator's policy that
+// cannot be read.
+func TestAnUnreadablePolicyIsJudgedByWhoCouldHavePutItThere(t *testing.T) {
+	if !Administrator() {
+		t.Skip("needs files that belong to an administrator")
+	}
+	const (
+		locked = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)"
+		usual  = locked + "(A;CI;0x116;;;BU)" // as a folder in ProgramData gets it: everybody may add files
+		good   = "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1200a9;;;BU)"
+		hidden = "D:P(D;;FA;;;WD)"
+	)
+	for name, c := range map[string]struct {
+		folder, file string
+		hold         bool
+		want         string
+	}{
+		"hidden, where anybody may add files":         {usual, hidden, false, "file_owner"},
+		"hidden, where only administrators may":       {locked, hidden, false, "file_unreadable"},
+		"an administrator's, held open by somebody":   {usual, good, true, "file_unreadable"},
+		"one everybody may write, held by somebody":   {usual, good + "(A;;0x2;;;BU)", true, "file_writable"},
+		"an administrator's nobody holds, to compare": {usual, good, false, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "NeoPBX", "policy.json")
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			setList(t, filepath.Dir(path), c.folder)
+			setList(t, path, c.file)
+			t.Cleanup(func() { setList(t, path, good) })
+			if c.hold {
+				h, err := openAt(path, windows.GENERIC_READ, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = windows.CloseHandle(h) }()
+			}
+			if why, _ := readPolicy(root, path, 100); why != c.want {
+				t.Errorf("%q, want %q", why, c.want)
+			}
+		})
 	}
 }

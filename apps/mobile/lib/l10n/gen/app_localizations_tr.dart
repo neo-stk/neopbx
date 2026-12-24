@@ -1909,7 +1909,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Bu bilgisayardaki ilke okunamıyor: $reason. Okunabilene kadar faks yazıcısı, oturum açılışında başlatma ve güncellemeler kapalı kalır.';
+    return 'Bu bilgisayardaki ilke okunamıyor: $reason. Okunabilene kadar faks yazıcısı ve oturum açılışında başlatma kapalı kalır.';
   }
 
   @override

@@ -7660,7 +7660,7 @@
       "open_system_settings": "Åpne systeminnstillinger",
       "passkey_none": "Ingen passnøkkel for dette telefonsystemet ble funnet på denne datamaskinen.",
       "phone_links": "Åpne telefonlenker med NeoPBX",
-      "policy_closed": "Policyen på denne datamaskinen kan ikke leses: {reason}. Faksskriveren, start ved pålogging og oppdateringer er av til den kan leses.",
+      "policy_closed": "Policyen på denne datamaskinen kan ikke leses: {reason}. Faksskriveren og start ved pålogging er av til den kan leses.",
       "policy_last_known": "Policyen på denne datamaskinen kan ikke leses: {reason}. Det den satte sist, gjelder fortsatt.",
       "policy_note": "Administratoren din har satt noen av disse innstillingene for denne datamaskinen.",
       "policy_reason_json": "filen er ikke gyldig JSON",

@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Abrir ajustes del sistema",
   "desktopPasskeyNone": "No se encontró ninguna llave de acceso para esta centralita en este ordenador.",
   "desktopPhoneLinks": "Abrir enlaces telefónicos con NeoPBX",
-  "desktopPolicyClosed": "No se puede leer la política de este ordenador: {reason}. La impresora de fax, el inicio al iniciar sesión y las actualizaciones quedan desactivados hasta que se pueda.",
+  "desktopPolicyClosed": "No se puede leer la política de este ordenador: {reason}. La impresora de fax y el inicio al iniciar sesión quedan desactivados hasta que se pueda.",
   "desktopPolicyLastKnown": "No se puede leer la política de este ordenador: {reason}. Sigue vigente lo que estableció la última vez.",
   "desktopPolicyNote": "Tu administrador fijó algunos de estos ajustes para este ordenador.",
   "desktopPolicyReasonJson": "el archivo no es JSON válido",

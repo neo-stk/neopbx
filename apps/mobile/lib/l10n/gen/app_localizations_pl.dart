@@ -1918,7 +1918,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Nie można odczytać zasad na tym komputerze: $reason. Drukarka faksowa, uruchamianie przy logowaniu i aktualizacje pozostają wyłączone, dopóki nie będzie to możliwe.';
+    return 'Nie można odczytać zasad na tym komputerze: $reason. Drukarka faksowa i uruchamianie przy logowaniu pozostają wyłączone, dopóki nie będzie to możliwe.';
   }
 
   @override

@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Buka pengaturan sistem",
   "desktopPasskeyNone": "Tidak ada kunci sandi untuk sistem telepon ini di komputer ini.",
   "desktopPhoneLinks": "Buka tautan telepon dengan NeoPBX",
-  "desktopPolicyClosed": "Kebijakan di komputer ini tidak dapat dibaca: {reason}. Printer faks, mulai saat masuk, dan pembaruan tetap nonaktif sampai kebijakan dapat dibaca.",
+  "desktopPolicyClosed": "Kebijakan di komputer ini tidak dapat dibaca: {reason}. Printer faks dan mulai saat masuk tetap nonaktif sampai kebijakan dapat dibaca.",
   "desktopPolicyLastKnown": "Kebijakan di komputer ini tidak dapat dibaca: {reason}. Pengaturan yang ditetapkannya terakhir kali tetap berlaku.",
   "desktopPolicyNote": "Administrator Anda mengatur sebagian pengaturan ini untuk komputer ini.",
   "desktopPolicyReasonJson": "file bukan JSON yang valid",

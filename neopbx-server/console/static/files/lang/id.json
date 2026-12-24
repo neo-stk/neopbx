@@ -7660,7 +7660,7 @@
       "open_system_settings": "Buka pengaturan sistem",
       "passkey_none": "Tidak ada kunci sandi untuk sistem telepon ini di komputer ini.",
       "phone_links": "Buka tautan telepon dengan NeoPBX",
-      "policy_closed": "Kebijakan di komputer ini tidak dapat dibaca: {reason}. Printer faks, mulai saat masuk, dan pembaruan tetap nonaktif sampai kebijakan dapat dibaca.",
+      "policy_closed": "Kebijakan di komputer ini tidak dapat dibaca: {reason}. Printer faks dan mulai saat masuk tetap nonaktif sampai kebijakan dapat dibaca.",
       "policy_last_known": "Kebijakan di komputer ini tidak dapat dibaca: {reason}. Pengaturan yang ditetapkannya terakhir kali tetap berlaku.",
       "policy_note": "Administrator Anda mengatur sebagian pengaturan ini untuk komputer ini.",
       "policy_reason_json": "file bukan JSON yang valid",

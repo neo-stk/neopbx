@@ -132,14 +132,14 @@ void main() {
       final p = DesktopAppPermissions(
         platform: TargetPlatform.windows,
         registry: registry,
-        run: (exe, args) async {
-          ran.add('$exe ${args.join(' ')}');
-          return (exitCode: 0, stdout: '');
+        openOnWindows: (target) async {
+          ran.add(target);
+          return true;
         },
       );
       expect(await p.microphoneStatus(), PermissionState.denied);
       expect(await p.openAppSettings(), isTrue);
-      expect(ran, ['explorer.exe ms-settings:privacy-microphone']);
+      expect(ran, ['ms-settings:privacy-microphone']);
     });
 
     test('Windows: off for the whole computer means denied (#1159)', () async {
@@ -166,7 +166,7 @@ void main() {
     test('Linux asks nobody; macOS asks the system', () async {
       final linux = DesktopAppPermissions(
         platform: TargetPlatform.linux,
-        run: (_, _) async => fail('no process on Linux'),
+        openOnWindows: (_) async => fail('nothing opens on Linux'),
       );
       expect(await linux.microphoneStatus(), PermissionState.granted);
       expect(await linux.notificationsStatus(), PermissionState.granted);

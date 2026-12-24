@@ -1913,7 +1913,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Policyn på den här datorn kan inte läsas: $reason. Faxskrivaren, start vid inloggning och uppdateringar är av tills den kan läsas.';
+    return 'Policyn på den här datorn kan inte läsas: $reason. Faxskrivaren och start vid inloggning är av tills den kan läsas.';
   }
 
   @override

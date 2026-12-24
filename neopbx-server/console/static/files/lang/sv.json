@@ -7660,7 +7660,7 @@
       "open_system_settings": "Öppna systeminställningar",
       "passkey_none": "Ingen nyckel för det här telefonsystemet hittades på den här datorn.",
       "phone_links": "Öppna telefonlänkar med NeoPBX",
-      "policy_closed": "Policyn på den här datorn kan inte läsas: {reason}. Faxskrivaren, start vid inloggning och uppdateringar är av tills den kan läsas.",
+      "policy_closed": "Policyn på den här datorn kan inte läsas: {reason}. Faxskrivaren och start vid inloggning är av tills den kan läsas.",
       "policy_last_known": "Policyn på den här datorn kan inte läsas: {reason}. Det den angav senast gäller fortfarande.",
       "policy_note": "Din administratör har ställt in några av inställningarna för den här datorn.",
       "policy_reason_json": "filen är inte giltig JSON",

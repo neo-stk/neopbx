@@ -1907,7 +1907,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Zásady na tomto počítači nelze přečíst: $reason. Faxová tiskárna, spouštění při přihlášení a aktualizace zůstanou vypnuté, dokud to nepůjde.';
+    return 'Zásady na tomto počítači nelze přečíst: $reason. Faxová tiskárna a spouštění při přihlášení zůstanou vypnuté, dokud to nepůjde.';
   }
 
   @override

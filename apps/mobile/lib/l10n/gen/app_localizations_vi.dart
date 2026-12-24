@@ -1909,7 +1909,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Không đọc được chính sách trên máy tính này: $reason. Máy in fax, khởi động khi đăng nhập và cập nhật vẫn tắt cho đến khi đọc được.';
+    return 'Không đọc được chính sách trên máy tính này: $reason. Máy in fax và khởi động khi đăng nhập vẫn tắt cho đến khi đọc được.';
   }
 
   @override

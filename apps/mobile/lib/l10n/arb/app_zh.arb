@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "打开系统设置",
   "desktopPasskeyNone": "在此电脑上未找到此电话系统的通行密钥。",
   "desktopPhoneLinks": "用 NeoPBX 打开电话链接",
-  "desktopPolicyClosed": "无法读取此计算机上的策略：{reason}。在能够读取之前，传真打印机、登录时启动和更新保持关闭。",
+  "desktopPolicyClosed": "无法读取此计算机上的策略：{reason}。在能够读取之前，传真打印机和登录时启动保持关闭。",
   "desktopPolicyLastKnown": "无法读取此计算机上的策略：{reason}。它上次设定的内容仍然有效。",
   "desktopPolicyNote": "管理员已为此电脑设置了其中部分设置。",
   "desktopPolicyReasonJson": "文件不是有效的 JSON",

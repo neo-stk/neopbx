@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Rendszerbeállítások megnyitása",
   "desktopPasskeyNone": "Ezen a számítógépen nem található hozzáférési kulcs ehhez a telefonrendszerhez.",
   "desktopPhoneLinks": "Telefonhivatkozások megnyitása a NeoPBX-ben",
-  "desktopPolicyClosed": "A számítógép házirendje nem olvasható: {reason}. A faxnyomtató, a bejelentkezéskori indítás és a frissítések kikapcsolva maradnak, amíg nem olvasható.",
+  "desktopPolicyClosed": "A számítógép házirendje nem olvasható: {reason}. A faxnyomtató és a bejelentkezéskori indítás kikapcsolva marad, amíg nem olvasható.",
   "desktopPolicyLastKnown": "A számítógép házirendje nem olvasható: {reason}. Továbbra is érvényes, amit legutóbb beállított.",
   "desktopPolicyNote": "A rendszergazda ezen a számítógépen beállított néhányat ezek közül.",
   "desktopPolicyReasonJson": "a fájl nem érvényes JSON",

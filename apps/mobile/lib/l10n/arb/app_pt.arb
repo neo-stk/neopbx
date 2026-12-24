@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Abrir definições do sistema",
   "desktopPasskeyNone": "Não foi encontrada nenhuma chave de acesso para este sistema telefónico neste computador.",
   "desktopPhoneLinks": "Abrir ligações telefónicas com o NeoPBX",
-  "desktopPolicyClosed": "Não é possível ler a política deste computador: {reason}. A impressora de fax, o arranque ao iniciar sessão e as atualizações ficam desligados até ser possível.",
+  "desktopPolicyClosed": "Não é possível ler a política deste computador: {reason}. A impressora de fax e o arranque ao iniciar sessão ficam desligados até ser possível.",
   "desktopPolicyLastKnown": "Não é possível ler a política deste computador: {reason}. Continua a valer o que definiu da última vez.",
   "desktopPolicyNote": "O administrador definiu algumas destas definições para este computador.",
   "desktopPolicyReasonJson": "o ficheiro não é JSON válido",

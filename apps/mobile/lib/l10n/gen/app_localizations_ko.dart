@@ -1887,7 +1887,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return '이 컴퓨터의 정책을 읽을 수 없습니다: $reason. 읽을 수 있을 때까지 팩스 프린터, 로그인 시 시작, 업데이트가 꺼진 상태로 유지됩니다.';
+    return '이 컴퓨터의 정책을 읽을 수 없습니다: $reason. 읽을 수 있을 때까지 팩스 프린터와 로그인 시 시작이 꺼진 상태로 유지됩니다.';
   }
 
   @override

@@ -1907,7 +1907,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'The policy on this computer can\'t be read: $reason. The fax printer, the start at sign-in and updates stay off until it can.';
+    return 'The policy on this computer can\'t be read: $reason. The fax printer and the start at sign-in stay off until it can.';
   }
 
   @override

@@ -1912,7 +1912,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Не вдається прочитати політику на цьому комп’ютері: $reason. Факс-принтер, запуск під час входу та оновлення залишаються вимкненими, доки це не вдасться.';
+    return 'Не вдається прочитати політику на цьому комп’ютері: $reason. Факс-принтер і запуск під час входу залишаються вимкненими, доки це не вдасться.';
   }
 
   @override

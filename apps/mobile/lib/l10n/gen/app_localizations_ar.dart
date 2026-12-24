@@ -1899,7 +1899,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'تعذّرت قراءة السياسة على هذا الكمبيوتر: $reason. تبقى طابعة الفاكس والبدء عند تسجيل الدخول والتحديثات متوقفة إلى أن تصبح قراءتها ممكنة.';
+    return 'تعذّرت قراءة السياسة على هذا الكمبيوتر: $reason. تبقى طابعة الفاكس والبدء عند تسجيل الدخول متوقفين إلى أن تصبح قراءتها ممكنة.';
   }
 
   @override

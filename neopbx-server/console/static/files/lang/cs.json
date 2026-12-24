@@ -7660,7 +7660,7 @@
       "open_system_settings": "Otevřít nastavení systému",
       "passkey_none": "Na tomto počítači nebyl nalezen žádný přístupový klíč pro tuto telefonní ústřednu.",
       "phone_links": "Otevírat telefonní odkazy v NeoPBX",
-      "policy_closed": "Zásady na tomto počítači nelze přečíst: {reason}. Faxová tiskárna, spouštění při přihlášení a aktualizace zůstanou vypnuté, dokud to nepůjde.",
+      "policy_closed": "Zásady na tomto počítači nelze přečíst: {reason}. Faxová tiskárna a spouštění při přihlášení zůstanou vypnuté, dokud to nepůjde.",
       "policy_last_known": "Zásady na tomto počítači nelze přečíst: {reason}. Dál platí nastavení, která určily naposledy.",
       "policy_note": "Správce nastavil některá z těchto nastavení pro tento počítač.",
       "policy_reason_json": "soubor není platný JSON",

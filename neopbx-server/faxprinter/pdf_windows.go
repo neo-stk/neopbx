@@ -4,7 +4,6 @@ package faxprinter
 
 import (
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -66,7 +65,10 @@ type comObject struct {
 	table *[64]uintptr
 }
 
-// call calls a method and answers a failed HRESULT as an error in Windows' words.
+// call calls a method and answers a failed HRESULT as an error in Windows' words. Its arguments hold
+// addresses of Go's variables that Windows writes into: they stay where they are until it returns.
+//
+//go:uintptrescapes
 func (o *comObject) call(method int, args ...uintptr) error {
 	r, _, _ := syscall.SyscallN(o.table[method], append([]uintptr{uintptr(unsafe.Pointer(o))}, args...)...)
 	return hresult(r)
@@ -246,12 +248,14 @@ func draw(page, stream *comObject, dpi float64) error {
 		return err
 	}
 	defer options.release()
-	// A page's size counts 96 to the inch
-	pixels := func(v float32) uintptr { return uintptr(uint32(max(1, math.RoundToEven(float64(v)/96*dpi)))) }
-	if err := options.call(optionsPutWidth, pixels(size.width)); err != nil {
+	width, height, err := pagePixels(float64(size.width), float64(size.height), dpi)
+	if err != nil {
 		return err
 	}
-	if err := options.call(optionsPutHeight, pixels(size.height)); err != nil {
+	if err := options.call(optionsPutWidth, uintptr(width)); err != nil {
+		return err
+	}
+	if err := options.call(optionsPutHeight, uintptr(height)); err != nil {
 		return err
 	}
 	if err := page.call(pageRenderWithOptions, uintptr(unsafe.Pointer(stream)), uintptr(unsafe.Pointer(options)), uintptr(unsafe.Pointer(&action))); err != nil {

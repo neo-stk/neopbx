@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Avaa järjestelmäasetukset",
   "desktopPasskeyNone": "Tältä tietokoneelta ei löytynyt pääsyavainta tähän puhelinjärjestelmään.",
   "desktopPhoneLinks": "Avaa puhelinlinkit NeoPBX:llä",
-  "desktopPolicyClosed": "Tämän tietokoneen käytäntöä ei voi lukea: {reason}. Faksitulostin, käynnistys kirjautuessa ja päivitykset ovat pois päältä, kunnes sen voi lukea.",
+  "desktopPolicyClosed": "Tämän tietokoneen käytäntöä ei voi lukea: {reason}. Faksitulostin ja käynnistys kirjautuessa ovat pois päältä, kunnes sen voi lukea.",
   "desktopPolicyLastKnown": "Tämän tietokoneen käytäntöä ei voi lukea: {reason}. Sen viimeksi asettamat asetukset ovat edelleen voimassa.",
   "desktopPolicyNote": "Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.",
   "desktopPolicyReasonJson": "tiedosto ei ole kelvollista JSONia",

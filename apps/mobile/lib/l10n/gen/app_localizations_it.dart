@@ -1918,7 +1918,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Impossibile leggere i criteri di questo computer: $reason. La stampante fax, l’avvio all’accesso e gli aggiornamenti restano disattivati finché non sarà possibile.';
+    return 'Impossibile leggere i criteri di questo computer: $reason. La stampante fax e l’avvio all’accesso restano disattivati finché non sarà possibile.';
   }
 
   @override

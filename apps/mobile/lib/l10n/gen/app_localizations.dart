@@ -3496,7 +3496,7 @@ abstract class AppLocalizations {
   /// Product key mobile.desktop.policy_closed
   ///
   /// In en, this message translates to:
-  /// **'The policy on this computer can\'t be read: {reason}. The fax printer, the start at sign-in and updates stay off until it can.'**
+  /// **'The policy on this computer can\'t be read: {reason}. The fax printer and the start at sign-in stay off until it can.'**
   String desktopPolicyClosed(String reason);
 
   /// Product key mobile.desktop.policy_last_known

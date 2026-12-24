@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Otwórz ustawienia systemu",
   "desktopPasskeyNone": "Na tym komputerze nie znaleziono klucza dostępu do tej centrali telefonicznej.",
   "desktopPhoneLinks": "Otwieraj linki telefoniczne w NeoPBX",
-  "desktopPolicyClosed": "Nie można odczytać zasad na tym komputerze: {reason}. Drukarka faksowa, uruchamianie przy logowaniu i aktualizacje pozostają wyłączone, dopóki nie będzie to możliwe.",
+  "desktopPolicyClosed": "Nie można odczytać zasad na tym komputerze: {reason}. Drukarka faksowa i uruchamianie przy logowaniu pozostają wyłączone, dopóki nie będzie to możliwe.",
   "desktopPolicyLastKnown": "Nie można odczytać zasad na tym komputerze: {reason}. Nadal obowiązuje to, co ustawiły ostatnio.",
   "desktopPolicyNote": "Administrator ustawił część tych ustawień dla tego komputera.",
   "desktopPolicyReasonJson": "plik nie jest poprawnym JSON-em",

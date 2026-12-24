@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -31,6 +32,19 @@ func readAccess(path string) (access, error) {
 	if err != nil {
 		return access{}, err
 	}
+	return accessOf(sd)
+}
+
+// handleAccess is readAccess of what a handle has open.
+func handleAccess(h windows.Handle) (access, error) {
+	sd, err := windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return access{}, err
+	}
+	return accessOf(sd)
+}
+
+func accessOf(sd *windows.SECURITY_DESCRIPTOR) (access, error) {
 	owner, _, err := sd.Owner()
 	if err != nil {
 		return access{}, err
@@ -208,8 +222,9 @@ func Administrator() bool {
 }
 
 // ReadPolicy reads the policy file in ProgramData when only an administrator can have written it, no
-// larger than most. The answer is "" and the file, "none" without one, or why it is not used. The file
-// is read through the handle opened first, which lets nobody write, delete or rename it meanwhile.
+// larger than most. The answer is "" and the file, "none" without one, or why it is not used:
+// file_owner, file_writable and file_link say that it is not an administrator's, everything else that
+// an administrator's could not be read.
 func ReadPolicy(most int) (string, []byte) {
 	root, err := windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)
 	if err != nil || root == "" {
@@ -218,43 +233,33 @@ func ReadPolicy(most int) (string, []byte) {
 	return readPolicy(root, filepath.Join(root, "NeoPBX", "policy.json"), most)
 }
 
+// A file somebody has open for themselves is tried again this often, with this pause.
+const (
+	sharingTries = 5
+	sharingPause = 100 * time.Millisecond
+)
+
 func readPolicy(root, path string, most int) (string, []byte) {
-	name, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return "file_unreadable", nil
+	trusted := append([]string{sidAdministrators, sidSystem, sidTrustedInstaller}, administrators()...)
+	// Nobody may write, delete or rename it while this handle is open, and everything is read through it
+	h, err := openAt(path, windows.GENERIC_READ, windows.FILE_SHARE_READ)
+	for i := 1; errors.Is(err, windows.ERROR_SHARING_VIOLATION) && i < sharingTries; i++ {
+		time.Sleep(sharingPause)
+		h, err = openAt(path, windows.GENERIC_READ, windows.FILE_SHARE_READ)
 	}
-	h, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
 	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
 		return "none", nil
 	}
 	if err != nil {
-		return "file_unreadable", nil
+		return whoseUnread(root, path, trusted), nil
 	}
 	f := os.NewFile(uintptr(h), path)
 	defer f.Close()
-	trusted := append([]string{sidAdministrators, sidSystem, sidTrustedInstaller}, administrators()...)
-	for p := path; !strings.EqualFold(p, root); p = filepath.Dir(p) {
-		if p == filepath.Dir(p) {
-			return "file_unreadable", nil
-		}
-		text, err := windows.UTF16PtrFromString(p)
-		if err != nil {
-			return "file_unreadable", nil
-		}
-		attributes, err := windows.GetFileAttributes(text)
-		if err != nil {
-			return "file_unreadable", nil
-		}
-		if attributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-			return "file_link", nil
-		}
-		a, err := readAccess(p)
-		if err != nil {
-			return "file_unreadable", nil
-		}
-		if why := administratorsOnly(a, p != path, trusted); why != "" {
-			return why, nil
-		}
+	if why := handleProblem(h, false, trusted); why != "" {
+		return why, nil
+	}
+	if why := foldersProblem(root, path, trusted); why != "" {
+		return why, nil
 	}
 	b, err := io.ReadAll(io.LimitReader(f, int64(most)+1))
 	switch {
@@ -264,4 +269,84 @@ func readPolicy(root, path string, most int) (string, []byte) {
 		return "file_too_large", nil
 	}
 	return "", b
+}
+
+// whoseUnread judges a policy file that cannot be opened for reading: anybody may make a folder in
+// ProgramData, put a file there and keep the others from reading it. Such a file counts for nothing.
+// Only one that nobody but an administrator can have put there is an administrator's that cannot be read.
+func whoseUnread(root, path string, trusted []string) string {
+	// Who owns it can be read also while somebody has it open for themselves
+	if h, err := openAt(path, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, shareAll); err == nil {
+		why := handleProblem(h, false, trusted)
+		_ = windows.CloseHandle(h)
+		if why == "" {
+			why = foldersProblem(root, path, trusted)
+		}
+		if why == "" {
+			why = "file_unreadable"
+		}
+		return why
+	}
+	if why := foldersProblem(root, path, trusted); why != "" {
+		return why
+	}
+	h, err := openAt(filepath.Dir(path), windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, shareAll)
+	if err != nil {
+		return "file_owner"
+	}
+	defer func() { _ = windows.CloseHandle(h) }()
+	if a, err := handleAccess(h); err != nil || othersMayAdd(a, trusted) {
+		return "file_owner"
+	}
+	return "file_unreadable"
+}
+
+const shareAll = windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE
+
+// openAt opens a file or folder itself, never what a link names.
+func openAt(path string, rights, share uint32) (windows.Handle, error) {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return 0, err
+	}
+	return windows.CreateFile(name, rights, share, nil, windows.OPEN_EXISTING,
+		windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+}
+
+// handleProblem reports why what a handle has open is not an administrator's alone: "" when it is.
+func handleProblem(h windows.Handle, folder bool, trusted []string) string {
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(h, &info); err != nil {
+		return "file_unreadable"
+	}
+	isFolder := info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0
+	// A second name of a file could be in a folder anybody may change
+	if info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || isFolder != folder || !folder && info.NumberOfLinks != 1 {
+		return "file_link"
+	}
+	a, err := handleAccess(h)
+	if err != nil {
+		return "file_unreadable"
+	}
+	return administratorsOnly(a, folder, trusted)
+}
+
+// foldersProblem checks the folders above a file up to, not including, root. One whose rights cannot
+// be read is somebody else's: an administrator's lets everybody read them.
+func foldersProblem(root, path string, trusted []string) string {
+	for p := filepath.Dir(path); !strings.EqualFold(p, root); p = filepath.Dir(p) {
+		if p == filepath.Dir(p) {
+			return "file_unreadable"
+		}
+		h, err := openAt(p, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, shareAll)
+		if err != nil {
+			return "file_owner"
+		}
+		why := handleProblem(h, true, trusted)
+		_ = windows.CloseHandle(h)
+		if why != "" {
+			return why
+		}
+	}
+	return ""
 }

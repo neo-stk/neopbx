@@ -559,7 +559,7 @@
   "desktopOpenSystemSettings": "Systemeinstellungen öffnen",
   "desktopPasskeyNone": "Auf diesem Computer wurde kein Passkey für diese Telefonanlage gefunden.",
   "desktopPhoneLinks": "Telefonlinks mit NeoPBX öffnen",
-  "desktopPolicyClosed": "Die Richtlinie auf diesem Computer kann nicht gelesen werden: {reason}. Der Faxdrucker, der Start bei der Anmeldung und Updates bleiben aus, bis das wieder geht.",
+  "desktopPolicyClosed": "Die Richtlinie auf diesem Computer kann nicht gelesen werden: {reason}. Der Faxdrucker und der Start bei der Anmeldung bleiben aus, bis das wieder geht.",
   "desktopPolicyLastKnown": "Die Richtlinie auf diesem Computer kann nicht gelesen werden: {reason}. Was sie zuletzt festgelegt hat, gilt weiter.",
   "desktopPolicyNote": "Deine Administration hat einige dieser Einstellungen für diesen Computer festgelegt.",
   "desktopPolicyReasonJson": "die Datei ist kein gültiges JSON",

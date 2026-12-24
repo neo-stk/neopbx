@@ -1911,7 +1911,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'इस कंप्यूटर की नीति पढ़ी नहीं जा सकती: $reason। जब तक यह पढ़ी न जा सके, फ़ैक्स प्रिंटर, साइन-इन पर शुरू होना और अपडेट बंद रहेंगे।';
+    return 'इस कंप्यूटर की नीति पढ़ी नहीं जा सकती: $reason। जब तक यह पढ़ी न जा सके, फ़ैक्स प्रिंटर और साइन-इन पर शुरू होना बंद रहेंगे।';
   }
 
   @override

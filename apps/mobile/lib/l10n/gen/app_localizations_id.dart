@@ -1913,7 +1913,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Kebijakan di komputer ini tidak dapat dibaca: $reason. Printer faks, mulai saat masuk, dan pembaruan tetap nonaktif sampai kebijakan dapat dibaca.';
+    return 'Kebijakan di komputer ini tidak dapat dibaca: $reason. Printer faks dan mulai saat masuk tetap nonaktif sampai kebijakan dapat dibaca.';
   }
 
   @override

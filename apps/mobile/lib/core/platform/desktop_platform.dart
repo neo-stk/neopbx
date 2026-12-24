@@ -72,17 +72,21 @@ Future<({int exitCode, String stdout})> runProgram(String executable, List<Strin
 }
 
 /// Opens the folder [path] in the system's file manager (the log folder).
-Future<bool> openFolder(String path, {ProgramRunner? run, TargetPlatform? platform}) async {
+Future<bool> openFolder(
+  String path, {
+  ProgramRunner? run,
+  TargetPlatform? platform,
+  TargetOpener openOnWindows = windowsOpen,
+}) async {
   final runner = run ?? runProgram;
   try {
+    if ((platform ?? defaultTargetPlatform) == TargetPlatform.windows) return await openOnWindows(path);
     final r = switch (platform ?? defaultTargetPlatform) {
-      TargetPlatform.windows => await runner('explorer.exe', [path]),
       TargetPlatform.macOS => await runner('open', [path]),
       TargetPlatform.linux => await runner('xdg-open', [path]),
       _ => (exitCode: 1, stdout: ''),
     };
-    // Explorer answers 1 also when it opened the folder.
-    return r.exitCode == 0 || (platform ?? defaultTargetPlatform) == TargetPlatform.windows;
+    return r.exitCode == 0;
   } on Object {
     return false;
   }

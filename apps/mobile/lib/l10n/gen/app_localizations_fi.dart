@@ -1912,7 +1912,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Tämän tietokoneen käytäntöä ei voi lukea: $reason. Faksitulostin, käynnistys kirjautuessa ja päivitykset ovat pois päältä, kunnes sen voi lukea.';
+    return 'Tämän tietokoneen käytäntöä ei voi lukea: $reason. Faksitulostin ja käynnistys kirjautuessa ovat pois päältä, kunnes sen voi lukea.';
   }
 
   @override

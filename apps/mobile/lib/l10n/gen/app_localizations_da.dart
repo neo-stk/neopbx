@@ -1911,7 +1911,7 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String desktopPolicyClosed(String reason) {
-    return 'Politikken på denne computer kan ikke læses: $reason. Faxprinteren, start ved login og opdateringer er slået fra, indtil den kan.';
+    return 'Politikken på denne computer kan ikke læses: $reason. Faxprinteren og start ved login er slået fra, indtil den kan.';
   }
 
   @override
