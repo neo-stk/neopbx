@@ -24,23 +24,23 @@ func TestARecordingWhoseStartWasNotHeardIsKept(t *testing.T) {
 		h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = stereo })
 		h.ast.LoseRecordingStarts(true)
 		a := h.callUp()
-		h.advance(11 * time.Second)
+		h.advance(6 * time.Second) // answered after one
 		h.control(ActionPause)
-		h.advance(20 * time.Second)
+		h.advance(6 * time.Second)
 		h.control(ActionResume)
-		h.advance(30 * time.Second)
+		h.advance(6 * time.Second)
 		a.HangUp()
 		h.advance(time.Second)
 		h.nothingLeft("after the call", 1)
 		info, pcm := h.file(h.recordings()[0])
-		if d := h.recordings()[0].DurationMS; d < 59000 || d > 61000 {
-			t.Errorf("stereo %v: %d ms of a minute", stereo, d)
+		if d := h.recordings()[0].DurationMS; d < 16500 || d > 17500 {
+			t.Errorf("stereo %v: %d ms of 17 s", stereo, d)
 		}
 		for side := range info.Channels {
 			for _, x := range []struct {
 				from, to time.Duration
 				loud     bool
-			}{{0, 9 * time.Second, true}, {11 * time.Second, 29 * time.Second, false}, {31 * time.Second, 59 * time.Second, true}} {
+			}{{0, 4 * time.Second, true}, {6 * time.Second, 10 * time.Second, false}, {12 * time.Second, 16 * time.Second, true}} {
 				if loud(part(info, pcm, side, x.from, x.to)) != x.loud {
 					t.Errorf("stereo %v: side %d is loud %v from %v to %v", stereo, side, !x.loud, x.from, x.to)
 				}
@@ -168,14 +168,14 @@ func TestARoomsRecordingWhoseStartWasNotHeardIsKept(t *testing.T) {
 	if err := w.control(ActionStart); err != nil {
 		t.Fatal(err)
 	}
-	w.advance(30 * time.Second)
+	w.advance(15 * time.Second)
 	w.wantRecorded(true, "after the notice")
 	if err := w.control(ActionStop); err != nil {
 		t.Fatal(err)
 	}
 	w.advance(5 * time.Second)
 	w.nothingLeft("after the stop", 1)
-	if d := w.recordings()[0].DurationMS; d < 24000 {
+	if d := w.recordings()[0].DurationMS; d < 9000 {
 		t.Errorf("%d ms", d)
 	}
 }
