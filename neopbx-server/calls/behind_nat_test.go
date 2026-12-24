@@ -28,37 +28,26 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 	for _, tc := range []struct {
 		title   string
 		outside calls.Outside
-		// configure sets the NAT settings; nil leaves them empty.
+		// configure sets the NAT settings.
 		configure func(p *calls.PBX, s *astconf.System)
-		// name is the external address as a host name, whose address
-		// changes to the public one after Asterisk started.
-		name string
 	}{
 		{"behind a NAT with the public address set", calls.BehindNAT, func(p *calls.PBX, s *astconf.System) {
 			s.ExternalAddress = p.PublicIP
 			s.LocalNetworks = []string{p.Sandbox.IP + "/32"}
 			s.InterfaceAddresses = []netip.Addr{netip.MustParseAddr(s.HTTP.Address)}
-		}, ""},
-		{"behind a NAT with a name whose address changed", calls.BehindNAT, func(p *calls.PBX, s *astconf.System) {
-			s.ExternalAddress = "pbx.nat-test.invalid"
-			s.LocalNetworks = []string{p.Sandbox.IP + "/32"}
-			s.InterfaceAddresses = []netip.Addr{netip.MustParseAddr(s.HTTP.Address)}
-		}, "pbx.nat-test.invalid"},
-		{"with a public address of its own", calls.OwnPublicAddress, nil, ""},
+		}},
+		{"with a public address of its own", calls.OwnPublicAddress, func(p *calls.PBX, s *astconf.System) {
+			// What WithPublicAddress learns from the kernel of a server
+			s.PublicAddress = netip.MustParseAddr(p.PublicIP)
+		}},
 		{"with its own public address set as the external one", calls.OwnPublicAddress, func(p *calls.PBX, s *astconf.System) {
 			s.ExternalAddress = p.PublicIP
 			s.LocalNetworks = []string{p.Sandbox.IP + "/32"}
 			s.InterfaceAddresses = []netip.Addr{netip.MustParseAddr(s.HTTP.Address), netip.MustParseAddr(p.PublicIP)}
-		}, ""},
+		}},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
 			t.Parallel()
-			var names *sandbox.NameServer
-			if tc.name != "" {
-				var err error
-				names, err = sandbox.ServeNames(map[string][]netip.Addr{tc.name: {netip.MustParseAddr("192.0.2.1")}})
-				must(t, err)
-			}
 			const caller, outside = "+493023125041", "+493023125042"
 			sys := calls.Start(t, calls.Setup{
 				Outside: tc.outside,
@@ -71,9 +60,7 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 				Carrier:      &carriersim.Options{Phones: []carriersim.Phone{{User: "outside", Number: outside}}, UseSDPForRTP: true},
 				PhoneTimeout: 20 * time.Second,
 				Configure: func(p *calls.PBX, cfg *astconf.Config) error {
-					if tc.configure != nil {
-						tc.configure(p, &cfg.System)
-					}
+					tc.configure(p, &cfg.System)
 					return nil
 				},
 				Routing: func(p *calls.PBX) *engine.Routing {
@@ -84,18 +71,6 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 			})
 			ctx := sys.Context()
 			carrier := sys.Carrier.Asterisk()
-			if tc.name != "" {
-				must(t, names.Close())
-				now, err := sandbox.ServeNames(map[string][]netip.Addr{tc.name: {netip.MustParseAddr(sys.PublicIP)}})
-				must(t, err)
-				defer now.Close()
-				// What Asterisk does every minute (dnsmgr.conf)
-				out, err := sys.Asterisk.CLI(ctx, "dnsmgr refresh")
-				must(t, err)
-				if strings.Contains(out, "disabled") {
-					t.Fatal(out)
-				}
-			}
 			_, err := carrier.CLI(ctx, "pjsip set logger on")
 			must(t, err)
 
@@ -142,17 +117,11 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 			private := sys.Asterisk.IP
 			log, err := carrier.ReadFile(ctx, sandbox.LogDir+"/carrier.log")
 			must(t, err)
-			// From and P-Asserted-Identity carry the external address for
-			// everybody (#277), else an address of Asterisk's choice
-			other := func(outside bool) string {
-				if outside && tc.configure != nil {
-					return private
-				}
-				return ""
-			}
-			namesOnly(t, "the provider", asteriskReceived(log, sys.PublicIP), sys.PublicIP, other(true), "REGISTER", "INVITE", "SIP/2.0 200 INVITE")
-			namesOnly(t, "the phone outside", phoneReceived(bob.Log()), sys.PublicIP, other(true), "INVITE", "SIP/2.0 200 INVITE")
-			namesOnly(t, "the phone inside", phoneReceived(alice.Log()), private, other(false), "INVITE", "SIP/2.0 200 INVITE")
+			// From and P-Asserted-Identity carry the public address for
+			// everybody (#277, #2973)
+			namesOnly(t, "the provider", asteriskReceived(log, sys.PublicIP), sys.PublicIP, private, "REGISTER", "INVITE", "SIP/2.0 200 INVITE")
+			namesOnly(t, "the phone outside", phoneReceived(bob.Log()), sys.PublicIP, private, "INVITE", "SIP/2.0 200 INVITE")
+			namesOnly(t, "the phone inside", phoneReceived(alice.Log()), private, "", "INVITE", "SIP/2.0 200 INVITE")
 		})
 	}
 }

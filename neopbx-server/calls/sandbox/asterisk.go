@@ -575,6 +575,21 @@ func (a *Asterisk) Stop(ctx context.Context) error {
 	return a.s.Docker.KillContainer(ctx, a.ID, "KILL")
 }
 
+// Restart stops Asterisk the hard way and starts it again with the files
+// and the database it has, and waits until it has booted.
+func (a *Asterisk) Restart(ctx context.Context) error {
+	if err := a.Stop(ctx); err != nil {
+		return err
+	}
+	if _, err := a.s.Docker.WaitContainer(ctx, a.ID); err != nil {
+		return err
+	}
+	if err := a.s.Docker.StartContainer(ctx, a.ID); err != nil {
+		return err
+	}
+	return a.waitBooted(ctx)
+}
+
 // Remove removes the container.
 func (a *Asterisk) Remove(ctx context.Context) error {
 	return a.s.Docker.RemoveContainer(ctx, a.ID)

@@ -1,0 +1,199 @@
+package pbx
+
+import (
+	"context"
+	"net"
+	"net/netip"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+)
+
+const externalName = "pbx.example.net"
+
+// nameAnswer is what the resolver says of one name: its address, "" for no
+// answer at all, "none" for no such name.
+type nameAnswer struct{ v atomic.Value }
+
+func (a *nameAnswer) lookup(_ context.Context, name string) ([]netip.Addr, error) {
+	if name != externalName {
+		return []netip.Addr{netip.MustParseAddr("198.51.100.7")}, nil
+	}
+	switch v, _ := a.v.Load().(string); v {
+	case "":
+		return nil, &net.DNSError{Err: "i/o timeout", Name: name, IsTimeout: true}
+	case "none":
+		return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
+	default:
+		return []netip.Addr{netip.MustParseAddr(v)}, nil
+	}
+}
+
+func behindRouter(m *Model) {
+	m.Asterisk.System.ExternalAddress = externalName
+	m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{ID: "7", Mode: astconf.TrunkAddress, Host: "198.51.100.7",
+		Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
+}
+
+func fromPrivate(netip.Addr) (netip.Addr, bool) { return netip.MustParseAddr("192.168.7.2"), true }
+
+func (h *harness) tells(ip string) bool {
+	return strings.Count(h.file(astconf.FilePJSIPTransport), "external_media_address = "+ip+"\n") > 1
+}
+
+// The server looks the external host name up and writes the address: a name
+// without an answer changes nothing, also not after a restart of the server,
+// and another address reaches Asterisk within a minute, by a reload alone
+// (#2980).
+func TestTheExternalAddressStaysWhileItsNameHasNoAnswer(t *testing.T) {
+	var says nameAnswer
+	says.v.Store("203.0.113.10")
+	dir := t.TempDir()
+	setup := func(o *Options) { o.Lookup, o.SendsFrom = says.lookup, fromPrivate }
+	h := newHarnessIn(t, dir, setup)
+	behindRouter(&h.src.model)
+	h.start()
+	if !h.tells("203.0.113.10") {
+		t.Fatal("the transports do not name the address of the name")
+	}
+	for i, silent := range []string{"", "none"} {
+		says.v.Store(silent)
+		h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12002 + 2*i })
+		if !h.tells("203.0.113.10") {
+			t.Fatalf("an apply with the answer %q lost the address", silent)
+		}
+	}
+	h.connect(testStart)
+	h.svc.Stop()
+
+	says.v.Store("")
+	h = newHarnessIn(t, dir, setup)
+	behindRouter(&h.src.model)
+	h.start()
+	if !h.tells("203.0.113.10") {
+		t.Fatal("a restart of the server without an answer lost the address")
+	}
+	if ids := h.svc.withoutAddress.Load(); ids != nil && len(*ids) > 0 {
+		t.Errorf("lines %v take emergency calls only although an address is known", *ids)
+	}
+	says.v.Store("203.0.113.11")
+	h.eventually("the new address is written", func() bool {
+		h.clk.Advance(5 * time.Second)
+		return h.tells("203.0.113.11")
+	})
+	if files := h.status().Restart.Files; len(files) > 0 {
+		t.Errorf("a new address waits for a restart of Asterisk: %v", files)
+	}
+}
+
+type outgoing struct{ r *engine.Routing }
+
+func (o outgoing) Routing(context.Context) (*engine.Routing, error) { return o.r, nil }
+
+// While no address is known, the transports name none, a line behind the
+// router takes emergency calls only and Admin Home says so. The first answer
+// ends it (#2980).
+func TestALineTakesEmergencyCallsOnlyWhileNoExternalAddressIsKnown(t *testing.T) {
+	var says nameAnswer
+	routing := &engine.Routing{Trunks: map[string]engine.Trunk{"7": {ID: "7", Enabled: true, Inbound: true, Outbound: true}},
+		Emergency: engine.EmergencyRoute{TrunkID: "7"}}
+	h := newHarness(t, func(o *Options) {
+		o.Lookup, o.SendsFrom, o.Routing = says.lookup, fromPrivate, outgoing{routing}
+	})
+	behindRouter(&h.src.model)
+	h.start()
+	line := func() engine.Trunk {
+		r, err := h.svc.o.Routing.Routing(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if order := r.EmergencyOrder(""); len(order) != 1 || order[0] != "7" {
+			t.Fatalf("emergency calls take the lines %v, want 7", order)
+		}
+		return r.Trunks["7"]
+	}
+	if conf := h.file(astconf.FilePJSIPTransport); strings.Contains(conf, "external_media_address") {
+		t.Errorf("the transports name an address nobody knows:\n%s", conf)
+	}
+	if l := line(); l.Outbound || !l.Inbound {
+		t.Errorf("the line takes calls out %v and in %v, want in only", l.Outbound, l.Inbound)
+	}
+	if p := h.svc.NATProblems(context.Background()); len(p) == 0 || p[0].Kind != astconf.NATExternalUnresolved || len(p[0].Trunks) != 1 {
+		t.Errorf("Admin Home is told %+v", p)
+	}
+	says.v.Store("203.0.113.10")
+	h.eventually("the line takes every call", func() bool {
+		h.clk.Advance(time.Second)
+		return h.tells("203.0.113.10") && line().Outbound
+	})
+	if p := h.svc.NATProblems(context.Background()); len(p) != 0 {
+		t.Errorf("Admin Home is still told %+v", p)
+	}
+}
+
+// A line that leaves its IP version to the server follows its provider's DNS
+// records, and this server's routes, without a change of a setting; what
+// lasts for one look only moves no line (#2972).
+func TestALineFollowsItsProvidersIPVersion(t *testing.T) {
+	v4, v6 := netip.MustParseAddr("198.51.100.7"), netip.MustParseAddr("2001:db8::7")
+	var records atomic.Value
+	records.Store([]netip.Addr{v6})
+	var noIPv4 atomic.Bool
+	var looks, gone atomic.Int64 // gone: for how many looks the IPv4 route is away
+	h := newHarness(t, func(o *Options) {
+		o.Lookup = func(context.Context, string) ([]netip.Addr, error) { return records.Load().([]netip.Addr), nil }
+		o.HasRoute = func(ip netip.Addr) bool {
+			if ip.Is6() {
+				return true
+			}
+			defer looks.Add(1)
+			return gone.Add(-1) < 0 && !noIPv4.Load()
+		}
+	})
+	h.src.model.Asterisk.System.IPv6Address = "::"
+	h.src.model.Asterisk.Trunks = append(h.src.model.Asterisk.Trunks, astconf.Trunk{ID: "7", Mode: astconf.TrunkAddress, Host: "sip.example.net", Port: 5060,
+		Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
+	h.start()
+	over6 := func() bool { return strings.Contains(h.file(astconf.FilePJSIPTrunks), "transport = transport-udp6") }
+	if !over6() {
+		t.Fatal("a name with an IPv6 address only is not on IPv6")
+	}
+	becomes := func(why string, want bool) {
+		t.Helper()
+		h.eventually(why, func() bool {
+			h.clk.Advance(5 * time.Second)
+			return over6() == want
+		})
+	}
+	records.Store([]netip.Addr{v4})
+	becomes("the name has an IPv4 address only: the line moves to IPv4", false)
+	records.Store([]netip.Addr{v4, v6})
+	noIPv4.Store(true)
+	becomes("the way to IPv4 is gone: the line moves to IPv6", true)
+	noIPv4.Store(false)
+	becomes("the way to IPv4 is there: the line moves back", false)
+
+	// One look without the route, then it is back
+	look := func() {
+		t.Helper()
+		before := looks.Load()
+		h.eventually("a look", func() bool {
+			h.clk.Advance(time.Second)
+			return looks.Load() > before
+		})
+	}
+	look()
+	look()
+	applies := h.svc.applies.Load()
+	gone.Store(1)
+	for range 4 {
+		look()
+	}
+	if n := h.svc.applies.Load(); n != applies || over6() || gone.Load() > 0 {
+		t.Errorf("a route gone for a moment made %d applies, the line on IPv6: %v", n-applies, over6())
+	}
+}

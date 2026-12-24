@@ -13,6 +13,10 @@ const (
 	// NATExternalUnknown: the external address is a host name without an
 	// IPv4 address.
 	NATExternalUnknown = "external_unknown"
+	// NATExternalUnresolved: the external address is a host name whose
+	// address the server never learned, and a line needs it. Such a line
+	// takes emergency calls only (LinesWithoutAddress).
+	NATExternalUnresolved = "external_unresolved"
 	// NATExternalPrivate: the external address is a private one.
 	NATExternalPrivate = "external_private"
 	// NATExternalWrong: the server reaches the provider from another public
@@ -57,22 +61,45 @@ type NATView struct {
 func Source(ip netip.Addr) (netip.Addr, bool) { return source(ip) }
 
 // ExternalIPs are the IPv4 addresses the external address stands for; ok is
-// false while the resolver gives no answer.
+// false while nothing is known. Without an answer of the resolver it is the
+// address Asterisk was given.
 func (v NATView) ExternalIPs(ctx context.Context, s System) (ips []netip.Addr, ok bool) {
 	if s.ExternalAddress == "" {
 		return nil, true
 	}
-	return v.ipv4(ctx, s.ExternalAddress)
+	if ips, ok = v.ipv4(ofHost(ctx), s.ExternalAddress, v.Lookup); !ok && s.ExternalIP.IsValid() {
+		return []netip.Addr{s.ExternalIP}, true
+	}
+	return ips, ok
 }
 
-func (v NATView) ipv4(ctx context.Context, host string) ([]netip.Addr, bool) {
+// LinesWithoutAddress are the ids of the lines whose provider would be told
+// a private address: the external address is a name the server never got an
+// address for, and it reaches the provider from a private address. Their
+// calls would have no sound.
+func (v NATView) LinesWithoutAddress(ctx context.Context, cfg Config) []string {
+	s := cfg.System
+	if !s.ExternalUnresolved() {
+		return nil
+	}
+	s.ExternalAddress = ""
+	var out []string
+	for _, t := range cfg.Trunks {
+		if p, _ := v.Line(ctx, s, t); p.Kind == NATExternalMissing {
+			out = append(out, t.ID)
+		}
+	}
+	return out
+}
+
+func (v NATView) ipv4(ctx context.Context, host string, lookup Lookup) ([]netip.Addr, bool) {
 	if ip, err := netip.ParseAddr(host); err == nil {
 		return slices.DeleteFunc([]netip.Addr{ip.Unmap()}, func(a netip.Addr) bool { return !a.Is4() }), true
 	}
 	if v.Lookup == nil {
 		return nil, false
 	}
-	addrs, err := v.Lookup(ctx, host)
+	addrs, err := lookup(ctx, host)
 	if err != nil && !notFound(err) {
 		return nil, false
 	}
@@ -85,6 +112,14 @@ func (v NATView) ipv4(ctx context.Context, host string) ([]netip.Addr, bool) {
 	return out, true
 }
 
+// nextHop are the IPv4 addresses a trunk's requests go to.
+func (v NATView) nextHop(ctx context.Context, t Trunk) []netip.Addr {
+	ips, _ := v.ipv4(ctx, t.nextHop(), func(ctx context.Context, _ string) ([]netip.Addr, error) {
+		return t.nextHopAddresses(ctx, v.Lookup)
+	})
+	return ips
+}
+
 // Line checks the settings against where one line's provider is. Public is
 // the provider's address when it is a public one that the server reaches
 // from a private address, so only the provider can tell where the server is
@@ -94,7 +129,7 @@ func (v NATView) Line(ctx context.Context, s System, t Trunk) (p NATProblem, pub
 	if t.Mode == TrunkPeer || t.IPv6() || v.Source == nil {
 		return NATProblem{}, netip.Addr{}
 	}
-	provider, _ := v.ipv4(ctx, t.nextHop())
+	provider := v.nextHop(ctx, t)
 	i := slices.IndexFunc(provider, PublicIPv4)
 	if i < 0 {
 		return NATProblem{}, netip.Addr{}
@@ -147,7 +182,9 @@ func (v NATView) Line(ctx context.Context, s System, t Trunk) (p NATProblem, pub
 func (v NATView) Problems(ctx context.Context, cfg Config, phones []netip.Addr) []NATProblem {
 	s := cfg.System
 	var out []NATProblem
-	if ips, known := v.ExternalIPs(ctx, s); known && len(ips) == 0 && s.ExternalAddress != "" {
+	if lines := v.LinesWithoutAddress(ctx, cfg); len(lines) > 0 {
+		out = append(out, NATProblem{Kind: NATExternalUnresolved, Trunks: lines})
+	} else if ips, known := v.ExternalIPs(ctx, s); known && len(ips) == 0 && s.ExternalAddress != "" {
 		out = append(out, NATProblem{Kind: NATExternalUnknown})
 	}
 	kinds := map[string]*NATProblem{}

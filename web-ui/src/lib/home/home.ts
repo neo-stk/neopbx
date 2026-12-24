@@ -142,6 +142,8 @@ export function natProblemText(
 	switch (problem) {
 		case 'external_unknown':
 			return t('home.att_nat_external_unknown', values);
+		case 'external_unresolved':
+			return t('home.att_nat_external_unresolved', values);
 		case 'external_private':
 			return t('home.att_nat_external_private', values);
 		case 'external_wrong':

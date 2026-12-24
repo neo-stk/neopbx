@@ -24,6 +24,7 @@ func TestTheNATCheckNamesTheSettingToChange(t *testing.T) {
 		return nil, &net.DNSError{Err: "no such host", Name: name, IsNotFound: true}
 	}
 	const private, public = "192.168.7.10", "203.0.113.10"
+	known := func(s *System, _ *Trunk) { s.ExternalIP = addr(public) }
 	line := Trunk{ID: "t1", Mode: TrunkRegister, Host: "sip.provider.example"}
 	for _, tc := range []struct {
 		name, external, from string
@@ -34,11 +35,14 @@ func TestTheNATCheckNamesTheSettingToChange(t *testing.T) {
 		behind               bool
 	}{
 		{name: "right behind a NAT", external: public, from: private, local: []string{"192.168.7.0/24"}, behind: true},
-		{name: "right by name", external: "pbx.example", from: private, behind: true},
+		{name: "right by name", external: "pbx.example", from: private, behind: true, mod: known},
 		{name: "a public address of its own", from: public},
 		{name: "missing", from: private, behind: true, want: &NATProblem{Kind: NATExternalMissing, Trunks: []string{"t1"}}},
-		{name: "a name without an address", external: "gone.example", from: private, behind: true, want: &NATProblem{Kind: NATExternalUnknown}},
-		{name: "a name without an answer", external: "silent.example", from: private, behind: true},
+		{name: "a name without an address", external: "gone.example", from: private, behind: true, mod: known, want: &NATProblem{Kind: NATExternalUnknown}},
+		{name: "a name without an answer", external: "silent.example", from: private, behind: true, mod: known},
+		{name: "a name nothing is known of", external: "silent.example", from: private, behind: true,
+			want: &NATProblem{Kind: NATExternalUnresolved, Trunks: []string{"t1"}}},
+		{name: "a name nothing is known of, with a public address of its own", external: "silent.example", from: public},
 		{name: "a private external address", external: "10.1.2.3", from: private, behind: true,
 			want: &NATProblem{Kind: NATExternalPrivate, Address: addr("10.1.2.3"), Trunks: []string{"t1"}}},
 		{name: "another public address of its own", external: "203.0.113.99", from: public,
@@ -74,21 +78,5 @@ func TestTheNATCheckNamesTheSettingToChange(t *testing.T) {
 				t.Errorf("behind a NAT: %v, want %v", public.IsValid(), tc.behind)
 			}
 		})
-	}
-}
-
-// Asterisk looks an external host name up again (dnsmgr.conf), and only a
-// server with one has the file.
-func TestAnExternalHostNameIsLookedUpAgain(t *testing.T) {
-	for address, want := range map[string]bool{"": false, "203.0.113.10": false, "pbx.example.net": true} {
-		cfg := sampleConfig()
-		cfg.System.ExternalAddress = address
-		files, err := Render(cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, ok := files[FileDNS]; ok != want {
-			t.Errorf("external address %q: dnsmgr.conf %v, want %v", address, ok, want)
-		}
 	}
 }

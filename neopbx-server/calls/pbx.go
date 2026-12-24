@@ -293,6 +293,8 @@ type PBX struct {
 	// addresses of Setup.Names.
 	IPv6  string
 	Names map[string][]netip.Addr
+	// NameServer answers for them; a test may change what it says.
+	NameServer *sandbox.NameServer
 
 	amiOnce sync.Once
 	ami     *amiReader
@@ -627,6 +629,7 @@ func (p *PBX) serveNames(ctx context.Context) []string {
 	if err != nil {
 		p.t.Fatal(err)
 	}
+	p.NameServer = server
 	p.t.Cleanup(func() { _ = server.Close() })
 	return []string{p.Sandbox.IP}
 }
@@ -964,7 +967,7 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 	}
 	if len(p.Names) > 0 {
 		// As the server does before every apply (pbx.Service)
-		cfg, _ = astconf.WithTrunkFamilies(ctx, cfg, p.Lookup, nil, nil)
+		cfg, _ = astconf.WithTrunkFamilies(ctx, cfg, p.Lookup, nil, nil, false)
 	}
 	return cfg, nil
 }

@@ -40,9 +40,14 @@ func (s System) AutomaticLocalNetworks() []string {
 	return slices.Compact(added)
 }
 
-// local reports whether a host is an address in the local networks.
+// local reports whether a host is an address in the local networks, or, for
+// a server that names its own public address, any private one.
 func (s System) local(host string) bool {
 	ip, err := netip.ParseAddr(host)
+	if err == nil && s.ExternalAddress == "" && s.PublicAddress.IsValid() && localIPv4(ip.Unmap()) {
+		// A server with a public address of its own needs no list for that
+		return true
+	}
 	return err == nil && slices.ContainsFunc(s.LocalNetworks, func(n string) bool {
 		p, err := netip.ParsePrefix(n)
 		return err == nil && p.Contains(ip.Unmap())
@@ -50,22 +55,23 @@ func (s System) local(host string) bool {
 }
 
 // WithLocalTrunks returns cfg with Trunk.NameLocal of every trunk that
-// reaches its provider by name while an external address is set: the address
+// reaches its provider by name while From names a public address: the address
 // the name has says whether the provider is told the external one, as with a
 // provider at an address (trunkFromDomain). was and the second result are as
 // in WithTrunkFamilies. cfg itself is not changed.
 func WithLocalTrunks(ctx context.Context, cfg Config, lookup Lookup, was map[string]bool) (Config, map[string]bool) {
 	now := map[string]bool{}
-	if lookup == nil || cfg.System.ExternalAddress == "" || len(cfg.System.LocalNetworks) == 0 {
+	if lookup == nil || cfg.System.fromAddress() == "" || len(cfg.System.LocalNetworks) == 0 && !cfg.System.PublicAddress.IsValid() {
 		return cfg, now
 	}
 	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
 	defer cancel()
-	inside := func(name string) bool {
+	inside := func(t Trunk) bool {
+		name := t.nextHopKey()
 		if v, ok := now[name]; ok {
 			return v
 		}
-		addrs, err := lookup(ctx, name)
+		addrs, err := t.nextHopAddresses(ctx, lookup)
 		if err != nil && !notFound(err) {
 			now[name] = was[name]
 			return now[name]
@@ -81,12 +87,12 @@ func WithLocalTrunks(ctx context.Context, cfg Config, lookup Lookup, was map[str
 			continue
 		}
 		if hop := t.nextHop(); !isAddress(hop) {
-			t.NameLocal = inside(hop)
+			t.NameLocal = inside(*t)
 		}
 		if t.Second != nil {
 			if hop := t.atSecond().nextHop(); !isAddress(hop) {
 				sec := *t.Second
-				sec.NameLocal = inside(hop)
+				sec.NameLocal = inside(t.atSecond())
 				t.Second = &sec
 			}
 		}
@@ -110,7 +116,7 @@ func (s System) NATMayAdvertisePrivateMedia() bool {
 	if s.ExternalAddress == "" {
 		return false
 	}
-	if ip, err := netip.ParseAddr(s.ExternalAddress); err == nil && localIPv4(ip) {
+	if ip, err := netip.ParseAddr(s.externalAddress()); err == nil && localIPv4(ip) {
 		return true
 	}
 	if s.MediaAddress == "" && len(s.InterfaceAddresses) == 0 {
