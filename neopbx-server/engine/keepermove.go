@@ -234,8 +234,8 @@ func (e *Engine) deferIfMoving(c *Call, l *Leg, dev Device, req asterisk.Origina
 
 // originateDeferred dials a leg that waited for its device's move. A call
 // that ended or a leg hung up meanwhile is left alone; a dial Asterisk
-// refuses ends the leg as unavailable, as the application learns from
-// the destroyed channel.
+// does not answer is tried again (dialAgain), and one it refuses ends the
+// leg as unavailable, as the application learns from the destroyed channel.
 func (c *Call) originateDeferred(d deferredDial) {
 	if c.ended || d.l.Gone {
 		c.dialWent()
@@ -245,8 +245,12 @@ func (c *Call) originateDeferred(d deferredDial) {
 		_, err := p.Originate(ctx, d.req)
 		return err
 	})
+	again := unanswered(err) && !c.rec.Emergency
+	if again {
+		c.dialAgain(d.l, d.req)
+	}
 	c.dialWent()
-	if err != nil {
+	if err != nil && !again {
 		d.l.Result = LegUnavailable
 		c.e.dispatch(d.l, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: d.l.Channel}, Cause: asterisk.CauseSubscriberAbsent})
 	}

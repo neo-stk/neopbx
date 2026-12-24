@@ -111,6 +111,30 @@ func TestADialAsteriskDidNotAnswerIsTriedAgain(t *testing.T) {
 		w.advance(time.Minute)
 		w.assertClean()
 	})
+	// The same for a dial that waited for its phone's move to another SIP keeper
+	t.Run("after a move", func(t *testing.T) {
+		w := newParkWorldWith(t, twoSlots(), quickCommands)
+		w.talking()
+		startMove(t, w.harness, "c1")
+		w.b1.Transfer("203")
+		w.settle()
+		w.ast.Stall("originate", 2)
+		if err := w.eng.DeviceMoved(t.Context(), "c1"); err != nil {
+			t.Fatal(err)
+		}
+		w.advance(5 * time.Second)
+		if !w.c1.Ringing() || w.a1.Hears() != "moh" {
+			t.Fatalf("carol rings %v, alice hears %q", w.c1.Ringing(), w.a1.Hears())
+		}
+		w.c1.Answer()
+		w.settle()
+		if !w.a1.TalksTo(w.c1) {
+			t.Fatal("alice and carol do not talk")
+		}
+		w.a1.HangUp()
+		w.settle()
+		w.assertClean()
+	})
 	t.Run("the caller hangs up meanwhile", func(t *testing.T) {
 		w := newParkWorldWith(t, twoSlots(), quickCommands)
 		w.ast.Stall("originate", 2)
