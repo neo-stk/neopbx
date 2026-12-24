@@ -38,6 +38,17 @@ type ariServer struct {
 	rejectWS   int
 	wsAttempts int
 	conns      chan *websocket.Conn
+	// live is the event connection the application's events go to; nil
+	// after deafen, as in an Asterisk that switched the application off.
+	live *websocket.Conn
+}
+
+// deafen switches the application of the live connection off: it stays up and
+// Asterisk goes on answering about the application (#3013).
+func (s *ariServer) deafen() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.live = nil
 }
 
 type recorded struct {
@@ -83,6 +94,9 @@ func (s *ariServer) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ctx := conn.CloseRead(context.Background())
+		s.mu.Lock()
+		s.live = conn
+		s.mu.Unlock()
 		s.conns <- conn
 		<-ctx.Done()
 		return
@@ -90,6 +104,10 @@ func (s *ariServer) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	path := strings.TrimPrefix(r.URL.EscapedPath(), "/ari")
 	s.mu.Lock()
+	if name, ok := strings.CutPrefix(path, "/events/user/"); ok && s.live != nil {
+		msg := fmt.Sprintf(`{"type":"ChannelUserevent","application":%q,"eventname":%q,"userevent":{}}`, r.URL.Query().Get("application"), name)
+		go func(live *websocket.Conn) { _ = live.Write(context.Background(), websocket.MessageText, []byte(msg)) }(s.live)
+	}
 	s.requests = append(s.requests, recorded{Method: r.Method, Path: path, Query: r.URL.Query(), Body: string(body), Auth: r.Header.Get("Authorization")})
 	a, ok := s.answers[r.Method+" "+path]
 	if q := s.first[r.Method+" "+path]; len(q) > 0 {
@@ -511,35 +529,82 @@ func TestAReplacedClientIsBackOnceTheOtherIsGone(t *testing.T) {
 	}
 }
 
-// An Asterisk that stood still can drop the application of a connection that
-// stays up, and says nothing: the client looks, and connects again (#2841).
-func TestAConnectionWithoutItsApplicationIsMadeAgain(t *testing.T) {
+// An Asterisk that stood still can remove the application of a connection that
+// stays up (#2841), or switch it off while a call holds it and go on answering
+// about it (#3013). It says nothing either way: the client asks for an event,
+// and connects again when none comes. One that comes behind others is not lost.
+func TestAConnectionThatBringsNoEventsIsMadeAgain(t *testing.T) {
+	for _, off := range []string{"removed", "switched off"} {
+		t.Run(off, func(t *testing.T) {
+			t.Parallel()
+			s := newARIServer(t)
+			s.answer("GET", "/applications/neopbx", http.StatusOK, `{"name":"neopbx"}`)
+			c, err := New(Config{
+				URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
+				Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+				MinBackoff: 5 * time.Millisecond, MaxBackoff: time.Hour, PingInterval: time.Hour,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if off == "removed" {
+				s.answerFirst("POST", "/events/user/"+hearEvent, http.StatusNotFound, `{"message":"Application not found"}`)
+			}
+			run(t, c)
+			accept(t, s)
+			if off == "switched off" {
+				s.deafen()
+			}
+			next(t, c) // ConnectionRestored
+			ev, ok := next(t, c).(asterisk.ConnectionLost)
+			if !ok || !errors.Is(ev.Err, errDeaf) {
+				t.Fatalf("got %+v", ev)
+			}
+			accept(t, s)
+			if ev := next(t, c); ev.Kind() != "ConnectionRestored" {
+				t.Fatalf("got %s", ev.Kind())
+			}
+			select {
+			case <-s.conns:
+				t.Fatal("dropped a connection that brings its events")
+			case <-time.After(hearFirst + 2*hearWait + time.Second):
+			}
+		})
+	}
+}
+
+// Events that wait because the server is slow to take them are no reason to
+// drop the connection: the one the client asked for comes behind them.
+func TestAConnectionWithEventsThatWaitIsKept(t *testing.T) {
 	s := newARIServer(t)
-	s.answer("GET", "/applications/neopbx", http.StatusOK, `{"name":"neopbx"}`)
 	c, err := New(Config{
 		URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
-		MinBackoff: 5 * time.Millisecond, MaxBackoff: time.Hour, PingInterval: time.Hour,
+		MinBackoff: 5 * time.Millisecond, PingInterval: time.Hour, EventBuffer: 1,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.answerFirst("GET", "/applications/neopbx", http.StatusNotFound, `{"message":"Application not found"}`)
 	run(t, c)
-	accept(t, s)
+	conn := accept(t, s)
 	next(t, c) // ConnectionRestored
-	ev, ok := next(t, c).(asterisk.ConnectionLost)
-	if !ok || !errors.Is(ev.Err, errDeaf) {
-		t.Fatalf("got %+v", ev)
+	const waiting = 4
+	for i := range waiting {
+		msg := bytes.Replace(sample(t, "StasisEnd"), []byte(`"timestamp"`), fmt.Appendf(nil, `"n":%d,"timestamp"`, i), 1)
+		if err := conn.Write(t.Context(), websocket.MessageText, msg); err != nil {
+			t.Fatal(err)
+		}
 	}
-	accept(t, s)
-	if ev := next(t, c); ev.Kind() != "ConnectionRestored" {
-		t.Fatalf("got %s", ev.Kind())
+	time.Sleep(hearFirst + 2*hearWait + time.Second)
+	for range waiting {
+		if ev := next(t, c); ev.Kind() != "StasisEnd" {
+			t.Fatalf("got %s", ev.Kind())
+		}
 	}
 	select {
-	case <-s.conns:
-		t.Fatal("dropped a connection whose application is there")
-	case <-time.After(2 * applicationCheckFirst):
+	case ev := <-c.Events():
+		t.Fatalf("got %s", ev.Kind())
+	case <-time.After(2*hearWait + 200*time.Millisecond):
 	}
 }
 

@@ -54,7 +54,8 @@ type repeat struct {
 //     first removed answers 404.
 //   - POSTs that set a state (answer, ring, progress, hold, mute, music on
 //     hold, variables, presence, the subscription, muting a recording)
-//     leave it as the first did; stopping a recording answers 404 and
+//     leave it as the first did, and the client's own event may come
+//     twice; stopping a recording answers 404 and
 //     taking a channel out of a bridge 422 the second time.
 //   - POSTs that make something with an id of ours (a bridge, an
 //     originated or created channel, an external media channel): Asterisk
@@ -78,7 +79,7 @@ func repeatOf(op, method string) (repeat, bool) {
 	switch op {
 	case "answer channel", "ring channel", "send progress", "hold channel", "mute channel",
 		"start music on hold", "set channel variable", "set global variable", "set presence",
-		"subscribe", "start bridge music on hold", "mute recording":
+		"subscribe", "start bridge music on hold", "mute recording", "ask for an event":
 		return repeat{}, true
 	case "stop recording":
 		return repeat{done: http.StatusNotFound}, true
