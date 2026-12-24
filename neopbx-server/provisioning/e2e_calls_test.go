@@ -76,7 +76,7 @@ func startE2E(t *testing.T) *e2e {
 	// certificate from it with its MAC address, as a Snom phone has one
 	// from Snom
 	ca := newTestCA(t, "Vendor stand-in CA")
-	env.svc.Catalog.Vendor("snom").pool = ca.pool
+	env.svc.Catalog.Vendor("snom").UseClientCA(ca.cert)
 	env.store.AddDevice(Device{ID: "a1", DepartmentID: 1, Username: "dev-a1", Password: pbx.DevicePassword("a1"),
 		Name: "Alice Example", Extension: "201", Enabled: true,
 		Codecs: []string{CodecPCMU, CodecPCMA}})

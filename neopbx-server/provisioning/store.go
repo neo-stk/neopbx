@@ -128,7 +128,8 @@ type Phone struct {
 	WaitingSince time.Time
 	// CertifiedMAC is the MAC address the phone once proved with its
 	// maker's factory certificate, "" before. While it is the phone's MAC,
-	// every fetch of the phone needs the certificate (decision P98).
+	// every fetch of the phone needs the certificate (decision P98), also
+	// one whose authority has ended since (CertAuthorityExpired).
 	CertifiedMAC string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
@@ -351,7 +352,7 @@ type Fetch struct {
 	Reason string
 	// Secure says the request came over HTTPS.
 	Secure bool
-	// Certificate is "verified", "none" or "invalid".
+	// Certificate is what CheckDeviceCertificate found, CertNone without one.
 	Certificate string
 	// IdentityChanged says the phone identified itself differently from
 	// its last fetch: another form of user agent, firmware line or MAC

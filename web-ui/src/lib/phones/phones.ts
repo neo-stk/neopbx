@@ -6,7 +6,7 @@
  * language test finds them.
  */
 
-import type { DeskPhone, DeskSetup, FetchReason, Phone, PhoneModel } from '#lib/api/phones.ts';
+import type { DeskPhone, DeskSetup, FetchReason, Phone, PhoneFetch, PhoneModel } from '#lib/api/phones.ts';
 
 /**
  * The MAC address in what a person typed or a barcode scanner sent:
@@ -83,6 +83,16 @@ export const REASON_KEY: Record<FetchReason, string> = {
 	tls_refused: 'phones.reason_tls_refused',
 	phonebook: 'phones.reason_phonebook',
 	error: 'phones.reason_error'
+};
+
+/** The device certificate of each fetch, in words */
+export const CERTIFICATE_KEY: Record<PhoneFetch['certificate'], string> = {
+	verified: 'phones.cert_verified',
+	none: 'phones.cert_none',
+	unknown: 'phones.cert_unknown',
+	authority_expired: 'phones.cert_authority_expired',
+	expired: 'phones.cert_expired',
+	invalid: 'phones.cert_invalid'
 };
 
 /**

@@ -943,6 +943,10 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(" same => n(route),Set(NPBX_HOP=1)")
 			// The line's channel gets it too: silence never ends the call
 			w.dialplan(fmt.Sprintf(" same => n,Set(_%s=1)", LineStaysVar))
+			// A call that comes in from now on may be the call back. The
+			// call waits for no disk: the database gets the time at its end
+			w.dialplan(fmt.Sprintf(" same => n,Set(GLOBAL(%s)=${EPOCH})", failsafeEmergencyVar))
+			w.dialplan(fmt.Sprintf(" same => n,Set(CHANNEL(hangup_handler_push)=%s,s,1)", FailsafeEmergencyEndContext))
 			first := "n"
 			if doors {
 				// The far end's keys stay away from a door station
@@ -980,6 +984,13 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			failsafePrompt(w, "none", e.Sounds.NoRoute, false)
 			w.dialplan(" same => n(done),Hangup()")
 		}
+		w.section(FailsafeEmergencyEndContext,
+			"An emergency call of the failsafe is over: when, for the inbound failsafe. The",
+			"database keeps it when Asterisk restarts.",
+		)
+		w.dialplan(fmt.Sprintf("exten => s,1,Set(GLOBAL(%s)=${EPOCH})", failsafeEmergencyVar))
+		w.dialplan(fmt.Sprintf(" same => n,Set(DB(%s)=${EPOCH})", failsafeEmergencyKey))
+		w.dialplan(" same => n,Return()")
 		w.section(FailsafeEmergencyNextContext,
 			"The next trunk of an emergency call after one that did not answer, in",
 			"NPBX_TRUNK with its ring time in NPBX_RING; NPBX_TRUNK is empty when none",
@@ -1057,12 +1068,16 @@ func renderFailsafe(w *confWriter, cfg Config) {
 	}
 	steps, version := blockSteps(fb.Blocks.Patterns)
 	renderCallerCheck(w, fb.Blocks, version)
+	// A call that may be the emergency service calling back never ends for
+	// silence, nor does its call to the fallback number (#2976). The failsafe
+	// knows no departments, so within the hour it is every call
+	w.dialplan(fmt.Sprintf(" same => n(ring),Set(_%s=${IF($[%s]?1)})", LineStaysVar, mayBeCallBack()))
 	if fb.Number == "" {
-		w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, devicesOptions))
+		w.dialplan(fmt.Sprintf(" same => n,Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, devicesOptions))
 	} else {
 		// The outside number may forward back here (#111): the guard says
 		// whether this is a call the failsafe sent out itself
-		w.dialplan(fmt.Sprintf(" same => n(ring),Gosub(%s,s,1)", FailsafeLoopContext))
+		w.dialplan(fmt.Sprintf(" same => n,Gosub(%s,s,1)", FailsafeLoopContext))
 		w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "loop"]?looped)`)
 		w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "held"]?held)`)
 		w.dialplan(fmt.Sprintf(" same => n,Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, allOptions))
@@ -1093,6 +1108,28 @@ func renderFailsafe(w *confWriter, cfg Config) {
 	}
 }
 
+// FailsafeEmergencyEndContext is the hangup handler of the failsafe's
+// emergency calls.
+const FailsafeEmergencyEndContext = "neopbx-failsafe-emergency-end"
+
+// When the failsafe last had an emergency call up: the global variable from
+// its start on, and the entry in Asterisk's database from its end on.
+const (
+	failsafeEmergencyVar = "NPBX_FS_EMERGENCY_AT"
+	failsafeEmergencyKey = fallbackFamily + "/emergency"
+)
+
+// mayBeCallBack is the expression that is true for CallBackSeconds after an
+// emergency call, of the engine or of the failsafe. A time in the future (a
+// clock set back) counts too, as in the engine.
+func mayBeCallBack() string {
+	var is []string
+	for _, at := range []string{EmergencyAtVar, failsafeEmergencyVar, "DB(" + failsafeEmergencyKey + ")"} {
+		is = append(is, fmt.Sprintf("${EPOCH} - 0${FILTER(0-9,${%s})} <= %d", at, CallBackSeconds))
+	}
+	return strings.Join(is, " | ")
+}
+
 // The inbound failsafe's guard against a fallback number that forwards
 // back here (#111).
 const (
@@ -1107,7 +1144,8 @@ const (
 	// fallbackFamily holds the calls up to the outside number in
 	// Asterisk's database: from<end of the caller's number>, or out1 to
 	// out<fallbackHops> for callers without one. The value starts with the
-	// ten digits of EPOCH when the call started.
+	// ten digits of EPOCH when the call started. failsafeEmergencyKey is
+	// in it too.
 	fallbackFamily = "neopbx-failsafe"
 	loopCallerVar  = "NPBX_FS_FROM"
 	loopHopVar     = "NPBX_FS_HOP"

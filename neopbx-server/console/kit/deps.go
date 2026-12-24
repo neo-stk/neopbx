@@ -132,6 +132,11 @@ type Deps struct {
 	// counts them all. Set by the provisioning routes, nil without them.
 	PhonesLacking func(ctx context.Context) (phones []LackingPhone, total int, err error)
 
+	// EndingMakerAuthorities names the phone makers whose shipped certificate
+	// authority ends within a year of now, or has ended, and that have phones
+	// here. Set by the provisioning routes, nil without them.
+	EndingMakerAuthorities func(ctx context.Context, now time.Time) ([]EndingMakerAuthority, error)
+
 	// KeysChanged tells the phone of a device to fetch its files after its
 	// keys changed (#293). Unlike ResyncPhones it opens no provisioning
 	// window, as a device's own person may change its keys; set by the
@@ -275,6 +280,18 @@ func (d *Deps) ConsoleURL(origin, p string) string {
 		return ""
 	}
 	return strings.TrimSuffix(origin, "/") + d.ConsolePath(p)
+}
+
+// EndingMakerAuthority is a phone maker whose certificate authority ends
+// soon or has ended.
+type EndingMakerAuthority struct {
+	Maker string
+	Ends  time.Time
+	// Phones is how many phones of the maker are set up.
+	Phones int
+	// Required says that phones without a certificate the server can check get
+	// no settings.
+	Required bool
 }
 
 // LackingPhone is a desk phone that would refuse the server's next

@@ -3,6 +3,21 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Algo devices prove themselves with their factory certificate
+
+NeoPBX now checks the certificate Algo has put into its devices since 2019 when one fetches its settings from the phones'
+own port, as it does for Snom phones. A device that proved itself once needs the certificate from then on.
+
+With **Device certificates** on **Require**, Algo devices without Algo's certificate get no settings after the update:
+those made before 2019, and those with a certificate of your own in place of Algo's (delete `sipclient.pem` in the
+device's `certs` folder). With **Check when sent**, the default, nothing changes for them.
+
+For Snom and Algo devices alike, a certificate that is not the maker's now counts as none. Before, a Snom phone with
+one was always refused. The fetch log says what each certificate was.
+
+Algo's certificate authority ends on 14 December 2028. Admin Home reminds you from a year before. Without a NeoPBX
+version that has the next one, Algo devices then count as devices without a certificate.
+
 ## Desk phones check the server, and a new certificate waits for them
 
 NeoPBX now gives desk phones what they need to check the server's certificate, with their settings. Panasonic, Snom
@@ -22,14 +37,6 @@ in the answer until it is in use; `neopbx certificates use-now` puts it into use
 Yealink desk phones on firmware 83, 84 or 86, Snom desk phones, Mitel and Panasonic KX-HDV phones answer pages and
 intercom calls by themselves, and take calls from your server alone. They do so from the next time they fetch their
 settings. To have it at once, choose **Resync** for the phone.
-
-## Calls over a line end when the provider is gone
-
-With this version's Asterisk image, a call over a line or a bridge ends by itself when the other side is gone without
-ending it. After 60 seconds without audio NeoPBX asks the other side whether the call is still there. An answer keeps the
-call, so a call on hold, a muted person and a fax stay up. Without one the call ends about two minutes after the line went
-away, and the call log says "the other side was gone". Emergency calls are never asked. There is no setting for it. On an
-older image such a call stays up until somebody hangs up, as before, and Admin home says that the image is older.
 
 ## The external address
 

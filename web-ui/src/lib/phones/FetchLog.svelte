@@ -15,7 +15,7 @@
 	import Table from '#lib/ui/Table.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import type { Column } from '#lib/ui/table.ts';
-	import { REASON_KEY } from './phones.ts';
+	import { CERTIFICATE_KEY, REASON_KEY } from './phones.ts';
 
 	let { phoneId = '', level = 2 }: { phoneId?: string; level?: 2 | 3 } = $props();
 
@@ -77,11 +77,7 @@
 	{#if f.identity_changed && f.reason !== 'identity_changed'}<span class="cell-sub"
 			>{t('phones.fetch_identity_changed')}</span
 		>{/if}{/snippet}
-{#snippet certCell(f: PhoneFetch)}{f.certificate === 'verified'
-		? t('phones.cert_verified')
-		: f.certificate === 'invalid'
-			? t('phones.cert_invalid')
-			: t('phones.cert_none')}{/snippet}
+{#snippet certCell(f: PhoneFetch)}{t(CERTIFICATE_KEY[f.certificate])}{/snippet}
 
 <section class="section fetch-log" aria-labelledby="fetch-log-title{phoneId}">
 	<svelte:element this={`h${level}`} id="fetch-log-title{phoneId}" class={phoneId ? '' : 'sr-only'}

@@ -94,7 +94,8 @@ reports another user and counts as level 0, as does a version that names no buil
 | 6 | A fifth of an address's limit of SIP requests is set aside for its phones that register again (`res_pjsip_neopbx_limits.c`, #2887); on level 4 and 5 the limits work without it, and such a phone waits until the address has room |
 | 7 | A caller who withholds their number stays hidden until the call ends, whatever the provider sends about them during it (`hidden-caller.patch`, #2933, [calling.md](calling.md)); an older build hides them as before |
 | 8 | A person here who hides their number for a call stays hidden until the call ends (the same patch, #2936), and a line's request for a call on a new connection is refused, so the call goes on over the one it has (`refuse-replaces.patch`, #2940, [transfers.md](transfers.md)); an older build does both as before |
-| 9 | A provider keeps the caller ID a call went out with until the call ends (the same patch, #2950, [transfers.md](transfers.md)), the refreshes of a hidden call are marked private like its other messages (#2958), and a call over a line whose other side is gone ends by itself (`silent-line.patch`, #2959, [engine.md](engine.md#a-line-that-is-gone)); on an older build such a call stays up until somebody here hangs up |
+| 9 | A provider keeps the caller ID a call went out with until the call ends (the same patch, #2950, [transfers.md](transfers.md)), the refreshes of a hidden call are marked private like its other messages (#2958). The build also has the part that ends a call over a line whose other side is gone (`silent-line.patch`, #2959), which no line uses for now ([engine.md](engine.md#a-line-that-is-gone)) |
+| 10 | That part also ends a call whose line refuses the connection, over TCP or TLS (the same patch, #2975), and the dial plan has the function GLOBAL (`func_global`, #2976); on an older build the failsafe knows its own emergency call only once that has ended |
 | 11 | A line's host names lead to the addresses the server looked up and checked, written in `neopbx_names.conf` and answered by `res_neopbx_names` without a name server, so calls on a line by name keep working while DNS is away and a line never follows its provider's NAPTR records (#2991, #2998, [asterisk-config.md](asterisk-config.md)); on an older build Asterisk resolves a line's names itself |
 
 ## The steps of the build
@@ -500,6 +501,7 @@ Asterisk's GPL-2.0.
 | `pbx_config` | Reads the generated `extensions.conf`. |
 | `app_dial`, `app_playback`, `app_stack`, `app_verbose` | The failsafe: dial the emergency trunk or the fallback, play a notice, Gosub for pre-dial handlers that set headers, log that the failsafe ran. Hangup, NoOp, Goto, GotoIf, Set, Answer, Busy and Congestion are built into the core. |
 | `func_callerid`, `func_channel`, `func_strings`, `func_logic` | CALLERID, CHANNEL, string functions, IF. |
+| `func_global` | GLOBAL, with which the failsafe notes when an emergency call went out ([engine.md](engine.md#a-line-that-is-gone)). |
 | `func_pjsip_aor`, `func_pjsip_contact`, `func_pjsip_endpoint` | PJSIP_AOR, PJSIP_CONTACT, PJSIP_ENDPOINT. `PJSIP_DIAL_CONTACTS` comes with `chan_pjsip`, `PJSIP_HEADER` with `res_pjsip_header_funcs`. |
 | `func_devstate`, `func_presencestate` | Custom device and presence states as hint sources for BLF and presence. |
 | `func_talkdetect`, `func_volume` | Talk detection events through ARI; volume for listen and whisper. |

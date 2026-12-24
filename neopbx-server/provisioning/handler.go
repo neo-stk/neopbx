@@ -225,16 +225,19 @@ const refusal = "404 page not found\n"
 
 // outcome is what the handler decided.
 type outcome struct {
-	status   int
-	reason   string
-	body     []byte
-	ctype    string
-	phone    *Phone
-	mac      string
-	cert     string
-	failure  bool
-	retry    time.Duration
-	firmware string
+	status int
+	reason string
+	body   []byte
+	ctype  string
+	phone  *Phone
+	mac    string
+	cert   string
+	// certSubject and certSHA256 name a certificate that did not prove the
+	// phone, for the audit log
+	certSubject, certSHA256 string
+	failure                 bool
+	retry                   time.Duration
+	firmware                string
 	// identityChanged marks a request whose identification differs from
 	// the phone's last fetch
 	identityChanged bool
@@ -279,8 +282,11 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 		if f.Result != "served" {
 			action = "phone.config_refused"
 		}
-		s.audit(ctx, AuditEvent{Action: action, PhoneID: o.phone.ID, DepartmentID: o.phone.DepartmentID, Address: req.Address,
-			Details: map[string]any{"file": f.File, "reason": o.reason, "certificate": o.cert, "user_agent": f.UserAgent}})
+		details := map[string]any{"file": f.File, "reason": o.reason, "certificate": o.cert, "user_agent": f.UserAgent}
+		if o.certSHA256 != "" {
+			details["certificate_subject"], details["certificate_sha256"] = o.certSubject, o.certSHA256
+		}
+		s.audit(ctx, AuditEvent{Action: action, PhoneID: o.phone.ID, DepartmentID: o.phone.DepartmentID, Address: req.Address, Details: details})
 	}
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
@@ -493,8 +499,8 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 // and the MAC, the device certificate, HTTPS for secret files and the
 // first-contact rules. It returns the outcome so far, with status 0 when
 // the request may have the file.
-func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model, ph *Phone, spec FileSpec, macPath bool) outcome {
-	base := outcome{phone: ph, mac: ph.MAC, cert: CertNone}
+func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model, ph *Phone, spec FileSpec, macPath bool) (base outcome) {
+	base = outcome{phone: ph, mac: ph.MAC, cert: CertNone}
 	ua, ok := d.ParseUserAgent(req.UserAgent)
 	if !ok || !m.NamesItself(ua.Model) {
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonUserAgent, true
@@ -507,6 +513,14 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 	}
 	v := d.Vendor()
 	base.cert = CheckDeviceCertificate(req.TLS, v, ph.MAC, s.now())
+	if base.cert != CertVerified && base.cert != CertNone {
+		base.certSubject, base.certSHA256 = sentCertificate(req.TLS)
+		logging.Logf("provisioning", "WARN: %s sent a device certificate that does not prove it: %s, subject %q, SHA-256 %s",
+			ph, certificateFault(base.cert, v.Name), base.certSubject, base.certSHA256)
+	}
+	// Every phone of the vendor gets here on the day its authority ends:
+	// their refusals must not lock out the address they share
+	defer func() { base.failure = base.failure && base.cert != CertAuthorityExpired }()
 	// The version the phone's settings tell it to install is an update the
 	// server itself asked for: its new firmware line is no other phone
 	pushed := ""
@@ -515,15 +529,17 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 	}
 	base.identityChanged = identityChanged(d, ph.LastFetch, req.UserAgent, ua, pushed)
 	switch {
-	case base.cert == CertInvalid:
+	case base.cert == CertInvalid || base.cert == CertExpired:
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertInvalid, true
 		return base
-	case base.cert == CertNone && v.HasClientCA() && set.ClientCertificates == CertificatesRequire:
+	case base.cert != CertVerified && v.HasClientCA() && set.ClientCertificates == CertificatesRequire:
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertRequired, true
 		return base
-	case base.cert == CertNone && ph.CertificateBound():
+	case (base.cert == CertNone || base.cert == CertUnknown) && ph.CertificateBound():
 		// The phone proved itself with its factory certificate before: a
-		// phone does not lose it, so a request without it is not the phone
+		// phone does not lose it, so a request without it is not the phone.
+		// One whose vendor's authority ended still sends it, and goes on by
+		// the rules below
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertRequired, true
 		return base
 	}
@@ -558,6 +574,20 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 		return base
 	}
 	return base
+}
+
+// certificateFault says in the server's log why a certificate does not
+// prove the phone.
+func certificateFault(result, vendor string) string {
+	switch result {
+	case CertUnknown:
+		return "it is not from " + vendor + "'s authority and counts as none"
+	case CertAuthorityExpired:
+		return vendor + "'s authority that signed it has expired, so it counts as none"
+	case CertExpired:
+		return "it has expired"
+	}
+	return "it is " + vendor + "'s, but names another MAC address or is not valid yet"
 }
 
 // identityChanged reports whether a request identifies itself differently
