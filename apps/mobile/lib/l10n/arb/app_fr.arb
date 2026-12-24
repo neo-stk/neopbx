@@ -558,6 +558,8 @@
   "desktopOpenSystemSettings": "Ouvrir les réglages du système",
   "desktopPasskeyNone": "Aucune clé d'accès pour ce système téléphonique n'a été trouvée sur cet ordinateur.",
   "desktopPhoneLinks": "Ouvrir les liens téléphoniques avec NeoPBX",
+  "desktopPolicyClosed": "La stratégie de cet ordinateur ne peut pas être lue : {reason}. L’imprimante fax et le démarrage à l’ouverture de session restent désactivés en attendant.",
+  "desktopPolicyLastKnown": "La stratégie de cet ordinateur ne peut pas être lue : {reason}. Ce qu’elle avait défini la dernière fois reste en vigueur.",
   "desktopPolicyNote": "Votre administrateur a défini certains de ces réglages pour cet ordinateur.",
   "desktopPolicyReasonJson": "le fichier n’est pas un JSON valide",
   "desktopPolicyReasonLink": "le fichier est un lien",

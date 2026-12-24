@@ -44,6 +44,21 @@ type fixture struct {
 	sales   int64
 	mailDir string
 	mail    *mail.Service
+	moving  sync.Mutex
+}
+
+// clock is the time the service sees. Its hooks run beside the test and
+// read it while the test moves it on (advance).
+func (f *fixture) clock() time.Time {
+	f.moving.Lock()
+	defer f.moving.Unlock()
+	return f.now
+}
+
+func (f *fixture) advance(d time.Duration) {
+	f.moving.Lock()
+	defer f.moving.Unlock()
+	f.now = f.now.Add(d)
 }
 
 func newFixture(t *testing.T, db *store.DB) *fixture {
@@ -74,7 +89,7 @@ func newFixture(t *testing.T, db *store.DB) *fixture {
 	if err := os.MkdirAll(filepath.Join(spool, Dir), 0o770); err != nil {
 		t.Fatal(err)
 	}
-	f.s = New(Options{DB: db, MediaDir: media, SpoolDir: spool, Mail: f.mail, Now: func() time.Time { return f.now }})
+	f.s = New(Options{DB: db, MediaDir: media, SpoolDir: spool, Mail: f.mail, Now: f.clock})
 	if err := f.s.Reload(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -509,7 +524,7 @@ func TestABusyFaxIsTriedAgainThenGivenUp(t *testing.T) {
 		if len(snd.reqs) != 1 {
 			t.Fatal("tried again before the pause was over")
 		}
-		f.now = f.now.Add(11 * time.Minute)
+		f.advance(11 * time.Minute)
 		f.s.RunOnce(f.ctx)
 		if len(snd.reqs) != 2 {
 			t.Fatalf("%d tries after the pause", len(snd.reqs))
@@ -633,7 +648,7 @@ func TestRetentionDeletesOldFaxesWithTheirFiles(t *testing.T) {
 		_, _ = db.Exec(f.ctx, `UPDATE faxes SET status = 'sent' WHERE id = ?`, x.ID)
 		got, _ := GetFax(f.ctx, db, x.ID)
 		folder := f.s.folder(got.file)
-		f.now = f.now.Add(31 * 24 * time.Hour)
+		f.advance(31 * 24 * time.Hour)
 		f.s.sweep(f.ctx)
 		if _, err := GetFax(f.ctx, db, x.ID); !errors.Is(err, ErrFaxNotFound) {
 			t.Fatalf("the old fax is still there: %v", err)

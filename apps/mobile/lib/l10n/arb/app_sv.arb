@@ -558,6 +558,8 @@
   "desktopOpenSystemSettings": "Öppna systeminställningar",
   "desktopPasskeyNone": "Ingen nyckel för det här telefonsystemet hittades på den här datorn.",
   "desktopPhoneLinks": "Öppna telefonlänkar med NeoPBX",
+  "desktopPolicyClosed": "Policyn på den här datorn kan inte läsas: {reason}. Faxskrivaren och start vid inloggning är av tills den kan läsas.",
+  "desktopPolicyLastKnown": "Policyn på den här datorn kan inte läsas: {reason}. Det den angav senast gäller fortfarande.",
   "desktopPolicyNote": "Din administratör har ställt in några av inställningarna för den här datorn.",
   "desktopPolicyReasonJson": "filen är inte giltig JSON",
   "desktopPolicyReasonLink": "filen är en länk",

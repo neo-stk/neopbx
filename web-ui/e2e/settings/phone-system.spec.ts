@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI } from '../roles.ts';
+import { sitIdle } from '../idle.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -68,6 +69,7 @@ test.describe('with Asterisk', () => {
 	});
 
 	test('not reachable: the reason, and an idle page does not ask again and again', async ({ page }) => {
+		await page.clock.install();
 		const down = JSON.parse(recorded('pbx-status-up')) as {
 			data: { link: { connected: boolean; error: string | null } };
 		};
@@ -86,7 +88,7 @@ test.describe('with Asterisk', () => {
 		// It loads again when the live events say the link changed, never on a timer
 		await page.waitForTimeout(1_500);
 		const settled = asked;
-		await page.waitForTimeout(12_000);
+		await sitIdle(page, 12_000);
 		expect(asked, 'status requests while idle').toBe(settled);
 	});
 });

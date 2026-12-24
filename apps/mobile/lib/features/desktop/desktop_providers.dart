@@ -44,6 +44,7 @@ class DesktopSettings {
     this.openPhoneLinks = true,
     this.faxPrinter = true,
     this.faxBackground = true,
+    this.faxAtSignIn = true,
     this.faxPreviewReady = true,
     this.startAtSignIn = false,
     this.edge = DockEdge.right,
@@ -61,6 +62,15 @@ class DesktopSettings {
   /// The fax printer runs from the computer's sign-in and opens the app
   /// when something is printed while it is closed (P94: on by default).
   final bool faxBackground;
+
+  /// Whether the person uses the fax printer: switched it on themselves,
+  /// printed to it, or their administrator set it. On Windows the program
+  /// starts at sign-in only then, never by itself after a first sign-in to a
+  /// phone system; elsewhere always true.
+  final bool faxAtSignIn;
+
+  /// Whether the fax printer program runs from the computer's sign-in.
+  bool get faxRunsAtSignIn => faxBackground && faxAtSignIn;
 
   /// Windows: the fax printer keeps a PDF renderer loaded for the next print, so its first page shows sooner;
   /// it holds about 100 MB while the printer runs (on by default).
@@ -93,6 +103,7 @@ class DesktopSettings {
     bool? openPhoneLinks,
     bool? faxPrinter,
     bool? faxBackground,
+    bool? faxAtSignIn,
     bool? faxPreviewReady,
     bool? startAtSignIn,
     DockEdge? edge,
@@ -105,6 +116,7 @@ class DesktopSettings {
     openPhoneLinks: openPhoneLinks ?? this.openPhoneLinks,
     faxPrinter: faxPrinter ?? this.faxPrinter,
     faxBackground: faxBackground ?? this.faxBackground,
+    faxAtSignIn: faxAtSignIn ?? this.faxAtSignIn,
     faxPreviewReady: faxPreviewReady ?? this.faxPreviewReady,
     startAtSignIn: startAtSignIn ?? this.startAtSignIn,
     edge: edge ?? this.edge,
@@ -119,6 +131,7 @@ class DesktopSettings {
 const _openLinksKey = 'desktop.open_phone_links';
 const _faxPrinterKey = 'desktop.fax_printer';
 const _faxBackgroundKey = 'desktop.fax_background';
+const _faxUsedKey = 'desktop.fax_used';
 const _faxPreviewReadyKey = 'desktop.fax_preview_ready';
 const _edgeKey = 'desktop.strip_edge';
 const _askKey = 'desktop.strip_ask_before_call';
@@ -156,6 +169,11 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final faxPrinter = await prefs.getString(_faxPrinterKey) != 'false';
     final faxBackground = await prefs.getString(_faxBackgroundKey) != 'false';
     final faxPreviewReady = await prefs.getString(_faxPreviewReadyKey) != 'false';
+    // Somebody who comes from 1.0.0 has the entry already and keeps it
+    final faxUsed =
+        defaultTargetPlatform != TargetPlatform.windows ||
+        await prefs.getString(_faxUsedKey) == 'true' ||
+        integration.faxAutostartEnabled();
     final edge = await prefs.getString(_edgeKey) == 'left' ? DockEdge.left : DockEdge.right;
     final ask = await prefs.getString(_askKey) == 'true';
     final dock = await prefs.getString(_dockKey) == 'true';
@@ -212,6 +230,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
       openPhoneLinks: policy.openPhoneLinks ?? open,
       faxPrinter: policy.faxPrinter ?? faxPrinter,
       faxBackground: faxBackground,
+      faxAtSignIn: faxUsed || policy.faxPrinter == true,
       faxPreviewReady: faxPreviewReady,
       startAtSignIn: start,
       edge: edge,
@@ -267,13 +286,25 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     if ((await ref.read(desktopPolicyProvider.future)).faxPrinter != null) return;
     final current = await future;
     await ref.read(preferencesProvider).setString(_faxPrinterKey, '$on');
-    state = AsyncData(current.copyWith(faxPrinter: on));
+    if (on) await ref.read(preferencesProvider).setString(_faxUsedKey, 'true');
+    state = AsyncData(current.copyWith(faxPrinter: on, faxAtSignIn: on ? true : null));
+  }
+
+  /// The person printed to the fax printer: from now on it is there from
+  /// their sign-in, also while the app is closed. True the first time.
+  Future<bool> faxPrinterUsed() async {
+    final current = await future;
+    if (current.faxAtSignIn) return false;
+    await ref.read(preferencesProvider).setString(_faxUsedKey, 'true');
+    state = AsyncData((state.value ?? current).copyWith(faxAtSignIn: true));
+    return true;
   }
 
   Future<void> setFaxBackground(bool on) async {
     final current = await future;
     await ref.read(preferencesProvider).setString(_faxBackgroundKey, '$on');
-    state = AsyncData(current.copyWith(faxBackground: on));
+    if (on) await ref.read(preferencesProvider).setString(_faxUsedKey, 'true');
+    state = AsyncData(current.copyWith(faxBackground: on, faxAtSignIn: on ? true : null));
   }
 
   Future<void> setFaxPreviewReady(bool on) async {

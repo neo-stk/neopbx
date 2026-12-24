@@ -25,6 +25,7 @@ import {
 	searchPeople,
 	stepUp
 } from './actions.ts';
+import { sitIdle } from '../idle.ts';
 
 const person = JSON.parse(fs.readFileSync('tests/fixtures/accounts/person.json', 'utf8')) as {
 	data: { user: Record<string, unknown> } & Record<string, unknown>;
@@ -74,6 +75,7 @@ test.describe('People', () => {
 	});
 
 	test('a page that sits idle does not ask the server again and again', async ({ page }) => {
+		await page.clock.install();
 		const asked = new Map<string, number>();
 		page.on('request', (r) => {
 			const path = new URL(r.url()).pathname;
@@ -82,7 +84,7 @@ test.describe('People', () => {
 		await open(page, '/admin/people', 'People');
 		await expect(page.getByRole('link', { name: /^Jonas Becker/ })).toBeVisible();
 		const settled = new Map(asked);
-		await page.waitForTimeout(4000);
+		await sitIdle(page, 15_000);
 		for (const [path, n] of asked) expect(n - (settled.get(path) ?? 0), path).toBe(0);
 		expect(asked.get('/api/people')).toBe(1);
 	});
@@ -130,6 +132,7 @@ test.describe('People', () => {
 	});
 
 	test("a person's page sits idle without asking the server again and again", async ({ page }) => {
+		await page.clock.install();
 		const asked = new Map<string, number>();
 		page.on('request', (r) => {
 			const path = new URL(r.url()).pathname;
@@ -137,7 +140,7 @@ test.describe('People', () => {
 		});
 		await open(page, '/admin/people/users/2', 'Jonas Becker');
 		const settled = new Map(asked);
-		await page.waitForTimeout(4000);
+		await sitIdle(page, 15_000);
 		for (const [path, n] of asked) expect(n - (settled.get(path) ?? 0), path).toBe(0);
 		expect(asked.get('/api/people/2')).toBe(1);
 	});

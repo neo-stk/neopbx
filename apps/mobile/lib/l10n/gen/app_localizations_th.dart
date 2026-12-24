@@ -1895,6 +1895,16 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopPhoneLinks => 'เปิดลิงก์โทรศัพท์ด้วย NeoPBX';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'อ่านนโยบายบนคอมพิวเตอร์เครื่องนี้ไม่ได้: $reason เครื่องพิมพ์แฟกซ์และการเริ่มเมื่อลงชื่อเข้าใช้จะปิดอยู่จนกว่าจะอ่านได้';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'อ่านนโยบายบนคอมพิวเตอร์เครื่องนี้ไม่ได้: $reason สิ่งที่ตั้งไว้ครั้งล่าสุดยังมีผลอยู่';
+  }
+
+  @override
   String get desktopPolicyNote => 'ผู้ดูแลระบบของคุณตั้งค่าบางรายการไว้สำหรับคอมพิวเตอร์เครื่องนี้';
 
   @override

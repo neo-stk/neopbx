@@ -558,6 +558,8 @@
   "desktopOpenSystemSettings": "Systeeminstellingen openen",
   "desktopPasskeyNone": "Er is op deze computer geen toegangssleutel voor deze telefooncentrale gevonden.",
   "desktopPhoneLinks": "Telefoonlinks openen met NeoPBX",
+  "desktopPolicyClosed": "Het beleid op deze computer kan niet worden gelezen: {reason}. De faxprinter en het starten bij aanmelden blijven uit tot dat wel kan.",
+  "desktopPolicyLastKnown": "Het beleid op deze computer kan niet worden gelezen: {reason}. Wat het de vorige keer instelde, blijft gelden.",
   "desktopPolicyNote": "Je beheerder heeft een deel van deze instellingen voor deze computer vastgelegd.",
   "desktopPolicyReasonJson": "het bestand is geen geldige JSON",
   "desktopPolicyReasonLink": "het bestand is een koppeling",

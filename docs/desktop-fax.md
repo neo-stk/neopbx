@@ -15,7 +15,11 @@ ships the program next to itself and starts it. In both installed apps, **Open N
 something is printed** is on by default. On Linux and macOS the program runs from the account's
 sign-in for as long as the account has a fax queue, and every print waits held in the queue until
 that program releases it to itself for an app (P149); the setting decides whether a print opens
-the app. On Windows that setting decides whether the program runs from sign-in at all. Both apps
+the app. On Windows that setting decides whether the program runs from sign-in at all, and in the
+native app it does so only for somebody who uses the fax printer: once they switched it on in
+Settings, their administrator set it in the policy file, or something was printed to it. Until then
+the printer works while the app runs, and a print made while it is closed waits in Windows' queue
+for the app's next start. Both apps
 use the same program at sign-in, its link and its proof. With the setting off on Windows the
 program stops on a normal quit once the app has dealt with every printout it accepted.
 
@@ -392,7 +396,7 @@ Printing while the app is closed opens it, in both apps; that print opens the fa
 program runs from the account's sign-in for that, as the account and never elevated, and takes
 no printout while no app follows its channel, so the job waits in the computer's print queue,
 and it opens the app through its link `neopbx-fax://printouts` with the system's
-own opener (`xdg-open`, `open`, `rundll32 url.dll,FileProtocolHandler`). The link carries nothing
+own opener (`xdg-open`, `open`, Windows' own call `ShellExecute`). The link carries nothing
 from the printout, and nothing a printout or another account sends can change what is started.
 With CUPS every print is held in the queue from the moment it is made: the queue's
 `job-hold-until-default` is `indefinite`. A queue set up before that is set up again: an account
@@ -446,8 +450,12 @@ The program at sign-in is a systemd user service (`~/.config/systemd/user/org.ne
 (`~/.config/autostart/org.neopbx.fax-printer.desktop`) where the account has no systemd user
 manager; a launchd agent (`~/Library/LaunchAgents/org.neopbx.fax-printer.plist`, kept alive
 unless it ended by itself) on macOS; and the value "NeoPBX Fax" of the account's `Run` key on
-Windows. It runs a copy of the program in the printer's folder (`agent/`), so an update of the
-app never finds it in use and the copy is still there when the app is gone; the new app replaces
+Windows. On Linux and macOS it runs a copy of the program in the printer's folder (`agent/`), so an
+update of the app never finds it in use and the copy is still there when the app is gone. On Windows
+it is the installed program itself, and the app writes the entry: antivirus programs take a program
+that copies itself into a person's data and enters the copy to start by itself for a harmful one
+(#3060). There an update and the installer ask it to end first; one that holds printouts stays, and
+the update says so. The copy that 1.0.0 kept goes at the app's first start. The new app replaces
 a program of an older build once it holds no printout, and a printout that arrives in between
 waits in the queue. It goes with the printer: turning the printer off, signing out of every phone
 system with nothing waiting, turning the setting off on Windows, and uninstalling take the entry

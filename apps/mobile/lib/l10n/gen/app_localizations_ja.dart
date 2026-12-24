@@ -1883,6 +1883,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopPhoneLinks => '電話リンクをNeoPBXで開く';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'このコンピューターのポリシーを読み取れません: $reason。読み取れるようになるまで、FAXプリンターとサインイン時の起動はオフのままです。';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'このコンピューターのポリシーを読み取れません: $reason。前回の設定が引き続き適用されます。';
+  }
+
+  @override
   String get desktopPolicyNote => '管理者がこのコンピューター向けに一部の設定を決めています。';
 
   @override

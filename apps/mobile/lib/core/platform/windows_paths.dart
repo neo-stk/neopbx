@@ -1,52 +1,40 @@
-// Windows' own folders as Windows names them, not as the environment says:
-// SystemRoot and windir are a person's to set for their own programs, and a
-// helper the app starts from there could be any program. Plain Dart, no
-// Flutter (policy_file.dart's probe uses it too).
 import 'dart:ffi';
 import 'dart:io';
 
-/// Windows' system folder (`C:\Windows\System32`), as Windows says it
-/// (`GetSystemDirectoryW`); null elsewhere or when it does not answer.
-String? windowsSystemDirectory() => _kernelFolder('GetSystemDirectoryW');
+import 'package:ffi/ffi.dart';
 
-/// Windows' own folder (`C:\Windows`), as Windows says it
-/// (`GetSystemWindowsDirectoryW`); null elsewhere or when it does not answer.
-String? windowsDirectory() => _kernelFolder('GetSystemWindowsDirectoryW');
+/// The app's helper program on Windows, next to the app: the fax printer
+/// program, which also does what needs Windows' own calls
+/// (neopbx-server/winfiles).
+String windowsHelper() => '${File(Platform.resolvedExecutable).parent.path}\\neopbx-fax-printer.exe';
 
-/// PowerShell in Windows' system folder ([systemDirectory] for tests); null
-/// when Windows does not name the folder.
-String? windowsPowerShell({String? systemDirectory}) {
-  final system = systemDirectory ?? windowsSystemDirectory();
-  return system == null ? null : '$system\\WindowsPowerShell\\v1.0\\powershell.exe';
-}
-
-/// SystemRoot and windir for a helper the app starts, from Windows' own
-/// folder; empty when Windows does not name it.
-Map<String, String> windowsHelperEnvironment() {
-  final windows = windowsDirectory();
-  return windows == null ? const {} : {'SystemRoot': windows, 'windir': windows};
-}
-
-String? _kernelFolder(String function) {
+/// Windows' folder for programs' data (`C:\ProgramData`), as Windows says it
+/// (SHGetKnownFolderPath); null elsewhere or when it does not answer.
+String? windowsProgramData() {
   if (!Platform.isWindows) return null;
   try {
-    final kernel = DynamicLibrary.open('kernel32.dll');
-    final getFolder = kernel
-        .lookupFunction<Uint32 Function(Pointer<Uint16>, Uint32), int Function(Pointer<Uint16>, int)>(function);
-    final alloc = kernel.lookupFunction<Pointer<Uint16> Function(Uint32, IntPtr), Pointer<Uint16> Function(int, int)>(
-      'LocalAlloc',
-    );
-    final free = kernel.lookupFunction<IntPtr Function(Pointer<Uint16>), int Function(Pointer<Uint16>)>('LocalFree');
-    const size = 520;
-    final buffer = alloc(0x40, size * 2); // LPTR: fixed, zeroed
-    if (buffer.address == 0) return null;
-    try {
-      final length = getFolder(buffer, size);
-      if (length == 0 || length >= size) return null;
-      return String.fromCharCodes(buffer.asTypedList(length));
-    } finally {
-      free(buffer);
-    }
+    return using((arena) {
+      final getFolder = DynamicLibrary.open('shell32.dll')
+          .lookupFunction<
+            Int32 Function(Pointer<Uint8>, Uint32, IntPtr, Pointer<Pointer<Utf16>>),
+            int Function(Pointer<Uint8>, int, int, Pointer<Pointer<Utf16>>)
+          >('SHGetKnownFolderPath');
+      final free = DynamicLibrary.open('ole32.dll')
+          .lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('CoTaskMemFree');
+      // FOLDERID_ProgramData, {62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}
+      const bytes = [
+        0x82, 0x5D, 0xAB, 0x62, 0xC1, 0xFD, 0xC3, 0x4D, //
+        0xA9, 0xDD, 0x07, 0x0D, 0x1D, 0x49, 0x5D, 0x97,
+      ];
+      final id = arena<Uint8>(16)..asTypedList(16).setAll(0, bytes);
+      final out = arena<Pointer<Utf16>>();
+      final failed = getFolder(id, 0, 0, out) != 0;
+      try {
+        return failed || out.value == nullptr ? null : out.value.toDartString();
+      } finally {
+        free(out.value.cast());
+      }
+    });
   } on Object {
     return null;
   }

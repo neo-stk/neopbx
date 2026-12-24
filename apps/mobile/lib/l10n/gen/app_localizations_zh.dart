@@ -1882,6 +1882,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopPhoneLinks => '用 NeoPBX 打开电话链接';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return '无法读取此计算机上的策略：$reason。在能够读取之前，传真打印机和登录时启动保持关闭。';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return '无法读取此计算机上的策略：$reason。它上次设定的内容仍然有效。';
+  }
+
+  @override
   String get desktopPolicyNote => '管理员已为此电脑设置了其中部分设置。';
 
   @override
@@ -6583,6 +6593,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopPhoneLinks => '使用 NeoPBX 開啟電話連結';
+
+  @override
+  String desktopPolicyClosed(String reason) {
+    return '無法讀取此電腦上的原則：$reason。在能夠讀取之前，傳真印表機和登入時啟動會保持關閉。';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return '無法讀取此電腦上的原則：$reason。它上次設定的內容仍然有效。';
+  }
 
   @override
   String get desktopPolicyNote => '管理員已為這台電腦設定其中部分設定。';

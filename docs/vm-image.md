@@ -181,7 +181,8 @@ Updates is on.
 database as it was before that update. Changes made since the update are lost, and the page says
 so before it asks for the step-up. When the update also brought a new Asterisk build, the build
 before comes back too; while calls are up, Go back changes nothing and says so, so try it again once
-the calls are over.
+the calls are over. The page offers it for 14 days after
+the update; then the server deletes the database from before.
 
 Who may: accounts with the permission `server.config` (the owner and system admins), always with
 a step-up. Every install, rollback and upload is in the audit log.

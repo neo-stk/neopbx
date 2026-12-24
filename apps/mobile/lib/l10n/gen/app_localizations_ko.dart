@@ -1883,6 +1883,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopPhoneLinks => 'NeoPBX로 전화 링크 열기';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return '이 컴퓨터의 정책을 읽을 수 없습니다: $reason. 읽을 수 있을 때까지 팩스 프린터와 로그인 시 시작이 꺼진 상태로 유지됩니다.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return '이 컴퓨터의 정책을 읽을 수 없습니다: $reason. 마지막으로 정한 설정이 계속 적용됩니다.';
+  }
+
+  @override
   String get desktopPolicyNote => '관리자가 이 컴퓨터의 일부 설정을 지정했습니다.';
 
   @override
