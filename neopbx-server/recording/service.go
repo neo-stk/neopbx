@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1248,18 +1249,30 @@ type liveRecordings interface {
 }
 
 // unconfirmed reports whether nobody knows yet that one of the tracks began, or
-// the engine is still removing one that must not (engine.AskedVar).
+// the engine is still removing one that must not (engine.AskedVar). One without
+// a file holds nothing up: should it still begin, the engine removes it.
 func (s *Service) unconfirmed(ctx context.Context, tracks []string) (bool, error) {
-	g, ok := s.recordings().(globals)
+	port := s.recordings()
+	g, ok := port.(globals)
 	if !ok {
 		return false, nil
 	}
+	var asked []string
 	for _, t := range tracks {
-		if v, err := g.GlobalVariable(ctx, engine.AskedVar(t)); v != "" || err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-			return v != "", err
+		v, err := g.GlobalVariable(ctx, engine.AskedVar(t))
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			return false, err
+		}
+		if v != "" {
+			asked = append(asked, t)
 		}
 	}
-	return false, nil
+	files, ok := port.(storedRecordings)
+	if len(asked) == 0 || !ok {
+		return len(asked) > 0, nil
+	}
+	names, err := files.StoredRecordings(ctx)
+	return slices.ContainsFunc(asked, func(t string) bool { return slices.Contains(names, t) }), err
 }
 
 // anyLive reports whether Asterisk still writes one of the tracks, or may

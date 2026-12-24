@@ -232,6 +232,24 @@ func TestASideThatBeginsLateIsRecordedWhileTheCallSaysSo(t *testing.T) {
 	}
 }
 
+// One side never began, and the call ended while no server ran: the next server
+// makes the file of the other one, and does not wait for a start that never comes.
+func TestTheOtherSideIsKeptWhenOneNeverBegan(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = true })
+	h.ast.LateRecordings(1)
+	a := h.callUp()
+	h.advance(5 * time.Second)
+	h.stop()
+	<-h.done
+	a.HangUp()
+	h.startWith(h.newService())
+	h.advance(10 * time.Second)
+	if !h.svc.recover(t.Context()) {
+		t.Error("the service is not done")
+	}
+	h.nothingLeft("after the restart", 1)
+}
+
 // The snapshot of the call is from before its recording was given up. The next
 // server does not record the call after all: people were told that it is not.
 func TestTheNextServerKeepsToARecordingThatNeverRan(t *testing.T) {
