@@ -64,10 +64,15 @@ void main() {
     expect(forwarding.officeHours, isNull);
 
     final contact = LookupContact.fromJson(const {
+      'provider_id': '1',
+      'provider_name': 'CRM',
+      'id': '7',
       'name': 'Nordlicht',
       'company': 'Nordlicht Bäckerei',
-      'provider': 'CRM',
-      'url': '',
+      'email': '',
+      'open_url': '',
+      'fields': <Object?>[],
+      'devices': <Object?>[],
     });
     expect(contact.numbers, isEmpty);
   });
