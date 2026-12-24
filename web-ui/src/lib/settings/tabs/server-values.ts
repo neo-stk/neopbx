@@ -79,11 +79,7 @@ export interface NetworkValues {
 }
 
 /** Settings that need a restart of Asterisk before they take effect */
-export const RESTART_FIELDS: readonly string[] = [
-	'sip_port',
-	'sip_tls_port',
-	'sip_ipv6'
-];
+export const RESTART_FIELDS: readonly string[] = ['sip_port', 'sip_tls_port', 'sip_ipv6'];
 
 export function networkValues(n: NetworkSettings | null): NetworkValues {
 	return {
