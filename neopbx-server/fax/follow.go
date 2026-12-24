@@ -56,6 +56,8 @@ type resumed struct {
 	call   engine.FaxCall
 	follow engine.FaxFollower
 	bits   func() []engine.FaxPageBits
+	// seen is set once Asterisk said where the fax is.
+	seen bool
 }
 
 // resume follows a fax that runs on, until its result comes back.
@@ -118,18 +120,19 @@ func (s *Service) pollResumed(ctx context.Context, r *running) {
 	}
 	next := x.follow.Note(s.now(), x.call, st, bits)
 	next.T38 = next.T38 || st.T38
-	if next == x.call {
+	if next == x.call && x.seen {
 		return
 	}
-	x.call = next
+	x.call, x.seen = next, true
 	s.noteProgress(r, engine.FaxProgress{At: s.now(), FaxCall: next})
 }
 
 // arrivedPage reads page n of a fax that is still coming in. Asterisk
 // writes a page into its file in one piece when the page is over, and only
 // then counts it (docs/fax.md, What Asterisk reports while a fax runs): a
-// page it has not counted, or whose rows are not all there, is not given
-// out.
+// page it has not counted, or the last one counted while its rows are not
+// all there, is not given out. A page before that one is as whole as it
+// gets.
 func (s *Service) arrivedPage(f Fax, n int) (*document.Page, error) {
 	if n < 1 || n > f.PagesDone || f.file == "" || s.o.SpoolDir == "" {
 		return nil, ErrNoDocument
@@ -151,14 +154,14 @@ func (s *Service) arrivedPage(f Fax, n int) (*document.Page, error) {
 	}
 	var page *document.Page
 	seen, found := 0, errors.New("found")
-	info, _ := document.ReadTIFF(data, document.ReceiveLimits, func(p *document.Page) error {
+	_, _ = document.ReadTIFF(data, document.ReceiveLimits, func(p *document.Page) error {
 		if seen++; seen == n {
 			page = p
 			return found
 		}
 		return nil
 	})
-	if page == nil || info.Truncated > 0 {
+	if page == nil || page.Truncated && n == f.PagesDone {
 		// Asterisk just counted it and is about to write it: asked again
 		return nil, ErrPagesBusy
 	}

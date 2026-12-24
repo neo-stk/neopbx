@@ -145,8 +145,9 @@ func (s *Service) noteProgress(r *running, p engine.FaxProgress) {
 	}
 	s.prog.mu.Lock()
 	// The first look at a fax that ran on through a restart is no change
-	// of the fax: its webhooks went out before
-	first := r.resumed != nil && r.stage == ""
+	// of the fax: its webhooks went out before, unless it is a received one
+	// nobody saw yet
+	first := r.resumed != nil && r.stage == "" && (r.token == "" || r.paging)
 	stageChanged := r.stage != stage && !first
 	pageChanged := r.page != p.Page && !first
 	r.stage, r.page, r.done, r.rate, r.t38, r.pace = stage, p.Page, p.PagesDone, p.RateBPS, p.T38, p.Pace

@@ -1,6 +1,7 @@
 package fax
 
 import (
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
@@ -186,6 +187,81 @@ func TestThePagesOfAFaxComingInAreSeenOnceTheyAreWhole(t *testing.T) {
 		write(whole)
 		if err := picture(pages(2), 2); err != nil {
 			t.Fatalf("the second page once it is over: %v", err)
+		}
+	})
+}
+
+// A page that came in short stays short: it holds back no page after it,
+// and is shown as it came once the next one is over.
+func TestAPageThatCameInShortHoldsBackNoOther(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		token := newToken()
+		if err := os.WriteFile(f.s.spoolFile(token), shortFirstPage(t, faxTIFF(t, 2)), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.s.arrivedPage(Fax{file: token, PagesDone: 1}, 1); !errors.Is(err, ErrPagesBusy) {
+			t.Errorf("the last page counted, half written: %v", err)
+		}
+		for n := 1; n <= 2; n++ {
+			if _, err := f.s.arrivedPage(Fax{file: token, PagesDone: 2}, n); err != nil {
+				t.Errorf("page %d of two that are over: %v", n, err)
+			}
+		}
+	})
+}
+
+// shortFirstPage halves what the first page of a TIFF says it holds.
+func shortFirstPage(t *testing.T, data []byte) []byte {
+	t.Helper()
+	le := binary.LittleEndian
+	at := le.Uint32(data[4:])
+	for i := range uint32(le.Uint16(data[at:])) {
+		if e := data[at+2+12*i:]; le.Uint16(e) == 279 && le.Uint32(e[4:]) == 1 { // StripByteCounts, one strip
+			le.PutUint32(e[8:], le.Uint32(e[8:])/2)
+			return data
+		}
+	}
+	t.Fatal("the first page has no single strip")
+	return nil
+}
+
+// A fax that still negotiated when the server restarted shows that, and its
+// first page is news: it began after the restart, so its webhooks go out.
+func TestAFaxThatNegotiatedThroughARestartTellsOfItsFirstPage(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		jana, b := f.sender()
+		x, _ := f.submit(jana, b, "03023125950", pngUpload(t), false)
+		f.s.Attach(&fakeSender{})
+		f.s.RunOnce(f.ctx)
+		row, _ := GetFax(f.ctx, db, x.ID)
+		file := filepath.Join(f.s.folder(row.file), tifName)
+		f.now = f.now.Add(time.Minute)
+		st := &engine.FaxSessionState{RateBPS: 14400}
+		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now }, Sessions: fakeSessions{file: st}})
+		w := watchBus(t, f)
+		_ = f.s.Reload(f.ctx)
+		f.s.Attach(&fakeSender{})
+		f.s.runStart = f.now
+		f.s.stale.Store(true)
+		f.s.RunOnce(f.ctx)
+		f.s.prog.mu.Lock()
+		r := f.s.prog.byFax[x.ID]
+		f.s.prog.mu.Unlock()
+		f.s.pollResumed(f.ctx, r)
+		row, _ = GetFax(f.ctx, db, x.ID)
+		if g := f.s.Overlay(row); g.Stage != StageConnected {
+			t.Errorf("while the machines negotiate: %s", g.Stage)
+		}
+		*st, f.now = engine.FaxSessionState{Page: 1, RateBPS: 14400, Negotiated: true}, f.now.Add(5*time.Second)
+		f.s.pollResumed(f.ctx, r)
+		var hooks []string
+		for end := time.Now().Add(3 * time.Second); len(hooks) == 0 && time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+			hooks = w.hooksNow()
+		}
+		if len(hooks) == 0 {
+			t.Error("no webhook says that the first page began")
 		}
 	})
 }
