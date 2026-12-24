@@ -3,6 +3,7 @@ package recording
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 )
@@ -138,7 +139,9 @@ func (s *Service) lostSides(ctx context.Context, id string, lost, all []trackInf
 				m.ToMS = &x.OffsetMS
 			}
 		}
-		missing = append(missing, m)
+		if !slices.ContainsFunc(missing, func(x MissingSide) bool { return x.Side == m.Side && x.FromMS == m.FromMS }) {
+			missing = append(missing, m) // else noted before the server stopped
+		}
 	}
 	if len(missing) == n {
 		return

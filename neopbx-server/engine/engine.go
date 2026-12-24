@@ -266,6 +266,7 @@ type Engine struct {
 	// unheard are the recordings whose start was asked for and not reported
 	// (unheard.go).
 	unheard   map[string]*unheard
+	askSlots  chan struct{}
 	snoops    map[asterisk.ChannelID]*snoopRef
 	timers    map[*timer]struct{}
 	connected bool

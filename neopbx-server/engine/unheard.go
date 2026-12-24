@@ -19,8 +19,8 @@ import (
 // reported yet.
 type unheard struct {
 	ref *mediaRef
-	// asked is when Asterisk was asked for it and said yes: it begins within
-	// milliseconds then. Zero when nobody knows when it began: Asterisk did not
+	// asked is when Asterisk said yes to it: it begins within milliseconds of
+	// that. Zero when nobody knows when it began: Asterisk did not
 	// answer, or had it waiting.
 	asked  time.Time
 	asking bool
@@ -31,6 +31,9 @@ type unheard struct {
 const (
 	askRunsFirst = 250 * time.Millisecond
 	askRunsLast  = 2 * time.Second
+	// askRunsAtOnce are the questions that wait for an answer at the same time:
+	// Asterisk takes 100 connections, and the calls need them.
+	askRunsAtOnce = 16
 )
 
 // listenFor asks for a companion's recording until its start is known. asked is
@@ -72,7 +75,17 @@ func (e *Engine) askRuns(name string, u *unheard) {
 	}
 	u.asking = true
 	var state asterisk.RecordingState
+	if e.askSlots == nil {
+		e.askSlots = make(chan struct{}, askRunsAtOnce)
+	}
+	slots := e.askSlots
 	e.beside(func(ctx context.Context, _ asterisk.Port) (err error) {
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		case <-ctx.Done():
+			return ctx.Err() // asked again later
+		}
 		state, err = states.RecordingState(ctx, name)
 		return err
 	}, func(err error) {

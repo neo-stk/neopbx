@@ -66,6 +66,8 @@
   data that leaves the server, and only for people who may see the recordings (#2844).
 - When a visitor of the live chat gives an email address, the agent sees the contact your lookup provider has for it.
   A mapping of your own needs a `lookup_email` request for that (#2842).
+- A stereo recording says which side is missing, from when and until when, in the console and in the apps. The API has
+  it as `missing_sides` (#2984).
 - The phone and desktop apps list the call recordings you may hear, under **Recent**: play them, and delete
   them where you may (#417).
 - The browser extension makes links of national numbers in countries without a national prefix, such as
@@ -371,6 +373,10 @@
 - When Asterisk does not confirm in time that a recording began, the call or the conference says that it is not
   recorded, and nothing is recorded later either, also when the server restarts meanwhile. The same holds for voicemail
   messages, greetings and what a call flow records (#2963).
+- A recording is kept, and a pause silences it, also when the server did not hear from Asterisk that it began. It was
+  lost before (#2983).
+- A conference's recording whose entry was not written yet when the server restarted is listed right after the restart.
+  It could stay unlisted until the next one (#2977).
 - The recording of a call can be played right after the call. It could be listed as being processed for half a
   minute (#2951).
 - When Asterisk makes the channel of a line too late and the call goes out over the next line, nothing of the first

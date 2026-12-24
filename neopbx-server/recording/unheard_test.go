@@ -1,9 +1,14 @@
 package recording
 
 import (
+	"context"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
@@ -205,5 +210,130 @@ func TestASideThatBeginsLateAfterARestartIsPaused(t *testing.T) {
 	}
 	if left := h.ast.Globals(engine.AskedVar("")); len(left) != 0 {
 		t.Errorf("Asterisk keeps %v", left)
+	}
+}
+
+// Asterisk does not answer the question for seconds: a pause and a door's code
+// are silent all the same.
+func TestASilenceDoesNotWaitForTheQuestion(t *testing.T) {
+	for _, stereo := range []bool{false, true} {
+		for _, door := range []bool{false, true} {
+			h := newEngineHarness(t, []Rule{serverRule(ModeAlways)}, func(c *engine.Config) { c.CommandTimeout = 50 * time.Millisecond },
+				func(s *Settings) { s.Stereo = stereo })
+			h.ast.LoseRecordingStarts(true)
+			h.ast.Stall("get live recording", 8)
+			a := h.callUp()
+			h.advance(time.Second) // answered in this moment
+			silent := func(on bool) {
+				t.Helper()
+				if !door {
+					h.control(map[bool]string{true: ActionPause, false: ActionResume}[on])
+				} else if err := h.eng.WithCall(t.Context(), "c1", func(c *engine.Call) error {
+					c.Companion(CompanionName).(*recorder).SecretTones(c, on)
+					return nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			silent(true)
+			h.advance(3 * time.Second)
+			silent(false)
+			h.advance(10 * time.Second)
+			a.HangUp()
+			h.advance(2 * time.Second)
+			info, pcm := h.file(h.recordings()[0])
+			// The file ends with the call, 13 s after the silence began
+			length := time.Duration(len(pcm)/info.Channels) * time.Second / time.Duration(info.Rate)
+			from := max(0, length-13*time.Second)
+			for side := range info.Channels {
+				if loud(part(info, pcm, side, from, length-10100*time.Millisecond)) {
+					t.Errorf("stereo %v, door %v: side %d is heard while it has to be silent", stereo, door, side)
+				}
+				if !loud(part(info, pcm, side, length-5*time.Second, length)) {
+					t.Errorf("stereo %v, door %v: side %d is silent after it", stereo, door, side)
+				}
+			}
+			h.assertClean()
+		}
+	}
+}
+
+// slowRecord is an Asterisk that carries a request to record out late, and
+// answers then.
+type slowRecord struct {
+	asterisk.Port
+	h *harness
+}
+
+func (s *slowRecord) Record(ctx context.Context, req asterisk.RecordRequest) error {
+	s.h.clk.Set(s.h.clk.Now().Add(3 * time.Second))
+	return s.Port.Record(ctx, req)
+}
+
+// Asterisk begins only as it answers, after three seconds: the file of a recording
+// somebody stops holds nothing from after the stop.
+func TestASlowAnswerDoesNotMakeTheCutLate(t *testing.T) {
+	s := &slowRecord{}
+	h := newEngineHarness(t, []Rule{serverRule(ModeAlways)}, func(c *engine.Config) { s.Port = c.Asterisk; c.Asterisk = s }, func(s *Settings) { s.Stereo = false })
+	s.h = h
+	h.ast.LoseRecordingStarts(true)
+	a := h.callUp()
+	h.advance(10 * time.Second)
+	began := start.Add(4 * time.Second)
+	h.control(ActionStop)
+	stop := h.clk.Now()
+	h.advance(5 * time.Second)
+	a.HangUp()
+	h.advance(5 * time.Second)
+	var limit int64
+	if err := h.db.QueryRow(t.Context(), `SELECT limit_ms FROM recordings`).Scan(&limit); err != nil {
+		t.Fatal(err)
+	}
+	if held := stop.Sub(began).Milliseconds(); limit > held+100 {
+		t.Errorf("the file may be %d ms long, %d ms were recorded before the stop", limit, held)
+	}
+}
+
+// counting counts the questions that wait for an answer at once.
+type counting struct {
+	*fake.Fake
+	mu        sync.Mutex
+	now, most int
+}
+
+func (c *counting) RecordingState(ctx context.Context, name string) (asterisk.RecordingState, error) {
+	c.mu.Lock()
+	c.now++
+	c.most = max(c.most, c.now)
+	c.mu.Unlock()
+	time.Sleep(2 * time.Millisecond)
+	defer func() { c.mu.Lock(); c.now--; c.mu.Unlock() }()
+	return c.Fake.RecordingState(ctx, name)
+}
+
+// Many recordings whose start was not heard are not asked about all at once.
+func TestTheQuestionsForManyRecordingsAreBounded(t *testing.T) {
+	cnt := &counting{}
+	h := newEngineHarness(t, []Rule{serverRule(ModeAlways)}, func(c *engine.Config) { cnt.Fake = c.Asterisk.(*fake.Fake); c.Recordings = cnt },
+		func(s *Settings) { s.Stereo = false })
+	h.ast.LoseRecordingStarts(true)
+	const calls = 60
+	for i := range calls {
+		a, b := fmt.Sprint(1000+i), fmt.Sprint(2000+i)
+		p := h.phone(h.ext("a"+a, a, "10"), "a"+a, fake.Behaviour{})
+		h.phone(h.ext("b"+b, b, "10"), "b"+b, fake.Behaviour{AnswerAfter: 10 * time.Millisecond})
+		p.Dial(b)
+	}
+	h.advance(100 * time.Millisecond)
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.advance(5 * time.Second)
+	if n := h.ast.Count("recording-state"); n < calls {
+		t.Errorf("asked %d times for %d recordings", n, calls)
+	}
+	cnt.mu.Lock()
+	defer cnt.mu.Unlock()
+	if cnt.most > 16 {
+		t.Errorf("%d questions at once", cnt.most)
 	}
 }

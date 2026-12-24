@@ -79,6 +79,8 @@ type trackState struct {
 	done    bool
 	// ended is when Asterisk reported its end while the span went on.
 	ended time.Time
+	// muted: Asterisk silenced it before its start was reported (silence).
+	muted bool
 	// earlier are the pieces before the party's last move, part counts
 	// them.
 	earlier []piece
@@ -789,7 +791,7 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		}
 		t.started = e.At.At
 		c.SnapshotChanged()
-		if (r.span.paused || r.secret) && !r.svc.mute(t.name, true) {
+		if (r.span.paused || r.secret) && !t.muted && !r.svc.mute(t.name, true) {
 			r.stopNow(c)
 		}
 	case asterisk.RecordingFinished:
@@ -838,15 +840,10 @@ func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 		return
 	}
 	for _, t := range r.span.tracks {
-		if t.started.IsZero() && sending {
-			c.AskRecording(t.name)
-		}
-		if !t.started.IsZero() && !t.done {
-			if !r.svc.mute(t.name, sending) {
-				r.tellResumed = false
-				r.stopNow(c)
-				return
-			}
+		if sending && !r.silence(c, t) || !sending && !r.unsilence(t) {
+			r.tellResumed = false
+			r.stopNow(c)
+			return
 		}
 	}
 	if r.tellResumed && !sending {
@@ -854,6 +851,33 @@ func (r *recorder) SecretTones(c *engine.Call, sending bool) {
 		r.play(c, "recording.resumed")
 		r.svc.publish(c, "recording.resumed", r.span.id)
 	}
+}
+
+// silence mutes a track, also one whose start Asterisk has not reported: it may
+// run already, and what is said or dialled until the server knows would be in
+// the file. One that has not begun is silenced at its start. It reports false
+// when Asterisk does not do it.
+func (r *recorder) silence(c *engine.Call, t *trackState) bool {
+	switch {
+	case t.done, t.muted, !t.asked:
+		return true
+	case !t.started.IsZero():
+		return r.svc.mute(t.name, true)
+	}
+	err := r.svc.setMute(t.name, true)
+	t.muted = err == nil
+	c.AskRecording(t.name)
+	// A recording that waits in Asterisk is refused with a conflict
+	return err == nil || errors.Is(err, asterisk.ErrNotFound) || errors.Is(err, asterisk.ErrConflict)
+}
+
+// unsilence lets a track be heard again.
+func (r *recorder) unsilence(t *trackState) bool {
+	if t.done || t.started.IsZero() && !t.muted {
+		return true
+	}
+	t.muted = false
+	return r.svc.mute(t.name, false)
 }
 
 // recordSnoop asks for the recording of a stereo track's snoop channel.
@@ -1018,10 +1042,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		r.span.paused, r.span.pausedAt = true, c.Now()
 		kept := r.keepWord(c)
 		for _, t := range r.span.tracks {
-			if t.started.IsZero() {
-				c.AskRecording(t.name) // it is silenced once it is known to run
-			}
-			if !t.started.IsZero() && !t.done && !r.secret && !r.svc.mute(t.name, true) { // silent already while a door's code goes out
+			if !r.secret && !r.silence(c, t) { // silent already while a door's code goes out
 				// Paused is what Asterisk silenced, not what somebody asked
 				// for: the person who hears that it is paused says what
 				// nobody may keep
@@ -1152,9 +1173,13 @@ func (r *recorder) heardAgain(sp *span) bool {
 		if t.done {
 			continue
 		}
-		if runs = true; !t.started.IsZero() && !r.secret && r.svc.setMute(t.name, false) != nil {
+		if runs = true; r.secret || t.started.IsZero() && !t.muted {
+			continue
+		}
+		if r.svc.setMute(t.name, false) != nil {
 			return false
 		}
+		t.muted = false
 	}
 	return runs
 }
@@ -1286,11 +1311,14 @@ func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
 		if t.snoop != "" {
 			c.HangupSnoop(t.snoop)
 		}
-		t.earlier = append(t.earlier, piece{name: t.name, started: t.started, ended: c.Now()})
+		if t.ended.IsZero() {
+			t.ended = c.Now()
+		}
+		t.earlier = append(t.earlier, piece{name: t.name, started: t.started, ended: t.ended})
 		t.part++
 		t.name = fmt.Sprintf("%s%s-%dm%d", NamePrefix, sp.id, i+1, t.part)
 		t.snoop = asterisk.ChannelID(fmt.Sprintf("%s%s-s%dm%d", NamePrefix, sp.id, i+1, t.part))
-		t.leg, t.started, t.ended, t.asked, t.done = to, time.Time{}, time.Time{}, false, false
+		t.leg, t.started, t.ended, t.asked, t.done, t.muted = to, time.Time{}, time.Time{}, false, false, false
 		if err := c.SnoopFor(r, to, t.snoop, asterisk.DirectionIn); err != nil {
 			c.Logger().Warn("could not follow a party that moved; its side of the recording stops", "err", err)
 			t.snoop = ""

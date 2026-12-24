@@ -82,7 +82,6 @@ func (e *Engine) record(req asterisk.RecordRequest, late bool) error {
 		}
 		e.log.Warn("Asterisk does not keep that a recording is asked for", "recording", req.Name, "err", err)
 	}
-	asked := e.now()
 	ctx, cancel = e.command()
 	err = e.port.Record(ctx, req)
 	cancel()
@@ -90,7 +89,8 @@ func (e *Engine) record(req asterisk.RecordRequest, late bool) error {
 	case !unconfirmed(err):
 		e.confirmed(req.Name) // or refused
 		if err == nil {
-			e.listenFor(req.Name, asked)
+			// From the answer: Asterisk may have taken a while to begin
+			e.listenFor(req.Name, e.now())
 		}
 	case late:
 		e.log.Warn("Asterisk did not confirm yet that a recording began", "recording", req.Name)
