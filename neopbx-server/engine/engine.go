@@ -809,6 +809,10 @@ func (e *Engine) handle(ev asterisk.Event) {
 // application.
 func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 	c := leg.call
+	if leg.asking {
+		leg.early = append(leg.early, ev)
+		return
+	}
 	wasHeld := leg.held
 	leg.apply(ev, e.now())
 	if left, ok := ev.(asterisk.ChannelLeftBridge); ok && leg == c.caller && c.leavingHold != "" && left.Bridge.ID == c.leavingHold {
@@ -1025,8 +1029,8 @@ func (e *Engine) reconcile(orphans bool) {
 	for _, c := range append([]*Call(nil), e.order...) {
 	legs:
 		for _, leg := range append([]*Leg(nil), c.legs...) {
-			if leg.Destroyed {
-				continue
+			if leg.Destroyed || leg.unmade {
+				continue // no channel, or none yet: its dial is tried again
 			}
 			ctx, cancel := e.command()
 			ch, err := e.port.Channel(ctx, leg.Channel)
