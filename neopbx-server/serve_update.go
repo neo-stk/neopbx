@@ -242,7 +242,7 @@ func (s *firstStart) finish(ctx context.Context, addr net.Addr, db *store.DB) er
 		return err
 	}
 	s.limit.Stop()
-	s.settle = time.AfterFunc(undoWithin, func() { settleUpdate(s.files.DataDir) })
+	s.settle = time.AfterFunc(undoWithin, func() { settleUpdate(s.files) })
 	s.check.Done()
 	if s.keeps {
 		log.Printf("The database of %s is in place; the one from before the update is in %s", version(), updater.BeforeUpdateDir(s.files.DataDir))
@@ -283,7 +283,7 @@ func (s *firstStart) end() {
 		if stopped.Sub(at) < undoWithin && s.replaced() {
 			undoUpdate(s.files, version())
 		} else {
-			settleUpdate(s.files.DataDir)
+			settleUpdate(s.files)
 		}
 		return
 	}
@@ -303,25 +303,25 @@ func slowDown(began time.Time) { time.Sleep(time.Until(began.Add(failSlowly))) }
 
 // settleUpdate notes that this server runs on its database, and deletes the
 // one from before an update when its time is over.
-func settleUpdate(dataDir string) {
-	if err := dbupdate.Settle(dataDir, time.Now()); err != nil {
-		log.Printf("WARN: the database from before the update in %s: %v", updater.BeforeUpdateDir(dataDir), err)
+func settleUpdate(files dbupdate.Files) {
+	if err := files.Settle(time.Now()); err != nil {
+		log.Printf("WARN: the databases kept from before an update or a rollback: %v", err)
 	}
 }
 
 // keepSettled settles a start that is none of an update at once, and looks
 // every few hours whether the kept database's time is over. After the first
 // start of an update the timer of finish settles it.
-func (s *firstStart) keepSettled(ctx context.Context, dataDir string) {
+func (s *firstStart) keepSettled(ctx context.Context, files dbupdate.Files) {
 	if s == nil {
-		settleUpdate(dataDir)
+		settleUpdate(files)
 	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(6 * time.Hour):
-			settleUpdate(dataDir)
+			settleUpdate(files)
 		}
 	}
 }

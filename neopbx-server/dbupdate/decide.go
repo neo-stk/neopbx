@@ -78,13 +78,27 @@ func (f Files) usable(ctx context.Context, before Server) (bool, error) {
 	if i == nil || i.From != before.Version || before.Known == 0 {
 		return true, nil
 	}
-	have, err := Migrations(ctx, path)
+	have, err := MigrationsOf(ctx, path)
 	return err == nil && before.opens(have), nil
+}
+
+// MigrationsOf is Migrations for a kept database, which it does not write to,
+// not even the header or a log beside it. It refuses one with a log, whose last
+// changes it would not see.
+func MigrationsOf(ctx context.Context, path string) (int, error) {
+	if info, err := os.Stat(path + "-wal"); err == nil && info.Size() > 0 {
+		return 0, errors.New("the database has a log beside it")
+	}
+	return migrationsIn(ctx, path, "&mode=ro&immutable=1")
 }
 
 // Migrations is how many migrations a SQLite database has, 0 for a new one.
 func Migrations(ctx context.Context, path string) (int, error) {
-	h, err := openRaw(path, "")
+	return migrationsIn(ctx, path, "")
+}
+
+func migrationsIn(ctx context.Context, path, options string) (int, error) {
+	h, err := openRaw(path, options)
 	if err != nil {
 		return 0, err
 	}

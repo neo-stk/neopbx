@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
 
@@ -67,6 +68,19 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 		if line := audioPortsLine(ctx); line != "" {
 			fmt.Fprintln(stdout, line)
 		}
+		return exitOK
+	case "migrations":
+		// Of a kept database, for install/neopbx.sh: nothing is written
+		if len(args) != 2 {
+			fmt.Fprintln(stderr, "usage: neopbx-server update migrations FILE")
+			return exitUsage
+		}
+		n, err := dbupdate.MigrationsOf(ctx, args[1])
+		if err != nil {
+			fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+			return exitFailed
+		}
+		fmt.Fprintln(stdout, n)
 		return exitOK
 	case "room":
 		return updateRoom(cfg, stdout, stderr)

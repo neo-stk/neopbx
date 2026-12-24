@@ -14,8 +14,14 @@
 //	<database>            what a server opens
 //	<database>.update     the copy of a start that is not through; every
 //	                      start removes one it finds
-//	<database>.undo       install/neopbx.sh's way out of a rollback that fails;
-//	                      every start removes one it finds
+//	<database>.before-rollback-TIME
+//	                      the database install/neopbx.sh set aside for a
+//	                      rollback, its way out when the older version does
+//	                      not come up. The script removes it once that one
+//	                      runs. After a cut in between it may be the only one
+//	                      with the newest data, so a server leaves it alone for
+//	                      KeepFor. 1.1.0-rc.2 removes <database>.undo at every
+//	                      start, so nothing that matters has that name
 //	before-update.new     the database from before, until the rename
 //	before-update         the same after it, with .version.json: the versions,
 //	                      the time, and the inode of the database that took
@@ -44,6 +50,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -54,7 +61,9 @@ import (
 
 const (
 	workSuffix = ".update"
-	undoSuffix = ".undo"
+	// asideInfix is in install/neopbx.sh too
+	asideInfix = ".before-rollback-"
+	backSuffix = ".back"
 	newSuffix  = ".new"
 	infoFile   = ".version.json"
 )
@@ -134,8 +143,51 @@ func (f Files) Fresh(to string) bool {
 // kept one whose time is over. Every start that is through calls it, and the
 // running server from time to time. A kept database without .version.json is
 // of 1.0.0's neopbx.sh; its time counts from here.
-func Settle(dataDir string, now time.Time) error {
-	f := Files{DataDir: dataDir}
+func (f Files) Settle(now time.Time) error {
+	return errors.Join(f.settleKept(now), f.dropOldAsides(now))
+}
+
+// dropOldAsides removes the databases that rollbacks set aside and that nobody
+// asked for in KeepFor, and what a cut left of the script's own copying.
+func (f Files) dropOldAsides(now time.Time) error {
+	if f.DB == "" {
+		return nil
+	}
+	entries, err := os.ReadDir(filepath.Dir(f.DB))
+	if err != nil {
+		return err
+	}
+	base := filepath.Base(f.DB)
+	for _, e := range entries {
+		rest, ok := strings.CutPrefix(e.Name(), base)
+		limit := KeepFor
+		switch {
+		case !ok:
+			continue
+		case rest == backSuffix, rest == backSuffix+"-wal":
+			// The script writes it in minutes
+			limit = 24 * time.Hour
+		case strings.HasPrefix(rest, asideInfix), rest == ".undo", rest == ".undo-wal":
+		default:
+			continue
+		}
+		path := filepath.Join(filepath.Dir(f.DB), e.Name())
+		var st syscall.Stat_t
+		if err := syscall.Lstat(path, &st); err != nil {
+			continue
+		}
+		// The time of its last rename or write: the data may be older
+		if now.Sub(time.Unix(st.Ctim.Unix())) < limit {
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f Files) settleKept(now time.Time) error {
 	dir, now := f.kept(), now.UTC()
 	i := f.Kept()
 	if i == nil {
@@ -199,7 +251,7 @@ func (f Files) Interrupted() bool {
 // Clean tidies up after a start that ended in the middle: it finishes a
 // rename that happened and removes everything of one that did not.
 func (f Files) Clean() error {
-	if err := errors.Join(removeDB(f.work()), removeDB(f.DB+undoSuffix)); err != nil {
+	if err := removeDB(f.work()); err != nil {
 		return err
 	}
 	if _, err := os.Lstat(f.keptNew()); errors.Is(err, fs.ErrNotExist) {

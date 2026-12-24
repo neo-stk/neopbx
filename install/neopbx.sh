@@ -121,6 +121,7 @@ FOLLOW=false
 TAIL=200
 HEALTH_TIMEOUT=240
 WITH_DATABASE=false
+UNDO=false
 # SIP_FIREWALL: true or false from --sip-firewall and --no-sip-firewall;
 # empty keeps what the installed unit grants (sip_firewall_wanted).
 SIP_FIREWALL=
@@ -192,6 +193,7 @@ Options:
   --owner NAME            User name of the owner account the install makes (default owner)
   --force                 update, rollback: replace Asterisk even while calls are up; stop: without asking
   --with-database         rollback: also put back the database from before the update
+  --undo                  rollback: take back the database a rollback that was cut off had set aside
   --sip-firewall          install, update: drop blocked addresses' SIP packets in the
                           firewall (nftables) through a helper of its own, the only part
                           with CAP_NET_ADMIN; kept by updates
@@ -224,6 +226,7 @@ parse_args() {
 		--owner) OWNER=${2:?--owner needs a name}; shift ;;
 		--force) FORCE=true ;;
 		--with-database) WITH_DATABASE=true ;;
+		--undo) UNDO=true ;;
 		--sip-firewall) SIP_FIREWALL=true ;;
 		--no-sip-firewall) SIP_FIREWALL=false ;;
 		--purge) PURGE=true ;;
@@ -2545,7 +2548,7 @@ install_server() {
 		# The one before that comes back when this update fails, so the
 		# copy of its database still has its server (rollback_server)
 		rm -f "$bin.older"
-		[ ! -f "$bin.prev" ] || mv -f "$bin.prev" "$bin.older"
+		[ ! -f "$bin.prev" ] || ln "$bin.prev" "$bin.older"
 		mv -f "$bin.prev.tmp" "$bin.prev"
 	fi
 	place "$1" "$OPT/bin/neopbx-server" 0755
@@ -3132,7 +3135,9 @@ install_kind() {
 # fewer. "migrate --status" lists them in every release since 1.0.0.
 
 # known_by BIN: how many migrations a server binary has, empty when it does
-# not say. It runs on an empty folder of its own, as root like "version" does:
+# not say. SQLite and PostgreSQL always have the same number (dbupdate's
+# TestBothDatabasesHaveTheSameMigrations), so it counts on an empty SQLite
+# database. It runs on a folder of its own, as root like "version" does:
 # a new release's binary lies in a folder only root can enter. That takes a
 # second, so the answer is kept with the file's inode, size and time.
 known_by() {
@@ -3153,50 +3158,103 @@ known_by() {
 	printf '%s\n' "$n"
 }
 
-# migrations_in BIN [FILE]: how many migrations the server's database has, or
-# the SQLite file FILE, as BIN lists them: one before 1.1.0 lists no more than
-# it has itself. Empty when it cannot tell.
-migrations_in() {
-	local dir="" file=${2:-} n
-	if [ -n "$file" ]; then
-		dir=$(mktemp -d) || return 0
-		chown "$SERVER_USER:$SERVER_USER" "$dir"
-		set -- "$1" env -i PATH=/usr/bin:/bin NEOPBX_DATA_DIR="$dir" NEOPBX_DATABASE_URL="sqlite://$file"
-	else
-		# A question makes no database
-		file=$(db_file || true)
-		[ -z "$file" ] || [ -f "$file" ] || return 0
-		set -- "$1" env NEOPBX_ENV_FILE="$(at "$ENV_FILE")"
-	fi
+# ask_server BIN ARGS: runs a server binary as the server's user with the
+# server's settings
+ask_server() {
 	local bin=$1
 	shift
-	n=$(as_server "$@" timeout 30 "$bin" migrate --status 2>/dev/null) || n=""
-	[ -z "$dir" ] || rm -rf "$dir"
-	[ -z "$n" ] || grep -cE '^[0-9]{4}_[a-z0-9_]+ +applied ' <<<"$n" || true
+	as_server env NEOPBX_ENV_FILE="$(at "$ENV_FILE")" timeout 30 "$bin" "$@"
 }
 
-# opens BIN [FILE]: yes, no, or unknown: BIN can open the server's database,
-# or FILE. The binary with the most migrations of those that are here reads it.
+# applied_in BIN: how many migrations the server's database has, as BIN lists
+# them. 1.0.0 to 1.1.0-rc.2 list no more than they have themselves. Empty when
+# it cannot tell.
+applied_in() {
+	local file out
+	# A question makes no database
+	file=$(db_file || true)
+	[ -z "$file" ] || [ -f "$file" ] || return 0
+	out=$(ask_server "$1" migrate --status 2>/dev/null) || return 0
+	grep -cE '^[0-9]{4}_[a-z0-9_]+ +applied ' <<<"$out" || true
+}
+
+# opens BIN: yes, no, or unknown: BIN can open the server's database
 opens() {
-	local bin b known most=0 have="" n
+	local known have out
+	known=$(known_by "$1")
+	have=$(applied_in "$1")
+	if [ -z "$known" ] || [ -z "$have" ]; then
+		echo unknown
+	elif [ "$have" -gt "$known" ]; then
+		echo no
+	elif [ "$have" -lt "$known" ]; then
+		echo yes
+	elif out=$(ask_server "$1" migrate 2>&1); then
+		# It has all of them, so "migrate" had nothing to do; with a database
+		# that has more it stops before it does anything
+		echo yes
+	elif grep -q 'newer release' <<<"$out"; then
+		echo no
+	else
+		echo unknown
+	fi
+}
+
+# opens_new BIN: the same for a release that is not in place yet, whose file
+# only root can run: the servers here say what the database has
+opens_new() {
+	local bin b known n have=""
 	bin=$(at "$OPT/bin/neopbx-server")
 	known=$(known_by "$1")
-	[ -n "$known" ] || { echo unknown; return; }
-	for b in "$1" "$bin" "$bin.prev" "${NEW_SERVER:-}"; do
+	for b in "$bin" "$bin.prev"; do
 		[ -f "$b" ] || continue
-		n=$(known_by "$b")
-		[ "${n:-0}" -gt "$most" ] || continue
-		n=$(migrations_in "$b" "${2:-}")
-		[ -n "$n" ] || continue
-		most=$(known_by "$b") have=$n
+		n=$(applied_in "$b")
+		[ -z "$n" ] || [ "$n" -le "${have:-0}" ] || have=$n
 	done
-	if [ -z "$have" ]; then
-		echo unknown
-	elif [ "$have" -le "$known" ]; then
-		echo yes
-	else
-		echo no
+	if [ -z "$known" ] || [ -z "$have" ]; then echo unknown; elif [ "$have" -le "$known" ]; then echo yes; else echo no; fi
+}
+
+# stuck BIN: the server in place cannot open the database. One that does not
+# answer counts when it does not run either.
+stuck() {
+	case "$(opens "$1")" in
+	no) return 0 ;;
+	unknown) ! active "$SERVER_UNIT" ;;
+	*) return 1 ;;
+	esac
+}
+
+# migrations_of FILE: how many migrations a kept database has. Nothing writes
+# to it: a server from before "update migrations" would change its header, so
+# it gets a copy of it, unless that is too large.
+migrations_of() {
+	local bin b n dir size most=0 best="" free
+	bin=$(at "$OPT/bin/neopbx-server")
+	for b in "$bin" "$bin.prev"; do
+		[ -f "$b" ] || continue
+		n=$(ask_server "$b" update migrations "$1" 2>/dev/null) || n=""
+		[[ ! $n =~ ^[0-9]+$ ]] || { echo "$n"; return; }
+		n=$(known_by "$b")
+		[ "${n:-0}" -le "$most" ] || { most=$n best=$b; }
+	done
+	size=$(stat -c %s "$1" 2>/dev/null) || return 0
+	free=$(free_bytes "${TMPDIR:-/var/tmp}")
+	[ -n "$best" ] && [ "$size" -le $((512 * 1024 * 1024)) ] && [ "${free:-0}" -ge $((size + 64 * 1024 * 1024)) ] || return 0
+	dir=$(mktemp -d "${TMPDIR:-/var/tmp}/neopbx-copy.XXXXXX") || return 0
+	if cp "$1" "$dir/db" && { [ ! -f "$1-wal" ] || cp "$1-wal" "$dir/db-wal"; }; then
+		chown -R "$SERVER_USER:$SERVER_USER" "$dir"
+		n=$(as_server env -i PATH=/usr/bin:/bin NEOPBX_DATA_DIR="$dir" NEOPBX_DATABASE_URL="sqlite://$dir/db" timeout 60 "$best" migrate --status 2>/dev/null) &&
+			{ grep -cE '^[0-9]{4}_[a-z0-9_]+ +applied ' <<<"$n" || true; }
 	fi
+	rm -rf "$dir"
+}
+
+# opens_copy BIN FILE: yes, no or unknown for a kept database
+opens_copy() {
+	local known have
+	known=$(known_by "$1")
+	have=$(migrations_of "$2")
+	if [ -z "$known" ] || [ -z "$have" ]; then echo unknown; elif [ "$have" -le "$known" ]; then echo yes; else echo no; fi
 }
 
 # copy_file: the kept database, empty when there is none
@@ -3223,7 +3281,7 @@ copy_for() {
 	[ -n "$file" ] || return 1
 	of=$(copy_info from)
 	[ -z "$of" ] || [ "$of" = "$1" ] || return 1
-	[ "$(opens "$2" "$file")" = yes ]
+	[ "$(opens_copy "$2" "$file")" != no ]
 }
 
 # way_on: the step that helps from here, for a message. It names only one that
@@ -3234,10 +3292,12 @@ way_on() {
 	bin=$(at "$OPT/bin/neopbx-server")
 	now=$(binary_version "$bin" || echo unknown)
 	before=$(binary_version "$bin.prev" 2>/dev/null || echo unknown)
-	if [ "$(opens "$bin")" = no ] && copy_for "$now" "$bin"; then
+	local down=false
+	! stuck "$bin" || down=true
+	if [ "$down" = true ] && copy_for "$now" "$bin"; then
 		echo "To go on with $now and its database from $(copy_made): $self rollback --with-database. $LOST"
-		[ ! -f "$bin.prev" ] || [ "$(opens "$bin.prev")" != yes ] || echo "  To go on with $before and everything there is: $self rollback"
-	elif [ -f "$bin.prev" ] && [ "$(opens "$bin")" = no ] && [ "$(opens "$bin.prev")" = yes ]; then
+		[ ! -f "$bin.prev" ] || [ "$now" = "$before" ] || [ "$(opens "$bin.prev")" != yes ] || echo "  To go on with $before and everything there is: $self rollback"
+	elif [ "$down" = true ] && [ -f "$bin.prev" ] && [ "$now" != "$before" ] && [ "$(opens "$bin.prev")" = yes ]; then
 		echo "To go on with $before and everything there is: $self rollback"
 	elif [ -f "$bin.prev" ] && [ "$now" != "$before" ] && copy_for "$before" "$bin.prev"; then
 		echo "To go back to $before with its database from $(copy_made): $self rollback --with-database. $LOST"
@@ -3272,7 +3332,7 @@ check_room() {
 # for a rollback past the new binary's migrations. It fails, leaving no
 # half copy, when the disk has no room for it or a copy fails.
 snapshot_db() {
-	local db dir f need=0 free
+	local db dir snap f need=0 free fits from
 	db=$(sqlite_db)
 	if [ -z "$db" ]; then
 		warn "The database is PostgreSQL, so the update keeps no copy of it. A rollback works only while the new binary added no migration; take a backup first (pg_dump)."
@@ -3281,11 +3341,13 @@ snapshot_db() {
 	db=$(at "$db")
 	dir=$(at "$DATA/before-update")
 	[ -f "$db" ] || return 0
-	if [ "$(opens "$(at "$OPT/bin/neopbx-server")")" = no ]; then
-		warn "The database is not of $(state_get server_version), a newer version changed it. The update keeps no copy of it, and one from before stays."
+	fits=$(opens "$(at "$OPT/bin/neopbx-server")")
+	from=$(state_get server_version)
+	if [ "$fits" = no ] || { [ "$fits" = unknown ] && [ -n "$(copy_file)" ]; }; then
+		warn "The database may not be one $from can open, so the update keeps no copy of it. A copy from before stays."
 		return
 	fi
-	rm -rf "$dir"
+	[ "$fits" = yes ] || from=""
 	for f in "$db" "$db-wal" "$db-shm"; do
 		[ -f "$f" ] && need=$((need + $(stat -c %s "$f")))
 	done
@@ -3294,18 +3356,29 @@ snapshot_db() {
 		warn "The disk has no room for a copy of the database: $free bytes free, it needs $((need + SNAPSHOT_SPARE))."
 		return 1
 	fi
-	mkdir -p "$dir"
+	# Beside the one from an earlier update, which goes only once this is whole
+	snap=$dir.snap
+	rm -rf "$snap"
+	mkdir -p "$snap"
 	for f in "$db" "$db-wal" "$db-shm"; do
-		if [ -f "$f" ] && ! cp -p "$f" "$dir/"; then
-			rm -rf "$dir"
+		if [ -f "$f" ] && ! cp -p "$f" "$snap/"; then
+			rm -rf "$snap"
 			warn "The copy of the database failed."
 			return 1
 		fi
 	done
-	printf '{\n  "from": "%s",\n  "to": "%s",\n  "at": "%s",\n  "file": "%s",\n  "inode": %s\n}\n' "$(state_get server_version)" \
-		"${NEW_SERVER_VERSION:-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(basename "$db")" "$(stat -c %i "$db")" >"$dir/.version.json"
-	chown -R "$SERVER_USER:$SERVER_USER" "$dir"
-	chmod 0700 "$dir"
+	printf '{\n  "from": "%s",\n  "to": "%s",\n  "at": "%s",\n  "file": "%s",\n  "inode": %s\n}\n' "$from" \
+		"${NEW_SERVER_VERSION:-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(basename "$db")" "$(stat -c %i "$db")" >"$snap/.version.json"
+	chown -R "$SERVER_USER:$SERVER_USER" "$snap"
+	chmod 0700 "$snap"
+	rm -rf "$dir.old"
+	[ ! -d "$dir" ] || mv "$dir" "$dir.old"
+	if ! mv "$snap" "$dir"; then
+		[ ! -d "$dir.old" ] || mv "$dir.old" "$dir"
+		warn "The copy of the database failed."
+		return 1
+	fi
+	rm -rf "$dir.old"
 	SNAPSHOT_MADE=true
 	ok "Kept a copy of the database in $DATA/before-update"
 }
@@ -3321,95 +3394,210 @@ db_file() {
 # same_disk A B: both are on one file system, so a rename moves between them
 same_disk() { [ "$(stat -c %d "$1" 2>/dev/null)" = "$(stat -c %d "$2" 2>/dev/null)" ]; }
 
-# restore_room: the copy fits beside the database. On the same disk it is
-# renamed and needs no room. It prints what is missing.
-restore_room() {
-	local db dir need free
-	db=$(db_file) || return 0
-	dir=$(at "$DATA/before-update")
-	same_disk "$dir" "$(dirname "$db")" && return 0
-	need=$(($(stat -c %s "$dir/$(basename "$db")") + 16 * 1024 * 1024))
+# How the kept database gets into place (restore_prepare): copy, a second copy
+# of it, or move, the only one, when the disk has no room for a second
+RESTORE_BY=copy
+
+# restore_prepare: writes the second copy beside the database as *.back while
+# the server still runs, so no server ever starts on the only one. It prints
+# why it cannot.
+restore_prepare() {
+	local db copy need free
+	db=$(db_file) || return 1
+	copy=$(copy_file)
+	need=$(($(stat -c %s "$copy") + 16 * 1024 * 1024))
 	free=$(free_bytes "$(dirname "$db")")
-	[ -z "$free" ] || [ "$free" -ge "$need" ] || {
-		echo "The disk of the database has no room for the copy: $free bytes free, it needs $need."
+	rm -f "$db.back" "$db.back-wal"
+	RESTORE_BY=copy
+	if [ -n "$free" ] && [ "$free" -lt "$need" ]; then
+		RESTORE_BY=move
+		same_disk "$(dirname "$copy")" "$(dirname "$db")" && return 0
+		warn "The disk of the database has no room for the copy: $free bytes free, it needs $need."
 		return 1
-	}
+	fi
+	if ! cp -p "$copy" "$db.back" || { [ -f "$copy-wal" ] && ! cp -p "$copy-wal" "$db.back-wal"; } || ! sync "$db.back"; then
+		rm -f "$db.back" "$db.back-wal"
+		warn "The copy of the database could not be read or written."
+		return 1
+	fi
 }
 
-# restore_db: the copy in place of the database, in one rename, with the
-# server stopped. The database it replaces stays as *.undo until restore_done
-# or undo_restore. When it fails, the database is the one from before.
-restore_db() {
-	local db dir name from
+# The database a rollback sets aside: beside it, under a name with the time.
+# No server of any release removes it at a start (1.1.0-rc.2 does that with
+# neopbx.db.undo). The script removes it once the version before runs. After a
+# cut it may hold the only newest data, so it stays: a server deletes it after
+# 14 days, and "rollback --undo" takes it back (docs/updates.md).
+ASIDE=""
+
+# set_aside: a second name for the database in place and its log
+set_aside() {
+	local db
 	db=$(db_file) || return 1
-	dir=$(at "$DATA/before-update")
-	name=$(basename "$db")
-	from=$dir/$name
-	[ -f "$from" ] || return 1
-	rm -f "$db.back" "$db.undo" "$db.undo-wal"
-	if ! same_disk "$dir" "$(dirname "$db")"; then
-		if ! cp -p "$from" "$db.back" || ! sync "$db.back"; then
-			rm -f "$db.back"
-			return 1
-		fi
-		from=$db.back
-	fi
-	if ! ln "$db" "$db.undo" || { [ -s "$db-wal" ] && ! ln "$db-wal" "$db.undo-wal"; }; then
-		rm -f "$db.back" "$db.undo" "$db.undo-wal"
-		return 1
-	fi
-	rm -f "$db-wal" "$db-shm" "$db-journal"
-	if ! mv -f "$from" "$db" || { [ -f "$dir/$name-wal" ] && ! cp -p "$dir/$name-wal" "$db-wal"; }; then
-		undo_restore
+	ASIDE=$db.before-rollback-$(date -u +%Y%m%dT%H%M%SZ)
+	while [ -e "$ASIDE" ]; do ASIDE=${ASIDE}x; done
+	if ! ln "$db" "$ASIDE" || { [ -s "$db-wal" ] && ! ln "$db-wal" "$ASIDE-wal"; }; then
+		rm -f "$ASIDE" "$ASIDE-wal"
+		ASIDE=""
 		return 1
 	fi
 	sync "$(dirname "$db")" || true
-	return 0
 }
 
-# undo_restore: the database from before restore_db back, and the copy where
-# it was
+# into_place FILE: a database file and its log become the server's, with the
+# server stopped and the one in place set aside
+into_place() {
+	local db
+	db=$(db_file) || return 1
+	rm -f "$db-wal" "$db-shm" "$db-journal"
+	mv -f "$1" "$db" || return 1
+	[ ! -f "$1-wal" ] || mv -f "$1-wal" "$db-wal" || return 1
+	sync "$(dirname "$db")" || true
+}
+
+# restore_db: the kept database into place, after restore_prepare and with the
+# server stopped. When it fails, the database is the one from before.
+restore_db() {
+	local db copy from
+	db=$(db_file) || return 1
+	copy=$(copy_file)
+	[ -n "$copy" ] || return 1
+	from=$db.back
+	[ "$RESTORE_BY" = copy ] || from=$copy
+	if ! set_aside; then
+		rm -f "$db.back" "$db.back-wal"
+		return 1
+	fi
+	into_place "$from" && return 0
+	undo_restore
+	return 1
+}
+
+# undo_restore: what set_aside put away is the database again. What stood in
+# its place goes: a second copy, or the only one back to where it was. It
+# fails, and says where the database lies, when it cannot.
 undo_restore() {
 	local db copy
-	db=$(db_file) || return 0
+	db=$(db_file) || return 1
 	copy=$(at "$DATA/before-update")/$(basename "$db")
-	[ -f "$db.undo" ] || return 0
-	[ -f "$copy" ] || ln "$db" "$copy" || warn "The copy of the database is gone."
-	rm -f "$db-wal" "$db-shm" "$db.back"
-	# Two names of one file while the copy had not moved yet
-	if [ "$db.undo" -ef "$db" ]; then rm -f "$db.undo"; else mv -f "$db.undo" "$db"; fi
-	[ ! -f "$db.undo-wal" ] || mv -f "$db.undo-wal" "$db-wal"
+	rm -f "$db.back" "$db.back-wal"
+	if [ -z "$ASIDE" ] || [ ! -f "$ASIDE" ]; then
+		warn "The database from before the rollback is not where it was put (${ASIDE:-nowhere})."
+		return 1
+	fi
+	if [ "$ASIDE" -ef "$db" ]; then
+		# The other one never got here
+		rm -f "$ASIDE"
+		[ ! -f "$ASIDE-wal" ] || mv -f "$ASIDE-wal" "$db-wal"
+		ASIDE=""
+		return 0
+	fi
+	if [ "$RESTORE_BY" = move ] && [ ! -f "$copy" ]; then
+		if ! ln "$db" "$copy" || { [ -s "$db-wal" ] && ! cp -p "$db-wal" "$copy-wal"; }; then
+			warn "The kept database could not be put back; it stays beside the server's."
+			ln "$db" "$db.before-rollback-kept" || return 1
+		fi
+	fi
+	if ! into_place "$ASIDE"; then
+		warn "The database from before the rollback lies in $ASIDE."
+		return 1
+	fi
+	ASIDE=""
 }
 
-# restore_done: the copy is the database now, and the one it replaced goes
+# restore_done: the version before runs, so the database it replaced goes, and
+# the kept one is used up
 restore_done() {
 	local db
 	db=$(db_file) || return 0
-	rm -f "$db.undo" "$db.undo-wal"
+	[ -z "$ASIDE" ] || rm -f "$ASIDE" "$ASIDE-wal"
+	ASIDE=""
+	rm -f "$db.back" "$db.back-wal"
 	rm -rf "$(at "$DATA/before-update")"
 }
 
 # swap_binaries: the binary and the one from before change places, so a
-# second rollback goes forward again. There is a binary at every moment.
+# second rollback goes forward again. Both names are there at every moment;
+# put_right finishes after a cut.
 swap_binaries() {
 	local bin
 	bin=$(at "$OPT/bin/neopbx-server")
-	ln -f "$bin" "$bin.swap" || return 1
-	if ! mv -f "$bin.prev" "$bin"; then
-		rm -f "$bin.swap"
-		return 1
+	rm -f "$bin.swap" "$bin.next"
+	if ln "$bin.prev" "$bin.next" && ln "$bin" "$bin.swap" && mv -f "$bin.swap" "$bin.prev"; then
+		mv -f "$bin.next" "$bin" && return 0
+		mv -f "$bin.next" "$bin.prev"
 	fi
-	mv -f "$bin.swap" "$bin.prev" || warn "The newer binary stays as $bin.swap."
+	rm -f "$bin.swap" "$bin.next"
+	return 1
+}
+
+# asides: the databases that rollbacks set aside and nobody finished with
+asides() {
+	local db f
+	db=$(db_file) || return 0
+	for f in "$db".before-rollback-*; do
+		case "$f" in *-wal | *-shm | *'*') ;; *) printf '%s\n' "$f" ;; esac
+	done
+}
+
+# put_right: finishes what a cut left of an update or a rollback, before
+# anything else is done
+put_right() {
+	local bin db dir f now
+	bin=$(at "$OPT/bin/neopbx-server")
+	# Between the two names of swap_binaries, or of the one in 1.1.0-rc.2
+	if [ -f "$bin.next" ] && [ "$bin.prev" -ef "$bin" ]; then
+		mv -f "$bin.next" "$bin.prev"
+	fi
+	for f in "$bin.swap" "$bin.older"; do
+		if [ ! -f "$bin.prev" ] && [ -f "$f" ] && ! [ "$f" -ef "$bin" ]; then
+			mv -f "$f" "$bin.prev"
+			ok "Put back $bin.prev, which a cut had left as $(basename "$f")"
+		fi
+	done
+	rm -f "$bin.swap" "$bin.next" "$bin.prev.tmp"
+	now=$(binary_version "$bin" 2>/dev/null || true)
+	if [ -n "$now" ] && [ "$(state_get server_version)" != "$now" ]; then
+		state_set server_version "$now"
+		state_set server_sha256 "$(sha256 "$bin")"
+	fi
+	dir=$(at "$DATA/before-update")
+	rm -rf "$dir.snap"
+	if [ -d "$dir.old" ]; then
+		if [ -d "$dir" ]; then rm -rf "$dir.old"; else mv "$dir.old" "$dir"; fi
+	fi
+	db=$(db_file) || return 0
+	rm -f "$db.back" "$db.back-wal"
+	# 1.1.0-rc.2's name, which its own start removes
+	if [ -f "$db.undo" ]; then
+		f=$db.before-rollback-$(date -u -r "$db.undo" +%Y%m%dT%H%M%SZ)
+		[ ! -f "$db.undo-wal" ] || mv -f "$db.undo-wal" "$f-wal"
+		mv -f "$db.undo" "$f"
+	fi
+	while read -r f; do
+		if [ -z "$f" ]; then
+			continue
+		elif [ "$f" -ef "$db" ] || [ -n "$(find "$f" -maxdepth 0 -ctime +13)" ]; then
+			rm -f "$f" "$f-wal"
+		else
+			if [ -n "$(opener "$f")" ]; then
+				warn "A rollback was cut off. The database from before it is in $f and stays there for 14 days. To take it back: sudo bash $OPT/neopbx.sh rollback --undo"
+			else
+				warn "A rollback was cut off. The database from before it is in $f and stays there for 14 days. It is of a newer version than the servers here."
+			fi
+		fi
+	done <<<"$(asides)"
 }
 
 # stay_as_before WHY: a rollback that failed before anything changed starts
 # the server again as it was
 stay_as_before() {
-	local base
+	local base db
+	! db=$(db_file) || rm -f "$db.back" "$db.back-wal"
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT" || true
 	wait_server "$base" || warn "The server did not come up again; its log: sudo bash $OPT/neopbx.sh logs server"
+	[ -z "$ASIDE" ] || die "$1 The database from before the rollback lies in $ASIDE." "To take it back: sudo bash $OPT/neopbx.sh rollback --undo"
 	die "$1 Nothing changed: the server runs $(state_get server_version) with its database, and the copy is still there." \
 		"The disk and its messages: df -h $DATA; journalctl -k"
 }
@@ -3434,10 +3622,10 @@ rollback_server() {
 	# The new server puts its database in place only once it is healthy;
 	# before that, the database is still the one from before
 	if [ "$SNAPSHOT_MADE" = true ] || [ "$(copy_info at)" != "$COPY_BEFORE" ]; then
-		if restore_db; then restored=true; else STAYS=true; fi
+		if restore_prepare && restore_db; then restored=true; else STAYS=true; fi
 	fi
 	if [ "$STAYS" = false ] && ! mv -f "$bin.prev" "$bin"; then
-		[ "$restored" = false ] || undo_restore
+		[ "$restored" = false ] || undo_restore || true
 		STAYS=true
 	fi
 	if [ "$STAYS" = false ]; then
@@ -3478,7 +3666,7 @@ update_server() {
 	fi
 	step "Updating the server from $(state_get server_version) to $NEW_SERVER_VERSION"
 	check_room "$NEW_SERVER"
-	if [ "$(opens "$NEW_SERVER")" = no ]; then
+	if [ "$(opens_new "$NEW_SERVER")" = no ]; then
 		local way="Take a newer release: https://github.com/neo-stk/neopbx/releases"
 		active "$SERVER_UNIT" || way="$way. $(way_on)"
 		die "NeoPBX $NEW_SERVER_VERSION cannot open the database: a newer version changed it. Nothing changed." "$way"
@@ -3651,6 +3839,7 @@ cmd_update() {
 	need_root
 	need_systemd
 	need_installed
+	put_right
 	get_build
 	copy_self
 	write_env
@@ -3687,32 +3876,119 @@ cmd_update() {
 }
 
 # undo_rollback NOW BEFORE SWAPPED: the server BEFORE does not come up, so all of
-# it goes back as it was
+# it goes back as it was. The binary first: the newer one starts with either
+# database, should the power go in between.
 undo_rollback() {
-	local base
+	local base whole="Nothing changed."
 	journal "$SERVER_UNIT"
 	warn "The server $2 does not come up; going back to $1."
 	systemctl stop "$SERVER_UNIT" || true
-	[ "$WITH_DATABASE" != true ] || undo_restore
 	if [ "$3" = true ]; then
-		swap_binaries || die "The binary of $1 could not be put back." "$(way_on)"
+		swap_binaries || die "The binary of $1 could not be put back.${ASIDE:+ The database from before the rollback lies in $ASIDE.}" "$(way_on)"
 		state_set server_version "$1"
 		state_set server_sha256 "$(sha256 "$(at "$OPT/bin/neopbx-server")")"
 		(rollback_asterisk "$2" "$1") || true
 	fi
+	[ "$WITH_DATABASE" != true ] || undo_restore ||
+		whole="Its newest database could not be put back; it lies in $ASIDE. To take it back: sudo bash $OPT/neopbx.sh rollback --undo"
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT" || true
 	if wait_server "$base"; then
-		die "The server $2 did not come up, so $1 runs again with its database. Nothing changed." "The log of $2 is above, and in: sudo bash $OPT/neopbx.sh logs server"
+		die "The server $2 did not come up, so $1 runs again. $whole" "The log of $2 is above, and in: sudo bash $OPT/neopbx.sh logs server"
 	fi
 	die "Neither $2 nor $1 comes up. Their log: sudo bash $OPT/neopbx.sh logs server" "$(way_on)"
+}
+
+# opener FILE: which server here opens a database that was set aside: now,
+# before, or empty when none is known to
+opener() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
+	if [ "$(opens_copy "$bin" "$1")" = yes ]; then
+		echo now
+	elif [ -f "$bin.prev" ] && [ "$(opens_copy "$bin.prev" "$1")" = yes ]; then
+		echo before
+	fi
+}
+
+# cmd_undo: takes back the database that a rollback set aside before it was cut
+# off, with the server that opens it. The one in place is set aside in turn, so
+# this loses nothing either.
+cmd_undo() {
+	local bin db file now with swap=false base mine who runs="Nothing changed."
+	bin=$(at "$OPT/bin/neopbx-server")
+	db=$(db_file) || die "The database is PostgreSQL: a rollback sets none aside."
+	file=$(asides | tail -n 1)
+	if [ -z "$file" ]; then
+		local help=""
+		! stuck "$bin" || help=$(way_on)
+		die "No rollback was cut off, so there is no database to take back. $runs" ${help:+"$help"}
+	fi
+	now=$(binary_version "$bin" || echo unknown)
+	with=$now
+	who=$(opener "$file")
+	if [ "$who" = before ]; then
+		swap=true
+		with=$(binary_version "$bin.prev" || echo unknown)
+	elif [ -z "$who" ]; then
+		die "No server here can open $file: it is of a newer version. $runs" "Update to that version or a newer one first: sudo bash $OPT/neopbx.sh update --download"
+	fi
+	ask "Take back the database from before the rollback, with the server $with? The one in place is set aside in turn." || die "Nothing changed."
+	step "Taking back $file"
+	systemctl stop "$SERVER_UNIT" || true
+	if ! data_free; then
+		systemctl start "$SERVER_UNIT" || true
+		die "Another NeoPBX server or a restore uses $DATA. Nothing changed." "Stop it, then run it again."
+	fi
+	set_aside || stay_as_before "The database in place could not be set aside."
+	mine=$ASIDE
+	if [ "$swap" = true ] && ! swap_binaries; then
+		rm -f "$mine" "$mine-wal"
+		ASIDE=""
+		stay_as_before "The binary could not be changed."
+	fi
+	if into_place "$file"; then
+		state_set server_version "$with"
+		state_set server_sha256 "$(sha256 "$bin")"
+		systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
+		base=$(restarts "$SERVER_UNIT")
+		systemctl start "$SERVER_UNIT" || true
+		if wait_server "$base"; then
+			wait_link
+			ok "The server runs $with with the database from before the rollback. The one that was in place is in $mine for 14 days."
+			return
+		fi
+		journal "$SERVER_UNIT"
+		systemctl stop "$SERVER_UNIT" || true
+	fi
+	# Back to what was there, and the other one under its name again
+	if [ ! -f "$file" ] && ! [ "$mine" -ef "$db" ]; then
+		ln "$db" "$file" || die "The database could not be put aside again; it is the one in place." "The one from before this step lies in $mine."
+		[ ! -s "$db-wal" ] || mv -f "$db-wal" "$file-wal"
+	fi
+	[ "$swap" = false ] || swap_binaries || true
+	if [ "$mine" -ef "$db" ]; then
+		rm -f "$mine"
+		[ ! -f "$mine-wal" ] || mv -f "$mine-wal" "$db-wal"
+		ASIDE=""
+	elif into_place "$mine"; then
+		ASIDE=""
+	fi
+	state_set server_version "$now"
+	state_set server_sha256 "$(sha256 "$bin")"
+	stay_as_before "The server $with does not come up with the database from before the rollback."
 }
 
 cmd_rollback() {
 	need_root
 	need_systemd
 	need_installed
+	put_right
+	if [ "$UNDO" = true ]; then
+		cmd_undo
+		return
+	fi
 	local bin now before of made file swap=true runs="Nothing changed."
 	bin=$(at "$OPT/bin/neopbx-server")
 	now=$(binary_version "$bin" || echo unknown)
@@ -3728,25 +4004,25 @@ cmd_rollback() {
 		fi
 		of=$(copy_info from)
 		made=$(copy_made)
-		if [ "${of:-$now}" = "$now" ] && [ "$(opens "$bin")" = no ]; then
+		if [ "${of:-$now}" = "$now" ] && stuck "$bin"; then
 			# The binary went back alone, now its database follows
 			swap=false before=$now
 		elif [ "$of" = "$now" ]; then
+			active "$SERVER_UNIT" ||
+				die "The server $now is down, and the database in place is its own, with everything up to now. The copy is from $made, so it would not help. Nothing changed." "Its log says why it is down: sudo bash $OPT/neopbx.sh logs server"
 			die "The server is $now already, with everything up to now. The copy is its database from $made, before a later update. $runs"
 		elif [ ! -f "$bin.prev" ] || [ "${of:-$before}" != "$before" ]; then
 			die "The copy is the database of $of, and the server $of is not here any more. $runs" "$(way_on)"
 		fi
 		local target=$bin.prev
 		[ "$swap" = true ] || target=$bin
-		[ "$(opens "$target" "$file")" != no ] ||
+		[ "$(opens_copy "$target" "$file")" != no ] ||
 			die "The copy from $made cannot be opened by $before: a newer version had changed the database when it was made. $runs" "$(way_on)"
-		local short
-		short=$(restore_room) || die "$short $runs" "Free some disk space and run the rollback again."
-		say "The copy: the database of ${of:-the version before}, kept at $made in $DATA/before-update."
+		say "The copy: the database of ${of:-the version before}, kept at $made in $DATA/before-update. $LOST"
 		if [ "$swap" = true ]; then
-			ask "Go back from $now to $before with this copy? $LOST" || die "Nothing changed."
+			ask "Go back from $now to $before with this copy?" || die "Nothing changed."
 		else
-			ask "Go on with $now and this copy? $LOST" || die "Nothing changed."
+			ask "Go on with $now and this copy?" || die "Nothing changed."
 		fi
 	else
 		[ -f "$bin.prev" ] || die "There is no server from before an update ($OPT/bin/neopbx-server.prev). $runs"
@@ -3761,6 +4037,9 @@ cmd_rollback() {
 		keeper_slots_known "$bin.prev" || one_slot=true
 		[ "$one_slot" = false ] || rollback_keeper_check "$before"
 	fi
+	if [ "$WITH_DATABASE" = true ]; then
+		restore_prepare || die "The copy cannot be put in place. $runs" "Free some disk space and run the rollback again."
+	fi
 	step "Going back to $before"
 	systemctl stop "$SERVER_UNIT" || true
 	if [ "$WITH_DATABASE" = true ] && ! data_free; then
@@ -3774,7 +4053,7 @@ cmd_rollback() {
 	fi
 	if [ "$swap" = true ]; then
 		if ! swap_binaries; then
-			[ "$WITH_DATABASE" != true ] || undo_restore
+			[ "$WITH_DATABASE" != true ] || undo_restore || true
 			stay_as_before "The binary from before could not be put back."
 		fi
 		state_set server_version "$before"

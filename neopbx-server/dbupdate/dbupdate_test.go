@@ -239,7 +239,7 @@ func TestAKeptDatabaseGoesBackOnlyUntilAServerRan(t *testing.T) {
 	if !f.Fresh("1.1.0") {
 		t.Fatal("it is not fresh right after the update")
 	}
-	if err := Settle(f.DataDir, time.Now()); err != nil {
+	if err := f.Settle(time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	before := open(t, f.DB)
@@ -277,7 +277,7 @@ func TestAKeptDatabaseIsDeletedAfterItsTime(t *testing.T) {
 				after time.Duration
 				there bool
 			}{{0, true}, {KeepFor - time.Hour, true}, {KeepFor, false}, {2 * KeepFor, false}} {
-				if err := Settle(f.DataDir, now.Add(step.after)); err != nil {
+				if err := f.Settle(now.Add(step.after)); err != nil {
 					t.Fatal(err)
 				}
 				_, err := os.Stat(filepath.Join(f.kept(), "neopbx.db"))

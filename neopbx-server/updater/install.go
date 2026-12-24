@@ -154,10 +154,11 @@ func Swap(p Paths, staged string) (string, error) {
 		}
 	}
 	// The one before that comes back when this update fails (RollBack)
+	// A link, so there is a .prev at every moment
 	_ = os.Remove(p.older())
-	_ = os.Rename(p.Prev, p.older())
+	_ = os.Link(p.Prev, p.older())
 	if err := os.Rename(p.Prev+".tmp", p.Prev); err != nil {
-		_ = os.Rename(p.older(), p.Prev)
+		_ = os.Remove(p.older())
 		_ = os.Remove(p.Prev + ".tmp")
 		return "", fmt.Errorf("keep the running binary: %w", err)
 	}
