@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -339,11 +340,273 @@ func TestReconnectChecksEveryCallWhenOneChannelCannotBeAsked(t *testing.T) {
 	if c1.Calls() != 0 {
 		t.Fatal("the second call was not checked after the first one's channel could not be asked about")
 	}
-	h.ast.Disconnect()
-	h.ast.Reconnect()
-	h.advance(3 * time.Second)
+	if a1.Calls() != 1 {
+		t.Fatal("the first call was ended although Asterisk said nothing about it")
+	}
+	// The connection stays up: the call is asked about again (#3013)
+	h.advance(stockAgain)
 	if a1.Calls() != 0 {
-		t.Fatalf("the first call was not checked at the next reconnect: %v", h.ast.Leftovers())
+		t.Fatalf("the caller stays in a call whose callee is gone: %v", h.ast.Leftovers())
 	}
 	h.assertClean()
+}
+
+// A started engine that Asterisk does not tell what is there asks again: the
+// call goes on meanwhile and is the engine's then, not an orphan (#3013).
+func TestRestartedEngineAdoptsACallAsteriskNamedLate(t *testing.T) {
+	s := talkThenRestart(t, func(s *twoUsers, _ []asterisk.ChannelID) {
+		s.cfg.CommandTimeout = 50 * time.Millisecond
+		s.ast.Stall("get application", 3) // the baselines of the orphan scan, and the takeover
+	})
+	if live := s.liveCalls(); len(live) != 0 {
+		t.Fatalf("live calls %+v", live)
+	}
+	s.advance(stockAgain)
+	if live := s.liveCalls(); len(live) != 1 || live[0].ID != "c1" || !s.a1.TalksTo(s.b1) {
+		t.Fatalf("live calls %+v: %v", live, s.ast.Leftovers())
+	}
+	s.a1.HangUp()
+	s.settle()
+	if s.b1.Calls() != 0 {
+		t.Fatalf("the callee stays in the call: %v", s.ast.Leftovers())
+	}
+	s.assertClean()
+}
+
+// A call that Asterisk gives no answer about waits for one beside the loop: a
+// channel it stays silent about keeps no other call waiting (#3013).
+func TestACallAsteriskStaysSilentAboutHoldsUpNobody(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+	carol := s.user("carol", "203", "Carol")
+	c1 := s.device(carol, "c1", fake.Behaviour{AnswerAfter: time.Second})
+	_ = c1
+	s.stopEngine()
+	s.cfg.CommandTimeout = 300 * time.Millisecond
+	s.startEngine()
+	s.a1.Dial("202")
+	s.advance(time.Second)
+	s.ast.Disconnect()
+	s.ast.Stall("get channel", 2)
+	s.ast.Reconnect()
+	s.settle()
+	s.clk.Set(s.clk.Now().Add(stockAgain))
+	time.Sleep(50 * time.Millisecond) // the question is out, without an answer
+	begin := time.Now()
+	if live := s.liveCalls(); len(live) != 1 {
+		t.Fatalf("live calls %+v", live)
+	}
+	if d := time.Since(begin); d > 150*time.Millisecond {
+		t.Fatalf("the engine answered only after %v", d)
+	}
+	s.b1.HangUp()
+	s.advance(2 * stockAgain)
+	if s.a1.Calls() != 0 {
+		t.Fatalf("the caller stays in the call: %v", s.ast.Leftovers())
+	}
+	s.assertClean()
+}
+
+// A party who is out of the call's bridge although nobody said so, as after a
+// hold Asterisk carried out once the engine had given it up, is put back: both
+// people are there. The call ends as if that party had hung up when Asterisk
+// refuses (#3013). A hold through the API, and a call that the emergency service is
+// on or may be, are left as they are.
+func TestReconnectPutsAPartyBackIntoTheBridge(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		set  func(s *twoUsers, c *Call)
+		// silent: Asterisk does not answer the first question about the bridge
+		held, untouched, left, silent bool
+	}{
+		{name: "talking"},
+		{name: "Asterisk silent about the bridge", silent: true},
+		{name: "out of the application too", left: true},
+		{name: "held through the API", held: true},
+		{name: "emergency", untouched: true, set: func(s *twoUsers, c *Call) { c.rec.Emergency = true }},
+		{name: "call back", untouched: true, set: func(s *twoUsers, c *Call) { c.caller.calledBack = true }},
+		{name: "came in while a call back is possible", untouched: true, set: func(s *twoUsers, c *Call) {
+			c.rec.Direction, c.caller.Trunk = DirectionInbound, "t1"
+			s.eng.emergencies = []recentEmergency{{at: s.eng.now(), all: true}}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+			if c.silent {
+				s.stopEngine()
+				s.cfg.CommandTimeout = 50 * time.Millisecond
+				s.startEngine()
+			}
+			s.a1.Dial("202")
+			s.advance(time.Second)
+			leg := asterisk.ChannelID("c1-1")
+			if s.ast.BridgeOf(leg) == "" {
+				t.Fatalf("the callee's channel is not in the bridge: %v", s.ast.Leftovers())
+			}
+			if c.held {
+				if err := s.eng.Hold(t.Context(), "c1", "bob"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.set != nil {
+				done := make(chan struct{})
+				s.eng.post(func() { c.set(s, s.eng.calls["c1"]); close(done) })
+				<-done
+			}
+			s.ast.Disconnect()
+			if !c.held {
+				s.ast.DropFromBridge(leg)
+			}
+			if c.left {
+				s.ast.DropFromApplication(leg)
+			}
+			if c.silent {
+				s.ast.Stall("get bridge", 1)
+			}
+			s.ast.Reconnect()
+			s.settle()
+			if s.a1.Calls() != 1 || s.ast.BridgeOf(leg) != "" {
+				t.Fatal("something was done at the first look: a change may be under way")
+			}
+			s.advance(2 * stockAgain)
+			in := s.ast.BridgeOf(leg) != ""
+			if goesOn := !c.left; (s.a1.Calls() == 1) != goesOn || (s.b1.Calls() == 1) != goesOn || in != (goesOn && !c.held && !c.untouched) {
+				t.Fatalf("the caller has %d calls, the callee %d, in the bridge %v", s.a1.Calls(), s.b1.Calls(), in)
+			}
+			if !c.left {
+				s.a1.HangUp()
+				s.settle()
+			}
+			s.assertClean()
+		})
+	}
+}
+
+// Only an answer that says so gives up a call that was up at the start: while
+// Asterisk is silent about its bridge, a channel or its snapshot, both people go
+// on talking and the call is the engine's as soon as Asterisk answers (#3022).
+func TestRestartedEngineWaitsForAnAnswerAboutACall(t *testing.T) {
+	for _, c := range []struct {
+		op string
+		n  int
+	}{{"get bridge", 3}, {"get channel", 3}, {"get global variable", 40}} {
+		for _, reconnect := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s reconnect=%v", c.op, reconnect), func(t *testing.T) {
+				s := talkThenRestart(t, func(s *twoUsers, _ []asterisk.ChannelID) {
+					s.cfg.CommandTimeout = 20 * time.Millisecond
+					s.ast.Stall(c.op, c.n)
+				})
+				if live := s.liveCalls(); len(live) != 0 {
+					t.Fatalf("live calls %+v", live)
+				}
+				if reconnect {
+					s.ast.Disconnect()
+					s.ast.Reconnect()
+				}
+				s.advance(2 * time.Minute)
+				if live := s.liveCalls(); len(live) != 1 || live[0].ID != "c1" || !s.a1.TalksTo(s.b1) {
+					t.Fatalf("live calls %+v: %v", live, s.ast.Leftovers())
+				}
+				s.a1.HangUp()
+				s.settle()
+				if s.b1.Calls() != 0 {
+					t.Fatalf("the callee stays in the call: %v", s.ast.Leftovers())
+				}
+				s.assertClean()
+			})
+		}
+	}
+}
+
+// A call that ended while Asterisk was silent about it leaves nobody behind
+// (#3022).
+func TestACallInDoubtThatEndedLeavesNobody(t *testing.T) {
+	s := talkThenRestart(t, func(s *twoUsers, _ []asterisk.ChannelID) {
+		s.cfg.CommandTimeout = 20 * time.Millisecond
+		s.ast.Stall("get bridge", 3)
+	})
+	s.a1.HangUp()
+	s.advance(time.Minute)
+	if s.b1.Calls() != 0 {
+		t.Fatalf("the callee stays in a call whose caller is gone: %v", s.ast.Leftovers())
+	}
+	s.assertClean()
+}
+
+// Calls in which somebody is out of the talk for a good reason, or a change is
+// under way, are as they were after a reconnect (#3013).
+func TestReconnectLeavesACallWithAChangeUnderWayAlone(t *testing.T) {
+	three := func(t *testing.T, then func(s *threeUsers)) *harness {
+		s := newThreeUsers(t, defaults(), noAnswer())
+		then(s)
+		return s.harness
+	}
+	hold := func(t *testing.T, h *harness, who string) {
+		if err := h.eng.Hold(t.Context(), "c1", who); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, set := range map[string]func(t *testing.T) *harness{
+		"held from the phone": func(t *testing.T) *harness { return three(t, func(s *threeUsers) { s.talking(); s.b1.Hold() }) },
+		"held by the caller's API": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) { s.talking(); hold(t, s.harness, "alice") })
+		},
+		"a blind transfer rings": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) { s.talking(); s.b1.Transfer("203") })
+		},
+		"asking before the transfer": func(t *testing.T) *harness { return three(t, func(s *threeUsers) { s.consulting() }) },
+		"both calls held while asking": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) { s.consulting(); hold(t, s.harness, "bob") })
+		},
+		"one of three stepped out": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) {
+				s.consulting()
+				if err := s.eng.Merge(t.Context(), "c1", "c2", "bob"); err != nil {
+					t.Fatal(err)
+				}
+				hold(t, s.harness, "bob")
+			})
+		},
+		"a third phone rings to join": func(t *testing.T) *harness {
+			return three(t, func(s *threeUsers) {
+				s.talking()
+				if err := s.eng.AddParty(t.Context(), "c1", "bob", "203"); err != nil {
+					t.Fatal(err)
+				}
+			})
+		},
+		"moving to another device": func(t *testing.T) *harness {
+			s := newTwoDevices(t)
+			s.talkingOn()
+			if _, err := s.move(MoveRequest{ExtensionID: "bob", DeviceID: "b2"}); err != nil {
+				t.Fatal(err)
+			}
+			return s.harness
+		},
+		"parked": func(t *testing.T) *harness {
+			w := newParkWorld(t, twoSlots())
+			w.talking()
+			w.b1.Transfer("701")
+			return w.harness
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := set(t)
+			h.settle()
+			state := func() []string {
+				l := h.ast.Leftovers()
+				slices.Sort(l)
+				return l
+			}
+			before, calls := state(), len(h.liveCalls())
+			if calls == 0 {
+				t.Fatal("no call is up")
+			}
+			h.ast.Disconnect()
+			h.ast.Reconnect()
+			h.advance(2 * stockAgain)
+			if after := state(); !slices.Equal(before, after) || len(h.liveCalls()) != calls {
+				t.Fatalf("%d calls, before %d\n before %v\n after  %v", len(h.liveCalls()), calls, before, after)
+			}
+		})
+	}
 }

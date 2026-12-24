@@ -311,7 +311,7 @@ func (st *snapStore) begin() {
 	ctx, cancel := e.command()
 	v, err := e.port.GlobalVariable(ctx, snapMarkerVar)
 	cancel()
-	st.legacy = err == nil && v == ""
+	st.legacy = st.legacy || err == nil && v == "" // adopt may run again
 	ctx, cancel = e.command()
 	if err := e.port.SetGlobalVariable(ctx, snapMarkerVar, "1"); err != nil {
 		e.log.Warn("could not mark the adoption snapshots as kept in globals", "err", err)
@@ -372,24 +372,30 @@ func (st *snapStore) loadShards(alive []asterisk.ChannelID) {
 // read returns the snapshot kept for a channel: the global variable, or,
 // when an older version may have run (legacy), the channel variable it
 // wrote, which is cleared then. A channel whose read found a value is in
-// the index from now on.
-func (st *snapStore) read(id asterisk.ChannelID) string {
+// the index from now on. The error is that Asterisk gave no answer.
+func (st *snapStore) read(id asterisk.ChannelID) (string, error) {
 	e := st.e
 	ctx, cancel := e.command()
 	v, err := e.port.GlobalVariable(ctx, SnapshotVar(id))
 	cancel()
+	if silence(err) {
+		return "", err
+	}
 	if err == nil && v != "" {
 		st.mark(id)
-		return v
+		return v, nil
 	}
 	if !st.legacy {
-		return ""
+		return "", nil
 	}
 	ctx, cancel = e.command()
 	v, err = e.port.Variable(ctx, id, AdoptVar)
 	cancel()
+	if silence(err) {
+		return "", err
+	}
 	if err != nil || v == "" {
-		return ""
+		return "", nil
 	}
 	e.writesOut.Add(1)
 	port, parent, timeout := e.port, e.runCtx, e.cfg.CommandTimeout
@@ -401,7 +407,7 @@ func (st *snapStore) read(id asterisk.ChannelID) string {
 			e.log.Warn("could not clear an old adoption snapshot", "channel", id, "err", err)
 		}
 	}()
-	return v
+	return v, nil
 }
 
 // sweep removes the snapshots of channels that are there and that no call

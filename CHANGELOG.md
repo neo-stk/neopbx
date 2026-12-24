@@ -357,6 +357,10 @@
   (#2827).
 
 ### Fixed
+- When one side of a call hangs up after Asterisk stood still while the server restarted, the other side is hung up
+  too. The server noticed only sometimes that it got no more events, and not while a call was up (#3013).
+- A call that is up while the server restarts goes on when Asterisk is too busy to answer a question about it. It was
+  hung up two seconds later before (#3022).
 - An external address entered as a host name follows a changed IP address within a minute. Asterisk read it only at
   its start before (#156).
 - Behind a NAT, a line without a From domain tells its provider the external address in From and
