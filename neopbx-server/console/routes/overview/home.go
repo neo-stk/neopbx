@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/copies"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
@@ -167,6 +168,12 @@ const (
 	// AttentionRTPBlockedPort: the audio ports hold 10080, which browsers
 	// never send to, so a browser call that gets it has no sound (#1201).
 	AttentionRTPBlockedPort = "rtp_blocked_port"
+	// AttentionNATAddress: the external address or the local networks make
+	// the server name an address the other side cannot reach, so calls have
+	// no sound (#156); details problem (astconf.NATProblem), address,
+	// network, external and names (the lines). Count is how many lines or
+	// phones.
+	AttentionNATAddress = "nat_address"
 	// AttentionPlainHTTPOpen: with HTTPS on, the plain HTTP port still
 	// answers on the network, so a sign-in there goes without TLS (#857);
 	// details port.
@@ -583,6 +590,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		if item, ok, err := h.rtpAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home audio ports", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.natAttention(ctx); err != nil {
+			routeutil.Internal(w, r, "home external address", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -1509,6 +1522,54 @@ func (h *homeHandlers) rtpAttention(ctx context.Context) (AttentionItem, bool, e
 			"end":   strconv.Itoa(cfg.RTPPortEnd),
 		},
 	}, true, nil
+}
+
+// natAttention names the worst of what the check of the external address and
+// the local networks found (pbx.Service.NATProblems). One row: the same two
+// settings fix all of them, and the next one shows once this one is gone.
+func (h *homeHandlers) natAttention(ctx context.Context) (AttentionItem, bool, error) {
+	found := h.d.PBX.NATProblems(ctx)
+	if len(found) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	p := found[0]
+	item := AttentionItem{Kind: AttentionNATAddress, Severity: SeverityWarning, Count: max(len(p.Trunks), p.Phones, 1),
+		Href: "/admin/settings/network#nat-group", Details: map[string]string{"problem": p.Kind, "network": p.Network}}
+	if p.Address.IsValid() {
+		item.Details["address"] = p.Address.String()
+	}
+	saved, err := h.d.Store.AllConfig(ctx)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	if h.d.Config != nil {
+		if cfg, _ := h.d.Config.Reload(saved); cfg != nil {
+			item.Details["external"] = cfg.ExternalAddress
+		}
+	}
+	names := map[string]string{}
+	trunks, _, err := calling.ListTrunks(ctx, h.d.Store, access.Scope{All: true}, 1000000, 0)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	for _, t := range trunks {
+		names[strconv.FormatInt(t.ID, 10)] = t.Name
+	}
+	list, _, err := bridges.List(ctx, h.d.Store, 1000000, 0)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	for _, b := range list {
+		names[b.TrunkID()] = b.Name
+	}
+	var lines []string
+	for _, id := range p.Trunks {
+		if n := names[id]; n != "" {
+			lines = append(lines, n)
+		}
+	}
+	item.Details["names"] = strings.Join(lines, ", ")
+	return item, true, nil
 }
 
 // tlsAttention says when devices set to TLS run on another transport

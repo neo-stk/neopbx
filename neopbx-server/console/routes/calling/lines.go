@@ -59,6 +59,41 @@ type trunkTest struct {
 	Port      int         `json:"port"`
 	Transport string      `json:"transport"`
 	State     lines.State `json:"state"`
+	// NATProblem is what is wrong with the external address or the local
+	// networks for this line (astconf.NATProblem), "" for nothing; then
+	// NATAddress is the address it is about, NATNetwork the local network
+	// that holds the provider's, and ExternalAddress the one set.
+	NATProblem      string `json:"nat_problem"`
+	NATAddress      string `json:"nat_address"`
+	NATNetwork      string `json:"nat_network"`
+	ExternalAddress string `json:"external_address"`
+}
+
+// lineNAT checks the external address and the local networks for a line whose
+// provider answers, and asks the provider where it sees the server when
+// nothing here can tell.
+func (h *handlers) lineNAT(ctx context.Context, id string, at astconf.Trunk, result string, out *trunkTest) {
+	switch result {
+	case lines.TestEngineOff, lines.TestEngineLost, lines.TestLineOff, lines.TestAddressUnknown:
+		return
+	}
+	nat := h.d.PBX.CheckLineNAT(ctx, id)
+	if nat.Behind && result != lines.TestNoAnswer {
+		to := lines.Server{Host: at.Host, Port: at.Port, Transport: string(at.Transport), Bind: nat.Bind}
+		if at.OutboundProxy != "" {
+			to.Host, to.Port = at.OutboundProxy, at.OutboundProxyPort
+		}
+		if seen, err := lines.SeenAddress(ctx, to); err == nil {
+			nat = nat.SeenAt(seen)
+		}
+	}
+	if nat.Kind == "" {
+		return
+	}
+	out.NATProblem, out.NATNetwork, out.ExternalAddress = nat.Kind, nat.Network, nat.External
+	if nat.Address.IsValid() {
+		out.NATAddress = nat.Address.String()
+	}
 }
 
 // testTrunk tries a line's connection (lines.Test): the phone engine, the
@@ -121,7 +156,9 @@ func (h *handlers) testTrunk(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "audit", err)
 		return
 	}
-	kit.OK(w, r, trunkTest{Result: res, Host: at.Host, Port: at.Port, Transport: string(at.Transport), State: rd.Of(t)})
+	out := trunkTest{Result: res, Host: at.Host, Port: at.Port, Transport: string(at.Transport), State: rd.Of(t)}
+	h.lineNAT(ctx, idText(t.ID), at, res.Result, &out)
+	kit.OK(w, r, out)
 }
 
 // signInUnderWay answers 409 trunk_sign_in_under_way, with Retry-After,

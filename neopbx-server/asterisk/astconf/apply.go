@@ -38,6 +38,7 @@ type owner struct {
 var fileOwners = map[string]owner{
 	FileAsterisk:       {restart: true},
 	FileModules:        {restart: true},
+	FileDNS:            {restart: true},
 	FileLogger:         {module: "logger"},
 	FilePJSIP:          {module: "res_pjsip.so"},
 	FilePJSIPTransport: {module: "res_pjsip.so"},

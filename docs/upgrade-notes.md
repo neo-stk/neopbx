@@ -11,6 +11,20 @@ call, so a call on hold, a muted person and a fax stay up. Without one the call 
 away, and the call log says "the other side was gone". Emergency calls are never asked. There is no setting for it. On an
 older image such a call stays up until somebody hangs up, as before, and Admin home says that the image is older.
 
+## The external address
+
+Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider
+copes with that. Enter the router's public IPv4 address (**Settings**, **Network and certificates**), or a host name your
+router keeps current if that address changes.
+
+With an external address set, lines without a From domain now tell their provider that address in From and
+P-Asserted-Identity instead of the server's private one, unless the provider is in the local networks. If a provider
+expects something else there, enter it as the line's **From domain**. If the external address is a host name, Asterisk
+needs one restart (on the same page) before it follows changes of the address. Admin home may name a problem with the
+external address or the local networks that was there before.
+
+With SIP over IPv6 on, a line whose provider's name has no IPv4 address moves to IPv6. Every other line stays on IPv4.
+
 ## Copies of voicemail and faxes say which server made them
 
 Only with an archive for voicemail or faxes. After a restore, a message or a fax goes back into its box only from a copy

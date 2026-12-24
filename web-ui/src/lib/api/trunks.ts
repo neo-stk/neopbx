@@ -126,7 +126,9 @@ export const TrunkInputs = v.object({
 	/** What an easybell line saved by 1.0.0 registers as (#105); the server ignores it in a request */
 	registration_user: v.optional(v.string()),
 	/** Only on a line whose variant signs in for its whole block of numbers: whether it does (#211) */
-	bulk_registration: v.optional(v.boolean())
+	bulk_registration: v.optional(v.boolean()),
+	/** ipv4 or ipv6 towards the provider's name; missing for the server's choice (#2657) */
+	ip_version: v.optional(v.string())
 });
 export type TrunkInputs = v.InferOutput<typeof TrunkInputs>;
 
@@ -162,6 +164,8 @@ export const GenericSettings = v.object({
 	inbound_header: v.string(),
 	/** Signs in once for the whole block of numbers (RFC 6140) */
 	bulk_registration: v.boolean(),
+	/** ipv4 or ipv6 towards the provider's name; missing for the server's choice (#2657) */
+	ip_version: v.optional(v.string()),
 	second_server: v.nullable(SecondServer)
 });
 export type GenericSettings = v.InferOutput<typeof GenericSettings>;
@@ -273,7 +277,12 @@ export const TrunkTest = v.object({
 	host: v.string(),
 	port: v.number(),
 	transport: v.string(),
-	state: LineState
+	state: LineState,
+	/** What is wrong with the external address or the local networks for this line, '' for nothing (#156) */
+	nat_problem: v.string(),
+	nat_address: v.string(),
+	nat_network: v.string(),
+	external_address: v.string()
 });
 export type TrunkTest = v.InferOutput<typeof TrunkTest>;
 

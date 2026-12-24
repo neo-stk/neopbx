@@ -66,7 +66,8 @@ func snapshot(t *testing.T, dir string) map[string]string {
 }
 
 func TestEveryRenderedFileHasAnOwner(t *testing.T) {
-	files := renderSample(t, nil)
+	// A host name, so dnsmgr.conf is there too
+	files := renderSample(t, func(c *Config) { c.System.ExternalAddress = "pbx.example.net" })
 	for _, name := range files.Names() {
 		o, ok := fileOwners[name]
 		if !ok {
@@ -200,7 +201,7 @@ func TestApplyReloadsOnlyWhatChanged(t *testing.T) {
 			[]string{FileHTTP}, []string{"http"}, false},
 		// The devices' From carries the external address too (#277).
 		{"the NAT address", func(c *Config) { c.System.ExternalAddress = "203.0.113.11" },
-			[]string{FilePJSIPDevices, FilePJSIPTransport}, []string{"res_pjsip.so"}, true},
+			[]string{FilePJSIPDevices, FilePJSIPTransport, FilePJSIPTrunks}, []string{"res_pjsip.so"}, true},
 		// A reload starts a new transport, but keeps the options of one that
 		// runs, and one that is gone keeps listening, until a restart; a new
 		// certificate under the same file takes a reload (#2587).

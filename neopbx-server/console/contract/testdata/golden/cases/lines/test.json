@@ -94,7 +94,11 @@
     "kind": "json",
     "json": {
      "data": {
+      "external_address": "",
       "host": "sip.provider.example.com",
+      "nat_address": "",
+      "nat_network": "",
+      "nat_problem": "",
       "port": 5060,
       "reachable": null,
       "registration": "",

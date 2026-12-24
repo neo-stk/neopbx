@@ -80365,7 +80365,8 @@
           "bulk_registration": {
             "type": "boolean",
             "description": "Only on a line whose variant signs in for its whole block of numbers (RFC 6140): whether it does. false on a line saved before Asterisk could, which signs in for its one number until this is set."
-          }
+          },
+          "ip_version": { "type": "string", "enum": ["", "ipv4", "ipv6"], "description": "The IP version the line reaches its provider's name over. Missing or empty lets the server choose: IPv4 while the name has an IPv4 address the server has a route to, else IPv6. The audio goes over the same version. ipv6 needs SIP over IPv6 turned on for the server (400 trunk_ipv6_off)." }
         },
         "description": "The values an admin types for a template's fields, without the password. An account without trunk.edit from a system role gets them empty: the provider login is half of the credentials."
       },
@@ -80420,6 +80421,7 @@
           "inbound_source": { "type": "string", "description": "Where the provider puts the dialled number: request_uri (also when empty), to, or header." },
           "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." },
           "bulk_registration": { "type": "boolean", "description": "Sign in once for the whole block of numbers behind the line (RFC 6140), for a provider that asks for it. A line that does not sign in ignores it." },
+          "ip_version": { "type": "string", "enum": ["", "ipv4", "ipv6"], "description": "The IP version the line reaches its provider's name over. Missing or empty lets the server choose: IPv4 while the name has an IPv4 address the server has a route to, else IPv6. The audio goes over the same version. ipv6 needs SIP over IPv6 turned on for the server (400 trunk_ipv6_off)." },
           "second_server": { "anyOf": [{ "$ref": "#/components/schemas/SecondServer" }, { "type": "null" }], "description": "The line's second server; null for none." }
         },
         "description": "The fields of a trunk made by hand."
@@ -80453,6 +80455,7 @@
           "inbound_source": { "type": "string", "description": "Where the provider puts the dialled number: request_uri (also when empty), to, or header." },
           "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." },
           "bulk_registration": { "type": "boolean", "description": "Sign in once for the whole block of numbers behind the line (RFC 6140), for a provider that asks for it. A line that does not sign in ignores it." },
+          "ip_version": { "type": "string", "enum": ["", "ipv4", "ipv6"], "description": "The IP version the line reaches its provider's name over. Missing or empty lets the server choose: IPv4 while the name has an IPv4 address the server has a route to, else IPv6. The audio goes over the same version. ipv6 needs SIP over IPv6 turned on for the server (400 trunk_ipv6_off)." },
           "second_server": { "anyOf": [{ "$ref": "#/components/schemas/SecondServerIn" }, { "type": "null" }], "description": "The line's second server; null or missing for none." }
         }
       },
@@ -80493,7 +80496,8 @@
           "bulk_registration": {
             "type": "boolean",
             "description": "Only for a variant that signs in for its whole block of numbers (RFC 6140): true, the default of a new line, signs in for the block, false for the one number. Left out of a change, it stays."
-          }
+          },
+          "ip_version": { "type": "string", "enum": ["", "ipv4", "ipv6"], "description": "The IP version the line reaches its provider's name over, as in GenericSettings." }
         }
       },
       "TrunkDepartment": {
@@ -80812,7 +80816,11 @@
           "host",
           "port",
           "transport",
-          "state"
+          "state",
+          "nat_problem",
+          "nat_address",
+          "nat_network",
+          "external_address"
         ],
         "additionalProperties": false,
         "properties": {
@@ -80860,6 +80868,23 @@
           },
           "state": {
             "$ref": "#/components/schemas/LineState"
+          },
+          "nat_problem": {
+            "type": "string",
+            "enum": ["", "external_unknown", "external_private", "external_wrong", "provider_local", "external_missing"],
+            "description": "What is wrong with the external address or the local networks for this line, so its calls may have no sound: the external address has no IPv4 address (external_unknown), is a private one (external_private) or is not the one the provider sees the server at (external_wrong), the local networks hold the provider's address (provider_local), or the server is behind a NAT without an external address (external_missing). Empty when nothing is wrong or nothing tells. Behind a NAT the test asks the line's provider for the address it sees, from the answer to an OPTIONS request; no other service is asked and no setting changes."
+          },
+          "nat_address": {
+            "type": "string",
+            "description": "The address nat_problem is about: the one the provider sees the server at (external_wrong, and external_missing when the provider says it), the provider's own (provider_local) or the external one (external_private)."
+          },
+          "nat_network": {
+            "type": "string",
+            "description": "The local network that holds the provider's address (provider_local)."
+          },
+          "external_address": {
+            "type": "string",
+            "description": "The external address as set, with a nat_problem."
           }
         }
       },
@@ -86400,6 +86425,7 @@
               "directory_check_held",
               "directory_accounts_unchecked",
               "rtp_blocked_port",
+              "nat_address",
               "rtp_too_small",
               "music_unreadable",
               "call_records_not_written",

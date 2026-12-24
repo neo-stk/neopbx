@@ -34,6 +34,9 @@ type Client struct {
 	// tests that run in parallel share a client.
 	mu   sync.RWMutex
 	only []string
+	// made are the containers this client made: another one may share their
+	// network (ContainerSpec.ShareNetworkOf).
+	made map[string]bool
 }
 
 // OnlyNetwork returns a client for the same daemon that refuses to make a
@@ -307,6 +310,16 @@ type ContainerSpec struct {
 	Tmpfs map[string]string
 	// Ulimits are the container's resource limits, such as core.
 	Ulimits []Ulimit
+	// ShareNetworkOf puts the container into the network namespace of
+	// another container this client made, by id, instead of on Network: it
+	// has that container's addresses and routes.
+	ShareNetworkOf string
+	// CapAdd are more kernel capabilities, such as NET_ADMIN, and Devices
+	// the host's devices the container gets under the same path.
+	CapAdd  []string
+	Devices []string
+	// DNS are the name servers of the container, empty for Docker's choice.
+	DNS []string
 }
 
 // Ulimit is one resource limit of a container; -1 is unlimited.
@@ -317,11 +330,20 @@ type Ulimit struct {
 
 // CreateContainer makes a container without starting it and returns its id.
 func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, error) {
-	if !c.allowed(s.Network) {
+	mode := s.Network
+	if s.ShareNetworkOf != "" {
+		c.mu.RLock()
+		made := c.made[s.ShareNetworkOf]
+		c.mu.RUnlock()
+		if !made {
+			return "", fmt.Errorf("docker: container %s in the network of %s refused: this client did not make that container", s.Name, s.ShareNetworkOf)
+		}
+		mode = "container:" + s.ShareNetworkOf
+	} else if !c.allowed(s.Network) {
 		return "", fmt.Errorf("docker: container %s on network %q refused: this client makes containers only on %s", s.Name, s.Network, c.networks())
 	}
 	host := map[string]any{
-		"NetworkMode": s.Network,
+		"NetworkMode": mode,
 		"Binds":       s.Binds,
 		"GroupAdd":    s.GroupAdd,
 		"Tmpfs":       s.Tmpfs,
@@ -330,9 +352,18 @@ func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, 
 	if len(s.Ulimits) > 0 {
 		host["Ulimits"] = s.Ulimits
 	}
-	endpoint := map[string]any{}
-	if s.IP != "" {
-		endpoint["IPAMConfig"] = map[string]any{"IPv4Address": s.IP}
+	if len(s.DNS) > 0 {
+		host["Dns"] = s.DNS
+	}
+	if len(s.CapAdd) > 0 {
+		host["CapAdd"] = s.CapAdd
+	}
+	if len(s.Devices) > 0 {
+		devices := []map[string]string{}
+		for _, d := range s.Devices {
+			devices = append(devices, map[string]string{"PathOnHost": d, "PathInContainer": d, "CgroupPermissions": "rwm"})
+		}
+		host["Devices"] = devices
 	}
 	body := map[string]any{
 		"Image":      s.Image,
@@ -341,9 +372,13 @@ func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, 
 		"WorkingDir": s.WorkingDir,
 		"Labels":     s.Labels,
 		"HostConfig": host,
-		"NetworkingConfig": map[string]any{
-			"EndpointsConfig": map[string]any{s.Network: endpoint},
-		},
+	}
+	if s.ShareNetworkOf == "" {
+		endpoint := map[string]any{}
+		if s.IP != "" {
+			endpoint["IPAMConfig"] = map[string]any{"IPv4Address": s.IP}
+		}
+		body["NetworkingConfig"] = map[string]any{"EndpointsConfig": map[string]any{s.Network: endpoint}}
 	}
 	if s.Entrypoint != nil {
 		body["Entrypoint"] = s.Entrypoint
@@ -354,8 +389,16 @@ func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, 
 	var out struct {
 		ID string `json:"Id"`
 	}
-	err := c.call(ctx, "create container "+s.Name, http.MethodPost, "/containers/create", url.Values{"name": {s.Name}}, body, &out)
-	return out.ID, err
+	if err := c.call(ctx, "create container "+s.Name, http.MethodPost, "/containers/create", url.Values{"name": {s.Name}}, body, &out); err != nil {
+		return "", err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.made == nil {
+		c.made = map[string]bool{}
+	}
+	c.made[out.ID] = true
+	return out.ID, nil
 }
 
 // ConnectNetwork joins a container, running or only created, to another
@@ -407,7 +450,8 @@ type Container struct {
 	}
 	NetworkSettings struct {
 		Networks map[string]struct {
-			IPAddress string
+			IPAddress         string
+			GlobalIPv6Address string
 		}
 	}
 }
@@ -430,6 +474,19 @@ func (c *Client) IP(ctx context.Context, id, network string) (string, error) {
 		return "", fmt.Errorf("docker: container %s has no address on %s", id, network)
 	}
 	return n.IPAddress, nil
+}
+
+// IPv6 returns the container's IPv6 address on a network.
+func (c *Client) IPv6(ctx context.Context, id, network string) (string, error) {
+	ct, err := c.InspectContainer(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	n, ok := ct.NetworkSettings.Networks[network]
+	if !ok || n.GlobalIPv6Address == "" {
+		return "", fmt.Errorf("docker: container %s has no IPv6 address on %s", id, network)
+	}
+	return n.GlobalIPv6Address, nil
 }
 
 // ContainerSummary is one row of Containers.

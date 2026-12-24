@@ -1,6 +1,7 @@
 package astconf
 
 import (
+	"context"
 	"net/netip"
 	"slices"
 )
@@ -37,6 +38,66 @@ func (s System) AutomaticLocalNetworks() []string {
 	}
 	slices.Sort(added)
 	return slices.Compact(added)
+}
+
+// local reports whether a host is an address in the local networks.
+func (s System) local(host string) bool {
+	ip, err := netip.ParseAddr(host)
+	return err == nil && slices.ContainsFunc(s.LocalNetworks, func(n string) bool {
+		p, err := netip.ParsePrefix(n)
+		return err == nil && p.Contains(ip.Unmap())
+	})
+}
+
+// WithLocalTrunks returns cfg with Trunk.NameLocal of every trunk that
+// reaches its provider by name while an external address is set: the address
+// the name has says whether the provider is told the external one, as with a
+// provider at an address (trunkFromDomain). was and the second result are as
+// in WithTrunkFamilies. cfg itself is not changed.
+func WithLocalTrunks(ctx context.Context, cfg Config, lookup Lookup, was map[string]bool) (Config, map[string]bool) {
+	now := map[string]bool{}
+	if lookup == nil || cfg.System.ExternalAddress == "" || len(cfg.System.LocalNetworks) == 0 {
+		return cfg, now
+	}
+	ctx, cancel := context.WithTimeout(ctx, trunkNamesBudget)
+	defer cancel()
+	inside := func(name string) bool {
+		if v, ok := now[name]; ok {
+			return v
+		}
+		addrs, err := lookup(ctx, name)
+		if err != nil && !notFound(err) {
+			now[name] = was[name]
+			return now[name]
+		}
+		addrs = slices.DeleteFunc(slices.Clone(addrs), func(a netip.Addr) bool { return !a.Unmap().Is4() })
+		now[name] = len(addrs) > 0 && !slices.ContainsFunc(addrs, func(a netip.Addr) bool { return !cfg.System.local(a.Unmap().String()) })
+		return now[name]
+	}
+	cfg.Trunks = slices.Clone(cfg.Trunks)
+	for i := range cfg.Trunks {
+		t := &cfg.Trunks[i]
+		if t.Mode == TrunkPeer {
+			continue
+		}
+		if hop := t.nextHop(); !isAddress(hop) {
+			t.NameLocal = inside(hop)
+		}
+		if t.Second != nil {
+			if hop := t.atSecond().nextHop(); !isAddress(hop) {
+				sec := *t.Second
+				sec.NameLocal = inside(hop)
+				t.Second = &sec
+			}
+		}
+	}
+	return cfg, now
+}
+
+// PublicIPv4 reports whether an address is one the internet reaches, not a
+// private, shared or special one.
+func PublicIPv4(ip netip.Addr) bool {
+	return ip.Is4() && ip.IsGlobalUnicast() && !localIPv4(ip)
 }
 
 func localIPv4(ip netip.Addr) bool {

@@ -61,6 +61,12 @@ type AsteriskSpec struct {
 	// address or none, so Asterisk sees their addresses as its own from
 	// the start.
 	AlsoOn map[string]string
+	// DNS are the container's name servers (Sandbox.ServeNames); empty
+	// leaves Docker's, which know the run's containers only.
+	DNS []string
+	// Host is the machine Asterisk runs on when it has a network of its
+	// own (Sandbox.NATHost); nil gives the container its own address.
+	Host *NATHost
 }
 
 // Asterisk is an Asterisk container on the sandbox network.
@@ -108,7 +114,14 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 		spec.Role = "asterisk"
 	}
 	name := s.Name(spec.Role)
+	shares := ""
+	if spec.Host != nil {
+		shares = spec.Host.id
+	}
 	id, err := s.Docker.CreateContainer(ctx, docker.ContainerSpec{
+		ShareNetworkOf: shares,
+		DNS:            spec.DNS,
+
 		Name:  name,
 		Image: s.Image,
 		// -g: Asterisk keeps the core limit open and stays dumpable, so a
@@ -141,7 +154,9 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 	if err := a.waitBooted(ctx); err != nil {
 		return a, err
 	}
-	if a.IP, err = s.Docker.IP(ctx, id, s.Network); err != nil {
+	if spec.Host != nil {
+		a.IP = spec.Host.IP
+	} else if a.IP, err = s.Docker.IP(ctx, id, s.Network); err != nil {
 		return a, err
 	}
 	routes, _, err := s.Docker.Exec(ctx, id, "cat", "/proc/net/route")
@@ -163,6 +178,12 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 		return a, fmt.Errorf("%s: %w", name, err)
 	}
 	return a, nil
+}
+
+// IPv6 is the container's IPv6 address on another network of the run
+// (Sandbox.IPv6Network).
+func (a *Asterisk) IPv6(ctx context.Context, network string) (string, error) {
+	return a.s.Docker.IPv6(ctx, a.ID, network)
 }
 
 // waitBooted waits until Asterisk says it is fully booted.

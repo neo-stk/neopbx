@@ -85,6 +85,7 @@ var (
 	ErrTrunkNameTaken                    = conflict("trunk_name_taken")
 	ErrTrunkInvalid                      = invalid("trunk_invalid")
 	ErrTrunkHostIsLocal                  = invalid("trunk_host_is_local")
+	ErrTrunkIPv6Off                      = invalid("trunk_ipv6_off")
 	ErrTemplateNotFound                  = notFound("template_not_found")
 	ErrTrunkInUse                        = conflict("trunk_in_use")
 	// ErrEmergencyLineHidesCallerID: a line that sets the user in From
@@ -164,6 +165,7 @@ var Refusals = []error{
 	ErrTrunkNameTaken,
 	ErrTrunkInvalid,
 	ErrTrunkHostIsLocal,
+	ErrTrunkIPv6Off,
 	ErrTemplateNotFound,
 	ErrTrunkInUse,
 	ErrDIDNotFound,
@@ -359,6 +361,8 @@ type TrunkInputs struct {
 	// for its one number until someone switches it over (#211): the
 	// provider may refuse the other form, and the line would be down.
 	BulkRegistration *bool `json:"bulk_registration,omitempty"`
+	// IPVersion is GenericSettings.IPVersion for a line from a template.
+	IPVersion string `json:"ip_version,omitempty"`
 }
 
 // GenericSettings describe a trunk made by hand. They are ignored for a
@@ -392,6 +396,10 @@ type GenericSettings struct {
 	// numbers behind it (RFC 6140), for a provider that asks for it. A
 	// line that does not register ignores it.
 	BulkRegistration bool `json:"bulk_registration"`
+	// IPVersion is the IP version the line reaches its provider's name
+	// over: "ipv4", "ipv6", or "" for the server's choice
+	// (astconf.WithTrunkFamilies, #2657).
+	IPVersion string `json:"ip_version,omitempty"`
 	// SecondServer is the line's second server, nil for none (#213).
 	SecondServer *SecondServer `json:"second_server"`
 }
