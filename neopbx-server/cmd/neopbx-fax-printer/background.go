@@ -386,7 +386,9 @@ func stopAgent(dir string, discard bool) error {
 	return errors.New("the printer did not stop")
 }
 
-// stableProgram is the program as the system starts it at sign-in: a copy
+// stableProgram is the program as the system starts it at sign-in. On Windows the installed one: a
+// program that copies itself into the account's data is what harmful ones do, and an update waits for
+// it to end (update helper). On Linux and macOS a copy
 // in the account's folder, so an update of the app never finds it in use,
 // an AppImage's mount moving does not lose it, and it is still there to
 // take the printer out when the app went without its uninstaller.
@@ -395,11 +397,10 @@ func stableProgram(dir string) string {
 	if err != nil {
 		return ""
 	}
-	name := "neopbx-fax-printer"
 	if runtime.GOOS == "windows" {
-		name += ".exe"
+		return self
 	}
-	to := filepath.Join(dir, "agent", name)
+	to := filepath.Join(dir, "agent", "neopbx-fax-printer")
 	if to == self {
 		return to
 	}
@@ -516,12 +517,16 @@ func keepForSignIn(control *faxprinter.Control, store *faxprinter.KeyStore) {
 
 // wakeApp opens the app's link with the system's own opener.
 func wakeApp() {
+	if runtime.GOOS == "windows" {
+		if err := openLink(wakeURL); err != nil {
+			fmt.Fprintln(os.Stderr, "NeoPBX could not be opened:", err)
+		}
+		return
+	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
 		cmd = exec.Command("/usr/bin/open", wakeURL)
-	case "windows":
-		cmd = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", wakeURL)
 	default:
 		cmd = exec.Command("xdg-open", wakeURL)
 	}
@@ -714,7 +719,8 @@ func startAgent(a *faxprinter.Autostart, debug bool) error {
 	return errors.New("the printer did not start")
 }
 
-// backgroundCmd turns the printer at sign-in on or off for a folder.
+// backgroundCmd turns the printer at sign-in on or off for a folder. On Windows it starts and ends the
+// program alone; the app itself makes and removes the entry that starts it at sign-in.
 func backgroundCmd(args []string) int {
 	if len(args) < 1 || (args[0] != "on" && args[0] != "off") {
 		usage()
@@ -756,6 +762,10 @@ func backgroundCmd(args []string) int {
 		if *media != "a4" {
 			extra = append(extra, "--media="+*media)
 		}
+		if runtime.GOOS == "windows" {
+			// Windows shows its own driver's icon
+			*iconDir = ""
+		}
 		if icons := stableIcons(*dir, *iconDir); icons != "" {
 			extra = append(extra, "--icons="+icons)
 		}
@@ -775,9 +785,12 @@ func backgroundCmd(args []string) int {
 				return 1
 			}
 		}
-		if err := a.Disable(); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
+		// Windows: the app made the entry, and takes it out
+		if runtime.GOOS != "windows" {
+			if err := a.Disable(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 		}
 		fmt.Println(`{"background":"off"}`)
 		return 0
@@ -787,19 +800,25 @@ func backgroundCmd(args []string) int {
 			return inUseElsewhere(host)
 		}
 	}
-	// Where the app is and how it was installed, so the program at sign-in knows when it went
-	if err := faxprinter.WriteOwnFile(appFile(*dir), []byte(appPath())); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	if err := faxprinter.WriteOwnFile(appKindFile(*dir), []byte(appKind())); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
 	a.Program = stableProgram(*dir)
-	if err := a.Enable(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+	if runtime.GOOS == "windows" {
+		// 1.0.0 ran a copy of the program from this folder. One that still runs holds printouts: it stays
+		// until the next start
+		_ = os.RemoveAll(filepath.Join(*dir, "agent"))
+	} else {
+		// Where the app is and how it was installed, so the program at sign-in knows when it went
+		if err := faxprinter.WriteOwnFile(appFile(*dir), []byte(appPath())); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if err := faxprinter.WriteOwnFile(appKindFile(*dir), []byte(appKind())); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if err := a.Enable(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 	}
 	if liveAgent(*dir) == nil {
 		if err := startAgent(a, *debug); err != nil {

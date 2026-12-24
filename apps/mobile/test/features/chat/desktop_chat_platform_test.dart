@@ -22,17 +22,27 @@ void main() {
     return (exitCode: exe == 'xattr' ? answer : 0, stdout: '');
   }
 
+  Future<bool> openOnWindows(String target) async {
+    ran.add(['Windows', target]);
+    return true;
+  }
+
   File received(String name) => File('${dir.path}/$name')..writeAsStringSync('the file');
 
   test('Windows: a received file carries the internet zone before the system opens it', () async {
-    final chat = DesktopChatPlatform(run: run, platform: TargetPlatform.windows, directory: dir.path);
+    final chat = DesktopChatPlatform(
+      run: run,
+      platform: TargetPlatform.windows,
+      directory: dir.path,
+      openOnWindows: openOnWindows,
+    );
     final file = received('invoice.pdf');
     expect(await chat.openFile(file.path, mimeType: 'application/pdf', fileName: 'invoice.pdf'), isTrue);
     // On Windows this is the file's Zone.Identifier stream; elsewhere a file of that name
     final zone = File('${file.path}:Zone.Identifier');
     expect(zone.readAsStringSync(), '[ZoneTransfer]\r\nZoneId=3\r\n');
     expect(ran, [
-      ['rundll32', 'url.dll,FileProtocolHandler', file.path],
+      ['Windows', file.path],
     ]);
   });
 
@@ -65,7 +75,12 @@ void main() {
   });
 
   test('a program is never opened, and links open only over the web', () async {
-    final chat = DesktopChatPlatform(run: run, platform: TargetPlatform.windows, directory: dir.path);
+    final chat = DesktopChatPlatform(
+      run: run,
+      platform: TargetPlatform.windows,
+      directory: dir.path,
+      openOnWindows: openOnWindows,
+    );
     final file = received('setup.exe');
     expect(
       await chat.openFile(file.path, mimeType: 'application/vnd.microsoft.portable-executable', fileName: 'setup.exe'),
@@ -74,7 +89,7 @@ void main() {
     expect(await chat.openUrl(Uri.parse('file:///C:/Windows/notepad.exe')), isFalse);
     expect(ran, isEmpty);
     expect(await chat.openUrl(Uri.parse('https://fernhill.example/offer')), isTrue);
-    expect(ran.single, ['rundll32', 'url.dll,FileProtocolHandler', 'https://fernhill.example/offer']);
+    expect(ran.single, ['Windows', 'https://fernhill.example/offer']);
   });
 
   test('the cache and drafts live in the app\'s own folder', () async {

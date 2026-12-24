@@ -25,10 +25,6 @@ if [ "$(uname -s)" = Linux ]; then
   rm -f "$close_test"
 fi
 
-# Windows: the policy check takes PowerShell from the folder Windows names
-# (tool/policy_probe_check.sh).
-if [ "$device" = windows ]; then bash tool/policy_probe_check.sh; fi
-
 # A new person's folders on Linux: the app starts signed out, whatever ran
 # before in this session.
 if [ "$(uname -s)" = Linux ]; then

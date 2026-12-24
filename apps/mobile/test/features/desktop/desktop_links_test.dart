@@ -123,10 +123,21 @@ void main() {
       }
 
       final url = Uri.parse('https://pbx.fernhill.example/a?b=1&c=2');
-      expect(await openInSystemBrowser(url, run: run, platform: TargetPlatform.windows), isTrue);
+      expect(
+        await openInSystemBrowser(
+          url,
+          run: run,
+          platform: TargetPlatform.windows,
+          openOnWindows: (target) async {
+            ran.add('Windows $target');
+            return true;
+          },
+        ),
+        isTrue,
+      );
       expect(await openInSystemBrowser(url, run: run, platform: TargetPlatform.macOS), isTrue);
       expect(await openInSystemBrowser(url, run: run, platform: TargetPlatform.linux), isTrue);
-      expect(ran, ['rundll32 url.dll,FileProtocolHandler $url', 'open $url', 'xdg-open $url']);
+      expect(ran, ['Windows $url', 'open $url', 'xdg-open $url']);
     });
 
     test('opens nothing but https and this computer over http', () async {

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/platform/desktop_platform.dart';
+import '../../../core/platform/windows_paths.dart';
 import '../../calls/call_providers.dart';
 import '../../fax/fax_providers.dart';
 import '../app_image.dart';
@@ -467,12 +468,10 @@ final updateResultFileProvider = Provider<String?>(
 );
 
 /// Whether this Windows account is an administrator (also one whose rights
-/// wait behind the system's prompt): Windows' own whoami by its full path.
+/// wait behind the system's prompt), as the app's helper reads it.
 Future<bool> windowsAdministrator() async {
   try {
-    final root = Platform.environment['SystemRoot'] ?? r'C:\Windows';
-    final r = await Process.run('$root\\System32\\whoami.exe', const ['/groups', '/fo', 'csv', '/nh']);
-    return r.exitCode == 0 && '${r.stdout}'.contains('"S-1-5-32-544"');
+    return (await Process.run(windowsHelper(), const ['administrator'])).exitCode == 0;
   } on Object {
     return false;
   }

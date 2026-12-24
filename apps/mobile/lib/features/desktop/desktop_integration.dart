@@ -105,6 +105,40 @@ class DesktopIntegration {
     }
   }
 
+  static const _faxRunName = 'NeoPBX Fax';
+
+  /// Whether Windows starts the fax printer program at the person's sign-in.
+  bool faxAutostartEnabled() {
+    if (_platform != TargetPlatform.windows) return false;
+    try {
+      return _registry.readString(RegistryHive.currentUser, _runKey, _faxRunName) != null;
+    } on RegistryException {
+      return false;
+    }
+  }
+
+  /// Has Windows start the installed fax printer program at the person's
+  /// sign-in ([command]: the program and its arguments), or no more (null).
+  /// The app makes the entry, not the program itself, and only when it says
+  /// something else than it should.
+  void setFaxAutostart(List<String>? command) {
+    if (_platform != TargetPlatform.windows) return;
+    try {
+      if (command == null) {
+        _registry.deleteValue(RegistryHive.currentUser, _runKey, _faxRunName);
+        return;
+      }
+      final value = [
+        '"${command.first}"',
+        for (final part in command.skip(1)) part.contains(RegExp(r'\s')) ? '"$part"' : part,
+      ].join(' ');
+      if (_registry.readString(RegistryHive.currentUser, _runKey, _faxRunName) == value) return;
+      _registry.writeString(RegistryHive.currentUser, _runKey, _faxRunName, value);
+    } on RegistryException {
+      // Tried again at the app's next start: until then prints wait in Windows' queue while the app is closed
+    }
+  }
+
   /// Starts the app hidden when the person signs in, or no more.
   Future<void> setAutostart(bool on) async {
     switch (_platform) {

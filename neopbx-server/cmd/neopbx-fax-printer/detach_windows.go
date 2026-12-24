@@ -67,3 +67,13 @@ func lockFolder(dir string) (*os.File, error) {
 	}
 	return f, nil
 }
+
+// openLink opens a link with the program Windows has for it.
+func openLink(link string) error {
+	verb, _ := windows.UTF16PtrFromString("open")
+	target, err := windows.UTF16PtrFromString(link)
+	if err != nil {
+		return err
+	}
+	return windows.ShellExecute(0, verb, target, nil, nil, windows.SW_SHOWNORMAL)
+}
