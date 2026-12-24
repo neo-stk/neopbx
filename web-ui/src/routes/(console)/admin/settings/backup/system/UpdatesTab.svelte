@@ -26,7 +26,7 @@
 		uploadUpdate,
 		type UpdateStatus
 	} from '#lib/api/system.ts';
-	import { formatBytes } from '#lib/i18n/format.ts';
+	import { formatBytes, formatDate } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -265,7 +265,15 @@
 					label: t('system.updates.last_install'),
 					value: status.last_result ? lastResult : null,
 					empty: t('system.none')
-				}
+				},
+				...(status.database_kept_until
+					? [
+							{
+								label: t('system.updates.kept'),
+								value: t('system.updates.kept_until', { date: formatDate(status.database_kept_until) })
+							}
+						]
+					: [])
 			]}
 		/>
 		{#if status.available}

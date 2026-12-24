@@ -47,6 +47,7 @@
       "checked_at": "<volatile>",
       "command": "",
       "database_copy": "<volatile>",
+      "database_kept_until": null,
       "install_kind": "native",
       "key_configured": true,
       "last_result": null,

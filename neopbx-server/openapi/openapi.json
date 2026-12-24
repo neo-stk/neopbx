@@ -102499,7 +102499,8 @@
           "can_upload",
           "audio_ports_short",
           "database_copy",
-          "space_short"
+          "space_short",
+          "database_kept_until"
         ],
         "additionalProperties": false,
         "properties": {
@@ -102630,6 +102631,11 @@
               }
             ],
             "description": "The disk has no room for the copy of the database the new version makes, so nothing installs; null otherwise."
+          },
+          "database_kept_until": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the database kept from before the last update is deleted, 14 days after the new version came up; null when none is kept."
           }
         },
         "description": "The running version, what is available and how it gets installed."

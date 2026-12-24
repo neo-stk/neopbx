@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/diskspace"
 )
@@ -17,6 +18,15 @@ const CopySpareBytes int64 = 256 << 20
 // BeforeUpdateDir is where the database from before the last update is
 // kept (package dbupdate).
 func BeforeUpdateDir(dataDir string) string { return filepath.Join(dataDir, "before-update") }
+
+// keptDeleted reports whether the database from before the last update was
+// deleted because its time is over (package dbupdate).
+func keptDeleted(dataDir string) bool {
+	var i struct {
+		Deleted *time.Time `json:"deleted"`
+	}
+	return readJSON(filepath.Join(BeforeUpdateDir(dataDir), ".version.json"), &i) == nil && i.Deleted != nil
+}
 
 // Room is the disk space the copy of a SQLite database needs at an update
 // and what is free.

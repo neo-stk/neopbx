@@ -44,6 +44,7 @@ const status = (over: Partial<UpdateStatus> = {}): UpdateStatus => ({
 	audio_ports_short: null,
 	database_copy: 'server',
 	space_short: null,
+	database_kept_until: null,
 	...over
 });
 

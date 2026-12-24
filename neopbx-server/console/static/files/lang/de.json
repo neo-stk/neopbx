@@ -12843,6 +12843,8 @@
       "install_native_message": "Der Update-Dienst prüft das Release, tauscht die Programmdatei und startet den Server neu. Asterisk läuft weiter, daher gehen laufende Gespräche weiter. Antwortet die neue Version nicht, kommt die alte zurück.",
       "install_title": "NeoPBX {version} installieren?",
       "installing": "Das Release ist geprüft. Der Server startet jetzt neu.",
+      "kept": "Datenbank von davor",
+      "kept_until": "Bleibt bis {date}, für den Weg zurück",
       "kind_appliance": "VM-Image, aktualisiert durch seinen Update-Dienst",
       "kind_binary": "Der Server ersetzt seine eigene Programmdatei",
       "kind_docker": "Docker-Installation, aktualisiert durch ihr Verwaltungsskript",

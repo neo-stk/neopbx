@@ -12847,6 +12847,8 @@
       "install_native_message": "Usługa aktualizacji sprawdza wydanie, wymienia plik programu i uruchamia serwer ponownie. Asterisk działa dalej, więc trwające połączenia trwają dalej. Jeśli nowa wersja nie odpowie, wraca stara.",
       "install_title": "Zainstalować NeoPBX {version}?",
       "installing": "Wydanie sprawdzone. Serwer uruchamia się teraz ponownie.",
+      "kept": "Baza danych sprzed aktualizacji",
+      "kept_until": "Zachowana do {date}, aby można było wrócić",
       "kind_appliance": "Obraz VM, aktualizowany przez swoją usługę aktualizacji",
       "kind_binary": "Serwer sam zastępuje swój plik programu",
       "kind_docker": "Instalacja Docker, aktualizowana przez menedżera",

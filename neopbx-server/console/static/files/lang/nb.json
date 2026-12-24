@@ -12843,6 +12843,8 @@
       "install_native_message": "Oppdateringstjenesten kontrollerer utgivelsen, bytter programfil og starter serveren på nytt. Asterisk kjører videre, så pågående samtaler fortsetter. Svarer ikke den nye versjonen, kommer den gamle tilbake.",
       "install_title": "Installere NeoPBX {version}?",
       "installing": "Utgivelsen er kontrollert. Serveren starter nå på nytt.",
+      "kept": "Databasen fra før",
+      "kept_until": "Beholdes til {date}, for å kunne gå tilbake",
       "kind_appliance": "VM-image, oppdateres av sin oppdateringstjeneste",
       "kind_binary": "Serveren erstatter sin egen programfil",
       "kind_docker": "Docker-installasjon, oppdateres av administrasjonsverktøyet",

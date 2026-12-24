@@ -4,7 +4,8 @@
 - A native install always has a way back from an update with its SQLite database, also when the console installed it
   and when 1.0.0 started it. The new version works on a copy until it is healthy, and the version before comes back
   with its own database when it is not. `neopbx.sh rollback --with-database` works after every update and names the
-  copy, its version and what is lost. Without room for the copy, or with PostgreSQL, the Updates page says so
+  copy, its version and what is lost. When it fails, the server runs on as before. The server deletes the database
+  from before 14 days after the update; the Updates page says until when it stays. Without room for the copy, or with PostgreSQL, the Updates page says so
   first (#3051).
 - `neopbx.sh update` on a native install really checks the free disk space before it copies the database; the check never
   took effect (#3051).

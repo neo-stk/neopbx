@@ -8,6 +8,9 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
@@ -28,7 +31,7 @@ var updateStartLimit = 3 * time.Minute
 // back: whoever took it away did not see it healthy.
 const undoWithin = 15 * time.Second
 
-// failSlowly is the least time a first start takes that fails, and
+// failSlowly is the least time a start takes that fails, and
 // afterCrash the pause of the one after a crash. The unit starts the server
 // again two seconds after it ended, and systemd refuses the sixth start
 // within ten seconds for good. A version that fails at once would use up
@@ -47,7 +50,13 @@ type firstStart struct {
 	check *kit.StartCheck
 	exe   string
 	limit *time.Timer
-	began time.Time
+	// moving is set while the database takes its place
+	moving atomic.Bool
+	// stopped is when the stop was asked for, zero while nobody did
+	stopped time.Time
+	// quit ends the wait for a stop signal of a start that serves nothing yet
+	quit   chan struct{}
+	settle *time.Timer
 }
 
 // sqliteFile is the path of the SQLite database, "" with PostgreSQL.
@@ -70,7 +79,7 @@ func copiesDatabase(kind string) bool {
 
 // beginFirstStart looks whether this start is the first of a new version
 // and copies the database for it. It runs under the data folder's lock.
-func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, pending *updater.Marker) (*firstStart, error) {
+func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, pending *updater.Marker, signals chan os.Signal) (*firstStart, error) {
 	path := sqliteFile(cfg)
 	if path == "" {
 		return nil, nil
@@ -79,7 +88,7 @@ func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, pendin
 		return nil, nil
 	}
 	files := dbupdate.FilesOf(path, cfg.DataDir)
-	began, crashed := time.Now(), files.Interrupted()
+	crashed := files.Interrupted()
 	if err := files.Clean(); err != nil {
 		return nil, fmt.Errorf("clean up after an update: %w", err)
 	}
@@ -97,24 +106,40 @@ func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, pendin
 		return nil, nil
 	}
 	// The cut came right after the copy took its place
-	if i := files.Kept(); !behind && i != nil && i.To == version() && files.Current(i) {
+	if !behind && files.Fresh(version()) {
 		return nil, nil
 	}
 	if crashed {
 		time.Sleep(afterCrash)
 	}
+	s := &firstStart{files: files, check: kit.NewStartCheck(), exe: exe, quit: make(chan struct{})}
+	s.dropOnStop(signals)
 	log.Printf("First start of %s: copying the database, so that the version before can come back with it", version())
 	trial, err := dbupdate.Begin(ctx, files, from, version())
-	if err != nil {
-		slowDown(began)
-	}
 	if errors.Is(err, updater.ErrNoSpace) {
 		return nil, fmt.Errorf("the update to %s stopped before it changed the database: %w. Free some disk space and update again", version(), err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &firstStart{files: files, trial: trial, check: kit.NewStartCheck(), exe: exe, began: began}, nil
+	s.trial = trial
+	return s, nil
+}
+
+// dropOnStop ends the process at a stop signal and removes the copy, until
+// serving takes over: a stop in the middle of the copy or the migrations
+// would leave a whole copy beside the version before.
+func (s *firstStart) dropOnStop(signals chan os.Signal) {
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	go func() {
+		select {
+		case <-s.quit:
+		case sig := <-signals:
+			log.Printf("Stopping on %s; the update did not get through, the database is the one of the version before", sig)
+			s.files.Abandon()
+			os.Exit(exitOK)
+		}
+	}()
 }
 
 // databaseBehind reports whether this version has migrations the database
@@ -176,7 +201,11 @@ func (s *firstStart) migrated() {
 		return
 	}
 	s.limit = time.AfterFunc(updateStartLimit, func() {
-		log.Printf("FATAL: %s is not healthy %s after its database was ready; the database is still the one of the version before", version(), updateStartLimit)
+		if s.moving.Load() {
+			log.Printf("FATAL: %s could not put its database in place within %s; the next start looks which one is there and goes on", version(), updateStartLimit)
+		} else {
+			log.Printf("FATAL: %s is not healthy %s after its database was ready; the database is still the one of the version before", version(), updateStartLimit)
+		}
 		os.Exit(exitFailed)
 	})
 }
@@ -212,10 +241,12 @@ func (s *firstStart) finish(ctx context.Context, addr net.Addr, db *store.DB) er
 		}
 	}
 	// The limit holds for this too: the start may end at any moment of it
+	s.moving.Store(true)
 	if err := s.trial.Commit(ctx, db, s.replaced); err != nil {
 		return err
 	}
 	s.limit.Stop()
+	s.settle = time.AfterFunc(undoWithin, func() { settleUpdate(s.files.DataDir) })
 	s.check.Done()
 	log.Printf("The database of %s is in place; the one from before the update is in %s", version(), updater.BeforeUpdateDir(s.files.DataDir))
 	return nil
@@ -244,18 +275,56 @@ func (s *firstStart) end() {
 		s.limit.Stop()
 	}
 	if at := s.trial.Committed(); !at.IsZero() {
-		if time.Since(at) < undoWithin && s.replaced() {
+		s.settle.Stop()
+		stopped := s.stopped
+		if stopped.IsZero() {
+			stopped = time.Now()
+		}
+		if stopped.Sub(at) < undoWithin && s.replaced() {
 			undoUpdate(s.files, version())
+		} else {
+			settleUpdate(s.files.DataDir)
 		}
 		return
 	}
 	s.trial.Drop()
-	slowDown(s.began)
 	log.Printf("The update did not get through; the database is the one of the version before")
 }
 
-// slowDown waits until a failed first start took failSlowly.
+// stopNow notes when a stop was asked for: the shutdown takes a while.
+func (s *firstStart) stopNow() {
+	if s != nil && s.stopped.IsZero() {
+		s.stopped = time.Now()
+	}
+}
+
+// slowDown waits until a start that failed took failSlowly.
 func slowDown(began time.Time) { time.Sleep(time.Until(began.Add(failSlowly))) }
+
+// settleUpdate notes that this server runs on its database, and deletes the
+// one from before an update when its time is over.
+func settleUpdate(dataDir string) {
+	if err := dbupdate.Settle(dataDir, time.Now()); err != nil {
+		log.Printf("WARN: the database from before the update in %s: %v", updater.BeforeUpdateDir(dataDir), err)
+	}
+}
+
+// keepSettled settles a start that is none of an update at once, and looks
+// every few hours whether the kept database's time is over. After the first
+// start of an update the timer of finish settles it.
+func (s *firstStart) keepSettled(ctx context.Context, dataDir string) {
+	if s == nil {
+		settleUpdate(dataDir)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(6 * time.Hour):
+			settleUpdate(dataDir)
+		}
+	}
+}
 
 func undoUpdate(files dbupdate.Files, to string) {
 	done, err := files.Undo(context.Background(), to)
@@ -294,6 +363,7 @@ func finishFirstStart(ctx context.Context, s *firstStart, addr net.Addr, db *sto
 	if s == nil {
 		return nil
 	}
+	close(s.quit)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	done := make(chan error, 1)
@@ -304,6 +374,7 @@ func finishFirstStart(ctx context.Context, s *firstStart, addr net.Addr, db *sto
 	case <-signals:
 	case <-stop:
 	}
+	s.stopNow()
 	cancel()
 	if err := <-done; err != nil {
 		return err

@@ -12843,6 +12843,8 @@
       "install_native_message": "El servicio de actualización comprueba la versión, cambia el binario y reinicia el servidor. Asterisk sigue en marcha, así que las llamadas en curso continúan. Si la nueva versión no responde, vuelve la anterior.",
       "install_title": "¿Instalar NeoPBX {version}?",
       "installing": "La versión está comprobada. El servidor se reinicia ahora.",
+      "kept": "Base de datos anterior",
+      "kept_until": "Se guarda hasta el {date}, para volver atrás",
       "kind_appliance": "Imagen de VM, la actualiza su servicio de actualización",
       "kind_binary": "El servidor reemplaza su propio binario",
       "kind_docker": "Instalación Docker, la actualiza su gestor",

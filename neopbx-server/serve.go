@@ -175,7 +175,17 @@ type serveHooks struct {
 // The stop waits up to console.ShutdownTimeout for requests, sockets and
 // jobs to end, disconnects from Asterisk without telling it anything, and
 // closes the store.
-func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
+func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int) {
+	// systemd refuses the sixth start within ten seconds, and the version
+	// before may need one of them: a start that fails takes its time. A
+	// panic counts, it leaves code as it is here.
+	began, up := time.Now(), false
+	code = exitFailed
+	defer func() {
+		if !up && code == exitFailed {
+			slowDown(began)
+		}
+	}()
 	logging.Setup("text", "info")
 	if err := applyFlags(args, stderr); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -233,7 +243,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	defer lock.Release()
 	// The first start of a new version runs on a copy of the database until
 	// it is through (docs/updates.md)
-	first, err := beginFirstStart(ctx, cfg, exe, startup.Pending)
+	signals := make(chan os.Signal, 1)
+	defer signal.Stop(signals)
+	first, err := beginFirstStart(ctx, cfg, exe, startup.Pending, signals)
 	if err != nil {
 		log.Printf("FATAL: %v", err)
 		return exitFailed
@@ -635,9 +647,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		link.Stop()
 		return exitFailed
 	}
-	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
-	defer signal.Stop(signals)
 	// An update is through once the server answers: its database takes its
 	// place before the jobs start, which also delete
 	if err := finishFirstStart(ctx, first, ln.Addr(), db, signals, hooks.stop); err != nil {
@@ -649,6 +659,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		link.Stop()
 		return exitFailed
 	}
+	up = true
+	go first.keepSettled(ctx, cfg.DataDir)
 	registry.Start(ctx)
 	siteSrv.listenQUIC(ctx, cfg, certManager)
 
@@ -695,7 +707,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		hooks.ready(ln.Addr().String(), askRestart)
 	}
 
-	code := exitOK
+	code = exitOK
 	select {
 	case sig := <-signals:
 		log.Printf("Stopping on %s", sig)
@@ -714,6 +726,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		log.Printf("ERROR: a listener for desk phones stopped: %v", err)
 		code = exitFailed
 	}
+	first.stopNow()
 	shutdown, done := context.WithTimeout(context.Background(), console.ShutdownTimeout)
 	defer done()
 	if err := httpSrv.Shutdown(shutdown); err != nil {

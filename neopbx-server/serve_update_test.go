@@ -68,7 +68,7 @@ func TestTheFirstStartOfANewVersionKeepsTheDatabaseBefore(t *testing.T) {
 	}
 	res.Body.Close()
 	i := f.Kept()
-	if i == nil || i.From != "0.0.1" || i.To != version() || !f.Current(i) || !sameFile(t, second, filepath.Join(updater.BeforeUpdateDir(f.DataDir), i.File)) {
+	if i == nil || i.From != "0.0.1" || i.To != version() || !sameFile(t, second, filepath.Join(updater.BeforeUpdateDir(f.DataDir), i.File)) {
 		t.Fatalf("kept %+v", i)
 	}
 	if sameFile(t, second, f.DB) {

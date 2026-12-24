@@ -12843,6 +12843,8 @@
       "install_native_message": "A frissítési szolgáltatás ellenőrzi a kiadást, lecseréli a programfájlt és újraindítja a szervert. Az Asterisk tovább fut, így a folyamatban lévő hívások folytatódnak. Ha az új verzió nem válaszol, visszaáll a régi.",
       "install_title": "Telepíted a NeoPBX {version} verziót?",
       "installing": "A kiadás rendben. A szerver most újraindul.",
+      "kept": "A frissítés előtti adatbázis",
+      "kept_until": "Megmarad eddig: {date}, a visszatéréshez",
       "kind_appliance": "VM-lemezkép, a saját frissítőszolgáltatása frissíti",
       "kind_binary": "A szerver maga cseréli a programfájlját",
       "kind_docker": "Docker-telepítés, a kezelője frissíti",

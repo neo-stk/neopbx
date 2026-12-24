@@ -12843,6 +12843,8 @@
       "install_native_message": "Päivityspalvelu tarkistaa julkaisun, vaihtaa ohjelmatiedoston ja käynnistää palvelimen uudelleen. Asterisk jatkaa toimintaansa, joten käynnissä olevat puhelut jatkuvat. Jos uusi versio ei vastaa, vanha palautetaan.",
       "install_title": "Asennetaanko NeoPBX {version}?",
       "installing": "Julkaisu tarkistettiin. Palvelin käynnistyy nyt uudelleen.",
+      "kept": "Aiempi tietokanta",
+      "kept_until": "Säilytetään {date} asti paluuta varten",
       "kind_appliance": "VM-levykuva, päivittyy oman päivityspalvelunsa kautta",
       "kind_binary": "Palvelin korvaa oman ohjelmatiedostonsa",
       "kind_docker": "Docker-asennus, päivittäjänä hallintatyökalu",

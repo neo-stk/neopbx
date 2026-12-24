@@ -837,7 +837,7 @@ older one refuses a database that is newer than itself and says so. `rollback --
 also puts back the database from before the last update, whether `neopbx.sh` or the Updates page
 installed it. It names the copy, its version and its time and asks first. What came since then is
 lost: settings, accounts, the call log, and the entries of new recordings, voicemail messages and
-faxes. A copy that belongs to another version than the binary it goes back to is refused. When
+faxes. The copy is used up by that, and the server deletes it 14 days after the update. When
 the update that brought the running version also changed Asterisk, the rollback puts the Asterisk
 tree from before back in its place too (the two trees change places like the binaries). That ends
 calls, so while calls are up the rollback changes nothing and says so; `--force` goes back anyway.

@@ -292,7 +292,7 @@ func (s *Service) Previous() string {
 		return ""
 	}
 	last := LastResult(s.o.DataDir)
-	if last == nil || last.Outcome != OutcomeInstalled || last.To != s.o.Version {
+	if last == nil || last.Outcome != OutcomeInstalled || last.To != s.o.Version || keptDeleted(s.o.DataDir) {
 		return ""
 	}
 	return last.From

@@ -12843,6 +12843,8 @@
       "install_native_message": "The update service checks the release, swaps the binary and restarts the server. Asterisk keeps running, so calls in progress go on. If the new version does not answer, the old one comes back.",
       "install_title": "Install NeoPBX {version}?",
       "installing": "The release checked out. The server restarts now.",
+      "kept": "Database from before",
+      "kept_until": "Kept until {date}, for going back",
       "kind_appliance": "VM image, updated by its update service",
       "kind_binary": "The server replaces its own binary",
       "kind_docker": "Docker install, updated by its manager",

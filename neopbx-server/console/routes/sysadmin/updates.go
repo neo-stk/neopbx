@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
@@ -76,6 +77,9 @@ type UpdateStatus struct {
 	// SpaceShort is set while the disk has no room for that copy, so an
 	// update would stop; null otherwise.
 	SpaceShort *SpaceShort `json:"space_short"`
+	// DatabaseKeptUntil is when the database kept from before the last
+	// update is deleted, null when there is none.
+	DatabaseKeptUntil *httpx.Time `json:"database_kept_until"`
 }
 
 // SpaceShort is the disk space an update needs and what is free.
@@ -188,6 +192,10 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 		out.DatabaseCopy = "none"
 	default:
 		out.DatabaseCopy = "server"
+	}
+	if i := (dbupdate.Files{DataDir: h.d.Config.DataDir}).Kept(); i != nil && i.Deleted == nil {
+		until := httpx.TimeOf(i.Until())
+		out.DatabaseKeptUntil = &until
 	}
 	if st.Room != nil && st.Room.Short() {
 		out.SpaceShort = &SpaceShort{NeedBytes: st.Room.NeedBytes, FreeBytes: st.Room.FreeBytes}

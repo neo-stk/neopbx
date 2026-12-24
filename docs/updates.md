@@ -111,17 +111,27 @@ itself. So on a `native` and a `binary` install the new version leaves the SQLit
 it has shown that it runs (`neopbx-server/dbupdate`, `serve_update.go`). This holds whoever swapped the
 binary, 1.0.0's update service too, because the new version does it at its own first start:
 
-1. It takes the data folder's lock, checks the disk for the database's size and 256 MB, writes the
-   database's log into its file and copies the file to `neopbx.db.update`. Until step 4 it holds the
-   write lock of `neopbx.db`: a command such as `neopbx local reset-password` gets an error then.
+1. It takes the data folder's lock, checks the disk for the database's size and 256 MB, and writes the
+   database's log into its file. It gives the file a second name in `before-update.new`, or copies it
+   there when the data folder is on another disk, and copies it to `neopbx.db.update`. Until step 4 it
+   holds the write lock of `neopbx.db`: a command such as `neopbx local reset-password` gets an error then.
 2. It migrates the copy and starts on it.
 3. It asks its own `GET /api/health`. Everyone else gets 503 `update_unfinished` until step 4 is done, so
    an update service never takes a version for healthy whose database is not in place. A start that
    takes more than three minutes after the migrations ends itself.
-4. It renames the copy over `neopbx.db`. The database from before stays in
-   `/var/lib/neopbx/before-update`, with its version, the time and the version that replaced it in
-   `.version.json`. Only the server's user can open the folder. The copy of an earlier update goes.
-   Then the server's jobs start.
+4. It renames the copy over `neopbx.db`, then `before-update.new` to `before-update`. There the database
+   from before stays, with its version, the time and the version that replaced it in `.version.json`. Only
+   the server's user can open the folder. The copy of an earlier update goes. Then the server's jobs
+   start.
+
+15 seconds later, or at the next start, the server notes in `.version.json` that it runs on the new database
+(`settled`). From then on nothing puts the old one back by itself: the version before may have run on the same
+database for weeks since. The next update keeps a new one.
+
+**How long it is kept.** The server deletes the database from before 14 days after the update came through,
+since it still holds personal data that was deleted meanwhile. The Updates page says until when it stays.
+After that `rollback --with-database` says that it is gone and points to the backups. The same holds for the
+copy the VM image's manager makes; its Updates page then offers no way back any more.
 
 A first start is one with migrations the database lacks, or of a version newer than the last one that
 ran (`updates/ran.json`, the binary kept as `.prev`). Later starts copy nothing.
@@ -130,9 +140,9 @@ What the version before finds when the new one does not come up:
 
 | What happens | On the disk | What runs then |
 |---|---|---|
-| The start fails, or the server is stopped before step 4 | `neopbx.db` as it was; the copy is removed | The version before, with its database, once its binary is back |
+| The start fails, or the server is stopped at any moment before step 4 | `neopbx.db` as it was; the copy is removed | The version before, with its database, once its binary is back |
 | The process is killed or the power goes during the copy, the migration or the start | `neopbx.db` as it was, and a `neopbx.db.update` without meaning | Either version. The next start of 1.1.0 or newer removes the leftover; 1.0.0 lets it lie, and it may be deleted |
-| The power goes right before the rename | The same, and `before-update.new`, or no `before-update` any more | As above; the leftover's inode is not the one of `neopbx.db`, so the next start removes it |
+| The same, on 1.0.0 | Also `before-update.new`: a second name of `neopbx.db`, or its copy on another disk | As above; its inode is not the one of `neopbx.db`, so the next start of 1.1.0 or newer removes it |
 | The power goes right after the rename | The new database, the one from before in `before-update.new` | The new version, which finishes step 4 |
 | The version before was put back just as the new one's database came into place | The new database | The new version sees at its stop that its binary was replaced within the last 15 seconds, and renames the database back |
 | No disk space | Nothing changed | The start ends and says how much it needs; the version before comes back |
@@ -147,8 +157,9 @@ Two states need a person:
   still the one from before: `sudo bash /opt/neopbx/neopbx.sh rollback` goes back.
 
 1.0.0's update service waits two minutes for the new version, the copy and the migration included. A
-database too large for that brings 1.0.0 back unharmed; update with `neopbx.sh update --download`
-and a longer `--timeout`. From 1.1.0 on the service waits longer for a larger database.
+database too large for that brings 1.0.0 back unharmed; update with the new release's
+`neopbx.sh update --download` then. From 1.1.0 on the service and `neopbx.sh update` wait longer for a
+larger database.
 
 From 1.1.0 on the Updates page, `neopbx-server update install` and `neopbx.sh update` check the disk
 space first and change nothing when it is short. 1.0.0 does not: the new version ends at its
@@ -158,7 +169,14 @@ With PostgreSQL there is no copy. The Updates page says so: make a backup first.
 the VM image make no second copy either. Their managers make a backup, or their own copy, before
 the new version starts, and it migrates the database in place.
 
-A start that fails takes at least two seconds, and one after a crash waits a second first. systemd refuses
+`neopbx.sh rollback --with-database` puts the database back first, in one rename, and then the binary. When
+one of them fails, both stay as they were and the server starts again. Until both are through, the newer
+database lies beside as `neopbx.db.undo`. A cut in between leaves the newer binary with the older database,
+which it migrates at its start; run the rollback again then. On another disk than the data folder the
+rollback checks the room for the copy before the server stops. It refuses a copy when another version ran on
+after the update, or when it belongs to another version than the binary it goes back to.
+
+A start of the server that fails takes at least two seconds, and one after a crash waits a second first. systemd refuses
 the sixth start of a unit within ten seconds for good, and the version before has to get one of them. From
 1.1.0 on the update service clears that count before each restart.
 

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -124,7 +125,7 @@ func TestACommitSwapsTheDatabaseAndKeepsTheOneBefore(t *testing.T) {
 		t.Errorf("on disk: %s", got)
 	}
 	i := f.Kept()
-	if i == nil || i.From != "1.0.0" || i.To != "1.1.0" || i.At.IsZero() || !f.Current(i) {
+	if i == nil || i.From != "1.0.0" || i.To != "1.1.0" || i.At.IsZero() || !f.current(i) {
 		t.Fatalf("info %+v", i)
 	}
 	if got := read(t, filepath.Join(f.kept(), i.File)); got != was {
@@ -146,10 +147,17 @@ func TestAStartThatDoesNotGetThroughLeavesTheDatabase(t *testing.T) {
 		"killed on the copy": func(t *testing.T, f Files, tr *Trial, db *store.DB) {
 			tr.release()
 		},
+		"stopped by a signal": func(t *testing.T, f Files, tr *Trial, db *store.DB) {
+			f.Abandon()
+			if got := onDisk(t, f); got != "neopbx.db" {
+				t.Errorf("a stop left: %s", got)
+			}
+			tr.release()
+		},
 		"killed before the rename": func(t *testing.T, f Files, tr *Trial, db *store.DB) {
 			tr.release()
 			n, _ := inode(tr.Path())
-			if err := f.keep(Info{From: "1.0.0", To: "1.1.0", File: "neopbx.db", Inode: n}); err != nil {
+			if err := writeInfo(f.keptNew(), Info{From: "1.0.0", To: "1.1.0", File: "neopbx.db", Inode: n}); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -215,6 +223,108 @@ func TestUndoTakesOnlyTheCopyOfThatUpdate(t *testing.T) {
 	}
 	if got := onDisk(t, f); got != "neopbx.db" {
 		t.Errorf("on disk: %s", got)
+	}
+}
+
+// The new version ran, the version before went on with the same database for
+// weeks, and the new one is installed again: what was kept is weeks old. It
+// never goes back by itself, and the next update keeps a new one.
+func TestAKeptDatabaseGoesBackOnlyUntilAServerRan(t *testing.T) {
+	f := server(t)
+	tr, db := begin(t, f)
+	if err := tr.Commit(t.Context(), db, stays); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if !f.Fresh("1.1.0") {
+		t.Fatal("it is not fresh right after the update")
+	}
+	if err := Settle(f.DataDir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	before := open(t, f.DB)
+	write(t, before, "weeks of data")
+	before.Close()
+	if done, err := f.Undo(t.Context(), "1.1.0"); done || err != nil || f.Fresh("1.1.0") {
+		t.Fatalf("undo %v %v, fresh %v", done, err, f.Fresh("1.1.0"))
+	}
+	tr, db = begin(t, f)
+	if err := tr.Commit(t.Context(), db, stays); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if done, err := f.Undo(t.Context(), "1.1.0"); !done || err != nil || read(t, f.DB) != "weeks of data" {
+		t.Fatalf("the new update's: %v %v", done, err)
+	}
+}
+
+func TestAKeptDatabaseIsDeletedAfterItsTime(t *testing.T) {
+	now := time.Now()
+	for name, noted := range map[string]bool{"with its version": true, "of 1.0.0's neopbx.sh": false} {
+		t.Run(name, func(t *testing.T) {
+			f := server(t)
+			tr, db := begin(t, f)
+			if err := tr.Commit(t.Context(), db, stays); err != nil {
+				t.Fatal(err)
+			}
+			db.Close()
+			if !noted {
+				if err := os.Remove(filepath.Join(f.kept(), infoFile)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, step := range []struct {
+				after time.Duration
+				there bool
+			}{{0, true}, {KeepFor - time.Hour, true}, {KeepFor, false}, {2 * KeepFor, false}} {
+				if err := Settle(f.DataDir, now.Add(step.after)); err != nil {
+					t.Fatal(err)
+				}
+				_, err := os.Stat(filepath.Join(f.kept(), "neopbx.db"))
+				if i := f.Kept(); (err == nil) != step.there || i == nil || (i.Deleted == nil) != step.there {
+					t.Errorf("after %s: there %v, %+v", step.after, err == nil, i)
+				}
+			}
+			if read(t, f.DB) != is {
+				t.Error("the database changed")
+			}
+		})
+	}
+}
+
+// On another disk the database from before is copied before the new version
+// starts: the commit only renames.
+func TestTheDatabaseOnAnotherDiskIsKeptBeforeTheStart(t *testing.T) {
+	shm, err := os.MkdirTemp("/dev/shm", "neopbx-dbupdate-")
+	if err != nil {
+		t.Skipf("no second file system here: %v", err)
+	}
+	t.Cleanup(func() { os.RemoveAll(shm) })
+	src := server(t)
+	if err := settle(t.Context(), src.DB); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(src.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := Files{DB: filepath.Join(shm, "neopbx.db"), DataDir: t.TempDir()}
+	if err := os.WriteFile(f.DB, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(f.DB, filepath.Join(f.DataDir, "x")); err == nil {
+		t.Skip("/dev/shm is on the same file system")
+	}
+	tr, db := begin(t, f)
+	if got := read(t, filepath.Join(f.keptNew(), "neopbx.db")); got != was {
+		t.Fatalf("kept before the commit: %q", got)
+	}
+	if err := tr.Commit(t.Context(), db, stays); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if done, err := f.Undo(t.Context(), "1.1.0"); !done || err != nil || read(t, f.DB) != was {
+		t.Fatalf("undo %v %v", done, err)
 	}
 }
 

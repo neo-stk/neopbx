@@ -12843,6 +12843,8 @@
       "install_native_message": "Layanan pembaruan memeriksa rilis, mengganti biner, lalu memulai ulang server. Asterisk tetap berjalan, jadi panggilan yang berjalan berlanjut. Jika versi baru tidak menjawab, versi lama dikembalikan.",
       "install_title": "Pasang NeoPBX {version}?",
       "installing": "Rilis sudah diperiksa. Server sekarang memulai ulang.",
+      "kept": "Basis data sebelumnya",
+      "kept_until": "Disimpan sampai {date}, untuk kembali",
       "kind_appliance": "Image VM, diperbarui oleh layanan pembaruannya",
       "kind_binary": "Server mengganti binernya sendiri",
       "kind_docker": "Instalasi Docker, diperbarui oleh pengelolanya",

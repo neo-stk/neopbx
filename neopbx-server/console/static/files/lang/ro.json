@@ -12845,6 +12845,8 @@
       "install_native_message": "Serviciul de actualizare verifică lansarea, schimbă binarul și repornește serverul. Asterisk rulează în continuare, așa că apelurile în curs continuă. Dacă noua versiune nu răspunde, revine cea veche.",
       "install_title": "Instalezi NeoPBX {version}?",
       "installing": "Lansarea a fost verificată. Serverul repornește acum.",
+      "kept": "Baza de date dinainte",
+      "kept_until": "Păstrată până la {date}, pentru revenire",
       "kind_appliance": "Imagine VM, actualizată de serviciul său de actualizare",
       "kind_binary": "Serverul își înlocuiește singur binarul",
       "kind_docker": "Instalare Docker, actualizată de managerul ei",

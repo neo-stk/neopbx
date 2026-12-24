@@ -12843,6 +12843,8 @@
       "install_native_message": "更新服務會檢查發行版本、替換程式檔並重新啟動伺服器。Asterisk 會繼續執行，因此進行中的通話會繼續。如果新版本沒有回應，會還原舊版本。",
       "install_title": "安裝 NeoPBX {version}？",
       "installing": "發行版本已通過檢查。伺服器正在重新啟動。",
+      "kept": "更新前的資料庫",
+      "kept_until": "保留至 {date}，以便復原",
       "kind_appliance": "虛擬機映像，由其更新服務更新",
       "kind_binary": "伺服器自行替換程式檔",
       "kind_docker": "Docker 安裝，由管理指令碼更新",

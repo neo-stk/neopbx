@@ -12843,6 +12843,8 @@
       "install_native_message": "更新サービスがリリースを確認し、バイナリを入れ替えてサーバーを再起動します。Asteriskは動き続けるため、通話中の通話は続きます。新しいバージョンが応答しない場合は元に戻ります。",
       "install_title": "NeoPBX {version} をインストールしますか?",
       "installing": "リリースを確認しました。サーバーを今すぐ再起動します。",
+      "kept": "更新前のデータベース",
+      "kept_until": "元に戻せるように {date} まで保存",
       "kind_appliance": "VM イメージ、更新サービスで更新",
       "kind_binary": "サーバーが自身のバイナリを置き換えます",
       "kind_docker": "Docker インストール、管理スクリプトで更新",

@@ -2638,7 +2638,7 @@ server_healthy() {
 # returns 1) after the timeout, or at once when the unit restarted three
 # times: a server that cannot start does not get better.
 wait_server() {
-	local deadline=$((SECONDS + HEALTH_TIMEOUT)) base=${1:-$(restarts "$SERVER_UNIT")}
+	local deadline=$((SECONDS + HEALTH_TIMEOUT + ${WAIT_MORE:-0})) base=${1:-$(restarts "$SERVER_UNIT")}
 	while :; do
 		if active "$SERVER_UNIT" && server_healthy; then
 			ok "The server is up"
@@ -2649,7 +2649,7 @@ wait_server() {
 			return 1
 		fi
 		if [ "$SECONDS" -ge "$deadline" ]; then
-			warn "The server is not up after $HEALTH_TIMEOUT seconds."
+			warn "The server is not up after $((HEALTH_TIMEOUT + ${WAIT_MORE:-0})) seconds."
 			return 1
 		fi
 		sleep 1
@@ -3100,6 +3100,8 @@ SERVER_COPIES=false
 # copy in this run
 COPY_BEFORE=""
 SNAPSHOT_MADE=false
+# How much longer than HEALTH_TIMEOUT an update waits for the new server
+WAIT_MORE=0
 
 # copy_info [KEY]: .version.json, or one member of it, without anything but
 # the characters of versions, times and numbers: the server's user owns it
@@ -3136,6 +3138,11 @@ check_room() {
 	[ "${free:-0}" -ge "${need:-0}" ] ||
 		die "The disk has no room for a copy of the database: $free bytes free, it needs $need. Nothing changed; the server runs on." \
 			"Free some disk space (df -h $DATA) and update again."
+	# The server copies and migrates before it answers: a slow disk does
+	# 10 MB a second
+	WAIT_MORE=$(((need - SNAPSHOT_SPARE) / (10 * 1024 * 1024)))
+	[ "$WAIT_MORE" -ge 0 ] || WAIT_MORE=0
+	[ "$WAIT_MORE" -le 3600 ] || WAIT_MORE=3600
 }
 
 # snapshot_db: a copy of the SQLite database while the server is stopped,
@@ -3176,27 +3183,108 @@ snapshot_db() {
 	ok "Kept a copy of the database in $DATA/before-update"
 }
 
-# restore_db: the copy back in place of the database. It is written beside
-# the database first and renamed over it, so a cut leaves one or the other.
-restore_db() {
-	local db dir name
+# db_file: the SQLite file itself, also when the setting names a link to it
+db_file() {
+	local db
 	db=$(sqlite_db)
 	[ -n "$db" ] || return 1
-	db=$(readlink -f "$(at "$db")")
+	readlink -f "$(at "$db")"
+}
+
+# same_disk A B: both are on one file system, so a rename moves between them
+same_disk() { [ "$(stat -c %d "$1" 2>/dev/null)" = "$(stat -c %d "$2" 2>/dev/null)" ]; }
+
+# restore_room: the copy fits beside the database. On the same disk it is
+# renamed and needs no room. It prints what is missing.
+restore_room() {
+	local db dir need free
+	db=$(db_file) || return 0
+	dir=$(at "$DATA/before-update")
+	same_disk "$dir" "$(dirname "$db")" && return 0
+	need=$(($(stat -c %s "$dir/$(basename "$db")") + 16 * 1024 * 1024))
+	free=$(free_bytes "$(dirname "$db")")
+	[ -z "$free" ] || [ "$free" -ge "$need" ] || {
+		echo "The disk of the database has no room for the copy: $free bytes free, it needs $need."
+		return 1
+	}
+}
+
+# restore_db: the copy in place of the database, in one rename, with the
+# server stopped. The database it replaces stays as *.undo until restore_done
+# or undo_restore. When it fails, the database is the one from before.
+restore_db() {
+	local db dir name from
+	db=$(db_file) || return 1
 	dir=$(at "$DATA/before-update")
 	name=$(basename "$db")
-	[ -f "$dir/$name" ] || return 1
-	rm -f "$db.back" "$db.back-wal"
-	if ! cp -p "$dir/$name" "$db.back" || { [ -f "$dir/$name-wal" ] && ! cp -p "$dir/$name-wal" "$db.back-wal"; }; then
-		rm -f "$db.back" "$db.back-wal"
+	from=$dir/$name
+	[ -f "$from" ] || return 1
+	rm -f "$db.back" "$db.undo" "$db.undo-wal"
+	if ! same_disk "$dir" "$(dirname "$db")"; then
+		if ! cp -p "$from" "$db.back" || ! sync "$db.back"; then
+			rm -f "$db.back"
+			return 1
+		fi
+		from=$db.back
+	fi
+	if ! ln "$db" "$db.undo" || { [ -s "$db-wal" ] && ! ln "$db-wal" "$db.undo-wal"; }; then
+		rm -f "$db.back" "$db.undo" "$db.undo-wal"
 		return 1
 	fi
-	sync "$db.back"
 	rm -f "$db-wal" "$db-shm" "$db-journal"
-	mv -f "$db.back" "$db"
-	[ ! -f "$db.back-wal" ] || mv -f "$db.back-wal" "$db-wal"
-	sync "$(dirname "$db")"
+	if ! mv -f "$from" "$db" || { [ -f "$dir/$name-wal" ] && ! cp -p "$dir/$name-wal" "$db-wal"; }; then
+		undo_restore
+		return 1
+	fi
+	sync "$(dirname "$db")" || true
 	return 0
+}
+
+# undo_restore: the database from before restore_db back, and the copy where
+# it was
+undo_restore() {
+	local db copy
+	db=$(db_file) || return 0
+	copy=$(at "$DATA/before-update")/$(basename "$db")
+	[ -f "$db.undo" ] || return 0
+	[ -f "$copy" ] || ln "$db" "$copy" || warn "The copy of the database is gone."
+	rm -f "$db-wal" "$db-shm" "$db.back"
+	# Two names of one file while the copy had not moved yet
+	if [ "$db.undo" -ef "$db" ]; then rm -f "$db.undo"; else mv -f "$db.undo" "$db"; fi
+	[ ! -f "$db.undo-wal" ] || mv -f "$db.undo-wal" "$db-wal"
+}
+
+# restore_done: the copy is the database now, and the one it replaced goes
+restore_done() {
+	local db
+	db=$(db_file) || return 0
+	rm -f "$db.undo" "$db.undo-wal"
+	rm -rf "$(at "$DATA/before-update")"
+}
+
+# swap_binaries: the binary and the one from before change places, so a
+# second rollback goes forward again. There is a binary at every moment.
+swap_binaries() {
+	local bin
+	bin=$(at "$OPT/bin/neopbx-server")
+	ln -f "$bin" "$bin.swap" || return 1
+	if ! mv -f "$bin.prev" "$bin"; then
+		rm -f "$bin.swap"
+		return 1
+	fi
+	mv -f "$bin.swap" "$bin.prev" || warn "The newer binary stays as $bin.swap."
+}
+
+# stay_as_before WHY: a rollback that failed before anything changed starts
+# the server again as it was
+stay_as_before() {
+	local base
+	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
+	base=$(restarts "$SERVER_UNIT")
+	systemctl start "$SERVER_UNIT" || true
+	wait_server "$base" || warn "The server did not come up again; its log: sudo bash $OPT/neopbx.sh logs server"
+	die "$1 Nothing changed: the server runs $(state_get server_version) with its database, and the copy is still there." \
+		"The disk and its messages: df -h $DATA; journalctl -k"
 }
 
 # data_free: no server holds the data folder, so its database may change
@@ -3207,27 +3295,37 @@ data_free() {
 	flock -n -x "$lock" true
 }
 
-# rollback_server: the binary before back in place, and the database copy
+# rollback_server: after an update that failed, the database from before back
+# when the new server had put its own in place, then the binary. When one of
+# them cannot be put back, both stay the new ones (STAYS), which fit together.
+STAYS=false
 rollback_server() {
-	local bin
+	local bin base restored=false
 	bin=$(at "$OPT/bin/neopbx-server")
+	STAYS=false
 	systemctl stop "$SERVER_UNIT" || true
-	mv -f "$bin.prev" "$bin"
-	state_set server_version "$(binary_version "$bin" || echo unknown)"
-	state_set server_sha256 "$(sha256 "$bin")"
 	# The new server puts its database in place only once it is healthy;
 	# before that, the database is still the one from before
 	if [ "$SNAPSHOT_MADE" = true ] || [ "$(copy_info)" != "$COPY_BEFORE" ]; then
-		if restore_db; then
+		if restore_db; then restored=true; else STAYS=true; fi
+	fi
+	if [ "$STAYS" = false ] && ! mv -f "$bin.prev" "$bin"; then
+		[ "$restored" = false ] || undo_restore
+		STAYS=true
+	fi
+	if [ "$STAYS" = false ]; then
+		state_set server_version "$(binary_version "$bin" || echo unknown)"
+		state_set server_sha256 "$(sha256 "$bin")"
+		if [ "$restored" = true ]; then
+			restore_done
 			ok "Put back the database from before the update"
 		fi
+		rm -f "$(at "$DATA/updates/ran.json")"
 	fi
-	rm -f "$(at "$DATA/updates/ran.json")"
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
-	local base
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT"
-	wait_server "$base"
+	wait_server "$base" && [ "$STAYS" = false ]
 }
 
 # update_server: the new binary, and back to the old one when it does not
@@ -3283,6 +3381,9 @@ update_server() {
 		die "The update failed and was rolled back: the server runs $(state_get server_version) again." \
 			"The new binary's log is above, and in: sudo bash $OPT/neopbx.sh logs server"
 	fi
+	[ "$STAYS" = false ] ||
+		die "The update failed, and the version before could not be put back. The server stays $NEW_SERVER_VERSION with its database." \
+			"Free some disk space (df -h $DATA), then: sudo bash $OPT/neopbx.sh rollback --with-database"
 	die "The update failed, and the binary before does not come up either." \
 		"Look at the log: sudo bash $OPT/neopbx.sh logs server"
 }
@@ -3465,13 +3566,27 @@ cmd_rollback() {
 	if [ "$WITH_DATABASE" = true ]; then
 		[ -n "$(sqlite_db)" ] || die "The database is PostgreSQL, and an update keeps no copy of it. Put your own backup back (pg_restore), then run the rollback without --with-database."
 		[ -d "$(at "$DATA/before-update")" ] || die "There is no copy of the database from before the update."
-		local of made
+		local of to made gone
 		of=$(copy_info from)
+		to=$(copy_info to)
 		made=$(copy_info at)
+		gone=$(copy_info deleted)
+		if [ -n "$gone" ] || [ ! -f "$(at "$DATA/before-update")/$(basename "$(db_file)")" ]; then
+			die "The database from before the update is gone${gone:+: the server deleted it at $gone, 14 days after the update}. Nothing changed." \
+				"Restore a backup instead: in the console under Settings, Backup and updates (docs/backup.md). To go back without the database: sudo bash $OPT/neopbx.sh rollback"
+		fi
 		if [ -n "$of" ] && [ "$of" != "$before" ]; then
 			die "The copy in $DATA/before-update is the database of $of, and the server before is $before. Nothing changed." \
 				"To go back without the database: sudo bash $OPT/neopbx.sh rollback"
 		fi
+		# A server ran on after the update and is not the one it brought: the
+		# copy is from before all of that
+		if [ -n "$to" ] && [ "$to" != "$now" ] && [ -n "$(copy_info settled)" ]; then
+			die "The copy in $DATA/before-update is from before the update to $to at $made, and the server that runs is $now. Nothing changed." \
+				"To go back without the database: sudo bash $OPT/neopbx.sh rollback. For older data, restore a backup in the console."
+		fi
+		local short
+		short=$(restore_room) || die "$short Nothing changed; the server runs on." "Free some disk space and run the rollback again."
 		made=${made:-$(date -u -r "$(at "$DATA/before-update")" +%Y-%m-%dT%H:%M:%SZ)}
 		say "The copy: the database of ${of:-the version before}, kept at $made in $DATA/before-update."
 		ask "Go back from $now to $before with this copy? What came since then is lost: settings, accounts, the call log, and the entries of new recordings, voicemail messages and faxes." ||
@@ -3489,14 +3604,19 @@ cmd_rollback() {
 		systemctl start "$SERVER_UNIT" || true
 		die "Another NeoPBX server or a restore uses $DATA. Nothing changed." "Stop it, then run the rollback again."
 	fi
-	# The two binaries change places, so a second rollback goes forward again
-	mv -f "$bin" "$bin.swap"
-	mv -f "$bin.prev" "$bin"
-	mv -f "$bin.swap" "$bin.prev"
+	# The database first: with the binary from before and the newer database
+	# the server would not start
+	if [ "$WITH_DATABASE" = true ] && ! restore_db; then
+		stay_as_before "The copy of the database could not be put back."
+	fi
+	if ! swap_binaries; then
+		[ "$WITH_DATABASE" != true ] || undo_restore
+		stay_as_before "The binary from before could not be put back."
+	fi
 	state_set server_version "$before"
 	state_set server_sha256 "$(sha256 "$bin")"
 	if [ "$WITH_DATABASE" = true ]; then
-		restore_db || die "The copy of the database could not be put back."
+		restore_done
 		ok "Put back the database of ${of:-the version before}, kept at $made"
 	fi
 	# Going forward again counts as an update and keeps a new copy

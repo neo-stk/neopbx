@@ -12843,6 +12843,8 @@
       "install_native_message": "Dịch vụ cập nhật kiểm tra bản phát hành, thay tệp chạy và khởi động lại máy chủ. Asterisk vẫn chạy, nên các cuộc gọi đang diễn ra vẫn tiếp tục. Nếu bản mới không phản hồi, bản cũ sẽ quay lại.",
       "install_title": "Cài NeoPBX {version}?",
       "installing": "Đã kiểm tra bản phát hành. Máy chủ đang khởi động lại.",
+      "kept": "Cơ sở dữ liệu trước đó",
+      "kept_until": "Giữ đến {date} để có thể quay lại",
       "kind_appliance": "Ảnh máy ảo, được cập nhật bởi dịch vụ cập nhật của nó",
       "kind_binary": "Máy chủ tự thay tệp chạy của mình",
       "kind_docker": "Cài đặt Docker, cập nhật bằng trình quản lý",

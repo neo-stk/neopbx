@@ -12845,6 +12845,8 @@
       "install_native_message": "Aktualizační služba ověří vydání, vymění binární soubor a restartuje server. Asterisk běží dál, takže probíhající hovory pokračují. Pokud nová verze neodpoví, vrátí se stará.",
       "install_title": "Nainstalovat NeoPBX {version}?",
       "installing": "Vydání je ověřené. Server se nyní restartuje.",
+      "kept": "Databáze z doby před aktualizací",
+      "kept_until": "Uchová se do {date} pro návrat",
       "kind_appliance": "Obraz VM, aktualizuje ho jeho aktualizační služba",
       "kind_binary": "Server nahrazuje vlastní binární soubor",
       "kind_docker": "Instalace Docker, aktualizuje ji správce",

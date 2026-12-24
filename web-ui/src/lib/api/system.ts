@@ -78,7 +78,9 @@ export const UpdateStatus = v.object({
 	/** Who keeps the database from before an update; none is PostgreSQL */
 	database_copy: v.picklist(['server', 'manager', 'none']),
 	/** The disk has no room for that copy, so nothing installs */
-	space_short: v.nullable(v.object({ need_bytes: v.number(), free_bytes: v.number() }))
+	space_short: v.nullable(v.object({ need_bytes: v.number(), free_bytes: v.number() })),
+	/** When the database kept from before the last update is deleted */
+	database_kept_until: nullableTime
 });
 export type UpdateStatus = v.InferOutput<typeof UpdateStatus>;
 
