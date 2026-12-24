@@ -164,6 +164,11 @@ test.describe('unified Settings structure, Ctrl+K search and idle network', () =
 
 	test('an idle Settings section does not ask the server again and again', async ({ page }) => {
 		test.setTimeout(240_000);
+		// What other specs save meanwhile loads the badge of Admin home again, which
+		// is no timer of this page: their events do not reach it
+		await page.routeWebSocket(/\/ws\/console-events/, (ws) => {
+			ws.connectToServer().onMessage(() => {});
+		});
 		for (const [route] of SECTIONS) {
 			await page.goto(`${UI}${route}`);
 			await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
