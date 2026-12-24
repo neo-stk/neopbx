@@ -3,6 +3,14 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Calls over a line end when the provider is gone
+
+With this version's Asterisk image, a call over a line or a bridge ends by itself when the other side is gone without
+ending it. After 60 seconds without audio NeoPBX asks the other side whether the call is still there. An answer keeps the
+call, so a call on hold, a muted person and a fax stay up. Without one the call ends about two minutes after the line went
+away, and the call log says "the other side was gone". Emergency calls are never asked. There is no setting for it. On an
+older image such a call stays up until somebody hangs up, as before, and Admin home says that the image is older.
+
 ## Copies of voicemail and faxes say which server made them
 
 Only with an archive for voicemail or faxes. After a restore, a message or a fax goes back into its box only from a copy
