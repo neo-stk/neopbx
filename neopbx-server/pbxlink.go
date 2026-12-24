@@ -269,6 +269,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		ConfigDir:   configDir,
 		Lookup:      astconf.NetLookup,
 		HasRoute:    astconf.HasRoute,
+		SendsFrom:   astconf.Source,
 		Source:      source,
 		Link:        link,
 		Control:     control,

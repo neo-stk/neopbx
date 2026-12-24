@@ -55,6 +55,9 @@ const (
 
 	// wirePort carries the packets between the machine and the router.
 	wirePort = 47000
+	// roleCheck runs a function of Checks on the machine.
+	roleCheck = "check"
+
 	// roleReady is what a role prints once packets flow.
 	roleReady = "neopbx sandbox role ready"
 )
@@ -88,7 +91,7 @@ func (h *NATHost) Close(ctx context.Context) error {
 // ports. On an error the host is returned with what exists of it.
 func (s *Sandbox) NATHost(ctx context.Context, ports []int) (*NATHost, error) {
 	h := &NATHost{s: s}
-	network, public, err := s.ExtraNetwork(ctx, "public")
+	network, public, err := s.PublicNetwork(ctx)
 	if err != nil {
 		return h, err
 	}
@@ -150,6 +153,42 @@ func parseRoleArgs(v string) (roleArgs, error) {
 	return a, nil
 }
 
+// Checks are functions a test runs on a machine behind a NAT (NATHost.Run),
+// by name. A test package adds its own in an init function, so that its
+// binary knows them in the other container too.
+var Checks = map[string]func(args []string) (string, error){}
+
+// Run runs a function of Checks on the machine, where the kernel's addresses
+// and routes are the machine's, and returns what it returned.
+func (h *NATHost) Run(ctx context.Context, check string, args ...string) (string, error) {
+	d := h.s.Docker
+	id, err := d.CreateContainer(ctx, docker.ContainerSpec{
+		Name: h.s.Name(roleCheck), Image: h.s.Image, Entrypoint: []string{binPath}, Cmd: append([]string{check}, args...),
+		Env:    []string{envRole + "=" + roleCheck},
+		Labels: map[string]string{LabelRun: h.s.Run, "io.neopbx.sandbox.role": roleCheck},
+		Binds:  []string{os.Getenv(envBinary) + ":" + binPath + ":ro"}, ShareNetworkOf: h.id,
+	})
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = d.RemoveContainer(context.WithoutCancel(ctx), id) }()
+	if err := d.StartContainer(ctx, id); err != nil {
+		return "", err
+	}
+	code, err := d.WaitContainer(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	out, err := d.Logs(ctx, id, 0)
+	if err != nil {
+		return "", err
+	}
+	if out = strings.TrimSpace(out); code != 0 {
+		return "", fmt.Errorf("sandbox: the check %s: %s", check, out)
+	}
+	return out, nil
+}
+
 // startRole starts a container with the test binary in a role and waits
 // until it is ready.
 func (s *Sandbox) startRole(ctx context.Context, role, ip string, args roleArgs, alsoOn map[string]string) (string, error) {
@@ -162,6 +201,8 @@ func (s *Sandbox) startRole(ctx context.Context, role, ip string, args roleArgs,
 		Env:    []string{envRole + "=" + role, envRoleArgs + "=" + args.String()},
 		Labels: map[string]string{LabelRun: s.Run, "io.neopbx.sandbox.role": role},
 		Binds:  []string{binary + ":" + binPath + ":ro"}, Network: s.Network, IP: ip,
+		// The test's name server (ServeNames), for Asterisk on the machine
+		DNS: []string{s.IP},
 	}
 	if role == roleMachine {
 		spec.CapAdd, spec.Devices = []string{"NET_ADMIN"}, []string{"/dev/net/tun"}
@@ -199,6 +240,20 @@ func (s *Sandbox) startRole(ctx context.Context, role, ip string, args roleArgs,
 
 // runRole runs one end of the NAT until the container is removed.
 func runRole(role string) int {
+	if role == roleCheck {
+		fn := Checks[os.Args[1]]
+		if fn == nil {
+			fmt.Println("no check", os.Args[1])
+			return 1
+		}
+		out, err := fn(os.Args[2:])
+		if err != nil {
+			fmt.Println(err)
+			return 1
+		}
+		fmt.Println(out)
+		return 0
+	}
 	args, err := parseRoleArgs(os.Getenv(envRoleArgs))
 	if err == nil {
 		switch role {
@@ -258,9 +313,10 @@ func runMachine(a roleArgs) error {
 }
 
 // runRouter translates between the machine and the public network. The
-// machine's packets leave from the same port of the public address; a
-// packet to a forwarded port goes to the machine from the address it came
-// from. Everything else is dropped.
+// machine's packets leave from the public address: from the same port for a
+// forwarded one, else from a port of the router's own, which takes the
+// answers. A packet to one of these goes to the machine from the address it
+// came from. Everything else is dropped.
 func runRouter(a roleArgs) error {
 	machine := net.ParseIP(a.Machine).To4()
 	wire, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(a.RouterInside), Port: wirePort})
@@ -269,12 +325,12 @@ func runRouter(a roleArgs) error {
 	}
 	to := &net.UDPAddr{IP: machine, Port: wirePort}
 	public := map[uint16]*net.UDPConn{}
-	for _, port := range a.Ports {
-		c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(a.RouterPublic), Port: port})
+	open := func(port uint16, outside int) error {
+		c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(a.RouterPublic), Port: outside})
 		if err != nil {
 			return err
 		}
-		public[uint16(port)] = c
+		public[port] = c
 		go func() {
 			buf := make([]byte, 65535)
 			for {
@@ -282,9 +338,15 @@ func runRouter(a roleArgs) error {
 				if err != nil {
 					continue
 				}
-				_, _ = wire.WriteToUDP(udpPacket(from.IP.To4(), machine, uint16(from.Port), uint16(port), buf[:n]), to)
+				_, _ = wire.WriteToUDP(udpPacket(from.IP.To4(), machine, uint16(from.Port), port, buf[:n]), to)
 			}
 		}()
+		return nil
+	}
+	for _, port := range a.Ports {
+		if err := open(uint16(port), port); err != nil {
+			return err
+		}
 	}
 	fmt.Println(roleReady)
 	buf := make([]byte, 65535)
@@ -294,11 +356,15 @@ func runRouter(a roleArgs) error {
 			return err
 		}
 		src, dst, sport, dport, data, ok := readUDPPacket(buf[:n])
-		c := public[sport]
-		if !ok || c == nil || !slices.Equal(src, machine) {
+		if !ok || !slices.Equal(src, machine) {
 			continue
 		}
-		_, _ = c.WriteToUDP(data, &net.UDPAddr{IP: slices.Clone(dst), Port: int(dport)})
+		if public[sport] == nil {
+			if err := open(sport, 0); err != nil {
+				continue
+			}
+		}
+		_, _ = public[sport].WriteToUDP(data, &net.UDPAddr{IP: slices.Clone(dst), Port: int(dport)})
 	}
 }
 

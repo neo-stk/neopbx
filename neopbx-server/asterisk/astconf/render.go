@@ -31,6 +31,7 @@ const (
 	FilePJSIPACL       = "pjsip_acl.conf"
 	FileManager        = "manager.conf"
 	FileLimits         = "neopbx_limits.conf"
+	FileDNS            = "dnsmgr.conf"
 )
 
 // staticFiles are written so that every module NeoPBX's Asterisk build
@@ -115,6 +116,13 @@ func Render(cfg Config) (Files, error) {
 		}
 		out[name] = b
 	}
+	if s := cfg.System; s.ExternalAddress != "" && !isAddress(s.ExternalAddress) {
+		b, err := renderDNS().bytes()
+		if err != nil {
+			return nil, err
+		}
+		out[FileDNS] = b
+	}
 	for name, f := range staticFiles {
 		w := newConfWriter(name)
 		w.comment("", f.comment)
@@ -131,6 +139,19 @@ func Render(cfg Config) (Files, error) {
 		out[name] = b
 	}
 	return out, nil
+}
+
+// renderDNS has Asterisk look the external address up again and again when
+// it is a host name, for a server whose public address changes: it reads the
+// name once otherwise and tells everybody the old address until it restarts
+// (#156). Only such a server has the file.
+func renderDNS() *confWriter {
+	w := newConfWriter(FileDNS)
+	w.comment("", "Looks the external address of pjsip_transports.conf up again every minute.")
+	w.section("general")
+	w.setBool("enable", true)
+	w.setInt("refreshinterval", 60)
+	return w
 }
 
 // renderIndications writes the call progress tones of the server's zone.

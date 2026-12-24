@@ -88,6 +88,9 @@ type Options struct {
 	// the IP version a line reaches its provider's name over
 	// (astconf.WithTrunkFamilies). Nil takes every address as reachable.
 	HasRoute func(netip.Addr) bool
+	// SendsFrom is the address the machine sends from towards another, for the
+	// check of the NAT settings (NATProblems). Nil checks nothing.
+	SendsFrom func(netip.Addr) (netip.Addr, bool)
 	// RingTimeout is the engine's ring time when a user has none. Zero
 	// means the engine's default.
 	RingTimeout time.Duration
@@ -359,6 +362,7 @@ type Service struct {
 	// overIPv6 holds whether each server's name was reached over IPv6 at the
 	// last written apply, by name
 	overIPv6 map[string]bool
+	nat      natCheck
 	// lastDevices holds the devices of the last model Asterisk got, by id, and
 	// keptDevices those of them that left the phone system and stay for an
 	// emergency call (keepEmergencyDevices). Only applies touch them.
@@ -1231,6 +1235,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.refused, s.noSource, s.overIPv6 = refused, noSource, overIPv6
 	s.silent.Store(&silent)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
+	s.nat.applied(model.Asterisk)
 	s.st.writesTLS = model.Asterisk.System.TLS.Enabled
 	s.st.natMediaWarning = model.Asterisk.System.NATMayAdvertisePrivateMedia()
 	if len(res.Changes) > 0 || s.st.appliedAt.IsZero() {

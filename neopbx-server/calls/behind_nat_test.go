@@ -3,6 +3,7 @@
 package calls_test
 
 import (
+	"context"
 	"net/netip"
 	"regexp"
 	"strings"
@@ -14,6 +15,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/lines"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
@@ -23,27 +26,41 @@ import (
 // audio of a call both ways (#156).
 func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
+		title   string
 		outside calls.Outside
 		// configure sets the NAT settings; nil leaves them empty.
 		configure func(p *calls.PBX, s *astconf.System)
+		// name is the external address as a host name, whose address
+		// changes to the public one after Asterisk started.
+		name string
 	}{
 		{"behind a NAT with the public address set", calls.BehindNAT, func(p *calls.PBX, s *astconf.System) {
 			s.ExternalAddress = p.PublicIP
 			s.LocalNetworks = []string{p.Sandbox.IP + "/32"}
 			s.InterfaceAddresses = []netip.Addr{netip.MustParseAddr(s.HTTP.Address)}
-		}},
-		{"with a public address of its own", calls.OwnPublicAddress, nil},
+		}, ""},
+		{"behind a NAT with a name whose address changed", calls.BehindNAT, func(p *calls.PBX, s *astconf.System) {
+			s.ExternalAddress = "pbx.nat-test.invalid"
+			s.LocalNetworks = []string{p.Sandbox.IP + "/32"}
+			s.InterfaceAddresses = []netip.Addr{netip.MustParseAddr(s.HTTP.Address)}
+		}, "pbx.nat-test.invalid"},
+		{"with a public address of its own", calls.OwnPublicAddress, nil, ""},
 		{"with its own public address set as the external one", calls.OwnPublicAddress, func(p *calls.PBX, s *astconf.System) {
 			s.ExternalAddress = p.PublicIP
 			s.LocalNetworks = []string{p.Sandbox.IP + "/32"}
 			s.InterfaceAddresses = []netip.Addr{netip.MustParseAddr(s.HTTP.Address), netip.MustParseAddr(p.PublicIP)}
-		}},
+		}, ""},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(tc.title, func(t *testing.T) {
 			t.Parallel()
+			var names *sandbox.NameServer
+			if tc.name != "" {
+				var err error
+				names, err = sandbox.ServeNames(map[string][]netip.Addr{tc.name: {netip.MustParseAddr("192.0.2.1")}})
+				must(t, err)
+			}
 			const caller, outside = "+493023125041", "+493023125042"
-			pbx := calls.Start(t, calls.Setup{
+			sys := calls.Start(t, calls.Setup{
 				Outside: tc.outside,
 				Extensions: []calls.Extension{
 					{ID: "alice", Number: "201", Name: "Alice Example", DepartmentID: "d1", OutboundCallerID: caller, Devices: []calls.Device{{ID: "a1"}}},
@@ -65,25 +82,37 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 					return r
 				},
 			})
-			ctx := pbx.Context()
-			carrier := pbx.Carrier.Asterisk()
+			ctx := sys.Context()
+			carrier := sys.Carrier.Asterisk()
+			if tc.name != "" {
+				must(t, names.Close())
+				now, err := sandbox.ServeNames(map[string][]netip.Addr{tc.name: {netip.MustParseAddr(sys.PublicIP)}})
+				must(t, err)
+				defer now.Close()
+				// What Asterisk does every minute (dnsmgr.conf)
+				out, err := sys.Asterisk.CLI(ctx, "dnsmgr refresh")
+				must(t, err)
+				if strings.Contains(out, "disabled") {
+					t.Fatal(out)
+				}
+			}
 			_, err := carrier.CLI(ctx, "pjsip set logger on")
 			must(t, err)
 
 			// Bob's phone is at home: on the public network, registered at
 			// the public address
-			home := phonefarm.New(t, phonefarm.WithRegistrar(pbx.PublicIP+":5060"), phonefarm.WithIP(pbx.Public.IP), phonefarm.WithTimeout(20*time.Second))
-			bob := home.Phone(astconf.DeviceEndpoint("b1"), phonefarm.Password(pbx.DevicePassword("b1")), phonefarm.Tone(phonefarm.Tones[3]))
+			home := phonefarm.New(t, phonefarm.WithRegistrar(sys.PublicIP+":5060"), phonefarm.WithIP(sys.Public.IP), phonefarm.WithTimeout(20*time.Second))
+			bob := home.Phone(astconf.DeviceEndpoint("b1"), phonefarm.Password(sys.DevicePassword("b1")), phonefarm.Tone(phonefarm.Tones[3]))
 			must(t, bob.Register(ctx))
-			must(t, pbx.WaitOnline(ctx, "b1"))
-			alice := pbx.Phone("a1")
-			far, err := pbx.Carrier.RegisterPhone(ctx, home, "outside", phonefarm.Tone(phonefarm.Tones[4]))
+			must(t, sys.WaitOnline(ctx, "b1"))
+			alice := sys.Phone("a1")
+			far, err := sys.Carrier.RegisterPhone(ctx, home, "outside", phonefarm.Tone(phonefarm.Tones[4]))
 			must(t, err)
-			must(t, pbx.Carrier.WaitRegistered(ctx, carriersim.RegistrationUser))
+			must(t, sys.Carrier.WaitRegistered(ctx, carriersim.RegistrationUser))
 
 			call := func(name string, from, to *phonefarm.Phone, number string) {
 				t.Helper()
-				ctx := pbx.Context()
+				ctx := sys.Context()
 				out, err := from.Dial(ctx, number)
 				must(t, err)
 				in, err := to.WaitCall(ctx)
@@ -101,7 +130,7 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 				}
 				must(t, out.Hangup(ctx))
 				must(t, in.WaitEnded(ctx))
-				pbx.AssertIdle(ctx)
+				sys.AssertIdle(ctx)
 			}
 			call("inside to the provider", alice, far, carriersim.National(outside))
 			call("the provider to inside", far, alice, carriersim.AddressDID(1))
@@ -110,7 +139,7 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 			call("inside to outside", alice, bob, "202")
 			call("outside to inside", bob, alice, "201")
 
-			private := pbx.Asterisk.IP
+			private := sys.Asterisk.IP
 			log, err := carrier.ReadFile(ctx, sandbox.LogDir+"/carrier.log")
 			must(t, err)
 			// From and P-Asserted-Identity carry the external address for
@@ -121,10 +150,54 @@ func TestTheServerNamesTheAddressEachSideReachesItAt(t *testing.T) {
 				}
 				return ""
 			}
-			namesOnly(t, "the provider", asteriskReceived(log, pbx.PublicIP), pbx.PublicIP, other(true), "REGISTER", "INVITE", "SIP/2.0 200 INVITE")
-			namesOnly(t, "the phone outside", phoneReceived(bob.Log()), pbx.PublicIP, other(true), "INVITE", "SIP/2.0 200 INVITE")
+			namesOnly(t, "the provider", asteriskReceived(log, sys.PublicIP), sys.PublicIP, other(true), "REGISTER", "INVITE", "SIP/2.0 200 INVITE")
+			namesOnly(t, "the phone outside", phoneReceived(bob.Log()), sys.PublicIP, other(true), "INVITE", "SIP/2.0 200 INVITE")
 			namesOnly(t, "the phone inside", phoneReceived(alice.Log()), private, other(false), "INVITE", "SIP/2.0 200 INVITE")
 		})
+	}
+}
+
+func init() {
+	sandbox.Checks["nat"] = func(args []string) (string, error) {
+		external, provider := args[0], args[1]
+		system := astconf.System{ExternalAddress: external}
+		view := astconf.NATView{Source: astconf.Source}
+		line := pbx.LineNAT{External: external}
+		var public netip.Addr
+		line.NATProblem, public = view.Line(context.Background(), system, astconf.Trunk{ID: "1", Mode: astconf.TrunkAddress, Host: provider})
+		line.Behind = public.IsValid()
+		line.ExternalIPs, _ = view.ExternalIPs(context.Background(), system)
+		seen, err := lines.SeenAddress(context.Background(), lines.Server{Host: provider, Port: 5060, Transport: "udp"})
+		if err != nil {
+			return "", err
+		}
+		line = line.SeenAt(seen)
+		return strings.TrimSpace(line.Kind + " " + strings.TrimPrefix(line.Address.String(), "invalid IP")), nil
+	}
+}
+
+// The check of the external address, run on a machine that is behind a NAT:
+// it knows the machine's own address from the kernel and the public one from
+// the answer of the line's provider (#156).
+func TestTheCheckSeesTheExternalAddressIsMissingOrWrong(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	host, err := sandbox.Get(t).NATHost(ctx, []int{5060})
+	t.Cleanup(func() { _ = host.Close(context.Background()) })
+	must(t, err)
+	provider := carriersim.Start(t, carriersim.Options{Sandbox: host.Public})
+	for _, tc := range []struct{ external, want string }{
+		{"", astconf.NATExternalMissing + " " + host.PublicIP},
+		{"203.0.113.99", astconf.NATExternalWrong + " " + host.PublicIP},
+		{"192.168.200.7", astconf.NATExternalPrivate + " 192.168.200.7"},
+		{host.PublicIP, ""},
+	} {
+		got, err := host.Run(ctx, "nat", tc.external, provider.IP())
+		must(t, err)
+		if got != tc.want {
+			t.Errorf("external address %q: the check says %q, want %q", tc.external, got, tc.want)
+		}
 	}
 }
 

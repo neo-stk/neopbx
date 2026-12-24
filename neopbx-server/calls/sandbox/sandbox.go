@@ -513,6 +513,37 @@ func (s *Sandbox) ExtraNetwork(ctx context.Context, role string) (string, string
 	return name, n.IPAM.Config[0].Subnet, nil
 }
 
+// PublicNetwork is ExtraNetwork with public addresses, for the outside world
+// of a server behind a NAT: the range is one of the blocks for measurements
+// between networks (198.18.0.0/15, RFC 2544), which no machine has and which
+// code that tells public from private addresses takes as public. It too has
+// no route out.
+func (s *Sandbox) PublicNetwork(ctx context.Context) (string, string, error) {
+	name := s.Name("public")
+	var err error
+	for range 20 {
+		b := make([]byte, 2)
+		if _, err = rand.Read(b); err != nil {
+			return "", "", err
+		}
+		subnet := fmt.Sprintf("198.%d.%d.0/24", 18+b[0]%2, b[1])
+		if _, err = s.Docker.CreateNetwork(ctx, name, true, subnet, map[string]string{LabelRun: s.Run}); err != nil {
+			continue // another run has the range
+		}
+		n, ierr := s.Docker.InspectNetwork(ctx, name)
+		if ierr != nil {
+			return "", "", ierr
+		}
+		if !n.Internal {
+			_ = s.Docker.RemoveNetwork(ctx, name)
+			return "", "", fmt.Errorf("sandbox: network %s is not internal", name)
+		}
+		s.Docker.AllowNetwork(name)
+		return name, subnet, nil
+	}
+	return "", "", err
+}
+
 // IPv6Network makes an internal network of the run with IPv6 on, for a
 // container that needs a global IPv6 address of its own, as a hosted
 // server has: Asterisk then sees an IPv6 host address. Like the run's

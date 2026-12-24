@@ -242,6 +242,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 			SRTP: g.SRTP, T38: g.T38, DTMF: g.DTMF, SendPAI: header == providers.HeaderPAI, SendPPI: header == providers.HeaderPPI, DIDs: dids,
 			OutboundProxy: g.OutboundProxy, OutboundProxyPort: g.OutboundProxyPort,
 			BulkRegistration: g.BulkRegistration && g.Mode == string(astconf.TrunkRegister),
+			IPVersion:        astconf.IPVersion(g.IPVersion),
 		}
 		if sec := g.SecondServer; sec != nil {
 			switch sec.Register {
@@ -276,6 +277,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 		return astconf.Trunk{}, providers.Profile{}, ErrTrunkInvalid
 	}
 	at.DIDs = dids
+	at.IPVersion = astconf.IPVersion(t.Inputs.IPVersion)
 	at.BulkRegistration = at.BulkRegistration && t.Inputs.BulkRegistration != nil && *t.Inputs.BulkRegistration
 	profile, err := tpl.Profile(t.Variant)
 	if err != nil {
@@ -334,6 +336,14 @@ func checkTrunk(t Trunk, password string) error {
 		}
 	}
 	return nil
+}
+
+// IPVersion is what a line says about the IP version to its provider.
+func (t Trunk) IPVersion() string {
+	if t.TemplateID == GenericTemplate {
+		return t.Settings.IPVersion
+	}
+	return t.Inputs.IPVersion
 }
 
 // SetLookup sets the resolver CheckTrunkHosts asks.

@@ -81,13 +81,17 @@ func isAddress(host string) bool {
 	return err == nil
 }
 
-// HasRoute reports whether this machine has a route to an address. It asks
-// the kernel by connecting a UDP socket, which sends nothing.
+// HasRoute reports whether this machine has a route to an address.
 func HasRoute(ip netip.Addr) bool {
+	_, ok := source(ip)
+	return ok
+}
+
+func source(ip netip.Addr) (netip.Addr, bool) {
 	c, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip, 5060)))
 	if err != nil {
-		return false
+		return netip.Addr{}, false
 	}
-	_ = c.Close()
-	return true
+	defer c.Close()
+	return c.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap(), true
 }

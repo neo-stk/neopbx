@@ -128,6 +128,30 @@ const FILES_AWAY_TITLE: Record<string, string> = {
 	chat: 'home.att_files_chat_title'
 };
 
+/** What is wrong with the external address or the local networks (#156), here and after a line's connection test */
+export function natProblemText(
+	problem: string,
+	d: { address?: string; external?: string; network?: string; names?: string }
+): string {
+	const values = { address: d.address ?? '', external: d.external ?? '', network: d.network ?? '', names: d.names ?? '' };
+	switch (problem) {
+		case 'external_unknown':
+			return t('home.att_nat_external_unknown', values);
+		case 'external_private':
+			return t('home.att_nat_external_private', values);
+		case 'external_wrong':
+			return t('home.att_nat_external_wrong', values);
+		case 'provider_local':
+			return t('home.att_nat_provider_local', values);
+		case 'phones_not_local':
+			return t('home.att_nat_phones_not_local', values);
+		default:
+			return values.address
+				? t('home.att_nat_external_missing_seen', values)
+				: t('home.att_nat_external_missing', values);
+	}
+}
+
 /** Folders in the media folder that take uploads, which the server refuses while their drive is away */
 const UPLOAD_FOLDERS = ['voicemail/greetings', 'custom', 'menu-greetings', 'moh', 'chat'];
 
@@ -572,6 +596,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: t('home.att_rtp_blocked_title'),
 				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
+			};
+		case 'nat_address':
+			return {
+				title: t('home.att_nat_title'),
+				detail: natProblemText(d.problem ?? '', d),
+				actionLabel: t('home.att_nat_action')
 			};
 		case 'plain_http_open':
 			return {

@@ -661,7 +661,7 @@ func (p *PBX) outside(ctx context.Context) *sandbox.NATHost {
 		p.Public, p.PublicIP = h.Public, h.PublicIP
 		return h
 	case OwnPublicAddress:
-		network, cidr, err := p.Sandbox.ExtraNetwork(ctx, "public")
+		network, cidr, err := p.Sandbox.PublicNetwork(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}

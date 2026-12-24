@@ -200,7 +200,7 @@ func TestApplyReloadsOnlyWhatChanged(t *testing.T) {
 			[]string{FileHTTP}, []string{"http"}, false},
 		// The devices' From carries the external address too (#277).
 		{"the NAT address", func(c *Config) { c.System.ExternalAddress = "203.0.113.11" },
-			[]string{FilePJSIPDevices, FilePJSIPTransport}, []string{"res_pjsip.so"}, true},
+			[]string{FilePJSIPDevices, FilePJSIPTransport, FilePJSIPTrunks}, []string{"res_pjsip.so"}, true},
 		// A reload starts a new transport, but keeps the options of one that
 		// runs, and one that is gone keeps listening, until a restart; a new
 		// certificate under the same file takes a reload (#2587).

@@ -6963,7 +6963,7 @@
           "name": "inputs",
           "in": "body",
           "type": "json",
-          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy; bulk_registration (true or false) where the variant signs in for all numbers at once",
+          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy; bulk_registration (true or false) where the variant signs in for all numbers at once; ip_version (ipv4 or ipv6)",
           "secret": true
         },
         {
@@ -6977,7 +6977,7 @@
           "name": "settings",
           "in": "body",
           "type": "json",
-          "help": "a generic trunk's fields as JSON: mode, host, port, username, auth_username, from_domain, outbound_proxy, caller_id_mode, number_format, inbound_source and more",
+          "help": "a generic trunk's fields as JSON: mode, host, port, username, auth_username, from_domain, outbound_proxy, caller_id_mode, number_format, inbound_source, ip_version (ipv4 or ipv6) and more",
           "secret": true
         },
         {
@@ -7075,7 +7075,7 @@
           "name": "inputs",
           "in": "body",
           "type": "json",
-          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy; bulk_registration (true or false) where the variant signs in for all numbers at once",
+          "help": "the template's fields as JSON: login, auth_login, domain, host, proxy; bulk_registration (true or false) where the variant signs in for all numbers at once; ip_version (ipv4 or ipv6)",
           "secret": true
         },
         {
@@ -7089,7 +7089,7 @@
           "name": "settings",
           "in": "body",
           "type": "json",
-          "help": "a generic trunk's fields as JSON: mode, host, port, username, auth_username, from_domain, outbound_proxy, caller_id_mode, number_format, inbound_source and more",
+          "help": "a generic trunk's fields as JSON: mode, host, port, username, auth_username, from_domain, outbound_proxy, caller_id_mode, number_format, inbound_source, ip_version (ipv4 or ipv6) and more",
           "secret": true
         },
         {
