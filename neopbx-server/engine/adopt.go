@@ -589,14 +589,15 @@ func (e *Engine) isEmergencyChannel(id asterisk.ChannelID) bool {
 }
 
 // adopt takes over the calls a former engine left in Asterisk. It runs
-// once, at the engine's first connect, before the orphan clean-up.
-func (e *Engine) adopt() {
+// once, at the engine's first connect, before the orphan clean-up. It reports
+// false when Asterisk did not say what is there: then nothing was done.
+func (e *Engine) adopt() bool {
 	ctx, cancel := e.command()
 	app, err := e.port.Application(ctx)
 	cancel()
 	if err != nil {
 		e.log.Warn("could not list the application's channels to adopt calls", "err", err)
-		return
+		return false
 	}
 	e.snaps.begin()
 	var found []adoptSnapshot
@@ -729,6 +730,7 @@ func (e *Engine) adopt() {
 			e.adoptHeld(true, false)
 		})
 	}
+	return true
 }
 
 // adoptHoldMax is how long a takeover waits for its destination's

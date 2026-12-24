@@ -107,6 +107,16 @@ func (f *Fake) RemoveFromBridge(ctx context.Context, id asterisk.BridgeID, ch as
 	return nil
 }
 
+// DropFromBridge takes a channel out of its bridge as Asterisk's console does,
+// also while the fake is disconnected: then nobody hears of it.
+func (f *Fake) DropFromBridge(ch asterisk.ChannelID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if c, ok := f.channels[ch]; ok && c.bridge != "" {
+		f.leaveBridgeLocked(c)
+	}
+}
+
 // DestroyBridge removes a bridge; its channels stay in the application.
 func (f *Fake) DestroyBridge(ctx context.Context, id asterisk.BridgeID) error {
 	f.mu.Lock()

@@ -52,6 +52,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -270,6 +271,8 @@ type Engine struct {
 	snoops    map[asterisk.ChannelID]*snoopRef
 	timers    map[*timer]struct{}
 	connected bool
+	// connects counts the connects to Asterisk (whileConnected).
+	connects int
 	// guardAgain and guardWaits belong to the change of parties guarded
 	// runs (companion.go).
 	guardAgain bool
@@ -701,6 +704,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 		return
 	case asterisk.ConnectionRestored:
 		e.connected = true
+		e.connects++
 		for _, r := range e.confs().rooms {
 			// Before the calls that ended meanwhile leave their rooms. A
 			// notice may have ended too: no answer to a key waits for it
@@ -709,18 +713,7 @@ func (e *Engine) handle(ev asterisk.Event) {
 		}
 		e.scanBaseline()
 		e.sink.Publish(LiveEvent{Type: LiveAsteriskRestored, At: e.now()})
-		if !e.adopted {
-			// A fresh engine takes over the talking calls a former one
-			// left before anything counts as an orphan (#2016). After a
-			// takeover the channels may be the other client's: no
-			// adoption then, as no orphan clean-up.
-			e.adopted = true
-			if !e.replaced {
-				e.adopt()
-				e.findUnconfirmed()
-			}
-		}
-		e.reconcile(!e.replaced)
+		e.takeStock(!e.replaced)
 		for _, r := range e.confs().rooms {
 			r.unseen, r.companionDue = true, true
 		}
@@ -1017,12 +1010,56 @@ func (e *Engine) forgetCall(c *Call) {
 	e.forgetSnoops(c)
 }
 
-// reconcile compares what the engine knows with Asterisk after a
-// reconnect. A channel it cannot ask about is skipped with the rest of its
-// call; the other calls are still checked. With orphans set it then
-// removes what no call knows.
-func (e *Engine) reconcile(orphans bool) {
-	for _, c := range append([]*Call(nil), e.order...) {
+// stockAgain is how long the engine waits before it asks Asterisk again for
+// what it could not read after a connect.
+const stockAgain = 5 * time.Second
+
+// takeStock compares what the engine knows with Asterisk after a connect. What
+// ended meanwhile was not reported, so a call that Asterisk gave no answer about
+// is asked about again until it did or the connection goes: else whoever is left
+// in it would stay there (#3013). ours says the channels are this engine's and
+// not another client's: only then it takes calls over and removes orphans.
+func (e *Engine) takeStock(ours bool) {
+	if !e.adopted {
+		// A fresh engine takes over the talking calls a former one
+		// left before anything counts as an orphan (#2016). After a
+		// takeover the channels may be the other client's: no
+		// adoption then, as no orphan clean-up.
+		if ours && !e.adopt() {
+			e.whileConnected(stockAgain, func() { e.takeStock(ours) })
+			return
+		}
+		e.adopted = true
+		if ours {
+			e.findUnconfirmed()
+		}
+	}
+	e.reconcile(append([]*Call(nil), e.order...))
+	if ours {
+		e.findOrphans()
+	}
+}
+
+// whileConnected runs fn after d if the connection to Asterisk stayed up until
+// then; the next connect takes stock anew.
+func (e *Engine) whileConnected(d time.Duration, fn func()) {
+	n := e.connects
+	e.after(d, func() {
+		if e.connected && e.connects == n {
+			fn()
+		}
+	})
+}
+
+// reconcile compares calls the engine knows with Asterisk. A channel it cannot
+// ask about is skipped with the rest of its call, which it asks about again
+// later; the other calls are still checked.
+func (e *Engine) reconcile(calls []*Call) {
+	var again []*Call
+	for _, c := range calls {
+		if e.calls[c.ID] != c {
+			continue
+		}
 	legs:
 		for _, leg := range append([]*Leg(nil), c.legs...) {
 			if leg.Destroyed {
@@ -1040,6 +1077,7 @@ func (e *Engine) reconcile(orphans bool) {
 				e.dispatch(leg, asterisk.ChannelDestroyed{At: asterisk.At{At: e.now()}, Channel: asterisk.Channel{ID: leg.Channel}, Cause: cause})
 			case err != nil:
 				e.log.Warn("could not check a channel after the reconnect", "channel", leg.Channel, "err", err)
+				again = append(again, c)
 				break legs
 			case ch.State == asterisk.StateUp && leg.State != LegUp && !leg.Gone:
 				e.dispatch(leg, asterisk.ChannelStateChange{At: asterisk.At{At: e.now()}, Channel: ch})
@@ -1050,11 +1088,55 @@ func (e *Engine) reconcile(orphans bool) {
 		if c.ended {
 			c.cleanup()
 			e.maybeRemove(c)
+		} else if e.outOfBridge(c) != nil {
+			e.whileConnected(e.cfg.OrphanGrace, func() { e.endAlone(c) })
 		}
 	}
-	if orphans {
-		e.findOrphans()
+	if len(again) > 0 {
+		e.whileConnected(stockAgain, func() { e.reconcile(again) })
 	}
+}
+
+// outOfBridge returns the party of a talking call of two that Asterisk no
+// longer has in the call's bridge although the engine never heard that it left,
+// nil when both are there or Asterisk does not say. A call somebody holds
+// through the API is meant to be so, and one with the emergency service on it is
+// never ended for it.
+func (e *Engine) outOfBridge(c *Call) *Leg {
+	if !c.adoptable() || c.holder != nil || c.rec.Emergency ||
+		slices.ContainsFunc(c.parties, func(l *Leg) bool { return l.calledBack }) {
+		return nil
+	}
+	ctx, cancel := e.command()
+	br, err := e.port.Bridge(ctx, c.bridge)
+	cancel()
+	if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+		return nil
+	}
+	for _, l := range c.parties {
+		if !slices.Contains(br.Channels, l.Channel) {
+			return l
+		}
+	}
+	return nil
+}
+
+// endAlone ends a call one of whose two parties is still out of its bridge, as
+// if that party had hung up.
+func (e *Engine) endAlone(c *Call) {
+	if e.calls[c.ID] != c {
+		return
+	}
+	l := e.outOfBridge(c)
+	if l == nil {
+		return
+	}
+	c.Logger().Warn("ended a call with only one party left in its bridge", "gone", l.Channel)
+	by := EndedByCallee
+	if l == c.caller {
+		by = EndedByCaller
+	}
+	c.End(OutcomeAnswered, by, asterisk.CauseNormal)
 }
 
 // findOrphans removes channels and bridges of the application that no
@@ -1066,6 +1148,7 @@ func (e *Engine) findOrphans() {
 	cancel()
 	if err != nil {
 		e.log.Warn("could not list the application's channels", "err", err)
+		e.whileConnected(stockAgain, e.findOrphans)
 		return
 	}
 	var chans []asterisk.ChannelID
