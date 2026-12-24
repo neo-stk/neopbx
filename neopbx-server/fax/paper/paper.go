@@ -5,11 +5,13 @@
 package paper
 
 import (
+	"bufio"
 	"bytes"
 	"compress/zlib"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"slices"
 	"strconv"
@@ -34,9 +36,10 @@ type Options struct {
 	Format string
 }
 
-// Lay makes a print job of pages for a printer. The job has no name yet.
-func Lay(pages []*document.Page, info ipp.Info, o Options) (ipp.Job, error) {
-	if len(pages) == 0 {
+// Lay makes a print job of pages for a printer. The job has no name yet. The
+// document is made while it is written, one page at a time.
+func Lay(pages document.Pages, info ipp.Info, o Options) (ipp.Job, error) {
+	if pages.Len() == 0 {
 		return ipp.Job{}, document.ErrCorrupt
 	}
 	format := o.Format
@@ -44,93 +47,214 @@ func Lay(pages []*document.Page, info ipp.Info, o Options) (ipp.Job, error) {
 		format = info.Format()
 	}
 	tallest := 0.0
-	for _, p := range pages {
-		tallest = max(tallest, float64(p.Height)/p.YRes)
+	for i := range pages.Len() {
+		// A page that goes over several sheets does not choose the paper
+		if _, h := pages.Size(i); h <= tall {
+			tallest = max(tallest, h)
+		}
 	}
 	media := info.Paper(tallest)
 	job := ipp.Job{Format: format, Media: media.Name, TwoSided: o.TwoSided && info.TwoSided, Copies: max(1, o.Copies)}
+	s := sheet{pages: pages, media: media, marginX: max(edge, info.MarginX), marginY: max(edge, info.MarginY)}
+	once := s.plan()
+	sheets := once
 	if job.Copies > info.Copies {
 		// A printer that makes no copies gets the pages as often
-		once := pages
 		if job.TwoSided && len(once)%2 == 1 {
 			// The next copy starts on a new sheet
-			once = append(slices.Clone(once), document.NewPage(8, 8, 1, 1))
+			once = append(once, part{page: -1})
 		}
-		pages = slices.Repeat(once, job.Copies)
+		sheets = slices.Repeat(once, job.Copies)
 		job.Copies = 1
 	}
-	s := sheet{media: media, marginX: max(edge, info.MarginX), marginY: max(edge, info.MarginY)}
-	var err error
 	switch format {
 	case ipp.FormatPDF:
-		job.Data, err = s.pdf(pages)
+		job.Write = func(w io.Writer) error { return s.pdf(w, once, len(sheets)/len(once)) }
 	case ipp.FormatPWG:
-		job.Data, err = s.pwg(pages, info, job.TwoSided)
+		job.Write = func(w io.Writer) error { return s.pwg(w, sheets, info, job.TwoSided) }
 	case ipp.FormatURF:
-		job.Data, err = s.urf(pages, info, job.TwoSided)
+		job.Write = func(w io.Writer) error { return s.urf(w, sheets, info, job.TwoSided) }
 	default:
-		err = ErrFormat
+		return job, ErrFormat
 	}
-	return job, err
+	return job, nil
+}
+
+const (
+	// tall is a page of A4 with a tenth more, in inches: up to there a page is
+	// made to fit one sheet.
+	tall = 11.69 * 1.1
+	// again is how much of a long page the next sheet repeats, in inches, so a
+	// line at the end of a sheet is whole on one of the two.
+	again = 0.25
+)
+
+// part is what goes on one side of a sheet: some rows of a page, or nothing
+// (page -1).
+type part struct {
+	page       int
+	from, upto float64 // inches of the page
+	scale      float64
+	// split is a part of a page that goes over several sheets.
+	split bool
+}
+
+// plan spreads the pages over sheets. A page much longer than the paper goes
+// over several, as wide as every other page, instead of getting too small to
+// read.
+func (s sheet) plan() []part {
+	var out []part
+	room := s.media.Height - 2*s.marginY
+	for i := range s.pages.Len() {
+		w, h := s.pages.Size(i)
+		wide := min(1, (s.media.Width-2*s.marginX)/w)
+		if h <= max(tall, s.media.Height*1.1) || h*wide <= room {
+			out = append(out, part{page: i, upto: h, scale: min(wide, room/h)})
+			continue
+		}
+		rows := room / wide
+		for from := 0.0; ; from += rows - again {
+			out = append(out, part{page: i, from: from, upto: min(h, from+rows), scale: wide, split: true})
+			if from+rows >= h {
+				break
+			}
+		}
+	}
+	return out
 }
 
 type sheet struct {
+	pages            document.Pages
 	media            ipp.Media
 	marginX, marginY float64
+}
+
+// reader reads the parts of the pages in order and keeps the page it is on.
+type reader struct {
+	s    sheet
+	page int
+	pg   *document.Page
+}
+
+func (s sheet) reader() *reader { return &reader{s: s, page: -1} }
+
+// part are the rows of a part as a page of their own; nil for nothing.
+func (r *reader) part(p part) (*document.Page, error) {
+	if p.page < 0 {
+		return nil, nil
+	}
+	if r.page != p.page {
+		r.pg = nil
+		pg, err := r.s.pages.Page(p.page)
+		if err != nil {
+			return nil, err
+		}
+		r.page, r.pg = p.page, pg
+	}
+	pg := *r.pg
+	from := min(pg.Height-1, int(p.from*pg.YRes+0.5))
+	upto := max(from+1, min(pg.Height, int(p.upto*pg.YRes+0.5)))
+	pg.Bits, pg.Height = pg.Bits[from*pg.Stride:upto*pg.Stride], upto-from
+	return &pg, nil
 }
 
 // box is where a page goes on the sheet, in inches from its top left corner.
 type box struct{ x, y, w, h float64 }
 
-func (s sheet) place(p *document.Page) box {
-	w, h := float64(p.Width)/p.XRes, float64(p.Height)/p.YRes
-	scale := min(1, (s.media.Width-2*s.marginX)/w, (s.media.Height-2*s.marginY)/h)
-	w, h = w*scale, h*scale
-	return box{(s.media.Width - w) / 2, (s.media.Height - h) / 2, w, h}
+func (s sheet) place(p *document.Page, one part) box {
+	w, h := float64(p.Width)/p.XRes*one.scale, float64(p.Height)/p.YRes*one.scale
+	b := box{(s.media.Width - w) / 2, (s.media.Height - h) / 2, w, h}
+	if one.split {
+		// The sheets of a long page start at the top, the last one too
+		b.y = s.marginY
+	}
+	return b
 }
 
-func (s sheet) pdf(pages []*document.Page) ([]byte, error) {
-	var out bytes.Buffer
-	var offsets []int
-	object := func(format string, args ...any) {
-		offsets = append(offsets, out.Len())
-		fmt.Fprintf(&out, "%d 0 obj\n", len(offsets))
-		fmt.Fprintf(&out, format, args...)
-		out.WriteString("\nendobj\n")
+// pdfWriter counts what it writes, for the table of the objects.
+type pdfWriter struct {
+	w       io.Writer
+	n       int64
+	offsets []int64
+	err     error
+}
+
+func (p *pdfWriter) printf(format string, args ...any) {
+	if p.err != nil {
+		return
 	}
+	var n int
+	n, p.err = fmt.Fprintf(p.w, format, args...)
+	p.n += int64(n)
+}
+
+func (p *pdfWriter) object(num int, format string, args ...any) {
+	for len(p.offsets) < num {
+		p.offsets = append(p.offsets, 0)
+	}
+	p.offsets[num-1] = p.n
+	p.printf("%d 0 obj\n", num)
+	p.printf(format, args...)
+	p.printf("\nendobj\n")
+}
+
+// pdf writes the sides of once, and them again for each copy with the same
+// pictures.
+func (s sheet) pdf(w io.Writer, once []part, copies int) error {
 	pt := func(inches float64) string { return strconv.FormatFloat(inches*72, 'f', 2, 64) }
-	out.WriteString("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
-	object("<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>")
-	kids := make([]string, len(pages))
-	for i := range pages {
-		kids[i] = fmt.Sprintf("%d 0 R", 3+3*i)
-	}
-	object("<< /Type /Pages /Count %d /Kids [ %s ] >>", len(pages), strings.Join(kids, " "))
-	for i, p := range pages {
-		b := s.place(p)
-		content := fmt.Sprintf("q %s 0 0 %s %s %s cm /Im0 Do Q", pt(b.w), pt(b.h), pt(b.x), pt(s.media.Height-b.y-b.h))
-		n := 3 + 3*i
-		object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /XObject << /Im0 %d 0 R >> >> /Contents %d 0 R >>",
-			pt(s.media.Width), pt(s.media.Height), n+2, n+1)
-		object("<< /Length %d >>\nstream\n%s\nendstream", len(content), content)
-		var img bytes.Buffer
-		zw := zlib.NewWriter(&img)
-		if _, err := zw.Write(p.Bits); err != nil {
-			return nil, err
+	buffered := bufio.NewWriterSize(w, 64<<10)
+	out := &pdfWriter{w: buffered}
+	out.printf("%%PDF-1.4\n%%\xe2\xe3\xcf\xd3\n")
+	// 1 is the catalog and 2 the page tree, written last; then the content and
+	// the picture of each side, then a page for each side and copy
+	pages := 3 + 2*len(once)
+	r := s.reader()
+	var img bytes.Buffer
+	zw := zlib.NewWriter(&img)
+	for i, one := range once {
+		p, err := r.part(one)
+		if err != nil {
+			return err
 		}
-		if err := zw.Close(); err != nil {
-			return nil, err
+		content, width, height := "", 1, 1
+		img.Reset()
+		zw.Reset(&img)
+		if p != nil {
+			b := s.place(p, one)
+			content = fmt.Sprintf("q %s 0 0 %s %s %s cm /Im0 Do Q", pt(b.w), pt(b.h), pt(b.x), pt(s.media.Height-b.y-b.h))
+			width, height = p.Width, p.Height
+			_, err = zw.Write(p.Bits)
+		} else {
+			_, err = zw.Write([]byte{0})
 		}
-		object("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream",
-			p.Width, p.Height, img.Len(), img.Bytes())
+		if err := errors.Join(err, zw.Close()); err != nil {
+			return err
+		}
+		out.object(3+2*i, "<< /Length %d >>\nstream\n%s\nendstream", len(content), content)
+		out.object(4+2*i, "<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream",
+			width, height, img.Len(), img.Bytes())
+		if out.err != nil {
+			return out.err
+		}
 	}
-	xref := out.Len()
-	fmt.Fprintf(&out, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)
-	for _, o := range offsets {
-		fmt.Fprintf(&out, "%010d 00000 n \n", o)
+	kids := make([]string, 0, copies*len(once))
+	for range copies {
+		for i := range once {
+			n := pages + len(kids)
+			kids = append(kids, fmt.Sprintf("%d 0 R", n))
+			out.object(n, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /XObject << /Im0 %d 0 R >> >> /Contents %d 0 R >>",
+				pt(s.media.Width), pt(s.media.Height), 4+2*i, 3+2*i)
+		}
 	}
-	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xref)
-	return out.Bytes(), nil
+	out.object(1, "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>")
+	out.object(2, "<< /Type /Pages /Count %d /Kids [ %s ] >>", len(kids), strings.Join(kids, " "))
+	xref := out.n
+	out.printf("xref\n0 %d\n0000000000 65535 f \n", len(out.offsets)+1)
+	for _, o := range out.offsets {
+		out.printf("%010d 00000 n \n", o)
+	}
+	out.printf("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(out.offsets)+1, xref)
+	return errors.Join(out.err, buffered.Flush())
 }
 
 // The colour spaces of PWG raster.
@@ -172,11 +296,26 @@ func spans(start, length float64, dpi, dots, limit int) (first int, out [][2]int
 // draw writes the lines of a page on the sheet in the coding PWG and Apple
 // raster share: a repeat count for the line, then runs of one dot (or byte of
 // eight) or of different ones. turnX and turnY turn the back of a sheet.
-func (s sheet) draw(out *bytes.Buffer, d drawing, p *document.Page, turnX, turnY bool) {
-	b := s.place(p)
-	left, cols := spans(b.x, b.w, d.xdpi, p.Width, d.width)
-	top, rows := spans(b.y, b.h, d.ydpi, p.Height, d.height)
-	line := func(y int, into []byte) {
+func (s sheet) draw(out *bufio.Writer, d drawing, p *document.Page, one part, turnX, turnY bool) error {
+	var left, top int
+	var cols, rows [][2]int
+	if p != nil {
+		b := s.place(p, one)
+		left, cols = spans(b.x, b.w, d.xdpi, p.Width, d.width)
+		top, rows = spans(b.y, b.h, d.ydpi, p.Height, d.height)
+	}
+	// at are the rows of the page a line of the sheet shows, none for a white
+	// line
+	at := func(y int) [2]int {
+		if turnY {
+			y = d.height - 1 - y
+		}
+		if y < top || y >= top+len(rows) {
+			return [2]int{}
+		}
+		return rows[y-top]
+	}
+	line := func(row [2]int, into []byte) {
 		blank := byte(0xff)
 		if d.bits == 1 {
 			blank = 0
@@ -184,15 +323,15 @@ func (s sheet) draw(out *bytes.Buffer, d drawing, p *document.Page, turnX, turnY
 		for i := range into {
 			into[i] = blank
 		}
-		if turnY {
-			y = d.height - 1 - y
-		}
-		if y < top || y >= top+len(rows) {
+		if row[1] == 0 {
 			return
 		}
-		row := rows[y-top]
+		on, last := false, [2]int{-1, -1}
 		for i, c := range cols {
-			if !black(p, c, row) {
+			if c != last {
+				on, last = black(p, c, row), c
+			}
+			if !on {
 				continue
 			}
 			x := left + i
@@ -211,21 +350,30 @@ func (s sheet) draw(out *bytes.Buffer, d drawing, p *document.Page, turnX, turnY
 	}
 	size := max(1, d.bits/8)
 	cur, next := make([]byte, d.stride()), make([]byte, d.stride())
-	line(0, cur)
+	row := at(0)
+	line(row, cur)
 	for y := 0; y < d.height; {
 		n := 1
 		for ; y+n < d.height; n++ {
-			if line(y+n, next); !bytes.Equal(cur, next) {
+			r := at(y + n)
+			if r == row {
+				continue // the same rows of the page: the same line
+			}
+			row = r
+			if line(row, next); !bytes.Equal(cur, next) {
 				break
 			}
 		}
 		for left := n; left > 0; left -= 256 {
-			out.WriteByte(byte(min(left, 256) - 1))
+			if err := out.WriteByte(byte(min(left, 256) - 1)); err != nil {
+				return err
+			}
 			pack(out, cur, size)
 		}
 		y += n
 		cur, next = next, cur
 	}
+	return nil
 }
 
 func black(p *document.Page, c, r [2]int) bool {
@@ -239,9 +387,13 @@ func black(p *document.Page, c, r [2]int) bool {
 	return false
 }
 
-// pack writes one line in runs of size bytes.
-func pack(out *bytes.Buffer, line []byte, size int) {
+// pack writes one line in runs of size bytes; an error shows at the next line.
+func pack(out *bufio.Writer, line []byte, size int) {
 	n := len(line) / size
+	if size == 1 {
+		packBytes(out, line)
+		return
+	}
 	at := func(i int) []byte { return line[i*size : (i+1)*size] }
 	for i := 0; i < n; {
 		run := 1
@@ -249,8 +401,8 @@ func pack(out *bytes.Buffer, line []byte, size int) {
 			run++
 		}
 		if run > 1 || i == n-1 {
-			out.WriteByte(byte(run - 1))
-			out.Write(at(i))
+			_ = out.WriteByte(byte(run - 1))
+			_, _ = out.Write(at(i))
 			i += run
 			continue
 		}
@@ -259,11 +411,38 @@ func pack(out *bytes.Buffer, line []byte, size int) {
 			lit++
 		}
 		if lit == 1 {
-			out.WriteByte(0)
+			_ = out.WriteByte(0)
 		} else {
-			out.WriteByte(byte(257 - lit))
+			_ = out.WriteByte(byte(257 - lit))
 		}
-		out.Write(line[i*size : (i+lit)*size])
+		_, _ = out.Write(line[i*size : (i+lit)*size])
+		i += lit
+	}
+}
+
+// packBytes is pack for dots of one byte.
+func packBytes(out *bufio.Writer, line []byte) {
+	for i := 0; i < len(line); {
+		rest := line[i:min(len(line), i+128)]
+		run := 1
+		for run < len(rest) && rest[run] == rest[0] {
+			run++
+		}
+		if run > 1 || i == len(line)-1 {
+			_, _ = out.Write([]byte{byte(run - 1), rest[0]})
+			i += run
+			continue
+		}
+		lit := 1
+		for lit < len(rest) && (i+lit == len(line)-1 || rest[lit] != line[i+lit+1]) {
+			lit++
+		}
+		if lit == 1 {
+			_ = out.WriteByte(0)
+		} else {
+			_ = out.WriteByte(byte(257 - lit))
+		}
+		_, _ = out.Write(rest[:lit])
 		i += lit
 	}
 }
@@ -285,7 +464,7 @@ func resolution(list []ipp.Resolution) ipp.Resolution {
 	return best
 }
 
-func (s sheet) pwg(pages []*document.Page, info ipp.Info, twoSided bool) ([]byte, error) {
+func (s sheet) pwg(w io.Writer, sheets []part, info ipp.Info, twoSided bool) error {
 	r := resolution(info.PWG)
 	d := drawing{xdpi: int(r.X), ydpi: int(r.Y), bits: 8}
 	space, colours := spaceGray, 1
@@ -296,9 +475,13 @@ func (s sheet) pwg(pages []*document.Page, info ipp.Info, twoSided bool) ([]byte
 		d.bits, space, colours = 24, spaceRGB, 3
 	}
 	d.width, d.height = int(math.Round(s.media.Width*float64(d.xdpi))), int(math.Round(s.media.Height*float64(d.ydpi)))
-	var out bytes.Buffer
-	out.WriteString("RaS2")
-	for i, p := range pages {
+	out, r2 := bufio.NewWriterSize(w, 64<<10), s.reader()
+	_, _ = out.WriteString("RaS2")
+	for i, one := range sheets {
+		p, err := r2.part(one)
+		if err != nil {
+			return err
+		}
 		turnX, turnY := false, false
 		if twoSided && i%2 == 1 {
 			turnX, turnY = info.SheetBack == "rotated", info.SheetBack == "rotated" || info.SheetBack == "flipped"
@@ -318,17 +501,19 @@ func (s sheet) pwg(pages []*document.Page, info ipp.Info, twoSided bool) ([]byte
 		put(392, d.stride())
 		put(400, space)
 		put(420, colours)
-		put(452, len(pages))
+		put(452, len(sheets))
 		put(456, map[bool]int{false: 1, true: -1}[turnX])
 		put(460, map[bool]int{false: 1, true: -1}[turnY])
 		copy(h[1732:1795], s.media.Name)
-		out.Write(h)
-		s.draw(&out, d, p, turnX, turnY)
+		_, _ = out.Write(h)
+		if err := s.draw(out, d, p, one, turnX, turnY); err != nil {
+			return err
+		}
 	}
-	return out.Bytes(), nil
+	return out.Flush()
 }
 
-func (s sheet) urf(pages []*document.Page, info ipp.Info, twoSided bool) ([]byte, error) {
+func (s sheet) urf(w io.Writer, sheets []part, info ipp.Info, twoSided bool) error {
 	var list []ipp.Resolution
 	back := ""
 	for _, a := range info.URF {
@@ -346,10 +531,14 @@ func (s sheet) urf(pages []*document.Page, info ipp.Info, twoSided bool) ([]byte
 	d := drawing{xdpi: int(resolution(list).X), bits: 8}
 	d.ydpi = d.xdpi
 	d.width, d.height = int(math.Round(s.media.Width*float64(d.xdpi))), int(math.Round(s.media.Height*float64(d.ydpi)))
-	var out bytes.Buffer
-	out.WriteString("UNIRAST\x00")
-	out.Write(binary.BigEndian.AppendUint32(nil, uint32(len(pages))))
-	for i, p := range pages {
+	out, r := bufio.NewWriterSize(w, 64<<10), s.reader()
+	_, _ = out.WriteString("UNIRAST\x00")
+	_, _ = out.Write(binary.BigEndian.AppendUint32(nil, uint32(len(sheets))))
+	for i, one := range sheets {
+		p, err := r.part(one)
+		if err != nil {
+			return err
+		}
 		turnX, turnY := false, false
 		if twoSided && i%2 == 1 {
 			turnX, turnY = back == "DM3", back == "DM3" || back == "DM2"
@@ -362,8 +551,10 @@ func (s sheet) urf(pages []*document.Page, info ipp.Info, twoSided bool) ([]byte
 		binary.BigEndian.PutUint32(h[12:], uint32(d.width))
 		binary.BigEndian.PutUint32(h[16:], uint32(d.height))
 		binary.BigEndian.PutUint32(h[20:], uint32(d.xdpi))
-		out.Write(h)
-		s.draw(&out, d, p, turnX, turnY)
+		_, _ = out.Write(h)
+		if err := s.draw(out, d, p, one, turnX, turnY); err != nil {
+			return err
+		}
 	}
-	return out.Bytes(), nil
+	return out.Flush()
 }

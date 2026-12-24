@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -114,8 +117,106 @@ func TestTheLoginAnswersThePrinter(t *testing.T) {
 	if _, _, err := ipp.Find(context.Background(), p.Address(), "", ""); !errors.Is(err, ipp.ErrLogin) {
 		t.Errorf("without a login: %v", err)
 	}
-	if _, _, err := ipp.Find(context.Background(), p.Address(), "fax", "open"); err != nil {
+	if _, _, err := ipp.Find(context.Background(), "ipp://"+p.Address(), "fax", "open"); err != nil {
 		t.Errorf("with the login: %v", err)
+	}
+}
+
+// Unencrypted a password goes out only to an address entered as such.
+func TestAPasswordGoesOutUnencryptedOnlyWhereSomebodySaidSo(t *testing.T) {
+	for name, tc := range map[string]struct {
+		secure bool
+		scheme string
+		want   error
+	}{
+		"nothing said": {false, "", ipp.ErrPlainLogin},
+		"ipp":          {false, "ipp://", nil},
+		"http":         {false, "http://", nil},
+		"encrypted":    {true, "", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := ipptest.New(t, tc.secure)
+			sent := false
+			p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
+				if _, _, ok := r.BasicAuth(); ok {
+					sent = true
+					return false
+				}
+				w.Header().Set("WWW-Authenticate", `Basic realm="printer"`)
+				w.WriteHeader(http.StatusUnauthorized)
+				return true
+			}
+			_, _, err := ipp.Find(context.Background(), tc.scheme+p.Address(), "fax", "open")
+			if !errors.Is(err, tc.want) || sent != (tc.want == nil) {
+				t.Errorf("%v, sent %v", err, sent)
+			}
+		})
+	}
+}
+
+// On the computer itself only CUPS's port is a printer, whatever name leads
+// there.
+func TestOnlyCUPSAnswersOnTheComputerItself(t *testing.T) {
+	p := ipptest.New(t, false)
+	ipp.AllowLocalPortsForTest(false)
+	defer ipp.AllowLocalPortsForTest(true)
+	_, port, _ := strings.Cut(p.Address(), ":")
+	hosts := []string{"127.0.0.1", "localhost", "[::1]", "127.0.0.2"}
+	if own, err := net.InterfaceAddrs(); err == nil {
+		for _, a := range own {
+			if ip, err := netip.ParsePrefix(a.String()); err == nil && ip.Addr().Is4() {
+				hosts = append(hosts, ip.Addr().String())
+			}
+		}
+	}
+	for _, host := range hosts {
+		for _, scheme := range []string{"", "ipp://"} {
+			if _, _, err := ipp.Find(context.Background(), scheme+host+":"+port, "", ""); !errors.Is(err, ipp.ErrLocalPort) {
+				t.Errorf("%s%s: %v", scheme, host, err)
+			}
+		}
+		if _, _, err := ipp.Find(context.Background(), "ipp://"+host+":631/ipp/print", "", ""); errors.Is(err, ipp.ErrLocalPort) {
+			t.Errorf("%s: CUPS's port is refused", host)
+		}
+	}
+	if len(p.Asked) != 0 {
+		t.Error("something was asked")
+	}
+}
+
+// Some printers take a document only with its size.
+func TestAPrinterThatWantsTheSizeFirst(t *testing.T) {
+	p := ipptest.New(t, false)
+	c, _ := find(t, p)
+	refused := 0
+	p.Set(func(p *ipptest.Printer) {
+		p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
+			if r.ContentLength >= 0 {
+				return false
+			}
+			refused++
+			w.WriteHeader(http.StatusLengthRequired)
+			return true
+		}
+	})
+	text := strings.Repeat("%PDF", 100_000)
+	id, err := c.Print(context.Background(), ipp.Job{Name: "a", Format: ipp.FormatPDF, Media: ipp.A4.Name, Copies: 1,
+		Write: func(w io.Writer) error { _, err := io.WriteString(w, text); return err }})
+	if err != nil || id == 0 || refused != 1 || p.Count() != 1 || string(p.Printed[0]) != text {
+		t.Errorf("%d %v, refused %d times, %d printed", id, err, refused, p.Count())
+	}
+}
+
+// A document that breaks off never looks whole to the printer, and is no lost
+// answer.
+func TestADocumentThatCannotBeMade(t *testing.T) {
+	p := ipptest.New(t, false)
+	c, _ := find(t, p)
+	broken := errors.New("broken")
+	_, err := c.Print(context.Background(), ipp.Job{Name: "a", Format: ipp.FormatPDF, Media: ipp.A4.Name, Copies: 1,
+		Write: func(w io.Writer) error { _, _ = io.WriteString(w, "%PDF"); return broken }})
+	if !errors.Is(err, ipp.ErrDocument) || !errors.Is(err, broken) || errors.Is(err, ipp.ErrMaybe) || p.Count() != 0 {
+		t.Errorf("%v, %d printed", err, p.Count())
 	}
 }
 
@@ -123,7 +224,7 @@ func TestALostAnswerSaysThePrinterMayHaveIt(t *testing.T) {
 	p := ipptest.New(t, false)
 	c, _ := find(t, p)
 	ctx := context.Background()
-	job := ipp.Job{Name: "NeoPBX fax 41 a1", Format: ipp.FormatPDF, Media: ipp.A4.Name, Copies: 1, Data: []byte("%PDF")}
+	job := ipp.Job{Name: "NeoPBX fax 41 a1", Format: ipp.FormatPDF, Media: ipp.A4.Name, Copies: 1, Write: func(w io.Writer) error { _, err := io.WriteString(w, "%PDF"); return err }}
 	id, err := c.Create(ctx, job)
 	if err != nil {
 		t.Fatal(err)

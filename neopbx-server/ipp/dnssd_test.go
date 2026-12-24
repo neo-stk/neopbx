@@ -53,7 +53,7 @@ func TestThePrintersOfTheNetwork(t *testing.T) {
 	}
 	got := r.printers()
 	if len(got) != 2 || got[0].Name != "Archive" || got[0].Address.URI() != "ipp://192.0.2.21:631/ipp/print" ||
-		got[0].Find != "ipp://192.0.2.21:631/ipp/print" || got[1].Find != "192.0.2.20:631/ipp/print" || got[1].Name != "Office" || got[1].Address.URI() != "ipps://192.0.2.20:631/ipp/print" || got[1].Model != "Fernhill LaserPage [2J" {
+		got[0].Find != "192.0.2.21:631/ipp/print" || got[1].Find != "192.0.2.20:631/ipp/print" || got[1].Name != "Office" || got[1].Address.URI() != "ipps://192.0.2.20:631/ipp/print" || got[1].Model != "Fernhill LaserPage [2J" {
 		t.Errorf("%+v", got)
 	}
 }
