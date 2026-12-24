@@ -8,6 +8,7 @@ the tests of a merge from running.
 """
 
 import os
+import re
 import sys
 import unittest
 
@@ -91,6 +92,19 @@ class Areas(unittest.TestCase):
             if not any(plan.under(s, b) for s in specs):
                 gone.append("browser: " + b)
         self.assertEqual(gone, [])
+
+
+class SharedServer(unittest.TestCase):
+    """What two browser specs must not share: they run beside each other on
+    one server, and a number both make is refused to the second."""
+
+    def test_an_internal_number_belongs_to_one_spec_file(self):
+        used = {}
+        for spec in plan.all_specs(ROOT):
+            with open(os.path.join(ROOT, plan.E2E, spec), encoding="utf-8") as f:
+                for number in set(re.findall(r"['\"`](8\d\d)['\"`]", f.read())):
+                    used.setdefault(number, []).append(spec)
+        self.assertEqual({n: files for n, files in used.items() if len(files) > 1}, {})
 
 
 if __name__ == "__main__":
