@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "Että puhelin hakee uudesta URL-osoitteestaan ensimmäisen tiedoston pyytämän uudelleenkäynnistyksen jälkeen.",
     "unconfirmed_common_files": "Yhteisten tiedostojen nimet ja järjestys laitteistoversioittain.",
-    "unconfirmed_device_ca_missing": "Valmistaja ei julkaise varmentajaa laitevarmenteilleen, joten niitä ei tarkisteta.",
+    "unconfirmed_device_ca_missing": "NeoPBX ei vielä pysty tarkistamaan tämän valmistajan laitevarmenteita.",
     "unconfirmed_device_certificate_mac": "Miten MAC-osoite näkyy laitevarmenteessa.",
     "unconfirmed_first_contact_switch": "Että puhelin vaihtaa omaan kansioonsa ensimmäisellä yhteydellä.",
     "unconfirmed_notify_auth": "Hyväksyykö puhelin uudelleenhaun NOTIFY-viestin todennusasetuksillaan.",

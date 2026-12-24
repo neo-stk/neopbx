@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "At telefonen henter fra sin nye URL efter den genstart, den første fil beder om.",
     "unconfirmed_common_files": "Navne og rækkefølge på de fælles filer for hver hardwarerevision.",
-    "unconfirmed_device_ca_missing": "Producenten offentliggør ingen udsteder for sine enhedscertifikater, så de kontrolleres ikke.",
+    "unconfirmed_device_ca_missing": "NeoPBX kan endnu ikke kontrollere denne producents enhedscertifikater.",
     "unconfirmed_device_certificate_mac": "Hvordan MAC-adressen står i enhedscertifikatet.",
     "unconfirmed_first_contact_switch": "At telefonen skifter til sin egen mappe ved første kontakt.",
     "unconfirmed_notify_auth": "Om telefonen accepterer NOTIFY til genhentning med sine godkendelsesindstillinger.",

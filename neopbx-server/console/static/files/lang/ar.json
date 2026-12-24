@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "أن الهاتف يجلب من عنوانه الجديد بعد إعادة التشغيل التي يطلبها الملف الأول.",
     "unconfirmed_common_files": "أسماء الملفات المشتركة وترتيبها لكل مراجعة عتاد.",
-    "unconfirmed_device_ca_missing": "لا تنشر الشركة المصنعة جهة إصدار لشهادات أجهزتها، لذا لا تُفحص.",
+    "unconfirmed_device_ca_missing": "لا يستطيع NeoPBX بعد فحص شهادات أجهزة هذه الشركة المصنعة.",
     "unconfirmed_device_certificate_mac": "كيف يظهر عنوان MAC في شهادة الجهاز.",
     "unconfirmed_first_contact_switch": "أن الهاتف ينتقل إلى مجلده الخاص عند الاتصال الأول.",
     "unconfirmed_notify_auth": "هل يقبل الهاتف رسالة NOTIFY لإعادة الجلب مع إعدادات المصادقة لديه.",

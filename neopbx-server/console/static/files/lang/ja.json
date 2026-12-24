@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "最初のファイルが求める再起動のあと、電話機が新しい URL から取得すること。",
     "unconfirmed_common_files": "ハードウェアリビジョンごとの共通ファイルの名前と順序。",
-    "unconfirmed_device_ca_missing": "メーカーがデバイス証明書の認証局を公開していないため、証明書は確認されません。",
+    "unconfirmed_device_ca_missing": "NeoPBX はこのメーカーのデバイス証明書をまだ確認できません。",
     "unconfirmed_device_certificate_mac": "デバイス証明書での MAC アドレスの書き方。",
     "unconfirmed_first_contact_switch": "電話機が最初の接続で自分のフォルダーに切り替えること。",
     "unconfirmed_notify_auth": "電話機が認証設定のもとで再取得の NOTIFY を受け入れるかどうか。",

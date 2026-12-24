@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "Telefonun, ilk dosyanın istediği yeniden başlatmadan sonra yeni URL'sinden indirdiği.",
     "unconfirmed_common_files": "Her donanım revizyonu için ortak dosyaların adları ve sırası.",
-    "unconfirmed_device_ca_missing": "Üretici cihaz sertifikaları için bir yetkili yayımlamıyor, bu yüzden denetlenmiyorlar.",
+    "unconfirmed_device_ca_missing": "NeoPBX bu üreticinin cihaz sertifikalarını henüz denetleyemiyor.",
     "unconfirmed_device_certificate_mac": "MAC adresinin cihaz sertifikasında nasıl yer aldığı.",
     "unconfirmed_first_contact_switch": "Telefonun ilk temasta kendi klasörüne geçtiği.",
     "unconfirmed_notify_auth": "Telefonun kimlik doğrulama ayarlarıyla yeniden indirme NOTIFY'ını kabul edip etmediği.",

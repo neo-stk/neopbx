@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "कि पहली फ़ाइल के माँगे रीस्टार्ट के बाद फ़ोन अपने नए URL से फ़ाइलें लेता है।",
     "unconfirmed_common_files": "हर हार्डवेयर संस्करण के लिए साझा फ़ाइलों के नाम और क्रम।",
-    "unconfirmed_device_ca_missing": "निर्माता अपने डिवाइस प्रमाणपत्रों का प्राधिकरण प्रकाशित नहीं करता, इसलिए उन्हें जाँचा नहीं जाता।",
+    "unconfirmed_device_ca_missing": "NeoPBX अभी इस निर्माता के डिवाइस प्रमाणपत्रों को जाँच नहीं सकता।",
     "unconfirmed_device_certificate_mac": "डिवाइस प्रमाणपत्र में MAC पता कैसे लिखा होता है।",
     "unconfirmed_first_contact_switch": "कि फ़ोन पहले संपर्क पर अपने फ़ोल्डर पर चला जाता है।",
     "unconfirmed_notify_auth": "क्या फ़ोन अपनी प्रमाणीकरण सेटिंग के साथ फिर से लेने वाला NOTIFY स्वीकार करता है।",

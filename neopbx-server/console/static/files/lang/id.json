@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "Bahwa telepon mengambil dari URL barunya setelah mulai ulang yang diminta file pertama.",
     "unconfirmed_common_files": "Nama dan urutan file bersama untuk setiap revisi perangkat keras.",
-    "unconfirmed_device_ca_missing": "Pabrikan tidak menerbitkan otoritas untuk sertifikat perangkatnya, jadi sertifikat itu tidak diperiksa.",
+    "unconfirmed_device_ca_missing": "NeoPBX belum dapat memeriksa sertifikat perangkat dari pabrikan ini.",
     "unconfirmed_device_certificate_mac": "Bagaimana alamat MAC muncul di sertifikat perangkat.",
     "unconfirmed_first_contact_switch": "Bahwa telepon pindah ke foldernya sendiri pada kontak pertama.",
     "unconfirmed_notify_auth": "Apakah telepon menerima NOTIFY ambil ulang dengan pengaturan autentikasinya.",

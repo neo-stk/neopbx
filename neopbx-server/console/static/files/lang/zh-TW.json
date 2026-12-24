@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "話機在第一個檔案要求重啟後，會從新 URL 獲取檔案。",
     "unconfirmed_common_files": "各硬體版本的通用檔名稱和順序。",
-    "unconfirmed_device_ca_missing": "廠商沒有公佈裝置證書的頒發機構，因此不會檢查這些證書。",
+    "unconfirmed_device_ca_missing": "NeoPBX 目前還無法檢查此廠商的裝置證書。",
     "unconfirmed_device_certificate_mac": "MAC 地址在裝置證書中的寫法。",
     "unconfirmed_first_contact_switch": "話機在首次聯絡時切換到自己的資料夾。",
     "unconfirmed_notify_auth": "話機在其認證設定下是否接受重新獲取的 NOTIFY。",

@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "Hogy a telefon az első fájl által kért újraindítás után az új URL-jéről tölt le.",
     "unconfirmed_common_files": "A közös fájlok neve és sorrendje hardverváltozatonként.",
-    "unconfirmed_device_ca_missing": "A gyártó nem tesz közzé hitelesítésszolgáltatót az eszköztanúsítványaihoz, ezért nincsenek ellenőrizve.",
+    "unconfirmed_device_ca_missing": "A NeoPBX még nem tudja ellenőrizni ennek a gyártónak az eszköztanúsítványait.",
     "unconfirmed_device_certificate_mac": "Hogyan szerepel a MAC-cím az eszköztanúsítványban.",
     "unconfirmed_first_contact_switch": "Hogy a telefon az első kapcsolatkor átvált a saját mappájára.",
     "unconfirmed_notify_auth": "Hogy a telefon elfogadja-e az újraletöltési NOTIFY-t a hitelesítési beállításaival.",

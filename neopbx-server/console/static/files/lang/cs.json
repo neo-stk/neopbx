@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "Že telefon po restartu, o který žádá první soubor, stahuje ze své nové adresy URL.",
     "unconfirmed_common_files": "Názvy a pořadí společných souborů pro každou revizi hardwaru.",
-    "unconfirmed_device_ca_missing": "Výrobce nezveřejňuje autoritu pro certifikáty zařízení, takže se neověřují.",
+    "unconfirmed_device_ca_missing": "NeoPBX zatím nemůže certifikáty zařízení tohoto výrobce ověřit.",
     "unconfirmed_device_certificate_mac": "Jak je adresa MAC uvedena v certifikátu zařízení.",
     "unconfirmed_first_contact_switch": "Že se telefon při prvním kontaktu přepne do své vlastní složky.",
     "unconfirmed_notify_auth": "Zda telefon přijme NOTIFY pro opětovné stažení se svým nastavením ověřování.",

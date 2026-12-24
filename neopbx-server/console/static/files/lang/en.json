@@ -9262,7 +9262,7 @@
     "transport_udp": "UDP",
     "unconfirmed_bootstrap_reboot": "That the phone fetches from its new URL after the reboot the first file asks for.",
     "unconfirmed_common_files": "The names and order of the common files per hardware revision.",
-    "unconfirmed_device_ca_missing": "The vendor publishes no authority for its device certificates, so they are not checked.",
+    "unconfirmed_device_ca_missing": "NeoPBX cannot check this vendor's device certificates yet.",
     "unconfirmed_device_certificate_mac": "How the MAC address appears in the device certificate.",
     "unconfirmed_first_contact_switch": "That the phone switches to its own folder at first contact.",
     "unconfirmed_notify_auth": "Whether the phone accepts the resync NOTIFY with its authentication settings.",
