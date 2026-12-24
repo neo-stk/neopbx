@@ -57,15 +57,16 @@ class PaperState {
   bool get ended => state != 'printing';
 }
 
-/// The program that prints.
+/// The program that prints. Each phone system and account (PaperServer.key) has a journal of its own, so none hears
+/// of another's jobs.
 abstract interface class PaperProgram {
-  Future<PaperOffer> printers();
+  Future<PaperOffer> printers(String key);
 
   /// Prints a job, or follows it when it was given before; ends with its end.
-  Stream<PaperState> print(PaperWork work, Uint8List pdf);
+  Stream<PaperState> print(String key, PaperWork work, Uint8List pdf);
 
   /// Takes a job back that is not printed yet; it is never printed here again.
-  Future<void> drop(String job);
+  Future<void> drop(String key, String job);
 }
 
 class LocalPaperProgram implements PaperProgram {
@@ -75,8 +76,8 @@ class LocalPaperProgram implements PaperProgram {
   final String directory;
 
   @override
-  Future<PaperOffer> printers() async {
-    final r = await Process.run(program, ['paper-printers', '--dir', directory], stdoutEncoding: utf8);
+  Future<PaperOffer> printers(String key) async {
+    final r = await Process.run(program, ['paper-printers', '--dir', directory, '--for', key], stdoutEncoding: utf8);
     if (r.exitCode != 0) throw const FileSystemException('paper-printers');
     final j = jsonDecode(r.stdout as String) as Map<String, Object?>;
     return (
@@ -91,13 +92,13 @@ class LocalPaperProgram implements PaperProgram {
   }
 
   @override
-  Future<void> drop(String job) async {
-    final r = await Process.run(program, ['paper-drop', '--dir', directory, '--job', job]);
+  Future<void> drop(String key, String job) async {
+    final r = await Process.run(program, ['paper-drop', '--dir', directory, '--for', key, '--job', job]);
     if (r.exitCode != 0) throw const FileSystemException('paper-drop');
   }
 
   @override
-  Stream<PaperState> print(PaperWork work, Uint8List pdf) {
+  Stream<PaperState> print(String key, PaperWork work, Uint8List pdf) {
     Process? process;
     var ended = false;
     late final StreamController<PaperState> out;
@@ -107,6 +108,8 @@ class LocalPaperProgram implements PaperProgram {
           'paper-print',
           '--dir',
           directory,
+          '--for',
+          key,
           '--job',
           work.id,
           '--printer',
@@ -161,8 +164,8 @@ final paperProgramProvider = Provider<PaperProgram?>((ref) {
 
 /// The phone system's side.
 abstract interface class PaperServer {
-  /// Which phone system it is.
-  String get system;
+  /// Which phone system it is, and which account there.
+  String get key;
 
   /// Whether the person may offer this computer's printers.
   Future<bool> allowed();
@@ -173,10 +176,10 @@ abstract interface class PaperServer {
 }
 
 class ApiPaperServer implements PaperServer {
-  ApiPaperServer(this.system, this._api);
+  ApiPaperServer(this.key, this._api);
 
   @override
-  final String system;
+  final String key;
   final api.NeoPbxApi _api;
 
   @override
@@ -231,7 +234,16 @@ final paperServerProvider = FutureProvider<PaperServer?>((ref) async {
   final id = systems.activeId;
   if (id == null) return null;
   final connection = await ref.watch(connectionProvider(id).future);
-  return connection == null ? null : ApiPaperServer(id, connection.api);
+  if (connection == null) return null;
+  // The account's id, not its name: a new account may get the name of a deleted one
+  try {
+    return ApiPaperServer('$id/${(await connection.api.getBootstrap()).user.id}', connection.api);
+  } on Object {
+    // Without a network at the start of the computer: asked again until there is one
+    final again = Timer(const Duration(seconds: 30), ref.invalidateSelf);
+    ref.onDispose(again.cancel);
+    return null;
+  }
 });
 
 /// Whether the switch shows: for who changes the fax settings or edits boxes.
@@ -259,12 +271,28 @@ class PaperView {
 /// Null while the computer's printers print nothing for this phone system.
 final paperPrintersProvider = NotifierProvider<PaperPrinters, PaperView?>(PaperPrinters.new);
 
+/// What this computer prints for one phone system and account.
+class _Desk {
+  _Desk(this.key);
+
+  final String key;
+  final jobs = <String, PaperState>{};
+  final running = <String>{};
+  final ends = <String, void Function()>{};
+
+  /// How often a job could not be fetched or its program ended without an end.
+  final misses = <String, int>{};
+}
+
 class PaperPrinters extends Notifier<PaperView?> {
   static const every = Duration(minutes: 1);
 
-  final _jobs = <String, PaperState>{};
-  final _running = <String>{};
-  final _ends = <String, void Function()>{};
+  /// After how many misses a job is given up, so the faxes behind it get their turn: few when the phone system
+  /// refuses it, more when the network or the program may be at fault.
+  static const refusals = 3;
+  static const failures = 10;
+
+  final _desks = <String, _Desk>{};
   Timer? _timer;
   bool _busy = false;
   bool _again = false;
@@ -272,13 +300,11 @@ class PaperPrinters extends Notifier<PaperView?> {
 
   @override
   PaperView? build() {
-    final system = ref.watch(desktopSettingsProvider.select((s) => s.value?.paperPrinters));
-    final before = _server?.system;
-    _server = ref.watch(paperServerProvider).value;
-    final on = system != null && system == _server?.system;
-    if (!on || before != system) _endAll();
+    final on = ref.watch(desktopSettingsProvider.select((s) => s.value?.paperPrinters ?? const {}));
+    // What prints for another phone system goes on: the person only looks elsewhere
+    final server = _server = ref.watch(paperServerProvider).value;
     ref.onDispose(() => _timer?.cancel());
-    if (!on) return null;
+    if (server == null || !on.contains(server.key)) return null;
     ref.listen(liveEventMessagesProvider, (_, next) {
       final m = next.value;
       if (m != null && (m.type == 'fax.print_waiting' || m.type == 'resync')) unawaited(report());
@@ -288,27 +314,18 @@ class PaperPrinters extends Notifier<PaperView?> {
     return const PaperView();
   }
 
-  bool get _on {
-    if (!ref.mounted) return false;
-    final system = ref.read(desktopSettingsProvider).value?.paperPrinters;
-    return system != null && system == _server?.system;
-  }
+  /// Whether this computer prints for a phone system and account.
+  bool _prints(String key) =>
+      ref.mounted && (ref.read(desktopSettingsProvider).value?.paperPrinters.contains(key) ?? false);
 
-  /// Ends what this computer still prints for a phone system it prints for no more: a fax that waits for the
-  /// printer, here or in the computer's print system, would come out whenever the printer is back.
-  void _endAll() {
-    final program = ref.read(paperProgramProvider);
-    for (final id in [..._ends.keys]) {
-      if (program != null) unawaited(_drop(program, id));
-    }
-    _jobs.clear();
-  }
+  /// Whether that one is the one the app shows, too.
+  bool _shows(String key) => _prints(key) && _server?.key == key;
 
-  Future<void> _drop(PaperProgram program, String id) async {
-    _ends[id]?.call();
-    _jobs.remove(id);
+  Future<void> _drop(PaperProgram program, _Desk desk, String id) async {
+    desk.ends[id]?.call();
+    desk.jobs.remove(id);
     try {
-      await program.drop(id);
+      await program.drop(desk.key, id);
     } on Object {
       // The journal holds it still, so the next answer names it again
       appLog?.log('fax_printer', {'step': 'paper', 'kind': 'drop_failed'});
@@ -326,7 +343,7 @@ class PaperPrinters extends Notifier<PaperView?> {
       do {
         _again = false;
         await _reportOnce();
-      } while (_again && _on);
+      } while (_again && ref.mounted);
     } finally {
       _busy = false;
     }
@@ -335,89 +352,110 @@ class PaperPrinters extends Notifier<PaperView?> {
   Future<void> _reportOnce() async {
     final server = _server;
     final program = ref.read(paperProgramProvider);
-    if (server == null || program == null || !_on) return;
+    if (server == null || program == null || !_shows(server.key)) return;
+    final desk = _desks.putIfAbsent(server.key, () => _Desk(server.key));
     final PaperOffer offer;
     try {
-      offer = await program.printers();
+      offer = await program.printers(desk.key);
     } on Object {
       appLog?.log('fax_printer', {'step': 'paper', 'kind': 'printers_failed'});
-      if (ref.mounted) state = const PaperView(readable: false);
+      if (_shows(desk.key)) state = const PaperView(readable: false);
       return;
     }
-    final told = Map.of(_jobs);
+    if (!_shows(desk.key)) return;
+    final told = Map.of(desk.jobs);
     final PaperAnswer answer;
     try {
       answer = await server.report(offer, told);
     } on ApiException catch (e) {
       // A refusal says why; without a network the next minute tries again
-      if (_on && e.failure == ApiFailure.refused && !e.signedOut) state = PaperView(problem: e.message);
+      if (_shows(desk.key) && e.failure == ApiFailure.refused && !e.signedOut) state = PaperView(problem: e.message);
       return;
     } on Object {
       return; // the next minute tries again, and the server counts it as off meanwhile
     }
-    if (!_on || !identical(server, _server)) return;
-    state = PaperView(refused: answer.refused);
-    final work = answer.work;
+    if (!_prints(desk.key)) return;
+    if (_shows(desk.key)) state = PaperView(refused: answer.refused);
     for (final id in answer.drop) {
-      unawaited(_drop(program, id));
+      unawaited(_drop(program, desk, id));
     }
     // The server has their end: it asks for them no more
     for (final e in told.entries) {
-      if (e.value.ended && !work.any((w) => w.id == e.key)) _jobs.remove(e.key);
+      if (e.value.ended && !answer.work.any((w) => w.id == e.key)) desk.jobs.remove(e.key);
     }
-    for (final w in work) {
-      if (_running.add(w.id)) unawaited(_print(server, program, offer.computer, w));
+    desk.misses.removeWhere((id, _) => !answer.work.any((w) => w.id == id) && !desk.running.contains(id));
+    for (final w in answer.work) {
+      if (desk.running.add(w.id)) unawaited(_print(server, program, desk, offer.computer, w));
     }
   }
 
-  Future<void> _print(PaperServer server, PaperProgram program, String computer, PaperWork w) async {
+  Future<void> _print(PaperServer server, PaperProgram program, _Desk desk, String computer, PaperWork w) async {
+    var fetched = false;
+    void missed({required bool refused}) {
+      if (desk.jobs[w.id]?.ended ?? false) return;
+      desk.jobs.remove(w.id);
+      final n = desk.misses.update(w.id, (n) => n + 1, ifAbsent: () => 1);
+      if (n < (refused ? refusals : failures) || !_prints(desk.key)) return;
+      // Given to the program, it may be on paper; never fetched, it is not
+      desk.jobs[w.id] = fetched ? const PaperState('unsure') : const PaperState('failed', 'no_document');
+      unawaited(report());
+    }
+
     try {
       final pdf = await server.document(computer, w.id);
-      if (!_on || _server?.system != server.system) return;
-      final ended = Completer<void>();
+      if (!_prints(desk.key)) return;
+      fetched = true;
+      final ended = Completer<bool>();
       late final StreamSubscription<PaperState> states;
       void end() {
         unawaited(states.cancel());
-        if (!ended.isCompleted) ended.complete();
+        if (!ended.isCompleted) ended.complete(false);
       }
 
       states = program
-          .print(w, pdf)
+          .print(desk.key, w, pdf)
           .listen(
             (s) {
               if (!ref.mounted) return end();
-              _jobs[w.id] = s;
+              desk.jobs[w.id] = s;
               unawaited(report());
             },
             onError: (Object e) => ended.isCompleted ? null : ended.completeError(e),
-            onDone: () => ended.isCompleted ? null : ended.complete(),
+            onDone: () => ended.isCompleted ? null : ended.complete(true),
           );
-      _ends[w.id] = end;
-      await ended.future;
+      desk.ends[w.id] = end;
       // The program ended without an end: the server hands the job out again
-      if (!(_jobs[w.id]?.ended ?? false)) _jobs.remove(w.id);
-    } on Object {
-      if (!(_jobs[w.id]?.ended ?? false)) _jobs.remove(w.id);
+      if (await ended.future) missed(refused: false);
+    } on Object catch (e) {
       appLog?.log('fax_printer', {'step': 'paper', 'kind': 'print_failed'});
+      final status = e is ApiException && e.failure == ApiFailure.refused ? e.status : 0;
+      missed(refused: status >= 400 && status < 500 && status != 401 && status != 429);
     } finally {
-      _ends.remove(w.id);
-      _running.remove(w.id);
+      desk.ends.remove(w.id);
+      desk.running.remove(w.id);
     }
   }
 
-  /// Turns it on or off; off takes the printers out of the phone system.
+  /// Turns it on or off for the phone system the app shows and the account there; off takes the printers out of it,
+  /// and what still waits here is not printed.
   Future<void> turn({required bool on}) async {
     final server = _server ?? await ref.read(paperServerProvider.future);
-    if (on && server == null) return;
-    await ref.read(desktopSettingsProvider.notifier).setPaperPrinters(on ? server!.system : null);
-    if (on || server == null) return;
+    if (server == null) return;
+    await ref.read(desktopSettingsProvider.notifier).setPaperPrinters(server.key, on: on);
+    if (on) return;
+    final program = ref.read(paperProgramProvider);
+    if (program == null) return;
+    final desk = _desks.remove(server.key) ?? _Desk(server.key);
+    final running = [...desk.ends.keys];
+    for (final id in running) {
+      unawaited(_drop(program, desk, id));
+    }
+    desk.jobs.clear();
     try {
-      final program = ref.read(paperProgramProvider);
-      final offer = await program?.printers();
-      if (program == null || offer == null) return;
+      final offer = await program.printers(desk.key);
       // Also what an app before this one left with the print system
-      for (final id in offer.held) {
-        unawaited(_drop(program, id));
+      for (final id in offer.held.where((id) => !running.contains(id))) {
+        unawaited(_drop(program, desk, id));
       }
       await server.remove(offer.computer);
     } on Object {
