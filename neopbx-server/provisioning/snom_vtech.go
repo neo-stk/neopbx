@@ -31,6 +31,8 @@ type snomVtechData struct {
 	SyslogPort, ResyncMinutes            int
 	// OwnHTTPS: the phone meets the certificate at its fetches too
 	OwnHTTPS bool
+	// Checks: the phone has the authority, so its check goes on
+	Checks bool
 }
 
 // vtechCodecs are the codec_priority values (sip_account.x.codec_priority.n)
@@ -59,7 +61,8 @@ func snomVtechView(v *Vendor, base snomData, in RenderInput, warn func(string, .
 	// name the server. The check was off so far, so it goes on only where
 	// the certificate does
 	if in.Trust.Given() && in.Trust.Unnamed == "" {
-		d.AuthorityURL, d.OwnHTTPS = in.Trust.URL, in.Trust.HTTPS
+		d.AuthorityURL, d.AuthorityURLs, d.OwnHTTPS = in.Trust.URL, in.Trust.urls(9), in.Trust.HTTPS
+		d.Checks = in.Trust.Held
 	}
 	d.Profile = p
 	if len(p.Lines) > m.Lines {

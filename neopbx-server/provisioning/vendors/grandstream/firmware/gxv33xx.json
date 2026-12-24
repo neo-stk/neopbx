@@ -9,6 +9,7 @@
   ],
   "settings": [
     "CACertificates.1",
+    "CACertificates.2",
     "EEE.mode.enable",
     "account.N.audio.cryptoLifeTime",
     "account.N.audio.fec.enable",

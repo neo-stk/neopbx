@@ -368,7 +368,7 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 	if spec == nil && phonebookName.MatchString(req.File) {
 		return s.logPhonebook(req, s.decidePhonebook(ctx, set, req, d, m, &ph))
 	}
-	if spec == nil && strings.EqualFold(req.File, AuthorityFile) {
+	if spec == nil && isAuthorityFile(req.File) {
 		return s.decideAuthority(ctx, set, req, m, &ph)
 	}
 	if spec == nil {
@@ -406,7 +406,7 @@ func (s *Service) decideOwn(ctx context.Context, set Settings, req PhoneRequest)
 		logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 		return notReady()
 	}
-	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, s.took(d, m, &ph, spec.Name, mark), trust)
+	return s.served(ctx, set, req, &ph, o, ReasonConfig, r.Body, spec.ContentType, s.took(d, m, &ph, spec.Name, mark), trust, s.hostsFor(set, ph).tlsHosts(p.overTLS()))
 }
 
 // decideMAC answers a request on the MAC path.
@@ -484,7 +484,7 @@ func (s *Service) decideMAC(ctx context.Context, set Settings, req PhoneRequest)
 			logging.Logf("provisioning", "ERROR: write %s for %s: %v", spec.Name, ph, err)
 			return notReady()
 		}
-		return s.served(ctx, set, req, &ph, o, ReasonBootstrap, r.Body, spec.ContentType, "", nil)
+		return s.served(ctx, set, req, &ph, o, ReasonBootstrap, r.Body, spec.ContentType, "", nil, nil)
 	}
 	return refuse(ReasonUnknownFile, false)
 }
@@ -607,8 +607,8 @@ func userAgentForm(raw string, ua UserAgent) string {
 
 // served records what the phone showed and answers the file. config marks the
 // configuration the phone has whole with this file (took), "" for none, and
-// trust is what the file handed over.
-func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph *Phone, o outcome, reason string, body []byte, ctype, config string, trust *PhoneTrust) outcome {
+// trust is what the file handed over and hosts those it named.
+func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph *Phone, o outcome, reason string, body []byte, ctype, config string, trust *PhoneTrust, hosts []string) outcome {
 	now := s.now()
 	remember := ""
 	if s.windowOpen(ph, req.Address) && !req.Proxied {
@@ -624,11 +624,19 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 		last.IPUIs = ph.LastFetch.IPUIs
 	}
 	switch m := s.Catalog.Model(ph.Model); {
-	case reason == ReasonConfig && AuthorityWay(m) == AuthorityInFile:
+	case reason == ReasonConfig && (AuthorityWay(m) == AuthorityInFile || AuthorityWay(m) == AuthorityCheckOff):
 		last.Authorities = trust.fingerprints(m)
+	case reason == ReasonConfig && trust.givenURL() == "":
+		// Its file names no authority any more; what it kept is not known
 	case ph.LastFetch != nil:
 		// It loads the authority with a request of its own
 		last.Authorities = ph.LastFetch.Authorities
+		if reason == ReasonConfig && checksOnceGiven(m) && trust.Held && !slices.Contains(last.Authorities, checkedMark) {
+			last.Authorities = append(slices.Clone(last.Authorities), checkedMark)
+		}
+	}
+	if last.Hosts = hosts; reason != ReasonConfig && ph.LastFetch != nil {
+		last.Hosts = ph.LastFetch.Hosts
 	}
 	if last.Config, last.Settles = config, config != ""; config == "" && ph.LastFetch != nil {
 		last.Config = ph.LastFetch.Config

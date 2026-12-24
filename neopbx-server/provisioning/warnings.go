@@ -48,6 +48,9 @@ const (
 	// WarnAuthorityMissing: the server does not have the authority of its
 	// certificate, so it cannot hand it to phones.
 	WarnAuthorityMissing = "authority_missing"
+	// WarnAuthorityOnePlace: the server's certificate is about to change, and
+	// the model cannot hold the next one's authority next to the one in use.
+	WarnAuthorityOnePlace = "authority_one_place"
 	// WarnCertificateName: the server's certificate does not name the host
 	// the phone reaches it by, so the phone refuses it.
 	WarnCertificateName = "certificate_name"
@@ -77,6 +80,8 @@ var warningTexts = map[string]warningText{
 	WarnAuthorityByHand: {"load the server's certificate authority on the %s itself, or use a certificate from a public authority, for example Let's Encrypt: its maker names no setting for the file",
 		[]string{"model"}},
 	WarnAuthorityMissing: {"the %s cannot check the server's certificate: the server does not have the authority that signed it. Add the authority's certificate to the end of the certificate file",
+		[]string{"model"}},
+	WarnAuthorityOnePlace: {"the %s holds one certificate authority by its maker's documents, and the server's certificate is about to change to one of another. Load the next authority on the phone right after the change",
 		[]string{"model"}},
 	WarnCertificateName: {"the server's certificate does not name %s, the address the phone uses, so the phone refuses the server", []string{"host"}},
 	WarnSyslogOutside:   {"the log server %s is outside the server's networks or its name is unknown, so the file leaves it out", []string{"host"}},

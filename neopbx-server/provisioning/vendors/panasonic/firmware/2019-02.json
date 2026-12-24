@@ -5,6 +5,11 @@
       "title": "KX-HDV130/KX-HDV230/KX-HDV330/KX-HDV340/KX-HDV430 Administrator Guide (configuration file format, provisioning, User-Agent, parameter list, flexible keys, DSS console)",
       "version": "Document Version 2019-02",
       "url": "https://www.psn-web.net/cs-im/Global/SIPPHONE/sipphone_net/download/HDV430/manual/ag/HDV130_230_330_340_430_AG(en)_VA.pdf"
+    },
+    {
+      "title": "Release Note KX-HDV230 (Group Paging of BroadWorks: an INVITE with answer-after=0, SIGNALING_AUTO_ANS_ENABLE_n; the same in those of the KX-HDV130 and KX-HDV330)",
+      "version": "read 2026-12-24",
+      "url": "https://docs.connect.panasonic.com/pcc/support/sipphone/download/HDV230/fw/releasenote/HDV230_new.html"
     }
   ],
   "settings": [

@@ -120,6 +120,7 @@ itself, with the vendor's own documentation as the source. The engine adds them 
 | `fanvil` | the same two forms as generic |
 | `grandstream` | `Call-Info: answer-after=0` |
 | `mitel` | `Alert-Info: <http://auto-answer.invalid>;info=alert-autoanswer;delay=0` |
+| `panasonic` | `Call-Info: <sip:auto-answer.invalid>;answer-after=0` |
 
 `Runtime.VendorOf` names a device's vendor from the provisioned phone that uses it (a DECT base's
 handsets have the base's); the ring group store keeps that in memory with the groups. Every other
@@ -131,21 +132,27 @@ phone refuses calls from anywhere but the server (`provisioning.AnswersByHeader`
 
 | Phones | Answers by header | Takes calls from the server alone | During a call |
 |---|---|---|---|
-| Yealink desk phones on firmware 83, 84 and 86, T56A and T58V | `features.intercom.allow` 1 | `sip.trust_ctrl` 1 | rings (`features.intercom.barge` stays 0) |
+| Yealink desk phones on firmware 83, 84 and 86, T56A, T58V, T58A, T58W, CP965 | `features.intercom.allow` 1 | `sip.trust_ctrl` 1 | rings (`features.intercom.barge` stays 0) |
 | Snom desk phones, PA1+, SP800 | `answer_after_policy` not_busy | `filter_registrar` on | rings |
 | Mitel | `sip allow auto answer` 1 | `sip whitelist` 1 | rings (`sip intercom allow barge in` 0) |
+| Panasonic KX-HDV | `SIGNALING_AUTO_ANS_ENABLE_n` Y, the factory setting | `SIP_DETECT_SSAF_n` Y | the server asks no phone in a call |
+
+Panasonic's release notes name an INVITE with `answer-after=0` for BroadWorks' group paging and not the
+header, which BroadWorks sends as Call-Info. A phone that reads another form rings.
 
 NeoPBX sets up no other phone for it. Such a phone rings for a page or an intercom call, unless its
 maker switched answering by header on:
 
 - Grandstream: Accept Incoming SIP from Proxy Only compares the address in the request with the
   server's, and in a call from any phone system that address is the phone's own. It would refuse every
-  call, so the driver leaves it and answering by header off.
-- Yealink DECT bases, Snom C520, AudioCodes, Avaya, Panasonic, Alcatel-Lucent: the documents name a
-  switch for answering, or none, and no setting that lets in the server alone.
-- Yealink T58A, T58W and CP965: their guide (V86.11) was not read for these settings.
+  call, so the driver leaves it and answering by header off. Authenticate Incoming INVITE makes the
+  phone ask the caller for its SIP password, which only the server has; NeoPBX does not answer that yet.
+- Snom C520, AudioCodes, Avaya, Alcatel-Lucent: the documents name a switch for answering and no setting
+  that lets in the server alone.
+- Yealink DECT bases, Snom C620: the documents name the limit (`sip.trust_ctrl`,
+  `trusted_servers.only_accept_sip_account_servers`) and no switch for answering.
 - Fanvil: no parameter reference is public.
-- Snom C620, M300 to M900, Auerswald, Cisco, Mediatrix: no setting for answering by header.
+- Snom M300 to M900, Auerswald, Cisco, Mediatrix: no setting for answering by header.
 - Algo paging adapters answer every call to their page extension by themselves.
 
 Only the server puts such a header on a call. It is on both sides of every call as a party of its own

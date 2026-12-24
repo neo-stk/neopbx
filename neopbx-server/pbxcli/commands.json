@@ -765,6 +765,16 @@
       ]
     },
     {
+      "name": "certificates use-now",
+      "summary": "Use the certificate that waits for desk phones now.",
+      "description": "The server keeps its old certificate until every desk phone can check the new one. This puts the new one into use anyway. Phones that are not ready refuse the server until its authority is loaded on them.",
+      "route": "POST /api/certificates/use-now",
+      "permission": "server.config",
+      "examples": [
+        "neopbx certificates use-now"
+      ]
+    },
+    {
       "name": "certificates order",
       "summary": "Order a certificate from Let's Encrypt or the ACME directory now.",
       "description": "The order runs in the background; certificates status shows when it is done. Without --force it starts only when the certificate is missing, names another host or is due for renewal. The server renews by itself a third of the certificate's time before the end.",

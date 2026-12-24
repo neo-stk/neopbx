@@ -176,6 +176,8 @@ type snomData struct {
 	// C520's address
 	Authorities  []string
 	AuthorityURL string
+	// AuthorityURLs are the same one by one, for the C620
+	AuthorityURLs []string
 }
 
 func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any)) (any, error) {
