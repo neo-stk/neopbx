@@ -4,8 +4,8 @@
 - Native install: a `rollback` to a version that cannot open the database changes nothing any more. It says so before it
   stops the server and names the way back with the older database. Until now the older server stayed down, and going
   forward again replaced the kept database with one the older version refuses. `rollback --with-database` also works
-  right after such a rollback, and when the version before does not come up, the newer one runs again with all its
-  data (#3101).
+  right after such a rollback. When the version before does not come up, the newer one runs again with all its data,
+  and after a power cut in the middle `rollback --undo` takes the newest database back (#3101).
 - The desktop and phone apps, the web caller and the console load what they could not load once the server answers
   again, also when it could not be reached at their start: the status, the last calls, the badges and the fax list no
   longer stay missing. In the fax window, **Send fax** says that it waits for the phone system and comes on as soon as

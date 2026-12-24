@@ -191,16 +191,28 @@ the kept database of A.
 | The same | `rollback`, or an update to B or newer | B, or the newer one, runs with all data. The copy of A stays |
 | A runs with its own newer data, the copy is from before a later update | `rollback --with-database` | Refused: A runs already |
 | B runs, the copy's time is over | `rollback --with-database` | Refused: the copy is gone, a backup is the way |
-| Any rollback, the power goes in the middle | The machine starts | The newer binary with either database, or A with the copy. Each of them starts; run the rollback again if B runs |
+| Any rollback, the power goes in the middle | The machine starts | The newer server with either database, or A with the copy. Each of them starts. The newest database lies beside unless it is the one in place |
+| After that | `rollback --undo` | The newest database is back, with the server that opens it. The one that was in place is set aside in turn |
+| After that | Any command of the script | It finishes what the cut left of the binaries first, and says where the newest database lies |
 
 The same step twice gives the row for where the first one led. `install/test/native-walk.sh` walks every way of
-up to four steps through the script, a power cut before each change of a file included, and carries out each
-command a message names. `dbupdate/walk_test.go` walks them through the server's side with real databases.
+up to four steps through the script, with a power cut before each change of a file, 1.0.0's own script, a server
+that does not answer and a database on another disk. It fails when data is gone that the script had not named as
+lost, and it carries out each command a message names. `dbupdate/walk_test.go` walks them through the server's
+side with real databases, with days passing in between.
 
-`rollback --with-database` puts the database back first, in one rename, and then the binary. The newer database
-lies beside as `neopbx.db.undo` until the version before has come up. When anything fails until then, both go
-back and the server from before the rollback starts again. On another disk than the data folder the rollback
-checks the room for the copy before the server stops.
+`rollback --with-database` writes a second copy of the kept database beside the server's while the server still
+runs, so no server ever starts on the only one. Without room for a second copy it takes the only one, or refuses
+when the database is on another disk. Then it stops the server and sets the newest database aside as
+`neopbx.db.before-rollback-TIME`. The script removes that file once the version before has come up. When it does
+not, the file is the database again.
+
+No server removes it at a start, since after a cut it may be the only one with the newest data. It goes when
+`rollback --undo` takes it back, or 14 days after the cut, by the server or the script's next run. Don't use the name
+`neopbx.db.undo`: 1.1.0-rc.2 deletes that file at every start.
+
+Asking a kept database for its migrations writes nothing to it (`neopbx-server update migrations FILE`). When only
+older servers are there, they get a copy to look at.
 
 An update keeps the binary that lay beside the running one as `neopbx-server.older` until it is through. When the
 update fails, that binary goes back, so a copy from an earlier update still has its server.

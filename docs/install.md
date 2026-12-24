@@ -780,7 +780,7 @@ without the Docker ones (`SERVER_IMAGE`, `DATA_ROOT`, ...).
 | `stop [server\|asterisk]` | Stops both, or one, and keeps it stopped after a reboot. With calls up it asks before Asterisk stops. |
 | `start [server\|asterisk]` | Starts both, or one, and waits until they are up |
 | `update --from DIR \| --download` | See below |
-| `rollback [--with-database]` | See below |
+| `rollback [--with-database \| --undo]` | See below |
 | `uninstall [--purge]` | See below |
 | `owner-password` | Prints the first owner password file |
 | `realnet-timer on\|off\|status` | Runs the real-network smoke test every night, stops that, or shows the timer and the last result ([real-network-test.md](real-network-test.md)) |
@@ -839,7 +839,8 @@ also puts back the database from before the last update, whether `neopbx.sh` or 
 installed it. It names the copy, its version and its time and asks first. What came since then is
 lost: settings, accounts, the call log, and the entries of new recordings, voicemail messages and
 faxes. The copy is used up by that, and the server deletes it 14 days after the update. When the
-version before does not come up, either rollback puts everything back and the newer one runs again
+version before does not come up, either rollback puts everything back and the newer one runs again.
+After a power cut in the middle, `rollback --undo` takes back the newest database
 ([updates.md](updates.md#ways-through-updates-and-rollbacks)). When
 the update that brought the running version also changed Asterisk, the rollback puts the Asterisk
 tree from before back in its place too (the two trees change places like the binaries). That ends
