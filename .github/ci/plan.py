@@ -46,9 +46,10 @@ GO_ELSEWHERE = {"calls/browsercalls", "cmd/repotool"}
 # store runs them so in the pull request
 ON_POSTGRES = ["", "backup", "backup/copies", "backup/found", "backup/target", "console", "console/housekeeping",
                "console/store", "console/store/storetest"]
-# Seconds of work in one part, and how many tests of a kind run at once on a
-# runner's four cores; a part is about PART / speed long
-GO_PART, CALLS_PART, BROWSER_PART = 900, 900, 420
+# Seconds of tests in one part, each counted alone. About two call tests and
+# two browser specs run at once on a runner, and three to four Go packages, so a
+# part takes about five minutes with its set-up.
+GO_PART, CALLS_PART, BROWSER_PART = 700, 550, 420
 # A changed package that needs longer than this with the race detector runs
 # without it in a pull request, and with it on main
 RACE_LIMIT = 240
