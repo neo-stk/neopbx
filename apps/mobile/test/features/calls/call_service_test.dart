@@ -333,6 +333,7 @@ class _FakeSipUa implements ce.SipUserAgent {
   final ce.SipUaConfig config;
   bool started = false;
   bool stopped = false;
+  bool stopHangs = false;
   int reconnectCalls = 0;
   int _seq = 0;
   final List<_FakeSipSession> sessions = <_FakeSipSession>[];
@@ -408,6 +409,7 @@ class _FakeSipUa implements ce.SipUserAgent {
   @override
   Future<void> stop() async {
     stopped = true;
+    if (stopHangs) await Completer<void>().future;
     // As the SIP client: a stop gives up the hang-ups that wait, and says so
     if (heldHangups > 0) {
       heldHangups = 0;
@@ -1234,7 +1236,7 @@ void main() {
     late Map<String, Uint8List> pictures;
     late List<CallNotice> notices;
     late MobileCallService service;
-    late MobileCallService Function({Duration phoneMissingAfter, Duration phoneRetryAfter}) build;
+    late MobileCallService Function({Duration phoneMissingAfter, Duration phoneRetryAfter, Duration removeLimit}) build;
     // Phone systems with a sign-out that waits for their last call
     late Set<String> signingOut;
     late Duration statisticsEvery;
@@ -1272,8 +1274,12 @@ void main() {
       signingOut = <String>{};
       statisticsEvery = const Duration(hours: 1);
 
-      build = ({phoneMissingAfter = const Duration(seconds: 15), phoneRetryAfter = const Duration(seconds: 5)}) =>
-          MobileCallService(
+      build =
+          ({
+            phoneMissingAfter = const Duration(seconds: 15),
+            phoneRetryAfter = const Duration(seconds: 5),
+            removeLimit = const Duration(seconds: 10),
+          }) => MobileCallService(
             telecom: telecom,
             permissions: permissions,
             phoneDialer: dialer,
@@ -1282,6 +1288,7 @@ void main() {
             clock: () => now,
             phoneMissingAfter: phoneMissingAfter,
             phoneRetryAfter: phoneRetryAfter,
+            removeLimit: removeLimit,
             qualityRetryDelay: Duration.zero,
             tickInterval: const Duration(hours: 1),
             wakeRegistrationTimeout: const Duration(seconds: 2),
@@ -4755,6 +4762,31 @@ void main() {
       await until(() => told().isEmpty);
       expect(uas['fernhill'], isNot(same(removed)));
     });
+
+    test('a sign-out that never ends is said, and does not keep the next sign-in from its phone (#3059)', () async {
+      await noticeSub?.cancel();
+      await service.dispose();
+      service = build(
+        phoneMissingAfter: const Duration(milliseconds: 10),
+        removeLimit: const Duration(milliseconds: 300),
+      );
+      noticeSub = service.notices.listen(notices.add);
+      final sys = _system('fernhill');
+      await sync([sys]);
+      final before = uas['fernhill']!..stopHangs = true;
+
+      final signingOut = sync([sys.copyWith(signedIn: false)]);
+      await _pumpMicrotasks();
+      final signingIn = sync([sys]);
+      await _pumpUntil(() => service.phoneWatch.told.value.isNotEmpty);
+      expect(service.phoneWatch.told.value.keys, ['fernhill']);
+      expect(uas['fernhill'], same(before), reason: 'told while the sign-out still holds the sync up');
+
+      await Future.wait([signingOut, signingIn]);
+      expect(uas['fernhill'], isNot(same(before)));
+      expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+      expect(service.phoneWatch.told.value, isEmpty);
+    }, timeout: const Timeout(Duration(seconds: 20)));
 
     test('elsewhere call strip populates from live event + GET /api/me/calls and takes call here', () async {
       final s1 = _system('fernhill');

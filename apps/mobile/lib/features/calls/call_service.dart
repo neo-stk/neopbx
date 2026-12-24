@@ -89,6 +89,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     this.ringsItself = false,
     Duration phoneMissingAfter = const Duration(seconds: 15),
     this.phoneRetryAfter = const Duration(seconds: 5),
+    this.removeLimit = const Duration(seconds: 10),
     this.mayRing,
     this.callerPicture,
     RingToneFileWriter? ringToneFile,
@@ -628,6 +629,15 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     required Future<ServerConnection?> Function(String systemId) connectionFor,
   }) {
     _syncAgain = () => syncSystems(systems, activeSystemId: activeSystemId, connectionFor: connectionFor);
+    // Before the wait for the sync under way: a phone that waits behind it is missing too
+    final wanted = {
+      for (final s in systems)
+        if (s.signedIn && !_closedForSignOut.contains(s.id)) s.id,
+    };
+    if (!_disposed) {
+      phoneWatch.missingIds.where((id) => !wanted.contains(id)).toList(growable: false).forEach(phoneWatch.settled);
+      wanted.where((id) => !_slots.containsKey(id)).forEach(phoneWatch.missing);
+    }
     final run = _syncChain.then(
       (_) => _syncSystemsSerial(systems, activeSystemId: activeSystemId, connectionFor: connectionFor),
     );
@@ -641,6 +651,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// The first wait before the app tries by itself for a phone that is missing; each next one is
   /// twice as long, up to 12 times this one.
   final Duration phoneRetryAfter;
+
+  /// How long the other phone systems wait for the end of one that was signed out; longer than
+  /// [hangupWaitOnSignOut].
+  final Duration removeLimit;
 
   /// The last sync, asked for again while a phone system has no connection.
   Future<void> Function()? _syncAgain;
@@ -734,10 +748,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           sys.username != existing.system.username ||
           sys.installKeyId != existing.system.installKeyId;
       if (!wantedIds.contains(existingId) || identityChanged) {
-        await _removeSlot(existingId);
+        // The slot is out of the list at once; what is left of its end holds nobody else's phone up
+        await _removeSlot(existingId).timeout(removeLimit, onTimeout: () {});
       }
     }
 
+    // An older sync that ran meanwhile may have noted one that is signed out now
     for (final id in phoneWatch.missingIds.toList(growable: false)) {
       if (!wantedIds.contains(id) || _closedForSignOut.contains(id)) phoneWatch.settled(id);
     }
