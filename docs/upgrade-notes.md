@@ -31,18 +31,6 @@ call, so a call on hold, a muted person and a fax stay up. Without one the call 
 away, and the call log says "the other side was gone". Emergency calls are never asked. There is no setting for it. On an
 older image such a call stays up until somebody hangs up, as before, and Admin home says that the image is older.
 
-## A phone that Asterisk is slow to ring
-
-When Asterisk does not answer as the server dials a phone, the server now tries again for up to half a minute instead of
-taking the phone for out of reach. A caller hears the ringing for that much longer before forwarding or voicemail takes
-the call, and only then. A parked call waits on its slot meanwhile.
-
-## Recordings that were stopped during a call
-
-Without stereo, a recording that is stopped while the call goes on now ends exactly there, however many keys were pressed
-before. That needs this version's Asterisk image. On an older image the server leaves out a little more, so such a file
-can lack its last moments, about 0.04 seconds for each key pressed.
-
 ## The external address
 
 Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider
@@ -70,6 +58,18 @@ Only with an archive for voicemail or faxes. After a restore, a message or a fax
 this server made. New copies have a code in their name. For the ones that are there the server writes `older-copies.txt`
 into its folder on the target within the first hour after the update. Let that run once before you restore an old backup:
 a copy the server cannot tell from another file is listed under **Files without an entry** and can only be deleted then.
+
+## A phone that Asterisk is slow to ring
+
+When Asterisk does not answer as the server dials a phone, the server now tries again for up to half a minute instead of
+taking the phone for out of reach. A caller hears the ringing for that much longer before forwarding or voicemail takes
+the call, and only then. A parked call waits on its slot meanwhile.
+
+## Recordings that were stopped during a call
+
+Without stereo, a recording that is stopped while the call goes on now ends exactly there, however many keys were pressed
+before. That needs this version's Asterisk image. On an older image the server leaves out a little more, so such a file
+can lack its last moments, about 0.04 seconds for each key pressed.
 
 ## Greetings of IVR menus
 
