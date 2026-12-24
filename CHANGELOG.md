@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+### Changed
+- _(none yet)_
+
+---
+
+## [1.1.0-rc.2] — 2026-12-24
+
+This is a release candidate: it is only offered to servers on the pre-release update channel. It fixes what the
+tests of 1.1.0-rc.1 found. Everything new since 1.0.0 is listed under
+[1.1.0-rc.1](https://github.com/neo-stk/neopbx/blob/v1.1.0-rc.2/CHANGELOG.md#110-rc1--2026-12-24), and
+[Upgrading from 1.0.0](https://github.com/neo-stk/neopbx/blob/v1.1.0-rc.2/CHANGELOG.md#upgrading-from-100)
+says what to look at.
+
 ### Fixed
 - A native install always has a way back from an update with its SQLite database, also when the console installed it
   and when 1.0.0 started it. The new version works on a copy until it is healthy, and the version before comes back
@@ -792,7 +805,7 @@ The changes most people will notice:
 answers 403 now. GitHub forwards the old release and API addresses, so the update itself works.
 
 - Docker: update from the console's Updates page, or run
-  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0-rc.1`. The 1.0.0 manager downloads and
+  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0-rc.2`. The 1.0.0 manager downloads and
   checks the release and hands over to the release's own manager, which puts its `compose.yml` and
   itself into `/opt/neopbx`, pulls the images from `ghcr.io/neo-stk` and fixes `.env`. Only
   `compose.yml.prev` keeps the old path, for the way back with `neopbx-docker.sh rollback`.
@@ -802,15 +815,16 @@ answers 403 now. GitHub forwards the old release and API addresses, so the updat
   (#2596). Nothing restarts for it. For the release's Asterisk build run
   `sudo bash /opt/neopbx/neopbx.sh update --download` afterwards; it changes Asterisk only while no
   call is up. Without the Updates page:
-  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/v1.1.0-rc.1/neopbx.sh && sudo bash neopbx.sh update --download`.
+  `curl -fsSLO https://github.com/neo-stk/neopbx/releases/download/v1.1.0-rc.2/neopbx.sh && sudo bash neopbx.sh update --download`.
 - Desktop app on Linux: nothing to do. Once the new app replaces the fax printer's program, the
   program knows how the app was installed and goes with a removed deb or rpm.
 
 After the update, look at these. [upgrade-notes.md](docs/upgrade-notes.md) has every change of behaviour.
 
-- **Docker with HTTPS on:** the plain HTTP port 3376 stays open on every address until `/opt/neopbx/.env` has
-  `NEOPBX_PLAIN_HOST=127.0.0.1`. Add that line and run `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0-rc.1`,
-  unless a reverse proxy on another machine uses the port. New installs have it closed (#857).
+- **Docker with HTTPS on, installed before 1.0.0-rc.1:** the plain HTTP port 3376 stays open on every address until
+  `/opt/neopbx/.env` has `NEOPBX_PLAIN_HOST=127.0.0.1`. Admin Home warns about it. Add that line and run
+  `sudo bash /opt/neopbx/neopbx-docker.sh update --release 1.1.0-rc.2`, unless a reverse proxy on another machine uses the
+  port. Installs since 1.0.0-rc.1 have it closed (#857).
 - **External address:** behind a router without one, Admin Home says that calls may have no sound. Enter the router's
   public address or host name under **Settings**, **Network and certificates**.
 - **Desk phones:** leave them switched on. They fetch their settings and from then on refuse a server whose certificate
@@ -892,3 +906,4 @@ console, a web caller and apps, on top of NeoPBX's own Asterisk build.
 [1.0.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0-rc.2
 [1.0.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.0.0
 [1.1.0-rc.1]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.1
+[1.1.0-rc.2]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0-rc.2
