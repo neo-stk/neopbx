@@ -111,6 +111,7 @@ func recordingPBXWith(t *testing.T, exts []calls.Extension, rules []recording.Ru
 	}
 	pbx := calls.Start(t, setup)
 	svc.SetPort(pbx.ARI())
+	svc.SetFileTime(keepsTime(pbx.ARI()))
 	return pbx, &recordingSvc{Service: svc, db: db}
 }
 

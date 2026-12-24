@@ -119,6 +119,10 @@ apply hidden-caller.patch
 # still there, and only a line that does not answer loses it (#2959).
 apply silent-line.patch
 
+# The file of a recorded bridge keeps its time while a digit is pressed, so a
+# recording that is cut ends where it was cut (#2996).
+apply recorder-time.patch
+
 # Build the bundled pjproject libraries one after the other where its own
 # makefiles build one again from another, so make -j never has two sub-makes
 # write the same library (#1864).
