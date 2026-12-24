@@ -280,6 +280,16 @@ type ConnectionLost struct {
 // what it knows with Asterisk again, because events may have been lost.
 type ConnectionRestored struct{ At }
 
+// ContactsListed brings Asterisk's list of contacts, once after every
+// ConnectionRestored. It comes from the server (pbx.Service), not from
+// Asterisk. Failed says the list kept failing: Contacts are then the endpoints
+// that are online, and the list may still follow in another event.
+type ContactsListed struct {
+	At
+	Contacts []ListedContact
+	Failed   bool
+}
+
 // Kind implementations.
 
 func (StasisStart) Kind() string            { return "StasisStart" }
@@ -310,6 +320,7 @@ func (TextMessage) Kind() string            { return "TextMessageReceived" }
 func (ApplicationReplaced) Kind() string    { return "ApplicationReplaced" }
 func (ConnectionLost) Kind() string         { return "ConnectionLost" }
 func (ConnectionRestored) Kind() string     { return "ConnectionRestored" }
+func (ContactsListed) Kind() string         { return "ContactsListed" }
 
 // ChannelOf returns the channel an event is about and true, or false for
 // events that are not about one channel. For Dial it is the peer.

@@ -1,6 +1,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Calls to a phone whose registration Asterisk kept no longer go straight to voicemail for up to a minute after
+  Asterisk restarts, which every update that replaces it does. The phone rings at once, also as a member of a ring
+  group, and the console no longer shows it as offline for that time (#3064).
 - A Docker install made from release tarballs takes the new version when it is updated from the next release's
   tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
   afterwards is not the new version (#3055).
