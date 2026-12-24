@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI, authFile } from '../roles.ts';
 import { keptSession, uniqueName, write } from '../stack.ts';
+import { sitIdle } from '../idle.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -89,6 +90,7 @@ test.describe('Admin Home as owner (running system)', () => {
 	});
 
 	test('loads once and makes no polling requests while idle', async ({ page }) => {
+		await page.clock.install();
 		let homeRequests = 0;
 		page.on('request', (req) => {
 			if (req.method() === 'GET' && new URL(req.url()).pathname === '/api/console/home') {
@@ -100,8 +102,8 @@ test.describe('Admin Home as owner (running system)', () => {
 		await expect(page.getByRole('heading', { level: 2, name: 'Needs attention' })).toBeVisible();
 		expect(homeRequests).toBe(1);
 
-		// Stay completely idle for 4 seconds: must not poll
-		await page.waitForTimeout(4_000);
+		// It must not poll
+		await sitIdle(page, 15_000);
 		expect(homeRequests).toBe(1);
 	});
 
