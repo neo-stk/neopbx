@@ -3,6 +3,7 @@
 ### Fixed
 - Removing the desktop app installed from the .msi also takes out the phone links and the start at sign-in of the
   account that removes it, as with the .exe (#3121).
+- The tray menu of the desktop app on Linux shows its shortcut and its checkbox beside their own entries only (#3117).
 - Settings of the desktop app says when NeoPBX writes no log on this computer, why, and what to do about it (#3096).
 - The desktop and phone apps, the web caller and the console load what they could not load once the server answers
   again, also when it could not be reached at their start: the status, the last calls, the badges and the fax list no

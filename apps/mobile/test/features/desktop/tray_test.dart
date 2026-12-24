@@ -318,12 +318,16 @@ void main() {
         name: 'org.kde.StatusNotifierItem-4242-1',
         path: DBusObjectPath('/MenuBar'),
       );
-      final layout = await menuObject.callMethod('com.canonical.dbusmenu', 'GetLayout', [
-        const DBusInt32(0),
-        const DBusInt32(-1),
-        DBusArray.string(const []),
-      ]);
-      final rows = layout.returnValues[1].asStruct()[2].asVariantArray().map((v) => v.asStruct()).toList();
+      Future<List<List<DBusValue>>> read() async {
+        final layout = await menuObject.callMethod('com.canonical.dbusmenu', 'GetLayout', [
+          const DBusInt32(0),
+          const DBusInt32(-1),
+          DBusArray.string(const []),
+        ]);
+        return layout.returnValues[1].asStruct()[2].asVariantArray().map((v) => v.asStruct()).toList();
+      }
+
+      final rows = await read();
       Map<String, DBusValue> rowProps(int i) => rows[i][1].asStringVariantDict();
       expect(rows, hasLength(6));
       expect(rowProps(0)['enabled'], const DBusBoolean(false));
@@ -362,6 +366,13 @@ void main() {
       expect(await tray.set(icon: icon, tooltip: 'NeoPBX: In a call', menu: menu.sublist(3)), isTrue);
       final signal = await updated.timeout(const Duration(seconds: 2));
       expect(signal.values[0].asUint32(), 2);
+      // Its rows keep their ids, so none takes over what the panel knows of another
+      expect([for (final row in await read()) row[0].asInt32()], [4, 5, 6]);
+      await click(1); // Gone from the menu
+      await click(4);
+      await _until(() => clicks.length >= 3, 'the click in the new menu');
+      expect(clicks.last, 'quit');
+      expect(clicks, hasLength(3));
       await tray.remove();
     });
 
