@@ -135,7 +135,8 @@ phone refuses calls from anywhere but the server (`provisioning.AnswersByHeader`
 | Snom desk phones, PA1+, SP800 | `answer_after_policy` not_busy | `filter_registrar` on | rings |
 | Mitel | `sip allow auto answer` 1 | `sip whitelist` 1 | rings (`sip intercom allow barge in` 0) |
 
-Every other phone rings for a page or an intercom call:
+NeoPBX sets up no other phone for it. Such a phone rings for a page or an intercom call, unless its
+maker switched answering by header on:
 
 - Grandstream: Accept Incoming SIP from Proxy Only compares the address in the request with the
   server's, and in a call from any phone system that address is the phone's own. It would refuse every
