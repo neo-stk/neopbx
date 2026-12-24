@@ -30,6 +30,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Ahead of the tests of pull requests, which take the same runners
+  room:
+    name: make room among the runners
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    outputs:
+      runs: ${{ steps.room.outputs.runs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Cancel the pull requests' tests
+        id: room
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/release-room.sh make
+
   check:
     name: check the tag and the keys
     runs-on: ubuntu-latest
@@ -352,3 +374,27 @@ jobs:
           flags=(--verify-tag --title "NeoPBX $version" --notes-file "$RUNNER_TEMP/notes.md")
           if [ "$PRE" = true ]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" dist/*
+
+  # The pull requests' tests the release pushed aside start again, also when
+  # the release failed
+  give-back:
+    name: start the pull requests' tests again
+    needs: [room, publish]
+    if: always() && needs.room.outputs.runs != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Start them again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUNS: ${{ needs.room.outputs.runs }}
+        run: .github/release-room.sh give-back "$RUNS"

@@ -46,6 +46,33 @@ env:
   DOCKER_BUILD_RECORD_UPLOAD: false
 
 jobs:
+  # Ahead of the tests of pull requests when this is a release's image
+  room:
+    if: github.ref == 'refs/heads/main'
+    name: make room among the runners
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    outputs:
+      runs: ${{ steps.room.outputs.runs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Cancel the pull requests' tests
+        id: room
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Only for the image of a release, not for every merge
+          case "$(git log -1 --format=%s)" in
+            "chore: release "*) .github/release-room.sh make ;;
+          esac
+
   build:
     name: build ${{ matrix.arch }}
     strategy:
@@ -302,3 +329,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run native-pins.yml --ref main
+
+  # The pull requests' tests the release pushed aside start again, also when
+  # the release failed
+  give-back:
+    name: start the pull requests' tests again
+    needs: [room, publish]
+    if: always() && needs.room.outputs.runs != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Start them again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUNS: ${{ needs.room.outputs.runs }}
+        run: .github/release-room.sh give-back "$RUNS"
