@@ -115,6 +115,19 @@ func (c *Client) Print(ctx context.Context, j Job) (int32, error) {
 	return jobID(a)
 }
 
+// Deliver makes a job at the printer and sends its document, in the way the
+// printer knows.
+func (c *Client) Deliver(ctx context.Context, j Job, i Info) (int32, error) {
+	if !i.Does(OpCreateJob) || !i.Does(OpSendDocument) {
+		return c.Print(ctx, j)
+	}
+	id, err := c.Create(ctx, j)
+	if err != nil {
+		return 0, err
+	}
+	return id, c.Send(ctx, id, j)
+}
+
 func maybe(sent bool, err error) error {
 	var refused *StatusError
 	if err == nil || !sent || errors.As(err, &refused) {

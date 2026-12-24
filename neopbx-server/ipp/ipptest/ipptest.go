@@ -31,7 +31,9 @@ type Job struct {
 type Printer struct {
 	mu sync.Mutex
 
-	Formats  []string
+	Formats []string
+	// Claims are the formats it says it takes, when they are not Formats.
+	Claims   []string
 	Ready    []string
 	State    int32
 	Reasons  []string
@@ -178,12 +180,16 @@ func (p *Printer) answer(m, out *ipp.Message) {
 		if len(why) == 0 {
 			why = []string{"none"}
 		}
+		formats := p.Formats
+		if p.Claims != nil {
+			formats = p.Claims
+		}
 		ops := []int32{ipp.OpPrintJob, ipp.OpCancelJob, ipp.OpGetJobAttributes, ipp.OpGetJobs, ipp.OpGetPrinterAttributes}
 		if !p.NoCreate {
 			ops = append(ops, ipp.OpCreateJob, ipp.OpSendDocument)
 		}
 		out.Groups = append(out.Groups, ipp.Group{Tag: ipp.TagPrinter, Attrs: append([]ipp.Attr{
-			ipp.AText("printer-make-and-model", "Fernhill LaserPage 20"), ipp.AMime("document-format-supported", p.Formats...), ipp.AEnum("operations-supported", ops...),
+			ipp.AText("printer-make-and-model", "Fernhill LaserPage 20"), ipp.AMime("document-format-supported", formats...), ipp.AEnum("operations-supported", ops...),
 			ipp.AKw("media-ready", p.Ready...), ipp.AKw("media-default", ipp.A4.Name), ipp.AKw("sides-supported", "one-sided", "two-sided-long-edge"),
 			ipp.ARange("copies-supported", ipp.Range{Lower: 1, Upper: 99}), ipp.ABool("printer-is-accepting-jobs", true), ipp.AEnum("printer-state", p.State),
 			ipp.AKw("printer-state-reasons", why...), ipp.AInt("printer-up-time", p.UpTime),

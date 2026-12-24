@@ -74,6 +74,10 @@ type Box struct {
 	MailMembers bool `json:"mail_members"`
 	// MemberIDs are the accounts that read a shared box.
 	MemberIDs []string `json:"member_ids"`
+	// PrinterID is the printer the box's received faxes are printed on,
+	// null for none; PrinterName its name.
+	PrinterID   *int64 `json:"printer_id,string"`
+	PrinterName string `json:"printer_name"`
 	// Automatic marks the box the server made for a person or a
 	// department (EnsureBoxes). It goes with them: it cannot be deleted
 	// or given to someone else, and its name follows theirs until it is
@@ -140,6 +144,10 @@ type Fax struct {
 	Stage     string `json:"stage"`
 	PagesDone int    `json:"pages_done"`
 	Page      int    `json:"page"`
+
+	// Print is the newest print of the fax, null when it was never to be
+	// printed.
+	Print *Print `json:"print"`
 
 	// Retryable says whether Send again (POST /api/faxes/{id}/retry)
 	// would go through for the request that read the fax, from the same
@@ -288,6 +296,8 @@ type Allowed struct {
 	Unread bool `json:"unread"`
 	// Forward faxes of the box by mail.
 	Forward bool `json:"forward"`
+	// Print faxes of the box on its printer.
+	Print bool `json:"print"`
 	// Edit the box: change it, and delete it unless it is automatic.
 	Edit bool `json:"edit"`
 }
