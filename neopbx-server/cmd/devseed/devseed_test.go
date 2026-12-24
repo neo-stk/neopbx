@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,6 +36,26 @@ var testSecret = strings.Repeat("t", 32)
 
 func TestMain(m *testing.M) {
 	auth.UseTestCost()
+	// Drawing the sample faxes takes most of a seeding, and they are the
+	// same each time
+	type fax struct {
+		pdf, tif []byte
+		pages    int
+		err      error
+	}
+	type drawn struct {
+		text         string
+		letter, tiff bool
+	}
+	var kept sync.Map
+	drawFax = func(text string, letter, tiff bool) ([]byte, int, []byte, error) {
+		draw, _ := kept.LoadOrStore(drawn{text, letter, tiff}, sync.OnceValue(func() fax {
+			pdf, pages, tif, err := faxPDF(text, letter, tiff)
+			return fax{pdf, tif, pages, err}
+		}))
+		f := draw.(func() fax)()
+		return f.pdf, f.pages, f.tif, f.err
+	}
 	os.Exit(m.Run())
 }
 

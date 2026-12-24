@@ -17,6 +17,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
 )
 
+// drawFax is faxPDF; the tests keep what it drew, as they seed many times.
+var drawFax = faxPDF
+
 // faxPDF draws the pages of a seeded fax: a cover page with the text, and
 // a page that looks like a letter. With tiff it also gives the pages as the
 // TIFF a fax waiting to be sent keeps, nil otherwise.
@@ -217,7 +220,7 @@ func seedFax(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 		var size, pages int
 		if f.text != "" {
 			// A sent fax that did not go out yet keeps its pages to send.
-			pdf, n, tif, err := faxPDF(f.text, f.letter, f.direction == "out" && f.status != "sent")
+			pdf, n, tif, err := drawFax(f.text, f.letter, f.direction == "out" && f.status != "sent")
 			if err != nil {
 				return "", err
 			}
