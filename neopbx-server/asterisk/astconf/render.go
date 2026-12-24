@@ -866,10 +866,12 @@ func lineIdentity(w *confWriter, t Trunk) {
 		w.setBool("send_connected_line", false)
 	}
 	silence := t.SilenceSeconds
-	if silence == 0 {
+	if silence == 0 && AskSilentLines {
 		silence = LineSilenceSeconds
 	}
-	w.set("set_var", fmt.Sprintf("%s=%d", LineSilenceVar, silence))
+	if silence > 0 {
+		w.set("set_var", fmt.Sprintf("%s=%d", LineSilenceVar, silence))
+	}
 }
 
 // renderSecondEndpoint writes the endpoint and AOR calls out to a line's

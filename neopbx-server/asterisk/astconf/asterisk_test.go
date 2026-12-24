@@ -456,11 +456,17 @@ func TestRealAsterisk(t *testing.T) {
 		`GotoIf($["${NPBX_BRIDGE}" = "1"]?enter)`, `Set(NPBX_CALLER_HIDDEN=1)`} {
 		mustContain(t, "line entry", entry, step)
 	}
-	// A line's endpoint keeps its caller ID (#2950) and is asked when it is
-	// silent (#2959), but not on an emergency call of the failsafe
+	// A line's endpoint keeps its caller ID (#2950)
 	mustContain(t, "line endpoint", strings.Join(strings.Fields(c.cli("pjsip show endpoint "+TrunkEndpoint("t1"))), " "),
-		"NPBX_NUMBER_KEPT : 1", fmt.Sprintf("NPBX_LINE_SILENCE_SECONDS : %d", LineSilenceSeconds), "send_connected_line : no")
-	mustContain(t, "failsafe emergency", c.cli("dialplan show 112@"+FailsafeEmergencyContext), "Set(_NPBX_LINE_STAYS=1)")
+		"NPBX_NUMBER_KEPT : 1", "send_connected_line : no")
+	// The failsafe marks its emergency calls and what may be a call back
+	// (#2959, #2976); calls/silent_line_test.go runs the steps
+	mustContain(t, "failsafe emergency", c.cli("dialplan show 112@"+FailsafeEmergencyContext), "Set(_NPBX_LINE_STAYS=1)",
+		"Set(GLOBAL(NPBX_FS_EMERGENCY_AT)=${EPOCH})", "Set(CHANNEL(hangup_handler_push)="+FailsafeEmergencyEndContext+",s,1)")
+	mustContain(t, "failsafe emergency end", c.cli("dialplan show s@"+FailsafeEmergencyEndContext), "Set(DB(neopbx-failsafe/emergency)=${EPOCH})")
+	mustContain(t, "failsafe inbound", c.cli("dialplan show s@"+FailsafeInboundContext),
+		"Set(_NPBX_LINE_STAYS=${IF($[${EPOCH} - 0${FILTER(0-9,${NPBX_EMERGENCY_AT})} <= 3600 | ")
+	mustContain(t, "GLOBAL", c.cli("core show function GLOBAL"), "GLOBAL")
 	mustContain(t, "rtp", c.cli("rtp show settings"), "10082", "10999")
 	mustContain(t, "cdr", c.cli("cdr show status"), "Logging:", "Disabled")
 
