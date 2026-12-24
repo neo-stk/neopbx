@@ -245,7 +245,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) (code int)
 	// it is through (docs/updates.md)
 	signals := make(chan os.Signal, 1)
 	defer signal.Stop(signals)
-	first, err := beginFirstStart(ctx, cfg, exe, startup.Pending, signals)
+	first, err := beginFirstStart(ctx, cfg, exe, signals)
 	if err != nil {
 		log.Printf("FATAL: %v", err)
 		return exitFailed

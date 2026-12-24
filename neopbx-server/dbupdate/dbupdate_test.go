@@ -71,7 +71,7 @@ func read(t *testing.T, path string) string {
 // begin starts 1.1.0 and lets it change its copy.
 func begin(t *testing.T, f Files) (*Trial, *store.DB) {
 	t.Helper()
-	tr, err := Begin(t.Context(), f, "1.0.0", "1.1.0")
+	tr, err := Begin(t.Context(), f, Plan{First: true, Keep: true, From: "1.0.0"}, "1.1.0")
 	if err != nil {
 		t.Fatal(err)
 	}

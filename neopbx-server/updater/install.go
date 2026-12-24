@@ -153,17 +153,23 @@ func Swap(p Paths, staged string) (string, error) {
 			return "", fmt.Errorf("keep the running binary: %w", err)
 		}
 	}
+	// The one before that comes back when this update fails (RollBack)
+	_ = os.Remove(p.older())
+	_ = os.Rename(p.Prev, p.older())
 	if err := os.Rename(p.Prev+".tmp", p.Prev); err != nil {
+		_ = os.Rename(p.older(), p.Prev)
 		_ = os.Remove(p.Prev + ".tmp")
 		return "", fmt.Errorf("keep the running binary: %w", err)
 	}
 	next := filepath.Join(filepath.Dir(p.Binary), "."+filepath.Base(p.Binary)+".new."+strconv.Itoa(os.Getpid()))
 	_ = os.Remove(next)
 	if err := copyFile(staged, next); err != nil {
+		_ = os.Rename(p.older(), p.Prev)
 		return "", fmt.Errorf("copy the new binary: %w", err)
 	}
 	if err := os.Rename(next, p.Binary); err != nil {
 		_ = os.Remove(next)
+		_ = os.Rename(p.older(), p.Prev)
 		return "", fmt.Errorf("put the new binary in place: %w", err)
 	}
 	syncDir(filepath.Dir(p.Binary))
@@ -189,9 +195,19 @@ func RollBack(p Paths, prevSum string) error {
 		_ = os.Remove(next)
 		return err
 	}
+	// The failed update goes without a trace: beside the binary lies again
+	// what lay there before it, so its kept database still has its server
+	_ = os.Rename(p.older(), p.Prev)
 	syncDir(filepath.Dir(p.Binary))
 	return nil
 }
+
+// older is where a swap puts the .prev it replaces, until the update is
+// through.
+func (p Paths) older() string { return p.Binary + ".older" }
+
+// Settled removes it: the update is through.
+func (p Paths) Settled() { _ = os.Remove(p.older()) }
 
 func fileSum(path string) (string, error) {
 	f, err := os.Open(path)

@@ -168,6 +168,7 @@ func (s Startup) Ready(now time.Time) *Marker {
 		return nil
 	}
 	_ = os.Remove(s.paths.Pending)
+	s.paths.Settled()
 	if s.Pending.DataDir != "" {
 		_ = WriteResult(s.Pending.DataDir, Result{From: s.Pending.From, To: s.Pending.To, Outcome: OutcomeInstalled, At: now.UTC()})
 	}

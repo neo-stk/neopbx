@@ -757,7 +757,7 @@ go_back() { # STUBS: rollback --with-database with these functions replaced
 		wait_link() { :; }
 		renew_keeper() { :; }
 		rollback_asterisk() { :; }
-		systemctl() { [ "$1" = show ] || echo "$1" >>"$units"; }
+		systemctl() { case "$1" in show | is-active) ;; *) echo "$1" >>"$units" ;; esac; }
 		eval "$1"
 		WITH_DATABASE=true ASSUME_YES=true
 		"${2:-cmd_rollback}" </dev/null
@@ -792,19 +792,19 @@ updated 0.0.7 0.0.9 "$SETTLED"
 fake_server "$B.prev" 0.0.8
 out=$(go_back "")
 check "a copy of another version than the one it goes back to is refused" "yes 0.0.9 0.0.8 new old" \
-	"$(grep -q 'is the database of 0.0.7, and the server before is 0.0.8' <<<"$out" && echo yes || echo no) $(now_is)"
+	"$(grep -q 'is the database of 0.0.7, and the server 0.0.7 is not here any more' <<<"$out" && echo yes || echo no) $(now_is)"
 updated 0.0.8 0.0.9 "$SETTLED"
 fake_server "$B" 0.0.8
 out=$(go_back "")
-check "so is one from before a server that ran on since" yes "$(grep -q 'from before the update to 0.0.9.*the server that runs is 0.0.8' <<<"$out" && echo yes || echo no)"
+check "so is one of the version that runs already" yes "$(grep -q 'The server is 0.0.8 already, with everything up to now' <<<"$out" && echo yes || echo no)"
 updated 0.0.8 0.0.9 "$SETTLED"$',\n  "deleted": "2027-01-07T12:00:20Z"'
 rm "$D/before-update/neopbx.db"
 out=$(go_back "")
-check "a copy whose time is over: it says so and points to the backups" yes "$(grep -q 'deleted it at 2027-01-07.*' <<<"$out" && grep -q 'Restore a backup instead' <<<"$out" && echo yes || echo no)"
+check "a copy whose time is over: it says so and points to the backups" yes "$(grep -q 'deleted it at 2027-01-07.*' <<<"$out" && grep -q 'needs a backup it made itself' <<<"$out" && echo yes || echo no)"
 # An update that failed: only a copy it made itself goes back
 updated 0.0.8 0.0.9 ""
 # shellcheck disable=SC2016 # expanded by the script under test
-go_back 'COPY_BEFORE=$(copy_info) SNAPSHOT_MADE=false' rollback_server >/dev/null
+go_back 'COPY_BEFORE=$(copy_info at) SNAPSHOT_MADE=false' rollback_server >/dev/null
 check "a copy of an earlier update stays where it is" "0.0.8 new old" "$(binary_version "$B") $(cat "$D/neopbx.db") $(cat "$D/before-update/neopbx.db")"
 updated 0.0.8 0.0.9 ""
 go_back 'COPY_BEFORE=none SNAPSHOT_MADE=false' rollback_server >/dev/null

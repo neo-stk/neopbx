@@ -78,6 +78,9 @@ type Info struct {
 	At   time.Time `json:"at"`
 	// File is the kept database's name in the folder.
 	File string `json:"file"`
+	// Migrations is how many the kept database has: a version with fewer
+	// refuses it. 0 is not noted.
+	Migrations int `json:"migrations,omitempty"`
 	// Inode is of the database that took its place.
 	Inode uint64 `json:"inode"`
 	// Settled is when a server first ran on that database, nil before.
@@ -220,8 +223,11 @@ func (f Files) finish() error {
 
 // Trial is the start of a new version on a copy of the database.
 type Trial struct {
-	f        Files
-	from, to string
+	f    Files
+	plan Plan
+	to   string
+	// migrations are those of the database from before
+	migrations int
 	// raw and old hold the database from before while the trial runs: old
 	// its write lock, so a command that would write to it gets an error and
 	// does not lose its change. raw is the file the copy was read from. It
@@ -239,7 +245,7 @@ func (t *Trial) Path() string { return t.f.work() }
 // Begin copies the database for the new version to. The error is
 // updater.ErrNoSpace when the disk has no room for the copy; then nothing
 // changed.
-func Begin(ctx context.Context, f Files, from, to string) (_ *Trial, err error) {
+func Begin(ctx context.Context, f Files, plan Plan, to string) (_ *Trial, err error) {
 	room, err := updater.DatabaseRoom(f.DB, f.DataDir)
 	if err != nil {
 		return nil, fmt.Errorf("measure the disk: %w", err)
@@ -251,7 +257,10 @@ func Begin(ctx context.Context, f Files, from, to string) (_ *Trial, err error) 
 	if err := settle(ctx, f.DB); err != nil {
 		return nil, fmt.Errorf("close the database's log: %w", err)
 	}
-	t := &Trial{f: f, from: from, to: to}
+	t := &Trial{f: f, plan: plan, to: to}
+	if t.migrations, err = Migrations(ctx, f.DB); err != nil {
+		return nil, err
+	}
 	defer func() {
 		if err != nil {
 			t.Drop()
@@ -266,8 +275,10 @@ func Begin(ctx context.Context, f Files, from, to string) (_ *Trial, err error) 
 	if _, err = t.old.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
 		return nil, fmt.Errorf("lock the database: %w", err)
 	}
-	if err = f.keep(t.raw); err != nil {
-		return nil, fmt.Errorf("keep the database from before: %w", noSpace(err))
+	if plan.Keep {
+		if err = f.keep(t.raw); err != nil {
+			return nil, fmt.Errorf("keep the database from before: %w", noSpace(err))
+		}
 	}
 	if err = copyTo(t.raw, f.work()); err != nil {
 		return nil, fmt.Errorf("copy the database: %w", noSpace(err))
@@ -322,8 +333,10 @@ func (t *Trial) Commit(ctx context.Context, db *store.DB, replaced func() bool) 
 		if err != nil {
 			return "", err
 		}
-		if err := writeInfo(t.f.keptNew(), Info{From: t.from, To: t.to, At: time.Now().UTC(), File: filepath.Base(t.f.DB), Inode: n}); err != nil {
-			return "", fmt.Errorf("keep the database from before: %w", err)
+		if t.plan.Keep {
+			if err := writeInfo(t.f.keptNew(), Info{From: t.plan.From, To: t.to, At: time.Now().UTC(), File: filepath.Base(t.f.DB), Migrations: t.migrations, Inode: n}); err != nil {
+				return "", fmt.Errorf("keep the database from before: %w", err)
+			}
 		}
 		if err := syncDir(t.f.DataDir); err != nil {
 			return "", err
@@ -338,8 +351,10 @@ func (t *Trial) Commit(ctx context.Context, db *store.DB, replaced func() bool) 
 		}
 		// The copy of an earlier update goes first, so none is there that
 		// does not belong to the database in place
-		if err := os.RemoveAll(t.f.kept()); err != nil {
-			return "", err
+		if t.plan.Keep {
+			if err := os.RemoveAll(t.f.kept()); err != nil {
+				return "", err
+			}
 		}
 		if replaced() {
 			return "", ErrReplaced
@@ -351,7 +366,9 @@ func (t *Trial) Commit(ctx context.Context, db *store.DB, replaced func() bool) 
 		// From here on the new version's database is in place. What fails
 		// now, the next start finishes (Clean).
 		_ = syncDir(filepath.Dir(t.f.DB))
-		_ = t.f.finish()
+		if t.plan.Keep {
+			_ = t.f.finish()
+		}
 		return t.f.DB, nil
 	})
 }

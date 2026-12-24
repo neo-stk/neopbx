@@ -133,8 +133,13 @@ since it still holds personal data that was deleted meanwhile. The Updates page 
 After that `rollback --with-database` says that it is gone and points to the backups. The same holds for the
 copy the VM image's manager makes; its Updates page then offers no way back any more.
 
-A first start is one with migrations the database lacks, or of a version newer than the last one that
-ran (`updates/ran.json`, the binary kept as `.prev`). Later starts copy nothing.
+A first start is one with migrations the database lacks, or of another version than the last one that ran
+(`updates/ran.json`). Later starts copy nothing.
+
+Whose database it is, its migrations say: a version opens one with as many migrations as it has itself, or
+fewer, and refuses one with more. The server asks the older binary beside it (`.prev`) how many it has, with
+`migrate --status` on an empty folder, which every release since 1.0.0 answers. When that version can't open
+the database, it isn't its database. Then the start keeps no new copy, and the one from before stays.
 
 What the version before finds when the new one does not come up:
 
@@ -169,12 +174,36 @@ With PostgreSQL there is no copy. The Updates page says so: make a backup first.
 the VM image make no second copy either. Their managers make a backup, or their own copy, before
 the new version starts, and it migrates the database in place.
 
-`neopbx.sh rollback --with-database` puts the database back first, in one rename, and then the binary. When
-one of them fails, both stay as they were and the server starts again. Until both are through, the newer
-database lies beside as `neopbx.db.undo`. A cut in between leaves the newer binary with the older database,
-which it migrates at its start; run the rollback again then. On another disk than the data folder the
-rollback checks the room for the copy before the server stops. It refuses a copy when another version ran on
-after the update, or when it belongs to another version than the binary it goes back to.
+### Ways through updates and rollbacks
+
+"Fits" means that a version can open the database. A is the version before, B the newer one, and the copy is
+the kept database of A.
+
+| Where you are | Step | What happens |
+|---|---|---|
+| A runs | Update to B | B runs with all data. The copy is A's database from just before |
+| A runs | Update to B, which does not come up | A runs with all data. The copy and the older binary from an earlier update are there as before |
+| B runs, its database fits A (B brought no migration) | `rollback` | A runs with all data. The copy stays; the way forward keeps a new one |
+| B runs, its database does not fit A | `rollback` | Nothing changes, the server is not stopped. The message names `rollback --with-database` and what is lost with it, or without a copy a backup |
+| B runs | `rollback --with-database` | A runs with the copy, which is used up |
+| B runs, A does not come up | Either rollback | B runs again with all its data, and the copy is there again |
+| A is in place but down, the database is B's (`rollback` of 1.0.0's script or 1.1.0-rc.2's) | `rollback --with-database` | A runs with the copy; the binaries stay |
+| The same | `rollback`, or an update to B or newer | B, or the newer one, runs with all data. The copy of A stays |
+| A runs with its own newer data, the copy is from before a later update | `rollback --with-database` | Refused: A runs already |
+| B runs, the copy's time is over | `rollback --with-database` | Refused: the copy is gone, a backup is the way |
+| Any rollback, the power goes in the middle | The machine starts | The newer binary with either database, or A with the copy. Each of them starts; run the rollback again if B runs |
+
+The same step twice gives the row for where the first one led. `install/test/native-walk.sh` walks every way of
+up to four steps through the script, a power cut before each change of a file included, and carries out each
+command a message names. `dbupdate/walk_test.go` walks them through the server's side with real databases.
+
+`rollback --with-database` puts the database back first, in one rename, and then the binary. The newer database
+lies beside as `neopbx.db.undo` until the version before has come up. When anything fails until then, both go
+back and the server from before the rollback starts again. On another disk than the data folder the rollback
+checks the room for the copy before the server stops.
+
+An update keeps the binary that lay beside the running one as `neopbx-server.older` until it is through. When the
+update fails, that binary goes back, so a copy from an earlier update still has its server.
 
 A start of the server that fails takes at least two seconds, and one after a crash waits a second first. systemd refuses
 the sixth start of a unit within ten seconds for good, and the version before has to get one of them. From

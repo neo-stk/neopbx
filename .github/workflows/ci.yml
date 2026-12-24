@@ -309,6 +309,7 @@ jobs:
         run: |
           install/test/unit.sh
           install/test/native-unit.sh
+          install/test/native-walk.sh
           install/test/remote-update.sh
           install/test/release.sh
           appliance/test/unit.sh
