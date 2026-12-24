@@ -8955,7 +8955,7 @@
     "byhand_values": "Konto SIP",
     "cap_certificate": "Certyfikat urządzenia",
     "cap_certificate_checked": "Sprawdzany względem urzędu producenta",
-    "cap_certificate_none": "Niesprawdzany, producent nie publikuje urzędu",
+    "cap_certificate_none": "Niesprawdzany",
     "cap_codecs": "Kodeki",
     "cap_expansion": "Moduły rozszerzeń",
     "cap_expansion_value": "{name}: do {modules}, każdy z {keys} przyciskami",

@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP-Konto",
     "cap_certificate": "Gerätezertifikat",
     "cap_certificate_checked": "Wird gegen die Zertifizierungsstelle des Herstellers geprüft",
-    "cap_certificate_none": "Wird nicht geprüft, der Hersteller veröffentlicht keine Zertifizierungsstelle",
+    "cap_certificate_none": "Wird nicht geprüft",
     "cap_codecs": "Codecs",
     "cap_expansion": "Erweiterungsmodule",
     "cap_expansion_value": "{name}: bis zu {modules} mit je {keys} Tasten",

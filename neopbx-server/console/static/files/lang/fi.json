@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP-tili",
     "cap_certificate": "Laitevarmenne",
     "cap_certificate_checked": "Tarkistetaan valmistajan varmentajaa vasten",
-    "cap_certificate_none": "Ei tarkisteta, valmistaja ei julkaise varmentajaa",
+    "cap_certificate_none": "Ei tarkisteta",
     "cap_codecs": "Koodekit",
     "cap_expansion": "Laajennusmoduulit",
     "cap_expansion_value": "{name}: enintään {modules}, kussakin {keys} näppäintä",

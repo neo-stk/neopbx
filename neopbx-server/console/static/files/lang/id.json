@@ -8955,7 +8955,7 @@
     "byhand_values": "Akun SIP",
     "cap_certificate": "Sertifikat perangkat",
     "cap_certificate_checked": "Diperiksa terhadap otoritas pabrikan",
-    "cap_certificate_none": "Tidak diperiksa, pabrikan tidak menerbitkan otoritas",
+    "cap_certificate_none": "Tidak diperiksa",
     "cap_codecs": "Kodek",
     "cap_expansion": "Modul ekspansi",
     "cap_expansion_value": "{name}: hingga {modules} dengan masing-masing {keys} tombol",

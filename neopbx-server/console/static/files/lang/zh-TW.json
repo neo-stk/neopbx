@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP 帳號",
     "cap_certificate": "裝置證書",
     "cap_certificate_checked": "按廠商的證書頒發機構檢查",
-    "cap_certificate_none": "不檢查，廠商未公佈證書頒發機構",
+    "cap_certificate_none": "不檢查",
     "cap_codecs": "編解碼器",
     "cap_expansion": "擴充套件模組",
     "cap_expansion_value": "{name}：最多 {modules} 個，每個 {keys} 個按鍵",

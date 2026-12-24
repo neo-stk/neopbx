@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP खाता",
     "cap_certificate": "डिवाइस प्रमाणपत्र",
     "cap_certificate_checked": "निर्माता के प्रमाणन प्राधिकरण से जाँचा जाता है",
-    "cap_certificate_none": "जाँचा नहीं जाता, निर्माता कोई प्राधिकरण प्रकाशित नहीं करता",
+    "cap_certificate_none": "जाँचा नहीं जाता",
     "cap_codecs": "कोडेक",
     "cap_expansion": "एक्सपैंशन मॉड्यूल",
     "cap_expansion_value": "{name}: अधिकतम {modules}, हर एक में {keys} बटन",

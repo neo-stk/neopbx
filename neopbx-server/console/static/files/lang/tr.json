@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP hesabı",
     "cap_certificate": "Cihaz sertifikası",
     "cap_certificate_checked": "Üreticinin sertifika yetkilisine göre denetlenir",
-    "cap_certificate_none": "Denetlenmez, üretici bir yetkili yayımlamıyor",
+    "cap_certificate_none": "Denetlenmez",
     "cap_codecs": "Kodekler",
     "cap_expansion": "Genişletme modülleri",
     "cap_expansion_value": "{name}: her biri {keys} tuşlu en fazla {modules} adet",

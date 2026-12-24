@@ -8955,7 +8955,7 @@
     "byhand_values": "Účet SIP",
     "cap_certificate": "Certifikát zařízení",
     "cap_certificate_checked": "Ověřuje se vůči autoritě výrobce",
-    "cap_certificate_none": "Neověřuje se, výrobce nezveřejňuje žádnou autoritu",
+    "cap_certificate_none": "Neověřuje se",
     "cap_codecs": "Kodeky",
     "cap_expansion": "Rozšiřující moduly",
     "cap_expansion_value": "{name}: až {modules}, každý s {keys} tlačítky",

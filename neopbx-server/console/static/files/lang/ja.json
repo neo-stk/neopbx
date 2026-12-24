@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP アカウント",
     "cap_certificate": "デバイス証明書",
     "cap_certificate_checked": "メーカーの認証局で確認します",
-    "cap_certificate_none": "確認しません。メーカーは認証局を公開していません",
+    "cap_certificate_none": "確認しません",
     "cap_codecs": "コーデック",
     "cap_expansion": "拡張モジュール",
     "cap_expansion_value": "{name}: 最大 {modules} 台、各 {keys} キー",

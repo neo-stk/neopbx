@@ -8955,7 +8955,7 @@
     "byhand_values": "Tài khoản SIP",
     "cap_certificate": "Chứng chỉ thiết bị",
     "cap_certificate_checked": "Được kiểm tra theo tổ chức chứng thực của nhà sản xuất",
-    "cap_certificate_none": "Không kiểm tra, nhà sản xuất không công bố tổ chức chứng thực",
+    "cap_certificate_none": "Không kiểm tra",
     "cap_codecs": "Codec",
     "cap_expansion": "Mô-đun mở rộng",
     "cap_expansion_value": "{name}: tối đa {modules}, mỗi mô-đun {keys} phím",

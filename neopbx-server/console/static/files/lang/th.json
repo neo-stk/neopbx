@@ -8955,7 +8955,7 @@
     "byhand_values": "บัญชี SIP",
     "cap_certificate": "ใบรับรองอุปกรณ์",
     "cap_certificate_checked": "ตรวจสอบกับผู้ออกใบรับรองของผู้ผลิต",
-    "cap_certificate_none": "ไม่ตรวจสอบ ผู้ผลิตไม่ได้เผยแพร่ผู้ออกใบรับรอง",
+    "cap_certificate_none": "ไม่ตรวจสอบ",
     "cap_codecs": "โคเดก",
     "cap_expansion": "โมดูลขยาย",
     "cap_expansion_value": "{name}: สูงสุด {modules} ตัว ตัวละ {keys} ปุ่ม",

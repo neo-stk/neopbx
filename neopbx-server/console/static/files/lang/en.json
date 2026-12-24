@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP account",
     "cap_certificate": "Device certificate",
     "cap_certificate_checked": "Checked against the vendor's authority",
-    "cap_certificate_none": "Not checked, the vendor publishes no authority",
+    "cap_certificate_none": "Not checked",
     "cap_codecs": "Codecs",
     "cap_expansion": "Expansion modules",
     "cap_expansion_value": "{name}: up to {modules} with {keys} keys each",

@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP-account",
     "cap_certificate": "Apparaatcertificaat",
     "cap_certificate_checked": "Gecontroleerd tegen de certificaatautoriteit van de fabrikant",
-    "cap_certificate_none": "Niet gecontroleerd, de fabrikant publiceert geen autoriteit",
+    "cap_certificate_none": "Niet gecontroleerd",
     "cap_codecs": "Codecs",
     "cap_expansion": "Uitbreidingsmodules",
     "cap_expansion_value": "{name}: tot {modules} met elk {keys} toetsen",

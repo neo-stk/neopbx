@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP-konto",
     "cap_certificate": "Enhedscertifikat",
     "cap_certificate_checked": "Kontrolleres mod producentens udsteder",
-    "cap_certificate_none": "Kontrolleres ikke, producenten offentliggør ingen udsteder",
+    "cap_certificate_none": "Kontrolleres ikke",
     "cap_codecs": "Codecs",
     "cap_expansion": "Udvidelsesmoduler",
     "cap_expansion_value": "{name}: op til {modules} med {keys} taster hver",

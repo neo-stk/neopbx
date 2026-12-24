@@ -8955,7 +8955,7 @@
     "byhand_values": "حساب SIP",
     "cap_certificate": "شهادة الجهاز",
     "cap_certificate_checked": "تُفحص مقابل جهة الإصدار لدى الشركة المصنعة",
-    "cap_certificate_none": "لا تُفحص، الشركة المصنعة لا تنشر جهة إصدار",
+    "cap_certificate_none": "لا تُفحص",
     "cap_codecs": "برامج الترميز",
     "cap_expansion": "وحدات التوسعة",
     "cap_expansion_value": "{name}: حتى {modules}، لكل منها {keys} مفتاحًا",

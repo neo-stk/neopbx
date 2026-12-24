@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP-konto",
     "cap_certificate": "Enhetscertifikat",
     "cap_certificate_checked": "Kontrolleras mot tillverkarens utfärdare",
-    "cap_certificate_none": "Kontrolleras inte, tillverkaren publicerar ingen utfärdare",
+    "cap_certificate_none": "Kontrolleras inte",
     "cap_codecs": "Kodekar",
     "cap_expansion": "Expansionsmoduler",
     "cap_expansion_value": "{name}: upp till {modules} med {keys} knappar var",

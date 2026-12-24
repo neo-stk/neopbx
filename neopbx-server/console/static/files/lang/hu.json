@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP-fiók",
     "cap_certificate": "Eszköztanúsítvány",
     "cap_certificate_checked": "A gyártó hitelesítésszolgáltatójával ellenőrizve",
-    "cap_certificate_none": "Nincs ellenőrizve, a gyártó nem tesz közzé hitelesítésszolgáltatót",
+    "cap_certificate_none": "Nincs ellenőrizve",
     "cap_codecs": "Kodekek",
     "cap_expansion": "Bővítőmodulok",
     "cap_expansion_value": "{name}: legfeljebb {modules}, egyenként {keys} gombbal",

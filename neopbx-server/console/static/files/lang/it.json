@@ -8955,7 +8955,7 @@
     "byhand_values": "Account SIP",
     "cap_certificate": "Certificato del dispositivo",
     "cap_certificate_checked": "Verificato con l'autorità del produttore",
-    "cap_certificate_none": "Non verificato, il produttore non pubblica alcuna autorità",
+    "cap_certificate_none": "Non verificato",
     "cap_codecs": "Codec",
     "cap_expansion": "Moduli di espansione",
     "cap_expansion_value": "{name}: fino a {modules} con {keys} tasti ciascuno",

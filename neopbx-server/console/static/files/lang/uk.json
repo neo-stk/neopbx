@@ -8955,7 +8955,7 @@
     "byhand_values": "Обліковий запис SIP",
     "cap_certificate": "Сертифікат пристрою",
     "cap_certificate_checked": "Перевіряється за центром сертифікації виробника",
-    "cap_certificate_none": "Не перевіряється, виробник не публікує центр сертифікації",
+    "cap_certificate_none": "Не перевіряється",
     "cap_codecs": "Кодеки",
     "cap_expansion": "Модулі розширення",
     "cap_expansion_value": "{name}: до {modules}, кожен з {keys} клавішами",

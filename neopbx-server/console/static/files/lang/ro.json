@@ -8955,7 +8955,7 @@
     "byhand_values": "Cont SIP",
     "cap_certificate": "Certificatul dispozitivului",
     "cap_certificate_checked": "Verificat cu autoritatea producătorului",
-    "cap_certificate_none": "Neverificat, producătorul nu publică nicio autoritate",
+    "cap_certificate_none": "Neverificat",
     "cap_codecs": "Codecuri",
     "cap_expansion": "Module de extensie",
     "cap_expansion_value": "{name}: până la {modules}, fiecare cu {keys} taste",

@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP 계정",
     "cap_certificate": "장치 인증서",
     "cap_certificate_checked": "제조사 인증 기관으로 확인합니다",
-    "cap_certificate_none": "확인하지 않습니다. 제조사가 인증 기관을 공개하지 않습니다",
+    "cap_certificate_none": "확인하지 않습니다",
     "cap_codecs": "코덱",
     "cap_expansion": "확장 모듈",
     "cap_expansion_value": "{name}: 최대 {modules}개, 각각 키 {keys}개",

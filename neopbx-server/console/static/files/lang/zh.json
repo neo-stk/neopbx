@@ -8955,7 +8955,7 @@
     "byhand_values": "SIP 账户",
     "cap_certificate": "设备证书",
     "cap_certificate_checked": "按厂商的证书颁发机构检查",
-    "cap_certificate_none": "不检查，厂商未公布证书颁发机构",
+    "cap_certificate_none": "不检查",
     "cap_codecs": "编解码器",
     "cap_expansion": "扩展模块",
     "cap_expansion_value": "{name}：最多 {modules} 个，每个 {keys} 个按键",
