@@ -83,9 +83,13 @@ func filePrinter(t *testing.T) (name, file string) {
 }
 
 // networkPrinter is a printer on both sides that makes copies, which Windows
-// reaches with its own driver for IPP printers.
+// reaches with its own driver for IPP printers. Only in CI: Windows stays paired
+// with it, and lists it again after a restart.
 func networkPrinter(t *testing.T) (string, *ipptest.Printer) {
 	t.Helper()
+	if os.Getenv("CI") == "" {
+		t.Skip("it leaves a paired printer behind")
+	}
 	p := ipptest.New(t, false)
 	p.Formats = []string{ipp.FormatPWG}
 	uri := "ipp://" + p.Address() + "/ipp/print"
@@ -122,11 +126,10 @@ func networkPrinter(t *testing.T) (string, *ipptest.Printer) {
 	}
 	powershellFor(t, "Add-Printer -Name "+PSQuote(name)+" -IppURL http://"+p.Address()+"/ipp/print; Get-Printer")
 	t.Cleanup(func() {
-		// Windows makes the printer again as long as it knows the device
+		removePrinter(t, name)
 		if out, err := exec.Command("pnputil", "/remove-device", `SWD\IPP\`+strings.ToUpper(id)).CombinedOutput(); err != nil {
 			t.Logf("removing the device: %v %s", err, out)
 		}
-		removePrinter(t, name)
 	})
 	return name, p
 }
@@ -405,7 +408,9 @@ func TestWindowsAJobDeletedFromTheQueueIsNotPrinted(t *testing.T) {
 			}
 			pausePrinter(t, name, printerResume)
 			got := onWindows(t, dir, job, 20*time.Second)
-			if end := got[len(got)-1]; end.State != localUnsure && end != (LocalState{localFailed, "cancelled_there"}) {
+			end, cancelled := got[len(got)-1], LocalState{localFailed, "cancelled_there"}
+			if end != cancelled && (how == "by the phone system" || end.State != localUnsure) {
+				// The program asked before it took the job back: it never began
 				t.Errorf("it went %v", got)
 			}
 			time.Sleep(2 * time.Second)
