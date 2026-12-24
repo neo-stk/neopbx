@@ -506,7 +506,9 @@ func TestALineOnTLSChecksTheNameOfItsProvider(t *testing.T) {
 			must(t, s.sys.Phone("a1").Register(ctx))
 			must(t, s.sys.WaitOnline(ctx, "a1"))
 			if tc.right {
-				must(t, s.sys.Carrier.WaitRegistered(ctx, carriersim.RegistrationUser))
+				// The provider still has the sign-in from before the restart
+				waitRegistration(t, s.sys, astconf.TrunkEndpoint(calls.TrunkRegistration), "Registered")
+				time.Sleep(2 * time.Second) // the server's own look at the lines
 				s.outside("over TLS")
 				s.in("over TLS", carriersim.RegistrationDID(1))
 				log, err := carrier.ReadFile(ctx, sandbox.LogDir+"/carrier.log")
