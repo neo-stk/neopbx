@@ -135,7 +135,8 @@ const (
 	// from then on Asterisk says who is on the call in the first INVITE
 	// only, as the engine built it, and in no later message
 	// (docker/asterisk/hidden-caller.patch, #2936). With NumberHiddenPrivacy
-	// each later message carries "Privacy: id". An emergency call never has
+	// the INVITEs, UPDATEs and answers Asterisk writes for a change in the
+	// call carry "Privacy: id". An emergency call never has
 	// it, and no other channel of the call inherits it.
 	NumberHiddenVar     = "NPBX_NUMBER_HIDDEN"
 	NumberHiddenPrivacy = "id"
