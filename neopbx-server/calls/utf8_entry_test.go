@@ -227,8 +227,10 @@ func TestARefusedCallWritesOneLineAndFewAsteriskErrors(t *testing.T) {
 		name, ruser, cid, device string
 		maxWarnings, maxErrors   int
 	}{
-		{"line, dialled string", did + "%E2%80", "", "", 0, 28},
-		{"line, Call-ID", did, "log-\xe2\x80x", "", 0, 14},
+		// A line's endpoint sets two variables on the channel (#2950, #2959):
+		// 4 errors each for a dialled string, 2 each for a Call-ID
+		{"line, dialled string", did + "%E2%80", "", "", 0, 36},
+		{"line, Call-ID", did, "log-\xe2\x80x", "", 0, 18},
 		// The failsafe's refusal starts with the check whether the call
 		// waits for the server (#2357), one step: 4 errors more for a
 		// dialled string, 2 for a Call-ID

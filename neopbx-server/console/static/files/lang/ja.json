@@ -3623,6 +3623,7 @@
     "result_declined_elsewhere": "別のデバイスで拒否",
     "result_failed": "失敗",
     "result_hung_up": "切断",
+    "result_line_lost": "相手側の応答なし",
     "result_moved": "別のデバイスに移動",
     "result_no_answer": "応答なし",
     "result_rec_agreed": "発信者が同意",

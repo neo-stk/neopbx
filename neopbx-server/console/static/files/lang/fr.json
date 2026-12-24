@@ -3623,6 +3623,7 @@
     "result_declined_elsewhere": "Refusé sur un autre appareil",
     "result_failed": "échoué",
     "result_hung_up": "raccroché",
+    "result_line_lost": "l'autre côté n'était plus là",
     "result_moved": "Passé sur un autre appareil",
     "result_no_answer": "sans réponse",
     "result_rec_agreed": "l'appelant a accepté",

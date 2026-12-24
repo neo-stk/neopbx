@@ -178,6 +178,7 @@ export const RESULT_KEY: Readonly<Record<string, string>> = {
 	cancelled: 'calls.result_cancelled',
 	failed: 'calls.result_failed',
 	hung_up: 'calls.result_hung_up',
+	line_lost: 'calls.result_line_lost',
 	transfer_unsupported: 'calls.result_transfer_unsupported',
 	// What a voicemail segment ended with
 	message: 'calls.result_vm_message',

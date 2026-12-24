@@ -393,6 +393,13 @@
 - A call goes on when the provider asks to carry it on over a new connection: NeoPBX refuses the new connection and
   keeps the one the call has. A caller who withholds their number stays anonymous then too. It needs the new
   Asterisk image (#2940).
+- A provider keeps the caller ID a call went out with until the call ends, also after a transfer. It is told no name
+  or internal number of anybody here, and nothing at all when somebody else takes the call over (#2950).
+- On a line whose provider needs the real number, the messages that keep a hidden call's session alive are marked
+  private like the call itself. It needs the new Asterisk image (#2958).
+- A call over a line ends by itself when the provider is gone without ending it, and the call log says that the other
+  side was gone. After a minute without audio NeoPBX asks the other side, and an answer keeps the call. Emergency
+  calls never end this way. It needs the new Asterisk image (#2959).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).

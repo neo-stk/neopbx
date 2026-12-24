@@ -3623,6 +3623,7 @@
     "result_declined_elsewhere": "Declined on another device",
     "result_failed": "failed",
     "result_hung_up": "hung up",
+    "result_line_lost": "the other side was gone",
     "result_moved": "Moved to another device",
     "result_no_answer": "not answered",
     "result_rec_agreed": "caller agreed",

@@ -140,6 +140,25 @@ const (
 	// it, and no other channel of the call inherits it.
 	NumberHiddenVar     = "NPBX_NUMBER_HIDDEN"
 	NumberHiddenPrivacy = "id"
+	// NumberKeptVar is set on the endpoint of a line to a provider, not on
+	// a bridge's: until a call on it ends, every message repeats the caller
+	// ID its first INVITE had, whoever is on this side by then. A call that
+	// came in on the line has none, so its messages name nobody here
+	// (docker/asterisk/hidden-caller.patch, #2950).
+	NumberKeptVar = "NPBX_NUMBER_KEPT"
+	// LineSilenceVar is set on the endpoint of every line and bridge: the
+	// seconds without audio after which Asterisk asks the other side
+	// whether an answered call is still there. Any answer keeps the call;
+	// without one it ends (docker/asterisk/silent-line.patch, #2959).
+	LineSilenceVar = "NPBX_LINE_SILENCE_SECONDS"
+	// LineStaysVar marks a line's call that is never asked and so never
+	// ends for silence: an emergency call and one that may be the emergency
+	// service calling back. The engine sets it on their lines' channels, and
+	// the failsafe on the call that dials the line, which hands it on.
+	LineStaysVar = "NPBX_LINE_STAYS"
+	// LineSilenceSeconds is LineSilenceVar's time. Being asked costs a call
+	// nothing, so the time needs no setting.
+	LineSilenceSeconds = 60
 	// MaxEmergencyHops is how many trunks an emergency route may name: far
 	// more than any server has lines (lines have no limit of their own),
 	// so the failsafe keeps every line the engine's order has (#1997).
@@ -692,6 +711,9 @@ type Trunk struct {
 	// NATOff turns off the NAT helpers (symmetric RTP, forced rport,
 	// contact rewriting) for a provider that wants them off.
 	NATOff bool
+	// SilenceSeconds is LineSilenceVar's time when it is not
+	// LineSilenceSeconds; the call tests shorten it.
+	SilenceSeconds int
 }
 
 // The session timer modes.

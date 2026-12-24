@@ -3623,6 +3623,7 @@
     "result_declined_elsewhere": "Recusada em outro dispositivo",
     "result_failed": "falhou",
     "result_hung_up": "desligou",
+    "result_line_lost": "o outro lado já não estava lá",
     "result_moved": "Passada para outro dispositivo",
     "result_no_answer": "não atendida",
     "result_rec_agreed": "o chamador aceitou",

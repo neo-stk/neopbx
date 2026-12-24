@@ -3623,6 +3623,7 @@
     "result_declined_elsewhere": "Ditolak di perangkat lain",
     "result_failed": "gagal",
     "result_hung_up": "ditutup",
+    "result_line_lost": "pihak lain sudah tidak ada",
     "result_moved": "Dipindahkan ke perangkat lain",
     "result_no_answer": "tidak dijawab",
     "result_rec_agreed": "penelepon setuju",

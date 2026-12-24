@@ -3623,6 +3623,7 @@
     "result_declined_elsewhere": "Afvist på en anden enhed",
     "result_failed": "mislykkedes",
     "result_hung_up": "lagt på",
+    "result_line_lost": "den anden side var væk",
     "result_moved": "Flyttet til en anden enhed",
     "result_no_answer": "ikke besvaret",
     "result_rec_agreed": "den, der ringede, accepterede",

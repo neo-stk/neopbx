@@ -3623,6 +3623,7 @@
     "result_declined_elsewhere": "Másik eszközön elutasítva",
     "result_failed": "sikertelen",
     "result_hung_up": "letették",
+    "result_line_lost": "a másik fél eltűnt",
     "result_moved": "Másik eszközre áthelyezve",
     "result_no_answer": "nem fogadták",
     "result_rec_agreed": "a hívó beleegyezett",

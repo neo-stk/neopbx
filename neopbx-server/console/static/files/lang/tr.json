@@ -3623,6 +3623,7 @@
     "result_declined_elsewhere": "Başka bir cihazda reddedildi",
     "result_failed": "başarısız",
     "result_hung_up": "kapattı",
+    "result_line_lost": "karşı taraf artık yoktu",
     "result_moved": "Başka bir cihaza taşındı",
     "result_no_answer": "cevaplanmadı",
     "result_rec_agreed": "arayan kabul etti",

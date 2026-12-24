@@ -105,6 +105,10 @@ const (
 	LegCancelled         LegResult = "cancelled"
 	LegFailed            LegResult = "failed"
 	LegHungUp            LegResult = "hung_up"
+	// LegLineLost: the other side of an answered call over a line did not
+	// answer any more, or knew no such call: it was gone without ending the
+	// call (#2959).
+	LegLineLost LegResult = "line_lost"
 	// LegTransferUnsupported: the leg's phone transferred the call, which
 	// the engine does not do yet; the call ended there.
 	LegTransferUnsupported LegResult = "transfer_unsupported"

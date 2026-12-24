@@ -488,8 +488,8 @@ rule for `0` takes ` 030 23125100`.
    `docker/asterisk/hidden-caller.patch`) then writes no P-Asserted-Identity into any later request or
    answer of that leg: not once the call is answered, held, resumed, or passed on to somebody else
    here. Over a bridge the other server learns no more either. Where From holds the real number
-   (`privacy`), each INVITE and UPDATE that a change in the call causes, and each answer to one, carries
-   `Privacy: id` like the first. No other channel of the call inherits the mark, so the phones here show
+   (`privacy`), each INVITE and UPDATE and each answer to one carries `Privacy: id` like the first, also
+   the ones that refresh the session (build level 9, #2958). No other channel of the call inherits the mark, so the phones here show
    as ever who is on the line.
 
    An emergency call is never hidden, so none of this touches it, and its leg never has the mark.

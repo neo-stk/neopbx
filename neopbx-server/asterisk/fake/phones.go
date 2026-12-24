@@ -406,6 +406,27 @@ func (p *Phone) HangUp() bool {
 	return true
 }
 
+// IsGone ends the phone's newest call as Asterisk does when its other side
+// is gone: sip is 408 when a request of the call got no answer, 481 when the
+// answer was that there is no such call. It reports false when the phone has
+// no call.
+func (p *Phone) IsGone(sip int) bool {
+	f := p.f
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := p.currentLocked()
+	if c == nil {
+		return false
+	}
+	c.sipCause = sip
+	cause := asterisk.CauseNoUserResponse
+	if sip != 408 {
+		cause = asterisk.CauseInterworking
+	}
+	f.hangupLocked(c, cause, false)
+	return true
+}
+
 // SendDTMF sends digits on the phone's newest call.
 func (p *Phone) SendDTMF(digits string) bool {
 	f := p.f
