@@ -7,8 +7,8 @@
   an open fax prints it again, also in the web caller and the apps. On the command line: `neopbx fax printer-add` and
   `neopbx fax print` (#3036).
 - When the server cannot reach the printer, as from a data centre, a computer with the desktop app prints for it: turn on
-  **Use this computer's printers for faxes** in the app's settings under Fax. While that computer is off, the
-  faxes wait (#3036).
+  **Print received faxes on this computer's printers** in the app's settings under Fax. While that computer is off,
+  the faxes wait, and after a day you can print them on another printer (#3036).
 - With SIP over IPv6 on, a line reaches its provider over IPv6 also by name: by itself when the name has no IPv4
   address the server can reach, or set on the line under **Internet protocol**. Sign-in, calls and audio go the
   same way. SIP over IPv6 stays off by default (#2657).

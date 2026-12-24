@@ -80,6 +80,9 @@ type Print struct {
 	PrinterName string     `json:"printer_name"`
 	CreatedAt   httpx.Time `json:"created_at"`
 	FinishedAt  httpx.Time `json:"finished_at"`
+	// Elsewhere is whether the request may print it on another printer now: its
+	// computer has been off for long, and nobody knows whether it came out.
+	Elsewhere bool `json:"elsewhere,omitempty"`
 }
 
 // printWait is how long a print waits for its printer: past a week, so a
@@ -192,8 +195,9 @@ func tryNow(ctx context.Context, q store.Querier, printerID int64, now time.Time
 
 // PrintFax prints a fax on its box's printer because a person asked for it,
 // and answers the fax. One that is waiting or being printed is not printed
-// twice.
-func (s *Service) PrintFax(ctx context.Context, f Fax, by int64, audit func(tx *store.Tx, printer string) error) (Fax, error) {
+// twice. printer is another one to print it on, 0 for the box's; a computer that
+// has been off for long then has the fax no more.
+func (s *Service) PrintFax(ctx context.Context, f Fax, by, printer int64, audit func(tx *store.Tx, printer string) error) (Fax, error) {
 	if !f.HasDocument || f.Pages == 0 {
 		return f, ErrNotPrintable
 	}
@@ -206,6 +210,23 @@ func (s *Service) PrintFax(ctx context.Context, f Fax, by int64, audit func(tx *
 		b, err := GetBox(ctx, tx, f.BoxID)
 		if err != nil {
 			return err
+		}
+		if printer != 0 {
+			p, err := GetPrinter(ctx, tx, printer)
+			if err != nil {
+				return err
+			}
+			b.PrinterID, b.PrinterName = &p.ID, p.Name
+			if err := checkBoxPrinter(ctx, tx, b); err != nil {
+				return err
+			}
+			// What the computer had may be on paper; when it comes back it is
+			// told to drop it
+			if _, err := tx.Exec(ctx, `UPDATE fax_prints SET state = 'unsure', reason = ?, finished_at = ? WHERE fax_id = ? AND state IN ('sending', 'printing')
+				AND printer_id IN (SELECT id FROM fax_printers WHERE computer_id <> '' AND id <> ? AND (seen_at IS NULL OR seen_at < ?))`,
+				PrintComputerGone, store.TimeValue(now), f.ID, printer, store.TimeValue(now.Add(-computerGone))); err != nil {
+				return err
+			}
 		}
 		if b.PrinterID == nil || checkBoxPrinter(ctx, tx, b) != nil {
 			return ErrNoPrinter
@@ -769,12 +790,17 @@ func (s *Service) end(ctx context.Context, j *printJob, state, reason string) er
 		if state != PrintPrinted {
 			action = "fax.print_failed"
 		}
-		var name string
-		if err := tx.QueryRow(ctx, `SELECT printer_name FROM fax_prints WHERE id = ?`, j.id).Scan(&name); err != nil {
+		var name, computer, account string
+		if err := tx.QueryRow(ctx, `SELECT x.printer_name, COALESCE(p.computer_name, ''), COALESCE(a.username, '') FROM fax_prints x
+			LEFT JOIN fax_printers p ON p.id = x.printer_id LEFT JOIN accounts a ON a.id = p.account_id WHERE x.id = ?`, j.id).Scan(&name, &computer, &account); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, systemActor, auditlog.Entry{Action: action, TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID,
-			Details: map[string]any{"box": f.BoxName, "printer": name, "pages": f.Pages, "state": state, "error": reason}})
+		details := map[string]any{"box": f.BoxName, "printer": name, "pages": f.Pages, "state": state, "error": reason}
+		if computer != "" {
+			// Whose computer had the pages
+			details["computer"], details["account"] = computer, account
+		}
+		return auditlog.Write(ctx, tx, systemActor, auditlog.Entry{Action: action, TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID, Details: details})
 	})
 	if err == nil {
 		s.printed(ctx, j)
@@ -941,14 +967,39 @@ func withPrints(ctx context.Context, q store.Querier, faxes []Fax) error {
 	return rows.Err()
 }
 
-// PrintersInTrouble are the printers with a problem for longer than since
-// while faxes wait for them, the longest first.
+// PrintersInTrouble are the printers with a problem for longer than since while
+// faxes wait for them: those of computers that somebody has to look after first,
+// then the longest.
 func PrintersInTrouble(ctx context.Context, q store.Querier, since time.Time) ([]Printer, error) {
 	all, _, err := ListPrinters(ctx, q, PrinterFilter{Scope: access.Scope{All: true}}, 1000, 0)
 	if err != nil {
 		return nil, err
 	}
 	all = slices.DeleteFunc(all, func(p Printer) bool { return p.Problem == "" || p.Waiting == 0 || p.ProblemSince.After(since) })
-	slices.SortStableFunc(all, func(a, b Printer) int { return a.ProblemSince.Compare(b.ProblemSince.Time) })
+	slices.SortStableFunc(all, func(a, b Printer) int {
+		if gone := boolInt(b.Problem == PrintComputerGone) - boolInt(a.Problem == PrintComputerGone); gone != 0 {
+			return gone
+		}
+		return a.ProblemSince.Compare(b.ProblemSince.Time)
+	})
 	return all, nil
+}
+
+// PrintersLeft are the printers of computers whose account was deleted while
+// boxes still print there.
+func PrintersLeft(ctx context.Context, q store.Querier) ([]Printer, error) {
+	all, _, err := ListPrinters(ctx, q, PrinterFilter{Scope: access.Scope{All: true}}, 1000, 0)
+	return slices.DeleteFunc(all, func(p Printer) bool { return p.computerID == "" || p.accountID != 0 || p.Boxes == 0 }), err
+}
+
+// OldestPrint is the fax that waits longest at a printer, or that its computer
+// has; 0 for none, or one of a person's own box, which only they open.
+func OldestPrint(ctx context.Context, q store.Querier, printer int64) (int64, error) {
+	var id sql.NullInt64
+	err := q.QueryRow(ctx, `SELECT x.fax_id FROM fax_prints x JOIN faxes f ON f.id = x.fax_id JOIN fax_boxes b ON b.id = f.box_id
+		WHERE x.printer_id = ? AND x.state IN ('waiting', 'sending', 'printing') AND b.kind <> 'user' ORDER BY x.id LIMIT 1`, printer).Scan(&id)
+	if isNoRows(err) {
+		return 0, nil
+	}
+	return id.Int64, err
 }

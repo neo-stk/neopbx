@@ -20786,8 +20786,8 @@
     },
     {
       "name": "fax print",
-      "summary": "Print a fax on its box's printer.",
-      "description": "One that waits for the printer or is being printed is not printed twice.",
+      "summary": "Print a fax on its box's printer, or on another one.",
+      "description": "One that waits for the printer or is being printed is not printed twice. With --printer a fax that waits moves there, and one on a computer that has been off for more than a day is printed there again; look first whether it came out.",
       "route": "POST /api/faxes/{id}/print",
       "args": [
         {
@@ -20795,8 +20795,18 @@
           "help": "the fax's id, from neopbx fax list"
         }
       ],
+      "flags": [
+        {
+          "name": "printer",
+          "in": "body",
+          "type": "string",
+          "help": "another printer's id, from neopbx fax printer-list",
+          "field": "printer_id"
+        }
+      ],
       "examples": [
-        "neopbx fax print 17"
+        "neopbx fax print 17",
+        "neopbx fax print 17 --printer 2"
       ]
     },
     {

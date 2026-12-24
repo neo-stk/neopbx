@@ -55349,7 +55349,7 @@
           "fax"
         ],
         "summary": "Print a fax",
-        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. 409 `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages.",
+        "description": "Prints a received or sent fax on its box's printer. Who may read the fax may print it. One that waits for the printer or is being printed is not printed twice. `printer_id` prints it on another printer the box may use, for who may edit the box: one that waits moves there, and one on a computer that has been off for more than a day is printed there again, since nobody knows whether it came out; that computer drops it when it comes back. 404 `fax_printer_not_found`, 409 `fax_no_printer` when the box has none, `fax_not_printable` for a fax without pages, 422 `fax_printer_other_department`.",
         "security": [
           {
             "session": []
@@ -55369,6 +55369,23 @@
             "description": "The record's id."
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "printer_id": {
+                    "type": "string",
+                    "description": "Another printer than the box's."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Done.",
@@ -55393,6 +55410,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
           "401": {
             "$ref": "#/components/responses/SignInRequired"
           },
@@ -55403,6 +55423,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -57447,7 +57470,7 @@
           "fax"
         ],
         "summary": "Offer a computer's printers and get the faxes to print",
-        "description": "For the desktop app of a computer that reaches printers the server does not. The body names the computer's printers and how far the jobs are that it holds; printers that are new appear among the printers for faxes, ones that are gone leave it unless a box prints on them. The answer lists the faxes to print, at most one for each printer. A job stays in the answer until the computer reports it, so the app writes a job down before the computer's print system gets it and prints none twice. Needs server.config or fax.edit, and in multi-company mode the printers of someone without server.config are for their department only. 404 `fax_computer_not_found` when another account offers this computer, 422 `fax_computer_invalid`. The live message `fax.print_waiting` says when to ask again; without it once a minute, or the printers count as off after three minutes.",
+        "description": "For the desktop app of a computer that reaches printers the server does not. The body names the computer's printers and how far the jobs are that it holds; printers that are new appear among the printers for faxes, ones that are gone leave it unless a box prints on them. The answer lists the faxes to print, at most one for each printer. A job stays in the answer until the computer reports it, so the app writes a job down before the computer's print system gets it and prints none twice. `drop` names jobs the computer has that are not to be printed any more, because the fax was deleted or is printed elsewhere, and `refused` the printers an administrator deleted: they are offered again after DELETE of the computer. The printers of a deleted account go to the account that reports the computer next. Needs server.config or fax.edit, and in multi-company mode the printers of someone without server.config are for their department only. 404 `fax_computer_not_found` when another account offers this computer, 422 `fax_computer_invalid`. The live message `fax.print_waiting` says when to ask again; without it once a minute, or the printers count as off after three minutes.",
         "security": [
           {
             "session": []
@@ -57557,6 +57580,14 @@
                         }
                       }
                     }
+                  },
+                  "held": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The jobs in the app's list without an end, also those it does not follow now."
                   }
                 }
               }
@@ -57582,7 +57613,9 @@
                     "data": {
                       "type": "object",
                       "required": [
-                        "jobs"
+                        "jobs",
+                        "drop",
+                        "refused"
                       ],
                       "additionalProperties": false,
                       "properties": {
@@ -57591,6 +57624,20 @@
                           "items": {
                             "$ref": "#/components/schemas/FaxComputerJob"
                           }
+                        },
+                        "drop": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Jobs the computer has to take back."
+                        },
+                        "refused": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Printers an administrator deleted, by the names people see."
                         }
                       }
                     }
@@ -57622,7 +57669,7 @@
           "fax"
         ],
         "summary": "Stop offering a computer's printers",
-        "description": "Takes the printers the signed-in account offers from this computer out of the list. Their boxes print no more.",
+        "description": "Takes the printers the signed-in account offers from this computer out of the list. Their boxes print no more. Printers an administrator had deleted may be offered again.",
         "security": [
           {
             "session": []
@@ -87556,6 +87603,7 @@
               "voicemail_archive_failed",
               "fax_archive_failed",
               "fax_printer_stopped",
+              "fax_printer_left",
               "recording_archive_failed",
               "recordings_not_archived",
               "recordings_not_deleted",
@@ -97002,6 +97050,7 @@
               "certificate",
               "not_a_printer",
               "computer_off",
+              "computer_gone",
               "missing",
               "format"
             ],
@@ -97153,6 +97202,7 @@
               "certificate",
               "not_a_printer",
               "computer_off",
+              "computer_gone",
               "missing",
               "format",
               "gave_up",
@@ -97219,6 +97269,7 @@
               "certificate",
               "not_a_printer",
               "computer_off",
+              "computer_gone",
               "missing",
               "format",
               "gave_up",
@@ -97249,6 +97300,10 @@
             ],
             "format": "date-time",
             "description": "When it ended; null before."
+          },
+          "elsewhere": {
+            "type": "boolean",
+            "description": "Whether the request may print it on another printer now (`printer_id` of POST /api/faxes/{id}/print): the computer that has it has been off for more than a day, and nobody knows whether it came out. Left out when not."
           }
         },
         "description": "The newest print of a fax."

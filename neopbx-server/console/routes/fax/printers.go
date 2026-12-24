@@ -200,6 +200,9 @@ func (h *handlers) deletePrinter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		if err := fax.RefusePrinter(r.Context(), tx, p, h.a.Now()); err != nil {
+			return err
+		}
 		if err := fax.DeletePrinter(r.Context(), tx, p.ID, h.a.Now()); err != nil {
 			return err
 		}
@@ -257,14 +260,39 @@ func (h *handlers) trustPrinter(w http.ResponseWriter, r *http.Request) {
 	h.writePrinter(w, r, p, "fax_printer.trusted", http.StatusOK)
 }
 
-// printFax prints a fax on its box's printer. Who may read the fax may print
-// it; a read-only token is refused before the route runs.
+// picksPrinters: fax.edit in the department, or the fax settings.
+func picksPrinters(r *http.Request, department int64) bool {
+	g := authn.Grants(r)
+	return g.HasSystem("server.config") || g.HasIn("fax.edit", department)
+}
+
+// printFax prints a fax on its box's printer, or on another one the request
+// names. Who may read the fax may print it; a read-only token is refused before
+// the route runs.
 func (h *handlers) printFax(w http.ResponseWriter, r *http.Request) {
 	f, _, ok := h.pathFax(w, r)
 	if !ok {
 		return
 	}
-	got, err := h.s.PrintFax(r.Context(), f, accountID(r), func(tx *store.Tx, printer string) error {
+	var in struct {
+		PrinterID string `json:"printer_id"`
+	}
+	if !kit.BindOptional(w, r, &in) {
+		return
+	}
+	printer := int64(0)
+	if in.PrinterID != "" {
+		// Who may pick the box's printer may pick another one for its fax
+		if !picksPrinters(r, f.DepartmentID) {
+			routeutil.Forbidden(w, r, "fax.edit")
+			return
+		}
+		if printer, ok = routeutil.ParseID(in.PrinterID); !ok {
+			fail(w, r, "", fax.ErrPrinterNotFound)
+			return
+		}
+	}
+	got, err := h.s.PrintFax(r.Context(), f, accountID(r), printer, func(tx *store.Tx, printer string) error {
 		return audit(r, tx, auditlog.Entry{Action: "fax.print_requested", TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID,
 			Details: map[string]any{"box": f.BoxName, "printer": printer}})
 	})
@@ -283,6 +311,7 @@ type computerBody struct {
 	Name     string                `json:"name"`
 	Printers []fax.ComputerPrinter `json:"printers"`
 	Jobs     []fax.ComputerJob     `json:"jobs"`
+	Held     []string              `json:"held"`
 }
 
 // offersPrinters checks that the request may offer a computer's printers.
@@ -312,8 +341,8 @@ func (h *handlers) reportComputer(w http.ResponseWriter, r *http.Request) {
 	if len(depts) > 0 {
 		dept = depts[0]
 	}
-	work, err := h.s.ReportComputer(r.Context(), fax.Computer{ID: r.PathValue("computer"), Name: in.Name, AccountID: accountID(r), Departments: depts,
-		Printers: in.Printers, Jobs: in.Jobs}, func(tx *store.Tx, names []string) error {
+	answer, err := h.s.ReportComputer(r.Context(), fax.Computer{ID: r.PathValue("computer"), Name: in.Name, AccountID: accountID(r), Departments: depts,
+		Printers: in.Printers, Jobs: in.Jobs, Held: in.Held}, func(tx *store.Tx, names []string) error {
 		return audit(r, tx, auditlog.Entry{Action: "fax_printer.computer_offered", TargetType: "fax_printer", TargetID: "", DepartmentID: dept,
 			Details: map[string]any{"computer": in.Name, "printers": names}})
 	})
@@ -321,7 +350,7 @@ func (h *handlers) reportComputer(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "report computer", err)
 		return
 	}
-	kit.OK(w, r, map[string]any{"jobs": work})
+	kit.OK(w, r, answer)
 }
 
 func (h *handlers) removeComputer(w http.ResponseWriter, r *http.Request) {

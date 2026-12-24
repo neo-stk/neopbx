@@ -47,6 +47,7 @@ func init() {
 	})
 	// A person who is deleted takes their boxes and faxes with them.
 	lifecycle.RegisterDeleteCleanup(DeletePersonBoxes)
+	lifecycle.RegisterDeleteCleanup(leaveComputers)
 }
 
 func boxIDs(ctx context.Context, q store.Querier, query string, args ...any) ([]int64, error) {

@@ -161,7 +161,7 @@ func init() {
 		// Through a computer: its app offers the printers and takes them back
 		contract.Case{
 			Name: "computer-report", Method: "PUT", Path: "/api/fax/computers/0123456789abcdef0123456789abcdef", Roles: contract.Roles("signed-out", "user", "manager"),
-			Body: map[string]any{"name": "Front desk", "printers": []map[string]any{{"name": "HP_Office", "label": "HP Office", "model": "HP LaserJet"}}, "jobs": []any{}},
+			Body: map[string]any{"name": "Front desk", "printers": []map[string]any{{"name": "HP_Office", "label": "HP Office", "model": "HP LaserJet"}}, "jobs": []any{}, "held": []string{"1-0123456789ab"}},
 		},
 		contract.Case{Name: "computer-printers", Path: "/api/fax/printers", Roles: contract.Roles("manager", "owner"), Volatile: []string{"data.items[*].seen_at"}},
 		contract.Case{

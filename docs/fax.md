@@ -1012,7 +1012,7 @@ What the server allows itself:
 ### Through a computer
 
 A server in a data centre does not reach the printer in the office. There the desktop app of a computer that
-does prints for it: **Use this computer's printers for faxes** in the app's settings under Fax, off by
+does prints for it: **Print received faxes on this computer's printers** in the app's settings under Fax, off by
 default. Only an account that may change the fax settings (`server.config`) or edits fax boxes (`fax.edit`)
 sees the switch. The computer's printers then stand among the others with the computer's name, and a box
 picks one of them. While the app is closed or the computer is off, the fax waits.
@@ -1029,18 +1029,37 @@ The protocol is one request, `PUT /api/fax/computers/{computer}`, once a minute 
 3. The app gets the document (`GET .../jobs/{job}/document`, only for the account and the computer that got the
    job) and hands it to the program `neopbx-fax-printer paper-print`.
 
-The program writes the job into a journal in the app's folder before the computer's print system gets it
-(`faxprinter/local.go`). A job that comes again is followed there and never printed twice, also after the app
-or the computer stopped in the middle, or two programs run at once. The job's id has a random part, since another
-phone system, or this one after a restore, gives the number again. Three tries that end the program end the job.
-The computer's id lives beside the journal: a computer without its journal is
-a new one, and what the old one had ends as `unsure`. On Linux and macOS the program prints through CUPS with
-the client the server uses (`faxprinter/local_cups.go`), on Windows it draws the pages with GDI into the print
-spooler (`faxprinter/local_windows.go`). It offers neither NeoPBX Fax itself nor printers that write files.
+The answer also names jobs to drop: the fax was deleted, or is printed elsewhere. The app sends the jobs of its
+journal without an end with each report, so this reaches a job too that the computer's print system has while the
+app was started anew. `neopbx-fax-printer paper-drop` takes the job back from the print system.
+
+The program writes a job's number, its printer and how it ended into a journal in the app's folder, before the
+computer's print system gets the pages (`faxprinter/local.go`). The journal has no pages; the print system keeps
+its own copy of them in its spool until the job is printed or deleted, and longer where the computer is set to
+keep printed jobs. A job that comes again is followed and not given to the print system a second time, also after
+the app or the computer stopped in the middle, or when two programs run at once. The job's id has a random part,
+since another phone system, or this one after a restore, gives the number again. Three tries that end the program
+end the job. The computer's id lives beside the journal: a computer without its journal is a new one, and what the
+old one had waits as on a computer that is off. On Linux and macOS the program prints through CUPS with the client
+the server uses (`faxprinter/local_cups.go`), on Windows it draws the pages with GDI into the print spooler
+(`faxprinter/local_windows.go`). It offers neither NeoPBX Fax itself nor printers that write files, and prints
+only on printers it offers. On Windows the spooler is told to keep the job, so a printed one is told from one
+somebody deleted from the queue; where it cannot, and where the program ended in the middle of a job, the fax is
+`unsure`.
 
 A computer that has not reported for three minutes counts as off (`computer_off`), a printer it no longer has as
-`missing`. The server cannot reach these printers itself, so they have no address, no login and no test page
-here (409 `fax_printer_on_computer`). The Electron app has no such switch.
+`missing`. After a day (`computer_gone`) Admin home links the fax, and whoever may edit its box chooses **Print on
+another printer** there (`printer_id` of `POST /api/faxes/{id}/print`): the old print ends as `unsure`, and the
+computer drops it when it comes back. Without that the fax waits for the two weeks every print has.
+
+A printer an administrator deletes stays away: the app says so, and offers it again once the person there
+switches the printers off and on. When the account of a computer is deleted, its printers stay with their boxes
+as ones whose computer is off, the audit log has `fax_printer.computer_left`, and Admin home names them
+(`fax_printer_left`). They go to who switches the printers on there next. A person who may no longer serve a box,
+since they changed company or administer the server no more, loses it with the next report.
+
+The server cannot reach these printers itself, so they have no address, no login and no test page here (409
+`fax_printer_on_computer`). The Electron app has no such switch.
 
 ### On the paper
 
@@ -1080,7 +1099,7 @@ the box's own per fax. Each printer gets one fax at a time, in the order they ar
 | `cancelled` | Its printer was deleted |
 
 `reason` is `unreachable`, `no_paper`, `jam`, `no_toner`, `open`, `stopped`, `busy`, `login`, `login_plain`,
-`certificate`, `not_a_printer`, `computer_off`, `missing`, `format`, `gave_up`, `cancelled_there`,
+`certificate`, `not_a_printer`, `computer_off`, `computer_gone`, `missing`, `format`, `gave_up`, `cancelled_there`,
 `no_document`, `too_late`, `box_changed` or `other_department`, each with the text
 `fax.print.reason.<code>`.
 
@@ -1106,11 +1125,13 @@ cancelled there, as soon as the printer can be reached again.
 
 `POST /api/faxes/{id}/print` prints a fax, received or sent, on its box's printer, for whoever may read the
 fax. One that waits or is being printed is not printed twice. The console, the web caller and the apps offer
-it on an open fax whose box has a printer (`allowed.print`).
+it on an open fax whose box has a printer (`allowed.print`). `printer_id` names another printer, for whoever
+may edit the box.
 
 The audit log has `fax_printer.created`, `fax_printer.updated`, `fax_printer.trusted`,
-`fax_printer.tested`, `fax_printer.deleted` and `fax.print_requested` for people, and `fax.printed` and
-`fax.print_failed` for the server.
+`fax_printer.tested`, `fax_printer.deleted`, `fax_printer.computer_offered`, `fax_printer.computer_removed` and
+`fax.print_requested` for people, and `fax.printed`, `fax.print_failed`, `fax_box.printer_cleared` and
+`fax_printer.computer_left` for the server. A fax printed through a computer names the computer and the account.
 
 ## Mail
 
@@ -1373,7 +1394,8 @@ carry `person: true`, from the switch without a box `picked: true`; `fax.queued`
 | `pbxcli/follow_test.go` | `neopbx fax show --follow` prints each change and exits 0 for a fax sent, 1 for one that failed |
 | `ipp`, `ipp/ipptest` | The client against a scripted printer: found by its address alone, refused addresses, another certificate, huge and foreign answers, redirects, logins, no password unencrypted unasked, only port 631 on the computer itself, a lost answer |
 | `fax/paper` | A framed page on A4 and Letter in every format: nothing cut, the proportions kept, the back of a sheet turned, a long page over several sheets; the memory a fax of 200 pages of noise takes (`NEOPBX_TEST_LONG_FAX=1` sends all of them as pictures too) |
-| `fax/computers_test.go`, `faxprinter/local_test.go`, `local_windows_test.go`, `apps/mobile/test/features/desktop/paper_printers_test.dart` | Through a computer: the server's, the program's and the app's side, each with a job that comes twice; on Windows through the print system into a file |
+| `fax/computers_test.go`, `faxprinter/local_test.go`, `local_windows_test.go`, `apps/mobile/test/features/desktop/paper_printers_test.dart` | Through a computer: the server's, the program's and the app's side, each with a job that comes twice, one that is taken back and a person who may no longer serve the box |
+| `faxprinter/local_windows_paper_test.go` | On Windows, in CI on a runner, on printers the test makes: a long page over several sheets with every thin line, both sides with copies through Windows' IPP driver, a landscape default, a program killed in the middle of a job, a job deleted from the queue |
 | `fax/prints_test.go` | Printed once over lost answers and restarts, no paper for over a week, a jam in the middle, PDF refused, a deleted fax, a restored backup, a fax that ends the server, a box that changes company |
 | `console/fax_printers_routes_test.go` | Who sets printers up, who sees only names, who prints, Admin home |
 | `calls/faxcalls/fax_paper_test.go` | A fax from the simulated carrier comes out of the printer as the page that was sent |
