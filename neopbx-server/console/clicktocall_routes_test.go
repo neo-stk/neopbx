@@ -325,6 +325,14 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 				}
 			}
 		}
+		// A token that may not place calls does not place this one either
+		viewer := s.client("192.0.2.66")
+		viewer.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "wallboard", "permissions": []string{"call.view"}}).want(t, 201, "scoped token").data()["token"].(string)
+		for _, body := range []map[string]any{{"number": "112"}, {"number": "112", "extension_id": x305}} {
+			if a := viewer.do("POST", "/api/calls", body); a.status != 403 {
+				t.Errorf("a token without the right to place calls, %v: %d %s", body, a.status, a.raw)
+			}
+		}
 		// A person's own call to an emergency number waits for no database
 		// once the request is signed in, by either road; one for somebody else
 		// is allowed first (#2937)
