@@ -18,7 +18,7 @@ asteriskImage:
   # Repository holding NeoPBX's Asterisk build.
   repository: ghcr.io/neo-stk/neopbx-asterisk
   # The recipe tag from docker/asterisk/ref.sh.
-  tag: "24.0.0-061de346436f"
+  tag: "24.0.0-d9ba2e15a6e4"
   # Use Never when you have loaded the image on the node yourself.
   pullPolicy: IfNotPresent
 
