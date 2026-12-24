@@ -86,8 +86,8 @@ file, an ACME order that succeeded by itself, a renewal by another authority, a 
    files hold the new one's authority next to the present one, and the server asks the phones to
    fetch them ([provisioning.md](provisioning.md#when-the-certificate-changes)).
 3. The manager looks again every minute. The certificate comes into use when every phone took what it
-   needs, when an admin goes ahead (**Use it now**, `POST /api/certificates/use-now`), or when the one in
-   use ends.
+   needs, when an admin goes ahead (**Use it now**, `POST /api/certificates/use-now`), or an hour before the
+   one in use ends (earlier than that only for a certificate of less than ten hours: a tenth of its time).
 
 The status says `warning: waits_for_phones` and names the phones with the reason and their last fetch,
 Admin Home counts them, and the page of a model that cannot hold both authorities says so before
@@ -97,7 +97,11 @@ nothing waits.
 - The server keeps a copy of the certificate in use (`in_use`), because the source's own files may
   already hold the next one. A restart goes on with it, also when a file was replaced while the server was
   off, and before the phones are known. When the phones cannot be read, the certificate waits.
-- A renewal of the certificate in use comes into use while another one waits.
+- HTTPS and Asterisk have one certificate for everybody, so browsers and apps get the old one too while
+  the new one waits. Admin Home and the page say so, and **Use it now** ends it.
+- The one in use is not renewed while another one waits, also not the server's own, so a phone that is
+  never switched on holds the change back until that end and no longer. It changes only to name another host.
+- A phone that already refuses the certificate in use, by what it was given, holds nothing back.
 - After a new host name the server's own certificate names the old host too as long as phones use it. An
   ACME order asks for both; when the directory cannot check the old name, it orders the new one alone.
   An uploaded certificate or files that lack the old name wait. Phones get the new host with the first

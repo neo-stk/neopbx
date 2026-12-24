@@ -600,6 +600,12 @@ that one fetch:
 
 NeoPBX does not hand the authority out over plain HTTP (#225).
 
+The check of Panasonic, the Snom C520 and C620 and Algo is off from the factory. Algo's units load the
+authority after a restart, and the documents of the others do not say whether they load it before they
+check. So the file that names the authority says nothing about the check, and the next one turns it on,
+once the phone has loaded the authority (`checksOnceGiven`, `PhoneTrust.Held`). The server asks for that
+fetch.
+
 #### When the certificate changes
 
 A phone that lacks the next certificate's authority refuses the server after the change and can no

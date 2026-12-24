@@ -198,6 +198,15 @@
   administrator takes them back or deletes them. Admin home says how many there are (#2755).
 
 ### Changed
+- A new certificate of the server waits until every desk phone can check it: one from another authority, or without the
+  host name the phones use. NeoPBX hands the phones what they need first. The certificates page and Admin home name or
+  count the phones that are not ready, and **Use it now** goes ahead. An hour before the old certificate ends the new one
+  comes into use in any case (#2986, #2992).
+- Desk phones get the authority of the server's certificate with their settings where their maker documents a way, and
+  check the server with it (#110). Panasonic, Mitel, Cisco ATA, Snom C520 and C620 and Algo get the one of a public
+  certificate too (#2987).
+- Yealink, Snom and Mitel desk phones and Panasonic KX-HDV answer pages and intercom calls by themselves, from the
+  server alone (#315, #2988).
 - A status with **Notify the apps of incoming calls** off now holds for every call: ring groups and
   queues no longer wake the phone app, and browsers without an open tab get no push. Until now only a
   direct call to the phone app followed it, and do not disturb still sent pushes to browsers. The
