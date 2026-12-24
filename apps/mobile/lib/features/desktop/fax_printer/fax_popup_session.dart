@@ -368,9 +368,11 @@ class FaxPopupSession {
         _error = _l10n.faxApiNoExtension;
         _retry = true;
       }
-    } on Object {
+    } on Object catch (error) {
       if (_closed) return;
-      _error = _l10n.faxRefuseFailed;
+      _error = error is ApiException && error.failure == ApiFailure.network
+          ? _l10n.desktopFaxPopupWaitingServer
+          : _l10n.faxRefuseFailed;
       _retry = true;
     }
     _render();

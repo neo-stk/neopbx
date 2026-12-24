@@ -351,6 +351,15 @@ Future<ProviderContainer> _desktop(
   );
 }
 
+/// A phone system out of reach until the test says otherwise.
+class _AwayBoxes extends FakeFaxRepository {
+  bool away = true;
+
+  @override
+  Future<List<FaxBoxInfo>> sendableBoxes() =>
+      away ? Future.error(const ApiException(ApiFailure.network)) : super.sendableBoxes();
+}
+
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
@@ -2057,8 +2066,8 @@ void main() {
   ) async {
     final printer = _Printer();
     final popup = _Popup();
+    final repo = _AwayBoxes();
     var asked = 0;
-    var answers = false;
     final live = StreamController<LiveMessage>.broadcast();
     addTearDown(live.close);
     final links = StreamController<String>.broadcast();
@@ -2066,7 +2075,7 @@ void main() {
     final container = await _desktop(
       tester,
       printer,
-      FakeFaxRepository(),
+      repo,
       popup: popup,
       extraPrefs: {lastFaxAccessKey: 'fernhill'},
       extra: [
@@ -2074,7 +2083,7 @@ void main() {
         liveEventMessagesProvider.overrideWith((ref) => live.stream),
         printerAccessProvider.overrideWith((ref) async {
           asked++;
-          return (want: answers ? true : null, keep: false, active: 'fernhill');
+          return (want: repo.away ? null : true, keep: false, active: 'fernhill');
         }),
       ],
     );
@@ -2090,7 +2099,7 @@ void main() {
     expect(send().onPressed, isNull);
     expect(find.text('Waiting for the phone system.'), findsOneWidget);
 
-    answers = true;
+    repo.away = false;
     final before = asked;
     live.add(LiveMessage(LiveMessage.resync, null, const {'type': LiveMessage.resync}));
     await _settle(tester);
