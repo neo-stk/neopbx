@@ -558,6 +558,9 @@ export const FaxPrinter = v.object({
 	problem: v.string(),
 	problem_text: v.string(),
 	problem_since: v.nullable(v.string()),
+	/** The computer whose desktop app prints on it, '' for one the server reaches itself */
+	computer: v.string(),
+	seen_at: v.nullable(v.string()),
 	waiting: v.number(),
 	boxes: v.number(),
 	created_at: v.string(),

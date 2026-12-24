@@ -25571,6 +25571,18 @@
   ],
   "excluded": [
     {
+      "route": "PUT /api/fax/computers/{computer}",
+      "reason": "For the desktop app of a computer: it reports the computer's printers and prints on them (docs/fax.md, Through a computer). Turn it on in the app; neopbx fax printer-list shows the printers and printer-remove takes one out."
+    },
+    {
+      "route": "DELETE /api/fax/computers/{computer}",
+      "reason": "For the desktop app of a computer: it reports the computer's printers and prints on them (docs/fax.md, Through a computer). Turn it on in the app; neopbx fax printer-list shows the printers and printer-remove takes one out."
+    },
+    {
+      "route": "GET /api/fax/computers/{computer}/jobs/{job}/document",
+      "reason": "For the desktop app of a computer: it reports the computer's printers and prints on them (docs/fax.md, Through a computer). Turn it on in the app; neopbx fax printer-list shows the printers and printer-remove takes one out."
+    },
+    {
       "route": "PUT /api/system/ssh",
       "reason": "Switching SSH on on the VM image gives root on the machine, so an API token cannot do it: switch it on in the console (Settings, Backup and updates, Updates, SSH). neopbx ssh off switches it off."
     },
