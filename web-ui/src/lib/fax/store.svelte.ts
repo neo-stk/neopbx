@@ -219,7 +219,7 @@ export class FaxStore {
 			case 'unread':
 				return a.unread;
 			case 'print':
-				return a.print;
+				return a.print ?? false;
 			case 'delete':
 				return a.delete;
 			default:

@@ -96913,7 +96913,6 @@
           "delete",
           "unread",
           "forward",
-          "print",
           "edit"
         ],
         "additionalProperties": false,
