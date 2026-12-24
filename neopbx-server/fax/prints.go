@@ -1,9 +1,12 @@
 package fax
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"io"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -46,6 +49,9 @@ const (
 	PrintStopped     = "stopped"
 	PrintBusy        = "busy"
 	PrintLogin       = "login"
+	// PrintPlainLogin: the printer takes the password only unencrypted, and
+	// nobody entered its address as one without encryption.
+	PrintPlainLogin  = "login_plain"
 	PrintCertificate = "certificate"
 	PrintNoPrinter   = "not_a_printer"
 	PrintFormat      = "format"
@@ -377,7 +383,7 @@ func (s *Service) takeBack(ctx context.Context, c *ipp.Client, j printJob) error
 		if errors.Is(err, context.Canceled) {
 			return err
 		}
-		if ipp.Later(err) || errors.Is(err, ipp.ErrLogin) || errors.Is(err, ipp.ErrCertificateChanged) {
+		if ipp.Later(err) || errors.Is(err, ipp.ErrLogin) || errors.Is(err, ipp.ErrPlainLogin) || errors.Is(err, ipp.ErrCertificateChanged) {
 			return s.hold(ctx, &j, reasonOfPrinter(err, ipp.Info{}))
 		}
 	}
@@ -401,13 +407,29 @@ func (s *Service) send(ctx context.Context, c *ipp.Client, p Printer, j *printJo
 		}
 		return s.hold(ctx, j, reasonOfPrinter(err, info))
 	}
-	pages, err := s.pagesToPrint(ctx, f)
+	if j.attempts >= maxGivenUp {
+		return s.end(ctx, j, PrintFailed, PrintGaveUp)
+	}
+	// Counted before the document is touched: one that ends the server is not
+	// tried for ever
+	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET attempts = attempts + 1 WHERE id = ? AND state = 'waiting'`, j.id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil
+	}
+	j.attempts++
+	pages, done, err := s.pagesToPrint(ctx, f)
 	if errors.Is(err, ErrNoDocument) {
 		return s.end(ctx, j, PrintFailed, PrintNoDocument)
 	}
 	if err != nil {
-		return err
+		// Its drive or copy is away, which says nothing about the fax
+		_, dberr := s.o.DB.Exec(ctx, `UPDATE fax_prints SET attempts = attempts - 1 WHERE id = ? AND state = 'waiting'`, j.id)
+		return errors.Join(err, dberr)
 	}
+	defer done()
 	for {
 		job, err := paper.Lay(pages, info, paper.Options{TwoSided: p.TwoSided, Copies: p.Copies})
 		if errors.Is(err, paper.ErrFormat) {
@@ -440,10 +462,11 @@ func (s *Service) deliver(ctx context.Context, c *ipp.Client, info ipp.Info, j *
 			if ipp.WrongFormat(err) || errors.Is(err, context.Canceled) {
 				return err
 			}
+			j.attempts--
 			return s.hold(ctx, j, reasonOfPrinter(err, info))
 		}
 	}
-	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = 'sending', reason = '', job_id = ?, one_step = ?, attempts = attempts + 1, seen_at = ? WHERE id = ? AND state = 'waiting' AND fax_id IS NOT NULL AND printer_id = ?`,
+	res, err := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = 'sending', reason = '', job_id = ?, one_step = ?, seen_at = ? WHERE id = ? AND state = 'waiting' AND fax_id IS NOT NULL AND printer_id = ?`,
 		id, boolInt(!steps), store.TimeValue(s.now()), j.id, j.printer.Int64)
 	if err != nil {
 		return err
@@ -455,7 +478,7 @@ func (s *Service) deliver(ctx context.Context, c *ipp.Client, info ipp.Info, j *
 		}
 		return nil
 	}
-	j.state, j.job, j.oneStep, j.attempts, j.seenAt = PrintSending, id, !steps, j.attempts+1, httpx.TimeOf(s.now())
+	j.state, j.job, j.oneStep, j.seenAt = PrintSending, id, !steps, httpx.TimeOf(s.now())
 	j.told, j.was = PrintSending+" ", PrintSending
 	s.printed(ctx, j)
 	if steps {
@@ -483,16 +506,29 @@ func (s *Service) deliver(ctx context.Context, c *ipp.Client, info ipp.Info, j *
 		case st.Cancelled, ipp.IsStatus(err, 0x0508):
 			return s.end(ctx, j, PrintFailed, PrintCancelledThere)
 		}
-		j.state, j.job, j.attempts = PrintWaiting, 0, j.attempts-1
+		j.state, j.job = PrintWaiting, 0
 		if ipp.WrongFormat(err) {
-			_, dberr := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = 'waiting', job_id = 0, attempts = ? WHERE id = ? AND state = 'sending'`, j.attempts, j.id)
+			_, dberr := s.o.DB.Exec(ctx, `UPDATE fax_prints SET state = 'waiting', job_id = 0 WHERE id = ? AND state = 'sending'`, j.id)
 			j.was = PrintWaiting
 			return errors.Join(dberr, err)
 		}
+		j.attempts--
 		return s.hold(ctx, j, reasonOfPrinter(err, info))
 	}
 	if ctx.Err() != nil {
 		return err // the next start follows it
+	}
+	if errors.Is(err, ipp.ErrDocument) && unreadable(err) {
+		// The pages before the one that does not read may be out
+		var st ipp.Status
+		if steps {
+			st, _ = c.Status(ctx, id)
+			_ = c.Cancel(ctx, id)
+		}
+		if st.Printed || !st.Known {
+			return s.end(ctx, j, PrintUnsure, "")
+		}
+		return s.end(ctx, j, PrintFailed, PrintNoDocument)
 	}
 	return s.follow(ctx, c, j)
 }
@@ -695,33 +731,84 @@ func (s *Service) printerState(ctx context.Context, id int64, reason string) {
 	}
 }
 
-// pagesToPrint reads the pages of a fax, dot for dot as it came. A document of
-// another writer (a fax taken back from a copy) is drawn instead.
-func (s *Service) pagesToPrint(ctx context.Context, f Fax) ([]*document.Page, error) {
-	data, err := s.Document(ctx, f)
-	if err != nil {
-		return nil, err
+// printLimits are the limits of a document to print: a fax with its cover.
+var printLimits = document.Limits{MaxPages: 400, MaxPagePixels: document.ReceiveLimits.MaxPagePixels}
+
+// unreadable reports a document that will not read the next time either.
+func unreadable(err error) bool {
+	return errors.Is(err, document.ErrCorrupt) || errors.Is(err, document.ErrUnsupported) || errors.Is(err, document.ErrTooLarge)
+}
+
+// pagesToPrint opens the document of a fax, whose pages are read one at a time,
+// dot for dot as they came. A document of another writer (a fax taken back from
+// a copy) is drawn into a file first. Call done after the last page.
+func (s *Service) pagesToPrint(ctx context.Context, f Fax) (pages document.Pages, done func(), err error) {
+	if s.folder(f.file) == "" || !f.HasDocument {
+		return nil, nil, ErrNoDocument
 	}
-	var pages []*document.Page
-	_, err = document.ReadPDF(data, document.ReceiveLimits, func(p *document.Page) error { pages = append(pages, p); return nil })
-	if err == nil {
-		return pages, nil
-	}
-	if s.o.Rasterizer == nil {
-		return nil, ErrNoDocument
-	}
-	pages = nil
-	const dpi = 204
-	if err := s.o.Rasterizer.Rasterize(ctx, data, dpi, document.ReceiveLimits.MaxPages, 40, func(g *document.Gray) error {
-		pages = append(pages, document.Fit(g, dpi, document.FineYRes, 1, false))
-		return nil
-	}); err != nil {
-		if ctx.Err() != nil {
-			return nil, err
+	file, err := os.Open(s.document(f.file))
+	if errors.Is(err, os.ErrNotExist) {
+		// It moved to its drive, or comes back from its copy
+		data, derr := s.Document(ctx, f)
+		if derr != nil {
+			return nil, nil, derr
 		}
-		return nil, ErrNoDocument
+		if file, err = os.Open(s.document(f.file)); err != nil {
+			return s.openPages(ctx, bytes.NewReader(data), int64(len(data)), func() {})
+		}
 	}
-	return pages, nil
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := file.Stat()
+	if err != nil {
+		file.Close()
+		return nil, nil, err
+	}
+	return s.openPages(ctx, file, info.Size(), func() { file.Close() })
+}
+
+func (s *Service) openPages(ctx context.Context, r io.ReaderAt, size int64, done func()) (document.Pages, func(), error) {
+	pages, err := document.OpenPDF(r, size, printLimits)
+	if err == nil {
+		return pages, done, nil
+	}
+	defer done()
+	if !errors.Is(err, document.ErrUnsupported) || s.o.Rasterizer == nil || size > maxUploadBytesLimit {
+		return nil, nil, ErrNoDocument
+	}
+	data := make([]byte, size)
+	if _, err := r.ReadAt(data, 0); err != nil && !errors.Is(err, io.EOF) {
+		return nil, nil, err
+	}
+	drawn, err := os.CreateTemp("", "neopbx-print-*.pdf")
+	if err != nil {
+		return nil, nil, err
+	}
+	// Gone from the folder at once, and from the disk when it is closed
+	_ = os.Remove(drawn.Name())
+	const dpi = 204
+	w := document.NewPDF(drawn)
+	err = s.o.Rasterizer.Rasterize(ctx, data, dpi, printLimits.MaxPages, 40, func(g *document.Gray) error {
+		return w.AddPage(document.Fit(g, dpi, document.FineYRes, 1, false))
+	})
+	if err == nil {
+		err = w.Close("Fax", time.Time{})
+	}
+	if err == nil {
+		size, err = drawn.Seek(0, io.SeekEnd)
+	}
+	if err == nil {
+		pages, err = document.OpenPDF(drawn, size, printLimits)
+	}
+	if err != nil {
+		drawn.Close()
+		if ctx.Err() != nil {
+			return nil, nil, ctx.Err()
+		}
+		return nil, nil, ErrNoDocument
+	}
+	return pages, func() { drawn.Close() }, nil
 }
 
 // reasonOfPrinter is what keeps a printer from printing: an error of the
@@ -730,9 +817,11 @@ func reasonOfPrinter(err error, info ipp.Info) string {
 	switch {
 	case errors.Is(err, ipp.ErrCertificateChanged):
 		return PrintCertificate
+	case errors.Is(err, ipp.ErrPlainLogin):
+		return PrintPlainLogin
 	case errors.Is(err, ipp.ErrLogin), ipp.IsStatus(err, 0x0401, 0x0402, 0x0403):
 		return PrintLogin
-	case errors.Is(err, ipp.ErrNotPrinter), errors.Is(err, ipp.ErrAddress):
+	case errors.Is(err, ipp.ErrNotPrinter), errors.Is(err, ipp.ErrAddress), errors.Is(err, ipp.ErrLocalPort):
 		return PrintNoPrinter
 	case errors.Is(err, paper.ErrFormat), ipp.WrongFormat(err):
 		return PrintFormat
