@@ -365,7 +365,7 @@ jobs:
           python3 -I ../.github/ci/again.py shard "$RUNNER_TEMP/shard.json"
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: go-changed-${{ matrix.part }}
 
@@ -409,7 +409,7 @@ jobs:
           python3 -I ../.github/ci/again.py shard "$RUNNER_TEMP/shard.json"
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: calls-changed-${{ matrix.part }}
 
@@ -518,7 +518,7 @@ jobs:
           retention-days: 7
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: screens-changed-${{ matrix.part }}
 
@@ -577,7 +577,7 @@ jobs:
           ../.github/ci/go test -race -count=1 -timeout 20m "${tests[@]}" $pkgs
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: go-${{ matrix.part }}
 
@@ -649,7 +649,7 @@ jobs:
         run: ../.github/ci/go test -count=1 -timeout 10m -v -run '^TestEveryReportAnswersInASecondOverAMillionCalls$/^postgres$' ./reports
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: go-store-${{ matrix.part }}
 
@@ -777,7 +777,7 @@ jobs:
         run: npx vitest run $TESTS
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: web
 
@@ -825,7 +825,7 @@ jobs:
         run: .github/test-stack/run.sh
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: calls-${{ matrix.part }}
 
@@ -888,7 +888,7 @@ jobs:
         run: ../.github/ci/go test -tags browsercalls -count=1 -timeout 20m -v ./calls/browsercalls/
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: browser-calls
 
@@ -1045,7 +1045,7 @@ jobs:
           .github/authentik/up.sh stop nightly
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: e2e-${{ matrix.part }}
 
@@ -1200,7 +1200,7 @@ jobs:
         run: .github/test-stack/contract.sh alone "$RUNNER_TEMP/bin"
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: contract-${{ matrix.db }}
 
@@ -1397,7 +1397,7 @@ jobs:
           .github/test-stack/up.sh stop meet
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: meetings
 
@@ -1632,7 +1632,7 @@ jobs:
           retention-days: 14
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: apps-${{ runner.os }}
 
@@ -1747,7 +1747,7 @@ jobs:
           retention-days: 7
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: desktop-fax-${{ runner.os }}
 
@@ -2272,7 +2272,7 @@ jobs:
           sudo rm -rf /tmp/neopbx-asterisk-desktop || true
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: desktop-calls
 
@@ -2631,7 +2631,7 @@ jobs:
         run: python3 -I apps/mobile/tool/ci_android_fcm.py
 
       - uses: ./.github/actions/chance
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: mobile-${{ matrix.part }}
 

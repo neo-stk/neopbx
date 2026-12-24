@@ -561,7 +561,7 @@ class Workflow(unittest.TestCase):
         for job, block in blocks.items():
             if re.search(r"again\.py|ci/go test|npx playwright test|npx vitest|contract\.sh|CALLS_PART", block):
                 with self.subTest(job=job):
-                    m = re.search(r"uses: \./\.github/actions/chance\n        if: always\(\)\n        with:\n          name: (.+)", block)
+                    m = re.search(r"uses: \./\.github/actions/chance\n        if: \$\{\{ !cancelled\(\) \}\}\n        with:\n          name: (.+)", block)
                     self.assertIsNotNone(m)
                     names.append(m.group(1))
         self.assertGreaterEqual(len(names), 12)
