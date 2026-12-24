@@ -497,6 +497,15 @@ action and setting is left out.
   a thin meter under a fax whose pages move. A server without the stage model gets one from the
   status. `FaxSendingStrip` keeps a fax the person sent in sight above every other page of the
   phone until it ends.
+- **Movement** (`fax_pace.dart`): between two messages the line moves on by itself from the numbers of the
+  server ([fax.md](fax.md#movement-within-a-page)), and says about how long a sent fax still takes in
+  place of its speed. The strip above the pages (`FaxSendingStrip`) also follows a fax of the person's own
+  box that ran before the app started; in the desktop window it stands above every section but Fax, with
+  a line under the strip's Fax entry and a row in the tray's menu that opens the fax. On Android a
+  notification with the system's progress bar shows it while the app is in the background
+  (`faxProgressNotifierProvider`); it names the recipient only on an unlocked phone and goes by itself when
+  the system stopped the app. iOS shows such progress only as a Live Activity, which needs a widget
+  extension the app does not have; there the notification at the end is the only one.
 - **The reader** (`FaxReader`): one page at a time from `GET /api/faxes/{id}/pages/{n}?width=`
   at the server's next width step, swipe and pinch on a phone; where there is room a strip of
   pages beside it and the arrow keys. Opening a received fax marks it read. Answer by fax, Call,

@@ -83,7 +83,8 @@ class FaxProgressLine extends StatelessWidget {
 
   final FaxItem fax;
 
-  /// The opened fax: the speed and, on a line of its own, the time left.
+  /// The opened fax: the time left on a line of its own, and the speed while
+  /// that is not known.
   final bool large;
 
   @override
@@ -100,14 +101,14 @@ class FaxProgressLine extends StatelessWidget {
         final left = fax.pace.left(l10n, now);
         return Semantics(
           liveRegion: fax.live,
-          label: large ? said : faxPageText(l10n, fax),
+          label: faxPageText(l10n, fax),
           excludeSemantics: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                large ? said : faxRowText(l10n, fax, nowMs: now),
+                !large ? faxRowText(l10n, fax, nowMs: now) : (left.isEmpty ? said : faxPageText(l10n, fax)),
                 key: ValueKey('fax-progress-${fax.id}'),
                 style: NeoText.body.copyWith(color: failed ? c.ink : c.ink2),
                 maxLines: large ? 4 : 2,

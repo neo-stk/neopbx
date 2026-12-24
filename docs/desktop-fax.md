@@ -324,6 +324,12 @@ spool file, it leaves where it is.
    machine; no right to call the number: ask the administrator). A click opens the fax in the
    app's Fax tab (`/phone/fax?box=…&fax=…`).
 
+In the native app the fax window stays after **Send fax** and shows how far the fax is: the page, about
+how long it still takes, and **Stop fax**. A fax that is out says so and the window goes; one that waits
+for its next try says when; one that failed says why and offers **Send again**. Closing the window
+leaves the fax alone: the app shows it above every page outside **Fax**, under the strip's Fax entry and
+in the tray's menu. The next printout takes the window over.
+
 A second printout waits. Choose **Add pages** in the preview, or **Add its pages to this fax** in
 the full sender, for a document printed in parts. Closing the preview or pressing Escape keeps
 the printout in **Fax**. **Open** there brings the preview back. **Send fax** or **Discard** releases

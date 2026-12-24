@@ -37,7 +37,15 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
     });
   }
 
+  /// The notice that counts waiting printouts, while it shows.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _waiting;
+
   void _changed(PrinterView? previous, PrinterView next) {
+    // The last one went (opened from Fax, sent, discarded): nothing waits any more
+    if (next.waitingCount == 0) {
+      _waiting?.close();
+      _waiting = null;
+    }
     final l10n = context.l10n;
     final notice = next.notice;
     final waiting =
@@ -73,7 +81,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
     // Printouts that wait do not raise the main window: the fax window shows a new one, the notice waits in
     // the main window and the tray says the count (#2023)
     if (notice != null) unawaited(ref.read(desktopWindowProvider).show());
-    ScaffoldMessenger.of(context).showSnackBar(
+    final shown = ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         // The count follows the printouts while the notice shows: one the fax window lets go is counted again
         content: notice == null
@@ -103,6 +111,13 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
               )
             : null,
       ),
+    );
+    if (notice != null) return;
+    _waiting = shown;
+    unawaited(
+      shown.closed.then((_) {
+        if (identical(_waiting, shown)) _waiting = null;
+      }),
     );
   }
 

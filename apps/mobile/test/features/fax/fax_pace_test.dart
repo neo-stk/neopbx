@@ -169,7 +169,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(width(tester), closeTo(100, 6));
     // Screen readers hear the page, not the time running down
-    expect(tester.getSemantics(find.byType(FaxProgressLine)).label, 'Sending page 2 of 2, 14.4 kbit/s');
+    expect(tester.getSemantics(find.byType(FaxProgressLine)).label, 'Sending page 2 of 2');
     // It rests: no timer is left (the test would fail with one)
     set(() => fax = fax.merge({'stage': 'done', 'status': 'sent', 'page': 0}));
     await tester.pumpAndSettle();

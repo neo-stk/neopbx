@@ -3,6 +3,12 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## The highest fax speed now holds
+
+**Settings**, **Mail and fax**, **Highest speed** had no effect: faxes ran as fast as both machines could. Now they keep to
+it, at 4800, 9600 or 14400 bit/s (7200 allows 9600, 12000 allows 14400). If you set a lower speed once, faxes take
+longer after the update. Set it back to 14400 if your line carries it.
+
 ## Algo devices prove themselves with their factory certificate
 
 NeoPBX now checks the certificate Algo has put into its devices since 2019 when one fetches its settings from the phones'
