@@ -55,7 +55,7 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	user := m.Find(tagOperation, "requesting-user-name").str()
+	user := m.Find(tagOperation, "requesting-user-name").Str()
 	answer := func(status uint16, groups ...Group) {
 		w.Header().Set("Content-Type", "application/ipp")
 		_, _ = w.Write(Encode(&Message{Major: 2, Code: status, RequestID: m.RequestID,
@@ -84,7 +84,7 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if m.Code == opGetJobs {
-		queue := strings.TrimPrefix(m.Find(tagOperation, "printer-uri").str(), "ipp://localhost/printers/")
+		queue := strings.TrimPrefix(m.Find(tagOperation, "printer-uri").Str(), "ipp://localhost/printers/")
 		var groups []Group
 		for i, at := range f.jobs[queue] {
 			id := int32(i + 1)
@@ -117,17 +117,17 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(403)
 		return
 	}
-	queue := strings.TrimPrefix(m.Find(tagOperation, "printer-uri").str(), "ipp://localhost/printers/")
+	queue := strings.TrimPrefix(m.Find(tagOperation, "printer-uri").Str(), "ipp://localhost/printers/")
 	switch m.Code {
 	case cupsAddModifyPrinter:
-		if m.Find(tagOperation, "ppd-name").str() != "everywhere" {
+		if m.Find(tagOperation, "ppd-name").Str() != "everywhere" {
 			answer(statusBadRequest)
 			return
 		}
 		q := map[string]string{}
-		for _, a := range m.jobGroupOf(tagPrinter) {
-			q[a.Name] = a.str()
-			if b, ok := a.first().(bool); ok && !b {
+		for _, a := range jobGroupOf(m, tagPrinter) {
+			q[a.Name] = a.Str()
+			if b, ok := a.First().(bool); ok && !b {
 				q[a.Name] = "false"
 			}
 		}
@@ -147,7 +147,7 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (m *Message) jobGroupOf(tag byte) []Attr {
+func jobGroupOf(m *Message, tag byte) []Attr {
 	for _, g := range m.Groups {
 		if g.Tag == tag {
 			return g.Attrs

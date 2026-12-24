@@ -174,7 +174,7 @@ func (c *CUPS) request(path string, op uint16, user string, operation, printer [
 	if err != nil {
 		return nil, err
 	}
-	a := &cupsAnswer{status: m.Code, message: m.Find(tagOperation, "status-message").str()}
+	a := &cupsAnswer{status: m.Code, message: m.Find(tagOperation, "status-message").Str()}
 	for _, g := range m.Groups {
 		if g.Tag == tagPrinter || g.Tag == tagJob {
 			a.groups = append(a.groups, g.Attrs)
@@ -228,7 +228,7 @@ func (c *CUPS) Queues(user string) ([]Queue, error) {
 		find := func(n string) string {
 			for _, x := range g {
 				if x.Name == n {
-					return x.str()
+					return x.Str()
 				}
 			}
 			return ""
@@ -564,13 +564,13 @@ func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
 		for _, at := range g {
 			switch at.Name {
 			case "job-id":
-				id, _ = at.first().(int32)
+				id, _ = at.First().(int32)
 			case "job-state":
-				job.state, _ = at.first().(int32)
+				job.state, _ = at.First().(int32)
 			case "time-at-creation":
-				job.created, _ = at.first().(int32)
+				job.created, _ = at.First().(int32)
 			case "job-hold-until":
-				job.holdUntil = at.str()
+				job.holdUntil = at.Str()
 			}
 		}
 		if _, duplicate := jobs[id]; id <= 0 || duplicate {

@@ -42,7 +42,7 @@ func (f *gateCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(Encode(&Message{Major: 2, Code: status, RequestID: m.RequestID,
 			Groups: append([]Group{{Tag: tagOperation, Attrs: []Attr{aCharset("attributes-charset", "utf-8"), aLang("attributes-natural-language", "en")}}}, groups...)}))
 	}
-	id, _ := m.Find(tagOperation, "job-id").first().(int32)
+	id, _ := m.Find(tagOperation, "job-id").First().(int32)
 	switch m.Code {
 	case cupsGetPrinters:
 		answer(statusOK, Group{Tag: tagPrinter, Attrs: []Attr{aName("printer-name", "NeoPBX_Fax"), aText("printer-info", PrinterName),
@@ -64,7 +64,7 @@ func (f *gateCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.calls = append(f.calls, fmt.Sprintf("hold %d", id))
-		j.state, j.holdUntil = jobHeld, m.Find(tagOperation, "job-hold-until").str()
+		j.state, j.holdUntil = jobHeld, m.Find(tagOperation, "job-hold-until").Str()
 		answer(statusOK)
 	case cupsReleaseJob:
 		j := f.jobs[id]

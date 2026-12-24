@@ -229,7 +229,7 @@ func (p *Printer) dispatch(m *Message, ctx RequestContext) []byte {
 		op[1].Name != "attributes-natural-language" || op[1].Tag != tagLanguage {
 		return p.answer(m, statusBadRequest, "attributes-charset and attributes-natural-language come first.", nil, nil)
 	}
-	if cs := op[0].str(); cs != "utf-8" && cs != "us-ascii" {
+	if cs := op[0].Str(); cs != "utf-8" && cs != "us-ascii" {
 		return p.answer(m, statusCharsetNotSupported, "Only utf-8.", nil, nil)
 	}
 	seen := map[byte]bool{}
@@ -337,7 +337,7 @@ func (p *Printer) printerAttributes(ctx RequestContext) []Attr {
 		aBool("color-supported", false),
 		aKw("compression-supported", "none", "deflate", "gzip"),
 		aInt("copies-default", 1),
-		aRange("copies-supported", Range{1, 1}),
+		aRange("copies-supported", Range{Lower: 1, Upper: 1}),
 		aMime("document-format-default", "application/octet-stream"),
 		// What Windows' IPP class driver renders for the printer
 		aMime("document-format-preferred", "image/pwg-raster"),
@@ -355,15 +355,15 @@ func (p *Printer) printerAttributes(ctx RequestContext) []Attr {
 		aKw("job-hold-until-default", "no-hold"),
 		aKw("job-hold-until-supported", "no-hold"),
 		aBool("job-ids-supported", true),
-		aRange("job-impressions-supported", Range{0, 1000}),
-		aRange("job-k-octets-supported", Range{0, maxKB}),
+		aRange("job-impressions-supported", Range{Lower: 0, Upper: 1000}),
+		aRange("job-k-octets-supported", Range{Lower: 0, Upper: maxKB}),
 		aInt("job-priority-default", 50),
 		aInt("job-priority-supported", 100),
 		aKw("job-sheets-default", "none"),
 		aKw("job-sheets-supported", "none"),
-		aRange("jpeg-k-octets-supported", Range{0, maxKB}),
-		aRange("jpeg-x-dimension-supported", Range{1, 12000}),
-		aRange("jpeg-y-dimension-supported", Range{1, 12000}),
+		aRange("jpeg-k-octets-supported", Range{Lower: 0, Upper: maxKB}),
+		aRange("jpeg-x-dimension-supported", Range{Lower: 1, Upper: 12000}),
+		aRange("jpeg-y-dimension-supported", Range{Lower: 1, Upper: 12000}),
 		aInt("media-bottom-margin-supported", Margin),
 		aCol("media-col-database", cols...),
 		aCol("media-col-default", mediaCol(p.o.DefaultMedia)),
@@ -422,8 +422,8 @@ func (p *Printer) printerAttributes(ctx RequestContext) []Attr {
 		aName("printer-name", p.o.Info),
 		aText("printer-organization", ""),
 		aText("printer-organizational-unit", ""),
-		aRes("printer-resolution-default", Resolution{RasterDPI, RasterDPI, 3}),
-		aRes("printer-resolution-supported", Resolution{RasterDPI, RasterDPI, 3}),
+		aRes("printer-resolution-default", Resolution{X: RasterDPI, Y: RasterDPI, Units: 3}),
+		aRes("printer-resolution-supported", Resolution{X: RasterDPI, Y: RasterDPI, Units: 3}),
 		aDate("printer-state-change-date-time", p.changed),
 		aInt("printer-state-change-time", p.upTime(p.changed)),
 		aEnum("printer-state", p.state()),
@@ -436,7 +436,7 @@ func (p *Printer) printerAttributes(ctx RequestContext) []Attr {
 		// The ipp: address and the same as http:, the form Windows keeps (each with its security and authentication below)
 		aURI("printer-uri-supported", ctx.PrinterURI, "http"+strings.TrimPrefix(ctx.PrinterURI, "ipp")),
 		aURI("printer-uuid", p.o.UUID),
-		aRes("pwg-raster-document-resolution-supported", Resolution{RasterDPI, RasterDPI, 3}),
+		aRes("pwg-raster-document-resolution-supported", Resolution{X: RasterDPI, Y: RasterDPI, Units: 3}),
 		aKw("pwg-raster-document-sheet-back", "normal"),
 		aKw("pwg-raster-document-type-supported", "black_1", "sgray_8", "srgb_8"),
 		aInt("queued-job-count", queued),
@@ -474,7 +474,7 @@ func isTemplateName(n string) bool {
 }
 
 func (p *Printer) getPrinterAttributes(m *Message, ctx RequestContext) []byte {
-	if f := m.Find(tagOperation, "document-format"); f != nil && !slices.Contains(formats, f.str()) {
+	if f := m.Find(tagOperation, "document-format"); f != nil && !slices.Contains(formats, f.Str()) {
 		return p.answer(m, statusFormatNotSupported, "Not a document format the printer takes.", nil, nil)
 	}
 	attrs := p.printerAttributes(ctx)
@@ -496,7 +496,7 @@ func (p *Printer) getPrinterAttributes(m *Message, ctx RequestContext) []byte {
 // ---- jobs
 
 func (p *Printer) userOf(m *Message, ctx RequestContext) string {
-	if u := m.Find(tagOperation, "requesting-user-name").str(); u != "" {
+	if u := m.Find(tagOperation, "requesting-user-name").Str(); u != "" {
 		return u
 	}
 	return ctx.User
@@ -525,14 +525,14 @@ func mediaOfCol(col []Attr) (string, bool) {
 		if m.Name != "media-size" {
 			continue
 		}
-		dims, _ := m.first().([]Attr)
+		dims, _ := m.First().([]Attr)
 		var x, y int32 = -1, -1
 		for _, d := range dims {
 			switch d.Name {
 			case "x-dimension":
-				x = toInt32(d.first())
+				x = toInt32(d.First())
 			case "y-dimension":
-				y = toInt32(d.first())
+				y = toInt32(d.First())
 			}
 		}
 		near := func(a, b int32) bool { return a-b <= 100 && b-a <= 100 }
@@ -567,7 +567,7 @@ var jobTemplate = map[string]func(Attr) bool{
 	"print-scaling":          func(a Attr) bool { return keywordIn(a, "auto", "auto-fit", "fill", "fit", "none") },
 	"sides":                  func(a Attr) bool { return keywordIn(a, "one-sided") },
 	"media-col": func(a Attr) bool {
-		col, ok := a.first().([]Attr)
+		col, ok := a.First().([]Attr)
 		if !one(a) || a.Tag != tagBegCollection || !ok {
 			return false
 		}
@@ -575,14 +575,14 @@ var jobTemplate = map[string]func(Attr) bool{
 		return ok
 	},
 	"printer-resolution": func(a Attr) bool {
-		r, ok := a.first().(Resolution)
-		return one(a) && a.Tag == tagResolution && ok && r == Resolution{RasterDPI, RasterDPI, 3}
+		r, ok := a.First().(Resolution)
+		return one(a) && a.Tag == tagResolution && ok && r == Resolution{X: RasterDPI, Y: RasterDPI, Units: 3}
 	},
 }
 
 var jobDescription = map[string]bool{"job-name": true, "job-account-id": true, "job-accounting-user-id": true}
 
-func (m *Message) jobGroup() []Attr {
+func jobGroup(m *Message) []Attr {
 	for _, g := range m.Groups {
 		if g.Tag == tagJob {
 			return g.Attrs
@@ -593,7 +593,7 @@ func (m *Message) jobGroup() []Attr {
 
 func (p *Printer) createOrValidate(m *Message, ctx RequestContext, mode string) []byte {
 	var unsupported []Attr
-	for _, a := range m.jobGroup() {
+	for _, a := range jobGroup(m) {
 		if jobDescription[a.Name] {
 			continue
 		}
@@ -601,45 +601,45 @@ func (p *Printer) createOrValidate(m *Message, ctx RequestContext, mode string) 
 			unsupported = append(unsupported, a)
 		}
 	}
-	fidelity, _ := m.Find(tagOperation, "ipp-attribute-fidelity").first().(bool)
+	fidelity, _ := m.Find(tagOperation, "ipp-attribute-fidelity").First().(bool)
 	if len(unsupported) > 0 && fidelity {
 		return p.answer(m, statusAttributesNotSupported, "The printer cannot keep every attribute.", nil, unsupported)
 	}
 	format := "application/octet-stream"
 	if f := m.Find(tagOperation, "document-format"); f != nil {
-		format = f.str()
+		format = f.Str()
 	}
 	if mode != "create" && !slices.Contains(formats, format) {
 		return p.answer(m, statusFormatNotSupported, "The printer takes PWG raster, Apple raster and JPEG.", nil, []Attr{aMime("document-format", format)})
 	}
 	compression := "none"
 	if c := m.Find(tagOperation, "compression"); c != nil {
-		compression = c.str()
+		compression = c.Str()
 	}
 	if mode != "create" && !slices.Contains([]string{"none", "deflate", "gzip"}, compression) {
 		return p.answer(m, statusCompressionUnsupported, "", nil, []Attr{aKw("compression", compression)})
 	}
-	name := m.Find(tagOperation, "job-name").str()
+	name := m.Find(tagOperation, "job-name").Str()
 	media := p.o.DefaultMedia
 	orientation := int32(3)
-	for _, a := range m.jobGroup() {
+	for _, a := range jobGroup(m) {
 		switch a.Name {
 		case "job-name":
 			if name == "" {
-				name = a.str()
+				name = a.Str()
 			}
 		case "media":
-			if s := a.str(); s == MediaA4 || s == MediaLetter {
+			if s := a.Str(); s == MediaA4 || s == MediaLetter {
 				media = s
 			}
 		case "media-col":
-			if col, ok := a.first().([]Attr); ok {
+			if col, ok := a.First().([]Attr); ok {
 				if found, ok := mediaOfCol(col); ok && found != "" {
 					media = found
 				}
 			}
 		case "orientation-requested":
-			if o := toInt32(a.first()); o >= 3 && o <= 6 {
+			if o := toInt32(a.First()); o >= 3 && o <= 6 {
 				orientation = o
 			}
 		}
@@ -766,9 +766,9 @@ func (p *Printer) trim() {
 func (p *Printer) findJob(m *Message) (*job, uint16) {
 	id := int32(-1)
 	if a := m.Find(tagOperation, "job-id"); a != nil {
-		id = toInt32(a.first())
+		id = toInt32(a.First())
 	} else if a := m.Find(tagOperation, "job-uri"); a != nil {
-		if mm := regexp.MustCompile(`/(\d+)$`).FindStringSubmatch(a.str()); mm != nil {
+		if mm := regexp.MustCompile(`/(\d+)$`).FindStringSubmatch(a.Str()); mm != nil {
 			n, _ := strconv.Atoi(mm[1])
 			id = int32(n)
 		}
@@ -812,17 +812,17 @@ func (p *Printer) sendDocument(m *Message, ctx RequestContext) []byte {
 	if last == nil || last.Tag != tagBoolean {
 		return p.answer(m, statusBadRequest, "last-document is missing.", nil, nil)
 	}
-	isLast, _ := last.first().(bool)
+	isLast, _ := last.First().(bool)
 	format := "application/octet-stream"
 	if f := m.Find(tagOperation, "document-format"); f != nil {
-		format = f.str()
+		format = f.Str()
 	}
 	if !slices.Contains(formats, format) {
 		return p.answer(m, statusFormatNotSupported, "", nil, []Attr{aMime("document-format", format)})
 	}
 	compression := "none"
 	if c := m.Find(tagOperation, "compression"); c != nil {
-		compression = c.str()
+		compression = c.Str()
 	}
 	if !slices.Contains([]string{"none", "deflate", "gzip"}, compression) {
 		return p.answer(m, statusCompressionUnsupported, "", nil, []Attr{aKw("compression", compression)})
@@ -931,7 +931,7 @@ func (p *Printer) jobAttrs(j *job, ctx RequestContext, only map[string]bool) []A
 		aInt("number-up", 1),
 		aEnum("orientation-requested", j.orientation),
 		aEnum("print-quality", 4),
-		aRes("printer-resolution", Resolution{RasterDPI, RasterDPI, 3}),
+		aRes("printer-resolution", Resolution{X: RasterDPI, Y: RasterDPI, Units: 3}),
 		aKw("sides", "one-sided"),
 		tm("time-at-completed", j.completed),
 		aInt("time-at-creation", p.upTime(j.created)),
@@ -972,16 +972,16 @@ func (p *Printer) getJobAttributes(m *Message, ctx RequestContext) []byte {
 func (p *Printer) getJobs(m *Message, ctx RequestContext) []byte {
 	which := "not-completed"
 	if a := m.Find(tagOperation, "which-jobs"); a != nil {
-		which = a.str()
+		which = a.Str()
 	}
 	if !slices.Contains([]string{"completed", "not-completed", "all"}, which) {
 		return p.answer(m, statusAttributesNotSupported, "", nil, []Attr{aKw("which-jobs", which)})
 	}
 	limit := len(p.jobs)
-	if a := m.Find(tagOperation, "limit"); a != nil && toInt32(a.first()) > 0 {
-		limit = int(toInt32(a.first()))
+	if a := m.Find(tagOperation, "limit"); a != nil && toInt32(a.First()) > 0 {
+		limit = int(toInt32(a.First()))
 	}
-	mine, _ := m.Find(tagOperation, "my-jobs").first().(bool)
+	mine, _ := m.Find(tagOperation, "my-jobs").First().(bool)
 	user := p.userOf(m, ctx)
 	ids := m.Find(tagOperation, "job-ids")
 	only := jobAttrsWanted(m, []string{"job-id", "job-uri"})
