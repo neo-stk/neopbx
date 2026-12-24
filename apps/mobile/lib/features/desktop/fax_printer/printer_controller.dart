@@ -95,7 +95,11 @@ final backgroundPrinterProvider = Provider<BackgroundCommands? Function()>((ref)
       program: '${prefix}neopbx-fax-printer${Platform.isWindows ? '.exe' : ''}',
       directory: directory,
       handshake: handshake,
-      args: ['--icons=${prefix}fax-printer-icons', if (LocalPrinter.letter(country)) '--media=letter'],
+      args: [
+        if (!Platform.isWindows) '--icons=${prefix}fax-printer-icons',
+        if (LocalPrinter.letter(country)) '--media=letter',
+      ],
+      setEntry: Platform.isWindows ? ref.read(desktopIntegrationProvider).setFaxAutostart : null,
     );
   };
 });
@@ -134,7 +138,7 @@ final startPrinterProvider = Provider<StartPrinter>((ref) {
     final settings = await ref.read(desktopSettingsProvider.future);
     return choosePrinter(
       wanted: wanted,
-      backgroundOn: settings.faxBackground,
+      backgroundOn: settings.faxRunsAtSignIn,
       keepsPort: ref.read(faxKeepsPortProvider),
       hasState: File('$directory${Platform.pathSeparator}state.json').existsSync(),
       background: ref.read(backgroundPrinterProvider)()!,
@@ -804,8 +808,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
   Future<void> backgroundChanged() => _run(() async {
     final link = _link;
     if (link == null || _disposed) return;
-    final on = (await ref.read(desktopSettingsProvider.future)).faxBackground;
-    if (ref.read(faxKeepsPortProvider) && link.background) {
+    final settings = await ref.read(desktopSettingsProvider.future);
+    final keepsPort = ref.read(faxKeepsPortProvider);
+    final on = keepsPort ? settings.faxBackground : settings.faxRunsAtSignIn;
+    if (keepsPort && link.background) {
       await link.setMode(openApp: on);
       return;
     }
@@ -1040,6 +1046,19 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _publish();
   }
 
+  /// The first printout on Windows: the program starts at the next sign-in
+  /// of the person. The one that runs now holds the printout and stays.
+  Future<void> _used() async {
+    try {
+      if (!await ref.read(desktopSettingsProvider.notifier).faxPrinterUsed() || _disposed) return;
+      if ((await ref.read(desktopSettingsProvider.future)).faxRunsAtSignIn) {
+        ref.read(backgroundPrinterProvider)()?.enter();
+      }
+    } on Object {
+      // The settings could not be kept: the next printout tries again
+    }
+  }
+
   Future<List<Printout>> _readList(PrinterLink link, {_Arrival? arrival}) async {
     _markUnlisted();
     final revision = _listRevision;
@@ -1071,6 +1090,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       }
     }
     _confirmedRevision = revision;
+    if (items.isNotEmpty) unawaited(_used());
     final pages = {for (final item in items) item.id: item.pages};
     _owners.removeWhere((id, _) => !pages.containsKey(id));
     for (final item in _queue.waiting) {

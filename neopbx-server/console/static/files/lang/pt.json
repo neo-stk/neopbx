@@ -7661,6 +7661,8 @@
       "open_system_settings": "Abrir definições do sistema",
       "passkey_none": "Não foi encontrada nenhuma chave de acesso para este sistema telefónico neste computador.",
       "phone_links": "Abrir ligações telefónicas com o NeoPBX",
+      "policy_closed": "Não é possível ler a política deste computador: {reason}. A impressora de fax e o arranque ao iniciar sessão ficam desligados até ser possível.",
+      "policy_last_known": "Não é possível ler a política deste computador: {reason}. Continua a valer o que definiu da última vez.",
       "policy_note": "O administrador definiu algumas destas definições para este computador.",
       "policy_reason_json": "o ficheiro não é JSON válido",
       "policy_reason_link": "o ficheiro é uma ligação",

@@ -83,13 +83,13 @@ void main() {
     });
 
     test('the file is machine-wide', () {
-      expect(policyFilePath(TargetPlatform.linux, const {}), '/etc/neopbx/policy.json');
+      expect(policyFilePath(TargetPlatform.linux), '/etc/neopbx/policy.json');
       expect(
-        policyFilePath(TargetPlatform.windows, const {'ProgramData': r'D:\ProgramData'}),
+        policyFilePath(TargetPlatform.windows, programData: r'D:\ProgramData'),
         r'D:\ProgramData\NeoPBX\policy.json',
       );
-      expect(policyFilePath(TargetPlatform.macOS, const {}), '/Library/Application Support/NeoPBX/policy.json');
-      expect(policyFilePath(TargetPlatform.android, const {}), isNull);
+      expect(policyFilePath(TargetPlatform.macOS), '/Library/Application Support/NeoPBX/policy.json');
+      expect(policyFilePath(TargetPlatform.android), isNull);
     });
   });
 
@@ -536,9 +536,115 @@ void main() {
       await tester.pumpAndSettle();
       await openSettingsTopic(tester, 'computer');
       await tester.scrollUntilVisible(find.byKey(const ValueKey('desktop-policy-refused')), 300);
-      expect(find.text('A policy file was found but is not used: $words.'), findsOneWidget);
+      const untrusted = {'file_owner', 'file_writable', 'file_access_list', 'file_link'};
+      expect(
+        find.text(
+          untrusted.contains(code)
+              ? 'A policy file was found but is not used: $words.'
+              : "The policy on this computer can't be read: $words. "
+                    'The fax printer and the start at sign-in stay off until it can.',
+        ),
+        findsOneWidget,
+      );
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   }
+
+  group('a policy that cannot be read never gives more than the administrator allowed', () {
+    late PreferencesStore prefs;
+    late PolicyFile file;
+    setUp(() {
+      prefs = MemoryPreferencesStore();
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    });
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    ProviderContainer app() {
+      final c = ProviderContainer(
+        overrides: [
+          preferencesProvider.overrideWithValue(prefs),
+          policyReaderProvider.overrideWithValue(() async => file),
+          policyRetryProvider.overrideWithValue(const Duration(milliseconds: 10)),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    for (final broken in [
+      const PolicyFile.refused('file_timeout'),
+      const PolicyFile.refused('file_unchecked'),
+      const PolicyFile.refused('file_unreadable'),
+      const PolicyFile.refused('file_too_large'),
+      const PolicyFile.text('{"updates": fal'),
+    ]) {
+      test(
+        '${broken.problem ?? 'not JSON'}: the fax printer and the start at sign-in stay off, updates go on',
+        () async {
+          file = broken;
+          final policy = await app().read(desktopPolicyProvider.future);
+          expect((policy.faxPrinter, policy.startAtSignIn, policy.updates), (false, false, null));
+          expect(policy.unread, UnreadPolicy.closed);
+        },
+      );
+    }
+
+    test('the policy read last applies meanwhile, and the file once it can be read', () async {
+      file = const PolicyFile.text('{"updates": false, "fax_printer": true}');
+      await app().read(desktopPolicyProvider.future);
+
+      file = const PolicyFile.refused('file_timeout');
+      final c = app();
+      c.listen(desktopPolicyProvider, (_, _) {});
+      final meanwhile = await c.read(desktopPolicyProvider.future);
+      expect((meanwhile.updates, meanwhile.faxPrinter, meanwhile.startAtSignIn), (false, true, null));
+      expect(meanwhile.unread, UnreadPolicy.lastKnown);
+
+      file = const PolicyFile.text('{"updates": true}');
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      final now = await c.read(desktopPolicyProvider.future);
+      expect((now.updates, now.faxPrinter, now.unread), (true, null, null));
+    });
+
+    test('a kept text that is no policy any more counts as none', () async {
+      await prefs.setString(lastPolicyKey, '{"updates": fal');
+      file = const PolicyFile.refused('file_timeout');
+      final policy = await app().read(desktopPolicyProvider.future);
+      expect((policy.unread, policy.faxPrinter), (UnreadPolicy.closed, false));
+    });
+
+    test('a slow answer holds nothing up: the stand-in applies, then the file', () async {
+      final slow = Completer<PolicyFile>();
+      final c = ProviderContainer(
+        overrides: [
+          preferencesProvider.overrideWithValue(prefs),
+          policyReaderProvider.overrideWithValue(() => slow.future),
+          policyPatienceProvider.overrideWithValue(const Duration(milliseconds: 10)),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(desktopPolicyProvider, (_, _) {});
+      expect((await c.read(desktopPolicyProvider.future)).unread, UnreadPolicy.closed);
+      slow.complete(const PolicyFile.text('{"fax_printer": true}'));
+      await pumpEventQueue();
+      final now = await c.read(desktopPolicyProvider.future);
+      expect((now.unread, now.faxPrinter), (null, true));
+    });
+
+    test('a policy the administrator took away is not kept', () async {
+      file = const PolicyFile.text('{"updates": false}');
+      await app().read(desktopPolicyProvider.future);
+      file = PolicyFile.none;
+      expect((await app().read(desktopPolicyProvider.future)).updates, isNull);
+      file = const PolicyFile.refused('file_timeout');
+      expect((await app().read(desktopPolicyProvider.future)).unread, UnreadPolicy.closed);
+    });
+
+    test("somebody else's file forbids nothing: anybody may put one there", () async {
+      file = const PolicyFile.refused('file_owner');
+      final policy = await app().read(desktopPolicyProvider.future);
+      expect((policy.faxPrinter, policy.startAtSignIn, policy.updates, policy.unread), (null, null, null, null));
+    });
+  });
 
   testWidgets('Settings say nothing of a policy file when there is none', (tester) async {
     final container = await pumpApp(
@@ -779,7 +885,10 @@ void main() {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       ProviderContainer at() {
         final c = ProviderContainer(
-          overrides: [policyLocationProvider.overrideWithValue((path: path, trustedFrom: dir.path, trustedUid: uid))],
+          overrides: [
+            preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
+            policyLocationProvider.overrideWithValue((path: path, trustedFrom: dir.path, trustedUid: uid)),
+          ],
         );
         addTearDown(c.dispose);
         return c;
@@ -807,30 +916,26 @@ void main() {
         await readPolicyFile(missing, platform: TargetPlatform.windows, run: answering('NONE')),
         same(PolicyFile.none),
       );
-      expect(started, isEmpty, reason: 'without a file PowerShell is not started');
+      expect(started, isEmpty, reason: 'without a file the helper is not started');
 
       final there = File('${dir.path}/policy.json')..writeAsStringSync('{}');
       Future<PolicyFile> win(PolicyRunner run) => readPolicyFile(
         there.path,
         platform: TargetPlatform.windows,
         run: run,
-        systemDirectory: r'D:\Windows\System32',
-        environment: const {'SystemRoot': r'C:\Users\clara\fake'},
+        helper: r'C:\Program Files\NeoPBX\neopbx-fax-printer.exe',
       );
       final ok = base64.encode(utf8.encode('{"server":"pbx.example.com"}'));
       expect((await win(answering('OK $ok\r\n'))).text, '{"server":"pbx.example.com"}');
-      // PowerShell from the folder Windows names, not from the environment.
-      expect(started.single, r'D:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe');
+      expect(started.single, r'C:\Program Files\NeoPBX\neopbx-fax-printer.exe');
       expect((await win(answering('REFUSED file_writable\r\n'))).problem, 'file_writable');
       expect((await win(answering('REFUSED <script>\r\n'))).problem, 'file_unreadable');
       final huge = base64.encode(List.filled(maxPolicyBytes + 1, 32));
       expect((await win(answering('OK $huge'))).problem, 'file_too_large');
-      // Constrained Language mode stops the helper; PowerShell missing.
-      expect((await win(answering('Cannot add type.', code: 1))).problem, 'file_unchecked');
-      expect((await win((_, _) async => throw const ProcessException('powershell.exe', []))).problem, 'file_unchecked');
-      // Windows does not name its folder (off Windows here): not checked.
+      // The helper fails, or something keeps it from starting.
+      expect((await win(answering('', code: 2))).problem, 'file_unchecked');
       expect(
-        (await readPolicyFile(there.path, platform: TargetPlatform.windows, run: answering('OK $ok'))).problem,
+        (await win((_, _) async => throw const ProcessException('neopbx-fax-printer.exe', []))).problem,
         'file_unchecked',
       );
     });

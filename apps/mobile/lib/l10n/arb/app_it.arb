@@ -558,6 +558,8 @@
   "desktopOpenSystemSettings": "Apri impostazioni di sistema",
   "desktopPasskeyNone": "Su questo computer non è stata trovata nessuna passkey per questo centralino.",
   "desktopPhoneLinks": "Apri link telefonici con NeoPBX",
+  "desktopPolicyClosed": "Impossibile leggere i criteri di questo computer: {reason}. La stampante fax e l’avvio all’accesso restano disattivati finché non sarà possibile.",
+  "desktopPolicyLastKnown": "Impossibile leggere i criteri di questo computer: {reason}. Resta valido ciò che avevano impostato l’ultima volta.",
   "desktopPolicyNote": "L'amministratore ha impostato alcune di queste impostazioni per questo computer.",
   "desktopPolicyReasonJson": "il file non è un JSON valido",
   "desktopPolicyReasonLink": "il file è un collegamento",

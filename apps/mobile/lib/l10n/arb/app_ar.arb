@@ -558,6 +558,8 @@
   "desktopOpenSystemSettings": "فتح إعدادات النظام",
   "desktopPasskeyNone": "لم يُعثر على مفتاح مرور لنظام الهاتف هذا على هذا الكمبيوتر.",
   "desktopPhoneLinks": "فتح روابط الهاتف باستخدام NeoPBX",
+  "desktopPolicyClosed": "تعذّرت قراءة السياسة على هذا الكمبيوتر: {reason}. تبقى طابعة الفاكس والبدء عند تسجيل الدخول متوقفين إلى أن تصبح قراءتها ممكنة.",
+  "desktopPolicyLastKnown": "تعذّرت قراءة السياسة على هذا الكمبيوتر: {reason}. تبقى الإعدادات التي حددتها آخر مرة سارية.",
   "desktopPolicyNote": "حدّد المسؤول بعض هذه الإعدادات لهذا الكمبيوتر.",
   "desktopPolicyReasonJson": "الملف ليس JSON صالحًا",
   "desktopPolicyReasonLink": "الملف رابط",

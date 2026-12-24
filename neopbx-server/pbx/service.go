@@ -303,6 +303,8 @@ type Service struct {
 	changed  chan struct{}
 	requests chan applyRequest
 	linkUp   chan struct{}
+	// contactsDue gets the number of each new connection (watchContacts).
+	contactsDue chan int
 	// files guards the configuration folder: an apply and the status's
 	// comparison take turns.
 	files chan struct{}
@@ -476,7 +478,14 @@ type state struct {
 	scheduled   RestartWhen
 	scheduledAt time.Time
 
-	online map[string]bool
+	// online are the devices' endpoints Asterisk calls online, heard those
+	// an event told of since the connect; contacts are the contacts
+	// (reach.go). connection counts the connects, and devicesKnown says the
+	// contacts of this one are read.
+	online, heard map[string]bool
+	contacts      asterisk.Contacts
+	connection    int
+	devicesKnown  bool
 	// trunkReach is whether Asterisk reaches each trunk's provider, by
 	// endpoint name, from the endpoint events.
 	trunkReach map[string]bool
@@ -519,15 +528,16 @@ func New(o Options) (*Service, error) {
 		o.Journal = newRecentJournal(1000)
 	}
 	s := &Service{
-		o:          o,
-		clock:      o.Clock,
-		dir:        newDirectory(),
-		changed:    make(chan struct{}, 1),
-		namesWatch: make(chan struct{}, 1),
-		requests:   make(chan applyRequest),
-		linkUp:     make(chan struct{}, 1),
-		lineOut:    make(chan struct{}, 1),
-		files:      make(chan struct{}, 1),
+		o:           o,
+		clock:       o.Clock,
+		dir:         newDirectory(),
+		changed:     make(chan struct{}, 1),
+		namesWatch:  make(chan struct{}, 1),
+		requests:    make(chan applyRequest),
+		linkUp:      make(chan struct{}, 1),
+		contactsDue: make(chan int, 1),
+		lineOut:     make(chan struct{}, 1),
+		files:       make(chan struct{}, 1),
 	}
 	if o.Routing != nil {
 		o.Routing = &addressRouting{RoutingSource: o.Routing, s: s}
@@ -537,7 +547,7 @@ func New(o Options) (*Service, error) {
 	s.st.since = o.Clock.Now()
 	s.st.online = map[string]bool{}
 	s.st.pending = map[string]bool{}
-	s.tap = &tap{Link: o.Link, out: make(chan asterisk.Event, 1024), svc: s}
+	s.tap = &tap{Link: o.Link, out: make(chan asterisk.Event, 1024), listed: make(chan listing), svc: s}
 	var dir engine.Directory = s.dir
 	if o.Directory != nil {
 		dir = o.Directory
@@ -577,6 +587,7 @@ func New(o Options) (*Service, error) {
 		BridgeDTMF:     o.BridgeDTMF,
 		Next:           o.Next,
 		EmergencyNoted: s.noteEmergency,
+		ListsContacts:  o.Control != nil,
 	}
 	if r, ok := o.Link.(asterisk.Recordings); ok {
 		// A recording a call drops is removed over the same connection.
@@ -614,6 +625,7 @@ func (s *Service) Start(ctx context.Context) {
 	run(func() { s.loop(ctx) })
 	run(func() { _ = s.o.Link.Run(ctx) })
 	run(func() { s.tap.run(ctx) })
+	run(func() { s.watchContacts(ctx) })
 	run(func() { s.watchRegistrations(ctx) })
 	run(func() { s.watchNames(ctx) })
 	run(func() { s.watchAddresses(ctx) })
@@ -763,18 +775,7 @@ func (s *Service) Port() asterisk.Port {
 
 // OnlineDevices returns the endpoint names (dev-<id>) of the devices that
 // are registered now. A nil service returns none.
-func (s *Service) OnlineDevices() map[string]bool {
-	out := map[string]bool{}
-	if s == nil {
-		return out
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for k := range s.st.online {
-		out[k] = true
-	}
-	return out
-}
+func (s *Service) OnlineDevices() map[string]bool { return s.RegisteredEndpoints() }
 
 // Connected reports whether the ARI connection is up. A nil service
 // (NEOPBX_ASTERISK off) is never connected.
@@ -844,9 +845,8 @@ func (s *Service) Status(ctx context.Context) Status {
 		}
 	}
 	applied := s.st.applied
-	online := s.st.online
 	for _, r := range s.dir.resources() {
-		if online[r] {
+		if s.registered(r) {
 			st.RegisteredDevices++
 		}
 	}
@@ -1491,18 +1491,6 @@ func (s *Service) onConnect(ctx context.Context) {
 		}
 		s.recheckRestart()
 	}
-
-	online := map[string]bool{}
-	for _, r := range s.dir.resources() {
-		ep, err := s.o.Link.Endpoint(ictx, "PJSIP", r)
-		if err == nil && ep.State == asterisk.EndpointOnline {
-			online[r] = true
-		}
-	}
-	s.mu.Lock()
-	s.st.online = online
-	s.mu.Unlock()
-	s.liveDevices(online)
 	s.seedTrunkReach(ictx)
 }
 
@@ -1515,7 +1503,7 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 	if s.o.Control == nil {
 		return
 	}
-	text, err := s.o.Control.Command(ctx, "pjsip show contacts")
+	text, err := s.o.Control.Command(ctx, listContacts)
 	if err != nil {
 		return
 	}
@@ -1676,7 +1664,31 @@ func sortedKeys(m map[string]bool) []string {
 type tap struct {
 	Link
 	out chan asterisk.Event
-	svc *Service
+	// listed brings the contacts read after a connect, so they come after
+	// its ConnectionRestored and in order with the events.
+	listed chan listing
+	svc    *Service
+}
+
+type listing struct {
+	conn  int
+	ev    asterisk.ContactsListed
+	taken chan struct{}
+}
+
+// tell sends the contacts of a connection with the events and returns once
+// the service has them.
+func (t *tap) tell(ctx context.Context, conn int, ev asterisk.ContactsListed) {
+	l := listing{conn, ev, make(chan struct{})}
+	select {
+	case t.listed <- l:
+	case <-ctx.Done():
+		return
+	}
+	select {
+	case <-l.taken:
+	case <-ctx.Done():
+	}
 }
 
 // Events is the stream the engine reads.
@@ -1685,22 +1697,34 @@ func (t *tap) Events() <-chan asterisk.Event { return t.out }
 func (t *tap) run(ctx context.Context) {
 	in := t.Link.Events()
 	for {
+		var ev asterisk.Event
+		var taken chan struct{}
 		select {
 		case <-ctx.Done():
 			return
-		case ev, ok := <-in:
+		case l := <-t.listed:
+			if !t.svc.sameConnection(l.conn) {
+				close(l.taken)
+				continue
+			}
+			ev, taken = l.ev, l.taken
+		case next, ok := <-in:
 			if !ok {
 				return
 			}
-			t.svc.observe(ev)
-			if t.svc.o.Observe != nil {
-				t.svc.o.Observe(ev)
-			}
-			select {
-			case t.out <- ev:
-			case <-ctx.Done():
-				return
-			}
+			ev = next
+		}
+		t.svc.observe(ev)
+		if taken != nil {
+			close(taken)
+		}
+		if t.svc.o.Observe != nil {
+			t.svc.o.Observe(ev)
+		}
+		select {
+		case t.out <- ev:
+		case <-ctx.Done():
+			return
 		}
 	}
 }
@@ -1717,7 +1741,8 @@ func (s *Service) observe(ev asterisk.Event) {
 		if e.Err != nil {
 			s.st.linkError = e.Err.Error()
 		}
-		s.st.online = map[string]bool{}
+		s.st.online, s.st.heard = map[string]bool{}, map[string]bool{}
+		s.st.contacts.Forget()
 		// The Asterisk that answers next may be another build: the guard
 		// asks it again rather than use this one's level
 		s.st.build = AsteriskBuild{}
@@ -1731,6 +1756,16 @@ func (s *Service) observe(ev asterisk.Event) {
 		s.st.linkError = ""
 		again := s.st.everConnected
 		s.st.everConnected = true
+		s.st.connection++
+		s.st.devicesKnown = false
+		s.st.online, s.st.heard = map[string]bool{}, map[string]bool{}
+		s.st.contacts.Forget()
+		// Only the newest connection matters
+		select {
+		case <-s.contactsDue:
+		default:
+		}
+		s.contactsDue <- s.st.connection
 		if again {
 			s.st.reconnects++
 		}
@@ -1750,12 +1785,20 @@ func (s *Service) observe(ev asterisk.Event) {
 			return
 		}
 		s.mu.Lock()
+		if s.st.heard == nil {
+			s.st.heard = map[string]bool{}
+		}
+		s.st.heard[e.Endpoint.Resource] = true
 		if e.Endpoint.State == asterisk.EndpointOnline {
 			s.st.online[e.Endpoint.Resource] = true
 		} else {
 			delete(s.st.online, e.Endpoint.Resource)
 		}
 		s.mu.Unlock()
+	case asterisk.ContactStatusChange:
+		s.noteContact(e)
+	case asterisk.ContactsListed:
+		s.takeContacts(e)
 	}
 }
 

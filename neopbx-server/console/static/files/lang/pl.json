@@ -7661,6 +7661,8 @@
       "open_system_settings": "Otwórz ustawienia systemu",
       "passkey_none": "Na tym komputerze nie znaleziono klucza dostępu do tej centrali telefonicznej.",
       "phone_links": "Otwieraj linki telefoniczne w NeoPBX",
+      "policy_closed": "Nie można odczytać zasad na tym komputerze: {reason}. Drukarka faksowa i uruchamianie przy logowaniu pozostają wyłączone, dopóki nie będzie to możliwe.",
+      "policy_last_known": "Nie można odczytać zasad na tym komputerze: {reason}. Nadal obowiązuje to, co ustawiły ostatnio.",
       "policy_note": "Administrator ustawił część tych ustawień dla tego komputera.",
       "policy_reason_json": "plik nie jest poprawnym JSON-em",
       "policy_reason_link": "plik jest dowiązaniem",

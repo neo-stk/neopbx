@@ -7661,6 +7661,8 @@
       "open_system_settings": "Sistem ayarlarını aç",
       "passkey_none": "Bu bilgisayarda bu telefon sistemi için geçiş anahtarı bulunamadı.",
       "phone_links": "Telefon bağlantılarını NeoPBX ile aç",
+      "policy_closed": "Bu bilgisayardaki ilke okunamıyor: {reason}. Okunabilene kadar faks yazıcısı ve oturum açılışında başlatma kapalı kalır.",
+      "policy_last_known": "Bu bilgisayardaki ilke okunamıyor: {reason}. Son belirlediği ayarlar geçerli olmaya devam ediyor.",
       "policy_note": "Yöneticiniz bu bilgisayar için bu ayarların bazılarını belirledi.",
       "policy_reason_json": "dosya geçerli bir JSON değil",
       "policy_reason_link": "dosya bir bağlantı",

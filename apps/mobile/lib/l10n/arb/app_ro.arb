@@ -558,6 +558,8 @@
   "desktopOpenSystemSettings": "Deschide setările sistemului",
   "desktopPasskeyNone": "Pe acest computer nu a fost găsită nicio cheie de acces pentru acest sistem telefonic.",
   "desktopPhoneLinks": "Deschide linkurile telefonice cu NeoPBX",
+  "desktopPolicyClosed": "Politica de pe acest computer nu poate fi citită: {reason}. Imprimanta fax și pornirea la conectare rămân oprite până când poate fi citită.",
+  "desktopPolicyLastKnown": "Politica de pe acest computer nu poate fi citită: {reason}. Rămâne valabil ce a stabilit ultima dată.",
   "desktopPolicyNote": "Administratorul a setat unele dintre aceste setări pentru acest computer.",
   "desktopPolicyReasonJson": "fișierul nu este JSON valid",
   "desktopPolicyReasonLink": "fișierul este o legătură",

@@ -1895,6 +1895,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopPhoneLinks => 'فتح روابط الهاتف باستخدام NeoPBX';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'تعذّرت قراءة السياسة على هذا الكمبيوتر: $reason. تبقى طابعة الفاكس والبدء عند تسجيل الدخول متوقفين إلى أن تصبح قراءتها ممكنة.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'تعذّرت قراءة السياسة على هذا الكمبيوتر: $reason. تبقى الإعدادات التي حددتها آخر مرة سارية.';
+  }
+
+  @override
   String get desktopPolicyNote => 'حدّد المسؤول بعض هذه الإعدادات لهذا الكمبيوتر.';
 
   @override

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/platform/desktop_platform.dart';
+import '../../core/platform/windows_open.dart';
 import 'chat_logic.dart';
 import 'chat_models.dart';
 import 'chat_platform.dart';
@@ -28,6 +29,7 @@ class DesktopChatPlatform implements ChatPlatform {
     this.directory,
     Future<List<XFile>> Function(List<String> extensions)? pickFiles,
     Future<String?> Function(String suggestedName)? saveLocation,
+    this.openOnWindows = windowsOpen,
   }) : _run = run ?? runProgram,
        _pick = pickFiles ?? _openFiles,
        _saveLocation = saveLocation ?? ((name) async => (await getSaveLocation(suggestedName: name))?.path);
@@ -38,6 +40,9 @@ class DesktopChatPlatform implements ChatPlatform {
   /// The app's data folder; the computer's when null.
   final String? directory;
   final ProgramRunner _run;
+
+  /// Opens a link or a file on Windows.
+  final TargetOpener openOnWindows;
   final Future<List<XFile>> Function(List<String> extensions) _pick;
 
   /// The system's file dialog, showing the types the phone system takes.
@@ -65,7 +70,7 @@ class DesktopChatPlatform implements ChatPlatform {
   @override
   Future<bool> openUrl(Uri url) async {
     if (!isAllowedExternalUrl(url)) return false;
-    return openInSystemBrowser(url, run: _run, platform: platform);
+    return openInSystemBrowser(url, run: _run, platform: platform, openOnWindows: openOnWindows);
   }
 
   @override
@@ -75,8 +80,8 @@ class DesktopChatPlatform implements ChatPlatform {
     // Opened only once it carries the mark: the system's program then treats it as a download
     if (!await markDownloaded(localPath)) return false;
     try {
+      if (_system == TargetPlatform.windows) return await openOnWindows(localPath);
       final r = switch (_system) {
-        TargetPlatform.windows => await _run('rundll32', ['url.dll,FileProtocolHandler', localPath]),
         TargetPlatform.macOS => await _run('open', [localPath]),
         TargetPlatform.linux => await _run('xdg-open', [localPath]),
         _ => (exitCode: 1, stdout: ''),

@@ -2775,6 +2775,24 @@
   "@desktopPhoneLinks": {
     "description": "Product key mobile.desktop.phone_links"
   },
+  "desktopPolicyClosed": "The policy on this computer can't be read: {reason}. The fax printer and the start at sign-in stay off until it can.",
+  "@desktopPolicyClosed": {
+    "description": "Product key mobile.desktop.policy_closed",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopPolicyLastKnown": "The policy on this computer can't be read: {reason}. What it set last time still applies.",
+  "@desktopPolicyLastKnown": {
+    "description": "Product key mobile.desktop.policy_last_known",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "desktopPolicyNote": "Your administrator set some of these settings for this computer.",
   "@desktopPolicyNote": {
     "description": "Product key mobile.desktop.policy_note"

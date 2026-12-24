@@ -7661,6 +7661,8 @@
       "open_system_settings": "Mở cài đặt hệ thống",
       "passkey_none": "Không tìm thấy khóa truy cập cho hệ thống điện thoại này trên máy tính này.",
       "phone_links": "Mở liên kết điện thoại bằng NeoPBX",
+      "policy_closed": "Không đọc được chính sách trên máy tính này: {reason}. Máy in fax và khởi động khi đăng nhập vẫn tắt cho đến khi đọc được.",
+      "policy_last_known": "Không đọc được chính sách trên máy tính này: {reason}. Những gì nó đặt lần trước vẫn được áp dụng.",
       "policy_note": "Quản trị viên của bạn đã đặt một số cài đặt này cho máy tính này.",
       "policy_reason_json": "tệp không phải JSON hợp lệ",
       "policy_reason_link": "tệp là một liên kết",

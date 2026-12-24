@@ -7661,6 +7661,8 @@
       "open_system_settings": "打开系统设置",
       "passkey_none": "在此电脑上未找到此电话系统的通行密钥。",
       "phone_links": "用 NeoPBX 打开电话链接",
+      "policy_closed": "无法读取此计算机上的策略：{reason}。在能够读取之前，传真打印机和登录时启动保持关闭。",
+      "policy_last_known": "无法读取此计算机上的策略：{reason}。它上次设定的内容仍然有效。",
       "policy_note": "管理员已为此电脑设置了其中部分设置。",
       "policy_reason_json": "文件不是有效的 JSON",
       "policy_reason_link": "文件是链接",

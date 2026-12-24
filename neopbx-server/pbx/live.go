@@ -33,7 +33,10 @@ func (s *Service) liveEndpoint(e asterisk.EndpointStateChange) {
 	online := e.Endpoint.State == asterisk.EndpointOnline
 	switch {
 	case strings.HasPrefix(e.Endpoint.Resource, engine.EndpointPrefix):
-		s.o.Live.DeviceRegistered(e.Endpoint.Resource, online)
+		s.mu.Lock()
+		registered := s.registered(e.Endpoint.Resource)
+		s.mu.Unlock()
+		s.o.Live.DeviceRegistered(e.Endpoint.Resource, registered)
 	case strings.HasPrefix(e.Endpoint.Resource, engine.TrunkEndpointPrefix):
 		s.mu.Lock()
 		if s.st.trunkReach == nil {
@@ -108,16 +111,10 @@ func (s *Service) liveTrunks() {
 
 // RegisteredEndpoints lists the devices' endpoints that are registered now.
 func (s *Service) RegisteredEndpoints() map[string]bool {
-	out := map[string]bool{}
 	if s == nil {
-		return out
+		return map[string]bool{}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for r, on := range s.st.online {
-		if on {
-			out[r] = true
-		}
-	}
-	return out
+	return s.registeredLocked()
 }

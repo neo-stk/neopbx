@@ -1906,6 +1906,16 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopPhoneLinks => 'Åpne telefonlenker med NeoPBX';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'Policyen på denne datamaskinen kan ikke leses: $reason. Faksskriveren og start ved pålogging er av til den kan leses.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Policyen på denne datamaskinen kan ikke leses: $reason. Det den satte sist, gjelder fortsatt.';
+  }
+
+  @override
   String get desktopPolicyNote => 'Administratoren din har satt noen av disse innstillingene for denne datamaskinen.';
 
   @override

@@ -1905,6 +1905,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopPhoneLinks => 'Telefon bağlantılarını NeoPBX ile aç';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'Bu bilgisayardaki ilke okunamıyor: $reason. Okunabilene kadar faks yazıcısı ve oturum açılışında başlatma kapalı kalır.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Bu bilgisayardaki ilke okunamıyor: $reason. Son belirlediği ayarlar geçerli olmaya devam ediyor.';
+  }
+
+  @override
   String get desktopPolicyNote => 'Yöneticiniz bu bilgisayar için bu ayarların bazılarını belirledi.';
 
   @override

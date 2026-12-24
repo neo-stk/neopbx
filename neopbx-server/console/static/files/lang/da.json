@@ -7661,6 +7661,8 @@
       "open_system_settings": "Åbn systemindstillinger",
       "passkey_none": "Der blev ikke fundet nogen adgangsnøgle til dette telefonsystem på denne computer.",
       "phone_links": "Åbn telefonlinks med NeoPBX",
+      "policy_closed": "Politikken på denne computer kan ikke læses: {reason}. Faxprinteren og start ved login er slået fra, indtil den kan.",
+      "policy_last_known": "Politikken på denne computer kan ikke læses: {reason}. De indstillinger, den satte sidst, gælder stadig.",
       "policy_note": "Din administrator har fastsat nogle af disse indstillinger for denne computer.",
       "policy_reason_json": "filen er ikke gyldig JSON",
       "policy_reason_link": "filen er et link",

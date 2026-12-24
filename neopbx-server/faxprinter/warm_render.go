@@ -2,6 +2,7 @@ package faxprinter
 
 import (
 	"bufio"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -11,14 +12,14 @@ import (
 )
 
 // WarmRenderer keeps one Windows renderer ready for the next printout:
-// PowerShell started and Windows' PDF types loaded, the second or so a
-// print would otherwise wait for before its first page is drawn. Each
+// this program's "render" command started and Windows' PDF renderer loaded,
+// which a print would otherwise wait for before its first page is drawn. Each
 // renderer draws one printout and ends, and the next one starts after it,
 // so a renderer never carries anything from one printout to the next. A
 // renderer that is not there, has ended or does not answer leaves the
 // printout to one started for it (Cold).
 type WarmRenderer struct {
-	// Command makes a renderer's process (WindowsWarmRenderScript).
+	// Command makes a renderer's process (ServeRender).
 	Command func() *exec.Cmd
 	// Cold draws a printout when no warm renderer does.
 	Cold func(pdf, out string) ([]string, error)
@@ -44,12 +45,26 @@ type warmRenderer struct {
 func NewWarmRenderer() *WarmRenderer {
 	return &WarmRenderer{
 		Command: func() *exec.Cmd {
-			return exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-				"-EncodedCommand", encodedCommand(WindowsWarmRenderScript(MaxPages)))
+			return exec.Command(selfProgram(), "render")
 		},
 		Cold:  RenderWithWindows,
 		Limit: 5 * time.Minute,
 	}
+}
+
+// selfProgram is this program's own file; the tests name another.
+var selfProgram = func() string {
+	self, _ := os.Executable()
+	return self
+}
+
+// RenderWithWindows draws a PDF's pages with Windows' own PDF renderer, in a process of its own.
+func RenderWithWindows(pdf, out string) ([]string, error) {
+	if strings.ContainsAny(pdf+out, "\t\r\n") {
+		return nil, errors.New("faxprinter: a path with a tab or a line break")
+	}
+	stdout, errOut, _ := run(pdf+"\t"+out+"\n", 5*time.Minute, selfProgram(), "render")
+	return renderResult(stdout, errOut, out)
 }
 
 // Start starts the next renderer unless one waits already or the renderer

@@ -1911,6 +1911,16 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopPhoneLinks => 'Telefonhivatkozások megnyitása a NeoPBX-ben';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'A számítógép házirendje nem olvasható: $reason. A faxnyomtató és a bejelentkezéskori indítás kikapcsolva marad, amíg nem olvasható.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'A számítógép házirendje nem olvasható: $reason. Továbbra is érvényes, amit legutóbb beállított.';
+  }
+
+  @override
   String get desktopPolicyNote => 'A rendszergazda ezen a számítógépen beállított néhányat ezek közül.';
 
   @override

@@ -1908,6 +1908,16 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopPhoneLinks => 'Avaa puhelinlinkit NeoPBX:llä';
 
   @override
+  String desktopPolicyClosed(String reason) {
+    return 'Tämän tietokoneen käytäntöä ei voi lukea: $reason. Faksitulostin ja käynnistys kirjautuessa ovat pois päältä, kunnes sen voi lukea.';
+  }
+
+  @override
+  String desktopPolicyLastKnown(String reason) {
+    return 'Tämän tietokoneen käytäntöä ei voi lukea: $reason. Sen viimeksi asettamat asetukset ovat edelleen voimassa.';
+  }
+
+  @override
   String get desktopPolicyNote => 'Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.';
 
   @override

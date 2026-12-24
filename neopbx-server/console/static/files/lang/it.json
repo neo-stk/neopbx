@@ -7661,6 +7661,8 @@
       "open_system_settings": "Apri impostazioni di sistema",
       "passkey_none": "Su questo computer non è stata trovata nessuna passkey per questo centralino.",
       "phone_links": "Apri link telefonici con NeoPBX",
+      "policy_closed": "Impossibile leggere i criteri di questo computer: {reason}. La stampante fax e l’avvio all’accesso restano disattivati finché non sarà possibile.",
+      "policy_last_known": "Impossibile leggere i criteri di questo computer: {reason}. Resta valido ciò che avevano impostato l’ultima volta.",
       "policy_note": "L'amministratore ha impostato alcune di queste impostazioni per questo computer.",
       "policy_reason_json": "il file non è un JSON valido",
       "policy_reason_link": "il file è un collegamento",

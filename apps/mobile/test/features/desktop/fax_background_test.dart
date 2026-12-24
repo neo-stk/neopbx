@@ -18,6 +18,9 @@ class _Commands implements BackgroundCommands {
   final calls = <String>[];
 
   @override
+  void enter() => calls.add('enter');
+
+  @override
   String elsewhereHost = 'pc-2';
 
   @override

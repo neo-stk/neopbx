@@ -31,6 +31,11 @@ case "$system" in
     build linux "$arch" "$out/neopbx-fax-printer"
     ;;
   windows)
+    # Its version details (company, product, version) come from a file the linker takes from the program's folder
+    details="$server/cmd/neopbx-fax-printer/version_windows_amd64.syso"
+    trap 'rm -f "$details"' EXIT
+    (cd "$server" && "$go" run ./cmd/winversion -version "${NEOPBX_VERSION:-0.0.0}" -description "NeoPBX Fax" \
+      -name neopbx-fax-printer.exe -out "$details")
     build windows amd64 "$out/neopbx-fax-printer.exe"
     ;;
   macos)

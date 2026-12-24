@@ -195,6 +195,15 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
     generator before they analyze or build. A merge to main that touches the app or
     `openapi.json` builds the app for iOS and macOS, so an app that uses what another pull
     request took out of the API fails there.
+  - An app can be newer than its server. `tool/older_servers.json` lists the required members of
+    answers that a released server does not send, each with what the app reads instead; `null` makes
+    the member nullable in the app. The generator applies it, and nothing else in the app has to know.
+    After a new required member in an answer the app reads, `dart run tool/older_servers.dart`
+    compares `openapi.json` with the one of the last release (no pre-release) and adds what is
+    missing: look at the values it writes. CI runs it with `--check` and fails while one is missing.
+    Entries stay as long as servers of that release are in use.
+  - Servers refuse members they do not know, so the app sends a new member only when the person used
+    it.
 - **HTTP and app sessions** (`AppApiCaller`, `AppSessionManager`) authenticate with the install's
   non-exportable P-256 key (`InstallKeyStore`, channel `org.neopbx.app/install_key`) and rotating
   DPoP tokens (`Authorization: DPoP <access>` plus a fresh `DPoP` proof per request), without
@@ -1374,13 +1383,16 @@ Who else can use the install key and the session on the same computer:
   folder above it, none lets group or others write or is a link, and an access list (Linux: any;
   macOS: one that lets an account other than root, wheel or admin write, append, delete or change
   it; a folder's add_file and add_subdirectory only add entries and are fine) is refused. The
-  check, the read and taking the JSON apart run on an isolate of their own within five seconds,
+  check, the read and taking the JSON apart run on an isolate of their own within 30 seconds,
   which is ended when the time is up, and a file over 64 KiB is not used. The window does not wait
-  for them: the managed values apply when the check answers. On Windows the check starts
-  PowerShell only when a file is there, from the system folder Windows names (not from the
-  environment, which each person can set); where it cannot run (PowerShell's Constrained Language
-  mode, no PowerShell), Settings says the file could not be checked on this computer.
-  A file that is there and not used shows one line in Settings with the reason
+  for them: the managed values apply when the check answers. On Windows the app's helper makes the
+  check (`neopbx-fax-printer policy`, `neopbx-server/winfiles`), and only when a file is there.
+  A file that is there and cannot be read, checked in time or understood never gives a managed
+  computer more than its administrator allowed (`UnreadPolicy`): the policy read last applies, and
+  without one the fax printer, the start at sign-in and updates of the app stay off. Settings says
+  so with the reason, and the app looks again every minute. A file that was checked and is not an
+  administrator's sets nothing and forbids nothing, since anybody can put one there.
+  Such a file shows one line in Settings with the reason
   ("A policy file was found but is not used: its owner is not an administrator"), and the
   diagnostics carry its code (`file_owner`, `file_writable`, `file_link`, `file_too_large`,
   `not_json`, ...). For the owner on Windows: `icacls "%ProgramData%\NeoPBX" /setowner
@@ -1537,9 +1549,8 @@ Who else can use the install key and the session on the same computer:
   handlers from before run also when logging fails. The folder is the account's alone, also when
   it was there before: mode 700 and its files 600 on Linux and macOS (with any access list taken
   off on macOS), on Windows owned by the account, nothing inherited, the account's full control
-  the only entry, and each file from before taking the folder's list again, all checked after (by
-  PowerShell from the folder Windows names, `windowsPowerShell`, never from the environment's
-  SystemRoot). A
+  the only entry, and each file from before taking the folder's list again, all checked after (by the
+  app's helper, `neopbx-fax-printer log-folder`). A
   folder or file that is a link, or one the app cannot make so, leaves the log off, and the
   diagnostics' code says why (`log.problem`). The files are written on an isolate of their own;
   at most 256 lines wait; the first write that fails switches the log off until the app starts

@@ -9,7 +9,12 @@ enum PackageShips { all, phone, desktop }
 /// One package pinned in pubspec.lock and used by the app.
 @immutable
 class PackageLicence {
-  const PackageLicence({required this.name, required this.version, required this.licence, this.ships = PackageShips.all});
+  const PackageLicence({
+    required this.name,
+    required this.version,
+    required this.licence,
+    this.ships = PackageShips.all,
+  });
 
   final String name;
   final String version;
@@ -45,20 +50,40 @@ const appPackageLicences = <PackageLicence>[
   PackageLicence(name: 'ed25519_edwards', version: '0.3.2', licence: 'Apache-2.0'),
   PackageLicence(name: 'ffi', version: '2.2.0', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'file_selector', version: '1.1.0', licence: 'BSD-3-Clause'),
-  PackageLicence(name: 'file_selector_android', version: '0.5.2+11', licence: 'BSD-3-Clause', ships: PackageShips.phone),
+  PackageLicence(
+    name: 'file_selector_android',
+    version: '0.5.2+11',
+    licence: 'BSD-3-Clause',
+    ships: PackageShips.phone,
+  ),
   PackageLicence(name: 'file_selector_ios', version: '0.5.3+7', licence: 'BSD-3-Clause', ships: PackageShips.phone),
   PackageLicence(name: 'file_selector_linux', version: '0.9.4+1', licence: 'BSD-3-Clause', ships: PackageShips.desktop),
   PackageLicence(name: 'file_selector_macos', version: '0.9.5+2', licence: 'BSD-3-Clause', ships: PackageShips.desktop),
   PackageLicence(name: 'file_selector_platform_interface', version: '2.7.0', licence: 'BSD-3-Clause'),
-  PackageLicence(name: 'file_selector_windows', version: '0.9.3+6', licence: 'BSD-3-Clause', ships: PackageShips.desktop),
+  PackageLicence(
+    name: 'file_selector_windows',
+    version: '0.9.3+6',
+    licence: 'BSD-3-Clause',
+    ships: PackageShips.desktop,
+  ),
   PackageLicence(name: 'fixnum', version: '1.1.1', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'flutter_plugin_android_lifecycle', version: '2.0.35', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'flutter_riverpod', version: '3.5.0', licence: 'MIT'),
   PackageLicence(name: 'flutter_secure_storage', version: '11.2.0', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'flutter_secure_storage_darwin', version: '0.4.3', licence: 'BSD-3-Clause'),
-  PackageLicence(name: 'flutter_secure_storage_linux', version: '3.0.3', licence: 'BSD-3-Clause', ships: PackageShips.desktop),
+  PackageLicence(
+    name: 'flutter_secure_storage_linux',
+    version: '3.0.3',
+    licence: 'BSD-3-Clause',
+    ships: PackageShips.desktop,
+  ),
   PackageLicence(name: 'flutter_secure_storage_platform_interface', version: '2.1.1', licence: 'BSD-3-Clause'),
-  PackageLicence(name: 'flutter_secure_storage_windows', version: '4.2.2', licence: 'BSD-3-Clause', ships: PackageShips.desktop),
+  PackageLicence(
+    name: 'flutter_secure_storage_windows',
+    version: '4.2.2',
+    licence: 'BSD-3-Clause',
+    ships: PackageShips.desktop,
+  ),
   PackageLicence(name: 'flutter_webrtc', version: '1.7.0', licence: 'MIT'),
   PackageLicence(name: 'go_router', version: '18.1.5', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'hooks', version: '2.2.0', licence: 'BSD-3-Clause'),
@@ -106,11 +131,26 @@ const appPackageLicences = <PackageLicence>[
   PackageLicence(name: 'riverpod', version: '3.5.0', licence: 'MIT'),
   PackageLicence(name: 'rxdart', version: '0.28.0', licence: 'Apache-2.0'),
   PackageLicence(name: 'shared_preferences', version: '2.5.6', licence: 'BSD-3-Clause'),
-  PackageLicence(name: 'shared_preferences_android', version: '2.5.5', licence: 'BSD-3-Clause', ships: PackageShips.phone),
+  PackageLicence(
+    name: 'shared_preferences_android',
+    version: '2.5.5',
+    licence: 'BSD-3-Clause',
+    ships: PackageShips.phone,
+  ),
   PackageLicence(name: 'shared_preferences_foundation', version: '2.6.2', licence: 'BSD-3-Clause'),
-  PackageLicence(name: 'shared_preferences_linux', version: '2.4.1', licence: 'BSD-3-Clause', ships: PackageShips.desktop),
+  PackageLicence(
+    name: 'shared_preferences_linux',
+    version: '2.4.1',
+    licence: 'BSD-3-Clause',
+    ships: PackageShips.desktop,
+  ),
   PackageLicence(name: 'shared_preferences_platform_interface', version: '2.4.2', licence: 'BSD-3-Clause'),
-  PackageLicence(name: 'shared_preferences_windows', version: '2.4.1', licence: 'BSD-3-Clause', ships: PackageShips.desktop),
+  PackageLicence(
+    name: 'shared_preferences_windows',
+    version: '2.4.1',
+    licence: 'BSD-3-Clause',
+    ships: PackageShips.desktop,
+  ),
   PackageLicence(name: 'source_span', version: '1.10.2', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'stack_trace', version: '1.12.2', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'state_notifier', version: '1.0.0', licence: 'MIT'),
@@ -127,34 +167,138 @@ const appPackageLicences = <PackageLicence>[
 
 /// The notices from the Phone app section of THIRD_PARTY_NOTICES.md.
 const appThirdPartyNotices = <ThirdPartyNotice>[
-  ThirdPartyNotice(name: 'material_ui, cupertino_ui', licence: 'BSD-3-Clause', detail: 'Flutter\'s Material and Cupertino widgets, which the design\'s widgets are built on'),
-  ThirdPartyNotice(name: 'flutter_riverpod, riverpod, state_notifier', licence: 'MIT', detail: 'State and dependency injection'),
+  ThirdPartyNotice(
+    name: 'material_ui, cupertino_ui',
+    licence: 'BSD-3-Clause',
+    detail: 'Flutter\'s Material and Cupertino widgets, which the design\'s widgets are built on',
+  ),
+  ThirdPartyNotice(
+    name: 'flutter_riverpod, riverpod, state_notifier',
+    licence: 'MIT',
+    detail: 'State and dependency injection',
+  ),
   ThirdPartyNotice(name: 'go_router', licence: 'BSD-3-Clause', detail: 'Navigation: the tabs and the pages over them'),
-  ThirdPartyNotice(name: 'flutter_secure_storage and its platform packages', licence: 'BSD-3-Clause', detail: 'The sessions in the iOS and macOS keychain, the Android keystore and Windows\' Credential Manager'),
-  ThirdPartyNotice(name: 'dbus 0.8.1', licence: 'MPL-2.0', detail: 'The sessions and the install key in the Linux keyring (the Secret Service) over D-Bus'),
+  ThirdPartyNotice(
+    name: 'flutter_secure_storage and its platform packages',
+    licence: 'BSD-3-Clause',
+    detail: 'The sessions in the iOS and macOS keychain, the Android keystore and Windows\' Credential Manager',
+  ),
+  ThirdPartyNotice(
+    name: 'dbus 0.8.1',
+    licence: 'MPL-2.0',
+    detail: 'The sessions and the install key in the Linux keyring (the Secret Service) over D-Bus',
+  ),
   ThirdPartyNotice(name: 'xml, petitparser', licence: 'MIT', detail: 'Parts of dbus'),
-  ThirdPartyNotice(name: 'file_selector and its platform packages, cross_file', licence: 'BSD-3-Clause', detail: 'The system\'s file dialog on a computer, for a setup file'),
-  ThirdPartyNotice(name: 'pointycastle 4.0.0', licence: 'MIT', detail: 'The install key\'s P-256 signatures on Linux, which has no key store every computer has'),
-  ThirdPartyNotice(name: 'ed25519_edwards 0.3.2', licence: 'Apache-2.0', detail: 'Checks the ed25519 signature of a desktop app update before it is installed'),
+  ThirdPartyNotice(
+    name: 'file_selector and its platform packages, cross_file',
+    licence: 'BSD-3-Clause',
+    detail: 'The system\'s file dialog on a computer, for a setup file',
+  ),
+  ThirdPartyNotice(
+    name: 'pointycastle 4.0.0',
+    licence: 'MIT',
+    detail: 'The install key\'s P-256 signatures on Linux, which has no key store every computer has',
+  ),
+  ThirdPartyNotice(
+    name: 'ed25519_edwards 0.3.2',
+    licence: 'Apache-2.0',
+    detail: 'Checks the ed25519 signature of a desktop app update before it is installed',
+  ),
   ThirdPartyNotice(name: 'adaptive_number', licence: 'BSD-3-Clause', detail: 'Part of ed25519_edwards'),
-  ThirdPartyNotice(name: 'local_auth and its platform packages', licence: 'BSD-3-Clause', detail: 'App lock with fingerprint, face or the device\'s unlock prompt'),
-  ThirdPartyNotice(name: 'shared_preferences and its platform packages', licence: 'BSD-3-Clause', detail: 'Settings that are no secret: the phone systems, the theme, the language'),
-  ThirdPartyNotice(name: 'intl', licence: 'BSD-3-Clause', detail: 'The app\'s texts in 26 languages (with flutter_localizations from the SDK)'),
-  ThirdPartyNotice(name: 'crypto', licence: 'BSD-3-Clause', detail: 'SHA-256 for PKCE, SHA-1 for the websocket handshake'),
-  ThirdPartyNotice(name: 'qr', licence: 'BSD-3-Clause', detail: 'The QR code that sets up the phone app, shown by the desktop app'),
-  ThirdPartyNotice(name: 'just_audio, just_audio_platform_interface, just_audio_web, audio_session, synchronized', licence: 'MIT', detail: 'Ring tone and ringback playback, audio session'),
-  ThirdPartyNotice(name: 'record and its platform packages', licence: 'BSD-3-Clause', detail: 'Recording voicemail greetings and Settings microphone level metering'),
-  ThirdPartyNotice(name: 'flutter_webrtc, dart_webrtc, webrtc_interface, logger', licence: 'MIT', detail: 'WebRTC peer connections, ICE, DTLS-SRTP and call audio capture (via `packages/call_engine`); links Google\'s libwebrtc (BSD-3-Clause) and `com.twilio:audioswitch` (Apache-2.0) on Android'),
-  ThirdPartyNotice(name: 'rxdart', licence: 'Apache-2.0', detail: 'Reactive streams used by just_audio and audio_session'),
-  ThirdPartyNotice(name: 'material_color_utilities, clock, fake_async', licence: 'Apache-2.0', detail: 'Parts of material_ui and the SDK'),
-  ThirdPartyNotice(name: 'uuid, yaml', licence: 'MIT', detail: 'Parts of the SDK\'s tools that come with the packages above'),
-  ThirdPartyNotice(name: 'collection, characters, meta, path, path_provider, plugin_platform_interface, platform, async, vector_math, web, win32, ffi, jni, objective_c, xdg_directories, http, http_parser and the other parts of the packages above', licence: 'BSD-3-Clause', detail: 'Parts of the packages above'),
-  ThirdPartyNotice(name: 'androidx.browser:browser 1.9.0', licence: 'Apache-2.0', detail: 'Android Auth Tab and Custom Tabs for identity provider sign-in'),
-  ThirdPartyNotice(name: 'androidx.credentials:credentials 1.5.0', licence: 'Apache-2.0', detail: 'Android Credential Manager for passkey sign-in (optional androidx.credentials:credentials-play-services-auth 1.5.0 for Android 9 to 13 compiled in only with -PneopbxEnablePlayServices=true or google-services.json)'),
-  ThirdPartyNotice(name: 'androidx.camera:camera-core, camera-camera2, camera-lifecycle, camera-view 1.4.2', licence: 'Apache-2.0', detail: 'Android camera preview and analysis for QR code setup scanning'),
-  ThirdPartyNotice(name: 'com.google.zxing:core 3.5.3', licence: 'Apache-2.0', detail: 'Android QR code decoding for one-time phone setup'),
-  ThirdPartyNotice(name: 'Funnel Display (variable)', licence: 'SIL Open Font License 1.1', detail: '`apps/mobile/assets/fonts/FunnelDisplay.ttf`, notice `OFL-FunnelDisplay.txt`; from neo-stk/branding'),
-  ThirdPartyNotice(name: 'IBM Plex Sans Regular, Medium and SemiBold', licence: 'SIL Open Font License 1.1', detail: '`apps/mobile/assets/fonts/IBMPlexSans-*.ttf`, notice `OFL-IBMPlexSans.txt`; from IBM/plex'),
+  ThirdPartyNotice(
+    name: 'local_auth and its platform packages',
+    licence: 'BSD-3-Clause',
+    detail: 'App lock with fingerprint, face or the device\'s unlock prompt',
+  ),
+  ThirdPartyNotice(
+    name: 'shared_preferences and its platform packages',
+    licence: 'BSD-3-Clause',
+    detail: 'Settings that are no secret: the phone systems, the theme, the language',
+  ),
+  ThirdPartyNotice(
+    name: 'intl',
+    licence: 'BSD-3-Clause',
+    detail: 'The app\'s texts in 26 languages (with flutter_localizations from the SDK)',
+  ),
+  ThirdPartyNotice(
+    name: 'crypto',
+    licence: 'BSD-3-Clause',
+    detail: 'SHA-256 for PKCE, SHA-1 for the websocket handshake',
+  ),
+  ThirdPartyNotice(
+    name: 'qr',
+    licence: 'BSD-3-Clause',
+    detail: 'The QR code that sets up the phone app, shown by the desktop app',
+  ),
+  ThirdPartyNotice(
+    name: 'just_audio, just_audio_platform_interface, just_audio_web, audio_session, synchronized',
+    licence: 'MIT',
+    detail: 'Ring tone and ringback playback, audio session',
+  ),
+  ThirdPartyNotice(
+    name: 'record and its platform packages',
+    licence: 'BSD-3-Clause',
+    detail: 'Recording voicemail greetings and Settings microphone level metering',
+  ),
+  ThirdPartyNotice(
+    name: 'flutter_webrtc, dart_webrtc, webrtc_interface, logger',
+    licence: 'MIT',
+    detail: 'WebRTC peer connections, ICE, DTLS-SRTP and call audio capture (via `packages/call_engine`); links Google\'s libwebrtc (BSD-3-Clause) and `com.twilio:audioswitch` (Apache-2.0) on Android',
+  ),
+  ThirdPartyNotice(
+    name: 'rxdart',
+    licence: 'Apache-2.0',
+    detail: 'Reactive streams used by just_audio and audio_session',
+  ),
+  ThirdPartyNotice(
+    name: 'material_color_utilities, clock, fake_async',
+    licence: 'Apache-2.0',
+    detail: 'Parts of material_ui and the SDK',
+  ),
+  ThirdPartyNotice(
+    name: 'uuid, yaml',
+    licence: 'MIT',
+    detail: 'Parts of the SDK\'s tools that come with the packages above',
+  ),
+  ThirdPartyNotice(
+    name: 'collection, characters, meta, path, path_provider, plugin_platform_interface, platform, async, vector_math, web, win32, ffi, jni, objective_c, xdg_directories, http, http_parser and the other parts of the packages above',
+    licence: 'BSD-3-Clause',
+    detail: 'Parts of the packages above',
+  ),
+  ThirdPartyNotice(
+    name: 'androidx.browser:browser 1.9.0',
+    licence: 'Apache-2.0',
+    detail: 'Android Auth Tab and Custom Tabs for identity provider sign-in',
+  ),
+  ThirdPartyNotice(
+    name: 'androidx.credentials:credentials 1.5.0',
+    licence: 'Apache-2.0',
+    detail: 'Android Credential Manager for passkey sign-in (optional androidx.credentials:credentials-play-services-auth 1.5.0 for Android 9 to 13 compiled in only with -PneopbxEnablePlayServices=true or google-services.json)',
+  ),
+  ThirdPartyNotice(
+    name: 'androidx.camera:camera-core, camera-camera2, camera-lifecycle, camera-view 1.4.2',
+    licence: 'Apache-2.0',
+    detail: 'Android camera preview and analysis for QR code setup scanning',
+  ),
+  ThirdPartyNotice(
+    name: 'com.google.zxing:core 3.5.3',
+    licence: 'Apache-2.0',
+    detail: 'Android QR code decoding for one-time phone setup',
+  ),
+  ThirdPartyNotice(
+    name: 'Funnel Display (variable)',
+    licence: 'SIL Open Font License 1.1',
+    detail: '`apps/mobile/assets/fonts/FunnelDisplay.ttf`, notice `OFL-FunnelDisplay.txt`; from neo-stk/branding',
+  ),
+  ThirdPartyNotice(
+    name: 'IBM Plex Sans Regular, Medium and SemiBold',
+    licence: 'SIL Open Font License 1.1',
+    detail: '`apps/mobile/assets/fonts/IBMPlexSans-*.ttf`, notice `OFL-IBMPlexSans.txt`; from IBM/plex',
+  ),
   ThirdPartyNotice(name: 'Material icons', licence: 'Apache-2.0', detail: 'The icon font of the Flutter SDK'),
-  ThirdPartyNotice(name: 'The NeoPBX logo and app icon', licence: 'See [TRADEMARKS.md](TRADEMARKS.md)', detail: '`apps/mobile/assets/logo/`, the app icons; unchanged files from neo-stk/branding'),
+  ThirdPartyNotice(
+    name: 'The NeoPBX logo and app icon',
+    licence: 'See [TRADEMARKS.md](TRADEMARKS.md)',
+    detail: '`apps/mobile/assets/logo/`, the app icons; unchanged files from neo-stk/branding',
+  ),
 ];
