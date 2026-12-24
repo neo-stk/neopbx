@@ -20,11 +20,8 @@ import (
 // published is refused once the flow is published, and a publish that
 // starts while the queue is being deleted finds it gone.
 func TestPublishAndDeleteWaitForEachOther(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		s, err := New(db, testSecret)
 		if err != nil {
 			t.Fatal(err)

@@ -204,10 +204,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callEndUnavailable => 'Personne n\'a pu être joint.';
 
   @override
-  String get callErrorDeviceDisabled =>
-      'Votre téléphone web est désactivé. Demandez à un administrateur de l\'activer.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Vous utilisez déjà autant d\'appareils que permis. Retirez-en un sous Vos appareils dans les réglages.';
 
@@ -3170,6 +3166,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get password => 'Mot de passe';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Cet appareil est désactivé pour les appels. Demandez à un administrateur de l\'activer.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Cet appareil a été supprimé. Reconnectez-vous pour passer et recevoir des appels ici.';
+
+  @override
+  String get phoneNoCalls => 'Aucun appel possible sur cet appareil pour le moment.';
+
+  @override
+  String get phoneReplaced => 'Le téléphone a été ouvert dans une autre copie de cette application.';
+
+  @override
+  String get phoneServerRefused => 'Le serveur n\'a pas accepté cet appareil.';
+
+  @override
   String get phoneSetupCopy => 'Copier le lien';
 
   @override
@@ -3196,6 +3209,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Configurer l’application pour téléphone';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'L\'application ne peut pas lire la connexion enregistrée. Déverrouillez le trousseau ou reconnectez-vous.';
 
   @override
   String get pushCheckBattery =>

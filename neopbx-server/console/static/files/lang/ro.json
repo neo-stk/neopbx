@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Linia sa de urgență {line} este oprită. Până este pornită, cine formează {numbers} nu ajunge la nimeni.",
     "att_site_line_title_one": "Apelurile de urgență de la {site} s-ar putea să nu ajungă la nimeni",
     "att_site_line_title_other": "Apelurile de urgență de la {count} sedii s-ar putea să nu ajungă la nimeni",
+    "att_sound_packs_detail": "Serverul nu a putut instala aceste pachete de sunete: {packs}. Încearcă din nou la fiecare pornire, iar jurnalul lui arată motivul.",
+    "att_sound_packs_title": "În apeluri lipsesc mesaje sau muzica",
     "att_standby_sync_action": "Deschide setările serverului de rezervă",
     "att_standby_sync_from": "Cea mai nouă copie verificată este din {date}.",
     "att_standby_sync_none": "Nu există încă nicio copie verificată.",
@@ -7758,6 +7760,13 @@
       "share": "Partajează PDF",
       "switch": "Mesagerie vocală sau fax",
       "tab_new": "Mesagerie vocală și fax, noi: {count}"
+    },
+    "phone": {
+      "device_disabled": "Acest dispozitiv este oprit pentru apeluri. Cere unui administrator să îl pornească.",
+      "no_calls": "Momentan nu sunt posibile apeluri pe acest dispozitiv.",
+      "replaced": "Telefonul a fost deschis în altă copie a acestei aplicații.",
+      "server": "Serverul nu a acceptat acest dispozitiv.",
+      "sign_in_unreadable": "Aplicația nu poate citi autentificarea salvată. Deblochează portcheiul sau autentifică-te din nou."
     },
     "push": {
       "check_battery": "Economisirea bateriei poate împiedica apelurile să sune când NeoPBX rulează în fundal.",

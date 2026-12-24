@@ -223,7 +223,7 @@ home page as **Callers on hold hear no music**, with its path; give it the serve
 At every start the server installs each archive of `NEOPBX_SOUND_PACKS_DIR` (default
 `/usr/share/neopbx/sounds`, where the image keeps them) that is not installed yet, through a
 temporary folder that is renamed when complete, removes older versions of the same packs, and
-removes recording folders no row names, but for the 30 days after a restore ([backup.md](backup.md)). It logs a pack that lacks sounds of the catalogue.
+removes recording folders no row names, but for the 30 days after a restore ([backup.md](backup.md)). It logs a pack that lacks sounds of the catalogue. Admin Home names packs the start could not install (`sound_packs_missing`).
 
 ## Playing prompts
 

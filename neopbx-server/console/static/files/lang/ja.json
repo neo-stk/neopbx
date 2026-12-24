@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "緊急回線 {line} がオフです。オンになるまで、{numbers} をダイヤルしても誰にもつながりません。",
     "att_site_line_title_one": "{site} からの緊急通報が誰にもつながらない可能性があります",
     "att_site_line_title_other": "{count} か所の拠点からの緊急通報が誰にもつながらない可能性があります",
+    "att_sound_packs_detail": "サーバーは次のサウンドパックをインストールできませんでした: {packs}。起動するたびに再試行します。理由はサーバーのログにあります。",
+    "att_sound_packs_title": "通話で案内音声や音楽が流れません",
     "att_standby_sync_action": "スタンバイ設定を開く",
     "att_standby_sync_from": "確認済みの最新バックアップは {date} のものです。",
     "att_standby_sync_none": "確認済みのバックアップはまだありません。",
@@ -7758,6 +7760,13 @@
       "share": "PDF を共有",
       "switch": "ボイスメールまたはファクス",
       "tab_new": "ボイスメールとファクス、新着 {count} 件"
+    },
+    "phone": {
+      "device_disabled": "このデバイスの通話はオフになっています。管理者にオンにしてもらってください。",
+      "no_calls": "このデバイスでは現在通話できません。",
+      "replaced": "電話がこのアプリの別のコピーで開かれました。",
+      "server": "サーバーがこのデバイスを受け付けませんでした。",
+      "sign_in_unreadable": "保存されたサインイン情報を読み取れません。キーリングのロックを解除するか、もう一度サインインしてください。"
     },
     "push": {
       "check_battery": "NeoPBX がバックグラウンドにあると、バッテリー節約機能で着信音が鳴らないことがあります。",

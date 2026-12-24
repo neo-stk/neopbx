@@ -19,6 +19,7 @@ import (
 // rules: it does not reach the ringing failsafe, so the check is no way
 // round the engine's rules (#1935 review finding 1).
 func TestTheTrunkEntryRefusesABadInboundNumber(t *testing.T) {
+	t.Parallel()
 	setup := outsideSetup(func(r *engine.Routing) {
 		r.Blocked = append(r.Blocked, engine.Block{Pattern: "*", Direction: "inbound"})
 	})
@@ -51,6 +52,7 @@ func TestTheTrunkEntryRefusesABadInboundNumber(t *testing.T) {
 // application. Strings whose only high byte is 0x80 are among them, so a
 // check that took 0x80 for ASCII would fail here.
 func TestABadCallIDOrDialledStringIsRefused(t *testing.T) {
+	t.Parallel()
 	pbx := calls.Start(t, calls.Setup{
 		PhoneTimeout: 40 * time.Second,
 		Extensions:   failsafeUsers(),
@@ -98,6 +100,7 @@ func TestABadCallIDOrDialledStringIsRefused(t *testing.T) {
 // keeps (79 bytes, ending in é) is not refused by the entry: it reaches the
 // engine, which answers it as an unknown number, and nothing is left.
 func TestALongValidDialledStringReachesTheEngine(t *testing.T) {
+	t.Parallel()
 	pbx := calls.Start(t, calls.Setup{
 		PhoneTimeout: 40 * time.Second,
 		Extensions:   failsafeUsers(),
@@ -129,6 +132,7 @@ func TestALongValidDialledStringReachesTheEngine(t *testing.T) {
 // that is not valid UTF-8 is left to Asterisk and the engine, and the call
 // still rings the extension.
 func TestACallWhoseCallerNameIsNotUTF8StillRings(t *testing.T) {
+	t.Parallel()
 	pbx := calls.Start(t, calls.Setup{
 		PhoneTimeout: 40 * time.Second,
 		Extensions:   failsafeUsers(),
@@ -164,6 +168,7 @@ $s->send($msg);
 // and 山田 太郎 (valid UTF-8, the dialled string and the Call-ID ASCII) write
 // no warning or error, as on main.
 func TestOrdinaryCallsWithNamesWriteNoWarnings(t *testing.T) {
+	t.Parallel()
 	setup := outsideSetup(nil)
 	setup.Carrier = &carriersim.Options{}
 	pbx := calls.Start(t, setup)
@@ -210,6 +215,7 @@ func TestOrdinaryCallsWithNamesWriteNoWarnings(t *testing.T) {
 // the count from growing unseen (#1935 recheck). The phone paths go through
 // the failsafe, which reads emergency numbers in them and runs more steps.
 func TestARefusedCallWritesOneLineAndFewAsteriskErrors(t *testing.T) {
+	t.Parallel()
 	pbx := calls.Start(t, calls.Setup{
 		PhoneTimeout: 40 * time.Second,
 		Extensions:   failsafeUsers(),

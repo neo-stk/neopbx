@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Jego linia alarmowa {line} jest wyłączona. Dopóki nie jest włączona, kto wybierze {numbers}, do nikogo nie dotrze.",
     "att_site_line_title_one": "Połączenia alarmowe z oddziału {site} mogą do nikogo nie dotrzeć",
     "att_site_line_title_other": "Połączenia alarmowe z {count} oddziałów mogą do nikogo nie dotrzeć",
+    "att_sound_packs_detail": "Serwer nie mógł zainstalować tych pakietów dźwięków: {packs}. Próbuje ponownie przy każdym uruchomieniu, a jego dziennik podaje przyczynę.",
+    "att_sound_packs_title": "W rozmowach brakuje komunikatów lub muzyki",
     "att_standby_sync_action": "Otwórz ustawienia serwera zapasowego",
     "att_standby_sync_from": "Najnowsza sprawdzona kopia jest z {date}.",
     "att_standby_sync_none": "Nie ma jeszcze żadnej sprawdzonej kopii.",
@@ -7758,6 +7760,13 @@
       "share": "Udostępnij PDF",
       "switch": "Poczta głosowa lub faks",
       "tab_new": "Poczta głosowa i faks, nowe: {count}"
+    },
+    "phone": {
+      "device_disabled": "To urządzenie jest wyłączone dla połączeń. Poproś administratora o jego włączenie.",
+      "no_calls": "Na tym urządzeniu nie ma teraz połączeń.",
+      "replaced": "Telefon otwarto w innej kopii tej aplikacji.",
+      "server": "Serwer nie przyjął tego urządzenia.",
+      "sign_in_unreadable": "Aplikacja nie może odczytać zapisanego logowania. Odblokuj pęk kluczy lub zaloguj się ponownie."
     },
     "push": {
       "check_battery": "Oszczędzanie baterii może blokować dzwonienie połączeń, gdy NeoPBX działa w tle.",

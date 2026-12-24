@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "紧急线路 {line} 已关闭。在它打开之前，拨打 {numbers} 的人联系不到任何人。",
     "att_site_line_title_one": "从 {site} 发出的紧急呼叫可能无人接听",
     "att_site_line_title_other": "从 {count} 个站点发出的紧急呼叫可能无人接听",
+    "att_sound_packs_detail": "服务器无法安装这些声音包：{packs}。它每次启动时都会重试，日志中有原因。",
+    "att_sound_packs_title": "通话中缺少提示音或音乐",
     "att_standby_sync_action": "打开备用服务器设置",
     "att_standby_sync_from": "最新的已检查备份来自 {date}。",
     "att_standby_sync_none": "还没有已检查的备份。",
@@ -7758,6 +7760,13 @@
       "share": "分享 PDF",
       "switch": "语音信箱或传真",
       "tab_new": "语音信箱和传真，{count} 条新项目"
+    },
+    "phone": {
+      "device_disabled": "此设备的通话功能已关闭。请让管理员将其开启。",
+      "no_calls": "此设备目前无法通话。",
+      "replaced": "电话已在此应用的另一个副本中打开。",
+      "server": "服务器未接受此设备。",
+      "sign_in_unreadable": "应用无法读取已保存的登录信息。请解锁密钥环，或重新登录。"
     },
     "push": {
       "check_battery": "NeoPBX 在后台时，省电功能可能让来电不响铃。",

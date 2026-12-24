@@ -199,9 +199,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callEndUnavailable => 'Nobody could be reached.';
 
   @override
-  String get callErrorDeviceDisabled => 'Your web caller is switched off. Ask an administrator to switch it on.';
-
-  @override
   String get callErrorDeviceLimit =>
       'You already use as many devices as you may. Remove one under Your devices in the settings.';
 
@@ -3143,6 +3140,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get password => 'Password';
 
   @override
+  String get phoneDeviceDisabled => 'This device is switched off for calls. Ask an administrator to switch it on.';
+
+  @override
+  String get phoneDeviceRemoved => 'This device was removed. Connect again to make and take calls here.';
+
+  @override
+  String get phoneNoCalls => 'No calls on this device right now.';
+
+  @override
+  String get phoneReplaced => 'The phone was opened in another copy of this app.';
+
+  @override
+  String get phoneServerRefused => 'The server did not accept this device.';
+
+  @override
   String get phoneSetupCopy => 'Copy link';
 
   @override
@@ -3168,6 +3180,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Set up the phone app';
+
+  @override
+  String get phoneSignInUnreadable => 'The app can\'t read its saved sign-in. Unlock the keyring, or sign in again.';
 
   @override
   String get pushCheckBattery => 'Battery saving may keep calls from ringing while NeoPBX is in the background.';

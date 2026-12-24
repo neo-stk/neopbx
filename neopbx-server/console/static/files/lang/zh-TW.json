@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "緊急線路 {line} 已關閉。在它開啟之前，撥打 {numbers} 的人聯絡不到任何人。",
     "att_site_line_title_one": "從 {site} 撥出的緊急電話可能無人接聽",
     "att_site_line_title_other": "從 {count} 個據點撥出的緊急電話可能無人接聽",
+    "att_sound_packs_detail": "伺服器無法安裝這些聲音套件：{packs}。它每次啟動時都會重試，日誌中有原因。",
+    "att_sound_packs_title": "通話中缺少提示音或音樂",
     "att_standby_sync_action": "開啟備用伺服器設定",
     "att_standby_sync_from": "最新的已檢查備份來自 {date}。",
     "att_standby_sync_none": "尚無已檢查的備份。",
@@ -7758,6 +7760,13 @@
       "share": "分享 PDF",
       "switch": "語音信箱或傳真",
       "tab_new": "語音信箱和傳真，{count} 則新項目"
+    },
+    "phone": {
+      "device_disabled": "此裝置的通話功能已關閉。請管理員將它開啟。",
+      "no_calls": "此裝置目前無法通話。",
+      "replaced": "電話已在此應用程式的另一個副本中開啟。",
+      "server": "伺服器未接受此裝置。",
+      "sign_in_unreadable": "應用程式無法讀取已儲存的登入資訊。請解鎖金鑰圈，或重新登入。"
     },
     "push": {
       "check_battery": "NeoPBX 在背景時，省電功能可能讓來電不響鈴。",

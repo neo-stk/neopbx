@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Haar noodlijn {line} staat uit. Tot die aan staat, bereikt wie {numbers} kiest niemand.",
     "att_site_line_title_one": "Noodoproepen van {site} bereiken misschien niemand",
     "att_site_line_title_other": "Noodoproepen van {count} vestigingen bereiken misschien niemand",
+    "att_sound_packs_detail": "De server kon deze geluidspakketten niet installeren: {packs}. Hij probeert het bij elke start opnieuw en zijn log zegt waarom.",
+    "att_sound_packs_title": "In gesprekken ontbreken meldingen of muziek",
     "att_standby_sync_action": "Standby-instellingen openen",
     "att_standby_sync_from": "De nieuwste gecontroleerde back-up is van {date}.",
     "att_standby_sync_none": "Er is nog geen gecontroleerde back-up.",
@@ -7758,6 +7760,13 @@
       "share": "PDF delen",
       "switch": "Voicemail of fax",
       "tab_new": "Voicemail en fax, {count} nieuw"
+    },
+    "phone": {
+      "device_disabled": "Dit apparaat staat uit voor gesprekken. Vraag een beheerder om het aan te zetten.",
+      "no_calls": "Bellen kan nu niet op dit apparaat.",
+      "replaced": "De telefoon is in een andere kopie van deze app geopend.",
+      "server": "De server heeft dit apparaat niet geaccepteerd.",
+      "sign_in_unreadable": "De app kan de opgeslagen aanmelding niet lezen. Ontgrendel de sleutelbos of meld je opnieuw aan."
     },
     "push": {
       "check_battery": "Batterijbesparing kan gesprekken tegenhouden als NeoPBX op de achtergrond is.",

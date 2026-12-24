@@ -70,6 +70,8 @@ type Service struct {
 
 	// repaired is how many folders and files the start put right.
 	repaired int
+	// packsMissing are the sound packs the start could not install.
+	packsMissing []string
 
 	// mu keeps uploads, reverts and reloads of the custom recordings in
 	// order, so the library never misses one. behind is set while the
@@ -105,6 +107,7 @@ func Open(ctx context.Context, cfg *config.Config, db *store.DB, cat *prompts.Ca
 		logging.Logf("media", "installed the sound pack %s", p.Manifest.Dir())
 	}
 	if err != nil {
+		s.packsMissing = pack.Missing(s.from, filepath.Join(s.dir, SoundsDir))
 		logging.Logf("media", "WARN: sound packs from %s: %v", s.from, err)
 	}
 	if err := s.LoadPacks(); err != nil {
@@ -158,6 +161,10 @@ func (s *Service) Dir() string { return s.dir }
 // gave Asterisk's group and modes again; Asterisk then reloads its music
 // on hold, which it could not read before (#1885).
 func (s *Service) Repaired() int { return s.repaired }
+
+// PacksMissing names the sound packs the server's start could not install;
+// the home page names them (#3065).
+func (s *Service) PacksMissing() []string { return s.packsMissing }
 
 // MusicProblem names the first folder or file of the default music on
 // hold that Asterisk cannot read through the media folder's group, "" when

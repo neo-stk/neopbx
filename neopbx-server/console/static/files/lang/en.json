@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Its emergency line {line} is off. Until it is on, dialling {numbers} reaches nobody.",
     "att_site_line_title_one": "Emergency calls from {site} may not reach anyone",
     "att_site_line_title_other": "Emergency calls from {count} sites may not reach anyone",
+    "att_sound_packs_detail": "The server could not install these sound packs: {packs}. It tries again each time it starts, and its log says why.",
+    "att_sound_packs_title": "Prompts or music are missing in calls",
     "att_standby_sync_action": "Open standby settings",
     "att_standby_sync_from": "The newest checked backup is from {date}.",
     "att_standby_sync_none": "There is no checked backup yet.",
@@ -7758,6 +7760,13 @@
       "share": "Share PDF",
       "switch": "Voicemail or fax",
       "tab_new": "Voicemail and fax, {count} new"
+    },
+    "phone": {
+      "device_disabled": "This device is switched off for calls. Ask an administrator to switch it on.",
+      "no_calls": "No calls on this device right now.",
+      "replaced": "The phone was opened in another copy of this app.",
+      "server": "The server did not accept this device.",
+      "sign_in_unreadable": "The app can't read its saved sign-in. Unlock the keyring, or sign in again."
     },
     "push": {
       "check_battery": "Battery saving may keep calls from ringing while NeoPBX is in the background.",

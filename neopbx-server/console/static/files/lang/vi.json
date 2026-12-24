@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Đường dây khẩn cấp {line} đang tắt. Cho đến khi bật lại, ai quay {numbers} cũng không đến được ai.",
     "att_site_line_title_one": "Cuộc gọi khẩn cấp từ {site} có thể không đến được ai",
     "att_site_line_title_other": "Cuộc gọi khẩn cấp từ {count} chi nhánh có thể không đến được ai",
+    "att_sound_packs_detail": "Máy chủ không thể cài đặt các gói âm thanh này: {packs}. Máy chủ thử lại mỗi khi khởi động và nhật ký của nó cho biết lý do.",
+    "att_sound_packs_title": "Cuộc gọi thiếu lời thông báo hoặc nhạc",
     "att_standby_sync_action": "Mở cài đặt máy chủ dự phòng",
     "att_standby_sync_from": "Bản sao lưu mới nhất đã kiểm tra là từ {date}.",
     "att_standby_sync_none": "Chưa có bản sao lưu nào đã kiểm tra.",
@@ -7758,6 +7760,13 @@
       "share": "Chia sẻ PDF",
       "switch": "Thư thoại hoặc fax",
       "tab_new": "Thư thoại và fax, {count} mới"
+    },
+    "phone": {
+      "device_disabled": "Thiết bị này đang tắt chức năng gọi. Hãy nhờ quản trị viên bật lên.",
+      "no_calls": "Hiện không thể gọi trên thiết bị này.",
+      "replaced": "Điện thoại đã được mở trong một bản khác của ứng dụng này.",
+      "server": "Máy chủ không chấp nhận thiết bị này.",
+      "sign_in_unreadable": "Ứng dụng không đọc được thông tin đăng nhập đã lưu. Hãy mở khóa chuỗi khóa hoặc đăng nhập lại."
     },
     "push": {
       "check_battery": "Tiết kiệm pin có thể khiến cuộc gọi không đổ chuông khi NeoPBX chạy nền.",

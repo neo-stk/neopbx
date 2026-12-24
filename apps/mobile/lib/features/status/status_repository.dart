@@ -191,11 +191,18 @@ abstract interface class StatusRepository {
 /// `/api/extensions/{id}/forwarding`, `PUT /api/extensions/{id}/status` and
 /// `/ws/console-events`.
 class ServerStatusRepository implements StatusRepository {
-  ServerStatusRepository({required this.getConnection, DateTime Function()? now, this.onSignedOut})
-    : _now = now ?? DateTime.now;
+  ServerStatusRepository({
+    required this.getConnection,
+    DateTime Function()? now,
+    this.onSignedOut,
+    this.signedIn = false,
+  }) : _now = now ?? DateTime.now;
 
   final Future<ServerConnection?> Function() getConnection;
   final DateTime Function() _now;
+
+  /// The phone system is signed in: without a connection it is out of reach, not without an extension.
+  final bool signedIn;
 
   /// The live connection says the session ended: with that connection's
   /// session, so only it is signed out.
@@ -215,6 +222,7 @@ class ServerStatusRepository implements StatusRepository {
   @override
   Future<MyStatusSnapshot> load() async {
     final conn = await getConnection();
+    if (conn == null && signedIn) throw const ApiException(ApiFailure.network);
     if (conn == null) {
       _extensionId = null;
       _profiles = const [];
@@ -244,8 +252,9 @@ class ServerStatusRepository implements StatusRepository {
     try {
       final forwarding = await conn.api.getForwarding(id: extensionId);
       return forwarding.profiles;
-    } on ApiException {
-      // Status remains usable even if forwarding profiles cannot be read.
+    } on Object {
+      // The status stays usable when the profiles cannot be read: refused, or an answer of an older
+      // server without what this app expects.
       return _profiles;
     }
   }
@@ -282,7 +291,12 @@ class ServerStatusRepository implements StatusRepository {
   }
 
   Future<void> _startSocket() async {
-    final conn = await getConnection();
+    final ServerConnection? conn;
+    try {
+      conn = await getConnection();
+    } on Object {
+      return;
+    }
     if (conn == null || _disposed) return;
     final socket = conn.liveEvents();
     _socketSub = socket.messages.listen(_onLiveMessage);
@@ -529,8 +543,13 @@ final statusRepositoryProvider = Provider<StatusRepository>((ref) {
   // sockets and caches stay bound to the current phone system.
   final active = ref.watch(activeSystemProvider.select((s) => (s?.id, s?.signedIn)));
   final systemId = (active.$1 != null && active.$2 == true) ? active.$1 : null;
+  // Watched: another sign-in has another connection, and its live messages
+  final connection = systemId == null
+      ? Future<ServerConnection?>.value()
+      : ref.watch(connectionProvider(systemId).future);
   final repo = ServerStatusRepository(
-    getConnection: () => systemId == null ? Future.value(null) : ref.read(connectionProvider(systemId).future),
+    getConnection: () => connection,
+    signedIn: systemId != null,
     now: ref.watch(statusClockProvider),
     onSignedOut: systemId == null
         ? null

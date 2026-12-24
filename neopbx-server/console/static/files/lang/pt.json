@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "A sua linha de emergência {line} está desligada. Até estar ligada, quem marcar {numbers} não chega a ninguém.",
     "att_site_line_title_one": "As chamadas de emergência de {site} podem não chegar a ninguém",
     "att_site_line_title_other": "As chamadas de emergência de {count} locais podem não chegar a ninguém",
+    "att_sound_packs_detail": "O servidor não conseguiu instalar estes pacotes de som: {packs}. Tenta novamente a cada arranque, e o seu registo indica o motivo.",
+    "att_sound_packs_title": "Faltam mensagens ou música nas chamadas",
     "att_standby_sync_action": "Abrir definições do servidor de reserva",
     "att_standby_sync_from": "A cópia de segurança verificada mais recente é de {date}.",
     "att_standby_sync_none": "Ainda não há nenhuma cópia de segurança verificada.",
@@ -7758,6 +7760,13 @@
       "share": "Compartilhar PDF",
       "switch": "Correio de voz ou fax",
       "tab_new": "Correio de voz e fax, {count} novos"
+    },
+    "phone": {
+      "device_disabled": "Este dispositivo está desligado para chamadas. Peça a um administrador que o ligue.",
+      "no_calls": "De momento não há chamadas neste dispositivo.",
+      "replaced": "O telefone foi aberto noutra cópia desta aplicação.",
+      "server": "O servidor não aceitou este dispositivo.",
+      "sign_in_unreadable": "A aplicação não consegue ler o início de sessão guardado. Desbloqueie o porta-chaves ou inicie sessão novamente."
     },
     "push": {
       "check_battery": "A poupança de bateria pode impedir as chamadas de tocar com o NeoPBX em segundo plano.",

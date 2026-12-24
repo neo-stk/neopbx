@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Su línea de emergencia {line} está apagada. Hasta que esté encendida, quien marque {numbers} no llega a nadie.",
     "att_site_line_title_one": "Las llamadas de emergencia de {site} quizá no lleguen a nadie",
     "att_site_line_title_other": "Las llamadas de emergencia de {count} sedes quizá no lleguen a nadie",
+    "att_sound_packs_detail": "El servidor no pudo instalar estos paquetes de sonido: {packs}. Lo intenta de nuevo en cada inicio, y su registro indica el motivo.",
+    "att_sound_packs_title": "Faltan locuciones o música en las llamadas",
     "att_standby_sync_action": "Abrir ajustes del servidor de reserva",
     "att_standby_sync_from": "La copia de seguridad comprobada más reciente es del {date}.",
     "att_standby_sync_none": "Aún no hay ninguna copia de seguridad comprobada.",
@@ -7758,6 +7760,13 @@
       "share": "Compartir PDF",
       "switch": "Buzón de voz o fax",
       "tab_new": "Buzón de voz y fax, {count} nuevos"
+    },
+    "phone": {
+      "device_disabled": "Este dispositivo está desactivado para llamadas. Pide a un administrador que lo active.",
+      "no_calls": "Ahora mismo no hay llamadas en este dispositivo.",
+      "replaced": "El teléfono se abrió en otra copia de esta aplicación.",
+      "server": "El servidor no aceptó este dispositivo.",
+      "sign_in_unreadable": "La aplicación no puede leer el inicio de sesión guardado. Desbloquea el llavero o vuelve a iniciar sesión."
     },
     "push": {
       "check_battery": "El ahorro de batería puede impedir que suenen las llamadas con NeoPBX en segundo plano.",

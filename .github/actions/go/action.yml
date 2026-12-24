@@ -4,8 +4,19 @@
 # pull request's scope.
 #
 #   - uses: ./.github/actions/go
+#
+# race: 'true' is for the jobs that run go test -race. The SQLite driver is
+# C turned into Go, and the race detector makes it about eight times slower,
+# most of what a test with a database took. These jobs compile the driver
+# without it; the server's own code and every other module keep it, and a
+# race around a query is still found. They have a cache of their own, since
+# nothing they compile is in the other one.
 name: Go
 description: actions/setup-go with its caches saved by main only
+inputs:
+  race:
+    description: "'true' for a job that runs go test -race"
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -20,8 +31,15 @@ runs:
     - name: Go's cache folders
       id: go
       shell: bash
+      env:
+        RACE: ${{ inputs.race }}
       run: |
-        echo "key=go-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-image}-$(go env GOVERSION)-" >>"$GITHUB_OUTPUT"
+        kind=go
+        if [ "$RACE" = true ]; then
+          kind=go-race
+          echo "GOFLAGS=-gcflags=modernc.org/...=-race=false" >>"$GITHUB_ENV"
+        fi
+        echo "key=$kind-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-image}-$(go env GOVERSION)-" >>"$GITHUB_OUTPUT"
         {
           echo "NEOPBX_GO_CACHE_PATHS<<EOF"
           go env GOMODCACHE GOCACHE

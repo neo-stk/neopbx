@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "La sua linea di emergenza {line} è spenta. Finché non è accesa, chi compone {numbers} non raggiunge nessuno.",
     "att_site_line_title_one": "Le chiamate di emergenza da {site} potrebbero non raggiungere nessuno",
     "att_site_line_title_other": "Le chiamate di emergenza da {count} sedi potrebbero non raggiungere nessuno",
+    "att_sound_packs_detail": "Il server non ha potuto installare questi pacchetti audio: {packs}. Riprova a ogni avvio e il suo log indica il motivo.",
+    "att_sound_packs_title": "Nelle chiamate mancano annunci o musica",
     "att_standby_sync_action": "Apri impostazioni del server di riserva",
     "att_standby_sync_from": "Il backup verificato più recente è del {date}.",
     "att_standby_sync_none": "Non c'è ancora nessun backup verificato.",
@@ -7758,6 +7760,13 @@
       "share": "Condividi PDF",
       "switch": "Segreteria o fax",
       "tab_new": "Segreteria e fax, {count} nuovi"
+    },
+    "phone": {
+      "device_disabled": "Questo dispositivo è disattivato per le chiamate. Chiedi a un amministratore di attivarlo.",
+      "no_calls": "Al momento nessuna chiamata su questo dispositivo.",
+      "replaced": "Il telefono è stato aperto in un'altra copia di questa app.",
+      "server": "Il server non ha accettato questo dispositivo.",
+      "sign_in_unreadable": "L'app non riesce a leggere l'accesso salvato. Sblocca il portachiavi o accedi di nuovo."
     },
     "push": {
       "check_battery": "Il risparmio batteria può impedire alle chiamate di squillare con NeoPBX in background.",

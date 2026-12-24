@@ -100,7 +100,7 @@ func TestARestoreAsIsPutsABackupOverADatabaseThatDoesNotOpen(t *testing.T) {
 // which does not look at the schema's version.
 func TestARestoreAsIsOverAPostgresDatabaseFromANewerRelease(t *testing.T) {
 	isolate(t)
-	t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
+	t.Setenv("NEOPBX_DATABASE_URL", migratedPostgres(t))
 	t.Setenv("NEOPBX_POSTGRES_BIN_DIR", os.Getenv("NEOPBX_TEST_POSTGRES_BIN_DIR"))
 	var out, errOut bytes.Buffer
 	if code := run([]string{"backup", "--name", "before"}, &out, &errOut); code != 0 {

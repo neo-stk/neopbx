@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "A(z) {line} segélyhívó vonala ki van kapcsolva. Amíg nincs bekapcsolva, aki a(z) {numbers} számot hívja, senkit sem ér el.",
     "att_site_line_title_one": "A(z) {site} segélyhívásai lehet, hogy senkit sem érnek el",
     "att_site_line_title_other": "{count} telephely segélyhívásai lehet, hogy senkit sem érnek el",
+    "att_sound_packs_detail": "A szerver nem tudta telepíteni ezeket a hangcsomagokat: {packs}. Minden indításkor újra megpróbálja, és a naplója megadja az okot.",
+    "att_sound_packs_title": "A hívásokból hiányoznak bemondások vagy zene",
     "att_standby_sync_action": "Tartalék szerver beállításai",
     "att_standby_sync_from": "A legújabb ellenőrzött mentés ideje: {date}.",
     "att_standby_sync_none": "Még nincs ellenőrzött mentés.",
@@ -7758,6 +7760,13 @@
       "share": "PDF megosztása",
       "switch": "Hangposta vagy fax",
       "tab_new": "Hangposta és fax, {count} új"
+    },
+    "phone": {
+      "device_disabled": "Ez az eszköz ki van kapcsolva a hívásokhoz. Kérd meg egy rendszergazdát, hogy kapcsolja be.",
+      "no_calls": "Ezen az eszközön most nincsenek hívások.",
+      "replaced": "A telefont az alkalmazás egy másik példányában nyitották meg.",
+      "server": "A szerver nem fogadta el ezt az eszközt.",
+      "sign_in_unreadable": "Az alkalmazás nem tudja olvasni a mentett bejelentkezést. Oldd fel a kulcstartót, vagy jelentkezz be újra."
     },
     "push": {
       "check_battery": "Az akkumulátorkímélés megakadályozhatja a hívások csörgését, amikor a NeoPBX a háttérben fut.",

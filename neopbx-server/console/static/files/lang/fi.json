@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Sen hätälinja {line} on pois päältä. Kunnes se on päällä, numeroon {numbers} soittava ei tavoita ketään.",
     "att_site_line_title_one": "Hätäpuhelut toimipisteestä {site} eivät ehkä tavoita ketään",
     "att_site_line_title_other": "Hätäpuhelut {count} toimipisteestä eivät ehkä tavoita ketään",
+    "att_sound_packs_detail": "Palvelin ei voinut asentaa näitä äänipaketteja: {packs}. Se yrittää uudelleen joka käynnistyksessä, ja sen loki kertoo syyn.",
+    "att_sound_packs_title": "Puheluista puuttuu kuulutuksia tai musiikkia",
     "att_standby_sync_action": "Avaa varapalvelimen asetukset",
     "att_standby_sync_from": "Uusin tarkistettu varmuuskopio on ajalta {date}.",
     "att_standby_sync_none": "Tarkistettua varmuuskopiota ei vielä ole.",
@@ -7758,6 +7760,13 @@
       "share": "Jaa PDF",
       "switch": "Vastaaja tai faksi",
       "tab_new": "Vastaaja ja faksi, {count} uutta"
+    },
+    "phone": {
+      "device_disabled": "Puhelut on kytketty pois tältä laitteelta. Pyydä ylläpitäjää kytkemään ne päälle.",
+      "no_calls": "Tällä laitteella ei voi juuri nyt puhua puheluita.",
+      "replaced": "Puhelin avattiin tämän sovelluksen toisessa kopiossa.",
+      "server": "Palvelin ei hyväksynyt tätä laitetta.",
+      "sign_in_unreadable": "Sovellus ei voi lukea tallennettua kirjautumista. Avaa avainnippu tai kirjaudu uudelleen."
     },
     "push": {
       "check_battery": "Virransäästö voi estää puheluiden soimisen, kun NeoPBX on taustalla.",

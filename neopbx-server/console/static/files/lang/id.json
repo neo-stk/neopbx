@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Jalur daruratnya {line} mati. Sampai dinyalakan, yang memutar {numbers} tidak menjangkau siapa pun.",
     "att_site_line_title_one": "Panggilan darurat dari {site} mungkin tidak menjangkau siapa pun",
     "att_site_line_title_other": "Panggilan darurat dari {count} lokasi mungkin tidak menjangkau siapa pun",
+    "att_sound_packs_detail": "Server tidak dapat memasang paket suara ini: {packs}. Server mencoba lagi setiap kali dimulai, dan lognya menjelaskan alasannya.",
+    "att_sound_packs_title": "Pesan suara atau musik tidak ada dalam panggilan",
     "att_standby_sync_action": "Buka pengaturan server cadangan",
     "att_standby_sync_from": "Cadangan terbaru yang sudah diperiksa berasal dari {date}.",
     "att_standby_sync_none": "Belum ada cadangan yang sudah diperiksa.",
@@ -7758,6 +7760,13 @@
       "share": "Bagikan PDF",
       "switch": "Pesan suara atau faks",
       "tab_new": "Pesan suara dan faks, {count} baru"
+    },
+    "phone": {
+      "device_disabled": "Perangkat ini dimatikan untuk panggilan. Minta administrator untuk menyalakannya.",
+      "no_calls": "Saat ini tidak ada panggilan di perangkat ini.",
+      "replaced": "Telepon dibuka di salinan lain aplikasi ini.",
+      "server": "Server tidak menerima perangkat ini.",
+      "sign_in_unreadable": "Aplikasi tidak dapat membaca info masuk yang tersimpan. Buka kunci keyring atau masuk lagi."
     },
     "push": {
       "check_battery": "Penghemat baterai dapat menghalangi panggilan berdering saat NeoPBX berjalan di latar belakang.",

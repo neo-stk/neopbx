@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Nødlinjen {line} er slått av. Til den er slått på, når den som slår {numbers}, ingen.",
     "att_site_line_title_one": "Nødanrop fra {site} når kanskje ingen",
     "att_site_line_title_other": "Nødanrop fra {count} steder når kanskje ingen",
+    "att_sound_packs_detail": "Serveren kunne ikke installere disse lydpakkene: {packs}. Den prøver igjen hver gang den starter, og loggen sier hvorfor.",
+    "att_sound_packs_title": "Det mangler meldinger eller musikk i samtaler",
     "att_standby_sync_action": "Åpne innstillinger for reserveserver",
     "att_standby_sync_from": "Den nyeste kontrollerte sikkerhetskopien er fra {date}.",
     "att_standby_sync_none": "Det finnes ingen kontrollert sikkerhetskopi ennå.",
@@ -7758,6 +7760,13 @@
       "share": "Del PDF",
       "switch": "Talepost eller faks",
       "tab_new": "Talepost og faks, {count} nye"
+    },
+    "phone": {
+      "device_disabled": "Denne enheten er slått av for samtaler. Be en administrator om å slå den på.",
+      "no_calls": "Ingen samtaler på denne enheten akkurat nå.",
+      "replaced": "Telefonen ble åpnet i en annen kopi av denne appen.",
+      "server": "Serveren godtok ikke denne enheten.",
+      "sign_in_unreadable": "Appen kan ikke lese den lagrede påloggingen. Lås opp nøkkelringen, eller logg på igjen."
     },
     "push": {
       "check_battery": "Batterisparing kan hindre samtaler i å ringe når NeoPBX er i bakgrunnen.",

@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Die Notrufleitung {line} ist aus. Bis sie an ist, erreicht niemand, wer {numbers} wählt.",
     "att_site_line_title_one": "Notrufe von {site} erreichen vielleicht niemanden",
     "att_site_line_title_other": "Notrufe von {count} Standorten erreichen vielleicht niemanden",
+    "att_sound_packs_detail": "Der Server konnte diese Soundpakete nicht installieren: {packs}. Er versucht es bei jedem Start erneut, und sein Log nennt den Grund.",
+    "att_sound_packs_title": "In Anrufen fehlen Ansagen oder Musik",
     "att_standby_sync_action": "Standby-Einstellungen öffnen",
     "att_standby_sync_from": "Das neueste geprüfte Backup ist vom {date}.",
     "att_standby_sync_none": "Es gibt noch kein geprüftes Backup.",
@@ -7758,6 +7760,13 @@
       "share": "PDF teilen",
       "switch": "Mailbox oder Fax",
       "tab_new": "Mailbox und Fax, {count} neu"
+    },
+    "phone": {
+      "device_disabled": "Dieses Gerät ist für Anrufe ausgeschaltet. Bitte einen Administrator, es einzuschalten.",
+      "no_calls": "Auf diesem Gerät gehen gerade keine Anrufe.",
+      "replaced": "Das Telefon wurde in einer anderen Kopie dieser App geöffnet.",
+      "server": "Der Server hat dieses Gerät nicht angenommen.",
+      "sign_in_unreadable": "Die App kann die gespeicherte Anmeldung nicht lesen. Entsperre den Schlüsselbund oder melde dich neu an."
     },
     "push": {
       "check_battery": "Akkusparen kann Anrufe vom Klingeln abhalten, wenn NeoPBX im Hintergrund ist.",

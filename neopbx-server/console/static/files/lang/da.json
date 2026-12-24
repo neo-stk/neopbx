@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Dens nødlinje {line} er slået fra. Indtil den er slået til, når ingen frem, der taster {numbers}.",
     "att_site_line_title_one": "Nødopkald fra {site} når måske ingen",
     "att_site_line_title_other": "Nødopkald fra {count} lokationer når måske ingen",
+    "att_sound_packs_detail": "Serveren kunne ikke installere disse lydpakker: {packs}. Den prøver igen, hver gang den starter, og dens log viser hvorfor.",
+    "att_sound_packs_title": "Der mangler beskeder eller musik i opkald",
     "att_standby_sync_action": "Åbn standby-indstillinger",
     "att_standby_sync_from": "Den nyeste kontrollerede sikkerhedskopi er fra {date}.",
     "att_standby_sync_none": "Der er endnu ingen kontrolleret sikkerhedskopi.",
@@ -7758,6 +7760,13 @@
       "share": "Del PDF",
       "switch": "Telefonsvarer eller fax",
       "tab_new": "Telefonsvarer og fax, {count} nye"
+    },
+    "phone": {
+      "device_disabled": "Denne enhed er slået fra til opkald. Bed en administrator om at slå den til.",
+      "no_calls": "Ingen opkald på denne enhed lige nu.",
+      "replaced": "Telefonen blev åbnet i en anden kopi af denne app.",
+      "server": "Serveren accepterede ikke denne enhed.",
+      "sign_in_unreadable": "Appen kan ikke læse det gemte login. Lås nøgleringen op, eller log ind igen."
     },
     "push": {
       "check_battery": "Batterisparing kan forhindre opkald i at ringe, når NeoPBX er i baggrunden.",

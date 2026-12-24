@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Acil hattı {line} kapalı. Açılana kadar {numbers} çeviren kimseye ulaşamaz.",
     "att_site_line_title_one": "{site} şubesinden acil aramalar kimseye ulaşmayabilir",
     "att_site_line_title_other": "{count} şubeden acil aramalar kimseye ulaşmayabilir",
+    "att_sound_packs_detail": "Sunucu şu ses paketlerini kuramadı: {packs}. Her başlatıldığında yeniden dener ve günlüğü nedenini gösterir.",
+    "att_sound_packs_title": "Aramalarda anonslar veya müzik eksik",
     "att_standby_sync_action": "Yedek sunucu ayarlarını aç",
     "att_standby_sync_from": "Denetlenmiş en yeni yedek {date} tarihli.",
     "att_standby_sync_none": "Henüz denetlenmiş bir yedek yok.",
@@ -7758,6 +7760,13 @@
       "share": "PDF paylaş",
       "switch": "Sesli mesaj veya faks",
       "tab_new": "Sesli mesaj ve faks, {count} yeni"
+    },
+    "phone": {
+      "device_disabled": "Bu cihaz aramalar için kapalı. Bir yöneticiden açmasını isteyin.",
+      "no_calls": "Şu anda bu cihazda arama yapılamıyor.",
+      "replaced": "Telefon bu uygulamanın başka bir kopyasında açıldı.",
+      "server": "Sunucu bu cihazı kabul etmedi.",
+      "sign_in_unreadable": "Uygulama kayıtlı oturumu okuyamıyor. Anahtarlığın kilidini açın veya yeniden oturum açın."
     },
     "push": {
       "check_battery": "NeoPBX arka plandayken pil tasarrufu aramaların çalmasını engelleyebilir.",

@@ -34,6 +34,7 @@ import '../../fax/fax_widgets.dart';
 import '../../recent/recent_providers.dart';
 import '../../settings/settings_screen.dart';
 import '../../shell/home_shell.dart';
+import '../../status/status_view.dart';
 import '../../team/pictures.dart';
 import '../../team/team_models.dart';
 import '../../team/team_providers.dart';
@@ -820,6 +821,7 @@ class _Column extends ConsumerWidget {
             body = Column(
               children: [
                 _Head(field: field, docks: docks, left: left, section: strip.section),
+                const PhoneProblemRow(),
                 ?sending,
                 Expanded(child: _content(ref, strip)),
               ],
@@ -834,6 +836,7 @@ class _Column extends ConsumerWidget {
                 child: Column(
                   children: [
                     _Head(field: field, docks: docks, left: left, section: strip.section),
+                    const PhoneProblemRow(),
                     ?sending,
                     Expanded(child: _content(ref, strip)),
                   ],

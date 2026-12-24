@@ -5678,6 +5678,8 @@
     "att_site_line_detail_off": "Dess nödlinje {line} är avstängd. Tills den är påslagen når den som slår {numbers} ingen.",
     "att_site_line_title_one": "Nödsamtal från {site} når kanske ingen",
     "att_site_line_title_other": "Nödsamtal från {count} platser når kanske ingen",
+    "att_sound_packs_detail": "Servern kunde inte installera dessa ljudpaket: {packs}. Den försöker igen vid varje start, och dess logg visar varför.",
+    "att_sound_packs_title": "Meddelanden eller musik saknas i samtal",
     "att_standby_sync_action": "Öppna inställningar för reservservern",
     "att_standby_sync_from": "Den senaste kontrollerade säkerhetskopian är från {date}.",
     "att_standby_sync_none": "Det finns ingen kontrollerad säkerhetskopia än.",
@@ -7758,6 +7760,13 @@
       "share": "Dela PDF",
       "switch": "Röstbrevlåda eller fax",
       "tab_new": "Röstbrevlåda och fax, {count} nya"
+    },
+    "phone": {
+      "device_disabled": "Den här enheten är avstängd för samtal. Be en administratör att slå på den.",
+      "no_calls": "Inga samtal på den här enheten just nu.",
+      "replaced": "Telefonen öppnades i en annan kopia av den här appen.",
+      "server": "Servern godtog inte den här enheten.",
+      "sign_in_unreadable": "Appen kan inte läsa den sparade inloggningen. Lås upp nyckelringen eller logga in igen."
     },
     "push": {
       "check_battery": "Batterisparläge kan hindra samtal från att ringa när NeoPBX är i bakgrunden.",

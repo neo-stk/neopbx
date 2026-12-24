@@ -30,7 +30,7 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 		t.Run(dialect, func(t *testing.T) {
 			isolate(t)
 			if dialect == "postgres" {
-				t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
+				t.Setenv("NEOPBX_DATABASE_URL", migratedPostgres(t))
 			}
 			// A console served under a base path (#2536)
 			ui := t.TempDir()
