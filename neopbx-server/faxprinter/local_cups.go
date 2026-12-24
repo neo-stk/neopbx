@@ -88,7 +88,7 @@ func localReason(reasons []string) string {
 	return "stopped"
 }
 
-func (c localCUPS) Give(ctx context.Context, j LocalJob, name string, number func(uint32) error) (bool, error) {
+func (c localCUPS) Give(ctx context.Context, j LocalJob, name string, number func(uint32, bool) error) (bool, error) {
 	pages, err := localPages(j)
 	if err != nil {
 		return false, err
@@ -107,7 +107,7 @@ func (c localCUPS) Give(ctx context.Context, j LocalJob, name string, number fun
 	if err != nil {
 		return true, err
 	}
-	if err := number(uint32(id)); err != nil {
+	if err := number(uint32(id), false); err != nil {
 		_ = p.Cancel(ctx, id)
 		return true, err
 	}
@@ -120,6 +120,18 @@ func (c localCUPS) Give(ctx context.Context, j LocalJob, name string, number fun
 		return true, err
 	}
 	return false, err
+}
+
+func (c localCUPS) Cancel(ctx context.Context, e localEntry) error {
+	if e.Job == 0 {
+		return nil // its document never left
+	}
+	p := c.client(e.Printer)
+	st, err := p.Status(ctx, int32(e.Job))
+	if err != nil || st.State != ipp.StateWaiting && st.State != ipp.StateEmpty {
+		return err
+	}
+	return p.Cancel(ctx, int32(e.Job))
 }
 
 func (c localCUPS) Follow(ctx context.Context, e localEntry) (LocalState, bool, error) {

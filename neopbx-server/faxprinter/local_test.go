@@ -121,12 +121,12 @@ func TestAComputersPrinterWithoutPaper(t *testing.T) {
 func TestAComputerKeepsItsNumberWithItsJournal(t *testing.T) {
 	dir := t.TempDir()
 	l, _ := localOn(t, dir)
-	first, _, _, _ := l.Offer(context.Background())
-	second, _, _, _ := l.Offer(context.Background())
+	first, _ := l.Offer(context.Background())
+	second, _ := l.Offer(context.Background())
 	other, _ := localOn(t, t.TempDir())
-	third, _, _, _ := other.Offer(context.Background())
-	if len(first) != 32 || first != second || first == third {
-		t.Errorf("%s, %s, %s", first, second, third)
+	third, _ := other.Offer(context.Background())
+	if len(first.Computer) != 32 || first.Computer != second.Computer || first.Computer == third.Computer {
+		t.Errorf("%v, %v, %v", first, second, third)
 	}
 }
 
@@ -191,13 +191,15 @@ func (*endsTheProgram) Printers(context.Context) ([]LocalPrinter, error) {
 	return []LocalPrinter{{Name: "office"}}, nil
 }
 func (*endsTheProgram) Ready(context.Context, string) string { return "" }
-func (e *endsTheProgram) Give(context.Context, LocalJob, string, func(uint32) error) (bool, error) {
+func (e *endsTheProgram) Give(context.Context, LocalJob, string, func(uint32, bool) error) (bool, error) {
 	e.given++
 	panic(errors.New("the program ends"))
 }
 func (*endsTheProgram) Follow(context.Context, localEntry) (LocalState, bool, error) {
 	return LocalState{}, true, nil
 }
+
+func (*endsTheProgram) Cancel(context.Context, localEntry) error { return nil }
 
 func TestAFaxThatEndsTheProgramIsGivenUp(t *testing.T) {
 	dir, system := t.TempDir(), &endsTheProgram{}
@@ -211,5 +213,45 @@ func TestAFaxThatEndsTheProgramIsGivenUp(t *testing.T) {
 	}
 	if system.given != 3 || last != (LocalState{localFailed, "gave_up"}) {
 		t.Errorf("given %d times, then %v", system.given, last)
+	}
+}
+
+// A fax deleted on the server while the computer's printer has no paper is
+// taken back, by an app started anew too, and never printed again.
+func TestAJobIsTakenBack(t *testing.T) {
+	dir := t.TempDir()
+	l, p := localOn(t, dir)
+	p.Set(func(p *ipptest.Printer) { p.Finish = false })
+	printLocal(t, l, 300*time.Millisecond)
+	const id = "7-0123456789ab"
+	if o, err := l.Offer(context.Background()); err != nil || !slices.Equal(o.Held, []string{id}) {
+		t.Fatalf("it holds %v, %v", o.Held, err)
+	}
+	if err := l.Drop(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if p.Set(func(p *ipptest.Printer) { p.Finish = true }); len(p.Jobs) != 1 || p.Jobs[0].State != 7 {
+		t.Errorf("the job at the printer: %+v", p.Jobs[0])
+	}
+	if got := printLocal(t, l, time.Second); !slices.Equal(got, []LocalState{{localFailed, "cancelled_there"}}) || p.Count() != 0 {
+		t.Errorf("handed out again: %v, %d came out", got, p.Count())
+	}
+	if o, err := l.Offer(context.Background()); err != nil || len(o.Held) != 0 {
+		t.Errorf("it still holds %v, %v", o.Held, err)
+	}
+	// One that never came is not printed either
+	if err := l.Drop(context.Background(), "8-0123456789ab"); err != nil {
+		t.Error(err)
+	}
+	// Printed meanwhile stays printed
+	done, q := localOn(t, t.TempDir())
+	q.Set(func(p *ipptest.Printer) { p.Finish = false })
+	printLocal(t, done, 300*time.Millisecond)
+	q.Set(func(p *ipptest.Printer) { p.Print(p.Jobs[0]) })
+	if err := done.Drop(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if got := printLocal(t, done, time.Second); !slices.Equal(got, []LocalState{{localPrinted, ""}}) || q.Count() != 1 {
+		t.Errorf("printed before it was taken back: %v, %d came out", got, q.Count())
 	}
 }

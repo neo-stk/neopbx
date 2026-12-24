@@ -27,15 +27,12 @@ func paperPrintersCmd(args []string) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	id, name, printers, err := faxprinter.NewLocal(*dir).Offer(ctx)
+	offer, err := faxprinter.NewLocal(*dir).Offer(ctx)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	if printers == nil {
-		printers = []faxprinter.LocalPrinter{}
-	}
-	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"computer": id, "name": name, "printers": printers})
+	_ = json.NewEncoder(os.Stdout).Encode(offer)
 	return 0
 }
 
@@ -62,6 +59,24 @@ func paperPrintCmd(args []string) int {
 	defer stop()
 	out := json.NewEncoder(os.Stdout)
 	if err := faxprinter.NewLocal(*dir).Print(ctx, j, func(s faxprinter.LocalState) { _ = out.Encode(s) }); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// paperDropCmd takes a job back that the server wants no more.
+func paperDropCmd(args []string) int {
+	f := flag.NewFlagSet("paper-drop", flag.ExitOnError)
+	dir := f.String("dir", "", "the app's folder for the printer")
+	job := f.String("job", "", "the server's number of the job")
+	_ = f.Parse(args)
+	if *dir == "" || *job == "" {
+		usage()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := faxprinter.NewLocal(*dir).Drop(ctx, *job); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}

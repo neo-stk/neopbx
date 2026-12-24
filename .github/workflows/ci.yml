@@ -1764,11 +1764,12 @@ jobs:
 
       - uses: ./.github/actions/go
 
-      # The fax printer's Windows-only Go tests: what the raised step reads from Windows itself
+      # The fax printer's Windows-only Go tests: what the raised step reads from Windows itself, and faxes
+      # printed on this computer's printers: Windows' PDF driver into a file, and its IPP driver
       - name: The fax printer's Windows tests
         if: runner.os == 'Windows'
         working-directory: neopbx-server
-        run: go test -count=1 -run '^TestTheStepReadsTheStartOfTheProcessThatStartedIt$' -v ./faxprinter/
+        run: go test -count=1 -run '^(TestTheStepReadsTheStartOfTheProcessThatStartedIt|TestWindows(Prints|AJobDeleted|AProgramKilled).*|TestWhatWindowsSaysOfAJob)$' -v ./faxprinter/
 
       - name: Install the app's packages
         working-directory: apps/desktop

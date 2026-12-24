@@ -71,6 +71,9 @@ type localEntry struct {
 	At  time.Time `json:"at"`
 	// Taken: the print system has the document for certain.
 	Taken bool `json:"taken"`
+	// Kept: the print system keeps the job once it is printed, so one that is
+	// gone was deleted.
+	Kept bool `json:"kept,omitempty"`
 	// Waits: nothing of it is with the print system. Tries counts how often it
 	// was given, also when the program ended over it.
 	Waits bool `json:"waits,omitempty"`
@@ -84,11 +87,14 @@ type localSystem interface {
 	Printers(ctx context.Context) ([]LocalPrinter, error)
 	// Ready says why a printer takes nothing now, "" when it does.
 	Ready(ctx context.Context, printer string) (reason string)
-	// Give hands the document over. number runs with the job's number before
-	// the document goes. An error with again set printed nothing for certain.
-	Give(ctx context.Context, j LocalJob, name string, number func(uint32) error) (again bool, err error)
+	// Give hands the document over. number runs with the job's number, and
+	// whether it is kept, before the document goes. An error with again set
+	// printed nothing for certain.
+	Give(ctx context.Context, j LocalJob, name string, number func(id uint32, kept bool) error) (again bool, err error)
 	// Follow says how a job is that was given, by its number or its name.
 	Follow(ctx context.Context, e localEntry) (LocalState, bool, error)
+	// Cancel takes a job back that was given; one that is gone is no error.
+	Cancel(ctx context.Context, e localEntry) error
 }
 
 // Local prints for the app. Dir is its folder for the printer.
@@ -153,30 +159,100 @@ func (l *Local) read(id string) (localEntry, bool, error) {
 // offers one.
 const localKeep = 60 * 24 * time.Hour
 
+// LocalOffer is this computer as the app reports it.
+type LocalOffer struct {
+	Computer string         `json:"computer"`
+	Name     string         `json:"name"`
+	Printers []LocalPrinter `json:"printers"`
+	// Held are the jobs in the journal without an end: the print system may
+	// still have them.
+	Held []string `json:"held"`
+}
+
 // Offer lists the printers of this computer and names it. The id lives beside
 // the journal: without the journal the computer is a new one, and no job of the
 // old one is printed again.
-func (l *Local) Offer(ctx context.Context) (id, name string, printers []LocalPrinter, err error) {
+func (l *Local) Offer(ctx context.Context) (LocalOffer, error) {
+	o := LocalOffer{Printers: []LocalPrinter{}, Held: []string{}}
 	file := filepath.Join(l.folder(), "computer")
 	raw, err := os.ReadFile(file)
-	if id = strings.TrimSpace(string(raw)); err != nil || len(id) != 32 {
+	id := strings.TrimSpace(string(raw))
+	if err != nil || len(id) != 32 {
 		b := make([]byte, 16)
 		_, _ = rand.Read(b)
 		id = hex.EncodeToString(b)
 		if err := writeWhole(file, []byte(id+"\n")); err != nil {
-			return "", "", nil, err
+			return o, err
 		}
 	}
 	entries, _ := os.ReadDir(l.folder())
 	for _, e := range entries {
 		if info, err := e.Info(); err == nil && (strings.HasSuffix(e.Name(), ".json") || strings.HasSuffix(e.Name(), ".lock")) && time.Since(info.ModTime()) > localKeep {
 			_ = os.Remove(filepath.Join(l.folder(), e.Name()))
+			continue
+		}
+		job, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok || !reLocalJob.MatchString(job) {
+			continue
+		}
+		if x, there, err := l.read(job); err == nil && there && x.End == nil {
+			o.Held = append(o.Held, job)
 		}
 	}
-	name, _ = os.Hostname()
-	name = strings.TrimSuffix(name, ".local")
-	printers, err = l.system.Printers(ctx)
-	return id, name, printers, err
+	name, _ := os.Hostname()
+	o.Computer, o.Name = id, strings.TrimSuffix(name, ".local")
+	list, err := l.system.Printers(ctx)
+	if list != nil {
+		o.Printers = list
+	}
+	return o, err
+}
+
+// Drop takes a job back that the server wants no more: its fax was deleted, or
+// is printed elsewhere. The journal keeps its end, so it is never printed here.
+func (l *Local) Drop(ctx context.Context, id string) error {
+	if !reLocalJob.MatchString(id) {
+		return errors.New("faxprinter: not a job")
+	}
+	lock, err := l.lock(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	e, there, err := l.read(id)
+	if err != nil || there && e.End != nil {
+		return err
+	}
+	end := LocalState{localFailed, "cancelled_there"}
+	if there && !e.Waits {
+		if err := l.system.Cancel(ctx, e); err != nil {
+			return err
+		}
+		if s, nothing, err := l.system.Follow(ctx, e); err == nil && !nothing && s.State == localPrinted {
+			end = s
+		}
+	}
+	e.End = &end
+	return l.write(id, e)
+}
+
+// lock waits until no other program is at a job: one of an app that ended may
+// still be.
+func (l *Local) lock(ctx context.Context, id string) (*os.File, error) {
+	if err := os.MkdirAll(l.folder(), 0o700); err != nil {
+		return nil, err
+	}
+	for {
+		lock, err := lockFile(filepath.Join(l.folder(), id+".lock"))
+		if lock != nil || err != nil {
+			return lock, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(l.pause):
+		}
+	}
 }
 
 // localTries is how often a fax is given to the print system that refuses it, or
@@ -224,23 +300,11 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 			return nil
 		}
 	}
-	if err := os.MkdirAll(l.folder(), 0o700); err != nil {
+	lock, err := l.lock(ctx, j.ID)
+	if err != nil {
 		return err
 	}
-	for {
-		// A program of an app that ended may still be at it
-		lock, err := lockFile(filepath.Join(l.folder(), j.ID+".lock"))
-		if err != nil {
-			return err
-		}
-		if lock != nil {
-			defer lock.Close()
-			break
-		}
-		if err := wait(l.pause); err != nil {
-			return err
-		}
-	}
+	defer lock.Close()
 	for {
 		e, there, err := l.read(j.ID)
 		if err != nil {
@@ -273,7 +337,7 @@ func (l *Local) Print(ctx context.Context, j LocalJob, report func(LocalState)) 
 				return err
 			}
 			tell(LocalState{localPrinting, ""})
-			again, err := l.system.Give(ctx, j, e.Name, func(n uint32) error { e.Job = n; return l.write(j.ID, e) })
+			again, err := l.system.Give(ctx, j, e.Name, func(n uint32, kept bool) error { e.Job, e.Kept = n, kept; return l.write(j.ID, e) })
 			switch {
 			case err == nil:
 				e.Taken = true

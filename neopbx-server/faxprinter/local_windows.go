@@ -166,7 +166,7 @@ type bitmapInfo struct {
 	White, Black        uint32
 }
 
-func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number func(uint32) error) (bool, error) {
+func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number func(uint32, bool) error) (bool, error) {
 	pages, err := localPages(j)
 	if err != nil {
 		return false, err
@@ -212,7 +212,10 @@ func (w localWindows) Give(ctx context.Context, j LocalJob, name string, number 
 	// Until EndDoc the job can be taken back: Windows prints a job that is
 	// still being written only where the printer is set to start at once, so
 	// a failure from the first page on counts as unknown
-	if err := number(uint32(id)); err != nil {
+	// The spooler forgets a printed job as it does a deleted one, unless it is
+	// told to keep it
+	kept := h.ControlJob(uint32(id), jobControlRetain) == nil
+	if err := number(uint32(id), kept); err != nil {
 		procAbortDoc.Call(dc)
 		return true, err
 	}
@@ -299,7 +302,41 @@ const (
 	jobIntervention = 0x400
 	jobComplete     = 0x1000
 	jobPaused       = 0x1
+
+	jobControlRetain  = 8
+	jobControlRelease = 9
 )
+
+// find is the job of an entry in the spooler, nil when it is gone.
+func (localWindows) find(h *spoolPrinter, e localEntry) (*SpoolJob, error) {
+	jobs, err := h.Jobs()
+	if err != nil {
+		return nil, err
+	}
+	for _, j := range jobs {
+		// The spooler gives a number again after a restart
+		if j.Document == e.Name && (e.Job == 0 || j.ID == e.Job) {
+			return &j, nil
+		}
+	}
+	return nil, nil
+}
+
+func (w localWindows) Cancel(_ context.Context, e localEntry) error {
+	h, err := openSpoolPrinter(e.Printer, printerAccessUse)
+	if errors.Is(err, windows.ERROR_INVALID_PRINTER_NAME) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer h.Close()
+	j, err := w.find(h, e)
+	if err != nil || j == nil || windowsJobState(j.Status).State == localPrinted {
+		return err
+	}
+	return h.ControlJob(j.ID, jobControlDelete)
+}
 
 func (w localWindows) Follow(_ context.Context, e localEntry) (LocalState, bool, error) {
 	h, err := openSpoolPrinter(e.Printer, printerAccessUse)
@@ -307,22 +344,27 @@ func (w localWindows) Follow(_ context.Context, e localEntry) (LocalState, bool,
 		return LocalState{}, false, err
 	}
 	defer h.Close()
-	jobs, err := h.Jobs()
+	j, err := w.find(h, e)
 	if err != nil {
 		return LocalState{}, false, err
 	}
-	for _, j := range jobs {
-		// The spooler gives a number again after a restart
-		if j.Document != e.Name || e.Job != 0 && j.ID != e.Job {
-			continue
-		}
-		return windowsJobState(j.Status), false, nil
+	if j == nil {
+		// Deleted, or printed where the spooler keeps no job
+		return LocalState{localUnsure, ""}, false, nil
 	}
-	// Windows drops a job once it is printed or deleted
-	if e.Taken {
-		return LocalState{localPrinted, ""}, false, nil
+	s := windowsJobState(j.Status)
+	if s.State != localPrinted {
+		return s, false, nil
 	}
-	return LocalState{localUnsure, ""}, false, nil
+	if e.Kept {
+		_ = h.ControlJob(j.ID, jobControlRelease)
+	}
+	if !e.Taken {
+		// The program ended in the middle of the document: the spooler prints
+		// what it has and calls that printed
+		s = LocalState{localUnsure, ""}
+	}
+	return s, false, nil
 }
 
 func windowsJobState(status uint32) LocalState {
