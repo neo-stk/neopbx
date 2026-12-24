@@ -881,12 +881,13 @@ func TestAWeekendOfFaxesComesOutQuickly(t *testing.T) {
 	f.later(60 * time.Hour)
 	f.p.Set(func(p *ipptest.Printer) { p.State, p.Reasons = 3, nil })
 	f.s.PrinterBack(f.ctx, f.printer.ID)
-	start := f.now
+	start, age := f.now, map[int32]int{}
 	for f.p.Count() < 40 && f.now.Sub(start) < time.Hour {
 		f.later(time.Second)
 		f.p.Set(func(p *ipptest.Printer) {
 			for _, j := range p.Jobs {
-				if j.State == 5 {
+				// Each takes the printer five seconds
+				if age[j.ID]++; j.State == 5 && age[j.ID] == 5 {
 					p.Print(j)
 				}
 			}
@@ -895,7 +896,7 @@ func TestAWeekendOfFaxesComesOutQuickly(t *testing.T) {
 			t.Fatal("the printer counts as busy")
 		}
 	}
-	if took := f.now.Sub(start); f.p.Count() != 40 || took > 40*6*time.Second {
+	if took := f.now.Sub(start); f.p.Count() != 40 || took > 40*10*time.Second {
 		t.Errorf("%d came out in %s", f.p.Count(), took)
 	}
 }
