@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The audit log page names every area and target the server writes
  * (neopbx-server/console, the literal action at each audit call), so no

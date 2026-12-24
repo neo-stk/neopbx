@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › General and › Network: the page's values from the server's
  * answers (the recorded fixtures) and only the changed fields back.

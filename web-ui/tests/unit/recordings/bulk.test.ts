@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { RecordingsChoice, RecordingsDeleted } from '#lib/api/recordings.ts';
 import { deleteAll } from '#lib/recordings/bulk.ts';

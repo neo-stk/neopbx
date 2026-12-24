@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The console's strings live in the server's language files
  * (neopbx-server/console/static/files/lang, 26 languages). This checks:

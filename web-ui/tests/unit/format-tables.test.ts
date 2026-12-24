@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The tables the console and the server both hold are the same: the default
  * Formats locale of each console language (format.ts against the server's

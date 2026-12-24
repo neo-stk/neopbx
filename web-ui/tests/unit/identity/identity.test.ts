@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The rules of the provider sheet, the directory tab and the sign-in
  * page's provider buttons (lib/identity/identity.ts).

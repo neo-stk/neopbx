@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The designer's state: undo and redo, merged steps, unsaved changes, history.
  */

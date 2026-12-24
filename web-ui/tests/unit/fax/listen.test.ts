@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Where numbers and lines take faxes (src/lib/fax/listen.ts): the line the
  * switch adds about a line's last calls, the box a line's switch takes, a

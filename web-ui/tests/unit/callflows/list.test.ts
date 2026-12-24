@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The flow as a list: the order line and the ready-made flows read from top
  * to bottom, folding, and over many random flows that every step is written

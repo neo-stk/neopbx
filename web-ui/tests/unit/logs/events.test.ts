@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { formatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import { eventQuery, eventsViewFromParams, eventsViewSearch, levelTone } from '#lib/logs/events.ts';

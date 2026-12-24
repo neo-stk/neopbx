@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic of the ring group and paging group pages: member order,
  * pickers, drop positions, destinations and the number fields.

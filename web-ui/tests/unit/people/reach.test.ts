@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The People page without DOM (src/lib/people/reach.ts, add-person.ts):
  * the view in the address, the reach rule the server uses, the counts after

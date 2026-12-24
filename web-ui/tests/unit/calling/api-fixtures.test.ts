@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The fixtures of the trunk, number and call rule pages
  * (tests/fixtures/calling, answers recorded from a seeded server) have

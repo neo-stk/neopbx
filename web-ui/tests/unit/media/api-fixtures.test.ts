@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The fixtures of the bridges, media settings and music on hold pages
  * (tests/fixtures/media, recorded from a seeded server with the sample

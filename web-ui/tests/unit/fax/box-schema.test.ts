@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A box answer without `allowed` (a server from before the member) still
  * reads, so the pages fall back to the fax's state and the permissions
