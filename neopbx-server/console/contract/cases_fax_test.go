@@ -165,7 +165,7 @@ func init() {
 		},
 		contract.Case{Name: "computer-printers", Path: "/api/fax/printers", Roles: contract.Roles("manager", "owner"), Volatile: []string{"data.items[*].seen_at"}},
 		contract.Case{
-			Name: "computer-of-another", Method: "PUT", Path: "/api/fax/computers/0123456789abcdef0123456789abcdef", Roles: contract.Roles("owner"),
+			Name: "computer-without-printers", Method: "PUT", Path: "/api/fax/computers/0123456789abcdef0123456789abcdef", Roles: contract.Roles("owner"),
 			Body: map[string]any{"name": "Front desk", "printers": []any{}, "jobs": []any{}},
 		},
 		contract.Case{

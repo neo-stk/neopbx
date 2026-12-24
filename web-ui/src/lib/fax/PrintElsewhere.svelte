@@ -54,6 +54,9 @@
 </script>
 
 <Dialog open title={t('fax.print.elsewhere')} class="fax-elsewhere" {onclose} beforeclose={() => !busy}>
+	{#if fax.print && fax.print.state !== 'waiting'}
+		<p>{t('fax.print.state.unsure', { printer: fax.print.printer_name })}</p>
+	{/if}
 	{#if !printers}
 		<States kind="loading" message={t('settings.fax.printers_title')} />
 	{:else if printers.length}

@@ -4,6 +4,9 @@
   "method": "PUT",
   "path": "/api/fax/computers/0123456789abcdef0123456789abcdef",
   "body": {
+   "held": [
+    "1-0123456789ab"
+   ],
    "jobs": [],
    "name": "Front desk",
    "printers": [
@@ -101,7 +104,11 @@
     "kind": "json",
     "json": {
      "data": {
-      "jobs": []
+      "drop": [
+       "1-0123456789ab"
+      ],
+      "jobs": [],
+      "refused": []
      },
      "success": true
     }

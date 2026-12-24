@@ -1,5 +1,5 @@
 {
- "id": "fax/computer-of-another",
+ "id": "fax/computer-without-printers",
  "request": {
   "method": "PUT",
   "path": "/api/fax/computers/0123456789abcdef0123456789abcdef",
@@ -35,7 +35,9 @@
     "kind": "json",
     "json": {
      "data": {
-      "jobs": []
+      "drop": [],
+      "jobs": [],
+      "refused": []
      },
      "success": true
     }
