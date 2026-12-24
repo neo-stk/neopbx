@@ -78013,18 +78013,7 @@
           "warnings": {
             "type": "array",
             "description": "What an admin should change for the phone to sound right; left out without any.",
-            "items": {
-              "type": "object",
-              "required": ["code", "message"],
-              "additionalProperties": false,
-              "properties": {
-                "code": {
-                  "enum": ["no_tones", "no_codec"],
-                  "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail."
-                },
-                "message": { "type": "string", "description": "The same with the advice, in the request's language." }
-              }
-            }
+            "items": { "$ref": "#/components/schemas/PhoneWarning" }
           },
           "last_fetch_at": { "type": ["string", "null"], "format": "date-time" }
         }
@@ -78077,6 +78066,18 @@
           }
         }
       },
+      "PhoneWarning": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "certificate_name"],
+            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about a server certificate no public authority signed. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; certificate_name: the certificate does not name the address the phone uses."
+          },
+          "message": { "type": "string", "description": "The same with the advice, in the request's language." }
+        }
+      },
       "Phone": {
         "type": "object",
         "required": [
@@ -78099,6 +78100,7 @@
           "can_edit",
           "can_reset_certificate",
           "firmware_needed",
+          "config_waiting_since",
           "created_at",
           "updated_at",
           "handsets"
@@ -78283,6 +78285,16 @@
             "items": { "type": "integer" },
             "description": "Only in GET /api/phones/{id} of a Snom DECT base: the slots of the handsets that get the transport, encryption and codecs of the base's own device, because the base holds ten different sets and theirs would be a further one. Absent when every handset gets its own."
           },
+          "config_waiting_since": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Only for a DECT base: since when it has not fetched the configuration it has now, as the server first saw the change (it looks every minute, and at once in GET /api/phones/{id}). null once the base fetched all its files, while nobody knows what it fetched (no fetch since the update that brought this), and for every other phone."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/PhoneWarning" },
+            "description": "Only in GET /api/phones/{id}: what an admin has to act on, as in the list of desk phones. Absent without one."
+          },
           "firmware_needed": {
             "type": ["string", "null"],
             "description": "The oldest firmware the phone needs (the model's min_firmware) when its newest request named an older one; null otherwise, and always null in lists."
@@ -78466,6 +78478,7 @@
               "untrusted_proxy",
               "error",
               "tls_refused",
+              "authority",
               "phonebook"
             ]
           },
@@ -86450,6 +86463,8 @@
               "plain_http_open",
               "devices_without_tls",
               "handsets_differ",
+              "phones_without_authority",
+              "phones_cannot_check",
               "appliance_security_updates",
               "appliance_restart_waiting",
               "appliance_clock_not_synced",

@@ -183,6 +183,8 @@ func New(clk clock.Clock, opts Options) *Fake {
 var _ asterisk.Port = (*Fake)(nil)
 
 type channel struct {
+	// sipCause is the SIP status the call ends with (IsGone).
+	sipCause int
 	asterisk.Channel
 	inApp  bool
 	bridge asterisk.BridgeID
@@ -642,7 +644,7 @@ func (f *Fake) hangupLocked(c *channel, cause asterisk.Cause, soft bool) {
 		reqCause = 32
 	}
 	if !c.hangupSent {
-		f.emitLocked(asterisk.ChannelHangupRequest{At: f.at(), Channel: c.Channel, Cause: reqCause, Soft: soft})
+		f.emitLocked(asterisk.ChannelHangupRequest{At: f.at(), Channel: c.Channel, Cause: reqCause, SIPCause: c.sipCause, Soft: soft})
 	}
 	f.faxHangupLocked(c)
 	c.destroyed = true
@@ -670,7 +672,7 @@ func (f *Fake) hangupLocked(c *channel, cause asterisk.Cause, soft bool) {
 	if c.phone != nil {
 		c.phone.dropLocked(c.ID)
 	}
-	f.emitLocked(asterisk.ChannelDestroyed{At: f.at(), Channel: c.Channel, Cause: cause, CauseText: causeText(cause)})
+	f.emitLocked(asterisk.ChannelDestroyed{At: f.at(), Channel: c.Channel, Cause: cause, CauseText: causeText(cause), SIPCause: c.sipCause})
 	delete(f.quiet, c.ID)
 	// The two halves of a Local channel end together.
 	if p := c.localPeer; p != nil && !p.destroyed {

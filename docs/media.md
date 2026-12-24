@@ -108,7 +108,8 @@ it, so it moves by itself; a call that is up stays.
 ## NAT, ICE, STUN and TURN
 
 `nat` is `auto` (Asterisk's NAT helpers: `rtp_symmetric`, `force_rport`, `rewrite_contact`), `off`
-(none, for the local network or a VPN) or `ice` (the helpers and ICE). The server's own NAT
+(none, for the local network or a VPN; a device on TLS keeps `rewrite_contact`, so it is called over the
+connection it opened) or `ice` (the helpers and ICE). The server's own NAT
 settings (external address, local networks) are in Settings › Network.
 
 For web and app callers on another network:

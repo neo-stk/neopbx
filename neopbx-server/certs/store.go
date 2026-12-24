@@ -57,6 +57,14 @@ func (s *Store) sourceDir(src Source) string { return filepath.Join(s.dir, strin
 // A pair file is there only when a Save was cut off between the key and
 // the certificate: it holds the whole new pair, which counts.
 func (s *Store) Load(src Source) (*Bundle, error) {
+	b, err := s.load(src)
+	if b != nil && src == SourceSelfSigned {
+		b.Info.SelfSigned = true
+	}
+	return b, err
+}
+
+func (s *Store) load(src Source) (*Bundle, error) {
 	dir := s.sourceDir(src)
 	if b, err := readPair(dir); b != nil || err != nil {
 		return b, err

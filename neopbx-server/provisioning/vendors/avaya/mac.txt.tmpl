@@ -9,6 +9,9 @@ SET FORCE_SIP_PASSWORD {{q .Password}}
 SET REGISTERWAIT {{q .RegisterSeconds}}
 SET MEDIAENCRYPTION {{q .MediaEncryption}}
 SET TLS_VERSION "1"
+{{- if .Authority}}
+SET TRUSTCERTS {{q .Authority}}
+{{- end}}
 SET CODEC_PRIORITY {{q .Codecs}}
 {{- if .Voicemail}}
 SET PSTN_VM_NUM {{q .Voicemail}}

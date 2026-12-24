@@ -18,6 +18,8 @@
     "personal_settings/language",
     "provisioning/configuration/url",
     "provisioning/method",
+    "security/SSLCertificateErrorsMode",
+    "security/ca_certificate/n/uri",
     "system/ntp/enabled",
     "system/ntp/gmt_offset",
     "system/ntp/primary_server_address",

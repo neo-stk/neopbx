@@ -120,6 +120,12 @@ type Deps struct {
 	// reason; set by the provisioning routes, nil without them.
 	ResyncPhones func(r *http.Request, phones []string, reason string)
 
+	// PhoneAuthority counts the phones that do not have the authority of the
+	// server's certificate yet (waits), and those of models nothing hands it
+	// to (never); both 0 with a certificate from a public authority. Set by
+	// the provisioning routes, nil without them.
+	PhoneAuthority func(ctx context.Context) (waits, never int, err error)
+
 	// KeysChanged tells the phone of a device to fetch its files after its
 	// keys changed (#293). Unlike ResyncPhones it opens no provisioning
 	// window, as a device's own person may change its keys; set by the

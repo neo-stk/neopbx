@@ -47,6 +47,10 @@ network/lan/vlan/mode=Manual
 network/lan/vlan/id={{.VLAN}}
 network/lan/vlan/priority={{.VLANPriority}}
 {{- end}}
+{{- if .AuthorityURL}}
+security/SSLCertificateErrorsMode=Disallow
+security/ca_certificate/0/uri={{v .AuthorityURL}}
+{{- end}}
 {{- if .ProvisioningURL}}
 provisioning/method=Static
 provisioning/configuration/url={{v .ProvisioningURL}}

@@ -172,6 +172,10 @@ type snomData struct {
 	QuickTransfer string
 	// PA1Dial is what the PA1+'s small button dials (pa1_nr_to_dial)
 	PA1Dial string
+	// Authorities are the certificates tag's, AuthorityURL the C620's and
+	// C520's address
+	Authorities  []string
+	AuthorityURL string
 }
 
 func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any)) (any, error) {
@@ -195,7 +199,7 @@ func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any
 		return snomVtechView(v, d, in, warn)
 	}
 	p := in.Profile
-	d.Profile = p
+	d.Profile, d.Authorities = p, in.Trust.base64s()
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s holds %d lines", m.Name, m.Lines)
 	}

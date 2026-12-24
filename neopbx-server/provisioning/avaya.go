@@ -95,6 +95,7 @@ type avayaData struct {
 	SyslogOff                          bool
 	LLDP                               bool
 	Keys                               []string
+	Authority                          string
 }
 
 // avayaAdminPassword is what ADMIN_PASSWORD takes: 6 to 31 letters and
@@ -123,6 +124,10 @@ func avayaView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 	}
 	p := in.Profile
 	d.ModelName = m.Name
+	if in.Trust.givenURL() != "" {
+		// A file name in the phone's own folder (TLSDIR)
+		d.Authority = AuthorityFile
+	}
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s registers one SIP account", m.Name)
 	}

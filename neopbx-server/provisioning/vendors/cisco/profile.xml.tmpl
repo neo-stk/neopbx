@@ -9,6 +9,10 @@
   <Resync_From_SIP ua="na">Yes</Resync_From_SIP>
   <Resync_Periodic ua="na">{{.ResyncSeconds}}</Resync_Periodic>
   <Profile_Rule ua="na">{{x .ProfileRule}}</Profile_Rule>
+{{- if .AuthorityURL}}
+  <!-- The authority of the server's certificate, which no public authority signed -->
+  <Custom_CA_URL ua="na">{{x .AuthorityURL}}</Custom_CA_URL>
+{{- end}}
 {{- if .FirmwareURL}}
   <Upgrade_Enable ua="na">Yes</Upgrade_Enable>
   <Upgrade_Rule ua="na">{{x .FirmwareURL}}</Upgrade_Rule>

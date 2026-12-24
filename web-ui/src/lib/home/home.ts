@@ -629,6 +629,25 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_handsets_differ_detail', { names: d.names ?? '' }),
 				actionLabel: t('home.att_handsets_differ_action')
 			};
+		case 'phones_without_authority':
+			return {
+				title: tn(
+					'home.att_phones_without_authority_one',
+					'home.att_phones_without_authority_other',
+					item.count
+				),
+				detail: t('home.att_phones_without_authority_detail'),
+				actionLabel: t('home.att_phone_refused_action_all')
+			};
+		case 'phones_cannot_check':
+			return {
+				title: tn('home.att_phones_cannot_check_one', 'home.att_phones_cannot_check_other', item.count),
+				detail:
+					d.cause === 'missing'
+						? t('home.att_phones_cannot_check_missing')
+						: t('home.att_phones_cannot_check_model'),
+				actionLabel: t('home.att_cert_action')
+			};
 		case 'appliance_security_updates':
 			return {
 				title: tn(

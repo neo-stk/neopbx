@@ -75,6 +75,8 @@ type auerswaldData struct {
 	ProvisioningURL, SIPSender        string
 	Language, Location, TimeZone, NTP string
 	WriteProvisioning, WriteTime      bool
+	// Authority is the server's authority as PEM, "" for a public one
+	Authority string
 }
 
 func auerswaldView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any)) (any, error) {
@@ -88,6 +90,7 @@ func auerswaldView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, .
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s holds %d identities", m.Name, m.Lines)
 	}
+	d.Authority = strings.Join(in.Trust.pems(), "\n")
 	codecs := codecsFor(p, m, warn)
 	if len(codecs) == 0 {
 		return nil, invalid("codecs", "the %s has none of the codecs", m.Name)

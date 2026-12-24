@@ -156,8 +156,16 @@ calls, each taken off hold, and needs nothing more.
 After a transfer or a join, the engine sets the connected line of every device leg
 (`CONNECTEDLINE(all)`), and Asterisk sends it to the phone in a re-INVITE with
 P-Asserted-Identity: device endpoints are written with `send_pai = yes` (asterisk-config.md). A
-transfer target sees the waiting party as the caller. Outside parties through a trunk are not told
-anything: the provider gets no update.
+transfer target sees the waiting party as the caller.
+
+A provider is told nothing (#2950). Its endpoint has `send_connected_line = no`, so a change here
+sends no message, and `NPBX_NUMBER_KEPT`, so an INVITE, UPDATE or answer the call sends for
+another reason repeats the P-Asserted-Identity of its first INVITE (Asterisk build level 9,
+`docker/asterisk/hidden-caller.patch`). A refresh by the session timer has no such header, only the
+From of the first INVITE. The provider reads the caller ID the call went out with until
+the call ends, never an extension's number or name, also after a transfer and on an emergency call. On
+a call that came in on the line, no message names anybody here. A bridge goes on telling the other
+server who is there, because the phones over there show it.
 
 Asterisk updates the connected line by itself whenever a bridge of two changes, from the other
 channel's caller ID. A channel the engine dialled carries the identity it showed to that phone,

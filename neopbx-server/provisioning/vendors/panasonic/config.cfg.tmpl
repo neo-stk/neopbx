@@ -17,6 +17,9 @@ SIP_TRANSPORT_{{.N}}={{q .Transport}}
 {{- if .TLS}}
 SIP_TLS_MODE_{{.N}}="1"
 {{- end}}
+{{- if $.AuthorityURL}}
+SIP_TLS_VERIFY_{{.N}}={{q $.Verify}}
+{{- end}}
 SRTP_CONNECT_MODE_{{.N}}={{q .SRTP}}
 VM_NUMBER_{{.N}}={{q .Voicemail}}
 {{- range .Codecs}}
@@ -57,6 +60,13 @@ SYSLOG_ADDR={{q .Syslog}}
 SYSLOG_PORT={{q .SyslogPort}}
 {{- else if .SyslogOff}}
 SYSLOG_ADDR=""
+{{- end}}
+{{- if .AuthorityURL}}
+SIP_TLS_ROOT_CERT_PATH={{q .AuthorityURL}}
+{{- if .OwnHTTPS}}
+CFG_ROOT_CERTIFICATE_PATH={{q .AuthorityURL}}
+HTTP_SSL_VERIFY={{q .Verify}}
+{{- end}}
 {{- end}}
 {{- if .ProvisioningURL}}
 CFG_STANDARD_FILE_PATH={{q .ProvisioningURL}}

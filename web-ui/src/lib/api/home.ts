@@ -66,6 +66,8 @@ export const ATTENTION_KINDS = [
 	'plain_http_open',
 	'devices_without_tls',
 	'handsets_differ',
+	'phones_without_authority',
+	'phones_cannot_check',
 	'appliance_security_updates',
 	'appliance_restart_waiting',
 	'appliance_clock_not_synced',

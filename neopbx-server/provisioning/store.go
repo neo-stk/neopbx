@@ -43,6 +43,15 @@ type Store interface {
 	// bound to ("" for any) and nothing else. ErrNotFound for none.
 	SetWindow(ctx context.Context, id string, until time.Time, address string) error
 
+	// SetWaiting notes since when the phone has not fetched its
+	// configuration of now, zero for not waiting, as long as its last fetch
+	// is still the one of config (LastFetch.Config): a fetch in between
+	// counts.
+	SetWaiting(ctx context.Context, id, config string, since time.Time) error
+	// Fetched lists the phones that fetched a file, by id, with their model
+	// and the authorities they got.
+	Fetched(ctx context.Context) ([]FetchedPhone, error)
+
 	// Device returns a device's SIP identity, ErrNotFound for none.
 	Device(ctx context.Context, id string) (Device, error)
 
@@ -111,6 +120,9 @@ type Phone struct {
 	Redirect string
 	// LastFetch is the last file the phone got, nil before the first.
 	LastFetch *LastFetch
+	// WaitingSince is since when a DECT base's configuration is another one
+	// than the one it fetched last, zero while it is not (Waiting).
+	WaitingSince time.Time
 	// CertifiedMAC is the MAC address the phone once proved with its
 	// maker's factory certificate, "" before. While it is the phone's MAC,
 	// every fetch of the phone needs the certificate (decision P98).
@@ -134,6 +146,13 @@ func NextPhoneVersion(previous, now time.Time) time.Time {
 		return previous.Add(time.Millisecond)
 	}
 	return now
+}
+
+// FetchedPhone is a phone that fetched a file. OverTLS says one of its
+// devices is set to TLS.
+type FetchedPhone struct {
+	Phone
+	OverTLS bool
 }
 
 // Handset is a DECT handset of a base and the device whose SIP identity
@@ -172,6 +191,14 @@ type LastFetch struct {
 	Firmware string
 	// Certified says the fetch carried a verified factory certificate.
 	Certified bool
+	// Authorities are the authorities of the server's certificate the phone
+	// got, by their SHA-256 (certs.Fingerprint).
+	Authorities []string
+	// Config marks the configuration a DECT base took as a whole at its last
+	// fetch of all its files (configMark), "" before.
+	Config string
+	// Settles: this fetch took it, so the phone no longer waits.
+	Settles bool
 	// IPUIs are the handsets the file told a multi-cell manager to take in,
 	// so the next one can tell it to drop those that are gone.
 	IPUIs []string
@@ -360,7 +387,7 @@ func clonePhone(p Phone) Phone {
 	p.Settings.Paging = slices.Clone(p.Settings.Paging)
 	if p.LastFetch != nil {
 		lf := *p.LastFetch
-		lf.IPUIs = slices.Clone(lf.IPUIs)
+		lf.IPUIs, lf.Authorities = slices.Clone(lf.IPUIs), slices.Clone(lf.Authorities)
 		p.LastFetch = &lf
 	}
 	return p
@@ -536,6 +563,9 @@ func (s *MemoryStore) RecordPhoneFetch(_ context.Context, id string, last LastFe
 			p.KnownAddresses = p.KnownAddresses[len(p.KnownAddresses)-maxKnownAddresses:]
 		}
 	}
+	if last.Settles {
+		p.WaitingSince, last.Settles = time.Time{}, false
+	}
 	p.LastFetch = &last
 	if last.Certified {
 		p.CertifiedMAC = p.MAC
@@ -554,6 +584,38 @@ func (s *MemoryStore) SetWindow(_ context.Context, id string, until time.Time, a
 	p.WindowUntil, p.WindowAddress = until, address
 	s.phones[id] = p
 	return nil
+}
+
+func (s *MemoryStore) SetWaiting(_ context.Context, id, config string, since time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.phones[id]
+	if !ok {
+		return ErrNotFound
+	}
+	if p.LastFetch != nil && p.LastFetch.Config == config {
+		p.WaitingSince = since
+		s.phones[id] = p
+	}
+	return nil
+}
+
+func (s *MemoryStore) Fetched(context.Context) ([]FetchedPhone, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []FetchedPhone
+	for _, p := range s.phones {
+		if p.LastFetch == nil {
+			continue
+		}
+		f := FetchedPhone{Phone: clonePhone(p)}
+		for _, id := range p.Devices() {
+			f.OverTLS = f.OverTLS || s.devices[id].Transport == TransportTLS
+		}
+		out = append(out, f)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
 }
 
 // maxKnownAddresses is how many addresses a phone keeps: a phone that

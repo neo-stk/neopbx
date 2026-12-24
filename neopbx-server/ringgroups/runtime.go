@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
@@ -237,6 +238,9 @@ type snapshot struct {
 	ring     map[string]RingGroup
 	paging   map[string]PagingGroup
 	intercom IntercomSettings
+	// models are the catalogue models of the provisioned phones, by the
+	// device each uses; a DECT base's handsets have the base's.
+	models map[string]string
 }
 
 var _ Source = (*Store)(nil)
@@ -266,7 +270,39 @@ func (s *Store) load(ctx context.Context) (*snapshot, error) {
 	if snap.intercom, err = GetIntercom(ctx, db); err != nil {
 		return nil, err
 	}
+	if snap.models, err = phoneModels(ctx, db); err != nil {
+		return nil, err
+	}
 	return snap, nil
+}
+
+func phoneModels(ctx context.Context, q store.Querier) (map[string]string, error) {
+	rows, err := q.Query(ctx, `SELECT device_id, model FROM phones WHERE device_id IS NOT NULL
+		UNION ALL SELECT h.device_id, p.model FROM phone_handsets h JOIN phones p ON p.id = h.phone_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var device int64
+		var model string
+		if err := rows.Scan(&device, &model); err != nil {
+			return nil, err
+		}
+		out[idText(device)] = model
+	}
+	return out, rows.Err()
+}
+
+// PhoneModel is the catalogue model of the provisioned phone that uses a
+// device, "" for any other device and while the phones do not read.
+func (s *Store) PhoneModel(ctx context.Context, deviceID string) string {
+	snap, err := s.current(ctx)
+	if err != nil {
+		return ""
+	}
+	return snap.models[deviceID]
 }
 
 // RingGroup returns a ring group by id.

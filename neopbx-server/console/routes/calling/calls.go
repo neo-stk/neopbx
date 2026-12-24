@@ -425,7 +425,7 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		// database (#2937)
 		if own, ok := h.s.Directory().OwnEmergency(r.Context(), p.Account.ID, in.Number); ok && (in.ExtensionID == "" || in.ExtensionID == own.ID) {
 			h.emergencyCall(w, r, own, engine.CallRequest{ExtensionID: own.ID, DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous,
-				CallerID: in.CallerID, Own: authn.SignedIn(r), Personal: true})
+				CallerID: in.CallerID, Own: authn.SignedIn(r), Personal: true, AnswersItself: authn.SignedIn(r)})
 			return
 		}
 	}
@@ -478,7 +478,7 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, ok := h.place(w, r, engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous, CallerID: in.CallerID,
-		Own: mine && authn.SignedIn(r), Personal: mine})
+		Own: mine && authn.SignedIn(r), Personal: mine, AnswersItself: mine && authn.SignedIn(r)})
 	if !ok {
 		return
 	}

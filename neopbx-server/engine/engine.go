@@ -156,6 +156,10 @@ type Config struct {
 	// Next picks what follows when an application gives up. The default
 	// ends the call.
 	Next Next
+	// AnswersItself are the channel variables with the SIP headers that ask
+	// a device's phone to answer a call its own person placed from elsewhere
+	// (CallRequest.AnswersItself), nil when the phone rings. Nil asks none.
+	AnswersItself func(dev Device) map[string]string
 	// DialCodes runs dial codes (*30 and the like) a device dials. Nil
 	// means no number is a feature code.
 	DialCodes *DialCodes

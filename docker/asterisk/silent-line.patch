@@ -1,0 +1,145 @@
+Ask a line that sends no media whether its call is still there, in res_pjsip_sdp_rtp.c of
+Asterisk 24.0.0. The channel variable NPBX_LINE_SILENCE_SECONDS, set on the endpoint of a
+line, says after how many seconds without RTP and RTCP, on an answered call, held or not.
+The question is a refresh of the session (UPDATE where the other side takes it, else a
+re-INVITE). Any answer keeps the call up, and the question comes again after the same time.
+Without an answer, or with 481, PJSIP ends the call. A channel with NPBX_LINE_STAYS is never
+asked. An endpoint with rtp_timeout and without the variables is cut as before.
+Applies to the pristine release on its own.
+
+--- a/res/res_pjsip_sdp_rtp.c
++++ b/res/res_pjsip_sdp_rtp.c
+@@ -54,6 +54,8 @@
+ #include "asterisk/stream.h"
+ #include "asterisk/logger_category.h"
+ #include "asterisk/format_cache.h"
++#include "asterisk/conversions.h"
++#include "asterisk/pbx.h"
+ 
+ #include "asterisk/res_pjsip.h"
+ #include "asterisk/res_pjsip_session.h"
+@@ -101,6 +103,81 @@
+ 	return (keepalive - interval) * 1000;
+ }
+ 
++/*!
++ * \brief Channel variable the endpoint of a line has: the seconds without media after which
++ * the line is asked whether the call is still there
++ */
++#define LINE_SILENCE_VAR "NPBX_LINE_SILENCE_SECONDS"
++
++/*! \brief Channel variable of a call whose line is never asked: an emergency call */
++#define LINE_STAYS_VAR "NPBX_LINE_STAYS"
++
++/*!
++ * \brief Get the seconds without media after which a call's line is asked
++ *
++ * \param chan The call's channel, not locked
++ * \param seconds Set to the seconds, 0 for never
++ * \retval 0 The call is not one of a line
++ * \retval non-zero The call is one of a line
++ */
++static int line_silence(struct ast_channel *chan, unsigned int *seconds)
++{
++	const char *value;
++	int line;
++
++	*seconds = 0;
++	ast_channel_lock(chan);
++	value = pbx_builtin_getvar_helper(chan, LINE_SILENCE_VAR);
++	line = !ast_strlen_zero(value);
++	if (line && (ast_str_to_uint(value, seconds)
++		|| !ast_strlen_zero(pbx_builtin_getvar_helper(chan, LINE_STAYS_VAR)))) {
++		*seconds = 0;
++	}
++	ast_channel_unlock(chan);
++	return line;
++}
++
++/*!
++ * \brief Ask a line that sends no media whether the call is still there
++ *
++ * The question is a refresh of the session, which every SIP system has to answer. Whatever
++ * the answer is, the call goes on: a call may be silent for good reasons. Only when there is
++ * none, or when the other side says that it knows no such call (481), PJSIP ends the call.
++ */
++static int ask_silent_line(void *data)
++{
++	struct ast_sip_session *session = data;
++
++	if (session->inv_session && session->inv_session->state == PJSIP_INV_STATE_CONFIRMED) {
++		if (session->inv_session->options & PJSIP_INV_SUPPORT_UPDATE) {
++			ast_sip_session_refresh(session, NULL, NULL, NULL,
++				AST_SIP_SESSION_REFRESH_METHOD_UPDATE, 0, NULL);
++		} else if (session->active_media_state->default_session[AST_MEDIA_TYPE_AUDIO]) {
++			/* Not during a T.38 fax: an INVITE speaks about the media */
++			ast_sip_session_refresh(session, NULL, NULL, NULL,
++				AST_SIP_SESSION_REFRESH_METHOD_INVITE, 1, NULL);
++		}
++	}
++	ao2_ref(session, -1);
++	return 0;
++}
++
++static void push_ask_silent_line(struct ast_channel *chan)
++{
++	struct ast_sip_session *session = NULL;
++
++	ast_channel_lock(chan);
++	if (!strcmp(ast_channel_tech(chan)->type, "PJSIP") && ast_channel_tech_pvt(chan)) {
++		struct ast_sip_channel_pvt *pvt = ast_channel_tech_pvt(chan);
++
++		session = ao2_bump(pvt->session);
++	}
++	ast_channel_unlock(chan);
++	if (session && ast_sip_push_task(session->serializer, ask_silent_line, session)) {
++		ao2_ref(session, -1);
++	}
++}
++
+ /*! \brief Check whether RTP is being received or not */
+ static int rtp_check_timeout(const void *data)
+ {
+@@ -110,6 +187,7 @@
+ 	int elapsed;
+ 	int now;
+ 	int timeout;
++	unsigned int silence;
+ 
+ 	if (!rtp) {
+ 		return 0;
+@@ -143,6 +221,17 @@
+ 		return (timeout - elapsed) * 1000;
+ 	}
+ 
++	if (line_silence(chan, &silence)) {
++		if (silence) {
++			ast_debug(1, "%s: no media for %d seconds, asking the line whether the call is still there\n",
++				ast_channel_name(chan), elapsed);
++			push_ask_silent_line(chan);
++		}
++		ast_rtp_instance_set_last_rx(rtp, now);
++		ast_channel_unref(chan);
++		return timeout * 1000;
++	}
++
+ 	ast_log(LOG_NOTICE, "Disconnecting channel '%s' for lack of %s RTP activity in %d seconds\n",
+ 		ast_channel_name(chan), ast_codec_media_type2str(session_media->type), elapsed);
+ 
+@@ -2405,6 +2494,16 @@
+ 
+ 	rtp_timeout = ast_rtp_instance_get_timeout(session_media->rtp);
+ 
++	if (!rtp_timeout && media_type == AST_MEDIA_TYPE_AUDIO) {
++		unsigned int silence;
++
++		/* A line's call, held or not */
++		if (line_silence(session->channel, &silence) && silence) {
++			rtp_timeout = silence;
++			ast_rtp_instance_set_timeout(session_media->rtp, rtp_timeout);
++		}
++	}
++
+ 	if (rtp_timeout) {
+ 		session_media->timeout_sched_id = ast_sched_add_variable(sched,	rtp_timeout*1000, rtp_check_timeout,
+ 			session_media, 1);

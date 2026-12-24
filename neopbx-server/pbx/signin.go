@@ -52,10 +52,17 @@ const LevelHiddenCallers = 7
 // call to a new connection (#2940, docker/asterisk/refuse-replaces.patch).
 const LevelHiddenNumbers = 8
 
+// LevelLines is the first level of NeoPBX's Asterisk build that keeps the
+// caller ID a line's call went out with until the call ends (#2950), marks
+// the refreshes of a hidden call private like its other messages (#2958, both
+// docker/asterisk/hidden-caller.patch) and ends a call whose line is gone
+// (#2959, docker/asterisk/silent-line.patch).
+const LevelLines = 9
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = LevelHiddenNumbers
+const ExpectedAsteriskLevel = LevelLines
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".
