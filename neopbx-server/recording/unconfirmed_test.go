@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
@@ -280,4 +282,35 @@ func TestTheAudioOfARecordingThatNeverRanGoesByTheJournal(t *testing.T) {
 		}
 		h.nothingLeft(fmt.Sprintf("ended %v later", x.ended.Sub(at)), x.want)
 	}
+}
+
+// closesLate is an Asterisk that has answered the stop of a recording and is
+// still writing the end of its file.
+type closesLate struct {
+	*fake.Fake
+	open atomic.Bool
+}
+
+func (c *closesLate) LiveRecording(ctx context.Context, name string) (bool, error) {
+	live, err := c.Fake.LiveRecording(ctx, name)
+	return live || c.open.Load(), err
+}
+
+// A recording's file is fetched once Asterisk has closed it, not when it says
+// that the recording stopped: the end would be missing (#2951).
+func TestAFileIsFetchedOnceItIsClosed(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
+	port := &closesLate{Fake: h.ast}
+	h.svc.SetPort(port)
+	a := h.callUp()
+	h.advance(5 * time.Second)
+	port.open.Store(true)
+	a.HangUp()
+	h.settle()
+	if r := h.recordings()[0]; r.State != StateProcessing {
+		t.Errorf("%s while Asterisk still writes the file", r.State)
+	}
+	port.open.Store(false)
+	h.settle()
+	h.nothingLeft("once it is closed", 1)
 }

@@ -184,8 +184,8 @@ server died is removed as well. When Asterisk does not even take the variable, i
 One side of a stereo recording that begins late is different: the call says that it is recorded, so the side is
 taken from when it begins, unless the recording ended before.
 
-A recording's file is made as soon as Asterisk reported its end or answered its stop, whichever comes first
-(#2951).
+A recording's file is made as soon as Asterisk reported its end or answered its stop, whichever comes first, and
+has closed the file: it answers the stop a moment before that (#2951).
 
 ### An entry the database did not take
 

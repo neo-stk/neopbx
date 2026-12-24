@@ -605,7 +605,7 @@ func (s *Service) drain(ctx context.Context) {
 	for id, p := range s.pend {
 		if p.end != nil && now.Sub(p.endedAt) > 30*time.Second {
 			s.finish(ctx, id, p)
-		} else if p.noRow {
+		} else if p.noRow || p.end != nil {
 			s.maybeFinish(ctx, id, p)
 		} else if p.noLimit {
 			s.handle(ctx, roomLimit{id, p.start.LimitMS})
@@ -828,6 +828,9 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		}
 		s.done(id)
 		return
+	}
+	if s.o.Now().Sub(p.endedAt) <= 30*time.Second && !s.closed(ctx, p.end.Tracks) {
+		return // tried again
 	}
 	if p.noRow {
 		if err := s.lateRow(ctx, p); err != nil {
@@ -1265,6 +1268,27 @@ func (s *Service) anyLive(ctx context.Context, tracks []string) bool {
 	if asked, err := s.unconfirmed(ctx, tracks); asked || err != nil {
 		return true
 	}
+	return s.writes(ctx, tracks)
+}
+
+// closed waits until Asterisk has closed the files of a span, which it does a
+// moment after it ended the recordings, for half a second at most.
+func (s *Service) closed(ctx context.Context, tracks []trackInfo) bool {
+	names := make([]string, 0, len(tracks))
+	for _, t := range tracks {
+		names = append(names, t.Name)
+	}
+	for until := time.Now().Add(500 * time.Millisecond); s.writes(ctx, names); {
+		if time.Now().After(until) || ctx.Err() != nil {
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return true
+}
+
+// writes reports whether Asterisk still writes one of the tracks, or cannot say.
+func (s *Service) writes(ctx context.Context, tracks []string) bool {
 	lr, ok := s.recordings().(liveRecordings)
 	if !ok {
 		return false

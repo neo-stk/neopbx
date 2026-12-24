@@ -580,7 +580,8 @@ const stopAgain = 10 * time.Millisecond
 // StopRecording ends a recording and keeps the file. Asterisk answers the stop
 // of a recording it has not begun yet with success, calls it canceled and
 // records all the same (#2944). So the stop is asked for until the recording is
-// over or stops.
+// over or stops. One that stops is called done at once: its file is closed a
+// moment later, when LiveRecording does not find it any more.
 func (c *Client) StopRecording(ctx context.Context, name string) error {
 	for {
 		if err := c.do(ctx, "stop recording", http.MethodPost, "recordings/live/"+seg(name)+"/stop", nil, nil, nil, nil); err != nil && !errors.Is(err, asterisk.ErrConflict) {

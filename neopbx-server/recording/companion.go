@@ -384,8 +384,8 @@ func (r *recorder) stopTrack(c *engine.Call, t *trackState) {
 // stopAnswered takes Asterisk's answer to a stop. Once every stop is
 // answered, a person who stopped the recording hears whether it stopped,
 // the API requests waiting for it go on, and a start Changed put off
-// happens unless a stop failed. The answer also says that the file is closed:
-// Asterisk may not report the end of a recording whose call is over (#2951).
+// happens unless a stop failed. The answer also says that the recording is over:
+// Asterisk may not report the end of one whose call is over (#2951).
 func (r *recorder) stopAnswered(c *engine.Call, name string, err error) {
 	delete(r.stopping, name)
 	over := err == nil || errors.Is(err, asterisk.ErrNotFound)
