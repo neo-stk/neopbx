@@ -2343,6 +2343,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent => '发送此传真期间服务器重新启动，传真可能已送达收件人。再次发送前请先向对方确认。';
+
+  @override
   String get faxErrorNegotiationFailed => '两台传真机无法商定发送方式。';
 
   @override
@@ -2430,6 +2433,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get faxFrom => '发件方';
+
+  @override
+  String get faxLeftMinute => '还剩约 1 分钟';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return '还剩约 $count 分钟';
+  }
+
+  @override
+  String get faxLeftSeconds => '还剩几秒';
+
+  @override
+  String get faxLeftUnderMinute => '还剩不到一分钟';
 
   @override
   String get faxLoadFailed => '无法加载传真。';
@@ -2595,6 +2612,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '正在发送第 $page 页，共 $pages 页';
+  }
+
+  @override
   String get faxProgressWaiting => '等待发送';
 
   @override
@@ -2705,6 +2727,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get faxShare => '分享 PDF';
+
+  @override
+  String get faxStageDone => '完成';
 
   @override
   String get faxStatusCancelled => '已取消';
@@ -7006,6 +7031,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get faxErrorMaybeSent => '傳送此傳真期間伺服器重新啟動，傳真可能已送達收件人。再次傳送前請先向對方確認。';
+
+  @override
   String get faxErrorNegotiationFailed => '兩台傳真機無法協商傳送方式。';
 
   @override
@@ -7093,6 +7121,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxFrom => '寄件方';
+
+  @override
+  String get faxLeftMinute => '剩下約 1 分鐘';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return '剩下約 $count 分鐘';
+  }
+
+  @override
+  String get faxLeftSeconds => '剩下幾秒';
+
+  @override
+  String get faxLeftUnderMinute => '剩下不到一分鐘';
 
   @override
   String get faxLoadFailed => '無法載入傳真。';
@@ -7258,6 +7300,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '正在傳送第 $page 頁，共 $pages 頁';
+  }
+
+  @override
   String get faxProgressWaiting => '等待傳送';
 
   @override
@@ -7368,6 +7415,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxShare => '分享 PDF';
+
+  @override
+  String get faxStageDone => '完成';
 
   @override
   String get faxStatusCancelled => '已取消';

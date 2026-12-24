@@ -156,10 +156,10 @@ void main() {
     await tapWhenReachable(tester, find.byKey(const ValueKey('fax-send')));
 
     // 3. Live: the page going out, from the server's messages.
-    await waitFor(tester, find.textContaining(RegExp(r'^Sending page 2 of 6, ')), timeout: const Duration(seconds: 60));
+    await waitFor(tester, find.textContaining(RegExp(r'^Sending page 2 of 6')), timeout: const Duration(seconds: 60));
 
     // 4. Open it and stop it mid-page.
-    await tapWhenReachable(tester, find.textContaining(RegExp(r'^Sending page \d of 6, ')));
+    await tapWhenReachable(tester, find.textContaining(RegExp(r'^Sending page \d of 6')));
     await tapWhenReachable(tester, find.byKey(const ValueKey('fax-stop')));
     await tapWhenReachable(tester, find.byKey(const ValueKey('fax-cancel-confirm')));
     await waitFor(tester, find.text('Cancelled'));
@@ -167,8 +167,8 @@ void main() {
 
     // 5. Send it again, whole, and let it go out.
     await tapWhenReachable(tester, find.byKey(const ValueKey('fax-send-again')));
-    await waitFor(tester, find.textContaining(RegExp(r'^Sending page 1 of 6, ')), timeout: const Duration(seconds: 60));
-    await waitFor(tester, find.textContaining(RegExp(r'^Sending page 6 of 6, ')), timeout: const Duration(seconds: 60));
+    await waitFor(tester, find.textContaining(RegExp(r'^Sending page 1 of 6')), timeout: const Duration(seconds: 60));
+    await waitFor(tester, find.textContaining(RegExp(r'^Sending page 6 of 6')), timeout: const Duration(seconds: 60));
     final end = DateTime.now().add(const Duration(seconds: 60));
     while (find.textContaining(RegExp(r'^Sending page')).evaluate().isNotEmpty) {
       if (DateTime.now().isAfter(end)) fail('the fax never ended');

@@ -2378,6 +2378,10 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Server se během tohoto faxu restartoval, takže mohl k příjemci dorazit. Než ho pošlete znovu, ověřte si to u něj.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faxy se nedohodly, jak odesílat.';
 
   @override
@@ -2465,6 +2469,20 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get faxFrom => 'Od';
+
+  @override
+  String get faxLeftMinute => 'zbývá asi 1 minuta';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'zbývá asi $count min';
+  }
+
+  @override
+  String get faxLeftSeconds => 'zbývá pár sekund';
+
+  @override
+  String get faxLeftUnderMinute => 'zbývá méně než minuta';
 
   @override
   String get faxLoadFailed => 'Faxy se nepodařilo načíst.';
@@ -2631,6 +2649,11 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Odesílá stránku $page z $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Čeká na odeslání';
 
   @override
@@ -2742,6 +2765,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get faxShare => 'Sdílet PDF';
+
+  @override
+  String get faxStageDone => 'Hotovo';
 
   @override
   String get faxStatusCancelled => 'Zrušený';

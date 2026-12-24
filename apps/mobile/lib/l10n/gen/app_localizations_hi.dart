@@ -2381,6 +2381,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'इस फ़ैक्स के दौरान सर्वर फिर से शुरू हुआ, इसलिए हो सकता है यह प्राप्तकर्ता तक पहुँच गया हो। दोबारा भेजने से पहले उनसे पूछ लें।';
+
+  @override
   String get faxErrorNegotiationFailed => 'फ़ैक्स मशीनें भेजने के तरीके पर सहमत नहीं हो सकीं।';
 
   @override
@@ -2468,6 +2472,20 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get faxFrom => 'किससे';
+
+  @override
+  String get faxLeftMinute => 'लगभग 1 मिनट बाकी';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'लगभग $count मिनट बाकी';
+  }
+
+  @override
+  String get faxLeftSeconds => 'कुछ सेकंड बाकी';
+
+  @override
+  String get faxLeftUnderMinute => 'एक मिनट से कम बाकी';
 
   @override
   String get faxLoadFailed => 'फ़ैक्स लोड नहीं हो सके।';
@@ -2633,6 +2651,11 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'पेज $page/$pages भेजा जा रहा है';
+  }
+
+  @override
   String get faxProgressWaiting => 'भेजे जाने का इंतज़ार';
 
   @override
@@ -2744,6 +2767,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF शेयर करें';
+
+  @override
+  String get faxStageDone => 'पूरा';
 
   @override
   String get faxStatusCancelled => 'रद्द';

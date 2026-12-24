@@ -524,6 +524,7 @@ func exampleFax(direction, status, stage string, page int) fax.Fax {
 	switch stage {
 	case fax.StageSending:
 		f.Page, f.PagesDone, f.FinishedAt = page, page-1, httpx.Time{}
+		f.PageElapsedMS, f.PageEstimateMS, f.LeftMS = 500, 21_000, int64(8-page)*20_500
 	case fax.StageFailed:
 		f.PagesDone, f.Error, f.Detail, f.Attempts = 2, "line_dropped", "The call dropped prematurely", 3
 	case fax.StageCancelled:

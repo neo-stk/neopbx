@@ -282,7 +282,7 @@ class _RecentRow extends ConsumerWidget {
             style: NeoText.body.copyWith(color: context.neo.ink2),
           )
         : call.fax
-        ? NumberLine(number: number, before: number.isEmpty ? l10n.tabsFax : '${l10n.tabsFax}, ')
+        ? NumberLine(number: number, before: l10n.tabsFax)
         : call.elsewhere
         ? Text(
             l10n.recentElsewhere,

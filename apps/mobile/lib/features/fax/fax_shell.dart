@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import 'fax_models.dart';
 import 'fax_progress.dart';
 import 'fax_providers.dart';
 import 'fax_widgets.dart';
@@ -21,11 +22,18 @@ class MessagesSide extends Notifier<bool> {
   void set(bool fax) => state = fax;
 }
 
+/// The address of an opened fax.
+String faxLocation(FaxItem fax) => '/fax/${Uri.encodeComponent(fax.id)}';
+
 /// A fax the person sent and that still runs, as one line above the page,
 /// the way a call in progress shows: who, where it stands, and a tap opens
 /// it. Nothing when no fax of theirs runs.
 class FaxSendingStrip extends ConsumerWidget {
-  const FaxSendingStrip({super.key});
+  const FaxSendingStrip({super.key, this.onOpen});
+
+  /// Opens the fax where the shell keeps its own sections (the desktop's
+  /// strip); null goes to its address.
+  final void Function(FaxItem fax)? onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,11 +42,11 @@ class FaxSendingStrip extends ConsumerWidget {
     final l10n = context.l10n;
     final c = context.neo;
     final name = faxPartyName(l10n, fax);
-    final progress = faxProgressText(l10n, fax);
+    final progress = faxPageText(l10n, fax);
     return NeoPressable(
       key: const ValueKey('fax-sending-strip'),
       semanticLabel: '${l10n.tabsFax}, $name, $progress',
-      onPressed: () => context.go('/fax/${Uri.encodeComponent(fax.id)}'),
+      onPressed: () => onOpen == null ? context.go(faxLocation(fax)) : onOpen!(fax),
       builder: (context, state) => Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s5, NeoSpace.s2, NeoSpace.s3, NeoSpace.s2),

@@ -221,6 +221,7 @@ export function faxCallView(
 		direction: fx.direction,
 		box: boxName(fx.box_id),
 		page: fx.page > 0 ? fx.page : null,
-		pages: fx.page_count
+		pages: fx.page_count,
+		fax: fx
 	};
 }

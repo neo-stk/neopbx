@@ -2385,6 +2385,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Під час цього факсу сервер перезапустився, тож факс міг дійти до одержувача. Перевірте в нього, перш ніж надсилати знову.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Факси не змогли домовитися, як надсилати.';
 
   @override
@@ -2472,6 +2476,20 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get faxFrom => 'Від';
+
+  @override
+  String get faxLeftMinute => 'залишилася приблизно 1 хвилина';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'залишилося приблизно $count хв';
+  }
+
+  @override
+  String get faxLeftSeconds => 'залишилося кілька секунд';
+
+  @override
+  String get faxLeftUnderMinute => 'залишилося менше хвилини';
 
   @override
   String get faxLoadFailed => 'Не вдалося завантажити факси.';
@@ -2637,6 +2655,11 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Надсилання сторінки $page з $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Чекає на надсилання';
 
   @override
@@ -2748,6 +2771,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get faxShare => 'Поділитися PDF';
+
+  @override
+  String get faxStageDone => 'Готово';
 
   @override
   String get faxStatusCancelled => 'Скасовано';

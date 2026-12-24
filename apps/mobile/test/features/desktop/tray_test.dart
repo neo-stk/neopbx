@@ -19,6 +19,7 @@ import 'package:neopbx/features/desktop/tray/tray_icon.dart';
 import 'package:neopbx/features/desktop/tray/tray_model.dart';
 import 'package:neopbx/features/desktop/tray/tray_providers.dart';
 import 'package:neopbx/features/desktop/updates/update_providers.dart';
+import 'package:neopbx/features/fax/fax_models.dart';
 import 'package:neopbx/features/recent/recent_models.dart';
 import 'package:neopbx/features/status/status_repository.dart';
 import 'package:neopbx/l10n/gen/app_localizations_en.dart';
@@ -108,6 +109,35 @@ class _Watcher extends DBusObject {
 }
 
 void main() {
+  test('a fax on its way has a row that says to whom and which page', () {
+    TrayView view(FaxItem? sending) => trayView(
+      l10n: AppLocalizationsEn(),
+      call: null,
+      systems: PhoneSystems.empty,
+      status: null,
+      recent: const [],
+      count: 0,
+      sending: sending,
+    );
+    expect(view(null).menu.where((i) => i.id.startsWith(TrayAction.faxPrefix)), isEmpty);
+    final row = view(
+      FaxItem(
+        id: '41',
+        direction: FaxDirection.outgoing,
+        status: 'sending',
+        stage: FaxStage.sending,
+        createdAt: DateTime.utc(2026, 12, 24),
+        remoteName: 'Nordlicht Bäckerei',
+        page: 2,
+        pagesDone: 1,
+        pages: 4,
+        rateBps: 14400,
+      ),
+    ).menu.singleWhere((i) => i.id == 'fax:41');
+    expect(row.label, 'Fax: Nordlicht Bäckerei, Sending page 2 of 4');
+    expect(row.enabled, isTrue);
+  });
+
   final l10n = AppLocalizationsEn();
 
   group('trayView', () {

@@ -47,7 +47,8 @@ func (s *Service) Notify(ctx context.Context, event string, f Fax) {
 	f = s.Overlay(f)
 	lf := live.Fax{ID: idText(f.ID), BoxID: idText(f.BoxID), DepartmentID: idText(f.DepartmentID),
 		Direction: f.Direction, Status: f.Status, Event: event, Stage: f.Stage, Page: f.Page, PagesDone: f.PagesDone,
-		Pages: f.Pages, RateBPS: f.RateBPS, T38: f.T38, Attempts: f.Attempts, MaxAttempts: f.MaxAttempts, Error: f.Error}
+		Pages: f.Pages, RateBPS: f.RateBPS, PageElapsedMS: f.PageElapsedMS, PageEstimateMS: f.PageEstimateMS, LeftMS: f.LeftMS,
+		T38: f.T38, Attempts: f.Attempts, MaxAttempts: f.MaxAttempts, Error: f.Error}
 	if !f.NextAttemptAt.IsZero() {
 		next := f.NextAttemptAt
 		lf.NextAttemptAt = &next

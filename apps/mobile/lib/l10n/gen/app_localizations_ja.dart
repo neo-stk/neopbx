@@ -2345,6 +2345,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent => 'この FAX の途中でサーバーが再起動したため、相手に届いている可能性があります。もう一度送る前に相手に確認してください。';
+
+  @override
   String get faxErrorNegotiationFailed => 'FAX同士で送信方法を決められませんでした。';
 
   @override
@@ -2432,6 +2435,20 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get faxFrom => '送信元';
+
+  @override
+  String get faxLeftMinute => '残り約 1 分';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return '残り約 $count 分';
+  }
+
+  @override
+  String get faxLeftSeconds => '残り数秒';
+
+  @override
+  String get faxLeftUnderMinute => '残り 1 分未満';
 
   @override
   String get faxLoadFailed => 'ファクスを読み込めませんでした。';
@@ -2597,6 +2614,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return '$page/$pages ページ目を送信中';
+  }
+
+  @override
   String get faxProgressWaiting => '送信待ち';
 
   @override
@@ -2707,6 +2729,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get faxShare => 'PDF を共有';
+
+  @override
+  String get faxStageDone => '完了';
 
   @override
   String get faxStatusCancelled => 'キャンセル済み';

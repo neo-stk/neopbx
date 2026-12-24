@@ -2381,6 +2381,10 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get faxErrorMaybeSent =>
+      'Serveren startet på nytt under denne faksen, så den kan ha kommet fram til mottakeren. Sjekk med mottakeren før du sender den igjen.';
+
+  @override
   String get faxErrorNegotiationFailed => 'Faksene ble ikke enige om hvordan de skulle sende.';
 
   @override
@@ -2468,6 +2472,20 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get faxFrom => 'Fra';
+
+  @override
+  String get faxLeftMinute => 'omtrent 1 minutt igjen';
+
+  @override
+  String faxLeftMinutes(String count) {
+    return 'omtrent $count minutter igjen';
+  }
+
+  @override
+  String get faxLeftSeconds => 'noen sekunder igjen';
+
+  @override
+  String get faxLeftUnderMinute => 'under et minutt igjen';
 
   @override
   String get faxLoadFailed => 'Faksene kunne ikke lastes.';
@@ -2633,6 +2651,11 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String faxProgressSendingPage(String page, String pages) {
+    return 'Sender side $page av $pages';
+  }
+
+  @override
   String get faxProgressWaiting => 'Venter på å bli sendt';
 
   @override
@@ -2744,6 +2767,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get faxShare => 'Del PDF';
+
+  @override
+  String get faxStageDone => 'Ferdig';
 
   @override
   String get faxStatusCancelled => 'Avbrutt';
