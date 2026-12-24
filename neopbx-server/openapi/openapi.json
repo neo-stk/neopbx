@@ -86395,6 +86395,7 @@
               "files_waiting",
               "meeting_recordings_lost",
               "meeting_recordings_cut",
+              "meeting_recordings_failed",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "number_emergency",
@@ -97425,6 +97426,7 @@
           "number",
           "url",
           "recording",
+          "recording_problem",
           "features"
         ],
         "additionalProperties": false,
@@ -97469,6 +97471,17 @@
           },
           "recording": {
             "type": "boolean"
+          },
+          "recording_problem": {
+            "type": "string",
+            "enum": [
+              "",
+              "disk_full",
+              "not_writable",
+              "drive_away",
+              "unknown"
+            ],
+            "description": "Why the last recording of the running meeting ended by itself, for who runs the meeting; empty otherwise and once a new one runs."
           },
           "features": {
             "$ref": "#/components/schemas/MeetingFeatures"

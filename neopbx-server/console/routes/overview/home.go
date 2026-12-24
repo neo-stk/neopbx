@@ -228,6 +228,10 @@ const (
 	// disk was nearly full (#2925).
 	AttentionMeetingsLost = "meeting_recordings_lost"
 	AttentionMeetingsCut  = "meeting_recordings_cut"
+	// AttentionMeetingsFailed: meeting recordings of the last 7 days Egress did
+	// not write (#2962). Details reason, why the last one failed: disk_full,
+	// not_writable, drive_away or unknown.
+	AttentionMeetingsFailed = "meeting_recordings_failed"
 	// AttentionTargetsSamePlace: backup targets at the same place, from before
 	// that was refused (#2874), one item for each place. Details targets.
 	AttentionTargetsSamePlace = "backup_targets_same_place"
@@ -1443,13 +1447,15 @@ func (h *homeHandlers) filesAttention(ctx context.Context) ([]AttentionItem, err
 		if err := count(h.meetings.Waiting); err != nil {
 			return nil, err
 		}
-		lost, cut, err := h.meetings.Trouble(ctx)
+		had, err := h.meetings.Trouble(ctx)
 		if err != nil {
 			return nil, err
 		}
-		for _, it := range []AttentionItem{{Kind: AttentionMeetingsLost, Count: lost}, {Kind: AttentionMeetingsCut, Count: cut}} {
+		for _, it := range []AttentionItem{{Kind: AttentionMeetingsLost, Count: had.Lost, Details: map[string]string{}},
+			{Kind: AttentionMeetingsCut, Count: had.Cut, Details: map[string]string{}},
+			{Kind: AttentionMeetingsFailed, Count: had.Failed, Details: map[string]string{"reason": had.Why}}} {
 			if it.Count > 0 {
-				it.Severity, it.Href, it.Details = SeverityWarning, "/admin/settings/backup#system-storage", map[string]string{}
+				it.Severity, it.Href = SeverityWarning, "/admin/settings/backup#system-storage"
 				out = append(out, it)
 			}
 		}

@@ -76,6 +76,7 @@ func (s *Service) FailStuckRecordings(ctx context.Context, meetingID int64) (int
 			continue
 		}
 		s.closeFolder(r.id)
+		s.tellFailed(ctx, r)
 		n++
 	}
 	if n > 0 {
@@ -136,7 +137,7 @@ func (s *Service) StartRecording(ctx context.Context, m *Meeting, actor auditlog
 	egress, err := s.sfu.StartRecording(ctx, RoomName(m.id, m.session), filepath.Join(s.settings.RecordingsDir, r.file), false)
 	if err != nil {
 		s.log.Warn("the egress did not start a recording", "meeting", m.ID, "err", err)
-		_, _ = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ?`, "start", store.TimeValue(s.now()), r.id)
+		_, _ = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ?`, errorStart, store.TimeValue(s.now()), r.id)
 		s.closeFolder(r.id)
 		return nil, ErrSFUUnavailable
 	}
@@ -221,14 +222,38 @@ func (s *Service) egressEvent(ctx context.Context, e *EgressInfo) error {
 			s.kickWaiting()
 		}
 	case "EGRESS_FAILED", "EGRESS_ABORTED", "EGRESS_LIMIT_REACHED":
-		msg := e.Error
-		if len(msg) > 300 {
-			msg = msg[:300]
-		}
-		_, err = s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ?`, msg, now, id)
-		s.closeFolder(id)
+		return s.egressFailed(ctx, id, e)
 	}
 	return err
+}
+
+// egressFailed ends the row of a recording Egress gave up, with the reason as
+// far as the server knows it, and tells the meeting. Egress says it more than
+// once; the first counts.
+func (s *Service) egressFailed(ctx context.Context, id int64, e *EgressInfo) error {
+	r, err := GetRecording(ctx, s.db, id)
+	if err != nil {
+		return err
+	}
+	why := s.whyFailed(ctx, id, e.Error)
+	switch {
+	case r.Error == ErrorDiskFull:
+		why = ErrorDiskFull // the server had ended it for that
+	case e.Status == "EGRESS_ABORTED" && !r.EndedAt.IsZero():
+		why = errorStopped
+	}
+	res, err := s.db.Exec(ctx, `UPDATE meeting_recordings SET state = 'failed', error = ?, ended_at = ? WHERE id = ? AND state IN ('starting', 'recording')`,
+		why, store.TimeValue(s.now()), id)
+	if err != nil {
+		return err
+	}
+	s.closeFolder(id)
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return err
+	}
+	s.log.Error("the egress did not write a meeting recording", "recording", r.ID, "meeting", r.MeetingID, "status", e.Status, "reason", why, "err", e.Error)
+	s.tellFailed(ctx, r)
+	return nil
 }
 
 // RecordingPath is the file of a finished recording, after a check that

@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
 )
 
@@ -131,7 +132,10 @@ type State struct {
 	Number    string          `json:"number"`
 	URL       string          `json:"url"`
 	Recording bool            `json:"recording"`
-	Features  MeetingFeatures `json:"features"`
+	// RecordingProblem is why the last recording ended by itself, for who
+	// runs the meeting: meetings.RecordingProblem
+	RecordingProblem string          `json:"recording_problem"`
+	Features         MeetingFeatures `json:"features"`
 }
 
 // MeetingFeatures says what the server can do for this meeting.
@@ -156,6 +160,13 @@ func (h *handlers) state(r *http.Request, m *meetings.Meeting, p *meetings.Parti
 		}
 	}
 	set := h.svc.Settings()
+	if p.Organises() && p.State == meetings.StateAdmitted {
+		why, err := meetings.RecordingProblem(r.Context(), h.d.Store, m)
+		if err != nil {
+			logging.Logf("meetings", "WARN: %v", err)
+		}
+		st.RecordingProblem = why
+	}
 	if p.Organises() {
 		st.Features = MeetingFeatures{DialOut: set.DialIn && mayDialOut(r, p) && h.svc.DialInState(r.Context()) == meetings.DialInOK, Recording: set.Recording}
 	}

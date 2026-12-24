@@ -918,6 +918,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'meeting_recordings_failed',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-storage',
+				details: { reason: 'drive_away' }
+			},
+			title: '1 meeting recording failed',
+			detail:
+				'The last one failed because the drive for the meeting recordings was not there. Check whether it is mounted.',
+			action: 'Open system'
+		},
+		{
+			item: {
 				kind: 'mail_failing',
 				severity: 'critical',
 				count: 3,

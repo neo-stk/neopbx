@@ -2,6 +2,7 @@ package meetings
 
 import (
 	"context"
+	"database/sql"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -9,6 +10,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -33,8 +36,18 @@ const (
 	ErrorNoFile = "no_file"
 	// ErrorDiskFull: the server ended it, as its own disk was nearly full. It
 	// plays up to there.
+	// With the state failed it is Egress that found the disk full (#2962).
 	ErrorDiskFull = "disk_full"
-	errorTimeout  = "timeout"
+	// ErrorNotWritable and ErrorDriveAway: Egress could not write the file, as
+	// it may not write into the folder, or as the drive with it is away.
+	ErrorNotWritable = "not_writable"
+	ErrorDriveAway   = "drive_away"
+	errorTimeout     = "timeout"
+	// errorStart: Egress did not take the recording, which the person who
+	// asked for it was told at once. errorStopped: someone ended it before it
+	// began. Neither is counted as a failure.
+	errorStart   = "start"
+	errorStopped = "stopped"
 )
 
 const (
@@ -317,11 +330,98 @@ func wholeMP4(path string) (int64, bool) {
 	return size, listed
 }
 
-// Trouble counts the recordings of the last week whose file is nowhere, and
-// those the server ended for want of room.
-func (s *Service) Trouble(ctx context.Context) (lost, cut int, err error) {
-	since := store.TimeValue(s.now().Add(-7 * 24 * time.Hour))
-	err = s.db.QueryRow(ctx, `SELECT COALESCE(SUM(CASE WHEN error = ? THEN 1 ELSE 0 END), 0), COALESCE(SUM(CASE WHEN error = ? THEN 1 ELSE 0 END), 0)
-		FROM meeting_recordings WHERE ended_at >= ?`, ErrorNoFile, ErrorDiskFull, since).Scan(&lost, &cut)
-	return lost, cut, err
+// Troubles are the recordings of the last week that something happened to.
+type Troubles struct {
+	Lost   int // the file is nowhere
+	Cut    int // the server ended it for want of room
+	Failed int // Egress did not write it
+	// Why the last of the failed did: a reason as in RecordingProblem
+	Why string
+}
+
+// Trouble counts the recordings of the last week with a trouble.
+func (s *Service) Trouble(ctx context.Context) (Troubles, error) {
+	list, err := s.recordings(ctx, `ended_at >= ? AND (state = 'failed' OR state = 'done' AND error = ?)`,
+		store.TimeValue(s.now().Add(-7*24*time.Hour)), ErrorDiskFull)
+	var out Troubles
+	for _, r := range list {
+		switch {
+		case r.State == RecordingDone:
+			out.Cut++
+		case r.Error == ErrorNoFile:
+			out.Lost++
+		case r.Error != errorStart && r.Error != errorStopped:
+			out.Failed++
+			out.Why = reason(r.Error)
+		}
+	}
+	return out, err
+}
+
+// ReasonUnknown: the server does not know why a recording failed.
+const ReasonUnknown = "unknown"
+
+// reason is the error of a recording's row as people are told it.
+func reason(text string) string {
+	switch text {
+	case ErrorDiskFull, ErrorNotWritable, ErrorDriveAway:
+		return text
+	}
+	return ReasonUnknown
+}
+
+// RecordingProblem says why the last recording of the running meeting ended without
+// anybody asking for it: ErrorDiskFull, ErrorNotWritable, ErrorDriveAway or
+// ReasonUnknown, and "" when it did not.
+func RecordingProblem(ctx context.Context, q store.Querier, m *Meeting) (string, error) {
+	var state, text string
+	err := q.QueryRow(ctx, `SELECT state, error FROM meeting_recordings WHERE meeting_id = ? AND session = ? ORDER BY id DESC LIMIT 1`, m.id, m.session).Scan(&state, &text)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("read the last recording: %w", err)
+	case text == ErrorDiskFull, state == RecordingFailed && text != errorStart && text != errorStopped && text != ErrorNoFile:
+		return reason(text), nil
+	}
+	return "", nil
+}
+
+// whyFailed is the error of the row of a recording Egress ended with message:
+// a reason the server knows, else the message.
+func (s *Service) whyFailed(ctx context.Context, id int64, message string) string {
+	says := func(words ...string) bool {
+		low := strings.ToLower(message)
+		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(low, w) })
+	}
+	if says("no space left", "disk quota exceeded") {
+		return ErrorDiskFull
+	}
+	// GStreamer, which writes the file, names it without the system's reason
+	denied := says("permission denied", "read-only file system", "operation not permitted", "for writing")
+	if denied || says("no such file or directory", "input/output error", "stale file handle", "not connected", "writing to file") {
+		if away, err := s.FilesAway(ctx); err == nil && away {
+			return ErrorDriveAway
+		}
+		if s.fullWith(ctx, s.folder(id), 0) {
+			return ErrorDiskFull
+		}
+		if denied {
+			return ErrorNotWritable
+		}
+	}
+	if len(message) > 300 {
+		message = strings.ToValidUTF8(message[:300], "")
+	}
+	return message
+}
+
+// tellFailed tells the meeting of a recording that it is not recorded any more.
+func (s *Service) tellFailed(ctx context.Context, r *Recording) {
+	m, err := MeetingOfRecording(ctx, s.db, r)
+	if err != nil {
+		s.log.Warn("the meeting of a failed recording was not read", "recording", r.ID, "err", err)
+		return
+	}
+	s.notify(ctx, m, Update{Kind: UpdateRecording})
 }

@@ -52,6 +52,7 @@ export const ATTENTION_KINDS = [
 	'files_waiting',
 	'meeting_recordings_lost',
 	'meeting_recordings_cut',
+	'meeting_recordings_failed',
 	'call_flow_messages_capped',
 	'dial_code_emergency',
 	'number_emergency',
