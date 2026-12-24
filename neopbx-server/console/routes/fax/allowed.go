@@ -73,6 +73,7 @@ func allowedOn(r *http.Request, b fax.Box, set fax.Settings, reads, hasExtension
 		Delete:  w && mayDeleteFaxes(r, b, reads),
 		Unread:  w,
 		Forward: w && mayForward(r, b, set),
+		Print:   w && b.PrinterID != nil,
 		Edit:    w && mayEdit(r, b),
 	}
 }
@@ -126,6 +127,9 @@ func (h *handlers) withRetryable(r *http.Request, faxes []fax.Fax) ([]fax.Fax, e
 			// The page a line dropped at is the one after those that went
 			// over whole, as the delivery report says it
 			f.ErrorText = kit.T(r, fax.ErrorKey(f.Error), kit.Vars{"page": f.PagesDone + 1})
+		}
+		if f.Print != nil {
+			f.Print.ReasonText = reasonText(r, f.Print.Reason)
 		}
 		yes := false
 		f.Retryable = &yes
