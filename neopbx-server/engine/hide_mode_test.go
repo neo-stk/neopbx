@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
 // A hidden call goes out as the line's provider takes it (P161 (2)). Carrier
@@ -79,6 +81,40 @@ func TestAHiddenCallGoesOutAsTheLinesProviderTakesIt(t *testing.T) {
 			h.assertClean()
 		})
 	}
+}
+
+// A hidden call that a line's first server cannot take stays hidden on every
+// further leg: the one to the line's second server and the one to the next
+// line, each marked as its own provider hides a number (#2936).
+func TestAHiddenCallIsMarkedOnEveryLineItTries(t *testing.T) {
+	h, second := newSecondHarness(t, nil, func(r *Routing) {
+		tr := r.Trunks["2"]
+		tr.HideMode = HidePrivacy
+		r.Trunks["2"] = tr
+	})
+	h.carrierA.SetNumber("+494066969503", fake.Behaviour{FailCause: asterisk.CauseCongestion})
+	second.SetNumber("+494066969503", fake.Behaviour{FailCause: asterisk.CauseCongestion})
+	h.a1.Dial("#31#04066969503")
+	h.advance(2 * time.Second)
+	for _, tc := range []struct {
+		name  string
+		dials []fake.Dialled
+		want  string
+	}{
+		{"first server", h.carrierA.Dials(), "1"},
+		{"second server", second.Dials(), "1"},
+		{"next line", h.carrierB.Dials(), astconf.NumberHiddenPrivacy},
+	} {
+		if len(tc.dials) != 1 {
+			t.Fatalf("%s: dials %+v", tc.name, tc.dials)
+		}
+		if got := tc.dials[0].Variables[astconf.NumberHiddenVar]; got != tc.want {
+			t.Errorf("%s: mark %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
 }
 
 // A shown call and an emergency call on a line that hides on Privacy: id
