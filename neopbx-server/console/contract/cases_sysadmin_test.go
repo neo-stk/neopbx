@@ -30,9 +30,9 @@ func init() {
 			CaptureSecret: map[string]string{"sysadmin_token": "data.token"}},
 
 		// Updates
-		{Name: "updates", Path: "/api/system/updates", Roles: admins},
+		{Name: "updates", Path: "/api/system/updates", Roles: admins, Volatile: []string{"data.database_copy"}},
 		{Name: "updates-install-without-step-up", Method: "POST", Path: "/api/system/updates/install", Roles: admins},
-		write(contract.Case{Name: "updates-check", Method: "POST", Path: "/api/system/updates/check", Volatile: []string{"data.checked_at"}}),
+		write(contract.Case{Name: "updates-check", Method: "POST", Path: "/api/system/updates/check", Volatile: []string{"data.checked_at", "data.database_copy"}}),
 		write(contract.Case{Name: "updates-install-nothing", Method: "POST", Path: "/api/system/updates/install"}),
 		write(contract.Case{Name: "updates-cancel-nothing", Method: "DELETE", Path: "/api/system/updates/request"}),
 		// The test stack is a native install: going back and update files are

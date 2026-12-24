@@ -165,6 +165,9 @@ func TestAStartThatDoesNotGetThroughLeavesTheDatabase(t *testing.T) {
 			f := server(t)
 			tr, db := begin(t, f)
 			end(t, f, tr, db)
+			if killed := strings.HasPrefix(name, "killed"); f.Interrupted() != killed {
+				t.Errorf("interrupted: %v", !killed)
+			}
 			if got := read(t, f.DB); got != was {
 				t.Fatalf("the version before finds %q", got)
 			}

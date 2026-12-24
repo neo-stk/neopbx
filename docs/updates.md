@@ -158,6 +158,10 @@ With PostgreSQL there is no copy. The Updates page says so: make a backup first.
 the VM image make no second copy either. Their managers make a backup, or their own copy, before
 the new version starts, and it migrates the database in place.
 
+A start that fails takes at least two seconds, and one after a crash waits a second first. systemd refuses
+the sixth start of a unit within ten seconds for good, and the version before has to get one of them. From
+1.1.0 on the update service clears that count before each restart.
+
 A start on a database that a restore has just put in place is no update and makes no copy. A second
 server on the same data folder does not start, because the first holds the folder's lock, and
 `rollback --with-database` changes nothing while another process holds it. A standby server has its

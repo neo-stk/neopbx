@@ -149,6 +149,9 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 	}
 	if *unit != "" {
 		a.Restart = func(ctx context.Context) error {
+			// A new version that failed again and again may have used up the
+			// starts systemd allows; the version before must start all the same
+			_ = exec.CommandContext(ctx, "systemctl", "reset-failed", *unit).Run()
 			return exec.CommandContext(ctx, "systemctl", "restart", *unit).Run()
 		}
 		a.Running = func(ctx context.Context) string { return runningVersion(ctx, cfg) }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/dbupdate"
@@ -105,9 +106,14 @@ func TestAFailedFirstStartLeavesTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ln.Close()
+	began := time.Now()
 	var errOut bytes.Buffer
 	if code := serve([]string{"-port", fmt.Sprint(ln.Addr().(*net.TCPAddr).Port), "-host", "127.0.0.1"}, io.Discard, &errOut, serveHooks{listener: ln}); code != exitFailed {
 		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	// Five starts in ten seconds are all systemd allows
+	if took := time.Since(began); took < failSlowly {
+		t.Errorf("it failed after %s", took)
 	}
 	if content(t, f.DB) != before {
 		t.Error("the start changed the database")

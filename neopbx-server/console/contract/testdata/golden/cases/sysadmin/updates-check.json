@@ -46,7 +46,7 @@
       "check_error": "",
       "checked_at": "<volatile>",
       "command": "",
-      "database_copy": "server",
+      "database_copy": "<volatile>",
       "install_kind": "native",
       "key_configured": true,
       "last_result": null,

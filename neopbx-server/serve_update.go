@@ -28,6 +28,17 @@ var updateStartLimit = 3 * time.Minute
 // back: whoever took it away did not see it healthy.
 const undoWithin = 15 * time.Second
 
+// failSlowly is the least time a first start takes that fails, and
+// afterCrash the pause of the one after a crash. The unit starts the server
+// again two seconds after it ended, and systemd refuses the sixth start
+// within ten seconds for good. A version that fails at once would use up
+// those starts, and 1.0.0's update service would not get the version before
+// started again. Three seconds and more between two starts leave it room.
+var (
+	failSlowly = 2 * time.Second
+	afterCrash = time.Second
+)
+
 // firstStart is the first start of a new version on a copy of the database
 // (package dbupdate). Nil is a start that is none.
 type firstStart struct {
@@ -36,6 +47,7 @@ type firstStart struct {
 	check *kit.StartCheck
 	exe   string
 	limit *time.Timer
+	began time.Time
 }
 
 // sqliteFile is the path of the SQLite database, "" with PostgreSQL.
@@ -67,6 +79,7 @@ func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, pendin
 		return nil, nil
 	}
 	files := dbupdate.FilesOf(path, cfg.DataDir)
+	began, crashed := time.Now(), files.Interrupted()
 	if err := files.Clean(); err != nil {
 		return nil, fmt.Errorf("clean up after an update: %w", err)
 	}
@@ -87,15 +100,21 @@ func beginFirstStart(ctx context.Context, cfg *config.Config, exe string, pendin
 	if i := files.Kept(); !behind && i != nil && i.To == version() && files.Current(i) {
 		return nil, nil
 	}
+	if crashed {
+		time.Sleep(afterCrash)
+	}
 	log.Printf("First start of %s: copying the database, so that the version before can come back with it", version())
 	trial, err := dbupdate.Begin(ctx, files, from, version())
+	if err != nil {
+		slowDown(began)
+	}
 	if errors.Is(err, updater.ErrNoSpace) {
 		return nil, fmt.Errorf("the update to %s stopped before it changed the database: %w. Free some disk space and update again", version(), err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &firstStart{files: files, trial: trial, check: kit.NewStartCheck(), exe: exe}, nil
+	return &firstStart{files: files, trial: trial, check: kit.NewStartCheck(), exe: exe, began: began}, nil
 }
 
 // databaseBehind reports whether this version has migrations the database
@@ -231,8 +250,12 @@ func (s *firstStart) end() {
 		return
 	}
 	s.trial.Drop()
+	slowDown(s.began)
 	log.Printf("The update did not get through; the database is the one of the version before")
 }
+
+// slowDown waits until a failed first start took failSlowly.
+func slowDown(began time.Time) { time.Sleep(time.Until(began.Add(failSlowly))) }
 
 func undoUpdate(files dbupdate.Files, to string) {
 	done, err := files.Undo(context.Background(), to)

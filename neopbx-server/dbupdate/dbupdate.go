@@ -107,6 +107,13 @@ func readInfo(dir string) *Info {
 	return &i
 }
 
+// Interrupted reports whether a start before this one ended in the middle,
+// without Drop: killed, crashed or cut off. Ask before Clean.
+func (f Files) Interrupted() bool {
+	_, err := os.Lstat(f.work())
+	return err == nil
+}
+
 // Clean tidies up after a start that ended in the middle: it finishes a
 // rename that happened and removes everything of one that did not.
 func (f Files) Clean() error {
