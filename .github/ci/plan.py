@@ -435,11 +435,14 @@ def calls_plan(files, root, seconds, everything=False):
     if not (picked or own or extra or shared):
         return [], "no file here takes part in placing a call"
     names = set()
+    placed = [p for t in areas.AREAS.values() for p in t["calls"]] + areas.CALL_HARNESS
     for stem, tests in farm.items():
-        if stem in own or any(fnmatch.fnmatch(stem, p) for a in picked for p in areas.AREAS[a]["calls"]):
+        if stem in own or any(fnmatch.fnmatch(stem, p) for a in picked for p in areas.AREAS[a]["calls"]) or not any(
+                fnmatch.fnmatch(stem, p) for p in placed):
             names |= {(stem, t) for t in tests}
     where = {t: s for s, tests in farm.items() for t in tests}
-    names |= {(where[t], t) for t in areas.CORE_CALLS + areas.CORE_FAX}
+    # A core test that was renamed is table_test.py's to report
+    names |= {(where[t], t) for t in areas.CORE_CALLS + areas.CORE_FAX if t in where}
     items = []
     slow = seconds["calls"]
     by_folder = {"faxcalls/": "calls/faxcalls", "attack/": "calls/attack"}
@@ -556,7 +559,8 @@ def screens_plan(files, root, seconds, keys=(), everything=False):
             specs |= {s for s in every if under(s, b)}
     if whole:
         specs = set(every)
-    specs |= set(areas.CORE_BROWSER)
+    known = areas.CORE_BROWSER + areas.SHARED_BROWSER + [b for t in areas.AREAS.values() for b in t["browser"]]
+    specs |= {s for s in every if s in areas.CORE_BROWSER or not any(under(s, b) for b in known)}
     slow = seconds["browser"]
     parts = [{"part": str(i), "specs": " ".join(sorted("e2e/" + s for s in things))}
              for i, things in enumerate(split([(slow.get(s, 15), s) for s in sorted(specs)], BROWSER_PART, 4), 1)]
@@ -566,6 +570,9 @@ def screens_plan(files, root, seconds, keys=(), everything=False):
         why = "sign-in, the frame and one call"
         if picked or len(specs) > len(areas.CORE_BROWSER):
             why += "; %d specs of %s" % (len(specs - set(areas.CORE_BROWSER)), listed(sorted(picked)) or "the changed files")
+    if server:
+        cases = os.path.join(root, GOLDEN)
+        groups |= set(os.listdir(cases)) - {g for t in areas.AREAS.values() for g in t["contract"]}
     if not server and not groups and not all_groups:
         return parts, None, why
     return parts, "all" if all_groups else sorted(groups), why

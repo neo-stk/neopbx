@@ -53,6 +53,11 @@ jobs:
       - name: The rules of CI
         run: python3 -I -m unittest discover -s .github/ci -t .github/ci
 
+      - name: Every test and folder has its area
+        # On main in the job "repo tests", which nothing waits for
+        if: github.event_name == 'pull_request'
+        run: python3 -I .github/ci/table_test.py
+
       - name: The merge driver
         run: python3 -I -m unittest discover -s .github/merge -t .github/merge
 

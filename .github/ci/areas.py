@@ -14,10 +14,11 @@ a run by hand run every test and read none of this.
   browser    specs or folders under web-ui/e2e
   contract   groups of the contract cases (testdata/golden/cases)
 
-test_plan.py fails when a call test file, a browser spec, a contract group, a
+table_test.py fails when a call test file, a browser spec, a contract group, a
 route package or a folder of the web app is in no area, and says which: a new
-one is added to its line here. Until then it is safe: a file no area knows runs
-every browser spec and every contract case.
+one is added to its line here. Until then it is safe: a changed file no area
+knows runs every browser spec and every contract case, and a test no area knows
+runs whenever its kind of test does.
 """
 
 AREAS = {
@@ -195,7 +196,8 @@ AREAS = {
         "web": [],
         "words": ["adopt", "app_snapshot", "snapstore", "conference_takeover", "emergency_takeover", "unheard",
                   "unconfirmed", "background", "pending", "engine", "service"],
-        "calls": ["adopt", "deaf_connection", "late_*", "orphan_scan", "crash_report", "connection"],
+        "calls": ["adopt", "deaf_connection", "late_*", "orphan_scan", "crash_report", "connection",
+                  "restart_*"],
         "browser": [],
         "contract": [],
     },
