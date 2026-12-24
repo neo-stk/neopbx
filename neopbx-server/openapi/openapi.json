@@ -15340,6 +15340,48 @@
         }
       }
     },
+    "/api/certificates/use-now": {
+      "post": {
+        "operationId": "useWaitingCertificate",
+        "tags": ["certificates"],
+        "summary": "Use the certificate that waits for desk phones now",
+        "description": "Puts the certificate that waits (`waits` of the state) into use although desk phones are not ready for it. Those phones refuse the server until somebody loads its authority on them. The audit log says how many they were. A browser session needs a step-up first (`step_up_required`); an API token with the permission does not. Needs the permission `server.config`.",
+        "x-permission": "server.config",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/CertificateStatus" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": {
+            "description": "No certificate waits (`certificate_nothing_waits`).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/certificates/acme/order": {
       "post": {
         "operationId": "orderACMECertificate",
@@ -76193,6 +76235,38 @@
           "chain_length": { "type": "integer", "description": "Certificates in the chain, the leaf included." }
         }
       },
+      "CertificateWaits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "certificate", "since", "phones_total", "phones"],
+        "properties": {
+          "source": { "enum": ["acme", "uploaded", "files", "self_signed"] },
+          "certificate": { "$ref": "#/components/schemas/Certificate" },
+          "since": { "type": "string", "format": "date-time", "description": "Since when it waits." },
+          "phones_total": { "type": "integer", "minimum": 0, "description": "How many desk phones would refuse it." },
+          "phones": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "These phones, at most 50, and only those the caller may see (`device.view`).",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "model", "extension_number", "extension_name", "reason", "last_fetch_at"],
+              "properties": {
+                "id": { "type": "string" },
+                "model": { "type": "string", "description": "Maker and model." },
+                "extension_number": { "type": "string" },
+                "extension_name": { "type": "string" },
+                "reason": {
+                  "enum": ["waits", "one_place", "never", "host"],
+                  "description": "waits: it has not fetched the authority yet, and the server asks it to; one_place: the model holds one authority by its maker's documents, the one in use; never: nothing hands the model the authority, or the server does not have it; host: the phone still uses a host name the certificate does not name."
+                },
+                "last_fetch_at": { "type": ["string", "null"], "format": "date-time", "description": "When it last fetched its settings." }
+              }
+            }
+          }
+        }
+      },
       "CertificateStatus": {
         "type": "object",
         "additionalProperties": false,
@@ -76204,6 +76278,7 @@
           "warning",
           "warning_text",
           "warn_days",
+          "waits",
           "sources",
           "cert_file",
           "key_file",
@@ -76229,13 +76304,21 @@
           },
           "public_host": { "type": ["string", "null"], "description": "The host name phones and browsers use." },
           "warning": {
-            "enum": ["fallback", "self_signed", "expiring", "untrusted", null]
+            "enum": ["waits_for_phones", "fallback", "self_signed", "expiring", "untrusted", null],
+            "description": "waits_for_phones: the next certificate is ready and waits until desk phones can check it (`waits`)."
           },
           "warning_text": {
             "type": ["string", "null"],
             "description": "The warning as a sentence in the request's language."
           },
           "warn_days": { "type": "integer" },
+          "waits": {
+            "oneOf": [
+              { "type": "null" },
+              { "$ref": "#/components/schemas/CertificateWaits" }
+            ],
+            "description": "The certificate that comes into use once desk phones can check it, null for none. Until then the server goes on with `active`, and its files hand phones the next one's authority."
+          },
           "sources": {
             "type": "array",
             "items": {
@@ -78072,8 +78155,8 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "certificate_name"],
-            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about a server certificate no public authority signed. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; certificate_name: the certificate does not name the address the phone uses."
+            "enum": ["no_tones", "no_codec", "server_unchecked", "authority_by_hand", "authority_missing", "authority_one_place", "certificate_name"],
+            "description": "no_tones: the vendor has no tones for the phone's country, so the phone plays its own; no_codec: the phone has none of the codecs its device takes, so its calls fail. The rest is about the server's certificate. server_unchecked: the model cannot be given its authority, so the phone does not check the server; authority_by_hand: a person has to load the authority on the phone; authority_missing: the server does not have the authority; authority_one_place: the certificate is about to change, and the model cannot hold the next one's authority next to the one in use; certificate_name: the certificate does not name the address the phone uses."
           },
           "message": { "type": "string", "description": "The same with the advice, in the request's language." }
         }
@@ -86463,6 +86546,7 @@
               "plain_http_open",
               "devices_without_tls",
               "handsets_differ",
+              "certificate_waits_for_phones",
               "phones_without_authority",
               "phones_cannot_check",
               "appliance_security_updates",
@@ -92284,6 +92368,37 @@
           }
         }
       },
+      "RecordingMissingSide": {
+        "type": "object",
+        "required": [
+          "side",
+          "from_ms",
+          "to_ms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "from",
+              "to"
+            ],
+            "description": "Whose side: the recording's from or to."
+          },
+          "from_ms": {
+            "type": "integer",
+            "description": "From the start of the recording."
+          },
+          "to_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "null when it is missing to the end."
+          }
+        },
+        "description": "A stretch of a recording that lacks one of its sides."
+      },
       "Recording": {
         "type": "object",
         "required": [
@@ -92303,6 +92418,7 @@
           "duration_ms",
           "paused_ms",
           "pauses",
+          "missing_sides",
           "state",
           "error",
           "channels",
@@ -92393,6 +92509,13 @@
             "items": {
               "$ref": "#/components/schemas/RecordingPause"
             }
+          },
+          "missing_sides": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordingMissingSide"
+            },
+            "description": "Where a recording that keeps its sides apart lacks one, because Asterisk began to record it late or never. Empty for one that has both, and for a mixed one."
           },
           "state": {
             "type": "string",

@@ -7,6 +7,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
@@ -125,6 +126,11 @@ type Deps struct {
 	// to (never); both 0 with a certificate from a public authority. Set by
 	// the provisioning routes, nil without them.
 	PhoneAuthority func(ctx context.Context) (waits, never int, err error)
+
+	// PhonesLacking names phones that would refuse the certificate that waits
+	// for them (certs.Status.Waits), some of them when there are many, and
+	// counts them all. Set by the provisioning routes, nil without them.
+	PhonesLacking func(ctx context.Context) (phones []LackingPhone, total int, err error)
 
 	// KeysChanged tells the phone of a device to fetch its files after its
 	// keys changed (#293). Unlike ResyncPhones it opens no provisioning
@@ -269,4 +275,17 @@ func (d *Deps) ConsoleURL(origin, p string) string {
 		return ""
 	}
 	return strings.TrimSuffix(origin, "/") + d.ConsolePath(p)
+}
+
+// LackingPhone is a desk phone that would refuse the server's next
+// certificate.
+type LackingPhone struct {
+	ID string
+	// Why is one of provisioning's Authority constants.
+	Why string
+	// Model names the maker too; Number and Name are its extension's.
+	Model, Number, Name string
+	DepartmentID        int64
+	// LastFetchAt is when it last fetched its settings.
+	LastFetchAt time.Time
 }

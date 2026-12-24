@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/certs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
@@ -17,6 +19,8 @@ const (
 	// waitingEvery is how often the server looks whether a DECT base has the
 	// configuration of now, and which phones lack its authority.
 	waitingEvery = time.Minute
+	// maxLacking is how many phones PhonesLacking names.
+	maxLacking = 50
 	// authorityAgain is how long the server waits before it asks a phone
 	// again to fetch the authority of the server's certificate, and
 	// authorityAtOnce how many it asks in one look, so not every phone
@@ -32,6 +36,9 @@ func (h *handlers) runWaiting(ctx context.Context) {
 	tick := time.NewTicker(waitingEvery)
 	defer tick.Stop()
 	asked := map[string]time.Time{}
+	if err := h.svc.NoteHosts(ctx); err != nil && ctx.Err() == nil {
+		logging.Logf("provisioning", "ERROR: note the hosts phones use: %v", err)
+	}
 	for {
 		if err := h.svc.CheckWaiting(ctx); err != nil && ctx.Err() == nil {
 			logging.Logf("provisioning", "ERROR: the DECT bases that wait for their configuration: %v", err)
@@ -47,12 +54,12 @@ func (h *handlers) runWaiting(ctx context.Context) {
 	}
 }
 
-// tellAuthority asks phones that wait for the authority of the server's
-// certificate, or for the one that signs its successor, to fetch their files,
+// tellAuthority asks phones that lack an authority of the server's
+// certificates, or still use a host name from before, to fetch their files,
 // over the connection they registered with. One that is not registered is
 // asked again in a minute, the others once a day until they have it.
 func (h *handlers) tellAuthority(ctx context.Context, asked map[string]time.Time) error {
-	if h.svc.Trust == nil || !h.svc.Trust().HandedOver() {
+	if h.svc.Trust == nil {
 		return nil
 	}
 	set, err := h.svc.Settings(ctx)
@@ -65,7 +72,7 @@ func (h *handlers) tellAuthority(ctx context.Context, asked map[string]time.Time
 	}
 	now, left := h.now(), authorityAtOnce
 	for _, p := range phones {
-		if stands := h.svc.Authority(set, p); stands != prov.AuthorityWaits && stands != prov.AuthorityNext {
+		if !h.svc.Behind(set, p) {
 			delete(asked, p.ID)
 			continue
 		}
@@ -103,7 +110,7 @@ func (h *handlers) tellAuthority(ctx context.Context, asked map[string]time.Time
 // phoneAuthority counts the phones that do not have the authority of the
 // server's certificate yet, and those nothing hands it to (kit.Deps).
 func (h *handlers) phoneAuthority(ctx context.Context) (waits, never int, err error) {
-	if h.svc.Trust == nil || !h.svc.Trust().HandedOver() {
+	if h.svc.Trust == nil {
 		return 0, 0, nil
 	}
 	set, err := h.svc.Settings(ctx)
@@ -123,6 +130,60 @@ func (h *handlers) phoneAuthority(ctx context.Context) (waits, never int, err er
 		}
 	}
 	return waits, never, nil
+}
+
+// phonesAndCertificates answers the certificate manager about the phones.
+type phonesAndCertificates struct{ svc *prov.Service }
+
+func (p phonesAndCertificates) Lacking(ctx context.Context, next certs.Trust) (int, error) {
+	phones, _, err := p.svc.Lacking(ctx, next)
+	return len(phones), err
+}
+
+func (p phonesAndCertificates) Hosts(ctx context.Context) ([]string, error) {
+	// A phone from before the server remembered its hosts counts too
+	if err := p.svc.NoteHosts(ctx); err != nil {
+		return nil, err
+	}
+	return p.svc.Hosts(ctx)
+}
+
+// phonesLacking names the phones that would refuse the certificate that
+// waits, at most maxLacking, and counts them all (kit.Deps).
+func (h *handlers) phonesLacking(ctx context.Context) ([]kit.LackingPhone, int, error) {
+	if h.svc.Trust == nil {
+		return nil, 0, nil
+	}
+	next := h.svc.Trust().Next
+	if next == nil {
+		return nil, 0, nil
+	}
+	phones, why, err := h.svc.Lacking(ctx, *next)
+	if err != nil {
+		return nil, 0, err
+	}
+	var out []kit.LackingPhone
+	for i, p := range phones[:min(len(phones), maxLacking)] {
+		ph, err := h.svc.Store.Phone(ctx, p.ID)
+		if errors.Is(err, prov.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+		l := kit.LackingPhone{ID: ph.ID, Why: why[i], Model: ph.Model, Number: ph.ExtensionNumber, Name: ph.ExtensionName, DepartmentID: ph.DepartmentID}
+		if m := h.svc.Catalog.Model(ph.Model); m != nil {
+			l.Model = m.Name
+			if v := h.svc.Catalog.Vendor(m.VendorID); v != nil {
+				l.Model = v.Name + " " + m.Name
+			}
+		}
+		if ph.LastFetch != nil {
+			l.LastFetchAt = ph.LastFetch.At
+		}
+		out = append(out, l)
+	}
+	return out, len(phones), nil
 }
 
 // waitingSince is since when a DECT base has not fetched its configuration

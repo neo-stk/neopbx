@@ -2,6 +2,7 @@ import { test as base, expect, type Page, type Request } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import { authFile, type Role } from './roles.ts';
+import { stepUpsAnswered } from './people/actions.ts';
 
 /**
  * Every test fails on a console error, an uncaught exception, a CSP
@@ -112,6 +113,7 @@ export const test = base.extend<{
 					console.error(`CSP violation: ${e.violatedDirective} ${e.blockedURI}`);
 				});
 			});
+			const refused: { text: string; code: Promise<string | undefined> }[] = [];
 			// Firefox says a request its service worker answered "encountered an
 			// unexpected error" when a navigation aborts it during the answer, even
 			// one answered from the cache. Such a message counts only when no
@@ -160,10 +162,19 @@ export const test = base.extend<{
 			});
 			page.on('response', (r) => {
 				if (r.status() < 400) return;
-				problems.list.push(`http ${r.status()}: ${r.request().method()} ${r.url()}`);
+				const text = `http ${r.status()}: ${r.request().method()} ${r.url()}`;
+				if (r.status() === 403) {
+					const code = r.json().then(
+						(b: { code?: string }) => b.code,
+						() => undefined
+					);
+					refused.push({ text, code });
+				} else problems.list.push(text);
 				recordEvent(`${r.status()} ${r.url()}`);
 			});
 			await use(problems);
+			for (const { text, code } of refused)
+				if ((await code) !== 'step_up_required' || !stepUpsAnswered.has(page)) problems.list.push(text);
 			for (const { key, text } of networkMessages) {
 				const remaining = networkEvents.get(key) ?? 0;
 				if (remaining > 0) networkEvents.set(key, remaining - 1);

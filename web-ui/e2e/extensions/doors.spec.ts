@@ -8,8 +8,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test e2e/extensions/doors
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { bodyOf, confirm, dialog, nextRequest, stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
+import { bodyOf, confirm, nextRequest, stepUpIfAsked } from '../people/actions.ts';
 import { write } from '../stack.ts';
 import { deleteNumbers, makeExtension, ownerApi, sheet, toast } from './actions.ts';
 
@@ -23,7 +22,6 @@ test('an extension becomes a door station, changes, and becomes an ordinary one 
 }) => {
 	await deleteNumbers(baseURL!, ['268']);
 	const id = await makeExtension(baseURL!, '268', 'Yard gate');
-	const asked = dialog(page, 'Confirm it is you');
 	const section = page.getByRole('region', { name: 'Door', exact: true });
 	try {
 		await page.goto(`/admin/devices/rooms/${id}`);
@@ -50,10 +48,7 @@ test('an extension becomes a door station, changes, and becomes an ordinary one 
 			tones: 'rfc4733',
 			outside: false
 		});
-		const done = toast(page, 'The door of Yard gate was saved.');
-		await expect(asked.or(done).first()).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
-		await expect(done).toBeVisible();
+		await stepUpIfAsked(page, toast(page, 'The door of Yard gate was saved.'));
 		await expect(section).toContainText('201 Jonas');
 		await expect(page.locator('main')).not.toContainText('4711');
 		await expectNoAxeViolations(page);

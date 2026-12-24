@@ -10,6 +10,8 @@ import '../../../core/platform/recording_audio.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../calls/call_providers.dart';
+import '../../dialpad/number_format.dart';
+import '../../recordings/recordings_repository.dart' show MissingSide;
 import '../recent_models.dart';
 import '../recent_providers.dart';
 
@@ -158,6 +160,24 @@ class _RecordingPlayerCardState extends ConsumerState<RecordingPlayerCard> {
     return _playback.position;
   }
 
+  String _missing(MissingSide m) {
+    final l10n = context.l10n;
+    final s = m.side;
+    final party = s.name.isNotEmpty
+        ? s.name
+        : s.number.isNotEmpty
+        ? formatNumber(s.number)
+        : l10n.recentHiddenNumber;
+    final from = _formatClock(m.from);
+    final to = m.to;
+    if (to == null) {
+      return m.from == Duration.zero ? l10n.recordingsMissingAll(party) : l10n.recordingsMissingFrom(from, party);
+    }
+    return m.from == Duration.zero
+        ? l10n.recordingsMissingUntil(party, _formatClock(to))
+        : l10n.recordingsMissingRange(from, party, _formatClock(to));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.neo;
@@ -179,6 +199,7 @@ class _RecordingPlayerCardState extends ConsumerState<RecordingPlayerCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        for (final m in widget.recording.missing) Text(_missing(m), style: NeoText.caption.copyWith(color: c.ink2)),
         Row(
           children: [
             NeoIconButton(

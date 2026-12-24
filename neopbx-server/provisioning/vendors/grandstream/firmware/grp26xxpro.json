@@ -1,7 +1,11 @@
 {
   "name": "1.0.15.23 (Pro)",
   "sources": [
-    {"title": "Grandstream Configuration Template archive: grp26xx_pro_config_alias_1.0.15.23.xml (XML aliases)", "version": "archive of 2026-12-02", "url": "https://www.grandstream.com/hubfs/Support%20Tools/config-template-12022026.zip"}
+    {
+      "title": "Grandstream Configuration Template archive: grp26xx_pro_config_alias_1.0.15.23.xml (XML aliases)",
+      "version": "archive of 2026-12-02",
+      "url": "https://www.grandstream.com/hubfs/Support%20Tools/config-template-12022026.zip"
+    }
   ],
   "settings": [
     "account.N.audio.cryptoLifeTime",
@@ -1080,6 +1084,7 @@
     "transfer.nontransfer.mpk.enable",
     "trustedCACertificates.load",
     "trustedCACertificates.trustedCACertificate.1",
+    "trustedCACertificates.trustedCACertificate.2",
     "userdata.autoclean.enable",
     "users.admin.password",
     "users.user.password",

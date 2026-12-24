@@ -156,6 +156,7 @@ import {
 	RecordingCut,
 	RecordingPage,
 	RecordingParty,
+	RecordingMissingSide,
 	RecordingPause,
 	RecordingRule,
 	RecordingRulePage,
@@ -615,6 +616,7 @@ const PAIRS: [string, unknown, string][] = [
 	['RecordingCut', RecordingCut, 'RecordingCut'],
 	['RecordingPage', RecordingPage, 'RecordingPage'],
 	['RecordingParty', RecordingParty, 'RecordingParty'],
+	['RecordingMissingSide', RecordingMissingSide, 'RecordingMissingSide'],
 	['RecordingPause', RecordingPause, 'RecordingPause'],
 	['RecordingRule', RecordingRule, 'RecordingRule'],
 	['RecordingRulePage', RecordingRulePage, 'RecordingRulePage'],
@@ -945,6 +947,7 @@ const FILE_PAIRS: Record<string, string[]> = {
 		'SourceState=CertificateStatus.sources[]',
 		'ACMEState=CertificateStatus.acme',
 		'CertificateStatus',
+		'CertificateWaits',
 		'Certificate'
 	],
 	'chat.ts': ['ChatParty', 'ChatSystemLine', 'ChatPerson', 'ChatAbilities'],

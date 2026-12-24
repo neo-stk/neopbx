@@ -1,7 +1,6 @@
 package certs
 
 import (
-	"bytes"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -18,6 +17,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -41,10 +41,6 @@ const (
 	// one year before it, so phones hold both for a year.
 	nextAuthorityWithin   = 2 * 365 * 24 * time.Hour
 	switchAuthorityWithin = (SelfSignedDays + 1) * 24 * time.Hour
-	// legacyOverlap is how long phones get both the authority and an older
-	// certificate that signed itself before the authority signs its
-	// successor.
-	legacyOverlap = 30 * 24 * time.Hour
 )
 
 // authority is an authority of this server with its key.
@@ -220,38 +216,41 @@ func (s *Store) authorities(now time.Time) ([]*authority, error) {
 	return []*authority{cur, next}, nil
 }
 
-// SelfSigned makes a certificate for host that the server's own authority
-// signs, with the authority as its chain. It does not keep it.
-func (s *Store) SelfSigned(host string, now time.Time) (*Bundle, error) {
+// SelfSigned makes a certificate for host, and for names phones still use,
+// that the server's own authority signs, with the authority as its chain. It
+// does not keep it.
+func (s *Store) SelfSigned(host string, now time.Time, also ...string) (*Bundle, error) {
 	list, err := s.authorities(now)
 	if err != nil {
 		return nil, fmt.Errorf("the server's own authority: %w", err)
 	}
-	return selfSigned(host, now, list[0])
+	return selfSigned(append([]string{host}, also...), now, list[0])
 }
 
-// Trust is what checks the certificate in use.
+// Trust is what checks a certificate: the one in use, and as Next one that
+// waits for phones.
 type Trust struct {
 	// Public: it leads to an authority the system trusts, and phones and
 	// browsers do too.
 	Public bool
 	// StandIn: the self-signed certificate serves for now, because the chosen
 	// source has none to use: an ACME order runs or failed, a file is gone.
-	// Phones are told nothing about it. One that got the server's own
-	// authority and checks with nothing else would refuse the chosen
-	// source's certificate once it is there.
+	// Phones are told nothing about it: it is meant to go again soon.
 	StandIn bool
-	// Authorities check a certificate that is not Public: the one that
-	// checks the certificate in use first, then those that will check its
-	// successors. Empty when the server does not have the authority: an
-	// upload without it.
+	// Authorities check the certificate: those that check it now first, then
+	// those that will check its successors. Empty when the server does not have
+	// the authority: an upload without it.
 	Authorities []*x509.Certificate
+	// Next is what checks the certificate that waits until phones are ready
+	// for it, nil while none does (change.go).
+	Next *Trust
 
-	// Leaf is the certificate in use.
+	// Leaf is the certificate.
 	Leaf *x509.Certificate
 }
 
-// HandedOver reports whether phones are given the authorities at all.
+// HandedOver reports whether phones are given the authorities of a
+// certificate no public authority signed.
 func (t Trust) HandedOver() bool { return !t.Public && !t.StandIn }
 
 // Names reports whether the certificate in use names a host.
@@ -260,18 +259,18 @@ func (t Trust) Names(host string) bool {
 }
 
 // Known reports whether one of the fingerprints (Fingerprint) is an
-// authority that checks the certificate in use.
+// authority that checks the certificate.
 func (t Trust) Known(fingerprints []string) bool {
 	if len(t.Authorities) == 0 {
 		return false
 	}
-	want := Fingerprint(t.Authorities[0])
-	for _, f := range fingerprints {
-		if f == want {
-			return true
-		}
+	// A public certificate may lead to several, each of which checks it; the
+	// later ones of any other check its successors
+	now := t.Authorities[:1]
+	if t.Public {
+		now = t.Authorities
 	}
-	return false
+	return slices.ContainsFunc(now, func(c *x509.Certificate) bool { return slices.Contains(fingerprints, Fingerprint(c)) })
 }
 
 // Fingerprint is a certificate's SHA-256, lowercase hex.
@@ -280,44 +279,41 @@ func Fingerprint(c *x509.Certificate) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Trust says what a phone needs to check the certificate in use.
+// Trust says what a phone needs to check the certificate in use and the one
+// that waits for phones.
 func (m *Manager) Trust() Trust {
 	m.mu.Lock()
-	b, src, own, chosen := m.active.Load(), m.activeSource, m.own, m.settings.Source
-	m.mu.Unlock()
+	defer m.mu.Unlock()
+	b := m.active.Load()
 	if b == nil {
 		return Trust{Public: true}
 	}
-	t := Trust{Public: b.Info.Trusted, Leaf: b.TLS.Leaf}
-	if t.Public {
-		return t
+	t := m.trustOf(b, m.activeSource)
+	if w := m.waits; w != nil {
+		next := m.trustOf(w.b, w.src)
+		t.Next = &next
 	}
-	if src == SourceSelfSigned && chosen != SourceSelfSigned {
-		t.StandIn = true
-		return t
+	t.StandIn = !t.Public && m.use.StandIn && t.Next == nil
+	if t.StandIn {
+		t.Authorities = nil
 	}
-	add := func(c *x509.Certificate) {
-		for _, have := range t.Authorities {
-			if bytes.Equal(have.Raw, c.Raw) {
-				return
+	return t
+}
+
+// trustOf is what checks a certificate of a source. m.mu is held.
+func (m *Manager) trustOf(b *Bundle, src Source) Trust {
+	t := Trust{Public: b.Info.Trusted, Leaf: b.TLS.Leaf, Authorities: slices.Clone(b.anchors)}
+	if src == SourceSelfSigned && !t.Public {
+		for _, c := range m.own {
+			if !slices.ContainsFunc(t.Authorities, c.Equal) {
+				t.Authorities = append(t.Authorities, c)
 			}
-		}
-		t.Authorities = append(t.Authorities, c)
-	}
-	chain := b.TLS.Certificate
-	if top, err := x509.ParseCertificate(chain[len(chain)-1]); err == nil && isSelfSigned(top) {
-		add(top)
-	}
-	if src == SourceSelfSigned {
-		for _, c := range own {
-			add(c)
 		}
 	}
 	return t
 }
 
-// loadOwn reads the server's own authorities, for Trust, while the
-// self-signed source is in use.
+// loadOwn reads the server's own authorities, for Trust.
 func (m *Manager) loadOwn(now time.Time) {
 	list, err := m.store.authorities(now)
 	if err != nil {
@@ -331,15 +327,4 @@ func (m *Manager) loadOwn(now time.Time) {
 	m.mu.Lock()
 	m.own = own
 	m.mu.Unlock()
-}
-
-// waitsForAuthority reports whether an older certificate that signed itself
-// stays a while longer although its renewal is due: phones get the authority
-// before the certificate it signs. The host it names and its end do not wait.
-func (m *Manager) waitsForAuthority(b *Bundle, now time.Time) bool {
-	m.mu.Lock()
-	own := m.own
-	m.mu.Unlock()
-	return isSelfSigned(b.TLS.Leaf) && len(own) > 0 && now.Sub(own[0].NotBefore) < legacyOverlap &&
-		b.Info.NotAfter.Sub(now) > legacyOverlap
 }

@@ -3383,6 +3383,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recordingsLoadFailed => '녹음을 불러올 수 없습니다.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: 녹음되지 않음';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: $from부터 녹음되지 않음';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: $from부터 $to까지 녹음되지 않음';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: $to까지 녹음되지 않음';
+  }
+
+  @override
   String get recordingsNotPlayable => '이 녹음에는 재생할 파일이 없습니다.';
 
   @override

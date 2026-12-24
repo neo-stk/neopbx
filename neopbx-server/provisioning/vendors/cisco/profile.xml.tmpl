@@ -10,7 +10,7 @@
   <Resync_Periodic ua="na">{{.ResyncSeconds}}</Resync_Periodic>
   <Profile_Rule ua="na">{{x .ProfileRule}}</Profile_Rule>
 {{- if .AuthorityURL}}
-  <!-- The authority of the server's certificate, which no public authority signed -->
+  <!-- The authority of the server's certificate -->
   <Custom_CA_URL ua="na">{{x .AuthorityURL}}</Custom_CA_URL>
 {{- end}}
 {{- if .FirmwareURL}}

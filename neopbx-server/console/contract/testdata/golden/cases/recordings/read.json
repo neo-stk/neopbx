@@ -118,6 +118,7 @@
       "id": "<id>",
       "keep_until": "<time>",
       "location": "local",
+      "missing_sides": [],
       "paused_ms": 0,
       "pauses": [],
       "reason": "rule",

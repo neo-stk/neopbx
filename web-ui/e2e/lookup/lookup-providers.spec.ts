@@ -9,24 +9,15 @@
  *
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test lookup
  */
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
+import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
 
 /** The step-up the first change asks for is no failure */
 test.use({ allowProblems: /http 403: (POST|PATCH|PUT|DELETE) .*\/api\/lookup|status of 403/ });
-
-/** Waits for the step-up dialog or for done, and confirms the password when asked: an earlier
- * spec's step-up of the same account may still hold */
-async function stepUpIfAsked(page: Page, done: Locator) {
-	const asked = dialog(page, 'Confirm it is you');
-	await expect(asked.or(done).first()).toBeVisible({ timeout: SLOW });
-	if (await asked.isVisible()) await stepUp(page, e2ePassword());
-}
 
 const PAGE = 'Settings';
 

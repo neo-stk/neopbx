@@ -3452,6 +3452,26 @@ class AppLocalizationsNl extends AppLocalizations {
   String get recordingsLoadFailed => 'De opnamen konden niet worden geladen.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: niet opgenomen';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: niet opgenomen vanaf $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: niet opgenomen van $from tot $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: niet opgenomen tot $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Deze opname heeft geen bestand om af te spelen.';
 
   @override

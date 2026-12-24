@@ -39,6 +39,7 @@
 	import { phoneText } from '#lib/i18n/phone.ts';
 	import { link } from '#lib/nav.ts';
 	import { askAndDelete } from '#lib/recordings/delete.ts';
+	import MissingSides from '#lib/recordings/MissingSides.svelte';
 	import {
 		errorKey,
 		fileName,
@@ -425,6 +426,9 @@
 										right: partyText(primaryRec.to)
 									})}
 								</p>
+							{/if}
+							{#if primaryRec.missing_sides.length > 0}
+								<p class="rec-note"><MissingSides recording={primaryRec} /></p>
 							{/if}
 							{#if primaryRec.reason === 'on_demand'}
 								<p class="rec-note">

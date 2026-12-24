@@ -642,7 +642,11 @@ func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
 	for _, way := range []string{"retrieve", "return", "caller"} {
 		t.Run(way, func(t *testing.T) {
 			t.Parallel()
-			setup, parked := parkRestartSetup(t, 12*time.Second)
+			timeout := 2 * time.Minute
+			if way == "return" {
+				timeout = 15 * time.Second
+			}
+			setup, parked := parkRestartSetup(t, timeout)
 			pbx := calls.Start(t, setup)
 			ctx := pbx.WaitRegistered()
 			a1, b1, c1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
@@ -661,13 +665,12 @@ func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
 			must(t, parker.Transfer(ctx, "700"))
 			must(t, parker.WaitEnded(ctx))
 			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
-			parkedAt := time.Now()
 			if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool {
 				return len(r.Segments) > 0 && r.Segments[len(r.Segments)-1].Kind == "park"
 			}); err != nil {
 				t.Fatal(err)
 			}
-			time.Sleep(2 * time.Second)
+			must(t, pbx.Engine().Sync(ctx)) // Asterisk has the call's snapshot
 
 			pbx.StopEngine()
 			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
@@ -675,13 +678,16 @@ func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
 			// The rest of the test has a minute of its own
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
-			time.Sleep(3 * time.Second)
-			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
-			list, err := pbx.Engine().Parked(ctx)
-			must(t, err)
+			var list map[string][]engine.ParkedCall
+			for len(list["s1"]) == 0 {
+				time.Sleep(20 * time.Millisecond)
+				list, err = pbx.Engine().Parked(ctx)
+				must(t, err)
+			}
 			if len(list["s1"]) != 1 || list["s1"][0].Parker.ExtensionID != parkerExt || parked() != 1 {
 				t.Fatalf("parked after the restart %+v, reported %d", list, parked())
 			}
+			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
 
 			if way != "return" {
 				taker, err := c1.Dial(ctx, "700")
@@ -693,9 +699,6 @@ func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
 			} else {
 				back, err := b1.WaitCall(ctx)
 				must(t, err)
-				if since := time.Since(parkedAt); since < 11*time.Second || since > 15*time.Second {
-					t.Errorf("the call came back %s after it was parked, want 12 s", since.Round(time.Second))
-				}
 				must(t, back.Answer(ctx))
 				must(t, back.HearsOnly(ctx, a1.Tone()))
 				must(t, out.HearsOnly(ctx, b1.Tone()))
@@ -708,6 +711,10 @@ func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
 			for _, s := range rec.Segments {
 				if s.Kind == "park" {
 					park += s.Result + " "
+					// By the engine's clock: a busy machine lets the phone ring later
+					if took := s.EndedAt.Sub(s.StartedAt); way == "return" && (took < timeout-time.Second || took > timeout+3*time.Second) {
+						t.Errorf("the call came back %s after it was parked, want %s", took, timeout)
+					}
 				}
 			}
 			if want := map[string]string{"retrieve": "retrieved ", "return": "timeout ", "caller": "retrieved "}[way]; park != want {

@@ -12,10 +12,18 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test settings/backups
  */
 import { rmSync } from 'node:fs';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
+import {
+	answerStepUps,
+	confirm,
+	dialog,
+	nextRequest,
+	open,
+	rowMenu,
+	stepUpIfAsked
+} from '../people/actions.ts';
+import { ownerSteppedUp } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -33,12 +41,7 @@ async function openTab(page: Page) {
 
 const list = (page: Page) => page.getByRole('list', { name: 'Backups' });
 
-/** Waits for the step-up dialog or for done, and confirms the password when asked */
-async function stepUpIfAsked(page: Page, done: Locator) {
-	const asked = dialog(page, 'Confirm it is you');
-	await expect(asked.or(done).first()).toBeVisible();
-	if (await asked.isVisible()) await stepUp(page, e2ePassword());
-}
+test.beforeEach(({ page }) => answerStepUps(page));
 
 test('shows the seeded backups, the schedule and the target, in light and dark, and axe finds nothing', async ({
 	page
@@ -78,13 +81,13 @@ test('downloads a backup after a step-up', async ({ page }) => {
 	await openTab(page);
 	const download = page.waitForEvent('download');
 	await rowMenu(page, 'Actions for After the e2e run', 'Download');
-	const asked = dialog(page, 'Confirm it is you');
-	const first = await Promise.race([download.then(() => 'download'), asked.waitFor().then(() => 'asked')]);
-	if (first === 'asked') await stepUp(page, e2ePassword());
+	await stepUpIfAsked(page, download);
 	expect((await download).suggestedFilename()).toMatch(/^neopbx-\d{8}-\d{6}-manual-[0-9a-f]{6}\.tar$/);
 });
 
-test('a restore with a wrong passphrase is refused and changes nothing', async ({ page }) => {
+test('a restore with a wrong passphrase is refused and changes nothing', async ({ page, baseURL }) => {
+	// The question for the password would close the dialog (#2994)
+	await ownerSteppedUp(baseURL!);
 	await openTab(page);
 	await rowMenu(page, 'Actions for After the e2e run', 'Restore…');
 	const d = dialog(page, 'Restore backup');
@@ -98,7 +101,10 @@ test('a restore with a wrong passphrase is refused and changes nothing', async (
 	await expect(list(page)).toContainText('Before the phone rollout');
 });
 
-test('finds a backup on a target and refuses a wrong passphrase before it is fetched', async ({ page }) => {
+test('finds a backup on a target and refuses a wrong passphrase before it is fetched', async ({
+	page,
+	baseURL
+}) => {
 	const folder = '/tmp/neopbx-e2e-offsite';
 	try {
 		await openTab(page);
@@ -126,6 +132,8 @@ test('finds a backup on a target and refuses a wrong passphrase before it is fet
 		const row = found.getByRole('listitem').filter({ hasText: 'Kept offsite' });
 		await expect(row).toContainText('Opens with its passphrase');
 		await expectNoAxeViolations(page);
+		// As above
+		await ownerSteppedUp(baseURL!);
 		await row.getByRole('button').click();
 		const d = dialog(page, 'Restore backup');
 		await expect(d.getByText(/Everything on this server is replaced/)).toBeVisible();

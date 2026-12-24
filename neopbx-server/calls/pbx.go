@@ -127,10 +127,10 @@ type Device struct {
 	UserAgent string
 }
 
-// tlsPaths are where the test's certificate goes in the container.
+// TLSCertPath and TLSKeyPath are where the test's certificate goes in the container.
 const (
-	tlsCertPath = "/etc/neopbx/tls/cert.pem"
-	tlsKeyPath  = "/etc/neopbx/tls/key.pem"
+	TLSCertPath = "/etc/neopbx/tls/cert.pem"
+	TLSKeyPath  = "/etc/neopbx/tls/key.pem"
 )
 
 // Outside says how the server reaches the public network of a test.
@@ -545,8 +545,8 @@ func Start(t *testing.T, s Setup) *PBX {
 			}
 		}
 		uploads = append(uploads, sandbox.Upload{Dir: "/etc", Files: map[string][]byte{
-			strings.TrimPrefix(tlsCertPath, "/etc/"): p.tls.certPEM,
-			strings.TrimPrefix(tlsKeyPath, "/etc/"):  p.tls.keyPEM,
+			strings.TrimPrefix(TLSCertPath, "/etc/"): p.tls.certPEM,
+			strings.TrimPrefix(TLSKeyPath, "/etc/"):  p.tls.keyPEM,
 		}})
 	}
 	p.Asterisk = sandbox.StartAsterisk(t, sandbox.AsteriskSpec{
@@ -950,9 +950,9 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 			hint.DeviceIDs = append(hint.DeviceIDs, d.ID)
 			if d.SRTP {
 				cfg.System.TLS.Enabled = true
-				cfg.System.TLSCertFile, cfg.System.TLSKeyFile = tlsCertPath, tlsKeyPath
+				cfg.System.TLSCertFile, cfg.System.TLSKeyFile = TLSCertPath, TLSKeyPath
 				// The test's certificate is its own authority.
-				cfg.System.TLSCAFile = tlsCertPath
+				cfg.System.TLSCAFile = TLSCertPath
 			}
 		}
 		if len(hint.DeviceIDs) > 0 || hint.CustomState {

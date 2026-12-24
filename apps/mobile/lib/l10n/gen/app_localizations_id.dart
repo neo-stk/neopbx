@@ -3441,6 +3441,26 @@ class AppLocalizationsId extends AppLocalizations {
   String get recordingsLoadFailed => 'Rekaman tidak bisa dimuat.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: tidak direkam';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: tidak direkam mulai $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: tidak direkam dari $from sampai $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: tidak direkam sampai $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Rekaman ini tidak punya berkas untuk diputar.';
 
   @override

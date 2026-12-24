@@ -70,7 +70,7 @@ const phoneColumns = `p.id, p.mac, p.model, p.device_id, COALESCE(e.department_i
 	COALESCE(e.number, ''), COALESCE(e.name, ''), p.keys, p.settings, p.token_generation,
 	p.window_until, p.window_address, p.known_addresses, p.admin_password, p.redirect, p.last_fetch_at,
 	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.last_fetch_ipuis,
-	p.last_fetch_authorities, p.last_fetch_config, p.config_waiting_since, p.certified_mac, p.ipui, p.created_at, p.updated_at`
+	p.last_fetch_authorities, p.last_fetch_hosts, p.last_fetch_config, p.config_waiting_since, p.certified_mac, p.ipui, p.created_at, p.updated_at`
 
 const phoneFrom = ` FROM phones p LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id`
 
@@ -80,10 +80,10 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	var device sql.NullInt64
 	var keys, settings, known, sealed string
 	var window, lastAt, waiting, created, updated httpx.Time
-	var lastAddr, lastUA, lastFW, lastIPUIs, lastAuthorities, lastConfig string
+	var lastAddr, lastUA, lastFW, lastIPUIs, lastAuthorities, lastHosts, lastConfig string
 	if err := row.Scan(&id, &p.MAC, &p.Model, &device, &p.DepartmentID, &p.DeviceName, &p.ExtensionNumber, &p.ExtensionName, &keys, &settings, &p.TokenGeneration,
 		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &lastIPUIs,
-		&lastAuthorities, &lastConfig, &waiting, &p.CertifiedMAC, &p.IPUI, &created, &updated); err != nil {
+		&lastAuthorities, &lastHosts, &lastConfig, &waiting, &p.CertifiedMAC, &p.IPUI, &created, &updated); err != nil {
 		return p, err
 	}
 	p.ID = strconv.FormatInt(id, 10)
@@ -109,7 +109,7 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	p.WindowUntil = window.Time
 	if !lastAt.IsZero() {
 		p.LastFetch = &prov.LastFetch{At: lastAt.Time, Address: lastAddr, UserAgent: lastUA, Firmware: lastFW, IPUIs: strings.Fields(lastIPUIs),
-			Authorities: strings.Fields(lastAuthorities), Config: lastConfig}
+			Authorities: strings.Fields(lastAuthorities), Hosts: strings.Fields(lastHosts), Config: lastConfig}
 	}
 	p.WaitingSince = waiting.Time
 	p.CreatedAt, p.UpdatedAt = created.Time, updated.Time
@@ -511,11 +511,11 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE phones SET known_addresses = ?, last_fetch_at = ?, last_fetch_address = ?,
-			last_fetch_user_agent = ?, last_fetch_firmware = ?, last_fetch_ipuis = ?, last_fetch_authorities = ?, last_fetch_config = ?,
+			last_fetch_user_agent = ?, last_fetch_firmware = ?, last_fetch_ipuis = ?, last_fetch_authorities = ?, last_fetch_hosts = ?, last_fetch_config = ?,
 			config_waiting_since = CASE WHEN ? = 1 THEN NULL ELSE config_waiting_since END, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END,
 			served_endpoint = ? WHERE id = ?`,
 			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, strings.Join(last.IPUIs, " "),
-			strings.Join(last.Authorities, " "), last.Config, settles, certified, served[strconv.FormatInt(n, 10)], n)
+			strings.Join(last.Authorities, " "), strings.Join(last.Hosts, " "), last.Config, settles, certified, served[strconv.FormatInt(n, 10)], n)
 		return err
 	})
 }
@@ -608,9 +608,19 @@ func (s *Store) SetWaiting(ctx context.Context, id, config string, since time.Ti
 	return err
 }
 
+// NoteHosts implements provisioning.Store.
+func (s *Store) NoteHosts(ctx context.Context, id string, hosts []string) error {
+	n, ok := parseID(id)
+	if !ok {
+		return prov.ErrNotFound
+	}
+	_, err := s.db.Exec(ctx, `UPDATE phones SET last_fetch_hosts = ? WHERE id = ? AND last_fetch_hosts = ''`, strings.Join(hosts, " "), n)
+	return err
+}
+
 // Fetched implements provisioning.Store.
 func (s *Store) Fetched(ctx context.Context) ([]prov.FetchedPhone, error) {
-	rows, err := s.db.Query(ctx, `SELECT p.id, p.model, p.last_fetch_at, p.last_fetch_authorities,
+	rows, err := s.db.Query(ctx, `SELECT p.id, p.model, p.last_fetch_at, p.last_fetch_authorities, p.last_fetch_hosts,
 		(SELECT COUNT(*) FROM devices d WHERE d.transport = 'tls' AND (d.id = p.device_id OR d.id IN (SELECT h.device_id FROM phone_handsets h WHERE h.phone_id = p.id)))
 		FROM phones p WHERE p.last_fetch_at IS NOT NULL ORDER BY p.id`)
 	if err != nil {
@@ -621,13 +631,13 @@ func (s *Store) Fetched(ctx context.Context) ([]prov.FetchedPhone, error) {
 	for rows.Next() {
 		var id, tls int64
 		var at httpx.Time
-		var authorities string
+		var authorities, hosts string
 		p := prov.FetchedPhone{}
-		if err := rows.Scan(&id, &p.Model, &at, &authorities, &tls); err != nil {
+		if err := rows.Scan(&id, &p.Model, &at, &authorities, &hosts, &tls); err != nil {
 			return nil, err
 		}
 		p.OverTLS = tls > 0
-		p.ID, p.LastFetch = strconv.FormatInt(id, 10), &prov.LastFetch{At: at.Time, Authorities: strings.Fields(authorities)}
+		p.ID, p.LastFetch = strconv.FormatInt(id, 10), &prov.LastFetch{At: at.Time, Authorities: strings.Fields(authorities), Hosts: strings.Fields(hosts)}
 		out = append(out, p)
 	}
 	return out, rows.Err()

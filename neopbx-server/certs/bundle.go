@@ -31,6 +31,8 @@ type Bundle struct {
 	Info   Info
 	// TLS is the pair for crypto/tls.
 	TLS tls.Certificate
+	// anchors are the authorities that check it (Manager.setTrust).
+	anchors []*x509.Certificate
 }
 
 // Info describes a certificate without its key. It is what the API, the

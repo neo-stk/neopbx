@@ -1384,10 +1384,19 @@ void main(List<String> args) {
 
     Future<String> said(Process p) => p.stdout.transform(utf8.decoder).transform(const LineSplitter()).first;
 
-    // Its files stay open until it has ended, and Windows removes no open file
+    // Its files stay open until it has ended, and Windows removes no open file.
+    // It ends by itself: on Windows dart runs the script in a process of its
+    // own, which a kill does not reach
     Future<void> end(Process p) async {
-      p.kill(ProcessSignal.sigkill);
-      await p.exitCode;
+      p.stdin.done.ignore();
+      p.stdin.writeln();
+      await p.exitCode.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () {
+          p.kill(ProcessSignal.sigkill);
+          return p.exitCode;
+        },
+      );
     }
 
     test('when the other process is suspended, and takes over at once when it is gone (#2660)', () async {

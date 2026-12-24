@@ -15,8 +15,7 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { e2ePassword } from '../roles.ts';
-import { bodyOf, confirm, dialog, nextRequest, open, stepUp } from '../people/actions.ts';
+import { bodyOf, confirm, dialog, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
 import { deleteNumbers, makeExtension, ownerApi } from '../extensions/actions.ts';
 import { write } from '../stack.ts';
 
@@ -125,10 +124,8 @@ test.describe('a phone NeoPBX does not know', () => {
 		await sheet.getByRole('textbox', { name: /^Name/ }).fill('Panasonic KX-HDV130');
 		const created = nextRequest(page, 'POST', /^\/api\/devices$/);
 		await sheet.getByRole('button', { name: 'Add phone' }).click();
-		const asked = dialog(page, 'Confirm it is you');
 		const heading = page.getByRole('heading', { level: 1, name: 'Panasonic KX-HDV130' });
-		await expect(asked.or(heading)).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, heading);
 		expect(bodyOf(await created)).toMatchObject({ name: 'Panasonic KX-HDV130', kind: 'desk_phone' });
 		await expect(heading).toBeVisible();
 		// Just made: the password is there this once, with the other values
@@ -143,9 +140,7 @@ test.describe('a phone NeoPBX does not know', () => {
 		await expect(heading).toBeVisible();
 		const reveal = nextRequest(page, 'POST', /^\/api\/devices\/\d+\/password\/reveal$/);
 		await page.getByRole('button', { name: 'Show password' }).click();
-		const again = dialog(page, 'Confirm it is you');
 		await reveal;
-		if (await again.isVisible()) await stepUp(page, e2ePassword());
 		await expect(page.getByRole('button', { name: 'Show password' })).toHaveCount(0);
 
 		await page.goto(
@@ -163,10 +158,8 @@ test.describe('a phone NeoPBX does not know', () => {
 		await page.getByRole('textbox', { name: /MAC address/ }).fill('00:15:65:aa:bb:30');
 		const switched = nextRequest(page, 'POST', /^\/api\/phones$/);
 		await page.getByRole('button', { name: 'Set up automatically' }).click();
-		const third = dialog(page, 'Confirm it is you');
 		const phoneHeading = page.getByRole('heading', { level: 1, name: 'Phone 00:15:65:aa:bb:30' });
-		await expect(third.or(phoneHeading)).toBeVisible();
-		if (await third.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, phoneHeading);
 		expect(bodyOf(await switched)).toMatchObject({
 			mac: '00:15:65:aa:bb:30',
 			model: 'yealink-t54w',
@@ -214,10 +207,8 @@ test.describe('a new phone', () => {
 		await sheet.getByRole('button', { name: 'Add phone' }).click();
 		// The phone's open window hands out the new device's SIP password, so
 		// the password is asked again unless a step-up of an earlier spec still counts (#579)
-		const asked = dialog(page, 'Confirm it is you');
 		const heading = page.getByRole('heading', { level: 1, name: 'Phone 00:04:13:e2:e0:01' });
-		await expect(asked.or(heading)).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, heading);
 		expect(bodyOf(await created)).toMatchObject({
 			mac: '00:04:13:e2:e0:01',
 			model: 'snom-d735',
@@ -268,10 +259,8 @@ test.describe('a phone of its own', () => {
 		});
 		await page.getByRole('button', { name: 'Show URL and QR code' }).click();
 		// A step-up of an earlier spec within five minutes still counts
-		const asked = dialog(page, 'Confirm it is you');
 		const d = dialog(page, 'Provisioning URL');
-		await expect(asked.or(d)).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, d);
 		await expect(d).toBeVisible();
 		await expect(d.getByText(/https:\/\/pbx\.fernhill\.example\/provisioning\/\d+\//)).toBeVisible();
 		const provisioning = answers.findLast((a) => /^\/api\/phones\/\d+\/provisioning$/.test(a.path));
@@ -363,10 +352,8 @@ test.describe('phones found on the network', () => {
 		await sheet.getByRole('combobox', { name: /Extension/ }).selectOption({ label: '302 Ada Kim' });
 		await sheet.getByRole('radio', { name: /Make a new desk phone device/ }).check();
 		await sheet.getByRole('button', { name: 'Add phone' }).click();
-		const asked = dialog(page, 'Confirm it is you');
 		const heading = page.getByRole('heading', { level: 1, name: 'Phone 00:15:65:aa:bb:50' });
-		await expect(asked.or(heading)).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, heading);
 		await expect(heading).toBeVisible();
 	});
 });
@@ -452,10 +439,8 @@ test.describe('the provisioning settings', () => {
 		await book.click();
 		const saved = nextRequest(page, 'PATCH', /^\/api\/provisioning\/settings$/);
 		await page.getByRole('button', { name: 'Save settings' }).click();
-		const asked = dialog(page, 'Confirm it is you');
 		const done = page.getByText('The provisioning settings are saved.');
-		await expect(asked.or(done)).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, done);
 		expect(bodyOf(await saved)).toMatchObject({
 			resync_minutes: 120,
 			phonebook: false,
@@ -505,9 +490,7 @@ test.describe('the handsets of a multi-cell DECT manager', () => {
 			const put = nextRequest(page, 'PUT', /^\/api\/phones\/\d+\/handsets\/2$/);
 			await sheet.getByRole('button', { name: 'Save' }).click();
 			expect(bodyOf(await put)).toMatchObject({ ipui: '0328 D3C9 18' });
-			const asked = dialog(page, 'Confirm it is you');
-			await expect(asked.or(second.getByText('0328D3C918')).first()).toBeVisible();
-			if (await asked.isVisible()) await stepUp(page, e2ePassword());
+			await stepUpIfAsked(page, second.getByText('0328D3C918'));
 			await expect(second).toContainText('272 Warehouse office');
 			await expect(second).toContainText('0328D3C918');
 

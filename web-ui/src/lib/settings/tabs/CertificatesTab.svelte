@@ -21,6 +21,7 @@
 		orderCertificate,
 		saveCertificateSettings,
 		setCertificateSource,
+		useWaitingCertificate,
 		type CertificateStatus
 	} from '#lib/api/certificates.ts';
 	import { formatDate, formatDateTime, formatNumber, formatWords } from '#lib/i18n/format.ts';
@@ -29,6 +30,7 @@
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { poll } from '#lib/state/live.ts';
+	import { link } from '#lib/nav.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -51,6 +53,7 @@
 	import {
 		SOURCE_HELP,
 		SOURCE_LABEL,
+		WAIT_REASON,
 		acmeBlocker,
 		acmeLine,
 		certificateState,
@@ -102,11 +105,11 @@
 	let error = $state<string | null>(null);
 	let uploading = $state(false);
 	let action = $state<{
-		where: 'acme' | 'self_signed' | 'upload';
+		where: 'acme' | 'self_signed' | 'upload' | 'waits';
 		text: string;
 		tone: 'ok' | 'error' | 'neutral';
 	} | null>(null);
-	let busy = $state<'' | 'order' | 'self_signed'>('');
+	let busy = $state<'' | 'order' | 'self_signed' | 'use_now'>('');
 
 	function message(err: unknown): string {
 		return err instanceof Error && err.message ? err.message : t('certs.failed');
@@ -136,7 +139,7 @@
 				if (!keepPolling(current) && action?.where === 'acme') {
 					action = current.acme.last_error_code
 						? { where: 'acme', text: current.acme.last_error ?? t('certs.failed'), tone: 'error' }
-						: { where: 'acme', text: t('certs.ordered'), tone: 'ok' };
+						: { where: 'acme', text: inUse(current, t('certs.ordered')), tone: 'ok' };
 				}
 			},
 			{ every: 2000, immediate: false }
@@ -190,7 +193,7 @@
 		busy = 'self_signed';
 		try {
 			current = await withStepUp(() => newSelfSigned());
-			action = { where: 'self_signed', text: t('certs.self_signed_done'), tone: 'ok' };
+			action = { where: 'self_signed', text: inUse(current, t('certs.self_signed_done')), tone: 'ok' };
 		} catch (err) {
 			action =
 				err instanceof StepUpCancelled ? null : { where: 'self_signed', text: message(err), tone: 'error' };
@@ -199,10 +202,33 @@
 		}
 	}
 
+	// A new certificate that waits for phones is not in use yet
+	function inUse(s: CertificateStatus, done: string): string {
+		return s.warning === 'waits_for_phones' && s.warning_text ? s.warning_text : done;
+	}
+
+	async function useNow() {
+		const ok = await confirm({
+			title: t('certs.use_now_title'),
+			message: t('certs.use_now_confirm'),
+			confirmLabel: t('certs.use_now')
+		});
+		if (!ok) return;
+		busy = 'use_now';
+		action = null;
+		try {
+			current = await withStepUp(() => useWaitingCertificate());
+		} catch (err) {
+			action = err instanceof StepUpCancelled ? null : { where: 'waits', text: message(err), tone: 'error' };
+		} finally {
+			busy = '';
+		}
+	}
+
 	function uploaded(s: CertificateStatus) {
 		current = s;
 		draft.load(toValues(s));
-		action = { where: 'upload', text: t('certs.uploaded'), tone: 'ok' };
+		action = { where: 'upload', text: inUse(s, t('certs.uploaded')), tone: 'ok' };
 	}
 
 	function errorText(err: unknown): string {
@@ -269,6 +295,45 @@
 				{/if}
 			</div>
 		</SettingsGroup>
+
+		{#if current.waits}
+			{@const waits = current.waits}
+			<SettingsGroup
+				id="certificate-next"
+				title={tn('certs.waits_one', 'certs.waits_other', waits.phones_total)}
+			>
+				<div class="source-actions">
+					<p class="source-line">{t('certs.waits_since', { date: formatDateTime(waits.since) })}</p>
+				</div>
+				<ul class="phones">
+					{#each waits.phones as p (p.id)}
+						<li>
+							<a href={link(`/admin/devices/phones/${encodeURIComponent(p.id)}`)}
+								>{[p.extension_number, p.extension_name].filter(Boolean).join(' ') || p.model}</a
+							>
+							<span>{p.model}</span>
+							<span>{t(WAIT_REASON[p.reason])}</span>
+							<span
+								>{p.last_fetch_at
+									? t('certs.waits_fetched', { date: formatDate(p.last_fetch_at) })
+									: ''}</span
+							>
+						</li>
+					{/each}
+					{#if waits.phones_total > waits.phones.length && waits.phones.length > 0}
+						<li>
+							{t('certs.waits_more', { count: formatNumber(waits.phones_total - waits.phones.length) })}
+						</li>
+					{/if}
+				</ul>
+				<div class="source-actions">
+					<div class="buttons">
+						<Button busy={busy === 'use_now'} onclick={() => void useNow()}>{t('certs.use_now_ask')}</Button>
+					</div>
+					{#if action?.where === 'waits'}<FormStatus message={action.text} tone={action.tone} />{/if}
+				</div>
+			</SettingsGroup>
+		{/if}
 
 		<SettingsGroup
 			id="certificate-host"
@@ -597,6 +662,26 @@
 	}
 	.source-line.is-error {
 		color: var(--danger);
+	}
+	.phones {
+		list-style: none;
+		margin: 0;
+		padding: 0 var(--row-pad-x);
+	}
+	.phones li {
+		display: grid;
+		grid-template-columns: 2fr 2fr 4fr max-content;
+		gap: var(--space-1) var(--space-3);
+		padding: var(--space-2) 0;
+		color: var(--text-muted);
+	}
+	.phones li + li {
+		border-top: 1px solid var(--rule);
+	}
+	@media (max-width: 720px) {
+		.phones li {
+			grid-template-columns: 1fr;
+		}
 	}
 	.buttons {
 		display: flex;

@@ -20,7 +20,13 @@ import '../../support/harness.dart';
 
 final _now = DateTime(2026, 12, 7, 10);
 
-RecordingEntry _entry(String id, {String state = 'ready', bool mayDelete = true, bool own = true}) => RecordingEntry(
+RecordingEntry _entry(
+  String id, {
+  String state = 'ready',
+  bool mayDelete = true,
+  bool own = true,
+  List<MissingSide> missing = const [],
+}) => RecordingEntry(
   id: id,
   state: state,
   startedAt: _now.subtract(const Duration(hours: 1)),
@@ -28,6 +34,7 @@ RecordingEntry _entry(String id, {String state = 'ready', bool mayDelete = true,
   from: RecordingSide(name: 'Praxis $id', number: '03023125234'),
   to: RecordingSide(name: 'Clara Fernhill', number: '200', own: own),
   mayDelete: mayDelete,
+  missing: missing,
 );
 
 class _Recordings implements RecordingsRepository {
@@ -136,6 +143,32 @@ void main() {
     await tester.tap(find.text('Praxis A'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('recording-delete-A')), findsOneWidget);
+  });
+
+  testWidgets('a recording says which side is missing, and from when until when', (tester) async {
+    const praxis = RecordingSide(name: 'Praxis A', number: '03023125234');
+    const five = Duration(seconds: 5);
+    await _openRecent(
+      tester,
+      _Recordings([
+        _entry(
+          'A',
+          missing: const [
+            MissingSide(side: praxis, from: Duration.zero, to: five),
+            MissingSide(side: praxis, from: five, to: Duration(seconds: 9)),
+            MissingSide(side: praxis, from: five),
+            MissingSide(side: praxis, from: Duration.zero),
+          ],
+        ),
+      ]),
+    );
+    await tester.tap(find.byKey(_button));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Praxis A'));
+    await tester.pumpAndSettle();
+    for (final text in ['', ' until 00:05', ' from 00:05 to 00:09', ' from 00:05 on']) {
+      expect(find.text('Praxis A: not recorded$text'), findsOneWidget);
+    }
   });
 
   testWidgets('a recording the server keeps stays in the list with its reason, one it deletes goes', (tester) async {

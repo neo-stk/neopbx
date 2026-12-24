@@ -32,6 +32,7 @@
 	import { ZIP_MAX_BYTES, deleteAll } from '#lib/recordings/bulk.ts';
 	import CutText from '#lib/recordings/CutText.svelte';
 	import { askAndDelete } from '#lib/recordings/delete.ts';
+	import MissingSides from '#lib/recordings/MissingSides.svelte';
 	import {
 		DIRECTION_KEY,
 		directionKey,
@@ -282,7 +283,8 @@
 {#snippet stateCell(r: Recording)}<Status
 		tone={stateTone(shownState(r))}
 		label={t(STATE_KEY[shownState(r)])}
-	/>{#if r.cut}<span class="cut"><CutText cut={r.cut} why={false} /></span>{/if}{/snippet}
+	/>{#if r.cut}<span class="cut"><CutText cut={r.cut} why={false} /></span
+		>{/if}{#if r.missing_sides.length}<span class="cut"><MissingSides recording={r} /></span>{/if}{/snippet}
 {#snippet actionsCell(r: Recording)}
 	<MenuButton
 		kebab

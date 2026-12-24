@@ -88,6 +88,10 @@ func (e *Engine) record(req asterisk.RecordRequest, late bool) error {
 	switch {
 	case !unconfirmed(err):
 		e.confirmed(req.Name) // or refused
+		if err == nil {
+			// From the answer: Asterisk may have taken a while to begin
+			e.listenFor(req.Name, e.now())
+		}
 	case late:
 		e.log.Warn("Asterisk did not confirm yet that a recording began", "recording", req.Name)
 		e.awaitRecording(req.Name, of)
@@ -103,6 +107,7 @@ func (e *Engine) awaitRecording(name string, of recordingTarget) {
 		e.late = map[string]recordingTarget{}
 	}
 	e.late[name] = of
+	e.listenFor(name, time.Time{})
 }
 
 // confirmed removes the variable of a recording, beside the loop.
@@ -159,6 +164,7 @@ func (e *Engine) giveUp(name string, of recordingTarget) {
 		e.givenUp = map[string]*givenUp{}
 	}
 	delete(e.late, name)
+	e.heard(name)
 	e.log.Warn("Asterisk did not confirm that a recording began; it is stopped and removed if it did", "recording", name)
 	g := &givenUp{of: of, pause: giveUpFirst}
 	e.givenUp[name] = g
@@ -234,6 +240,7 @@ func (e *Engine) recordings() asterisk.Recordings {
 // recordingSeen follows Asterisk's events about a recording the engine gave up,
 // or knows nothing of.
 func (e *Engine) recordingSeen(name string, began bool) {
+	e.heard(name)
 	if g, ok := e.givenUp[name]; ok {
 		e.lookFor(name, g)
 		return

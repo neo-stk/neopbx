@@ -9,7 +9,7 @@
   <Resync_From_SIP ua="na">Yes</Resync_From_SIP>
   <Resync_Periodic ua="na">86400</Resync_Periodic>
   <Profile_Rule ua="na">https://pbx.example.com/provisioning/7/TOKEN/</Profile_Rule>
-  <!-- The authority of the server's certificate, which no public authority signed -->
+  <!-- The authority of the server's certificate -->
   <Custom_CA_URL ua="na">https://pbx.example.com/provisioning/7/TOKEN/neopbx-ca.pem</Custom_CA_URL>
   <Upgrade_Enable ua="na">No</Upgrade_Enable>
   <!-- Port 1 -->

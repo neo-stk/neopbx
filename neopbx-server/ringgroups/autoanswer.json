@@ -73,6 +73,18 @@
         "https://www.mitel.com/sites/default/files/s3_imports/Devices%20and%20Accessories/IP%20Phones/6900%20Series/6900%20SIP%20Phones/6.4.0%20SP3/en/Mitel_6800_6900_6900w_Admin_Guide_R6.4SP3_GA.pdf"
       ],
       "note": "The administrator guide for 6.4 SP3 (Incoming Intercom) names info=alert-autoanswer with delay=0. sip allow auto answer decides whether the phone answers."
+    },
+    {
+      "id": "panasonic",
+      "name": "Panasonic",
+      "headers": {
+        "Call-Info": "<sip:auto-answer.invalid>;answer-after=0"
+      },
+      "sources": [
+        "https://docs.connect.panasonic.com/pcc/support/sipphone/download/HDV230/fw/releasenote/HDV230_new.html",
+        "https://www.psn-web.net/cs-im/Global/SIPPHONE/sipphone_net/download/HDV430/manual/ag/HDV130_230_330_340_430_AG(en)_VA.pdf"
+      ],
+      "note": "Panasonic's release notes say an INVITE with answer-after=0, for the group paging of BroadWorks, which sends it in Call-Info. SIGNALING_AUTO_ANS_ENABLE_n decides whether the phone answers."
     }
   ]
 }

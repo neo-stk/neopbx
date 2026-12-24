@@ -176,5 +176,32 @@ func (f *Fake) LiveRecording(ctx context.Context, name string) (bool, error) {
 		return false, err
 	}
 	_, ok := f.recordings[name]
-	return ok, nil
+	return ok || f.queuedLocked(name) >= 0, nil
+}
+
+// RecordingState is the state of a recording that runs or is queued
+// (QueueRecordings).
+func (f *Fake) RecordingState(ctx context.Context, name string) (asterisk.RecordingState, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	const op = "get live recording"
+	if err := f.checkLocked(ctx, op); err != nil {
+		return "", err
+	}
+	f.recordLocked("recording-state %s", name)
+	if r, ok := f.recordings[name]; ok {
+		return r.State, nil
+	}
+	if f.queuedLocked(name) >= 0 {
+		return asterisk.RecordingStateQueued, nil
+	}
+	return "", &asterisk.Error{Op: op, Kind: asterisk.ErrNotFound, Status: 404, Message: "Recording not found"}
+}
+
+// queuedLocked is where a queued recording is among the late ones, -1 for none.
+func (f *Fake) queuedLocked(name string) int {
+	if !f.lateQueued {
+		return -1
+	}
+	return slices.IndexFunc(f.lateRecords, func(r asterisk.RecordRequest) bool { return r.Name == name })
 }

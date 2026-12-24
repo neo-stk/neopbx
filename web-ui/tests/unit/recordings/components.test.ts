@@ -68,6 +68,23 @@ describe('Player', () => {
 		).toBeTruthy();
 	});
 
+	test('says which side is missing, and from when until when', () => {
+		const text = (over: Parameters<typeof recording>[0]) => {
+			const { container, unmount } = render(Player, { recording: recording(over) });
+			const all = container.textContent;
+			unmount();
+			return all;
+		};
+		const mira = 'Mira Novak (+49 30 23125 003): not recorded';
+		expect(text({})).not.toContain('not recorded');
+		const at = (from_ms: number, to_ms: number | null) =>
+			text({ missing_sides: [{ side: 'to', from_ms, to_ms }] });
+		expect(at(0, 5000)).toContain(`${mira} until 0:05`);
+		expect(at(4000, 9000)).toContain(`${mira} from 0:04 to 0:09`);
+		expect(at(4000, null)).toContain(`${mira} from 0:04 on`);
+		expect(at(0, null)).toMatch(/Mira Novak \(\+49 30 23125 003\): not recorded\s*$/);
+	});
+
 	test('lists the paused spans and says nothing of channels for a mixed file', () => {
 		render(Player, {
 			recording: recording({ stereo: false, channels: 1, pauses: [{ from_ms: 8000, to_ms: 14500 }] })

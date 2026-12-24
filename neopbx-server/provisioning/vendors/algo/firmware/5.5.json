@@ -10,6 +10,11 @@
       "title": "BroadSoft Partner Configuration Guide, Algo 8186/8188/8301 Paging Devices (admin.pwd in its sample algom<MAC>.conf)",
       "version": "as of 2026-12-10",
       "url": "https://www.algosolutions.com/wp-content/uploads/2021/08/Broadworks_Algo_8186_8188_8301-Paging-Devices.pdf"
+    },
+    {
+      "title": "Algo: Central Provisioning of Algo IP Endpoints (Install Trusted CA Certificates via Provisioning: prov.data.cacert, the ZIP file and its .md5 in the Firmware Download Path)",
+      "version": "page updated 2026-12-23",
+      "url": "https://docs.algosolutions.com/docs/central-provisioning-of-algo-ip-endpoints"
     }
   ],
   "settings": [
@@ -236,6 +241,7 @@
     "phone.tone.ringback",
     "prov.auth.pwd",
     "prov.auth.user",
+    "prov.data.cacert",
     "prov.download.cert",
     "prov.download.cfgpath",
     "prov.download.fwpath",

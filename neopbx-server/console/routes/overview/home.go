@@ -199,6 +199,9 @@ const (
 	// not check the server or need it by hand. count is the phones, details
 	// cause "model" or "missing".
 	AttentionPhonesUnchecked = "phones_cannot_check"
+	// AttentionCertificateWaits: the server's next certificate waits because
+	// desk phones cannot check it yet (#2986). count is the phones.
+	AttentionCertificateWaits = "certificate_waits_for_phones"
 	// The VM image's own items (#819), from what its root timer read
 	// (updater.OSStatus) and the update service's last result:
 	// security updates waiting longer than ApplianceSecurityGrace (details
@@ -1627,6 +1630,16 @@ func (h *homeHandlers) authorityAttention(ctx context.Context) ([]AttentionItem,
 		return nil, err
 	}
 	var items []AttentionItem
+	if h.d.PhonesLacking != nil {
+		_, n, err := h.d.PhonesLacking(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			items = append(items, AttentionItem{Kind: AttentionCertificateWaits, Severity: SeverityWarning, Count: n,
+				Href: "/admin/settings/network#certificate-next", Details: map[string]string{}})
+		}
+	}
 	if waits > 0 {
 		items = append(items, AttentionItem{Kind: AttentionPhonesUntrusting, Severity: SeverityWarning, Count: waits, Href: "/admin/devices", Details: map[string]string{}})
 	}
