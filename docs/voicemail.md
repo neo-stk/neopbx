@@ -294,7 +294,9 @@ the server.
   (`voicemail/fromcopy.go`, #2903), in the console and on the phone, and the file is put back. The copy counts
   only when its name has the mailbox's id and the file's name, and it has the size of the message and the
   SHA-256 its name says. Copies made before the name had both are not read. Forwarding such a message reads the copy
-  first, before the transaction that writes the new message (#2919). While the folder counts as away nothing is written into it: the message
+  first, before the transaction that writes the new message (#2919). When a backup from before a move is restored, the copy
+has the name of the other mailbox by then: the server looks for one it made of the same file, and gives it the name of the
+mailbox the message is in again (#2956). While the folder counts as away nothing is written into it: the message
   plays in the console and stays on the target.
 - The copy of a message that is moved to another mailbox gets that mailbox's id in its name (`voicemail/moved.go`,
   #2918), so after a restore it goes to the mailbox the message was moved to. The server makes the new copy right

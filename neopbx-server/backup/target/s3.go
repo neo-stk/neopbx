@@ -155,6 +155,9 @@ func (e *S3Error) Error() string {
 	return fmt.Sprintf("S3 answered %d %s", e.Status, e.Code)
 }
 
+// Is lets a missing object be os.ErrNotExist, as on the other targets.
+func (e *S3Error) Is(err error) bool { return err == os.ErrNotExist && e.Code == "NoSuchKey" }
+
 const emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 func (t *s3Target) Put(ctx context.Context, name, local string) error {

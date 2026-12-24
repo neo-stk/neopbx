@@ -238,3 +238,63 @@ func TestAMessageWhoseFileIsGoneIsForwarded(t *testing.T) {
 		t.Errorf("without a copy: %v", err)
 	}
 }
+
+// A backup from before a message was moved names the copy it had then. The
+// restored message, whose file is gone, plays from the one it has since, and
+// that gets the name of its mailbox again. A file this server did not archive
+// does not count (#2956).
+func TestAMessageMovedSinceTheBackupPlaysFromItsCopy(t *testing.T) {
+	h := newHarness(t)
+	ann, _ := h.extension("201", "Ann Example", "a1", fake.Behaviour{})
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	from, to := h.box(ann), h.box(bob)
+	nas, _, names := h.onNAS()
+	m := h.putMessage(from, "+493023125017", start.Add(-48*time.Hour), false)
+	if n, err := h.svc.RunArchive(h.ctx); n != 1 || err != nil {
+		t.Fatalf("archived %d, %v", n, err)
+	}
+	then := names()[0]
+	h.move(m, to)
+	if err := h.svc.FollowMoves(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	since := names()
+	if len(since) != 1 || since[0] == then {
+		t.Fatalf("after the move the target holds %v", since)
+	}
+
+	// The database is as before the move, without the voicemail files
+	if _, err := h.db.Exec(h.ctx, `UPDATE voicemail_messages SET box_id = ?, archive_name = ? WHERE id = ?`, from.ID, then, m.ID); err != nil {
+		t.Fatal(err)
+	}
+	sound, err := os.ReadFile(filepath.Join(h.media, m.file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.Remove(filepath.Join(h.media, m.file)), os.WriteFile(filepath.Join(h.media, MessagesFolder, copies.Marker), nil, 0o640)); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(nas, "voicemail", "server1")
+	stray := "voicemail-20261201-000000-202-box" + idText(to.ID) + "-" + token(m.file) + ".wav"
+	if err := errors.Join(os.Rename(filepath.Join(dir, since[0]), filepath.Join(nas, "aside")), os.WriteFile(filepath.Join(dir, stray), sound, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := h.svc.MessageData(h.ctx, m); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a file this server did not archive plays: %d bytes, %v", len(data), err)
+	}
+	if err := errors.Join(os.Remove(filepath.Join(dir, stray)), os.Rename(filepath.Join(nas, "aside"), filepath.Join(dir, since[0]))); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := h.svc.MessageData(h.ctx, m); err != nil || !slices.Equal(data, sound) {
+		t.Fatalf("it plays %d bytes, %v", len(data), err)
+	}
+	if _, err := os.Stat(filepath.Join(h.media, m.file)); err != nil {
+		t.Errorf("its file is not back: %v", err)
+	}
+	if err := h.svc.FollowMoves(h.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(); len(got) != 1 || got[0] != then {
+		t.Errorf("the target holds %v, want %s", got, then)
+	}
+}

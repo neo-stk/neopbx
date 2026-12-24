@@ -76,6 +76,48 @@ func (k Kind) ReadBack(ctx context.Context, db *store.DB, a *Targets, id, size i
 	return b.Bytes(), nil
 }
 
+// ReadRenamed is ReadBack for a copy that has another name by now: this server
+// gave it that one after the backup the row comes from was made (#2956). same
+// says that a name is one of the row's file. The row names the copy then.
+func (k Kind) ReadRenamed(ctx context.Context, db *store.DB, a *Targets, id, size int64, now time.Time, same func(name string) bool) ([]byte, error) {
+	var targetID sql.NullInt64
+	var old string
+	err := db.QueryRow(ctx, `SELECT archive_target_id, archive_name FROM `+k.Table+` WHERE id = ? AND archived_at IS NOT NULL`, id).Scan(&targetID, &old)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !targetID.Valid {
+		return nil, os.ErrNotExist
+	}
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, readBackTime)
+	defer cancel()
+	select {
+	case reading <- struct{}{}:
+		defer func() { <-reading }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	list, err := k.List(ctx, db, a, targetID.Int64, now)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range list {
+		if !c.Made || c.SizeBytes != size || c.Name == old || !same(c.Name) {
+			continue
+		}
+		data, err := k.Fetch(ctx, db, a, targetID.Int64, c.Name, now)
+		if errors.Is(err, ErrChanged) || errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		_, err = db.Exec(ctx, `UPDATE `+k.Table+` SET archive_name = ? WHERE id = ? AND archive_name = ? AND archive_target_id = ?`, c.Name, id, old, targetID.Int64)
+		return data, err
+	}
+	return nil, os.ErrNotExist
+}
+
 // capped refuses more bytes than the file has.
 type capped struct {
 	bytes.Buffer

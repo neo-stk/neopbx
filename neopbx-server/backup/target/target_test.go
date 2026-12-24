@@ -93,6 +93,9 @@ func exercise(t *testing.T, tg Target) {
 	if err := tg.Delete(ctx, nameA); err != nil {
 		t.Fatal(err)
 	}
+	if err := tg.Get(ctx, nameA, &got); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("get of one that is gone: %v", err)
+	}
 	list, err = tg.List(ctx)
 	if err != nil || len(list) != 1 || list[0].Name != nameB {
 		t.Fatalf("list after delete: %+v %v", list, err)
@@ -466,8 +469,8 @@ func TestS3Target(t *testing.T) {
 	if _, ok := fake.objects["fernhill/"+nameB]; !ok {
 		t.Errorf("the object is not under the prefix: %v", keysOf(fake.objects))
 	}
-	if fake.bad != 0 {
-		t.Errorf("the fake refused %d requests", fake.bad)
+	if fake.bad != 1 {
+		t.Errorf("the fake refused %d requests, want only the one for the object that is gone", fake.bad)
 	}
 
 	wrong := s

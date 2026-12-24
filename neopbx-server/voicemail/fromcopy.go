@@ -46,6 +46,15 @@ func (s *Service) fromCopy(ctx context.Context, m Message, p string) (*os.File, 
 		_, box, ok := copyName(name)
 		return ok && box == m.BoxID && token(name) == token(m.file)
 	})
+	if errors.Is(err, os.ErrNotExist) {
+		// Moved after the backup this message comes from: its copy has the
+		// name of the other mailbox, and gets this one's again (FollowMoves)
+		if data, err = archive.ReadRenamed(ctx, s.o.DB, s.archiveTargets(), m.ID, m.SizeBytes, s.o.Now(), func(name string) bool {
+			return token(name) == token(m.file)
+		}); err == nil {
+			s.Moved()
+		}
+	}
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
 			logging.Logf("voicemail", "WARN: the file of message %d is gone and its copy could not be read: %v", m.ID, err)
