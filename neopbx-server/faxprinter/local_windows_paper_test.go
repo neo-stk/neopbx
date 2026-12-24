@@ -90,7 +90,8 @@ func networkPrinter(t *testing.T) (string, *ipptest.Printer) {
 	p.Formats = []string{ipp.FormatPWG}
 	uri := "ipp://" + p.Address() + "/ipp/print"
 	name := fmt.Sprintf("Paper test %d %s", os.Getpid(), t.Name())
-	about := NewPrinter(PrinterOptions{Info: name, UUID: fmt.Sprintf("urn:uuid:00000000-0000-4000-8000-%012x", time.Now().UnixNano()&0xffffffffffff), MaxBytes: 1 << 30, IconURI: func(int) string { return "http://" + p.Address() + "/icon.png" }})
+	id := fmt.Sprintf("00000000-0000-4000-8000-%012x", time.Now().UnixNano()&0xffffffffffff)
+	about := NewPrinter(PrinterOptions{Info: name, UUID: "urn:uuid:" + id, MaxBytes: 1 << 30, IconURI: func(int) string { return "http://" + p.Address() + "/icon.png" }})
 	p.Handler = func(w http.ResponseWriter, r *http.Request) bool {
 		raw, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(raw))
@@ -120,13 +121,10 @@ func networkPrinter(t *testing.T) (string, *ipptest.Printer) {
 		return true
 	}
 	powershellFor(t, "Add-Printer -Name "+PSQuote(name)+" -IppURL http://"+p.Address()+"/ipp/print; Get-Printer")
-	// Windows makes the printer again from its device as long as that is there
-	device, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", "(Get-Printer -Name "+PSQuote(name)+").PortName").Output()
 	t.Cleanup(func() {
-		if port := strings.TrimSpace(string(device)); err == nil && strings.HasPrefix(port, "WSD-") {
-			if out, err := exec.Command("pnputil", "/remove-device", `SWD\PRINTENUM\`+port).CombinedOutput(); err != nil {
-				t.Logf("removing the device: %v %s", err, out)
-			}
+		// Windows makes the printer again as long as it knows the device
+		if out, err := exec.Command("pnputil", "/remove-device", `SWD\IPP\`+strings.ToUpper(id)).CombinedOutput(); err != nil {
+			t.Logf("removing the device: %v %s", err, out)
 		}
 		removePrinter(t, name)
 	})
