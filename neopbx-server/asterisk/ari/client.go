@@ -496,9 +496,11 @@ var errDeaf = errors.New("ari: Asterisk no longer sends events on this connectio
 type hearing struct {
 	// heard gets one for an event the client asked for.
 	heard chan struct{}
-	// waitsSince is when the reader began to wait for the next message, in
-	// nanoseconds of the client's clock; 0 while it handles one.
+	// waitsSince is how long after start the reader began to wait for the
+	// next message; 0 while it handles one. Against start, so that a step of
+	// the machine's clock changes no wait.
 	waitsSince atomic.Int64
+	start      time.Time
 }
 
 // note takes an event the client asked for off the stream.
@@ -581,7 +583,7 @@ func (c *Client) hears(ctx context.Context, h *hearing) bool {
 		}
 		left = hearWait
 		if since := h.waitsSince.Load(); since != 0 {
-			quiet := time.Unix(0, since)
+			quiet := h.start.Add(time.Duration(since))
 			if quiet.Before(asked) {
 				quiet = asked
 			}
@@ -657,7 +659,7 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 			}
 		}
 	}()
-	h := &hearing{heard: make(chan struct{}, 1)}
+	h := &hearing{heard: make(chan struct{}, 1), start: c.clock.Now()}
 	var deaf atomic.Bool
 	wg.Add(1)
 	go func() {
@@ -673,7 +675,7 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 	for {
 		// The read itself is not cancelled: a cancelled read drops the
 		// connection without a close frame. The close above ends it.
-		h.waitsSince.Store(c.clock.Now().UnixNano())
+		h.waitsSince.Store(max(1, int64(c.clock.Now().Sub(h.start))))
 		typ, data, err := conn.Read(context.WithoutCancel(rctx))
 		h.waitsSince.Store(0)
 		if err != nil {
