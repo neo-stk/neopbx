@@ -111,7 +111,10 @@ type Startup struct {
 // waits to become ready it counts this start; the start after MaxStarts
 // puts the previous binary back and records the outcome. It never stops
 // a start for its own trouble: what it cannot read it logs and leaves.
-func StartupCheck(exe string, logf func(string, ...any), now time.Time) Startup {
+// putBack, when not nil, first puts the database from before the update back
+// if the new version's is in place already; a cut in between leaves the new
+// binary, whose next start comes here again.
+func StartupCheck(exe string, logf func(string, ...any), now time.Time, putBack func(Marker) error) Startup {
 	p, err := PathsOf(exe)
 	if err != nil {
 		return Startup{}
@@ -135,6 +138,11 @@ func StartupCheck(exe string, logf func(string, ...any), now time.Time) Startup 
 	}
 	res := Result{From: m.From, To: m.To, Outcome: OutcomeRolledBack, At: now.UTC(),
 		Error: "the new binary did not become ready in " + strconv.Itoa(MaxStarts) + " starts"}
+	if putBack != nil {
+		if err := putBack(m); err != nil {
+			logf("ERROR: update: the database from before %s cannot be put back: %v", m.To, err)
+		}
+	}
 	if err := RollBack(p, m.PrevSHA256); err != nil {
 		logf("ERROR: update: %s did not start and the previous binary cannot be put back: %v", m.To, err)
 		res.Outcome, res.Error = OutcomeFailed, res.Error+"; the previous binary could not be put back: "+err.Error()

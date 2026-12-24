@@ -703,6 +703,63 @@ echo "a new one" >"$ROOT/var/lib/neopbx/neopbx.db-shm"
 restore_db
 check "the database copy comes back" "the database|its log|none" \
 	"$(cat "$ROOT/var/lib/neopbx/neopbx.db")|$(cat "$ROOT/var/lib/neopbx/neopbx.db-wal")|$([ -e "$ROOT/var/lib/neopbx/neopbx.db-shm" ] && echo shm || echo none)"
+check "it names the version it belongs to and the database it is of" "0.0.9|yes" \
+	"$(copy_info from)|$([[ $(copy_info inode) =~ ^[0-9]+$ ]] && [[ $(copy_info at) =~ ^20.*Z$ ]] && echo yes)"
+check "nothing is left beside the database" "neopbx.db neopbx.db-wal" "$(cd "$ROOT/var/lib/neopbx" && echo neopbx.db*)"
+# A new server that makes the copy itself (#3051)
+# shellcheck disable=SC2016 # the script's own arguments
+room_server() { # FILE NEED FREE
+	printf '#!/bin/sh\n[ "$1 $2" = "update room" ] || { echo "neopbx-server 0.0.8"; exit 0; }\necho copy=server\necho need=%s\necho free=%s\n' "$2" "$3" >"$1"
+	chmod 0755 "$1"
+}
+room_server "$work/r1" 100 200
+room_server "$work/r2" 200 100
+check "a server that copies the database itself says so" true "$( (check_room "$work/r1"; echo "$SERVER_COPIES") 2>&1)"
+check "one from before does not" false "$( (check_room "$work/s1"; echo "$SERVER_COPIES") 2>&1)"
+units=$work/units.log
+# shellcheck disable=SC2329
+out=$( (
+	systemctl() { [ "$1" = show ] || echo "$*" >>"$units"; }
+	NEW_SERVER=$work/r2 NEW_SERVER_VERSION=0.0.8
+	update_server
+) 2>&1)
+check "without room for its copy the update ends before the server stops" "1 yes no" \
+	"$? $(grep -q 'no room for a copy.*200' <<<"$out" && echo yes || echo no) $([ -e "$units" ] && echo yes || echo no)"
+# The rollback of a failed update: the new server's database came into place
+# only when it left a copy of its own
+# shellcheck disable=SC2329,SC2030,SC2031
+failed_update() { # LEAVES_COPY: the database after the rollback
+	(
+		systemctl() { :; }
+		restarts() { echo 0; }
+		wait_server() { return 0; }
+		cp "$ROOT/opt/neopbx/bin/neopbx-server" "$ROOT/opt/neopbx/bin/neopbx-server.prev"
+		COPY_BEFORE=$(copy_info) SNAPSHOT_MADE=false
+		echo "after" >"$ROOT/var/lib/neopbx/neopbx.db"
+		[ "$1" = no ] || sed -i 's/"at": .*/"at": "2026-12-24T12:00:00Z",/' "$ROOT/var/lib/neopbx/before-update/.version.json"
+		rollback_server
+	) >/dev/null 2>&1
+	cat "$ROOT/var/lib/neopbx/neopbx.db"
+}
+check "a copy of an earlier update stays where it is" after "$(failed_update no)"
+check "the copy of this update goes back" "the database" "$(failed_update yes)"
+# shellcheck disable=SC2329
+go_back() { # VERSION of the binary before
+	fake_server "$ROOT/opt/neopbx/bin/neopbx-server.prev" "$1"
+	(
+		need_root() { :; }
+		need_systemd() { :; }
+		need_installed() { :; }
+		systemctl() { :; }
+		WITH_DATABASE=true
+		cmd_rollback </dev/null
+	) 2>&1
+}
+out=$(go_back 0.0.7)
+check "a copy of another version than the one it goes back to is refused" yes "$(grep -q 'is the database of 0.0.9, and the server before is 0.0.7' <<<"$out" && echo yes || echo no)"
+out=$(ASSUME_YES=false; ask() { echo "$1"; return 1; }; go_back 0.0.9)
+check "the question names the copy, its version and what is lost" yes \
+	"$(grep -q 'database of 0.0.9, kept at 2026-12-24T12:00:00Z in /var/lib/neopbx/before-update' <<<"$out" && grep -q 'is lost: settings, accounts, the call log' <<<"$out" && echo yes || echo no)"
 # No room on the disk, or a copy that fails: no copy, nothing half done (#840)
 # shellcheck disable=SC2329 # the stubs run inside snapshot_db and update_server
 out=$( (free_bytes() { echo 1000; }; snapshot_db) 2>&1)
@@ -715,7 +772,7 @@ check "and leaves no half copy" no "$([ -e "$ROOT/var/lib/neopbx/before-update" 
 units=$work/units.log
 # shellcheck disable=SC2329
 out=$( (
-	systemctl() { echo "$*" >>"$units"; }
+	systemctl() { [ "$1" = show ] || echo "$*" >>"$units"; }
 	restarts() { echo 0; }
 	wait_server() { return 0; }
 	free_bytes() { echo 1000; }

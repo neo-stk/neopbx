@@ -22,7 +22,6 @@ import (
 	_ "modernc.org/sqlite" // the SQLite driver
 
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/envvar"
-	"github.com/neodeskapp/neopbx/neopbx-server/internal/sqliteuri"
 )
 
 // Dialect is the database a DB talks to.
@@ -55,8 +54,8 @@ type DB struct {
 	// pool is the PostgreSQL pool the DB opened and closes; nil on SQLite
 	// and for a pool the caller owns.
 	pool *pgxpool.Pool
-	// sqliteDSN opens another connection on the SQLite file (CopySQLiteTo)
-	sqliteDSN string
+	// file names the SQLite file to every new connection (MoveSQLite)
+	file *sqliteFile
 	// hook sees every statement (SetQueryHook)
 	hook *hookHolder
 }
@@ -94,17 +93,17 @@ func OpenSQLite(path string) (*DB, error) {
 			return nil, fmt.Errorf("open sqlite %q: %w", path, err)
 		}
 	}
-	base := sqliteuri.File(path, fmt.Sprintf("_pragma=journal_mode(WAL)&_pragma=busy_timeout(%d)&_pragma=foreign_keys(ON)", BusyTimeoutMS))
-	write, err := openSQLiteHandle(base+"&_txlock=immediate", 1)
+	file := &sqliteFile{path: path}
+	write, err := file.open("&_txlock=immediate", 1)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
 	}
-	read, err := openSQLiteHandle(base+"&_pragma=query_only(1)", SQLiteReaders)
+	read, err := file.open("&_pragma=query_only(1)", SQLiteReaders)
 	if err != nil {
 		_ = write.Close()
 		return nil, fmt.Errorf("open sqlite %q for reading: %w", path, err)
 	}
-	return &DB{write: write, read: read, dialect: SQLite, sqliteDSN: base, hook: &hookHolder{}}, nil
+	return &DB{write: write, read: read, dialect: SQLite, file: file, hook: &hookHolder{}}, nil
 }
 
 // createPrivate makes an empty file at path with mode 0600 when there is
@@ -119,20 +118,6 @@ func createPrivate(path string) (bool, error) {
 		return false, err
 	}
 	return true, f.Close()
-}
-
-func openSQLiteHandle(dsn string, conns int) (*sql.DB, error) {
-	handle, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		return nil, err
-	}
-	handle.SetMaxOpenConns(conns)
-	handle.SetMaxIdleConns(conns)
-	if err := handle.Ping(); err != nil {
-		_ = handle.Close()
-		return nil, err
-	}
-	return handle, nil
 }
 
 // OpenPostgres connects to the PostgreSQL server at dsn (a postgres://
@@ -375,14 +360,14 @@ func (d *DB) InSnapshot(ctx context.Context, fn func(tx *Tx) error) error {
 // others, so writes do not wait for the copy. A new file gets mode 0600
 // and is removed again when the copy fails. On PostgreSQL it fails.
 func (d *DB) CopySQLiteTo(ctx context.Context, path string) error {
-	if d.dialect != SQLite || d.sqliteDSN == "" {
+	if d.dialect != SQLite || d.file == nil {
 		return errors.New("copy the database: not SQLite")
 	}
 	made, err := createPrivate(path)
 	if err != nil {
 		return fmt.Errorf("copy the database: %w", err)
 	}
-	if err := vacuumInto(ctx, d.sqliteDSN, path); err != nil {
+	if err := vacuumInto(ctx, d.file, path); err != nil {
 		// An empty file left behind would look like a copy
 		if made {
 			_ = os.Remove(path)
@@ -392,8 +377,12 @@ func (d *DB) CopySQLiteTo(ctx context.Context, path string) error {
 	return nil
 }
 
-func vacuumInto(ctx context.Context, dsn, path string) error {
-	handle, err := openSQLiteHandle(dsn, 1)
+func vacuumInto(ctx context.Context, file *sqliteFile, path string) error {
+	// The file keeps its name until the copy is made. The handle opens it by
+	// a name of its own, so it does not ask for the lock held here.
+	file.mu.RLock()
+	defer file.mu.RUnlock()
+	handle, err := (&sqliteFile{path: file.path}).open("", 1)
 	if err != nil {
 		return err
 	}

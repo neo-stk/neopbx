@@ -3091,6 +3091,53 @@ free_bytes() { df -P -B1 --output=avail "$1" 2>/dev/null | tail -n 1 | tr -d ' '
 # version migrates the database and the logs go on
 SNAPSHOT_SPARE=$((256 * 1024 * 1024))
 
+# The database from before the last update lies in $DATA/before-update with
+# .version.json beside it (docs/updates.md, "The database at an update"). The
+# server writes both at the first start of a new version; snapshot_db does it
+# for a server that copies nothing itself.
+SERVER_COPIES=false
+# What .version.json said before the update, and whether snapshot_db made a
+# copy in this run
+COPY_BEFORE=""
+SNAPSHOT_MADE=false
+
+# copy_info [KEY]: .version.json, or one member of it, without anything but
+# the characters of versions, times and numbers: the server's user owns it
+copy_info() {
+	local file
+	file=$(at "$DATA/before-update/.version.json")
+	[ -f "$file" ] && [ ! -L "$file" ] || return 0
+	if [ -z "${1:-}" ]; then
+		head -c 4096 "$file"
+		return
+	fi
+	head -c 4096 "$file" | sed -n "s/^ *\"$1\": *\"\{0,1\}\([0-9A-Za-z.:+-]*\)\"\{0,1\},\{0,1\}\$/\1/p" | head -n 1
+}
+
+# install_kind: native, or appliance on the VM image, whose unit says so
+install_kind() {
+	local kind
+	kind=$(systemctl show -p Environment --value "$SERVER_UNIT" 2>/dev/null | tr ' ' '\n' | sed -n 's/^NEOPBX_INSTALL_KIND=\([a-z]*\)$/\1/p' | tail -n 1)
+	printf '%s\n' "${kind:-native}"
+}
+
+# check_room BIN: asks the new server whether it copies the database itself
+# (SERVER_COPIES) and stops the update, before anything changed, when the
+# disk has no room for the copy. A server that does not know the question
+# copies nothing.
+check_room() {
+	local out need free
+	SERVER_COPIES=false
+	out=$(NEOPBX_ENV_FILE=$(at "$ENV_FILE") NEOPBX_INSTALL_KIND=$(install_kind) timeout 30 "$1" update room 2>/dev/null) || return 0
+	grep -qx 'copy=server' <<<"$out" || return 0
+	SERVER_COPIES=true
+	need=$(sed -n 's/^need=\([0-9]\{1,18\}\)$/\1/p' <<<"$out")
+	free=$(sed -n 's/^free=\([0-9]\{1,18\}\)$/\1/p' <<<"$out")
+	[ "${free:-0}" -ge "${need:-0}" ] ||
+		die "The disk has no room for a copy of the database: $free bytes free, it needs $need. Nothing changed; the server runs on." \
+			"Free some disk space (df -h $DATA) and update again."
+}
+
 # snapshot_db: a copy of the SQLite database while the server is stopped,
 # for a rollback past the new binary's migrations. It fails, leaving no
 # half copy, when the disk has no room for it or a copy fails.
@@ -3121,24 +3168,43 @@ snapshot_db() {
 			return 1
 		fi
 	done
+	printf '{\n  "from": "%s",\n  "to": "%s",\n  "at": "%s",\n  "file": "%s",\n  "inode": %s\n}\n' "$(state_get server_version)" \
+		"${NEW_SERVER_VERSION:-}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(basename "$db")" "$(stat -c %i "$db")" >"$dir/.version.json"
 	chown -R "$SERVER_USER:$SERVER_USER" "$dir"
 	chmod 0700 "$dir"
+	SNAPSHOT_MADE=true
 	ok "Kept a copy of the database in $DATA/before-update"
 }
 
-# restore_db: the copy back in place of the database
+# restore_db: the copy back in place of the database. It is written beside
+# the database first and renamed over it, so a cut leaves one or the other.
 restore_db() {
-	local db dir f
+	local db dir name
 	db=$(sqlite_db)
 	[ -n "$db" ] || return 1
-	db=$(at "$db")
+	db=$(readlink -f "$(at "$db")")
 	dir=$(at "$DATA/before-update")
-	[ -f "$dir/$(basename "$db")" ] || return 1
-	rm -f "$db" "$db-wal" "$db-shm"
-	for f in "$dir"/*; do
-		cp -p "$f" "$(dirname "$db")/"
-	done
+	name=$(basename "$db")
+	[ -f "$dir/$name" ] || return 1
+	rm -f "$db.back" "$db.back-wal"
+	if ! cp -p "$dir/$name" "$db.back" || { [ -f "$dir/$name-wal" ] && ! cp -p "$dir/$name-wal" "$db.back-wal"; }; then
+		rm -f "$db.back" "$db.back-wal"
+		return 1
+	fi
+	sync "$db.back"
+	rm -f "$db-wal" "$db-shm" "$db-journal"
+	mv -f "$db.back" "$db"
+	[ ! -f "$db.back-wal" ] || mv -f "$db.back-wal" "$db-wal"
+	sync "$(dirname "$db")"
 	return 0
+}
+
+# data_free: no server holds the data folder, so its database may change
+data_free() {
+	local lock
+	lock=$(at "$DATA/.lock")
+	[ -f "$lock" ] || return 0
+	flock -n -x "$lock" true
 }
 
 # rollback_server: the binary before back in place, and the database copy
@@ -3149,9 +3215,14 @@ rollback_server() {
 	mv -f "$bin.prev" "$bin"
 	state_set server_version "$(binary_version "$bin" || echo unknown)"
 	state_set server_sha256 "$(sha256 "$bin")"
-	if restore_db; then
-		ok "Put back the database from before the update"
+	# The new server puts its database in place only once it is healthy;
+	# before that, the database is still the one from before
+	if [ "$SNAPSHOT_MADE" = true ] || [ "$(copy_info)" != "$COPY_BEFORE" ]; then
+		if restore_db; then
+			ok "Put back the database from before the update"
+		fi
 	fi
+	rm -f "$(at "$DATA/updates/ran.json")"
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	local base
 	base=$(restarts "$SERVER_UNIT")
@@ -3180,8 +3251,11 @@ update_server() {
 		return
 	fi
 	step "Updating the server from $(state_get server_version) to $NEW_SERVER_VERSION"
+	check_room "$NEW_SERVER"
+	COPY_BEFORE=$(copy_info)
+	SNAPSHOT_MADE=false
 	systemctl stop "$SERVER_UNIT"
-	if ! snapshot_db; then
+	if [ "$SERVER_COPIES" != true ] && ! snapshot_db; then
 		# Nothing changed yet: the server before starts again
 		local again
 		again=$(restarts "$SERVER_UNIT")
@@ -3384,8 +3458,18 @@ cmd_rollback() {
 	now=$(binary_version "$bin" || echo unknown)
 	before=$(binary_version "$bin.prev" || echo unknown)
 	if [ "$WITH_DATABASE" = true ]; then
+		[ -n "$(sqlite_db)" ] || die "The database is PostgreSQL, and an update keeps no copy of it. Put your own backup back (pg_restore), then run the rollback without --with-database."
 		[ -d "$(at "$DATA/before-update")" ] || die "There is no copy of the database from before the update."
-		ask "Go back from $now to $before and put back the database from before the update? Every change since the update is lost." ||
+		local of made
+		of=$(copy_info from)
+		made=$(copy_info at)
+		if [ -n "$of" ] && [ "$of" != "$before" ]; then
+			die "The copy in $DATA/before-update is the database of $of, and the server before is $before. Nothing changed." \
+				"To go back without the database: sudo bash $OPT/neopbx.sh rollback"
+		fi
+		made=${made:-$(date -u -r "$(at "$DATA/before-update")" +%Y-%m-%dT%H:%M:%SZ)}
+		say "The copy: the database of ${of:-the version before}, kept at $made in $DATA/before-update."
+		ask "Go back from $now to $before with this copy? What came since then is lost: settings, accounts, the call log, and the entries of new recordings, voicemail messages and faxes." ||
 			die "Nothing changed."
 	else
 		ask "Go back from the server $now to $before? The database stays as it is." || die "Nothing changed."
@@ -3396,6 +3480,10 @@ cmd_rollback() {
 	[ "$one_slot" = false ] || rollback_keeper_check "$before"
 	step "Going back to $before"
 	systemctl stop "$SERVER_UNIT" || true
+	if [ "$WITH_DATABASE" = true ] && ! data_free; then
+		systemctl start "$SERVER_UNIT" || true
+		die "Another NeoPBX server or a restore uses $DATA. Nothing changed." "Stop it, then run the rollback again."
+	fi
 	# The two binaries change places, so a second rollback goes forward again
 	mv -f "$bin" "$bin.swap"
 	mv -f "$bin.prev" "$bin"
@@ -3404,8 +3492,10 @@ cmd_rollback() {
 	state_set server_sha256 "$(sha256 "$bin")"
 	if [ "$WITH_DATABASE" = true ]; then
 		restore_db || die "The copy of the database could not be put back."
-		ok "Put back the database from before the update"
+		ok "Put back the database of ${of:-the version before}, kept at $made"
 	fi
+	# Going forward again counts as an update and keeps a new copy
+	rm -f "$(at "$DATA/updates/ran.json")"
 	rollback_asterisk "$now" "$before"
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	local base

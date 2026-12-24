@@ -42,6 +42,8 @@ const status = (over: Partial<UpdateStatus> = {}): UpdateStatus => ({
 	previous_version: '',
 	can_upload: false,
 	audio_ports_short: null,
+	database_copy: 'server',
+	space_short: null,
 	...over
 });
 

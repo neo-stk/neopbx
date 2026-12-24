@@ -243,6 +243,18 @@
 				<a href={link('/admin/settings/network#rtp-group')}>{t('home.att_rtp_blocked_action')}</a>
 			</Notice>
 		{/if}
+		{#if status.space_short}
+			<Notice
+				tone="warning"
+				message={t('system.updates.space_short', {
+					free: formatBytes(status.space_short.free_bytes),
+					need: formatBytes(status.space_short.need_bytes)
+				})}
+			/>
+		{/if}
+		{#if status.available && status.database_copy === 'none'}
+			<Notice tone="warning" message={t('system.updates.no_copy')} />
+		{/if}
 		<Facts
 			label={t('system.updates.title')}
 			items={[

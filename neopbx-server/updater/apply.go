@@ -14,6 +14,9 @@ import (
 type Apply struct {
 	Source  Source
 	DataDir string
+	// Database is the SQLite database the new version copies before it
+	// changes it, "" when it copies none.
+	Database string
 	// Binary is the installed server binary.
 	Binary string
 	// Version is the version of Binary.
@@ -25,7 +28,8 @@ type Apply struct {
 	// Running answers the version the server answers with, "" while it
 	// does not answer.
 	Running func(ctx context.Context) string
-	// Wait is how long the new version has to answer; zero is two minutes.
+	// Wait is how long the new version has to answer; zero is two minutes
+	// and the time to copy Database.
 	Wait   time.Duration
 	Now    func() time.Time
 	GOOS   string
@@ -64,6 +68,22 @@ func (a Apply) Run(ctx context.Context, channel, version string) (Result, error)
 	}
 	if c, ok := Compare(rel.Version, a.Version); ok && c <= 0 {
 		return Result{}, fmt.Errorf("%w: %s, running %s", ErrNotNewer, rel.Version, a.Version)
+	}
+	// The new version would stop at its first start without room for the
+	// copy, and the server would be away until the old one is back
+	var copyTime time.Duration
+	if a.Database != "" {
+		room, err := DatabaseRoom(a.Database, a.DataDir)
+		if err == nil && room.NeedBytes > 0 {
+			// A slow disk copies and migrates 10 MB a second
+			copyTime = min(time.Duration((room.NeedBytes-CopySpareBytes)/(10<<20))*time.Second, 8*time.Minute)
+		}
+		if err == nil && room.Short() {
+			res := Result{From: a.Version, To: rel.Version, Outcome: OutcomeFailed, At: now().UTC(), Error: room.Err().Error(),
+				Reason: ReasonNoSpace, NeedBytes: room.NeedBytes, FreeBytes: room.FreeBytes}
+			_ = WriteResult(a.DataDir, res)
+			return res, room.Err()
+		}
 	}
 	p, err := PathsOf(a.Binary)
 	if err != nil {
@@ -105,7 +125,7 @@ func (a Apply) Run(ctx context.Context, channel, version string) (Result, error)
 	}
 	wait := a.Wait
 	if wait <= 0 {
-		wait = 2 * time.Minute
+		wait = 2*time.Minute + copyTime
 	}
 	deadline := now().Add(wait)
 	for now().Before(deadline) {

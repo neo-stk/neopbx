@@ -53,8 +53,13 @@ type health struct {
 
 // health answers GET /api/health: 200 when the database answers, 503 when
 // it does not. It names the state of the link to Asterisk and the clock's
-// state and nothing more about them.
+// state and nothing more about them. While an update is not through it
+// answers 503 to everyone but the server's own check.
 func (h *handlers) health(w http.ResponseWriter, r *http.Request) {
+	if h.d.StartCheck.Holds(r) {
+		kit.FailCode(w, r, http.StatusServiceUnavailable, "The update is not finished yet.", "update_unfinished")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), healthTimeout)
 	defer cancel()
 	if h.d.Store == nil || h.d.Store.Ping(ctx) != nil {

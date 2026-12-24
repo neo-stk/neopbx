@@ -87,6 +87,29 @@ describe('UpdatesTab', () => {
 		);
 	});
 
+	test('says before an update that the disk has no room for the copy of the database', async () => {
+		server.reply(
+			'GET /api/system/updates',
+			ok({ ...updates.data, space_short: { need_bytes: 3 * 1024 ** 3, free_bytes: 1024 ** 3 } })
+		);
+		render(UpdatesTab);
+		expect(
+			await screen.findByText(/no room for the copy of the database.*1.* free, 3.* needed/)
+		).toBeInTheDocument();
+	});
+
+	test('asks for a backup before an update of a server on PostgreSQL', async () => {
+		const available = {
+			version: '9.0.0',
+			created_at: '2026-12-05T08:00:00.000Z',
+			prerelease: false,
+			page_url: 'https://example.com/r'
+		};
+		server.reply('GET /api/system/updates', ok({ ...updates.data, available, database_copy: 'none' }));
+		render(UpdatesTab);
+		expect(await screen.findByText(/The database is PostgreSQL.*Make a backup first/)).toBeInTheDocument();
+	});
+
 	test('says nothing about the audio ports when they carry the call limits', async () => {
 		server.reply('GET /api/system/updates', { body: updates });
 		render(UpdatesTab);

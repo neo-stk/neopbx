@@ -66,7 +66,7 @@ leaves the old binary. It writes `<binary>.update-pending.json` and ends with ex
 which the supervisor (systemd's `SuccessExitStatus=3` with `Restart=always`, Docker's restart
 policy) answers with a start. The first thing a start does is count itself in the marker; once
 the server listens and its database is migrated, the marker goes. The fourth start without that
-puts `.prev` back and ends with status 3 again, so the old version runs.
+puts `.prev` back and ends with status 3 again, so the old version runs, with its own database.
 
 **Native.** The server cannot and must not write `/opt/neopbx/bin` (the unit has
 `ProtectSystem=strict`). The root unit runs the installed binary:
@@ -79,6 +79,9 @@ install it restarts the SIP keeper's unit too, only while the keeper holds no co
 signed-in app or web caller; it waits up to a minute for that, and otherwise the keeper keeps the binary before until the next update. A request for
 a version that is not newer is refused. The request must be a regular file in the updates
 folder. Neither the file nor that folder can be a symbolic link.
+
+**The database.** Both kinds keep the SQLite database from before
+([The database at an update](#the-database-at-an-update)).
 
 **The native install's manager.** An update from the console swaps the server binary alone, so
 `/opt/neopbx/neopbx.sh` stays the one of the release before (1.0.0's downloads from the registry
@@ -100,6 +103,65 @@ through a new file that never follows a link and gives it the data folder's owne
 server can read it. The Updates page shows it, and
 the server writes it to the event log (`update.installed`, `update.rolled_back`,
 `update.failed`) once.
+
+## The database at an update
+
+A release may change the database, and the version before refuses a database that is newer than
+itself. So on a `native` and a `binary` install the new version leaves the SQLite database alone until
+it has shown that it runs (`neopbx-server/dbupdate`, `serve_update.go`). This holds whoever swapped the
+binary, 1.0.0's update service too, because the new version does it at its own first start:
+
+1. It takes the data folder's lock, checks the disk for the database's size and 256 MB, writes the
+   database's log into its file and copies the file to `neopbx.db.update`. Until step 4 it holds the
+   write lock of `neopbx.db`: a command such as `neopbx local reset-password` gets an error then.
+2. It migrates the copy and starts on it.
+3. It asks its own `GET /api/health`. Everyone else gets 503 `update_unfinished` until step 4 is done, so
+   an update service never takes a version for healthy whose database is not in place. A start that
+   takes more than three minutes after the migrations ends itself.
+4. It renames the copy over `neopbx.db`. The database from before stays in
+   `/var/lib/neopbx/before-update`, with its version, the time and the version that replaced it in
+   `.version.json`. Only the server's user can open the folder. The copy of an earlier update goes.
+   Then the server's jobs start.
+
+A first start is one with migrations the database lacks, or of a version newer than the last one that
+ran (`updates/ran.json`, the binary kept as `.prev`). Later starts copy nothing.
+
+What the version before finds when the new one does not come up:
+
+| What happens | On the disk | What runs then |
+|---|---|---|
+| The start fails, or the server is stopped before step 4 | `neopbx.db` as it was; the copy is removed | The version before, with its database, once its binary is back |
+| The process is killed or the power goes during the copy, the migration or the start | `neopbx.db` as it was, and a `neopbx.db.update` without meaning | Either version. The next start of 1.1.0 or newer removes the leftover; 1.0.0 lets it lie, and it may be deleted |
+| The power goes right before the rename | The same, and `before-update.new`, or no `before-update` any more | As above; the leftover's inode is not the one of `neopbx.db`, so the next start removes it |
+| The power goes right after the rename | The new database, the one from before in `before-update.new` | The new version, which finishes step 4 |
+| The version before was put back just as the new one's database came into place | The new database | The new version sees at its stop that its binary was replaced within the last 15 seconds, and renames the database back |
+| No disk space | Nothing changed | The start ends and says how much it needs; the version before comes back |
+
+Two states need a person:
+
+- The new version was healthy, its database is in place, and it stops working for good before the update
+  service has asked it, which it does every second. The version before then refuses the newer
+  database. `sudo bash /opt/neopbx/neopbx.sh rollback --with-database` puts its own back.
+- The power goes during an update to a version that does not start. After the boot nobody waits for that
+  version any more, on a native install, and systemd starts it again and again. The database is
+  still the one from before: `sudo bash /opt/neopbx/neopbx.sh rollback` goes back.
+
+1.0.0's update service waits two minutes for the new version, the copy and the migration included. A
+database too large for that brings 1.0.0 back unharmed; update with `neopbx.sh update --download`
+and a longer `--timeout`. From 1.1.0 on the service waits longer for a larger database.
+
+From 1.1.0 on the Updates page, `neopbx-server update install` and `neopbx.sh update` check the disk
+space first and change nothing when it is short. 1.0.0 does not: the new version ends at its
+start, its reason is in `sudo bash /opt/neopbx/neopbx.sh logs server`, and 1.0.0 is back after two minutes.
+
+With PostgreSQL there is no copy. The Updates page says so: make a backup first. The Docker install and
+the VM image make no second copy either. Their managers make a backup, or their own copy, before
+the new version starts, and it migrates the database in place.
+
+A start on a database that a restore has just put in place is no update and makes no copy. A second
+server on the same data folder does not start, because the first holds the folder's lock, and
+`rollback --with-database` changes nothing while another process holds it. A standby server has its
+own data folder and keeps its own copy. The SIP keeper does not open the database.
 
 ## Calls during an update
 
@@ -278,6 +340,10 @@ the installer do.
   refused, the swap keeps `.prev`, the fourth start rolls back, `Ready` ends the update, the
   root install puts the old binary back when the new one does not answer. The release source is
   `updater/updatertest`, a fake of GitHub's API with releases signed by a test key.
+- `dbupdate/dbupdate_test.go`, `serve_update_test.go`: a start that ends at each of the steps leaves the
+  version before its own database, the next start tidies up, a kept database is never put back over
+  one it does not belong to, and nobody writes to the old database during the start.
+- `updater/room_test.go`: without room for the copy nothing is swapped, requested or restarted.
 - `updater/manager_test.go`: only an older script of a native install is asked for, an admin's
   request comes first, and a changed script, changed sums and another release's signed sums leave
   the old script in place.
