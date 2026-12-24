@@ -291,7 +291,7 @@ func whoseUnread(root, path string, trusted []string) string {
 	if why := foldersProblem(root, path, trusted); why != "" {
 		return why
 	}
-	h, err := openAt(filepath.Dir(path), windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, shareAll)
+	h, err := openFolder(filepath.Dir(path))
 	if err != nil {
 		return "file_owner"
 	}
@@ -304,13 +304,23 @@ func whoseUnread(root, path string, trusted []string) string {
 
 const shareAll = windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE
 
-// openAt opens a file or folder itself, never what a link names.
+// openAt opens a file itself, never what a link names.
 func openAt(path string, rights, share uint32) (windows.Handle, error) {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return 0, err
 	}
-	return windows.CreateFile(name, rights, share, nil, windows.OPEN_EXISTING,
+	return windows.CreateFile(name, rights, share, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+}
+
+// openFolder is openAt for a folder, which Windows opens only with the backup flag. Files are
+// opened without it, so that their access list counts whatever rights the account holds.
+func openFolder(path string) (windows.Handle, error) {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return 0, err
+	}
+	return windows.CreateFile(name, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, shareAll, nil, windows.OPEN_EXISTING,
 		windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
 }
 
@@ -339,7 +349,7 @@ func foldersProblem(root, path string, trusted []string) string {
 		if p == filepath.Dir(p) {
 			return "file_unreadable"
 		}
-		h, err := openAt(p, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, shareAll)
+		h, err := openFolder(p)
 		if err != nil {
 			return "file_owner"
 		}

@@ -55,3 +55,17 @@ func TestNoPartOfTheDesktopAppStartsWindowsTools(t *testing.T) {
 		t.Fatalf("only %d files looked at", seen)
 	}
 }
+
+// Both Windows uninstallers take the fax printer out with the printouts it holds: without --discard the program
+// at sign-in stays with them, and with it the app's folder, the start entry and the printer.
+func TestBothUninstallersTakeAPrinterWithPrintouts(t *testing.T) {
+	for _, name := range []string{"neopbx.nsi", "neopbx.wxs"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "apps", "mobile", "windows", "packaging", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !regexp.MustCompile(`neopbx-fax-printer\.exe(&quot;|") remove --discard --dir `).Match(b) {
+			t.Errorf("%s does not remove the fax printer with --discard", name)
+		}
+	}
+}
