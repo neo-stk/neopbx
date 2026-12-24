@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="1.0.1-dev.128"
+VERSION="1.1.0-rc.1.dev.1"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="1.0.1-dev.128"
-PIN_COMMIT="c812b6d2501b694c671e6509b3d32523086461e5"
-PIN_SERVER_AMD64="sha256:c63c0850a2ce35b5f857d34ff5230c03b3dfd84f1f291bca8412e1a971e6ecb1"
-PIN_SERVER_ARM64="sha256:f5c3e58f229b2b3dd6fbfb3fc259ca5712c1afc9772a0a68dad83915104ecc95"
+PIN_VERSION="1.1.0-rc.1.dev.1"
+PIN_COMMIT="ab1134dea96c0d281ae290863b517398e1420a6f"
+PIN_SERVER_AMD64="sha256:1c469abef78b8da0282f88e83753ce109f29c5f2606b543d6444fc86d9e807e0"
+PIN_SERVER_ARM64="sha256:ca93a4bcf6aca0a2db626d649c34497892546ce42ffb960670826431662e666e"
 PIN_ASTERISK_REF="24.0.0-ac865952ee2f"
 PIN_ASTERISK_AMD64="sha256:c36ea785d5848b582c538c22dfc98322d7569ce62f41ebd898628f1171225782"
 PIN_ASTERISK_ARM64="sha256:a8151b536b8fca6a7fb0b25e785576375db556d48da6e5cd3cf6651e045b1f09"
@@ -3370,7 +3370,12 @@ cmd_update() {
 	warn_setup_open
 	audio_ports_note
 	[ -z "$WORK" ] || rm -rf "$WORK"
-	ok "Updated. Console: $(console_url)"
+	local have
+	have=$(api /api/health | sed -n 's/.*"version":"\([^"]*\)".*/\1/p') || true
+	[ "$have" = "$NEW_SERVER_VERSION" ] ||
+		die "The update did not end on $NEW_SERVER_VERSION: the server that runs says ${have:-no version}." \
+			"Restart it: systemctl restart $SERVER_UNIT; its log: sudo bash $OPT/neopbx.sh logs server"
+	ok "Updated to $NEW_SERVER_VERSION. Console: $(console_url)"
 }
 
 cmd_rollback() {
