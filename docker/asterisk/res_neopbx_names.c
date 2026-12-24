@@ -69,7 +69,7 @@
 /*! \brief The most entries of the file */
 #define MAX_ENTRIES 20000
 /*! \brief The most lookups that wait for the system's name server; more have no answer */
-#define MAX_WAITING 1000
+#define MAX_WAITING 400
 /*! \brief Priority, weight, port and an address as a name */
 #define SRV_SIZE (6 + INET6_ADDRSTRLEN + 2)
 
