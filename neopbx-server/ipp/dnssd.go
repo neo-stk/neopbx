@@ -16,6 +16,10 @@ import (
 type Announced struct {
 	Name, Model string
 	Address     Address
+	// Find is what to look for it with (Find): without the scheme for a
+	// printer that offers IPP and IPPS on one port, so one whose encryption is
+	// too old is still reached.
+	Find string
 }
 
 // The services printers announce, IPPS first: a printer with both is listed
@@ -207,7 +211,11 @@ func (r *records) printers() []Announced {
 			a := list[0]
 			a.TLS = service == services[0]
 			name := r.found[key]
-			out = append(out, Announced{Name: Clean(unescape(name[:len(label)]), 80), Model: Clean(t["ty"], 120), Address: a})
+			find := a.URI()
+			if plain, both := r.srv[label+"."+services[1]]; both && a.TLS && plain.Port == srv.Port && len(path) > 1 {
+				find = netip.AddrPortFrom(ip, srv.Port).String() + path
+			}
+			out = append(out, Announced{Name: Clean(unescape(name[:len(label)]), 80), Model: Clean(t["ty"], 120), Address: a, Find: find})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Announced) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })

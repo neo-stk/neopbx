@@ -507,7 +507,7 @@ func (s *Service) FindPrinters(ctx context.Context) ([]FoundPrinter, error) {
 	}
 	out := []FoundPrinter{}
 	for _, f := range list {
-		out = append(out, FoundPrinter{Name: f.Name, Model: f.Model, Address: f.Address.URI(),
+		out = append(out, FoundPrinter{Name: f.Name, Model: f.Model, Address: f.Find,
 			Added: known[net.JoinHostPort(f.Address.Host, strconv.Itoa(f.Address.Port))+f.Address.Path]})
 	}
 	return out, nil
