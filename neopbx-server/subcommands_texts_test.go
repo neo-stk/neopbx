@@ -18,6 +18,7 @@ func TestTheTextsCommandPrintsTheConsoleScreensTextsInTheOwnersLanguage(t *testi
 	data := t.TempDir()
 	t.Setenv("NEOPBX_DATA_DIR", data)
 	t.Setenv("NEOPBX_DEFAULT_LANGUAGE", "")
+	onlyLanguages(t, "en", "de", "fr", "ja")
 	texts := func(args ...string) map[string]string {
 		t.Helper()
 		var out, errOut strings.Builder

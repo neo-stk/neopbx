@@ -28,7 +28,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
-func init() { scryptWorkFactor = 10 }
+func init() { UseTestCost() }
 
 const testPassphrase = "correct horse battery"
 
@@ -47,14 +47,25 @@ func (in *install) cfg() *config.Config { return in.env.Config }
 // PostgreSQL server.
 func newInstall(t *testing.T, dialect string) *install {
 	t.Helper()
+	dsn := ""
+	if dialect == "postgres" {
+		dsn = migratedSchemaDSN(t)
+	}
+	return newInstallAt(t, dsn)
+}
+
+// newInstallAt is newInstall on the PostgreSQL database at dsn, on SQLite
+// for "".
+func newInstallAt(t *testing.T, dsn string) *install {
+	t.Helper()
 	dir := t.TempDir()
 	vars := map[string]string{
 		"NEOPBX_DATA_DIR":            filepath.Join(dir, "data"),
 		"NEOPBX_ASTERISK_CONFIG_DIR": filepath.Join(dir, "etc"),
 		"NEOPBX_POSTGRES_BIN_DIR":    os.Getenv("NEOPBX_TEST_POSTGRES_BIN_DIR"),
 	}
-	if dialect == "postgres" {
-		vars["NEOPBX_DATABASE_URL"] = freshSchemaDSN(t)
+	if dsn != "" {
+		vars["NEOPBX_DATABASE_URL"] = dsn
 	}
 	cfg, err := config.Load(func(k string) string { return vars[k] }, nil)
 	if err != nil {
@@ -69,70 +80,12 @@ func newInstall(t *testing.T, dialect string) *install {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(cfg.DataDir, "ari-password"), randomHex(t))
-	if dialect != "postgres" {
-		copyMigratedSQLite(t, cfg.DatabasePath)
+	if dsn == "" {
+		storetest.CopyMigrated(t, cfg.DatabasePath)
 	}
 	in := &install{t: t, dir: dir, env: Env{Config: cfg, Version: "1.2.3"}}
 	in.open()
 	return in
-}
-
-// The package's SQLite installs start from one database migrated once:
-// migrating a fresh file for every install took most of the package's
-// time, over ten minutes on a CI runner. open still runs Migrate, which
-// finds every migration applied.
-var (
-	migratedOnce sync.Once
-	migratedDir  string
-	migratedErr  error
-)
-
-// copyMigratedSQLite puts a copy of the migrated database at path.
-func copyMigratedSQLite(t *testing.T, path string) {
-	t.Helper()
-	migratedOnce.Do(func() {
-		migratedDir, migratedErr = os.MkdirTemp("", "neopbx-backup-migrated-")
-		if migratedErr != nil {
-			return
-		}
-		cfg, err := config.Load(func(k string) string {
-			if k == "NEOPBX_DATA_DIR" {
-				return migratedDir
-			}
-			return ""
-		}, nil)
-		if err != nil {
-			migratedErr = err
-			return
-		}
-		db, err := store.Open(context.Background(), cfg.Database, filepath.Join(migratedDir, "neopbx.db"))
-		if err != nil {
-			migratedErr = err
-			return
-		}
-		_, migratedErr = db.Migrate(context.Background())
-		if err := db.Close(); migratedErr == nil {
-			migratedErr = err
-		}
-	})
-	if migratedErr != nil {
-		t.Fatalf("the migrated database: %v", migratedErr)
-	}
-	b, err := os.ReadFile(filepath.Join(migratedDir, "neopbx.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestMain(m *testing.M) {
-	code := m.Run()
-	if migratedDir != "" {
-		_ = os.RemoveAll(migratedDir)
-	}
-	os.Exit(code)
 }
 
 func (in *install) open() {
@@ -179,15 +132,14 @@ func (in *install) read(rel string) string {
 
 // freshSchemaDSN makes a schema on the test server and returns an address
 // whose connections use it, for pgx and the client tools alike.
-// The tests run in parallel, but at most two of them use the test
-// PostgreSQL server at a time: each migrates and restores whole schemas,
-// and more at once ran it out of lock memory on CI ("out of shared memory",
-// SQLSTATE 53200). One restore alone holds over 3,000 locks beside the migrations, so two
-// need a server started with -c max_locks_per_transaction=256 as CI's is.
-// A test takes its slot once, for all its schemas, and gives it back when
-// it ends.
+// The tests run in parallel, but at most four of them use the test
+// PostgreSQL server at a time: each restores whole schemas, and more at once
+// ran it out of lock memory on CI ("out of shared memory", SQLSTATE 53200).
+// One restore alone holds over 3,000 locks, so four need a server started
+// with -c max_locks_per_transaction=1024 as CI's is. A test takes its slot
+// once, for all its schemas, and gives it back when it ends.
 var (
-	postgresSlots = make(chan struct{}, 2)
+	postgresSlots = make(chan struct{}, 4)
 	postgresHeld  sync.Map
 )
 
@@ -222,6 +174,21 @@ func freshSchemaDSN(t *testing.T) string {
 		_, _ = admin.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
 		admin.Close()
 	})
+	return withSchema(t, dsn, schema)
+}
+
+// migratedSchemaDSN is freshSchemaDSN with every migration applied.
+func migratedSchemaDSN(t *testing.T) string {
+	t.Helper()
+	if os.Getenv(storetest.PostgresEnv) != "" {
+		postgresSlot(t)
+	}
+	dsn, schema := storetest.PostgresMigratedSchema(t)
+	return withSchema(t, dsn, schema)
+}
+
+func withSchema(t *testing.T, dsn, schema string) string {
+	t.Helper()
 	u, err := url.Parse(dsn)
 	if err != nil {
 		t.Fatal(err)

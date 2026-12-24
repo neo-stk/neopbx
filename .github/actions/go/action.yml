@@ -9,6 +9,13 @@
 # again with a cache that said "hit". Other systems and older images, which few
 # jobs use, are saved by whichever job of the day ends first.
 #
+# cache: race is for the jobs that run go test -race. The SQLite driver is C
+# turned into Go, and the race detector makes it about eight times slower, most
+# of what a test with a database took. These jobs compile the driver without it;
+# the server's own code and every other module keep it, and a race around a
+# query is still found. .github/ci/again.py does the same for the parts of a pull
+# request's plan that run with the race detector.
+#
 #   - uses: ./.github/actions/go
 #     with:
 #       cache: race
@@ -42,6 +49,9 @@ runs:
         base="go-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-image}-$(go env GOVERSION)-"
         if [ "$SAVE" != true ] && [ "$RUNNER_OS-$RUNNER_ARCH-${ImageOS:-}" != Linux-X64-ubuntu26 ]; then
           SAVE=true
+        fi
+        if [ "$KIND" = race ]; then
+          echo "GOFLAGS=-gcflags=modernc.org/...=-race=false" >>"$GITHUB_ENV"
         fi
         {
           echo "base=$base"

@@ -22,13 +22,19 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/testports"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
+
+func init() {
+	auth.UseTestCost()
+	backup.UseTestCost()
+}
 
 func TestVersionPrintsTheProductVersion(t *testing.T) {
 	for _, args := range [][]string{{"version"}, {"--version"}} {
@@ -75,6 +81,7 @@ func isolate(t *testing.T) string {
 	// No link to an Asterisk of the machine; withAsterisk turns it on
 	// against folders of the test.
 	t.Setenv("NEOPBX_ASTERISK", "off")
+	onlyLanguages(t, "en", "de")
 	return dir
 }
 
@@ -206,19 +213,10 @@ func TestPortsClash(t *testing.T) {
 	}
 }
 
-// The package's tests start their SQLite servers and commands from one
-// database migrated once (startFromMigrated): under -race the whole
-// migration takes most of a test's time, and the package took nine minutes
-// with it (#2619). TestMigrateAndItsStatus and
-// TestTheStartMakesTheDataFolderWhateverTheDatabase migrate an empty one.
-var (
-	migratedOnce sync.Once
-	migratedFile string
-	migratedErr  error
-)
-
 // startFromMigrated puts a migrated SQLite database into the data folder
-// isolate made, so the next start skips the migrations. Without
+// isolate made, so the next start skips the migrations
+// (TestMigrateAndItsStatus and
+// TestTheStartMakesTheDataFolderWhateverTheDatabase migrate an empty one). Without
 // NEOPBX_DATA_DIR, with another database or with one there already, it
 // does nothing.
 func startFromMigrated(t *testing.T) {
@@ -230,39 +228,32 @@ func startFromMigrated(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "neopbx.db")); err == nil {
 		return
 	}
-	migratedOnce.Do(func() {
-		var tmp string
-		if tmp, migratedErr = os.MkdirTemp("", "neopbx-main-migrated-"); migratedErr != nil {
-			return
-		}
-		migratedFile = filepath.Join(tmp, "neopbx.db")
-		var db *store.DB
-		if db, migratedErr = store.OpenSQLite(migratedFile); migratedErr != nil {
-			return
-		}
-		_, migratedErr = db.Migrate(context.Background())
-		if err := db.Close(); migratedErr == nil {
-			migratedErr = err
-		}
-	})
-	if migratedErr != nil {
-		t.Fatalf("the migrated database: %v", migratedErr)
-	}
-	b, err := os.ReadFile(migratedFile)
+	storetest.CopyMigrated(t, filepath.Join(dir, "neopbx.db"))
+}
+
+// onlyLanguages gives the server and its commands the console's own files
+// with these languages only: reading all 26 takes seconds under -race, most
+// of what a start takes.
+func onlyLanguages(t *testing.T, codes ...string) {
+	t.Helper()
+	files, err := filepath.Abs(filepath.Join("console", "static", "files"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "neopbx.db"), b, 0o600); err != nil {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "lang"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func TestMain(m *testing.M) {
-	code := m.Run()
-	if migratedFile != "" {
-		_ = os.RemoveAll(filepath.Dir(migratedFile))
+	names := []string{"config", "themes"}
+	for _, code := range codes {
+		names = append(names, "lang/"+code+".json")
 	}
-	os.Exit(code)
+	for _, name := range names {
+		if err := os.Symlink(filepath.Join(files, name), filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("NEOPBX_STATIC_DIR", dir)
 }
 
 // startServer runs serve in the background on a free port and returns its
@@ -609,6 +600,18 @@ func postgresSchema(t *testing.T) string {
 		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
 		admin.Close()
 	})
+	return withSchema(t, dsn, schema)
+}
+
+// migratedPostgres is postgresSchema with every migration applied.
+func migratedPostgres(t *testing.T) string {
+	t.Helper()
+	dsn, schema := storetest.PostgresMigratedSchema(t)
+	return withSchema(t, dsn, schema)
+}
+
+func withSchema(t *testing.T, dsn, schema string) string {
+	t.Helper()
 	u, err := url.Parse(dsn)
 	if err != nil {
 		t.Fatal(err)

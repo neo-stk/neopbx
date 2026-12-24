@@ -788,6 +788,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'sound_packs_missing',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/incoming-calls/announcements',
+				details: { packs: 'en-cori-96b26e75257f' }
+			},
+			title: 'Prompts or music are missing in calls',
+			detail:
+				'The server could not install these sound packs: en-cori-96b26e75257f. It tries again each time it starts, and its log says why.',
+			action: 'Open announcements'
+		},
+		{
+			item: {
 				kind: 'recordings_without_call',
 				severity: 'warning',
 				count: 2,

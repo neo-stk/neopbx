@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Nødlinjen {line} er slått av. Til den er slått på, når den som slår {numbers}, ingen.",
     "att_site_line_title_one": "Nødanrop fra {site} når kanskje ingen",
     "att_site_line_title_other": "Nødanrop fra {count} steder når kanskje ingen",
+    "att_sound_packs_detail": "Serveren kunne ikke installere disse lydpakkene: {packs}. Den prøver igjen hver gang den starter, og loggen sier hvorfor.",
+    "att_sound_packs_title": "Det mangler meldinger eller musikk i samtaler",
     "att_standby_sync_action": "Åpne innstillinger for reserveserver",
     "att_standby_sync_from": "Den nyeste kontrollerte sikkerhetskopien er fra {date}.",
     "att_standby_sync_none": "Det finnes ingen kontrollert sikkerhetskopi ennå.",

@@ -47,7 +47,7 @@ ARG_LIMIT = 120000
 
 # go test's flags that take a value in the next argument
 VALUED = {"-run", "-skip", "-timeout", "-count", "-tags", "-p", "-parallel", "-cpu", "-bench", "-list",
-          "-shuffle", "-exec", "-overlay", "-o", "-coverprofile", "-ldflags", "-mod"}
+          "-shuffle", "-gcflags", "-exec", "-overlay", "-o", "-coverprofile", "-ldflags", "-mod"}
 
 
 def is_guard(package, test):
@@ -318,7 +318,8 @@ def run_shard(path):
     for item in shard["runs"]:
         args = ["-count=1", "-timeout=15m"]
         if item.get("race"):
-            args.append("-race")
+            # The SQLite driver without it (.github/actions/go says why)
+            args += ["-race", "-gcflags=modernc.org/...=-race=false"]
         if item.get("tags"):
             args.append("-tags=" + item["tags"])
         if item.get("run"):
