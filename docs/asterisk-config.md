@@ -215,11 +215,22 @@ The names the call engine relies on (decision P8):
   emergency hop or inbound fallback number) and everything else applies; the line shows as down
   with the reason `host_is_local` ([lines.md](lines.md)) and comes back at the first apply that
   finds the name right again. A name without an answer within three seconds passes: the line is
-  written and works as Asterisk resolves the name. The server looks such a name up again every 15
+  written and works once the name has an address. The server looks such a name up again every 15
   seconds, beside the applies, and applies again once an answer comes, so a line whose name leads to
   this server is taken out then (#2810). A line that is out for a name stays out while that name gets
-  no answer. Asterisk resolves names again when it loads them, so this check guards against mistakes
-  and can't promise what DNS answers later.
+  no answer.
+- The server resolves a line's host names itself and writes the addresses (A, AAAA and the SRV
+  records of the line's transport) into `neopbx_names.conf`; NeoPBX's Asterisk module
+  `res_neopbx_names` answers Asterisk's lookups for those names from that file and asks no name
+  server, so a line's requests go only to addresses the server looked up and checked, and no reload
+  or restart of Asterisk waits for a name server (#2991, needs the Asterisk image of build level 11).
+  The host name stays in the Request-URI, the From and To domain and in the TLS server name and
+  certificate check. The server keeps a name's last addresses while its answer is gone, follows a
+  change within about a minute, and on a cold start without DNS writes a line's first addresses as
+  soon as they resolve. Asterisk follows its own SRV order and fails over to the next server as
+  before. Asterisk no longer asks for a line's NAPTR records, so a line's IP version never differs
+  from where its calls go (#2998). An older Asterisk image ignores the file and resolves the names
+  itself as before.
 - The From user is looked at before the address (`endpoint_identifier_order = username,ip` in
   `pjsip.conf`). A request that names a device gets that device's challenge, also when it comes
   from a trunk's address. Asterisk sorts its identifiers when their modules load, so this order

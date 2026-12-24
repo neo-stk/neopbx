@@ -95,6 +95,7 @@ reports another user and counts as level 0, as does a version that names no buil
 | 7 | A caller who withholds their number stays hidden until the call ends, whatever the provider sends about them during it (`hidden-caller.patch`, #2933, [calling.md](calling.md)); an older build hides them as before |
 | 8 | A person here who hides their number for a call stays hidden until the call ends (the same patch, #2936), and a line's request for a call on a new connection is refused, so the call goes on over the one it has (`refuse-replaces.patch`, #2940, [transfers.md](transfers.md)); an older build does both as before |
 | 9 | A provider keeps the caller ID a call went out with until the call ends (the same patch, #2950, [transfers.md](transfers.md)), the refreshes of a hidden call are marked private like its other messages (#2958), and a call over a line whose other side is gone ends by itself (`silent-line.patch`, #2959, [engine.md](engine.md#a-line-that-is-gone)); on an older build such a call stays up until somebody here hangs up |
+| 11 | A line's host names lead to the addresses the server looked up and checked, written in `neopbx_names.conf` and answered by `res_neopbx_names` without a name server, so calls on a line by name keep working while DNS is away and a line never follows its provider's NAPTR records (#2991, #2998, [asterisk-config.md](asterisk-config.md)); on an older build Asterisk resolves a line's names itself |
 
 ## The steps of the build
 

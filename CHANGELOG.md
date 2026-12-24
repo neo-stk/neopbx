@@ -13,6 +13,14 @@
   outside numbers are refused on lines that need it. Emergency calls still go out.
 - With SIP over IPv6 on, a line follows its provider when that changes between IPv4 and IPv6, and goes by the
   provider's SRV records (#2972, #2981).
+- A line whose provider is a host name is resolved by the server, which writes the addresses for Asterisk. Calls on
+  such a line, emergency calls included, keep working while the name server is away, over a reload and a restart, as the
+  external address does. A line's requests go only to addresses the server looked up and checked. This needs the new
+  Asterisk image; an older one resolves a line's names itself as before (#2991).
+- A line no longer follows its provider's NAPTR records, so its IP version is the same whether or not the provider
+  publishes them (#2998).
+- While the server is down, the inbound fallback does not dial its outside number over a line that has no address to
+  name to its provider, since the call would have no sound; the fallback's own devices still ring (#2997).
 - Backups hold uploaded music on hold, and meeting recordings unless you leave them out (#2916).
 - When another server with the same id uses a backup target, such as a copy of the whole install, neither of the two
   removes anything there until an administrator says which one goes on. Admin home and the target say so (#2924).

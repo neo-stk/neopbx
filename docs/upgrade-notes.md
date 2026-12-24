@@ -32,6 +32,13 @@ Only a public address of the name counts: if yours leads to a private one on pur
 With SIP over IPv6 on, a line whose provider's name has no IPv4 address moves to IPv6. Every other line stays on IPv4.
 SRV records count before the name's own addresses, and a line follows when its provider changes them.
 
+A line whose provider is a host name is now resolved by the server, which writes the addresses for Asterisk. Calls on
+such a line keep working while the name server is away, as the external address does, and the line no longer follows its
+provider's NAPTR records, so its IP version is the same whether or not the provider publishes them. This needs the new
+Asterisk image (build level 11); update the image with the server. An older image resolves a line's names itself as
+before. While a server is down, the inbound fallback no longer dials its outside number over a line that has no address
+to name to its provider (the call would have no sound); the fallback's own devices still ring.
+
 ## Copies of voicemail and faxes say which server made them
 
 Only with an archive for voicemail or faxes. After a restore, a message or a fax goes back into its box only from a copy
