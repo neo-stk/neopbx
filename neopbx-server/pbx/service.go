@@ -362,7 +362,9 @@ type Service struct {
 	// overIPv6 holds whether each server's name was reached over IPv6 at the
 	// last written apply, by name
 	overIPv6 map[string]bool
-	nat      natCheck
+	// localName holds which names led into the local networks, in the same way
+	localName map[string]bool
+	nat       natCheck
 	// lastDevices holds the devices of the last model Asterisk got, by id, and
 	// keptDevices those of them that left the phone system and stay for an
 	// emergency call (keepEmergencyDevices). Only applies touch them.
@@ -1100,6 +1102,8 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	model.Asterisk = astconf.WithTrunkSources(ctx, model.Asterisk, lookup)
 	var overIPv6 map[string]bool
 	model.Asterisk, overIPv6 = astconf.WithTrunkFamilies(ctx, model.Asterisk, lookup, s.o.HasRoute, s.overIPv6)
+	var localName map[string]bool
+	model.Asterisk, localName = astconf.WithLocalTrunks(ctx, model.Asterisk, lookup, s.localName)
 	noSource := map[string][]string{}
 	for i := range model.Asterisk.Trunks {
 		t := &model.Asterisk.Trunks[i]
@@ -1232,7 +1236,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.st.applied, s.st.revision = files, rev
 	s.st.emergency = emergencyStatus(model.Asterisk)
 	s.leftOut.Store(&leftOut)
-	s.refused, s.noSource, s.overIPv6 = refused, noSource, overIPv6
+	s.refused, s.noSource, s.overIPv6, s.localName = refused, noSource, overIPv6, localName
 	s.silent.Store(&silent)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
 	s.nat.applied(model.Asterisk)

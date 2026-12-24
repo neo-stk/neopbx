@@ -536,14 +536,17 @@ type TrunkServer struct {
 	Port              int
 	OutboundProxy     string
 	OutboundProxyPort int
-	// NameOverIPv6 is Trunk.NameOverIPv6 for this server.
+	// NameOverIPv6 is Trunk.NameOverIPv6 for this server, NameLocal
+	// Trunk.NameLocal.
 	NameOverIPv6 bool
+	NameLocal    bool
 }
 
 // atSecond is the trunk as it reaches its second server.
 func (t Trunk) atSecond() Trunk {
 	sec := *t.Second
-	t.Host, t.Port, t.OutboundProxy, t.OutboundProxyPort, t.NameOverIPv6 = sec.Host, sec.Port, sec.OutboundProxy, sec.OutboundProxyPort, sec.NameOverIPv6
+	t.Host, t.Port, t.OutboundProxy, t.OutboundProxyPort = sec.Host, sec.Port, sec.OutboundProxy, sec.OutboundProxyPort
+	t.NameOverIPv6, t.NameLocal = sec.NameOverIPv6, sec.NameLocal
 	return t
 }
 
@@ -614,6 +617,9 @@ type Trunk struct {
 	// NameOverIPv6 is the answer for the name of the next hop while
 	// IPVersion is IPAuto (WithTrunkFamilies).
 	NameOverIPv6 bool
+	// NameLocal says that the name of the next hop leads into the local
+	// networks (WithLocalTrunks), as a router's own phone system does.
+	NameLocal bool
 	// Codecs in order of preference.
 	Codecs []string
 	// SRTP turns on SDES-SRTP. It needs the TLS transport.

@@ -161,7 +161,7 @@ The names the call engine relies on (decision P8):
   the SDP.
 - With an external address, a trunk without a From domain gets it as `from_domain`, as devices do:
   Asterisk would put the machine's private address into From and P-Asserted-Identity. Not a bridge, a
-  trunk over IPv6 and one to an address in the local networks.
+  trunk over IPv6 and one whose provider is in the local networks, by address or by name (`WithLocalTrunks`).
 - A device holds one registration by default; a newer one replaces it.
 - Trunks get `allow_transfer = no`: a line hands no call on and moves none to a new connection
   ([transfers.md](transfers.md#how-a-phones-refer-reaches-the-engine)).

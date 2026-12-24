@@ -95,7 +95,7 @@ func (v NATView) Line(ctx context.Context, s System, t Trunk) (p NATProblem, pub
 		return NATProblem{}, netip.Addr{}
 	}
 	provider, _ := v.ipv4(ctx, t.nextHop())
-	i := slices.IndexFunc(provider, func(a netip.Addr) bool { return a.IsGlobalUnicast() && !localIPv4(a) })
+	i := slices.IndexFunc(provider, PublicIPv4)
 	if i < 0 {
 		return NATProblem{}, netip.Addr{}
 	}

@@ -941,10 +941,10 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 // line sends. A line without one of its own gets the external address: the
 // NAT settings change Contact, Via and the SDP, and Asterisk would put the
 // machine's private address into these two (#277 for phones, #156 for
-// lines). A provider at an address in the local networks, a bridge and a
-// line over IPv6 keep what they had.
+// lines). A provider in the local networks, a bridge and a line over IPv6
+// keep what they had.
 func trunkFromDomain(s System, t Trunk) string {
-	if t.FromDomain != "" || s.ExternalAddress == "" || t.Bridge || t.Mode == TrunkPeer || t.IPv6() || s.local(t.nextHop()) {
+	if t.FromDomain != "" || s.ExternalAddress == "" || t.Bridge || t.Mode == TrunkPeer || t.IPv6() || t.NameLocal || s.local(t.nextHop()) {
 		return t.FromDomain
 	}
 	return s.ExternalAddress
