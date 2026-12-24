@@ -3795,6 +3795,7 @@
     "valid_until": "ใช้ได้ถึง",
     "valid_until_value": "{date} (เหลือ {days})",
     "waits_fetched": "ดึงล่าสุด {date}",
+    "waits_latest": "เริ่มใช้อย่างช้าที่สุด {date}",
     "waits_more": "และอีก {count} เครื่อง",
     "waits_one": "โทรศัพท์ {count} เครื่องยังไม่พร้อมสำหรับใบรับรองใหม่",
     "waits_other": "โทรศัพท์ {count} เครื่องยังไม่พร้อมสำหรับใบรับรองใหม่",

@@ -3795,6 +3795,7 @@
     "valid_until": "Voimassa",
     "valid_until_value": "{date} asti (jäljellä {days})",
     "waits_fetched": "Viimeksi haettu {date}",
+    "waits_latest": "Käytössä viimeistään {date}",
     "waits_more": "ja {count} muuta",
     "waits_one": "{count} puhelin ei ole valmis uuteen varmenteeseen",
     "waits_other": "{count} puhelinta ei ole valmiina uuteen varmenteeseen",

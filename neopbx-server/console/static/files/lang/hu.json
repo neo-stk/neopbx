@@ -3795,6 +3795,7 @@
     "valid_until": "Érvényes eddig",
     "valid_until_value": "{date} (még {days})",
     "waits_fetched": "Utolsó letöltés: {date}",
+    "waits_latest": "Legkésőbb ekkor kerül használatba: {date}",
     "waits_more": "és még {count}",
     "waits_one": "{count} telefon nem áll készen az új tanúsítványra",
     "waits_other": "{count} telefon nem áll készen az új tanúsítványra",

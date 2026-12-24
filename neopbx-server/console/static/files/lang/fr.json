@@ -3795,6 +3795,7 @@
     "valid_until": "Valable jusqu'au",
     "valid_until_value": "{date} (encore {days})",
     "waits_fetched": "Dernière récupération le {date}",
+    "waits_latest": "Utilisé le {date} au plus tard",
     "waits_more": "et {count} de plus",
     "waits_one": "{count} téléphone n'est pas prêt pour le nouveau certificat",
     "waits_other": "{count} téléphones ne sont pas prêts pour le nouveau certificat",

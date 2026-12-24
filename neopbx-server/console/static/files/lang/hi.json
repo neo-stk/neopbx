@@ -3795,6 +3795,7 @@
     "valid_until": "मान्य तक",
     "valid_until_value": "{date} ({days} बाकी)",
     "waits_fetched": "पिछली बार लिया {date}",
+    "waits_latest": "अधिकतम {date} तक उपयोग में आ जाएगा",
     "waits_more": "और {count} अन्य",
     "waits_one": "{count} फ़ोन नए प्रमाणपत्र के लिए तैयार नहीं है",
     "waits_other": "{count} फ़ोन नए प्रमाणपत्र के लिए तैयार नहीं हैं",

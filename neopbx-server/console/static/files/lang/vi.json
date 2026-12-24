@@ -3795,6 +3795,7 @@
     "valid_until": "Có hiệu lực đến",
     "valid_until_value": "{date} (còn {days})",
     "waits_fetched": "Lấy lần cuối {date}",
+    "waits_latest": "Được dùng chậm nhất vào {date}",
     "waits_more": "và {count} điện thoại khác",
     "waits_one": "{count} điện thoại chưa sẵn sàng cho chứng chỉ mới",
     "waits_other": "{count} điện thoại chưa sẵn sàng cho chứng chỉ mới",

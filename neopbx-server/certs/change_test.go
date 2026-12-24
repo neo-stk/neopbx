@@ -194,6 +194,9 @@ func TestAWaitEndsBeforeTheCertificateItStartedBehind(t *testing.T) {
 		f.m.Refresh(ctx)
 	}
 	f.serves(t, SourceSelfSigned, true)
+	if got := f.m.Status().Waits.Latest; !got.Equal(end.Add(-waitEndsBefore)) {
+		t.Errorf("it comes into use on %s at the latest, want an hour before %s", got, end)
+	}
 	f.clock.Advance(2 * time.Minute)
 	f.m.Refresh(ctx)
 	f.serves(t, SourceUploaded, false)

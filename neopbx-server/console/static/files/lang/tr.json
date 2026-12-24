@@ -3795,6 +3795,7 @@
     "valid_until": "Geçerlilik sonu",
     "valid_until_value": "{date} ({days} kaldı)",
     "waits_fetched": "Son alma {date}",
+    "waits_latest": "En geç {date} tarihinde kullanıma girer",
     "waits_more": "ve {count} tane daha",
     "waits_one": "{count} telefon yeni sertifikaya hazır değil",
     "waits_other": "{count} telefon yeni sertifikaya hazır değil",

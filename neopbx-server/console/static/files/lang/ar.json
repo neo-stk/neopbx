@@ -3795,6 +3795,7 @@
     "valid_until": "صالحة حتى",
     "valid_until_value": "{date} (متبقٍ {days})",
     "waits_fetched": "آخر جلب {date}",
+    "waits_latest": "يُستخدم في {date} على أبعد تقدير",
     "waits_more": "وعدد آخر: {count}",
     "waits_one": "هواتف غير جاهزة للشهادة الجديدة: {count}",
     "waits_other": "هواتف غير جاهزة للشهادة الجديدة: {count}",

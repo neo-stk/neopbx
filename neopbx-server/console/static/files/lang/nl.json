@@ -3795,6 +3795,7 @@
     "valid_until": "Geldig tot",
     "valid_until_value": "{date} (nog {days})",
     "waits_fetched": "Laatst opgehaald {date}",
+    "waits_latest": "Uiterlijk op {date} in gebruik",
     "waits_more": "en nog {count}",
     "waits_one": "{count} telefoon is niet klaar voor het nieuwe certificaat",
     "waits_other": "{count} telefoons zijn niet klaar voor het nieuwe certificaat",

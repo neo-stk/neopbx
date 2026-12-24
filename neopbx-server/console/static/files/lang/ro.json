@@ -3795,6 +3795,7 @@
     "valid_until": "Valabil până la",
     "valid_until_value": "{date} (mai sunt {days})",
     "waits_fetched": "Ultima preluare {date}",
+    "waits_latest": "În uz cel târziu la {date}",
     "waits_more": "și încă {count}",
     "waits_one": "Telefoane nepregătite pentru noul certificat: {count}",
     "waits_other": "Telefoane nepregătite pentru noul certificat: {count}",

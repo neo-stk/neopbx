@@ -3795,6 +3795,7 @@
     "valid_until": "Gyldig til",
     "valid_until_value": "{date} ({days} igjen)",
     "waits_fetched": "Sist hentet {date}",
+    "waits_latest": "I bruk senest {date}",
     "waits_more": "og {count} til",
     "waits_one": "{count} telefon er ikke klar for det nye sertifikatet",
     "waits_other": "{count} telefoner er ikke klare for det nye sertifikatet",

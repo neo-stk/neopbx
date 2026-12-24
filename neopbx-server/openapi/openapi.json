@@ -76238,11 +76238,16 @@
       "CertificateWaits": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["source", "certificate", "since", "phones_total", "phones"],
+        "required": ["source", "certificate", "since", "latest_at", "phones_total", "phones"],
         "properties": {
           "source": { "enum": ["acme", "uploaded", "files", "self_signed"] },
           "certificate": { "$ref": "#/components/schemas/Certificate" },
           "since": { "type": "string", "format": "date-time", "description": "Since when it waits." },
+          "latest_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it comes into use at the latest, also without these phones: shortly before the certificate in use ends."
+          },
           "phones_total": { "type": "integer", "minimum": 0, "description": "How many desk phones would refuse it." },
           "phones": {
             "type": "array",
