@@ -158,7 +158,7 @@ func TestAPhoneThatProvedItselfNeedsItsCertificate(t *testing.T) {
 	e.svc.Now = time.Now
 	e.svc.Guard.Now = time.Now
 	vendorCA := newTestCA(t, "Snom stand-in CA")
-	e.svc.Catalog.Vendor("snom").pool = vendorCA.pool
+	e.svc.Catalog.Vendor("snom").UseClientCA(vendorCA.cert)
 	ph := e.phone("000413aabb01", "snom-d385", "17")
 	file := "snom-000413AABB01.xml"
 	req := e.own(ph, file, snomUAStr)

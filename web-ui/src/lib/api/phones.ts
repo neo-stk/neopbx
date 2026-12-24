@@ -193,6 +193,16 @@ export const FETCH_REASONS = [
 ] as const;
 export type FetchReason = (typeof FETCH_REASONS)[number];
 
+/** What the device certificate of a request was; unknown and authority_expired count as none */
+export const FETCH_CERTIFICATES = [
+	'verified',
+	'none',
+	'unknown',
+	'authority_expired',
+	'expired',
+	'invalid'
+] as const;
+
 export const PhoneFetch = v.object({
 	id: v.string(),
 	at: v.string(),
@@ -206,7 +216,7 @@ export const PhoneFetch = v.object({
 	result: v.picklist(['served', 'refused']),
 	reason: v.picklist(FETCH_REASONS),
 	secure: v.boolean(),
-	certificate: v.picklist(['verified', 'none', 'invalid']),
+	certificate: v.picklist(FETCH_CERTIFICATES),
 	// The phone identified itself differently from its last fetch (P98)
 	identity_changed: v.boolean()
 });

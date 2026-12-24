@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
@@ -130,6 +131,38 @@ func (h *handlers) phoneAuthority(ctx context.Context) (waits, never int, err er
 		}
 	}
 	return waits, never, nil
+}
+
+// endingMakerAuthorities names the makers whose authority for device
+// certificates ends within a year, with their phones here (kit.Deps).
+func (h *handlers) endingMakerAuthorities(ctx context.Context, now time.Time) ([]kit.EndingMakerAuthority, error) {
+	var out []kit.EndingMakerAuthority
+	for _, v := range h.svc.Catalog.Vendors() {
+		ends := v.ClientCAEnds()
+		if ends.IsZero() || now.Before(ends.AddDate(-1, 0, 0)) {
+			continue
+		}
+		out = append(out, kit.EndingMakerAuthority{Maker: v.Name, Ends: ends})
+		for _, m := range v.Models {
+			var n int
+			if err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM phones WHERE model = ?`, m.ID).Scan(&n); err != nil {
+				return nil, err
+			}
+			out[len(out)-1].Phones += n
+		}
+	}
+	out = slices.DeleteFunc(out, func(a kit.EndingMakerAuthority) bool { return a.Phones == 0 })
+	if len(out) == 0 {
+		return nil, nil
+	}
+	set, err := h.svc.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Required = set.ClientCertificates == prov.CertificatesRequire
+	}
+	return out, nil
 }
 
 // phonesAndCertificates answers the certificate manager about the phones.

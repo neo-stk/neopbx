@@ -202,6 +202,13 @@ const (
 	// AttentionCertificateWaits: the server's next certificate waits because
 	// desk phones cannot check it yet (#2986). count is the phones.
 	AttentionCertificateWaits = "certificate_waits_for_phones"
+	// AttentionMakerAuthority: the authority a phone maker's device
+	// certificates come from, as this version ships it, ends within a year or
+	// has ended (#3012). From then on those certificates count as none. One
+	// item for each maker; count is its phones, details maker, ends (when),
+	// ended "true" or "false", and required "true" when phones without a
+	// certificate get no settings.
+	AttentionMakerAuthority = "phone_maker_authority_ending"
 	// The VM image's own items (#819), from what its root timer read
 	// (updater.OSStatus) and the update service's last result:
 	// security updates waiting longer than ApplianceSecurityGrace (details
@@ -678,6 +685,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		if items, err := h.authorityAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home phones and the certificate", err)
+			return
+		} else {
+			attention = append(attention, items...)
+		}
+		if items, err := h.makerAuthorityAttention(ctx, now); err != nil {
+			routeutil.Internal(w, r, "home phone makers' authorities", err)
 			return
 		} else {
 			attention = append(attention, items...)
@@ -1279,7 +1292,7 @@ func kindRank(kind string) int {
 		return 3
 	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind, AttentionVoicemailArchiveFailed, AttentionFaxArchiveFailed, AttentionRecordingArchiveFailed, AttentionRecordingsNotArchived, AttentionRecordingsNotDeleted, AttentionFilesWithoutEntry, AttentionTargetAway, AttentionTargetMoved, AttentionTargetsSamePlace, AttentionTargetOtherServer, AttentionStandbySyncFailed:
 		return 4
-	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer, AttentionPhonesUntrusting, AttentionPhonesUnchecked:
+	case AttentionCertificateExpired, AttentionCertificateExpiring, AttentionDirectoryCertificate, AttentionDevicesWithoutTLS, AttentionHandsetsDiffer, AttentionPhonesUntrusting, AttentionPhonesUnchecked, AttentionMakerAuthority:
 		return 5
 	case AttentionDiskFull, AttentionDiskLow, AttentionRecordingStorageFull:
 		return 6
@@ -1650,6 +1663,25 @@ func (h *homeHandlers) authorityAttention(ctx context.Context) ([]AttentionItem,
 		}
 		items = append(items, AttentionItem{Kind: AttentionPhonesUnchecked, Severity: SeverityWarning, Count: never,
 			Href: "/admin/settings/network#certificate-in-use", Details: map[string]string{"cause": cause}})
+	}
+	return items, nil
+}
+
+// makerAuthorityAttention warns before the server can no longer check the
+// factory certificates of a maker's phones, and after.
+func (h *homeHandlers) makerAuthorityAttention(ctx context.Context, now time.Time) ([]AttentionItem, error) {
+	if h.d.EndingMakerAuthorities == nil {
+		return nil, nil
+	}
+	list, err := h.d.EndingMakerAuthorities(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	var items []AttentionItem
+	for _, a := range list {
+		items = append(items, AttentionItem{Kind: AttentionMakerAuthority, Severity: SeverityWarning, Count: a.Phones,
+			Href: "/admin/settings/backup#system-updates", Details: map[string]string{"maker": a.Maker, "ends": engine.FormatTime(a.Ends),
+				"ended": strconv.FormatBool(now.After(a.Ends)), "required": strconv.FormatBool(a.Required)}})
 	}
 	return items, nil
 }

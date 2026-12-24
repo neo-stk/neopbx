@@ -198,8 +198,15 @@
 - After a restore the server lists the voicemail, faxes, recordings, prompts and chat files its database does not
   know, on its disk and on the backup targets, under **Files without an entry** in **Backup and updates**. An
   administrator takes them back or deletes them. Admin home says how many there are (#2755).
+- Algo devices made since 2019 prove themselves with their factory certificate when they fetch their settings from the
+  phones' own port, as Snom phones do (#1416).
+- Admin home says a year before the certificate authority of Snom or Algo ends that NeoPBX can no longer check their
+  devices after that day (#3012).
 
 ### Changed
+- A device certificate that is not the maker's counts as none, so a Snom phone that sends one gets its settings by the
+  same rules as a phone without. The fetch log says whether a certificate was not the maker's or has expired, and the
+  audit log has its subject and fingerprint (#3010).
 - A new certificate of the server waits until every desk phone can check it: one from another authority, or without the
   host name the phones use. NeoPBX hands the phones what they need first. The certificates page and Admin home name or
   count the phones that are not ready, and **Use it now** goes ahead. An hour before the old certificate ends the new one
