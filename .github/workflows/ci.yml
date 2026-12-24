@@ -472,7 +472,7 @@ jobs:
           NEOPBX_FIXTURES: '1'
           SPECS: ${{ matrix.specs }}
         # shellcheck disable=SC2086
-        run: npx playwright test --project chromium $SPECS
+        run: npx playwright test --project=chromium $SPECS
 
       - name: Start the test stack
         run: .github/test-stack/browser-stacks.sh "$RUNNER_TEMP/bin-web"
@@ -482,7 +482,7 @@ jobs:
         env:
           SPECS: ${{ matrix.specs }}
         # shellcheck disable=SC2086
-        run: npx playwright test --project chromium $SPECS
+        run: npx playwright test --project=chromium $SPECS
 
       - uses: ./.github/actions/asterisk-image
         if: matrix.first && !cancelled()

@@ -104,7 +104,7 @@ class Go(unittest.TestCase):
 
     def test_flags_keep_their_values_and_other_commands_go_to_go(self):
         _, _, calls, _ = self.go(self.GOOD, args=("test", "-race", "-timeout", "20m", "-run", "^TestA$", "./x", "-calls.grep", "a b"))
-        self.assertEqual(calls[0], "test -json -race -timeout=20m -calls.grep=a b -count=1 -run=^TestA$ ./x")
+        self.assertEqual(calls[0], "test -json -race -timeout=20m -count=1 -run=^TestA$ ./x -calls.grep=a b")
         _, _, calls, _ = self.go((0, "x"), args=("list", "./..."))
         self.assertEqual(calls, ["list ./..."])
 

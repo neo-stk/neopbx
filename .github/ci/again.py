@@ -109,13 +109,16 @@ def note(text, passed):
 
 def split_args(args):
     """go test's arguments as (flags, run, skip, packages, rest); a value is
-    kept with its flag, and rest is what stands after -args."""
+    kept with its flag. rest is what the test program takes, not go: its own
+    flags (-calls.grep) and what stands after -args. It goes behind the
+    packages, since go hands everything from the first flag it does not know
+    to the program."""
     flags, packages, rest, run, skip = [], [], [], None, None
     i = 0
     while i < len(args):
         a = args[i]
         if a in ("-args", "--args"):
-            rest = args[i:]
+            rest += args[i:]
             break
         name, eq, value = a.partition("=")
         name = "-" + name.lstrip("-") if a.startswith("-") else name
@@ -129,6 +132,8 @@ def split_args(args):
                 run = value
             elif name == "-skip":
                 skip = value
+            elif name.startswith("-calls."):
+                rest.append(name + "=" + value)
             elif name not in ("-json",):
                 flags.append(name + eq + value if eq else name)
         else:
