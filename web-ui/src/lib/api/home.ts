@@ -69,6 +69,7 @@ export const ATTENTION_KINDS = [
 	'certificate_waits_for_phones',
 	'phones_without_authority',
 	'phones_cannot_check',
+	'phone_maker_authority_ending',
 	'appliance_security_updates',
 	'appliance_restart_waiting',
 	'appliance_clock_not_synced',

@@ -50,6 +50,23 @@ func waitLines(t *testing.T, s Store, n int) []Fetch {
 	}
 }
 
+// serverCertificate makes a server certificate for an address.
+func (ca *testCA) serverCertificate(t *testing.T, ip string) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: "pbx.example.com"},
+		IPAddresses: []net.IP{net.ParseIP(ip)}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.cert, &key.PublicKey, ca.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
 // TestAFailedHandshakeGoesIntoTheFetchLog runs the phones' TLS listener
 // (PhoneServer with the service) and lets clients fail their handshake: a
 // firmware that speaks TLS 1.1 at most, and a phone that does not trust
@@ -59,18 +76,7 @@ func waitLines(t *testing.T, s Store, n int) []Fetch {
 func TestAFailedHandshakeGoesIntoTheFetchLog(t *testing.T) {
 	e := newTestEnv(t)
 	ca := newTestCA(t, "Server stand-in CA")
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(3), Subject: pkix.Name{CommonName: "pbx.example.com"},
-		IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, KeyUsage: x509.KeyUsageDigitalSignature}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, ca.cert, &key.PublicKey, ca.key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	base := &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
+	base := &tls.Config{Certificates: []tls.Certificate{ca.serverCertificate(t, "127.0.0.1")}}
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		e.svc.ServePhone(w, r, RequestOf(r, "127.0.0.1", true))
 	})

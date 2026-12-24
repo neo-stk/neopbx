@@ -657,6 +657,22 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 						: t('home.att_phones_cannot_check_model'),
 				actionLabel: t('home.att_cert_action')
 			};
+		case 'phone_maker_authority_ending': {
+			const ended = d.ended === 'true';
+			const values = { maker: d.maker ?? '', date: formatDate(d.ends ?? '', { style: 'long' }) };
+			return {
+				title: ended
+					? t('home.att_maker_authority_ended', values)
+					: t('home.att_maker_authority_title', values),
+				detail: [
+					t(ended ? 'home.att_maker_authority_ended_detail' : 'home.att_maker_authority_detail', values),
+					d.required === 'true' ? t('home.att_maker_authority_required') : ''
+				]
+					.filter(Boolean)
+					.join(' '),
+				actionLabel: t('home.att_update_action')
+			};
+		}
 		case 'appliance_security_updates':
 			return {
 				title: tn(

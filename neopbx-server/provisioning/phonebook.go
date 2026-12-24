@@ -217,7 +217,7 @@ func (s *Service) decidePhonebook(ctx context.Context, set Settings, req PhoneRe
 		// The token is right, and a phone may ask for its phonebook with
 		// another program than for its files, or without its certificate:
 		// that is no attack. Naming another model or MAC address, or
-		// a certificate that is not the phone's, counts as for its files, or
+		// the maker's certificate of another phone, counts as for its files, or
 		// the phonebook would be the place to try them out
 		_, named := d.ParseUserAgent(req.UserAgent)
 		o.failure = o.failure && named && slices.Contains([]string{ReasonUserAgent, ReasonMAC, ReasonCertInvalid}, o.reason)

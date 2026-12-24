@@ -198,8 +198,15 @@
 - After a restore the server lists the voicemail, faxes, recordings, prompts and chat files its database does not
   know, on its disk and on the backup targets, under **Files without an entry** in **Backup and updates**. An
   administrator takes them back or deletes them. Admin home says how many there are (#2755).
+- Algo devices made since 2019 prove themselves with their factory certificate when they fetch their settings from the
+  phones' own port, as Snom phones do (#1416).
+- Admin home says a year before the certificate authority of Snom or Algo ends that NeoPBX can no longer check their
+  devices after that day (#3012).
 
 ### Changed
+- A device certificate that is not the maker's counts as none, so a Snom phone that sends one gets its settings by the
+  same rules as a phone without. The fetch log says whether a certificate was not the maker's or has expired, and the
+  audit log has its subject and fingerprint (#3010).
 - A new certificate of the server waits until every desk phone can check it: one from another authority, or without the
   host name the phones use. NeoPBX hands the phones what they need first. The certificates page and Admin home name or
   count the phones that are not ready, and **Use it now** goes ahead. An hour before the old certificate ends the new one
@@ -350,6 +357,10 @@
   (#2827).
 
 ### Fixed
+- When one side of a call hangs up after Asterisk stood still while the server restarted, the other side is hung up
+  too. The server noticed only sometimes that it got no more events, and not while a call was up (#3013).
+- A call that is up while the server restarts goes on when Asterisk is too busy to answer a question about it. It was
+  hung up two seconds later before (#3022).
 - An external address entered as a host name follows a changed IP address within a minute. Asterisk read it only at
   its start before (#156).
 - Behind a NAT, a line without a From domain tells its provider the external address in From and
@@ -418,9 +429,6 @@
   or internal number of anybody here, and nothing at all when somebody else takes the call over (#2950).
 - On a line whose provider needs the real number, the messages that keep a hidden call's session alive are marked
   private like the call itself. It needs the new Asterisk image (#2958).
-- A call over a line ends by itself when the provider is gone without ending it, and the call log says that the other
-  side was gone. After a minute without audio NeoPBX asks the other side, and an answer keeps the call. Emergency
-  calls never end this way. It needs the new Asterisk image (#2959).
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).
