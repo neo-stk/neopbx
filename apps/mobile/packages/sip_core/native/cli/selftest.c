@@ -515,6 +515,11 @@ static int refused(int i)
 		"expired", "authority", "other"};
 	int32_t v = i < 0 ? 0 : seen[i].value;
 
+	if (i < 0) {
+		printf("selftest: nothing heard in %d s, neither connected "
+		       "nor refused\n", WAIT_MS / 1000);
+		return 1;
+	}
 	printf("selftest: refused: %s\n",
 	       v >= 0 && v < (int32_t)(sizeof(why) / sizeof(why[0])) ?
 	       why[v] : "unknown");
