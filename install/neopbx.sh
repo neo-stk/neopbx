@@ -3085,7 +3085,7 @@ asterisk_plan() {
 
 # free_bytes DIR: the bytes free on the file system that holds DIR, empty
 # when df cannot tell
-free_bytes() { df -P -B1 --output=avail "$1" 2>/dev/null | tail -n 1 | tr -d ' '; }
+free_bytes() { df -B1 --output=avail "$1" 2>/dev/null | tail -n 1 | tr -d ' '; }
 
 # SNAPSHOT_SPARE is what the copy of the database leaves free: the new
 # version migrates the database and the logs go on

@@ -760,6 +760,7 @@ check "a copy of another version than the one it goes back to is refused" yes "$
 out=$(ASSUME_YES=false; ask() { echo "$1"; return 1; }; go_back 0.0.9)
 check "the question names the copy, its version and what is lost" yes \
 	"$(grep -q 'database of 0.0.9, kept at 2026-12-24T12:00:00Z in /var/lib/neopbx/before-update' <<<"$out" && grep -q 'is lost: settings, accounts, the call log' <<<"$out" && echo yes || echo no)"
+check "df says how many bytes are free" yes "$([[ $(free_bytes "$ROOT") =~ ^[0-9]+\$ ]] && echo yes || echo no)"
 # No room on the disk, or a copy that fails: no copy, nothing half done (#840)
 # shellcheck disable=SC2329 # the stubs run inside snapshot_db and update_server
 out=$( (free_bytes() { echo 1000; }; snapshot_db) 2>&1)

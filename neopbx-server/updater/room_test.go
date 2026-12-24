@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
@@ -46,7 +47,7 @@ func TestAnInstallWithoutRoomForTheCopyChangesNothing(t *testing.T) {
 	exe, data := installBinary(t, "1.0.0"), t.TempDir()
 	db := bigDatabase(t, data)
 	before, _ := os.ReadFile(exe)
-	a := updater.Apply{Source: src.Source(), DataDir: data, Database: db, Binary: exe, Version: "1.0.0", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
+	a := updater.Apply{Source: src.Source(), DataDir: data, Database: db, Binary: exe, Version: "1.0.0", GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Wait: time.Second,
 		Restart: func(context.Context) error { t.Error("restarted"); return nil }}
 	res, err := a.Run(t.Context(), updater.ChannelStable, "")
 	last := updater.LastResult(data)

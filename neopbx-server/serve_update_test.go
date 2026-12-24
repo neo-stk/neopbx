@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,6 +18,7 @@ import (
 // lastRan makes the data folder of a server that ran an older version.
 func lastRan(t *testing.T) dbupdate.Files {
 	t.Helper()
+	t.Setenv("NEOPBX_DATA_DIR", t.TempDir())
 	startFromMigrated(t)
 	cfg, err := config.Load(os.Getenv, nil)
 	if err != nil {
@@ -25,6 +28,17 @@ func lastRan(t *testing.T) dbupdate.Files {
 		t.Fatal(err)
 	}
 	return dbupdate.FilesOf(sqliteFile(cfg), cfg.DataDir)
+}
+
+// content is a database file without its header, where SQLite counts the
+// changes of its journal mode.
+func content(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b[100:])
 }
 
 func sameFile(t *testing.T, a, b string) bool {
@@ -44,7 +58,7 @@ func TestTheFirstStartOfANewVersionKeepsTheDatabaseBefore(t *testing.T) {
 	f := lastRan(t)
 	second := filepath.Join(t.TempDir(), "before")
 	if err := os.Link(f.DB, second); err != nil {
-		t.Skipf("no hard links here: %v", err)
+		t.Fatal(err)
 	}
 	addr, _, stop, exit := startServer(t)
 	res, err := http.Get("http://" + addr + "/api/health")
@@ -55,6 +69,9 @@ func TestTheFirstStartOfANewVersionKeepsTheDatabaseBefore(t *testing.T) {
 	i := f.Kept()
 	if i == nil || i.From != "0.0.1" || i.To != version() || !f.Current(i) || !sameFile(t, second, filepath.Join(updater.BeforeUpdateDir(f.DataDir), i.File)) {
 		t.Fatalf("kept %+v", i)
+	}
+	if sameFile(t, second, f.DB) {
+		t.Error("the new version runs on the file of the version before")
 	}
 	if v := updater.LastRan(f.DataDir); v != version() {
 		t.Errorf("last ran %q", v)
@@ -76,17 +93,24 @@ func TestAFailedFirstStartLeavesTheDatabase(t *testing.T) {
 	f := lastRan(t)
 	second := filepath.Join(t.TempDir(), "before")
 	if err := os.Link(f.DB, second); err != nil {
-		t.Skipf("no hard links here: %v", err)
-	}
-	// The media folder cannot be made: the start fails after the migrations
-	file := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("NEOPBX_MEDIA_DIR", filepath.Join(file, "media"))
+	before := content(t, f.DB)
+	// The secret cannot be read: the start fails after the migrations
+	if err := os.MkdirAll(filepath.Join(f.DataDir, "secret"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
 	var errOut bytes.Buffer
-	if code := serve([]string{"-port", "0", "-host", "127.0.0.1"}, io.Discard, &errOut, serveHooks{}); code != exitFailed {
+	if code := serve([]string{"-port", fmt.Sprint(ln.Addr().(*net.TCPAddr).Port), "-host", "127.0.0.1"}, io.Discard, &errOut, serveHooks{listener: ln}); code != exitFailed {
 		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	if content(t, f.DB) != before {
+		t.Error("the start changed the database")
 	}
 	if !sameFile(t, second, f.DB) || f.Kept() != nil {
 		t.Error("the database is not the one from before")

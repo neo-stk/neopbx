@@ -104,7 +104,14 @@ func TestACommitSwapsTheDatabaseAndKeepsTheOneBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	tr, db := begin(t, f)
-	if err := tr.Commit(t.Context(), db, stays); err != nil {
+	// Asked right before the rename: a cut from here on finds no copy that
+	// does not belong to the database
+	if err := tr.Commit(t.Context(), db, func() bool {
+		if _, err := os.Stat(f.kept()); err == nil {
+			t.Error("the copy of an earlier update is there at the rename")
+		}
+		return false
+	}); err != nil {
 		t.Fatal(err)
 	}
 	write(t, db, "later")
