@@ -275,6 +275,8 @@ The server gives the service the store's journal, directory and routing data
 keeps the newest 1000 calls in memory and the directory follows the model. `pbx.Options.Sink`
 takes the live events for the push service. The service polls Asterisk's outbound registrations
 every 15 seconds over the control socket, so the engine skips a trunk whose registration is down.
+While one is down it asks every 2 seconds for the first minute, so calls go out on it soon after it is
+back.
 
 ## Tests
 
