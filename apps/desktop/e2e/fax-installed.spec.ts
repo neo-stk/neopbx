@@ -1168,7 +1168,8 @@ Set-Item -Path "$protocol\shell\open\command" -Value ('"' + $PSHOME + '\powershe
 try {
   & '${program}' background on --dir '${dir}' | Write-Output
   if ($LASTEXITCODE -ne 0) { throw 'background on failed' }
-  if ((Get-ItemPropertyValue $run 'NeoPBX Fax') -notlike '*run --background*') { throw 'missing sign-in entry' }
+  # The app makes and removes the entry that starts the printer at sign-in (#3060), and this account has none open
+  if ((Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'the program made a sign-in entry of its own' }
   'Waiting for the desktop app' | Out-Printer -Name '${name}'
   for ($attempt = 0; $attempt -lt 90 -and !(Test-Path $marker); $attempt++) { Start-Sleep 1 }
   'opened: ' + (Get-Content -LiteralPath $marker)
