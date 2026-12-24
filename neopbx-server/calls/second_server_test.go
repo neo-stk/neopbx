@@ -145,7 +145,7 @@ func TestAnOutsideCallGoesToTheLinesSecondServerWhenTheFirstDoesNotAnswer(t *tes
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, tone))
-	sim, err := p.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := p.Carrier.WaitRecord(p.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.Trunk != carriersim.Address || sim.CallerNumber != carriersim.AddressDID(1) {
 		t.Errorf("the carrier saw %+v, want the call over the address line with Alice's number", sim)
@@ -218,10 +218,8 @@ func TestAnEmergencyCallReachesTheLinesSecondServerWithAndWithoutTheEngine(t *te
 
 	p.StopEngine()
 	call("b2")
-	recs, err := p.Carrier.Records(ctx)
-	must(t, err)
 	reached := 0
-	for _, r := range recs {
+	for _, r := range waitRecords(t, p, answeredEmergencies(2)) {
 		if r.Emergency() && r.Trunk == carriersim.Address {
 			reached++
 			// The second server's leg carries the emergency caller ID

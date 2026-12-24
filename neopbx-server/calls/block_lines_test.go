@@ -102,7 +102,7 @@ func TestEveryBlockOfNumbersHasItsOwnLine(t *testing.T) {
 		must(t, out.WaitAnswered(ctx))
 		must(t, out.HearsOnly(ctx, outside.Tone()))
 		must(t, in.HearsOnly(ctx, p.Phone(c.device).Tone()))
-		sim, err := p.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" && r.Trunk == c.trunk })
+		sim, err := p.Carrier.WaitRecord(p.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" && r.Trunk == c.trunk })
 		must(t, err)
 		if sim.CallerNumber != c.number {
 			t.Errorf("%s: the provider saw %s on the %s line, want %s", c.device, sim.CallerNumber, sim.Trunk, c.number)

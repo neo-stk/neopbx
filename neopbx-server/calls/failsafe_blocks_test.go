@@ -77,7 +77,7 @@ func fallbackRings(t *testing.T, pbx *calls.PBX, req carriersim.CallRequest) (bo
 	if err == nil {
 		must(t, in.Hangup(ctx))
 	}
-	if _, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Key == key && r.Ended() }); err != nil {
+	if _, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Key == key && r.Ended() }); err != nil {
 		t.Fatalf("%q: %v", req.From, err)
 	}
 	return err == nil, took

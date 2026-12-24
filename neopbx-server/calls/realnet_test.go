@@ -462,10 +462,7 @@ func TestRealnetSetupProbeAndSmokeAgainstTheSimulator(t *testing.T) {
 			t.Errorf("check %q: %q\n%s", n, names[n], res.Summary())
 		}
 	}
-	recs, err := sim.Records(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	recs := waitRecords(t, s.pbx, placedCalls(probeCalls+1, ""))
 	plan, err := numbering.Get("DE")
 	if err != nil {
 		t.Fatal(err)
@@ -511,9 +508,8 @@ func TestRealnetSetupProbeAndSmokeAgainstTheSimulator(t *testing.T) {
 	if len(res.Checks) != 1 {
 		t.Errorf("a refused number got checks: %s", res.Summary())
 	}
-	recs, _ = sim.Records(ctx)
 	n := 0
-	for _, r := range recs {
+	for _, r := range waitRecords(t, s.pbx, placedCalls(probeCalls+1, "")) {
 		if r.Source == "pbx" {
 			n++
 		}

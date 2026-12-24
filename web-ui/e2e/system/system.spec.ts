@@ -18,7 +18,8 @@ test.skip(process.env.NEOPBX_FIXTURES === '1' || !mailDir(), 'needs a seeded ser
 test.use({
 	role: 'owner',
 	// A change is answered step_up_required until the password is given again
-	allowProblems: /http 403: PUT .*\/api\/(mail-templates\/[a-z_]+|settings\/alerts)$|status of 403/
+	allowProblems:
+		/http 403: (PUT|DELETE) .*\/api\/(mail-templates\/[a-z_]+(\?lang=en)?|settings\/alerts)$|status of 403/
 });
 
 /** Opens a section of Backup and updates via the legacy System address */
@@ -179,10 +180,12 @@ test('a changed mail text shows in the preview, is saved and taken back', async 
 		);
 		await expect(sheet.getByText('Saved.')).toBeVisible();
 		await sheet.getByRole('button', { name: 'Take back all changes…' }).click();
-		await confirm(page, 'Take back all changes?', 'Take back');
-		await expect(sheet.getByText('The texts are back to their defaults.')).toBeVisible();
+		// The step-up of the save can have run out by now
+		const back = sheet.getByText('The texts are back to their defaults.');
+		await steppedUp(page, () => confirm(page, 'Take back all changes?', 'Take back'), back.waitFor());
 		await expect(subject).toHaveValue('Voicemail is {percent}% full');
 	} finally {
+		await ownerSteppedUp(baseURL!);
 		const s = await keptSession(baseURL!, authFile('owner'));
 		await s.ctx.fetch('/api/mail-templates/voicemail_quota?lang=en', {
 			method: 'DELETE',

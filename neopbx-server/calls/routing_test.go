@@ -80,7 +80,7 @@ func TestOutboundCallReachesTheSimulatorWithTheCallerID(t *testing.T) {
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, outside.Tone()))
 	must(t, in.HearsOnly(ctx, pbx.Phone("a1").Tone()))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	// The rule's first trunk, the number in the trunk's national form,
 	// Alice's own number in E.164 in From and P-Asserted-Identity.
@@ -107,7 +107,7 @@ func TestAnonymousCallHidesTheNumberAtTheSimulator(t *testing.T) {
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, tone))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if !strings.Contains(strings.ToLower(sim.FromHeader), "anonymous") || !strings.Contains(sim.Privacy, "id") ||
 		strings.Contains(sim.FromHeader, carriersim.AddressDID(1)) {
@@ -133,9 +133,7 @@ func TestOutboundFailsOverOn503AndNotOn486(t *testing.T) {
 	rec, err := pbx.WaitEnded(ctx, "c1")
 	must(t, err)
 	tried := map[carriersim.Trunk]bool{}
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
-	for _, r := range recs {
+	for _, r := range waitRecords(t, pbx, placedCalls(2, failing)) {
 		if r.Source == "pbx" && r.Number == failing {
 			tried[r.Trunk] = true
 		}
@@ -151,10 +149,8 @@ func TestOutboundFailsOverOn503AndNotOn486(t *testing.T) {
 	must(t, out.WaitEnded(ctx))
 	rec, err = pbx.WaitEnded(ctx, "c2")
 	must(t, err)
-	recs, err = pbx.Carrier.Records(ctx)
-	must(t, err)
 	n := 0
-	for _, r := range recs {
+	for _, r := range waitRecords(t, pbx, placedCalls(1, busy)) {
 		if r.Source == "pbx" && r.Number == busy {
 			n++
 		}
@@ -196,10 +192,8 @@ func TestAnAlwaysAllowedNumberOfARefusedRangeReachesTheProvider(t *testing.T) {
 	if rec.Outcome != engine.OutcomeAnswered || rec.To.Number != allowed {
 		t.Errorf("the allowed number: %+v", rec)
 	}
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
 	var got []string
-	for _, r := range recs {
+	for _, r := range waitRecords(t, pbx, placedCalls(1, "")) {
 		if r.Source == "pbx" {
 			got = append(got, r.Number)
 		}
@@ -225,9 +219,7 @@ func TestBlockedNumberNeverReachesATrunk(t *testing.T) {
 	if rec.Outcome != engine.OutcomeBlocked {
 		t.Errorf("outcome %s", rec.Outcome)
 	}
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
-	for _, r := range recs {
+	for _, r := range waitRecords(t, pbx, placedCalls(0, "")) {
 		if r.Source == "pbx" {
 			t.Errorf("the simulator got a call: %+v", r)
 		}
@@ -284,7 +276,7 @@ func TestTrunkCallLimitSendsTheNextCallToTheNextTrunk(t *testing.T) {
 	first, err := pbx.Phone("a1").Dial(ctx, n1)
 	must(t, err)
 	must(t, first.WaitRinging(ctx))
-	firstRec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool {
+	firstRec, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool {
 		return r.Source == "pbx" && r.Number == n1
 	})
 	must(t, err)
@@ -292,7 +284,7 @@ func TestTrunkCallLimitSendsTheNextCallToTheNextTrunk(t *testing.T) {
 	second, err := pbx.Phone("b1").Dial(ctx, n2)
 	must(t, err)
 	must(t, second.WaitRinging(ctx))
-	secondRec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool {
+	secondRec, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool {
 		return r.Source == "pbx" && r.Number == n2
 	})
 	must(t, err)
@@ -467,12 +459,11 @@ func TestARefusalOnALineUnderTestTakesTheNextLine(t *testing.T) {
 	setup.Engine = func(_ *calls.PBX, cfg *engine.Config) { cfg.TrunkHeld = holds.TrunkHeld }
 	p := calls.Start(t, setup)
 	ctx := p.WaitRegistered()
-	tried := func(number string) []carriersim.Trunk {
+	// The lines a number was tried on, once want calls to it were placed
+	tried := func(number string, want int) []carriersim.Trunk {
 		t.Helper()
-		recs, err := p.Carrier.Records(ctx)
-		must(t, err)
 		var out []carriersim.Trunk
-		for _, r := range recs {
+		for _, r := range waitRecords(t, p, placedCalls(want, number)) {
 			if r.Source == "pbx" && r.Number == number {
 				out = append(out, r.Trunk)
 			}
@@ -491,24 +482,24 @@ func TestARefusalOnALineUnderTestTakesTheNextLine(t *testing.T) {
 	refused := carriersim.FailingNumber(403)
 	release := holds.HoldTrunk(engine.TrunkEndpointPrefix + calls.TrunkAddress)
 	rec := call("c1", refused)
-	if got := tried(carriersim.National(refused)); !slices.Equal(got, []carriersim.Trunk{carriersim.Address, carriersim.Registration}) {
+	if got := tried(carriersim.National(refused), 2); !slices.Equal(got, []carriersim.Trunk{carriersim.Address, carriersim.Registration}) {
 		t.Errorf("a 403 on the held line tried %v (outcome %s)", got, rec.Outcome)
 	}
 	busy := carriersim.BusyNumber(2)
 	rec = call("c2", busy)
-	if got := tried(carriersim.National(busy)); !slices.Equal(got, []carriersim.Trunk{carriersim.Address}) || rec.Outcome != engine.OutcomeBusy {
+	if got := tried(carriersim.National(busy), 1); !slices.Equal(got, []carriersim.Trunk{carriersim.Address}) || rec.Outcome != engine.OutcomeBusy {
 		t.Errorf("a busy number on the held line tried %v (outcome %s)", got, rec.Outcome)
 	}
 	// A number that does not exist is no refusal of the line.
 	unknown := carriersim.FailingNumber(404)
 	rec = call("c3", unknown)
-	if got := tried(carriersim.National(unknown)); !slices.Equal(got, []carriersim.Trunk{carriersim.Address}) {
+	if got := tried(carriersim.National(unknown), 1); !slices.Equal(got, []carriersim.Trunk{carriersim.Address}) {
 		t.Errorf("a 404 on the held line tried %v (outcome %s)", got, rec.Outcome)
 	}
 	release()
-	before := len(tried(carriersim.National(refused)))
+	before := len(tried(carriersim.National(refused), 2))
 	call("c4", refused)
-	if got := tried(carriersim.National(refused)); len(got) != before+1 || got[len(got)-1] != carriersim.Address {
+	if got := tried(carriersim.National(refused), before+1); len(got) != before+1 || got[len(got)-1] != carriersim.Address {
 		t.Errorf("a 403 without a hold tried %v", got[before:])
 	}
 	p.AssertIdle(ctx)

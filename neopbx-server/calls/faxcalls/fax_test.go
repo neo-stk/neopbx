@@ -73,7 +73,7 @@ func receive(t *testing.T, t38 bool) {
 	if !r.Success || r.Pages != 1 || r.T38 != t38 || r.Error != "" {
 		t.Fatalf("result %+v", r)
 	}
-	sent, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Key == key && rec.Fax != nil })
+	sent, err := pbx.Carrier.WaitRecord(faxContext(t), func(rec carriersim.Record) bool { return rec.Key == key && rec.Fax != nil })
 	must(t, err)
 	if sent.Fax.Status != "SUCCESS" {
 		t.Fatalf("the simulator says %+v", sent.Fax)
@@ -116,7 +116,7 @@ func send(t *testing.T, t38 bool) {
 	}
 	// The simulator records the number as NeoPBX dialled it: nationally,
 	// as the trunk's dial format says.
-	got, err := pbx.Carrier.WaitRecord(ctx, func(rec carriersim.Record) bool { return rec.Number == carriersim.National(to) && rec.Fax != nil })
+	got, err := pbx.Carrier.WaitRecord(faxContext(t), func(rec carriersim.Record) bool { return rec.Number == carriersim.National(to) && rec.Fax != nil })
 	must(t, err)
 	if got.Fax.Status != "SUCCESS" || got.Fax.Pages != 1 || got.CallerNumber != carriersim.AddressDID(1) {
 		t.Fatalf("the simulator received %+v", got)
@@ -235,7 +235,7 @@ func TestLineDetectionSendsAVoiceCallToDigitsOnlyToTheDefault(t *testing.T) {
 	must(t, in.Answer(ctx))
 	must(t, in.HearsOnly(ctx, tone))
 	must(t, in.Hangup(ctx))
-	rec, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Key == key && r.Ended() })
+	rec, err := pbx.Carrier.WaitRecord(faxContext(t), func(r carriersim.Record) bool { return r.Key == key && r.Ended() })
 	must(t, err)
 	if !rec.Answered() {
 		t.Errorf("record %+v", rec)

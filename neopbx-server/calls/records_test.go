@@ -42,3 +42,18 @@ func answeredEmergencies(n int) func([]carriersim.Record) bool {
 		return answered >= n
 	}
 }
+
+// placedCalls accepts records that hold n calls the server placed to the
+// number as the simulator records it, or to any with "". With 0 it accepts
+// what is there: for tests that say no call was placed.
+func placedCalls(n int, number string) func([]carriersim.Record) bool {
+	return func(recs []carriersim.Record) bool {
+		placed := 0
+		for _, r := range recs {
+			if r.Source == "pbx" && (number == "" || r.Number == number) {
+				placed++
+			}
+		}
+		return placed >= n
+	}
+}

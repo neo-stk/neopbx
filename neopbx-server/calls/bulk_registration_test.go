@@ -103,7 +103,7 @@ func TestALineRegistersAWholeBlockOfNumbersAtOnce(t *testing.T) {
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, outside.Tone()))
 	must(t, in.HearsOnly(ctx, p.Phone("b1").Tone()))
-	sim, err := p.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := p.Carrier.WaitRecord(p.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.Trunk != carriersim.Registration || sim.CallerNumber != carriersim.RegistrationDID(7) {
 		t.Errorf("the provider saw %s showing %s, want the block's line showing %s", sim.Trunk, sim.CallerNumber, carriersim.RegistrationDID(7))

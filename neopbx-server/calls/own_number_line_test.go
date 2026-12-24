@@ -31,7 +31,7 @@ func TestAnOutsideCallTakesTheLineWithTheCallersNumber(t *testing.T) {
 	in, err := outside.WaitCall(ctx)
 	must(t, err)
 	must(t, in.Answer(ctx))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.Trunk != carriersim.Registration || sim.CallerNumber != carriersim.AddressDID(1) {
 		t.Errorf("the call went out over %s showing %s, want the registration line showing %s", sim.Trunk, sim.CallerNumber, carriersim.AddressDID(1))

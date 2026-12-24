@@ -497,7 +497,15 @@ file turns up it is `done` again. One whose end the server missed is `done` when
 A recording on the server's own disk, which is where the folder is by default, ends before that disk is full by the limits
 of **Storage**: the server looks every minute with 100 MB to spare, stops Egress, and the row has the error `disk_full`. It
 plays up to there. None starts then (409 `meeting_recording_no_room`). One on a drive of its own is left alone.
-Admin home counts both for a week (`meeting_recordings_lost`, `meeting_recordings_cut`). After a restore, recordings the
+Admin home counts both for a week (`meeting_recordings_lost`, `meeting_recordings_cut`).
+
+When Egress ends a recording with an error, or never reports back, the server tells the room, and who runs the meeting
+reads that it is not recorded any more and why (`recording_problem` of `GET /api/meet/{link}/me`, empty for everybody
+else, #2962). It is also said when the server ended the recording for its disk. The row's error is `not_writable`,
+`disk_full` or `drive_away` when Egress's message and the server's own look at the folder and the disk say so, else
+Egress's message, which the server's log has in any case. Admin home counts these for a week
+(`meeting_recordings_failed`) with the reason of the last one. A recording that Egress did not take, which the person is
+told at once, or that somebody stopped before it began is not counted. After a restore, recordings the
 database does not know are listed ([backup.md](backup.md#files-without-an-entry)). The browsers see
 "Recording" while one runs. When the recording part's storage lands, meeting recordings move into
 its archive targets and rights (#507).
