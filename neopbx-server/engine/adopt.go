@@ -106,13 +106,16 @@ func (h CallHistory) With(legs []LegRecord, segments []Segment) ([]LegRecord, []
 	return outLegs, out
 }
 
-// same reports whether two segments are one: the database keeps milliseconds.
+// same reports whether a segment is the one the journal has as o: the database
+// keeps milliseconds, and a step of a call flow gets its recording as it ends.
 func (s Segment) same(o Segment) bool {
-	if s.Kind != o.Kind || s.RecordingID != o.RecordingID {
+	switch {
+	case s.Kind != o.Kind, s.RecordingID != o.RecordingID && (o.RecordingID != "" || s.Kind == "recording"):
 		return false
+	case s.Kind == "recording" && s.RecordingID != "":
+		return true
 	}
-	return s.Kind == "recording" && s.RecordingID != "" ||
-		s.StartedAt.UnixMilli() == o.StartedAt.UnixMilli() && s.ExtensionID == o.ExtensionID && s.Target == o.Target
+	return s.StartedAt.UnixMilli() == o.StartedAt.UnixMilli() && s.ExtensionID == o.ExtensionID && s.Target == o.Target
 }
 
 // JournalHistories is a JournalReader that gives back every call at once that
