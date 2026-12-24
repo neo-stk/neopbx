@@ -252,8 +252,9 @@ class ServerStatusRepository implements StatusRepository {
     try {
       final forwarding = await conn.api.getForwarding(id: extensionId);
       return forwarding.profiles;
-    } on ApiException {
-      // Status remains usable even if forwarding profiles cannot be read.
+    } on Object {
+      // The status stays usable when the profiles cannot be read: refused, or an answer of an older
+      // server without what this app expects.
       return _profiles;
     }
   }
