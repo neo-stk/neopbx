@@ -169,7 +169,7 @@ func (c *Call) blindTransfer(x *Leg, number string, phone bool) error {
 	return t.carryOut(phone)
 }
 
-// plannedTransfer is a blind transfer whose target is resolved and which
+// A plannedTransfer is a blind transfer whose target is resolved and which
 // the transferring extension may make; carryOut hands the call over.
 type plannedTransfer struct {
 	c    *Call
