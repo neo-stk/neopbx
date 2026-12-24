@@ -418,5 +418,13 @@
   "voicemail/voicemail.spec.ts": 15,
   "webcaller/app.spec.ts": 110,
   "webcaller/devices.spec.ts": 14
+ },
+ "calls_at_once": 6,
+ "beside": {
+  "asterisk asterisk/...": 105,
+  "asterisk certs/certtest": 10,
+  "asterisk pbx ^TestRealAsterisk": 57,
+  "calls sites ^TestCallsThroughTheGateway": 22,
+  "calls phonefarm ^TestAsterisk": 6
  }
 }

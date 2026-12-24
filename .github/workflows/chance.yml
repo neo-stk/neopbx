@@ -36,7 +36,9 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
-          sparse-checkout: .github/ci
+          sparse-checkout: |
+            .github/ci
+            .github/workflows
 
       - name: The records of the run
         env:
@@ -47,6 +49,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/chance"
           names=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts?per_page=100" --paginate \
             --jq '.artifacts[] | select(.name | startswith("chance-")) | select(.size_in_bytes < 1000000) | .name' | sort -u)
+          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --paginate --jq '.jobs[]' | jq -s . >"$RUNNER_TEMP/jobs.json"
+          python3 -I .github/ci/limits.py "$RUNNER_TEMP/jobs.json" "$RUNNER_TEMP/chance"
           [ -n "$names" ] || exit 0
           args=()
           while read -r name; do args+=(--name "$name"); done <<<"$names"

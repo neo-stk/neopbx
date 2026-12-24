@@ -405,11 +405,11 @@ class MainIssues(unittest.TestCase):
 
     def test_every_check_of_the_real_workflow_is_known(self):
         known = main_issues.known_checks(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
-        for check in ("calls through Asterisk (rest-1)", "static / repo checks", "vm-image / VM image",
+        for check in ("calls through Asterisk (1 of 6)", "static / repo checks", "vm-image / VM image",
                       "native install on debian:12", "web unit tests", "phone app (checks)", "gateway on arm64",
                       "browser tests against a seeded server (3 of 3)", "repo tests"):
             self.assertTrue(known(check), check)
-        for check in ("calls through Asterisk (rest)", "go test (rest-9)", "browser tests against a seeded server (4 of 3)"):
+        for check in ("calls through Asterisk (rest-3)", "go test (rest-9)", "browser tests against a seeded server (4 of 3)"):
             self.assertFalse(known(check), check)
         report = ci_yml()[ci_yml().index("\n  report:\n"):]
         self.assertIn("            .github/workflows\n", report, "the report job reads the workflows")

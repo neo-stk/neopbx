@@ -11,6 +11,8 @@ The records come out of a pull request's run, so they are data and never
 trusted: a record that does not have the form of again.py is dropped, names
 lose what could be more than text on GitHub, and a run adds MOST at most.
 
+The list also holds what used 80 % of its time limit (limits.py, again.py).
+
 A test that guards emergency calls, permissions, hidden numbers or the consent
 to a recording is also listed when its second try failed, and its first
 failure's log goes into a comment.
@@ -31,6 +33,8 @@ MOST = 40
 KEEP = 150
 START, END = "<!-- chance:start", "chance:end -->"
 INTRO = """A test is here because it failed and then passed when the same job repeated it, on the same commit. The run was green. Each line is a fault in the test or in the product: docs/flaky-tests.md says how to find it. Whoever fixed one takes its line out by ticking it.
+
+A line that begins with "Time limit" is a job or a package that used 80 % of its limit or more: split it (.github/ci/seconds.py), shorten it or raise the limit before it is cut off.
 
 Tests that guard emergency calls, permissions, hidden numbers or recording consent are marked, and the log of each first failure is in a comment.
 """
@@ -60,6 +64,11 @@ def read(folder):
                 with open(path, encoding="utf-8") as f:
                     r = json.load(f)
             except (ValueError, OSError):
+                continue
+            if isinstance(r, dict) and r.get("kind") == "limit" and isinstance(r.get("test"), str) and all(
+                    isinstance(r.get(k), int) and 0 < r[k] < 10**6 for k in ("took", "limit")):
+                out.append({"test": "Time limit: " + clean(r["test"]), "second": "passed", "guard": False, "log": "",
+                            "note": "took %d of its %d seconds" % (r["took"], r["limit"])})
                 continue
             if not (isinstance(r, dict) and isinstance(r.get("test"), str) and r.get("second") in ("passed", "failed")):
                 continue
@@ -93,6 +102,8 @@ def merged(state, records, url, today):
         if t.get("run") != url:
             t["count"] += 1
         t.update(run=url, last=today, guard=t.get("guard") or r["guard"])
+        if r.get("note"):
+            t["note"] = r["note"]
     newest = sorted(state.items(), key=lambda i: (i[1]["last"], i[1]["count"]), reverse=True)[:KEEP]
     return dict(newest)
 
@@ -102,7 +113,7 @@ def body_of(state):
     for test, t in sorted(state.items(), key=lambda i: (-i[1]["count"], i[0])):
         times = "once" if t["count"] == 1 else "%d times" % t["count"]
         lines.append("- [ ] `%s`: %s since %s, last on %s in [this run](%s)%s" % (
-            test, times, t["first"], t["last"], t["run"], ", **a guard**" if t.get("guard") else ""))
+            test, times, t["first"], t["last"], t["run"], ", **a guard**" if t.get("guard") else ", " + t["note"] if t.get("note") else ""))
     # "--" would end the comment early
     data = json.dumps(state, sort_keys=True).replace("--", "\\u002d\\u002d")
     return "\n".join(lines) + "\n\n%s\n%s\n%s\n" % (START, data, END)

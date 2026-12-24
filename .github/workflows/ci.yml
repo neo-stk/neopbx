@@ -784,21 +784,16 @@ jobs:
   calls:
     needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'calls')
-    name: calls through Asterisk (${{ matrix.part }})
+    name: calls through Asterisk (${{ matrix.part }} of 6)
     runs-on: ubuntu-latest
     # The tests have 15 minutes (their step). A pull request that changes
     # the Asterisk recipe builds the image here first, 5 to 19 minutes.
     timeout-minutes: 45
-    # The fax tests run beside the rest: together they came close to Go's
-    # ten minutes per test binary and the job's limit (#1465). The tests
-    # of calls across a restart have their own part for the same reason,
-    # and the rest runs in three thirds: the calls package alone took 540 of
-    # its 600 seconds, and a half of it close to the step's 15 minutes
-    # (run.sh says how the thirds are chosen).
+    # Six parts of the same length, by the time each test took (run.sh)
     strategy:
       fail-fast: false
       matrix:
-        part: [rest-1, rest-2, rest-3, fax, tryout, slow, restart]
+        part: [1, 2, 3, 4, 5, 6]
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false
     permissions:
@@ -813,7 +808,7 @@ jobs:
       - uses: ./.github/actions/go
         with:
           cache: race
-          save: ${{ matrix.part == 'rest-3' }}
+          save: ${{ matrix.part == 6 }}
 
       - uses: ./.github/actions/asterisk-image
         with:
@@ -824,10 +819,7 @@ jobs:
       - name: Calls, the carrier simulator, the phone farm, ARI, the config writer and the server's link through Asterisk
         env:
           NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
-          # The slow part runs the slow provider once more on stock 24.0.0
-          NEOPBX_ASTERISK_STOCK_IMAGE: ${{ matrix.part == 'slow' && 'ghcr.io/neo-stk/neopbx-asterisk:24.0.0-c934711dd5b0' || '' }}
-          CALLS_PART: ${{ matrix.part }}
-          GO: ${{ github.workspace }}/.github/ci/go
+          CALLS_PART: ${{ matrix.part }}/6
         # A failed test runs once more
         timeout-minutes: 25
         run: .github/test-stack/run.sh

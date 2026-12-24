@@ -40,6 +40,8 @@ GUARDS = re.compile(
 )
 GUARD_PACKAGES = ("console/access", "auth", "engine/hiddencases")
 LOG_LIMIT = 6000
+# A package or a job that used this share of its time limit is reported
+CLOSE = 0.8
 # One argument of a command can hold 128 KiB (MAX_ARG_STRLEN)
 ARG_LIMIT = 120000
 
@@ -61,6 +63,40 @@ def record(kind, test, passed, log="", guard=False):
         json.dump({"kind": kind, "test": test, "second": "passed" if passed else "failed",
                    "guard": guard, "log": log[-LOG_LIMIT:]}, f)
     note("%s failed, and %s on the second try" % (test, "passed" if passed else "failed"), passed)
+
+
+def keep_times(r, flags, whole):
+    """What each package and test took, for the next split into parts of the
+    same length (seconds.py), and a record when a package used CLOSE of its
+    time limit: the next test someone adds would end the run."""
+    limit = next((seconds_of(f.split("=", 1)[1]) for f in flags if f.startswith("-timeout=")), 600)
+    tags = next((f.split("=", 1)[1] for f in flags if f.startswith("-tags=")), "")
+    folder = os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "times")
+    for (package, test), took in r.took.items():
+        if test:
+            continue
+        short = package.replace(MODULE, "").strip("/")
+        if os.environ.get("CI"):
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, uuid.uuid4().hex + ".json"), "w", encoding="utf-8") as f:
+                json.dump({"package": short, "tags": tags, "race": "-race" in flags, "whole": whole, "took": took,
+                           "postgres": bool(os.environ.get("NEOPBX_TEST_POSTGRES_DSN")),
+                           "tests": {t: s for (p, t), s in r.took.items() if p == package and t}}, f)
+        if took >= CLOSE * limit:
+            near_limit("go test of %s" % (short or "the main package"), took, limit)
+
+
+def near_limit(what, took, limit):
+    folder = os.environ.get("CHANCE_DIR") or os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "chance")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, uuid.uuid4().hex + ".json"), "w", encoding="utf-8") as f:
+        json.dump({"kind": "limit", "test": what, "took": round(took), "limit": round(limit)}, f)
+    note("%s took %.0f of its %.0f seconds" % (what, took, limit), True)
+
+
+def seconds_of(text):
+    """A Go duration such as 1h5m30s in seconds."""
+    return sum(float(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"([0-9.]+)([hms])", text))
 
 
 def note(text, passed):
@@ -109,6 +145,7 @@ class GoRun:
         self.output = collections.defaultdict(list)
         self.build = collections.defaultdict(list)
         self.started = collections.defaultdict(set)
+        self.took = {}  # (package, top-level test or "") -> seconds
         self.code = 0
 
     def top(self, package, action):
@@ -164,6 +201,8 @@ def go_test(go, flags, run, skip, packages, rest, verbose):
             r.started[package].add(test.split("/")[0])
         elif action in ("pass", "fail", "skip"):
             r.result[(package, test)] = action
+            if "/" not in test and action != "skip":
+                r.took[(package, test)] = e.get("Elapsed", 0)
             if action == "fail" and test and "/" not in test and not verbose:
                 print("".join(r.output[(package, test)]), end="", flush=True)
     r.code = p.wait()
@@ -207,6 +246,7 @@ def run_go(args, go=None, must_run=False, no_skips=False):
     if not any(f.startswith("-count") for f in flags):
         flags.append("-count=1")
     first = go_test(go, flags, run, skip, packages, rest, verbose)
+    keep_times(first, flags, run in (None, ".") and skip is None)
     ran = [k for k, a in first.result.items() if k[1] and a in ("pass", "fail")]
     for (package, test), action in first.result.items():
         if action == "pass" and test and "/" not in test:
@@ -288,7 +328,11 @@ def run_shard(path):
         saved = os.environ.get("NEOPBX_TEST_POSTGRES_DSN")
         if not item.get("postgres"):
             os.environ.pop("NEOPBX_TEST_POSTGRES_DSN", None)
+        before = {k: os.environ.get(k) for k in item.get("env", {})}
+        os.environ.update(item.get("env", {}))
         code |= run_go(args + packages, must_run=bool(item.get("run") or item.get("split")), no_skips=bool(item.get("no_skips")))
+        for k, v in before.items():
+            os.environ.pop(k) if v is None else os.environ.update({k: v})
         if saved is not None:
             os.environ["NEOPBX_TEST_POSTGRES_DSN"] = saved
     print("== %.0f s" % (time.time() - started))

@@ -17,6 +17,8 @@ the contract, `retries` of Playwright and `retry` of vitest for the browser and 
 - Code that does not compile and a run in which no test matched are red at once. When a test
   binary dies, every test it had not come to runs in the second try too.
 
+A job or a Go package that used 80 % of its time limit is on the list too, as "Time limit".
+
 `.github/workflows/chance.yml` writes the list after each run of CI, from main's own copy, since a
 pull request's run holds no token that can write. Tick a line once its fault is fixed: the next run
 takes it out.

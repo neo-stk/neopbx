@@ -4,7 +4,8 @@ contract cases its changed files can break, split into parts that run side by
 side. jobs.py picks the jobs, this picks what is in them, and both say why.
 
   plan.py --base-rev <rev> < changed-files     the plan as JSON
-  plan.py summary < plan.json                  the plan as text for people
+  plan.py farm <i>/<n>                         part i of n of every test that needs
+                                               an Asterisk (.github/test-stack/run.sh)
 
 Go: the packages of the changed files and every package that imports them,
 directly or through others, read from the import lines of every file whatever
@@ -65,6 +66,17 @@ CALL_PACKAGES = [
     ("asterisk", {"packages": ["asterisk/..."], "tags": "asterisk"}),
     ("certs", {"packages": ["certs/certtest"], "tags": "asterisk"}),
     ("pbx", {"packages": ["pbx"], "tags": "asterisk", "run": "^TestRealAsterisk"}),
+]
+
+
+# What else the full run has beside them: the harness's own packages, and the
+# slow provider once more on a stock Asterisk, which the server must still bring
+# back (P159)
+STOCK = "ghcr.io/neo-stk/neopbx-asterisk:24.0.0-c934711dd5b0"
+FARM_ELSE = [
+    {"packages": ["calls/docker", "calls/sandbox", "calls/sipcore"], "tags": "calls"},
+    {"packages": ["calls"], "tags": "calls", "run": "^TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider$",
+     "env": {"NEOPBX_ASTERISK_IMAGE": STOCK, "NEOPBX_ASTERISK_LEVEL": "0"}},
 ]
 
 
@@ -220,6 +232,44 @@ def split(items, limit, most=8):
         part[0] += seconds
         part[1].append(thing)
     return [p[1] for p in parts if p[1]]
+
+
+def fill(items, count):
+    """items as (seconds, thing), in their order, in count parts of about the
+    same length: things that stand together stay together."""
+    total, before, parts = sum(s for s, _ in items) or 1, 0, [[] for _ in range(count)]
+    for seconds, thing in items:
+        parts[min(count - 1, int((before + seconds / 2) * count / total))].append(thing)
+        before += seconds
+    return parts
+
+
+def farm_parts(root, seconds, count):
+    """Every test that needs an Asterisk, in count parts of the same length by
+    the time each took (seconds.json), as shards for again.py: the calls
+    package's tests by name, and the packages beside it whole."""
+    folders = {"faxcalls/": "calls/faxcalls", "attack/": "calls/attack"}
+    items, slow, at_once = [], seconds["calls"], seconds["calls_at_once"]
+    for stem, tests in farm_tests(root).items():
+        package = next((p for k, p in folders.items() if stem.startswith(k)), "calls")
+        items += [(slow.get(t, 12) / at_once, (package, t)) for t in tests]
+    items.sort(key=lambda i: (i[1][0], -i[0], i[1][1]))
+    beside = {json.dumps(run, sort_keys=True): run for _, run in CALL_PACKAGES}
+    beside = list(beside.values()) + FARM_ELSE
+    items += [(seconds["beside"].get(beside_name(run), 20), run) for run in beside]
+    shards = []
+    for things in fill(items, count):
+        runs = []
+        for package in dict.fromkeys(t[0] for t in things if isinstance(t, tuple)):
+            runs.append({"packages": [package], "tags": "calls", "race": True,
+                         "run": again.names([t[1] for t in things if isinstance(t, tuple) and t[0] == package])})
+        runs += [dict(t, race=True) for t in things if isinstance(t, dict)]
+        shards.append({"runs": runs})
+    return shards
+
+
+def beside_name(run):
+    return " ".join([run["tags"]] + run["packages"] + ([run["run"]] if run.get("run") else []) + sorted(run.get("env", {})))
 
 
 def sql_files(diff):
@@ -579,6 +629,11 @@ def git_diff(base, paths=("neopbx-server/*.go",), around=6):
 
 
 def main(argv):
+    if argv[:1] == ["farm"]:
+        i, n = (int(x) for x in argv[1].split("/"))
+        root = os.path.normpath(os.path.join(HERE, "..", ".."))
+        print(json.dumps(farm_parts(root, load_seconds(), n)[i - 1]))
+        return 0
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-rev")
     args = ap.parse_args(argv)

@@ -140,6 +140,44 @@ class Go(unittest.TestCase):
                 self.assertEqual(len(f.readlines()), 2)
 
 
+class Limits(unittest.TestCase):
+    def test_a_package_near_its_limit_is_reported(self):
+        for took, reported in ((590, True), (400, False)):
+            with tempfile.TemporaryDirectory() as d:
+                r = again.GoRun()
+                r.took = {(again.MODULE + "/calls", ""): took, (again.MODULE + "/calls", "TestA"): 3}
+                before = dict(os.environ)
+                os.environ.update(RUNNER_TEMP=d, CI="1")
+                os.environ.pop("CHANCE_DIR", None)
+                os.environ.pop("GITHUB_STEP_SUMMARY", None)
+                try:
+                    again.keep_times(r, ["-race", "-timeout=12m", "-tags=calls"], False)
+                finally:
+                    os.environ.clear()
+                    os.environ.update(before)
+                times = [json.load(open(os.path.join(d, "times", n))) for n in os.listdir(os.path.join(d, "times"))]
+                self.assertEqual((times[0]["package"], times[0]["tests"]), ("calls", {"TestA": 3}))
+                self.assertEqual(os.path.isdir(os.path.join(d, "chance")), reported)
+                if reported:
+                    found = chance_list.read(os.path.join(d, "chance"))
+                    body = chance_list.body_of(chance_list.merged({}, found, "https://run/1", "2026-12-24"))
+                    self.assertIn("`Time limit: go test of calls`: once since 2026-12-24, last on 2026-12-24 in "
+                                  "[this run](https://run/1), took 590 of its 720 seconds", body)
+
+    def test_a_job_near_its_limit_is_found_by_its_name(self):
+        import limits
+        with open(os.path.join(limits.WORKFLOWS, "ci.yml"), encoding="utf-8") as f:
+            known = limits.limits(f.read())
+
+        def job(name, minutes, conclusion="success"):
+            return {"name": name, "conclusion": conclusion, "started_at": "2026-12-24T10:00:00Z",
+                    "completed_at": "2026-12-24T10:%02d:00Z" % minutes}
+
+        found = limits.close([job("calls through Asterisk (3 of 6)", 44), job("calls through Asterisk (2 of 6)", 10),
+                              job("web unit tests", 17), job("web unit tests", 17, "cancelled")], known)
+        self.assertEqual([f[0] for f in found], ["calls through Asterisk (3 of 6)", "web unit tests"])
+
+
 class List(unittest.TestCase):
     def rec(self, test, second="passed", guard=False, log=""):
         return {"test": test, "second": second, "guard": guard, "log": log}

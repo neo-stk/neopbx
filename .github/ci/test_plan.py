@@ -140,6 +140,35 @@ class Calls(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+class FarmParts(unittest.TestCase):
+    """The parts of "calls through Asterisk" on main (#3053)."""
+
+    def test_the_parts_have_every_test_once_and_the_same_length(self):
+        shards = plan.farm_parts(ROOT, SECONDS, 6)
+        names = [t for s in shards for r in s["runs"] if r["packages"][0].startswith("calls") and r.get("run") and not r.get("env")
+                 for t in re.findall(r"Test\w+", r["run"])]
+        farm = [t for tests in plan.farm_tests(ROOT).values() for t in tests]
+        self.assertEqual(sorted(names), sorted(farm))
+        beside = [plan.beside_name({k: v for k, v in r.items() if k != "race"}) for s in shards for r in s["runs"]]
+        for _, run in plan.CALL_PACKAGES:
+            self.assertEqual(beside.count(plan.beside_name(run)), 1, run)
+        for run in plan.FARM_ELSE:
+            self.assertEqual(beside.count(plan.beside_name(run)), 1, run)
+
+        def length(shard):
+            return sum(sum(SECONDS["calls"].get(t, 12) for t in re.findall(r"Test\w+", r["run"])) / SECONDS["calls_at_once"]
+                       if r["packages"][0].startswith("calls") and r.get("run") and not r.get("env")
+                       else SECONDS["beside"].get(plan.beside_name({k: v for k, v in r.items() if k != "race"}), 20)
+                       for r in shard["runs"])
+
+        lengths = [length(s) for s in shards]
+        self.assertLess(max(lengths), 1.5 * sum(lengths) / len(lengths), lengths)
+
+    def test_a_test_without_a_time_is_in_a_part(self):
+        parts = plan.fill([(10, "a"), (10, "b"), (1000, "c"), (10, "d")], 3)
+        self.assertEqual(sorted(sum(parts, [])), ["a", "b", "c", "d"])
+
+
 class Screens(unittest.TestCase):
     def test_a_page_runs_its_specs_beside_sign_in_and_no_contract(self):
         specs, contract = screens("web-ui/src/routes/(console)/admin/people/+page.svelte")
