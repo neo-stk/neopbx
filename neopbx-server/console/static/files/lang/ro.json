@@ -7760,6 +7760,13 @@
       "switch": "Mesagerie vocală sau fax",
       "tab_new": "Mesagerie vocală și fax, noi: {count}"
     },
+    "phone": {
+      "device_disabled": "Acest dispozitiv este oprit pentru apeluri. Cere unui administrator să îl pornească.",
+      "no_calls": "Momentan nu sunt posibile apeluri pe acest dispozitiv.",
+      "replaced": "Telefonul a fost deschis în altă copie a acestei aplicații.",
+      "server": "Serverul nu a acceptat acest dispozitiv.",
+      "sign_in_unreadable": "Aplicația nu poate citi autentificarea salvată. Deblochează portcheiul sau autentifică-te din nou."
+    },
     "push": {
       "check_battery": "Economisirea bateriei poate împiedica apelurile să sune când NeoPBX rulează în fundal.",
       "check_do_not_disturb": "Nu deranja reține apelurile. Permite apelurile de la oricine ca să le auzi sunând.",

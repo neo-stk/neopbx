@@ -136,10 +136,13 @@ class ServerRecordingsRepository implements RecordingsRepository {
     const right = 'recording.delete';
     try {
       final boot = await server.getBootstrap();
+      // An older server does not say where the account holds its rights: only the owner has them
+      // everywhere for sure
+      final grants = boot.grants;
       return (
-        boot.isOwner || boot.grants.everywhere.contains(right),
+        boot.isOwner || (grants?.everywhere.contains(right) ?? false),
         {
-          for (final d in boot.grants.departments)
+          for (final d in grants?.departments ?? const <api.BootstrapGrantsDepartmentsItem>[])
             if (d.permissions.contains(right)) d.id,
         },
       );

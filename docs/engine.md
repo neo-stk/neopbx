@@ -312,11 +312,21 @@ How a phase 0 call goes:
    extension: cause 17 (busy), outcome `self_call`.
 3. `RingExtension` dials every device of the callee whose endpoint Asterisk knows. A device Asterisk
    reports offline is dialled only while it has a contact Asterisk has not checked yet: Asterisk 24
-   reports a device that just registered as offline until it answered the first OPTIONS, and dials
-   it all the same. The engine keeps the contacts from the `ContactStatusChange` events. A device
-   with no such contact (no registration, or only unreachable contacts) is not dialled at all,
-   since Asterisk would refuse it with two errors in its log, and is left out of the record. The
-   caller gets ringing. No device that can be dialled: cause 20, outcome `unavailable`.
+   reports a device that just registered, and after its own start every device, as offline until it
+   answered the first OPTIONS, and dials it all the same (#125, #3064). The engine keeps the contacts
+   (`asterisk.Contacts`) from the `ContactStatusChange` events and from the list the server reads
+   after every connection (`ContactsListed`), since Asterisk says nothing of the contacts it brought
+   back from its database. Until that list is there, a device that is offline is dialled; when the
+   list keeps failing for 5 seconds, the events alone decide until one comes. A device
+   with no such contact (no registration, or only contacts measured as unreachable) is not dialled at
+   all, since Asterisk would refuse it with two errors in its log, and is left out of the record. The
+   caller gets ringing. No device that can be dialled: cause 20, outcome `unavailable`. A device that
+   went away while Asterisk was down rings for the usual time until Asterisk has checked it. When it
+   starts, Asterisk itself removes the contacts it rewrote to the address of a TCP, TLS or WebSocket
+   connection (`prune_on_boot`, for devices with `rewrite_contact`, the default), since that
+   connection is gone. Such a phone has no registration after a restart and is not dialled until it
+   signs in again, which depends on the phone: at the latest at its next registration. Ring
+   groups, pages and intercom calls decide the same way.
 4. The first device to answer wins. The others are hung up with cause 26 (answered elsewhere). A
    device that declines (603, cause 21) declines for all: the others stop the same way and the call
    gives up as busy ([own-devices.md](own-devices.md)). The

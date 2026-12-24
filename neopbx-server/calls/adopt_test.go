@@ -535,6 +535,7 @@ func recordingRestartSetup(t *testing.T, rules []recording.RuleRow, settings fun
 // playing the notice again and starting a second one, and the one
 // recording holds the conversation from before and after the restart.
 func TestARecordingRunsOnAcrossARestart(t *testing.T) {
+	t.Parallel()
 	for _, stereo := range []bool{false, true} {
 		name := "mixed"
 		if stereo {
@@ -640,6 +641,7 @@ func parkRestartSetup(t *testing.T, timeout time.Duration) (setup calls.Setup, p
 // slot takes it, and a call nobody takes comes back to the parker when its
 // time is up, counted from when it was parked.
 func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
+	t.Parallel()
 	for _, way := range []string{"retrieve", "return", "caller"} {
 		t.Run(way, func(t *testing.T) {
 			t.Parallel()

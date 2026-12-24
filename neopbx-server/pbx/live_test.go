@@ -71,7 +71,9 @@ func TestTheLinkTellsTheLiveStateAboutRegistrations(t *testing.T) {
 	trunk := h.link.AddPhone("trk-7", asterisk.Party{Name: "Provider"}, fake.Behaviour{})
 	h.start()
 	h.connect(time.Now())
+	// Without a list of contacts the endpoints say who is there
 	h.eventually("the registrations after the connect", func() bool {
+		h.clk.Advance(listAgain)
 		rec.mu.Lock()
 		defer rec.mu.Unlock()
 		return len(rec.connect) == 1 && rec.connect[0]["dev-alice1"] && rec.connect[0]["dev-bob1"]

@@ -429,6 +429,10 @@ jobs:
         working-directory: apps/mobile
         run: dart run tool/gen_api.dart
 
+      - name: The app reads every answer of the last released server
+        working-directory: apps/mobile
+        run: dart run tool/older_servers.dart --check
+
       - name: Formatted, and the analyzer finds nothing
         working-directory: apps/mobile
         run: |

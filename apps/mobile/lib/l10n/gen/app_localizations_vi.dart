@@ -200,9 +200,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callEndUnavailable => 'Không liên lạc được với ai.';
 
   @override
-  String get callErrorDeviceDisabled => 'Điện thoại web của bạn đang tắt. Hãy nhờ quản trị viên bật lên.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Bạn đã dùng số thiết bị tối đa được phép. Hãy gỡ một thiết bị trong Thiết bị của bạn ở phần cài đặt.';
 
@@ -3148,6 +3145,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get password => 'Mật khẩu';
 
   @override
+  String get phoneDeviceDisabled => 'Thiết bị này đang tắt chức năng gọi. Hãy nhờ quản trị viên bật lên.';
+
+  @override
+  String get phoneDeviceRemoved => 'Thiết bị này đã bị xóa. Hãy kết nối lại để thực hiện và nhận cuộc gọi tại đây.';
+
+  @override
+  String get phoneNoCalls => 'Hiện không thể gọi trên thiết bị này.';
+
+  @override
+  String get phoneReplaced => 'Điện thoại đã được mở trong một bản khác của ứng dụng này.';
+
+  @override
+  String get phoneServerRefused => 'Máy chủ không chấp nhận thiết bị này.';
+
+  @override
   String get phoneSetupCopy => 'Sao chép liên kết';
 
   @override
@@ -3173,6 +3185,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Thiết lập ứng dụng trên điện thoại';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Ứng dụng không đọc được thông tin đăng nhập đã lưu. Hãy mở khóa chuỗi khóa hoặc đăng nhập lại.';
 
   @override
   String get pushCheckBattery => 'Tiết kiệm pin có thể khiến cuộc gọi không đổ chuông khi NeoPBX chạy nền.';

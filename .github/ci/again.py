@@ -322,6 +322,11 @@ def run_shard(path):
             args += ["-race", "-gcflags=modernc.org/...=-race=false"]
         if item.get("tags"):
             args.append("-tags=" + item["tags"])
+        if item.get("tags") == "calls":
+            # A call test waits for most of its time, on ringing, audio and
+            # Asterisk's timers, so eight run at once: Go's own limit is one
+            # per core, four on a runner, and left it idle
+            args.append("-parallel=8")
         if item.get("run"):
             args.append("-run=" + item["run"])
         packages = ["./" + p if p else "." for p in item["packages"]]

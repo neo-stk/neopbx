@@ -75,7 +75,8 @@ apart, `python3 .github/ci/seconds.py <run id>` writes the times of a run of CI 
 package or a job that used 80 % of its time limit goes on the list of
 [flaky-tests.md](flaky-tests.md) before it is cut off. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
 may name another one) and need nothing else: no Docker command line inside, no published ports, no
-fixed address ranges. Test packages and the tests in them run in parallel.
+fixed address ranges. Test packages and the tests in them run in parallel,
+in CI eight tests of a package at once: a call test waits for most of its time.
 
 A run that is killed can leave containers and a network behind; they carry the label
 `io.neopbx.sandbox.run`, and `.github/test-stack/clean.sh` removes them.

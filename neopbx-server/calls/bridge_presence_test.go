@@ -79,6 +79,8 @@ func (l *lampServer) OnlineDevices() map[string]bool {
 
 func (l *lampServer) Changed() {}
 
+func (l *lampServer) DevicesKnown() bool { return true }
+
 // both hands a call event to the harness and to the presence service.
 type both struct{ a, b engine.Sink }
 

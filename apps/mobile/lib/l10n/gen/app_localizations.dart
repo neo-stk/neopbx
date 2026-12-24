@@ -475,12 +475,6 @@ abstract class AppLocalizations {
   /// **'Nobody could be reached.'**
   String get callEndUnavailable;
 
-  /// Product key softphone.error.device_disabled
-  ///
-  /// In en, this message translates to:
-  /// **'Your web caller is switched off. Ask an administrator to switch it on.'**
-  String get callErrorDeviceDisabled;
-
   /// Product key softphone.error.device_limit
   ///
   /// In en, this message translates to:
@@ -5695,6 +5689,36 @@ abstract class AppLocalizations {
   /// **'Password'**
   String get password;
 
+  /// Product key mobile.phone.device_disabled
+  ///
+  /// In en, this message translates to:
+  /// **'This device is switched off for calls. Ask an administrator to switch it on.'**
+  String get phoneDeviceDisabled;
+
+  /// Product key softphone.error.device_removed
+  ///
+  /// In en, this message translates to:
+  /// **'This device was removed. Connect again to make and take calls here.'**
+  String get phoneDeviceRemoved;
+
+  /// Product key mobile.phone.no_calls
+  ///
+  /// In en, this message translates to:
+  /// **'No calls on this device right now.'**
+  String get phoneNoCalls;
+
+  /// Product key mobile.phone.replaced
+  ///
+  /// In en, this message translates to:
+  /// **'The phone was opened in another copy of this app.'**
+  String get phoneReplaced;
+
+  /// Product key mobile.phone.server
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept this device.'**
+  String get phoneServerRefused;
+
   /// Product key app_sign_in.copy
   ///
   /// In en, this message translates to:
@@ -5748,6 +5772,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set up the phone app'**
   String get phoneSetupTitle;
+
+  /// Product key mobile.phone.sign_in_unreadable
+  ///
+  /// In en, this message translates to:
+  /// **'The app can\'t read its saved sign-in. Unlock the keyring, or sign in again.'**
+  String get phoneSignInUnreadable;
 
   /// Product key mobile.push.check_battery
   ///

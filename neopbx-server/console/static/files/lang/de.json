@@ -7760,6 +7760,13 @@
       "switch": "Mailbox oder Fax",
       "tab_new": "Mailbox und Fax, {count} neu"
     },
+    "phone": {
+      "device_disabled": "Dieses Gerät ist für Anrufe ausgeschaltet. Bitte einen Administrator, es einzuschalten.",
+      "no_calls": "Auf diesem Gerät gehen gerade keine Anrufe.",
+      "replaced": "Das Telefon wurde in einer anderen Kopie dieser App geöffnet.",
+      "server": "Der Server hat dieses Gerät nicht angenommen.",
+      "sign_in_unreadable": "Die App kann die gespeicherte Anmeldung nicht lesen. Entsperre den Schlüsselbund oder melde dich neu an."
+    },
     "push": {
       "check_battery": "Akkusparen kann Anrufe vom Klingeln abhalten, wenn NeoPBX im Hintergrund ist.",
       "check_do_not_disturb": "Nicht stören hält Anrufe zurück. Lass Anrufe von allen durch, damit sie klingeln.",
