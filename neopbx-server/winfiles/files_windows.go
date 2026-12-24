@@ -26,6 +26,12 @@ const (
 	sidTrustedInstaller = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
 )
 
+// A file somebody has open for themselves is tried again this often, with this pause.
+const (
+	sharingTries = 5
+	sharingPause = 100 * time.Millisecond
+)
+
 // readAccess reads who owns a path and its access list.
 func readAccess(path string) (access, error) {
 	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
@@ -233,12 +239,7 @@ func ReadPolicy(most int) (string, []byte) {
 	return readPolicy(root, filepath.Join(root, "NeoPBX", "policy.json"), most)
 }
 
-// A file somebody has open for themselves is tried again this often, with this pause.
-const (
-	sharingTries = 5
-	sharingPause = 100 * time.Millisecond
-)
-
+// readPolicy is ReadPolicy for a file at path, with the folders checked up to root.
 func readPolicy(root, path string, most int) (string, []byte) {
 	trusted := append([]string{sidAdministrators, sidSystem, sidTrustedInstaller}, administrators()...)
 	// Nobody may write, delete or rename it while this handle is open, and everything is read through it
