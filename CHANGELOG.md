@@ -403,8 +403,6 @@
   or internal number of anybody here, and nothing at all when somebody else takes the call over (#2950).
 - On a line whose provider needs the real number, the messages that keep a hidden call's session alive are marked
   private like the call itself. It needs the new Asterisk image (#2958).
-- Calls over a line do not end by themselves for now when the provider is gone: a fault in Asterisk, details with the
-  lead.
 - An emergency call back reaches the person who called also while the new holder of their old extension is on an
   emergency call (#2882), and says which extension it came in for (#2881). Both hold when the server restarts
   while it rings (#2900).

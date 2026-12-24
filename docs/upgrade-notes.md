@@ -3,11 +3,6 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
-## Calls over a line and a provider that is gone
-
-Calls over a line do not end by themselves for now when the provider is gone: a fault in Asterisk, details with the
-lead. Hang up such a call yourself, as before.
-
 ## The external address
 
 Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider
