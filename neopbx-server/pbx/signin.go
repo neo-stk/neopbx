@@ -59,10 +59,16 @@ const LevelHiddenNumbers = 8
 // (#2959, docker/asterisk/silent-line.patch).
 const LevelLines = 9
 
+// LevelLineConnections is the first level of NeoPBX's Asterisk build that
+// takes a line that refuses the connection for one that gives no answer
+// (#2975, docker/asterisk/silent-line.patch), and has the function GLOBAL,
+// with which the failsafe remembers an emergency call that is up (#2976).
+const LevelLineConnections = 10
+
 // ExpectedAsteriskLevel is the level of Asterisk build this server
 // expects; any other build, older or one that names no build, shows on
 // Admin Home and in the event log (AsteriskOutdated).
-const ExpectedAsteriskLevel = LevelLines
+const ExpectedAsteriskLevel = LevelLineConnections
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
 // build user NeoPBX's build sets: "neopbx level <level> <recipe ref>".
