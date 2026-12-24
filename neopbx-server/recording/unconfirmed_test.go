@@ -325,6 +325,7 @@ func TestAFileIsFetchedOnceItIsClosed(t *testing.T) {
 	port.open.Store(true)
 	a.HangUp()
 	h.settle()
+	h.advance(time.Minute) // a slow disk
 	if r := h.recordings()[0]; r.State != StateProcessing {
 		t.Errorf("%s while Asterisk still writes the file", r.State)
 	}

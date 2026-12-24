@@ -182,10 +182,12 @@ too, the journal's segment has the audio removed. So a recording whose start was
 server died is removed as well. When Asterisk does not even take the variable, it is not asked to record.
 
 One side of a stereo recording that begins late is different: the call says that it is recorded, so the side is
-taken from when it begins, unless the recording ended before.
+taken from when it begins, unless the recording ended before. A side that never began holds nothing up: the file is
+made of the other one.
 
 A recording's file is made as soon as Asterisk reported its end or answered its stop, whichever comes first, and
-has closed the file: it answers the stop a moment before that (#2951).
+has closed the file: it answers the stop a moment before that (#2951). On a slow disk the service waits up to five
+minutes for that. When Asterisk says nothing of the end, it takes what is there after half a minute.
 
 ### An entry the database did not take
 

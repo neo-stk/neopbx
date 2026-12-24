@@ -352,6 +352,13 @@
   recorded call made all calls wait for up to nine seconds, and its recording ended (#2922).
 - A stop also ends a recording Asterisk has not begun yet. A recording that is stopped before it holds anything leaves
   no failed entry, and a conference's recording that was stopped no longer stays open in the server (#2944).
+- When Asterisk does not confirm in time that a recording began, the call or the conference says that it is not
+  recorded, and nothing is recorded later either, also when the server restarts meanwhile. The same holds for voicemail
+  messages, greetings and what a call flow records (#2963).
+- The recording of a call can be played right after the call. It could be listed as being processed for half a
+  minute (#2951).
+- When Asterisk makes the channel of a line too late and the call goes out over the next line, nothing of the first
+  attempt stays in Asterisk, also for an emergency call (#2964).
 - Click to call and `POST /api/calls` from your own extension to an emergency number no longer wait for the
   database (#2937).
 - When the last hour's emergency calls cannot be read as the server starts, it asks until the database answers. Before,

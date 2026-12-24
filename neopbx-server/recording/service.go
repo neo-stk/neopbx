@@ -783,15 +783,15 @@ func (s *Service) endRow(ctx context.Context, id string, p *pending) {
 }
 
 func (s *Service) maybeFinish(ctx context.Context, id string, p *pending) {
-	if p.end == nil {
-		return
+	if p.end != nil && p.over() {
+		s.finish(ctx, id, p)
 	}
-	for _, t := range p.end.Tracks {
-		if !p.done[t.Name] {
-			return
-		}
-	}
-	s.finish(ctx, id, p)
+}
+
+// over reports whether Asterisk said of every track of an ended span that it is
+// over.
+func (p *pending) over() bool {
+	return !slices.ContainsFunc(p.end.Tracks, func(t trackInfo) bool { return !p.done[t.Name] })
 }
 
 // finish makes the file of a span and drops it from the waiting list.
@@ -830,7 +830,8 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		s.done(id)
 		return
 	}
-	if s.o.Now().Sub(p.endedAt) <= 30*time.Second && !s.closed(ctx, p.end.Tracks) {
+	if age := s.o.Now().Sub(p.endedAt); age <= 30*time.Second && !s.closed(ctx, p.end.Tracks, 500*time.Millisecond) ||
+		age <= closeGiveUp && p.over() && !s.closed(ctx, p.end.Tracks, 0) {
 		return // tried again
 	}
 	if p.noRow {
@@ -907,6 +908,10 @@ func orNull(t time.Time) any {
 // rowGiveUp is how long after its end a recording without a row waits for
 // the database to take one.
 const rowGiveUp = time.Hour
+
+// closeGiveUp is how long after its end a recording that is over waits for
+// Asterisk to close its file, as on a slow disk: read before, its end is missing.
+const closeGiveUp = 5 * time.Minute
 
 // lateRow writes the row of an ended span the database refused so far, with
 // its end. Until it is there no file is made, which nothing would delete.
@@ -1285,13 +1290,13 @@ func (s *Service) anyLive(ctx context.Context, tracks []string) bool {
 }
 
 // closed waits until Asterisk has closed the files of a span, which it does a
-// moment after it ended the recordings, for half a second at most.
-func (s *Service) closed(ctx context.Context, tracks []trackInfo) bool {
+// moment after it ended the recordings, for wait at most.
+func (s *Service) closed(ctx context.Context, tracks []trackInfo, wait time.Duration) bool {
 	names := make([]string, 0, len(tracks))
 	for _, t := range tracks {
 		names = append(names, t.Name)
 	}
-	for until := time.Now().Add(500 * time.Millisecond); s.writes(ctx, names); {
+	for until := time.Now().Add(wait); s.writes(ctx, names); {
 		if time.Now().After(until) || ctx.Err() != nil {
 			return false
 		}
