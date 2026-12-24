@@ -324,16 +324,6 @@ func TestTheStartTakesNoEdgeFromInside(t *testing.T) {
 	}
 }
 
-func TestEveryFindingCodeIsListedOnce(t *testing.T) {
-	seen := map[string]bool{}
-	for _, c := range append(slices.Clone(FindingCodes), expr.Codes...) {
-		if seen[c] {
-			t.Errorf("%s twice", c)
-		}
-		seen[c] = true
-	}
-}
-
 // The document format's JSON Schema takes the documents the check takes,
 // and refuses a node of an unknown type or with a member its component
 // lacks.

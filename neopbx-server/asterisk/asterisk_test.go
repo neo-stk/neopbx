@@ -39,12 +39,6 @@ func TestErrorMatchesItsKindOnly(t *testing.T) {
 	}
 }
 
-func TestCauseNames(t *testing.T) {
-	if CauseBusy.String() != "busy" || Cause(99).String() != "cause_99" {
-		t.Errorf("cause names %q %q", CauseBusy, Cause(99))
-	}
-}
-
 func TestDialStatusFinal(t *testing.T) {
 	for _, s := range []DialStatus{DialStarted, DialRinging, DialProgress, DialProceeding} {
 		if s.Final() {

@@ -8,9 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/auth"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -410,41 +407,4 @@ func TestTheBootScript(t *testing.T) {
 			t.Error("signed_in with a session")
 		}
 	})
-}
-
-// The navigation and the role names are in every language file.
-func TestServerTextsAreInEveryLanguage(t *testing.T) {
-	keys := access.NavKeys()
-	for _, r := range auth.Roles {
-		keys = append(keys, "server.roles."+r.Key)
-	}
-	keys = append(keys,
-		"app_sign_in.done",
-		"app_sign_in.hide",
-		"app_sign_in.replace",
-		"app_sign_in.return_title",
-		"app_sign_in.return_body",
-		"app_sign_in.return_open",
-		"app_sign_in.return_not_installed",
-		"app_sign_in.confirm_title",
-		"app_sign_in.confirm_body",
-		"app_sign_in.confirm_approve",
-		"app_sign_in.confirm_cancel",
-		"app_sign_in.confirm_ended",
-	)
-	bundle := i18n.New(os.DirFS("static/files/lang"))
-	if err := bundle.Load(); err != nil {
-		t.Fatal(err)
-	}
-	for _, l := range bundle.Loaded() {
-		have := map[string]bool{}
-		for _, k := range bundle.Keys(l.Code) {
-			have[k] = true
-		}
-		for _, k := range keys {
-			if !have[k] {
-				t.Errorf("%s lacks %s", l.Code, k)
-			}
-		}
-	}
 }

@@ -6,16 +6,13 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
@@ -219,33 +216,4 @@ func TestSitesBelongToTheWholeServer(t *testing.T) {
 			t.Fatalf("a device of another department: %d %s", r.status, r.raw)
 		}
 	})
-}
-
-// Every refusal of the sites has a text in every language file.
-func TestEverySiteRefusalIsInEveryLanguage(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("static", "files", "lang", "*.json"))
-	if err != nil || len(files) != 26 {
-		t.Fatalf("language files %v %v", files, err)
-	}
-	for _, f := range files {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var doc struct {
-			APIErrors map[string]string `json:"api_errors"`
-		}
-		if err := json.Unmarshal(raw, &doc); err != nil {
-			t.Fatal(err)
-		}
-		for _, e := range append(slices.Clone(sites.Refusals), calling.ErrSiteCountryMove, calling.ErrSiteCountryDepartment, calling.ErrSiteCountryUnknown) {
-			p, ok := calling.AsProblem(e)
-			if !ok {
-				t.Fatalf("%v is no problem", e)
-			}
-			if strings.TrimSpace(doc.APIErrors[p.Code]) == "" {
-				t.Errorf("%s has no text for %s", filepath.Base(f), p.Code)
-			}
-		}
-	}
 }

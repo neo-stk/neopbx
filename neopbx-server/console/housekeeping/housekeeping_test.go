@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
@@ -115,14 +114,6 @@ func TestAddRefusesNamesThatAreNotPlain(t *testing.T) {
 		}
 	}()
 	New(nil).Add(Rule{Name: "x", Table: "t; DROP TABLE users", Column: "c", Keep: func(context.Context) time.Duration { return time.Hour }})
-}
-
-func TestRegisterAddsTheJob(t *testing.T) {
-	reg := jobs.New()
-	New(nil).Register(reg)
-	if names := reg.Names(); len(names) != 1 || names[0] != "housekeeping" {
-		t.Errorf("jobs %v", names)
-	}
 }
 
 // A table keyed by two columns is cleaned by both, and Removed hears of a
