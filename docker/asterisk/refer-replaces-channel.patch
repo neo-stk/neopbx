@@ -21,7 +21,7 @@ transfer's notifications to ARI use it, in res_pjsip_refer.c of Asterisk
  	ast_channel_cleanup(state->transferer_chan);
  	ast_free(state->referred_by);
  	ast_free(state->protocol_id);
-@@ -153,11 +156,29 @@
+@@ -153,11 +156,33 @@
  
  	res = ast_refer_notify_transfer_request(state->transferer_chan, state->referred_by,
  						 state->exten, state->protocol_id,
@@ -31,35 +31,57 @@ transfer's notifications to ARI use it, in res_pjsip_refer.c of Asterisk
  	SCOPE_EXIT_RTN_VALUE(res, "%s: done: %d\n", ast_channel_name(state->transferer_chan), res);
  }
  
-+/*!
-+ * \brief Take a reference to the channel of the session the REFER's Replaces names
-+ *
-+ * Runs on that session's serializer, where chan_pjsip clears session->channel
-+ * when the channel hangs up, so the channel read here is still alive. The
-+ * notifications use this reference later, from another serializer, when the
-+ * session may have lost its channel and the channel may be gone.
-+ */
-+static int ari_state_ref_other_chan(void *data)
++static int channel_is(void *obj, void *arg, void *data, int flags)
 +{
-+	struct transfer_ari_state *state = data;
++	return obj == arg ? CMP_MATCH | CMP_STOP : 0;
++}
 +
-+	if (state->other_session->channel) {
-+		state->other_chan = ast_channel_ref(state->other_session->channel);
++/*! \brief Get the channel of a session, with a reference */
++static struct ast_channel *session_get_channel(struct ast_sip_session *session)
++{
++	struct ast_channel *chan = session->channel;
++
++	if (!chan) {
++		return NULL;
 +	}
-+	return 0;
++
++	chan = ast_channel_callback(channel_is, chan, NULL, 0);
++	if (chan && session->channel != chan) {
++		chan = ast_channel_unref(chan);
++	}
++
++	return chan;
 +}
 +
  /*! \brief Allocator for REFER Progress notification structure */
  static struct refer_progress_notification *refer_progress_notification_alloc(struct refer_progress *progress, int response,
  	pjsip_evsub_state state)
-@@ -1630,6 +1651,10 @@
+@@ -1630,6 +1655,9 @@
  			state->other_session = ast_sip_dialog_get_session(dlg);
  			pjsip_dlg_dec_lock(dlg);
  		}
 +		if (state->other_session) {
-+			ast_sip_push_task_wait_serializer(state->other_session->serializer,
-+				ari_state_ref_other_chan, state);
++			state->other_chan = session_get_channel(state->other_session);
 +		}
  
  		state->protocol_id = copy_string(&replaces->call_id);
  		if (!state->protocol_id) {
+@@ -1649,6 +1677,8 @@
+ 	state->transferer = session;
+ 
+ 
++	progress->ari_state = ao2_bump(state);
++
+ 	/* We need to bump the reference count up on the progress structure since it is in the frame hook now */
+ 	ao2_ref(progress, +1);
+ 	ast_channel_lock(session->channel);
+@@ -1669,9 +1699,6 @@
+ 		SCOPE_EXIT_RTN_VALUE(500, "%s: done: %d\n", ast_channel_name(session->channel), 500);
+ 	}
+ 
+-	/* Transfer ownership to the progress */
+-	progress->ari_state = state;
+-	state = NULL;
+ 	SCOPE_EXIT_RTN_VALUE(200, "%s: done: %d\n", ast_channel_name(session->channel), 200);
+ }
+ 
