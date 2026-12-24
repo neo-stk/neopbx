@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { autostartEntry, autostartFile } from '../../src/autostart.ts';
+import { autostartEntry, autostartFile, faxSignInItem } from '../../src/autostart.ts';
 import { readHotkey } from '../../src/hotkey.ts';
 import { trayStatus } from '../../src/tray-model.ts';
 import { strings } from '../../sources.ts';
@@ -40,6 +40,15 @@ describe('starting at sign-in on Linux', () => {
 		const pctEntry = autostartEntry('/home/ben/Apps/NeoPBX%201.AppImage\nInjected=bad');
 		expect(pctEntry).toContain('Exec="/home/ben/Apps/NeoPBX%%201.AppImageInjected=bad" --hidden\n');
 		expect(pctEntry).not.toContain('\nInjected=');
+	});
+});
+
+describe('starting the fax printer at sign-in on Windows', () => {
+	it('hands over a folder with a space in its name unquoted, as Electron quotes it itself', () => {
+		const dir = 'C:\\Users\\Clara Fernhill\\AppData\\Roaming\\NeoPBX\\fax-printer';
+		const args = ['run', '--background', '--dir', dir];
+		expect(faxSignInItem('C:\\p.exe', args)).toMatchObject({ openAtLogin: true, name: 'NeoPBX Fax', args });
+		expect(faxSignInItem('C:\\p.exe', null)).toMatchObject({ openAtLogin: false, args: [] });
 	});
 });
 

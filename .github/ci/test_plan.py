@@ -89,6 +89,15 @@ class Go(unittest.TestCase):
         parts = [again.every_nth(os.path.join(ROOT, "neopbx-server", "console"), i, 3) for i in range(3)]
         self.assertEqual(sorted(sum(parts, [])), everything)
 
+    def test_a_module_of_its_own_wakes_what_imports_it_and_is_not_tested_from_here(self):
+        # go test from the server's module fails with "main module does not
+        # contain package" for a package of third_party/dave-go
+        self.assertIn("third_party/dave-go", SOURCE.modules)
+        got = go("neopbx-server/third_party/dave-go/session/session.go")
+        self.assertIn("discord", got)
+        for picked in (got, go("Makefile", everything=True)):
+            self.assertEqual([p for p in picked if p.startswith("third_party/")], [])
+
     def test_everything_is_every_package_with_tests(self):
         got = go("Makefile", everything=True)
         self.assertEqual(set(got), {p for p in SOURCE.tested if p not in plan.GO_ELSEWHERE})

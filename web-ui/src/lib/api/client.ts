@@ -86,6 +86,17 @@ export const clientMessages = {
 	}
 };
 
+/*
+ * A read the server did not answer (no connection, or a proxy whose server
+ * is away): the live event socket hears of it, so that whoever asked asks
+ * again once it is open (shell/live-events.svelte.ts). Called when a read
+ * starts; what it returns is called when the read got no answer.
+ */
+let watchRead: () => () => void = () => () => undefined;
+export function setReadWatcher(fn: () => () => void): void {
+	watchRead = fn;
+}
+
 let csrfToken = '';
 export function setCsrfToken(token: string): void {
 	csrfToken = token;
@@ -187,6 +198,7 @@ export async function request(path: string, opts: RequestOptions = {}): Promise<
 		}
 	}
 	const attempts = method === 'GET' ? 3 : 1;
+	const unanswered = method === 'GET' ? watchRead() : () => undefined;
 	let last: ApiError | null = null;
 	for (let i = 0; i < attempts; i++) {
 		if (i > 0) await sleep(300 * 2 ** (i - 1));
@@ -243,6 +255,7 @@ export async function request(path: string, opts: RequestOptions = {}): Promise<
 		}
 		if (!RETRY_STATUS.has(res.status)) throw last;
 	}
+	unanswered();
 	throw last ?? new ApiError(clientMessages.network, 0);
 }
 

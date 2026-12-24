@@ -61,6 +61,20 @@ import 'package:telecom/telecom.dart' as tc;
 
 import 'memory_install_key.dart';
 
+/// No hang-up waits for a server.
+class NoWaitingHangups implements WaitingHangups {
+  const NoWaitingHangups();
+
+  @override
+  bool get hasPendingHangups => false;
+
+  @override
+  Stream<bool> get pendingChanges => const Stream.empty();
+
+  @override
+  Future<bool> sendWaitingHangups(Duration limit) async => true;
+}
+
 /// In-memory [EnrolmentPlatform] for tests.
 class FakeEnrolmentPlatform implements EnrolmentPlatform {
   FakeEnrolmentPlatform({this.initialLink, this.qrResult, this.fileResult, this.qrError, this.fileError});
@@ -284,6 +298,8 @@ Future<ProviderContainer> pumpApp(
       () async => const ['2026-12-07T10:00:00.000Z call_state call=c1 direction=outgoing state=answered'],
     ),
     callStarterProvider.overrideWithValue(const NoCallStarter()),
+    // Quit asks for them: without this one it starts the whole call service
+    waitingHangupsProvider.overrideWithValue(const NoWaitingHangups()),
     callAudioServiceProvider.overrideWith((ref) {
       if (callAudioService != null) return callAudioService;
       final audio = FakeCallAudioService();

@@ -177,6 +177,8 @@ class Caller {
 					this.refreshOwnSoon();
 				if (ev.type === 'device.registration' || ev.type === 'resync') void this.loadMyDevices();
 				if (ev.type === 'resync' && this.profile?.extension) void this.loadCallerIds();
+				// Everything else of the person hangs on the profile
+				if (ev.type === 'resync' && this.profileFailed) void this.loadProfile();
 			})
 		);
 		this.stops.push(() => {

@@ -22,6 +22,7 @@ import argparse
 import collections
 import fnmatch
 import functools
+import glob
 import json
 import os
 import re
@@ -112,10 +113,23 @@ class Source:
         self.constants = {}  # name -> its text, for paths written with one
         waiting = []
         own = re.compile(r'"%s(/[^"]*)?"' % re.escape(again.MODULE))
+        # Folders with a go.mod of their own (third_party/dave-go): go test from
+        # the server's module does not know their packages. Each counts as one
+        # package without tests, which wakes those that import its module.
+        self.modules = {}
+        for path in glob.glob(os.path.join(self.server, "**", "go.mod"), recursive=True):
+            folder = os.path.relpath(os.path.dirname(path), self.server).replace(os.sep, "/")
+            if folder != ".":
+                with open(path, encoding="utf-8") as f:
+                    self.modules[folder] = re.search(r"^module (\S+)", f.read(), re.M).group(1)
         for folder, subs, files in os.walk(self.server):
             subs[:] = [s for s in subs if s not in ("node_modules", "testdata") and not s.startswith(".")]
             package = os.path.relpath(folder, self.server)
             package = "" if package == "." else package.replace(os.sep, "/")
+            if package in self.modules:
+                subs[:] = []
+                self.packages.add(package)
+                continue
             texts = {}
             for name in files:
                 if not name.endswith(".go"):
@@ -128,6 +142,7 @@ class Source:
                 self.packages.add(package)
                 head = text.split("\nfunc ", 1)[0]
                 found = {m.strip("/") for m in own.findall(head)}
+                found |= {f for f, module in self.modules.items() if '"%s' % module in head}
                 if name.endswith("_test.go"):
                     self.test_imports[package] |= found
                     if not re.search(r"^//go:build .*\b(calls|asterisk|browsercalls|contract)\b", text, re.M):

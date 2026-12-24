@@ -6,6 +6,18 @@
 
 import path from 'node:path';
 
+/** The name of the fax printer's entry among the programs Windows starts at sign-in */
+export const FAX_ENTRY = 'NeoPBX Fax';
+
+/**
+ * That entry for `program` with the arguments `start`, null to take it out.
+ * Electron quotes the path and each argument itself: a folder with a space
+ * in its name goes in as it is.
+ */
+export function faxSignInItem(program: string, start: string[] | null) {
+	return { openAtLogin: start !== null, name: FAX_ENTRY, path: program, args: start ?? [] };
+}
+
 /** Where the autostart entry goes, after the XDG rules. */
 export function autostartFile(env: NodeJS.ProcessEnv, home: string): string {
 	const config =

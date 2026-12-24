@@ -4848,6 +4848,28 @@ void main() {
       expect(service.phoneWatch.told.value, isEmpty);
     }, timeout: const Timeout(Duration(seconds: 20)));
 
+    testWidgets('the wait for a sign-out that hangs ends with the service', (tester) async {
+      final api = callers['fernhill'] = _FakeApiCaller();
+      final sys = _system('fernhill');
+      unawaited(service.dispose());
+      await tester.pump();
+      service = build();
+      Future<void> sync(PhoneSystem s) =>
+          service.syncSystems([s], activeSystemId: s.id, connectionFor: (_) async => _conn(s, api));
+      unawaited(sync(sys));
+      await tester.pump(const Duration(seconds: 1));
+      uas['fernhill']!.stopHangs = true;
+      var ended = false;
+      unawaited(sync(sys.copyWith(signedIn: false)).whenComplete(() => ended = true));
+      await tester.pump(const Duration(seconds: 1));
+      expect(ended, isFalse);
+      unawaited(service.dispose());
+      await tester.pump();
+      await tester.pump();
+      // A timer that is left fails the test at its end
+      expect(ended, isTrue);
+    }, timeout: const Timeout(Duration(seconds: 25)));
+
     test('elsewhere call strip populates from live event + GET /api/me/calls and takes call here', () async {
       final s1 = _system('fernhill');
       final api = _FakeApiCaller()

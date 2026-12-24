@@ -17,18 +17,25 @@ the list "Tests that fail by chance" (docs/flaky-tests.md). A test that fails
 twice fails the run. What cannot be chance is never repeated: code that does
 not compile, and a run in which no test matched.
 
+In CI the first try of the Go tests keeps its temporary files in memory
+(memory_folder): SQLite waits for the disk at every commit, which was most of
+what many packages took. The second try uses the disk.
+
 A test that guards emergency calls, permissions, hidden numbers or the consent
 to a recording is repeated like the others, but its first failure is listed
 with its log.
 """
 
+import atexit
 import collections
+import functools
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -47,6 +54,11 @@ GUARD_PACKAGES = ("console/access", "auth", "engine/hiddencases")
 LOG_LIMIT = 6000
 # A package or a job that used this share of its time limit is reported
 CLOSE = 0.8
+# The memory the temporary files of the Go tests may take, and what has to be
+# free for it. All packages together need well under 100 MB
+MEMORY_MB, FREE_MB = 2048, 6144
+# What Go and SQLite say when a disk is full
+FULL = re.compile(r"no space left on device|database or disk is full")
 # One argument of a command can hold 128 KiB (MAX_ARG_STRLEN)
 ARG_LIMIT = 120000
 
@@ -180,7 +192,45 @@ def flaky_specs(lines):
     return out
 
 
-def go_test(go, flags, run, skip, packages, rest, verbose):
+def free_mb():
+    with open("/proc/meminfo", encoding="ascii") as f:
+        return int(re.search(r"^MemAvailable:\s+(\d+) kB", f.read(), re.M)[1]) // 1024
+
+
+@functools.lru_cache(maxsize=None)
+def memory_folder():
+    """A folder in memory for the tests' temporary files, of a fixed size so
+    that a test that writes too much gets "no space left on device" and not
+    the runner killed; None outside CI, when little memory is free and where
+    it cannot be mounted: the tests use the disk then."""
+    if not os.environ.get("CI") or not sys.platform.startswith("linux"):
+        return None
+    free = free_mb()
+    if free < FREE_MB:
+        print("The tests' temporary files go to the disk: %d MB of memory are free, %d are needed" % (free, FREE_MB))
+        return None
+    # A short path: a Unix socket's may have 108 characters
+    folder = tempfile.mkdtemp(prefix="gm", dir="/tmp")
+    options = "size=%dm,mode=0700,uid=%d,gid=%d" % (MEMORY_MB, os.getuid(), os.getgid())
+    p = subprocess.run(["sudo", "-n", "mount", "-t", "tmpfs", "-o", options, "tmpfs", folder],
+                       capture_output=True, text=True)
+    if p.returncode:
+        print("The tests' temporary files go to the disk: %s" % p.stderr.strip())
+        os.rmdir(folder)
+        return None
+    atexit.register(subprocess.call, ["sudo", "-n", "umount", "-l", folder])
+    return folder
+
+
+def in_memory(folder):
+    """The environment of a go test whose tests keep their files in folder.
+    What go builds stays on the disk."""
+    if not folder:
+        return None
+    return dict(os.environ, TMPDIR=folder, GOTMPDIR=os.environ.get("GOTMPDIR") or tempfile.gettempdir())
+
+
+def go_test(go, flags, run, skip, packages, rest, verbose, env=None):
     cmd = [go, "test", "-json"] + flags
     if run is not None:
         cmd.append("-run=" + run)
@@ -188,7 +238,7 @@ def go_test(go, flags, run, skip, packages, rest, verbose):
         cmd.append("-skip=" + skip)
     cmd += packages + rest
     r = GoRun()
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=env)
     for line in p.stdout:
         try:
             e = json.loads(line)
@@ -255,7 +305,9 @@ def run_go(args, go=None, must_run=False, no_skips=False):
     verbose = "-v" in flags
     if not any(f.startswith("-count") for f in flags):
         flags.append("-count=1")
-    first = go_test(go, flags, run, skip, packages, rest, verbose)
+    # Tests with a tag run against containers, whose files are in memory anyway
+    memory = None if any(f.startswith("-tags") for f in flags) else memory_folder()
+    first = go_test(go, flags, run, skip, packages, rest, verbose, in_memory(memory))
     keep_times(first, flags, run in (None, ".") and skip is None)
     ran = [k for k, a in first.result.items() if k[1] and a in ("pass", "fail")]
     for (package, test), action in first.result.items():
@@ -294,6 +346,10 @@ def run_go(args, go=None, must_run=False, no_skips=False):
                 again = (run, skip)
         else:
             again = (names(tests), None)
+        full = memory and any(FULL.search(text) for (p, _), out in first.output.items() if p == package for text in out)
+        if full:
+            note("%s filled the %d MB of memory for the tests' temporary files; the second try uses the disk"
+                 % (package, MEMORY_MB), True)
         print("::group::%s: the second try of %s" % (
             package, ", ".join(sorted(tests | broken)) or "the package"), flush=True)
         second = go_test(go, flags, again[0], again[1], [package], rest, verbose)
@@ -307,6 +363,8 @@ def run_go(args, go=None, must_run=False, no_skips=False):
             log = "".join(first.output[(package, test)] or first.output[(package, "")])
             good = result == "pass" if test != "(the package)" else ok
             short = package.replace(MODULE, "neopbx-server")
+            if full and good:
+                continue  # not chance: said above
             record("go", "%s.%s" % (short, test) if test != "(the package)" else short, good, log,
                    is_guard(package, test))
         if not ok:
@@ -357,7 +415,8 @@ def run_shard(path):
 
 def flutter_once(args):
     """(exit code, failed {(file, name): error}, passed count, files that did not load)"""
-    p = subprocess.Popen(["flutter", "test", "--machine"] + args, stdout=subprocess.PIPE, text=True,
+    # Flutter's own choice is half the cores
+    p = subprocess.Popen(["flutter", "test", "--machine", "--concurrency=%d" % (os.cpu_count() or 2)] + args, stdout=subprocess.PIPE, text=True,
                          encoding="utf-8", errors="replace")
     suites, tests, errors, failed, load, passed = {}, {}, collections.defaultdict(list), {}, [], 0
     for line in p.stdout:

@@ -98,7 +98,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
-            -x .github/ci/*.sh .github/test-stack/*.sh install/*.sh install/test/*.sh install/bundled/*.sh docker/entrypoint.sh docker/healthcheck.sh \
+            -x .github/*.sh .github/ci/*.sh .github/test-stack/*.sh install/*.sh install/test/*.sh install/bundled/*.sh docker/entrypoint.sh docker/healthcheck.sh \
             appliance/*.sh appliance/test/*.sh appliance/rootfs/usr/lib/neopbx-appliance/*
 
       - name: The image builds the web app with the Node.js of .node-version
