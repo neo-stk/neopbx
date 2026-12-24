@@ -254,8 +254,8 @@ func (s *Store) AccountKey() (crypto.Signer, error) {
 	return k, nil
 }
 
-func (s *Store) loadJSON(name string, v any) error {
-	data, err := os.ReadFile(filepath.Join(s.sourceDir(SourceACME), name))
+func (s *Store) loadJSON(src Source, name string, v any) error {
+	data, err := os.ReadFile(filepath.Join(s.sourceDir(src), name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -265,12 +265,12 @@ func (s *Store) loadJSON(name string, v any) error {
 	return json.Unmarshal(data, v)
 }
 
-func (s *Store) saveJSON(name string, v any) error {
+func (s *Store) saveJSON(src Source, name string, v any) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	dir := s.sourceDir(SourceACME)
+	dir := s.sourceDir(src)
 	if err := mkdirPrivate(dir); err != nil {
 		return err
 	}

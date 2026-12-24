@@ -11,8 +11,8 @@
  */
 import fs from 'node:fs';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, rowMenu, stepUp } from '../people/actions.ts';
-import { UI, e2ePassword } from '../roles.ts';
+import { confirm, dialog, rowMenu, stepUpIfAsked } from '../people/actions.ts';
+import { UI } from '../roles.ts';
 import { deleteNumbers, makeDevices, makeExtension, more, openExtensions, sheet, toast } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -117,9 +117,7 @@ test.describe('devices', () => {
 		// A new device hands out a SIP login: the step-up dialog comes unless this session
 		// proved its password in the last minutes.
 		let login = dialog(page, 'SIP login of Other SIP device');
-		const ask = dialog(page, 'Confirm it is you');
-		await expect(ask.or(login)).toBeVisible();
-		if (await ask.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, login);
 		await expect(login.getByText(/Copy the password now/)).toBeVisible();
 		const first = (await login.getByText(/^[0-9a-f]{40}$/).textContent()) ?? '';
 		expect(first).toMatch(/^[0-9a-f]{40}$/);
@@ -133,16 +131,15 @@ test.describe('devices', () => {
 		await expect(row.getByText('Not known')).toBeVisible();
 
 		await rowMenu(page, 'Actions for Other SIP device', 'Show password…');
-		// The step-up of Add device still holds.
 		login = dialog(page, 'SIP login of Other SIP device');
-		await expect(login.getByText(first)).toBeVisible();
-		await expect(ask).toHaveCount(0);
+		await stepUpIfAsked(page, login.getByText(first));
 		await expect(login.getByText(/Copy the password now/)).toHaveCount(0);
 		await login.getByRole('button', { name: 'Done' }).click();
 
 		await rowMenu(page, 'Actions for Other SIP device', 'New password…');
 		await confirm(page, 'Make a new SIP password?', 'Make a new password');
 		login = dialog(page, 'SIP login of Other SIP device');
+		await stepUpIfAsked(page, login);
 		const second = (await login.getByText(/^[0-9a-f]{40}$/).textContent()) ?? '';
 		expect(second).toMatch(/^[0-9a-f]{40}$/);
 		expect(second).not.toBe(first);
@@ -174,9 +171,7 @@ test.describe('devices', () => {
 		await confirm(page, 'Make new SIP passwords?', 'Make new passwords');
 
 		const logins = dialog(page, 'New SIP logins');
-		const ask = dialog(page, 'Confirm it is you');
-		await expect(ask.or(logins)).toBeVisible();
-		if (await ask.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, logins);
 		await expect(logins.getByText(/Copy the passwords now/)).toBeVisible();
 		// The desk phone and the adapter; the web caller keeps its short-lived credentials
 		await expect(logins.getByRole('row', { name: /Desk 263/ }).getByText(/^[0-9a-f]{40}$/)).toBeVisible();

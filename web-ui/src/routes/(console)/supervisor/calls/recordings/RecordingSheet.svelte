@@ -11,6 +11,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { askAndDelete } from '#lib/recordings/delete.ts';
 	import CutText from '#lib/recordings/CutText.svelte';
+	import MissingSides from '#lib/recordings/MissingSides.svelte';
 	import Player from '#lib/recordings/Player.svelte';
 	import TranscriptPanel from '#lib/speech/TranscriptPanel.svelte';
 	import {
@@ -60,6 +61,7 @@
 		{ label: t('recordings.fact_started'), value: startedCell },
 		{ label: t('recordings.fact_duration'), value: formatClock(r.duration_ms / 1000) },
 		...(r.cut ? [{ label: t('recordings.fact_cut'), value: cutCell }] : []),
+		...(r.missing_sides.length ? [{ label: t('recordings.fact_missing'), value: missingCell }] : []),
 		{ label: t('recordings.fact_direction'), value: t(directionKey(r.direction)) },
 		{
 			label: t('recordings.fact_reason'),
@@ -80,10 +82,15 @@
 											: t('recordings.someone')
 									})
 		},
-		{
-			label: t('recordings.fact_channels'),
-			value: r.stereo ? t('recordings.stereo') : t('recordings.mixed')
-		},
+		// A file with one side only is neither
+		...(r.stereo || !r.missing_sides.length
+			? [
+					{
+						label: t('recordings.fact_channels'),
+						value: r.stereo ? t('recordings.stereo') : t('recordings.mixed')
+					}
+				]
+			: []),
 		{ label: t('recordings.fact_size'), value: r.size_bytes ? formatBytes(r.size_bytes) : '' },
 		{ label: t('recordings.fact_encrypted'), value: r.encrypted ? t('recordings.yes') : t('recordings.no') },
 		{ label: t('recordings.fact_kept'), value: keptCell },
@@ -122,6 +129,7 @@
 	/>{/snippet}
 {#snippet startedCell()}<Time value={r.started_at} kind="dateTime" seconds />{/snippet}
 {#snippet cutCell()}{#if r.cut}<CutText cut={r.cut} />{/if}{/snippet}
+{#snippet missingCell()}<MissingSides recording={r} />{/snippet}
 {#snippet keptCell()}{#if r.keep_until}{t('recordings.kept_until')}
 		<Time value={r.keep_until} kind="date" />{:else}{t('recordings.kept_always')}{/if}{/snippet}
 {#snippet notDeletedCell()}<Time value={r.delete_failed_at} kind="dateTime" /><span

@@ -21,6 +21,7 @@
 		"warning": "self_signed",
 		"warning_text": "The certificate is self-signed, so browsers and phones warn about it.",
 		"warn_days": 21,
+		"waits": null,
 		"sources": [
 			{ "source": "acme", "certificate": null, "error_code": null, "error": null, "detail": null },
 			{ "source": "uploaded", "certificate": null, "error_code": null, "error": null, "detail": null },

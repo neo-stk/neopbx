@@ -213,7 +213,7 @@ class _RecordingsScreenState extends ConsumerState<RecordingsScreen> {
         children: [
           if (r.state == 'ready')
             RecordingPlayerCard(
-              recording: CallRecordingItem(id: r.id, state: r.state, duration: r.duration),
+              recording: CallRecordingItem(id: r.id, state: r.state, duration: r.duration, missing: r.missing),
             ),
           if (kept != null && kept.id == r.id) NoticeBox(icon: NeoIcons.problem, text: kept.text),
           if (r.mayDelete && r.state != 'recording')

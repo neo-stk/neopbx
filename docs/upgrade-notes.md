@@ -3,6 +3,26 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Desk phones check the server, and a new certificate waits for them
+
+NeoPBX now gives desk phones what they need to check the server's certificate, with their settings. Panasonic, Snom
+C520 and C620 and Algo devices did not check it before. After the update the server asks them to fetch their settings, and
+from the fetch after that they refuse a server whose certificate they cannot check. Leave them switched on. When the
+server uses its own certificate, Admin home counts phones that need the authority by hand.
+
+A certificate from another authority, or one without the host name your phones use, no longer comes into use at once
+while phones are not ready for it. **Settings**, **Network and certificates** names those phones and why, and Admin home
+counts them. Until then browsers get the old certificate too. The new one comes into use when every phone is ready, when
+you choose **Use it now**, or an hour before the old one ends. Panasonic, Snom C520 and Grandstream GAC2570 phones hold only
+one authority, so with them you have to go ahead yourself. A script that uploads a certificate finds it under `waits`
+in the answer until it is in use; `neopbx certificates use-now` puts it into use.
+
+## Desk phones answer pages and intercom calls by themselves
+
+Yealink desk phones on firmware 83, 84 or 86, Snom desk phones, Mitel and Panasonic KX-HDV phones answer pages and
+intercom calls by themselves, and take calls from your server alone. They do so from the next time they fetch their
+settings. To have it at once, choose **Resync** for the phone.
+
 ## The external address
 
 Behind a router without an external address, Admin home now says that calls may have no sound, also when your provider

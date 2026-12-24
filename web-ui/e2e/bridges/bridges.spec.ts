@@ -12,7 +12,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI } from '../roles.ts';
-import { bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
+import { answerStepUps, bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
 import { expectToast } from '../ringgroups/actions.ts';
 import { ownerSteppedUp } from '../settings/actions.ts';
 
@@ -44,7 +44,8 @@ function bremenCode(): string {
 }
 
 test.describe('Bridges', () => {
-	test.beforeEach(async ({ baseURL }) => {
+	test.beforeEach(async ({ page, baseURL }) => {
+		await answerStepUps(page);
 		await ownerSteppedUp(baseURL!);
 	});
 

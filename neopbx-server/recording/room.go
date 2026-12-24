@@ -1404,8 +1404,10 @@ func (r *roomRecorder) Resume(l *engine.LiveRoom, state json.RawMessage) {
 		// Nothing says for sure that it goes on: the database is asked beside the
 		// step. Without a word of it in Asterisk it ends when the database does
 		// not answer either.
+		// Once the service has the recording: an answer that comes before it is
+		// lost, and the recording would never be listed (#2977).
 		answer := l.Later()
-		r.svc.ask(look{span: ts.ID, room: l.Room().ID, unsaved: ts.Unsaved, answer: func(f lookedUp) {
+		defer r.svc.ask(look{span: ts.ID, room: l.Room().ID, unsaved: ts.Unsaved, answer: func(f lookedUp) {
 			answer(func() { r.checked(l, ts.ID, w == nil, f) })
 		}})
 	}

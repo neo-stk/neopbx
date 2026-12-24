@@ -10,8 +10,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test callfeatures
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
+import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { ownerApi, pick, read, said } from './actions.ts';
 
 const DIAL_CODE_INVALID =
@@ -120,9 +119,7 @@ test.describe('the dial codes and the limit', () => {
 		});
 		// Unless a step-up of an earlier test still counts
 		const done = said(page, 'The parking settings were saved.');
-		const asked = dialog(page, 'Confirm it is you');
-		await expect(asked.or(done).first()).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, done);
 		await expect(done).toBeVisible();
 		const codes = page.getByRole('region', { name: 'Dial codes and limit' });
 		await expect(codes).toContainText('4');

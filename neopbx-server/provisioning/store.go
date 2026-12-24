@@ -51,6 +51,9 @@ type Store interface {
 	// Fetched lists the phones that fetched a file, by id, with their model
 	// and the authorities they got.
 	Fetched(ctx context.Context) ([]FetchedPhone, error)
+	// NoteHosts notes the hosts of the phone's last fetch (LastFetch.Hosts)
+	// where none are noted yet.
+	NoteHosts(ctx context.Context, id string, hosts []string) error
 
 	// Device returns a device's SIP identity, ErrNotFound for none.
 	Device(ctx context.Context, id string) (Device, error)
@@ -194,6 +197,9 @@ type LastFetch struct {
 	// Authorities are the authorities of the server's certificate the phone
 	// got, by their SHA-256 (certs.Fingerprint).
 	Authorities []string
+	// Hosts are the hosts its files name that it reaches over TLS, sorted;
+	// empty for none, and before the server remembered them.
+	Hosts []string
 	// Config marks the configuration a DECT base took as a whole at its last
 	// fetch of all its files (configMark), "" before.
 	Config string
@@ -387,7 +393,7 @@ func clonePhone(p Phone) Phone {
 	p.Settings.Paging = slices.Clone(p.Settings.Paging)
 	if p.LastFetch != nil {
 		lf := *p.LastFetch
-		lf.IPUIs, lf.Authorities = slices.Clone(lf.IPUIs), slices.Clone(lf.Authorities)
+		lf.IPUIs, lf.Authorities, lf.Hosts = slices.Clone(lf.IPUIs), slices.Clone(lf.Authorities), slices.Clone(lf.Hosts)
 		p.LastFetch = &lf
 	}
 	return p
@@ -595,6 +601,22 @@ func (s *MemoryStore) SetWaiting(_ context.Context, id, config string, since tim
 	}
 	if p.LastFetch != nil && p.LastFetch.Config == config {
 		p.WaitingSince = since
+		s.phones[id] = p
+	}
+	return nil
+}
+
+func (s *MemoryStore) NoteHosts(_ context.Context, id string, hosts []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.phones[id]
+	if !ok {
+		return ErrNotFound
+	}
+	if p.LastFetch != nil && len(p.LastFetch.Hosts) == 0 {
+		last := *p.LastFetch
+		last.Hosts = slices.Clone(hosts)
+		p.LastFetch = &last
 		s.phones[id] = p
 	}
 	return nil

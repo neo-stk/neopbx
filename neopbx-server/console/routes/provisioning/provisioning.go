@@ -112,7 +112,11 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.TellPhones = h.tellPhones
 	d.ResyncPhones = h.resyncPhones
 	d.KeysChanged = h.keysChanged
-	d.PhoneAuthority = h.phoneAuthority
+	d.PhoneAuthority, d.PhonesLacking = h.phoneAuthority, h.phonesLacking
+	if d.Certs != nil {
+		// From here on a certificate phones would refuse waits for them
+		d.Certs.SetPhones(phonesAndCertificates{svc})
+	}
 	d.DoorChanged = h.doorChanged
 	d.SharedBases = nil
 	for _, v := range svc.Catalog.Vendors() {

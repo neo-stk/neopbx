@@ -2,6 +2,7 @@ package recording
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -74,6 +75,7 @@ type takeoverTrack struct {
 	Asked   bool            `json:"asked,omitempty"`
 	AskedAt time.Time       `json:"asked_at,omitzero"`
 	Done    bool            `json:"done,omitempty"`
+	Ended   time.Time       `json:"ended,omitzero"`
 	Pieces  []takeoverPiece `json:"pieces,omitempty"`
 	Part    int             `json:"part,omitempty"`
 }
@@ -81,6 +83,7 @@ type takeoverTrack struct {
 type takeoverPiece struct {
 	Name    string    `json:"name"`
 	Started time.Time `json:"started,omitzero"`
+	Ended   time.Time `json:"ended,omitzero"`
 }
 
 var _ engine.CompanionTakeover = (*recorder)(nil)
@@ -112,12 +115,12 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention, Unsaved: !sp.saved.Load()}
 		for _, t := range sp.tracks {
 			tt := takeoverTrack{Name: t.name, Snoop: string(t.snoop), Started: t.started, Asked: t.asked, AskedAt: t.askedAt,
-				Done: t.done, Part: t.part}
+				Done: t.done, Ended: t.ended, Part: t.part}
 			if t.leg != nil {
 				tt.Leg = string(t.leg.Channel)
 			}
 			for _, p := range t.earlier {
-				tt.Pieces = append(tt.Pieces, takeoverPiece{Name: p.name, Started: p.started})
+				tt.Pieces = append(tt.Pieces, takeoverPiece{Name: p.name, Started: p.started, Ended: p.ended})
 			}
 			ts.Tracks = append(ts.Tracks, tt)
 		}
@@ -203,9 +206,9 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	parties := c.Parties()
 	for _, tt := range ts.Tracks {
 		t := &trackState{name: tt.Name, snoop: asterisk.ChannelID(tt.Snoop), started: tt.Started, asked: tt.Asked, askedAt: tt.AskedAt,
-			done: tt.Done, part: tt.Part}
+			done: tt.Done, ended: tt.Ended, part: tt.Part}
 		for _, p := range tt.Pieces {
-			t.earlier = append(t.earlier, piece{name: p.Name, started: p.Started})
+			t.earlier = append(t.earlier, piece{name: p.Name, started: p.Started, ended: p.Ended})
 		}
 		if tt.Leg != "" {
 			for _, l := range parties {
@@ -236,8 +239,9 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		case t.done:
 		case t.asked && t.started.IsZero() && !t.askedAt.IsZero():
 			// Silent already when the former server heard of the start
-			unmuted := r.svc.mute(t.name, false)
-			if !unmuted && c.Unconfirmed(t.name) {
+			err := r.svc.setMute(t.name, false)
+			unmuted := err == nil || errors.Is(err, asterisk.ErrNotFound)
+			if err != nil && c.Unconfirmed(t.name) {
 				// It may still begin: RecordingStarted says when
 				c.AwaitRecording(t.name, t.snoop)
 				continue

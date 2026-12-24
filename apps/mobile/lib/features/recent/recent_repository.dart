@@ -6,6 +6,7 @@ import '../../core/api/api_caller.dart';
 import '../../core/api/generated/neopbx_api.g.dart';
 import '../../core/phone_systems/connection.dart';
 import '../dialpad/number_format.dart';
+import '../recordings/recordings_repository.dart' show MissingSide;
 import 'recent_models.dart';
 
 /// Loads the person's recent calls, call details, recordings and transcripts.
@@ -220,6 +221,7 @@ class ServerRecentRepository implements RecentRepository {
             id: rec.id,
             state: rec.state,
             duration: Duration(milliseconds: rec.durationMs),
+            missing: MissingSide.of(rec),
             transcript: transcript,
             transcriptForbidden: transcriptForbidden,
           ),

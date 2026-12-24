@@ -3442,6 +3442,26 @@ class AppLocalizationsFi extends AppLocalizations {
   String get recordingsLoadFailed => 'Tallenteita ei voitu ladata.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: ei tallennettu';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: ei tallennettu alkaen $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: ei tallennettu $from–$to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: ei tallennettu ennen $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Tällä tallenteella ei ole toistettavaa tiedostoa.';
 
   @override

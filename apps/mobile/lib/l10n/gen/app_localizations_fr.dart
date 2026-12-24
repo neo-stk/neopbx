@@ -3464,6 +3464,26 @@ class AppLocalizationsFr extends AppLocalizations {
   String get recordingsLoadFailed => 'Les enregistrements n\'ont pas pu être chargés.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party : non enregistré';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party : non enregistré à partir de $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party : non enregistré de $from à $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party : non enregistré jusqu\'à $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Cet enregistrement n\'a pas de fichier à lire.';
 
   @override

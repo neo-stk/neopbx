@@ -7,8 +7,7 @@
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { main, open, rows } from '../call-pages/actions.ts';
-import { stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
+import { stepUpIfAsked } from '../people/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 
@@ -54,9 +53,7 @@ test.describe('the retention', () => {
 		await days.fill('120');
 		await page.getByRole('button', { name: 'Save' }).click();
 		// The session asks for the password unless it proved it in the last minutes
-		const asked = page.getByRole('dialog', { name: 'Confirm it is you' });
-		await expect(asked.or(main(page).getByText('Saved.'))).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, main(page).getByText('Saved.'));
 		await expect(main(page).getByText('Saved.')).toBeVisible();
 		await page.reload();
 		await expect(page.getByLabel('Event log, in days')).toHaveValue('120');
@@ -95,10 +92,8 @@ test.describe('the call record output', () => {
 		await part.getByRole('textbox', { name: 'Host' }).fill('127.0.0.1');
 		await part.getByRole('spinbutton', { name: 'Port' }).fill('1');
 		await part.getByRole('button', { name: 'Test' }).click();
-		const asked = page.getByRole('dialog', { name: 'Confirm it is you' });
 		const answer = part.getByText('Nothing answers at this address.');
-		await expect(asked.or(answer)).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, answer);
 		await expect(answer).toBeVisible();
 
 		await part.getByRole('combobox', { name: 'Where to' }).selectOption({ label: 'One file' });

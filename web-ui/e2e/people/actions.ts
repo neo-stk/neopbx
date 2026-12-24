@@ -6,8 +6,8 @@
  * they run against the fixture server now and against a real server with
  * little change (only the sample data differs).
  */
-import { expect, type Page, type Request } from '@playwright/test';
-import { UI } from '../roles.ts';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
+import { e2ePassword, UI } from '../roles.ts';
 
 export async function open(page: Page, path: string, heading: string | RegExp): Promise<void> {
 	await page.goto(`${UI}${path}`);
@@ -45,6 +45,35 @@ export async function stepUp(page: Page, password: string, code?: string): Promi
 	await d.getByLabel('Your password').fill(password);
 	if (code) await d.getByLabel(/Code from your app/).fill(code);
 	await d.getByRole('button', { name: 'Confirm' }).click();
+}
+
+/** The pages whose step-up dialogs answerStepUps answers: a 403 that asks for one is no failure there */
+export const stepUpsAnswered = new WeakSet<Page>();
+
+/**
+ * Answers the step-up dialog with the owner's password whenever it comes from here on
+ * in the test. A step-up counts for five minutes, also one of an earlier spec, so every
+ * save that needs one may ask or not, the second one of a test as well as the first (#2985).
+ */
+export async function answerStepUps(page: Page): Promise<void> {
+	if (stepUpsAnswered.has(page)) return;
+	stepUpsAnswered.add(page);
+	await page.addLocatorHandler(dialog(page, 'Confirm it is you'), () => stepUp(page, e2ePassword()));
+}
+
+/** Waits for what a save leads to, and answers the step-up dialog when it comes before, and later on */
+export async function stepUpIfAsked(
+	page: Page,
+	done: Locator | Promise<unknown>,
+	timeout = 15_000
+): Promise<void> {
+	await answerStepUps(page);
+	if (!('then' in done)) return expect(done.first()).toBeVisible({ timeout });
+	const ask = dialog(page, 'Confirm it is you');
+	const over = done.then(() => true);
+	// The check has the dialog answered
+	while (!(await Promise.race([over, ask.waitFor().then(() => false)])))
+		await expect(ask).toBeHidden({ timeout });
 }
 
 /* ── Users ── */

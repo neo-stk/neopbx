@@ -12,8 +12,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test fax
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { bodyOf, confirm, dialog, nextRequest, open, stepUp } from '../people/actions.ts';
-import { e2ePassword } from '../roles.ts';
+import { bodyOf, confirm, dialog, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
 import { csrfOf } from '../stack.ts';
 import { openMore } from '../settings/actions.ts';
 
@@ -296,10 +295,7 @@ test.describe('fax as the owner', () => {
 				(r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/fax/settings') && r.ok()
 			);
 			await page.getByRole('button', { name: /^Save/ }).click();
-			const ask = dialog(page, 'Confirm it is you');
-			await Promise.race([saved, ask.waitFor()]);
-			if (await ask.isVisible()) await stepUp(page, e2ePassword());
-			await saved;
+			await stepUpIfAsked(page, saved);
 			expect(bodyOf(await sent)).toEqual({ attempts: 4 });
 			await page.reload();
 			// The changed setting shows without opening Advanced
@@ -319,10 +315,7 @@ test.describe('fax as the owner', () => {
 				(r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/fax/settings') && r.ok()
 			);
 			await page.getByRole('button', { name: /^Save/ }).click();
-			const ask = dialog(page, 'Confirm it is you');
-			await Promise.race([saved, ask.waitFor()]);
-			if (await ask.isVisible()) await stepUp(page, e2ePassword());
-			await saved;
+			await stepUpIfAsked(page, saved);
 			expect(bodyOf(await sent)).toEqual({ detect_new_numbers: 'direct' });
 			await page.reload();
 			await expect(page.getByLabel('New numbers take faxes')).toHaveValue('direct');
@@ -357,10 +350,7 @@ test.describe('fax as the owner', () => {
 					(r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/fax/settings') && r.ok()
 				);
 				await page.getByRole('button', { name: /^Save/ }).click();
-				const ask = dialog(page, 'Confirm it is you');
-				await Promise.race([saved, ask.waitFor()]);
-				if (await ask.isVisible()) await stepUp(page, e2ePassword());
-				await saved;
+				await stepUpIfAsked(page, saved);
 				expect(bodyOf(await sent)).toEqual(want);
 			};
 			await save({ forward: 'domains', forward_domains: ['fernhill.example'], forward_addresses: 3 });
@@ -397,10 +387,7 @@ test.describe('fax as the owner', () => {
 					await expect(question).toContainText('no copy yet');
 					await question.getByRole('button', { name: 'Turn off' }).click();
 				}
-				const ask = dialog(page, 'Confirm it is you');
-				await Promise.race([saved, ask.waitFor()]);
-				if (await ask.isVisible()) await stepUp(page, e2ePassword());
-				await saved;
+				await stepUpIfAsked(page, saved);
 				return bodyOf(await sent);
 			};
 			expect(await save()).toEqual({
@@ -434,9 +421,7 @@ test.describe('fax as the owner', () => {
 				(r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/fax/mail-to-fax') && r.ok()
 			);
 			await page.getByRole('button', { name: /^Save/ }).click();
-			const ask = dialog(page, 'Confirm it is you');
-			await Promise.race([saved, ask.waitFor()]);
-			if (await ask.isVisible()) await stepUp(page, e2ePassword());
+			await stepUpIfAsked(page, saved);
 			const answer = await saved;
 			expect(bodyOf(await sent)).toEqual({
 				address: 'fax@fernhill.example.com',

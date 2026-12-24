@@ -10,8 +10,8 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test supervisor
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, rowMenu, stepUp } from '../people/actions.ts';
-import { UI, e2ePassword, stackSecret } from '../roles.ts';
+import { confirm, dialog, rowMenu, stepUpIfAsked } from '../people/actions.ts';
+import { UI, stackSecret } from '../roles.ts';
 import { nextRequest, openPage } from './actions.ts';
 import { openMore } from '../settings/actions.ts';
 
@@ -58,10 +58,8 @@ test.describe('Wallboards', () => {
 		const sheet = dialog(page, 'Kiosk link of Front office board');
 		await sheet.getByRole('button', { name: 'Make kiosk link' }).click();
 		// A step-up the owner gave in the last five minutes still counts
-		const ask = dialog(page, 'Confirm it is you');
 		const once = sheet.getByText('Copy the address now. It is shown only once.');
-		await expect(ask.or(once)).toBeVisible();
-		if (await ask.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, once);
 		await expect(once).toBeVisible();
 		const url = (await sheet.locator('[title*="/kiosk#npk_"]').first().getAttribute('title')) ?? '';
 		expect(url).toMatch(/\/kiosk#npk_[0-9a-f]{12}_[0-9a-f]{40}$/);
@@ -280,16 +278,14 @@ test.describe('The listen-in setting', () => {
 		await page.getByRole('button', { name: 'Save changes' }).click();
 		expect((await saved).postDataJSON()).toEqual({ tone: !before });
 		// A step-up the owner gave in the last five minutes still counts
-		const ask = dialog(page, 'Confirm it is you');
 		const done = page.getByText(/Saved: Tone when someone listens in/).first();
-		await expect(ask.or(done)).toBeVisible();
-		if (await ask.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, done);
 		await expect(done).toBeVisible();
 		await page.reload();
 		await openMore(page, 'More calling settings');
 		await expect(tone).toBeChecked({ checked: !before });
 		await tone.setChecked(before);
 		await page.getByRole('button', { name: 'Save changes' }).click();
-		await expect(page.getByText(/Saved: Tone when someone listens in/).first()).toBeVisible();
+		await stepUpIfAsked(page, done);
 	});
 });

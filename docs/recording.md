@@ -185,6 +185,30 @@ One side of a stereo recording that begins late is different: the call says that
 taken from when it begins, unless the recording ended before. A side that never began holds nothing up: the file is
 made of the other one.
 
+The file holds silence where a side is missing, which sounds like a person who said nothing. So the recording says it
+(`missing_sides`, #2984): which side, from when and until when, null for its end. A side counts as missing after a
+second. That goes for one that began late or never, also after the party moved to another device, for one whose
+recording broke off, and for one Asterisk has no file of. The row keeps it next to the pauses, in the same column. The
+console shows it with the recording and in the lists, the apps under the player.
+
+### A start the server does not hear of
+
+Asterisk says yes to a recording, the people on the call or in the conference are told that they are recorded, and the
+event of its start is lost, as when the connection for events breaks in that moment. The engine then asks Asterisk for
+the recording's state (`GET /recordings/live/{name}`, `engine/unheard.go`, #2983): a quarter of a second after the
+request, then every two seconds at the latest, at once after a reconnect, and at once when somebody pauses it or the
+code of a door goes out. It asks beside the call, which goes on meanwhile, and at most 16 questions wait for an
+answer at the same time. A recording that runs counts as begun, so it is kept.
+
+A pause and the code of a door do not wait for that answer: the recording is silenced at once, as it may run already.
+Asterisk refuses that for one it has not begun, which is silenced at its start then. When Asterisk does not answer,
+the recording stops, as any other that cannot be silenced.
+
+It counts from Asterisk's yes to the request. When it was waiting in Asterisk, or Asterisk never answered the request,
+it counts from the answer to the question, so the file of a recording somebody stops may lack its last moments. One
+that never ran, or that had not begun when it ended, leaves no audio. A recording that was given up is not asked for:
+people were told that there is none.
+
 A recording's file is made as soon as Asterisk reported its end or answered its stop, whichever comes first, and
 has closed the file: it answers the stop a moment before that (#2951). On a slow disk the service waits up to five
 minutes for that. When Asterisk says nothing of the end, it takes what is there after half a minute.

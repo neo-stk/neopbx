@@ -22,16 +22,16 @@ const SelfSignedDays = 365
 // SelfSigned makes a certificate that signs itself, as servers had it
 // before they got an authority of their own (Store.SelfSigned). Tests use it.
 func SelfSigned(host string, now time.Time) (*Bundle, error) {
-	return selfSigned(host, now, nil)
+	return selfSigned([]string{host}, now, nil)
 }
 
 // selfSigned makes the certificate for the first contact: ECDSA P-256,
-// valid for host (when given), localhost and 127.0.0.1 from an hour before
+// valid for the hosts (when given), localhost and 127.0.0.1 from an hour before
 // now for SelfSignedDays, signed by the authority, or by itself without
 // one. Browsers warn about it, and phones check it once they have the
 // authority; it keeps the traffic encrypted until a certificate everybody
 // trusts is there.
-func selfSigned(host string, now time.Time, by *authority) (*Bundle, error) {
+func selfSigned(hosts []string, now time.Time, by *authority) (*Bundle, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("make the key: %w", err)
@@ -40,9 +40,11 @@ func selfSigned(host string, now time.Time, by *authority) (*Bundle, error) {
 	if err != nil {
 		return nil, fmt.Errorf("make the serial number: %w", err)
 	}
-	names := []string{"localhost", "127.0.0.1"}
-	if host != "" && !slices.Contains(names, host) {
-		names = append([]string{host}, names...)
+	var names []string
+	for _, h := range append(slices.Clone(hosts), "localhost", "127.0.0.1") {
+		if h != "" && !slices.Contains(names, h) {
+			names = append(names, h)
+		}
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber:          serial,

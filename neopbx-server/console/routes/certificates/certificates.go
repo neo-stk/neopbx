@@ -30,6 +30,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // Permission is what every route of the group asks for.
@@ -52,6 +53,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/certificates/upload", h.upload, guard, step)
 	d.Router.Post("/api/certificates/self-signed", h.selfSigned, guard, step)
 	d.Router.Post("/api/certificates/acme/order", h.order, guard, step)
+	d.Router.Post("/api/certificates/use-now", h.useNow, guard, step)
 }
 
 // audit writes an audit entry of the group in tx.
@@ -121,6 +123,8 @@ func orderText(r *http.Request, code string) string {
 // warningText is the sentence for a warning of the status.
 func warningText(r *http.Request, code string) string {
 	switch code {
+	case certs.WarningWaits:
+		return kit.T(r, "api_errors.certificate_warning_waits_for_phones", nil)
 	case certs.WarningFallback:
 		return kit.T(r, "api_errors.certificate_warning_fallback", nil)
 	case certs.WarningSelfSigned:
@@ -458,6 +462,40 @@ func (h *handlers) order(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusAccepted, accepted{Success: true, Data: h.view(r)})
 }
 
+// useNow answers POST /api/certificates/use-now: the certificate that waits
+// for desk phones comes into use now. Phones that cannot check it refuse the
+// server from then on, so the audit entry says how many.
+func (h *handlers) useNow(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	st := h.d.Certs.Status()
+	if st.Waits == nil {
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.certificate_nothing_waits", nil), "certificate_nothing_waits")
+		return
+	}
+	details := map[string]any{"source": string(st.Waits.Source), "names": st.Waits.Certificate.Names, "fingerprint_sha256": st.Waits.Certificate.Fingerprint}
+	if h.d.PhonesLacking != nil {
+		_, n, err := h.d.PhonesLacking(ctx)
+		if err != nil {
+			routeutil.Internal(w, r, "use now", err)
+			return
+		}
+		details["phones"] = n
+	}
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		return h.audit(r, tx, "certificate.used_before_phones", details)
+	})
+	if err != nil {
+		routeutil.Internal(w, r, "use now", err)
+		return
+	}
+	// It may have come into use by itself in between: that is what was asked
+	if err := h.d.Certs.UseNow(ctx); err != nil && !errors.Is(err, certs.ErrNothingWaits) {
+		routeutil.Internal(w, r, "use now", err)
+		return
+	}
+	kit.OK(w, r, h.view(r))
+}
+
 // accepted is the answer envelope of a 202.
 type accepted struct {
 	Success bool `json:"success"`
@@ -524,6 +562,27 @@ type sipTLSAnswer struct {
 	Error        *string `json:"error"`
 }
 
+// waitsAnswer is the certificate that waits until desk phones can check it.
+type waitsAnswer struct {
+	Source      string             `json:"source"`
+	Certificate *certificateAnswer `json:"certificate"`
+	Since       httpx.Time         `json:"since"`
+	// PhonesTotal is how many phones are not ready. Phones names them, at most
+	// 50, and only those the reader may see.
+	PhonesTotal int            `json:"phones_total"`
+	Phones      []waitingPhone `json:"phones"`
+}
+
+type waitingPhone struct {
+	ID              string `json:"id"`
+	Model           string `json:"model"`
+	ExtensionNumber string `json:"extension_number"`
+	ExtensionName   string `json:"extension_name"`
+	// Reason is waits, one_place, never or host.
+	Reason      string      `json:"reason"`
+	LastFetchAt *httpx.Time `json:"last_fetch_at"`
+}
+
 type statusAnswer struct {
 	Source       string             `json:"source"`
 	ActiveSource *string            `json:"active_source"`
@@ -532,6 +591,7 @@ type statusAnswer struct {
 	Warning      *string            `json:"warning"`
 	WarningText  *string            `json:"warning_text"`
 	WarnDays     int                `json:"warn_days"`
+	Waits        *waitsAnswer       `json:"waits"`
 	Sources      []sourceAnswer     `json:"sources"`
 	CertFile     *string            `json:"cert_file"`
 	KeyFile      *string            `json:"key_file"`
@@ -569,6 +629,29 @@ func directoryName(url string) string {
 	return "custom"
 }
 
+// waits is the certificate that waits, with the phones it waits for.
+func (h *handlers) waits(r *http.Request, w certs.WaitStatus, now time.Time) *waitsAnswer {
+	out := &waitsAnswer{Source: string(w.Source), Certificate: certificateOf(&w.Certificate, now), Since: httpx.TimeOf(w.Since), Phones: []waitingPhone{}}
+	if h.d.PhonesLacking == nil {
+		return out
+	}
+	phones, total, err := h.d.PhonesLacking(r.Context())
+	if err != nil {
+		logging.Logf("certificates", "ERROR: the phones the next certificate waits for: %v", err)
+		return out
+	}
+	out.PhonesTotal = total
+	g := authn.Grants(r)
+	for _, p := range phones {
+		if !g.HasIn("device.view", p.DepartmentID) {
+			continue
+		}
+		out.Phones = append(out.Phones, waitingPhone{ID: p.ID, Model: p.Model, ExtensionNumber: p.Number, ExtensionName: p.Name,
+			Reason: p.Why, LastFetchAt: routeutil.TimeOrNil(p.LastFetchAt)})
+	}
+	return out
+}
+
 func (h *handlers) view(r *http.Request) statusAnswer {
 	st := h.d.Certs.Status()
 	now := h.now()
@@ -596,6 +679,9 @@ func (h *handlers) view(r *http.Request) statusAnswer {
 	}
 	if st.ACME.LastErrorCode != "" {
 		out.ACME.LastError = text(orderText(r, st.ACME.LastErrorCode))
+	}
+	if st.Waits != nil {
+		out.Waits = h.waits(r, *st.Waits, now)
 	}
 	for _, s := range st.Sources {
 		a := sourceAnswer{Source: string(s.Source), Certificate: certificateOf(s.Certificate, now)}

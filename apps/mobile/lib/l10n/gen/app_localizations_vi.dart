@@ -3435,6 +3435,26 @@ class AppLocalizationsVi extends AppLocalizations {
   String get recordingsLoadFailed => 'Không tải được các bản ghi.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: không được ghi âm';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: không được ghi âm từ $from trở đi';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: không được ghi âm từ $from đến $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: không được ghi âm đến $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Bản ghi này không có tệp để phát.';
 
   @override

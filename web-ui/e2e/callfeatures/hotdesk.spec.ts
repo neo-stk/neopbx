@@ -11,9 +11,8 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test callfeatures
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUp } from '../people/actions.ts';
+import { bodyOf, confirm, dialog, nextRequest, open, rowMenu, stepUpIfAsked } from '../people/actions.ts';
 import { deleteDevice, extensionId, makeDeskPhone, ownerApi, pick, read, said } from './actions.ts';
-import { e2ePassword } from '../roles.ts';
 import { write } from '../stack.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -48,9 +47,7 @@ test.describe('the dial code', () => {
 		expect(bodyOf(await sent)).toEqual({ dial_code: '*78*' });
 		// Unless a step-up of an earlier test still counts
 		const done = said(page, 'The dial code was saved.');
-		const asked = dialog(page, 'Confirm it is you');
-		await expect(asked.or(done).first()).toBeVisible();
-		if (await asked.isVisible()) await stepUp(page, e2ePassword());
+		await stepUpIfAsked(page, done);
 		await expect(done).toBeVisible();
 		await expect(region).toContainText('*78*');
 

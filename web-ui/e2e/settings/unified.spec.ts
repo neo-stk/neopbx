@@ -20,6 +20,7 @@ import { UI, authFile, e2ePassword } from '../roles.ts';
 import { keptSession, signInApi, uniqueName, write } from '../stack.ts';
 import { SEARCH_INDEX } from '../../src/lib/settings/search-index.ts';
 import { placeHref, type PlaceId } from '../../src/lib/settings/tabs.ts';
+import { answerStepUps } from '../people/actions.ts';
 import { keepSettings, ownerSteppedUp } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -163,6 +164,11 @@ test.describe('unified Settings structure, Ctrl+K search and idle network', () =
 
 	test('an idle Settings section does not ask the server again and again', async ({ page }) => {
 		test.setTimeout(240_000);
+		// What other specs save meanwhile loads the badge of Admin home again, which
+		// is no timer of this page: their events do not reach it
+		await page.routeWebSocket(/\/ws\/console-events/, (ws) => {
+			ws.connectToServer().onMessage(() => {});
+		});
 		for (const [route] of SECTIONS) {
 			await page.goto(`${UI}${route}`);
 			await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
@@ -271,9 +277,10 @@ test.describe('One Save bar over several routes', () => {
 			async () => {
 				await ownerSteppedUp(baseURL!);
 				const sent = { accounts: 0, policy: 0 };
-				await page.route('**/api/settings/accounts', (route) => {
-					if (route.request().method() === 'PATCH') sent.accounts++;
-					return route.fallback();
+				await answerStepUps(page);
+				page.on('response', (r) => {
+					if (r.request().method() === 'PATCH' && r.url().endsWith('/api/settings/accounts') && r.ok())
+						sent.accounts++;
 				});
 				await page.route('**/api/security/password-policy', (route) => {
 					if (route.request().method() !== 'PUT') return route.fallback();

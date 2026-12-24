@@ -3449,6 +3449,26 @@ class AppLocalizationsRo extends AppLocalizations {
   String get recordingsLoadFailed => 'Înregistrările nu au putut fi încărcate.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: neînregistrat';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: neînregistrat începând cu $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: neînregistrat de la $from la $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: neînregistrat până la $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'Această înregistrare nu are fișier de redat.';
 
   @override

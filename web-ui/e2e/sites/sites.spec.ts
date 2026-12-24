@@ -13,7 +13,7 @@
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { UI } from '../roles.ts';
-import { bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
+import { answerStepUps, bodyOf, confirm, dialog, nextRequest, open } from '../people/actions.ts';
 import { expectToast } from '../ringgroups/actions.ts';
 import { ownerSteppedUp } from '../settings/actions.ts';
 
@@ -21,7 +21,8 @@ test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
 
 test.describe('Remote sites', () => {
-	test.beforeEach(async ({ baseURL }) => {
+	test.beforeEach(async ({ page, baseURL }) => {
+		await answerStepUps(page);
 		await ownerSteppedUp(baseURL!);
 	});
 

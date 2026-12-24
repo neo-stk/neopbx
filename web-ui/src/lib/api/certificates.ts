@@ -63,14 +63,35 @@ export const ACMEState = v.object({
 });
 export type ACMEState = v.InferOutput<typeof ACMEState>;
 
+/** The certificate that comes into use once desk phones can check it */
+export const CertificateWaits = v.object({
+	source: Source,
+	certificate: Certificate,
+	since: v.string(),
+	/** How many phones are not ready; phones names at most 50 the person may see */
+	phones_total: v.number(),
+	phones: v.array(
+		v.object({
+			id: v.string(),
+			model: v.string(),
+			extension_number: v.string(),
+			extension_name: v.string(),
+			reason: v.picklist(['waits', 'one_place', 'never', 'host']),
+			last_fetch_at: v.nullable(v.string())
+		})
+	)
+});
+export type CertificateWaits = v.InferOutput<typeof CertificateWaits>;
+
 export const CertificateStatus = v.object({
 	source: Source,
 	active_source: v.nullable(Source),
 	active: v.nullable(Certificate),
 	public_host: v.nullable(v.string()),
-	warning: v.nullable(v.picklist(['fallback', 'self_signed', 'expiring', 'untrusted'])),
+	warning: v.nullable(v.picklist(['waits_for_phones', 'fallback', 'self_signed', 'expiring', 'untrusted'])),
 	warning_text: v.nullable(v.string()),
 	warn_days: v.number(),
+	waits: v.nullable(CertificateWaits),
 	sources: v.array(SourceState),
 	cert_file: v.nullable(v.string()),
 	key_file: v.nullable(v.string()),
@@ -122,6 +143,11 @@ export function uploadCertificate(body: {
 
 export function newSelfSigned(): Promise<CertificateStatus> {
 	return api(Status, '/api/certificates/self-signed', { method: 'POST' });
+}
+
+/** Uses the certificate that waits although desk phones are not ready for it */
+export function useWaitingCertificate(): Promise<CertificateStatus> {
+	return api(Status, '/api/certificates/use-now', { method: 'POST' });
 }
 
 /** Starts an order in the background (202); the status says when it is done */

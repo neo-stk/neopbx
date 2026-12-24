@@ -3411,6 +3411,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String get recordingsLoadFailed => 'تعذر تحميل التسجيلات.';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party: غير مسجَّل';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party: غير مسجَّل ابتداءً من $from';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party: غير مسجَّل من $from إلى $to';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party: غير مسجَّل حتى $to';
+  }
+
+  @override
   String get recordingsNotPlayable => 'ليس لهذا التسجيل ملف للتشغيل.';
 
   @override

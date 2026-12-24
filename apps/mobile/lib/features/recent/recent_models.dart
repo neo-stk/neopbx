@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../recordings/recordings_repository.dart' show MissingSide;
+
 /// Filter chips at the top of Recent calls.
 enum RecentFilter { all, missed, incoming, outgoing }
 
@@ -182,6 +184,7 @@ class CallRecordingItem {
     required this.id,
     required this.state,
     required this.duration,
+    this.missing = const [],
     this.transcript,
     this.transcriptForbidden = false,
   });
@@ -191,6 +194,7 @@ class CallRecordingItem {
   /// "recording", "processing", "ready", "failed".
   final String state;
   final Duration duration;
+  final List<MissingSide> missing;
   final RecordingTranscript? transcript;
   final bool transcriptForbidden;
 
@@ -198,6 +202,7 @@ class CallRecordingItem {
     id: id,
     state: state,
     duration: duration,
+    missing: missing,
     transcript: transcript ?? this.transcript,
     transcriptForbidden: transcriptForbidden ?? this.transcriptForbidden,
   );

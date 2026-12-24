@@ -3382,6 +3382,26 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recordingsLoadFailed => '録音を読み込めませんでした。';
 
   @override
+  String recordingsMissingAll(String party) {
+    return '$party：録音なし';
+  }
+
+  @override
+  String recordingsMissingFrom(String from, String party) {
+    return '$party：$from 以降は録音なし';
+  }
+
+  @override
+  String recordingsMissingRange(String from, String party, String to) {
+    return '$party：$from から $to まで録音なし';
+  }
+
+  @override
+  String recordingsMissingUntil(String party, String to) {
+    return '$party：$to まで録音なし';
+  }
+
+  @override
   String get recordingsNotPlayable => 'この録音には再生できるファイルがありません。';
 
   @override

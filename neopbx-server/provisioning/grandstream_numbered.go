@@ -129,14 +129,18 @@ type grandstreamAuthority struct {
 func grandstreamAuthorityOf(m *Model) grandstreamAuthority {
 	const slot, load = "trustedCACertificates.trustedCACertificate.", "trustedCACertificates.load"
 	switch m.Family {
-	case "GRP26xx", "GRP26xx Pro":
-		// Their templates write slot 1's name for all six
-		return grandstreamAuthority{[]string{slot + "1"}, load, "All Certificates"}
-	case "GRP260x", "GHP6xx", "WP8x6":
+	case "GRP26xx", "GRP26xx Pro", "GRP260x", "GHP6xx", "WP8x6":
+		// The XML templates of the GRP26xx write slot 1's name for all six. The
+		// text templates of the same firmware number them P8433 to P8438, as
+		// those of the GRP260x do, whose XML template names slots 1 to 6, and
+		// the administration guide has "Trusted CA Certificates (1 - 6)"
 		return grandstreamAuthority{[]string{slot + "1", slot + "2"}, load, "All Certificates"}
-	case "WP820", "GXV34x0":
+	case "WP820", "GXV34x0", "GXV33xx":
+		// The XML template of the GXV33xx names one. Its text template has the
+		// sixteen numbers from P2386 on that the GXV34x0's has, whose XML
+		// template names them CACertificates.1 to 16
 		return grandstreamAuthority{slots: []string{"CACertificates.1", "CACertificates.2"}}
-	case "GXV33xx", "GAC2570":
+	case "GAC2570":
 		return grandstreamAuthority{slots: []string{"CACertificates.1"}}
 	case "GXP16xx", "DP75x", "DP755":
 		return grandstreamAuthority{[]string{"P8433", "P8434"}, "P8502", "2"}
