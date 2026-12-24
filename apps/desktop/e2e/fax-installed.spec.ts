@@ -841,7 +841,7 @@ async function asAccount(name: string, pw: string, body: string): Promise<string
 	const id = Math.random().toString(36).slice(2, 10);
 	const out = path.join('C:\\Users\\Public', `neopbx-${id}.txt`);
 	const script = path.join('C:\\Users\\Public', `neopbx-${id}.ps1`);
-	fs.writeFileSync(script, `& {\r\n${body}\r\n} *>&1 | Out-File '${out}' -Encoding utf8\r\n'END-OF-RUN' | Out-File '${out}' -Append -Encoding utf8\r\n`);
+	fs.writeFileSync(script, `& {\r\ntry {\r\n${body}\r\n} catch { "failed: $_" }\r\n} *>&1 | Out-File '${out}' -Encoding utf8\r\n'END-OF-RUN' | Out-File '${out}' -Append -Encoding utf8\r\n`);
 	ps(
 		[
 			`schtasks /create /tn neopbx-${id} /tr "powershell -NoProfile -ExecutionPolicy Bypass -File ${script}" /sc once /st 23:59 /ru ${name} /rp '${pw}' /f | Out-Null`,
@@ -1170,7 +1170,8 @@ try {
   & '${program}' background on --dir '${dir}' | Write-Output
   if ($LASTEXITCODE -ne 0) { throw 'background on failed' }
   # The entry that starts it at sign-in is the app's work, not the program's
-  if ((Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'the program made a sign-in entry' }
+  # (a new account may not have the key at all)
+  if ((Test-Path -LiteralPath $run) -and (Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'the program made a sign-in entry' }
   'Waiting for the desktop app' | Out-Printer -Name '${name}'
   for ($attempt = 0; $attempt -lt 90 -and !(Test-Path $marker); $attempt++) { Start-Sleep 1 }
   'opened: ' + (Get-Content -LiteralPath $marker)
