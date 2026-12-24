@@ -557,6 +557,8 @@
   "desktopOpenLinks": "使用 NeoPBX 打开电话链接（tel:、callto: 和 sip:）",
   "desktopOpenLogFolder": "打开日志文件夹",
   "desktopOpenSystemSettings": "打开系统设置",
+  "desktopPaperFailed": "无法读取这台电脑的打印机。",
+  "desktopPaperSwitch": "将这台电脑的打印机用于传真",
   "desktopPasskeyNone": "在此电脑上未找到此电话系统的通行密钥。",
   "desktopPhoneLinks": "用 NeoPBX 打开电话链接",
   "desktopPolicyNote": "管理员已为此电脑设置了其中部分设置。",

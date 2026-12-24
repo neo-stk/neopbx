@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Open telefoonlinks (tel:, callto: en sip:) met NeoPBX",
   "desktopOpenLogFolder": "Logmap openen",
   "desktopOpenSystemSettings": "Systeeminstellingen openen",
+  "desktopPaperFailed": "De printers van deze computer kunnen niet worden gelezen.",
+  "desktopPaperSwitch": "De printers van deze computer voor faxen gebruiken",
   "desktopPasskeyNone": "Er is op deze computer geen toegangssleutel voor deze telefooncentrale gevonden.",
   "desktopPhoneLinks": "Telefoonlinks openen met NeoPBX",
   "desktopPolicyNote": "Je beheerder heeft een deel van deze instellingen voor deze computer vastgelegd.",

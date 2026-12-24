@@ -1902,6 +1902,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Mở cài đặt hệ thống';
 
   @override
+  String get desktopPaperFailed => 'Không đọc được máy in của máy tính này.';
+
+  @override
+  String get desktopPaperSwitch => 'Dùng máy in của máy tính này cho fax';
+
+  @override
   String get desktopPasskeyNone => 'Không tìm thấy khóa truy cập cho hệ thống điện thoại này trên máy tính này.';
 
   @override

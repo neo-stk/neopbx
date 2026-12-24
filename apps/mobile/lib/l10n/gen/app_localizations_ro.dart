@@ -1909,6 +1909,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Deschide setările sistemului';
 
   @override
+  String get desktopPaperFailed => 'Imprimantele acestui calculator nu pot fi citite.';
+
+  @override
+  String get desktopPaperSwitch => 'Folosește imprimantele acestui calculator pentru faxuri';
+
+  @override
   String get desktopPasskeyNone =>
       'Pe acest computer nu a fost găsită nicio cheie de acces pentru acest sistem telefonic.';
 

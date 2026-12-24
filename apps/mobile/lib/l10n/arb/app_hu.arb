@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Telefonhivatkozások (tel:, callto: és sip:) megnyitása a NeoPBX-szel",
   "desktopOpenLogFolder": "Naplómappa megnyitása",
   "desktopOpenSystemSettings": "Rendszerbeállítások megnyitása",
+  "desktopPaperFailed": "A számítógép nyomtatói nem olvashatók.",
+  "desktopPaperSwitch": "A számítógép nyomtatóinak használata faxokhoz",
   "desktopPasskeyNone": "Ezen a számítógépen nem található hozzáférési kulcs ehhez a telefonrendszerhez.",
   "desktopPhoneLinks": "Telefonhivatkozások megnyitása a NeoPBX-ben",
   "desktopPolicyNote": "A rendszergazda ezen a számítógépen beállított néhányat ezek közül.",

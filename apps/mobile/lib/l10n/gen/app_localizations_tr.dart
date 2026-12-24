@@ -1902,6 +1902,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Sistem ayarlarını aç';
 
   @override
+  String get desktopPaperFailed => 'Bu bilgisayarın yazıcıları okunamıyor.';
+
+  @override
+  String get desktopPaperSwitch => 'Fakslar için bu bilgisayarın yazıcılarını kullan';
+
+  @override
   String get desktopPasskeyNone => 'Bu bilgisayarda bu telefon sistemi için geçiş anahtarı bulunamadı.';
 
   @override

@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Deschide linkurile de telefon (tel:, callto: și sip:) cu NeoPBX",
   "desktopOpenLogFolder": "Deschide folderul de jurnale",
   "desktopOpenSystemSettings": "Deschide setările sistemului",
+  "desktopPaperFailed": "Imprimantele acestui calculator nu pot fi citite.",
+  "desktopPaperSwitch": "Folosește imprimantele acestui calculator pentru faxuri",
   "desktopPasskeyNone": "Pe acest computer nu a fost găsită nicio cheie de acces pentru acest sistem telefonic.",
   "desktopPhoneLinks": "Deschide linkurile telefonice cu NeoPBX",
   "desktopPolicyNote": "Administratorul a setat unele dintre aceste setări pentru acest computer.",

@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Telefon bağlantılarını (tel:, callto: ve sip:) NeoPBX ile aç",
   "desktopOpenLogFolder": "Günlük klasörünü aç",
   "desktopOpenSystemSettings": "Sistem ayarlarını aç",
+  "desktopPaperFailed": "Bu bilgisayarın yazıcıları okunamıyor.",
+  "desktopPaperSwitch": "Fakslar için bu bilgisayarın yazıcılarını kullan",
   "desktopPasskeyNone": "Bu bilgisayarda bu telefon sistemi için geçiş anahtarı bulunamadı.",
   "desktopPhoneLinks": "Telefon bağlantılarını NeoPBX ile aç",
   "desktopPolicyNote": "Yöneticiniz bu bilgisayar için bu ayarların bazılarını belirledi.",

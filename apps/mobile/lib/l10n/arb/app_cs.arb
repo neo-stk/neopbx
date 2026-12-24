@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Otevírat telefonní odkazy (tel:, callto: a sip:) v NeoPBX",
   "desktopOpenLogFolder": "Otevřít složku s protokoly",
   "desktopOpenSystemSettings": "Otevřít nastavení systému",
+  "desktopPaperFailed": "Tiskárny tohoto počítače nelze načíst.",
+  "desktopPaperSwitch": "Používat tiskárny tohoto počítače pro faxy",
   "desktopPasskeyNone": "Na tomto počítači nebyl nalezen žádný přístupový klíč pro tuto telefonní ústřednu.",
   "desktopPhoneLinks": "Otevírat telefonní odkazy v NeoPBX",
   "desktopPolicyNote": "Správce nastavil některá z těchto nastavení pro tento počítač.",

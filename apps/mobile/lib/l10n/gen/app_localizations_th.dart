@@ -1892,6 +1892,12 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopOpenSystemSettings => 'เปิดการตั้งค่าระบบ';
 
   @override
+  String get desktopPaperFailed => 'อ่านเครื่องพิมพ์ของคอมพิวเตอร์นี้ไม่ได้';
+
+  @override
+  String get desktopPaperSwitch => 'ใช้เครื่องพิมพ์ของคอมพิวเตอร์นี้สำหรับแฟกซ์';
+
+  @override
   String get desktopPasskeyNone => 'ไม่พบพาสคีย์สำหรับระบบโทรศัพท์นี้บนคอมพิวเตอร์เครื่องนี้';
 
   @override

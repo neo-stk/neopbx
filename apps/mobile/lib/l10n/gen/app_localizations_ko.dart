@@ -1880,6 +1880,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopOpenSystemSettings => '시스템 설정 열기';
 
   @override
+  String get desktopPaperFailed => '이 컴퓨터의 프린터를 읽을 수 없습니다.';
+
+  @override
+  String get desktopPaperSwitch => '이 컴퓨터의 프린터를 팩스에 사용';
+
+  @override
   String get desktopPasskeyNone => '이 컴퓨터에서 이 전화 시스템의 패스키를 찾지 못했습니다.';
 
   @override

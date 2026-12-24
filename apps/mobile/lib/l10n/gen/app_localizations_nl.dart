@@ -1912,6 +1912,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Systeeminstellingen openen';
 
   @override
+  String get desktopPaperFailed => 'De printers van deze computer kunnen niet worden gelezen.';
+
+  @override
+  String get desktopPaperSwitch => 'De printers van deze computer voor faxen gebruiken';
+
+  @override
   String get desktopPasskeyNone => 'Er is op deze computer geen toegangssleutel voor deze telefooncentrale gevonden.';
 
   @override

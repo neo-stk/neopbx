@@ -1892,6 +1892,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopOpenSystemSettings => 'فتح إعدادات النظام';
 
   @override
+  String get desktopPaperFailed => 'تعذرت قراءة طابعات هذا الكمبيوتر.';
+
+  @override
+  String get desktopPaperSwitch => 'استخدام طابعات هذا الكمبيوتر للفاكسات';
+
+  @override
   String get desktopPasskeyNone => 'لم يُعثر على مفتاح مرور لنظام الهاتف هذا على هذا الكمبيوتر.';
 
   @override

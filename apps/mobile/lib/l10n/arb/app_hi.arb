@@ -557,6 +557,8 @@
   "desktopOpenLinks": "फ़ोन लिंक (tel:, callto: और sip:) को NeoPBX से खोलें",
   "desktopOpenLogFolder": "लॉग फ़ोल्डर खोलें",
   "desktopOpenSystemSettings": "सिस्टम सेटिंग खोलें",
+  "desktopPaperFailed": "इस कंप्यूटर के प्रिंटर पढ़े नहीं जा सकते।",
+  "desktopPaperSwitch": "फ़ैक्स के लिए इस कंप्यूटर के प्रिंटर इस्तेमाल करें",
   "desktopPasskeyNone": "इस कंप्यूटर पर इस फ़ोन सिस्टम के लिए कोई पासकी नहीं मिली।",
   "desktopPhoneLinks": "फ़ोन लिंक NeoPBX में खोलें",
   "desktopPolicyNote": "आपके व्यवस्थापक ने इस कंप्यूटर के लिए इनमें से कुछ सेटिंग सेट की हैं।",

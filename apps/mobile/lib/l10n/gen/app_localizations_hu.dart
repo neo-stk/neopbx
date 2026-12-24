@@ -1909,6 +1909,12 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Rendszerbeállítások megnyitása';
 
   @override
+  String get desktopPaperFailed => 'A számítógép nyomtatói nem olvashatók.';
+
+  @override
+  String get desktopPaperSwitch => 'A számítógép nyomtatóinak használata faxokhoz';
+
+  @override
   String get desktopPasskeyNone => 'Ezen a számítógépen nem található hozzáférési kulcs ehhez a telefonrendszerhez.';
 
   @override

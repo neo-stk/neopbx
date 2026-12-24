@@ -557,6 +557,8 @@
   "desktopOpenLinks": "افتح روابط الهاتف (tel: و callto: و sip:) باستخدام NeoPBX",
   "desktopOpenLogFolder": "فتح مجلد السجل",
   "desktopOpenSystemSettings": "فتح إعدادات النظام",
+  "desktopPaperFailed": "تعذرت قراءة طابعات هذا الكمبيوتر.",
+  "desktopPaperSwitch": "استخدام طابعات هذا الكمبيوتر للفاكسات",
   "desktopPasskeyNone": "لم يُعثر على مفتاح مرور لنظام الهاتف هذا على هذا الكمبيوتر.",
   "desktopPhoneLinks": "فتح روابط الهاتف باستخدام NeoPBX",
   "desktopPolicyNote": "حدّد المسؤول بعض هذه الإعدادات لهذا الكمبيوتر.",

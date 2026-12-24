@@ -1900,6 +1900,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Otevřít nastavení systému';
 
   @override
+  String get desktopPaperFailed => 'Tiskárny tohoto počítače nelze načíst.';
+
+  @override
+  String get desktopPaperSwitch => 'Používat tiskárny tohoto počítače pro faxy';
+
+  @override
   String get desktopPasskeyNone => 'Na tomto počítači nebyl nalezen žádný přístupový klíč pro tuto telefonní ústřednu.';
 
   @override

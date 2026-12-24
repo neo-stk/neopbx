@@ -9,6 +9,7 @@ import '../../../l10n/l10n.dart';
 import '../../fax/fax_widgets.dart';
 import '../desktop_providers.dart';
 import '../policy.dart';
+import 'paper_printers.dart';
 import 'printer_controller.dart';
 
 class PrinterSettings extends ConsumerStatefulWidget {
@@ -33,6 +34,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     final enabled = ref.watch(desktopSettingsProvider).value?.faxPrinter ?? false;
     final background = ref.watch(desktopSettingsProvider).value?.faxBackground ?? true;
     final previewReady = ref.watch(desktopSettingsProvider).value?.faxPreviewReady ?? true;
+    final paper = ref.watch(desktopSettingsProvider).value?.paperPrinters ?? false;
     final view = ref.watch(faxPrinterProvider);
     final controller = ref.read(faxPrinterProvider.notifier);
     final state = view.status.state;
@@ -129,6 +131,16 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
           )
         else if (!view.busy && retry)
           NeoButton(label: l10n.retry, onPressed: controller.refresh),
+        // Only for who may offer printers: everybody else never sees it
+        if (paper || (ref.watch(paperAllowedProvider).value ?? false))
+          LineRow(
+            key: const ValueKey('desktop-paper-printers'),
+            icon: FaxIcons.print,
+            label: l10n.desktopPaperSwitch,
+            subtitle: paper && ref.watch(paperPrintersProvider) == false ? l10n.desktopPaperFailed : null,
+            switchValue: paper,
+            onPressed: () => unawaited(ref.read(paperPrintersProvider.notifier).turn(on: !paper)),
+          ),
       ],
     );
   }

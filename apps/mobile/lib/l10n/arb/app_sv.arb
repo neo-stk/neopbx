@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Öppna telefonlänkar (tel:, callto: och sip:) med NeoPBX",
   "desktopOpenLogFolder": "Öppna loggmappen",
   "desktopOpenSystemSettings": "Öppna systeminställningar",
+  "desktopPaperFailed": "Den här datorns skrivare kan inte läsas.",
+  "desktopPaperSwitch": "Använd den här datorns skrivare för fax",
   "desktopPasskeyNone": "Ingen nyckel för det här telefonsystemet hittades på den här datorn.",
   "desktopPhoneLinks": "Öppna telefonlänkar med NeoPBX",
   "desktopPolicyNote": "Din administratör har ställt in några av inställningarna för den här datorn.",

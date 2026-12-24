@@ -1905,6 +1905,12 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Avaa järjestelmäasetukset';
 
   @override
+  String get desktopPaperFailed => 'Tämän tietokoneen tulostimia ei voi lukea.';
+
+  @override
+  String get desktopPaperSwitch => 'Käytä tämän tietokoneen tulostimia fakseille';
+
+  @override
   String get desktopPasskeyNone => 'Tältä tietokoneelta ei löytynyt pääsyavainta tähän puhelinjärjestelmään.';
 
   @override

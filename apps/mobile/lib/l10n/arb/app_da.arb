@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Åbn telefonlinks (tel:, callto: og sip:) med NeoPBX",
   "desktopOpenLogFolder": "Åbn logmappe",
   "desktopOpenSystemSettings": "Åbn systemindstillinger",
+  "desktopPaperFailed": "Denne computers printere kan ikke læses.",
+  "desktopPaperSwitch": "Brug denne computers printere til faxer",
   "desktopPasskeyNone": "Der blev ikke fundet nogen adgangsnøgle til dette telefonsystem på denne computer.",
   "desktopPhoneLinks": "Åbn telefonlinks med NeoPBX",
   "desktopPolicyNote": "Din administrator har fastsat nogle af disse indstillinger for denne computer.",

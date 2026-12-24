@@ -1904,6 +1904,12 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Åbn systemindstillinger';
 
   @override
+  String get desktopPaperFailed => 'Denne computers printere kan ikke læses.';
+
+  @override
+  String get desktopPaperSwitch => 'Brug denne computers printere til faxer';
+
+  @override
   String get desktopPasskeyNone => 'Der blev ikke fundet nogen adgangsnøgle til dette telefonsystem på denne computer.';
 
   @override

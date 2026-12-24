@@ -1906,6 +1906,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Buka pengaturan sistem';
 
   @override
+  String get desktopPaperFailed => 'Printer komputer ini tidak dapat dibaca.';
+
+  @override
+  String get desktopPaperSwitch => 'Gunakan printer komputer ini untuk faks';
+
+  @override
   String get desktopPasskeyNone => 'Tidak ada kunci sandi untuk sistem telepon ini di komputer ini.';
 
   @override

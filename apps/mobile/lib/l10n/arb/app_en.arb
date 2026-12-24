@@ -2771,6 +2771,14 @@
   "@desktopOpenSystemSettings": {
     "description": "Product key mobile.desktop.open_system_settings"
   },
+  "desktopPaperFailed": "The printers of this computer cannot be read.",
+  "@desktopPaperFailed": {
+    "description": "Product key mobile.desktop.paper_failed"
+  },
+  "desktopPaperSwitch": "Use this computer's printers for faxes",
+  "@desktopPaperSwitch": {
+    "description": "Product key mobile.desktop.paper_switch"
+  },
   "desktopPasskeyNone": "No passkey for this phone system was found on this computer.",
   "@desktopPasskeyNone": {
     "description": "Product key mobile.desktop.passkey_none"

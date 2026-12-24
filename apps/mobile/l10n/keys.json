@@ -556,6 +556,8 @@
   "desktopOpenLinks": "mobile.desktop.open_links",
   "desktopOpenLogFolder": "mobile.desktop.open_log_folder",
   "desktopOpenSystemSettings": "mobile.desktop.open_system_settings",
+  "desktopPaperFailed": "mobile.desktop.paper_failed",
+  "desktopPaperSwitch": "mobile.desktop.paper_switch",
   "desktopPasskeyNone": "mobile.desktop.passkey_none",
   "desktopPhoneLinks": "mobile.desktop.phone_links",
   "desktopPolicyNote": "mobile.desktop.policy_note",

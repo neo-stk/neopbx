@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Otwieraj linki telefoniczne (tel:, callto: i sip:) w NeoPBX",
   "desktopOpenLogFolder": "Otwórz folder dziennika",
   "desktopOpenSystemSettings": "Otwórz ustawienia systemu",
+  "desktopPaperFailed": "Nie można odczytać drukarek tego komputera.",
+  "desktopPaperSwitch": "Używaj drukarek tego komputera do faksów",
   "desktopPasskeyNone": "Na tym komputerze nie znaleziono klucza dostępu do tej centrali telefonicznej.",
   "desktopPhoneLinks": "Otwieraj linki telefoniczne w NeoPBX",
   "desktopPolicyNote": "Administrator ustawił część tych ustawień dla tego komputera.",

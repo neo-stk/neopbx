@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Avaa puhelinlinkit (tel:, callto: ja sip:) NeoPBX:llä",
   "desktopOpenLogFolder": "Avaa lokikansio",
   "desktopOpenSystemSettings": "Avaa järjestelmäasetukset",
+  "desktopPaperFailed": "Tämän tietokoneen tulostimia ei voi lukea.",
+  "desktopPaperSwitch": "Käytä tämän tietokoneen tulostimia fakseille",
   "desktopPasskeyNone": "Tältä tietokoneelta ei löytynyt pääsyavainta tähän puhelinjärjestelmään.",
   "desktopPhoneLinks": "Avaa puhelinlinkit NeoPBX:llä",
   "desktopPolicyNote": "Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.",

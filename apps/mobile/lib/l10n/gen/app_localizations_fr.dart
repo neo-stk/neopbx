@@ -1915,6 +1915,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Ouvrir les réglages du système';
 
   @override
+  String get desktopPaperFailed => 'Impossible de lire les imprimantes de cet ordinateur.';
+
+  @override
+  String get desktopPaperSwitch => 'Utiliser les imprimantes de cet ordinateur pour les fax';
+
+  @override
   String get desktopPasskeyNone =>
       'Aucune clé d\'accès pour ce système téléphonique n\'a été trouvée sur cet ordinateur.';
 

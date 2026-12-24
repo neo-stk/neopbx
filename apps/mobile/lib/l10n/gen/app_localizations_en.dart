@@ -1900,6 +1900,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Open system settings';
 
   @override
+  String get desktopPaperFailed => 'The printers of this computer cannot be read.';
+
+  @override
+  String get desktopPaperSwitch => 'Use this computer\'s printers for faxes';
+
+  @override
   String get desktopPasskeyNone => 'No passkey for this phone system was found on this computer.';
 
   @override

@@ -3481,6 +3481,18 @@ abstract class AppLocalizations {
   /// **'Open system settings'**
   String get desktopOpenSystemSettings;
 
+  /// Product key mobile.desktop.paper_failed
+  ///
+  /// In en, this message translates to:
+  /// **'The printers of this computer cannot be read.'**
+  String get desktopPaperFailed;
+
+  /// Product key mobile.desktop.paper_switch
+  ///
+  /// In en, this message translates to:
+  /// **'Use this computer\'s printers for faxes'**
+  String get desktopPaperSwitch;
+
   /// Product key mobile.desktop.passkey_none
   ///
   /// In en, this message translates to:

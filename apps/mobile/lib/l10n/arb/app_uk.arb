@@ -557,6 +557,8 @@
   "desktopOpenLinks": "Відкривати телефонні посилання (tel:, callto: та sip:) у NeoPBX",
   "desktopOpenLogFolder": "Відкрити теку журналу",
   "desktopOpenSystemSettings": "Відкрити налаштування системи",
+  "desktopPaperFailed": "Не вдалося прочитати принтери цього комп'ютера.",
+  "desktopPaperSwitch": "Використовувати принтери цього комп'ютера для факсів",
   "desktopPasskeyNone": "На цьому комп'ютері не знайдено ключа доступу для цієї телефонної системи.",
   "desktopPhoneLinks": "Відкривати телефонні посилання в NeoPBX",
   "desktopPolicyNote": "Адміністратор задав деякі з цих налаштувань для цього комп'ютера.",

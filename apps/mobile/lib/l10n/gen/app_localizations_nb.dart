@@ -1903,6 +1903,12 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopOpenSystemSettings => 'Åpne systeminnstillinger';
 
   @override
+  String get desktopPaperFailed => 'Skriverne på denne datamaskinen kan ikke leses.';
+
+  @override
+  String get desktopPaperSwitch => 'Bruk skriverne på denne datamaskinen til fakser';
+
+  @override
   String get desktopPasskeyNone => 'Ingen passnøkkel for dette telefonsystemet ble funnet på denne datamaskinen.';
 
   @override
