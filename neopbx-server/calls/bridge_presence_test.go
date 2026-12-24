@@ -39,10 +39,7 @@ type lampServer struct {
 func newLampServer(t *testing.T, b bridges.Bridge, exts []calls.Extension) *lampServer {
 	t.Helper()
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	insert := func(q string, args ...any) {
 		t.Helper()
 		now := store.TimeValue(time.Now())

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
@@ -29,7 +30,10 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
 
-func init() { auth.UseTestCost() }
+func init() {
+	auth.UseTestCost()
+	backup.UseTestCost()
+}
 
 // clock is a clock the tests move.
 type clock struct {
