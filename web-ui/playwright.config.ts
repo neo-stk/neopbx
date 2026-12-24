@@ -21,9 +21,10 @@ export default defineConfig({
 	expect: { timeout: 5_000 },
 	fullyParallel: true,
 	workers: process.env.CI ? 2 : 3,
-	// In CI a failed test runs once more, at once; when it passes then, it goes
-	// on the list "Tests that fail by chance" (docs/flaky-tests.md)
-	retries: process.env.CI ? 1 : 0,
+	// In CI .github/ci/again.py runs the file of a failed test once more, on
+	// servers put back to their seed (docs/flaky-tests.md). A repeat here would
+	// meet what the first try left on the server.
+	retries: 0,
 	reporter: [['list'], ['json', { outputFile: 'test-results/e2e.json' }], ['./e2e/chance-reporter.ts']],
 	globalSetup: './e2e/global-setup.ts',
 	webServer: fixtures

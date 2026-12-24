@@ -14,7 +14,8 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
-import { confirm, dialog, open } from '../people/actions.ts';
+import { bodyOf, confirm, dialog, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
+import { openMore } from '../settings/actions.ts';
 import { LIVE, LIVE_PASSWORD } from '../call-pages/actions.ts';
 import { ROLES, UI, e2ePassword } from '../roles.ts';
 import { csrfOf, signInApi } from '../stack.ts';
@@ -748,6 +749,50 @@ test.describe('the stages a fax keeps in a shared box', () => {
 	});
 });
 
+/**
+ * The console's settings of mail to fax stand here and not in fax.spec.ts: the
+ * server has one such mailbox, and the test below switches it on. In two files
+ * they ran beside each other, and this one found its values saved already.
+ */
+test.describe('mail to fax as the owner', () => {
+	// The first save may ask for the password again (step-up)
+	test.use({ role: 'owner', allowProblems: /http 403: PATCH .*\/api\/fax\/mail-to-fax$|status of 403/ });
+
+	test('mail to fax saves its own settings and never shows the password', async ({ page }) => {
+		await open(page, '/settings?tab=fax', 'Settings');
+		await openMore(page, 'Mail to fax');
+		await expect(page.locator('#fax-mail-group').getByRole('heading', { name: 'Mailbox' })).toBeVisible();
+		await page.getByLabel('Address of the fax mailbox').fill('fax@fernhill.example.com');
+		await page.getByLabel('IMAP server').fill('imap.fernhill.example.com');
+		// The mail server on the same page has a user name and a password too
+		const mailToFax = page.locator('#fax-mail-group');
+		await mailToFax.getByLabel('User name', { exact: true }).fill('fax@fernhill.example.com');
+		await mailToFax.getByLabel('Password', { exact: true }).fill('e2e-imap-password');
+		await page.getByLabel('Trusted mail server').fill('mx.fernhill.example.com');
+		const sent = nextRequest(page, 'PATCH', /^\/api\/fax\/mail-to-fax$/);
+		const saved = page.waitForResponse(
+			(r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/fax/mail-to-fax') && r.ok()
+		);
+		await page.getByRole('button', { name: /^Save/ }).click();
+		await stepUpIfAsked(page, saved);
+		const answer = await saved;
+		expect(bodyOf(await sent)).toEqual({
+			address: 'fax@fernhill.example.com',
+			host: 'imap.fernhill.example.com',
+			username: 'fax@fernhill.example.com',
+			password: 'e2e-imap-password',
+			authserv_id: 'mx.fernhill.example.com'
+		});
+		expect(await answer.text()).not.toContain('e2e-imap-password');
+		await page.reload();
+		await openMore(page, 'Mail to fax');
+		await expect(page.getByLabel('IMAP server')).toHaveValue('imap.fernhill.example.com');
+		await expect(mailToFax.getByLabel('Password', { exact: true })).toHaveValue('');
+		await expect(page.getByText('A password is stored. Type a new one to replace it.')).toBeVisible();
+		await expectNoAxeViolations(page);
+	});
+});
+
 test.describe('the fax part of Settings', () => {
 	test.describe.configure({ mode: 'serial' });
 	test.use({
@@ -756,7 +801,7 @@ test.describe('the fax part of Settings', () => {
 		permissions: ['clipboard-read', 'clipboard-write']
 	});
 
-	/** Mail to fax on or off, as the owner after confirming the password; the mailbox is the console test's */
+	/** Mail to fax on or off, as the owner after confirming the password; the mailbox is the test's above */
 	async function mailToFax(baseURL: string, on: boolean) {
 		const owner = await signInApi(baseURL, 'e2e_owner', e2ePassword());
 		const headers = { 'X-CSRF-Token': await csrfOf(owner.ctx) };
