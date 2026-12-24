@@ -1912,7 +1912,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopPaperFailed => 'Imprimantele acestui calculator nu pot fi citite.';
 
   @override
-  String get desktopPaperSwitch => 'Folosește imprimantele acestui calculator pentru faxuri';
+  String desktopPaperRefused(String printers) {
+    return 'Un administrator a eliminat $printers. Oprește și pornește din nou opțiunea ca să le oferi iar.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Tipărește faxurile primite la imprimantele acestui calculator';
 
   @override
   String get desktopPasskeyNone =>

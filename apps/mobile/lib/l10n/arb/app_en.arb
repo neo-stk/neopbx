@@ -2775,7 +2775,16 @@
   "@desktopPaperFailed": {
     "description": "Product key mobile.desktop.paper_failed"
   },
-  "desktopPaperSwitch": "Use this computer's printers for faxes",
+  "desktopPaperRefused": "An administrator removed {printers}. Turn this off and on to offer them again.",
+  "@desktopPaperRefused": {
+    "description": "Product key mobile.desktop.paper_refused",
+    "placeholders": {
+      "printers": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopPaperSwitch": "Print received faxes on this computer's printers",
   "@desktopPaperSwitch": {
     "description": "Product key mobile.desktop.paper_switch"
   },

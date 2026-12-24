@@ -1908,7 +1908,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopPaperFailed => 'Не вдалося прочитати принтери цього комп\'ютера.';
 
   @override
-  String get desktopPaperSwitch => 'Використовувати принтери цього комп\'ютера для факсів';
+  String desktopPaperRefused(String printers) {
+    return 'Адміністратор вилучив: $printers. Вимкніть і ввімкніть це, щоб запропонувати їх знову.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Друкувати отримані факси на принтерах цього комп\'ютера';
 
   @override
   String get desktopPasskeyNone => 'На цьому комп\'ютері не знайдено ключа доступу для цієї телефонної системи.';

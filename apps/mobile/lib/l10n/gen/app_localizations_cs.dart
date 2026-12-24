@@ -1903,7 +1903,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopPaperFailed => 'Tiskárny tohoto počítače nelze načíst.';
 
   @override
-  String get desktopPaperSwitch => 'Používat tiskárny tohoto počítače pro faxy';
+  String desktopPaperRefused(String printers) {
+    return 'Správce odebral: $printers. Vypněte a zapněte tuto volbu a budou znovu k dispozici.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Tisknout přijaté faxy na tiskárnách tohoto počítače';
 
   @override
   String get desktopPasskeyNone => 'Na tomto počítači nebyl nalezen žádný přístupový klíč pro tuto telefonní ústřednu.';

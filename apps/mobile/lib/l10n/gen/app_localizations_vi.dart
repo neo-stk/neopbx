@@ -1905,7 +1905,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopPaperFailed => 'Không đọc được máy in của máy tính này.';
 
   @override
-  String get desktopPaperSwitch => 'Dùng máy in của máy tính này cho fax';
+  String desktopPaperRefused(String printers) {
+    return 'Quản trị viên đã gỡ $printers. Tắt rồi bật lại mục này để cung cấp lại.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'In fax nhận được trên các máy in của máy tính này';
 
   @override
   String get desktopPasskeyNone => 'Không tìm thấy khóa truy cập cho hệ thống điện thoại này trên máy tính này.';

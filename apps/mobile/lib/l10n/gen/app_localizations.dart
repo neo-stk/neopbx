@@ -3487,10 +3487,16 @@ abstract class AppLocalizations {
   /// **'The printers of this computer cannot be read.'**
   String get desktopPaperFailed;
 
+  /// Product key mobile.desktop.paper_refused
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator removed {printers}. Turn this off and on to offer them again.'**
+  String desktopPaperRefused(String printers);
+
   /// Product key mobile.desktop.paper_switch
   ///
   /// In en, this message translates to:
-  /// **'Use this computer\'s printers for faxes'**
+  /// **'Print received faxes on this computer\'s printers'**
   String get desktopPaperSwitch;
 
   /// Product key mobile.desktop.passkey_none

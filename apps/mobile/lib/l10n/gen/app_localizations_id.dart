@@ -1909,7 +1909,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopPaperFailed => 'Printer komputer ini tidak dapat dibaca.';
 
   @override
-  String get desktopPaperSwitch => 'Gunakan printer komputer ini untuk faks';
+  String desktopPaperRefused(String printers) {
+    return 'Administrator menghapus $printers. Matikan lalu nyalakan opsi ini untuk menawarkannya lagi.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Cetak faks yang diterima di printer komputer ini';
 
   @override
   String get desktopPasskeyNone => 'Tidak ada kunci sandi untuk sistem telepon ini di komputer ini.';

@@ -28,8 +28,12 @@ class PaperPrinter {
   final String model;
 }
 
-/// This computer with its printers, as the program names it.
-typedef PaperOffer = ({String computer, String name, List<PaperPrinter> printers});
+/// This computer with its printers, as the program names it, and the jobs its journal holds without an end.
+typedef PaperOffer = ({String computer, String name, List<PaperPrinter> printers, List<String> held});
+
+/// What the phone system answers: the faxes to print, the jobs to take back, and the printers an administrator
+/// removed.
+typedef PaperAnswer = ({List<PaperWork> work, List<String> drop, List<String> refused});
 
 /// A fax to print, as the server hands it out.
 @immutable
@@ -59,6 +63,9 @@ abstract interface class PaperProgram {
 
   /// Prints a job, or follows it when it was given before; ends with its end.
   Stream<PaperState> print(PaperWork work, Uint8List pdf);
+
+  /// Takes a job back that is not printed yet; it is never printed here again.
+  Future<void> drop(String job);
 }
 
 class LocalPaperProgram implements PaperProgram {
@@ -79,7 +86,14 @@ class LocalPaperProgram implements PaperProgram {
         for (final p in (j['printers'] as List? ?? const []).cast<Map<String, Object?>>())
           PaperPrinter(name: p['name']! as String, label: p['label']! as String, model: p['model'] as String? ?? ''),
       ],
+      held: (j['held'] as List? ?? const []).cast<String>(),
     );
+  }
+
+  @override
+  Future<void> drop(String job) async {
+    final r = await Process.run(program, ['paper-drop', '--dir', directory, '--job', job]);
+    if (r.exitCode != 0) throw const FileSystemException('paper-drop');
   }
 
   @override
@@ -153,7 +167,7 @@ abstract interface class PaperServer {
   /// Whether the person may offer this computer's printers.
   Future<bool> allowed();
 
-  Future<List<PaperWork>> report(PaperOffer offer, Map<String, PaperState> jobs);
+  Future<PaperAnswer> report(PaperOffer offer, Map<String, PaperState> jobs);
   Future<Uint8List> document(String computer, String job);
   Future<void> remove(String computer);
 }
@@ -177,7 +191,7 @@ class ApiPaperServer implements PaperServer {
   }
 
   @override
-  Future<List<PaperWork>> report(PaperOffer offer, Map<String, PaperState> jobs) async {
+  Future<PaperAnswer> report(PaperOffer offer, Map<String, PaperState> jobs) async {
     final answer = await _api.reportFaxComputer(
       computer: offer.computer,
       body: api.ReportFaxComputerBody.fromJson({
@@ -188,11 +202,16 @@ class ApiPaperServer implements PaperServer {
         'jobs': [
           for (final e in jobs.entries) {'id': e.key, 'state': e.value.state, 'reason': e.value.reason},
         ],
+        'held': offer.held,
       }),
     );
-    return [
-      for (final j in answer.jobs) PaperWork(id: j.id, printer: j.printer, copies: j.copies, twoSided: j.twoSided),
-    ];
+    return (
+      work: [
+        for (final j in answer.jobs) PaperWork(id: j.id, printer: j.printer, copies: j.copies, twoSided: j.twoSided),
+      ],
+      drop: answer.drop,
+      refused: answer.refused,
+    );
   }
 
   @override
@@ -222,10 +241,25 @@ final paperAllowedProvider = FutureProvider<bool>((ref) async {
   return server != null && await server.allowed();
 });
 
-/// Whether the computer's printers could be read; null while they print nothing for this phone system.
-final paperPrintersProvider = NotifierProvider<PaperPrinters, bool?>(PaperPrinters.new);
+/// How it goes with this computer's printers.
+@immutable
+class PaperView {
+  const PaperView({this.readable = true, this.problem = '', this.refused = const []});
 
-class PaperPrinters extends Notifier<bool?> {
+  /// Whether the program could read the printers.
+  final bool readable;
+
+  /// Why the phone system refuses them, in its words; empty for nothing.
+  final String problem;
+
+  /// The printers an administrator removed there.
+  final List<String> refused;
+}
+
+/// Null while the computer's printers print nothing for this phone system.
+final paperPrintersProvider = NotifierProvider<PaperPrinters, PaperView?>(PaperPrinters.new);
+
+class PaperPrinters extends Notifier<PaperView?> {
   static const every = Duration(minutes: 1);
 
   final _jobs = <String, PaperState>{};
@@ -237,7 +271,7 @@ class PaperPrinters extends Notifier<bool?> {
   PaperServer? _server;
 
   @override
-  bool? build() {
+  PaperView? build() {
     final system = ref.watch(desktopSettingsProvider.select((s) => s.value?.paperPrinters));
     final before = _server?.system;
     _server = ref.watch(paperServerProvider).value;
@@ -251,7 +285,7 @@ class PaperPrinters extends Notifier<bool?> {
     });
     _timer = Timer.periodic(every, (_) => unawaited(report()));
     unawaited(Future.microtask(report));
-    return true;
+    return const PaperView();
   }
 
   bool get _on {
@@ -261,12 +295,24 @@ class PaperPrinters extends Notifier<bool?> {
   }
 
   /// Ends what this computer still prints for a phone system it prints for no more: a fax that waits for the
-  /// printer would come out whenever the printer is back.
+  /// printer, here or in the computer's print system, would come out whenever the printer is back.
   void _endAll() {
-    for (final end in [..._ends.values]) {
-      end();
+    final program = ref.read(paperProgramProvider);
+    for (final id in [..._ends.keys]) {
+      if (program != null) unawaited(_drop(program, id));
     }
     _jobs.clear();
+  }
+
+  Future<void> _drop(PaperProgram program, String id) async {
+    _ends[id]?.call();
+    _jobs.remove(id);
+    try {
+      await program.drop(id);
+    } on Object {
+      // The journal holds it still, so the next answer names it again
+      appLog?.log('fax_printer', {'step': 'paper', 'kind': 'drop_failed'});
+    }
   }
 
   /// Tells the phone system about this computer and prints what it answers.
@@ -295,18 +341,26 @@ class PaperPrinters extends Notifier<bool?> {
       offer = await program.printers();
     } on Object {
       appLog?.log('fax_printer', {'step': 'paper', 'kind': 'printers_failed'});
-      if (ref.mounted) state = false;
+      if (ref.mounted) state = const PaperView(readable: false);
       return;
     }
     final told = Map.of(_jobs);
-    final List<PaperWork> work;
+    final PaperAnswer answer;
     try {
-      work = await server.report(offer, told);
+      answer = await server.report(offer, told);
+    } on ApiException catch (e) {
+      // A refusal says why; without a network the next minute tries again
+      if (_on && e.failure == ApiFailure.refused && !e.signedOut) state = PaperView(problem: e.message);
+      return;
     } on Object {
       return; // the next minute tries again, and the server counts it as off meanwhile
     }
     if (!_on || !identical(server, _server)) return;
-    state = true;
+    state = PaperView(refused: answer.refused);
+    final work = answer.work;
+    for (final id in answer.drop) {
+      unawaited(_drop(program, id));
+    }
     // The server has their end: it asks for them no more
     for (final e in told.entries) {
       if (e.value.ended && !work.any((w) => w.id == e.key)) _jobs.remove(e.key);
@@ -358,8 +412,14 @@ class PaperPrinters extends Notifier<bool?> {
     await ref.read(desktopSettingsProvider.notifier).setPaperPrinters(on ? server!.system : null);
     if (on || server == null) return;
     try {
-      final offer = await ref.read(paperProgramProvider)?.printers();
-      if (offer != null) await server.remove(offer.computer);
+      final program = ref.read(paperProgramProvider);
+      final offer = await program?.printers();
+      if (program == null || offer == null) return;
+      // Also what an app before this one left with the print system
+      for (final id in offer.held) {
+        unawaited(_drop(program, id));
+      }
+      await server.remove(offer.computer);
     } on Object {
       // They count as off in three minutes, and an administrator can delete them
     }

@@ -137,7 +137,12 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
             key: const ValueKey('desktop-paper-printers'),
             icon: FaxIcons.print,
             label: l10n.desktopPaperSwitch,
-            subtitle: paper == false ? l10n.desktopPaperFailed : null,
+            subtitle: switch (paper) {
+              PaperView(readable: false) => l10n.desktopPaperFailed,
+              PaperView(:final problem) when problem.isNotEmpty => problem,
+              PaperView(:final refused) when refused.isNotEmpty => l10n.desktopPaperRefused(refused.join(', ')),
+              _ => null,
+            },
             switchValue: paper != null,
             onPressed: () => unawaited(ref.read(paperPrintersProvider.notifier).turn(on: paper == null)),
           ),

@@ -1918,7 +1918,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopPaperFailed => 'Impossible de lire les imprimantes de cet ordinateur.';
 
   @override
-  String get desktopPaperSwitch => 'Utiliser les imprimantes de cet ordinateur pour les fax';
+  String desktopPaperRefused(String printers) {
+    return 'Un administrateur a retiré $printers. Désactivez puis réactivez cette option pour les proposer à nouveau.';
+  }
+
+  @override
+  String get desktopPaperSwitch => 'Imprimer les fax reçus sur les imprimantes de cet ordinateur';
 
   @override
   String get desktopPasskeyNone =>

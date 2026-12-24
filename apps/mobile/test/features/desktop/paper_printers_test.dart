@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
@@ -18,17 +19,21 @@ class _Server implements PaperServer {
   final waiting = <PaperWork>[];
   final reports = <Map<String, PaperState>>[];
   final removed = <String>[];
+  final drop = <String>[];
+  final refused = <String>[];
   bool offline = false;
+  ApiException? refusal;
 
   @override
   Future<bool> allowed() async => true;
 
   @override
-  Future<List<PaperWork>> report(PaperOffer offer, Map<String, PaperState> jobs) async {
+  Future<PaperAnswer> report(PaperOffer offer, Map<String, PaperState> jobs) async {
     if (offline) throw StateError('no network');
+    if (refusal case final e?) throw e;
     reports.add(jobs);
     waiting.removeWhere((w) => jobs[w.id]?.ended ?? false);
-    return [...waiting.where((w) => !jobs.containsKey(w.id))];
+    return (work: [...waiting.where((w) => !jobs.containsKey(w.id))], drop: [...drop], refused: [...refused]);
   }
 
   @override
@@ -41,10 +46,19 @@ class _Server implements PaperServer {
 class _Program implements PaperProgram {
   final printed = <String>[];
   final states = <String, StreamController<PaperState>>{};
+  final dropped = <String>[];
+  final held = <String>[];
 
   @override
-  Future<PaperOffer> printers() async =>
-      (computer: 'c1', name: 'Front desk', printers: const [PaperPrinter(name: 'office', label: 'Office')]);
+  Future<PaperOffer> printers() async => (
+    computer: 'c1',
+    name: 'Front desk',
+    printers: const [PaperPrinter(name: 'office', label: 'Office')],
+    held: [...held],
+  );
+
+  @override
+  Future<void> drop(String job) async => dropped.add(job);
 
   @override
   Stream<PaperState> print(PaperWork work, Uint8List pdf) {
@@ -160,6 +174,55 @@ void main() {
     await container.read(paperPrintersProvider.notifier).turn(on: false);
     await settle();
     expect(ended, isTrue);
+  });
+
+  test('a fax deleted on the phone system is taken back here', () async {
+    await container.read(paperPrintersProvider.notifier).turn(on: true);
+    server.waiting.add(const PaperWork(id: '7', printer: 'office'));
+    await container.read(paperPrintersProvider.notifier).report();
+    await settle();
+    var ended = false;
+    program.states['7']!.onCancel = () => ended = true;
+    program.states['7']!.add(const PaperState('printing', 'no_paper'));
+    await settle();
+    server.waiting.clear();
+    server.drop.add('7');
+    await container.read(paperPrintersProvider.notifier).report();
+    await settle();
+    expect(ended, isTrue);
+    expect(program.dropped, contains('7'));
+    server.drop.clear();
+    await container.read(paperPrintersProvider.notifier).report();
+    expect(server.reports.last, isEmpty);
+    expect(program.printed, ['7']);
+  });
+
+  test('switched off, what an earlier app left with the print system is taken back too', () async {
+    await container.read(paperPrintersProvider.notifier).turn(on: true);
+    program.held.add('5');
+    await container.read(paperPrintersProvider.notifier).turn(on: false);
+    await settle();
+    expect(program.dropped, ['5']);
+  });
+
+  test('it says why the phone system refuses the printers, and which an administrator removed', () async {
+    await container.read(paperPrintersProvider.notifier).turn(on: true);
+    await settle();
+    server.refusal = const ApiException(ApiFailure.refused, status: 403, message: 'You need the permission fax.edit.');
+    await container.read(paperPrintersProvider.notifier).report();
+    expect(container.read(paperPrintersProvider)?.problem, 'You need the permission fax.edit.');
+    // No network says nothing about the printers
+    server
+      ..refusal = null
+      ..offline = true;
+    await container.read(paperPrintersProvider.notifier).report();
+    expect(container.read(paperPrintersProvider)?.problem, isNotEmpty);
+    server
+      ..offline = false
+      ..refused.add('Office');
+    await container.read(paperPrintersProvider.notifier).report();
+    expect(container.read(paperPrintersProvider)?.problem, isEmpty);
+    expect(container.read(paperPrintersProvider)?.refused, ['Office']);
   });
 
   // The program says nothing while it waits, and ends all the same
