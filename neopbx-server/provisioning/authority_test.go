@@ -338,6 +338,11 @@ func TestBehindAProxyTheServersCertificateIsForSIPAlone(t *testing.T) {
 		}
 		switch tc.model {
 		case "panasonic-hdv230":
+			// Its check goes on once it has the authority
+			if got := e.get(e.own(ph, AuthorityFile, tc.ua)); got.status != 200 {
+				t.Fatal(got.status)
+			}
+			tls = body(TransportTLS)
 			if v := settingValues(tls, tc.fetch); len(v) != 0 || !slices.Equal(settingValues(tls, tc.sip), []string{"2"}) {
 				t.Errorf("%s: %s %v, %s %v", tc.model, tc.fetch, v, tc.sip, settingValues(tls, tc.sip))
 			}

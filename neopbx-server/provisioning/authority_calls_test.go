@@ -287,7 +287,14 @@ func TestPhonesCheckTheServerWithEachKindOfCertificate(t *testing.T) {
 					must(t, err)
 					list.AddCert(c)
 				}
-				// From now on the phone checks with what it has
+				// From now on the phone checks with what it has. Some makers'
+				// checks go on with the file after the authority
+				if checksOnceGiven(env.svc.Catalog.Model(m.model)) {
+					off := body
+					if body = fetch(list, true); body == off {
+						t.Errorf("%s: the check does not go on", m.model)
+					}
+				}
 				if again := fetch(list, checks); again != body {
 					t.Errorf("%s: another file at the second fetch", m.model)
 				}

@@ -33,7 +33,7 @@ file.sips.trusted.certificate.{{.N}} = {{t $.AuthorityURL}}
 file.certificate.{{inc $i}}.url = {{t $u}}
 {{- end}}
 {{- end}}
-{{- if .OwnHTTPS}}
+{{- if and .OwnHTTPS .Checks}}
 provisioning.check_trusted_certificate = 1
 {{- end}}
 {{- end}}
@@ -88,7 +88,7 @@ sip_account.{{.N}}.primary_registration_server_port = {{$.Server.Port}}
 sip_account.{{.N}}.primary_registration_expires = {{$.Server.RegisterSeconds}}
 sip_account.{{.N}}.transport_mode = {{.Transport}}
 sip_account.{{.N}}.voice_encryption_enable = {{$.SRTP}}
-{{- if $.AuthorityURL}}
+{{- if and $.AuthorityURL $.Checks}}
 sip_account.{{.N}}.check_trusted_certificate = 1
 {{- end}}
 sip_account.{{.N}}.dtmf_transport_method = rfc2833

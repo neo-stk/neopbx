@@ -47,8 +47,8 @@ func isAuthorityFile(name string) bool {
 // turned the check of the server off: it takes any certificate.
 const uncheckedMark = "unchecked"
 
-// checkedMark stands there for a unit whose file turned its check on after it
-// loaded the authority (AuthorityInZip).
+// checkedMark stands there for a phone whose file turned its check on after it
+// loaded the authority (checksOnceGiven).
 const checkedMark = "checked"
 
 // How a model gets the authority of the server's certificate.
@@ -124,8 +124,10 @@ func checksGivenOnly(m *Model) bool {
 }
 
 // checksOnceGiven reports whether a model's check of the server is off from
-// the factory and turned on by its file together with the authority: one
-// that was never given any takes every certificate.
+// the factory and turned on by its file. That is the file after the one that
+// gave it the authority: Algo's units load it after a restart, and the
+// documents of the others do not say whether they load it before they check.
+// One that was never given any takes every certificate.
 func checksOnceGiven(m *Model) bool {
 	return m.VendorID == "panasonic" || m.VendorID == "algo" || snomVtech(m)
 }
@@ -167,7 +169,7 @@ type PhoneTrust struct {
 	// when it registers, if it does so over TLS.
 	HTTPS, SIP bool
 	// Held: the phone loaded the authority of the certificate in use before,
-	// so a check that needs it first can be on (AuthorityInZip).
+	// so a check that needs it first can be on (checksOnceGiven).
 	Held bool
 	// Unnamed is a host the phone reaches the server by that the
 	// certificate does not name, "" when it names them all.
@@ -484,6 +486,9 @@ func (s *Service) takes(set Settings, ph FetchedPhone, m *Model, t certs.Trust, 
 		return AuthorityFine
 	}
 	has := ph.LastFetch.Authorities
+	if next && s.refusesNow(m, has) {
+		return AuthorityFine
+	}
 	way := AuthorityWay(m)
 	switch {
 	case t.Public && !checksGivenOnly(m):
@@ -514,6 +519,15 @@ func (s *Service) takes(set Settings, ph FetchedPhone, m *Model, t certs.Trust, 
 		}
 	}
 	return AuthorityFine
+}
+
+// refusesNow reports whether a phone that holds has cannot check the
+// certificate in use. It is cut off already and cannot fetch what it lacks,
+// so waiting for it would only hold the others.
+func (s *Service) refusesNow(m *Model, has []string) bool {
+	have := s.Trust()
+	return len(has) > 0 && !slices.Contains(has, uncheckedMark) && !(have.Public && !checksGivenOnly(m)) &&
+		!(checksOnceGiven(m) && !slices.Contains(has, checkedMark)) && !have.Known(has)
 }
 
 // Lacking are the phones that would refuse a certificate, with why
@@ -555,7 +569,7 @@ func (s *Service) Behind(set Settings, ph FetchedPhone) bool {
 	if have.Public && checksGivenOnly(m) && !have.Known(ph.LastFetch.Authorities) {
 		return true
 	}
-	if AuthorityWay(m) == AuthorityInZip && have.Known(ph.LastFetch.Authorities) && !slices.Contains(ph.LastFetch.Authorities, checkedMark) {
+	if checksOnceGiven(m) && have.Known(ph.LastFetch.Authorities) && !slices.Contains(ph.LastFetch.Authorities, checkedMark) {
 		return true
 	}
 	// All hosts of now count, also the one for SIP over TLS while a phone
@@ -649,6 +663,9 @@ func (s *Service) decideAuthority(ctx context.Context, set Settings, req PhoneRe
 	}
 	if way := AuthorityWay(m); ph.LastFetch != nil && (way == AuthorityByURL || way == AuthorityInZip && ctype == "application/zip") {
 		last := *ph.LastFetch
+		if slices.Contains(last.Authorities, checkedMark) {
+			list = append(slices.Clone(list), checkedMark)
+		}
 		if last.Authorities = list; !slices.Equal(last.Authorities, ph.LastFetch.Authorities) {
 			if err := s.Store.RecordPhoneFetch(ctx, ph.ID, last, ""); err != nil {
 				logging.Logf("provisioning", "ERROR: remember that %s has the server's authority: %v", ph, err)

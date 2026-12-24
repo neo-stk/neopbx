@@ -17,7 +17,7 @@ SIP_TRANSPORT_{{.N}}={{q .Transport}}
 {{- if .TLS}}
 SIP_TLS_MODE_{{.N}}="1"
 {{- end}}
-{{- if $.AuthorityURL}}
+{{- if $.Verify}}
 SIP_TLS_VERIFY_{{.N}}={{q $.Verify}}
 {{- end}}
 SRTP_CONNECT_MODE_{{.N}}={{q .SRTP}}
@@ -68,7 +68,9 @@ SYSLOG_ADDR=""
 SIP_TLS_ROOT_CERT_PATH={{q .AuthorityURL}}
 {{- if .OwnHTTPS}}
 CFG_ROOT_CERTIFICATE_PATH={{q .AuthorityURL}}
+{{- if .Verify}}
 HTTP_SSL_VERIFY={{q .Verify}}
+{{- end}}
 {{- end}}
 {{- end}}
 {{- if .ProvisioningURL}}

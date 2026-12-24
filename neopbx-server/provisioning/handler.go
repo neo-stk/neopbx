@@ -631,7 +631,7 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	case ph.LastFetch != nil:
 		// It loads the authority with a request of its own
 		last.Authorities = ph.LastFetch.Authorities
-		if reason == ReasonConfig && AuthorityWay(m) == AuthorityInZip && trust.Held && !slices.Contains(last.Authorities, checkedMark) {
+		if reason == ReasonConfig && checksOnceGiven(m) && trust.Held && !slices.Contains(last.Authorities, checkedMark) {
 			last.Authorities = append(slices.Clone(last.Authorities), checkedMark)
 		}
 	}

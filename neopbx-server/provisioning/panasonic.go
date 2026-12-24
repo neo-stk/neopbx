@@ -109,7 +109,9 @@ type panasonicData struct {
 	SyslogOff                           bool
 	SyslogPort                          int
 	ProvisioningURL, AuthorityURL       string
-	Verify                              int
+	// Verify is 0 until the phone has the authority: its file then says
+	// nothing about the check
+	Verify int
 	// OwnHTTPS: the phone meets the certificate at its fetches too
 	OwnHTTPS      bool
 	ResyncMinutes int
@@ -241,9 +243,11 @@ func panasonicView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, .
 		// 2 also checks the server's name. The check was off so far: a
 		// certificate that does not name the server keeps the phone working
 		// with 1, which checks everything else
-		d.Verify, d.OwnHTTPS = 2, in.Trust.HTTPS
-		if in.Trust.Unnamed != "" {
-			d.Verify = 1
+		if d.OwnHTTPS = in.Trust.HTTPS; in.Trust.Held {
+			d.Verify = 2
+			if in.Trust.Unnamed != "" {
+				d.Verify = 1
+			}
 		}
 	}
 	if p.ResyncMinutes > 40320 {

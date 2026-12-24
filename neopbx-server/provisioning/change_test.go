@@ -188,6 +188,87 @@ func TestTheHostsOfPhonesFromBeforeAreNoted(t *testing.T) {
 	}
 }
 
+// A phone that refuses the server already holds the next certificate back for
+// nobody: here the chosen certificate ended, and the server's own stands in.
+func TestAPhoneThatRefusesTheServerHoldsNothingBack(t *testing.T) {
+	ctx := context.Background()
+	e := newTestEnv(t)
+	list := testAuthorities(t, 3)
+	trust := certs.Trust{Public: true, Authorities: list[:1]}
+	e.svc.Trust, e.set.OwnHTTPS = func() certs.Trust { return trust }, true
+	ph := e.phone("00005e0053b0", "mitel-6930", "17")
+	if err := e.store.RecordPhoneFetch(ctx, ph.ID, LastFetch{At: e.svc.now(), Authorities: []string{certs.Fingerprint(list[0])}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	next := certs.Trust{Public: true, Authorities: list[1:2]}
+	lacking := func() int {
+		t.Helper()
+		phones, _, err := e.svc.Lacking(ctx, next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(phones)
+	}
+	if got := lacking(); got != 1 {
+		t.Errorf("while the phone takes the server, %d phones hold the change back", got)
+	}
+	for name, now := range map[string]certs.Trust{"another authority's": {Authorities: list[2:]}, "a stand-in": {StandIn: true}} {
+		if trust = now; lacking() != 0 {
+			t.Errorf("%s certificate is in use, which the phone refuses, and it holds the next one back", name)
+		}
+	}
+}
+
+// Panasonic and the Snom C520 and C620 come with their check off. It goes on
+// with the file after the one that gave them the authority (#2987).
+func TestAPhoneChecksTheServerOnceItHasTheAuthority(t *testing.T) {
+	for _, tc := range []struct{ model, mac, ua, file, authority, fetch, sip, on string }{
+		{"panasonic-hdv230", "00005e0053e5", panasonicTestAgent, "Config00005e0053e5.cfg", AuthorityFile, "HTTP_SSL_VERIFY", "SIP_TLS_VERIFY_1", "2"},
+		{"snom-c620", "000413aabb06", "snomC620/1.0.5.17 (MAC=000413AABB06)", "snom-000413AABB06.xml", "neopbx-ca-1.pem", "provisioning.check_trusted_certificate", "sip_account.1.check_trusted_certificate", "1"},
+		{"snom-c520", "000413aabb07", "snomC520/1.1.6 (MAC=000413AABB07)", "snom-000413AABB07.xml", AuthorityFile, "provisioning.check_trusted_certificate", "sip_account.1.check_trusted_certificate", "1"},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			e := newTestEnv(t)
+			trust := certs.Trust{Public: true, Authorities: testAuthorities(t, 1)}
+			e.svc.Trust, e.set.OwnHTTPS = func() certs.Trust { return trust }, true
+			e.store.AddDevice(Device{ID: "17", DepartmentID: 1, Username: "dev-17", Password: "sip-pass-17", Name: "Anna Fischer", Extension: "201", Enabled: true, Transport: TransportTLS})
+			ph := e.phone(tc.mac, tc.model, "17")
+			get := func(file string) string {
+				t.Helper()
+				got := e.get(e.own(e.reload(ph.ID), file, tc.ua))
+				if got.status != 200 {
+					t.Fatalf("%s: %d (%s)", file, got.status, e.lastFetch().Reason)
+				}
+				return got.body
+			}
+			checks := func(want ...string) {
+				t.Helper()
+				body := get(tc.file)
+				if !strings.Contains(body, tc.authority) {
+					t.Error("the file does not name the authority")
+				}
+				for _, name := range []string{tc.fetch, tc.sip} {
+					if got := settingValues(body, name); !slices.Equal(got, want) {
+						t.Errorf("%s is %v, want %v", name, got, want)
+					}
+				}
+			}
+			behind := func() bool { return e.svc.Behind(e.set, FetchedPhone{Phone: e.reload(ph.ID), OverTLS: true}) }
+			checks()
+			get(tc.authority)
+			if !behind() {
+				t.Error("the server does not ask the phone for the file that turns the check on")
+			}
+			checks(tc.on)
+			// It loads the authority again with every file
+			if get(tc.authority); behind() {
+				t.Error("a phone that has everything is asked again")
+			}
+			checks(tc.on)
+		})
+	}
+}
+
 // An Algo unit loads the authorities as a ZIP file after a restart. Its check
 // goes on with the file after that, never before (#2987).
 func TestAnAlgoUnitChecksTheServerOnceItHasTheAuthority(t *testing.T) {
