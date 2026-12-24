@@ -136,7 +136,9 @@ func (p *faxPacer) plan(n int, bits []FaxPageBits) (t time.Duration, known bool)
 	}
 	size := faxTypicalBits
 	if p.seen > 0 {
-		size = int(p.gone / float64(p.seen))
+		// A blank page took no more than what every page takes on top: the
+		// next one still has a time
+		size = max(1, int(p.gone/float64(p.seen)))
 	}
 	return faxPageTime(size, p.rate, p.ecm, p.first(n)), false
 }

@@ -149,3 +149,25 @@ func TestAFaxFoundRunningIsOnThePageItIsAt(t *testing.T) {
 		t.Fatalf("a page later: %+v", f)
 	}
 }
+
+// A received page after one with hardly anything on it still has an
+// estimate, so its bar moves.
+func TestAPageAfterABlankOneHasAnEstimate(t *testing.T) {
+	now := time.Unix(1000, 0)
+	w := FaxFollower{}
+	f := FaxCall{Direction: FaxIn, Stage: FaxConnected}
+	st := FaxSessionState{Page: 1, RateBPS: 14400, Negotiated: true, ECM: true}
+	f = w.Note(now, f, st, nil)
+	if f.Pace.Page <= 0 {
+		t.Fatalf("first page %+v", f.Pace)
+	}
+	now = now.Add(4 * time.Second)
+	st.PagesDone = 1
+	f = w.Note(now, f, st, nil)
+	now = now.Add(4 * time.Second)
+	st.Page = 2
+	f = w.Note(now, f, st, nil)
+	if f.Page != 2 || f.Pace.Page <= 0 {
+		t.Fatalf("page %d after a blank one: %+v", f.Page, f.Pace)
+	}
+}
