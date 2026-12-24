@@ -456,6 +456,9 @@ func TestSessionRefreshesSayWhatTheFirstInviteSaid(t *testing.T) {
 						// Only the session timer speaks up on its own here
 						tr.Port, tr.SilenceSeconds = 5099, 600
 						tr.SessionTimers, tr.SessionMinSeconds, tr.SessionExpiresSeconds = "always", 90, 90
+						// The provider starts after Asterisk, whose first OPTIONS
+						// would find the line gone
+						tr.QualifySeconds = -1
 					}
 				}
 				return nil
