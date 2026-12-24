@@ -1,11 +1,14 @@
 """Tests of the repeated tests (again.py) and of their list (chance_list.py)."""
 
+import contextlib
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -97,6 +100,30 @@ class Go(unittest.TestCase):
         self.assertIn("-skip=^(TestA)$", calls[1])
         self.assertNotIn("-run=", calls[1])
         self.assertIn("TestC failed: the first run ended before it", out)
+
+    def test_the_second_try_leaves_memory_for_the_disk(self):
+        full = events(("run", "TestA", ""), ("output", "TestA", "write x: no space left on device\n"), ("fail", "TestA", ""),
+                      ("output", "", "FAIL\n"), ("fail", "", ""))
+        good = events(("run", "TestA", ""), ("pass", "TestA", ""), ("output", "", "PASS\n"), ("pass", "", ""))
+        with tempfile.TemporaryDirectory() as d:
+            for name, text in (("1", full), ("2", good)):
+                with open(os.path.join(d, name), "w") as f:
+                    f.write(text + "\n")
+            fake = os.path.join(d, "go")
+            with open(fake, "w") as f:
+                f.write('#!/bin/sh\ncd "$(dirname "$0")"\necho "$TMPDIR" >>dirs\nn=$(wc -l <dirs)\ncat $((n))\n[ $((n)) = 2 ]\n')
+            os.chmod(fake, 0o755)
+            env = {"TMPDIR": "/disk", "CHANCE_DIR": os.path.join(d, "chance")}
+            said = io.StringIO()
+            with mock.patch.object(again, "memory_folder", lambda: "/memory"), mock.patch.dict(os.environ, env), \
+                    contextlib.redirect_stdout(said):
+                os.environ.pop("GITHUB_STEP_SUMMARY", None)
+                code = again.run_go(["./x"], go=fake)
+            with open(os.path.join(d, "dirs")) as f:
+                self.assertEqual(f.read().split(), ["/memory", "/disk"])
+            self.assertEqual(code, 0)
+            self.assertIn("filled the 2048 MB of memory", said.getvalue())
+            self.assertFalse(os.path.exists(os.path.join(d, "chance")), "a full folder is not chance")
 
     def test_code_that_does_not_compile_is_red_at_once(self):
         code, records, calls, _ = self.go((1, events(("output", "", "FAIL\t%s [build failed]\n" % PKG), ("fail", "", ""))))

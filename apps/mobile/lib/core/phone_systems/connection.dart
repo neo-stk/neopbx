@@ -32,6 +32,52 @@ class LiveEventLease {
   }
 }
 
+/// An [ApiCaller] that tells [_unanswered] about each GET that got no answer:
+/// no connection, a timeout, or a proxy whose server is away.
+class _WatchedCaller implements ApiCaller {
+  _WatchedCaller(this._caller, this._opens, this._unanswered);
+
+  final ApiCaller _caller;
+  final int Function() _opens;
+  final void Function(int opens) _unanswered;
+
+  static const _away = {502, 503, 504};
+
+  @override
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) => _watch(
+    method,
+    () => _caller.json(method, path, query: query, body: body, raw: raw, headers: headers),
+    (_) => false,
+  );
+
+  @override
+  Future<ApiResponse> raw(String method, String path, {Map<String, String>? query, ApiBody? body}) => _watch(
+    method,
+    () => _caller.raw(method, path, query: query, body: body),
+    (response) => _away.contains(response.status),
+  );
+
+  Future<T> _watch<T>(String method, Future<T> Function() send, bool Function(T) away) async {
+    if (method != 'GET') return send();
+    final opens = _opens();
+    try {
+      final answer = await send();
+      if (away(answer)) _unanswered(opens);
+      return answer;
+    } on ApiException catch (error) {
+      if (error.failure == ApiFailure.network || _away.contains(error.status)) _unanswered(opens);
+      rethrow;
+    }
+  }
+}
+
 /// Everything the app says to one phone system: the API with its session, and
 /// one shared live event socket.
 class ServerConnection {
@@ -50,12 +96,18 @@ class ServerConnection {
     this.onLiveSessionRejected,
     this._openSip,
     this._authHeaders,
-  }) : api = NeoPbxApi(caller);
+  });
 
   final ServerAddress address;
   final CookieJar cookies;
   final ApiCaller caller;
-  final NeoPbxApi api;
+
+  /// [caller], and the live event socket hears of every read the server did
+  /// not answer, so that it is asked again when the socket is open.
+  late final ApiCaller reads = _WatchedCaller(caller, () => _liveSocket?.opens ?? 0, (opens) {
+    if (!_closed) liveEvents().unanswered(opens);
+  });
+  late final NeoPbxApi api = NeoPbxApi(reads);
   final void Function({bool force})? onClose;
   final void Function(ApiException error)? onSignedOut;
   final void Function()? onLiveRefused;

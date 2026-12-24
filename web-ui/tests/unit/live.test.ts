@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { poll, reloadWhileShown, socket } from '../../src/lib/state/live.ts';
 import { liveUpdates, refreshNow, setLivePaused } from '#lib/state/live-updates.svelte.ts';
+import { request } from '#lib/api/client.ts';
 import { onConsoleEvents, resetLiveEvents, startLiveEvents } from '../../src/lib/shell/live-events.svelte.ts';
 
 let hidden = false;
@@ -230,6 +231,60 @@ describe('socket', () => {
 		setHidden(false);
 		expect(FakeWS.all).toHaveLength(2);
 		s.close();
+	});
+
+	describe('what was missed before the first open', () => {
+		let seen: string[];
+		let unsub: () => void;
+		beforeEach(() => {
+			seen = [];
+			unsub = onConsoleEvents((e) => seen.push(e.type));
+			startLiveEvents();
+		});
+		afterEach(() => {
+			unsub();
+			resetLiveEvents();
+		});
+
+		test('the first open after a failed attempt asks the pages to load again', async () => {
+			FakeWS.all[0]!.close();
+			await vi.advanceTimersByTimeAsync(1300);
+			FakeWS.all[1]!.open();
+			expect(seen).toEqual(['resync']);
+		});
+
+		test('so does a read without an answer, and one that was answered does not', async () => {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn().mockImplementation(async () => new Response('{}'))
+			);
+			await request('/api/one');
+			FakeWS.all[0]!.open();
+			expect(seen).toEqual([]);
+			resetLiveEvents();
+			onConsoleEvents((e) => seen.push(e.type));
+
+			startLiveEvents();
+			vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+			const lost = expect(request('/api/one')).rejects.toThrow();
+			await vi.advanceTimersByTimeAsync(2000);
+			await lost;
+			FakeWS.all[1]!.open();
+			expect(seen).toEqual(['resync']);
+		});
+
+		test('reads given up after the socket opened count once; reads begun later do not', async () => {
+			vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('timeout')));
+			const early = Promise.allSettled([request('/api/one'), request('/api/two')]);
+			FakeWS.all[0]!.open();
+			await vi.advanceTimersByTimeAsync(3000);
+			await early;
+			expect(seen).toEqual(['resync']);
+			const late = Promise.allSettled([request('/api/one')]);
+			await vi.advanceTimersByTimeAsync(3000);
+			await late;
+			expect(seen).toEqual(['resync']);
+		});
 	});
 
 	test('console-events dispatches resync upon WebSocket reconnect so live boards never drift', async () => {

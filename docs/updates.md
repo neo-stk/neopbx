@@ -359,6 +359,19 @@ the builds before it, and a release's image tags are its own.
 `releasesign verify -dir DIST -key release-key.pub` checks a release folder the way the server and
 the installer do.
 
+### A release and the tests
+
+The organisation has 60 GitHub runners at once for all its repositories, 5 of them macOS, and their
+queue knows no priority. Three things keep a release from waiting behind tests:
+
+- A pull request takes about ten runners. A full run takes about 40 at its start: its slow jobs
+  share lanes (`LANES` in `.github/ci/jobs.py`).
+- The workflow Release, and Docker publish for a release commit, cancel the runs of CI for pull
+  requests first and start them again at the end (`.github/release-room.sh`).
+- That job needs a runner itself. When the queue is long already, set the repository variable
+  `PR_RUNS_PAUSED` to `true` and cancel the waiting runs before the release commit is merged:
+  pull requests then start no job until the variable is gone.
+
 ## Tests
 
 - `updater/updater_test.go`: signatures from another key and changed manifests are refused, the
