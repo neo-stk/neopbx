@@ -552,7 +552,7 @@ func TestAMailBombSendsAtMostTheLimitAndAnswersOnce(t *testing.T) {
 			t.Fatalf("%d answers to one sender within the hour", n)
 		}
 		// An hour later the sender may send and hear back again.
-		m.now = m.now.Add(61 * time.Minute)
+		m.advance(61 * time.Minute)
 		for i := 0; i < 7; i++ {
 			m.add(msg{auth: []string{dkimPass}, to: fmt.Sprintf("fax+0302312%04d@fax.example.com", 6000+i), atts: []att{{"a.png", "image/png", pngUpload(t)}}})
 		}
@@ -880,7 +880,7 @@ func TestRefusedMailsCountTowardTheHourlyLimit(t *testing.T) {
 		if !slices.Equal(got[6:], []string{MailCorrupt, MailCorrupt, MailQueued, MailTooMany}) {
 			t.Fatalf("outcomes %v", got)
 		}
-		m.now = m.now.Add(61 * time.Minute)
+		m.advance(61 * time.Minute)
 		m.add(msg{auth: []string{dkimPass}, atts: []att{{"a.png", "image/png", pngUpload(t)}}})
 		m.poll()
 		if n := len(m.faxesOut()); n != 2 {

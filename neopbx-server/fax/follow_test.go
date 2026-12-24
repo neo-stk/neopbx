@@ -51,7 +51,7 @@ func TestARunningFaxSaysHowFarItsPageIs(t *testing.T) {
 		f.s.RunOnce(f.ctx)
 		pace := engine.FaxPace{Began: f.now, Page: 40 * time.Second, Rest: 25 * time.Second, Known: true}
 		snd.reqs[0].Progress(engine.FaxProgress{FaxCall: engine.FaxCall{Direction: engine.FaxOut, Stage: engine.FaxTransferring, Page: 1, PageCount: 2, RateBPS: 9600, Pace: pace}})
-		f.now = f.now.Add(10 * time.Second)
+		f.advance(10 * time.Second)
 		get := func() Fax {
 			t.Helper()
 			row, err := GetFax(f.ctx, db, x.ID)
@@ -86,10 +86,10 @@ func TestAFaxThatRanOnThroughARestartShowsWhereItIs(t *testing.T) {
 		f.s.RunOnce(f.ctx)
 		row, _ := GetFax(f.ctx, db, x.ID)
 		file := filepath.Join(f.s.folder(row.file), tifName)
-		f.now = f.now.Add(time.Minute)
+		f.advance(time.Minute)
 		st := &engine.FaxSessionState{Page: 1, RateBPS: 4800, Negotiated: true, ECM: true, T38: true}
 		sessions := fakeSessions{file: st}
-		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now }, Sessions: sessions})
+		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: f.clock, Sessions: sessions})
 		w := watchBus(t, f)
 		_ = f.s.Reload(f.ctx)
 		f.s.Attach(&fakeSender{})
@@ -115,7 +115,8 @@ func TestAFaxThatRanOnThroughARestartShowsWhereItIs(t *testing.T) {
 			t.Fatalf("webhooks of before went out again: %v", hooks)
 		}
 		// It goes on from there
-		st.PagesDone, f.now = 1, f.now.Add(30*time.Second)
+		st.PagesDone = 1
+		f.advance(30 * time.Second)
 		f.s.pollResumed(f.ctx, r)
 		if g := get(); g.PagesDone != 1 {
 			t.Fatalf("a page later: %+v", g)
@@ -237,9 +238,9 @@ func TestAFaxThatNegotiatedThroughARestartTellsOfItsFirstPage(t *testing.T) {
 		f.s.RunOnce(f.ctx)
 		row, _ := GetFax(f.ctx, db, x.ID)
 		file := filepath.Join(f.s.folder(row.file), tifName)
-		f.now = f.now.Add(time.Minute)
+		f.advance(time.Minute)
 		st := &engine.FaxSessionState{RateBPS: 14400}
-		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now }, Sessions: fakeSessions{file: st}})
+		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: f.clock, Sessions: fakeSessions{file: st}})
 		w := watchBus(t, f)
 		_ = f.s.Reload(f.ctx)
 		f.s.Attach(&fakeSender{})
@@ -254,7 +255,8 @@ func TestAFaxThatNegotiatedThroughARestartTellsOfItsFirstPage(t *testing.T) {
 		if g := f.s.Overlay(row); g.Stage != StageConnected {
 			t.Errorf("while the machines negotiate: %s", g.Stage)
 		}
-		*st, f.now = engine.FaxSessionState{Page: 1, RateBPS: 14400, Negotiated: true}, f.now.Add(5*time.Second)
+		*st = engine.FaxSessionState{Page: 1, RateBPS: 14400, Negotiated: true}
+		f.advance(5 * time.Second)
 		f.s.pollResumed(f.ctx, r)
 		var hooks []string
 		for end := time.Now().Add(3 * time.Second); len(hooks) == 0 && time.Now().Before(end); time.Sleep(5 * time.Millisecond) {

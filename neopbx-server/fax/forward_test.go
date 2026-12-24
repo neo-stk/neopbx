@@ -48,7 +48,7 @@ func TestForwardsAreCountedInTheDatabase(t *testing.T) {
 
 		// A second service on the same database, as after a restart or in
 		// a second process, sees the count
-		other := New(Options{DB: db, MediaDir: t.TempDir(), SpoolDir: t.TempDir(), Now: func() time.Time { return f.now }})
+		other := New(Options{DB: db, MediaDir: t.TempDir(), SpoolDir: t.TempDir(), Now: f.clock})
 		if ok, _, err := countForward(f.ctx, other.o.DB, tina, 2, f.now.Add(30*time.Minute)); err != nil || ok {
 			t.Fatalf("after a restart: %v %v, want refused", ok, err)
 		}
@@ -118,7 +118,7 @@ func TestTheForwardCountOutlivesARestart(t *testing.T) {
 		if _, _, err := f.s.Forward(f.ctx, in); err != nil {
 			t.Fatalf("first forward: %v", err)
 		}
-		again := New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now.Add(time.Minute) }})
+		again := New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.clock().Add(time.Minute) }})
 		if err := again.Reload(f.ctx); err != nil {
 			t.Fatal(err)
 		}

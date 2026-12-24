@@ -108,7 +108,7 @@ func TestTheRetentionAndTheCopiesOfFaxes(t *testing.T) {
 			t.Fatalf("copied %d, %v", n, err)
 		}
 		check("after the first run", 3, 1)
-		f.now = f.now.Add(25 * 24 * time.Hour)
+		f.advance(25 * 24 * time.Hour)
 		f.s.sweep(f.ctx)
 		check("past the retention", 1, 1)
 		if _, err := GetFax(f.ctx, db, old); err == nil {
@@ -539,7 +539,7 @@ func TestTheRemovalOfAFailedCopyLeavesTheGoodOneAlone(t *testing.T) {
 					t.Errorf("%+v, %v", st, err)
 				}
 				if c.age {
-					f.now = f.now.Add(25 * 24 * time.Hour)
+					f.advance(25 * 24 * time.Hour)
 					set(func(x *Settings) { x.ArchiveTargetID = idText(ids[1]) })
 					if n, err := f.s.expire(f.ctx, f.s.Settings(), f.now, found.Gap{}, false); err != nil || n != 1 {
 						t.Fatalf("%d expired, %v", n, err)
