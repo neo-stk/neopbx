@@ -19,7 +19,7 @@ const (
 	AnnounceTone = 2400.0
 )
 
-// ringer is the application that rings an extension by its status: its
+// The ringer is the application that rings an extension by its status: its
 // devices, its mobile, or both, and applies the status rules when nobody
 // answers, the extension is busy or no device is registered. With
 // mobileOnly it is the destination my_mobile: it rings the mobile and
