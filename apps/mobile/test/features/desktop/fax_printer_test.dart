@@ -850,7 +850,7 @@ void main() {
     expect(printer.removed, ['letter']);
     expect(popup.visible, isTrue);
     expect(find.byKey(const ValueKey('fax-popup-sent')), findsOneWidget);
-    expect(find.text('Waiting to be sent'), findsOneWidget);
+    expect(find.text('Waiting to be sent'), findsWidgets);
     expect(find.byKey(const ValueKey('fax-popup-to')), findsNothing);
     popup.act({'action': 'close'});
     await _settle(tester);
@@ -869,10 +869,12 @@ void main() {
     await _settle(tester);
     final sending = container.read(faxSendingProvider.notifier);
     FaxItem fax() => container.read(faxSendingProvider)!;
+    // The strip beside it shows the same fax: only the window counts here
+    Finder window(Finder f) => find.descendant(of: find.byKey(const ValueKey('fax-popup-sent')), matching: f);
 
     sending.follow(fax().merge({'status': 'sending', 'stage': 'sending', 'page': 1, 'pages': 2, 'rate_bps': 14400}));
     await _settle(tester);
-    expect(find.text('Sending page 1 of 2, 14.4 kbit/s'), findsOneWidget);
+    expect(window(find.text('Sending page 1 of 2, 14.4 kbit/s')), findsOneWidget);
     // It waits for its next try: the window says when, and Stop is still there
     sending.follow(
       fax().merge({
@@ -885,17 +887,17 @@ void main() {
       }),
     );
     await _settle(tester);
-    expect(find.textContaining('Busy, trying again at'), findsOneWidget);
+    expect(window(find.textContaining('Busy, trying again at')), findsOneWidget);
     expect(find.byKey(const ValueKey('fax-popup-stop')), findsOneWidget);
     // Given up: why, and Send again
     final last = fax();
     sending.follow(last.merge({'status': 'failed', 'stage': 'failed', 'attempts': 3, 'next_attempt_at': null}));
     await _settle(tester);
-    expect(find.text('Not sent. The line was busy.'), findsOneWidget);
+    expect(window(find.text('Not sent. The line was busy.')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('fax-popup-again')));
     await _settle(tester);
     expect(repo.calls, contains('retry ${last.id}'));
-    expect(find.text('Waiting to be sent'), findsOneWidget);
+    expect(window(find.text('Waiting to be sent')), findsOneWidget);
     // Stopped from the window
     await tester.tap(find.byKey(const ValueKey('fax-popup-stop')));
     await _settle(tester);

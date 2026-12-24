@@ -270,7 +270,10 @@ type FaxFollower struct {
 func (w *FaxFollower) Note(now time.Time, f FaxCall, st FaxSessionState, bits []FaxPageBits) FaxCall {
 	if st.PagesDone > f.PagesDone {
 		f.PagesDone = st.PagesDone
-		w.ended = now
+		// The pages of a fax that ran on ended before anyone looked
+		if !w.Resumed {
+			w.ended = now
+		}
 	}
 	if !st.Negotiated {
 		return f

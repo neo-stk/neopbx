@@ -133,3 +133,19 @@ func TestAReceivedPageTakesWhatThePagesBeforeItTook(t *testing.T) {
 	after := late.next(t0.Add(time.Second), t0.Add(time.Second), 4, 0, 4800, true, true, nil)
 	near(t, "after a restart", after.Page, faxPageTime(faxTypicalBits, 4800, true, 0), time.Millisecond)
 }
+
+// A fax that ran on through a restart is at once on the page Asterisk names:
+// nobody saw the page before it end, so nothing waits for that.
+func TestAFaxFoundRunningIsOnThePageItIsAt(t *testing.T) {
+	t0 := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+	w := FaxFollower{Resumed: true}
+	f := w.Note(t0, FaxCall{Direction: FaxIn, Stage: FaxConnected}, FaxSessionState{Page: 3, PagesDone: 2, RateBPS: 4800, Negotiated: true, ECM: true}, nil)
+	if f.Page != 3 || f.PagesDone != 2 || f.Pace.Page <= 0 || f.Pace.Elapsed(t0) != 0 {
+		t.Fatalf("found running: %+v", f)
+	}
+	// From here on a page's end is seen, and the next is named after it
+	f = w.Note(t0.Add(time.Second), f, FaxSessionState{Page: 4, PagesDone: 3, RateBPS: 4800, Negotiated: true, ECM: true}, nil)
+	if f.Page != 3 || f.PagesDone != 3 {
+		t.Fatalf("a page later: %+v", f)
+	}
+}
