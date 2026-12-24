@@ -66,7 +66,8 @@ func snapshot(t *testing.T, dir string) map[string]string {
 }
 
 func TestEveryRenderedFileHasAnOwner(t *testing.T) {
-	files := renderSample(t, nil)
+	// A host name, so dnsmgr.conf is there too
+	files := renderSample(t, func(c *Config) { c.System.ExternalAddress = "pbx.example.net" })
 	for _, name := range files.Names() {
 		o, ok := fileOwners[name]
 		if !ok {
