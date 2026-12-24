@@ -466,7 +466,7 @@ func TestRealAsterisk(t *testing.T) {
 	mustContain(t, "failsafe emergency end", c.cli("dialplan show s@"+FailsafeEmergencyEndContext), "Set(DB(neopbx-failsafe/emergency)=${EPOCH})")
 	mustContain(t, "failsafe inbound", c.cli("dialplan show s@"+FailsafeInboundContext),
 		"Set(_NPBX_LINE_STAYS=${IF($[${EPOCH} - 0${FILTER(0-9,${NPBX_EMERGENCY_AT})} <= 3600 | ")
-	mustContain(t, "GLOBAL", c.cli("core show function GLOBAL"), "GLOBAL")
+	mustContain(t, "functions", c.cli("core show functions like GLOBAL"), "\nGLOBAL ")
 	mustContain(t, "rtp", c.cli("rtp show settings"), "10082", "10999")
 	mustContain(t, "cdr", c.cli("cdr show status"), "Logging:", "Disabled")
 
