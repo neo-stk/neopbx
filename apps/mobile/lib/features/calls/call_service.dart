@@ -656,6 +656,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// [hangupWaitOnSignOut].
   final Duration removeLimit;
 
+  /// The wait for the end of a phone system that was signed out, at most [removeLimit]; it ends
+  /// with the service.
+  Completer<void>? _removeWait;
+  Timer? _removeTimer;
+
   /// The last sync, asked for again while a phone system has no connection.
   Future<void> Function()? _syncAgain;
   Timer? _phoneRetry;
@@ -749,7 +754,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
           sys.installKeyId != existing.system.installKeyId;
       if (!wantedIds.contains(existingId) || identityChanged) {
         // The slot is out of the list at once; what is left of its end holds nobody else's phone up
-        await _removeSlot(existingId).timeout(removeLimit, onTimeout: () {});
+        final limit = _removeWait = Completer<void>();
+        final timer = _removeTimer = Timer(removeLimit, limit.complete);
+        await Future.any([_removeSlot(existingId), limit.future]);
+        timer.cancel();
       }
     }
 
@@ -4044,6 +4052,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     _phoneRetry?.cancel();
     _phoneRetry = null;
     phoneWatch.dispose();
+    if (_removeTimer?.isActive ?? false) {
+      _removeTimer!.cancel();
+      _removeWait!.complete();
+    }
     for (final entry in _expectedTakes.values) {
       entry.timer.cancel();
     }
