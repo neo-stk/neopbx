@@ -7,6 +7,9 @@
 - A Docker install made from release tarballs takes the new version when it is updated from the next release's
   tarballs. It kept the old server and said "Updated". Docker and native updates now fail when the server that runs
   afterwards is not the new version (#3055).
+- A native install installs its sound packs, so callers hear the spoken prompts, the tone after a voicemail greeting and
+  the music on hold. Installs that lack them get them at the first start after the update. Admin Home says when a
+  sound pack could not be installed (#3065).
 
 ---
 

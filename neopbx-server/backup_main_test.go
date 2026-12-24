@@ -49,7 +49,7 @@ func restoreFiles(t *testing.T, dir string) map[string][32]byte {
 func TestPostgresRestoreRefusesExtensionsBeforePreparing(t *testing.T) {
 	ctx := t.Context()
 	isolate(t)
-	t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
+	t.Setenv("NEOPBX_DATABASE_URL", migratedPostgres(t))
 	t.Setenv("NEOPBX_POSTGRES_BIN_DIR", os.Getenv("NEOPBX_TEST_POSTGRES_BIN_DIR"))
 	source, db, ok := backupStore(ctx, io.Discard)
 	if !ok {
@@ -338,7 +338,7 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 	isolate(t)
 	t.Setenv("NEOPBX_POSTGRES_BIN_DIR", os.Getenv("NEOPBX_TEST_POSTGRES_BIN_DIR"))
 	if dialect == "postgres" {
-		t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
+		t.Setenv("NEOPBX_DATABASE_URL", migratedPostgres(t))
 	}
 	etcA := withAsterisk(t)
 	if err := os.MkdirAll(filepath.Join(etcA, "custom"), 0o750); err != nil {
@@ -425,7 +425,7 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 	isolate(t)
 	t.Setenv("NEOPBX_POSTGRES_BIN_DIR", os.Getenv("NEOPBX_TEST_POSTGRES_BIN_DIR"))
 	if dialect == "postgres" {
-		t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
+		t.Setenv("NEOPBX_DATABASE_URL", migratedPostgres(t))
 	}
 	etcB := withAsterisk(t)
 	addr, restart, stop, exit := startServer(t, "-metrics=off")

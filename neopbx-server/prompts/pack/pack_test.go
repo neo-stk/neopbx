@@ -231,6 +231,14 @@ func TestSyncInstallsAndReplacesVersions(t *testing.T) {
 // Asterisk's group and Asterisk can read them (the music on hold of the
 // Docker install was refused without it).
 func TestAnInstalledPackKeepsTheGroupOfItsFolder(t *testing.T) {
+	// The native unit refuses to set the bit (#3065)
+	chmod = func(name string, mode os.FileMode) error {
+		if mode&os.ModeSetgid != 0 {
+			return &os.PathError{Op: "chmod", Path: name, Err: os.ErrPermission}
+		}
+		return os.Chmod(name, mode)
+	}
+	defer func() { chmod = os.Chmod }()
 	dir := filepath.Join(t.TempDir(), "sounds")
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)

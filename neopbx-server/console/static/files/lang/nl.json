@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Haar noodlijn {line} staat uit. Tot die aan staat, bereikt wie {numbers} kiest niemand.",
     "att_site_line_title_one": "Noodoproepen van {site} bereiken misschien niemand",
     "att_site_line_title_other": "Noodoproepen van {count} vestigingen bereiken misschien niemand",
+    "att_sound_packs_detail": "De server kon deze geluidspakketten niet installeren: {packs}. Hij probeert het bij elke start opnieuw en zijn log zegt waarom.",
+    "att_sound_packs_title": "In gesprekken ontbreken meldingen of muziek",
     "att_standby_sync_action": "Standby-instellingen openen",
     "att_standby_sync_from": "De nieuwste gecontroleerde back-up is van {date}.",
     "att_standby_sync_none": "Er is nog geen gecontroleerde back-up.",

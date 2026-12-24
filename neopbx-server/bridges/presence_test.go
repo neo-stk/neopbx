@@ -356,10 +356,7 @@ func (brokenMemory) Save(context.Context, map[string]int64) error { return error
 // other server's clock is behind.
 func TestACopyOfAStateDoesNotCountAfterARestart(t *testing.T) {
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	const password = "password of b1"
 	busy := func(s *side) bool { return s.ast.DeviceState("bridge-b1-201") == asterisk.DeviceInUse }
 	start := func(memory PresenceMemory) *side {
@@ -395,10 +392,7 @@ func TestACopyOfAStateDoesNotCountAfterARestart(t *testing.T) {
 // clocks are right, although the time saved is still ahead.
 func TestStatesCountAgainAfterTheClocksWereSetBack(t *testing.T) {
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	const password = "password of b1"
 	busy := func(s *side) bool { return s.ast.DeviceState("bridge-b1-201") == asterisk.DeviceInUse }
 	start := func() *side {

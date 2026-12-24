@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
 // The backups step and the backups after it: a folder target next to the
@@ -29,15 +30,13 @@ func TestSeedMakesATargetAScheduleAndTwoBackups(t *testing.T) {
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// Its own database file, as the backups need one
+	storetest.CopyMigrated(t, cfg.DatabasePath)
 	db, err := store.OpenSQLite(cfg.DatabasePath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	// Its own database file, as the backups need one: migrated here
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	if err := mark(ctx, db); err != nil {
 		t.Fatal(err)
 	}

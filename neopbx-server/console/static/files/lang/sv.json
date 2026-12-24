@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Dess nödlinje {line} är avstängd. Tills den är påslagen når den som slår {numbers} ingen.",
     "att_site_line_title_one": "Nödsamtal från {site} når kanske ingen",
     "att_site_line_title_other": "Nödsamtal från {count} platser når kanske ingen",
+    "att_sound_packs_detail": "Servern kunde inte installera dessa ljudpaket: {packs}. Den försöker igen vid varje start, och dess logg visar varför.",
+    "att_sound_packs_title": "Meddelanden eller musik saknas i samtal",
     "att_standby_sync_action": "Öppna inställningar för reservservern",
     "att_standby_sync_from": "Den senaste kontrollerade säkerhetskopian är från {date}.",
     "att_standby_sync_none": "Det finns ingen kontrollerad säkerhetskopia än.",
