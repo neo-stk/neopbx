@@ -7,6 +7,11 @@
 - Admin home says when the external address is missing, private or leads nowhere, or when the local networks do not fit,
   so that calls may have no sound. **Test connection** on a line compares the external address with the one the
   line's provider sees (#156).
+- A host name as the external address is looked up by the server every minute. While the name server gives no answer,
+  calls keep the last address, emergency calls included, also over a restart. A change of the external address or the
+  local networks needs no restart of Asterisk (#2980).
+- With SIP over IPv6 on, a line follows its provider when that changes between IPv4 and IPv6, and goes by the
+  provider's SRV records (#2972, #2981).
 - Backups hold uploaded music on hold, and meeting recordings unless you leave them out (#2916).
 - When another server with the same id uses a backup target, such as a copy of the whole install, neither of the two
   removes anything there until an administrator says which one goes on. Admin home and the target say so (#2924).

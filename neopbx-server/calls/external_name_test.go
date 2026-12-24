@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -327,4 +328,30 @@ func TestAnEmergencyCallGoesOutWithoutAnyExternalAddress(t *testing.T) {
 	s.tells(s.sys.PublicIP)
 	s.emergency("the first answer", true)
 	s.outside("the first answer")
+
+	// The local networks need no restart either: a phone that is not in
+	// them any more is told the public address
+	told := func(when string, networks []string, want string) {
+		t.Helper()
+		s.mu.Lock()
+		s.model.Asterisk.System.LocalNetworks = networks
+		s.mu.Unlock()
+		_, err := s.svc.Apply(ctx)
+		must(t, err)
+		out, err := s.sys.Phone("a1").Dial(ctx, "202")
+		must(t, err)
+		in, err := s.sys.Phone("b1").WaitCall(ctx)
+		must(t, err)
+		if m := reMedia.FindStringSubmatch(in.OfferSDP()); m == nil || m[1] != want {
+			t.Errorf("%s: an inside phone is told %v, want %s", when, m, want)
+		}
+		must(t, out.Hangup(ctx))
+		must(t, in.WaitEnded(ctx))
+	}
+	told("in the local networks", []string{s.sys.Sandbox.IP + "/32"}, private)
+	told("without local networks", nil, s.sys.PublicIP)
+	told("in them again", []string{s.sys.Sandbox.IP + "/32"}, private)
+	if files := s.svc.Status(ctx).Restart.Files; slices.Contains(files, astconf.FilePJSIPTransport) {
+		t.Error("Asterisk is to restart for the transports")
+	}
 }

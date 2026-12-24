@@ -40,7 +40,7 @@ network and the server shares that network namespace, so ARI on `127.0.0.1:8088`
 | `NEOPBX_SIP_TLS` | `on` | The TLS transport with the server's certificate ([certificates.md](certificates.md)). Saved: `sip.tls`. |
 | `NEOPBX_SIP_IPV6` | `off` | `on` adds an IPv6 transport on `[::]` next to each SIP listener, at the same port, and lets devices send audio over IPv6; `off` keeps SIP on IPv4. `auto` is on when the machine has a public IPv6 address (not `fc00::/7`, not link-local). The NAT settings stay on the IPv4 transports. A line runs over IPv6, with its audio, when its next hop (outbound proxy, or else host) is an IPv6 address, or a name that has only IPv6 addresses, or when the line says so ([lines.md](lines.md#ipv4-or-ipv6)); a line at an IPv6 address or set to IPv6 stays out of Asterisk, with a warning in the log, while this is `off`. It is off by default. With one fixed listening address (`NEOPBX_SIP_BIND`) it does nothing, and the settings refuse to turn it on (400 `sip_ipv6_one_address`). They also refuse to turn it off while a line or bridge in use has an IPv6 address or is set to IPv6, and name those (409 `sip_ipv6_lines`). A change needs a restart of Asterisk. Saved: `sip.ipv6`. |
 | `NEOPBX_RTP_PORT_START`, `NEOPBX_RTP_PORT_END` | `10082`, `10999` | The UDP ports for audio and video. A new range must not hold 10080, which browsers never send to; exactly 10000 to 10999, the old default, becomes 10082 to 10999 when the settings load. A call through the PBX has two legs, each with an even RTP port and the odd RTCP port above it, so the range carries a quarter of its ports in calls (10082 to 10999: 229). A new range must carry the call limits of the enabled trunks and bridges added up (400 `rtp_range_too_small`), a new range must stay apart from the meetings' media ports and, with dial-in, LiveKit SIP's RTP ports (400 `rtp_range_meetings_overlap`), and a trunk's or bridge's new limit must fit the range (400 `call_limit_past_rtp_range`); a range already too small is kept and named under Needs attention on Admin Home (`rtp_too_small`, decision P96), on the Updates page and by the install scripts at install, update and `status` (docs/updates.md). Saved: `rtp.port_start`, `rtp.port_end`. |
-| `NEOPBX_EXTERNAL_ADDRESS` | | The public IPv4 address or host name with an IPv4 address for peers outside the local networks. Asterisk looks a host name up again every minute (`dnsmgr.conf`), so calls after a change of the address name the new one. Saved: `nat.external_address`. |
+| `NEOPBX_EXTERNAL_ADDRESS` | | The public IPv4 address or host name with an IPv4 address for peers outside the local networks. The server looks a host name up every minute and writes its address, so calls after a change name the new one ([below](#a-host-name-as-the-external-address)). Saved: `nat.external_address`. |
 | `NEOPBX_LOCAL_NETWORKS` | | Networks in CIDR form, comma separated, that reach the server without NAT. Saved: `nat.local_networks`. |
 | `NEOPBX_ASTERISK_AMI_PORT` | `5038` | The port of Asterisk's manager interface on the address of `NEOPBX_ASTERISK_ARI_URL`. Asterisk reports failed SIP requests there and the server blocks their addresses ([security.md](security.md)); 0 turns it off. The port check refuses a listener on it. |
 | `NEOPBX_ASTERISK_LOG_FILES` | `off` | `on` makes Asterisk write `messages.log` and `security.log` into its log folder besides its output. Off, Asterisk logs to its output only, which the installs keep within a limit ([asterisk-config.md](asterisk-config.md#logs)). In the Docker install the files lie in the container and nothing rotates them; the native install rotates them every 15 minutes. |
@@ -51,8 +51,8 @@ variable. Settings › Network saves the SIP, RTP and NAT keys (`GET` and `PATCH
 server.config, `neopbx settings network-set`; a browser session needs a step-up, an API token
 does not). A save checks the values with `astconf.Validate`,
 writes only the keys that changed, applies Asterisk's configuration at once and answers whether
-Asterisk needs a restart (`apply.restart_needed`, `apply.restart_files`). The SIP ports and the
-NAT settings are in the transports, so they need one; the RTP range reloads. The ARI password is not a setting: the server makes it on the first start (64 hex
+Asterisk needs a restart (`apply.restart_needed`, `apply.restart_files`). The SIP ports and SIP over
+IPv6 are in the transports and need one; the NAT settings, in the same file, and the RTP range reload. The ARI password is not a setting: the server makes it on the first start (64 hex
 characters) and keeps it in `DATA_DIR/ari-password` with mode 0600. It goes into `ari.conf` and
 nowhere else; no log, answer or error names it. Remove the file to get a new one.
 
@@ -72,8 +72,9 @@ show eligible host routes that the list does not already cover in `automatic_loc
 Contact, Via and the SDP name the external address towards everybody outside the local networks
 and the server's own address inside them. From and P-Asserted-Identity name it to every phone, and
 to a line's provider when the line has no From domain of its own and the provider is not in the
-local networks. A server with a public address of its own needs no external address; with one set,
-From names the public address too when the server also has a private one.
+local networks. A server with a public address of its own needs no external address: From then names
+the public address the server sends from, also when it has a private one too
+(`astconf.WithPublicAddress`). A provider at a private address gets the one Asterisk picks.
 
 What is wrong with the two settings is on Admin Home (`nat_address`) and in the line's connection
 test ([lines.md](lines.md#test-connection)). The server reads it from the names, its own routes
@@ -82,6 +83,7 @@ from, at most once a minute (`pbx.Service.NATProblems`):
 
 | Problem | When |
 |---|---|
+| `external_unresolved` | the external address is a name the server never got an IPv4 address for, and a line needs it (Admin Home only; the connection test says `external_unknown`) |
 | `external_unknown` | the external address is a name without an IPv4 address |
 | `external_private` | the external address is a private one and a line's provider a public one |
 | `external_wrong` | the server reaches a provider from a public address of its own, and the external address is neither that nor another of its addresses; behind a NAT only the connection test can tell |
@@ -91,9 +93,25 @@ from, at most once a minute (`pbx.Service.NATProblems`):
 
 No outside service is asked for the public address, and nothing sets it by itself.
 
-A host name as the external address needs a name server that answers. When Asterisk reloads its SIP
-configuration without an answer, calls to everybody outside the local networks fail until its next
-lookup gets one (#2980).
+### A host name as the external address
+
+The server looks the name up, not Asterisk, and writes the address into the transports
+(`pbx/external.go`, #2980). Asterisk would ask at each reload of its SIP configuration, wait for a
+name server that is silent (48 s measured) and forget the address it had. So:
+
+- The name is looked up every minute. Another address is written and reloaded, without a restart, and
+  the lines that register sign in again. Of several addresses the server keeps the one it has.
+- Without an answer, or when the name is gone, calls keep the last address: over any reload, a restart
+  of Asterisk and one of the server, which reads it back from `pjsip_transports.conf`. A new name
+  without an answer keeps the address of the setting before it.
+- A server that never got an address, such as a new one without DNS, names none. Calls inside work. A
+  line that would tell its provider a private address takes emergency calls only: other calls out are
+  refused before the provider hears of them, and Admin Home says why. An emergency call goes out with
+  the server's own address and may have no sound. Calls that come in ring. Phones outside may have no
+  sound. The name is then looked up every 15 seconds.
+
+A line whose provider is a name still needs DNS for its own calls: Asterisk asks for the provider's
+address at each call, and at a reload for the addresses its calls come from.
 
 The port check at the start refuses a `NEOPBX_PORT` that is also the SIP, SIP over TLS or ARI port.
 

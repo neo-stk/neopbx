@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"time"
 
 	"github.com/pion/srtp/v3"
@@ -235,6 +236,13 @@ func (m *mediaSession) receiveMuxed(pkt []byte, from *net.UDPAddr) bool {
 	switch b := pkt[0]; {
 	case b < 4:
 		answer, nominated, ok := d.login.answerCheck(pkt, from)
+		m.mu.Lock()
+		if ok && d.controlling && !slices.ContainsFunc(d.candidates, func(c *net.UDPAddr) bool { return c.IP.Equal(from.IP) && c.Port == from.Port }) {
+			// A far side behind a NAT is reached where its check came from (a
+			// peer-reflexive candidate, RFC 8445 7.3.1.3)
+			d.candidates = append(slices.Clone(d.candidates), from)
+		}
+		m.mu.Unlock()
 		if !ok {
 			m.checkAnswered(pkt, from)
 			return true

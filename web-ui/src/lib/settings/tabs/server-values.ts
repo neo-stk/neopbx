@@ -82,9 +82,7 @@ export interface NetworkValues {
 export const RESTART_FIELDS: readonly string[] = [
 	'sip_port',
 	'sip_tls_port',
-	'sip_ipv6',
-	'external_address',
-	'local_networks'
+	'sip_ipv6'
 ];
 
 export function networkValues(n: NetworkSettings | null): NetworkValues {
