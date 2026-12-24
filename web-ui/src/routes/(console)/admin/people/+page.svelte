@@ -1,5 +1,5 @@
 <!--
-  People (/admin/people, account.view): every person the permission
+  People (/admin/people, account.view): each person the permission
   reaches, one row each that says whether a call reaches them now
   (GET /api/people, docs/people.md). Search, department and the filters
   Cannot be reached and No device live in the address
