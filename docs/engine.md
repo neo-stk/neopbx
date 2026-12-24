@@ -503,20 +503,24 @@ bridge got neither RTP nor RTCP for 60 seconds (`NPBX_LINE_SILENCE_SECONDS` on t
 `astconf.LineSilenceSeconds`), it sends a refresh of the session: an UPDATE where the other side
 takes it, else a re-INVITE with the audio as it is.
 
-- Any answer keeps the call up, a refusal too, and the question comes again after the next 60 silent
-  seconds. A call on hold in either direction, a muted member of a conference room, a fax and an
+- Any answer but 481 and 408 keeps the call up, a refusal too, and the question comes again after the next
+  60 silent seconds. A call on hold in either direction, a muted member of a conference room, a fax and an
   announcement that only goes one way therefore stay up.
-- With 481 (no such call) the call ends at once. Without any answer Asterisk waits 32 seconds for one
-  and 32 more for the answer to its BYE, so the call ends about two minutes after the line went away. The line's leg has the result `line_lost` and the call `ended_by`
-  `system`. The call log says "the other side was gone".
-- The question never goes out during a T.38 fax to a provider that takes no UPDATE, since a re-INVITE
-  speaks about the media. The fax has its own longest duration.
+- With 481 (no such call) or 408 the call ends at once. Without any answer Asterisk waits 32 seconds for
+  one and 32 more for the answer to its BYE, so the call ends about two minutes after the line went away.
+  The line's leg has the result `line_lost` and the call `ended_by` `system`. The call log says "the other
+  side was gone".
+- On a line over TCP or TLS the call stays up while the other side's address refuses the connection:
+  the question then never goes out. It comes again after the next 60 silent seconds.
+- During a T.38 fax nobody is asked: the audio is off, and the clock with it. The fax has its own longest
+  duration.
 - An emergency call is never asked and never ends for silence, nor does a call that may be the
   emergency service calling back. The engine sets `NPBX_LINE_STAYS` on their line's channel, and the
   failsafe on an emergency call's. Such a call ends when somebody on it hangs up, or when the provider
   agreed to a session timer and that runs out, as before.
 
-It works the same with the server down. The time is no setting: being asked costs a call nothing.
+It works the same with the server down, except that nothing knows then which incoming call may be a call
+back: those are asked like any other. The time is no setting: being asked costs a call nothing.
 A session timer that runs out also ends the leg with `line_lost`.
 
 ### Companions
