@@ -80,7 +80,7 @@ func (s *Service) writeWaiting(ctx context.Context) {
 		}
 	}
 	for id, p := range s.pend {
-		if !p.noRow || p.start == nil {
+		if !p.noRow || p.start == nil || p.end != nil && p.end.Empty {
 			continue
 		}
 		var err error
@@ -163,6 +163,10 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 		w, err := s.leftSpan(ctx, id)
 		if err != nil {
 			done = false
+			continue
+		}
+		if w != nil && w.End != nil && w.End.Empty {
+			done = s.dropEmpty(ctx, id, tracks) && done
 			continue
 		}
 		m, known := started{}, w != nil

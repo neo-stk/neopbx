@@ -314,7 +314,8 @@ type Engine struct {
 	moveWatchers []func(c *Call, from, to *Leg)
 	// emergenciesUnread: the journal has not said yet which emergency calls
 	// the last window had (readJournal). histories are the journal's calls that
-	// were up, for the takeover; no other one is read once noHistory is set.
+	// were up, for the takeover; no other one is read once noHistory is set, and
+	// the journal adds what is missing (CallRecord.Continued).
 	emergenciesUnread bool
 	histories         map[string]CallHistory
 	noHistory         bool
@@ -350,8 +351,11 @@ type mediaRef struct {
 	// of to the application.
 	comp Companion
 	// room is the conference room whose companion started it instead of a
-	// call.
-	room *confRoom
+	// call. bridge is the bridge such a recording runs on.
+	room   *confRoom
+	bridge asterisk.BridgeID
+	// ended runs once the recording is over (afterRecording).
+	ended func()
 }
 
 // ErrStopped is returned by Sync and Calls when the engine does not run.
@@ -865,6 +869,9 @@ func (e *Engine) mediaEvent(key string, final bool, ev asterisk.Event) {
 	}
 	if final {
 		delete(e.media, key)
+		if ref.ended != nil {
+			defer ref.ended()
+		}
 	}
 	if r := ref.room; r != nil {
 		over := final && r.notice != "" && key == playbackKey(r.notice)

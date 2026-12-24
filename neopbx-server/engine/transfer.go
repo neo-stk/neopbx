@@ -554,7 +554,7 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		// The emergency service may have moved in: the longest internal
 		// call does not end the call any more (#2581)
 		c1.stopDurationLimit()
-		c1.limitFor = 0
+		c1.limitFor, c1.limitWaits = 0, r2.doubted != nil
 	}
 	if c2.helpLine {
 		// The help line joins the first call: it keeps no number, ends its

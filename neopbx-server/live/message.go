@@ -46,6 +46,9 @@ const (
 	// (available, away, dnd, custom_1, custom_2).
 	TypeStatus = "extension.status"
 	TypeLink   = "pbx.link"
+	// TypeSettings says that calls began or stopped to run on older settings
+	// (refresh.Readings); GET /api/console/home says which.
+	TypeSettings = "settings.readings"
 	// TypeQueue carries a queue's live numbers (live/queue.go).
 	TypeQueue = "queue.changed"
 	// The chat's messages (package chat, docs/chat.md).

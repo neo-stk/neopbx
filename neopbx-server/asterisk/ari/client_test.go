@@ -808,6 +808,50 @@ func TestUnreachableAsteriskIsUnavailable(t *testing.T) {
 	}
 }
 
+// Asterisk says yes to the stop of a recording it has not begun, and records all
+// the same. The stop is asked for again until the recording is over (#2944).
+func TestAStopBeforeTheRecordingBeganIsAskedForAgain(t *testing.T) {
+	const live = "/recordings/live/r1"
+	for name, x := range map[string]struct {
+		states []string
+		stops  int
+	}{
+		"it stops":            {[]string{"done"}, 1},
+		"it is gone":          {[]string{""}, 1},
+		"it had not begun":    {[]string{"canceled", "recording", "done"}, 3},
+		"it begins and stops": {[]string{"canceled", ""}, 2},
+	} {
+		s := newARIServer(t)
+		for _, state := range x.states {
+			if state == "" {
+				s.answerFirst("GET", live, 404, `{"message":"Recording not found"}`)
+				continue
+			}
+			s.answerFirst("GET", live, 200, `{"name":"r1","state":"`+state+`"}`)
+		}
+		if err := s.client(t).StopRecording(t.Context(), "r1"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		stops := 0
+		for _, r := range s.recorded() {
+			if r.Method == "POST" && r.Path == live+"/stop" {
+				stops++
+			}
+		}
+		if stops != x.stops {
+			t.Errorf("%s: %d stops, want %d", name, stops, x.stops)
+		}
+	}
+	// One that never begins does not hold the caller for longer than they wait
+	s := newARIServer(t)
+	s.answer("GET", live, 200, `{"name":"r1","state":"canceled"}`)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if err := s.client(t).StopRecording(ctx, "r1"); err == nil {
+		t.Error("a recording that goes on counts as stopped")
+	}
+}
+
 func TestRequestsUseARIsPathsAndParameters(t *testing.T) {
 	s := newARIServer(t)
 	c := s.client(t)
@@ -860,6 +904,7 @@ func TestRequestsUseARIsPathsAndParameters(t *testing.T) {
 		"POST /bridges/c1/play/c1-p2?lang=de&media=sound%3Aa%2Ctone%3Aring",
 		"POST /channels/c1/record?beep=true&format=wav&ifExists=overwrite&maxDurationSeconds=90&name=rec%2Fc1",
 		"POST /recordings/live/rec%2Fc1/stop",
+		"GET /recordings/live/rec%2Fc1",
 		"POST /channels/c1/snoop/s1?app=neopbx&appArgs=listen%2Cc1&spy=both&whisper=none",
 		"POST /channels/externalMedia?app=neopbx&channelId=m1&data=0f6c3b5e-1d2a-4b7c-9e8f-102030405060&encapsulation=audiosocket&external_host=127.0.0.1%3A40000&format=slin16&transport=tcp",
 		"PUT /deviceStates/Stasis:user-bob?deviceState=INUSE",

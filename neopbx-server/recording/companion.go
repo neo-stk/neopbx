@@ -1185,6 +1185,15 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		}
 		e.Tracks = append(e.Tracks, trackInfo{Name: t.name, OffsetMS: t.started.Sub(first).Milliseconds(), Channel: channel})
 	}
+	refused := slices.ContainsFunc(sp.tracks, func(t *trackState) bool { return t.done && t.started.IsZero() })
+	if e.Empty = !refused && heldNothing(first, sp.start, now, result); e.Empty {
+		for _, t := range sp.tracks {
+			for _, p := range t.earlier {
+				e.Tracks = append(e.Tracks, trackInfo{Name: p.name})
+			}
+			e.Tracks = append(e.Tracks, trackInfo{Name: t.name})
+		}
+	}
 	switch {
 	case first.IsZero():
 	case result == ResultFax:

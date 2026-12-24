@@ -139,7 +139,9 @@ func (f *Fake) Record(ctx context.Context, req asterisk.RecordRequest) error {
 		started:   f.clock.Now(),
 	}
 	f.recordings[req.Name] = r
-	f.emitLocked(asterisk.RecordingStarted{At: f.at(), Recording: r.Recording})
+	if r.late = f.startsLate; !r.late {
+		f.emitLocked(asterisk.RecordingStarted{At: f.at(), Recording: r.Recording})
+	}
 	if req.MaxDuration > 0 {
 		name := req.Name
 		r.timer = f.clock.AfterFunc(req.MaxDuration, func() {
@@ -176,9 +178,37 @@ func (f *Fake) endRecording(ctx context.Context, op, action, name string, state 
 }
 
 func (f *Fake) finishRecordingLocked(name string, state asterisk.RecordingState) {
+	if r := f.endRecordingLocked(name, state); r != nil {
+		if r.late {
+			begun := r.Recording
+			begun.State = asterisk.RecordingStateRecording
+			f.emitLocked(asterisk.RecordingStarted{At: f.at(), Recording: begun})
+		}
+		f.emitLocked(asterisk.RecordingFinished{At: f.at(), Recording: r.Recording})
+	}
+}
+
+// LoseRecordingEnds has nobody hear of the end of a recording whose bridge is
+// removed while it runs: Asterisk reports it through the bridge.
+func (f *Fake) LoseRecordingEnds() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.endsLost = true
+}
+
+// DelayRecordingStarts has Asterisk report that a recording began only as it
+// ends, as when it is stopped at once.
+func (f *Fake) DelayRecordingStarts(late bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.startsLate = late
+}
+
+// endRecordingLocked ends a recording without an event; nil when there is none.
+func (f *Fake) endRecordingLocked(name string, state asterisk.RecordingState) *recording {
 	r, ok := f.recordings[name]
 	if !ok {
-		return
+		return nil
 	}
 	if r.timer != nil {
 		r.timer.Stop()
@@ -196,7 +226,7 @@ func (f *Fake) finishRecordingLocked(name string, state asterisk.RecordingState)
 		}
 		f.stored[name] = recordingFile(r.started, now, r.muted)
 	}
-	f.emitLocked(asterisk.RecordingFinished{At: f.at(), Recording: r.Recording})
+	return r
 }
 
 // SetDeviceState sets a device state.

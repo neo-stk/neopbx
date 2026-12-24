@@ -141,6 +141,9 @@ func (s *Store) Invalidate() { s.cache.Invalidate() }
 // runs it as a job.
 func (s *Store) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
+// Behind is since when the engine's reading lacks a change, and why.
+func (s *Store) Behind() (since time.Time, err error) { return s.cache.Behind() }
+
 // Running returns a flow's published version for the engine, compiled,
 // from memory. ErrNotPublished when the flow has none.
 func (s *Store) Running(ctx context.Context, id int64) (*Running, error) {

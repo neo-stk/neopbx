@@ -345,17 +345,26 @@ func (r *roomRecorder) countTurn(l *engine.LiveRoom) (halted, again bool) {
 	r.halted = true
 	l.Logger().Warn("the recording notice was missed too often; the conference is not recorded any more", "call", by.ID)
 	note("recording.halted", by, r.halts)
-	if r.span == nil && r.last.Recording != "" {
+	if r.span == nil {
 		// The file ended when the notice began again
-		if r.cut.Recording != r.last.Recording {
-			r.cut = r.last
-		}
-		r.cut.Reason = CutHalted
-		r.svc.enqueue(roomHalted{ID: r.last.Recording, From: r.last.From})
+		r.haltLast()
 	}
 	r.drop(l, "stopped")
 	r.sayStopped(l, func(bool) {})
 	return true, false
+}
+
+// haltLast says of the last file of this conference that it is the last one as
+// the notice was missed too often.
+func (r *roomRecorder) haltLast() {
+	if r.last.Recording == "" {
+		return
+	}
+	if r.cut.Recording != r.last.Recording {
+		r.cut = r.last
+	}
+	r.cut.Reason = CutHalted
+	r.svc.enqueue(roomHalted{ID: r.last.Recording, From: r.last.From})
 }
 
 // sayStopped tells the room, once Asterisk answered, whether its recording
@@ -767,16 +776,24 @@ func (r *roomRecorder) endSpan(l *engine.LiveRoom, result string) {
 			e.Cut.Reason = CutNoticeMissed
 		}
 	}
-	e.Cut.LeftOut = sp.people
-	if sp.people && e.Cut.Reason == "" {
-		e.Cut.Reason, e.Cut.From = CutLeftOut, sp.start
-	} else if e.Cut.Reason != "" {
-		r.cut = e.Cut.live(sp.id)
-	}
-	r.last = engine.RecordingCut{Recording: sp.id, From: sp.moment(end), LeftOut: sp.people}
-	if !sp.began.IsZero() {
+	if e.Empty = heldNothing(sp.began, sp.start, now, result); e.Empty {
+		// The file before it is the last one of this conference
 		e.Tracks = []trackInfo{{Name: sp.track}}
-		e.LimitMS = sp.limit(end)
+		if r.halted {
+			r.haltLast()
+		}
+	} else {
+		e.Cut.LeftOut = sp.people
+		if sp.people && e.Cut.Reason == "" {
+			e.Cut.Reason, e.Cut.From = CutLeftOut, sp.start
+		} else if e.Cut.Reason != "" {
+			r.cut = e.Cut.live(sp.id)
+		}
+		r.last = engine.RecordingCut{Recording: sp.id, From: sp.moment(end), LeftOut: sp.people}
+		if !sp.began.IsZero() {
+			e.Tracks = []trackInfo{{Name: sp.track}}
+			e.LimitMS = sp.limit(end)
+		}
 	}
 	for _, c := range l.Calls() {
 		if i, ok := sp.segments[c.ID]; ok {

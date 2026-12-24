@@ -73,6 +73,51 @@ type CallHistory struct {
 	Segments []Segment
 }
 
+// With is the history of a call that went on: what it did so far, with the legs
+// and segments of now in place of the same ones and after the others. A leg is
+// its channel, a segment what began at that moment.
+func (h CallHistory) With(legs []LegRecord, segments []Segment) ([]LegRecord, []Segment) {
+	outLegs := slices.Clone(h.Legs)
+	for _, l := range legs {
+		if i := slices.IndexFunc(outLegs, func(o LegRecord) bool { return o.Channel == l.Channel }); i >= 0 {
+			outLegs[i] = l
+		} else {
+			outLegs = append(outLegs, l)
+		}
+	}
+	out := slices.Clone(h.Segments)
+	taken := make([]bool, len(out))
+	for _, s := range segments {
+		i := slices.IndexFunc(out[:len(taken)], s.same)
+		for i >= 0 && taken[i] {
+			next := slices.IndexFunc(out[i+1:len(taken)], s.same)
+			if next < 0 {
+				i = -1
+				break
+			}
+			i += 1 + next
+		}
+		if i >= 0 {
+			out[i], taken[i] = s, true
+		} else {
+			out = append(out, s)
+		}
+	}
+	return outLegs, out
+}
+
+// same reports whether a segment is the one the journal has as o: the database
+// keeps milliseconds, and a step of a call flow gets its recording as it ends.
+func (s Segment) same(o Segment) bool {
+	switch {
+	case s.Kind != o.Kind, s.RecordingID != o.RecordingID && (o.RecordingID != "" || s.Kind == "recording"):
+		return false
+	case s.Kind == "recording" && s.RecordingID != "":
+		return true
+	}
+	return s.StartedAt.UnixMilli() == o.StartedAt.UnixMilli() && s.ExtensionID == o.ExtensionID && s.Target == o.Target
+}
+
 // JournalHistories is a JournalReader that gives back every call at once that
 // was up when the server before stopped. The engine asks it before it takes the
 // calls over, so none of them waits for the database (#2922).
@@ -1392,16 +1437,19 @@ func legOfSnapshot(sl adoptLeg) *Leg {
 func (e *Engine) adoptRecordOf(s adoptSnapshot, legs []*Leg) (CallRecord, int) {
 	rec := CallRecord(s.Head)
 	rec.EndedAt, rec.Outcome, rec.EndedBy, rec.Cause = time.Time{}, "", "", 0
-	rec.Legs, rec.Segments = nil, nil
+	rec.Legs, rec.Segments, rec.Continued = nil, nil, false
 	if h, ok := e.histories[s.Call]; ok {
 		rec.Legs, rec.Segments = slices.Clone(h.Legs), slices.Clone(h.Segments)
-	} else if r, ok := e.cfg.Journal.(JournalReader); ok && !e.noHistory {
+	} else if e.noHistory {
+		rec.Continued = true
+	} else if r, ok := e.cfg.Journal.(JournalReader); ok {
 		ctx, cancel := e.command()
 		hl, hs, found, err := r.History(ctx, s.Call)
 		cancel()
 		if err != nil {
 			e.noHistory = true // the next call does not wait for it too
-			e.log.Warn("could not read the history of an adopted call; it starts from the snapshot", "call", s.Call, "err", err)
+			rec.Continued = true
+			e.log.Warn("could not read the history of an adopted call; the journal adds it later", "call", s.Call, "err", err)
 		} else if found {
 			rec.Legs, rec.Segments = hl, hs
 		}

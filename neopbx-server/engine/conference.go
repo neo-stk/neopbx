@@ -232,7 +232,10 @@ type confRoom struct {
 
 func (e *Engine) confs() *confState {
 	if e.conf == nil {
-		e.conf = &confState{rooms: map[string]*confRoom{}, bridges: map[asterisk.BridgeID]*confRoom{}, failures: map[string][]time.Time{},
+		// The number begins at the clock: the bridge of a room that closed may
+		// stay a while, also over a restart, and Asterisk refuses a second one
+		// with its id
+		e.conf = &confState{seq: int(e.now().Unix()), rooms: map[string]*confRoom{}, bridges: map[asterisk.BridgeID]*confRoom{}, failures: map[string][]time.Time{},
 			roomLocked: map[string]bool{}}
 	}
 	return e.conf
@@ -916,14 +919,28 @@ func (e *Engine) closeRoom(r *confRoom) {
 		}
 	}
 	delete(st.rooms, r.room.ID)
-	ctx, cancel := e.command()
-	err := e.port.DestroyBridge(ctx, r.bridge)
-	cancel()
-	if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-		e.log.Warn("could not destroy a conference bridge; the orphan check removes it", "bridge", r.bridge, "err", err)
-		// Leave it to the orphan check after the next reconnect.
+	remove := func() {
+		ctx, cancel := e.command()
+		err := e.port.DestroyBridge(ctx, r.bridge)
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not destroy a conference bridge; the orphan check removes it", "bridge", r.bridge, "err", err)
+			// Leave it to the orphan check after the next reconnect.
+		}
+		delete(st.bridges, r.bridge)
 	}
-	delete(st.bridges, r.bridge)
+	for key, ref := range e.media {
+		switch {
+		case ref.room != r:
+		case ref.bridge == "":
+			delete(e.media, key) // a prompt: Asterisk reports its end through the bridge
+		case ref.bridge == r.bridge:
+			// More than one when the last one began right after a stop
+			next := remove
+			remove = func() { e.afterRecording(key, next) }
+		}
+	}
+	remove()
 }
 
 // confMusic plays music to the room while one person is alone in it (when

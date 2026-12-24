@@ -118,6 +118,10 @@ const (
 	// older build than the server expects (pbx.ExpectedAsteriskLevel, P159);
 	// what needs the newer one stays off until it is updated.
 	AttentionAsteriskOutdated = "asterisk_outdated"
+	// AttentionCallSettingsOld: calls run on older settings, as the database
+	// could not be read again after a change (#2943); details name since when
+	// and the reason: timeout or error.
+	AttentionCallSettingsOld = "call_settings_old"
 	// AttentionOpusMissing: Asterisk runs without its Opus module, so
 	// calls use the other codecs (#2650).
 	AttentionOpusMissing = "opus_missing"
@@ -359,7 +363,7 @@ type HomeAnswer struct {
 }
 
 // AttentionItem is one problem that needs an admin's attention now, with one
-// action leading to the page that fixes it.
+// action leading to the page that fixes it. Href is "" when no page does.
 type AttentionItem struct {
 	Kind     string            `json:"kind"`
 	Severity string            `json:"severity"`
@@ -498,6 +502,16 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var attention []AttentionItem
+
+	// For every admin: what they change does not hold for calls meanwhile
+	if since, err := h.d.Readings.Behind(); !since.IsZero() {
+		item := AttentionItem{Kind: AttentionCallSettingsOld, Severity: SeverityWarning, Count: 1,
+			Details: map[string]string{"since": engine.FormatTime(since), "reason": "error"}}
+		if errors.Is(err, context.DeadlineExceeded) {
+			item.Details["reason"] = "timeout"
+		}
+		attention = append(attention, item)
+	}
 
 	// 1. Server-level checks (server.config)
 	if g.Has("server.config") {
@@ -1222,7 +1236,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionRecordingsBehind, AttentionRecordingsWithoutCall, AttentionFilesAway, AttentionRecordingsWaiting, AttentionFilesWaiting, AttentionPhoneLoginPending, AttentionAsteriskOutdated, AttentionCallSettingsOld, AttentionOpusMissing, AttentionSIPRequestsLimited, AttentionClockWrong:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2

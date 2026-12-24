@@ -53,6 +53,7 @@ const RELOAD_TYPES = new Set([
 	'device.registration',
 	'trunk.state',
 	'pbx.link',
+	'settings.readings',
 	'voicemail.message_created',
 	'voicemail.message_deleted',
 	'voicemail.box_updated',
@@ -639,6 +640,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_call_records_action')
 			};
 		}
+		case 'call_settings_old':
+			return {
+				title: t('home.att_call_settings_title', { since: formatDateTime(d.since ?? '') }),
+				detail: t(d.reason === 'timeout' ? 'home.att_call_settings_timeout' : 'home.att_call_settings_error'),
+				actionLabel: ''
+			};
 		case 'lookup_sign_in_needed':
 			return {
 				title: t('home.att_lookup_sign_in_title', { names: d.names ?? '' }),

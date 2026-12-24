@@ -530,9 +530,37 @@ func (c *Client) Record(ctx context.Context, req asterisk.RecordRequest) error {
 	})
 }
 
-// StopRecording ends a recording and keeps the file.
+// stopAgain is the pause before a stop Asterisk forgot is asked for again.
+const stopAgain = 10 * time.Millisecond
+
+// StopRecording ends a recording and keeps the file. Asterisk answers the stop
+// of a recording it has not begun yet with success, calls it canceled and
+// records all the same (#2944). So the stop is asked for until the recording is
+// over or stops.
 func (c *Client) StopRecording(ctx context.Context, name string) error {
-	return c.do(ctx, "stop recording", http.MethodPost, "recordings/live/"+seg(name)+"/stop", nil, nil, nil, nil)
+	for {
+		if err := c.do(ctx, "stop recording", http.MethodPost, "recordings/live/"+seg(name)+"/stop", nil, nil, nil, nil); err != nil && !errors.Is(err, asterisk.ErrConflict) {
+			return err
+		}
+		var live struct {
+			State asterisk.RecordingState `json:"state"`
+		}
+		if err := c.do(ctx, "get live recording", http.MethodGet, "recordings/live/"+seg(name), nil, nil, &live, nil); errors.Is(err, asterisk.ErrNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		switch live.State {
+		case asterisk.RecordingStateCanceled, asterisk.RecordingStateQueued, asterisk.RecordingStateRecording, asterisk.RecordingStatePaused:
+		default:
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return &asterisk.Error{Op: "stop recording", Kind: asterisk.ErrUnavailable, Err: ctx.Err()}
+		case <-time.After(stopAgain):
+		}
+	}
 }
 
 // CancelRecording ends a recording and drops the file.

@@ -25,6 +25,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
@@ -132,6 +133,7 @@ type Service struct {
 	settingsV atomic.Pointer[Settings]
 	full      atomic.Bool
 	dirty     atomic.Bool
+	lag       refresh.Lag
 	port      atomic.Pointer[portBox]
 
 	mu    sync.Mutex
@@ -259,8 +261,18 @@ type ended struct {
 	NoTranscript bool
 	// Cut says where and why a room's file ends early.
 	Cut Cut
+	// Empty: the span ended before Asterisk began to record it (heldNothing).
+	// Nothing stays of it, neither its row nor what Asterisk wrote after all.
+	Empty bool
 	// saved: the row has the end already (writeRows, saveEnd).
 	saved bool
+}
+
+// heldNothing reports whether a span ended before Asterisk began to record it,
+// moments after it was asked to: somebody stopped it at once, or who talks
+// changed. One that did not begin for longer than that has failed.
+func heldNothing(began, asked, now time.Time, result string) bool {
+	return began.IsZero() && result != "failed" && now.Sub(asked) < 5*time.Second
 }
 
 type trackDone struct {
@@ -394,6 +406,7 @@ func (s *Service) Companions(c *engine.Call) []engine.Companion {
 // Changed says the rules or the settings changed; the recorders read the
 // new ones within a second.
 func (s *Service) Changed() {
+	s.lag.Changed()
 	s.dirty.Store(true)
 	s.poke()
 }
@@ -413,7 +426,9 @@ func (s *Service) storageFullHit() { s.poke() }
 func (s *Service) Key() *Key       { return s.key }
 
 // Reload reads the rules and settings now.
-func (s *Service) Reload(ctx context.Context) error {
+func (s *Service) Reload(ctx context.Context) (err error) {
+	began := time.Now()
+	defer func() { s.lag.Read(began, err, !s.dirty.Load()) }()
 	rules, err := AllRules(ctx, s.o.Store)
 	if err != nil {
 		return err
@@ -427,6 +442,10 @@ func (s *Service) Reload(ctx context.Context) error {
 	s.roomsChanged()
 	return nil
 }
+
+// Behind is since when calls are recorded by older rules or settings, and why:
+// while the new ones could not be read (refresh.Lag).
+func (s *Service) Behind() (since time.Time, err error) { return s.lag.Failed() }
 
 // notice resolves a prompt of the recording group to media, as the
 // department (a call's or a room's) says it.
@@ -740,7 +759,9 @@ func (s *Service) endRow(ctx context.Context, id string, p *pending) {
 		}
 		p.noEnd = false
 	}
-	s.dropSpan(ctx, id)
+	if !p.end.Empty { // else the next server has to know it until the audio is gone
+		s.dropSpan(ctx, id)
+	}
 }
 
 func (s *Service) maybeFinish(ctx context.Context, id string, p *pending) {
@@ -761,6 +782,24 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		return
 	}
 	if p.finished {
+		delete(s.pend, id)
+		return
+	}
+	if p.end.Empty {
+		if p.noEnd && !p.noRow {
+			s.endRow(ctx, id, p)
+		}
+		names := make([]string, 0, len(p.end.Tracks))
+		for _, t := range p.end.Tracks {
+			names = append(names, t.Name)
+		}
+		if p.noEnd && !p.noRow || s.anyLive(ctx, names) {
+			return // tried again
+		}
+		if !s.dropEmpty(ctx, id, names) {
+			p.endedAt = s.o.Now() // tried again in a while
+			return
+		}
 		delete(s.pend, id)
 		return
 	}
@@ -794,6 +833,17 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	}
 	s.CheckStorage(ctx)
 	p.answer(err)
+}
+
+// dropEmpty removes what Asterisk has of a span that held nothing. While it
+// cannot, it reports false and Asterisk keeps the word that says so: without it
+// the next server would make a recording of the audio.
+func (s *Service) dropEmpty(ctx context.Context, id string, tracks []string) bool {
+	if port := s.recordings(); port == nil || !s.dropTracks(ctx, port, tracks) {
+		return false
+	}
+	s.dropSpan(ctx, id)
+	return true
 }
 
 // notKept notes that a span's file did not come out, when it was a message.
@@ -970,14 +1020,17 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 }
 
 // dropTracks removes Asterisk's copies of tracks.
-func (s *Service) dropTracks(ctx context.Context, port asterisk.Recordings, names []string) {
+func (s *Service) dropTracks(ctx context.Context, port asterisk.Recordings, names []string) (gone bool) {
+	gone = true
 	for _, name := range names {
 		dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		if err := port.DeleteStoredRecording(dctx, name); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
 			s.log.Warn("could not remove Asterisk's copy of a track", "track", name, "err", err)
+			gone = false
 		}
 		cancel()
 	}
+	return gone
 }
 
 // writeFinal moves or encrypts the merged file to its place and returns
@@ -1117,6 +1170,15 @@ func (s *Service) recover(ctx context.Context) bool {
 					l.state, l.limit = StateProcessing, w.End.LimitMS
 					if len(w.End.Tracks) > 0 {
 						tracks = w.End.Tracks
+					}
+					if w.End.Empty {
+						// No file is made of it, which could fail and leave the audio
+						names := make([]string, 0, len(tracks))
+						for _, t := range tracks {
+							names = append(names, t.Name)
+						}
+						done = s.dropEmpty(ctx, l.id, names) && done
+						continue
 					}
 				}
 			}
@@ -1544,6 +1606,10 @@ func (s *Service) saveEnd(m *ended) {
 // and where its file is cut. It reports false when there is no such row: it is
 // not written yet, was deleted, or has its end.
 func writeEnd(ctx context.Context, q store.Querier, m ended) (bool, error) {
+	if m.Empty {
+		_, err := q.Exec(ctx, `DELETE FROM recordings WHERE id = ? AND state = ?`, m.ID, StateRecording)
+		return err == nil, err
+	}
 	pauses, _ := json.Marshal(m.Pauses)
 	var paused int64
 	for _, ps := range m.Pauses {

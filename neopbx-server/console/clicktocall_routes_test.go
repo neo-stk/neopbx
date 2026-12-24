@@ -2,12 +2,14 @@ package console
 
 import (
 	"context"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	intclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
@@ -228,7 +230,11 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 		}
 		svc.Start(context.Background())
 		t.Cleanup(svc.Stop)
-		s := newServerWith(t, db, nil, func(o *Options) { o.PBX = svc })
+		cs, err := calling.New(db, "test-only-server-secret-of-some-length")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := newServerWith(t, db, nil, func(o *Options) { o.PBX, o.Calling = svc, cs })
 		owner := s.setup()
 		main := defaultDepartment(t, owner)
 		ben := s.addUser(owner, "ben", main, "user")
@@ -319,6 +325,52 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 				}
 			}
 		}
+		// A token that may not place calls does not place this one either
+		viewer := s.client("192.0.2.66")
+		viewer.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "wallboard", "permissions": []string{"call.view"}}).want(t, 201, "scoped token").data()["token"].(string)
+		for _, body := range []map[string]any{{"number": "112"}, {"number": "112", "extension_id": x305}} {
+			if a := viewer.do("POST", "/api/calls", body); a.status != 403 {
+				t.Errorf("a token without the right to place calls, %v: %d %s", body, a.status, a.raw)
+			}
+		}
+		// A person's own call to an emergency number waits for no database
+		// once the request is signed in, by either road; one for somebody else
+		// is allowed first (#2937)
+		stands := make(chan struct{})
+		restore := db.SetQueryHook(func(ctx context.Context, _ string) {
+			if stack := string(debug.Stack()); strings.Contains(stack, "clicktocall.(*handlers)") || strings.Contains(stack, "calling.(*handlers)") || strings.Contains(stack, "AuditBeside") {
+				select {
+				case <-stands:
+				case <-ctx.Done():
+				}
+			}
+		})
+		var ids []string
+		for _, x := range []struct {
+			c    *client
+			path string
+			body map[string]any
+		}{{benC, "/api/clicktocall/call", map[string]any{"number": "112"}}, {token, "/api/clicktocall/call", map[string]any{"number": "110"}},
+			{benC, "/api/calls", map[string]any{"number": "112"}}, {benC, "/api/calls", map[string]any{"number": "112", "extension_id": x301}}} {
+			began := time.Now()
+			a := x.c.do("POST", x.path, x.body)
+			if took := time.Since(began); a.status != 201 || took > 3*time.Second {
+				t.Fatalf("%s %v while the database stands still: %d %s after %v", x.path, x.body, a.status, a.raw, took)
+			}
+			ids = append(ids, a.data()["id"].(string))
+			handedOn(ids[len(ids)-1], benPhone)
+		}
+		close(stands)
+		restore()
+		for _, id := range ids {
+			var details string
+			for deadline := time.Now().Add(5 * time.Second); details == "" && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+				_ = db.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'call.started' AND target_id = ?`, id).Scan(&details)
+			}
+			if !strings.Contains(details, `"extension":"301"`) {
+				t.Errorf("the audit entry of call %s: %q", id, details)
+			}
+		}
 		// Behind an outside line that starts with *, an emergency number
 		// is one for the caller, as the engine reads it: placed, never a
 		// dial code. The rest after the line that is no emergency number
@@ -328,6 +380,7 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 			store.TimeValue(time.Now()), store.TimeValue(time.Now())); err != nil {
 			t.Fatal(err)
 		}
+		cs.Changed()
 		if a := benC.do("POST", "/api/clicktocall/call", map[string]any{"number": "*9112"}); a.status != 201 {
 			t.Errorf("click to call *9112 behind an outside line *9: %d %s", a.status, a.raw)
 		} else {

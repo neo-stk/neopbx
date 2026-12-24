@@ -146,6 +146,9 @@ func (s *Service) Invalidate() { s.cache.Invalidate() }
 // runs it as a job.
 func (s *Service) KeepCurrent(ctx context.Context) { s.cache.Run(ctx) }
 
+// Behind is since when the engine's reading lacks a change, and why.
+func (s *Service) Behind() (since time.Time, err error) { return s.cache.Behind() }
+
 // CheckedToken is a token Discord accepted, with what it said about the
 // bot.
 type CheckedToken struct {

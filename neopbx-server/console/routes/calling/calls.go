@@ -1,6 +1,7 @@
 package calling
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -419,6 +420,15 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	// settings (P147a): only the person's own call, placed by them signed
 	// in (never by an API token), counts as theirs.
 	mine := false
+	if p := authn.From(r); p != nil && p.Grants.ActsForSelf() {
+		// A person's own emergency call is known from memory and waits for no
+		// database (#2937)
+		if own, ok := h.s.Directory().OwnEmergency(r.Context(), p.Account.ID, in.Number); ok && (in.ExtensionID == "" || in.ExtensionID == own.ID) {
+			h.emergencyCall(w, r, own, engine.CallRequest{ExtensionID: own.ID, DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous,
+				CallerID: in.CallerID, Own: authn.SignedIn(r), Personal: true})
+			return
+		}
+	}
 	if in.ExtensionID == "" {
 		own, ok := h.ownExtension(r)
 		if !ok {
@@ -467,17 +477,9 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		off(w, r)
 		return
 	}
-	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous, CallerID: in.CallerID,
+	id, ok := h.place(w, r, engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous, CallerID: in.CallerID,
 		Own: mine && authn.SignedIn(r), Personal: mine})
-	switch {
-	case errors.Is(err, engine.ErrNoDevice):
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
-		return
-	case errors.Is(err, engine.ErrUnknown):
-		problem(w, r, calling.ErrExtensionNotFound)
-		return
-	case err != nil:
-		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
+	if !ok {
 		return
 	}
 	routeutil.AuditAfter(r, h.d, "call.started", id, func(tx *store.Tx) error {
@@ -485,6 +487,42 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 			Details: calling.AuditNumber(r.Context(), tx, startedDetails(x.Number, in.CallerID, in.DeviceID), in.Number)})
 	})
 	kit.Created(w, r, callStarted{ID: id})
+}
+
+// emergencyCall calls an emergency number from the person's own extension x. The
+// engine picks the line and the number shown.
+func (h *handlers) emergencyCall(w http.ResponseWriter, r *http.Request, x engine.Extension, req engine.CallRequest) {
+	if h.d.PBX == nil {
+		off(w, r)
+		return
+	}
+	id, ok := h.place(w, r, req)
+	if !ok {
+		return
+	}
+	dept, _ := routeutil.ParseID(x.DepartmentID)
+	routeutil.AuditBeside(r, h.d, "call.started", id, func(ctx context.Context, tx *store.Tx) error {
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "call.started", TargetType: "call", TargetID: id, DepartmentID: dept,
+			Details: calling.AuditNumber(ctx, tx, startedDetails(x.Number, req.CallerID, req.DeviceID), req.Number)})
+	})
+	kit.Created(w, r, callStarted{ID: id})
+}
+
+// place has the engine place a call; ok is false when it answered the request
+// already.
+func (h *handlers) place(w http.ResponseWriter, r *http.Request, req engine.CallRequest) (id string, ok bool) {
+	id, err := h.d.PBX.MakeCall(r.Context(), req)
+	switch {
+	case errors.Is(err, engine.ErrNoDevice):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
+	case errors.Is(err, engine.ErrUnknown):
+		problem(w, r, calling.ErrExtensionNotFound)
+	case err != nil:
+		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
+	default:
+		return id, true
+	}
+	return "", false
 }
 
 // startedDetails are the audit details of a started call: the extension,

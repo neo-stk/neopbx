@@ -9,10 +9,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/discord"
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/transcripts"
 	"io"
 	"log"
@@ -511,10 +513,16 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	defer discordService.Manager().Close()
 	calls.OnChange(discordService.Invalidate)
 	registry.Add("discord channels", discordService.KeepCurrent)
-	link, err := startPBX(ctx, cfg, db, bus, mc, certManager, calls, statuses, pres, sec, registry, mediaFolder.Library(), queueService, hub, vm, notifier, rec, feats, mediaFolder, faxes, sup, points, flowRuntime, meetingService, widgets, lookups, discordService, bundle)
+	readings := &refresh.Readings{Changed: func() {
+		bus.Publish(events.Event{Type: live.BusType, Payload: &live.Message{Type: live.TypeSettings, At: httpx.TimeOf(time.Now())}})
+	}}
+	link, err := startPBX(ctx, cfg, db, bus, mc, certManager, calls, statuses, pres, sec, registry, mediaFolder.Library(), queueService, hub, vm, notifier, rec, feats, mediaFolder, faxes, sup, points, flowRuntime, meetingService, widgets, lookups, discordService, bundle, readings)
 	if err != nil {
 		log.Printf("FATAL: the link to Asterisk: %v", err)
 		return exitFailed
+	}
+	if link != nil {
+		readings.Add(flows.Behind)
 	}
 	// Remote site gateways: the relay toward Asterisk, their phones'
 	// provisioning and the QUIC tunnel (docs/sbc.md).
@@ -544,7 +552,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	srv, err := console.New(console.Options{
 		Config: cfg, Store: db, Bus: bus, I18n: bundle, WebUI: ui, Metrics: mc, Jobs: registry, PBX: link, Live: hub, Calling: calls, Forwarding: statuses, Presence: pres, Queues: queueService, Supervisor: sup, Voicemail: vm, Fax: faxes, Certs: certManager, Clock: clockCheck, Media: mediaFolder, Push: push, MobilePush: mobile, Notifier: notifier, Recording: rec, Lookup: lookups,
 		Security: sec, CallLimits: callLimits, Webhooks: webhookService, RoutePoints: points, Sites: siteSrv.svc, Widgets: widgets,
-		PhoneStore: phones, Meetings: meetingService, CallFlows: flows, Discord: discordService, Secret: secret, Version: version(), Commit: Commit, BuildDate: BuildDate, Restart: askRestart,
+		PhoneStore: phones, Meetings: meetingService, CallFlows: flows, Readings: readings, Discord: discordService, Secret: secret, Version: version(), Commit: Commit, BuildDate: BuildDate, Restart: askRestart,
 	})
 	if err != nil {
 		log.Printf("FATAL: %v", err)

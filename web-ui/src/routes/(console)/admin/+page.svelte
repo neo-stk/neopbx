@@ -219,7 +219,7 @@
 									title={copy.title}
 									detail={copy.detail}
 									action={copy.actionLabel}
-									href={link(item.href)}
+									href={item.href ? link(item.href) : undefined}
 								/>
 							</li>
 						{/each}

@@ -775,6 +775,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'call_settings_old',
+				severity: 'warning',
+				count: 1,
+				href: '',
+				details: { since: '2026-12-05T09:30:00.000Z', reason: 'timeout' }
+			},
+			title: `Calls run on older settings since ${formatDateTime('2026-12-05T09:30:00.000Z')}`,
+			detail:
+				'The database does not answer in time. What was changed since then does not hold for calls yet. The server tries again on its own.',
+			action: ''
+		},
+		{
+			item: {
 				kind: 'recordings_behind',
 				severity: 'warning',
 				count: 1,

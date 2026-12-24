@@ -260,6 +260,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	// When it came in decides: a call-back that waits in a menu, a queue or
 	// a group past the window stays one
 	c.caller.calledBack = c.emergencyCallBack()
+	if e.emergenciesUnread {
+		c.caller.doubted = []string{c.rec.DepartmentID}
+	}
 	c.publish(LiveCallStarted)
 
 	refuse := t.RefuseCause

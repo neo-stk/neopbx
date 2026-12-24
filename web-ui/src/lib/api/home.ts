@@ -83,7 +83,8 @@ export const ATTENTION_KINDS = [
 	'backup_target_other_server',
 	'standby_sync_failed',
 	'voicemail_wrong_pins',
-	'phone_identity_changed'
+	'phone_identity_changed',
+	'call_settings_old'
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 

@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 	"net/http"
@@ -143,6 +144,8 @@ type Options struct {
 	// store gives one over cfg.MediaDir without sound packs.
 	Media *media.Service
 
+	// Readings say when calls run on older settings; nil never does.
+	Readings *refresh.Readings
 	// Recording records calls; nil with a store makes one over the media
 	// folder.
 	Recording *recording.Service
@@ -476,6 +479,7 @@ func New(o Options) (*Server, error) {
 		Config:       cfg,
 		Store:        o.Store,
 		Bus:          o.Bus,
+		Readings:     o.Readings,
 		I18n:         o.I18n,
 		Limits:       set,
 		Sockets:      sockets,

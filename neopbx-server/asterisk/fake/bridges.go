@@ -134,6 +134,10 @@ func (f *Fake) DestroyBridge(ctx context.Context, id asterisk.BridgeID) error {
 	}
 	for name, r := range f.recordings {
 		if r.bridge == id {
+			if f.endsLost {
+				f.endRecordingLocked(name, asterisk.RecordingStateDone)
+				continue
+			}
 			f.finishRecordingLocked(name, asterisk.RecordingStateDone)
 		}
 	}

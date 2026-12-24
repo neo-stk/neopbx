@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/refresh"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -42,6 +43,7 @@ type Directory struct {
 	// includes. A reading started after change n includes it.
 	want, have uint64
 	running    bool
+	lag        refresh.Lag
 	kick       chan struct{}
 	// loaded is closed and replaced after every attempt to read.
 	loaded  chan struct{}
@@ -112,11 +114,23 @@ func (s *Store) Directory() *Directory {
 func (d *Directory) Invalidate() {
 	d.mu.Lock()
 	d.want++
+	d.lag.Changed()
 	d.mu.Unlock()
 	select {
 	case d.kick <- struct{}{}:
 	default:
 	}
+}
+
+// Behind is since when calls run on a directory that lacks a change, and why
+// (refresh.Lag).
+func (d *Directory) Behind() (since time.Time, err error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.running || d.snap.Load() == nil {
+		return since, nil
+	}
+	return d.lag.Behind()
 }
 
 // refreshTimeout bounds one reading of the tables.
@@ -174,6 +188,7 @@ func (d *Directory) refresh(ctx context.Context) error {
 	d.mu.Lock()
 	gen, load := d.want, d.load
 	d.mu.Unlock()
+	began := time.Now()
 	lctx, cancel := context.WithTimeout(ctx, refreshTimeout)
 	snap, err := load(lctx)
 	cancel()
@@ -184,6 +199,7 @@ func (d *Directory) refresh(ctx context.Context) error {
 		d.snap.Store(snap)
 		d.have = gen
 	}
+	d.lag.Read(began, err, d.have == d.want)
 	d.lastErr = err
 	close(d.loaded)
 	d.loaded = make(chan struct{})
@@ -330,6 +346,44 @@ func (d *Directory) Holder(ctx context.Context, extensionID string, at time.Time
 		}
 	}
 	return 0, nil
+}
+
+// EmergencyNumber reports whether a number dialled from an extension of a
+// department is an emergency number, as the engine reads it: from any of the
+// extension's devices, also after an outside line that applies to them. Like
+// every answer of the directory it comes from memory.
+func (d *Directory) EmergencyNumber(ctx context.Context, extensionID, department, number string) (bool, error) {
+	snap, err := d.current(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, dev := range append(devicesOf(snap, extensionID), snap.routing.DepartmentDevice(department)) {
+		if _, ok := snap.routing.EmergencyNumber(number, department, dev); ok {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// OwnEmergency is the extension an account has when number is an emergency
+// number from there: a person who calls one waits for no database (#2937). ok is
+// false for any other number, and when the directory does not know.
+func (d *Directory) OwnEmergency(ctx context.Context, account int64, number string) (x engine.Extension, ok bool) {
+	snap, err := d.current(ctx)
+	if err != nil || account == 0 {
+		return x, false
+	}
+	for id, list := range snap.holders {
+		if !slices.ContainsFunc(list, func(h holder) bool { return h.account == account && h.until == nil }) {
+			continue
+		}
+		if x, ok = snap.extensions[idText(id)]; !ok {
+			continue
+		}
+		emergency, err := d.EmergencyNumber(ctx, x.ID, x.DepartmentID, number)
+		return x, emergency && err == nil
+	}
+	return engine.Extension{}, false
 }
 
 // HasNow lists the other extensions a person has now who had the given one at
