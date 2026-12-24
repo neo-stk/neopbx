@@ -167,6 +167,26 @@ old server never heard of, starts when it was asked for: the snapshot keeps that
 paused at the restart mutes the track then. A snoop channel of a stereo track that entered the
 application during the restart gets its recording from the new server.
 
+### A start Asterisk does not confirm
+
+When Asterisk does not answer in time as it is asked to record, nobody knows whether it does. The call or the
+conference then says that it is not recorded, and it is not (`engine/unconfirmed.go`, #2963): the engine stops and
+removes such a recording whenever it begins. It looks at once when Asterisk reports the start, and every five
+seconds at the latest otherwise, until Asterisk had it and it is over, or its channel or bridge is gone. The same
+goes for voicemail messages, greetings, spoken names and the steps of a call flow. A recording has no entry then,
+and the journal says that it failed, with its end at its start.
+
+`NPBX_RECASK_<name of the recording>` is set in Asterisk before each start and removed once the start is confirmed
+or nothing of the recording can be left. The next server gives up whatever still has it. When Asterisk forgot it
+too, the journal's segment has the audio removed. So a recording whose start was confirmed in the very moment the
+server died is removed as well. When Asterisk does not even take the variable, it is not asked to record.
+
+One side of a stereo recording that begins late is different: the call says that it is recorded, so the side is
+taken from when it begins, unless the recording ended before.
+
+A recording's file is made as soon as Asterisk reported its end or answered its stop, whichever comes first
+(#2951).
+
 ### An entry the database did not take
 
 The entry of a recording that starts while the database does not answer waits in the server's memory
