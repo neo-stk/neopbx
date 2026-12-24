@@ -96,7 +96,9 @@ export const FaxPrint = v.object({
 	reason_text: v.string(),
 	printer_name: v.string(),
 	created_at: v.string(),
-	finished_at: v.nullable(v.string())
+	finished_at: v.nullable(v.string()),
+	/** Its computer has been off for long, and who reads this may print it on another printer */
+	elsewhere: v.optional(v.boolean())
 });
 export type FaxPrint = v.InferOutput<typeof FaxPrint>;
 
@@ -377,9 +379,12 @@ export function retryFax(id: string): Promise<Fax> {
 	return api(wrapped(Fax), `/api/faxes/${encodeURIComponent(id)}/retry`, { method: 'POST' });
 }
 
-/** Prints a fax on its box's printer; one that is on its way there is not printed twice */
-export function printFax(id: string): Promise<Fax> {
-	return api(wrapped(Fax), `/api/faxes/${encodeURIComponent(id)}/print`, { method: 'POST' });
+/** Prints a fax on its box's printer or on another one; one that is on its way there is not printed twice */
+export function printFax(id: string, printer?: string): Promise<Fax> {
+	return api(wrapped(Fax), `/api/faxes/${encodeURIComponent(id)}/print`, {
+		method: 'POST',
+		...(printer ? { body: { printer_id: printer } } : {})
+	});
 }
 
 export function cancelFax(id: string): Promise<Fax> {

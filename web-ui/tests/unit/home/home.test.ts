@@ -354,6 +354,30 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'fax_printer_stopped',
+				severity: 'warning',
+				count: 1,
+				href: '/supervisor/calls/faxes?fax=17',
+				details: { printer: 'Office', reason: 'computer_gone', printers: '1' }
+			},
+			title: '1 fax waits for its printer',
+			detail: 'Office: The computer with this printer has been off for more than a day.',
+			action: 'Print on another printer'
+		},
+		{
+			item: {
+				kind: 'fax_printer_left',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/mail#fax-printers',
+				details: { printer: 'Office', computer: 'Front desk' }
+			},
+			title: 'Office prints no more faxes',
+			detail: 'The account signed in on Front desk was deleted. Choose another printer for its fax boxes.',
+			action: 'Open fax settings'
+		},
+		{
+			item: {
 				kind: 'fax_archive_failed',
 				severity: 'warning',
 				count: 2,
