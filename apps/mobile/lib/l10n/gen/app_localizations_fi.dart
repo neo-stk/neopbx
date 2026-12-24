@@ -202,9 +202,6 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callEndUnavailable => 'Ketään ei tavoitettu.';
 
   @override
-  String get callErrorDeviceDisabled => 'Selainpuhelimesi on pois päältä. Pyydä ylläpitäjää kytkemään se päälle.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Käytät jo niin monta laitetta kuin saat. Poista yksi asetusten kohdassa Omat laitteet.';
 
@@ -3163,6 +3160,22 @@ class AppLocalizationsFi extends AppLocalizations {
   String get password => 'Salasana';
 
   @override
+  String get phoneDeviceDisabled => 'Puhelut on kytketty pois tältä laitteelta. Pyydä ylläpitäjää kytkemään ne päälle.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Tämä laite poistettiin. Yhdistä uudelleen, jotta voit soittaa ja vastata puheluihin täällä.';
+
+  @override
+  String get phoneNoCalls => 'Tällä laitteella ei voi juuri nyt puhua puheluita.';
+
+  @override
+  String get phoneReplaced => 'Puhelin avattiin tämän sovelluksen toisessa kopiossa.';
+
+  @override
+  String get phoneServerRefused => 'Palvelin ei hyväksynyt tätä laitetta.';
+
+  @override
   String get phoneSetupCopy => 'Kopioi linkki';
 
   @override
@@ -3189,6 +3202,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Ota puhelinsovellus käyttöön';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Sovellus ei voi lukea tallennettua kirjautumista. Avaa avainnippu tai kirjaudu uudelleen.';
 
   @override
   String get pushCheckBattery => 'Virransäästö voi estää puheluiden soimisen, kun NeoPBX on taustalla.';

@@ -202,9 +202,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callEndUnavailable => 'Niemand was bereikbaar.';
 
   @override
-  String get callErrorDeviceDisabled => 'Je webtelefoon staat uit. Vraag een beheerder om hem aan te zetten.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Je gebruikt al zoveel apparaten als mag. Verwijder er een onder Jouw apparaten in de instellingen.';
 
@@ -3174,6 +3171,22 @@ class AppLocalizationsNl extends AppLocalizations {
   String get password => 'Wachtwoord';
 
   @override
+  String get phoneDeviceDisabled => 'Dit apparaat staat uit voor gesprekken. Vraag een beheerder om het aan te zetten.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Dit apparaat is verwijderd. Maak opnieuw verbinding om hier te bellen en gebeld te worden.';
+
+  @override
+  String get phoneNoCalls => 'Bellen kan nu niet op dit apparaat.';
+
+  @override
+  String get phoneReplaced => 'De telefoon is in een andere kopie van deze app geopend.';
+
+  @override
+  String get phoneServerRefused => 'De server heeft dit apparaat niet geaccepteerd.';
+
+  @override
   String get phoneSetupCopy => 'Link kopiëren';
 
   @override
@@ -3199,6 +3212,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'De telefoonapp instellen';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'De app kan de opgeslagen aanmelding niet lezen. Ontgrendel de sleutelbos of meld je opnieuw aan.';
 
   @override
   String get pushCheckBattery => 'Batterijbesparing kan gesprekken tegenhouden als NeoPBX op de achtergrond is.';

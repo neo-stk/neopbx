@@ -7762,6 +7762,13 @@
       "switch": "Talepost eller faks",
       "tab_new": "Talepost og faks, {count} nye"
     },
+    "phone": {
+      "device_disabled": "Denne enheten er slått av for samtaler. Be en administrator om å slå den på.",
+      "no_calls": "Ingen samtaler på denne enheten akkurat nå.",
+      "replaced": "Telefonen ble åpnet i en annen kopi av denne appen.",
+      "server": "Serveren godtok ikke denne enheten.",
+      "sign_in_unreadable": "Appen kan ikke lese den lagrede påloggingen. Lås opp nøkkelringen, eller logg på igjen."
+    },
     "push": {
       "check_battery": "Batterisparing kan hindre samtaler i å ringe når NeoPBX er i bakgrunnen.",
       "check_do_not_disturb": "Ikke forstyrr holder samtaler tilbake. Slipp gjennom samtaler fra alle for å høre dem ringe.",

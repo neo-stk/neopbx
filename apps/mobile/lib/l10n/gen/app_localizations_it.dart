@@ -201,9 +201,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callEndUnavailable => 'Non è stato possibile raggiungere nessuno.';
 
   @override
-  String get callErrorDeviceDisabled => 'Il tuo telefono web è disattivato. Chiedi a un amministratore di attivarlo.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Usi già tutti i dispositivi consentiti. Rimuovine uno in I tuoi dispositivi nelle impostazioni.';
 
@@ -3170,6 +3167,23 @@ class AppLocalizationsIt extends AppLocalizations {
   String get password => 'Password';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Questo dispositivo è disattivato per le chiamate. Chiedi a un amministratore di attivarlo.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Questo dispositivo è stato rimosso. Riconnettiti per effettuare e ricevere chiamate qui.';
+
+  @override
+  String get phoneNoCalls => 'Al momento nessuna chiamata su questo dispositivo.';
+
+  @override
+  String get phoneReplaced => 'Il telefono è stato aperto in un\'altra copia di questa app.';
+
+  @override
+  String get phoneServerRefused => 'Il server non ha accettato questo dispositivo.';
+
+  @override
   String get phoneSetupCopy => 'Copia link';
 
   @override
@@ -3196,6 +3210,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Configura l’app sul telefono';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'L\'app non riesce a leggere l\'accesso salvato. Sblocca il portachiavi o accedi di nuovo.';
 
   @override
   String get pushCheckBattery =>

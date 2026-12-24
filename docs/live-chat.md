@@ -456,7 +456,7 @@ command line on purpose.
 ```sh
 cd neopbx-server
 go test ./widget/ ./chat/ ./engine/ ./console/sipws/ ./asterisk/astconf/
-go test ./console/ -run 'TestLiveChat|TestEveryLiveChatRefusalHasAText'
+go test ./console/ -run 'TestLiveChat|TestEveryCodeHasAText'
 cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget tests/unit/home
 ```
 

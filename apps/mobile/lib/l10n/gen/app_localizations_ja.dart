@@ -198,9 +198,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callEndUnavailable => '誰にもつながりませんでした。';
 
   @override
-  String get callErrorDeviceDisabled => 'Web 電話がオフになっています。管理者にオンにしてもらってください。';
-
-  @override
   String get callErrorDeviceLimit => '使えるデバイスの上限に達しています。設定の「自分のデバイス」から 1 台削除してください。';
 
   @override
@@ -3108,6 +3105,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get password => 'パスワード';
 
   @override
+  String get phoneDeviceDisabled => 'このデバイスの通話はオフになっています。管理者にオンにしてもらってください。';
+
+  @override
+  String get phoneDeviceRemoved => 'このデバイスは削除されました。ここで発着信するにはもう一度接続してください。';
+
+  @override
+  String get phoneNoCalls => 'このデバイスでは現在通話できません。';
+
+  @override
+  String get phoneReplaced => '電話がこのアプリの別のコピーで開かれました。';
+
+  @override
+  String get phoneServerRefused => 'サーバーがこのデバイスを受け付けませんでした。';
+
+  @override
   String get phoneSetupCopy => 'リンクをコピー';
 
   @override
@@ -3133,6 +3145,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => '電話アプリを設定';
+
+  @override
+  String get phoneSignInUnreadable => '保存されたサインイン情報を読み取れません。キーリングのロックを解除するか、もう一度サインインしてください。';
 
   @override
   String get pushCheckBattery => 'NeoPBX がバックグラウンドにあると、バッテリー節約機能で着信音が鳴らないことがあります。';

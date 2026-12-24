@@ -202,10 +202,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callEndUnavailable => 'Niemand war erreichbar.';
 
   @override
-  String get callErrorDeviceDisabled =>
-      'Dein Web-Telefon ist ausgeschaltet. Bitte einen Administrator, es einzuschalten.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Du nutzt schon so viele Geräte, wie du darfst. Entferne eines unter „Deine Geräte“ in den Einstellungen.';
 
@@ -3181,6 +3177,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get password => 'Passwort';
 
   @override
+  String get phoneDeviceDisabled =>
+      'Dieses Gerät ist für Anrufe ausgeschaltet. Bitte einen Administrator, es einzuschalten.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Dieses Gerät wurde entfernt. Verbinde dich erneut, um hier anzurufen und Anrufe anzunehmen.';
+
+  @override
+  String get phoneNoCalls => 'Auf diesem Gerät gehen gerade keine Anrufe.';
+
+  @override
+  String get phoneReplaced => 'Das Telefon wurde in einer anderen Kopie dieser App geöffnet.';
+
+  @override
+  String get phoneServerRefused => 'Der Server hat dieses Gerät nicht angenommen.';
+
+  @override
   String get phoneSetupCopy => 'Link kopieren';
 
   @override
@@ -3207,6 +3220,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Handy-App einrichten';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Die App kann die gespeicherte Anmeldung nicht lesen. Entsperre den Schlüsselbund oder melde dich neu an.';
 
   @override
   String get pushCheckBattery => 'Akkusparen kann Anrufe vom Klingeln abhalten, wenn NeoPBX im Hintergrund ist.';

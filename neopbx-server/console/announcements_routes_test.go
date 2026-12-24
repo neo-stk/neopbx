@@ -7,10 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/announcements"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 )
 
 // An announcement gets a name and recordings, a queue, a menu, a holiday
@@ -203,18 +201,4 @@ func TestAnnouncementsStayInTheirDepartmentAndCompany(t *testing.T) {
 			t.Errorf("another company's holiday: %d %s", got.status, got.raw)
 		}
 	})
-}
-
-func TestEveryAnnouncementAndMenuRefusalHasItsText(t *testing.T) {
-	b := consoleLanguages(t)
-	for _, p := range announcements.Refusals {
-		if k := "api_errors." + p.Code; b.T("en", k, nil) == k {
-			t.Errorf("no text %s", k)
-		}
-	}
-	for _, p := range ivr.Refusals {
-		if k := "api_errors." + p.Code; b.T("en", k, nil) == k {
-			t.Errorf("no text %s", k)
-		}
-	}
 }

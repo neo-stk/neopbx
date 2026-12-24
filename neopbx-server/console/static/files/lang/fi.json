@@ -7762,6 +7762,13 @@
       "switch": "Vastaaja tai faksi",
       "tab_new": "Vastaaja ja faksi, {count} uutta"
     },
+    "phone": {
+      "device_disabled": "Puhelut on kytketty pois tältä laitteelta. Pyydä ylläpitäjää kytkemään ne päälle.",
+      "no_calls": "Tällä laitteella ei voi juuri nyt puhua puheluita.",
+      "replaced": "Puhelin avattiin tämän sovelluksen toisessa kopiossa.",
+      "server": "Palvelin ei hyväksynyt tätä laitetta.",
+      "sign_in_unreadable": "Sovellus ei voi lukea tallennettua kirjautumista. Avaa avainnippu tai kirjaudu uudelleen."
+    },
     "push": {
       "check_battery": "Virransäästö voi estää puheluiden soimisen, kun NeoPBX on taustalla.",
       "check_do_not_disturb": "Älä häiritse -tila pidättää puhelut. Salli puhelut keneltä tahansa, jotta ne soivat.",

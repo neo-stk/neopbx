@@ -201,9 +201,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callEndUnavailable => 'Нікого не вдалося застати.';
 
   @override
-  String get callErrorDeviceDisabled => 'Твій вебтелефон вимкнено. Попроси адміністратора увімкнути його.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Ви вже використовуєте стільки пристроїв, скільки дозволено. Вилучіть один у розділі Ваші пристрої в налаштуваннях.';
 
@@ -3160,6 +3157,21 @@ class AppLocalizationsUk extends AppLocalizations {
   String get password => 'Пароль';
 
   @override
+  String get phoneDeviceDisabled => 'Цей пристрій вимкнено для дзвінків. Попроси адміністратора увімкнути його.';
+
+  @override
+  String get phoneDeviceRemoved => 'Цей пристрій видалено. Підключіться знову, щоб здійснювати й приймати дзвінки тут.';
+
+  @override
+  String get phoneNoCalls => 'Зараз на цьому пристрої немає дзвінків.';
+
+  @override
+  String get phoneReplaced => 'Телефон відкрито в іншій копії цього застосунку.';
+
+  @override
+  String get phoneServerRefused => 'Сервер не прийняв цей пристрій.';
+
+  @override
   String get phoneSetupCopy => 'Копіювати посилання';
 
   @override
@@ -3185,6 +3197,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Налаштувати застосунок на телефоні';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Застосунок не може прочитати збережений вхід. Розблокуй сховище ключів або увійди знову.';
 
   @override
   String get pushCheckBattery => 'Економія заряду може заважати дзвінкам дзвонити, коли NeoPBX працює у фоні.';

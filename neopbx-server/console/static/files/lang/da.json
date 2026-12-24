@@ -7762,6 +7762,13 @@
       "switch": "Telefonsvarer eller fax",
       "tab_new": "Telefonsvarer og fax, {count} nye"
     },
+    "phone": {
+      "device_disabled": "Denne enhed er slået fra til opkald. Bed en administrator om at slå den til.",
+      "no_calls": "Ingen opkald på denne enhed lige nu.",
+      "replaced": "Telefonen blev åbnet i en anden kopi af denne app.",
+      "server": "Serveren accepterede ikke denne enhed.",
+      "sign_in_unreadable": "Appen kan ikke læse det gemte login. Lås nøgleringen op, eller log ind igen."
+    },
     "push": {
       "check_battery": "Batterisparing kan forhindre opkald i at ringe, når NeoPBX er i baggrunden.",
       "check_do_not_disturb": "Forstyr ikke holder opkald tilbage. Tillad opkald fra alle for at høre dem ringe.",

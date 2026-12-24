@@ -7762,6 +7762,13 @@
       "switch": "Voicemail of fax",
       "tab_new": "Voicemail en fax, {count} nieuw"
     },
+    "phone": {
+      "device_disabled": "Dit apparaat staat uit voor gesprekken. Vraag een beheerder om het aan te zetten.",
+      "no_calls": "Bellen kan nu niet op dit apparaat.",
+      "replaced": "De telefoon is in een andere kopie van deze app geopend.",
+      "server": "De server heeft dit apparaat niet geaccepteerd.",
+      "sign_in_unreadable": "De app kan de opgeslagen aanmelding niet lezen. Ontgrendel de sleutelbos of meld je opnieuw aan."
+    },
     "push": {
       "check_battery": "Batterijbesparing kan gesprekken tegenhouden als NeoPBX op de achtergrond is.",
       "check_do_not_disturb": "Niet storen houdt gesprekken tegen. Laat gesprekken van iedereen door om ze te horen.",

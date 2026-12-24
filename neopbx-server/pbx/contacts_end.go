@@ -115,6 +115,7 @@ func (s *Service) DropContacts(ctx context.Context, endpoints []string) (int, er
 	for _, endpoint := range endpoints {
 		s.mu.Lock()
 		delete(s.st.online, endpoint)
+		s.st.contacts.Drop(endpoint)
 		s.mu.Unlock()
 		if s.o.Live != nil {
 			s.o.Live.DeviceRegistered(endpoint, false)

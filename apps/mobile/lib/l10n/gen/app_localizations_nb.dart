@@ -200,9 +200,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String get callEndUnavailable => 'Ingen kunne nås.';
 
   @override
-  String get callErrorDeviceDisabled => 'Nettelefonen din er slått av. Be en administrator om å slå den på.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Du bruker allerede så mange enheter som du har lov til. Fjern én under Dine enheter i innstillingene.';
 
@@ -3157,6 +3154,21 @@ class AppLocalizationsNb extends AppLocalizations {
   String get password => 'Passord';
 
   @override
+  String get phoneDeviceDisabled => 'Denne enheten er slått av for samtaler. Be en administrator om å slå den på.';
+
+  @override
+  String get phoneDeviceRemoved => 'Denne enheten ble fjernet. Koble til på nytt for å ringe og motta samtaler her.';
+
+  @override
+  String get phoneNoCalls => 'Ingen samtaler på denne enheten akkurat nå.';
+
+  @override
+  String get phoneReplaced => 'Telefonen ble åpnet i en annen kopi av denne appen.';
+
+  @override
+  String get phoneServerRefused => 'Serveren godtok ikke denne enheten.';
+
+  @override
   String get phoneSetupCopy => 'Kopier lenke';
 
   @override
@@ -3182,6 +3194,10 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Sett opp telefonappen';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Appen kan ikke lese den lagrede påloggingen. Lås opp nøkkelringen, eller logg på igjen.';
 
   @override
   String get pushCheckBattery => 'Batterisparing kan hindre samtaler i å ringe når NeoPBX er i bakgrunnen.';

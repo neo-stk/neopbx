@@ -7762,6 +7762,13 @@
       "switch": "Hlasová schránka nebo fax",
       "tab_new": "Hlasová schránka a fax, nové: {count}"
     },
+    "phone": {
+      "device_disabled": "Toto zařízení je pro hovory vypnuté. Požádej správce, aby ho zapnul.",
+      "no_calls": "Na tomto zařízení teď nejde volat.",
+      "replaced": "Telefon byl otevřen v jiné kopii této aplikace.",
+      "server": "Server toto zařízení nepřijal.",
+      "sign_in_unreadable": "Aplikace nemůže přečíst uložené přihlášení. Odemkni klíčenku nebo se přihlas znovu."
+    },
     "push": {
       "check_battery": "Úspora baterie může bránit vyzvánění hovorů, když běží NeoPBX na pozadí.",
       "check_do_not_disturb": "Režim Nerušit zadržuje hovory. Aby zvonily, povolte hovory od kohokoli.",

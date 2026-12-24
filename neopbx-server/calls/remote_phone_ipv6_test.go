@@ -19,6 +19,7 @@ import (
 // to an IPv4 phone carries the external IPv4 address, not the IPv6 host
 // address or the private one.
 func TestRemotePhonesHearEachOtherWithTheIPv6TransportsOn(t *testing.T) {
+	t.Parallel()
 	for _, ipv6 := range []bool{false, true} {
 		name := "IPv4 only"
 		if ipv6 {

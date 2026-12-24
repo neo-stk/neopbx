@@ -7762,6 +7762,13 @@
       "switch": "Poczta głosowa lub faks",
       "tab_new": "Poczta głosowa i faks, nowe: {count}"
     },
+    "phone": {
+      "device_disabled": "To urządzenie jest wyłączone dla połączeń. Poproś administratora o jego włączenie.",
+      "no_calls": "Na tym urządzeniu nie ma teraz połączeń.",
+      "replaced": "Telefon otwarto w innej kopii tej aplikacji.",
+      "server": "Serwer nie przyjął tego urządzenia.",
+      "sign_in_unreadable": "Aplikacja nie może odczytać zapisanego logowania. Odblokuj pęk kluczy lub zaloguj się ponownie."
+    },
     "push": {
       "check_battery": "Oszczędzanie baterii może blokować dzwonienie połączeń, gdy NeoPBX działa w tle.",
       "check_do_not_disturb": "Tryb Nie przeszkadzać wstrzymuje połączenia. Zezwól na połączenia od wszystkich, aby dzwoniły.",

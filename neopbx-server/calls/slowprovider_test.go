@@ -390,6 +390,7 @@ func TestChangingThePasswordWhileTheUnregisterWaits(t *testing.T) {
 // part runs it on the checkout's image and on stock 24.0.0
 // (NEOPBX_ASTERISK_LEVEL says which level to expect).
 func TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider(t *testing.T) {
+	t.Parallel()
 	l := startSlowLineHolding(t, 16*time.Second, true)
 	build, err := l.svc.AsteriskBuild(l.ctx)
 	must(t, err)

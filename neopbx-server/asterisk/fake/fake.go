@@ -777,3 +777,11 @@ func (f *Fake) mutedLocked(c *channel) asterisk.Direction {
 	}
 	return ""
 }
+
+// Tell puts an event on the stream that no phone or channel of the fake
+// causes, such as asterisk.ContactsListed.
+func (f *Fake) Tell(ev asterisk.Event) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.emitLocked(ev)
+}

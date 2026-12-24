@@ -200,9 +200,6 @@ class AppLocalizationsDa extends AppLocalizations {
   String get callEndUnavailable => 'Ingen kunne nås.';
 
   @override
-  String get callErrorDeviceDisabled => 'Din webtelefon er slået fra. Bed en administrator om at slå den til.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Du bruger allerede så mange enheder, som du må. Fjern en under Dine enheder i indstillingerne.';
 
@@ -3157,6 +3154,22 @@ class AppLocalizationsDa extends AppLocalizations {
   String get password => 'Adgangskode';
 
   @override
+  String get phoneDeviceDisabled => 'Denne enhed er slået fra til opkald. Bed en administrator om at slå den til.';
+
+  @override
+  String get phoneDeviceRemoved =>
+      'Denne enhed blev fjernet. Opret forbindelse igen for at foretage og modtage opkald her.';
+
+  @override
+  String get phoneNoCalls => 'Ingen opkald på denne enhed lige nu.';
+
+  @override
+  String get phoneReplaced => 'Telefonen blev åbnet i en anden kopi af denne app.';
+
+  @override
+  String get phoneServerRefused => 'Serveren accepterede ikke denne enhed.';
+
+  @override
   String get phoneSetupCopy => 'Kopiér link';
 
   @override
@@ -3182,6 +3195,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Konfigurer telefonappen';
+
+  @override
+  String get phoneSignInUnreadable => 'Appen kan ikke læse det gemte login. Lås nøgleringen op, eller log ind igen.';
 
   @override
   String get pushCheckBattery => 'Batterisparing kan forhindre opkald i at ringe, når NeoPBX er i baggrunden.';

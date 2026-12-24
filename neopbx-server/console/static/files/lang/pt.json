@@ -7762,6 +7762,13 @@
       "switch": "Correio de voz ou fax",
       "tab_new": "Correio de voz e fax, {count} novos"
     },
+    "phone": {
+      "device_disabled": "Este dispositivo está desligado para chamadas. Peça a um administrador que o ligue.",
+      "no_calls": "De momento não há chamadas neste dispositivo.",
+      "replaced": "O telefone foi aberto noutra cópia desta aplicação.",
+      "server": "O servidor não aceitou este dispositivo.",
+      "sign_in_unreadable": "A aplicação não consegue ler o início de sessão guardado. Desbloqueie o porta-chaves ou inicie sessão novamente."
+    },
     "push": {
       "check_battery": "A poupança de bateria pode impedir as chamadas de tocar com o NeoPBX em segundo plano.",
       "check_do_not_disturb": "O Não incomodar retém as chamadas. Permite chamadas de qualquer pessoa para as ouvires tocar.",

@@ -1,0 +1,27 @@
+{
+  "members": {
+    "Bootstrap.grants": null,
+    "Call.inbound_rule_id": "",
+    "ConferenceRoom.call_list": [],
+    "ConferenceRoom.call_out_extension_id": "",
+    "ConferenceRoom.call_out_problem": "",
+    "Department.prompt_set_id": "",
+    "Emergency.ring_seconds": 30,
+    "ForwardException.rebound": false,
+    "ForwardHours.skip_holidays": false,
+    "ForwardHours.when": "",
+    "Forwarding.has_office_hours": false,
+    "Forwarding.office_hours": null,
+    "LookupContact.numbers": [],
+    "PresenceEntry.department_name": "",
+    "PresenceEntry.numbers": [],
+    "Recording.conference_room_id": "",
+    "Recording.missing_sides": [],
+    "SpeechResult.sentiment_error": "",
+    "SpeechResult.sentiment_state": "none",
+    "VoicemailBox.dial_out": false,
+    "VoicemailBox.transcripts": "server",
+    "VoicemailMyBox.dial_out": false,
+    "VoicemailMyBox.transcripts": "server"
+  }
+}

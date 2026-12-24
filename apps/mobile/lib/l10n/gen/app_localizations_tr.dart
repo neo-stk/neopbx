@@ -201,9 +201,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callEndUnavailable => 'Kimseye ulaşılamadı.';
 
   @override
-  String get callErrorDeviceDisabled => 'Web telefonunuz kapalı. Bir yöneticiden açmasını isteyin.';
-
-  @override
   String get callErrorDeviceLimit =>
       'İzin verilen sayıda cihazı zaten kullanıyorsun. Ayarlardaki Cihazların bölümünden birini kaldır.';
 
@@ -3157,6 +3154,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get password => 'Parola';
 
   @override
+  String get phoneDeviceDisabled => 'Bu cihaz aramalar için kapalı. Bir yöneticiden açmasını isteyin.';
+
+  @override
+  String get phoneDeviceRemoved => 'Bu cihaz kaldırıldı. Burada arama yapmak ve almak için yeniden bağlanın.';
+
+  @override
+  String get phoneNoCalls => 'Şu anda bu cihazda arama yapılamıyor.';
+
+  @override
+  String get phoneReplaced => 'Telefon bu uygulamanın başka bir kopyasında açıldı.';
+
+  @override
+  String get phoneServerRefused => 'Sunucu bu cihazı kabul etmedi.';
+
+  @override
   String get phoneSetupCopy => 'Bağlantıyı kopyala';
 
   @override
@@ -3183,6 +3195,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Telefon uygulamasını kur';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Uygulama kayıtlı oturumu okuyamıyor. Anahtarlığın kilidini açın veya yeniden oturum açın.';
 
   @override
   String get pushCheckBattery => 'NeoPBX arka plandayken pil tasarrufu aramaların çalmasını engelleyebilir.';

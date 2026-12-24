@@ -7762,6 +7762,13 @@
       "switch": "Voicemail or fax",
       "tab_new": "Voicemail and fax, {count} new"
     },
+    "phone": {
+      "device_disabled": "This device is switched off for calls. Ask an administrator to switch it on.",
+      "no_calls": "No calls on this device right now.",
+      "replaced": "The phone was opened in another copy of this app.",
+      "server": "The server did not accept this device.",
+      "sign_in_unreadable": "The app can't read its saved sign-in. Unlock the keyring, or sign in again."
+    },
     "push": {
       "check_battery": "Battery saving may keep calls from ringing while NeoPBX is in the background.",
       "check_do_not_disturb": "Do Not Disturb holds back calls. Let calls from anyone through to hear them ring.",

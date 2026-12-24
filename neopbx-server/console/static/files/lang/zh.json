@@ -7762,6 +7762,13 @@
       "switch": "语音信箱或传真",
       "tab_new": "语音信箱和传真，{count} 条新项目"
     },
+    "phone": {
+      "device_disabled": "此设备的通话功能已关闭。请让管理员将其开启。",
+      "no_calls": "此设备目前无法通话。",
+      "replaced": "电话已在此应用的另一个副本中打开。",
+      "server": "服务器未接受此设备。",
+      "sign_in_unreadable": "应用无法读取已保存的登录信息。请解锁密钥环，或重新登录。"
+    },
     "push": {
       "check_battery": "NeoPBX 在后台时，省电功能可能让来电不响铃。",
       "check_do_not_disturb": "勿扰模式拦住了来电。允许所有人的来电才能听到响铃。",

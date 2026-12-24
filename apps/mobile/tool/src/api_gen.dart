@@ -6,8 +6,20 @@
 // hook/build.dart before every flutter test.
 import 'dart:convert';
 
-/// The Dart source for [source], the text of openapi.json.
-String generateApi(String source) => _ApiGenerator(source).run();
+/// The Dart source for [source], the text of openapi.json. [olderServers] is the text of
+/// tool/older_servers.json: the members of answers that a released server does not send, each with
+/// what the app reads in their place.
+String generateApi(String source, String olderServers) => _ApiGenerator(source, readOlderServers(olderServers)).run();
+
+/// The members of tool/older_servers.json, `Class.member` with its value.
+Map<String, Object?> readOlderServers(String text) =>
+    (jsonDecode(text) as Map<String, Object?>)['members']! as Map<String, Object?>;
+
+/// The required members that [source] has in the answers of [operations] and [release], the
+/// openapi.json of a released server, does not promise: `Class.member` with the value that stands
+/// for "none" of its type, null where there is none.
+Map<String, Object?> membersOlderServersLack(String source, String release, bool Function(String id) operations) =>
+    _ApiGenerator(source).lackedBy(_ApiGenerator(release), operations);
 
 const _reserved = {
   'assert',
@@ -114,18 +126,25 @@ final _object = _Type('Object?', (v) => v, (v) => v);
 final _jsonMap = _Type('Map<String, Object?>', (v) => '$v as Map<String, Object?>', (v) => v);
 
 class _Field {
-  _Field(this.json, this.dart, this.type, this.doc);
+  _Field(this.json, this.dart, this.type, this.doc, this.instead);
 
   final String json;
   final String dart;
   final _Type type;
   final String? doc;
+
+  /// What is read when an older server leaves the member out.
+  final String? instead;
 }
 
 class _ApiGenerator {
-  _ApiGenerator(this.source) : spec = jsonDecode(source) as Map<String, Object?>;
+  _ApiGenerator(this.source, [this.olderServers = const {}]) : spec = jsonDecode(source) as Map<String, Object?>;
 
   final String source;
+
+  /// Members a released server may leave out, `Class.member` with the value read instead.
+  final Map<String, Object?> olderServers;
+  final _applied = <String>{};
   final Map<String, Object?> spec;
   final _classes = <String, String>{};
   final _building = <String>{};
@@ -175,8 +194,103 @@ class _ApiGenerator {
         ..write(c)
         ..writeln();
     }
+    final stale = olderServers.keys.where((m) => !_applied.contains(m)).toList();
+    if (stale.isNotEmpty) {
+      throw StateError(
+        'tool/older_servers.json names members openapi.json does not have or does not require: '
+        '${stale.join(', ')}. Take them out.',
+      );
+    }
     return out.toString();
   }
+
+  // ----------------------------------------------------------- older servers
+
+  Map<String, Object?> lackedBy(_ApiGenerator old, bool Function(String id) operations) {
+    final lacked = <String, Object?>{};
+    final before = {for (final (id, op) in old._operations()) id: op};
+    for (final (id, op) in _operations()) {
+      final then = before[id];
+      // A route the older server does not have answers 404, which is not read here
+      if (then == null || !operations(id)) continue;
+      final now = _dataSchema(op);
+      final was = old._dataSchema(then);
+      if (now != null && was != null) _compare(now, '${_pascal(id)}Data', old, was, lacked, {});
+    }
+    return lacked;
+  }
+
+  Iterable<(String, Map<String, Object?>)> _operations() sync* {
+    for (final item in (spec['paths']! as Map<String, Object?>).values.cast<Map<String, Object?>>()) {
+      for (final op in item.values) {
+        if (op is Map<String, Object?> && op['operationId'] is String) yield (op['operationId']! as String, op);
+      }
+    }
+  }
+
+  /// [schema] behind its references and without the null of a `oneOf`, with the class name the
+  /// client gives it.
+  (Map<String, Object?>, String) _bare(Map<String, Object?> schema, String hint) {
+    if (schema[r'$ref'] case final String ref) {
+      return _bare(_schemas[_refName(ref)]! as Map<String, Object?>, _refName(ref));
+    }
+    for (final key in ['oneOf', 'anyOf']) {
+      final real = (schema[key] as List<Object?>?)?.cast<Map<String, Object?>>().where((o) => o['type'] != 'null');
+      if (real != null && real.length == 1) return _bare(real.single, hint);
+    }
+    return (_resolveAllOf(schema), hint);
+  }
+
+  void _compare(
+    Map<String, Object?> schema,
+    String hint,
+    _ApiGenerator old,
+    Map<String, Object?> oldSchema,
+    Map<String, Object?> lacked,
+    Set<(String, String)> seen,
+  ) {
+    final (now, name) = _bare(schema, hint);
+    final (was, oldName) = old._bare(oldSchema, hint);
+    if (now['items'] case final Map<String, Object?> items) {
+      if (was['items'] case final Map<String, Object?> oldItems) {
+        _compare(items, '${name}Item', old, oldItems, lacked, seen);
+      }
+      return;
+    }
+    if (!_isObjectSchema(now) || !seen.add((name, oldName))) return;
+    final required = ((now['required'] as List<Object?>?) ?? const []).toSet();
+    final oldRequired = ((was['required'] as List<Object?>?) ?? const []).toSet();
+    final oldProps = (was['properties'] as Map<String, Object?>?) ?? const {};
+    for (final MapEntry(key: member, :value) in (now['properties']! as Map<String, Object?>).entries) {
+      final prop = value! as Map<String, Object?>;
+      final before = oldProps[member] as Map<String, Object?>?;
+      if (required.contains(member) && (before == null || !oldRequired.contains(member))) {
+        final type = _typeOf(prop, '$name${_pascal(member)}');
+        if (!type.nullable && !type.isObject) lacked['$name.$member'] = _noneOf(type, prop['enum'] as List<Object?>?);
+      }
+      if (before != null) _compare(prop, '$name${_pascal(member)}', old, before, lacked, seen);
+    }
+  }
+
+  static Object? _noneOf(_Type type, List<Object?>? values) => switch (type.name) {
+    _ when values != null && !values.contains('') => values.first,
+    'bool' => false,
+    'String' => '',
+    'int' || 'double' => 0,
+    final name when name.startsWith('List<') => const <Object?>[],
+    _ => null,
+  };
+
+  /// The Dart literal of [value] from tool/older_servers.json for a member of [type].
+  String _literal(String member, _Type type, Object? value) => switch (value) {
+    bool() when type.name == 'bool' => '$value',
+    int() when type.name == 'int' => '$value',
+    num() when type.name == 'double' => '${value.toDouble()}',
+    String() when type.name == 'String' =>
+      "'${value.replaceAll(r'\', r'\\').replaceAll("'", r"\'").replaceAll(r'$', r'\$')}'",
+    [] when type.name.startsWith('List<') => 'const []',
+    _ => throw StateError('tool/older_servers.json: $member is a ${type.name}, not ${jsonEncode(value)}'),
+  };
 
   // ---------------------------------------------------------------- schemas
 
@@ -308,11 +422,22 @@ class _ApiGenerator {
       final ps = e.value! as Map<String, Object?>;
       var t = _typeOf(ps, '$name${_pascal(e.key)}');
       if (!required.contains(e.key)) t = t.asNullable();
+      final member = '$name.${e.key}';
+      String? instead;
+      if (olderServers.containsKey(member) && !t.nullable && !t.isObject) {
+        _applied.add(member);
+        final value = olderServers[member];
+        if (value == null) {
+          t = t.asNullable();
+        } else {
+          instead = _literal(member, t, value);
+        }
+      }
       var dart = _identifier(e.key);
       while (!used.add(dart)) {
         dart = '${dart}2';
       }
-      fields.add(_Field(e.key, dart, t, _doc(ps['description'] ?? _deref(ps)['description'])));
+      fields.add(_Field(e.key, dart, t, _doc(ps['description'] ?? _deref(ps)['description']), instead));
     }
     final out = StringBuffer();
     final doc = _doc(schema['description']);
@@ -328,7 +453,9 @@ class _ApiGenerator {
       ..writeln()
       ..writeln('  factory $name.fromJson(Map<String, Object?> json) => $name(');
     for (final f in fields) {
-      out.writeln("    ${f.dart}: ${f.type.read("json['${f.json}']")},");
+      final value = "json['${f.json}']";
+      final read = f.type.read(value);
+      out.writeln('    ${f.dart}: ${f.instead == null ? read : '$value == null ? ${f.instead} : $read'},');
     }
     out
       ..writeln('  );')
@@ -495,6 +622,22 @@ class _ApiGenerator {
       return _typeOf(data, '${_pascal(id)}Data');
     }
     return const _Type('void', _same, _same);
+  }
+
+  /// The schema of a success answer's `data`, null when it has none.
+  Map<String, Object?>? _dataSchema(Map<String, Object?> op) {
+    final responses = (op['responses'] as Map<String, Object?>?) ?? const {};
+    final code = responses.keys.where((c) => c.startsWith('2')).firstOrNull;
+    if (code == null) return null;
+    var response = responses[code]! as Map<String, Object?>;
+    if (response[r'$ref'] case final String ref) {
+      final shared = (spec['components']! as Map<String, Object?>)['responses']! as Map<String, Object?>;
+      response = shared[_refName(ref)]! as Map<String, Object?>;
+    }
+    final json = (response['content'] as Map<String, Object?>?)?['application/json'] as Map<String, Object?>?;
+    if (json == null) return null;
+    final (schema, _) = _bare(json['schema']! as Map<String, Object?>, '');
+    return (schema['properties'] as Map<String, Object?>?)?['data'] as Map<String, Object?>?;
   }
 
   // ---------------------------------------------------------------- helpers

@@ -200,9 +200,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get callEndUnavailable => 'Ingen kunde nås.';
 
   @override
-  String get callErrorDeviceDisabled => 'Din webbtelefon är avstängd. Be en administratör att slå på den.';
-
-  @override
   String get callErrorDeviceLimit =>
       'Du använder redan så många enheter som du får. Ta bort en under Dina enheter i inställningarna.';
 
@@ -3162,6 +3159,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String get password => 'Lösenord';
 
   @override
+  String get phoneDeviceDisabled => 'Den här enheten är avstängd för samtal. Be en administratör att slå på den.';
+
+  @override
+  String get phoneDeviceRemoved => 'Den här enheten togs bort. Anslut igen för att ringa och ta emot samtal här.';
+
+  @override
+  String get phoneNoCalls => 'Inga samtal på den här enheten just nu.';
+
+  @override
+  String get phoneReplaced => 'Telefonen öppnades i en annan kopia av den här appen.';
+
+  @override
+  String get phoneServerRefused => 'Servern godtog inte den här enheten.';
+
+  @override
   String get phoneSetupCopy => 'Kopiera länk';
 
   @override
@@ -3188,6 +3200,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'Konfigurera telefonappen';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'Appen kan inte läsa den sparade inloggningen. Lås upp nyckelringen eller logga in igen.';
 
   @override
   String get pushCheckBattery => 'Batterisparläge kan hindra samtal från att ringa när NeoPBX är i bakgrunden.';

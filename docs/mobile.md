@@ -195,6 +195,15 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
     generator before they analyze or build. A merge to main that touches the app or
     `openapi.json` builds the app for iOS and macOS, so an app that uses what another pull
     request took out of the API fails there.
+  - An app can be newer than its server. `tool/older_servers.json` lists the required members of
+    answers that a released server does not send, each with what the app reads instead; `null` makes
+    the member nullable in the app. The generator applies it, and nothing else in the app has to know.
+    After a new required member in an answer the app reads, `dart run tool/older_servers.dart`
+    compares `openapi.json` with the one of the last release (no pre-release) and adds what is
+    missing: look at the values it writes. CI runs it with `--check` and fails while one is missing.
+    Entries stay as long as servers of that release are in use.
+  - Servers refuse members they do not know, so the app sends a new member only when the person used
+    it.
 - **HTTP and app sessions** (`AppApiCaller`, `AppSessionManager`) authenticate with the install's
   non-exportable P-256 key (`InstallKeyStore`, channel `org.neopbx.app/install_key`) and rotating
   DPoP tokens (`Authorization: DPoP <access>` plus a fresh `DPoP` proof per request), without
@@ -657,6 +666,19 @@ PushKit and Android self-managed `ConnectionService`).
   ends its calls, and `/ws/sip` close codes `4401` (checked against `POST /api/app/refresh` so IP
   allow-list blocks keep stored tokens and the install key intact), `4403` (device disabled) and
   `4404` (device removed, clearing cached credentials) stop reconnect loops at once.
+- **A phone that is not registered**: `PhoneWatch` (`phone_watch.dart`) knows every signed-in phone
+  system whose phone should be registered here and is not. After 15 seconds `PhoneProblemRow` says
+  so with the reason on every page, on a computer under the search field and on a phone under the top
+  bar, with Try again. The app also tries by itself: the engine after a lost connection, and the
+  service after 5 seconds, then slower up to once a minute, when the stored sign-in could not be read
+  or the server refused the device. A device somebody removed (`4404`), one another app took over
+  (`4000`) and one whose password Asterisk refused come back only with Try again or a restart: each
+  try with a refused password counts towards the automatic block of the address, which an office
+  shares. A person without an extension has no phone to
+  miss: the dial pad's status says that they have no extension.
+- **The connection after a sign-in**: `connectionProvider` changes in the same step as the phone
+  systems, so whoever asks right after a sign-in gets the new session's connection and never the one
+  of before.
   The server keeps only a device's newest socket and closes the older one with `4000`, which
   also ends reconnecting, so a system never has two SIP sockets open or opening: a reconnect
   asked for during a handshake (the app coming to the front, a network change) waits for it and

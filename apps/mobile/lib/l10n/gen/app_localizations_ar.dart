@@ -199,9 +199,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callEndUnavailable => 'تعذّر الوصول إلى أي أحد.';
 
   @override
-  String get callErrorDeviceDisabled => 'هاتف الويب الخاص بك متوقف. اطلب من المسؤول تشغيله.';
-
-  @override
   String get callErrorDeviceLimit =>
       'أنت تستخدم بالفعل أقصى عدد مسموح من الأجهزة. أزِل جهازًا من «أجهزتك» في الإعدادات.';
 
@@ -3137,6 +3134,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get password => 'كلمة المرور';
 
   @override
+  String get phoneDeviceDisabled => 'هذا الجهاز متوقف عن المكالمات. اطلب من المسؤول تشغيله.';
+
+  @override
+  String get phoneDeviceRemoved => 'تمت إزالة هذا الجهاز. اتصل مجدداً لإجراء المكالمات واستقبالها هنا.';
+
+  @override
+  String get phoneNoCalls => 'لا مكالمات على هذا الجهاز الآن.';
+
+  @override
+  String get phoneReplaced => 'فُتح الهاتف في نسخة أخرى من هذا التطبيق.';
+
+  @override
+  String get phoneServerRefused => 'لم يقبل الخادم هذا الجهاز.';
+
+  @override
   String get phoneSetupCopy => 'نسخ الرابط';
 
   @override
@@ -3162,6 +3174,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'إعداد تطبيق الهاتف';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'لا يستطيع التطبيق قراءة تسجيل الدخول المحفوظ. افتح قفل سلسلة المفاتيح أو سجّل الدخول من جديد.';
 
   @override
   String get pushCheckBattery => 'قد يمنع توفير البطارية رنين المكالمات عندما يعمل NeoPBX في الخلفية.';

@@ -1,0 +1,111 @@
+package asterisk
+
+import (
+	"crypto/md5"
+	"encoding/hex"
+)
+
+// ListedContact is one contact of Asterisk's own list. Asterisk cuts long
+// addresses off there, so Key names it: ContactKey of its address.
+type ListedContact struct {
+	Resource string
+	Key      string
+	Status   ContactStatus
+}
+
+// ContactKey is what "pjsip show contacts" prints of the hash Asterisk names
+// a contact by.
+func ContactKey(uri string) string {
+	sum := md5.Sum([]byte(uri))
+	return hex.EncodeToString(sum[:])[:10]
+}
+
+// Contacts keeps the contacts of the endpoints from ContactStatusChange
+// events and Asterisk's list (ContactsListed). Asterisk tells only changes,
+// and brings the contacts it had back from its database when it starts, so
+// after a connection only the list has them all. The zero value is empty. It
+// is not safe for concurrent use.
+type Contacts struct {
+	byResource map[string]map[string]ContactStatus
+	listed     bool
+}
+
+// Forget empties the record: a new connection may have missed changes.
+func (c *Contacts) Forget() { *c = Contacts{} }
+
+// Listed reports whether the record has Asterisk's list.
+func (c *Contacts) Listed() bool { return c.listed }
+
+// Note takes a change.
+func (c *Contacts) Note(ev ContactStatusChange) {
+	res, key := ev.Endpoint.Resource, ContactKey(ev.Contact.URI)
+	if ev.Contact.Status == ContactRemoved && c.listed {
+		delete(c.byResource[res], key)
+		if len(c.byResource[res]) == 0 {
+			delete(c.byResource, res)
+		}
+		return
+	}
+	// Until the list is there a removed contact stays as removed: the list
+	// may be older than the change
+	c.set(res, key, ev.Contact.Status)
+}
+
+func (c *Contacts) set(res, key string, st ContactStatus) {
+	if c.byResource == nil {
+		c.byResource = map[string]map[string]ContactStatus{}
+	}
+	if c.byResource[res] == nil {
+		c.byResource[res] = map[string]ContactStatus{}
+	}
+	c.byResource[res][key] = st
+}
+
+// List takes Asterisk's list. What an event told since the connection is
+// newer and stays.
+func (c *Contacts) List(contacts []ListedContact) {
+	for _, l := range contacts {
+		if _, told := c.byResource[l.Resource][l.Key]; !told {
+			c.set(l.Resource, l.Key, l.Status)
+		}
+	}
+	for res, all := range c.byResource {
+		for key, st := range all {
+			if st == ContactRemoved {
+				delete(all, key)
+			}
+		}
+		if len(all) == 0 {
+			delete(c.byResource, res)
+		}
+	}
+	c.listed = true
+}
+
+// Drop forgets an endpoint's contacts.
+func (c *Contacts) Drop(resource string) { delete(c.byResource, resource) }
+
+// Unchecked reports whether an endpoint has a contact Asterisk has not
+// checked yet: a new registration before the answer to the first OPTIONS, or
+// one from before Asterisk's restart. Asterisk calls the endpoint offline, but
+// dials it (#125, #3064). A contact that is unreachable or removed does not
+// count.
+func (c *Contacts) Unchecked(resource string) bool {
+	for _, st := range c.byResource[resource] {
+		if st == ContactUnknown || st == ContactNonQualified {
+			return true
+		}
+	}
+	return false
+}
+
+// AllUnchecked are the endpoints Unchecked is true for.
+func (c *Contacts) AllUnchecked() []string {
+	var out []string
+	for res := range c.byResource {
+		if c.Unchecked(res) {
+			out = append(out, res)
+		}
+	}
+	return out
+}

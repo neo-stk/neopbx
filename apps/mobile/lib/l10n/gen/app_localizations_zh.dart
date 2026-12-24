@@ -198,9 +198,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callEndUnavailable => '无法联系到任何人。';
 
   @override
-  String get callErrorDeviceDisabled => '你的网页电话已关闭。请让管理员将其开启。';
-
-  @override
   String get callErrorDeviceLimit => '你使用的设备已达上限。请在设置的“你的设备”中移除一台。';
 
   @override
@@ -3106,6 +3103,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get password => '密码';
 
   @override
+  String get phoneDeviceDisabled => '此设备的通话功能已关闭。请让管理员将其开启。';
+
+  @override
+  String get phoneDeviceRemoved => '此设备已被移除。重新连接后即可在此拨打和接听电话。';
+
+  @override
+  String get phoneNoCalls => '此设备目前无法通话。';
+
+  @override
+  String get phoneReplaced => '电话已在此应用的另一个副本中打开。';
+
+  @override
+  String get phoneServerRefused => '服务器未接受此设备。';
+
+  @override
   String get phoneSetupCopy => '复制链接';
 
   @override
@@ -3131,6 +3143,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => '设置手机应用';
+
+  @override
+  String get phoneSignInUnreadable => '应用无法读取已保存的登录信息。请解锁密钥环，或重新登录。';
 
   @override
   String get pushCheckBattery => 'NeoPBX 在后台时，省电功能可能让来电不响铃。';
@@ -4894,9 +4909,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callEndUnavailable => '無法聯絡到任何人。';
-
-  @override
-  String get callErrorDeviceDisabled => '你的網頁電話已關閉。請管理員將它開啟。';
 
   @override
   String get callErrorDeviceLimit => '你使用的裝置已達上限。請在設定的「你的裝置」中移除一台。';
@@ -7804,6 +7816,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get password => '密碼';
 
   @override
+  String get phoneDeviceDisabled => '此裝置的通話功能已關閉。請管理員將它開啟。';
+
+  @override
+  String get phoneDeviceRemoved => '此裝置已被移除。重新連線後即可在此撥打和接聽電話。';
+
+  @override
+  String get phoneNoCalls => '此裝置目前無法通話。';
+
+  @override
+  String get phoneReplaced => '電話已在此應用程式的另一個副本中開啟。';
+
+  @override
+  String get phoneServerRefused => '伺服器未接受此裝置。';
+
+  @override
   String get phoneSetupCopy => '複製連結';
 
   @override
@@ -7829,6 +7856,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get phoneSetupTitle => '設定手機應用程式';
+
+  @override
+  String get phoneSignInUnreadable => '應用程式無法讀取已儲存的登入資訊。請解鎖金鑰圈，或重新登入。';
 
   @override
   String get pushCheckBattery => 'NeoPBX 在背景時，省電功能可能讓來電不響鈴。';

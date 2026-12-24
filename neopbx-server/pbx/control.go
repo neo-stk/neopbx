@@ -55,7 +55,7 @@ func (c Control) Command(ctx context.Context, command string) (string, error) {
 	defer cancel()
 	defer conn.Close()
 	limit := int64(1 << 20)
-	if command == "database show registrar/contact" || command == listEndpoints {
+	if command == "database show registrar/contact" || command == listEndpoints || command == listContacts {
 		limit = 32 << 20
 	}
 	out, err := io.ReadAll(io.LimitReader(rd, limit+1))
@@ -71,6 +71,10 @@ func (c Control) Command(ctx context.Context, command string) (string, error) {
 // listEndpoints is the command that lists the PJSIP endpoints, one line
 // each.
 const listEndpoints = "pjsip list endpoints"
+
+// listContacts is the command that lists the PJSIP contacts, about 90 bytes
+// each.
+const listContacts = "pjsip show contacts"
 
 // PJSIPEndpoints lists the PJSIP endpoints Asterisk runs, so an apply checks
 // that a reload of res_pjsip.so took effect (astconf.EndpointLister).

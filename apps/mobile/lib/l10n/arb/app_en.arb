@@ -277,10 +277,6 @@
   "@callEndUnavailable": {
     "description": "Product key softphone.end.unavailable"
   },
-  "callErrorDeviceDisabled": "Your web caller is switched off. Ask an administrator to switch it on.",
-  "@callErrorDeviceDisabled": {
-    "description": "Product key softphone.error.device_disabled"
-  },
   "callErrorDeviceLimit": "You already use as many devices as you may. Remove one under Your devices in the settings.",
   "@callErrorDeviceLimit": {
     "description": "Product key softphone.error.device_limit"
@@ -4588,6 +4584,26 @@
   "@password": {
     "description": "Product key auth.password"
   },
+  "phoneDeviceDisabled": "This device is switched off for calls. Ask an administrator to switch it on.",
+  "@phoneDeviceDisabled": {
+    "description": "Product key mobile.phone.device_disabled"
+  },
+  "phoneDeviceRemoved": "This device was removed. Connect again to make and take calls here.",
+  "@phoneDeviceRemoved": {
+    "description": "Product key softphone.error.device_removed"
+  },
+  "phoneNoCalls": "No calls on this device right now.",
+  "@phoneNoCalls": {
+    "description": "Product key mobile.phone.no_calls"
+  },
+  "phoneReplaced": "The phone was opened in another copy of this app.",
+  "@phoneReplaced": {
+    "description": "Product key mobile.phone.replaced"
+  },
+  "phoneServerRefused": "The server did not accept this device.",
+  "@phoneServerRefused": {
+    "description": "Product key mobile.phone.server"
+  },
   "phoneSetupCopy": "Copy link",
   "@phoneSetupCopy": {
     "description": "Product key app_sign_in.copy"
@@ -4623,6 +4639,10 @@
   "phoneSetupTitle": "Set up the phone app",
   "@phoneSetupTitle": {
     "description": "Product key app_sign_in.setup"
+  },
+  "phoneSignInUnreadable": "The app can't read its saved sign-in. Unlock the keyring, or sign in again.",
+  "@phoneSignInUnreadable": {
+    "description": "Product key mobile.phone.sign_in_unreadable"
   },
   "pushCheckBattery": "Battery saving may keep calls from ringing while NeoPBX is in the background.",
   "@pushCheckBattery": {

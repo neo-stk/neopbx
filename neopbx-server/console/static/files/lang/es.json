@@ -7762,6 +7762,13 @@
       "switch": "Buzón de voz o fax",
       "tab_new": "Buzón de voz y fax, {count} nuevos"
     },
+    "phone": {
+      "device_disabled": "Este dispositivo está desactivado para llamadas. Pide a un administrador que lo active.",
+      "no_calls": "Ahora mismo no hay llamadas en este dispositivo.",
+      "replaced": "El teléfono se abrió en otra copia de esta aplicación.",
+      "server": "El servidor no aceptó este dispositivo.",
+      "sign_in_unreadable": "La aplicación no puede leer el inicio de sesión guardado. Desbloquea el llavero o vuelve a iniciar sesión."
+    },
     "push": {
       "check_battery": "El ahorro de batería puede impedir que suenen las llamadas con NeoPBX en segundo plano.",
       "check_do_not_disturb": "No molestar retiene las llamadas. Permite las llamadas de cualquiera para oírlas sonar.",

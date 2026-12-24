@@ -7762,6 +7762,13 @@
       "switch": "Röstbrevlåda eller fax",
       "tab_new": "Röstbrevlåda och fax, {count} nya"
     },
+    "phone": {
+      "device_disabled": "Den här enheten är avstängd för samtal. Be en administratör att slå på den.",
+      "no_calls": "Inga samtal på den här enheten just nu.",
+      "replaced": "Telefonen öppnades i en annan kopia av den här appen.",
+      "server": "Servern godtog inte den här enheten.",
+      "sign_in_unreadable": "Appen kan inte läsa den sparade inloggningen. Lås upp nyckelringen eller logga in igen."
+    },
     "push": {
       "check_battery": "Batterisparläge kan hindra samtal från att ringa när NeoPBX är i bakgrunden.",
       "check_do_not_disturb": "Stör ej håller tillbaka samtal. Släpp igenom samtal från alla för att höra dem ringa.",
