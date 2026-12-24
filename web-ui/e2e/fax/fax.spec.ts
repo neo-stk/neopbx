@@ -5,7 +5,8 @@
  * another box of the server with a cover page and arriving there, several
  * faxes picked and deleted at once, a file that is no fax refused, a box
  * made with a name only and deleted, the defaults under More, a person's
- * own box, the settings on top and under Advanced, and what a user sees.
+ * own box, the settings on top and under Advanced, what a user sees, and mail
+ * to fax in the web caller's settings.
  * Taking faxes on numbers is in listen.spec.ts. The tests change the seeded
  * faxes, so they run in order.
  *
@@ -13,7 +14,8 @@
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import { bodyOf, confirm, dialog, nextRequest, open, stepUpIfAsked } from '../people/actions.ts';
-import { csrfOf } from '../stack.ts';
+import { e2ePassword } from '../roles.ts';
+import { csrfOf, signInApi } from '../stack.ts';
 import { openMore } from '../settings/actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -438,5 +440,80 @@ test.describe('fax as the owner', () => {
 			await expect(page.getByText('A password is stored. Type a new one to replace it.')).toBeVisible();
 			await expectNoAxeViolations(page);
 		});
+	});
+});
+
+/**
+ * The web caller's part of mail to fax stands here and not with the other tests
+ * of the caller's faxes: it switches the server's one mailbox on, and the test
+ * above saves that mailbox. Beside each other one of them found the other's values.
+ */
+test.describe('the fax part of Settings', () => {
+	test.use({
+		role: 'user',
+		viewport: { width: 1440, height: 900 },
+		permissions: ['clipboard-read', 'clipboard-write']
+	});
+
+	/** Mail to fax on or off, as the owner after confirming the password; the mailbox is the console test's */
+	async function mailToFax(baseURL: string, on: boolean) {
+		const owner = await signInApi(baseURL, 'e2e_owner', e2ePassword());
+		const headers = { 'X-CSRF-Token': await csrfOf(owner.ctx) };
+		await owner.ctx.post('/api/auth/step-up', { headers, data: { password: e2ePassword() } });
+		const res = await owner.ctx.patch('/api/fax/mail-to-fax', {
+			headers: { 'X-CSRF-Token': await csrfOf(owner.ctx) },
+			data: on
+				? {
+						enabled: true,
+						address: 'fax@fernhill.example.com',
+						host: 'imap.fernhill.example.com',
+						username: 'fax@fernhill.example.com',
+						password: 'e2e-imap-password'
+					}
+				: { enabled: false }
+		});
+		expect(res.status(), await res.text()).toBe(200);
+		await owner.ctx.dispose();
+	}
+
+	test('shows the own fax number, and no address while mail to fax is off', async ({ page }) => {
+		await open(page, '/phone/settings', /Settings/);
+		const part = page.locator('#fax');
+		await expect(part.getByText('Your fax number')).toBeVisible();
+		await expect(part.getByText('+49 30 23125 004')).toBeVisible();
+		await expect(part.getByText('Send faxes by mail')).toHaveCount(0);
+		await open(page, '/phone/fax', 'Fax');
+		await page.getByRole('button', { name: 'Send fax' }).click();
+		await expect(
+			dialog(page, 'New fax').getByRole('link', { name: 'You can also send by mail' })
+		).toHaveCount(0);
+	});
+
+	test('with mail to fax on: the address, Copy, and a new address that ends the old one', async ({
+		page,
+		baseURL
+	}) => {
+		await mailToFax(baseURL!, true);
+		try {
+			await open(page, '/phone/fax', 'Fax');
+			await page.getByRole('button', { name: 'Send fax' }).click();
+			await dialog(page, 'New fax').getByRole('link', { name: 'You can also send by mail' }).click();
+			await expect(page).toHaveURL(/\/phone\/settings#fax$/);
+			const part = page.locator('#fax');
+			const address = part.locator('.address');
+			await expect(address).toHaveText(/^fax\+<number>\+\w+@fernhill\.example\.com$/);
+			const before = await address.textContent();
+			await part.getByRole('button', { name: 'Copy' }).click();
+			await expect(page.getByText('Copied to clipboard')).toBeVisible();
+			expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(before);
+			await expectNoAxeViolations(page);
+			await part.getByRole('button', { name: 'Make a new address' }).click();
+			await expect(page.getByText('The old address stops working at once.', { exact: false })).toBeVisible();
+			await confirm(page, 'Make a new address?', 'Make a new address');
+			await expect(page.getByText('Your new address works now. The old one no longer does.')).toBeVisible();
+			await expect(address).not.toHaveText(before!);
+		} finally {
+			await mailToFax(baseURL!, false);
+		}
 	});
 });

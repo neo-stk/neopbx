@@ -139,7 +139,10 @@ test.describe('call flows as the owner', () => {
 		await key('Enter');
 		await pickIt('put the call');
 		// The setting that is still empty has the keyboard
-		await expect(page.getByRole('combobox', { name: /^Destination/ })).toBeFocused();
+		const destination = page.getByRole('combobox', { name: /^Destination/ });
+		await expect(destination).toBeFocused();
+		// It fetches its list when it opens; before that the arrow has nothing to go to
+		await expect(destination.locator('option')).not.toHaveCount(1);
 		await key('ArrowDown');
 		await key('Escape');
 		await expect(step(page, 'Put the call through to')).toBeFocused();
