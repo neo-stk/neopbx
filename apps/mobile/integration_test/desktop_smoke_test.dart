@@ -427,7 +427,7 @@ void main() {
     // another account write it is refused.
     if (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.macOS) {
       final mac = defaultTargetPlatform == TargetPlatform.macOS;
-      final path = policyFilePath(defaultTargetPlatform, const {})!;
+      final path = policyFilePath(defaultTargetPlatform)!;
       final folder = path.substring(0, path.lastIndexOf('/'));
       Future<ProcessResult> sudo(List<String> args) => pumpWhileWaiting(tester, Process.run('sudo', ['-n', ...args]));
       final exists = await pumpWhileWaiting(tester, Process.run('test', ['-e', folder]));
