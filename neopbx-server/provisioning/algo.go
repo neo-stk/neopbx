@@ -92,6 +92,10 @@ type algoData struct {
 	G722, SRTP, TimeZone, NTP              string
 	Proxy, Transport, LogServer            string
 	LogProtocol                            string
+	// AuthorityZip is the ZIP file with the authorities of the server's
+	// certificate, and CheckFetch and CheckSIP turn the check of the server on
+	AuthorityZip         string
+	CheckFetch, CheckSIP bool
 }
 
 func algoFolder(u string) (server, path string, err error) {
@@ -153,6 +157,14 @@ func algoView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any
 	d.G722 = "0"
 	if contains(codecs, CodecG722) {
 		d.G722 = "1"
+	}
+	if t := in.Trust; t.givenURL() != "" {
+		// "The device will first download and apply the new configuration file,
+		// followed by a reboot, before attempting to download the specified
+		// certificate": a check turned on with it could shut the unit out
+		d.AuthorityZip = t.zipName() + ".zip"
+		ready := t.Held && t.Unnamed == ""
+		d.CheckFetch, d.CheckSIP = ready && t.HTTPS, ready && t.SIP
 	}
 	d.Proxy = fmt.Sprintf("%s:%d", hostForURI(p.Server.Host), p.Server.Port)
 	d.Transport = p.Server.Transport

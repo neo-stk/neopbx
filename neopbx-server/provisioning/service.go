@@ -192,6 +192,7 @@ const MACFolder = "mac"
 
 // FolderURL is a phone's own folder: <base>/provisioning/<id>/<token>/.
 func (s *Service) FolderURL(set Settings, ph Phone) (string, error) {
+	set = s.hostsFor(set, ph)
 	if set.Base() == "" {
 		return "", ErrNoServerAddress
 	}
@@ -488,6 +489,7 @@ func (s *Service) Profile(ctx context.Context, set Settings, ph Phone) (Profile,
 	if !dev.Enabled {
 		return Profile{}, ErrDeviceDisabled
 	}
+	set = s.hostsFor(set, ph)
 	host := set.sipHost()
 	if host == "" {
 		return Profile{}, ErrNoServerAddress
@@ -789,7 +791,7 @@ func (s *Service) ListWarnings(ctx context.Context, set Settings, ph Phone) []Wa
 		}
 	}
 	var out []Warning
-	for _, code := range []string{WarnNoCodec, WarnNoTones, WarnServerUnchecked, WarnAuthorityByHand, WarnAuthorityMissing, WarnCertificateName} {
+	for _, code := range []string{WarnNoCodec, WarnNoTones, WarnServerUnchecked, WarnAuthorityByHand, WarnAuthorityMissing, WarnAuthorityOnePlace, WarnCertificateName} {
 		if w, ok := found[code]; ok {
 			out = append(out, w)
 		}

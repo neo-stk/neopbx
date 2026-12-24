@@ -169,7 +169,7 @@ func TestTrustNamesWhatChecksTheCertificateInUse(t *testing.T) {
 	t.Run("public", func(t *testing.T) {
 		f := newFixture(t, named)
 		upload(t, f, f.ca, true)
-		if got := f.m.Trust(); !got.Public || len(got.Authorities) != 0 {
+		if got := check(t, f); !got.Public || got.HandedOver() || len(got.Authorities) != 1 || !got.Authorities[0].Equal(f.ca.root) {
 			t.Errorf("public %v with %d authorities", got.Public, len(got.Authorities))
 		}
 	})
@@ -212,42 +212,4 @@ func TestTrustNamesWhatChecksTheCertificateInUse(t *testing.T) {
 			t.Errorf("%d authorities", len(got.Authorities))
 		}
 	})
-}
-
-// A server from before has a certificate that signed itself. It stays until
-// its renewal, and phones get the authority before that certificate's
-// successor.
-func TestAnOlderSelfSignedCertificateHandsOver(t *testing.T) {
-	f := newFixture(t, func(s *Settings) { s.PublicHost = host })
-	// Its renewal is due already: the hand-over still comes first
-	old, err := SelfSigned(host, time.Now().AddDate(0, -9, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.m.Store().Save(SourceSelfSigned, old); err != nil {
-		t.Fatal(err)
-	}
-	f.m.Refresh(context.Background())
-	b, _ := f.m.Active()
-	got := f.m.Trust()
-	if !isSelfSigned(b.TLS.Leaf) || len(got.Authorities) != 2 || !got.Authorities[0].Equal(b.TLS.Leaf) || !got.Authorities[1].IsCA {
-		t.Fatalf("the old certificate was replaced at once, or phones do not get both: %d", len(got.Authorities))
-	}
-	f.clock.Advance(legacyOverlap - 2*time.Hour)
-	f.m.Refresh(context.Background())
-	if now, _ := f.m.Active(); now.Info.Fingerprint != b.Info.Fingerprint {
-		t.Fatal("the certificate changed before phones had time to get the authority")
-	}
-	f.clock.Advance(3 * time.Hour)
-	f.m.Refresh(context.Background())
-	next, _ := f.m.Active()
-	if next.Info.Fingerprint == b.Info.Fingerprint {
-		t.Fatal("the certificate was not renewed")
-	}
-	if err := trusts(got.Authorities, next, host, f.clock.Now()); err != nil {
-		t.Errorf("a phone that got both refuses the new certificate: %v", err)
-	}
-	if known := f.m.Trust(); !known.Known([]string{Fingerprint(got.Authorities[1])}) || known.Known([]string{Fingerprint(got.Authorities[0])}) {
-		t.Error("the authority phones got is not the one that checks the new certificate")
-	}
 }

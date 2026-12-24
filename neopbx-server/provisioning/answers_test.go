@@ -16,9 +16,11 @@ func TestAPhoneAnswersByHeaderOnlyForTheServer(t *testing.T) {
 		"yealink": {"features.intercom.allow = 1", "sip.trust_ctrl = 1", "features.intercom.barge = 1"},
 		"snom":    {`<answer_after_policy perm="R">not_busy</answer_after_policy>`, `<filter_registrar perm="R">on</filter_registrar>`, ">always</answer_after_policy>"},
 		"mitel":   {"sip allow auto answer: 1", "sip whitelist: 1", "sip intercom allow barge in: 1"},
+		// AUTO_ANS_ENABLE would answer every call
+		"panasonic": {`SIGNALING_AUTO_ANS_ENABLE_1="Y"`, `SIP_DETECT_SSAF_1="Y"`, "\nAUTO_ANS_ENABLE="},
 	}
 	others := []string{"features.intercom.allow = 1", "answer_after_policy", "allowAutoAnswer\">Yes", "EnableIntercom/Paging", "<P298>1", "auto_answer/enabled=1",
-		"auto_answer_enable = 1", "ENABLE_AUTO_ANSWER_SUPPORT", "SIPAutoAnsweredAllowed"}
+		"auto_answer_enable = 1", "ENABLE_AUTO_ANSWER_SUPPORT", "SIPAutoAnsweredAllowed", "SIGNALING_AUTO_ANS_ENABLE"}
 	n := 0
 	for _, v := range c.Vendors() {
 		for _, m := range v.Models {

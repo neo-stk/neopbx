@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -124,10 +125,13 @@ func avayaView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 	}
 	p := in.Profile
 	d.ModelName = m.Name
-	if in.Trust.givenURL() != "" {
-		// A file name in the phone's own folder (TLSDIR)
-		d.Authority = AuthorityFile
+	// File names in the phone's own folder (TLSDIR), one per certificate, at
+	// most ten (MAX_TRUSTCERTS)
+	files := in.Trust.urls(9)
+	for i, u := range files {
+		files[i] = path.Base(u)
 	}
+	d.Authority = strings.Join(files, ",")
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s registers one SIP account", m.Name)
 	}

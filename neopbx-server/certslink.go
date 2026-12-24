@@ -55,6 +55,8 @@ func newCerts(ctx context.Context, cfg *config.Config, db *store.DB, mc *metrics
 				log.Printf("WARN: certificates: %v", err)
 			}
 		},
+		// The provisioning routes know the phones (SetPhones)
+		WaitForPhones:     true,
 		Metrics:           mc.TLS(),
 		HTTPClient:        client,
 		HTTPChallenges:    cfg.HTTPS && cfg.HTTPPort > 0,

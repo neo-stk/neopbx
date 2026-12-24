@@ -21,6 +21,7 @@
 		"warning": "untrusted",
 		"warning_text": "The certificate does not lead to an authority this server trusts. Browsers and phones may warn about it.",
 		"warn_days": 21,
+		"waits": null,
 		"sources": [
 			{ "source": "acme", "certificate": null, "error_code": null, "error": null, "detail": null },
 			{
