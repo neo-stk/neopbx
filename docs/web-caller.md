@@ -944,7 +944,8 @@ go test -tags browsercalls -v ./calls/browsercalls/ -calls.grep 'holds' -calls.r
 go test -tags browsercalls -v ./calls/browsercalls/ -calls.grep 'goes bad' -calls.shots /tmp/shots   # screenshots of the call screen
 ```
 
-CI runs them in the job "browser calls through Asterisk". Before the first part was handed back the
+On main CI runs them in the job "browser calls through Asterisk"; a pull request that touches the
+server or the console places two of them, an emergency call among them. Before the first part was handed back the
 set ran 20 times in a row on one stack, twice: 160 of 160 calls passed in one run and 159 of 160 in
 the other, where one answered call stayed silent in the browser (#266). When the transport is
 broken, such a call heals itself through the transport stall check and logs its connection

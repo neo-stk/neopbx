@@ -18,165 +18,120 @@ import jobs  # noqa: E402
 import main_issues  # noqa: E402
 import passed  # noqa: E402
 
-ALL = set(jobs.JOBS)
-# The jobs that run for their own paths and the workflow alone
-OWN = {j for j in jobs.JOBS if jobs.own_paths_only(j)}
-APPLE = {"mobile-ios", "desktop-app-macos", "apps-macos", "mobile-car-ios", "mobile-telecom-ios"}
-# Every change to the app runs its calls on a phone and on the desktop.
-MOBILE_CALLS = {"mobile-calling-android", "mobile-car-e2e-android", "mobile-push-android", "desktop-app"}
-# Every change to the app also builds and tries the desktop packages.
-APP_ONLY = {"desktop-packages"}
+PLANNED, FULL, OWN = set(jobs.PLANNED), set(jobs.FULL), set(jobs.OWN)
+ALL = PLANNED | FULL | OWN
+WHOLE = ALL - PLANNED
 
 
-def run(*files, event="pull_request", workflow=None, keys=None):
-    return set(jobs.jobs_for(list(files), event, workflow, keys, root=ROOT))
+def pick(*files, event="pull_request", workflow=None, keys=None):
+    return jobs.pick(list(files), event, workflow, keys, root=ROOT)
+
+
+def run(*files, **kw):
+    return set(pick(*files, **kw)["jobs"])
 
 
 class Rules(unittest.TestCase):
-    def test_a_readme_runs_the_repo_checks_alone(self):
-        self.assertEqual(run("README.md"), {"checks"})
-        self.assertEqual(run("CHANGELOG.md", "THIRD_PARTY_NOTICES.md"), {"checks"})
+    def test_documents_run_the_static_checks_alone(self):
+        self.assertEqual(run("README.md"), set())
+        self.assertEqual(run("CHANGELOG.md", "docs/people.md"), set())
+        # but a document a Go test reads runs that test
+        self.assertEqual(run("docs/webhooks.md"), {"go-changed"})
 
-    def test_the_emergency_forms_file_runs_every_client_that_reads_it(self):
+    def test_an_emergency_plan_runs_every_client_that_reads_it(self):
         for f in ("neopbx-server/numbering/testdata/emergency_forms.json",
-                  "neopbx-server/numbering/testdata/emergency_readings.json"):
-            got = run(f)
-            for job in ("go", "web", "apps", "mobile", "mobile-call-engine"):
-                with self.subTest(f=f, job=job):
-                    self.assertIn(job, got)
-
-    def test_a_number_plan_runs_every_client_that_reads_the_plans(self):
-        got = run("neopbx-server/numbering/countries/fr.json")
-        for job in ("go", "web", "apps", "mobile", "mobile-call-engine"):
-            self.assertIn(job, got)
-
-    def test_docs_run_the_go_tests_that_read_them(self):
-        self.assertEqual(run("docs/webhooks.md"), {"checks", "go", "go-foundation"})
-
-    def test_the_console_alone_needs_no_phone_and_no_install_on_other_systems(self):
-        got = run("web-ui/src/routes/people/+page.svelte")
-        self.assertEqual(
-            got,
-            {"checks", "go", "go-foundation", "web", "browser-calls", "e2e", "install",
-             "native-install", "helm", "meetings", "apps"},
-        )
-        for job in ("mobile", "mobile-calling-android", "mobile-push-android", "mobile-car-android",
-                    "mobile-telecom-android", "mobile-telecom-ios", "calls", "contract", "vm-image"):
-            self.assertNotIn(job, got)
-
-    def test_the_web_caller_s_fax_sender_runs_the_desktop_app_s_fax_test(self):
-        # The desktop app opens a printout in the web caller's fax sender, in
-        # the caller's sheet: a change there runs the fax test (#1909)
-        for path in ("web-ui/src/lib/caller/Sheet.svelte", "web-ui/src/lib/caller/FaxSendSheet.svelte",
-                     "web-ui/src/lib/fax/printouts.svelte.ts", "web-ui/src/lib/api/fax.ts",
-                     "web-ui/src/routes/(caller)/phone/fax/+page.svelte"):
-            self.assertIn("desktop-fax", run(path), path)
-        # The rest of the console does not
-        self.assertNotIn("desktop-fax", run("web-ui/src/routes/(console)/admin/people/+page.svelte"))
-
-    def test_the_phone_app_alone_needs_no_browser_and_no_asterisk_for_browsers(self):
-        got = run("apps/mobile/lib/features/calls/call_service.dart")
-        self.assertEqual(got, {"checks", "mobile"} | MOBILE_CALLS | APP_ONLY)
-
-    def test_a_mobile_package_runs_its_own_jobs_and_the_app_s(self):
-        self.assertEqual(
-            run("apps/mobile/packages/car/lib/car.dart"),
-            {"checks", "mobile", "mobile-car-android", "mobile-car-ios"} | MOBILE_CALLS | APP_ONLY,
-        )
-        self.assertEqual(
-            run("apps/mobile/packages/telecom/android/src/main/kotlin/A.kt"),
-            {"checks", "mobile", "mobile-telecom-android", "mobile-telecom-ios"} | MOBILE_CALLS | APP_ONLY,
-        )
-        self.assertIn("mobile-call-engine", run("apps/mobile/packages/call_engine/lib/a.dart"))
-
-    def test_the_native_sip_engine_runs_on_every_system(self):
-        sip = {"sip-core-linux", "sip-core-macos", "sip-core-windows", "sip-core-android", "sip-core-ios"}
-        got = run("apps/mobile/packages/sip_core/native/src/sipcore.c")
-        self.assertTrue(sip <= got, got)
-        self.assertNotIn("calls", got)
-        # Its calls through Asterisk use the server's call test harness.
-        got = run("neopbx-server/calls/pbx.go")
-        self.assertIn("sip-core-linux", got)
-        self.assertNotIn("sip-core-ios", got)
-        self.assertNotIn("sip-core-linux", run("apps/mobile/packages/car/lib/car.dart"))
-
-    def test_the_desktop_app_runs_for_the_app_and_the_calling_stack(self):
-        self.assertIn("desktop-app", run("apps/mobile/lib/main.dart"))
-        self.assertIn("desktop-app", run("apps/mobile/windows/runner/install_key.cpp"))
-        self.assertIn("desktop-app", run("neopbx-server/console/sipws/sipws.go"))
-        self.assertNotIn("desktop-app", run("web-ui/src/app.html"))
-
-    def test_the_server_s_call_engine_runs_the_phone_app_s_call_tests(self):
-        got = run("neopbx-server/engine/pending.go")
-        self.assertTrue(MOBILE_CALLS <= got, got)
-        self.assertIn("mobile-call-engine", got)
-        self.assertNotIn("mobile", got)
-        self.assertNotIn("mobile-car-android", got)
-
-    def test_the_server_s_sign_in_runs_the_phone_app_s_sign_in(self):
-        for f in (
-            "neopbx-server/auth/totp.go",
-            "neopbx-server/console/authn/app.go",
-            "neopbx-server/console/appsession/store.go",
-            "neopbx-server/console/session/session.go",
-            "neopbx-server/console/passkeys/passkeys.go",
-            "neopbx-server/console/passwordlinks/links.go",
-            "neopbx-server/console/routes/appsignin/routes.go",
-            "neopbx-server/console/routes/signin/signin.go",
-            "neopbx-server/console/routes/identity/signin.go",
-        ):
+                  "neopbx-server/numbering/testdata/emergency_readings.json",
+                  "neopbx-server/numbering/countries/fr.json"):
             with self.subTest(f=f):
-                got = run(f)
-                self.assertIn("mobile", got)
-                self.assertNotIn("mobile-calling-android", got)
-        self.assertNotIn("mobile", run("neopbx-server/console/routes/tokens/tokens.go"))
+                self.assertLessEqual({"go-changed", "web", "apps", "mobile", "mobile-call-engine"}, run(f))
+        self.assertIn("calls-changed", run("neopbx-server/numbering/countries/fr.json"))
 
-    def test_other_server_code_runs_the_server_s_jobs_but_not_the_phone_s(self):
-        got = run("neopbx-server/console/routes/people/people.go")
-        self.assertIn("contract", got)
-        self.assertIn("e2e", got)
-        self.assertNotIn("mobile-calling-android", got)
-        self.assertNotIn("mobile-telecom-android", got)
-        self.assertNotIn("mobile", got)
+    def test_a_console_page_runs_its_pages_and_no_calls_install_or_app(self):
+        self.assertEqual(run("web-ui/src/routes/(console)/admin/people/+page.svelte"), {"go-changed", "screens-changed", "web"})
 
-    def test_shared_files_run_every_job_but_the_ones_for_their_own_paths(self):
-        for f in (
-            "design/quiet/tokens.json",
-            "docker/asterisk/versions.env",
-            "neopbx-server/go.mod",
-            "VERSION",
-        ):
+    def test_a_server_route_runs_its_tests_its_pages_and_no_calls(self):
+        self.assertEqual(run("neopbx-server/console/routes/people/people.go"), {"go-changed", "screens-changed", "web"})
+
+    def test_the_call_engine_runs_calls(self):
+        for f in ("neopbx-server/engine/transfer.go", "neopbx-server/asterisk/astconf/dialplan.go",
+                  "neopbx-server/pbx/service.go", "neopbx-server/console/sipws/sipws.go", "docker/asterisk/versions.env"):
             with self.subTest(f=f):
-                self.assertEqual(run("README.md", f), ALL - OWN - set(jobs.NIGHTLY))
+                self.assertIn("calls-changed", run(f))
 
-    def test_without_its_base_a_workflow_change_runs_every_job_but_the_vm_image(self):
-        self.assertEqual(run(".github/workflows/ci.yml"), ALL - {"vm-image"} - set(jobs.NIGHTLY))
+    def test_an_install_a_package_and_another_system_run_for_their_own_files_alone(self):
+        cases = {
+            "install/neopbx.sh": {"checks", "install", "native-install", "vm-image"},
+            "docker/Dockerfile": {"checks", "install", "native-install", "helm"},
+            "deploy/helm/neopbx/values.yaml": {"helm"},
+            "appliance/build.sh": {"checks", "vm-image"},
+            "docker/asterisk/versions.env": {"asterisk"},
+            "neopbx-server/updater/apply.go": {"native-install", "vm-image"},
+            "neopbx-server/subcommands_update.go": {"native-install", "vm-image"},
+            "neopbx-server/meetings/store.go": {"meetings"},
+            "neopbx-server/sites/sites.go": {"sbc"},
+            "relay/relay.go": {"checks", "mobile-push-android"},
+            "apps/desktop/src/main.ts": {"apps", "apps-macos", "desktop-fax", "web"},
+            "apps/mobile/lib/features/calls/call_service.dart": {"mobile", "desktop-app"},
+            "apps/mobile/ios/Runner/Info.plist": {"mobile", "desktop-app", "mobile-ios"},
+            "apps/mobile/macos/Runner/AppDelegate.swift": {"mobile", "desktop-app", "desktop-app-macos"},
+            "apps/mobile/android/app/build.gradle.kts": {"mobile", "desktop-app", "mobile-calling-android"},
+            "apps/mobile/windows/runner/main.cpp": {"mobile", "desktop-app", "desktop-packages"},
+            "apps/mobile/packages/telecom/lib/a.dart":
+                {"mobile", "desktop-app", "mobile-telecom-android", "mobile-telecom-ios"},
+            "apps/mobile/packages/sip_core/native/src/sipcore.c":
+                {"mobile", "desktop-app"} | {j for j in OWN if j.startswith("sip-core-")},
+            "neopbx-server/openapi/openapi.json": {"mobile"},
+            "neopbx-server/updater/release-key.pub": {"mobile", "native-install", "vm-image"},
+        }
+        for f, want in cases.items():
+            with self.subTest(f=f):
+                self.assertEqual(run(f) & OWN, want | (run(f) & {"web"}))
+        # The Asterisk recipe is no part of the server's image
+        self.assertEqual(run("docker/asterisk/versions.env") & {"install", "helm", "native-install"}, set())
 
-    def test_openapi_json_runs_the_jobs_that_read_it(self):
-        got = run("neopbx-server/openapi/openapi.json")
-        self.assertEqual(got, {"checks", "go", "go-foundation", "contract", "web", "mobile"})
-        # The server serves it as it is: installs, calls, browsers and the
-        # app's call tests cannot tell
-        for job in ("install", "native-install", "helm", "sbc", "calls", "e2e", "browser-calls",
-                    "mobile-calling-android", "mobile-push-android", "desktop-app", "asterisk"):
-            self.assertNotIn(job, got)
+    def test_a_tag_that_follows_the_asterisk_recipe_wakes_no_install(self):
+        def diff(f, *lines):
+            return "diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n%s\n" % (f, f, f, f, "\n".join(lines))
 
-    def test_commands_json_runs_the_go_tests_and_the_checks(self):
-        self.assertEqual(run("neopbx-server/pbxcli/commands.json"), {"checks", "go", "go-foundation"})
+        old, new = "image: a:${ASTERISK_TAG:-24.0.0-9d43eb7f240d}", "image: a:${ASTERISK_TAG:-24.0.0-ac865952ee2f}"
+        compose, values = "install/compose.yml", "deploy/helm/neopbx/values.yaml"
+        both = diff(compose, "-    " + old, "+    " + new) + diff(values, '-  tag: "24.0.0-9d43eb7f240d"', '+  tag: "24.0.0-ac865952ee2f"')
+        self.assertEqual(jobs.followers(both), {compose, values})
+        self.assertEqual(jobs.followers(diff(compose, "-    " + old, "+    " + new, "+    user: root")), set())
+        self.assertEqual(jobs.followers(diff("install/neopbx.sh", "-x", "+ASTERISK_TAG")), set())
+        files = ["docker/asterisk/versions.env", compose, values]
+        got = jobs.pick(files, root=ROOT, follow=jobs.followers(both))["jobs"]
+        self.assertEqual(set(got) & OWN, {"asterisk"})
+        self.assertIn("calls-changed", got)
+        self.assertIn("install", jobs.pick(files, root=ROOT)["jobs"])
 
-    def test_texts_the_apps_do_not_take_run_no_app_job(self):
+    def test_the_parts_of_a_job_run_for_their_own_files(self):
+        def parts(job, *files, **kw):
+            return [p["part"] for p in jobs.job_parts(job, pick(*files, **kw))]
+
+        self.assertEqual(parts("mobile", "apps/mobile/lib/main.dart"), ["checks"])
+        self.assertEqual(parts("mobile", "apps/mobile/android/app/build.gradle.kts"), ["checks", "android"])
+        self.assertEqual(parts("desktop-app", "apps/mobile/lib/main.dart"), ["linux"])
+        self.assertEqual(parts("desktop-app", "apps/mobile/windows/runner/main.cpp"), ["linux", "windows"])
+        for event in ("push", "schedule", "workflow_dispatch"):
+            self.assertEqual(parts("mobile", "apps/mobile/lib/main.dart", event=event), ["checks", "android"])
+            self.assertEqual(parts("desktop-app", "apps/mobile/lib/main.dart", event=event), ["linux", "windows"])
+
+    def test_the_native_install_runs_on_one_system_in_a_pull_request_and_on_all_elsewhere(self):
+        def systems(event):
+            out = dict(l.split("=", 1) for l in jobs.outputs(pick("install/neopbx.sh", event=event)).split("\n"))
+            return json.loads(out["native_systems"])
+
+        self.assertEqual(systems("pull_request"), ["debian:13"])
+        for event in ("push", "schedule", "workflow_dispatch"):
+            self.assertEqual(systems(event), ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"])
+
+    def test_texts_the_app_shows_run_its_tests(self):
         de = "neopbx-server/console/static/files/lang/de.json"
-        web_only = run(de, "neopbx-server/console/static/files/lang/en.json", keys={"people.add.title"})
-        self.assertEqual(web_only, set(jobs.LANG_JOBS) - set(jobs.NIGHTLY))
-        for job in ("mobile", "mobile-calling-android", "desktop-app", "install", "calls", "helm"):
-            self.assertNotIn(job, web_only)
-
-    def test_texts_the_apps_show_run_their_jobs(self):
-        de = "neopbx-server/console/static/files/lang/de.json"
-        for keys in ({"webcaller.incoming.answer"}, {"mobile.add.address"}, {"api_errors.not_found"},
-                     {"server.down"}, None):
+        self.assertNotIn("mobile", run(de, keys={"people.add.title"}))
+        for keys in ({"webcaller.incoming.answer"}, {"api_errors.not_found"}, {"server.down"}, None):
             with self.subTest(keys=keys):
-                self.assertEqual(run(de, keys=keys), (set(jobs.LANG_JOBS) | set(jobs.APP_JOBS)) - set(jobs.NIGHTLY))
+                self.assertIn("mobile", run(de, keys=keys))
 
     def test_changed_keys_are_read_from_both_versions_of_a_file(self):
         base = {"meta": {"language": "de"}, "a": {"b": "1", "c": "2"}, "d": "3"}
@@ -184,200 +139,86 @@ class Rules(unittest.TestCase):
         self.assertEqual(jobs.changed_keys(base, head), {"a.c", "d", "e"})
         self.assertEqual(jobs.changed_keys({}, {"x": {"y": "z"}}), {"x.y"})
 
-    def test_a_pull_request_that_adds_a_route_with_its_texts(self):
-        got = run(
-            "neopbx-server/console/routes/people/notes.go",
-            "neopbx-server/openapi/openapi.json",
-            "neopbx-server/pbxcli/commands.json",
-            "neopbx-server/console/static/files/lang/en.json",
-            "neopbx-server/console/static/files/lang/de.json",
-            "web-ui/src/routes/(console)/admin/people/Notes.svelte",
-            keys={"people.notes.title", "people.notes.saved"},
-        )
-        for job in ("go", "go-foundation", "web", "contract", "e2e", "mobile"):
-            self.assertIn(job, got)
-        for job in ("mobile-calling-android", "mobile-push-android", "mobile-car-e2e-android",
-                    "desktop-app", "mobile-call-engine") + tuple(OWN):
-            self.assertNotIn(job, got)
+    def test_a_file_no_rule_names_and_a_shared_one_run_every_planned_test(self):
+        for f in ("Makefile", "web-ui-kit/a.ts", "neopbx-server/go.mod", ".node-version", ".github/ci/plan.py"):
+            with self.subTest(f=f):
+                got = pick("docs/a.md", f)
+                self.assertLessEqual(PLANNED | {"web"}, set(got["jobs"]))
+                self.assertEqual(got["plan"]["why"]["go-changed"], "every package")
+                self.assertEqual(got["plan"]["screens"][0]["contract"], "all")
 
-    def test_a_github_file_runs_the_jobs_that_name_it(self):
-        self.assertEqual(run(".github/gitleaks.toml"), {"checks"})
-        self.assertEqual(run(".github/merge/jsonmerge.py"), {"checks"})
-        stack = run(".github/test-stack/up.sh")
-        self.assertTrue({"calls", "contract", "e2e", "mobile-calling-android"} <= stack, stack)
-        self.assertEqual(stack & {"go", "web", "install", "native-install", "helm"}, set())
+    def test_a_github_file_runs_the_jobs_that_use_it(self):
+        self.assertEqual(run(".github/gitleaks.toml"), set())
+        self.assertEqual(run(".github/workflows/version-bump.yml"), set())
+        # a Go test of the updater reads this one
+        self.assertEqual(run(".github/workflows/release.yml"), {"go-changed"})
+        stack = run(".github/test-stack/contract.sh")
+        self.assertIn("screens-changed", stack)
+        self.assertEqual(stack & FULL, set(), "the planned jobs stand for the whole suites")
         apt = run(".github/actions/apt/action.yml")
-        # Through the Playwright action, which installs its packages with apt;
-        # desktop-calls runs at night only
-        self.assertTrue({"e2e", "meetings"} <= apt, apt)
-        self.assertNotIn("desktop-calls", apt)
-        self.assertNotIn("go", apt)
-        # Named by no job: the checks and the Go tests, which read workflows
-        self.assertEqual(run(".github/workflows/release.yml"), {"checks"})
-        self.assertEqual(run(".github/javascript-allowlist.txt"), {"checks"})
+        self.assertIn("screens-changed", apt)  # through the Playwright action
 
     def test_a_change_inside_one_job_of_the_workflow_runs_that_job(self):
-        base = ci_yml()
-        wf = ".github/workflows/ci.yml"
-        e2e = base.replace("    name: browser tests against a seeded server (${{ matrix.part }} of 3)\n",
-                           "    name: browser tests against a seeded server (${{ matrix.part }} of 3)\n    timeout-minutes: 26\n", 1)
-        self.assertNotEqual(e2e, base)
-        self.assertEqual(run(wf, workflow=(base, e2e)), {"checks", "e2e"})
-        passed = base.replace("    name: CI passed\n", "    name: CI passed\n    timeout-minutes: 6\n", 1)
-        self.assertNotEqual(passed, base)
-        self.assertEqual(run(wf, workflow=(base, passed)), {"checks"})
-        changes = base.replace("    name: jobs for these changes\n", "    name: jobs for these changes\n    timeout-minutes: 6\n", 1)
-        self.assertNotEqual(changes, base)
-        self.assertEqual(run(wf, workflow=(base, changes)), ALL - {"vm-image"} - set(jobs.NIGHTLY))
+        base, wf = ci_yml(), ".github/workflows/ci.yml"
 
-    def test_a_change_to_static_checks_exercises_all_their_parts(self):
-        base = ci_yml()
-        workflow = ".github/workflows/static.yml"
-        self.assertIn(workflow, base)
-        for selected in (run(workflow), run(jobs.WORKFLOW, workflow=(base, base.replace(workflow, workflow + "x")))):
-            self.assertTrue({"checks", "go", "web", "mobile"} <= selected, selected)
+        def changed(old, new):
+            head = base.replace(old, new, 1)
+            self.assertNotEqual(head, base)
+            return run(wf, workflow=(base, head))
 
-    def test_a_nightly_job_runs_in_no_pull_request_and_every_night(self):
-        for f in ("apps/desktop/src/main.ts", "web-ui/src/app.html", ".github/workflows/ci.yml", "Makefile"):
-            with self.subTest(f=f):
-                self.assertNotIn("desktop-calls", run(f))
-        self.assertNotIn("desktop-calls", jobs.jobs_for(["apps/desktop/src/main.ts"], "push"))
-        self.assertIn("desktop-calls", jobs.jobs_for(["apps/desktop/src/main.ts"], "schedule"))
-        self.assertIn("desktop-calls", jobs.jobs_for([], "workflow_dispatch"))
+        self.assertEqual(changed("    name: contract on ${{ matrix.db }}\n", "    name: contract on ${{ matrix.db }} x\n"), {"contract"})
+        self.assertEqual(changed("    name: phone app (ios)\n", "    name: phone app (ios) x\n"), {"mobile-ios"})
+        self.assertEqual(changed("    name: CI passed\n", "    name: CI passed x\n"), set())
+        self.assertEqual(changed("# path-table-start\n", "# path-table-start\n# more\n"), set())
+        for old, new in (("    name: jobs for these changes\n", "    name: jobs for these changes x\n"),
+                         ("\npermissions:\n", "\nenv:\n  X: '1'\n\npermissions:\n")):
+            self.assertLessEqual(PLANNED, changed(old, new))
 
-    def test_a_path_no_rule_names_runs_everything(self):
-        self.assertEqual(run("docs/a.md", "tools/new.sh"), ALL - OWN - set(jobs.NIGHTLY))
-        self.assertEqual(run("Makefile"), ALL - OWN - set(jobs.NIGHTLY))
+    def test_main_the_night_and_a_run_by_hand_run_everything(self):
+        nightly = set(jobs.NIGHTLY)
+        for files in (("neopbx-server/engine/call.go",), ("web-ui/src/app.html",), ()):
+            self.assertEqual(run(*files, event="push"), WHOLE - nightly)
+            for event in ("schedule", "workflow_dispatch"):
+                self.assertEqual(run(*files, event=event), WHOLE)
+        self.assertEqual(run("README.md", event="workflow_dispatch"), WHOLE)
+        # A merge of documents alone is tested as its pull request was
+        self.assertEqual(run("README.md", "docs/people.md", event="push"), set())
+        # Every whole suite has a planned job that stands for it
+        self.assertEqual(set(jobs.FULL.values()), PLANNED)
 
-    def test_no_changed_files_and_other_events_run_everything(self):
-        self.assertEqual(run(), ALL)
-        for event in ("schedule", "workflow_dispatch"):
-            self.assertEqual(run("README.md", event=event), ALL)
-
-    def test_a_merge_to_main_runs_the_jobs_of_meeting_pull_requests(self):
-        main = {"checks", "go", "web", "contract"}
-        self.assertEqual(set(jobs.ON_MAIN), main)
-        # and the native install on every system, which a pull request of the
-        # server or the console runs on one, and the calls, the PostgreSQL
-        # tests and the browser tests, which a pull request merges without
-        # waiting for
-        server = {"native-install", "calls", "go-foundation", "e2e"}
-        self.assertEqual(run("neopbx-server/console/routes/people/people.go", event="push"), main | server)
-        self.assertEqual(run("neopbx-server/astconf/dialplan.go", event="push"), main | server)
-        # A change of the console alone runs no calls and no PostgreSQL tests
-        self.assertEqual(run("web-ui/src/lib/api/people.ts", event="push"),
-                         main | {"native-install", "e2e", "apps-macos"})
-        self.assertEqual(run(".github/workflows/ci.yml", event="push"), main)
-        self.assertTrue(set(jobs.ON_MAIN) <= ALL and set(jobs.ON_MAIN_IF) <= ALL)
-
-    def test_a_merge_that_touches_the_app_builds_it_for_ios_and_macos(self):
-        main = set(jobs.ON_MAIN)
-        for f in ("apps/mobile/lib/features/calls/call_service.dart",
-                  "neopbx-server/openapi/openapi.json",
-                  "neopbx-server/console/static/files/lang/de.json",
-                  "design/quiet/tokens.json"):
-            with self.subTest(f=f):
-                want = main | {"mobile", "mobile-ios", "desktop-app-macos"}
-                if f.startswith("neopbx-server/"):
-                    want |= {"native-install", "calls", "go-foundation", "e2e"}
-                self.assertEqual(run(f, event="push"), want)
-        self.assertEqual(run("apps/desktop/src/main.ts", event="push"), main | {"apps-macos"})
-        # Without the list of merged files, every one of them
-        self.assertEqual(run(event="push"), main | set(jobs.ON_MAIN_IF))
-
-    def test_a_merge_of_the_telecom_package_runs_its_ios_tests(self):
-        self.assertIn("mobile-telecom-ios",
-                      run("apps/mobile/packages/telecom/ios/telecom/Sources/telecom/TelecomCallManager.swift",
-                          event="push"))
-        self.assertIn("mobile-telecom-ios", run("apps/mobile/packages/telecom/lib/src/platform_telecom.dart",
-                                                event="push"))
-        self.assertNotIn("mobile-telecom-ios", run("apps/mobile/lib/features/calls/call_service.dart",
-                                                   event="push"))
-
-    def test_a_merge_runs_the_phone_app_s_checks_for_what_its_tests_read(self):
-        # Two pull requests that were each green met in a test of the app
-        # (#1239 and #1265): a merge of anything the app's pull request rule
-        # names runs its checks on main
-        for f in ("apps/mobile/test/features/calls/emergency_forms_test.dart",
-                  "neopbx-server/console/routes/appsignin/routes.go",
-                  "neopbx-server/console/contract/testdata/golden/cases/people/list.json"):
-            with self.subTest(f=f):
-                self.assertIn("mobile", run(f, event="push"))
-        for p in jobs.patterns("mobile"):
-            probe = p[:-2] + "x" if p.endswith("/**") else p.replace("*", "x")
-            with self.subTest(p=p):
-                self.assertIn("mobile", run(probe, event="push"))
-        self.assertNotIn("mobile", run("neopbx-server/console/routes/people/people.go", event="push"))
-
-    def test_the_app_s_dart_code_runs_no_apple_job_in_a_pull_request(self):
-        got = run("apps/mobile/lib/features/calls/call_service.dart")
-        self.assertIn("mobile", got)
-        self.assertIn("desktop-app", got)
-        self.assertEqual(got & APPLE, set())
-        for f in ("neopbx-server/openapi/openapi.json", "neopbx-server/console/static/files/lang/de.json",
-                  "design/quiet/tokens.json", "web-ui/src/app.html"):
-            with self.subTest(f=f):
-                self.assertEqual(run(f) & APPLE, set())
-
-    def test_native_code_and_plugins_run_their_apple_jobs(self):
-        cases = {
-            "apps/mobile/ios/Runner/Info.plist": {"mobile-ios"},
-            "apps/mobile/ios/Podfile": {"mobile-ios"},
-            "apps/mobile/macos/Runner/AppDelegate.swift": {"desktop-app-macos"},
-            "apps/mobile/lib/core/platform/desktop_platform.dart": {"desktop-app-macos"},
-            "apps/mobile/pubspec.lock": {"mobile-ios", "desktop-app-macos"},
-            "apps/mobile/pubspec.yaml": {"mobile-ios", "desktop-app-macos"},
-            "apps/mobile/packages/telecom/ios/Classes/A.swift": {"mobile-ios", "mobile-telecom-ios"},
-            "apps/mobile/packages/car/ios/neopbx_car/Sources/B.swift": {"mobile-ios", "mobile-car-ios"},
-            "apps/mobile/packages/car/lib/car.dart": {"mobile-car-ios"},
-            "apps/desktop/electron-builder.yml": {"apps-macos"},
-            "web-ui/static/fonts/a.woff2": {"apps-macos"},
-        }
-        for f, want in cases.items():
-            with self.subTest(f=f):
-                self.assertEqual(run(f) & APPLE, want)
-
-    def test_a_workflow_change_runs_an_apple_job_only_when_its_own_part_changed(self):
-        base = ci_yml()
-        wf = ".github/workflows/ci.yml"
-
-        def changed(head):
-            return run(wf, workflow=(base, head)) & OWN
-
-        # Another job's block, or the table in the head comment
-        other = base.replace("    name: contract on ${{ matrix.db }}", "    name: contract on ${{ matrix.db }} (x)")
-        self.assertNotEqual(other, base)
-        self.assertEqual(changed(other), set())
-        comment = base.replace("# path-table-start\n", "# path-table-start\n# a new line\n")
-        self.assertEqual(changed(comment), set())
-        # Its own block
-        ios = base.replace("    name: phone app (ios)\n", "    name: phone app (ios)\n    timeout-minutes: 41\n", 1)
-        self.assertNotEqual(ios, base)
-        self.assertEqual(changed(ios), {"mobile-ios"})
-        # The part before jobs:
-        top = base.replace("\npermissions:\n", "\nenv:\n  X: '1'\n\npermissions:\n", 1)
-        self.assertNotEqual(top, base)
-        self.assertEqual(changed(top), OWN - {"vm-image"})
-        self.assertEqual(run(wf, workflow=(base, top)), ALL - {"vm-image"} - set(jobs.NIGHTLY))
-        # Without the base, every one of them
-        self.assertEqual(run(wf) & OWN, OWN - {"vm-image"})
-
-    def test_an_action_runs_the_apple_jobs_that_use_it(self):
-        head = ci_yml()
-        flutter = run(".github/actions/flutter/action.yml", workflow=(head, head))
-        self.assertTrue({"mobile-ios", "desktop-app-macos", "mobile-car-ios", "mobile-telecom-ios"} <= flutter)
-        self.assertNotIn("apps-macos", flutter)
-        gradle = run(".github/actions/gradle/mirror.gradle", workflow=(head, head)) & OWN
-        self.assertEqual(gradle, {"mobile-car-android", "mobile-telecom-android", "sip-core-android"})
-        self.assertEqual(run(".github/actions/apt/action.yml", workflow=(head, head)) & APPLE, set())
-        # One action through another: playwright installs its packages with apt
-        self.assertIn("apt", jobs.actions_used("uses: ./.github/actions/playwright", root=ROOT))
+    def test_every_job_that_does_not_run_says_why(self):
+        for event in ("pull_request", "push", "schedule"):
+            for f in ("README.md", "neopbx-server/engine/call.go", "Makefile"):
+                got = pick(f, event=event)
+                self.assertEqual(set(got["jobs"]) | set(got["skipped"]), ALL)
+                self.assertFalse(set(got["jobs"]) & set(got["skipped"]))
+                self.assertTrue(all(got["skipped"].values()) and all(got["jobs"].values()))
 
     def test_a_star_stands_for_one_or_more_folders(self):
         self.assertTrue(jobs.matches("apps/mobile/packages/car/ios/x.swift", "apps/mobile/packages/*/ios/**"))
         self.assertFalse(jobs.matches("apps/mobile/packages/car/lib/ios.dart", "apps/mobile/packages/*/ios/**"))
         self.assertFalse(jobs.matches("apps/mobile/ios/x", "apps/mobile/packages/*/ios/**"))
 
+    def test_a_full_run_leaves_runners_for_a_release(self):
+        laned = [j for lane in jobs.LANES for j in lane]
+        self.assertEqual(len(laned), len(set(laned)))
+        text, whole, own = ci_yml(), jobs.lanes(True), jobs.lanes(False)
+        _, blocks = jobs.blocks(text)
+        for j in OWN - {"web"}:
+            with self.subTest(job=j):
+                if j in laned:
+                    self.assertIn("fromJSON(needs.changes.outputs.lanes)['%s'] }}\n      queue: max" % j, blocks[j])
+                    self.assertRegex(whole[j], "^lane-")
+                    self.assertEqual(own[j], j)
+                else:
+                    self.assertRegex(blocks[j], r"max-parallel: \$\{\{ github.event_name == 'pull_request' && 10 \|\| [12] \}\}")
+        # Two of the five macOS runners stay free of the jobs in lanes
+        mac = {whole[j] for j in laned if "runs-on: macos" in blocks[j]}
+        self.assertLessEqual(len(mac), 3)
+        self.assertFalse([j for j in laned if whole[j] in mac and "runs-on: macos" not in blocks[j]])
+
+
+class AppScripts(unittest.TestCase):
     def test_every_app_job_writes_the_api_client_before_it_builds(self):
         # The client is not in git; flutter build compiles while the build hook
         # runs, and the analyzer runs no hook
@@ -389,7 +230,7 @@ class Rules(unittest.TestCase):
                 body = body[: nxt.start() + 1] if nxt else body
                 body = "\n".join(l for l in body.split("\n") if not l.lstrip().startswith("#"))
                 gen = body.find("run: dart run tool/gen_api.dart")
-                first = re.search(r"flutter (analyze|build|drive|test)\b", body)
+                first = re.search(r"flutter (analyze|build|drive|test)\b|again\.py flutter", body)
                 self.assertTrue(0 <= gen < first.start(), "write the API client before the first flutter step")
 
     def test_every_app_script_writes_the_api_client_before_it_builds(self):
@@ -429,70 +270,8 @@ class Rules(unittest.TestCase):
                 # A comment that names the script runs nothing
                 code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith(("#", "//")))
                 if runs and "ci_desktop_packages.sh" in code and name != packages:
-                    self.assertIn(name, (".github/workflows/ci.yml", ".github/ci/jobs.py"),
+                    self.assertIn(name, (".github/workflows/ci.yml", ".github/ci/jobs.py", ".github/ci/test_ci.py"),
                                   "only ci.yml runs the script that builds with the test key")
-
-    def test_the_vm_image_is_built_for_its_own_parts_only(self):
-        self.assertNotIn("vm-image", run(".github/workflows/ci.yml"))
-        self.assertNotIn("vm-image", run("neopbx-server/openapi/openapi.json"))
-        self.assertNotIn("vm-image", run("neopbx-server/console/routes/people/people.go"))
-        for f in ("appliance/build.sh", "install/neopbx.sh", "neopbx-server/updater/apply.go",
-                  "neopbx-server/subcommands_update.go", ".github/workflows/vm-image.yml",
-                  ".github/actions/vm-image/action.yml"):
-            with self.subTest(f=f):
-                self.assertIn("vm-image", run(f))
-        for event in ("schedule", "workflow_dispatch"):
-            self.assertIn("vm-image", run(event=event))
-        self.assertNotIn("vm-image", run(event="push"))
-
-    def test_a_bump_of_the_ui_kit_runs_what_a_console_change_runs(self):
-        # web-ui/kit is the submodule of neo-stk/ui: a bump changes that one path
-        self.assertEqual(run("web-ui/kit"), run("web-ui/src/routes/people/+page.svelte"))
-
-    def test_a_phone_model_runs_what_reads_provisioning_and_installs_after_the_merge(self):
-        later = {"install", "native-install", "helm", "meetings", "apps", "browser-calls"}
-        for f in ("neopbx-server/provisioning/yealink.go",
-                  "neopbx-server/provisioning/vendors/yealink/cp920.json",
-                  "neopbx-server/provisioning/snom_c520_calls_test.go"):
-            with self.subTest(f=f):
-                got = run(f, "docs/provisioning/yealink.md")
-                # the calls suite provisions its phone farm, the gateway serves provisioning
-                self.assertEqual(got, {"checks", "go", "go-foundation", "contract", "e2e", "calls", "sbc"})
-                self.assertEqual(run(f, event="push") & later, later)
-        # the phone catalog is read by the web unit tests too
-        self.assertIn("web", run("neopbx-server/provisioning/catalog.go"))
-        # with any other server file in the same change, everything runs as before
-        self.assertTrue(later <= run("neopbx-server/provisioning/yealink.go", "neopbx-server/calling/trunks.go"))
-
-    def test_a_provider_template_runs_what_reads_templates_and_installs_after_the_merge(self):
-        later = {"install", "native-install", "helm", "meetings", "apps", "browser-calls", "sbc"}
-        f = "neopbx-server/providers/templates/it/eolo.json"
-        # the calls suite makes a trunk from the generic template
-        self.assertEqual(run(f, "docs/provider-templates.md"),
-                         {"checks", "go", "go-foundation", "contract", "e2e", "calls", "web"})
-        self.assertEqual(run(f, event="push") & later, later)
-        # the template code itself is server code like any other
-        self.assertTrue(later <= run("neopbx-server/providers/load.go"))
-
-    def test_the_native_install_runs_on_one_system_for_the_server_and_on_all_for_the_rest(self):
-        one, every = ["debian:13"], jobs.NATIVE_SYSTEMS
-        self.assertEqual(len(every), 4)
-        for files in (["neopbx-server/calling/trunks.go"], ["web-ui/src/routes/people/+page.svelte"],
-                      ["neopbx-server/engine/astconf/trunk.go", "docs/webhooks.md"]):
-            with self.subTest(files=files):
-                self.assertEqual(jobs.native_systems(files), one)
-        for files in (["neopbx-server/calling/trunks.go", "install/native/postinst.sh"],
-                      ["docker/asterisk/versions.env"], ["neopbx-server/go.mod"], [".github/workflows/ci.yml"],
-                      ["deploy/helm/neopbx/values.yaml"], ["a/path/no/rule/names.txt"]):
-            with self.subTest(files=files):
-                self.assertEqual(jobs.native_systems(files), every)
-        for event in ("push", "schedule", "workflow_dispatch"):
-            self.assertEqual(jobs.native_systems(["neopbx-server/calling/trunks.go"], event), every)
-        self.assertEqual(jobs.native_systems([]), every)
-
-    def test_a_prefix_is_not_a_folder(self):
-        # web-ui-kit/ is not web-ui/: unknown, so everything
-        self.assertEqual(run("web-ui-kit/a.ts"), ALL - OWN - set(jobs.NIGHTLY))
 
 
 def ci_yml():
@@ -626,11 +405,11 @@ class MainIssues(unittest.TestCase):
 
     def test_every_check_of_the_real_workflow_is_known(self):
         known = main_issues.known_checks(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
-        for check in ("calls through Asterisk (rest-1)", "static / repo checks", "vm-image / VM image",
+        for check in ("calls through Asterisk (1 of 6)", "static / repo checks", "vm-image / VM image",
                       "native install on debian:12", "web unit tests", "phone app (checks)", "gateway on arm64",
                       "browser tests against a seeded server (3 of 3)", "repo tests"):
             self.assertTrue(known(check), check)
-        for check in ("calls through Asterisk (rest)", "go test (rest-9)", "browser tests against a seeded server (4 of 3)"):
+        for check in ("calls through Asterisk (rest-3)", "go test (rest-9)", "browser tests against a seeded server (4 of 3)"):
             self.assertFalse(known(check), check)
         report = ci_yml()[ci_yml().index("\n  report:\n"):]
         self.assertIn("            .github/workflows\n", report, "the report job reads the workflows")
@@ -700,48 +479,22 @@ class Workflow(unittest.TestCase):
         text = ci_yml()
         self.assertIn("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n", text)
 
-    def test_main_runs_the_phone_app_s_checks_part_alone(self):
-        text = ci_yml()
-        job = text[text.index("\n  mobile:\n"):]
-        include = re.search(r"^        include: (.*)$", job, re.M).group(1)
-        on_push, otherwise = re.search(r"github\.event_name == 'push' && '([^']*)' \|\| (\S+)\) \}\}$", include).groups()
-        self.assertEqual([p["part"] for p in json.loads(on_push)], ["checks"])
-        self.assertEqual(otherwise, "needs.changes.outputs.mobile_parts")
-        self.assertIn("      mobile_parts: ${{ steps.jobs.outputs.mobile_parts }}\n", text)
-
-    def test_a_change_of_the_release_key_alone_runs_the_app_s_checks_part_alone(self):
-        text = ci_yml()
-        start = text.index("          # The server's release key alone")
-        snippet = text[start:text.index("          fi\n", start) + len("          fi\n")]
-        import subprocess
-        import tempfile
-
-        def parts(changed):
-            with tempfile.TemporaryDirectory() as tmp:
-                with open(os.path.join(tmp, "changed.txt"), "w") as f:
-                    f.write("".join(c + "\n" for c in changed))
-                out = os.path.join(tmp, "out")
-                env = dict(os.environ, RUNNER_TEMP=tmp, GITHUB_OUTPUT=out)
-                subprocess.run(["bash", "-euc", snippet], env=env, check=True)
-                line = open(out).read().strip()
-                return [p["part"] for p in json.loads(line.split("=", 1)[1])]
-
-        self.assertEqual(parts(["neopbx-server/updater/release-key.pub"]), ["checks"])
-        self.assertEqual(parts(["neopbx-server/updater/release-key.pub", "apps/mobile/lib/main.dart"]), ["checks", "android"])
-        self.assertEqual(parts(["apps/mobile/lib/main.dart"]), ["checks", "android"])
-        self.assertEqual(parts([]), ["checks", "android"])
-
     def test_both_paths_of_a_rename_choose_the_jobs(self):
         text = ci_yml()
         self.assertIn('git diff --name-only --no-renames HEAD^1 HEAD >"$RUNNER_TEMP/changed.txt"', text)
         self.assertIn("--jq '.files[] | .filename, (.previous_filename // empty)'", text)
 
-    def test_the_native_install_takes_its_systems_from_the_changes_job(self):
+    def test_the_parts_come_from_the_changes_job(self):
         text = ci_yml()
-        job = text[text.index("\n  native-install:\n"):]
-        self.assertIn("        system: ${{ fromJSON(needs.changes.outputs.native_systems) }}\n", job)
-        self.assertIn("      native_systems: ${{ steps.jobs.outputs.native_systems }}\n", text)
-        self.assertIn('echo "native_systems=$(python3 -I .github/ci/jobs.py --native-systems --event "$GITHUB_EVENT_NAME"', text)
+        _, blocks = jobs.blocks(text)
+        out = dict(l.split("=", 1) for l in jobs.outputs(pick("neopbx-server/engine/call.go")).split("\n"))
+        for name in out:
+            if name != "asterisk":  # read inside the job
+                self.assertIn("      %s: ${{ steps.jobs.outputs.%s }}\n" % (name, name), text)
+        for job, name in (("go-changed", "go"), ("calls-changed", "calls"), ("screens-changed", "screens"),
+                          ("mobile", "mobile_parts"), ("desktop-app", "desktop_parts")):
+            self.assertIn("include: ${{ fromJSON(needs.changes.outputs.%s) }}" % name, blocks[job])
+        self.assertIn("system: ${{ fromJSON(needs.changes.outputs.native_systems) }}", blocks["native-install"])
 
     def test_a_pause_stops_pull_request_runs_only_and_the_verdict_still_runs(self):
         text = ci_yml()
@@ -768,31 +521,51 @@ class Workflow(unittest.TestCase):
         self.assertEqual(set(ids) - {"changes", "static", "passed", "report"}, ALL)
         for job in jobs.JOBS:
             with self.subTest(job=job):
-                heavy = job.startswith(("apps", "desktop-", "mobile", "sip-core-")) or job in {
-                    "asterisk", "calls", "browser-calls", "e2e", "meetings",
-                    "install", "native-install", "vm-image", "helm", "contract", "sbc",
-                }
-                needs = "[changes, static]" if heavy else "changes"
+                light = job in {"checks", "go-changed", "go", "go-foundation", "web"}
+                needs = "changes" if light else "[changes, static]"
                 want = "  %s:\n    needs: %s\n    if: contains(fromJSON(needs.changes.outputs.jobs), '%s')\n" % (job, needs, job)
                 self.assertIn(want, text)
         needs = re.search(r"^  passed:\n    needs: \[([^\]]*)\]", text, re.M).group(1)
         self.assertEqual({n.strip() for n in needs.split(",")}, set(ids) - {"passed", "report"})
 
-    def test_only_static_checks_gate_the_heavy_jobs(self):
+    def test_formatting_types_and_vet_stand_before_the_expensive_jobs(self):
         _, workflow = jobs.blocks(ci_yml())
         self.assertIn("needs: changes\n", workflow["static"])
-        self.assertIn("jobs: ${{ needs.changes.outputs.jobs }}", workflow["static"])
+        self.assertIn("parts: ${{ needs.changes.outputs.static }}", workflow["static"])
         with open(os.path.join(ROOT, ".github", "workflows", "static.yml"), encoding="utf-8") as source:
             text = source.read()
         _, parts = jobs.blocks(text)
         self.assertNotIn("    if:", parts["repo"].split("steps:")[0])
-        for part in ("go", "web", "mobile"):
-            self.assertIn("if: contains(fromJSON(inputs.jobs), '%s')" % part, parts[part])
-        for command in ("gofmt -l .", "go vet ./...", "npm run lint", "flutter analyze", "shellcheck:"):
+        for part in ("go", "web", "mobile", "build", "native"):
+            self.assertIn("if: contains(fromJSON(inputs.parts), '%s')" % part, parts[part])
+        for command in ("gofmt -l .", "go vet ./...", "go vet -tags calls", "npx eslint", "svelte-check", "prettier --check",
+                        "flutter analyze", "shellcheck:", "unittest discover -s .github/ci", "repotool check-js"):
             self.assertIn(command, text)
-        for command in ("go test ", "npx vitest", "flutter test", "unittest discover", "install/test/unit.sh"):
+        for command in ("npx vitest", "flutter test", "npx playwright"):
             self.assertNotIn(command, text)
-            self.assertIn(command, ci_yml())
+
+    def test_the_server_and_the_asterisk_image_are_built_once(self):
+        text = ci_yml()
+        self.assertNotIn('go build -trimpath -o "$RUNNER_TEMP/bin', text)
+        self.assertNotIn("target: image", text.replace(text[text.index("\n  asterisk:\n"):text.index("\n  web:\n")], ""))
+        _, blocks = jobs.blocks(text)
+        for job, block in blocks.items():
+            with self.subTest(job=job):
+                self.assertEqual("./.github/actions/built" in block, job in jobs.BUILT)
+                if "./.github/actions/asterisk-image" in block:
+                    self.assertIn(job, jobs.ASTERISK)
+
+    def test_every_job_that_runs_tests_keeps_what_failed_by_chance(self):
+        _, blocks = jobs.blocks(ci_yml())
+        names = []
+        for job, block in blocks.items():
+            if re.search(r"again\.py|ci/go test|npx playwright test|npx vitest|contract\.sh|CALLS_PART", block):
+                with self.subTest(job=job):
+                    m = re.search(r"uses: \./\.github/actions/chance\n        if: \$\{\{ !cancelled\(\) \}\}\n        with:\n          name: (.+)", block)
+                    self.assertIsNotNone(m)
+                    names.append(m.group(1))
+        self.assertGreaterEqual(len(names), 12)
+        self.assertEqual(len(names), len(set(names)))
 
     def test_only_main_reports_issues_after_the_verdict(self):
         _, workflow = jobs.blocks(ci_yml())
@@ -807,8 +580,12 @@ def need(result, **outputs):
     return {"result": result, "outputs": outputs}
 
 
+def named(*run, **skipped):
+    return need("success", jobs=json.dumps(list(run)), why=json.dumps({"run": {j: "x" for j in run}, "skipped": skipped}))
+
+
 def needs_for(expected, results=None):
-    n = {"changes": need("success", jobs=json.dumps(expected)), "static": need("success")}
+    n = {"changes": named(*expected, **{j: "a reason" for j in jobs.JOBS if j not in expected}), "static": need("success")}
     for job in jobs.JOBS:
         n[job] = need("success" if job in expected else "skipped")
     for job, r in (results or {}).items():
@@ -1105,8 +882,27 @@ class Verdict(unittest.TestCase):
         self.assertTrue(passed.verdict(n))
         n["changes"] = need("success", jobs="")
         self.assertTrue(passed.verdict(n))
-        n["changes"] = need("success", jobs="[]")
-        self.assertTrue(passed.verdict(n))
+
+    def test_documents_alone_pass_with_the_static_checks(self):
+        self.assertEqual(passed.verdict(needs_for([])), [])
+        self.assertTrue(passed.verdict(needs_for([], {"static": "failure"})))
+
+    def test_a_job_left_out_without_a_reason_fails(self):
+        n = needs_for(["checks"])
+        n["changes"] = named("checks", **{j: "a reason" for j in jobs.JOBS if j not in ("checks", "e2e")})
+        problems = passed.verdict(n)
+        self.assertEqual(problems, ["e2e: neither named to run nor left out with a reason"])
+
+    def test_the_summary_says_what_ran_and_why_the_rest_did_not(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "summary.md")
+            env = dict(os.environ, NEEDS=json.dumps(needs_for(["checks"], {"checks": "failure"})), GITHUB_STEP_SUMMARY=out)
+            code = subprocess.run([sys.executable, "-I", os.path.join(HERE, "passed.py")], env=env, capture_output=True).returncode
+            text = open(out, encoding="utf-8").read()
+        self.assertEqual(code, 1)
+        self.assertIn("| checks | failure | x |", text)
+        self.assertIn("| e2e | a reason |", text)
 
     def test_a_paused_run_fails_and_says_why(self):
         n = {"changes": need("skipped")}

@@ -1,0 +1,34 @@
+# The programs the static checks built once from this commit (static.yml,
+# job build), in $RUNNER_TEMP:
+#
+#   bin/neopbx-server, bin/devseed          without the web app, as the
+#                                           contract and the app's tests take it
+#   bin-web/neopbx-server, bin-web/devseed  with the web app and the kit
+#   web-ui/build                            (web: true) the web app itself
+#
+#   - uses: ./.github/actions/built
+name: The programs built once
+description: Downloads the server, devseed and the web app this run built
+inputs:
+  web:
+    description: "'true' also puts the web app's build in web-ui/build"
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: built
+        path: ${{ runner.temp }}/built
+
+    - shell: bash
+      env:
+        WEB: ${{ inputs.web }}
+      run: |
+        tar -C "$RUNNER_TEMP" --zstd -xf "$RUNNER_TEMP/built/built.tar.zst"
+        rm -rf "$RUNNER_TEMP/built"
+        if [ "$WEB" = true ]; then
+          rm -rf web-ui/build
+          mv "$RUNNER_TEMP/web-build" web-ui/build
+        fi
+        ls -l "$RUNNER_TEMP/bin" "$RUNNER_TEMP/bin-web"

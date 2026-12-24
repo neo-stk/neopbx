@@ -1,0 +1,548 @@
+{
+ "go": {
+  "": {
+   "race": 380,
+   "plain": 46
+  },
+  "asterisk/ari": {
+   "race": 28,
+   "plain": 9
+  },
+  "asterisk/astconf": {
+   "race": 50,
+   "plain": 17
+  },
+  "backup": {
+   "race": 378,
+   "plain": 28
+  },
+  "backup/copies": {
+   "race": 53,
+   "plain": 18
+  },
+  "backup/found": {
+   "race": 42,
+   "plain": 14
+  },
+  "bridges": {
+   "race": 116,
+   "plain": 39
+  },
+  "callflows": {
+   "race": 84,
+   "plain": 8
+  },
+  "calling": {
+   "race": 136,
+   "plain": 19
+  },
+  "cdr": {
+   "race": 38,
+   "plain": 13
+  },
+  "chat": {
+   "race": 162,
+   "plain": 12
+  },
+  "chat/sms": {
+   "race": 35,
+   "plain": 12
+  },
+  "clicktocall": {
+   "race": 37,
+   "plain": 12
+  },
+  "cmd/devseed": {
+   "race": 282,
+   "plain": 38
+  },
+  "cmd/neopbx-fax-printer": {
+   "race": 55,
+   "plain": 18
+  },
+  "cmd/repotool": {
+   "race": 14,
+   "plain": 5
+  },
+  "conferences": {
+   "race": 16,
+   "plain": 5
+  },
+  "console": {
+   "race": 3400,
+   "plain": 245
+  },
+  "console/access": {
+   "race": 76,
+   "plain": 25
+  },
+  "console/authn": {
+   "race": 15,
+   "plain": 5
+  },
+  "console/contract": {
+   "race": 14,
+   "plain": 5
+  },
+  "console/routes/backups": {
+   "race": 9,
+   "plain": 3
+  },
+  "console/securitymail": {
+   "race": 19,
+   "plain": 6
+  },
+  "console/sipws": {
+   "race": 30,
+   "plain": 32
+  },
+  "console/store": {
+   "race": 433,
+   "plain": 32
+  },
+  "discord": {
+   "race": 186,
+   "plain": 62
+  },
+  "engine": {
+   "race": 47,
+   "plain": 27
+  },
+  "failover": {
+   "race": 282,
+   "plain": 23
+  },
+  "fax": {
+   "race": 204,
+   "plain": 17
+  },
+  "faxprinter": {
+   "race": 83,
+   "plain": 28
+  },
+  "forwarding": {
+   "race": 11,
+   "plain": 4
+  },
+  "hotdesk": {
+   "race": 10,
+   "plain": 3
+  },
+  "lookup": {
+   "race": 30,
+   "plain": 10
+  },
+  "mailtemplates": {
+   "race": 14,
+   "plain": 5
+  },
+  "meetings": {
+   "race": 26,
+   "plain": 9
+  },
+  "numbering": {
+   "race": 28,
+   "plain": 9
+  },
+  "pbx": {
+   "race": 38,
+   "plain": 20
+  },
+  "pbxcli": {
+   "race": 15,
+   "plain": 5
+  },
+  "pdfdoc": {
+   "race": 8,
+   "plain": 3
+  },
+  "phonefarm": {
+   "race": 19,
+   "plain": 17
+  },
+  "presence": {
+   "race": 10,
+   "plain": 3
+  },
+  "prompts": {
+   "race": 14,
+   "plain": 5
+  },
+  "provisioning": {
+   "race": 126,
+   "plain": 22
+  },
+  "provisioning/dbstore": {
+   "race": 13,
+   "plain": 4
+  },
+  "queues": {
+   "race": 34,
+   "plain": 11
+  },
+  "queues/queuestore": {
+   "race": 21,
+   "plain": 7
+  },
+  "recording": {
+   "race": 226,
+   "plain": 38
+  },
+  "reports": {
+   "race": 25,
+   "plain": 8
+  },
+  "security": {
+   "race": 19,
+   "plain": 6
+  },
+  "sipkeep": {
+   "race": 17,
+   "plain": 6
+  },
+  "sites": {
+   "race": 10,
+   "plain": 3
+  },
+  "transcripts": {
+   "race": 41,
+   "plain": 14
+  },
+  "voicemail": {
+   "race": 105,
+   "plain": 9
+  },
+  "webhooks": {
+   "race": 16,
+   "plain": 5
+  }
+ },
+ "split": [
+  "",
+  "cmd/devseed",
+  "console",
+  "console/store"
+ ],
+ "postgres": [
+  "",
+  "backup",
+  "backup/copies",
+  "backup/found",
+  "bridges",
+  "callflows",
+  "calling",
+  "cdr",
+  "chat",
+  "chat/sms",
+  "clicktocall",
+  "cmd/devseed",
+  "conferences",
+  "console",
+  "console/access",
+  "console/admintoken",
+  "console/appsession",
+  "console/auditlog",
+  "console/authn",
+  "console/branding",
+  "console/emailconfirm",
+  "console/housekeeping",
+  "console/identity",
+  "console/mail",
+  "console/media",
+  "console/pictures",
+  "console/routes/backups",
+  "console/routes/chat",
+  "console/routes/livechat",
+  "console/routes/officehours",
+  "console/routes/provisioning",
+  "console/routes/routeutil",
+  "console/sipws",
+  "console/store",
+  "discordcalls",
+  "eventlog",
+  "failover",
+  "fax",
+  "forwarding",
+  "hotdesk",
+  "ivr",
+  "lookup",
+  "mailtemplates",
+  "mediaconf",
+  "meetings",
+  "mobilepush",
+  "music",
+  "parking",
+  "phonebook",
+  "presence",
+  "provisioning/dbstore",
+  "queues/queuestore",
+  "recording",
+  "reports",
+  "ringgroups",
+  "routepoints",
+  "schedules",
+  "security",
+  "sites",
+  "storage",
+  "supervisor",
+  "transcripts",
+  "voicemail",
+  "webhooks",
+  "webpush",
+  "widget"
+ ],
+ "calls": {
+  "TestABadCallIDOrDialledStringIsRefused": 9,
+  "TestABlindTransferNotAnsweredRingsTheTransferrerAgainAfterARestart": 22,
+  "TestABlindTransferThatRingsAtARestartIsAnsweredAfterIt": 9,
+  "TestACallFromOutsideMovesToAnotherDevice": 11,
+  "TestACallHalfInItsBridgeAtARestartIsConnected": 1,
+  "TestACallHeldThroughTheAPIGoesOnAcrossARestart": 10,
+  "TestACallInTheFailsafeCountsAsACallUp": 2,
+  "TestACallIsTakenOverAfterADialplanReload": 10,
+  "TestACallRingsBackAfterAnExceptionAcrossARestart": 16,
+  "TestACallThatRingsAtARestartIsAnsweredAfterIt": 12,
+  "TestACallToOutsideMovesToAnotherDevice": 2,
+  "TestACallWhoseCallerNameIsNotUTF8StillRings": 10,
+  "TestACallerInAFlowKeepsWhatTheyEnteredAcrossARestart": 7,
+  "TestACallerInAFlowStaysInItAcrossARestart": 12,
+  "TestACallerInAMenuStaysInItAcrossARestart": 30,
+  "TestACallerIsNotHungUpWhenTheNextPhonesChannelIsSlow": 1,
+  "TestACallerLeavesAToneAndTheOwnerHearsItInTheMenu": 14,
+  "TestACallerWhoAgreesAfterTheQuestionIsRecorded": 8,
+  "TestACallerWhoHidesTheirNumberIsSeenByNobody": 14,
+  "TestAChannelAsteriskMadeLateDoesNotStay": 17,
+  "TestAConferenceGoesOnAcrossARestart": 13,
+  "TestAConferenceRoomAsksForItsPIN": 8,
+  "TestADeadAsteriskSaysHowItDied": 1,
+  "TestADeskPhoneTakesTheOwnCallWithADialCode": 11,
+  "TestADeviceCallWaitsForTheServerBeforeTheFailsafeRefusesIt": 10,
+  "TestADialledStringThatIsNotUTF8GoesToTheFailsafe": 1,
+  "TestAFaxFromOutsideArrivesIntactOverT38": 78,
+  "TestAFaxToOutsideArrivesIntactAsAudio": 73,
+  "TestAFormTheOwnCountryLacksIsReadOverEveryCountry": 1,
+  "TestALineCannotMoveItsCallToANewConnection": 24,
+  "TestALineThatIsGoneEndsNoEmergencyCall": 0,
+  "TestALineThatRefusesConnectionsLosesItsCalls": 0,
+  "TestALineThatRunsIntoACodeLosesNoEmergencyNumber": 1,
+  "TestALongValidDialledStringReachesTheEngine": 11,
+  "TestANewEngineAdoptsATalkingCall": 11,
+  "TestANewEngineAdoptsATalkingCallWithTheServersDestinations": 8,
+  "TestANewEngineStillEndsACallItCannotAdopt": 3,
+  "TestAParkedCallComesBackToTheParkersPhone": 5,
+  "TestAParkedCallStaysParkedAcrossARestart": 1,
+  "TestAPartyAddedToACall": 3,
+  "TestAPhoneIsGoneFromAsteriskAfterTheHour": 10,
+  "TestAPhoneParksACallAndAnotherDialsTheSlot": 2,
+  "TestAPhoneThatWasTakenAwaySeesNobodyAnyMore": 7,
+  "TestAPhonesForwardKeyDivertsTheCall": 4,
+  "TestAPickupThroughTheAPIConnectsTheCaller": 1,
+  "TestAQueueCallMovesToAnotherDeviceOfTheAgent": 2,
+  "TestARecordedCallMovesAndStaysOneRecording": 24,
+  "TestARecordingRunsOnAcrossARestart": 1,
+  "TestARefusedCallWritesOneLineAndFewAsteriskErrors": 28,
+  "TestARefusedTransferToARingingOutsideCallKeepsBothCallsWithAudio": 12,
+  "TestAReplacesOfSomeoneElsesCallIsRefused": 6,
+  "TestASharedDeskPhoneRingsForWhoLoggedIn": 22,
+  "TestASilentLineKeepsItsCallsUntilItIsGone": 124,
+  "TestASitesOwnEmergencyNumbersReachTheEmergencySink": 1,
+  "TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying": 48,
+  "TestATransferToARingingOutsideCallFollowsTheCallLimits": 1,
+  "TestAnApplicationRoutesACallAtARoutePoint": 19,
+  "TestAnEmergencyCallBeforeTheStoreWasReadIsJournalledAsOneOnceItIs": 3,
+  "TestAnEmergencyCallDoesNotCountAgainstTheCallsAtOnce": 6,
+  "TestAnEmergencyCallEveryLineRefusesEndsInTheFailsafe": 9,
+  "TestAnEmergencyCallGoesBackToALineThatAnswersLateAfterA480WithAndWithoutTheEngine": 84,
+  "TestAnEmergencyCallGoesBackToALineThatAnswersLateWithAndWithoutTheEngine": 85,
+  "TestAnEmergencyCallGoesOnWhenItsDeviceLeavesTheConfiguration": 2,
+  "TestAnEmergencyCallLeavesALineThatOnlyRingsWithAndWithoutTheEngine": 39,
+  "TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails": 24,
+  "TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink": 1,
+  "TestAnEmergencyNumberWithASeparatorInFrontIsPlaced": 1,
+  "TestAnExplicitUnregisterCancelsTheDeferredSignIn": 46,
+  "TestAnExtensionDialledWithASeparatorRingsIt": 3,
+  "TestAnInternalCallMovesToAnotherDeviceWithAudioBothWays": 1,
+  "TestAnOutsidePartyAddedToACall": 4,
+  "TestAnonymousCallHidesTheNumberAtTheSimulator": 2,
+  "TestAttendedTransferByAPhone": 4,
+  "TestAttendedTransferToAConsultationCallThatStillRings": 5,
+  "TestAttendedTransferWithTheTargetInReferTo": 1,
+  "TestBlindTransferByAPhone": 1,
+  "TestBlindTransferRingsTheTransferrerBack": 5,
+  "TestBlockedNumberNeverReachesATrunk": 2,
+  "TestCallBetweenTwoPhones": 1,
+  "TestCallFlowAsksTheShopAndTransfersTheCaller": 5,
+  "TestCallGoesOnWhileTheEngineIsAway": 8,
+  "TestCallThatEndedWhileTheEngineWasAwayIsCleanedUp": 3,
+  "TestCallWaitingAndSwitchingBetweenCalls": 2,
+  "TestChangingThePasswordWhileTheUnregisterWaits": 47,
+  "TestClickToCallToAnEmergencyNumberDoesNotWaitForTheDatabase": 8,
+  "TestConnectionTestAgainstAsteriskAndTheCarrierSimulator": 188,
+  "TestDIDCallFromTheSimulatorRingsTheExtension": 4,
+  "TestDTMFCrossesTheCall": 2,
+  "TestDecliningOnOneDeviceStopsTheOthers": 1,
+  "TestEmergencyCallFromABarredDeviceThroughTheEngine": 2,
+  "TestEmergencyCallsOfTwoCompaniesFromTheStore": 1,
+  "TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink": 1,
+  "TestEngineHearsRegistrationsOnceTheFirstDeviceExists": 3,
+  "TestEveryFormOfAnEmergencyNumberReachesTheEmergencySink": 1,
+  "TestFailsafeEmergencyCallCarriesTheServersCallerID": 8,
+  "TestFailsafeEmergencyCallOnAPPILineCarriesTheCallerIDInPPI": 1,
+  "TestFailsafeEmergencyCallReachesTheEmergencyTrunk": 2,
+  "TestFailsafeFromTheStorePlacesEmergencyCalls": 4,
+  "TestFailsafeInboundThroughTheRegistrationTrunk": 10,
+  "TestFailsafeRingsTheFallbackForInboundCalls": 2,
+  "TestFailsafeTriesEveryLineOfALongEmergencyRoute": 13,
+  "TestFirstDeviceToAnswerWins": 1,
+  "TestHoldPlaysMusicToTheOtherSide": 2,
+  "TestHoldThroughTheAPI": 2,
+  "TestIVRMenuTakesAKeyAsRFC4733FromTheOutside": 9,
+  "TestInboundCallTransferredToAnOutsideNumber": 12,
+  "TestMergeMakesAConferenceOfThree": 2,
+  "TestNineAndANationalNumberGoesOut": 1,
+  "TestNoAnswerForwardsToAnotherExtensionWithAudio": 7,
+  "TestNoMessageToAPhoneNamesAHiddenCaller": 1,
+  "TestNobodyStaysInACallAfterAsteriskStoodStillAtARestart": 1,
+  "TestNothingLeavesTheSandbox": 1,
+  "TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne": 1,
+  "TestOrdinaryCallsWithNamesWriteNoWarnings": 9,
+  "TestOutboundCallReachesTheSimulatorWithTheCallerID": 5,
+  "TestOutboundFailsOverOn503AndNotOn486": 11,
+  "TestPausedSpanOfARecordingHoldsNeitherParty": 12,
+  "TestQueueCallerHearsMusicUntilTheNextAgentAnswers": 1,
+  "TestQueueCallersGoOnAcrossARestart": 12,
+  "TestRealnetProbeStepsPastPlacesWithoutTheNumber": 27,
+  "TestRealnetSetupProbeAndSmokeAgainstTheSimulator": 29,
+  "TestRecordingHoldsEachPartyInItsOwnChannel": 5,
+  "TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider": 51,
+  "TestRingAllGroupTheFirstMemberToAnswerTakesTheCall": 1,
+  "TestSessionRefreshesSayWhatTheFirstInviteSaid": 0,
+  "TestSessionTimersKeepACallUp": 67,
+  "TestTheCallBackReachesAPersonWithANewExtension": 4,
+  "TestTheCallBackReachesARemovedDeviceAfterARestart": 9,
+  "TestTheCallerEndsAnAdoptedCall": 4,
+  "TestTheDevicesOwnCountryReadsFirst": 1,
+  "TestTheDutchCodeWithAnOutsideLineReachesTheEmergencySink": 1,
+  "TestTheEngineAndTheFailsafeReadALongStringWithASeparatorInFrontAlike": 101,
+  "TestTheFailsafeFollowsNoRedirect": 4,
+  "TestTheFailsafePlaysItsPromptsAsEarlyMedia": 19,
+  "TestTheFailsafeWithTheCapOfOutsideLinesLoadsInSeconds": 2,
+  "TestTheInboundFailsafeChecksALongBlockListInOnePass": 20,
+  "TestTheInboundFailsafeDoesNotLoopThroughANumberThatForwardsBack": 1,
+  "TestTheInboundFailsafeReadsCallersInOpenNumbering": 51,
+  "TestTheInboundFailsafeReadsTenDigitCallersInTheUnitedStates": 58,
+  "TestTheInboundFailsafeRefusesABlockedCaller": 123,
+  "TestTheInboundFailsafeRefusesNoSecondCallerOfOneNumber": 2,
+  "TestTheIncomingPathSaysWhereTheCallGoes": 96,
+  "TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister": 39,
+  "TestTheOrphanScanEndsAnUnreportedChannelOnTheRealAsterisk": 42,
+  "TestTheServerReadsStarSixtySevenBeforeAnEmergencyNumber": 1,
+  "TestTheTrunkEntryRefusesABadInboundNumber": 18,
+  "TestTheTryOutTakesTheWayARealCallTakes": 280,
+  "TestThreePhonesMeetInAConferenceRoom": 2,
+  "TestTrunkCallLimitSendsTheNextCallToTheNextTrunk": 3,
+  "TestWebRTCPhoneAndDeskPhoneCallEachOther": 2,
+  "TestWhoeverKeepsMissingTheNoticeIsInNoFile": 33,
+  "TestWithoutAnEmergencyRouteTheFailsafeRefusesEmergencyFormsAtOnce": 1
+ },
+ "browser": {
+  "announcements/announcements.spec.ts": 8,
+  "announcements/prompt-sets.spec.ts": 24,
+  "app-sign-in.spec.ts": 3,
+  "bridges/bridges.spec.ts": 11,
+  "call-pages/calllog.spec.ts": 31,
+  "call-pages/live.spec.ts": 32,
+  "callfeatures/conferences.spec.ts": 12,
+  "callfeatures/hotdesk.spec.ts": 9,
+  "callfeatures/parking.spec.ts": 5,
+  "callflows/designer.spec.ts": 49,
+  "callflows/flat.spec.ts": 7,
+  "calling/call-rules.spec.ts": 21,
+  "chat/chat.spec.ts": 15,
+  "clicktocall/pair.spec.ts": 8,
+  "discord/discord.spec.ts": 10,
+  "extensions/doors.spec.ts": 3,
+  "extensions/extensions.spec.ts": 22,
+  "fax/caller-fax.spec.ts": 77,
+  "fax/calls.spec.ts": 2,
+  "fax/fax.spec.ts": 28,
+  "fax/listen.spec.ts": 14,
+  "fax/progress.spec.ts": 8,
+  "first-run.spec.ts": 6,
+  "flat/flat.spec.ts": 102,
+  "flat/layers.spec.ts": 73,
+  "forwarding/statuses.spec.ts": 11,
+  "home/home.spec.ts": 20,
+  "identity/identity.spec.ts": 20,
+  "identity/pictures.spec.ts": 4,
+  "identity/provider-icon.spec.ts": 5,
+  "identity/provider-step-up.spec.ts": 3,
+  "idle.spec.ts": 66,
+  "incoming/incoming.spec.ts": 24,
+  "integrations/integrations.spec.ts": 28,
+  "ivr/receptionists.spec.ts": 13,
+  "kit.spec.ts": 3,
+  "lines/lines.spec.ts": 78,
+  "livechat/caller-chat.spec.ts": 7,
+  "livechat/live-chat.spec.ts": 12,
+  "livechat/visitor-files.spec.ts": 3,
+  "livechat/visitor.spec.ts": 5,
+  "lookup/lookup-oauth.spec.ts": 14,
+  "lookup/lookup-providers.spec.ts": 13,
+  "mail/forgot-password.spec.ts": 5,
+  "mail/mail-settings.spec.ts": 4,
+  "meetings/meetings.spec.ts": 5,
+  "music/music.spec.ts": 9,
+  "officehours/office-hours.spec.ts": 23,
+  "passkeys.spec.ts": 15,
+  "password-link.spec.ts": 7,
+  "people/departments-roles.spec.ts": 7,
+  "people/invitation-stack.spec.ts": 8,
+  "people/people-stack.spec.ts": 14,
+  "people/people.spec.ts": 47,
+  "people/phonebook.spec.ts": 6,
+  "people/tokens-audit-account.spec.ts": 15,
+  "phones/phones.spec.ts": 52,
+  "presence/keys.spec.ts": 5,
+  "presence/rules.spec.ts": 3,
+  "queues/queues.spec.ts": 13,
+  "recordings/recordings.spec.ts": 27,
+  "reports/logs.spec.ts": 12,
+  "reports/reports.spec.ts": 15,
+  "ringgroups/ringgroups.spec.ts": 13,
+  "security/security.spec.ts": 29,
+  "settings/backups.spec.ts": 26,
+  "settings/call-flow-limits.spec.ts": 5,
+  "settings/certificates.spec.ts": 13,
+  "settings/media.spec.ts": 18,
+  "settings/mobile-push.spec.ts": 3,
+  "settings/phone-system.spec.ts": 20,
+  "settings/row-menus.spec.ts": 2,
+  "settings/settings.spec.ts": 18,
+  "settings/unified.spec.ts": 231,
+  "shell/caller-shell.spec.ts": 18,
+  "shell/code-did-not-load.spec.ts": 3,
+  "shell/rate-limited.spec.ts": 24,
+  "shell/shell.spec.ts": 29,
+  "signin-fixture.spec.ts": 1,
+  "signin.spec.ts": 15,
+  "sites/sites.spec.ts": 14,
+  "speech/speech.spec.ts": 16,
+  "supervisor/board-people.spec.ts": 1,
+  "supervisor/live.spec.ts": 96,
+  "supervisor/supervisor.spec.ts": 25,
+  "system/system.spec.ts": 20,
+  "voicemail/record.spec.ts": 8,
+  "voicemail/voicemail.spec.ts": 15,
+  "webcaller/app.spec.ts": 110,
+  "webcaller/devices.spec.ts": 14
+ },
+ "calls_at_once": 2.2,
+ "beside": {
+  "asterisk asterisk/...": 105,
+  "asterisk certs/certtest": 10,
+  "asterisk pbx ^TestRealAsterisk": 57,
+  "calls sites ^TestCallsThroughTheGateway": 22,
+  "calls phonefarm ^TestAsterisk": 6
+ }
+}

@@ -1,10 +1,32 @@
 # Flaky tests
 
-A test is flaky when it fails and passes on the same commit. Every pull request runs about forty
-checks, and one flaky test costs a rerun of twenty minutes and teaches everyone to rerun red
-instead of reading it. So a flaky test is a bug, and it gets an issue and a fix like any other.
+A test is flaky when it fails and passes on the same commit. It teaches everyone to rerun red
+instead of reading it, so a flaky test is a bug and gets a fix like any other.
+
+## What CI does with one
+
+A job repeats only its failed tests, once, at once (`.github/ci/again.py` for Go, the phone app and
+the contract, `retries` of Playwright and `retry` of vitest for the browser and web unit tests):
+
+- Passed on the second try: the job stays green, and the test goes on the list in the issue "Tests
+  that fail by chance", with how often, since when and the last run.
+- Failed twice: the job is red.
+- A test that guards emergency calls, permissions, hidden numbers or the consent to a recording is
+  listed also when it fails twice, and the log of its first failure goes into a comment. The names
+  that count are in `GUARDS` in `.github/ci/again.py`.
+- Code that does not compile and a run in which no test matched are red at once. When a test
+  binary dies, every test it had not come to runs in the second try too.
+
+A job or a Go package that used 80 % of its time limit is on the list too, as "Time limit".
+
+`.github/workflows/chance.yml` writes the list after each run of CI, from main's own copy, since a
+pull request's run holds no token that can write. Tick a line once its fault is fixed: the next run
+takes it out.
 
 ## Finding them
+
+The issue has every test that needed its second try. For jobs that failed as a whole and passed
+in a later run:
 
 ```sh
 .github/flaky.sh        # the last 7 days of the CI workflow
@@ -27,8 +49,9 @@ the step that failed.
 2. Find the cause. A race in the product is a product bug and gets fixed in the product. A race
    in the test gets a wait for the condition the test needs: the answer of a request, the page
    seeing a window closed, a counter reaching its value.
-3. Never a longer sleep, a longer timeout, a retry around the test or a weaker assertion. They
-   make the failure rarer and hide it.
+3. Never a longer sleep, a longer timeout, a retry of your own around the test or a weaker
+   assertion. They make the failure rarer and hide it. CI's second try is no fix either: it keeps
+   others working while the test is on the list.
 4. Prove it. Reproduce the failure first, under load or with the slow step made slower (a
    delayed answer, a busy port range, one CPU), then run the fixed test many times the same
    way. Name the counts in the commit or the pull request: "old: 2 of 100 failed, new: 300 of
@@ -36,8 +59,8 @@ the step that failed.
 5. One commit per test, with the issue's number at the end of the subject.
 6. A check that depends on a limit of GitHub's runners, or on a part that is about to be
    removed, may move to the nightly run instead: its job goes into NIGHTLY in
-   `.github/ci/jobs.py` with the issue that says why. Pull requests no longer run it, and a
-   failed nightly run opens an issue.
+   `.github/ci/jobs.py` with the issue that says why. Neither a pull request nor a merge runs it
+   then, and a failed nightly run opens an issue.
 
 ## Patterns seen so far
 

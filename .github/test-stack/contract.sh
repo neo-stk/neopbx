@@ -15,6 +15,10 @@
 # <bin dir> holds neopbx-server and devseed, as for up.sh.
 #
 # Environment: STACK_DB=postgres runs the servers on PostgreSQL (up.sh).
+# CONTRACT_CASES names the groups of the cases to run, separated by spaces;
+# unset, "all" runs every group. In CI (CONTRACT_REPEAT=0 turns it off) a layer
+# that fails runs once more on a server of its own, since the first one is no
+# longer as the seed left it (docs/flaky-tests.md).
 # CONTRACT_RECORD=1 and CONTRACT_REWRITE=... record goldens instead of
 # comparing (docs/contract-tests.md). The suite's summary is printed at
 # the end of each layer.
@@ -54,7 +58,16 @@ run_layer() {
     local settings=()
     case "$l" in
         matrix) run='^TestMatrix$' ;;
-        cases) run='^(TestCases|TestSockets)$' ;;
+        cases)
+            run='^(TestCases|TestSockets)$'
+            if [ -n "${CONTRACT_CASES-all}" ] && [ "${CONTRACT_CASES-all}" != all ]; then
+                # The websocket stands after the cases, whose goldens expect
+                # the server as the seed left it
+                run="^TestCases\$/^(${CONTRACT_CASES// /|})\$|^TestSockets\$"
+            elif [ "${CONTRACT_CASES-all}" != all ]; then
+                run='^TestSockets$'
+            fi
+            ;;
         alone-*)
             run='^TestCases$'
             reset="$up reset $name"
@@ -95,7 +108,11 @@ if [ "$layer" = alone ]; then
     rm -rf "$out"
 else
     for l in "${layers[@]}"; do
-        run_layer "$l" "$@" || rc=1
+        if [ -n "${CI:-}" ] && [ "${CONTRACT_REPEAT:-1}" = 1 ] && [ -z "${CONTRACT_RECORD:-}" ]; then
+            CONTRACT_REPEAT=0 python3 -I "$here/../ci/again.py" command "contract $l on $db" -- "$0" "$l" "$bin" "$@" || rc=1
+        else
+            run_layer "$l" "$@" || rc=1
+        fi
     done
 fi
 exit "$rc"
