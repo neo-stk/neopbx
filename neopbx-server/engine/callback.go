@@ -242,13 +242,14 @@ func (e *Engine) takeEmergencies(recs []CallRecord, start time.Time) {
 	e.emergencies = all
 	for _, c := range e.calls {
 		for _, l := range c.legs {
-			if !l.doubted {
-				continue
+			if l.doubted != nil {
+				l.calledBack = slices.ContainsFunc(all, func(x recentEmergency) bool { return x.reaches(l.StartedAt, l.doubted...) })
+				l.doubted = nil
 			}
-			l.doubted = false
-			if l.calledBack = slices.ContainsFunc(all, func(x recentEmergency) bool { return x.reaches(l.StartedAt, c.rec.DepartmentID) }); !l.calledBack && c.state == CallTalking && !c.ended {
-				c.startDurationLimit() // counts from now
-			}
+		}
+		waits := c.limitWaits && c.state == CallTalking && !c.ended
+		if c.limitWaits = false; waits {
+			c.startDurationLimit() // counts from now, unless it may be a call back
 		}
 	}
 	if len(e.calls) > 0 {

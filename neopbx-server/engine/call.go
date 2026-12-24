@@ -130,9 +130,10 @@ type Leg struct {
 	// past the window and in whatever call it moves to, and the call it
 	// leaves is none any more.
 	calledBack bool
-	// doubted: calledBack says so only because the engine did not know yet which
-	// emergency calls the last window had (takeEmergencies decides).
-	doubted bool
+	// doubted is the department the leg called when calledBack says so only
+	// because the engine did not know yet which emergency calls the last window
+	// had (takeEmergencies decides); nil otherwise.
+	doubted []string
 	// unread marks a leg a takeover kept without being able to read its
 	// channel (#2358): OutboundDial asks Asterisk again.
 	unread bool
@@ -480,6 +481,9 @@ type Call struct {
 	// limitEnds is when the running maximum duration ends, for the
 	// adoption snapshot.
 	limitEnds time.Time
+	// limitWaits: it has none only because the engine did not know yet which
+	// emergency calls the last window had (takeEmergencies).
+	limitWaits bool
 	// adoptWritten is the adoption snapshot last written on the call's
 	// channels, adoptFailed set once a write failed (adopt.go).
 	adoptWritten string
