@@ -96,7 +96,7 @@ runs:
         sudo chmod -R a+rX "$dir"
 
     - name: Keep the packages' files for the next runs
-      if: github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
+      if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base') && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/apt-archives

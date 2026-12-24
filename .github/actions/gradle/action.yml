@@ -95,7 +95,7 @@ runs:
     # whose emulator step may fail after the build filled the cache)
     - name: Is the cache there already?
       id: saved
-      if: always() && inputs.save == 'true' && github.ref == 'refs/heads/main'
+      if: always() && inputs.save == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -105,7 +105,7 @@ runs:
         lookup-only: true
 
     - name: Keep Gradle's caches for the next runs
-      if: always() && inputs.save == 'true' && github.ref == 'refs/heads/main' && steps.saved.outputs.cache-hit != 'true'
+      if: always() && inputs.save == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base') && steps.saved.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |

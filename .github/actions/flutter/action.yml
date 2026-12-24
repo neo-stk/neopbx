@@ -66,14 +66,14 @@ runs:
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
     - name: Flutter from the cache
-      if: (inputs.cache == 'true') && github.ref == 'refs/heads/main'
+      if: (inputs.cache == 'true') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.CACHE-KEY }}
 
     - name: Flutter from the cache (restore only)
-      if: (inputs.cache == 'true') && github.ref != 'refs/heads/main'
+      if: (inputs.cache == 'true') && (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ci-fast-base')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
@@ -84,14 +84,14 @@ runs:
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
     - name: Dart's packages from the cache
-      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && github.ref == 'refs/heads/main'
+      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_PUB_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
 
     - name: Dart's packages from the cache (restore only)
-      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && github.ref != 'refs/heads/main'
+      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ci-fast-base')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_PUB_CACHE_PATH }}

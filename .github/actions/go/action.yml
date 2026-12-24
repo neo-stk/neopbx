@@ -69,7 +69,7 @@ runs:
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
     - name: Go's modules and builds from the cache
-      if: github.ref == 'refs/heads/main' && steps.go.outputs.save == 'true'
+      if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base') && steps.go.outputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_GO_CACHE_PATHS }}
@@ -79,7 +79,7 @@ runs:
           ${{ steps.go.outputs.base }}
 
     - name: Go's modules and builds from the cache (restore only)
-      if: github.ref != 'refs/heads/main' || steps.go.outputs.save != 'true'
+      if: (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ci-fast-base') || steps.go.outputs.save != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_GO_CACHE_PATHS }}

@@ -88,7 +88,7 @@ runs:
       run: '"$RETRY" 2 180 npx playwright install $BROWSERS'
 
     - name: Keep the browsers for the next runs
-      if: inputs.packages-only != 'true' && github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
+      if: inputs.packages-only != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base') && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright

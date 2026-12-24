@@ -31,7 +31,7 @@ runs:
   steps:
     # Restores now and saves at the end of the job when the key missed
     - id: main
-      if: github.ref == 'refs/heads/main'
+      if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ inputs.path }}
@@ -39,7 +39,7 @@ runs:
         restore-keys: ${{ inputs.restore-keys }}
 
     - id: other
-      if: github.ref != 'refs/heads/main'
+      if: (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ci-fast-base')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ inputs.path }}

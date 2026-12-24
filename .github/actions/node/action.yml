@@ -36,7 +36,7 @@ runs:
     # action deeper, the save at the end of the job loses its inputs (#1903).
     # Runs on main save, the rest only restore (#1687).
     - name: npm's downloads from the cache
-      if: github.ref == 'refs/heads/main'
+      if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-fast-base')
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_NPM_CACHE_PATH }}
@@ -44,7 +44,7 @@ runs:
         restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
 
     - name: npm's downloads from the cache (restore only)
-      if: github.ref != 'refs/heads/main'
+      if: (github.ref != 'refs/heads/main' && github.ref != 'refs/heads/ci-fast-base')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.NEOPBX_NPM_CACHE_PATH }}
