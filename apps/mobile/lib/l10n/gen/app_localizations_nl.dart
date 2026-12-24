@@ -1884,6 +1884,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopLinkTitle => 'Bellen via telefoonlink';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX schrijft geen logboek omdat het deze map niet privé kan maken. Verwijder de map en start NeoPBX opnieuw.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX schrijft geen logboek omdat het niet in deze map kan schrijven. Controleer de vrije schijfruimte en start NeoPBX opnieuw.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX heeft de microfoon nodig om te bellen en gebeld te worden. Sta de microfoon toe voor NeoPBX in de instellingen van de computer en kom dan terug.';
 

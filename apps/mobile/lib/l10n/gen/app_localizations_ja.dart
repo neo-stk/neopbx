@@ -1853,6 +1853,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopLinkTitle => '電話リンクから発信';
 
   @override
+  String get desktopLogNotPrivate => 'このフォルダーを非公開にできないため、NeoPBX はログを書き込んでいません。フォルダーを削除してから NeoPBX を再起動してください。';
+
+  @override
+  String get desktopLogNotWritten => 'このフォルダーに書き込めないため、NeoPBX はログを書き込んでいません。ディスクの空き容量を確認してから NeoPBX を再起動してください。';
+
+  @override
   String get desktopMicText => '通話の発信と着信には NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから戻ってください。';
 
   @override

@@ -7652,6 +7652,8 @@
       "link_no_system": "Adaugă mai întâi un sistem telefonic, apoi deschide din nou linkul.",
       "link_prefill": "Pune în tastatură",
       "link_title": "Apelează dintr-un link de telefon",
+      "log_not_private": "NeoPBX nu scrie niciun jurnal, deoarece nu poate face privat acest folder. Ștergeți folderul, apoi reporniți NeoPBX.",
+      "log_not_written": "NeoPBX nu scrie niciun jurnal, deoarece nu poate scrie în acest folder. Verificați spațiul liber pe disc, apoi reporniți NeoPBX.",
       "mic_text": "NeoPBX are nevoie de microfon pentru a face și a primi apeluri. Permite microfonul pentru NeoPBX în setările computerului, apoi revino.",
       "move_back": "Mută înapoi pe acest computer",
       "name_on_computer": "Nume pe acest computer",

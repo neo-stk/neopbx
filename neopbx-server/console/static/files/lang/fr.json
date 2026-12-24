@@ -7652,6 +7652,8 @@
       "link_no_system": "Ajoutez d’abord un système téléphonique, puis rouvrez le lien.",
       "link_prefill": "Mettre dans le clavier",
       "link_title": "Appeler depuis un lien téléphonique",
+      "log_not_private": "NeoPBX n'écrit pas de journal, car il ne peut pas rendre ce dossier privé. Supprimez le dossier, puis redémarrez NeoPBX.",
+      "log_not_written": "NeoPBX n'écrit pas de journal, car il ne peut pas écrire dans ce dossier. Vérifiez l'espace disque libre, puis redémarrez NeoPBX.",
       "mic_text": "NeoPBX a besoin du micro pour passer et recevoir des appels. Autorisez le micro pour NeoPBX dans les réglages de l'ordinateur, puis revenez.",
       "move_back": "Revenir sur cet ordinateur",
       "name_on_computer": "Nom sur cet ordinateur",

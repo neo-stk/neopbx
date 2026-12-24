@@ -1887,6 +1887,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopLinkTitle => 'Über Telefonlink anrufen';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX schreibt kein Protokoll, weil es diesen Ordner nicht für andere sperren kann. Lösche den Ordner und starte NeoPBX neu.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX schreibt kein Protokoll, weil es in diesen Ordner nicht schreiben kann. Prüfe den freien Speicherplatz und starte NeoPBX neu.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX braucht das Mikrofon, um Anrufe zu führen und anzunehmen. Erlaube das Mikrofon für NeoPBX in den Einstellungen des Computers und komm dann zurück.';
 

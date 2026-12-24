@@ -7652,6 +7652,8 @@
       "link_no_system": "Füge zuerst eine Telefonanlage hinzu und öffne den Link dann noch einmal.",
       "link_prefill": "Ins Tastenfeld übernehmen",
       "link_title": "Über Telefonlink anrufen",
+      "log_not_private": "NeoPBX schreibt kein Protokoll, weil es diesen Ordner nicht für andere sperren kann. Lösche den Ordner und starte NeoPBX neu.",
+      "log_not_written": "NeoPBX schreibt kein Protokoll, weil es in diesen Ordner nicht schreiben kann. Prüfe den freien Speicherplatz und starte NeoPBX neu.",
       "mic_text": "NeoPBX braucht das Mikrofon, um Anrufe zu führen und anzunehmen. Erlaube das Mikrofon für NeoPBX in den Einstellungen des Computers und komm dann zurück.",
       "move_back": "Zurück auf diesen Computer",
       "name_on_computer": "Name auf diesem Computer",

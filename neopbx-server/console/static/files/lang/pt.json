@@ -7652,6 +7652,8 @@
       "link_no_system": "Adiciona primeiro um sistema telefónico e depois abre a ligação de novo.",
       "link_prefill": "Colocar no teclado",
       "link_title": "Ligar a partir de link telefónico",
+      "log_not_private": "O NeoPBX não escreve nenhum registo porque não consegue tornar esta pasta privada. Elimine a pasta e reinicie o NeoPBX.",
+      "log_not_written": "O NeoPBX não escreve nenhum registo porque não consegue escrever nesta pasta. Verifique o espaço livre em disco e reinicie o NeoPBX.",
       "mic_text": "O NeoPBX precisa do microfone para fazer e receber chamadas. Permita o microfone para o NeoPBX nas definições do computador e volte.",
       "move_back": "Voltar para este computador",
       "name_on_computer": "Nome neste computador",

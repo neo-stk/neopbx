@@ -1872,6 +1872,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopLinkTitle => 'Volat z telefonního odkazu';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX nezapisuje protokol, protože tuto složku nemůže nastavit jako soukromou. Smažte složku a restartujte NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX nezapisuje protokol, protože do této složky nemůže zapisovat. Zkontrolujte volné místo na disku a restartujte NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX potřebuje mikrofon, aby mohl volat a přijímat hovory. Povolte mikrofon pro NeoPBX v nastavení počítače a pak se vraťte.';
 

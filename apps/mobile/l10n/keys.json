@@ -547,6 +547,8 @@
   "desktopLinkNoSystem": "mobile.desktop.link_no_system",
   "desktopLinkPrefill": "mobile.desktop.link_prefill",
   "desktopLinkTitle": "mobile.desktop.link_title",
+  "desktopLogNotPrivate": "mobile.desktop.log_not_private",
+  "desktopLogNotWritten": "mobile.desktop.log_not_written",
   "desktopMicText": "mobile.desktop.mic_text",
   "desktopMoveBack": "mobile.desktop.move_back",
   "desktopNameOnComputer": "mobile.desktop.name_on_computer",

@@ -1876,6 +1876,14 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopLinkTitle => 'Ring op fra telefonlink';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX skriver ingen log, fordi det ikke kan gøre denne mappe privat. Slet mappen, og genstart NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX skriver ingen log, fordi det ikke kan skrive i denne mappe. Kontrollér den ledige diskplads, og genstart NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX skal bruge mikrofonen for at foretage og modtage opkald. Tillad mikrofonen for NeoPBX i computerens indstillinger, og kom så tilbage.';
 

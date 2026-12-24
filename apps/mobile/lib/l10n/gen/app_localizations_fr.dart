@@ -1886,6 +1886,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopLinkTitle => 'Appeler depuis un lien téléphonique';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX n\'écrit pas de journal, car il ne peut pas rendre ce dossier privé. Supprimez le dossier, puis redémarrez NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX n\'écrit pas de journal, car il ne peut pas écrire dans ce dossier. Vérifiez l\'espace disque libre, puis redémarrez NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX a besoin du micro pour passer et recevoir des appels. Autorisez le micro pour NeoPBX dans les réglages de l\'ordinateur, puis revenez.';
 

@@ -1878,6 +1878,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopLinkTitle => 'Telepon dari tautan telepon';
 
   @override
+  String get desktopLogNotPrivate =>
+      'NeoPBX tidak menulis log karena tidak dapat menjadikan folder ini pribadi. Hapus folder tersebut, lalu mulai ulang NeoPBX.';
+
+  @override
+  String get desktopLogNotWritten =>
+      'NeoPBX tidak menulis log karena tidak dapat menulis ke folder ini. Periksa ruang disk yang kosong, lalu mulai ulang NeoPBX.';
+
+  @override
   String get desktopMicText =>
       'NeoPBX memerlukan mikrofon untuk melakukan dan menerima panggilan. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu kembali.';
 

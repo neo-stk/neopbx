@@ -548,6 +548,8 @@
   "desktopLinkNoSystem": "請先新增電話系統，再重新開啟連結。",
   "desktopLinkPrefill": "填入撥號盤",
   "desktopLinkTitle": "透過電話連結撥號",
+  "desktopLogNotPrivate": "NeoPBX 無法將此資料夾設為私人，因此沒有寫入記錄檔。請刪除該資料夾，然後重新啟動 NeoPBX。",
+  "desktopLogNotWritten": "NeoPBX 無法寫入此資料夾，因此沒有寫入記錄檔。請檢查可用磁碟空間，然後重新啟動 NeoPBX。",
   "desktopMicText": "NeoPBX 需要麥克風才能撥打和接聽電話。請在電腦設定中允許 NeoPBX 使用麥克風，然後返回。",
   "desktopMoveBack": "移回此電腦",
   "desktopNameOnComputer": "在此電腦上的名稱",
