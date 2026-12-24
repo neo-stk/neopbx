@@ -72,6 +72,10 @@ type Config struct {
 	// a container, use an address the container can reach, such as the
 	// Docker bridge gateway.
 	IP string
+	// MediaIP is the address of the phone's RTP sockets and in its SDP when
+	// it is another than IP: a web caller outside, whose signalling comes
+	// from the server's own socket. Empty means IP.
+	MediaIP string
 	// Codecs lists the codecs the phone offers, best first. Empty means
 	// PCMU, then PCMA.
 	Codecs []Codec
@@ -246,6 +250,11 @@ func NewPhone(cfg Config) (*Phone, error) {
 	ip := net.ParseIP(cfg.IP)
 	if ip == nil || ip.IsUnspecified() {
 		return nil, fmt.Errorf("phonefarm: IP must be one concrete address, not %q", cfg.IP)
+	}
+	if cfg.MediaIP != "" {
+		if ip = net.ParseIP(cfg.MediaIP); ip == nil || ip.IsUnspecified() {
+			return nil, fmt.Errorf("phonefarm: MediaIP must be one concrete address, not %q", cfg.MediaIP)
+		}
 	}
 	p := &Phone{
 		cfg:     cfg,

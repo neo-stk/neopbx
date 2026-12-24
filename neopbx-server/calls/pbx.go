@@ -19,6 +19,7 @@ package calls
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -174,6 +175,11 @@ type Setup struct {
 	// with two trunks: "addr" (address-based, the emergency trunk) and
 	// "reg" (registration). Nil means no trunks.
 	Carrier *carriersim.Options
+	// Streams lets the simulator speak SIP over TCP and TLS too, for lines on
+	// them: the address line's calls come in over TCP. It takes the
+	// certificate of Asterisk's own TLS listener, so it needs a device with
+	// SRTP.
+	Streams bool
 	// Country is the server's country, whose emergency numbers Asterisk
 	// and the simulator's sink know; empty means "DE".
 	Country string
@@ -297,6 +303,8 @@ type PBX struct {
 	// addresses of Setup.Names.
 	IPv6  string
 	Names map[string][]netip.Addr
+	// NameServer answers for them; a test may change what it says.
+	NameServer *sandbox.NameServer
 
 	amiOnce sync.Once
 	ami     *amiReader
@@ -438,6 +446,19 @@ func Start(t *testing.T, s Setup) *PBX {
 		if len(opts.EmergencyNumbers) == 0 {
 			opts.EmergencyNumbers = astconf.EmergencyNumbersFor(p.country())
 		}
+		if s.Streams {
+			opts.PBXTransport = "tcp"
+			opts.Certificate = func(ip string) (cert, key []byte, err error) {
+				addresses := []string{ip, p.Sandbox.IP}
+				if host != nil {
+					addresses = append(addresses, host.IP, p.PublicIP)
+				}
+				if p.tls, err = newTestCert(addresses...); err != nil {
+					return nil, nil, err
+				}
+				return p.tls.certPEM, p.tls.keyPEM, nil
+			}
+		}
 		p.Carrier = carriersim.Start(t, opts)
 	}
 	dns := p.serveNames(ctx)
@@ -451,8 +472,12 @@ func Start(t *testing.T, s Setup) *PBX {
 		p.ip = ip
 	}
 	alsoOn := map[string]string{}
+	hostIP := ""
 	if s.Outside == OwnPublicAddress {
 		alsoOn[p.Public.Network] = p.PublicIP
+		// Asterisk takes the machine's own name for its address: it finds the
+		// private one, as on a hosted server with an internal network (#2973)
+		hostIP = p.ip
 	}
 	if s.IPv6 {
 		self, err := sandbox.FixedIP(v6cidr, 1)
@@ -506,12 +531,15 @@ func Start(t *testing.T, s Setup) *PBX {
 		{Dir: "/var/spool/asterisk", Files: map[string][]byte{"recording/.keep": nil}, UID: sandbox.AsteriskUser, GID: sandbox.AsteriskUser},
 	}
 	if cfg.System.TLS.Enabled {
-		p.tls, err = newTestCert(p.ip, p.Sandbox.IP)
-		if err == nil && s.Certificate != nil {
-			p.tls.certPEM, p.tls.keyPEM, err = s.Certificate(p.ip, p.Sandbox.IP)
+		if p.tls == nil {
+			if p.tls, err = newTestCert(p.ip, p.Sandbox.IP); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err != nil {
-			t.Fatal(err)
+		if s.Certificate != nil {
+			if p.tls.certPEM, p.tls.keyPEM, err = s.Certificate(p.ip, p.Sandbox.IP); err != nil {
+				t.Fatal(err)
+			}
 		}
 		uploads = append(uploads, sandbox.Upload{Dir: "/etc", Files: map[string][]byte{
 			strings.TrimPrefix(tlsCertPath, "/etc/"): p.tls.certPEM,
@@ -525,6 +553,7 @@ func Start(t *testing.T, s Setup) *PBX {
 		LogFiles:        []string{"full.log"},
 		IP:              p.ip,
 		AlsoOn:          alsoOn,
+		HostIP:          hostIP,
 		Host:            host,
 		DNS:             dns,
 	})
@@ -634,6 +663,7 @@ func (p *PBX) serveNames(ctx context.Context) []string {
 	if err != nil {
 		p.t.Fatal(err)
 	}
+	p.NameServer = server
 	p.t.Cleanup(func() { _ = server.Close() })
 	return []string{p.Sandbox.IP}
 }
@@ -660,7 +690,7 @@ func (p *PBX) outside(ctx context.Context) *sandbox.NATHost {
 		for port := natRTP[0]; port <= natRTP[1]; port++ {
 			ports = append(ports, port)
 		}
-		h, err := p.Sandbox.NATHost(ctx, ports)
+		h, err := p.Sandbox.NATHost(ctx, ports, []int{5060, 5061})
 		t.Cleanup(func() { _ = h.Close(context.Background()) })
 		if err != nil {
 			t.Fatal(err)
@@ -785,6 +815,15 @@ func (p *PBX) TLSCertificate() []byte {
 		return nil
 	}
 	return p.tls.certPEM
+}
+
+// TLSConfig is the test certificate's configuration for a phone the test
+// makes itself; nil when no device uses TLS.
+func (p *PBX) TLSConfig() *tls.Config {
+	if p.tls == nil {
+		return nil
+	}
+	return p.tls.config
 }
 
 // deviceConfig is a device's endpoint in astconf.
@@ -971,7 +1010,7 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 	}
 	if len(p.Names) > 0 {
 		// As the server does before every apply (pbx.Service)
-		cfg, _ = astconf.WithTrunkFamilies(ctx, cfg, p.Lookup, nil, nil)
+		cfg, _ = astconf.WithTrunkFamilies(ctx, cfg, p.Lookup, nil, nil, false)
 	}
 	return cfg, nil
 }

@@ -15,9 +15,16 @@ import (
 // agree. With SIP over IPv6 off nothing moves.
 func TestALineReachesItsProvidersNameOverTheRightIPVersion(t *testing.T) {
 	v4, v6 := netip.MustParseAddr("198.51.100.7"), netip.MustParseAddr("2001:db8::7")
-	names := map[string][]netip.Addr{"v4.example.net": {v4}, "v6.example.net": {v6}, "both.example.net": {v6, v4}}
-	lookup := func(_ context.Context, name string) ([]netip.Addr, error) {
-		if name == "silent.example.net" {
+	names := map[string][]netip.Addr{"v4.example.net": {v4}, "v6.example.net": {v6}, "both.example.net": {v6, v4},
+		"web6.example.net": {v6}, "_sip._udp.web6.example.net": {v4},
+		"web4.example.net": {v4}, "_sip._udp.web4.example.net": {v6},
+		"tcp4.example.net": {v6}, "_sip._tcp.tcp4.example.net": {v4}}
+	lookup := func(ctx context.Context, name string) ([]netip.Addr, error) {
+		// As LookupBy: SRV records are under names of their own
+		if kind, _ := ctx.Value(lookupKind{}).(string); kind != hostItself {
+			name = kind + name
+		}
+		if strings.HasSuffix(name, "silent.example.net") {
 			return nil, &net.DNSError{Err: "i/o timeout", Name: name, IsTimeout: true}
 		}
 		if a := names[name]; a != nil {
@@ -28,6 +35,7 @@ func TestALineReachesItsProvidersNameOverTheRightIPVersion(t *testing.T) {
 	noIPv4 := func(ip netip.Addr) bool { return ip.Is6() }
 	for _, tc := range []struct {
 		name, host, proxy string
+		port              int
 		version           IPVersion
 		route             func(netip.Addr) bool
 		was               bool
@@ -42,6 +50,13 @@ func TestALineReachesItsProvidersNameOverTheRightIPVersion(t *testing.T) {
 		{name: "an IPv6 name set to IPv4", host: "v6.example.net", version: IPv4},
 		{name: "the proxy decides", host: "v4.example.net", proxy: "v6.example.net", want: true},
 		{name: "a domain without records behind a proxy", host: "sip.provider.invalid", proxy: "both.example.net"},
+		// Asterisk goes to the servers of the SRV records for the line's
+		// transport, unless the line has a port (#2981)
+		{name: "SRV records to IPv4, the name itself on IPv6", host: "web6.example.net"},
+		{name: "SRV records to IPv6, the name itself on IPv4", host: "web4.example.net", want: true},
+		{name: "SRV records and a port", host: "web6.example.net", port: 5070, want: true},
+		{name: "SRV records for another transport", host: "tcp4.example.net", want: true},
+		{name: "SRV records of the proxy", host: "v4.example.net", proxy: "web4.example.net", want: true},
 		{name: "no answer keeps IPv6", host: "silent.example.net", was: true, want: true},
 		{name: "no answer keeps IPv4", host: "silent.example.net"},
 		{name: "SIP over IPv6 is off", host: "v6.example.net", ipv6Off: true},
@@ -54,9 +69,10 @@ func TestALineReachesItsProvidersNameOverTheRightIPVersion(t *testing.T) {
 			i := slices.IndexFunc(cfg.Trunks, func(tr Trunk) bool { return tr.ID == "t1" })
 			tr := &cfg.Trunks[i]
 			tr.Host, tr.OutboundProxy, tr.OutboundProxyPort, tr.IPVersion = tc.host, tc.proxy, 0, tc.version
+			tr.Port, tr.Transport = tc.port, TransportUDP
 			tr.Second = &TrunkServer{Host: "v6.example.net"}
-			hop := tr.nextHop()
-			cfg, now := WithTrunkFamilies(context.Background(), cfg, lookup, tc.route, map[string]bool{hop: tc.was})
+			hop := tr.nextHopKey()
+			cfg, now := WithTrunkFamilies(context.Background(), cfg, lookup, tc.route, map[string]bool{hop: tc.was}, false)
 			if tc.version == IPAuto && now[hop] != tc.want {
 				t.Errorf("remembered %v for %s, want %v", now[hop], hop, tc.want)
 			}
