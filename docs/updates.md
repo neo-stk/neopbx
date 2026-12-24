@@ -208,6 +208,12 @@ the database.
    `compose.yml`, signs with `releasesign sign`, checks with `releasesign verify` and publishes.
    Started again by hand, it runs on the tag: `gh workflow run release.yml --ref vX.Y.Z`.
 
+Versions are year, release and fix. `27.1.0` is the first feature release of 2027, `27.1.1` a fix
+for it and `27.2.0` the next feature release; 2028 starts at `28.1.0`. The server and the apps of a
+release share the first two numbers, and each counts its own fixes. An app without changes skips a
+release. The number does not say whether an update needs work from an admin:
+[upgrade-notes.md](upgrade-notes.md) does.
+
 How to cut a release:
 
 1. Check that Native pins has run on main since the Asterisk recipe last changed:
@@ -220,8 +226,8 @@ How to cut a release:
    the next version (`.github/release-commit.sh` builds no version twice).
 2. Merge nothing else until the tag is pushed. Merge the pull request that runs
    `go -C neopbx-server run ./cmd/repotool bump-version --set X.Y.Z` (or `X.Y.Z-rc.N` for a
-   pre-release) and fills the version's section in `CHANGELOG.md`. `--set` refuses any other
-   pre-release name: `beta` sorts below main's `dev` builds of the same version, so no server
+   pre-release; `--release` in place of `--set X.Y.Z` takes the next feature release) and fills the
+   version's section in `CHANGELOG.md`. `--set` refuses any other pre-release name: `beta` sorts below main's `dev` builds of the same version, so no server
    would be offered it. Its squashed commit's subject is
    `chore: release X.Y.Z`: Version bump keeps that commit's version, and starts Docker publish for
    it while it is main's head. It does that only when the subject names exactly the commit's
@@ -325,8 +331,8 @@ Each installer writes the package's kind next to the program (`package-kind`, `a
 AppImage), which tells the app which package of the release to take. An AppImage replaces its own file
 (`APPIMAGE`) only while the program runs from that image.
 
-The desktop release has the server's version: `desktop-v1.0.0-rc.1` goes with `v1.0.0-rc.1`, and
-`desktop-v1.0.0` with `v1.0.0`. A release candidate (`desktop-vX.Y.Z-rc.N`) is a pre-release: its
+A desktop release shares year and release with the server's: `desktop-v27.1.0` and
+`desktop-v27.1.1` go with `v27.1.0` and with every fix of it. A release candidate (`desktop-vX.Y.Z-rc.N`) is a pre-release: its
 GitHub release and its signed manifest say so, and only the updater's pre-release channel offers it, so
 a stable install never gets one. An installed candidate on the stable channel takes the release of the
 same version once it is out. The files carry the whole version; each package format has its own form of

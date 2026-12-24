@@ -99,16 +99,16 @@ func TestBumpVersionDryRunWritesNothing(t *testing.T) {
 	}
 }
 
-// --minor makes a release: the Unreleased section becomes the version's
-func TestBumpVersionMinorOpensItsChangelogSection(t *testing.T) {
+// --release makes a release: the Unreleased section becomes the version's
+func TestBumpVersionReleaseOpensItsChangelogSection(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("1.0.4"))
-	runBump(root, nil, "--minor").want(t, 0, "Version 1.0.4 → 1.1.0\nUpdated files:\n"+
+	runBump(root, nil, "--release").want(t, 0, "Version 1.0.4 → 26.1.0\nUpdated files:\n"+
 		"  - VERSION\n  - neopbx-server/internal/productversion/VERSION\n  - docker/Dockerfile\n  - install/compose.yml\n  - install/install.sh\n  - install/neopbx-docker.sh\n  - install/neopbx.sh\n  - deploy/helm/neopbx/Chart.yaml\n  - CHANGELOG.md\n", "")
 	want := "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" +
-		"## [1.1.0] — 2026-12-05\n\n### Added\n- Something new.\n\n---\n\n## [1.0.4] — 2026-12-01\n\n### Changed\n- Older.\n\n" +
+		"## [26.1.0] — 2026-12-05\n\n### Added\n- Something new.\n\n---\n\n## [1.0.4] — 2026-12-01\n\n### Changed\n- Older.\n\n" +
 		"[1.0.4]: https://github.com/neo-stk/neopbx/compare/v0.9.0...v1.0.4\n" +
-		"[1.1.0]: https://github.com/neo-stk/neopbx/releases/tag/v1.1.0\n"
+		"[26.1.0]: https://github.com/neo-stk/neopbx/releases/tag/v26.1.0\n"
 	if got := readTree(t, root)["CHANGELOG.md"]; got != want {
 		t.Errorf("CHANGELOG.md:\n%s\nwant:\n%s", got, want)
 	}
@@ -118,10 +118,10 @@ func TestBumpVersionMinorOpensItsChangelogSection(t *testing.T) {
 func TestBumpVersionReleaseLinkFollowsTheRepository(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("1.0.4"))
-	if r := runBump(root, map[string]string{"GITHUB_REPOSITORY": "someone/fork"}, "--minor"); r.code != 0 {
+	if r := runBump(root, map[string]string{"GITHUB_REPOSITORY": "someone/fork"}, "--release"); r.code != 0 {
 		t.Fatalf("exit code %d: %s", r.code, r.stderr)
 	}
-	if got := readTree(t, root)["CHANGELOG.md"]; !strings.HasSuffix(got, "[1.1.0]: https://github.com/someone/fork/releases/tag/v1.1.0\n") {
+	if got := readTree(t, root)["CHANGELOG.md"]; !strings.HasSuffix(got, "[26.1.0]: https://github.com/someone/fork/releases/tag/v26.1.0\n") {
 		t.Errorf("CHANGELOG.md ends in:\n%s", got[max(0, len(got)-120):])
 	}
 }
@@ -271,6 +271,30 @@ func TestBuildsAfterAReleaseStayBelowTheNextOne(t *testing.T) {
 	} {
 		if n, ok := updater.Compare(c.build, c.release); !ok || n >= 0 {
 			t.Errorf("Compare(%s, %s) = %d, %v: the update service would not offer the release", c.build, c.release, n, ok)
+		}
+	}
+}
+
+// The year starts a new count, by UTC
+func TestNextRelease(t *testing.T) {
+	in2027 := time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC)
+	newYearInBerlin := time.Date(2028, 1, 1, 0, 30, 0, 0, time.FixedZone("CET", 3600))
+	for _, c := range []struct {
+		major, minor, patch int
+		suffix              string
+		now                 time.Time
+		want                string
+	}{
+		{4, 3, 2, "-dev.2", in2027, "27.1.0"},
+		{27, 1, 0, "", in2027, "27.2.0"},
+		{27, 1, 4, "-dev.9", in2027, "27.2.0"},
+		{27, 2, 0, "-rc.1.dev.3", in2027, "27.2.0"},
+		{27, 9, 1, "", in2027, "27.10.0"},
+		{27, 9, 1, "", newYearInBerlin, "27.10.0"},
+		{27, 9, 1, "", newYearInBerlin.AddDate(0, 0, 1), "28.1.0"},
+	} {
+		if got := nextRelease(c.major, c.minor, c.patch, c.suffix, c.now); got != c.want {
+			t.Errorf("after %d.%d.%d%s on %s: %s, want %s", c.major, c.minor, c.patch, c.suffix, c.now, got, c.want)
 		}
 	}
 }
