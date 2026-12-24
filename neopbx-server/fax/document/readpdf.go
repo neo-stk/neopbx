@@ -2,7 +2,6 @@ package document
 
 import (
 	"bufio"
-	"bytes"
 	"compress/zlib"
 	"errors"
 	"fmt"
@@ -111,22 +110,4 @@ func (d *ownPDF) Page(i int) (*Page, error) {
 		return nil, fmt.Errorf("%w: page %d", ErrCorrupt, i+1)
 	}
 	return pg, nil
-}
-
-// ReadPDF reads the pages of a PDF this package wrote that is in memory.
-func ReadPDF(data []byte, lim Limits, each func(*Page) error) (int, error) {
-	d, err := OpenPDF(bytes.NewReader(data), int64(len(data)), lim)
-	if err != nil {
-		return 0, err
-	}
-	for i := range d.Len() {
-		p, err := d.Page(i)
-		if err != nil {
-			return i, err
-		}
-		if err := each(p); err != nil {
-			return i, err
-		}
-	}
-	return d.Len(), nil
 }

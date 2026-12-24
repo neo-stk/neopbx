@@ -3,9 +3,13 @@
 package faxcalls_test
 
 import (
+	"bytes"
+	"compress/zlib"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -90,16 +94,24 @@ func TestAFaxFromOutsideComesOutOfThePrinter(t *testing.T) {
 	if x.Status != fax.StatusReceived || p.Count() != 1 {
 		t.Fatalf("the fax is %s, %d came out", x.Status, p.Count())
 	}
-	pages := 0
-	_, err = document.ReadPDF(p.Printed[0], document.ReceiveLimits, func(got *document.Page) error {
-		if pages++; pages == 1 {
-			if msg := pageDiffers(page, got); msg != "" {
-				t.Errorf("the printed page: %s", msg)
-			}
-		}
-		return nil
-	})
-	if err != nil || pages != 1 {
-		t.Errorf("%d pages printed, %v", pages, err)
+	pictures := printedPicture.FindAllSubmatchIndex(p.Printed[0], -1)
+	if len(pictures) != 1 {
+		t.Fatalf("%d pages printed", len(pictures))
+	}
+	number := func(i int) int {
+		n, err := strconv.Atoi(string(p.Printed[0][pictures[0][i]:pictures[0][i+1]]))
+		must(t, err)
+		return n
+	}
+	got := document.NewPage(number(2), number(4), page.XRes, page.YRes)
+	zr, err := zlib.NewReader(bytes.NewReader(p.Printed[0][pictures[0][1]:]))
+	must(t, err)
+	_, err = io.ReadFull(zr, got.Bits)
+	must(t, err)
+	if msg := pageDiffers(page, got); msg != "" {
+		t.Errorf("the printed page: %s", msg)
 	}
 }
+
+// printedPicture is a page's picture in the PDF the printer gets.
+var printedPicture = regexp.MustCompile(`/Subtype /Image /Width ([0-9]+) /Height ([0-9]+) [^>]*/Filter /FlateDecode /Length [0-9]+ >>\nstream\n`)

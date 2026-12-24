@@ -124,14 +124,14 @@ func TestThePDFHoldsTheFaxDotForDot(t *testing.T) {
 	if err := w.Close("Fax", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	var read []*document.Page
-	if _, err := document.ReadPDF(kept.Bytes(), document.ReceiveLimits, func(p *document.Page) error { read = append(read, p); return nil }); err != nil {
+	read, err := document.OpenPDF(bytes.NewReader(kept.Bytes()), int64(kept.Len()), document.ReceiveLimits)
+	if err != nil || read.Len() != 1 {
 		t.Fatal(err)
 	}
-	if len(read) != 1 || !bytes.Equal(read[0].Bits, page.Bits) || math.Abs(read[0].XRes-204) > 0.1 || math.Abs(read[0].YRes-196) > 0.1 {
-		t.Fatalf("read back %d pages", len(read))
+	if p, err := read.Page(0); err != nil || !bytes.Equal(p.Bits, page.Bits) || math.Abs(p.XRes-204) > 0.1 || math.Abs(p.YRes-196) > 0.1 {
+		t.Fatalf("read back another page: %v", err)
 	}
-	job, err := Lay(document.PageList(read), ipp.Info{Formats: []string{ipp.FormatPDF}, Copies: 1}, Options{})
+	job, err := Lay(read, ipp.Info{Formats: []string{ipp.FormatPDF}, Copies: 1}, Options{})
 	if err != nil || job.Format != ipp.FormatPDF {
 		t.Fatal(job.Format, err)
 	}
