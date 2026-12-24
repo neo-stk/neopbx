@@ -822,6 +822,11 @@ check "a copy of an earlier update stays where it is" "0.0.8 new old" "$(binary_
 updated 0.0.8 0.0.9 ""
 go_back 'COPY_BEFORE=none SNAPSHOT_MADE=false' rollback_server >/dev/null
 check "the copy of this update goes back" "0.0.8 old" "$(binary_version "$B") $(cat "$D/neopbx.db")"
+updated 0.0.8 0.0.9 ""
+out=$(go_back 'COPY_BEFORE=none SNAPSHOT_MADE=false; wait_server() { return 1; }' rollback_server)
+check "when that one does not come up either, both databases are still there" "old old new yes" \
+	"$(cat "$D/neopbx.db") $(cat "$D/before-update/neopbx.db") $(cat "$D"/neopbx.db.before-rollback-*) $(grep -q 'lies in .*before-rollback' <<<"$out" && echo yes || echo no)"
+rm -f "$D"/neopbx.db.before-rollback-*
 room_server "$work/r3" $((1024 * 1024 * 1024 + SNAPSHOT_SPARE)) $((8 * 1024 * 1024 * 1024))
 check "the update waits longer for a large database" 102 "$( (check_room "$work/r3"; echo "$WAIT_MORE") 2>&1)"
 # As the tests after this one expect it

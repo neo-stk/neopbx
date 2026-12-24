@@ -3429,10 +3429,13 @@ restore_prepare() {
 # 14 days, and "rollback --undo" takes it back (docs/updates.md).
 ASIDE=""
 
-# set_aside: a second name for the database in place and its log
+# set_aside: a second name for the database in place and its log. A server that
+# was killed leaves a log. Opening the database writes it into the file, so
+# nothing depends on two files that a cut could part.
 set_aside() {
 	local db
 	db=$(db_file) || return 1
+	[ ! -s "$db-wal" ] || ask_server "$(at "$OPT/bin/neopbx-server")" migrate --status >/dev/null 2>&1 || true
 	ASIDE=$db.before-rollback-$(date -u +%Y%m%dT%H%M%SZ)
 	while [ -e "$ASIDE" ]; do ASIDE=${ASIDE}x; done
 	if ! ln "$db" "$ASIDE" || { [ -s "$db-wal" ] && ! ln "$db-wal" "$ASIDE-wal"; }; then
@@ -3632,16 +3635,20 @@ rollback_server() {
 		[ ! -f "$bin.older" ] || mv -f "$bin.older" "$bin.prev"
 		state_set server_version "$(binary_version "$bin" || echo unknown)"
 		state_set server_sha256 "$(sha256 "$bin")"
-		if [ "$restored" = true ]; then
-			restore_done
-			ok "Put back the database from before the update"
-		fi
 		rm -f "$(at "$DATA/updates/ran.json")"
 	fi
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	base=$(restarts "$SERVER_UNIT")
 	systemctl start "$SERVER_UNIT"
-	wait_server "$base" && [ "$STAYS" = false ]
+	if ! wait_server "$base"; then
+		[ "$restored" = false ] || [ -z "$ASIDE" ] || warn "The database of the new version lies in $ASIDE."
+		return 1
+	fi
+	if [ "$STAYS" = false ] && [ "$restored" = true ]; then
+		restore_done
+		ok "Put back the database from before the update. What the new version wrote in the meantime is lost."
+	fi
+	[ "$STAYS" = false ]
 }
 
 # update_server: the new binary, and back to the old one when it does not
