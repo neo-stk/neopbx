@@ -427,7 +427,7 @@ func (s *Service) Registered(resources []string) (online map[string]bool, connec
 	defer s.mu.Unlock()
 	online = make(map[string]bool, len(resources))
 	for _, r := range resources {
-		online[r] = s.st.online[r]
+		online[r] = s.registered(r)
 	}
 	return online, s.st.connected, nil
 }

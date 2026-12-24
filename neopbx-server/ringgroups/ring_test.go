@@ -643,3 +643,19 @@ func TestAnEmergencyCallBackToAGroupRingsAPersonWhoMoved(t *testing.T) {
 	h.settle()
 	h.assertClean()
 }
+
+// A member's phone whose registration Asterisk has not checked yet rings with
+// the group (#3064).
+func TestARingGroupRingsAPhoneAsteriskHasNotChecked(t *testing.T) {
+	h := newHarness(t)
+	caller := h.user("1", "201", fake.Behaviour{})[0]
+	member := h.user("2", "202", fake.Behaviour{Unqualified: true})[0]
+	h.ringGroup(RingGroup{ID: 7, Number: "600", Name: "Support", Strategy: StrategyRingAll, Members: members(2)})
+	caller.Dial("600")
+	h.settle()
+	if !member.Ringing() {
+		t.Error("the member's phone does not ring")
+	}
+	caller.HangUp()
+	h.assertClean()
+}

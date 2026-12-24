@@ -363,11 +363,13 @@ type link struct {
 	port    *fake.Fake
 	online  map[string]bool
 	changed int
+	unknown bool
 }
 
 func (l *link) Port() asterisk.Port            { return l.port }
 func (l *link) OnlineDevices() map[string]bool { return l.online }
 func (l *link) Changed()                       { l.changed++ }
+func (l *link) DevicesKnown() bool             { return !l.unknown }
 
 type statuses map[int64]Status
 
@@ -408,6 +410,31 @@ func TestTheServicePushesDoNotDisturbAndAwayToAsterisk(t *testing.T) {
 		t.Errorf("after do not disturb 200 has the state %q", got)
 	}
 	if ev := presenceEvents(t, sub); len(ev) != 1 || ev[0].Extension != "200" || ev[0].Status != StatusAvailable || ev[0].State != live.PresenceIdle {
+		t.Errorf("events %+v", ev)
+	}
+}
+
+// Right after a connect the link does not know yet who is registered: nobody
+// goes offline for that moment (#3064).
+func TestNobodyGoesOfflineWhileTheRegistrationsAreRead(t *testing.T) {
+	db := storetest.Migrated(t)
+	o := newOffice(t, db)
+	bus := events.NewBus()
+	sub := bus.Subscribe(live.BusType)
+	defer bus.Unsubscribe(sub)
+	s := New(Options{DB: db, Bus: bus})
+	online := map[string]bool{"dev-" + strconv.FormatInt(o.dev[o.ben], 10): true}
+	l := &link{port: fake.New(clock.NewManual(time.Now()), fake.Options{}), online: online}
+	s.Attach(l)
+	s.step(o.ctx)
+
+	l.online, l.unknown = nil, true
+	s.Observe(asterisk.ConnectionRestored{})
+	s.step(o.ctx)
+	l.online, l.unknown = online, false
+	s.Observe(asterisk.ContactsListed{})
+	s.step(o.ctx)
+	if ev := presenceEvents(t, sub); len(ev) != 0 {
 		t.Errorf("events %+v", ev)
 	}
 }

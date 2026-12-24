@@ -239,6 +239,12 @@ The names the call engine relies on (decision P8):
   before. Asterisk no longer asks for a line's NAPTR records, so a line's IP version never differs
   from where its calls go (#2998). An older Asterisk image ignores the file and resolves the names
   itself as before.
+- Asterisk checks every registered phone and every line within 10 seconds of its start, spread at
+  random (`max_initial_qualify_time` in `pjsip.conf`), not within the 60 seconds of
+  `qualify_frequency`: a phone counts as offline until it answered (#3064). After every connection
+  the server also has the phones checked that Asterisk has not checked yet, 100 a second (package
+  `pbx`, `reach.go`), and shows them as registered until then. The inbound fallback dials a phone
+  Asterisk has not checked, so it needs neither.
 - The From user is looked at before the address (`endpoint_identifier_order = username,ip` in
   `pjsip.conf`). A request that names a device gets that device's challenge, also when it comes
   from a trunk's address. Asterisk sorts its identifiers when their modules load, so this order

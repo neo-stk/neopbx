@@ -17,7 +17,7 @@ the message lamp comes from. The code is in `neopbx-server/presence` (the model,
 | `status`, `status_message` | the statuses people set, through the interface `presence.Statuses` (`forwarding.PresenceStatuses`): `available`, `away`, `dnd`, `custom_1` or `custom_2` |
 | `line` | the call engine's live events (who is on a call now and whom it rings for, decision P144) and the registrations (a shared phone counts for the person logged in at it): `offline` (no device registered), `idle`, `ringing` (a call rings there), `calling` (its own call rings elsewhere), `in_call`, `on_hold` (its phone holds the call) |
 | `ringing` | a call rings at the extension now, also while it is in another call |
-| `devices_online` | the devices whose PJSIP endpoint is registered |
+| `devices_online` | the devices whose PJSIP endpoint is registered, also those Asterisk has not checked yet after its start |
 | `changed_at` | when the line or the status last changed, or when the server started |
 
 The service follows the engine as its `engine.Sink` (call started, ringing, answered, held, resumed,

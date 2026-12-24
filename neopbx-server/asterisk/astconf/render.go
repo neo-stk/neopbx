@@ -259,6 +259,10 @@ func renderPJSIP(cfg Config) *confWriter {
 	// does the address count. Asterisk sorts its identifiers when their
 	// modules load, so a change here takes a restart.
 	w.set("endpoint_identifier_order", "username,ip")
+	// After a start Asterisk checks every registered phone and line within
+	// this many seconds, spread at random, not within qualify_frequency: a
+	// phone counts as offline until then (#3064).
+	w.setInt("max_initial_qualify_time", 10)
 	if ka := keepAlive(cfg); ka > 0 {
 		// CRLF keep-alives on every TCP and TLS connection. Asterisk has
 		// one interval for all of them; the trunk that asks for the

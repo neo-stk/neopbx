@@ -120,6 +120,10 @@ func liveState(line string) string {
 type Link interface {
 	Port() asterisk.Port
 	OnlineDevices() map[string]bool
+	// DevicesKnown is false for the moment after a connect in which
+	// OnlineDevices does not know who is registered. An
+	// asterisk.ContactsListed event follows.
+	DevicesKnown() bool
 	Changed()
 }
 
@@ -255,7 +259,7 @@ func (s *Service) Observe(ev asterisk.Event) {
 		s.resync = true
 		s.mu.Unlock()
 		s.poke()
-	case asterisk.EndpointStateChange:
+	case asterisk.EndpointStateChange, asterisk.ContactStatusChange, asterisk.ContactsListed:
 		s.poke()
 	}
 }
@@ -489,6 +493,13 @@ func (s *Service) step(ctx context.Context) {
 // work works out the presence and publishes what changed. It answers what
 // push needs: the entries, and whether Asterisk gets all of them.
 func (s *Service) work(ctx context.Context) (entries []Entry, all, ok bool) {
+	s.mu.Lock()
+	l := s.link
+	s.mu.Unlock()
+	if l != nil && !l.DevicesKnown() {
+		// Everybody would go offline for a moment (#3064)
+		return nil, false, false
+	}
 	w, entries, err := s.read(ctx)
 	if err != nil {
 		logging.Logf("presence", "WARN: work out presence: %v", err)
