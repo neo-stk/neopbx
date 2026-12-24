@@ -115,10 +115,20 @@ that holds it closes. The replaced client asks for it, at first after 500 ms and
 and bridges it does not know alone, because they may be the other process's calls. A later
 reconnect clears them as usual.
 
-The end of such an abandoned connection can also take the application from the connection made after
-it (#2841). That connection stays up and brings no events, and Asterisk says nothing on it. So a
-connected client asks for its own application, first after 500 ms and then every 5 s, and connects
-again when Asterisk answers 404.
+The end of such an abandoned connection can also switch off the application of the connection made
+after it (#2841). That connection stays up and brings no events, and Asterisk says nothing on it.
+While a call holds the application, `GET /applications/neopbx` still answers as if it were in use
+(#3013). So a connected client asks for an event of its own (`POST /events/user/neopbx-hears`),
+first after 500 ms and then every 5 s. When it does not come within 2 s while no other event comes
+either, twice in a row, or when Asterisk answers 404, the client connects again.
+
+After every connect the engine compares its calls with Asterisk. A call whose channel is gone ends.
+When a talking call of two has only one party in its bridge, seen twice within the orphan grace, the
+other is put back, as after a hold Asterisk carried out late. When Asterisk refuses that, the call
+ends. Calls held through the API, emergency calls and possible call backs are left alone. What
+Asterisk gave no answer about is asked again every 5 s while the connection is up, beside the
+engine's loop, so no other call waits for it. A call that was up at the start is kept meanwhile and
+taken over once Asterisk answers: only an answer gives it up (#3022).
 
 What Asterisk 24.0.0 does, checked with the integration tests and the samples in
 `asterisk/ari/testdata/asterisk-24.0.0`, and what the fake does the same way:

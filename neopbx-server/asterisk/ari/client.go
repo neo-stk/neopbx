@@ -478,40 +478,119 @@ func (c *Client) Resubscribe() {
 	}
 }
 
-// applicationCheckEvery is how often a connected client looks whether
-// Asterisk still has its application, applicationCheckFirst when it looks
-// first.
+// The client asks Asterisk for hearEvent (hearsNothing) hearFirst
+// after it connected and then every hearEvery, and waits hearWait for it.
 const (
-	applicationCheckEvery = 5 * time.Second
-	applicationCheckFirst = 500 * time.Millisecond
+	hearEvery = 5 * time.Second
+	hearFirst = 500 * time.Millisecond
+	hearWait  = 2 * time.Second
 )
 
-// errDeaf is a connection that is up and brings no events.
-var errDeaf = errors.New("ari: Asterisk no longer has the application of this connection")
+// hearEvent is the name of that event, which nothing else uses.
+const hearEvent = "neopbx-hears"
 
-// applicationGone reports that Asterisk no longer has the client's
-// application although the event connection is up; false once ctx ends. It
-// happens after Asterisk stood still for longer than a dial waits: it then
-// takes the abandoned connection and the new one at once, and the end of the
-// abandoned one removes the application of both (#2841). Nothing is said on
-// the new connection, so without this look the engine would hear of no
-// hang-up and no new call until it broke.
-func (c *Client) applicationGone(ctx context.Context) bool {
-	// The abandoned connection ends right after the new one was made, and
-	// subscribe waited for the application already
-	pause := applicationCheckFirst
+// errDeaf is a connection that is up and brings no events.
+var errDeaf = errors.New("ari: Asterisk no longer sends events on this connection")
+
+// hearing is what the reader of an event connection tells hearsNothing.
+type hearing struct {
+	// heard gets one for an event the client asked for.
+	heard chan struct{}
+	// waitsSince is how long after start the reader began to wait for the
+	// next message; 0 while it handles one. Against start, so that a step of
+	// the machine's clock changes no wait.
+	waitsSince atomic.Int64
+	start      time.Time
+}
+
+// note takes an event the client asked for off the stream.
+func (h *hearing) note(data []byte) bool {
+	if !bytes.Contains(data, []byte(hearEvent)) {
+		return false
+	}
+	var ev struct {
+		Type string `json:"type"`
+		Name string `json:"eventname"`
+	}
+	if json.Unmarshal(data, &ev) != nil || ev.Type != "ChannelUserevent" || ev.Name != hearEvent {
+		return false
+	}
+	select {
+	case h.heard <- struct{}{}:
+	default:
+	}
+	return true
+}
+
+// hearsNothing reports that Asterisk sends no events on the client's event
+// connection although it is up; false once ctx ends. It happens after Asterisk
+// stood still for longer than a dial waits: it then takes the abandoned
+// connection and the new one at once, and the end of the abandoned one switches
+// off the application of both. Nothing is said on the new connection, so
+// without this look the engine would hear of no hang-up and no new call until
+// it broke.
+//
+// Asterisk removes an application that is switched off only once it has no
+// channel, bridge or endpoint left, and answers questions about it until then as
+// if it were in use (#3013). So the client does not ask whether the application
+// is there (#2841) but for an event, and looks whether it comes. The connection
+// is deaf when two in a row do not come while nothing else does either: events
+// that wait their turn behind others are late, not lost.
+func (c *Client) hearsNothing(ctx context.Context, h *hearing) bool {
+	pause, missed := hearFirst, 0
 	for {
 		if !c.sleep(ctx, pause) {
 			return false
 		}
-		pause = applicationCheckEvery
-		actx, cancel := context.WithTimeout(ctx, applicationCheckEvery)
-		err := c.do(actx, "get application", http.MethodGet, "applications/"+seg(c.cfg.App), nil, nil, nil, nil)
+		pause = hearEvery
+		actx, cancel := context.WithTimeout(ctx, hearEvery)
+		err := c.do(actx, "ask for an event", http.MethodPost, "events/user/"+hearEvent, url.Values{"application": {c.cfg.App}}, nil, nil, nil)
 		cancel()
-		if errors.Is(err, asterisk.ErrNotFound) && ctx.Err() == nil {
+		switch {
+		case ctx.Err() != nil:
+			return false
+		case errors.Is(err, asterisk.ErrNotFound):
 			return true
+		case err != nil:
+			// Asterisk does not answer: the ping looks after that
+			continue
+		case c.hears(ctx, h):
+			missed = 0
+			continue
+		}
+		if missed++; missed == 2 {
+			return ctx.Err() == nil
+		}
+		pause = 0
+	}
+}
+
+// hears waits for the event; a late one to an earlier request counts too. It
+// reports false when the reader waited hearWait for a message and none came, and
+// when ctx ended.
+func (c *Client) hears(ctx context.Context, h *hearing) bool {
+	asked := c.clock.Now()
+	for left := hearWait; left > 0; {
+		t := c.clock.NewTimer(left)
+		select {
+		case <-h.heard:
+			t.Stop()
+			return true
+		case <-ctx.Done():
+			t.Stop()
+			return false
+		case <-t.C():
+		}
+		left = hearWait
+		if since := h.waitsSince.Load(); since != 0 {
+			quiet := h.start.Add(time.Duration(since))
+			if quiet.Before(asked) {
+				quiet = asked
+			}
+			left -= c.clock.Now().Sub(quiet)
 		}
 	}
+	return false
 }
 
 // sleepOrKick is sleep that a Resubscribe ends early.
@@ -580,11 +659,12 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 			}
 		}
 	}()
+	h := &hearing{heard: make(chan struct{}, 1), start: c.clock.Now()}
 	var deaf atomic.Bool
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		if c.applicationGone(rctx) {
+		if c.hearsNothing(rctx, h) {
 			deaf.Store(true)
 			conn.CloseNow()
 		}
@@ -595,7 +675,9 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 	for {
 		// The read itself is not cancelled: a cancelled read drops the
 		// connection without a close frame. The close above ends it.
+		h.waitsSince.Store(max(1, int64(c.clock.Now().Sub(h.start))))
 		typ, data, err := conn.Read(context.WithoutCancel(rctx))
+		h.waitsSince.Store(0)
 		if err != nil {
 			if deaf.Load() {
 				return errDeaf
@@ -605,7 +687,7 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn, subscribed bool
 		if typ != websocket.MessageText {
 			continue
 		}
-		if recent.seen(data) {
+		if h.note(data) || recent.seen(data) {
 			continue
 		}
 		ev, err := decodeEvent(data)
