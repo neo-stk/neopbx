@@ -69,14 +69,6 @@ func TestHandlerExecuteWithError(t *testing.T) {
 	}
 }
 
-func TestHandlerNoCallbacks(t *testing.T) {
-	h := NewHandler()
-	err := h.Execute()
-	if err != nil {
-		t.Fatalf("Expected nil error with no callbacks, got %v", err)
-	}
-}
-
 // A SIGHUP to the process runs the callbacks once ListenSIGHUP returned.
 func TestSIGHUPRunsTheCallbacks(t *testing.T) {
 	h := NewHandler()

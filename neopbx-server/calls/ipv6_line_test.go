@@ -22,6 +22,7 @@ import (
 // and their audio are on that version, read from what the provider received,
 // and the line's first request is on it too.
 func TestALineReachesItsProviderByNameOverIPv6(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, host, addresses string
 		version               astconf.IPVersion

@@ -199,9 +199,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callEndUnavailable => 'ติดต่อใครไม่ได้เลย';
 
   @override
-  String get callErrorDeviceDisabled => 'โทรศัพท์บนเว็บของคุณปิดอยู่ โปรดขอให้ผู้ดูแลระบบเปิดให้';
-
-  @override
   String get callErrorDeviceLimit =>
       'คุณใช้อุปกรณ์ครบจำนวนที่อนุญาตแล้ว โปรดนำออกหนึ่งเครื่องในอุปกรณ์ของคุณในการตั้งค่า';
 
@@ -3130,6 +3127,21 @@ class AppLocalizationsTh extends AppLocalizations {
   String get password => 'รหัสผ่าน';
 
   @override
+  String get phoneDeviceDisabled => 'อุปกรณ์นี้ปิดการโทรอยู่ โปรดขอให้ผู้ดูแลระบบเปิดให้';
+
+  @override
+  String get phoneDeviceRemoved => 'อุปกรณ์นี้ถูกลบแล้ว เชื่อมต่ออีกครั้งเพื่อโทรออกและรับสายที่นี่';
+
+  @override
+  String get phoneNoCalls => 'ขณะนี้โทรบนอุปกรณ์นี้ไม่ได้';
+
+  @override
+  String get phoneReplaced => 'มีการเปิดโทรศัพท์ในแอปนี้อีกสำเนาหนึ่ง';
+
+  @override
+  String get phoneServerRefused => 'เซิร์ฟเวอร์ไม่ยอมรับอุปกรณ์นี้';
+
+  @override
   String get phoneSetupCopy => 'คัดลอกลิงก์';
 
   @override
@@ -3155,6 +3167,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'ตั้งค่าแอปโทรศัพท์';
+
+  @override
+  String get phoneSignInUnreadable =>
+      'แอปอ่านข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ไม่ได้ โปรดปลดล็อกพวงกุญแจหรือลงชื่อเข้าใช้อีกครั้ง';
 
   @override
   String get pushCheckBattery => 'การประหยัดแบตเตอรี่อาจทำให้สายไม่ดังเมื่อ NeoPBX ทำงานอยู่เบื้องหลัง';

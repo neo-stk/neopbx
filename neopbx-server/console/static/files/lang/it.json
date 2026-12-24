@@ -7760,6 +7760,13 @@
       "switch": "Segreteria o fax",
       "tab_new": "Segreteria e fax, {count} nuovi"
     },
+    "phone": {
+      "device_disabled": "Questo dispositivo è disattivato per le chiamate. Chiedi a un amministratore di attivarlo.",
+      "no_calls": "Al momento nessuna chiamata su questo dispositivo.",
+      "replaced": "Il telefono è stato aperto in un'altra copia di questa app.",
+      "server": "Il server non ha accettato questo dispositivo.",
+      "sign_in_unreadable": "L'app non riesce a leggere l'accesso salvato. Sblocca il portachiavi o accedi di nuovo."
+    },
     "push": {
       "check_battery": "Il risparmio batteria può impedire alle chiamate di squillare con NeoPBX in background.",
       "check_do_not_disturb": "Non disturbare trattiene le chiamate. Consenti le chiamate da chiunque per sentirle squillare.",

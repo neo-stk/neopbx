@@ -200,9 +200,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callEndUnavailable => 'किसी से संपर्क नहीं हो सका।';
 
   @override
-  String get callErrorDeviceDisabled => 'आपका वेब फ़ोन बंद है। किसी व्यवस्थापक से इसे चालू करने को कहें।';
-
-  @override
   String get callErrorDeviceLimit =>
       'आप पहले से उतने डिवाइस इस्तेमाल कर रहे हैं जितने की अनुमति है। सेटिंग में आपके डिवाइस से एक हटाएं।';
 
@@ -3148,6 +3145,21 @@ class AppLocalizationsHi extends AppLocalizations {
   String get password => 'पासवर्ड';
 
   @override
+  String get phoneDeviceDisabled => 'यह डिवाइस कॉल के लिए बंद है। किसी व्यवस्थापक से इसे चालू करने को कहें।';
+
+  @override
+  String get phoneDeviceRemoved => 'यह डिवाइस हटा दिया गया था। यहाँ कॉल करने और लेने के लिए फिर से कनेक्ट करें।';
+
+  @override
+  String get phoneNoCalls => 'इस डिवाइस पर अभी कॉल नहीं हो सकतीं।';
+
+  @override
+  String get phoneReplaced => 'फ़ोन इस ऐप की किसी दूसरी कॉपी में खोला गया।';
+
+  @override
+  String get phoneServerRefused => 'सर्वर ने इस डिवाइस को स्वीकार नहीं किया।';
+
+  @override
   String get phoneSetupCopy => 'लिंक कॉपी करें';
 
   @override
@@ -3174,6 +3186,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get phoneSetupTitle => 'फ़ोन ऐप सेट अप करें';
+
+  @override
+  String get phoneSignInUnreadable => 'ऐप सहेजा गया साइन-इन नहीं पढ़ सकता। कीरिंग अनलॉक करें या फिर से साइन इन करें।';
 
   @override
   String get pushCheckBattery => 'NeoPBX बैकग्राउंड में होने पर बैटरी बचत कॉल को बजने से रोक सकती है।';

@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -49,6 +50,13 @@ type codeGraph struct {
 	varUses  map[string][]*types.Var
 	varText  map[*types.Var][]string
 	varFuncs map[*types.Var][]string
+	// held remembers what holds answered.
+	held map[heldKey]bool
+}
+
+type heldKey struct {
+	fn string
+	re *regexp.Regexp
 }
 
 const modulePath = "github.com/neodeskapp/neopbx/neopbx-server"
@@ -61,9 +69,26 @@ type listedPackage struct {
 	Standard   bool
 }
 
-// loadCodeGraph checks the module's packages, each after its
-// dependencies.
+var sharedCodeGraph struct {
+	once  sync.Once
+	graph *codeGraph
+}
+
+// loadCodeGraph is the module's code graph, made once for all tests that
+// ask it: type-checking the module takes most of a minute. The tests only
+// read it, one after the other, as it remembers what it resolved.
 func loadCodeGraph(t *testing.T) *codeGraph {
+	t.Helper()
+	sharedCodeGraph.once.Do(func() { sharedCodeGraph.graph = makeCodeGraph(t) })
+	if sharedCodeGraph.graph == nil {
+		t.Fatal("the code graph could not be made, see the first test that asked for it")
+	}
+	return sharedCodeGraph.graph
+}
+
+// makeCodeGraph checks the module's packages, each after its
+// dependencies.
+func makeCodeGraph(t *testing.T) *codeGraph {
 	t.Helper()
 	cmd := exec.Command("go", "list", "-deps", "-export", "-json", modulePath+"/...")
 	cmd.Dir = ".."
@@ -83,7 +108,7 @@ func loadCodeGraph(t *testing.T) *codeGraph {
 	}
 	g := &codeGraph{fset: token.NewFileSet(), pkgs: map[string]*types.Package{}, files: map[string][]*ast.File{},
 		infos: map[string]*types.Info{}, calls: map[string]map[string]bool{}, iface: map[string][]*types.Func{}, strings: map[string][]string{},
-		impls: map[string][]string{}, pkg: map[string]string{},
+		impls: map[string][]string{}, held: map[heldKey]bool{}, pkg: map[string]string{},
 		varUses: map[string][]*types.Var{}, varText: map[*types.Var][]string{}, varFuncs: map[*types.Var][]string{}}
 	exports := map[string]string{}
 	for _, p := range list {
@@ -420,10 +445,11 @@ func names(info *types.Info, e ast.Expr) []string {
 // holds reports whether a function holds a string literal the pattern
 // matches.
 func (g *codeGraph) holds(fn string, re *regexp.Regexp) bool {
-	for _, s := range g.strings[fn] {
-		if re.MatchString(s) {
-			return true
-		}
+	key := heldKey{fn, re}
+	held, asked := g.held[key]
+	if !asked {
+		held = slices.ContainsFunc(g.strings[fn], re.MatchString)
+		g.held[key] = held
 	}
-	return false
+	return held
 }

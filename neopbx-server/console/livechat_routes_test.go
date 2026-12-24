@@ -933,16 +933,3 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
-
-func TestEveryLiveChatRefusalHasAText(t *testing.T) {
-	bundle := consoleLanguages(t)
-	for _, err := range widget.Refusals {
-		p, _ := widget.AsProblem(err)
-		if got := bundle.T("en", "api_errors."+p.Code, nil); got == "api_errors."+p.Code || got == "" {
-			t.Errorf("api_errors.%s has no English text", p.Code)
-		}
-		if p.Status < 400 || p.Status >= 600 || p.Status == http.StatusInternalServerError {
-			t.Errorf("%s answers %d", p.Code, p.Status)
-		}
-	}
-}

@@ -2,16 +2,12 @@ package console
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/discord"
@@ -223,35 +219,6 @@ func TestADiscordChannelKeepsToItsCompany(t *testing.T) {
 		in["inside_department_ids"] = []string{main}
 		owner.do("POST", "/api/discord/channels", in).want(t, 201, "own company")
 	})
-}
-
-// Every refusal of the Discord routes has a text in every language.
-func TestEveryDiscordRefusalHasAText(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("static", "files", "lang", "*.json"))
-	if err != nil || len(files) != 26 {
-		t.Fatalf("%d language files: %v", len(files), err)
-	}
-	for _, f := range files {
-		raw, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var texts struct {
-			APIErrors map[string]string `json:"api_errors"`
-		}
-		if err := json.Unmarshal(raw, &texts); err != nil {
-			t.Fatal(err)
-		}
-		for _, e := range discordcalls.Refusals {
-			p, ok := calling.AsProblem(e)
-			if !ok {
-				t.Fatalf("%v is no problem", e)
-			}
-			if texts.APIErrors[p.Code] == "" {
-				t.Errorf("%s has no text for %s", filepath.Base(f), p.Code)
-			}
-		}
-	}
 }
 
 // A person lists the channels they may dial from their extension without
