@@ -93,7 +93,7 @@ are lines, and empty after that, so a key removed in NeoPBX is removed on the ph
 | Moving a phone to its own URL | `static.auto_provision.server.url` and a one-time `reboot_force` | a `<setting-files>` list naming its own file, which sets `setting_server` |
 | User-Agent | `Yealink SIP-T54W 96.86.0.100`, MAC added with `user_agent_mac.enable` | `Mozilla/4.0 (compatible; snomD385-SIP 10.1... <MAC> ...)`; a base `Mozilla/69.0 (compatible; Snom M900 4.50.0005 <MAC>)` |
 | Resync, reboot | NOTIFY `check-sync;reboot=false`, `check-sync;reboot=true` (with `sip.notify_reboot_enable = 0`) | the same events |
-| Device certificate | per phone, from Yealink's CA, but Yealink publishes no CA file: not checked | per phone with its MAC, from Snom's CA: checked (`vendors/snom/ca/SOURCE.md`) |
+| Device certificate | per phone, from Yealink's CA: not checked ([below](#device-certificates)) | per phone with its MAC, from Snom's CA: checked (`vendors/snom/ca/SOURCE.md`) |
 | Redirect service | RPS through the Management Cloud Service API: built | SRAPS: API reference only inside the portal, not built |
 | SIP PnP | yes | yes |
 
@@ -452,8 +452,9 @@ owner's acceptance run):
   company CA uploaded to it; that `reboot_force` and `user_agent_mac` behave on these firmware lines
   as on 86.
 - Yealink device certificates: the guide says each phone has a unique certificate from the Yealink
-  CA, but no document names or links the CA file, so `client_ca` is empty and Yealink phones are
-  never checked by certificate.
+  CA. The one authority Yealink offers for download seems not to cover the newer models
+  ([Device certificates](#device-certificates)), so `client_ca` is empty and Yealink phones are never
+  checked by certificate.
 - Snom: the expanded User-Agent (`$(firmware_version)` is assumed to start with the phone type).
   That `{mac}` in `setting_server` needs no escaping (the setting's default value shows `\{mac\}`).
   How the MAC appears in the device certificate (the page says "in the CN"); separators are ignored.
@@ -524,7 +525,7 @@ a value that holds one. A phone fetches `startup.cfg`, then `<model>.cfg` (`6930
 | MAC path | `startup.cfg` and `<model>.cfg` go to anyone; `<MAC>.cfg` sets `download protocol` HTTPS, `https server`, `https port` and `https path` to the phone's own folder, over HTTPS only |
 | By hand | the phone's own folder as its configuration server (web: Advanced Settings, Configuration Server: HTTPS server, port and path) |
 | Resync | NOTIFY `check-sync` compares and loads the files |
-| Device certificate | one that all phones share: cannot name a phone, so it is not checked |
+| Device certificate | not checked ([below](#device-certificates)) |
 | Left on the phone | language (Mitel loads language packs), tones, phone book, paging, firmware, auto answer of every call, bottom softkeys |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names Mitel
@@ -1143,18 +1144,18 @@ and the phone has no learned rule, a missing certificate gives the same refusal 
 reset button. The phone must send a valid certificate.
 
 An authority goes in only from the vendor's own site over HTTPS, and only when the vendor's documents
-say where the certificate names the device. For the other makers one of the two is missing (the
+say where the certificate names the device. For the other makers something is missing (the
 vendor's `device_ca_missing` code in "unconfirmed"), so their phones are not checked this way. What
 their documents say, read on 2026-12-24:
 
 | Maker | What is known | What is missing |
 |---|---|---|
-| Yealink | a certificate per phone "based on the MAC address" since firmware 72, else a generic one all phones share ("Using Security Certificates on Yealink IP Phones" V1.1) | the files of Yealink Root CA and Yealink Equipment Issuing CA, and where the MAC address stands |
+| Yealink | a certificate per phone "based on the MAC address" since firmware 72, else a generic one all phones share ("Using Security Certificates on Yealink IP Phones" V1.1). Yealink's download server has [Yealink Equipment Issuing CA](https://support-cdn.yealink.com/attachment/upload/attachment/2015-9-17/5/78c0701a-10f7-41bf-8dea-bcd0e71e3bdb/Yealink+Equipment+Issuing+CA.rar) of 2013, SHA-256 `94:A6:95:1C:52:B6:50:E5:EC:23:39:1D:F7:A4:09:5D:2E:4C:CB:6E:46:EB:12:AC:1D:5C:97:DF:5F:7F:8E:E1` | the authority of newer models: [a user of Yealink's forum](http://forum.yealink.com/forum/showthread.php?tid=44726) reports another one for the T46U, which Yealink gives out only on request. A document that says where the MAC address stands |
 | Panasonic | firmware updates of the KX-HDV230 replaced a client certificate and its key (its release notes); `CFG_CLIENT_CERT_PATH` loads one of the operator's (Administrator Guide 2019-02) | whether any phone has a certificate of its own, its authority and its fields |
 | Grandstream | two generations per device, RSA with SHA-256 and ECDSA with SHA-384 ("Update Grandstream Device Certificate") | both authorities, which the Helpdesk hands out, and where the MAC address stands |
 | Fanvil | a default certificate built into the device (H601/H602 manual) | whether it differs per device, its authority and its fields |
-| Cisco ATA | a certificate per adapter with product name, MAC address and serial number; new ones come from Cisco Manufacturing CA III or the High Assurance SUDI CA (field notice FN72302), which Cisco publishes | which fields hold them. Those authorities are not for phones alone, so the check also has to pin what marks an ATA |
-| Mitel | one certificate that every 6800 and 6900 phone shares (Administrator Guide 6.4 SP3) | a certificate per phone: a shared one cannot say which phone it is |
+| Cisco ATA | a certificate per adapter with product name, MAC address and serial number, which the provisioning guide's example reads from OU, L and S. It comes from the Sipura CA Client Root, which Cisco gives to service providers; newer ones come from Cisco Manufacturing CA III or the High Assurance SUDI CA (field notice FN72302), which Cisco publishes | the older root's file, and the fields of the newer certificates. The newer authorities are not for phones alone, so the check also has to pin what marks an ATA |
+| Mitel | two certificates in the 6800 and 6900 phones (Administrator Guide 6.4 SP3): a "common" one that all phones share, for fetching files over HTTPS, and a "MAC based device certificate" below the Mitel Root Certificate, for LDAP with mutual TLS | whether a phone can send the second one when it fetches its settings, the root's file, and where the MAC address stands |
 | Alcatel-Lucent Enterprise | a certificate per phone "based on the MAC address" from the ALE authority (Myriad and Halo Administration Manual, edition 4) | the authority's file, and where the MAC address stands |
 | AudioCodes | a certificate per phone "based on its MAC address"; the 400HD manuals 3.5.1 and 3.5.4 print a root (`O=ACL, CN=RootCA`) | where the MAC address stands, and whether that root signs the phones and what else it signs |
 | Auerswald | client certificates in the D series, which the COMtrexx checks (COMtrexx help V08) | the authority's file, and the certificate's fields |
