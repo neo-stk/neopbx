@@ -34,7 +34,7 @@ var commands map[string]command
 func init() {
 	commands = map[string]command{
 		"bump-version": {
-			about: "check or bump the product version [--verify | --sync | --patch | --minor | --set X.Y.Z] [--dry-run] [--list-paths]",
+			about: "check or bump the product version [--verify | --sync | --patch | --release | --set X.Y.Z] [--dry-run] [--list-paths]",
 			run:   bumpVersion,
 		},
 		"parity": {about: "check or write the parity ledger docs/PARITY.md from docs/parity/features.json [--check | --write]", run: parity},
