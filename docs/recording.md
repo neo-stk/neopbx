@@ -143,9 +143,9 @@ not know which build runs, it cuts a mixed file earlier (`recording/filetime.go`
 
 So the file may lack its last moments, about 40 ms for each key, and holds nothing from after the cut. The entry
 says so: `duration_ms` is the length of the file, and `cut.from` of a conference is where the file ends. Pauses are
-silent in Asterisk itself and need no cut, but their times in the entry run ahead of such a file by its keys. Not
-covered: a server that dies between the cut and the file, as the next one cannot compare. Then the file can hold too
-much by a key held at the cut on an older build, and by the time Asterisk stood still on any.
+silent in Asterisk itself and need no cut, but their times in the entry run ahead of such a file by its keys. When
+the server stops between the cut and the file, the next one makes the file with the cut that was kept, without the
+comparison.
 
 ### Across a restart
 
