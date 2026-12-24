@@ -145,6 +145,9 @@ type Config struct {
 	// Logf receives every log line of the phone as it is written, in
 	// addition to the phone's own log (see Log). It may be nil.
 	Logf func(line string)
+	// Headers ("Name: value") go on every request the phone sends, in and
+	// outside a call, except ACK, CANCEL, BYE and NOTIFY.
+	Headers []string
 	// UserAgent is the User-Agent header of every request. Empty means
 	// "phonefarm". Asterisk adds vendor parts to presence bodies by it.
 	UserAgent string
@@ -656,9 +659,18 @@ func (p *Phone) prepare(req *sip.Request) {
 	if req.GetHeader("User-Agent") == nil {
 		req.AppendHeader(sip.NewHeader("User-Agent", p.userAgent()))
 	}
+	p.addHeaders(req)
 	req.SetTransport(strings.ToUpper(p.network))
 	if p.cfg.Registrar != "" {
 		req.SetDestination(p.cfg.Registrar)
+	}
+}
+
+// addHeaders puts Config.Headers on a request.
+func (p *Phone) addHeaders(req *sip.Request) {
+	for _, h := range p.cfg.Headers {
+		name, value, _ := strings.Cut(h, ": ")
+		req.AppendHeader(sip.NewHeader(name, value))
 	}
 }
 

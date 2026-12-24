@@ -153,6 +153,7 @@ type wireEvent struct {
 
 	Cause    *int   `json:"cause"`
 	CauseTxt string `json:"cause_txt"`
+	SIPCause int    `json:"tech_cause"`
 	Soft     bool   `json:"soft"`
 
 	Digit      string `json:"digit"`
@@ -240,9 +241,9 @@ func decodeEvent(data []byte) (asterisk.Event, error) {
 	case "ChannelStateChange":
 		return asterisk.ChannelStateChange{At: at, Channel: w.Channel.model()}, nil
 	case "ChannelHangupRequest":
-		return asterisk.ChannelHangupRequest{At: at, Channel: w.Channel.model(), Cause: cause, Soft: w.Soft}, nil
+		return asterisk.ChannelHangupRequest{At: at, Channel: w.Channel.model(), Cause: cause, SIPCause: w.SIPCause, Soft: w.Soft}, nil
 	case "ChannelDestroyed":
-		return asterisk.ChannelDestroyed{At: at, Channel: w.Channel.model(), Cause: cause, CauseText: w.CauseTxt}, nil
+		return asterisk.ChannelDestroyed{At: at, Channel: w.Channel.model(), Cause: cause, CauseText: w.CauseTxt, SIPCause: w.SIPCause}, nil
 	case "ChannelDtmfReceived":
 		return asterisk.ChannelDTMF{At: at, Channel: w.Channel.model(), Digit: w.Digit, Duration: time.Duration(w.DurationMS) * time.Millisecond}, nil
 	case "ChannelHold":

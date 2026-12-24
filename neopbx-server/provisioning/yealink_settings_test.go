@@ -181,6 +181,10 @@ func ylAllowedFor(model string, g yealinkGuideModel, param string) error {
 	} else if strings.HasPrefix(generic, "handset.") {
 		return fmt.Errorf("handset settings on a phone that is no DECT base")
 	}
+	if !strings.HasPrefix(model, "W") && (generic == "features.intercom.allow" || generic == "sip.trust_ctrl") {
+		// "Incoming Intercom Configuration" and "Accept SIP Trust Server Only"
+		return nil
+	}
 	return ylAllowed(g, param)
 }
 

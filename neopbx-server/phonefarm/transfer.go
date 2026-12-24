@@ -25,6 +25,9 @@ func (c *Call) Transfer(ctx context.Context, target string) error {
 	return c.refer(ctx, "<"+u.String()+">")
 }
 
+// TransferWith is Transfer with a Refer-To of the test's own.
+func (c *Call) TransferWith(ctx context.Context, referTo string) error { return c.refer(ctx, referTo) }
+
 // AttendedTransfer joins the far side of this call with the far side of
 // consult (a call this phone made or took while this one waited, usually
 // on hold): a REFER whose Refer-To carries Replaces with consult's dialog.

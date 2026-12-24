@@ -41,6 +41,7 @@
     "TLSDIR",
     "TLSPORT",
     "TLSSRVR",
-    "TLS_VERSION"
+    "TLS_VERSION",
+    "TRUSTCERTS"
   ]
 }

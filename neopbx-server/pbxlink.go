@@ -44,6 +44,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/presence"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
@@ -175,6 +176,19 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// A member in do not disturb, or whose status ignores ring group
 	// calls, is left out (#314)
 	groups := &ringgroups.Runtime{Source: ringgroups.For(calls), Bus: bus, Availability: forwarding.GroupAvailability{Source: statuses}}
+	// A desk phone is asked to answer a page or an intercom call the way its
+	// maker names (#315)
+	phoneModels, err := provisioning.LoadCatalog()
+	if err != nil {
+		return nil, err
+	}
+	phoneOf := phoneModelOf(ringgroups.For(calls), phoneModels)
+	groups.VendorOf = func(deviceID string) string {
+		if m := phoneOf(deviceID); m != nil {
+			return m.VendorID
+		}
+		return ""
+	}
 	groups.Register(dests)
 	dialCodes := engine.NewDialCodes(statuses)
 	forwarding.RegisterFeatures(dialCodes, statuses, statuses.SetStatusByCode)
@@ -306,6 +320,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			c.Silent = push.Silent
 			c.PushOff = pushOff
 			c.HasNow = calls.Directory().HasNow
+			c.AnswersItself = answersItself(ringgroups.For(calls), phoneOf)
 			c.CalledForText = func(number string) string {
 				return texts.T(texts.Default(), "server.pbx.called_for", i18n.Vars{"extension": number})
 			}
@@ -495,6 +510,35 @@ func (s simulatedFaxSessions) FaxSession(ctx context.Context, channel string) (e
 		return engine.FaxSessionState{}, errors.New("no simulated fax on the channel")
 	}
 	return engine.FaxSessionState{Page: info.Page, PagesDone: info.PagesDone, RateBPS: info.RateBPS, Negotiated: info.Negotiated}, nil
+}
+
+// phoneModelOf finds the model of the provisioned phone that uses a device,
+// nil for any other device. It reads memory (ringgroups.Store).
+func phoneModelOf(phones *ringgroups.Store, catalog *provisioning.Catalog) func(deviceID string) *provisioning.Model {
+	return func(deviceID string) *provisioning.Model {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		return catalog.Model(phones.PhoneModel(ctx, deviceID))
+	}
+}
+
+// answersItself asks a person's own desk phone to answer the call they
+// placed from the console or their browser, when its file lets it answer and
+// the server has intercom on: with intercom off no phone is asked to answer
+// for a single person (#315).
+func answersItself(groups *ringgroups.Store, phoneOf func(deviceID string) *provisioning.Model) func(dev engine.Device) map[string]string {
+	return func(dev engine.Device) map[string]string {
+		m := phoneOf(dev.ID)
+		if m == nil || !provisioning.AnswersByHeader(m) {
+			return nil
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if set, err := groups.Intercom(ctx); err != nil || set.Off || set.Scope == ringgroups.IntercomOff {
+			return nil
+		}
+		return ringgroups.AutoAnswerVariables(m.VendorID)
+	}
 }
 
 // engineReads ask each store the engine answers calls from once, so it has a

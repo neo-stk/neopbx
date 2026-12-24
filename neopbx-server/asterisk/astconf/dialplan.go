@@ -941,6 +941,8 @@ func renderFailsafe(w *confWriter, cfg Config) {
 				}
 			}
 			w.dialplan(" same => n(route),Set(NPBX_HOP=1)")
+			// The line's channel gets it too: silence never ends the call
+			w.dialplan(fmt.Sprintf(" same => n,Set(_%s=1)", LineStaysVar))
 			first := "n"
 			if doors {
 				// The far end's keys stay away from a door station

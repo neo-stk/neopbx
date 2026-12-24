@@ -69,12 +69,13 @@ type ciscoData struct {
 	Lines                             []ciscoLine
 	Unused                            []int
 	TimeZone, NTP, FirmwareURL        string
+	AuthorityURL                      string
 	NTPSeconds, ResyncSeconds         int
 }
 
 func ciscoView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any)) (any, error) {
 	m, p := in.Model, in.Profile
-	d := ciscoData{Profile: p, ModelName: m.Name, MACColons: FormatMAC(in.MAC)}
+	d := ciscoData{Profile: p, AuthorityURL: in.Trust.givenURL(), ModelName: m.Name, MACColons: FormatMAC(in.MAC)}
 	if len(p.Lines) > m.Lines {
 		return nil, invalid("lines", "the %s has %d phone ports", m.Name, m.Lines)
 	}

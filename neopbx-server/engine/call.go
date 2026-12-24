@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -165,7 +166,15 @@ type Leg struct {
 	// ringing application has dealt with it.
 	forward      string
 	redirectSeen bool
+	// lineLost: Asterisk ended the leg because its other side was gone
+	// (noAnswerAnyMore).
+	lineLost bool
 }
+
+// noAnswerAnyMore reports whether an answered call that ended with this SIP
+// status ended because its other side was gone: it gave no answer to a request
+// of the call (408), or answered that it knows no such call (481).
+func noAnswerAnyMore(sip int) bool { return sip == 408 || sip == 481 }
 
 // apply updates the leg from an event.
 func (l *Leg) apply(ev asterisk.Event, now time.Time) {
@@ -196,6 +205,7 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		if !ev.Soft && ev.Cause != 0 && l.Cause == 0 {
 			l.Cause = ev.Cause
 		}
+		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
 		if !ev.Soft && ev.Cause == asterisk.CauseRedirected && l.Role == RoleCallee && l.Trunk == "" && !l.Gone {
 			// A device's redirect: Asterisk sends the Dial event that
 			// names the number before or after this request, so the leg
@@ -224,6 +234,7 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		if ev.Cause != 0 {
 			l.Cause = ev.Cause
 		}
+		l.lineLost = l.lineLost || noAnswerAnyMore(ev.SIPCause)
 		l.gone(now)
 		l.Destroyed = true
 	case asterisk.ChannelEnteredBridge:
@@ -293,6 +304,9 @@ func (l *Leg) gone(now time.Time) {
 		if t := l.call.e.calls[l.bargeInto]; t != nil {
 			t.partiesChanged()
 		}
+	}
+	if l.lineLost && l.Trunk != "" && l.State == LegUp && (l.Result == "" || l.Result == LegAnswered) {
+		l.Result = LegLineLost
 	}
 	if l.Result == "" {
 		l.Result = resultFor(l)
@@ -1807,6 +1821,9 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 		c.Enter(&refusalTone{outcome: outcome, cause: cause})
 		return
 	}
+	if c.lineLost(by) {
+		by = EndedBySystem
+	}
 	var last Application
 	if c.app != nil {
 		last = c.app
@@ -1854,6 +1871,17 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.runOnEnd()
 	c.e.maybeRemove(c)
 	c.retryCleanup()
+}
+
+// lineLost reports whether the side that ended the call did not: its line was
+// gone, and Asterisk ended the call (#2959).
+func (c *Call) lineLost(by EndedBy) bool {
+	if by == EndedBySystem {
+		return false
+	}
+	return slices.ContainsFunc(c.legs, func(l *Leg) bool {
+		return l.Gone && l.Result == LegLineLost && (l == c.caller) == (by == EndedByCaller)
+	})
 }
 
 func callerResult(o Outcome) LegResult {

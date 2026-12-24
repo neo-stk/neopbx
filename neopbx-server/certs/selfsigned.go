@@ -1,6 +1,7 @@
 package certs
 
 import (
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -18,12 +19,19 @@ import (
 // manager makes a new one when less than a third of that is left.
 const SelfSignedDays = 365
 
-// SelfSigned makes a self-signed certificate for the first contact and for
-// tests: ECDSA P-256, valid for host (when given), localhost and
-// 127.0.0.1 from an hour before now for SelfSignedDays. Browsers and
-// phones warn about it; it keeps the traffic encrypted until a
-// certificate they trust is there.
+// SelfSigned makes a certificate that signs itself, as servers had it
+// before they got an authority of their own (Store.SelfSigned). Tests use it.
 func SelfSigned(host string, now time.Time) (*Bundle, error) {
+	return selfSigned(host, now, nil)
+}
+
+// selfSigned makes the certificate for the first contact: ECDSA P-256,
+// valid for host (when given), localhost and 127.0.0.1 from an hour before
+// now for SelfSignedDays, signed by the authority, or by itself without
+// one. Browsers warn about it, and phones check it once they have the
+// authority; it keeps the traffic encrypted until a certificate everybody
+// trusts is there.
+func selfSigned(host string, now time.Time, by *authority) (*Bundle, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("make the key: %w", err)
@@ -52,7 +60,11 @@ func SelfSigned(host string, now time.Time) (*Bundle, error) {
 			tmpl.DNSNames = append(tmpl.DNSNames, n)
 		}
 	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	parent, signer := tmpl, crypto.Signer(key)
+	if by != nil {
+		parent, signer = by.cert, by.key
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, parent, &key.PublicKey, signer)
 	if err != nil {
 		return nil, fmt.Errorf("sign the certificate: %w", err)
 	}
@@ -60,6 +72,14 @@ func SelfSigned(host string, now time.Time) (*Bundle, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Parse(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
-		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
+	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	if by != nil {
+		certPEM = append(certPEM, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: by.cert.Raw})...)
+	}
+	b, err := Parse(certPEM, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
+	if err != nil {
+		return nil, err
+	}
+	b.Info.SelfSigned = true
+	return b, nil
 }

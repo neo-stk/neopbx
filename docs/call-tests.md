@@ -73,7 +73,7 @@ go test -tags asterisk ./certs/certtest/                       # ACME against Pe
 comparison of every flow designer try-out with a real call (`TestTheTryOutTakesTheWayARealCallTakes`,
 24 cases, each with its own phone system), `CALLS_PART=slow` the call tests that took a third of
 the package's time (the connection tests against the carrier simulator and the real network, the slow
-provider's four, the incoming paths) and the session timers' test, which waits 65 seconds, `CALLS_PART=restart` the tests of calls that go on across a
+provider's four, the incoming paths) and the tests that wait for a session timer or for a line that is gone (about a minute each), `CALLS_PART=restart` the tests of calls that go on across a
 server restart (every test in `calls/adopt_test.go`), `CALLS_PART=rest-1`, `CALLS_PART=rest-2` and
 `CALLS_PART=rest-3` everything else; without it `run.sh` runs all of it. The three rest parts split
 the calls package's other tests by the last byte of the MD5 of each test's name, so a test always

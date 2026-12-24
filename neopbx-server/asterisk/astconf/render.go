@@ -459,7 +459,11 @@ func renderDevices(cfg Config) *confWriter {
 		} else {
 			w.setBool("rtp_symmetric", !d.NATOff)
 			w.setBool("force_rport", !d.NATOff)
-			w.setBool("rewrite_contact", !d.NATOff)
+			// A phone on TLS is always reached over the connection it opened,
+			// whose server certificate it checked. Asterisk would check the
+			// certificate of a phone it connects to itself, and a phone's is
+			// signed by its maker or by itself (#110)
+			w.setBool("rewrite_contact", !d.NATOff || d.Transport == TransportTLS)
 			if d.ICE {
 				w.setBool("ice_support", true)
 			}
@@ -579,9 +583,7 @@ func renderTrunks(cfg Config) *confWriter {
 		// for the place of a call (refuse-replaces.patch, #2940).
 		w.setBool("allow_transfer", false)
 		w.setBool("trust_id_inbound", true)
-		if t.Bridge {
-			w.set("set_var", BridgeVar+"=1")
-		}
+		lineIdentity(w, t)
 		if t.OutboundProxy != "" {
 			w.set("outbound_proxy", proxyURI(t))
 		}
@@ -838,6 +840,24 @@ func SecondServersSince(conf []byte) map[string]time.Time {
 	return out
 }
 
+// lineIdentity writes who the other side of a line is told is on a call, and
+// when a silent call is asked about. A bridge goes on telling the other server
+// who is there, whose phones show it. A provider keeps the caller ID the call
+// went out with, so a change of who is on it here sends it nothing (#2950).
+func lineIdentity(w *confWriter, t Trunk) {
+	if t.Bridge {
+		w.set("set_var", BridgeVar+"=1")
+	} else {
+		w.set("set_var", NumberKeptVar+"=1")
+		w.setBool("send_connected_line", false)
+	}
+	silence := t.SilenceSeconds
+	if silence == 0 {
+		silence = LineSilenceSeconds
+	}
+	w.set("set_var", fmt.Sprintf("%s=%d", LineSilenceVar, silence))
+}
+
 // renderSecondEndpoint writes the endpoint and AOR calls out to a line's
 // second server take (#213), SecondEndpoint(id): the line's endpoint with
 // the second server's address and proxy and the line's own login. Calls
@@ -871,6 +891,7 @@ func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
 	w.setBool("rewrite_contact", !t.NATOff)
 	w.setBool("allow_transfer", false)
 	w.setBool("trust_id_inbound", true)
+	lineIdentity(w, t)
 	if at.OutboundProxy != "" {
 		w.set("outbound_proxy", proxyURI(at))
 	}

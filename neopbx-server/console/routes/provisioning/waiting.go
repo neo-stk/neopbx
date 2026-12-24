@@ -1,0 +1,144 @@
+package provisioning
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
+	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+)
+
+const (
+	// waitingEvery is how often the server looks whether a DECT base has the
+	// configuration of now, and which phones lack its authority.
+	waitingEvery = time.Minute
+	// authorityAgain is how long the server waits before it asks a phone
+	// again to fetch the authority of the server's certificate, and
+	// authorityAtOnce how many it asks in one look, so not every phone
+	// fetches in the same second.
+	authorityAgain  = 24 * time.Hour
+	authorityAtOnce = 50
+)
+
+// runWaiting keeps what phones miss: since when a DECT base has not fetched
+// its configuration (#1619), and phones that do not have the authority of
+// the server's certificate yet, which it asks to fetch (#110).
+func (h *handlers) runWaiting(ctx context.Context) {
+	tick := time.NewTicker(waitingEvery)
+	defer tick.Stop()
+	asked := map[string]time.Time{}
+	for {
+		if err := h.svc.CheckWaiting(ctx); err != nil && ctx.Err() == nil {
+			logging.Logf("provisioning", "ERROR: the DECT bases that wait for their configuration: %v", err)
+		}
+		if err := h.tellAuthority(ctx, asked); err != nil && ctx.Err() == nil {
+			logging.Logf("provisioning", "ERROR: the phones without the server's certificate authority: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+// tellAuthority asks phones that wait for the authority of the server's
+// certificate, or for the one that signs its successor, to fetch their files,
+// over the connection they registered with. One that is not registered is
+// asked again in a minute, the others once a day until they have it.
+func (h *handlers) tellAuthority(ctx context.Context, asked map[string]time.Time) error {
+	if h.svc.Trust == nil || !h.svc.Trust().HandedOver() {
+		return nil
+	}
+	set, err := h.svc.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	phones, err := h.svc.Store.Fetched(ctx)
+	if err != nil {
+		return err
+	}
+	now, left := h.now(), authorityAtOnce
+	for _, p := range phones {
+		if stands := h.svc.Authority(set, p); stands != prov.AuthorityWaits && stands != prov.AuthorityNext {
+			delete(asked, p.ID)
+			continue
+		}
+		if at, ok := asked[p.ID]; ok && now.Sub(at) < authorityAgain || left == 0 {
+			continue
+		}
+		ph, err := h.svc.Store.Phone(ctx, p.ID)
+		if errors.Is(err, prov.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		_, err = h.svc.ResyncPhone(ctx, ph, false)
+		if errors.Is(err, link.ErrNoContact) || errors.Is(err, link.ErrNotRunning) || errors.Is(err, prov.ErrNoNotifier) {
+			continue
+		}
+		asked[p.ID] = now
+		left--
+		if err != nil {
+			logging.Logf("provisioning", "WARN: %s: asking it to fetch the server's certificate authority failed: %v", ph, err)
+			continue
+		}
+		if h.d.Store == nil {
+			continue
+		}
+		if err := auditlog.Write(ctx, h.d.Store, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "phone.resynced", TargetType: "phone",
+			TargetID: ph.ID, DepartmentID: ph.DepartmentID, Details: named(ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "reason": "certificate_authority"})}); err != nil {
+			logging.Logf("provisioning", "ERROR: %v", err)
+		}
+	}
+	return nil
+}
+
+// phoneAuthority counts the phones that do not have the authority of the
+// server's certificate yet, and those nothing hands it to (kit.Deps).
+func (h *handlers) phoneAuthority(ctx context.Context) (waits, never int, err error) {
+	if h.svc.Trust == nil || !h.svc.Trust().HandedOver() {
+		return 0, 0, nil
+	}
+	set, err := h.svc.Settings(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	phones, err := h.svc.Store.Fetched(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, p := range phones {
+		switch h.svc.Authority(set, p) {
+		case prov.AuthorityWaits:
+			waits++
+		case prov.AuthorityNever:
+			never++
+		}
+	}
+	return waits, never, nil
+}
+
+// waitingSince is since when a DECT base has not fetched its configuration
+// of now, for its own page: looked up fresh, so a change shows at once.
+func (h *handlers) waitingSince(r *http.Request, ph prov.Phone) *httpx.Time {
+	set, err := h.svc.Settings(r.Context())
+	since := ph.WaitingSince
+	if err == nil {
+		since, err = h.svc.Waiting(r.Context(), set, ph)
+	}
+	if err != nil {
+		logging.Logf("provisioning", "ERROR: whether %s has its configuration: %v", ph, err)
+	}
+	if since.IsZero() {
+		return nil
+	}
+	at := httpx.TimeOf(since)
+	return &at
+}

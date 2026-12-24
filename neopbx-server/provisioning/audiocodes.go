@@ -82,6 +82,7 @@ type audiocodesData struct {
 	Keys                              []audiocodesKey
 	Voicemail, NTP, NTP2, GMTOffset   string
 	Language, ProvisioningURL         string
+	AuthorityURL                      string
 }
 
 // audiocodesKeyIndex is the n of personal_settings/functional_key/n for a
@@ -177,7 +178,7 @@ func audiocodesView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, 
 	if p.Network.VLANID != 0 {
 		d.VLAN, d.VLANPriority = p.Network.VLANID, p.Network.VLANPriority
 	}
-	d.ProvisioningURL = p.ProvisioningURL
+	d.ProvisioningURL, d.AuthorityURL = p.ProvisioningURL, in.Trust.givenURL()
 	if p.AdminPassword != "" {
 		warn("AudioCodes takes the admin password only encrypted by its own tool; set it on the phone")
 	}

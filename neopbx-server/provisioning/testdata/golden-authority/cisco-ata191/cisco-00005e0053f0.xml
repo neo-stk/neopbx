@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NeoPBX writes this profile for the Cisco ATA 191 00:00:5e:00:53:f0 alone. It holds the SIP passwords and
+     is sent only over HTTPS. Parameters named after the ATA 191 and ATA 192 Provisioning Guide for
+     Multiplatform Firmware; ua="na" keeps a value off the adapter's own pages. -->
+<flat-profile>
+  <!-- Provisioning: this profile's own URL, a fetch at start and on a resync NOTIFY -->
+  <Provision_Enable ua="na">Yes</Provision_Enable>
+  <Resync_On_Reset ua="na">Yes</Resync_On_Reset>
+  <Resync_From_SIP ua="na">Yes</Resync_From_SIP>
+  <Resync_Periodic ua="na">86400</Resync_Periodic>
+  <Profile_Rule ua="na">https://pbx.example.com/provisioning/7/TOKEN/</Profile_Rule>
+  <!-- The authority of the server's certificate, which no public authority signed -->
+  <Custom_CA_URL ua="na">https://pbx.example.com/provisioning/7/TOKEN/neopbx-ca.pem</Custom_CA_URL>
+  <Upgrade_Enable ua="na">No</Upgrade_Enable>
+  <!-- Port 1 -->
+  <Line_Enable_1_ ua="na">Yes</Line_Enable_1_>
+  <Proxy_1_ ua="na">pbx.example.com:5061</Proxy_1_>
+  <SIP_Transport_1_ ua="na">TLS</SIP_Transport_1_>
+  <Register_1_ ua="na">Yes</Register_1_>
+  <Register_Expires_1_ ua="na">600</Register_Expires_1_>
+  <Display_Name_1_ ua="na">Anna Fischer</Display_Name_1_>
+  <User_ID_1_ ua="na">dev-17</User_ID_1_>
+  <Password_1_ ua="na">sip-pass-17</Password_1_>
+  <Use_Auth_ID_1_ ua="na">No</Use_Auth_ID_1_>
+  <Preferred_Codec_1_ ua="na">G722</Preferred_Codec_1_>
+  <Second_Preferred_Codec_1_ ua="na">G711a</Second_Preferred_Codec_1_>
+  <Third_Preferred_Codec_1_ ua="na">G711u</Third_Preferred_Codec_1_>
+  <Use_Pref_Codec_Only_1_ ua="na">No</Use_Pref_Codec_Only_1_>
+  <Secure_Call_Setting_1_ ua="na">No</Secure_Call_Setting_1_>
+  <DTMF_Tx_Method_1_ ua="na">AVT</DTMF_Tx_Method_1_>
+  <FAX_Enable_T38_1_ ua="na">Yes</FAX_Enable_T38_1_>
+  <FAX_Passthru_Method_1_ ua="na">ReINVITE</FAX_Passthru_Method_1_>
+  <FAX_Passthru_Codec_1_ ua="na">G711a</FAX_Passthru_Codec_1_>
+  <!-- Port 2: not used -->
+  <Line_Enable_2_ ua="na">No</Line_Enable_2_>
+  <Password_2_ ua="na"></Password_2_>
+  <router-configuration>
+    <Time_Setup>
+      <Time_Zone>+01 2 2</Time_Zone>
+      <Auto_Adjust_Clock>1</Auto_Adjust_Clock>
+      <Time_Server_Mode>manual</Time_Server_Mode>
+      <Time_Mode>0</Time_Mode>
+      <Time_Server>ntp1.example.com</Time_Server>
+      <Resync_Timer>3600</Resync_Timer>
+    </Time_Setup>
+    <WAN_VLAN_Setting>
+      <WAN_VLAN_Enable>1</WAN_VLAN_Enable>
+      <WAN_VLAN_ID>20</WAN_VLAN_ID>
+    </WAN_VLAN_Setting>
+    <Log_Configuration>
+      <Syslog_Server_IP></Syslog_Server_IP>
+    </Log_Configuration>
+    <Web_Login_Admin_Name>admin</Web_Login_Admin_Name>
+    <Web_Login_Admin_Password>phone-admin-pw</Web_Login_Admin_Password>
+  </router-configuration>
+</flat-profile>

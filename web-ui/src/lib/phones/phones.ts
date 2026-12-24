@@ -63,6 +63,7 @@ export function phoneState(p: Phone, now: number): { key: PhoneStateKey; tone: s
 /** The sentence for each reason of the fetch log */
 export const REASON_KEY: Record<FetchReason, string> = {
 	config: 'phones.reason_config',
+	authority: 'phones.reason_authority',
 	bootstrap: 'phones.reason_bootstrap',
 	placeholder: 'phones.reason_placeholder',
 	address_locked: 'phones.reason_address_locked',

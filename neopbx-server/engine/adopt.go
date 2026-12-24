@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
 
 // A call outlives the server process: Asterisk keeps its channels and
@@ -546,8 +547,20 @@ func (c *Call) markEmergency() {
 			_ = c.Do("mark an emergency channel", func(ctx context.Context, p asterisk.Port) error {
 				return p.SetVariable(ctx, id, EmergencyVar, mark)
 			})
+			c.lineStays(l)
 		}
 	}
+}
+
+// lineStays keeps Asterisk from ending a leg's call for silence, when the leg
+// is on a line (#2959).
+func (c *Call) lineStays(l *Leg) {
+	if l.Trunk == "" || l.Gone {
+		return
+	}
+	_ = c.Do("keep a line's silent call", func(ctx context.Context, p asterisk.Port) error {
+		return p.SetVariable(ctx, l.Channel, astconf.LineStaysVar, "1")
+	})
 }
 
 // emergencyMarkOf reads a channel's EmergencyVar: the call id and the role,

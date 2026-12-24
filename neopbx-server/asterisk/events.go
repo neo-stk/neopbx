@@ -50,7 +50,9 @@ type ChannelHangupRequest struct {
 	At
 	Channel Channel
 	Cause   Cause
-	Soft    bool
+	// SIPCause is the SIP status the call ended with, 0 when there is none.
+	SIPCause int
+	Soft     bool
 }
 
 // ChannelDestroyed says a channel is gone. After it, every operation on
@@ -60,6 +62,8 @@ type ChannelDestroyed struct {
 	Channel   Channel
 	Cause     Cause
 	CauseText string
+	// SIPCause is the SIP status the call ended with, 0 when there is none.
+	SIPCause int
 }
 
 // ChannelDTMF says a channel sent a digit. It arrives when the digit ends.

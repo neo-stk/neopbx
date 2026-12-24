@@ -645,7 +645,7 @@ same => n(lines),NoOp(the outside lines)`,
 func TestFailsafeWithoutOutsideLinesHasNoLineContext(t *testing.T) {
 	cfg := sampleConfig()
 	conf := extensionsOf(t, cfg)
-	if strings.Contains(conf, "["+FailsafeLinesContext+"]") || strings.Contains(conf, "NPBX_LINE") {
+	if strings.Contains(conf, "["+FailsafeLinesContext+"]") || strings.Contains(conf, lineRestVar) || strings.Contains(conf, lineNextVar) {
 		t.Errorf("a failsafe without lines:\n%s", conf)
 	}
 }

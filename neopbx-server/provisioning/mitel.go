@@ -112,6 +112,7 @@ type mitelData struct {
 	VLAN, LogPort             int
 	SyslogOff                 bool
 	DailyResync               bool
+	Authority                 string
 }
 
 // mitelKeyTypes are the key types of "Softkey/Programmable Key/Expansion
@@ -160,11 +161,16 @@ func mitelView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...an
 	}
 	d.Codecs = strings.Join(list, ",")
 	d.Transport = map[string]int{TransportUDP: 1, TransportTCP: 2, TransportTLS: 4}[p.Server.Transport]
-	if p.Server.Transport == TransportTLS {
+	if in.Trust.givenURL() != "" {
+		// A file name is loaded from the phone's configuration server, its
+		// own folder
+		d.Authority = AuthorityFile
+	}
+	if p.Server.Transport == TransportTLS && in.Trust == nil {
 		warn("Mitel checks the SIP server against its trusted certificates: load the server's CA into sips trusted certificates on the phone")
-		if p.Server.TLSMinVersion == "1.3" {
-			warn("Mitel documents no lowest TLS version for SIP; the phone negotiates")
-		}
+	}
+	if p.Server.Transport == TransportTLS && p.Server.TLSMinVersion == "1.3" {
+		warn("Mitel documents no lowest TLS version for SIP; the phone negotiates")
 	}
 	srtp := map[string]int{SRTPOff: 0, SRTPOptional: 1, SRTPRequired: 2}[p.Server.SRTP]
 	for i := range m.Lines {

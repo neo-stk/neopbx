@@ -110,7 +110,7 @@ func TestAPhoneWithoutItsCountrysTonesSaysSoInTheList(t *testing.T) {
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
 		device := deskDevice(t, owner, defaultDepartment(t, owner), "202", "Ben Wagner", "desk_phone")
-		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example"}).want(t, 200, "settings")
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example", "transport": "udp"}).want(t, 200, "settings")
 		owner.stepUp(ownerPassword)
 		id := owner.do("POST", "/api/phones", map[string]any{"mac": "00:15:65:aa:bb:02", "model": "yealink-t54w", "device_id": device,
 			"settings": map[string]any{"country": "LU"}}).want(t, 201, "phone").data()["id"].(string)
