@@ -123,9 +123,11 @@ first after 500 ms and then every 5 s. When it does not come within 2 s while no
 either, twice in a row, or when Asterisk answers 404, the client connects again.
 
 After every connect the engine compares its calls with Asterisk. A call whose channel is gone ends.
-So does a talking call of two when only one party is still in its bridge, seen twice within the
-orphan grace, unless somebody holds it through the API or it is an emergency call or a possible call
-back. What Asterisk gave no answer about is asked again every 5 s while the connection is up.
+When a talking call of two has only one party in its bridge, seen twice within the orphan grace, the
+other is put back, as after a hold Asterisk carried out late. When Asterisk refuses that, the call
+ends. Calls held through the API, emergency calls and possible call backs are left alone. What
+Asterisk gave no answer about is asked again every 5 s while the connection is up, beside the
+engine's loop, so no other call waits for it.
 
 What Asterisk 24.0.0 does, checked with the integration tests and the samples in
 `asterisk/ari/testdata/asterisk-24.0.0`, and what the fake does the same way:

@@ -1026,7 +1026,7 @@ func (e *Engine) takeStock(ours bool) {
 		// takeover the channels may be the other client's: no
 		// adoption then, as no orphan clean-up.
 		if ours && !e.adopt() {
-			e.whileConnected(stockAgain, func() { e.takeStock(ours) })
+			e.onceAnswered(nil, askApplication, func() { e.takeStock(ours) })
 			return
 		}
 		e.adopted = true
@@ -1051,16 +1051,91 @@ func (e *Engine) whileConnected(d time.Duration, fn func()) {
 	})
 }
 
+// onceAnswered runs fn in the loop once Asterisk answers what ask asks, also
+// when it says that there is no such thing. It asks beside the loop, every
+// stockAgain while the connection stays up, so no call waits for an Asterisk
+// that is silent, or silent about one channel only. It stops once wanted says
+// that nobody needs the answer any more; nil always does.
+func (e *Engine) onceAnswered(wanted func() bool, ask func(ctx context.Context, p asterisk.Port) error, fn func()) {
+	n := e.connects
+	e.whileConnected(stockAgain, func() {
+		if wanted != nil && !wanted() {
+			return
+		}
+		e.beside(ask, func(err error) {
+			switch {
+			case !e.connected || e.connects != n:
+			case err == nil || errors.Is(err, asterisk.ErrNotFound):
+				fn()
+			default:
+				e.onceAnswered(wanted, ask, fn)
+			}
+		})
+	})
+}
+
+func askApplication(ctx context.Context, p asterisk.Port) error {
+	_, err := p.Application(ctx)
+	return err
+}
+
+// askAbout asks for channels and a bridge ("" for none): the first question
+// without an answer is the error.
+func askAbout(chans []asterisk.ChannelID, bridge asterisk.BridgeID) func(ctx context.Context, p asterisk.Port) error {
+	return func(ctx context.Context, p asterisk.Port) error {
+		for _, id := range chans {
+			if _, err := p.Channel(ctx, id); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+				return err
+			}
+		}
+		if bridge == "" {
+			return nil
+		}
+		_, err := p.Bridge(ctx, bridge)
+		return err
+	}
+}
+
+// silence reports whether a question or request failed because Asterisk said
+// nothing, or that something went wrong with it (5xx), not because it refused.
+func silence(err error) bool {
+	var a *asterisk.Error
+	return err != nil && (!errors.As(err, &a) || a.Status == 0 || a.Status >= 500)
+}
+
+// silentMax is how many calls in a row of work the loop waits for without an
+// answer before it leaves the others to be asked about beside it.
+const silentMax = 2
+
 // reconcile compares calls the engine knows with Asterisk. A channel it cannot
 // ask about is skipped with the rest of its call, which it asks about again
-// later; the other calls are still checked.
+// later; the other calls are still checked, unless Asterisk is silent about
+// silentMax of them.
 func (e *Engine) reconcile(calls []*Call) {
-	var again []*Call
+	silent := 0
+	again := func(c *Call) {
+		silent++
+		var chans []asterisk.ChannelID
+		for _, l := range c.legs {
+			if !l.Destroyed {
+				chans = append(chans, l.Channel)
+			}
+		}
+		var bridge asterisk.BridgeID
+		if c.bridgeAlive {
+			bridge = c.bridge
+		}
+		e.onceAnswered(func() bool { return e.calls[c.ID] == c }, askAbout(chans, bridge), func() { e.reconcile([]*Call{c}) })
+	}
+calls:
 	for _, c := range calls {
 		if e.calls[c.ID] != c {
 			continue
 		}
-	legs:
+		if silent >= silentMax {
+			again(c)
+			continue
+		}
 		for _, leg := range append([]*Leg(nil), c.legs...) {
 			if leg.Destroyed {
 				continue
@@ -1077,8 +1152,8 @@ func (e *Engine) reconcile(calls []*Call) {
 				e.dispatch(leg, asterisk.ChannelDestroyed{At: asterisk.At{At: e.now()}, Channel: asterisk.Channel{ID: leg.Channel}, Cause: cause})
 			case err != nil:
 				e.log.Warn("could not check a channel after the reconnect", "channel", leg.Channel, "err", err)
-				again = append(again, c)
-				break legs
+				again(c)
+				continue calls
 			case ch.State == asterisk.StateUp && leg.State != LegUp && !leg.Gone:
 				e.dispatch(leg, asterisk.ChannelStateChange{At: asterisk.At{At: e.now()}, Channel: ch})
 			case ch.State == asterisk.StateRinging && leg.State == LegNew && !leg.Gone:
@@ -1088,55 +1163,68 @@ func (e *Engine) reconcile(calls []*Call) {
 		if c.ended {
 			c.cleanup()
 			e.maybeRemove(c)
-		} else if e.outOfBridge(c) != nil {
-			e.whileConnected(e.cfg.OrphanGrace, func() { e.endAlone(c) })
+			continue
 		}
-	}
-	if len(again) > 0 {
-		e.whileConnected(stockAgain, func() { e.reconcile(again) })
+		switch l, err := e.outOfBridge(c); {
+		case err != nil:
+			again(c)
+		case l != nil:
+			e.whileConnected(e.cfg.OrphanGrace, func() { e.rejoin(c) })
+		}
 	}
 }
 
 // outOfBridge returns the party of a talking call of two that Asterisk no
 // longer has in the call's bridge although the engine never heard that it left,
-// nil when both are there or Asterisk does not say. A call somebody holds
-// through the API is meant to be so, and one with the emergency service on it is
-// never ended for it.
-func (e *Engine) outOfBridge(c *Call) *Leg {
-	if !c.adoptable() || c.holder != nil || c.rec.Emergency ||
-		slices.ContainsFunc(c.parties, func(l *Leg) bool { return l.calledBack }) {
-		return nil
+// nil when both are there, and an error when Asterisk does not say. A call
+// somebody holds through the API is meant to be so, and one that the emergency
+// service is on, or may be, is never touched for it.
+func (e *Engine) outOfBridge(c *Call) (*Leg, error) {
+	if !c.adoptable() || c.holder != nil || c.rec.Emergency || c.MayBeCallBack() {
+		return nil, nil
 	}
 	ctx, cancel := e.command()
 	br, err := e.port.Bridge(ctx, c.bridge)
 	cancel()
 	if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-		return nil
+		return nil, err
 	}
 	for _, l := range c.parties {
 		if !slices.Contains(br.Channels, l.Channel) {
-			return l
+			return l, nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
-// endAlone ends a call one of whose two parties is still out of its bridge, as
-// if that party had hung up.
-func (e *Engine) endAlone(c *Call) {
+// rejoin puts the party that is still out of the bridge of a call of two back
+// into it: Asterisk may have carried out a hold after the engine gave it up,
+// and both people are there. When Asterisk refuses, the call ends as if that
+// party had hung up.
+func (e *Engine) rejoin(c *Call) {
 	if e.calls[c.ID] != c {
 		return
 	}
-	l := e.outOfBridge(c)
-	if l == nil {
-		return
+	l, err := e.outOfBridge(c)
+	if l != nil {
+		l.bridge = ""
+		if err = c.addToBridge(l); err == nil {
+			c.Logger().Warn("put a party back into the bridge of its call", "channel", l.Channel)
+			return
+		}
+		l.bridge = c.bridge // as the engine knew it, for the next look
 	}
-	c.Logger().Warn("ended a call with only one party left in its bridge", "gone", l.Channel)
-	by := EndedByCallee
-	if l == c.caller {
-		by = EndedByCaller
+	switch {
+	case silence(err):
+		e.onceAnswered(func() bool { return e.calls[c.ID] == c }, askAbout(nil, c.bridge), func() { e.rejoin(c) })
+	case l != nil:
+		c.Logger().Warn("ended a call with only one party left in its bridge", "gone", l.Channel)
+		by := EndedByCallee
+		if l == c.caller {
+			by = EndedByCaller
+		}
+		c.End(OutcomeAnswered, by, asterisk.CauseNormal)
 	}
-	c.End(OutcomeAnswered, by, asterisk.CauseNormal)
 }
 
 // findOrphans removes channels and bridges of the application that no
@@ -1148,7 +1236,7 @@ func (e *Engine) findOrphans() {
 	cancel()
 	if err != nil {
 		e.log.Warn("could not list the application's channels", "err", err)
-		e.whileConnected(stockAgain, e.findOrphans)
+		e.onceAnswered(nil, askApplication, e.findOrphans)
 		return
 	}
 	var chans []asterisk.ChannelID

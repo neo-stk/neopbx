@@ -334,7 +334,6 @@ func TestReconnectChecksEveryCallWhenOneChannelCannotBeAsked(t *testing.T) {
 	b1.HangUp()
 	d1.HangUp()
 	h.ast.Stall("get channel", 1)
-	h.ast.Stall("get bridge", 1)
 	h.ast.Reconnect()
 	h.settle()
 	if c1.Calls() != 0 {
@@ -373,16 +372,69 @@ func TestRestartedEngineAdoptsACallAsteriskNamedLate(t *testing.T) {
 	s.assertClean()
 }
 
-// A party who left the call's bridge while nobody listened: the other one is
-// alone in it and the call ends as if that party had hung up (#3013). A call
-// that is held through the API, and one with the emergency service on it, go on.
-func TestReconnectEndsACallWithOnePartyInItsBridge(t *testing.T) {
+// A call that Asterisk gives no answer about waits for one beside the loop: a
+// channel it stays silent about keeps no other call waiting (#3013).
+func TestACallAsteriskStaysSilentAboutHoldsUpNobody(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+	carol := s.user("carol", "203", "Carol")
+	c1 := s.device(carol, "c1", fake.Behaviour{AnswerAfter: time.Second})
+	_ = c1
+	s.stopEngine()
+	s.cfg.CommandTimeout = 300 * time.Millisecond
+	s.startEngine()
+	s.a1.Dial("202")
+	s.advance(time.Second)
+	s.ast.Disconnect()
+	s.ast.Stall("get channel", 2)
+	s.ast.Reconnect()
+	s.settle()
+	s.clk.Set(s.clk.Now().Add(stockAgain))
+	time.Sleep(50 * time.Millisecond) // the question is out, without an answer
+	begin := time.Now()
+	if live := s.liveCalls(); len(live) != 1 {
+		t.Fatalf("live calls %+v", live)
+	}
+	if d := time.Since(begin); d > 150*time.Millisecond {
+		t.Fatalf("the engine answered only after %v", d)
+	}
+	s.b1.HangUp()
+	s.advance(2 * stockAgain)
+	if s.a1.Calls() != 0 {
+		t.Fatalf("the caller stays in the call: %v", s.ast.Leftovers())
+	}
+	s.assertClean()
+}
+
+// A party who is out of the call's bridge although nobody said so, as after a
+// hold Asterisk carried out once the engine had given it up, is put back: both
+// people are there. The call ends as if that party had hung up when Asterisk
+// refuses (#3013). A hold through the API, and a call that the emergency service is
+// on or may be, are left as they are.
+func TestReconnectPutsAPartyBackIntoTheBridge(t *testing.T) {
 	for _, c := range []struct {
-		name            string
-		held, emergency bool
-	}{{name: "talking"}, {name: "held", held: true}, {name: "emergency", emergency: true}} {
+		name string
+		set  func(s *twoUsers, c *Call)
+		// silent: Asterisk does not answer the first question about the bridge
+		held, untouched, left, silent bool
+	}{
+		{name: "talking"},
+		{name: "Asterisk silent about the bridge", silent: true},
+		{name: "out of the application too", left: true},
+		{name: "held through the API", held: true},
+		{name: "emergency", untouched: true, set: func(s *twoUsers, c *Call) { c.rec.Emergency = true }},
+		{name: "call back", untouched: true, set: func(s *twoUsers, c *Call) { c.caller.calledBack = true }},
+		{name: "came in while a call back is possible", untouched: true, set: func(s *twoUsers, c *Call) {
+			c.rec.Direction, c.caller.Trunk = DirectionInbound, "t1"
+			s.eng.emergencies = []recentEmergency{{at: s.eng.now(), all: true}}
+		}},
+	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+			if c.silent {
+				s.stopEngine()
+				s.cfg.CommandTimeout = 50 * time.Millisecond
+				s.startEngine()
+			}
 			s.a1.Dial("202")
 			s.advance(time.Second)
 			leg := asterisk.ChannelID("c1-1")
@@ -394,29 +446,34 @@ func TestReconnectEndsACallWithOnePartyInItsBridge(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if c.emergency {
+			if c.set != nil {
 				done := make(chan struct{})
-				s.eng.post(func() { s.eng.calls["c1"].rec.Emergency = true; close(done) })
+				s.eng.post(func() { c.set(s, s.eng.calls["c1"]); close(done) })
 				<-done
 			}
 			s.ast.Disconnect()
 			if !c.held {
 				s.ast.DropFromBridge(leg)
 			}
+			if c.left {
+				s.ast.DropFromApplication(leg)
+			}
+			if c.silent {
+				s.ast.Stall("get bridge", 1)
+			}
 			s.ast.Reconnect()
 			s.settle()
-			if s.a1.Calls() != 1 {
-				t.Fatal("the call ended at the first look: a change may be under way")
+			if s.a1.Calls() != 1 || s.ast.BridgeOf(leg) != "" {
+				t.Fatal("something was done at the first look: a change may be under way")
 			}
-			s.advance(3 * time.Second)
-			if goesOn := c.held || c.emergency; (s.a1.Calls() == 1) != goesOn || (s.b1.Calls() == 1) != goesOn {
-				t.Fatalf("the caller has %d calls, the callee %d", s.a1.Calls(), s.b1.Calls())
+			s.advance(2 * stockAgain)
+			in := s.ast.BridgeOf(leg) != ""
+			if goesOn := !c.left; (s.a1.Calls() == 1) != goesOn || (s.b1.Calls() == 1) != goesOn || in != (goesOn && !c.held && !c.untouched) {
+				t.Fatalf("the caller has %d calls, the callee %d, in the bridge %v", s.a1.Calls(), s.b1.Calls(), in)
 			}
-			if c.held || c.emergency {
+			if !c.left {
 				s.a1.HangUp()
 				s.settle()
-			} else if rec := s.call("c1"); rec.Outcome != OutcomeAnswered || rec.EndedBy != EndedByCallee {
-				t.Errorf("record %+v", rec)
 			}
 			s.assertClean()
 		})

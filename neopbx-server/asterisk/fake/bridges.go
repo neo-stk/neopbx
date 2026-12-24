@@ -117,6 +117,17 @@ func (f *Fake) DropFromBridge(ch asterisk.ChannelID) {
 	}
 }
 
+// DropFromApplication takes a channel out of its bridge and the application;
+// nobody hears of it, and no command that needs the application works on it.
+func (f *Fake) DropFromApplication(ch asterisk.ChannelID) {
+	f.DropFromBridge(ch)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if c, ok := f.channels[ch]; ok {
+		c.inApp = false
+	}
+}
+
 // DestroyBridge removes a bridge; its channels stay in the application.
 func (f *Fake) DestroyBridge(ctx context.Context, id asterisk.BridgeID) error {
 	f.mu.Lock()
