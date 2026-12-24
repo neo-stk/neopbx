@@ -408,7 +408,7 @@ every setting is `NAME="value"`, and an empty line ends the file. `_n` is the li
 
 | Settings | What |
 |---|---|
-| Lines (2 to 16 by model) | `PHONE_NUMBER_n` and `SIP_AUTHID_n` (the device's SIP login), `SIP_PASS_n`, `DISPLAY_NAME_n`, `SIP_RGSTR_ADDR_n` and `PORT`, `SIP_PRXY_ADDR_n` and `PORT`, `SIP_SVCDOMAIN_n`, `REG_EXPIRE_TIME_n`, `SIP_TRANSPORT_n` (0 UDP, 1 TCP, 2 TLS), `SIP_TLS_MODE_n` 1 (SIP-TLS), `SRTP_CONNECT_MODE_n` (0 SRTP only, 3 SRTP with RTP when the answer has no `a=crypto`, 1 RTP outgoing: the guide has no mode without SRTP for incoming calls), `VM_NUMBER_n`, `CODEC_ENABLEx_n` and `CODEC_PRIORITYx_n` (x: 0 G.722, 1 G.711 A-law, 3 G.729A, 4 G.711 µ-law); an unused line has an empty number and password |
+| Lines (2 to 16 by model) | `PHONE_NUMBER_n` and `SIP_AUTHID_n` (the device's SIP login), `SIP_PASS_n`, `DISPLAY_NAME_n`, `SIP_RGSTR_ADDR_n` and `PORT`, `SIP_PRXY_ADDR_n` and `PORT`, `SIP_SVCDOMAIN_n`, `REG_EXPIRE_TIME_n`, `SIP_TRANSPORT_n` (0 UDP, 1 TCP, 2 TLS), `SIP_TLS_MODE_n` 1 (SIP-TLS), `SRTP_CONNECT_MODE_n` (0 SRTP only, 3 SRTP with RTP when the answer has no `a=crypto`, 1 RTP outgoing: the guide has no mode without SRTP for incoming calls), `SIGNALING_AUTO_ANS_ENABLE_n` and `SIP_DETECT_SSAF_n` Y (pages and intercom, [ring-groups.md](ring-groups.md#auto-answer-headers-per-vendor)), `VM_NUMBER_n`, `CODEC_ENABLEx_n` and `CODEC_PRIORITYx_n` (x: 0 G.722, 1 G.711 A-law, 3 G.729A, 4 G.711 µ-law); an unused line has an empty number and password |
 | Keys | `FLEX_BUTTON_FACILITY_ACTx`, `ARGx` and `LABELx` (2 keys on the KX-HDV130, 24 on the others): `X_PANASONIC_IPTEL_LINE` (line), `_BLF` and `_ONETOUCH` (number and line), `_CALLPARK`; `DSS_BUTTON_*` for the KX-HDV20 consoles, 40 keys each, console 1 keys 1 to 40 |
 | Device | `ADMIN_PASS`, `NTP_ADDR` (one server), `LOCAL_TIME_ZONE_POSIX` (a POSIX rule per zone, so summer time follows the zone), `DEFAULT_LANGUAGE`, `VLAN_ENABLE`, `VLAN_ID_IP_PHONE` and `VLAN_PRI_IP_PHONE` or `LLDP_ENABLE`, `SYSLOG_ADDR` and `SYSLOG_PORT`, `CFG_CYCLIC` and `CFG_CYCLIC_INTVL` |
 | Provisioning | `CFG_STANDARD_FILE_PATH` the phone's own URL, `OPTION66_ENABLE`, `OPTION159_PROV_ENABLE`, `OPTION160_PROV_ENABLE`, `DHCPV6_OPTION17_PROV_ENABLE` and `SIPPNP_PROV_ENABLE` off, so no other source takes the phone elsewhere, and `CFG_RESYNC_FROM_SIP` `check-sync` |
@@ -422,7 +422,7 @@ every setting is `NAME="value"`, and an empty line ends the file. `_n` is the li
 | User-Agent | `Panasonic_{MODEL}/{fwver} ({mac})`, the default of `HTTP_USER_AGENT` |
 | Resync | NOTIFY `check-sync`, set as `CFG_RESYNC_FROM_SIP`; no reboot event |
 | Device certificate | per model from Panasonic, no CA file published: not checked |
-| Left on the phone | tones, phone book, paging, firmware, auto answer, DTMF, intercom and voicemail keys (no key type) |
+| Left on the phone | tones, phone book, multicast paging, firmware, auto answer of every call, DTMF, intercom and voicemail keys (no key type) |
 
 Not confirmed: the TLS versions (the guide and the release notes name none; the catalog lists 1.2);
 that the phone moves to the Standard File URL at first contact.
@@ -525,18 +525,19 @@ a value that holds one. A phone fetches `startup.cfg`, then `<model>.cfg` (`6930
 | By hand | the phone's own folder as its configuration server (web: Advanced Settings, Configuration Server: HTTPS server, port and path) |
 | Resync | NOTIFY `check-sync` compares and loads the files |
 | Device certificate | none documented |
-| Left on the phone | language (Mitel loads language packs), tones, phone book, paging, firmware, auto answer of every call, bottom softkeys, and with a certificate from a public authority its CA in sips trusted certificates, if the phone lacks it |
+| Left on the phone | language (Mitel loads language packs), tones, phone book, paging, firmware, auto answer of every call, bottom softkeys |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names Mitel
 or Aastra and a 68xx or 69xx model); that the phone takes the new configuration server from
-`<MAC>.cfg` at once rather than at its next start; whether the phone trusts a certificate from a
-public authority without a CA loaded by hand.
+`<MAC>.cfg` at once rather than at its next start.
 
-### A server certificate no public authority signed
+### How a phone checks the server's certificate
 
 A phone checks the server's certificate when it fetches its files and when it registers over TLS. A
 certificate from a public authority (the `acme` source of [certificates.md](certificates.md)) is
-checked with the phone's own list, and NeoPBX writes nothing about it into the files. Any other
+checked with the phone's own list, and NeoPBX writes nothing about it into the files. Phones whose
+documents name no such list, or one without the authority, get the public one too
+(`provisioning.checksGivenOnly`: Panasonic, Mitel, Cisco ATA, Snom C520 and C620, Algo). Any other
 certificate has an authority phones do not know: the server's own (the `self_signed` source), a
 company's, or the certificate itself. NeoPBX then hands the authority to the phones, so the check
 stays on. `provisioning.AuthorityWay` says how for each model:
@@ -546,20 +547,22 @@ stays on. `provisioning.AuthorityWay` says how for each model:
 | Yealink, all | `static.trusted_certificates.url`, and `static.security.ca_cert` 2 (the phone's own list and the loaded certificates); `trust_certificates` and `cn_validation` stay on | V83.10, V80.14, V86.60, DECT V85.30, W80 V83.80 |
 | Snom D1xx to D8xx, PA1+, SP800 | in the file, in the `certificates` tag as base64: "immediately available after processing the line" | Service Hub, "certificates tag" |
 | Snom C520 | `file.provisioning.trusted.certificate`, `file.sips.trusted.certificate.x`, and both `check_trusted_certificate` settings on | C520 manual Rev. 2 |
-| Snom C620 | `file.certificate.1.url`, and both `check_trusted_certificate` settings on | C620 manual Rev. 3 |
-| Grandstream GRP26xx, GRP260x, GHP6xx, WP8x6 | in the file, `trustedCACertificates.trustedCACertificate.N` with `trustedCACertificates.load` on All Certificates | templates of 2026-12-02 |
-| Grandstream WP820, GXV34x0, GXV33xx, GAC2570 | in the file, `CACertificates.N` | the same |
+| Snom C620 | `file.certificate.N.url`, one per authority (the phone holds 20), and both `check_trusted_certificate` settings on | C620 manual Rev. 3 |
+| Grandstream GRP26xx, GRP260x, GHP6xx, WP8x6 | in the file, `trustedCACertificates.trustedCACertificate.N` with `trustedCACertificates.load` on All Certificates, two places | templates of 2026-12-02. The XML template of the GRP26xx writes place 1's name six times; the text template of the same firmware numbers the places P8433 to P8438, as the GRP260x's does, and the administration guide has "Trusted CA Certificates (1 - 6)" |
+| Grandstream WP820, GXV34x0, GXV33xx | in the file, `CACertificates.N`, two places | the same. The XML template of the GXV33xx names one place; its text template has the sixteen numbers from P2386 on of the GXV34x0's |
+| Grandstream GAC2570 | in the file, `CACertificates.1`, one place | the same |
 | Grandstream GXP16xx, DP75x, DP755 | in the file, `P8433` and `P8434` with `P8502` = 2 | the same |
 | Grandstream HT8xx V2, GDS372x | in the file, `P2386` and `P2486` with `P8502` = 2 | the same |
 | Grandstream GDS37xx | in the file, `P8433` and `P8434` | the same |
 | Mitel | `https user certificates` and `sips trusted certificates` name the file in the phone's folder | 6.4 SP3 |
-| Avaya | `TRUSTCERTS` names the file in the phone's folder | 4.0.11 |
-| AudioCodes | `security/ca_certificate/0/uri`, `security/SSLCertificateErrorsMode` Disallow | 3.5.1 |
+| Avaya | `TRUSTCERTS` names a file per authority in the phone's folder (`MAX_TRUSTCERTS`: ten) | 4.0.11 |
+| AudioCodes | `security/ca_certificate/N/uri`, one per authority (0 to 4), `security/SSLCertificateErrorsMode` Disallow | 3.5.1 |
 | Panasonic | `CFG_ROOT_CERTIFICATE_PATH`, `SIP_TLS_ROOT_CERT_PATH`, and `HTTP_SSL_VERIFY` and `SIP_TLS_VERIFY_n` 2 (1 while the certificate does not name the server) | 2019-02 |
 | Cisco ATA 191, 192 | `Custom_CA_URL` | provisioning guide of 2018-02-05 |
 | Auerswald | in the file, `certificate` of each identity on TLS | settings 1.34.0 |
 | Grandstream GXP21xx, GXP17xx, GHP63x, WP810/822/825, WP856 | not at all: their templates have no setting for a certificate. NeoPBX turns the check off for these models, and only while the certificate is not from a public authority | templates of 2026-12-02 |
-| Fanvil, Snom M300 to M900, Alcatel-Lucent, Mediatrix, Algo | the documents read name no setting for the file: a person loads the authority on the phone | |
+| Algo | `prov.data.cacert` names a ZIP file in `prov.download.fwpath`, with an `.md5` next to it. The unit loads it after a restart, so `prov.download.cert` and `sip.tls.validate` go on with the next file, once it has the authority | Central Provisioning, page updated 2026-12-23; Paging Adapter Provisioning Parameters, 5.5 |
+| Fanvil, Snom M300 to M900, Alcatel-Lucent, Mediatrix | the documents read name no setting for the file: a person loads the authority on the phone | |
 
 Phones meet the server's certificate in two places, and the files treat them apart (`PhoneTrust.HTTPS`
 and `SIP`): when they fetch, if the address for phones is one of the server's own HTTPS listeners
@@ -569,11 +572,13 @@ that meets the server's certificate in neither place is told nothing about it.
 
 The phones that load it from an address get `neopbx-ca.pem` in their own folder, with the right
 token and over HTTPS only. It holds public certificates, no key, and is in the preview of the phone's
-files, where it can be copied for a phone that needs it by hand.
+files, where it can be copied for a phone that needs it by hand. Makers that name one address per
+certificate get them one by one, as `neopbx-ca-1.pem` and so on.
 
 The phone's page and the list say in words when a model is not given the authority
 (`server_unchecked`, `authority_by_hand`), when the server does not have the authority itself
-(`authority_missing`: the uploaded certificate file ends before it), and when the certificate does
+(`authority_missing`: the uploaded certificate file ends before it), when the model cannot hold the
+next certificate's authority (`authority_one_place`), and when the certificate does
 not name the address phones use (`certificate_name`). Admin Home counts the phones that cannot get
 it (`phones_cannot_check`) and those that have not fetched it yet (`phones_without_authority`). The
 server remembers which authorities each phone took (`last_fetch_authorities`) and asks a phone
@@ -595,13 +600,32 @@ that one fetch:
 
 NeoPBX does not hand the authority out over plain HTTP (#225).
 
-A phone keeps the authorities it was given. When the server changes to a certificate of another
-authority, a phone that has only the old one refuses it until the new authority is loaded by hand. The
-server's own certificate does not have this problem: its authority stays when the certificate is
-renewed or the host name changes, and its successor is handed out a year ahead
-([certificates.md](certificates.md#the-servers-own-authority)). Before a change to a certificate
-from a public authority, phones that check only with the authorities they were given (Panasonic, Mitel,
-Cisco, Snom C520 and C620) need that public authority loaded by hand, or a factory reset after it.
+#### When the certificate changes
+
+A phone that lacks the next certificate's authority refuses the server after the change and can no
+longer fetch what it lacks. So a certificate of another authority, or one without a host name phones
+use, waits ([certificates.md](certificates.md#a-certificate-that-waits-for-phones)). Meanwhile:
+
+- The phones' files hold what checks the certificate in use first, then the authority of the one that
+  waits, then the server's own successor. A model without a setting for an authority gets the file
+  that turns its check off before the server stops using a public certificate.
+- The server asks phones that lack something to fetch their files: at once when the phone is
+  registered, then once a day (`Service.Behind`).
+- `Service.Lacking` names the phones that are not ready. The reason is `waits` (it has not fetched
+  yet), `one_place`, `never` (`authority_by_hand`, or the server does not have the authority) or `host`.
+- A phone whose files never turned its check on (Panasonic, Snom C520 and C620, Algo) takes any
+  certificate and is ready.
+
+Panasonic's settings and those of the Snom C520 take "the" certificate at an address, and the GAC2570
+has one setting. Whether they hold two authorities is not documented. Panasonic and the C520 are handed
+both in one file, the one in use first, and only the first counts as held. These phones stay on the list
+until an admin goes ahead, their page says so before the change (`authority_one_place`), and they may
+need the new authority by hand after it. Between two public certificates of one authority, and at every
+renewal, nothing changes for them.
+
+A phone that was given one host name keeps it while the certificate in use names that one and not the
+new one (`Service.hostsFor`), and moves with its next fetch once the certificate names both. The server
+remembers the hosts each phone's files named (`last_fetch_hosts`).
 
 Asterisk checks the certificate of every server it connects to and would check a phone's too. It never
 has to: a device on TLS is called over the connection it registered with (`rewrite_contact`, also with
@@ -816,7 +840,7 @@ speaker with a tone.
 | Files | `algop<model>.conf` (empty) and `algom<MAC>.conf` in the unit's own folder |
 | MAC path | DHCP option 66 `https://<server>/provisioning/mac`; `algop<model>.conf` is empty, `algom<MAC>.conf` sets `prov.server.method` static, `prov.server.static` and `prov.download.cfgpath` to the unit's own folder over HTTPS, and holds no login |
 | By hand | Advanced Settings, Provisioning: Server Method Static, the server and the configuration path of the unit's folder, Download Method HTTPS |
-| File | `sip.proxy` (`host:port`), `sip.transp`, `sip.regexp`, `sip.srtp` (`avp` when SRTP is optional, Algo's non-standard AVP offer; `savp` when required), `audio.codec.g722`, DTMF as RTP events, the page and ring extensions, `admin.timezone`, one NTP server, syslog (`log.server`, the standard port), `admin.pwd`, and `sip.interop.checksync` conditional-reboot: a check-sync NOTIFY reboots the unit only when its file changed |
+| File | `sip.proxy` (`host:port`), `sip.transp`, `sip.regexp`, `sip.srtp` (`avp` when SRTP is optional, Algo's non-standard AVP offer; `savp` when required), `audio.codec.g722`, DTMF as RTP events, the page and ring extensions, `admin.timezone`, one NTP server, syslog (`log.server`, the standard port), `admin.pwd`, the authority of the server's certificate and its check ([above](#how-a-phone-checks-the-servers-certificate)), and `sip.interop.checksync` conditional-reboot: a check-sync NOTIFY reboots the unit only when its file changed |
 | Left on the unit | VLAN (a wrong one cuts the unit off), multicast zones, tones and volumes, firmware, a daily sync time |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header naming Algo and
@@ -824,7 +848,8 @@ the model, and the MAC address when there is one); that `prov.server.static` tak
 address (the page says "IP address"); that `admin.pwd` is the web login (Algo's partner guide sets it
 in its sample file, the parameter page lists it with the API and SCI settings); the time zone names
 past the page's example `US/Eastern`; that G.711 a-law is offered (the page names only µ-law, so the
-catalog lists G.722 and G.711 µ-law).
+catalog lists G.722 and G.711 µ-law); that the unit reads the `.md5` as the sum alone, and trusts a
+certificate from `prov.data.cacert` for its fetches and for SIP.
 
 What a person with an Algo should check: a call to the page extension is answered and heard on the
 speaker; a call to the ring extension plays the ring tone; NeoPBX's Resync makes the unit fetch its
@@ -1293,7 +1318,7 @@ none. `provisioning.MemoryStore` stays for the engine's own tests.
 | `Phone`, `PhoneByMAC`, `Phones` | the `phones` table joined to the device and its extension for the department, the device's name and the extension's number and name; ordered by MAC address |
 | `CreatePhone`, `UpdatePhone`, `DeletePhone` | in a transaction that names `ErrMACTaken`, `ErrDeviceTaken` and a missing device; unique indexes hold the rule against a race. `UpdatePhone` never writes the last fetch |
 | `RecordPhoneFetch` | one transaction (`FOR UPDATE` on PostgreSQL) that reads the known addresses and writes them with the last fetch, nothing else |
-| `SetWaiting`, `Fetched` | write since when a base waits, unless it fetched in between; list the phones that fetched with the authorities they took |
+| `SetWaiting`, `Fetched`, `NoteHosts` | write since when a base waits, unless it fetched in between; list the phones that fetched with the authorities and hosts they took; note the hosts of a phone that fetched before the server remembered them |
 | `SetWindow` | writes the window and the address it is bound to, nothing else |
 | `Device` | core calling's device with its SIP password unsealed, the extension's name and number, the language of its person, enabled only when device and extension are, and the device's keys |
 | `RecordFetch`, `Fetches` | the `phone_fetches` table, newest first; a deleted phone's lines stay without the phone. The housekeeping rule `phone fetch log` deletes lines after 30 days |
@@ -1313,7 +1338,8 @@ The `phones` table:
 | `admin_password` | text | sealed with the server's secret (purpose `neopbx phone admin passwords`) |
 | `redirect` | text | `yealink-rps`, `snom-sraps` or empty |
 | `last_fetch_at`, `last_fetch_address`, `last_fetch_user_agent`, `last_fetch_firmware` | time, text | |
-| `last_fetch_authorities` | text | the SHA-256 of the authorities the phone took, separated by spaces |
+| `last_fetch_authorities` | text | the SHA-256 of the authorities the phone holds after its last fetch, separated by spaces; `unchecked` for a model whose file turned the check off, `checked` next to them for an Algo unit whose check is on |
+| `last_fetch_hosts` | text | the hosts the phone's files named that it reaches over TLS, separated by spaces |
 | `last_fetch_config`, `config_waiting_since` | text; time, nullable | the mark of the configuration a DECT base took, and since when it is another one |
 | `created_at`, `updated_at` | time | |
 

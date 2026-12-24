@@ -24,8 +24,13 @@ import (
 var answerHeaders = []string{
 	"Call-Info: <sip:x.invalid>;answer-after=0", "Call-Info: answer-after=0",
 	"Alert-Info: <http://www.notused.com>;info=alert-autoanswer;delay=0", "Alert-Info: Auto Answer", "Alert-Info: Intercom", "Alert-Info: ring-answer",
+	// As Snom's C520 and Panasonic read it (#2988)
+	"Call-Info: <sip:broadworks.net>; answer-after=1",
 	"Answer-Mode: Auto", "Priv-Answer-Mode: Auto;require", "P-Auto-Answer: normal",
 }
+
+// answerParameter asks in the address called, as Snom's C520 reads it.
+const answerParameter = ";intercom=true"
 
 // askedToAnswer are the headers of a call at a phone that ask it to answer.
 func askedToAnswer(in *phonefarm.Call) (out []string) {
@@ -46,7 +51,8 @@ func asksRaw(t *testing.T, ctx context.Context, pbx *calls.PBX, from *calls.PBX,
 	must(t, err)
 	// The script writes the Call-ID as it is given, so more headers follow it
 	id := fmt.Sprintf("answers-%d@x", port) + `\x0d\x0a` + strings.Join(answerHeaders, `\x0d\x0a`)
-	args := []string{"perl", "-e", rawInvitePerl, pbx.Asterisk.IP, fmt.Sprint(port), ruser, id}
+	script := strings.Replace(rawInvitePerl, `"sip:$ruser\@$host"`, `"sip:$ruser\@$host`+answerParameter+`"`, 1)
+	args := []string{"perl", "-e", script, pbx.Asterisk.IP, fmt.Sprint(port), ruser, id}
 	if user != "" {
 		args = append(args, user, password)
 	}
@@ -73,9 +79,14 @@ func asksRaw(t *testing.T, ctx context.Context, pbx *calls.PBX, from *calls.PBX,
 	log, err := pbx.Asterisk.ReadFile(ctx, sandbox.LogDir+"/full.log")
 	must(t, err)
 	_, got, _ := strings.Cut(string(log), fmt.Sprintf("answers-%d@x", port))
-	for _, h := range answerHeaders {
+	for _, h := range append([]string{answerParameter}, answerHeaders...) {
 		if !strings.Contains(got, h) {
 			t.Errorf("the call did not carry %q", h)
+		}
+	}
+	for _, sent := range strings.Split(log, "<--- Transmitting SIP request")[1:] {
+		if line, _, _ := strings.Cut(sent, " SIP/2.0"); strings.Contains(line, "intercom") {
+			t.Errorf("Asterisk asked a phone in the address: %s", line)
 		}
 	}
 }
@@ -177,7 +188,7 @@ func TestNothingInACallMakesAPhoneAnswerByItself(t *testing.T) {
 				name, value, _ := strings.Cut(h, ": ")
 				headers = append(headers, name+"="+url.QueryEscape(value))
 			}
-			r.toCarol = "sip:203@" + pbx.Asterisk.IP + "?" + strings.Join(headers, "&")
+			r.toCarol = "sip:203@" + pbx.Asterisk.IP + answerParameter + "?" + strings.Join(headers, "&")
 			take(t, r)
 			r.nothingSentAsks(t)
 		})
@@ -226,7 +237,7 @@ func (r *roads) nothingSentAsks(t *testing.T) {
 	}
 	for _, s := range sent {
 		request, _, _ := strings.Cut(s, "<--- ")
-		for _, name := range []string{"\nCall-Info:", "\nAlert-Info:", "\nAnswer-Mode:", "\nPriv-Answer-Mode:", "\nP-Auto-Answer:", "answer-after", "auto-answer"} {
+		for _, name := range []string{"\nCall-Info:", "\nAlert-Info:", "\nAnswer-Mode:", "\nPriv-Answer-Mode:", "\nP-Auto-Answer:", "answer-after", "auto-answer", "intercom"} {
 			if strings.Contains(request, name) {
 				t.Errorf("Asterisk sent %q in:\n%s", name, request)
 			}

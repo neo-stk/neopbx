@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -330,6 +331,55 @@ func TestACMEAgainstPebble(t *testing.T) {
 		l.close()
 	})
 
+	// The order succeeds by itself. Phones that do not have the directory's
+	// authority hold its certificate back, and one that still uses the name
+	// from before keeps that name in it (#2986)
+	t.Run("phones that are not ready", func(t *testing.T) {
+		// Docker's DNS knows the container by its id too
+		id, err := os.Hostname()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for before, both := range map[string]bool{id: true, p.name: false} {
+			desk := &deskPhone{host: before}
+			set := &settings{s: certs.Settings{Source: certs.SourceSelfSigned, PublicHost: before, WarnDays: 21,
+				ACMEDirectory: p.directory, ACMEChallenge: certs.ChallengeHTTP01}}
+			m := newACMEManager(t, p, set, clock.NewManual(time.Now()), true)
+			l := listen(t, m, true)
+			m.SetPhones(desk)
+			if err := m.Start(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			desk.take(m.Trust())
+			set.set(func(s *certs.Settings) { s.Source, s.PublicHost = certs.SourceACME, host })
+			m.Refresh(context.Background())
+			var st certs.Status
+			waitFor(t, "the order", 60*time.Second, func() bool {
+				st = m.Status()
+				return !st.ACME.Ordering && !st.ACME.LastSuccessAt.IsZero()
+			})
+			if st.Waits == nil || st.Waits.Source != certs.SourceACME || st.ActiveSource != certs.SourceSelfSigned {
+				t.Fatalf("%s: the order changed the certificate under the phone: in use %s, waits %+v", before, st.ActiveSource, st.Waits)
+			}
+			if got := slices.Contains(st.Waits.Certificate.Names, before); got != both || !slices.Contains(st.Waits.Certificate.Names, host) {
+				t.Errorf("the certificate names %v; the name from before leads here: %v", st.Waits.Certificate.Names, both)
+			}
+			if b, _ := m.Active(); !b.Covers(before) || !b.Covers(host) {
+				t.Errorf("the certificate in use names %v", b.Info.Names)
+			}
+			desk.take(*m.Trust().Next)
+			if !both {
+				desk.move(host)
+			}
+			m.Refresh(context.Background())
+			if st := m.Status(); st.Waits != nil || st.ActiveSource != certs.SourceACME {
+				t.Errorf("%s: the phone is ready, and in use is %s", before, st.ActiveSource)
+			}
+			m.Stop()
+			l.close()
+		}
+	})
+
 	t.Run("a directory that cannot reach the server", func(t *testing.T) {
 		clk := clock.NewManual(time.Now())
 		// Pebble's own name: it resolves, and nothing answers there.
@@ -358,6 +408,42 @@ func TestACMEAgainstPebble(t *testing.T) {
 		m.Stop()
 		l.close()
 	})
+}
+
+// deskPhone is a phone that checks with the authorities it took alone.
+type deskPhone struct {
+	mu   sync.Mutex
+	host string
+	has  []string
+}
+
+func (d *deskPhone) take(t certs.Trust) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, c := range t.Authorities {
+		d.has = append(d.has, certs.Fingerprint(c))
+	}
+}
+
+func (d *deskPhone) move(host string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.host = host
+}
+
+func (d *deskPhone) Lacking(_ context.Context, next certs.Trust) (int, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if next.Known(d.has) && next.Names(d.host) {
+		return 0, nil
+	}
+	return 1, nil
+}
+
+func (d *deskPhone) Hosts(context.Context) ([]string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return []string{d.host}, nil
 }
 
 // readAccount is the ACME account's URL the manager keeps.

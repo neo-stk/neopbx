@@ -32,6 +32,8 @@ DATA_DIR/certs/                0700
   acme/state.json              0600   the last order, failures and the backoff, kept over restarts
   uploaded/cert.pem, key.pem   0600
   self_signed/cert.pem, key.pem 0600
+  in_use/cert.pem, key.pem     0600   a copy of the certificate in use
+  in_use.json                  0600   which one it is, and since when another one waits
   authority.pem                0600   the server's own authority, its certificate and key
   authority-next.pem           0600   its successor, only in its last two years
 ```
@@ -43,7 +45,7 @@ certificate (names, issuer, dates, serial, SHA-256 fingerprint, key type), never
 
 The certificate of the `self_signed` source is signed by an authority the server makes for itself, the
 first time it needs one. Desk phones get the authority with their settings
-([provisioning.md](provisioning.md#a-server-certificate-no-public-authority-signed)), so they go on
+([provisioning.md](provisioning.md#how-a-phone-checks-the-servers-certificate)), so they go on
 trusting the server when the certificate is renewed or names another host.
 
 - Its key is made in the data folder, in one file with its certificate, mode 0600 like the other
@@ -55,13 +57,11 @@ trusting the server when the certificate is renewed or names another host.
 - Two years before its end the server makes the next one and hands out both. The next one signs from
   one year before the end on, so phones have both for a year. The server asks a phone that lacks it
   to fetch its files.
-- A server from before this has a certificate that signed itself. It stays until its renewal, and for
-  at least 30 days phones get both it and the authority, unless the certificate ends sooner or the
-  host name changes. Grandstream GRP2610 to GRP2670, GXV33xx and GAC2570 have one place for an authority and
-  hold only the one in use: they need the next one by hand after such a change.
+- A server from before this has a certificate that signed itself. Phones get both it and the authority
+  until its renewal, which waits until they have it.
 - While the self-signed certificate only stands in for the chosen source (an ACME order runs or
-  failed, a file is gone), phones are told nothing about it (`Trust.StandIn`). Some check only with the
-  authorities they were given and would refuse the chosen source's certificate afterwards.
+  failed, a file is gone), phones are told nothing about it (`Trust.StandIn`), unless they had its
+  authority before or another certificate waits already.
 - A restore of an encrypted backup brings the authority back, and phones go on. Without it (a backup
   without a passphrase, a new machine, a lost data folder) the server makes a new one, which no phone
   knows: Admin Home then counts the phones that do not have it (`phones_without_authority`). A phone
@@ -71,6 +71,39 @@ trusting the server when the certificate is renewed or names another host.
   line in the log.
 
 Servers with a certificate from a public authority, or one an admin uploaded, do not use it.
+
+## A certificate that waits for phones
+
+A desk phone refuses a certificate whose authority it does not have, or that does not name the host it
+was given. It can then no longer fetch what it lacks. So handing out comes before presenting
+(`certs/change.go`), whatever makes the certificate change: another source, an upload, a replaced
+file, an ACME order that succeeded by itself, a renewal by another authority, a new host name.
+
+1. The new certificate is there. When the same authority signed it and it names the same hosts, it comes
+   into use at once: every renewal, usually. Otherwise the manager asks which phones would refuse it
+   (`Phones.Lacking`).
+2. With such phones the certificate waits. HTTPS and Asterisk go on with the one in use. The phones'
+   files hold the new one's authority next to the present one, and the server asks the phones to
+   fetch them ([provisioning.md](provisioning.md#when-the-certificate-changes)).
+3. The manager looks again every minute. The certificate comes into use when every phone took what it
+   needs, when an admin goes ahead (**Use it now**, `POST /api/certificates/use-now`), or when the one in
+   use ends.
+
+The status says `warning: waits_for_phones` and names the phones with the reason and their last fetch,
+Admin Home counts them, and the page of a model that cannot hold both authorities says so before
+the change. Without desk phones, or with phones that meet neither HTTPS nor SIP over TLS of this server,
+nothing waits.
+
+- The server keeps a copy of the certificate in use (`in_use`), because the source's own files may
+  already hold the next one. A restart goes on with it, also when a file was replaced while the server was
+  off, and before the phones are known. When the phones cannot be read, the certificate waits.
+- A renewal of the certificate in use comes into use while another one waits.
+- After a new host name the server's own certificate names the old host too as long as phones use it. An
+  ACME order asks for both; when the directory cannot check the old name, it orders the new one alone.
+  An uploaded certificate or files that lack the old name wait. Phones get the new host with the first
+  fetch after the certificate names it.
+- A client that asks for a host only the waiting certificate names gets that one (SNI), so a browser at a
+  new host name is not held up by phones.
 
 ## Checks
 
@@ -230,6 +263,7 @@ renewal that does not work.
 | `POST /api/certificates/upload` | `neopbx certificates upload` | Upload a certificate and key (JSON with the PEM texts) |
 | `POST /api/certificates/self-signed` | `neopbx certificates self-signed` | A new self-signed certificate |
 | `POST /api/certificates/acme/order` | `neopbx certificates order` | Order now; `force` also when none is due |
+| `POST /api/certificates/use-now` | `neopbx certificates use-now` | Use the certificate that waits for desk phones now |
 
 Every route needs `server.config`. Each write changes the key the server and Asterisk use, so a
 browser session needs a step-up first; an API token with `server.config` does not, so scripts
@@ -245,11 +279,13 @@ neopbx local cert self-signed
 docker exec -u neopbx neopbx-server neopbx local cert status     # in the Docker install
 ```
 
-The running server takes an import within a minute, or at once on SIGHUP.
+The running server takes an import within a minute, or at once on SIGHUP. Desk phones that are not ready
+for it hold it back as they do any other.
 
 Audit actions: `certificate.uploaded`, `certificate.imported`, `certificate.source_changed`,
 `certificate.settings_changed`, `certificate.self_signed_requested`,
-`certificate.acme_order_requested`, and by the server itself `certificate.activated`,
+`certificate.acme_order_requested`, `certificate.used_before_phones` (with how many phones were not
+ready), and by the server itself `certificate.activated`, `certificate.waits_for_phones`,
 `certificate.acme_issued`, `certificate.acme_failed`, `certificate.self_signed_made`.
 
 ## Tests
