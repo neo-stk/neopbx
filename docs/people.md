@@ -195,3 +195,5 @@ npx playwright test e2e/people/people-stack.spec.ts   # against a seeded test st
 and `TestPeopleKeepsEachCompanyToItself` fail when one of the checks above is removed;
 `TestPeopleSaysWhoCanBeReachedFromTheEndpointEvents` follows the reach through the fake
 Asterisk's endpoint events.
+
+Throwaway.
