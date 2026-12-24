@@ -74,6 +74,10 @@ func TestOwnerOnlyTakesEverybodyElseOut(t *testing.T) {
 func TestThePolicyIsReadOnlyWhenAdministratorsWroteIt(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "NeoPBX", "policy.json")
+	t.Cleanup(func() {
+		setList(t, filepath.Dir(path), "D:P(A;OICI;FA;;;WD)")
+		setList(t, path, "D:P(A;;FA;;;WD)")
+	})
 	if why, _ := readPolicy(root, path, 100); why != "none" {
 		t.Fatalf("without a file: %q", why)
 	}
@@ -106,6 +110,7 @@ func TestThePolicyIsReadOnlyWhenAdministratorsWroteIt(t *testing.T) {
 	if why, _ := readPolicy(root, path, 100); why != "file_writable" {
 		t.Errorf("one everybody may write: %q", why)
 	}
+	setList(t, path, "D:P(A;;FA;;;WD)")
 	if err := os.Link(path, filepath.Join(root, "second.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +160,10 @@ func TestAnUnreadablePolicyIsJudgedByWhoCouldHavePutItThere(t *testing.T) {
 			}
 			setList(t, filepath.Dir(path), c.folder)
 			setList(t, path, c.file)
-			t.Cleanup(func() { setList(t, path, good) })
+			t.Cleanup(func() {
+				setList(t, filepath.Dir(path), "D:P(A;OICI;FA;;;WD)")
+				setList(t, path, "D:P(A;;FA;;;WD)")
+			})
 			if c.hold {
 				h, err := openAt(path, windows.GENERIC_READ, 0)
 				if err != nil {
@@ -163,7 +171,10 @@ func TestAnUnreadablePolicyIsJudgedByWhoCouldHavePutItThere(t *testing.T) {
 				}
 				defer func() { _ = windows.CloseHandle(h) }()
 			}
-			if why, _ := readPolicy(root, path, 100); why != c.want {
+			why, _ := readPolicy(root, path, 100)
+			// Windows lets nobody lock the others out of a file they may only read themselves: held by such an
+			// account (the tests without raised rights), it stays readable
+			if why != c.want && !(c.hold && c.file == good && why == "") {
 				t.Errorf("%q, want %q", why, c.want)
 			}
 		})

@@ -52,7 +52,7 @@
     </StandardDirectory>
 
     <CustomAction Id="RemoveFaxPrinter" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="yes" Return="ignore"
-                  ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; remove --dir &quot;[AppDataFolder]NeoPBX\fax-printer&quot;" />
+                  ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; remove --discard --dir &quot;[AppDataFolder]NeoPBX\fax-printer&quot;" />
     <!-- The desktop update's own folders (updates\<name>, admin-only) go with the install folder; not at an
          upgrade, while the update's step still runs from there. "\." keeps the folder's last backslash from
          escaping the quote -->
