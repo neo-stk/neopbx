@@ -43,17 +43,16 @@ type checkingPhone struct {
 	unchecked bool
 }
 
+// pemsIn finds the certificates in a text, as base64.
 func pemsIn(body string) (out []string) {
-	for rest := []byte(body); ; {
-		i := strings.Index(string(rest), "-----BEGIN CERTIFICATE-----")
-		if i < 0 {
+	for {
+		_, rest, ok := strings.Cut(body, "-----BEGIN CERTIFICATE-----")
+		if !ok {
 			return out
 		}
-		block, after := pem.Decode(rest[i:])
-		if block == nil {
-			return out
-		}
-		out, rest = append(out, base64.StdEncoding.EncodeToString(block.Bytes)), after
+		var text string
+		text, body, _ = strings.Cut(rest, "-----END CERTIFICATE-----")
+		out = append(out, text)
 	}
 }
 
@@ -110,6 +109,34 @@ var checkingPhones = []checkingPhone{
 			p, _ := panasonicParameters(t, []byte(body))
 			return one(t, p, "SIP_AUTHID_1"), one(t, p, "SIP_PASS_1"), net.JoinHostPort(one(t, p, "SIP_RGSTR_ADDR_1"), one(t, p, "SIP_RGSTR_PORT_1"))
 		}, authority: setting("SIP_TLS_ROOT_CERT_PATH")},
+	{model: "cisco-ata192", mac: "00005e0053f0", ua: "Cisco/ATA192-MPP-11-1-0MPP-16(FCH2118DGQP)", files: []string{"cisco-00005e0053f0.xml"}, checksAtFirst: true,
+		login: func(t *testing.T, body string) (string, string, string) {
+			s, _ := ciscoParameters(t, []byte(body))
+			return one(t, s, "User_ID_1_"), one(t, s, "Password_1_"), one(t, s, "Proxy_1_")
+		}, authority: func(t *testing.T, body string) ([]string, string) {
+			s, _ := ciscoParameters(t, []byte(body))
+			if v := s["Custom_CA_URL"]; len(v) > 0 {
+				return nil, v[0]
+			}
+			return nil, ""
+		}},
+	{model: "auerswald-d210", mac: "00005e005304", ua: auerswaldTestAgent, files: []string{"auerswald-00005E005304.xml"},
+		login: func(t *testing.T, body string) (string, string, string) {
+			return settingValues(body, "username")[0], settingValues(body, "password")[0],
+				net.JoinHostPort(settingValues(body, "registrar")[0], settingValues(body, "registrarPort")[0])
+		}, authority: func(_ *testing.T, body string) ([]string, string) { return pemsIn(body), "" }},
+	{model: "avaya-j179", mac: "00005e0053a2", ua: avayaTestAgent, files: []string{"00005e0053a2.txt"},
+		login: func(t *testing.T, body string) (string, string, string) {
+			s, _ := avayaScript(t, []byte(body))
+			host, _, _ := strings.Cut(one(t, s, "SIP_CONTROLLER_LIST"), ";")
+			return one(t, s, "FORCE_SIP_USERNAME"), one(t, s, "FORCE_SIP_PASSWORD"), host
+		}, authority: func(t *testing.T, body string) ([]string, string) {
+			s, _ := avayaScript(t, []byte(body))
+			if v := s["TRUSTCERTS"]; len(v) > 0 {
+				return nil, "/" + v[0]
+			}
+			return nil, ""
+		}},
 }
 
 func vtechLogin(t *testing.T, body string) (string, string, string) {
@@ -216,7 +243,7 @@ func TestPhonesCheckTheServerWithEachKindOfCertificate(t *testing.T) {
 						if err != nil {
 							t.Fatalf("%s: %v", m.model, err)
 						}
-						all.WriteString(body + "\n")
+						all.WriteString(strings.TrimSuffix(body, "\n") + "\n")
 					}
 					return all.String()
 				}
@@ -253,7 +280,7 @@ func TestPhonesCheckTheServerWithEachKindOfCertificate(t *testing.T) {
 					list.AddCert(c)
 				}
 				// From now on the phone checks with what it has
-				if again := fetch(list, checks); again != body && !strings.HasPrefix(m.model, "avaya") {
+				if again := fetch(list, checks); again != body {
 					t.Errorf("%s: another file at the second fetch", m.model)
 				}
 				user, password, registrar := m.login(t, body)

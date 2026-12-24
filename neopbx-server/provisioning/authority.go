@@ -144,7 +144,7 @@ func (t *PhoneTrust) warn(m *Model, warn func(string, ...any)) {
 	case len(t.Authorities) == 0:
 		warnCode(warn, WarnAuthorityMissing, m.Name)
 	}
-	if t.Unnamed != "" && way != AuthorityCheckOff {
+	if t.Unnamed != "" && way != AuthorityCheckOff && way != AuthorityByHand {
 		warnCode(warn, WarnCertificateName, t.Unnamed)
 	}
 }

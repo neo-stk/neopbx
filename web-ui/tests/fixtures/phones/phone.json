@@ -40,7 +40,7 @@
 		"window_address": null,
 		"redirect_error": null,
 		"firmware_needed": null,
-"config_waiting_since": null,
+		"config_waiting_since": null,
 		"can_edit": true,
 		"can_reset_certificate": false,
 		"created_at": "2026-12-02T22:42:07.796Z",

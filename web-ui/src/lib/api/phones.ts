@@ -320,9 +320,7 @@ export const DeskPhone = v.object({
 	registration: v.picklist(['online', 'offline', 'unknown']),
 	login_change_pending: v.optional(v.boolean()),
 	/** What an admin should change for the phone to sound right (#1285) */
-	warnings: v.optional(
-		v.array(PhoneWarning)
-	),
+	warnings: v.optional(v.array(PhoneWarning)),
 	last_fetch_at: v.nullable(v.string())
 });
 export type DeskPhone = v.InferOutput<typeof DeskPhone>;

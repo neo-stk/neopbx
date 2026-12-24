@@ -11,7 +11,7 @@ TLS. The code is in `neopbx-server/certs`; the routes in `console/routes/certifi
 | `acme` | A certificate from Let's Encrypt or any RFC 8555 directory, for the public host name | By the server, a third of its time before the end |
 | `uploaded` | A certificate and key uploaded in the console, through the API or with `neopbx local cert import` | By you, with a new upload |
 | `files` | A certificate file and a key file on the server that another tool keeps up to date | The server reads them again when their time or size changes |
-| `self_signed` | A certificate the server signs itself, valid for a year | By the server, when a third of its time is left or the host name changes |
+| `self_signed` | A certificate the server's own authority signs, valid for a year | By the server, when a third of its time is left or the host name changes |
 
 The setting `NEOPBX_CERT_SOURCE` (saved: `certs.source`) chooses the source. The certificate in
 use is the chosen source's when it is valid now and names the public host. When it does not, the
@@ -32,10 +32,40 @@ DATA_DIR/certs/                0700
   acme/state.json              0600   the last order, failures and the backoff, kept over restarts
   uploaded/cert.pem, key.pem   0600
   self_signed/cert.pem, key.pem 0600
+  authority.pem                0600   the server's own authority, its certificate and key
+  authority-next.pem           0600   its successor, only in its last two years
 ```
 
 No answer of the API, no log line and no audit entry holds a private key. The status names the
 certificate (names, issuer, dates, serial, SHA-256 fingerprint, key type), never the key.
+
+## The server's own authority
+
+The certificate of the `self_signed` source is signed by an authority the server makes for itself, the
+first time it needs one. Desk phones get the authority with their settings
+([provisioning.md](provisioning.md#a-server-certificate-no-public-authority-signed)), so they go on
+trusting the server when the certificate is renewed or names another host.
+
+- Its key is made in the data folder, in one file with its certificate, mode 0600 like the other
+  keys. It never leaves the server: no phone file, API answer, log line or metric has it. A backup
+  holds it only when it is encrypted, together with the server's other keys.
+- It can sign server certificates and nothing else: path length 0, extended key usage server
+  authentication only. It is valid for ten years, which ends before 2038, where the clock of an old
+  phone ends.
+- Two years before its end the server makes the next one and hands out both. The next one signs from
+  one year before the end on, so phones have both for a year.
+- A server from before this has a certificate that signed itself. It stays until its renewal, and for
+  at least 30 days phones get both it and the authority, unless the certificate ends sooner or the
+  host name changes.
+- A restore of an encrypted backup brings the authority back, and phones go on. Without it (a backup
+  without a passphrase, a new machine, a lost data folder) the server makes a new one, which no phone
+  knows: Admin Home then counts the phones that do not have it (`phones_without_authority`). A phone
+  that checks the server refuses it until it is set up again or the authority is loaded on it by
+  hand.
+- An authority file that does not read is kept as `authority.pem.unreadable` and replaced, with a
+  line in the log.
+
+Servers with a certificate from a public authority, or one an admin uploaded, do not use it.
 
 ## Checks
 
