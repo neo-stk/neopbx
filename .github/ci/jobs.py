@@ -233,6 +233,7 @@ GROUPS = {
         "apps/mobile/tool/check_fax_printer.sh",
         "apps/mobile/tool/fax_printer_icon_48.png",
         "neopbx-server/faxprinter/**",
+        "neopbx-server/ipp/**",
         "neopbx-server/cmd/neopbx-fax-printer/**",
         "apps/mobile/tool/package_macos.sh",
     ]
@@ -300,6 +301,7 @@ JOBS = {
         "!",
         "apps/desktop/**",
         "neopbx-server/faxprinter/**",
+        "neopbx-server/ipp/**",
         "neopbx-server/cmd/neopbx-fax-printer/**",
         "neopbx-server/fax/**",
         "neopbx-server/console/routes/fax/**",
@@ -326,11 +328,11 @@ JOBS = {
     "mobile-calling-android": [APP, "@calls"],
     # The desktop app is the phone app on Windows, macOS and Linux: its calls
     # on Linux go through the server's calling stack like the emulator's.
-    "desktop-app": [APP, "@calls", "neopbx-server/faxprinter/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
+    "desktop-app": [APP, "@calls", "neopbx-server/faxprinter/**", "neopbx-server/ipp/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
     "desktop-app-macos": ["!", "@macos"],
     # The desktop app's packages for Linux: built, installed, started and
     # removed for every change of the app.
-    "desktop-packages": [APP, "neopbx-server/faxprinter/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
+    "desktop-packages": [APP, "neopbx-server/faxprinter/**", "neopbx-server/ipp/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
     "mobile-car-e2e-android": [APP, "@calls"],
     "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/**", "neopbx-server/phonefarm/**"],
     "sip-core-macos": ["!", "apps/mobile/packages/sip_core/**"],

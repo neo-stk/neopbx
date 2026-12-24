@@ -74,6 +74,10 @@ class Rules(unittest.TestCase):
         # The rest of the console does not
         self.assertNotIn("desktop-fax", run("web-ui/src/routes/(console)/admin/people/+page.svelte"))
 
+    def test_the_printers_protocol_runs_the_fax_printer_s_jobs(self):
+        # The program and the server speak IPP from one package
+        self.assertTrue({"desktop-fax", "desktop-app", "desktop-packages", "desktop-app-macos"} <= run("neopbx-server/ipp/client.go"))
+
     def test_the_phone_app_alone_needs_no_browser_and_no_asterisk_for_browsers(self):
         got = run("apps/mobile/lib/features/calls/call_service.dart")
         self.assertEqual(got, {"checks", "mobile"} | MOBILE_CALLS | APP_ONLY)
