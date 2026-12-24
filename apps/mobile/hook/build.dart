@@ -21,7 +21,8 @@ void main(List<String> args) async {
   await build(args, (input, output) async {
     final source = File.fromUri(input.packageRoot.resolve(openApiPath));
     final target = File.fromUri(input.packageRoot.resolve(apiDartPath));
-    final text = generateApi(source.readAsStringSync());
+    final older = File.fromUri(input.packageRoot.resolve(olderServersPath));
+    final text = generateApi(source.readAsStringSync(), older.readAsStringSync());
     if (!target.existsSync() || target.readAsStringSync() != text) {
       // Android runs the hook once per architecture, at times at the same
       // time: each writes a file of its own and renames it into place.
@@ -31,6 +32,7 @@ void main(List<String> args) async {
     }
     output.dependencies
       ..add(source.uri)
+      ..add(older.uri)
       ..add(target.uri);
   });
 }

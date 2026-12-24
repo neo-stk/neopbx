@@ -195,6 +195,15 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
     generator before they analyze or build. A merge to main that touches the app or
     `openapi.json` builds the app for iOS and macOS, so an app that uses what another pull
     request took out of the API fails there.
+  - An app can be newer than its server. `tool/older_servers.json` lists the required members of
+    answers that a released server does not send, each with what the app reads instead; `null` makes
+    the member nullable in the app. The generator applies it, and nothing else in the app has to know.
+    After a new required member in an answer the app reads, `dart run tool/older_servers.dart`
+    compares `openapi.json` with the one of the last release (no pre-release) and adds what is
+    missing: look at the values it writes. CI runs it with `--check` and fails while one is missing.
+    Entries stay as long as servers of that release are in use.
+  - Servers refuse members they do not know, so the app sends a new member only when the person used
+    it.
 - **HTTP and app sessions** (`AppApiCaller`, `AppSessionManager`) authenticate with the install's
   non-exportable P-256 key (`InstallKeyStore`, channel `org.neopbx.app/install_key`) and rotating
   DPoP tokens (`Authorization: DPoP <access>` plus a fresh `DPoP` proof per request), without
