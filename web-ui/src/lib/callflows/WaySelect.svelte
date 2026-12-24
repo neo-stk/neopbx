@@ -12,7 +12,7 @@
 	const NEW = '+';
 	const to = $derived(targetOf(d.doc, node.id, port));
 	const problem = $derived(
-		d.findings.find((f) => f.code === 'port_unconnected' && f.node_id === node.id && f.params.port === port)
+		d.told.find((f) => f.code === 'port_unconnected' && f.node_id === node.id && f.params.port === port)
 	);
 </script>
 

@@ -41,7 +41,7 @@ import {
 } from './edits.ts';
 import { FlowEditor } from './editor.svelte.ts';
 import { firstOf, grouped, setOf } from './group.ts';
-import { portLabel } from './labels.ts';
+import { plainPort, portLabel } from './labels.ts';
 import { optionalPorts, shapeOf, waysOf, type Lane, type Way } from './lanes.ts';
 import { layoutOf } from './layout.ts';
 import { listRows } from './list.ts';
@@ -152,13 +152,18 @@ export class Designer {
 			)
 			.map(named)
 	);
-	/** The findings in words: steps by what they do, never by their ids */
+	/** The findings in words: steps by what they do and ways by the words on their line, never by their ids */
 	readonly told = $derived.by(() =>
 		this.findings.map((f) => {
-			const ids = f.params.nodes;
-			if (!ids) return f;
-			const names = formatWords(ids.split(/,\s*/).map((id) => this.nameOf(id) || id));
-			return { ...f, message: f.message.replace(ids, () => names) };
+			let message = f.message;
+			const { nodes, port } = f.params;
+			if (nodes) {
+				const names = nodes.split(/,\s*/).map((id) => this.nameOf(id) || id);
+				message = message.replace(nodes, () => formatWords(names));
+			}
+			const node = this.shape.nodes.get(f.node_id);
+			if (port && node) message = message.replace(plainPort(port), () => portLabel(node, port));
+			return message === f.message ? f : { ...f, message };
 		})
 	);
 	/** The lines that lead nowhere and the problem that is: it shows at their end, not at the step */

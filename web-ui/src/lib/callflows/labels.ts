@@ -47,6 +47,10 @@ const PORT_AT: Readonly<Record<string, string>> = {
 	'agent_login:done': 'callflows.port.agent_done'
 };
 
+/** What the server calls an output in a finding: it knows the output, not the step it is of */
+export const plainPort = (port: string): string =>
+	/^[0-9*#]$/.test(port) ? t('callflows.port_key', { key: port }) : textOf(PORT_KEY, port);
+
 /** When a way is taken, as the words on its line: "Presses 1", "No key", "Closed" */
 export function portLabel(node: FlowNode, port: string): string {
 	if (node.type === 'menu' && !(port in PORT_KEY)) return t('callflows.port_key', { key: port });

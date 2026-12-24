@@ -279,6 +279,27 @@ describe('SMS permission', () => {
 		expect(told?.message).not.toContain('goodbye');
 	});
 
+	test('a way that leads nowhere is named by the words on its line, never by its id', () => {
+		const check = node('check', 'condition', {
+			branches: [{ id: 'branch_2', label: '', when: "state == 'shipped'" }]
+		});
+		const ask = node('digits', 'input', { variable: 'order' });
+		const d = designer({ nodes: [detail.draft.nodes[0]!, check, ask], edges: [] });
+		const open = (node_id: string, port: string, said: string) => ({
+			severity: 'error' as const,
+			code: 'port_unconnected',
+			node_id,
+			field: '',
+			params: { port },
+			message: `Nothing happens yet at: ${said}.`
+		});
+		d.findings = [open('check', 'branch_2', 'branch_2'), open('digits', 'invalid', 'Wrong key')];
+		expect(d.told.map((f) => f.message)).toEqual([
+			'Nothing happens yet at: State is shipped.',
+			'Nothing happens yet at: Wrong entry.'
+		]);
+	});
+
 	test('only versions with restricted text steps disable both actions', async () => {
 		const version = { published_at: '2026-12-07T11:14:02.000Z', published_by: 'Sales', note: '' };
 		const load = vi.spyOn(flows, 'listVersions').mockResolvedValue([
