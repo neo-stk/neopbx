@@ -1006,6 +1006,37 @@ What the server allows itself:
 - A printer's answer is untrusted: at most 2 MiB, bounded in attributes and depth, with time limits. Its
   texts are cut to one line without control characters.
 
+### Through a computer
+
+A server in a data centre does not reach the printer in the office. There the desktop app of a computer that
+does prints for it: **Use this computer's printers for faxes** in the app's settings under Fax, off by
+default. Only an account that may change the fax settings (`server.config`) or edits fax boxes (`fax.edit`)
+sees the switch. The computer's printers then stand among the others with the computer's name, and a box
+picks one of them. While the app is closed or the computer is off, the fax waits.
+
+Whoever uses that computer gets the pages of the boxes that print on it. In multi-company mode the
+printers of an account without `server.config` are for its own department.
+
+The protocol is one request, `PUT /api/fax/computers/{computer}`, once a minute and whenever the live message
+`fax.print_waiting` says that a fax waits (`fax/computers.go`):
+
+1. The app names the computer, its printers and how far the jobs are that it holds.
+2. The answer lists the jobs it has not reported yet, one for each printer. They stay in every answer until the
+   app reports them, so a lost answer loses nothing.
+3. The app gets the document (`GET .../jobs/{job}/document`, only for the account and the computer that got the
+   job) and hands it to the program `neopbx-fax-printer paper-print`.
+
+The program writes the job into a journal in the app's folder before the computer's print system gets it
+(`faxprinter/local.go`). A job that comes again is followed there and never printed twice, also after the app
+or the computer stopped in the middle. The computer's id lives beside the journal: a computer without its journal is
+a new one, and what the old one had ends as `unsure`. On Linux and macOS the program prints through CUPS with
+the client the server uses (`faxprinter/local_cups.go`), on Windows it draws the pages with GDI into the print
+spooler (`faxprinter/local_windows.go`). It offers neither NeoPBX Fax itself nor printers that write files.
+
+A computer that has not reported for three minutes counts as off (`computer_off`), a printer it no longer has as
+`missing`. The server cannot reach these printers itself, so they have no address, no login and no test page
+here (409 `fax_printer_on_computer`). The Electron app has no such switch.
+
 ### On the paper
 
 PDF when the printer takes it, else PWG raster, else Apple raster; a printer that says it takes PDF and
@@ -1037,7 +1068,7 @@ the box's own per fax. Each printer gets one fax at a time, in the order they ar
 | `cancelled` | Its printer was deleted |
 
 `reason` is `unreachable`, `no_paper`, `jam`, `no_toner`, `open`, `stopped`, `busy`, `login`, `certificate`,
-`not_a_printer`, `format`, `gave_up`, `cancelled_there`, `no_document` or `too_late`, each with the text
+`not_a_printer`, `computer_off`, `missing`, `format`, `gave_up`, `cancelled_there`, `no_document` or `too_late`, each with the text
 `fax.print.reason.<code>`.
 
 A printer in trouble is tried again after 20 seconds at first and every 15 minutes later on, and at once when
@@ -1279,6 +1310,7 @@ folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address w
 | `POST /api/faxes/{id}/read`, `/retry`, `/cancel` | Mark read, send again, stop sending at any step ([Cancel](#cancel)) |
 | `GET/POST /api/fax/printers`, `GET/PATCH/DELETE /api/fax/printers/{id}` | The printers ([Printing](#printing)) |
 | `GET /api/fax/printers/found`, `POST /api/fax/printers/{id}/test`, `/trust` | Look for printers in the network; print a test page; trust a new certificate |
+| `PUT/DELETE /api/fax/computers/{computer}`, `GET /api/fax/computers/{computer}/jobs/{job}/document` | For the desktop app: offer a computer's printers, get the faxes to print, take the printers back ([Through a computer](#through-a-computer)) |
 | `POST /api/faxes/{id}/print` | Print a fax on its box's printer |
 | `GET /api/fax/limits` | What uploads may be: size, pages, types, whether PDFs are read, the cover placeholders |
 | `GET /api/fax/detection`, `PUT/DELETE /api/fax/detection/{did}` | Fax detection of DIDs; `PUT` without a box picks it |
@@ -1317,6 +1349,7 @@ carry `person: true`, from the switch without a box `picked: true`; `fax.queued`
 | `pbxcli/follow_test.go` | `neopbx fax show --follow` prints each change and exits 0 for a fax sent, 1 for one that failed |
 | `ipp`, `ipp/ipptest` | The client against a scripted printer: found by its address alone, refused addresses, another certificate, huge and foreign answers, redirects, logins, a lost answer |
 | `fax/paper` | A framed page on A4 and Letter in every format: nothing cut, the proportions kept, the back of a sheet turned |
+| `fax/computers_test.go`, `faxprinter/local_test.go`, `local_windows_test.go`, `apps/mobile/test/features/desktop/paper_printers_test.dart` | Through a computer: the server's, the program's and the app's side, each with a job that comes twice; on Windows through the print system into a file |
 | `fax/prints_test.go` | Printed once over lost answers and restarts, no paper for over a week, a jam in the middle, PDF refused, a deleted fax, a restored backup |
 | `console/fax_printers_routes_test.go` | Who sets printers up, who sees only names, who prints, Admin home |
 | `calls/faxcalls/fax_paper_test.go` | A fax from the simulated carrier comes out of the printer as the page that was sent |

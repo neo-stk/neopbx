@@ -1,5 +1,8 @@
 # Print to fax from the desktop
 
+The other way, this computer's printers for the faxes a phone system receives, is in
+[fax.md](fax.md#through-a-computer).
+
 The [native desktop app](mobile.md#the-desktop-app) and the [Electron app](apps.md) both bring a
 printer named **NeoPBX Fax**. Print from any program to see the pages and choose where they go.
 The app sends them through the phone system you are signed in to, over the send route of
