@@ -27,4 +27,5 @@ No document of Algo prints the fingerprints. The Internet Archive's copies of th
 Units made before 2019 have no certificate and are treated like a phone that sends none. The issuing
 authority ends on 2028-12-14, long before the certificates it signed: Algo's next one has to be added
 here before that day (#3009). From then on the units' certificates count as none, and Admin Home warns
-from a year before.
+from a year before. `algo-issuing-ca.crt` stays when the next one comes: without it the certificates it
+signed count as a stranger's, and a unit that proved itself with one is refused.
