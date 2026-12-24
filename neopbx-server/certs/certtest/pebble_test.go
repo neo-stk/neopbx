@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"net"
@@ -40,6 +41,7 @@ type pebble struct {
 	client *http.Client
 	// roots are the authorities Pebble issues under, made at its start.
 	roots *x509.CertPool
+	root  *x509.Certificate
 	logs  func() string
 }
 
@@ -118,6 +120,10 @@ func startPebble(t *testing.T, s *sandbox.Sandbox) *pebble {
 	p.roots = x509.NewCertPool()
 	if !p.roots.AppendCertsFromPEM(root) {
 		t.Fatalf("Pebble's root: %q", root)
+	}
+	block, _ := pem.Decode(root)
+	if p.root, err = x509.ParseCertificate(block.Bytes); err != nil {
+		t.Fatal(err)
 	}
 	return p
 }
@@ -378,6 +384,51 @@ func TestACMEAgainstPebble(t *testing.T) {
 			m.Stop()
 			l.close()
 		}
+	})
+
+	// Let's Encrypt changes its roots over time. A renewal under the same one
+	// comes into use at once, one under another waits for a phone that has
+	// the first alone (#2986, #2987)
+	t.Run("a renewal under another root", func(t *testing.T) {
+		second := startPebble(t, s)
+		both := *p
+		both.roots = p.roots.Clone()
+		both.roots.AddCert(second.root)
+		desk := &deskPhone{host: host}
+		clk := clock.NewManual(time.Now())
+		set := &settings{s: certs.Settings{Source: certs.SourceACME, PublicHost: host, WarnDays: 21,
+			ACMEDirectory: p.directory, ACMEChallenge: certs.ChallengeHTTP01}}
+		m := newACMEManager(t, &both, set, clk, true)
+		l := listen(t, m, true)
+		if err := m.Start(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		first := waitActive(t, m, certs.SourceACME, "")
+		desk.take(m.Trust())
+		m.SetPhones(desk)
+		if err := m.Order(true); err != nil {
+			t.Fatal(err)
+		}
+		renewed := waitActive(t, m, certs.SourceACME, first.Info.Fingerprint)
+		if st := m.Status(); st.Waits != nil {
+			t.Fatal("a renewal under the same root waits")
+		}
+		set.set(func(s *certs.Settings) { s.ACMEDirectory = second.directory })
+		m.Refresh(context.Background())
+		waitFor(t, "the order under the other root", 60*time.Second, func() bool { return m.Status().Waits != nil })
+		if b, _ := m.Active(); b.Info.Fingerprint != renewed.Info.Fingerprint {
+			t.Error("the certificate changed under the phone")
+		}
+		if got := m.Trust().Next; got == nil || !got.Public || len(got.Authorities) != 1 || !got.Authorities[0].Equal(second.root) {
+			t.Fatalf("phones are not given the other root: %+v", got)
+		}
+		desk.take(*m.Trust().Next)
+		m.Refresh(context.Background())
+		if b, _ := m.Active(); b.Info.Fingerprint == renewed.Info.Fingerprint || m.Status().Waits != nil {
+			t.Error("the phone has the other root, and the certificate still waits")
+		}
+		m.Stop()
+		l.close()
 	})
 
 	t.Run("a directory that cannot reach the server", func(t *testing.T) {
