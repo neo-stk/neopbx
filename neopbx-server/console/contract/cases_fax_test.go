@@ -134,6 +134,30 @@ func init() {
 			Name: "mail-settings-back", Method: "PATCH", Path: "/api/fax/mail-to-fax", Roles: admin, Headers: bearer, NoCookies: true,
 			Body: map[string]any{"enabled": false, "max_per_hour": 20},
 		},
+		// Printers: the test server has none and reaches none, so these are the
+		// refusals; printing is in console/fax_printers_routes_test.go and
+		// fax/prints_test.go. Looking for printers answers what stands in the
+		// network of whoever runs this, so only its refusals are recorded.
+		contract.Case{Name: "printers", Path: "/api/fax/printers"},
+		contract.Case{Name: "printers-find", Path: "/api/fax/printers/found", Roles: contract.Roles("signed-out", "manager")},
+		contract.Case{
+			Name: "printer-create-without-step-up", Method: "POST", Path: "/api/fax/printers", Roles: admins,
+			Body: map[string]any{"address": "printer.example.com"},
+		},
+		contract.Case{
+			Name: "printer-create-no-printers-address", Method: "POST", Path: "/api/fax/printers", Roles: admin, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"address": "169.254.169.254"},
+		},
+		contract.Case{
+			Name: "printer-create-copies-invalid", Method: "POST", Path: "/api/fax/printers", Roles: admin, Headers: bearer, NoCookies: true,
+			Body:    map[string]any{"address": "printer.example.com", "copies": 99},
+			BadBody: "more copies than a printer makes, which the server refuses",
+		},
+		contract.Case{Name: "printer-missing", Path: "/api/fax/printers/999999", Roles: admins},
+		contract.Case{Name: "printer-update-missing", Method: "PATCH", Path: "/api/fax/printers/999999", Roles: admin, Headers: bearer, NoCookies: true, Body: map[string]any{"copies": 2}},
+		contract.Case{Name: "printer-test-missing", Method: "POST", Path: "/api/fax/printers/999999/test", Roles: admin, Headers: bearer, NoCookies: true},
+		contract.Case{Name: "printer-trust-missing", Method: "POST", Path: "/api/fax/printers/999999/trust", Roles: admin, Headers: bearer, NoCookies: true},
+		contract.Case{Name: "printer-delete-missing", Method: "DELETE", Path: "/api/fax/printers/999999", Roles: admin, Headers: bearer, NoCookies: true},
 		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{fax_token_id}", Roles: admin},
 
 		contract.Case{
@@ -206,6 +230,7 @@ func init() {
 		contract.Case{Name: "fax-page-missing", Path: "/api/faxes/{fax_in}/pages/9"},
 		contract.Case{Name: "fax-page-bad-width", Path: "/api/faxes/{fax_in}/pages/1", Query: url.Values{"width": {"50"}}, Roles: contract.Roles("owner")},
 		contract.Case{Name: "fax-mark-unread", Method: "POST", Path: "/api/faxes/{fax_in}/unread"},
+		contract.Case{Name: "fax-print-no-printer", Method: "POST", Path: "/api/faxes/{fax_in}/print"},
 		contract.Case{Name: "fax-forward", Method: "POST", Path: "/api/faxes/{fax_in}/forward", Body: map[string]any{"to": []string{"accounting@fernhill.example"}}},
 		contract.Case{Name: "fax-forward-too-many", Method: "POST", Path: "/api/faxes/{fax_in}/forward", Roles: contract.Roles("owner"),
 			Body:    map[string]any{"to": []string{"a@fernhill.example", "b@fernhill.example", "c@fernhill.example", "d@fernhill.example", "e@fernhill.example", "f@fernhill.example"}},

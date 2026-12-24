@@ -19,12 +19,12 @@ func registerPrinters(d *kit.Deps, h *handlers) {
 	r := d.Router
 	need := d.RequirePermission("server.config")
 	r.Get("/api/fax/printers", h.listPrinters, d.RequireAuth)
-	r.Get("/api/fax/printers/found", h.findPrinters, need, d.Limits.PasswordChange.Middleware)
+	r.Get("/api/fax/printers/found", h.findPrinters, need)
 	r.Post("/api/fax/printers", h.createPrinter, need, h.a.StepUpForSessions)
 	r.Get("/api/fax/printers/{id}", h.getPrinter, need)
 	r.Patch("/api/fax/printers/{id}", h.updatePrinter, need, h.a.StepUpForSessions)
 	r.Delete("/api/fax/printers/{id}", h.deletePrinter, need, h.a.StepUpForSessions)
-	r.Post("/api/fax/printers/{id}/test", h.testPrinter, need, d.Limits.PasswordChange.Middleware)
+	r.Post("/api/fax/printers/{id}/test", h.testPrinter, need)
 	r.Post("/api/fax/printers/{id}/trust", h.trustPrinter, need, h.a.StepUpForSessions)
 	r.Post("/api/faxes/{id}/print", h.printFax, d.RequireAuth)
 }

@@ -53,6 +53,7 @@
       "page": 0,
       "pages": 2,
       "pages_done": 2,
+      "print": null,
       "rate_bps": 0,
       "read_at": null,
       "remote_name": "Accounting",
