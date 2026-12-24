@@ -1247,7 +1247,6 @@
 		top: -1px;
 		width: 24px;
 		height: 2px;
-		border-radius: 1px;
 		background: var(--np-ink);
 		content: '';
 	}

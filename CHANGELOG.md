@@ -350,6 +350,7 @@
   (#2827).
 
 ### Fixed
+- The line under a chosen filter is straight. Its ends used to bend up.
 - The file of a mixed recording ends exactly where the recording was stopped, or where somebody came into a
   conference without having heard the announcement, however many keys were pressed before. It needs the new Asterisk
   image; with an older one the server cuts a little more off (#2996).
