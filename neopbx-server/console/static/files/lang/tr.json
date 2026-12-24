@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Acil hattı {line} kapalı. Açılana kadar {numbers} çeviren kimseye ulaşamaz.",
     "att_site_line_title_one": "{site} şubesinden acil aramalar kimseye ulaşmayabilir",
     "att_site_line_title_other": "{count} şubeden acil aramalar kimseye ulaşmayabilir",
+    "att_sound_packs_detail": "Sunucu şu ses paketlerini kuramadı: {packs}. Her başlatıldığında yeniden dener ve günlüğü nedenini gösterir.",
+    "att_sound_packs_title": "Aramalarda anonslar veya müzik eksik",
     "att_standby_sync_action": "Yedek sunucu ayarlarını aç",
     "att_standby_sync_from": "Denetlenmiş en yeni yedek {date} tarihli.",
     "att_standby_sync_none": "Henüz denetlenmiş bir yedek yok.",

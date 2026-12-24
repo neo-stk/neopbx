@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Její tísňová linka {line} je vypnutá. Dokud není zapnutá, kdo vytočí {numbers}, nikoho nezastihne.",
     "att_site_line_title_one": "Tísňová volání z pobočky {site} nemusí nikoho zastihnout",
     "att_site_line_title_other": "Tísňová volání z {count} poboček nemusí nikoho zastihnout",
+    "att_sound_packs_detail": "Server nemohl nainstalovat tyto zvukové balíčky: {packs}. Zkouší to znovu při každém spuštění a důvod je v jeho logu.",
+    "att_sound_packs_title": "V hovorech chybí hlášení nebo hudba",
     "att_standby_sync_action": "Otevřít nastavení záložního serveru",
     "att_standby_sync_from": "Nejnovější ověřená záloha je z {date}.",
     "att_standby_sync_none": "Zatím není žádná ověřená záloha.",

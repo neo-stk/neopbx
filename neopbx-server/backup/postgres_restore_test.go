@@ -300,7 +300,8 @@ func TestPostgresRestoreKeepsInstalledExtensions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := newInstall(t, "postgres")
+	// The target and the other install share a database, as an extension does
+	target := newInstallAt(t, freshSchemaDSN(t))
 	var available bool
 	if err := target.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_available_extensions
 		WHERE name = 'hstore' AND installed_version IS NULL)`).Scan(&available); err != nil {
@@ -327,7 +328,7 @@ func TestPostgresRestoreKeepsInstalledExtensions(t *testing.T) {
 	if zone := target.config("timezone"); !kept || zone != "UTC" || target.read("data/secret") != before {
 		t.Fatalf("restore changed the extension, settings or files: extension kept %v, time zone %q", kept, zone)
 	}
-	other := newInstall(t, "postgres")
+	other := newInstallAt(t, freshSchemaDSN(t))
 	if _, err := other.restore(info.Path, options); err != nil {
 		t.Fatalf("an extension in another schema must not prevent a restore: %v", err)
 	}
@@ -343,7 +344,8 @@ func TestPostgresRestoreKeepsExtensionMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := newInstall(t, "postgres")
+	// An extension of one schema shows in the others of its database
+	owner := newInstallAt(t, freshSchemaDSN(t))
 	var available bool
 	if err := owner.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_available_extensions
 		WHERE name = 'hstore' AND installed_version IS NULL)`).Scan(&available); err != nil {
@@ -355,7 +357,7 @@ func TestPostgresRestoreKeepsExtensionMembers(t *testing.T) {
 	if _, err := owner.env.Store.Exec(ctx, `CREATE EXTENSION hstore`); err != nil {
 		t.Fatal(err)
 	}
-	target := newInstall(t, "postgres")
+	target := newInstallAt(t, freshSchemaDSN(t))
 	before := target.read("data/secret")
 	options := StageOptions{Secret: source.read("data/secret")}
 	staged, err := Stage(ctx, target.env, info.Path, options)

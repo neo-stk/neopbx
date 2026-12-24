@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "緊急回線 {line} がオフです。オンになるまで、{numbers} をダイヤルしても誰にもつながりません。",
     "att_site_line_title_one": "{site} からの緊急通報が誰にもつながらない可能性があります",
     "att_site_line_title_other": "{count} か所の拠点からの緊急通報が誰にもつながらない可能性があります",
+    "att_sound_packs_detail": "サーバーは次のサウンドパックをインストールできませんでした: {packs}。起動するたびに再試行します。理由はサーバーのログにあります。",
+    "att_sound_packs_title": "通話で案内音声や音楽が流れません",
     "att_standby_sync_action": "スタンバイ設定を開く",
     "att_standby_sync_from": "確認済みの最新バックアップは {date} のものです。",
     "att_standby_sync_none": "確認済みのバックアップはまだありません。",

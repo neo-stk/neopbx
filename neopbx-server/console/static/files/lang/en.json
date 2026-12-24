@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Its emergency line {line} is off. Until it is on, dialling {numbers} reaches nobody.",
     "att_site_line_title_one": "Emergency calls from {site} may not reach anyone",
     "att_site_line_title_other": "Emergency calls from {count} sites may not reach anyone",
+    "att_sound_packs_detail": "The server could not install these sound packs: {packs}. It tries again each time it starts, and its log says why.",
+    "att_sound_packs_title": "Prompts or music are missing in calls",
     "att_standby_sync_action": "Open standby settings",
     "att_standby_sync_from": "The newest checked backup is from {date}.",
     "att_standby_sync_none": "There is no checked backup yet.",

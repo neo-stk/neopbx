@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Sen hätälinja {line} on pois päältä. Kunnes se on päällä, numeroon {numbers} soittava ei tavoita ketään.",
     "att_site_line_title_one": "Hätäpuhelut toimipisteestä {site} eivät ehkä tavoita ketään",
     "att_site_line_title_other": "Hätäpuhelut {count} toimipisteestä eivät ehkä tavoita ketään",
+    "att_sound_packs_detail": "Palvelin ei voinut asentaa näitä äänipaketteja: {packs}. Se yrittää uudelleen joka käynnistyksessä, ja sen loki kertoo syyn.",
+    "att_sound_packs_title": "Puheluista puuttuu kuulutuksia tai musiikkia",
     "att_standby_sync_action": "Avaa varapalvelimen asetukset",
     "att_standby_sync_from": "Uusin tarkistettu varmuuskopio on ajalta {date}.",
     "att_standby_sync_none": "Tarkistettua varmuuskopiota ei vielä ole.",

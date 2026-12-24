@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "A(z) {line} segélyhívó vonala ki van kapcsolva. Amíg nincs bekapcsolva, aki a(z) {numbers} számot hívja, senkit sem ér el.",
     "att_site_line_title_one": "A(z) {site} segélyhívásai lehet, hogy senkit sem érnek el",
     "att_site_line_title_other": "{count} telephely segélyhívásai lehet, hogy senkit sem érnek el",
+    "att_sound_packs_detail": "A szerver nem tudta telepíteni ezeket a hangcsomagokat: {packs}. Minden indításkor újra megpróbálja, és a naplója megadja az okot.",
+    "att_sound_packs_title": "A hívásokból hiányoznak bemondások vagy zene",
     "att_standby_sync_action": "Tartalék szerver beállításai",
     "att_standby_sync_from": "A legújabb ellenőrzött mentés ideje: {date}.",
     "att_standby_sync_none": "Még nincs ellenőrzött mentés.",

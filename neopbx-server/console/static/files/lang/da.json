@@ -5677,6 +5677,8 @@
     "att_site_line_detail_off": "Dens nødlinje {line} er slået fra. Indtil den er slået til, når ingen frem, der taster {numbers}.",
     "att_site_line_title_one": "Nødopkald fra {site} når måske ingen",
     "att_site_line_title_other": "Nødopkald fra {count} lokationer når måske ingen",
+    "att_sound_packs_detail": "Serveren kunne ikke installere disse lydpakker: {packs}. Den prøver igen, hver gang den starter, og dens log viser hvorfor.",
+    "att_sound_packs_title": "Der mangler beskeder eller musik i opkald",
     "att_standby_sync_action": "Åbn standby-indstillinger",
     "att_standby_sync_from": "Den nyeste kontrollerede sikkerhedskopi er fra {date}.",
     "att_standby_sync_none": "Der er endnu ingen kontrolleret sikkerhedskopi.",
