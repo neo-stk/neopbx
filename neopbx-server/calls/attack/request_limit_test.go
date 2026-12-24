@@ -200,7 +200,13 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	if !asked(t, ip, registrar, strings.Repeat("a", 76)+"112") {
 		t.Error("an emergency number at the end of a long one was left out")
 	}
-	if asked(t, ip, registrar, strings.Repeat("a", 77)+"112") {
+	// The address has a few requests a second left beside the flood, so one of
+	// these may be answered, not each
+	left := false
+	for i := 0; i < 5 && !left; i++ {
+		left = !asked(t, ip, registrar, strings.Repeat("a", 77)+"112")
+	}
+	if !left {
 		t.Error("an emergency number beyond what Asterisk dials passed the limit")
 	}
 
@@ -252,7 +258,8 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	// Without the exception for emergency calls the first one would have
 	// ended like this one
 	short, cancel := context.WithTimeout(ctx, 4*time.Second)
-	ordinary, err := stranger("dev-a1", p.DevicePassword("a1")).Dial(short, "202")
+	caller := stranger("dev-a1", p.DevicePassword("a1"))
+	ordinary, err := caller.Dial(short, "202")
 	if err == nil {
 		err = ordinary.WaitAnswered(short)
 	}
@@ -260,6 +267,9 @@ func TestAFloodIsLimitedAndEverybodyElseAtItsAddressCalls(t *testing.T) {
 	if err == nil {
 		t.Error("an ordinary call of a phone that did not register got through the flood")
 	}
+	// The phone would send its INVITE again until it gives up, also once the flood
+	// is over, and get through then (#3003)
+	caller.Close()
 	sent, answered = stop()
 	if answered*4 > sent {
 		t.Errorf("a flood under many names: %d of %d answered", answered, sent)

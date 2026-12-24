@@ -93,7 +93,7 @@ are lines, and empty after that, so a key removed in NeoPBX is removed on the ph
 | Moving a phone to its own URL | `static.auto_provision.server.url` and a one-time `reboot_force` | a `<setting-files>` list naming its own file, which sets `setting_server` |
 | User-Agent | `Yealink SIP-T54W 96.86.0.100`, MAC added with `user_agent_mac.enable` | `Mozilla/4.0 (compatible; snomD385-SIP 10.1... <MAC> ...)`; a base `Mozilla/69.0 (compatible; Snom M900 4.50.0005 <MAC>)` |
 | Resync, reboot | NOTIFY `check-sync;reboot=false`, `check-sync;reboot=true` (with `sip.notify_reboot_enable = 0`) | the same events |
-| Device certificate | per phone, from Yealink's CA, but Yealink publishes no CA file: not checked | per phone with its MAC, from Snom's CA: checked (`vendors/snom/ca/SOURCE.md`) |
+| Device certificate | per phone, from Yealink's CA: not checked ([below](#device-certificates)) | per phone with its MAC, from Snom's CA: checked (`vendors/snom/ca/SOURCE.md`) |
 | Redirect service | RPS through the Management Cloud Service API: built | SRAPS: API reference only inside the portal, not built |
 | SIP PnP | yes | yes |
 
@@ -421,7 +421,7 @@ every setting is `NAME="value"`, and an empty line ends the file. `_n` is the li
 | By hand | the phone's own URL as Standard File URL (web: Maintenance, Provisioning Maintenance) |
 | User-Agent | `Panasonic_{MODEL}/{fwver} ({mac})`, the default of `HTTP_USER_AGENT` |
 | Resync | NOTIFY `check-sync`, set as `CFG_RESYNC_FROM_SIP`; no reboot event |
-| Device certificate | per model from Panasonic, no CA file published: not checked |
+| Device certificate | not checked ([below](#device-certificates)) |
 | Left on the phone | tones, phone book, multicast paging, firmware, auto answer of every call, DTMF, intercom and voicemail keys (no key type) |
 
 Not confirmed: the TLS versions (the guide and the release notes name none; the catalog lists 1.2);
@@ -452,8 +452,9 @@ owner's acceptance run):
   company CA uploaded to it; that `reboot_force` and `user_agent_mac` behave on these firmware lines
   as on 86.
 - Yealink device certificates: the guide says each phone has a unique certificate from the Yealink
-  CA, but no document names or links the CA file, so `client_ca` is empty and Yealink phones are
-  never checked by certificate.
+  CA. The one authority Yealink offers for download seems not to cover the newer models
+  ([Device certificates](#device-certificates)), so `client_ca` is empty and Yealink phones are never
+  checked by certificate.
 - Snom: the expanded User-Agent (`$(firmware_version)` is assumed to start with the phone type).
   That `{mac}` in `setting_server` needs no escaping (the setting's default value shows `\{mac\}`).
   How the MAC appears in the device certificate (the page says "in the CN"); separators are ignored.
@@ -524,7 +525,7 @@ a value that holds one. A phone fetches `startup.cfg`, then `<model>.cfg` (`6930
 | MAC path | `startup.cfg` and `<model>.cfg` go to anyone; `<MAC>.cfg` sets `download protocol` HTTPS, `https server`, `https port` and `https path` to the phone's own folder, over HTTPS only |
 | By hand | the phone's own folder as its configuration server (web: Advanced Settings, Configuration Server: HTTPS server, port and path) |
 | Resync | NOTIFY `check-sync` compares and loads the files |
-| Device certificate | none documented |
+| Device certificate | not checked ([below](#device-certificates)) |
 | Left on the phone | language (Mitel loads language packs), tones, phone book, paging, firmware, auto answer of every call, bottom softkeys |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names Mitel
@@ -662,7 +663,7 @@ C450HD's module keys follow its own from 8); `system/ntp/*` with the zone's offs
 | MAC path | `<mac>.cfg`, which Yealink spells alike: the phone's own vendor answers. The file sets `provisioning/method` Static and the phone's own URL, over HTTPS only |
 | By hand | the phone's own URL as the static provisioning URL, with the provisioning method Static |
 | Resync | no NOTIFY event is documented |
-| Device certificate | none documented |
+| Device certificate | not checked ([below](#device-certificates)) |
 | Left on the phone | the admin password (the phone takes it only encrypted by AudioCodes' tool), daylight saving dates, tones, BLF, DTMF, intercom, voicemail and park keys (no key type), polling, phone book, paging, syslog, firmware, Opus (the manual does not say which models have it) |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names
@@ -689,7 +690,7 @@ Myriad Series SIP Phones Deployment Guide shows. NeoPBX writes:
 | By hand | the phone's own URL as Provision URL (web: Settings, Auto Provision). A URL from DHCP option 66 takes precedence over it, so leave the option off for these phones |
 | Resync | no NOTIFY event is documented; the phone fetches its file at start |
 | Redirect service | ALE's Easy Deployment Server: not built |
-| Device certificate | none documented |
+| Device certificate | not checked ([below](#device-certificates)) |
 | Left on the phone | display language and tones (the guide lists no codes), time zones other than Paris's, polling, phone book, paging, syslog, firmware, VLAN, keys on the EM20 and EM200 modules |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names ALE or
@@ -717,7 +718,7 @@ patch (`patch="true"`), so the elements NeoPBX leaves out keep the phone's value
 | By hand | the phone's own URL as Provisioning server URL (phone: Settings, Provisioning; web: Provisioning, Basic Settings) |
 | Resync | `check-sync` from the SIP server; no reboot event is documented |
 | Redirect service | Auerswald's redirect service is for registered partners: not built |
-| Device certificate | none documented |
+| Device certificate | not checked ([below](#device-certificates)) |
 | Left on the phone | function keys (not written yet), the admin password (the phone takes it only as a hash its web interface makes), phone book, paging, syslog, firmware, VLAN, auto answer |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header that names
@@ -847,6 +848,7 @@ speaker with a tone.
 | MAC path | DHCP option 66 `https://<server>/provisioning/mac`; `algop<model>.conf` is empty, `algom<MAC>.conf` sets `prov.server.method` static, `prov.server.static` and `prov.download.cfgpath` to the unit's own folder over HTTPS, and holds no login |
 | By hand | Advanced Settings, Provisioning: Server Method Static, the server and the configuration path of the unit's folder, Download Method HTTPS |
 | File | `sip.proxy` (`host:port`), `sip.transp`, `sip.regexp`, `sip.srtp` (`avp` when SRTP is optional, Algo's non-standard AVP offer; `savp` when required), `audio.codec.g722`, DTMF as RTP events, the page and ring extensions, `admin.timezone`, one NTP server, syslog (`log.server`, the standard port), `admin.pwd`, the authority of the server's certificate and its check ([above](#how-a-phone-checks-the-servers-certificate)), and `sip.interop.checksync` conditional-reboot: a check-sync NOTIFY reboots the unit only when its file changed |
+| Device certificate | per unit since 2019 (firmware 1.7.1) with its MAC in the common name, from Algo's CA: checked (`vendors/algo/ca/SOURCE.md`). The unit shows it as Manufacturer Certificate under System, About |
 | Left on the unit | VLAN (a wrong one cuts the unit off), multicast zones, tones and volumes, firmware, a daily sync time |
 
 Not confirmed: the HTTP User-Agent (no document names it; the parser takes a header naming Algo and
@@ -855,11 +857,12 @@ address (the page says "IP address"); that `admin.pwd` is the web login (Algo's 
 in its sample file, the parameter page lists it with the API and SCI settings); the time zone names
 past the page's example `US/Eastern`; that G.711 a-law is offered (the page names only µ-law, so the
 catalog lists G.722 and G.711 µ-law); that the unit reads the `.md5` as the sum alone, and trusts a
-certificate from `prov.data.cacert` for its fetches and for SIP.
+certificate from `prov.data.cacert` for its fetches and for SIP; how the MAC address is written in the
+device certificate's common name (separators are ignored).
 
-What a person with an Algo should check: a call to the page extension is answered and heard on the
-speaker; a call to the ring extension plays the ring tone; NeoPBX's Resync makes the unit fetch its
-file without a reboot when nothing changed.
+What a person with an Algo should check: the fetch log shows the unit's certificate as checked; a call
+to the page extension is answered and heard on the speaker; a call to the ring extension plays the
+ring tone; NeoPBX's Resync makes the unit fetch its file without a reboot when nothing changed.
 
 ## Supported models
 
@@ -1041,7 +1044,8 @@ Every request of a phone goes into the fetch log: time, address, User-Agent, fil
 reason (`config`, `bootstrap`, `placeholder`, `address_locked`, `rate_limited`, `unknown_phone`,
 `wrong_token`, `unknown_file`, `user_agent_mismatch`, `mac_mismatch`, `certificate_invalid`,
 `certificate_required`, `needs_https`, `first_contact`, `not_ready`, `identity_changed`, `error`,
-`tls_refused`), whether it came over HTTPS, what the device certificate was, and whether the phone
+`tls_refused`), whether it came over HTTPS, what the device certificate was
+([Device certificates](#device-certificates)), and whether the phone
 identified itself differently from its last fetch (`identity_changed`, shown under the answer). On the phones' own HTTPS listener a connection
 that ends before its TLS handshake did is a `tls_refused` line with the address and nothing else: the
 client sent no request, so there is no file, User-Agent or phone. That is a firmware without TLS 1.2
@@ -1117,15 +1121,44 @@ last time it happened (`untrusted_proxy_seen_at`), and the console warns with it
 
 ### Device certificates
 
-Snom builds a certificate with the phone's MAC address into every phone, issued by Snom's
-authority. When a phone sends it in the TLS handshake, NeoPBX checks that it chains to the authority
-in `vendors/snom/ca/` and names the phone's MAC address; a certificate that does not is refused.
-With `client_certificates = require`, a phone of a vendor with a known authority must send one. A
-phone that once fetched with a valid certificate needs it from then on, in its window too, whatever
-the setting says. The server keeps the MAC address it was
-proven for (`certified_mac`), so another phone on the same entry starts without the rule. A
-certificate signed with SHA-1 (older Snom phones) cannot be checked, since Go refuses such
-signatures, and counts as no certificate rather than a forged one.
+Snom and Algo build a certificate with the device's MAC address into their devices, issued by an
+authority of their own. When a phone sends it in the TLS handshake, NeoPBX checks that it chains to the
+vendor's authority in `vendors/snom/ca/` or `vendors/algo/ca/` and names the phone's MAC address.
+Algo's units have one since 2019 (firmware 1.7.1); an older unit counts as a phone without one.
+With `client_certificates = require`, a phone of a vendor with a known authority must send a valid
+one. A phone that once fetched with a valid certificate needs it from then on, in its window too,
+whatever the setting says. The server keeps the MAC address it was proven for (`certified_mac`), so
+another phone on the same entry starts without the rule.
+
+What the certificate was is in the fetch log (`certificate`) and decides what the request gets:
+
+| Certificate | `certificate` | `verify` (default) | A phone that proved itself, under `verify` | `require` |
+|---|---|---|---|---|
+| the vendor's for this phone | `verified` | the file | the file | the file |
+| none | `none` | the first-contact rules | refused, `certificate_required` | refused, `certificate_required` |
+| not the vendor's, such as one an admin loaded onto the phone | `unknown` | as none | as none | as none |
+| the vendor's for this phone, the vendor's authority has ended | `authority_expired` | the first-contact rules | the first-contact rules | refused, `certificate_required` |
+| the vendor's for this phone, which has ended itself | `expired` | refused, `certificate_invalid` | the same | the same |
+| the vendor's for another phone, or not valid yet | `invalid` | refused, `certificate_invalid` | the same | the same |
+
+- A certificate signed with SHA-1 (older Snom phones) cannot be checked, since Go refuses such
+  signatures, and counts as `none`.
+- With `authority_expired` no refusal counts towards the lockout of the address: on the day an
+  authority ends, every phone of the vendor is in that state, and they share the address with the
+  office's other phones.
+- When the certificate and the vendor's authority have both ended, the authority counts
+  (`authority_expired`).
+- NeoPBX looks at the first three certificates a phone sends behind its own, as many as the longest
+  chain has (Algo's).
+- For a certificate that is `unknown`, `authority_expired`, `expired` or `invalid`, the audit entry of
+  the fetch has its subject and SHA-256 fingerprint (`certificate_subject`, `certificate_sha256`), and
+  the server's log says why. The certificate itself is in neither.
+- Admin Home names a vendor whose authority ends within a year, or has ended, while phones of it are
+  set up (`phone_maker_authority_ending`). The first of the vendor's authorities to end counts
+  (`Vendor.ClientCAEnds`): Algo's on 2028-12-14, Snom's on 2037-12-31. An authority renewed with
+  the same key clears it; next to one with a new key it stays for now (#3020).
+- The file of an ended authority stays when the vendor's next one comes. Without it the certificates
+  it signed are `unknown`, and a phone that proved itself with one is refused.
 
 If a proxy now ends TLS before the request reaches NeoPBX, check the phone and its network first.
 On that phone's page choose **Reset certificate requirement** and confirm your identity. This
@@ -1137,8 +1170,23 @@ for the phone. The audit log records `phone.certificate_reset`. If the server re
 and the phone has no learned rule, a missing certificate gives the same refusal but there is no
 reset button. The phone must send a valid certificate.
 
-The other makers in the catalogue publish no authority for their phones' certificates (the
-vendor's `device_ca_missing` code in "unconfirmed"), so their phones are not checked this way.
+An authority goes in only from the vendor's own site over HTTPS, and only when the vendor's documents
+say where the certificate names the device. For the other makers something is missing (the
+vendor's `device_ca_missing` code in "unconfirmed"), so their phones are not checked this way. What
+their documents say, read on 2026-12-24:
+
+| Maker | What is known | What is missing |
+|---|---|---|
+| Yealink | a certificate per phone "based on the MAC address" since firmware 72, else a generic one all phones share ("Using Security Certificates on Yealink IP Phones" V1.1). Yealink's download server has [Yealink Equipment Issuing CA](https://support-cdn.yealink.com/attachment/upload/attachment/2015-9-17/5/78c0701a-10f7-41bf-8dea-bcd0e71e3bdb/Yealink+Equipment+Issuing+CA.rar) of 2013, SHA-256 `94:A6:95:1C:52:B6:50:E5:EC:23:39:1D:F7:A4:09:5D:2E:4C:CB:6E:46:EB:12:AC:1D:5C:97:DF:5F:7F:8E:E1` | the authority of newer models: [a user of Yealink's forum](http://forum.yealink.com/forum/showthread.php?tid=44726) reports another one for the T46U, which Yealink gives out only on request. A document that says where the MAC address stands |
+| Panasonic | firmware updates of the KX-HDV230 replaced a client certificate and its key (its release notes); `CFG_CLIENT_CERT_PATH` loads one of the operator's (Administrator Guide 2019-02) | whether any phone has a certificate of its own, its authority and its fields |
+| Grandstream | two generations per device, RSA with SHA-256 and ECDSA with SHA-384 ("Update Grandstream Device Certificate") | both authorities, which the Helpdesk hands out, and where the MAC address stands |
+| Fanvil | a default certificate built into the device (H601/H602 manual) | whether it differs per device, its authority and its fields |
+| Cisco ATA | a certificate per adapter with product name, MAC address and serial number, which the provisioning guide's example reads from OU, L and S. It comes from the Sipura CA Client Root, which Cisco gives to service providers; newer ones come from Cisco Manufacturing CA III or the High Assurance SUDI CA (field notice FN72302), which Cisco publishes | the older root's file, and the fields of the newer certificates. The newer authorities are not for phones alone, so the check also has to pin what marks an ATA |
+| Mitel | two certificates in the 6800 and 6900 phones (Administrator Guide 6.4 SP3): a "common" one that all phones share, for fetching files over HTTPS, and a "MAC based device certificate" below the Mitel Root Certificate, for LDAP with mutual TLS | whether a phone can send the second one when it fetches its settings, the root's file, and where the MAC address stands |
+| Alcatel-Lucent Enterprise | a certificate per phone "based on the MAC address" from the ALE authority (Myriad and Halo Administration Manual, edition 4) | the authority's file, and where the MAC address stands |
+| AudioCodes | a certificate per phone "based on its MAC address"; the 400HD manuals 3.5.1 and 3.5.4 print a root (`O=ACL, CN=RootCA`) | where the MAC address stands, and whether that root signs the phones and what else it signs |
+| Auerswald | client certificates in the D series, which the COMtrexx checks (COMtrexx help V08) | the authority's file, and the certificate's fields |
+| Mediatrix | factory-installed certificates that survive a factory reset (DGW Software Configuration Guide) | whether they differ per unit, their authority and their fields |
 
 A listener that also serves browsers must not ask for client certificates (a browser would offer
 the person's own), so phones get listeners of their own:
@@ -1154,7 +1202,7 @@ connection's: forwarding headers are not read, also when `NEOPBX_TRUST_PROXY` tr
 `https://<public host>:<NEOPBX_PROVISIONING_PORT>/` (`default_base_url` in the settings' answer). The
 phone-facing routes stay on the console's listener too, for setups behind a reverse proxy; there the
 proxy ends TLS and NeoPBX sees no certificate, so `client_certificates = require` refuses a Snom
-phone that comes that way.
+phone or an Algo unit that comes that way.
 
 ## SIP logins from the console
 
@@ -1471,9 +1519,9 @@ in the maker's format (`YealinkIPPhoneDirectory`, Grandstream's `AddressBook`). 
 - The request passes every check of a file with a password: the token of the phone's URL, HTTPS, the
   model and the MAC address of the user agent, the device certificate, and the first-contact rules. A
   new URL for the phone ends the old address of the phonebook too. There is no phonebook on the MAC
-  path. A request with the right token that names another model or MAC address, or shows a certificate that
-  is not the phone's, counts towards the lockout of its address as for every file; one with another
-  program or without the certificate does not, because phones may load the phonebook that way.
+  path. A request with the right token that names another model or MAC address, or shows the maker's certificate
+  of another phone or an expired one, counts towards the lockout of its address as for every file; one with
+  another program or without the maker's certificate does not, because phones may load the phonebook that way.
 - A phone loads it at most ten times a minute, then the answer is 429. The limit of the address
   counts as for every file.
 - The audit log (`phone.config_fetched` with the file) has an entry when another list went out, or the

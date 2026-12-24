@@ -13,6 +13,16 @@
   outside numbers are refused on lines that need it. Emergency calls still go out.
 - With SIP over IPv6 on, a line follows its provider when that changes between IPv4 and IPv6, and goes by the
   provider's SRV records (#2972, #2981).
+- A line whose provider is a host name is resolved by the server, which writes the addresses for Asterisk. Calls on
+  such a line, emergency calls included, keep working while the name server is away, over a reload and a restart, as the
+  external address does. A line's requests go only to addresses the server looked up and checked. This needs the new
+  Asterisk image; an older one resolves a line's names itself as before (#2991).
+- When a provider moves to other addresses while its line is unreachable, calls go out again within seconds, emergency
+  calls included. Until now it took up to a minute (#3024).
+- A line no longer follows its provider's NAPTR records, so its IP version is the same whether or not the provider
+  publishes them (#2998).
+- While the server is down, the inbound fallback does not dial its outside number over a line that has no address to
+  name to its provider, since the call would have no sound; the fallback's own devices still ring (#2997).
 - Backups hold uploaded music on hold, and meeting recordings unless you leave them out (#2916).
 - When another server with the same id uses a backup target, such as a copy of the whole install, neither of the two
   removes anything there until an administrator says which one goes on. Admin home and the target say so (#2924).
@@ -198,12 +208,19 @@
 - After a restore the server lists the voicemail, faxes, recordings, prompts and chat files its database does not
   know, on its disk and on the backup targets, under **Files without an entry** in **Backup and updates**. An
   administrator takes them back or deletes them. Admin home says how many there are (#2755).
+- Algo devices made since 2019 prove themselves with their factory certificate when they fetch their settings from the
+  phones' own port, as Snom phones do (#1416).
+- Admin home says a year before the certificate authority of Snom or Algo ends that NeoPBX can no longer check their
+  devices after that day (#3012).
 
 ### Changed
+- A device certificate that is not the maker's counts as none, so a Snom phone that sends one gets its settings by the
+  same rules as a phone without. The fetch log says whether a certificate was not the maker's or has expired, and the
+  audit log has its subject and fingerprint (#3010).
 - A new certificate of the server waits until every desk phone can check it: one from another authority, or without the
   host name the phones use. NeoPBX hands the phones what they need first. The certificates page and Admin home name or
   count the phones that are not ready, and **Use it now** goes ahead. An hour before the old certificate ends the new one
-  comes into use in any case (#2986, #2992).
+  comes into use in any case, and the page names that day (#2986, #2992, #3005).
 - Desk phones get the authority of the server's certificate with their settings where their maker documents a way, and
   check the server with it (#110). Panasonic, Mitel, Cisco ATA, Snom C520 and C620 and Algo get the one of a public
   certificate too (#2987).
@@ -350,6 +367,14 @@
   (#2827).
 
 ### Fixed
+- The line under a chosen filter is straight. Its ends used to bend up.
+- The file of a mixed recording ends exactly where the recording was stopped, or where somebody came into a
+  conference without having heard the announcement, however many keys were pressed before. It needs the new Asterisk
+  image; with an older one the server cuts a little more off (#2996).
+- A parked caller, or one who is transferred, is no longer hung up when Asterisk is slow to ring the next phone. The
+  server tries again, and a parked call waits on its slot meanwhile (#2995).
+- When a dialog asks for your password as you save, it stays open under the question. It keeps what you entered and
+  says why the server refused it (#2994).
 - An external address entered as a host name follows a changed IP address within a minute. Asterisk read it only at
   its start before (#156).
 - Behind a NAT, a line without a From domain tells its provider the external address in From and
@@ -418,9 +443,6 @@
   or internal number of anybody here, and nothing at all when somebody else takes the call over (#2950).
 - On a line whose provider needs the real number, the messages that keep a hidden call's session alive are marked
   private like the call itself. It needs the new Asterisk image (#2958).
-- A call over a line ends by itself when the provider is gone without ending it, and the call log says that the other
-  side was gone. After a minute without audio NeoPBX asks the other side, and an answer keeps the call. Emergency
-  calls never end this way. It needs the new Asterisk image (#2959).
 - A call of the web caller no longer ends after 45 seconds while both sides hear each other and nobody has a camera on.
   It happened with **Video calls between colleagues** on for the department, which is the default. It needs the new
   Asterisk image (#3016).

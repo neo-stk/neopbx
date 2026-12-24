@@ -22,6 +22,9 @@
   again within five minutes. Such an account with a passkey can use it
   instead.
 
+  Asked from a dialog, the question sits on it (over): the dialog keeps what
+  was typed, and shows why the server refused the save after the password.
+
   Inside a Settings section built from several parts the section shows the
   one dialog (own): the parts' hosts stay empty.
 -->
@@ -194,6 +197,7 @@
 
 {#if active && stepUpRequest.open}
 	<Dialog
+		over
 		class="step-up-dialog"
 		title={t('stepup.title')}
 		message={provider ? undefined : passkeyOnly ? t('stepup.message_passkey') : t('stepup.message')}

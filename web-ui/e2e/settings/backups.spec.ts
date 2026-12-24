@@ -16,6 +16,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
 import {
 	answerStepUps,
+	askForPassword,
 	confirm,
 	dialog,
 	nextRequest,
@@ -23,7 +24,6 @@ import {
 	rowMenu,
 	stepUpIfAsked
 } from '../people/actions.ts';
-import { ownerSteppedUp } from './actions.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 test.describe.configure({ mode: 'serial' });
@@ -85,26 +85,22 @@ test('downloads a backup after a step-up', async ({ page }) => {
 	expect((await download).suggestedFilename()).toMatch(/^neopbx-\d{8}-\d{6}-manual-[0-9a-f]{6}\.tar$/);
 });
 
-test('a restore with a wrong passphrase is refused and changes nothing', async ({ page, baseURL }) => {
-	// The question for the password would close the dialog (#2994)
-	await ownerSteppedUp(baseURL!);
+test('a restore with a wrong passphrase is refused and changes nothing', async ({ page }) => {
 	await openTab(page);
 	await rowMenu(page, 'Actions for After the e2e run', 'Restore…');
 	const d = dialog(page, 'Restore backup');
 	await expect(d.getByText(/Everything on this server is replaced/)).toBeVisible();
 	await d.getByLabel('Passphrase').fill('not the passphrase');
+	// The dialog stays under the question for the password, and says why (#2994)
+	await askForPassword(page, '**/api/backups/*/restore', 1);
 	await d.getByRole('button', { name: 'Restore' }).click();
-	await stepUpIfAsked(page, page.getByText('The passphrase does not open this backup.').first());
-	await expect(page.getByText('The passphrase does not open this backup.').first()).toBeVisible({
-		timeout: 20_000
-	});
+	await expect(d.getByText('The passphrase does not open this backup.')).toBeVisible({ timeout: 20_000 });
+	await expect(d.getByLabel('Passphrase')).toHaveValue('not the passphrase');
+	await d.getByRole('button', { name: 'Cancel' }).click();
 	await expect(list(page)).toContainText('Before the phone rollout');
 });
 
-test('finds a backup on a target and refuses a wrong passphrase before it is fetched', async ({
-	page,
-	baseURL
-}) => {
+test('finds a backup on a target and refuses a wrong passphrase before it is fetched', async ({ page }) => {
 	const folder = '/tmp/neopbx-e2e-offsite';
 	try {
 		await openTab(page);
@@ -132,8 +128,6 @@ test('finds a backup on a target and refuses a wrong passphrase before it is fet
 		const row = found.getByRole('listitem').filter({ hasText: 'Kept offsite' });
 		await expect(row).toContainText('Opens with its passphrase');
 		await expectNoAxeViolations(page);
-		// As above
-		await ownerSteppedUp(baseURL!);
 		await row.getByRole('button').click();
 		const d = dialog(page, 'Restore backup');
 		await expect(d.getByText(/Everything on this server is replaced/)).toBeVisible();

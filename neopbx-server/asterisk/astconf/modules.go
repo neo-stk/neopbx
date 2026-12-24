@@ -33,6 +33,10 @@ func requiredModules(cfg Config) []string {
 		// REGEX. Its emergency route finds the next line in a Gosub and
 		// picks the ring time with IF (#2264).
 		"bridge_simple", "func_strings", "app_stack", "func_logic")
+	if len(cfg.InboundFallback.DeviceIDs) > 0 || cfg.InboundFallback.Number != "" {
+		// When the last emergency call was (mayBeCallBack)
+		add("func_db")
+	}
 	if cfg.System.WebSocket {
 		add("res_pjsip_transport_websocket")
 	}

@@ -59,6 +59,33 @@ const LevelHiddenNumbers = 8
 // (#2959, docker/asterisk/silent-line.patch).
 const LevelLines = 9
 
+// LevelLineConnections is the first level of NeoPBX's Asterisk build that
+// takes a line that refuses the connection for one that gives no answer
+// (#2975, docker/asterisk/silent-line.patch), and has the function GLOBAL,
+// with which the failsafe remembers an emergency call that is up (#2976).
+const LevelLineConnections = 10
+
+// LevelNames is the first level of NeoPBX's Asterisk build that sends a
+// line's requests to the addresses the server looked up and checked
+// (docker/asterisk/res_neopbx_names.c, #2991). An older one asks DNS for the
+// lines' names itself.
+const LevelNames = 11
+
+// LevelRecorderTime is the first level of NeoPBX's Asterisk build whose
+// mixed recordings hold silence while somebody presses a key. Before it the
+// file is shorter by as much, and the server cuts it earlier (#2996,
+// docker/asterisk/recorder-time.patch).
+const LevelRecorderTime = 12
+
+// RecordersKeepTime reports whether the connected Asterisk's mixed recordings
+// keep their time while keys are pressed (LevelRecorderTime), false while the
+// server does not know which Asterisk runs.
+func (s *Service) RecordersKeepTime() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.build.Level >= LevelRecorderTime
+}
+
 // LevelAnyStream is the first level of NeoPBX's Asterisk build that keeps a
 // web caller's call up while media arrives on any of its streams (#3016,
 // docker/asterisk/rtp-timeout-any-stream.patch).

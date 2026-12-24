@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // vendorFiles holds every vendor's data, templates and certificates.
@@ -55,8 +56,10 @@ type Vendor struct {
 	Maps   map[string]map[string]string `json:"maps"`
 	Models []*Model                     `json:"models"`
 
-	// pool holds the parsed ClientCA, nil when there is none.
-	pool *x509.CertPool
+	// authorities are the parsed ClientCA and pool holds the same, nil when
+	// there is none.
+	authorities []*x509.Certificate
+	pool        *x509.CertPool
 	// firmware holds vendors/<id>/firmware/*.json by file name.
 	firmware map[string]*FirmwareLine
 }
@@ -259,12 +262,11 @@ func loadCatalog(fsys fs.FS) (*Catalog, error) {
 			if err != nil {
 				return nil, fmt.Errorf("vendor %s: %w", v.ID, err)
 			}
-			if v.pool == nil {
-				v.pool = x509.NewCertPool()
-			}
-			if err := addPEM(v.pool, pemBytes); err != nil {
+			list, err := parseAuthorities(pemBytes)
+			if err != nil {
 				return nil, fmt.Errorf("vendor %s, ca/%s: %w", v.ID, name, err)
 			}
+			v.UseClientCA(append(v.authorities, list...)...)
 		}
 		if v.firmware, err = loadFirmware(fsys, v.ID); err != nil {
 			return nil, err
@@ -331,11 +333,11 @@ func loadFirmware(fsys fs.FS, vendor string) (map[string]*FirmwareLine, error) {
 	return out, nil
 }
 
-// addPEM adds every certificate of a PEM file to the pool. A certificate
+// parseAuthorities reads every certificate of a PEM file. A certificate
 // signed with SHA-1 is skipped: Go refuses such signatures in a chain, so
 // it could never verify a phone.
-func addPEM(pool *x509.CertPool, data []byte) error {
-	n := 0
+func parseAuthorities(data []byte) ([]*x509.Certificate, error) {
+	var out []*x509.Certificate
 	for {
 		var block *pem.Block
 		block, data = pem.Decode(data)
@@ -347,18 +349,17 @@ func addPEM(pool *x509.CertPool, data []byte) error {
 		}
 		cert, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if cert.SignatureAlgorithm == x509.SHA1WithRSA || cert.SignatureAlgorithm == x509.ECDSAWithSHA1 {
 			continue
 		}
-		pool.AddCert(cert)
-		n++
+		out = append(out, cert)
 	}
-	if n == 0 {
-		return fmt.Errorf("no usable certificate")
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no usable certificate")
 	}
-	return nil
+	return out, nil
 }
 
 // Vendors lists the vendors by id.
@@ -373,7 +374,32 @@ func (c *Catalog) Model(id string) *Model { return c.models[id] }
 // UseClientCA replaces the vendor's certificate authority for device
 // certificates. The end-to-end tests use it to let a test CA stand in for
 // the vendor's, which signs real phones only.
-func (v *Vendor) UseClientCA(pool *x509.CertPool) { v.pool = pool }
+func (v *Vendor) UseClientCA(authorities ...*x509.Certificate) {
+	v.authorities, v.pool = authorities, x509.NewCertPool()
+	for _, c := range authorities {
+		v.pool.AddCert(c)
+	}
+}
+
+// ClientCAEnds is when the first of the vendor's authorities ends, the zero
+// time without one. Of an authority that was renewed with its key the last
+// certificate counts.
+func (v *Vendor) ClientCAEnds() time.Time {
+	ends := map[string]time.Time{}
+	for _, c := range v.authorities {
+		k := string(c.RawSubject) + string(c.RawSubjectPublicKeyInfo)
+		if c.NotAfter.After(ends[k]) {
+			ends[k] = c.NotAfter
+		}
+	}
+	var first time.Time
+	for _, t := range ends {
+		if first.IsZero() || t.Before(first) {
+			first = t
+		}
+	}
+	return first
+}
 
 // HasClientCA reports whether the vendor's phones can prove who they are
 // with a certificate NeoPBX can check.

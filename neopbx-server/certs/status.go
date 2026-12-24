@@ -62,6 +62,8 @@ type WaitStatus struct {
 	Source      Source
 	Certificate Info
 	Since       time.Time
+	// Latest is when it comes into use at the latest, whatever phones have.
+	Latest time.Time
 }
 
 // SourceStatus is one source's certificate, or why it has none.
@@ -140,6 +142,9 @@ func (m *Manager) Status() Status {
 	}
 	if w := m.waits; w != nil {
 		st.Waits = &WaitStatus{Source: w.src, Certificate: w.b.Info, Since: w.since}
+		if b := m.active.Load(); b != nil {
+			st.Waits.Latest = waitEnds(b).UTC()
+		}
 	}
 	for _, src := range Sources {
 		ss := SourceStatus{Source: src}

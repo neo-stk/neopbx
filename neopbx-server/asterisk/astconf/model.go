@@ -146,19 +146,33 @@ const (
 	// came in on the line has none, so its messages name nobody here
 	// (docker/asterisk/hidden-caller.patch, #2950).
 	NumberKeptVar = "NPBX_NUMBER_KEPT"
-	// LineSilenceVar is set on the endpoint of every line and bridge: the
+	// LineSilenceVar is set on the endpoint of a line or bridge: the
 	// seconds without audio after which Asterisk asks the other side
 	// whether an answered call is still there. Any answer keeps the call;
 	// without one it ends (docker/asterisk/silent-line.patch, #2959).
+	// AskSilentLines says whether lines get it.
 	LineSilenceVar = "NPBX_LINE_SILENCE_SECONDS"
 	// LineStaysVar marks a line's call that is never asked and so never
 	// ends for silence: an emergency call and one that may be the emergency
 	// service calling back. The engine sets it on their lines' channels, and
-	// the failsafe on the call that dials the line, which hands it on.
+	// the failsafe on the call that dials the line, which hands it on, and on
+	// an incoming one within CallBackSeconds of an emergency call (#2976).
 	LineStaysVar = "NPBX_LINE_STAYS"
+	// EmergencyAtVar is the global variable the engine keeps for the
+	// failsafe: when an emergency call was last up, in seconds since 1970.
+	EmergencyAtVar = "NPBX_EMERGENCY_AT"
+	// CallBackSeconds is how long after an emergency call an incoming call
+	// may be the emergency service calling back
+	// (engine.EmergencyCallBackWindow).
+	CallBackSeconds = 3600
 	// LineSilenceSeconds is LineSilenceVar's time. Being asked costs a call
 	// nothing, so the time needs no setting.
 	LineSilenceSeconds = 60
+	// AskSilentLines gives every line and bridge LineSilenceVar. It is off:
+	// calls over a line do not end by themselves for now when the provider
+	// is gone (a fault in Asterisk, details with the lead). The call tests
+	// set Trunk.SilenceSeconds, which works without it.
+	AskSilentLines = false
 	// MaxEmergencyHops is how many trunks an emergency route may name: far
 	// more than any server has lines (lines have no limit of their own),
 	// so the failsafe keeps every line the engine's order has (#1997).
@@ -244,6 +258,11 @@ type Config struct {
 	// RequestLimit is how many SIP requests an address and a phone may
 	// send (neopbx_limits.conf, limits.go).
 	RequestLimit RequestLimit
+	// Names are the trunks' host names and where they lead (Names.Records):
+	// Asterisk sends to these addresses and asks no name server for them
+	// (neopbx_names.conf, #2991). A name without records leads nowhere. One
+	// that is not in it is Asterisk's to look up.
+	Names map[string]NameRecords
 	// Modules lists the Asterisk modules to load, with or without ".so".
 	// modules.conf turns autoload off and loads exactly these. The modules
 	// the generated files need are written as "require", so Asterisk stops
@@ -719,8 +738,9 @@ type Trunk struct {
 	// NATOff turns off the NAT helpers (symmetric RTP, forced rport,
 	// contact rewriting) for a provider that wants them off.
 	NATOff bool
-	// SilenceSeconds is LineSilenceVar's time when it is not
-	// LineSilenceSeconds; the call tests shorten it.
+	// SilenceSeconds is LineSilenceVar's time for this line, whatever
+	// AskSilentLines says; only the call tests set it. Zero means
+	// LineSilenceSeconds, or never without AskSilentLines.
 	SilenceSeconds int
 }
 

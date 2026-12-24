@@ -31,6 +31,7 @@ const (
 	FilePJSIPACL       = "pjsip_acl.conf"
 	FileManager        = "manager.conf"
 	FileLimits         = "neopbx_limits.conf"
+	FileNames          = "neopbx_names.conf"
 )
 
 // staticFiles are written so that every module NeoPBX's Asterisk build
@@ -108,6 +109,7 @@ func Render(cfg Config) (Files, error) {
 		FilePJSIPACL:       renderACL,
 		FileManager:        renderManager,
 		FileLimits:         renderLimits,
+		FileNames:          renderNames,
 	} {
 		b, err := fn(cfg).bytes()
 		if err != nil {
@@ -732,7 +734,7 @@ func renderTrunks(cfg Config) *confWriter {
 			}
 		}
 
-		for i, matches := range trunkSources(cfg.System, t) {
+		for i, matches := range trunkSources(cfg, t) {
 			section := name
 			if i > 0 {
 				section = fmt.Sprintf("%s-match%d", name, i+1)
@@ -752,9 +754,12 @@ func renderTrunks(cfg Config) *confWriter {
 // come from, one group per identify object: the host, the outbound proxy,
 // the same of the second server, whose calls are the line's also before
 // any failover, since providers send from either (#213), and the match
-// entries. Every host name is an object of its own, since Asterisk drops a
-// whole object when one name in it has no DNS records (#2656).
-func trunkSources(s System, t Trunk) [][]string {
+// entries. A host name stands for the addresses it gave (Config.Names), so
+// Asterisk asks no name server for them (#2991). A name nobody looked up is an
+// object of its own, since Asterisk drops a whole object when
+// one name in it has no DNS records (#2656).
+func trunkSources(cfg Config, t Trunk) [][]string {
+	s := cfg.System
 	servers := []string{t.Host}
 	if proxySource(s, t.OutboundProxy) {
 		servers = append(servers, t.OutboundProxy)
@@ -766,23 +771,35 @@ func trunkSources(s System, t Trunk) [][]string {
 		}
 	}
 	seen := map[string]bool{}
-	var rest []string
-	for i, m := range append(servers, t.Match...) {
-		if p, err := netip.ParsePrefix(m); err == nil {
-			m = p.Masked().String()
-		}
-		if m == "" || seen[m] || slices.Contains(t.NoSource, m) {
+	var first, rest []string
+	for i, h := range append(servers, t.Match...) {
+		if slices.Contains(t.NoSource, h) {
 			continue
 		}
-		seen[m] = true
-		if i > 0 {
-			rest = append(rest, m)
+		from := []string{h}
+		if r, ok := cfg.Names[nameKey(h)]; ok {
+			from = nil
+			for _, a := range r.Sources {
+				from = append(from, a.String())
+			}
+		}
+		for _, m := range from {
+			if p, err := netip.ParsePrefix(m); err == nil {
+				m = p.Masked().String()
+			}
+			if m == "" || seen[m] || slices.Contains(t.NoSource, m) {
+				continue
+			}
+			seen[m] = true
+			if i == 0 {
+				first = append(first, m)
+			} else {
+				rest = append(rest, m)
+			}
 		}
 	}
 	sort.Strings(rest)
-	if seen[t.Host] {
-		rest = append([]string{t.Host}, rest...)
-	}
+	rest = append(first, rest...)
 	var out [][]string
 	addresses := -1
 	for _, m := range rest {
@@ -852,10 +869,12 @@ func lineIdentity(w *confWriter, t Trunk) {
 		w.setBool("send_connected_line", false)
 	}
 	silence := t.SilenceSeconds
-	if silence == 0 {
+	if silence == 0 && AskSilentLines {
 		silence = LineSilenceSeconds
 	}
-	w.set("set_var", fmt.Sprintf("%s=%d", LineSilenceVar, silence))
+	if silence > 0 {
+		w.set("set_var", fmt.Sprintf("%s=%d", LineSilenceVar, silence))
+	}
 }
 
 // renderSecondEndpoint writes the endpoint and AOR calls out to a line's

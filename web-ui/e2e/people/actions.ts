@@ -61,6 +61,16 @@ export async function answerStepUps(page: Page): Promise<void> {
 	await page.addLocatorHandler(dialog(page, 'Confirm it is you'), () => stepUp(page, e2ePassword()));
 }
 
+/** The next requests to a path are answered as when the last password is too long ago */
+export async function askForPassword(page: Page, path: string, times: number): Promise<void> {
+	await page.route(
+		path,
+		(route) =>
+			route.fulfill({ status: 403, json: { error: 'Confirm your password.', code: 'step_up_required' } }),
+		{ times }
+	);
+}
+
 /** Waits for what a save leads to, and answers the step-up dialog when it comes before, and later on */
 export async function stepUpIfAsked(
 	page: Page,

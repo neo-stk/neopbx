@@ -1,0 +1,113 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+)
+
+// A dial Asterisk did not answer in time says nothing about the phone it was for:
+// Asterisk stood still, and somebody waits for that phone. So the leg waits and the
+// dial is tried again, for dialAgainFor at most, before the application hears that
+// the phone cannot be reached (#2995). Each try has a channel of its own; the one
+// before is hung up should Asterisk still make it (ari.Client.Originate). An
+// emergency call never waits: it goes to its next line at once.
+
+const (
+	// dialAgainWait is the pause before each try.
+	dialAgainWait = time.Second
+	// dialAgainFor is how long after the first try the last one begins.
+	dialAgainFor = 30 * time.Second
+)
+
+// unanswered reports whether a request failed because Asterisk gave no answer:
+// it was not refused, and may still be carried out.
+func unanswered(err error) bool {
+	var a *asterisk.Error
+	if errors.As(err, &a) && a.Status != 0 {
+		return false
+	}
+	return errors.Is(err, asterisk.ErrUnavailable) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// dialAgain has a leg wait for its next try. The call's ring time begins once no
+// dial waits any more (AfterDials).
+func (c *Call) dialAgain(l *Leg, req asterisk.OriginateRequest) {
+	c.held++
+	l.unmade = true
+	req.ID = c.renameLeg(l)
+	c.Logger().Warn("Asterisk did not answer a dial in time; it is tried again", "device", l.Device.ID)
+	until := c.e.now().Add(dialAgainFor)
+	c.e.after(dialAgainWait, func() { c.tryDial(l, req, until) })
+}
+
+// renameLeg gives a leg the name of its next channel. Asterisk may still make the
+// one before, whose events and end are not the leg's any more.
+func (c *Call) renameLeg(l *Leg) asterisk.ChannelID {
+	c.seq++
+	delete(c.e.legs, l.Channel)
+	l.Channel = asterisk.ChannelID(fmt.Sprintf("%s-%d", c.ID, c.seq))
+	c.e.legs[l.Channel] = l
+	c.syncLeg(l)
+	return l.Channel
+}
+
+// tryDial asks Asterisk beside the loop, so no other call waits for the answer.
+func (c *Call) tryDial(l *Leg, req asterisk.OriginateRequest, until time.Time) {
+	e := c.e
+	if c.ended || l.Gone {
+		c.dialWent()
+		return
+	}
+	l.asking = true
+	port, parent, timeout := e.port, e.runCtx, e.cfg.CommandTimeout
+	answer := e.later(func(handle func()) { handle() })
+	go func() {
+		ctx, cancel := context.WithTimeout(parent, timeout)
+		_, err := port.Originate(ctx, req)
+		cancel()
+		answer(func() { c.dialled(l, req, until, err) })
+	}()
+}
+
+// dialled takes the answer to a try.
+func (c *Call) dialled(l *Leg, req asterisk.OriginateRequest, until time.Time, err error) {
+	over, early := c.ended || l.Gone, l.early
+	l.asking, l.early = false, nil
+	switch {
+	case err == nil && over:
+		c.dialWent()
+		c.e.lateChannel(req.ID, "leg")
+	case err == nil:
+		l.unmade = false
+		c.dialWent()
+		for _, ev := range early {
+			c.e.dispatch(l, ev)
+		}
+	case !over && unanswered(err) && c.e.now().Before(until):
+		req.ID = c.renameLeg(l)
+		c.e.after(dialAgainWait, func() { c.tryDial(l, req, until) })
+	default:
+		c.dialWent()
+		if over {
+			return
+		}
+		c.Logger().Warn("Asterisk did not make a channel; its phone counts as out of reach", "device", l.Device.ID, "err", err)
+		l.Result = LegUnavailable
+		c.e.dispatch(l, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: l.Channel}, Cause: asterisk.CauseSubscriberAbsent})
+	}
+	if c.dirty && !c.ended {
+		c.save()
+	}
+}
+
+// noChannelSince reports whether Asterisk made no channel for any leg the call
+// dialled since it had n, and there is one.
+func (c *Call) noChannelSince(n int) bool {
+	legs := c.legs[min(n, len(c.legs)):]
+	return len(legs) > 0 && !slices.ContainsFunc(legs, func(l *Leg) bool { return !l.unmade })
+}
