@@ -58,7 +58,7 @@ func TestCallFlowRoutesKeepDraftsVersionsAndSecrets(t *testing.T) {
 		if a := owner.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}); a.status != 422 || a.code() != "call_flow_has_problems" {
 			t.Fatalf("a draft with errors was published: %d %s", a.status, a.raw)
 		}
-		// Open outputs are named as the designer labels them, not by
+		// Open outputs are named as the editor labels them, not by
 		// their ids.
 		open := map[string]any{}
 		for k, v := range draft {
@@ -78,8 +78,8 @@ func TestCallFlowRoutesKeepDraftsVersionsAndSecrets(t *testing.T) {
 				said = append(said, f["message"].(string))
 			}
 		}
-		if len(said) != 2 || !strings.Contains(strings.Join(said, " "), "output Key 1 leads") ||
-			!strings.Contains(strings.Join(said, " "), "output Invalid leads") {
+		if len(said) != 2 || !strings.Contains(strings.Join(said, " "), "yet at: Presses 1.") ||
+			!strings.Contains(strings.Join(said, " "), "yet at: Wrong key.") {
 			t.Errorf("open ports said %q", said)
 		}
 		// A document that is no call flow at all is refused.

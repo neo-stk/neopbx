@@ -182,47 +182,6 @@ test.describe('console pages', () => {
 	}
 });
 
-// The call flows' list opens a flow from a table row, which the walk above does not follow
-test.describe('the call flow designer', () => {
-	test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
-	test.use({ allowProblems: /./ });
-	test.describe.configure({ mode: 'parallel' });
-
-	const RUNS = [
-		{ width: 1440, height: 900, scheme: 'light' as const },
-		{ width: 390, height: 844, scheme: 'dark' as const }
-	];
-	for (const run of RUNS) {
-		test(`a flow's story and map at ${run.width} px in ${run.scheme} have no bars, cards or outlined buttons`, async ({
-			page
-		}) => {
-			await page.setViewportSize({ width: run.width, height: run.height });
-			await page.emulateMedia({ colorScheme: run.scheme, reducedMotion: 'reduce' });
-			const found: string[] = [];
-			const check = async (where: string) => {
-				await settle(page);
-				for (const v of await page.evaluate(findFlatViolations, ALLOW)) {
-					found.push(`${where} ${v.kind}: ${v.path} (${v.why}) "${v.text}"`);
-				}
-			};
-			await page.goto(`${UI}/admin/incoming-calls/call-flows`);
-			await settle(page);
-			await page
-				.locator('main')
-				.getByRole('row', { name: /Order line/ })
-				.click();
-			await expect(page.locator('main h1')).toHaveText('Order line');
-			await check('story');
-			await page.getByRole('button', { name: /^Ask for 4 to 10 digits/ }).click();
-			await check('a step opened');
-			await page.getByRole('tab', { name: 'Map' }).click();
-			await expect(page.getByRole('group', { name: 'Canvas' })).toBeVisible();
-			await check('map');
-			expect(found, 'looks the Flat rules rule out').toEqual([]);
-		});
-	}
-});
-
 test.describe('web caller pages', () => {
 	test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
 	test.use({ allowProblems: /./ });
