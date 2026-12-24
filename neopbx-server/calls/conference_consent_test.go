@@ -57,6 +57,12 @@ const (
 // to hear the notice.
 func openRecordedRoom(t *testing.T) *recordedRoom {
 	t.Helper()
+	return openRecordedRoomWith(t, nil)
+}
+
+// openRecordedRoomWith does it on an Asterisk that freezes, when f is set.
+func openRecordedRoomWith(t *testing.T, f *frozen) *recordedRoom {
+	t.Helper()
 	src := &roomSource{room: engine.ConferenceRoom{ID: "1", Number: "800", Name: "Weekly call", DepartmentID: "1", Announce: engine.AnnounceNone}}
 	setup, svc := recordingRestartSetup(t, nil, func(*recording.Settings) {})
 	setup.Extensions = append(setup.Extensions, calls.Extension{ID: "dave", Number: "204", Name: "Dave Example", DepartmentID: "d1",
@@ -83,7 +89,13 @@ func openRecordedRoom(t *testing.T) *recordedRoom {
 			}}
 		return started
 	}
+	if f != nil {
+		f.install(&setup)
+	}
 	r := &recordedRoom{t: t, pbx: calls.Start(t, setup), src: src, svc: svc}
+	if f != nil {
+		f.is(r.pbx)
+	}
 	r.pbx.WaitRegistered()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(cancel)

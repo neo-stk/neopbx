@@ -1305,6 +1305,15 @@ func (p *PBX) AssertIdle(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
+			// On a busy machine one look takes seconds, so the last one may be
+			// from right after the hang-up (#2964): what is left is there still
+			again, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if now = p.leftovers(again); now == "" {
+				return
+			} else if again.Err() == nil {
+				last = now
+			}
 			if p.setup.OmitFailureLogs {
 				p.t.Error("calls: phone system did not become idle")
 				return

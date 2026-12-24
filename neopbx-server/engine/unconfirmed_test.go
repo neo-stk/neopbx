@@ -99,3 +99,18 @@ func TestANameThatWasGivenUpIsNotUsedAgain(t *testing.T) {
 	h.advance(10 * time.Second)
 	h.assertClean()
 }
+
+// A channel the engine asked for comes after its call is over. It is hung up and
+// is no call in the journal (#2964).
+func TestAChannelThatComesAfterItsCallIsNoCall(t *testing.T) {
+	h := newHarness(t)
+	h.device(h.user("bob", "202", "Bob"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+	if _, err := h.ast.Originate(t.Context(), asterisk.OriginateRequest{ID: "c9-1", Endpoint: "PJSIP/" + EndpointPrefix + "b1", AppArgs: []string{"leg", "c9"}, Timeout: time.Minute}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(5 * time.Second)
+	if all := h.journal.All(); len(all) != 0 {
+		t.Errorf("the journal has %+v", all)
+	}
+	h.assertClean()
+}

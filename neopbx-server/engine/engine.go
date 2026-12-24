@@ -721,6 +721,9 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.syncParkLamps()
 		// Snapshot writes that waited for the connection
 		e.snaps.next()
+		for name, g := range e.givenUp {
+			e.lookFor(name, g) // it may have begun unseen
+		}
 		for _, fn := range e.connectWatchers {
 			fn()
 		}
@@ -748,6 +751,10 @@ func (e *Engine) handle(ev asterisk.Event) {
 		if len(ev.Args) > 0 && ev.Args[0] == astconf.FaxDoneArg {
 			// A fax that ran on while the server restarted: no call.
 			e.faxReturned(ev.Channel)
+			return
+		}
+		if len(ev.Args) > 0 && (ev.Args[0] == "leg" || ev.Args[0] == "snoop") {
+			e.lateChannel(ev.Channel.ID, ev.Args[0])
 			return
 		}
 		e.newCall(ev)

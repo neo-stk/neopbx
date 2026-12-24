@@ -321,6 +321,23 @@ func (c *Call) Unconfirmed(name string) bool {
 	return v != ""
 }
 
+// lateChannel hangs up a channel the engine asked for and has forgotten:
+// Asterisk made it after the engine gave it up, or its call ended meanwhile. It
+// is no call of its own.
+func (e *Engine) lateChannel(id asterisk.ChannelID, kind string) {
+	if e.heldChans[id] {
+		return
+	}
+	e.log.Warn("a channel came after it was given up; it is hung up", "channel", id, "kind", kind)
+	e.beside(func(ctx context.Context, p asterisk.Port) error {
+		return p.Hangup(ctx, id, asterisk.CauseNormal)
+	}, func(err error) {
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.after(giveUpLast, func() { e.lateChannel(id, kind) })
+		}
+	})
+}
+
 // GiveUpRecording has the engine stop and remove a recording a companion asked
 // for and that had not begun when it ended it, should it still begin. of is the
 // channel it records, "" for the call's bridge.

@@ -140,6 +140,8 @@ type Client struct {
 
 	mu      sync.Mutex
 	running bool
+	// over is closed when Run ended.
+	over chan struct{}
 	// eventsUp is true while the event connection is up and its events
 	// reach the client.
 	eventsUp atomic.Bool
@@ -202,6 +204,13 @@ func New(cfg Config) (*Client, error) {
 	}, nil
 }
 
+// ended is closed once Run ended; nil, which never is, before it ran.
+func (c *Client) ended() <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.over
+}
+
 // Events returns the event stream.
 func (c *Client) Events() <-chan asterisk.Event { return c.events }
 
@@ -213,11 +222,12 @@ func (c *Client) Run(ctx context.Context) error {
 		c.mu.Unlock()
 		return errors.New("ari: Run is already running")
 	}
-	c.running = true
+	c.running, c.over = true, make(chan struct{})
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
 		c.running = false
+		close(c.over)
 		c.mu.Unlock()
 	}()
 

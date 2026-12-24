@@ -26,7 +26,8 @@ type dyingPort struct {
 
 func (p dyingPort) StopRecording(ctx context.Context, name string) error {
 	if p.dead.Load() {
-		return nil
+		<-ctx.Done() // nobody answers
+		return asterisk.NewError("stop recording", asterisk.ErrUnavailable, "the server is gone")
 	}
 	return p.Port.StopRecording(ctx, name)
 }

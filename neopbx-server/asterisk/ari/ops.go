@@ -72,7 +72,7 @@ func (c *Client) Originate(ctx context.Context, req asterisk.OriginateRequest) (
 		var w wireChannel
 		if err := c.do(ctx, "originate channel", http.MethodPost, "channels", q, body, &w, nil); err != nil {
 			if noAnswer(err) {
-				c.hangUpLater(req.ID)
+				c.hangUpLater(req.ID, true)
 			}
 			return asterisk.Channel{}, err
 		}
@@ -81,11 +81,11 @@ func (c *Client) Originate(ctx context.Context, req asterisk.OriginateRequest) (
 	// Registered before the create request: StasisStart can come before
 	// its answer.
 	entered := c.awaitStart(req.ID)
-	defer c.forgetStart(req.ID)
+	defer c.forgetStart(req.ID, entered)
 	var w wireChannel
 	if err := c.do(ctx, "create channel", http.MethodPost, "channels/create", q, body, &w, nil); err != nil {
 		if noAnswer(err) {
-			c.hangUpLater(req.ID)
+			c.hangUpLater(req.ID, true)
 		}
 		return asterisk.Channel{}, err
 	}
@@ -103,7 +103,7 @@ func (c *Client) Originate(ctx context.Context, req asterisk.OriginateRequest) (
 		err = c.dialChannel(ctx, req.ID, dq)
 	}
 	if err != nil {
-		c.hangUpLater(req.ID)
+		c.hangUpLater(req.ID, false)
 		return asterisk.Channel{}, err
 	}
 	return w.model(), nil
@@ -122,10 +122,13 @@ func (c *Client) awaitStart(id asterisk.ChannelID) chan struct{} {
 	return done
 }
 
-func (c *Client) forgetStart(id asterisk.ChannelID) {
+// forgetStart ends what awaitStart began, unless another one waits by now.
+func (c *Client) forgetStart(id asterisk.ChannelID, waited chan struct{}) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
-	delete(c.starting, id)
+	if c.starting[id] == waited {
+		delete(c.starting, id)
+	}
 }
 
 // started is called by the event reader with every StasisStart.
@@ -192,15 +195,56 @@ func noAnswer(err error) bool {
 	return errors.As(err, &aerr) && aerr.Status == 0 && errors.Is(err, asterisk.ErrUnavailable)
 }
 
-// hangUpLater hangs up a channel the client made for a request that
-// failed. It does not wait: the hang-up runs in its own goroutine, limited
-// by Config.RequestTimeout, so the caller's deadline holds.
-func (c *Client) hangUpLater(id asterisk.ChannelID) {
+// How long hangUpLater looks for a channel Asterisk did not say it made: such a
+// request is carried out moments after a busy Asterisk goes on.
+const (
+	hangUpFirst = 100 * time.Millisecond
+	hangUpLast  = 5 * time.Second
+	hangUpFor   = time.Minute
+)
+
+// hangUpLater hangs up a channel the client made for a request that failed,
+// without waiting: it runs in its own goroutine, so the caller's deadline holds.
+// It tries until Asterisk took it. unanswered says that Asterisk did not answer
+// the request that makes the channel and may still carry it out, so one it does
+// not know is looked for again, at once when it enters the application, until
+// Asterisk has not known it for hangUpFor (#2964).
+func (c *Client) hangUpLater(id asterisk.ChannelID, unanswered bool) {
+	entered := c.awaitStart(id)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), c.cfg.RequestTimeout)
-		defer cancel()
-		if err := c.Hangup(ctx, id, asterisk.CauseFailure); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-			c.log.Warn("could not hang up a channel whose dial failed", "channel", id, "err", err)
+		defer c.forgetStart(id, entered)
+		wait, pause, warned := (<-chan struct{})(entered), hangUpFirst, false
+		for unknown := (time.Time{}); ; pause = min(2*pause, hangUpLast) {
+			ctx, cancel := context.WithTimeout(context.Background(), c.cfg.RequestTimeout)
+			err := c.Hangup(ctx, id, asterisk.CauseFailure)
+			cancel()
+			now := c.clock.Now()
+			switch {
+			case err == nil:
+				return
+			case !errors.Is(err, asterisk.ErrNotFound):
+				unknown = time.Time{}
+				if !warned {
+					warned = true
+					c.log.Warn("could not hang up a channel whose dial failed; it is tried again", "channel", id, "err", err)
+				}
+			case !unanswered:
+				return
+			case unknown.IsZero():
+				unknown = now
+			case now.Sub(unknown) >= hangUpFor:
+				return
+			}
+			t := c.clock.NewTimer(pause)
+			select {
+			case <-wait:
+				wait = nil
+			case <-t.C():
+			case <-c.ended():
+				t.Stop()
+				return
+			}
+			t.Stop()
 		}
 	}()
 }

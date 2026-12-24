@@ -365,6 +365,11 @@ func (r *recorder) catchUp(c *engine.Call) {
 		r.objected = true
 	case "stopped", "call_ended", ResultFax:
 		r.stopped = r.stopped || r.span == nil
+	case "failed":
+		if last.EndedAt.Equal(last.StartedAt) {
+			// It never ran, and the call said so: that holds until the parties change
+			r.autoTried, r.flowTried = true, true
+		}
 	}
 	var runs []started
 	atStart := r.svc.atStart.Load()
@@ -511,7 +516,7 @@ func (r *recorder) endLeft(c *engine.Call, runs []started) {
 			if w.End != nil {
 				e = *w.End
 			}
-			if !slices.ContainsFunc(m.Tracks, func(name string) bool { return !c.Unconfirmed(name) }) {
+			if t := w.Start.Tracks; len(t) > 0 && !slices.ContainsFunc(t, func(name string) bool { return !c.Unconfirmed(name) }) {
 				// The former server stopped before it knew that it began: the
 				// engine removes it
 				e.Empty = true

@@ -3,6 +3,7 @@ package recording
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -227,6 +228,30 @@ func TestASideThatBeginsLateIsRecordedWhileTheCallSaysSo(t *testing.T) {
 		}
 		h.assertClean()
 	}
+}
+
+// The snapshot of the call is from before its recording was given up. The next
+// server does not record the call after all: people were told that it is not.
+func TestTheNextServerKeepsToARecordingThatNeverRan(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
+	h.ast.LateRecordings(1)
+	a := h.callUp()
+	h.advance(2 * time.Second)
+	old := h.snapshots()
+	for name, v := range old {
+		if !strings.Contains(v, `"auto_tried":true`) {
+			t.Fatalf("the snapshot does not say it was tried: %s", v)
+		}
+		old[name] = strings.Replace(v, `"auto_tried":true`, `"auto_tried":false`, 1)
+	}
+	h.restartWith(old)
+	h.advance(5 * time.Second)
+	if st, err := h.svc.CallState(t.Context(), h.eng.WithCall, "c1", "1"); err != nil || st.Recording {
+		t.Errorf("after the restart: %+v %v", st, err)
+	}
+	a.HangUp()
+	h.advance(5 * time.Second)
+	h.nothingLeft("after the call", 0)
 }
 
 // Asterisk restarted as well and forgot everything: the journal says that the
