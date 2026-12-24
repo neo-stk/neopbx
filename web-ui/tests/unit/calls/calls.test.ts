@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The call pages' logic (lib/calls) with answers recorded from a seeded
  * server (tests/fixtures/calls): the call log's view and query, the

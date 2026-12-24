@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Fax calls in the console's call views (src/lib/fax/calls.ts): the word,
  * the box and direction, how far the fax got, and that a fax call keeps

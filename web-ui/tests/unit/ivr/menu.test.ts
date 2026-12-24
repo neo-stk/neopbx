@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { Extension, IVRMenu, IVROption } from '../../../src/lib/api/ivr.ts';
 import {

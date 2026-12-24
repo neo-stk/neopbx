@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The help under "New numbers take faxes" names the three costs of a number
  * that listens for fax machines (decision P104) in every language (#1585):

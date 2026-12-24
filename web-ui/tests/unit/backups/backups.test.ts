@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › Backups without DOM: the schedule's values and request, the
  * checks of the schedule, the passphrase and the target sheet, the body of

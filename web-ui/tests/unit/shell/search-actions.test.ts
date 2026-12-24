@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Things to do and recent searches in the search of the top bar.
  */

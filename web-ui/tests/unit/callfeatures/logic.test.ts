@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic of the parking, conference room and hot desking pages: the
  * PIN and code rules (the server's, said before a save), what the sheets

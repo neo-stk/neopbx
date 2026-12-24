@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Every box of a query comes page by page: a server has a box for every
  * person, more than one page of the API holds (500).

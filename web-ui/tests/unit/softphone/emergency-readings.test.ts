@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The web caller reads every dialled string of the server's readings
  * (numbering/testdata/emergency_readings.json, which the server's own code

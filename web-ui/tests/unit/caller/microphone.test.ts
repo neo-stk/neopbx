@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * What the call screen says about a call's microphone (P84a): only an
  * emergency call the far end can't hear shows the note, and only while the

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * How a running fax moves between two messages (src/lib/fax/pace.ts). The
  * apps draw the same: apps/mobile/test/features/fax/fax_pace_test.dart has

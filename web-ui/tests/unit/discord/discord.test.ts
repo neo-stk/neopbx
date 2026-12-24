@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The Discord pages' logic (lib/discord/discord.ts): channel names as the
  * bot sees them, a test's sentence, who gets into a channel and what the

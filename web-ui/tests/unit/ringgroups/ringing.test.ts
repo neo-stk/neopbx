@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { applyRingGroupCall, ringingIn, type RingingNow } from '../../../src/lib/ringgroups/ringing.ts';
 

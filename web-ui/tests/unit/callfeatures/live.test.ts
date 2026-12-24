@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The live events of parking, conference rooms and hot desking: which
  * events load a page again, and that several in a moment load once.

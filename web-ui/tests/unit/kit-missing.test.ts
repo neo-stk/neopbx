@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A checkout without the kit's submodule (git worktree add makes one) gets
  * it at the first Vite, vitest or svelte-kit sync; when it can't, the one
