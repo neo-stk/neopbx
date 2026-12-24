@@ -495,6 +495,41 @@ func (n *Names) Restore(conf []byte) {
 	}
 }
 
+// Led are the endpoints and registrations of trunks whose requests go
+// elsewhere with the records now than with those before: moved the endpoints,
+// first the registrations at a name that led nowhere before.
+func Led(trunks []Trunk, before, now map[string]NameRecords) (moved, first []string) {
+	look := func(t Trunk, endpoint, registration string) {
+		name := nameKey(t.nextHop())
+		was, is := before[name], now[name]
+		if len(is.Host)+len(is.Servers) == 0 || slices.Equal(was.Host, is.Host) &&
+			maps.EqualFunc(was.Servers, is.Servers, func(a, b []Target) bool { return slices.Equal(a, b) }) {
+			return
+		}
+		moved = append(moved, endpoint)
+		if registration != "" && len(was.Host)+len(was.Servers) == 0 {
+			first = append(first, registration)
+		}
+	}
+	for _, t := range trunks {
+		if t.Mode == TrunkPeer {
+			continue
+		}
+		registration, second := "", ""
+		if t.Mode == TrunkRegister {
+			registration = TrunkEndpoint(t.ID)
+			if t.SecondRegisters {
+				second = SecondRegistration(t.ID)
+			}
+		}
+		look(t, TrunkEndpoint(t.ID), registration)
+		if t.Second != nil {
+			look(t.atSecond(), SecondEndpoint(t.ID), second)
+		}
+	}
+	return moved, first
+}
+
 // TrunkNames are the host names among the trunks' hosts, match entries and
 // outbound proxies, sorted.
 func TrunkNames(trunks []Trunk) []string {

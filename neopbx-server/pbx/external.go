@@ -170,6 +170,40 @@ func (s *Service) lookAgain(ctx context.Context) astconf.Changed {
 	return c
 }
 
+// followNames has Asterisk ask the lines' servers at once that a reload
+// brought new addresses for. Asterisk gives a line that did not answer the
+// last time no call, an emergency call neither, and asks again only after a
+// minute. A line that signs in at a name that led nowhere until now does it
+// now.
+func (s *Service) followNames(cfg astconf.Config) {
+	before := s.ledTo
+	s.ledTo = cfg.Names
+	if s.o.Control == nil {
+		return
+	}
+	moved, first := astconf.Led(cfg.Trunks, before, cfg.Names)
+	life := s.life
+	if life == nil {
+		life = context.Background()
+	}
+	go func() {
+		for _, endpoint := range moved {
+			ctx, cancel := context.WithTimeout(life, 5*time.Second)
+			err := s.Qualify(ctx, endpoint)
+			cancel()
+			if err != nil && life.Err() == nil {
+				logging.Logf("pbx", "WARN: Asterisk did not ask the provider of %s after its address changed: %v", endpoint, err)
+			}
+		}
+		for _, name := range first {
+			// One that is under way brings its own answer
+			if err := s.signInNow(life, name); err == nil {
+				s.WatchRegistration(name)
+			}
+		}
+	}()
+}
+
 // overIPv6 are the decided IP versions.
 func (s *Service) overIPv6() map[string]bool {
 	if f := s.families.Load(); f != nil {

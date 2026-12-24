@@ -370,7 +370,9 @@ type Service struct {
 	// readNames says that the written ones were read, only applies touch it.
 	names     astconf.Names
 	readNames bool
-	families  atomic.Pointer[lineFamilies]
+	// ledTo are the records of the names Asterisk has, for followNames
+	ledTo    map[string]astconf.NameRecords
+	families atomic.Pointer[lineFamilies]
 	// withoutAddress are the lines that take emergency calls only while
 	// the external address is unknown (noteLinesWithoutAddress).
 	withoutAddress atomic.Pointer[[]string]
@@ -1309,6 +1311,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		for _, name := range moving {
 			s.WatchRegistration(name)
 		}
+	}
+	if err == nil && slices.Contains(res.Reloaded, astconf.ModuleNames) && !slices.Contains(rl.skipped, astconf.ModuleNames) {
+		s.followNames(model.Asterisk)
 	}
 	if held {
 		s.cmu.Lock()

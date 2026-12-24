@@ -180,6 +180,9 @@ type Setup struct {
 	// certificate of Asterisk's own TLS listener, so it needs a device with
 	// SRTP.
 	Streams bool
+	// StreamNames are host names on that certificate besides the addresses,
+	// for a line on TLS whose provider is a name.
+	StreamNames []string
 	// Country is the server's country, whose emergency numbers Asterisk
 	// and the simulator's sink know; empty means "DE".
 	Country string
@@ -453,7 +456,7 @@ func Start(t *testing.T, s Setup) *PBX {
 				if host != nil {
 					addresses = append(addresses, host.IP, p.PublicIP)
 				}
-				if p.tls, err = newTestCert(addresses...); err != nil {
+				if p.tls, err = newTestCert(append(addresses, s.StreamNames...)...); err != nil {
 					return nil, nil, err
 				}
 				return p.tls.certPEM, p.tls.keyPEM, nil
