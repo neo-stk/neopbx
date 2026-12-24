@@ -416,7 +416,7 @@ func TestInboundCallTransferredToAnOutsideNumber(t *testing.T) {
 	must(t, in.Transfer(ctx, carriersim.National(carriersim.ToneNumber(tone))))
 	must(t, in.WaitEnded(ctx))
 	must(t, out.HearsOnly(ctx, tone))
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.Number != carriersim.National(carriersim.ToneNumber(tone)) || sim.CallerNumber != carriersim.AddressDID(1) {
 		t.Errorf("the simulator saw %+v; want the number from alice with her caller ID", sim)

@@ -252,7 +252,7 @@ func TestAPhoneOnTLSWithoutTheServersCertificateCallsTheEmergencyServices(t *tes
 		t.Fatal(err)
 	}
 	must(t, out.WaitAnswered(ctxCall))
-	sim, err := p.Carrier.WaitRecord(ctxCall, func(r carriersim.Record) bool { return r.Emergency() })
+	sim, err := p.Carrier.WaitRecord(p.Context(), func(r carriersim.Record) bool { return r.Emergency() })
 	must(t, err)
 	if sim.Number != "112" || sim.CallerNumber != callerID {
 		t.Errorf("the emergency sink saw %+v", sim)

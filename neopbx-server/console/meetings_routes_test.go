@@ -251,6 +251,46 @@ func TestMeetingRecordingsFollowRecordingRights(t *testing.T) {
 	}
 }
 
+// Who runs a meeting reads why it is not recorded any more, its guests do not,
+// and Admin home has a row with the reason (#2962).
+func TestWhoRunsAMeetingAndAdminHomeReadWhyItsRecordingFailed(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, _ := meetingServer(t, db)
+		owner := s.setup()
+		s.addUser(owner, "anna", s.department(owner, "Sales"), "user")
+		anna := s.login("anna", "anna-password", "192.0.2.20")
+		m := anna.do("POST", "/api/meetings", map[string]any{"title": "Stand-up"}).want(t, 201, "meeting").data()
+		page := "/api/meet/" + m["link"].(string)
+		organiser := anna.withKey(anna.do("POST", page+"/join", map[string]any{"name": "Anna"}).want(t, 201, "Anna").data()["key"].(string))
+		kai := s.client("198.51.100.7")
+		guest := kai.withKey(kai.do("POST", page+"/join", map[string]any{"name": "Kai"}).want(t, 201, "Kai").data()["key"].(string))
+		reads := func(who string, c *client, want string) {
+			t.Helper()
+			st := c.do("GET", page+"/me", nil).want(t, 200, who).data()["meeting"].(map[string]any)
+			if st["recording"] != false || st["recording_problem"] != want {
+				t.Errorf("%s reads %v, want the problem %q", who, st, want)
+			}
+		}
+		reads("the organiser before", organiser, "")
+		now := store.TimeValue(time.Now()) // the clock of the meetings
+		if _, err := db.Exec(t.Context(), `INSERT INTO meeting_recordings (meeting_id, department_id, session, state, file, error, started_at, ended_at)
+			SELECT id, department_id, session, 'failed', 'meeting.mp4', 'not_writable', ?, ? FROM meetings WHERE link = ?`, now, now, m["link"]); err != nil {
+			t.Fatal(err)
+		}
+		reads("the organiser", organiser, "not_writable")
+		reads("a guest", guest, "")
+		for _, it := range owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()["attention"].([]any) {
+			if it := it.(map[string]any); it["kind"] == "meeting_recordings_failed" {
+				if it["count"] != float64(1) || it["details"].(map[string]any)["reason"] != "not_writable" {
+					t.Errorf("Admin home has %v", it)
+				}
+				return
+			}
+		}
+		t.Error("Admin home has no row")
+	})
+}
+
 func TestTheSFUsEventsMustBeSignedAndKickRemovedParticipants(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		var svc *meetings.Service

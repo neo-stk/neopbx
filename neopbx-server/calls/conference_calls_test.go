@@ -93,7 +93,7 @@ func TestARecordedConferenceCallsAPersonOutside(t *testing.T) {
 	if rec.From.ExtensionID != "1" || rec.OutsideFor != "1" || rec.Direction != engine.DirectionOutbound {
 		t.Errorf("the call outside is not alice's: %+v", rec)
 	}
-	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := pbx.Carrier.WaitRecord(pbx.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.CallerNumber != carriersim.AddressDID(1) {
 		t.Errorf("the provider saw %q, want alice's caller ID", sim.CallerNumber)

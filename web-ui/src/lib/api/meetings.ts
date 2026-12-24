@@ -130,6 +130,7 @@ export const State = v.object({
 	number: v.string(),
 	url: v.string(),
 	recording: v.boolean(),
+	recording_problem: v.picklist(['', 'disk_full', 'not_writable', 'drive_away', 'unknown']),
 	features: v.object({ dial_out: v.boolean(), recording: v.boolean() })
 });
 export type State = v.InferOutput<typeof State>;

@@ -34,6 +34,14 @@ const SITE_LINE_DETAIL = {
 	off: 'home.att_site_line_detail_off',
 	down: 'home.att_site_line_detail_down'
 } as const;
+
+/** The detail of the meeting_recordings_failed item by the last one's reason */
+const MEETING_FAILED_KEY: Record<string, string> = {
+	disk_full: 'home.att_meeting_failed_disk_full',
+	not_writable: 'home.att_meeting_failed_not_writable',
+	drive_away: 'home.att_meeting_failed_drive_away'
+};
+
 export interface AttentionCopy {
 	title: string;
 	detail: string;
@@ -404,6 +412,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 			return {
 				title: tn('home.att_meeting_cut_title_one', 'home.att_meeting_cut_title_other', item.count),
 				detail: t('home.att_meeting_cut_detail'),
+				actionLabel: t('home.att_disk_action')
+			};
+		case 'meeting_recordings_failed':
+			return {
+				title: tn('home.att_meeting_failed_title_one', 'home.att_meeting_failed_title_other', item.count),
+				detail: t(MEETING_FAILED_KEY[d.reason ?? ''] ?? 'home.att_meeting_failed_unknown'),
 				actionLabel: t('home.att_disk_action')
 			};
 		case 'standby_sync_failed':

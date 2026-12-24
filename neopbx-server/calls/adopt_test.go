@@ -1232,10 +1232,8 @@ func TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails(t
 	must(t, again.Answer(ctx))
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, operator.Tone()))
-	recs, err := pbx.Carrier.Records(ctx)
-	must(t, err)
 	var via []carriersim.Trunk
-	for _, r := range recs {
+	for _, r := range waitRecords(t, pbx, placedCalls(2, "112")) {
 		if r.Source == "pbx" && r.Number == "112" {
 			via = append(via, r.Trunk)
 		}

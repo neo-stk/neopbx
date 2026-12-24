@@ -187,6 +187,7 @@ const state: State = {
 	number: '123456789',
 	url: 'https://pbx.example.com/meet/abc',
 	recording: false,
+	recording_problem: '',
 	features: { dial_out: false, recording: false }
 };
 

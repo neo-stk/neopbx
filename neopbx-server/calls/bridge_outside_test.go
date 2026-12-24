@@ -57,7 +57,7 @@ func TestAnOutsideCallLeavesOverTheOtherServersLine(t *testing.T) {
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, outside.Tone()))
 	must(t, in.HearsOnly(ctx, berlin.Phone("b1").Tone()))
-	sim, err := hamburg.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	sim, err := hamburg.Carrier.WaitRecord(hamburg.Context(), func(r carriersim.Record) bool { return r.Source == "pbx" })
 	must(t, err)
 	if sim.CallerNumber != carriersim.AddressDID(2) {
 		t.Errorf("the outside phone's network saw %s, want %s", sim.CallerNumber, carriersim.AddressDID(2))
