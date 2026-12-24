@@ -796,8 +796,11 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 		if p.noEnd && !p.noRow || s.anyLive(ctx, names) {
 			return // tried again
 		}
+		if !s.dropEmpty(ctx, id, names) {
+			p.endedAt = s.o.Now() // tried again in a while
+			return
+		}
 		delete(s.pend, id)
-		s.dropEmpty(ctx, id, names)
 		return
 	}
 	if p.noRow {
@@ -832,12 +835,15 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	p.answer(err)
 }
 
-// dropEmpty removes what Asterisk has of a span that held nothing.
-func (s *Service) dropEmpty(ctx context.Context, id string, tracks []string) {
-	if port := s.recordings(); port != nil {
-		s.dropTracks(ctx, port, tracks)
+// dropEmpty removes what Asterisk has of a span that held nothing. While it
+// cannot, it reports false and Asterisk keeps the word that says so: without it
+// the next server would make a recording of the audio.
+func (s *Service) dropEmpty(ctx context.Context, id string, tracks []string) bool {
+	if port := s.recordings(); port == nil || !s.dropTracks(ctx, port, tracks) {
+		return false
 	}
 	s.dropSpan(ctx, id)
+	return true
 }
 
 // notKept notes that a span's file did not come out, when it was a message.
@@ -1014,14 +1020,17 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, k
 }
 
 // dropTracks removes Asterisk's copies of tracks.
-func (s *Service) dropTracks(ctx context.Context, port asterisk.Recordings, names []string) {
+func (s *Service) dropTracks(ctx context.Context, port asterisk.Recordings, names []string) (gone bool) {
+	gone = true
 	for _, name := range names {
 		dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		if err := port.DeleteStoredRecording(dctx, name); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
 			s.log.Warn("could not remove Asterisk's copy of a track", "track", name, "err", err)
+			gone = false
 		}
 		cancel()
 	}
+	return gone
 }
 
 // writeFinal moves or encrypts the merged file to its place and returns
@@ -1161,6 +1170,15 @@ func (s *Service) recover(ctx context.Context) bool {
 					l.state, l.limit = StateProcessing, w.End.LimitMS
 					if len(w.End.Tracks) > 0 {
 						tracks = w.End.Tracks
+					}
+					if w.End.Empty {
+						// No file is made of it, which could fail and leave the audio
+						names := make([]string, 0, len(tracks))
+						for _, t := range tracks {
+							names = append(names, t.Name)
+						}
+						done = s.dropEmpty(ctx, l.id, names) && done
+						continue
 					}
 				}
 			}

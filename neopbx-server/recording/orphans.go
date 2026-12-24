@@ -165,6 +165,10 @@ func (s *Service) adoptOrphans(ctx context.Context) bool {
 			done = false
 			continue
 		}
+		if w != nil && w.End != nil && w.End.Empty {
+			done = s.dropEmpty(ctx, id, tracks) && done
+			continue
+		}
 		m, known := started{}, w != nil
 		if known {
 			// recover ends it where the word says

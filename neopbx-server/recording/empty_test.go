@@ -1,7 +1,9 @@
 package recording
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -166,4 +168,90 @@ func TestARecordingThatDoesNotStopEndsWithItsBridge(t *testing.T) {
 	}
 	w.advance(15 * time.Second)
 	w.assertClean()
+}
+
+// Asterisk does not end a conference's recording, so its bridge stays a while
+// after everybody left. The room opens again meanwhile, also after a restart of
+// the server: whoever comes in then stays together when the old bridge goes.
+func TestARoomOpensAgainWhileItsLastRecordingEnds(t *testing.T) {
+	for _, restarted := range []bool{false, true} {
+		w := newRoomWorld(t, roomRule(ModeAlways, AnnounceNone))
+		w.a.Dial("800")
+		w.b.Dial("800")
+		w.advance(5 * time.Second)
+		if restarted {
+			w.restartRoom()
+			w.wantRecorded(true, "after the restart")
+		}
+		w.stops.fail = func(string) bool { return true }
+		w.a.HangUp()
+		w.b.HangUp()
+		w.settle()
+		w.c.Dial("800")
+		w.a.Dial("800")
+		w.advance(2 * time.Second)
+		if !w.a.TalksTo(w.c) {
+			t.Fatalf("restarted %v: nobody can enter the room", restarted)
+		}
+		w.advance(15 * time.Second)
+		if !w.a.TalksTo(w.c) {
+			t.Fatalf("restarted %v: the room's new bridge went with the old one", restarted)
+		}
+		w.stops.fail = nil
+		w.a.HangUp()
+		w.c.HangUp()
+		w.settle()
+		w.assertClean()
+	}
+}
+
+// keepsFiles is Asterisk with a recordings folder it cannot remove files from.
+type keepsFiles struct {
+	*fake.Fake
+	keeps bool
+}
+
+func (k *keepsFiles) DeleteStoredRecording(ctx context.Context, name string) error {
+	if k.keeps {
+		return errors.New("permission denied")
+	}
+	return k.Fake.DeleteStoredRecording(ctx, name)
+}
+
+// The audio of a recording that held nothing cannot be removed. It is tried
+// again, also by the next server, and never becomes a recording.
+func TestAudioThatCannotBeRemovedBecomesNoRecording(t *testing.T) {
+	for _, restarted := range []bool{false, true} {
+		h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
+		k := &keepsFiles{Fake: h.ast, keeps: true}
+		h.svc.SetPort(k)
+		h.ast.DelayRecordingStarts(true)
+		a := h.phone(h.ext("1", "201", "1"), "a1", fake.Behaviour{})
+		h.phone(h.ext("2", "202", "1"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+		a.Dial("202")
+		h.advance(time.Second)
+		a.HangUp()
+		h.settle()
+		if len(h.ast.Stored()) == 0 {
+			t.Fatal("Asterisk has no audio")
+		}
+		if restarted {
+			svc := h.newService()
+			svc.SetPort(k)
+			if svc.recover(t.Context()) {
+				t.Error("the next server is done though the audio is there")
+			}
+			if n := len(h.recordings()); n != 0 {
+				t.Errorf("%d recordings after the restart", n)
+			}
+			k.keeps = false
+			if !svc.recover(t.Context()) {
+				t.Error("the next server is not done")
+			}
+		} else {
+			k.keeps = false
+			h.advance(time.Minute)
+		}
+		h.nothingLeft("once it can be removed", 0)
+	}
 }

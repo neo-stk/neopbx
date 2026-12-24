@@ -1188,6 +1188,9 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 	refused := slices.ContainsFunc(sp.tracks, func(t *trackState) bool { return t.done && t.started.IsZero() })
 	if e.Empty = !refused && heldNothing(first, sp.start, now, result); e.Empty {
 		for _, t := range sp.tracks {
+			for _, p := range t.earlier {
+				e.Tracks = append(e.Tracks, trackInfo{Name: p.name})
+			}
 			e.Tracks = append(e.Tracks, trackInfo{Name: t.name})
 		}
 	}
