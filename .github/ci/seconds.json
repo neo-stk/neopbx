@@ -1,0 +1,422 @@
+{
+ "go": {
+  "": {
+   "race": 380,
+   "plain": 130
+  },
+  "asterisk/ari": {
+   "race": 28,
+   "plain": 9
+  },
+  "asterisk/astconf": {
+   "race": 50,
+   "plain": 17
+  },
+  "backup": {
+   "race": 378,
+   "plain": 126
+  },
+  "backup/copies": {
+   "race": 53,
+   "plain": 18
+  },
+  "backup/found": {
+   "race": 42,
+   "plain": 14
+  },
+  "bridges": {
+   "race": 116,
+   "plain": 39
+  },
+  "callflows": {
+   "race": 84,
+   "plain": 28
+  },
+  "calling": {
+   "race": 136,
+   "plain": 45
+  },
+  "cdr": {
+   "race": 38,
+   "plain": 13
+  },
+  "chat": {
+   "race": 162,
+   "plain": 54
+  },
+  "chat/sms": {
+   "race": 35,
+   "plain": 12
+  },
+  "clicktocall": {
+   "race": 37,
+   "plain": 12
+  },
+  "cmd/devseed": {
+   "race": 282,
+   "plain": 94
+  },
+  "cmd/neopbx-fax-printer": {
+   "race": 55,
+   "plain": 18
+  },
+  "cmd/repotool": {
+   "race": 14,
+   "plain": 5
+  },
+  "conferences": {
+   "race": 16,
+   "plain": 5
+  },
+  "console": {
+   "race": 3400,
+   "plain": 900
+  },
+  "console/access": {
+   "race": 76,
+   "plain": 25
+  },
+  "console/authn": {
+   "race": 15,
+   "plain": 5
+  },
+  "console/contract": {
+   "race": 14,
+   "plain": 5
+  },
+  "console/routes/backups": {
+   "race": 9,
+   "plain": 3
+  },
+  "console/securitymail": {
+   "race": 19,
+   "plain": 6
+  },
+  "console/sipws": {
+   "race": 30,
+   "plain": 10
+  },
+  "console/store": {
+   "race": 433,
+   "plain": 144
+  },
+  "discord": {
+   "race": 186,
+   "plain": 62
+  },
+  "engine": {
+   "race": 80,
+   "plain": 27
+  },
+  "failover": {
+   "race": 282,
+   "plain": 94
+  },
+  "fax": {
+   "race": 204,
+   "plain": 68
+  },
+  "faxprinter": {
+   "race": 83,
+   "plain": 28
+  },
+  "forwarding": {
+   "race": 11,
+   "plain": 4
+  },
+  "hotdesk": {
+   "race": 10,
+   "plain": 3
+  },
+  "lookup": {
+   "race": 30,
+   "plain": 10
+  },
+  "mailtemplates": {
+   "race": 14,
+   "plain": 5
+  },
+  "meetings": {
+   "race": 26,
+   "plain": 9
+  },
+  "numbering": {
+   "race": 28,
+   "plain": 9
+  },
+  "pbx": {
+   "race": 38,
+   "plain": 13
+  },
+  "pbxcli": {
+   "race": 15,
+   "plain": 5
+  },
+  "pdfdoc": {
+   "race": 8,
+   "plain": 3
+  },
+  "phonefarm": {
+   "race": 19,
+   "plain": 6
+  },
+  "presence": {
+   "race": 10,
+   "plain": 3
+  },
+  "prompts": {
+   "race": 14,
+   "plain": 5
+  },
+  "provisioning": {
+   "race": 126,
+   "plain": 42
+  },
+  "provisioning/dbstore": {
+   "race": 13,
+   "plain": 4
+  },
+  "queues": {
+   "race": 34,
+   "plain": 11
+  },
+  "queues/queuestore": {
+   "race": 21,
+   "plain": 7
+  },
+  "recording": {
+   "race": 226,
+   "plain": 75
+  },
+  "reports": {
+   "race": 25,
+   "plain": 8
+  },
+  "security": {
+   "race": 19,
+   "plain": 6
+  },
+  "sipkeep": {
+   "race": 17,
+   "plain": 6
+  },
+  "sites": {
+   "race": 10,
+   "plain": 3
+  },
+  "transcripts": {
+   "race": 41,
+   "plain": 14
+  },
+  "voicemail": {
+   "race": 105,
+   "plain": 35
+  },
+  "webhooks": {
+   "race": 16,
+   "plain": 5
+  }
+ },
+ "split": [
+  "",
+  "cmd/devseed",
+  "console",
+  "console/store"
+ ],
+ "postgres": [
+  "",
+  "backup",
+  "backup/copies",
+  "backup/found",
+  "bridges",
+  "callflows",
+  "calling",
+  "cdr",
+  "chat",
+  "chat/sms",
+  "clicktocall",
+  "cmd/devseed",
+  "conferences",
+  "console",
+  "console/access",
+  "console/admintoken",
+  "console/appsession",
+  "console/auditlog",
+  "console/authn",
+  "console/branding",
+  "console/emailconfirm",
+  "console/housekeeping",
+  "console/identity",
+  "console/mail",
+  "console/media",
+  "console/pictures",
+  "console/routes/backups",
+  "console/routes/chat",
+  "console/routes/livechat",
+  "console/routes/officehours",
+  "console/routes/provisioning",
+  "console/routes/routeutil",
+  "console/sipws",
+  "console/store",
+  "discordcalls",
+  "eventlog",
+  "failover",
+  "fax",
+  "forwarding",
+  "hotdesk",
+  "ivr",
+  "lookup",
+  "mailtemplates",
+  "mediaconf",
+  "meetings",
+  "mobilepush",
+  "music",
+  "parking",
+  "phonebook",
+  "presence",
+  "provisioning/dbstore",
+  "queues/queuestore",
+  "recording",
+  "reports",
+  "ringgroups",
+  "routepoints",
+  "schedules",
+  "security",
+  "sites",
+  "storage",
+  "supervisor",
+  "transcripts",
+  "voicemail",
+  "webhooks",
+  "webpush",
+  "widget"
+ ],
+ "calls": {
+  "TestABlindTransferNotAnsweredRingsTheTransferrerAgainAfterARestart": 23,
+  "TestABlindTransferThatRingsAtARestartIsAnsweredAfterIt": 16,
+  "TestACallHalfInItsBridgeAtARestartIsConnected": 0,
+  "TestACallHeldThroughTheAPIGoesOnAcrossARestart": 7,
+  "TestACallIsTakenOverAfterADialplanReload": 9,
+  "TestACallRingsBackAfterAnExceptionAcrossARestart": 22,
+  "TestACallThatRingsAtARestartIsAnsweredAfterIt": 6,
+  "TestACallerInAFlowKeepsWhatTheyEnteredAcrossARestart": 7,
+  "TestACallerInAFlowStaysInItAcrossARestart": 7,
+  "TestACallerInAMenuStaysInItAcrossARestart": 28,
+  "TestAConferenceGoesOnAcrossARestart": 17,
+  "TestALineThatIsGoneEndsNoEmergencyCall": 0,
+  "TestALineThatRefusesConnectionsLosesItsCalls": 0,
+  "TestANewEngineAdoptsATalkingCall": 11,
+  "TestANewEngineAdoptsATalkingCallWithTheServersDestinations": 14,
+  "TestANewEngineStillEndsACallItCannotAdopt": 3,
+  "TestAParkedCallStaysParkedAcrossARestart": 0,
+  "TestARecordingRunsOnAcrossARestart": 0,
+  "TestASilentLineKeepsItsCallsUntilItIsGone": 124,
+  "TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying": 48,
+  "TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails": 24,
+  "TestAnExplicitUnregisterCancelsTheDeferredSignIn": 46,
+  "TestChangingThePasswordWhileTheUnregisterWaits": 47,
+  "TestConnectionTestAgainstAsteriskAndTheCarrierSimulator": 188,
+  "TestQueueCallersGoOnAcrossARestart": 11,
+  "TestRealnetProbeStepsPastPlacesWithoutTheNumber": 27,
+  "TestRealnetSetupProbeAndSmokeAgainstTheSimulator": 29,
+  "TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider": 51,
+  "TestSessionRefreshesSayWhatTheFirstInviteSaid": 0,
+  "TestSessionTimersKeepACallUp": 67,
+  "TestTheCallerEndsAnAdoptedCall": 4,
+  "TestTheIncomingPathSaysWhereTheCallGoes": 96,
+  "TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister": 39,
+  "TestTheTryOutTakesTheWayARealCallTakes": 280
+ },
+ "browser": {
+  "announcements/announcements.spec.ts": 8,
+  "announcements/prompt-sets.spec.ts": 24,
+  "app-sign-in.spec.ts": 3,
+  "bridges/bridges.spec.ts": 11,
+  "call-pages/calllog.spec.ts": 31,
+  "call-pages/live.spec.ts": 32,
+  "callfeatures/conferences.spec.ts": 12,
+  "callfeatures/hotdesk.spec.ts": 9,
+  "callfeatures/parking.spec.ts": 5,
+  "callflows/designer.spec.ts": 49,
+  "callflows/flat.spec.ts": 7,
+  "calling/call-rules.spec.ts": 21,
+  "chat/chat.spec.ts": 15,
+  "clicktocall/pair.spec.ts": 8,
+  "discord/discord.spec.ts": 10,
+  "extensions/doors.spec.ts": 3,
+  "extensions/extensions.spec.ts": 22,
+  "fax/caller-fax.spec.ts": 77,
+  "fax/calls.spec.ts": 2,
+  "fax/fax.spec.ts": 28,
+  "fax/listen.spec.ts": 14,
+  "fax/progress.spec.ts": 8,
+  "first-run.spec.ts": 6,
+  "flat/flat.spec.ts": 102,
+  "flat/layers.spec.ts": 73,
+  "forwarding/statuses.spec.ts": 11,
+  "home/home.spec.ts": 20,
+  "identity/identity.spec.ts": 20,
+  "identity/pictures.spec.ts": 4,
+  "identity/provider-icon.spec.ts": 5,
+  "identity/provider-step-up.spec.ts": 3,
+  "idle.spec.ts": 66,
+  "incoming/incoming.spec.ts": 24,
+  "integrations/integrations.spec.ts": 28,
+  "ivr/receptionists.spec.ts": 13,
+  "kit.spec.ts": 3,
+  "lines/lines.spec.ts": 78,
+  "livechat/caller-chat.spec.ts": 7,
+  "livechat/live-chat.spec.ts": 12,
+  "livechat/visitor-files.spec.ts": 3,
+  "livechat/visitor.spec.ts": 5,
+  "lookup/lookup-oauth.spec.ts": 14,
+  "lookup/lookup-providers.spec.ts": 13,
+  "mail/forgot-password.spec.ts": 5,
+  "mail/mail-settings.spec.ts": 4,
+  "meetings/meetings.spec.ts": 5,
+  "music/music.spec.ts": 9,
+  "officehours/office-hours.spec.ts": 23,
+  "passkeys.spec.ts": 15,
+  "password-link.spec.ts": 7,
+  "people/departments-roles.spec.ts": 7,
+  "people/invitation-stack.spec.ts": 8,
+  "people/people-stack.spec.ts": 14,
+  "people/people.spec.ts": 47,
+  "people/phonebook.spec.ts": 6,
+  "people/tokens-audit-account.spec.ts": 15,
+  "phones/phones.spec.ts": 52,
+  "presence/keys.spec.ts": 5,
+  "presence/rules.spec.ts": 3,
+  "queues/queues.spec.ts": 13,
+  "recordings/recordings.spec.ts": 27,
+  "reports/logs.spec.ts": 12,
+  "reports/reports.spec.ts": 15,
+  "ringgroups/ringgroups.spec.ts": 13,
+  "security/security.spec.ts": 29,
+  "settings/backups.spec.ts": 26,
+  "settings/call-flow-limits.spec.ts": 5,
+  "settings/certificates.spec.ts": 13,
+  "settings/media.spec.ts": 18,
+  "settings/mobile-push.spec.ts": 3,
+  "settings/phone-system.spec.ts": 20,
+  "settings/row-menus.spec.ts": 2,
+  "settings/settings.spec.ts": 18,
+  "settings/unified.spec.ts": 231,
+  "shell/caller-shell.spec.ts": 18,
+  "shell/code-did-not-load.spec.ts": 3,
+  "shell/rate-limited.spec.ts": 24,
+  "shell/shell.spec.ts": 29,
+  "signin-fixture.spec.ts": 1,
+  "signin.spec.ts": 15,
+  "sites/sites.spec.ts": 14,
+  "speech/speech.spec.ts": 16,
+  "supervisor/board-people.spec.ts": 1,
+  "supervisor/live.spec.ts": 96,
+  "supervisor/supervisor.spec.ts": 25,
+  "system/system.spec.ts": 20,
+  "voicemail/record.spec.ts": 8,
+  "voicemail/voicemail.spec.ts": 15,
+  "webcaller/app.spec.ts": 110,
+  "webcaller/devices.spec.ts": 14
+ }
+}

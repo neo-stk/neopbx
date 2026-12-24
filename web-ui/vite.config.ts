@@ -142,7 +142,11 @@ export default defineConfig({
 		// The settings pages render 40-odd parts: 2 s alone, three times that
 		// on a loaded machine. A test that hangs still ends, just later.
 		testTimeout: 20_000,
-		hookTimeout: 30_000
+		hookTimeout: 30_000,
+		// In CI a failed test runs once more, at once; when it passes then, it goes
+		// on the list "Tests that fail by chance" (docs/flaky-tests.md)
+		retry: process.env.CI ? 1 : 0,
+		reporters: process.env.CI ? ['default', 'github-actions', './tests/chance-reporter.ts'] : ['default']
 	},
 	resolve: {
 		// One Svelte for the console and the kit, also if the kit got a node_modules of its own

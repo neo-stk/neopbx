@@ -1,0 +1,4 @@
+#!/bin/sh
+# go, with a test that fails repeated once (again.py): for scripts that take
+# the go command from a variable, such as GO of .github/test-stack/run.sh
+exec python3 -I "$(dirname "$0")/again.py" go "$@"
